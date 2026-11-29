@@ -1,0 +1,532 @@
+"""The rules the `testing-strategy` skill sets that show in a file a test can read.
+
+The skill drafts a repository's testing policy as proposed records, and the
+planning and review skills in #877 to #879 read those records by name. Most of
+what the skill does happens in a conversation with the maintainer and shows in
+no file, so the quickstart runs check it. What does show is checked here, in
+two halves:
+
+1. The shipped skill folder, its template, the command wrapper, and the line
+   `architecture-decisions` carries. A repository that installs the skill gets
+   exactly these files, so a drift here reaches every repository.
+2. The policy records and notes page wfctl commits for itself, produced by
+   running the skill. They are the first real output of the template, and
+   #877 reads them first.
+
+The checks are numbered as in research R-006 of #876, and each docstring names
+the requirement it holds.
+"""
+from __future__ import annotations
+
+import re
+from fnmatch import fnmatchcase
+from importlib.resources import files
+from pathlib import Path
+
+import pytest
+
+from wfctl.arch import contexts, load_records
+
+# Resolved through `files("wfctl")` rather than the working tree, as in
+# `test_skill_cross_references`: conftest's autouse `bundle` fixture repoints
+# the install bundle at a fake tree, and this file reads the real one.
+_AGENTS = Path(str(files("wfctl"))) / "agents"
+_SKILL_DIR = _AGENTS / "skills" / "testing-strategy"
+_SKILL = _SKILL_DIR / "SKILL.md"
+_TEMPLATE = _SKILL_DIR / "policy-record-template.md"
+_QUESTION_BANK = _SKILL_DIR / "references" / "question-bank.md"
+_WRAPPER = _AGENTS / "commands" / "testing-strategy.md"
+_ARCH_DECISIONS = _AGENTS / "skills" / "architecture-decisions" / "SKILL.md"
+_CODE_REVIEW = _AGENTS / "skills" / "code-review" / "SKILL.md"
+
+# wfctl's own arch root, which holds the records this branch commits. The
+# working tree, not the bundle, since the records are not package data.
+_ARCH = Path(__file__).resolve().parents[1] / "docs" / "architecture"
+_NOTES = _ARCH / "domain" / "testing-strategy.md"
+
+_POLICY_KEYS = {"status", "diagram", "governs", "supersedes"}
+_GRANTS = {
+    "Read",
+    "Glob",
+    "Grep",
+    "Write",
+    "Edit",
+    "Bash(wfctl arch context*)",
+    "Bash(wfctl arch-root)",
+    "Bash(wfctl arch check*)",
+    "Bash(wfctl status --json)",
+}
+# The formats `contracts/skill-output.md` gives for the notes page's `## Areas`
+# lines. Pinned here so the template can't drop or reword one without the
+# contract changing with it.
+_AREA_FORMATS = [
+    "No contexts on the domain page; areas are the names the maintainer gave",
+    "<area>: interview not yet offered",
+    "<area>: interview not yet offered; <reason> found, unattended run",
+    "<area>: interview offered <date> (<reason>), no answer yet",
+    "<area>: interview offered <date> (<reason>), declined; the repo-wide policy applies",
+    "<area>: interview offered <date> (<reason>), answered <date>; see <slug>",
+]
+_NO_CONTEXTS = _AREA_FORMATS[0]
+
+
+# --- reading -----------------------------------------------------------------
+
+
+def _frontmatter(text: str) -> dict[str, str]:
+    """Top-level `key: value` lines between the opening and closing `---`."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return {}
+    found = {}
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        name, sep, value = line.partition(":")
+        if sep and not name.startswith((" ", "\t", "#")):
+            found[name.strip()] = value.strip()
+    return found
+
+
+def _unfenced(text: str) -> list[str]:
+    """The lines outside fenced blocks, so a heading drawn inside a diagram
+    doesn't count as a section."""
+    kept, fence = [], ""
+    for line in text.splitlines():
+        stripped = line.lstrip()
+        if fence:
+            if stripped.startswith(fence) and stripped.strip("`~") == "":
+                fence = ""
+            continue
+        match = re.match(r"(`{3,}|~{3,})", stripped)
+        if match:
+            fence = match.group(1)
+            continue
+        kept.append(line)
+    return kept
+
+
+def _headings(text: str) -> set[str]:
+    return {line.strip() for line in _unfenced(text) if line.startswith("## ")}
+
+
+def _section(text: str, heading: str) -> list[str]:
+    """The lines under `heading`, up to the next level-2 heading, outside fences."""
+    lines = _unfenced(text)
+    try:
+        start = [line.strip() for line in lines].index(heading)
+    except ValueError:
+        return []
+    body = []
+    for line in lines[start + 1 :]:
+        if line.startswith("## "):
+            break
+        body.append(line)
+    return body
+
+
+def _template_block(heading: str) -> str:
+    """The one four-backtick block under `heading` in the template.
+
+    Four backticks because a skeleton's drawing is a three-backtick block, and
+    a three-backtick outer fence would end at the drawing's first line.
+    """
+    text = _TEMPLATE.read_text()
+    match = re.search(
+        rf"^{re.escape(heading)}\n.*?^````[^\n]*\n(.*?)^````\s*$",
+        text,
+        re.MULTILINE | re.DOTALL,
+    )
+    assert match, f"{heading} holds no four-backtick block in {_TEMPLATE.name}"
+    return match.group(1)
+
+
+_SKELETONS = {
+    "repo-wide": "## Repo-wide policy",
+    "area": "## Area policy",
+}
+
+
+def _live_policies() -> list[tuple[str, str]]:
+    """wfctl's proposed and accepted policy records, as (slug, text).
+
+    Superseded ones are left out: a misnamed record that was accepted keeps its
+    slug once a correctly named record supersedes it, and a check that read it
+    would fail on a record nobody can fix (R-006, PR-022).
+    """
+    return [
+        (r.slug, r.body)
+        for r in load_records(_ARCH)
+        if r.slug.startswith("testing-policy") and r.status in ("proposed", "accepted")
+    ]
+
+
+def _grants(path: Path) -> str:
+    front = path.read_text().split("---")[1]
+    return next(ln for ln in front.splitlines() if ln.startswith("allowed-tools:"))
+
+
+def _area_lines() -> list[str]:
+    return [
+        line.strip().removeprefix("- ")
+        for line in _section(_NOTES.read_text(), "## Areas")
+        if line.strip()
+    ]
+
+
+# --- checks the same in every rule, for a record or a skeleton ---------------
+
+
+def _assert_policy_keys(name: str, text: str) -> None:
+    keys = set(_frontmatter(text))
+    assert keys, f"{name}: no frontmatter"
+    assert keys <= _POLICY_KEYS, f"{name}: keys outside {_POLICY_KEYS}: {keys - _POLICY_KEYS}"
+
+
+def _assert_scope_sections(name: str, text: str) -> None:
+    headings = _headings(text)
+    if "governs" in _frontmatter(text):
+        assert {"## Adds", "## Relaxes"} <= headings, f"{name}: an area policy needs Adds and Relaxes"
+        assert not {"## Rules", "## Exemptions"} & headings, (
+            f"{name}: an area policy restates no repo-wide section"
+        )
+    else:
+        assert {"## Rules", "## Exemptions"} <= headings, (
+            f"{name}: a repo-wide policy needs Rules and Exemptions"
+        )
+
+
+def _assert_open_decisions(name: str, text: str) -> None:
+    body = [line for line in _section(text, "## Open decisions") if line.strip()]
+    assert body, f"{name}: no ## Open decisions section, or it's empty"
+    if [line.strip() for line in body] == ["None."]:
+        return
+    items: list[str] = []
+    for line in body:
+        if line.startswith("- "):
+            items.append(line)
+        elif items:
+            items[-1] += " " + line.strip()
+        else:
+            pytest.fail(f"{name}: text under ## Open decisions that isn't an item: {line!r}")
+    for item in items:
+        assert "Decides:" in item and "Default:" in item, (
+            f"{name}: an open decision names who decides and the default: {item!r}"
+        )
+
+
+# --- 1 to 4: the shipped folder ----------------------------------------------
+
+
+def test_the_skill_folder_holds_only_its_three_files() -> None:
+    """Check 1 (FR-003, `876-skill-has-no-adapter`). The draft package carried
+    a wfctl adapter file and `agents/openai.yaml` in each skill folder, and
+    either one would install the wfctl repository's own rules into every
+    repository. Passes on an empty folder, since it guards against a file
+    being added."""
+    allowed = {"SKILL.md", "policy-record-template.md", "references/question-bank.md"}
+    shipped = {
+        p.relative_to(_SKILL_DIR).as_posix() for p in _SKILL_DIR.rglob("*") if p.is_file()
+    } if _SKILL_DIR.is_dir() else set()
+    assert shipped <= allowed, f"unexpected files: {shipped - allowed}"
+
+
+def test_skill_md_names_the_wfctl_commands_it_runs() -> None:
+    """Check 2 (FR-003, FR-013). The skill reads the in-force records and the
+    arch root through wfctl, and ends by printing the accept command it never
+    runs. A skill that dropped one of the three would read the wrong root or
+    leave the maintainer without the command that puts the policy in force."""
+    text = _SKILL.read_text()
+    for command in ("wfctl arch context", "wfctl arch-root", "wfctl arch accept"):
+        assert command in text, command
+
+
+def test_the_question_bank_lists_exactly_three_area_reasons() -> None:
+    """Check 3 (FR-016a). The three reasons are why the skill offers an area
+    interview at all, and every repository gets the same list. A fourth reason
+    added in passing would widen every repository's interviews without a
+    decision."""
+    items = [
+        line
+        for line in _section(_QUESTION_BANK.read_text(), "## Area reasons")
+        if re.match(r"\d+\. ", line)
+    ]
+    assert len(items) == 3, items
+
+
+def test_no_shipped_file_names_the_wfctl_repository() -> None:
+    """Check 4 (SC-005). Each of these strings holds only in the wfctl
+    repository, and the skill reaches every repository that installs it. The
+    skill names the arch root as `<arch-root>`, from `wfctl arch-root`."""
+    for path in _SKILL_DIR.rglob("*.md") if _SKILL_DIR.is_dir() else []:
+        text = path.read_text()
+        for needle in ("uv run", "docs/architecture", "wfctl/agents/", ".github/scripts/"):
+            assert needle not in text, f"{path.relative_to(_SKILL_DIR)}: {needle}"
+
+
+def test_no_shipped_file_names_one_of_wfctls_contexts() -> None:
+    """Check 4, second half (SC-005). The quickstart found the question bank's
+    area-reason example naming `worktree-guard`, one of wfctl's own contexts,
+    which the fixed strings above don't list. A repository reading that example
+    looks for an area it doesn't have. Read in backticks only, since a context
+    name such as `attention` is also an ordinary word."""
+    names = contexts(_ARCH) or ()
+    assert names, "wfctl's domain page names no contexts, so this check reads nothing"
+    for path in _SKILL_DIR.rglob("*.md") if _SKILL_DIR.is_dir() else []:
+        text = path.read_text()
+        for name in names:
+            assert f"`{name}`" not in text, f"{path.relative_to(_SKILL_DIR)}: `{name}`"
+
+
+# --- 5 to 7 and 10: the template's halves ------------------------------------
+
+
+@pytest.mark.parametrize("scope", sorted(_SKELETONS))
+def test_each_template_skeleton_has_only_the_policy_keys(scope: str) -> None:
+    """Check 5, template half (FR-008, FR-009). A key beyond these four, such
+    as one naming the repo-wide policy, goes stale on the first revision and
+    wfctl doesn't warn about it."""
+    _assert_policy_keys(scope, _template_block(_SKELETONS[scope]))
+
+
+@pytest.mark.parametrize("scope", sorted(_SKELETONS))
+def test_each_template_skeleton_has_its_scopes_sections(scope: str) -> None:
+    """Check 6, template half (FR-008, FR-009). Readers tell a repo-wide policy
+    from an area policy by the `governs` field, and expect the sections that
+    go with it."""
+    block = _template_block(_SKELETONS[scope])
+    _assert_scope_sections(scope, block)
+    assert ("governs" in _frontmatter(block)) == (scope == "area"), scope
+
+
+@pytest.mark.parametrize("scope", sorted(_SKELETONS))
+def test_each_template_skeleton_shapes_its_open_decisions(scope: str) -> None:
+    """Check 7, template half (FR-011). A guessed rule reads as approved once
+    the record is accepted, so every open question names who decides it and
+    the default that holds until then."""
+    _assert_open_decisions(scope, _template_block(_SKELETONS[scope]))
+
+
+def test_the_template_carries_the_notes_page_formats() -> None:
+    """Check 10, template half (FR-016). `SKILL.md` and this test both read
+    the `## Areas` formats from the template, so the template has to carry
+    every one the contract lists."""
+    lines = [ln.strip() for ln in _template_block("## Notes page lines").splitlines() if ln.strip()]
+    assert lines == _AREA_FORMATS
+
+
+# --- 5 to 11: the records half -----------------------------------------------
+
+
+def test_wfctl_commits_its_own_policy_and_notes_page() -> None:
+    """FR-019. The checks below read wfctl's policy records and notes page,
+    and they pass vacuously over an empty folder. This one fails instead, so
+    deleting wfctl's records turns the suite red rather than quietly skipping
+    every check written for them."""
+    assert (_ARCH / "testing-policy.md").is_file()
+    assert _NOTES.is_file()
+
+
+def test_each_committed_policy_has_only_the_policy_keys() -> None:
+    """Check 5, records half (FR-008, FR-009)."""
+    for slug, text in _live_policies():
+        _assert_policy_keys(slug, text)
+
+
+def test_each_committed_policy_has_its_scopes_sections() -> None:
+    """Check 6, records half (FR-008, FR-009, FR-014b). A record whose name
+    starts with `testing-policy` and fails this is a misnamed record, which a
+    planning skill would read as policy. In wfctl's own repository, this is
+    the check that holds the reserved prefix."""
+    for slug, text in _live_policies():
+        _assert_scope_sections(slug, text)
+
+
+def test_each_committed_policy_shapes_its_open_decisions() -> None:
+    """Check 7, records half (FR-011)."""
+    for slug, text in _live_policies():
+        _assert_open_decisions(slug, text)
+
+
+def test_each_superseded_policy_names_a_ratified_successor() -> None:
+    """Check 8 (R-008). The skill marks an old policy superseded only after the
+    maintainer accepts its revision. Marked earlier, no policy for that scope
+    is in force, and `doctor`'s orphan check doesn't catch it, since it counts
+    a successor of any status. A successor that is itself superseded passes,
+    because a second revision supersedes the first. The successor is looked
+    for among every record, since an accepted misnamed record is superseded by
+    one whose name doesn't start with the prefix."""
+    records = load_records(_ARCH)
+    ratified = {
+        name.strip()
+        for r in records
+        if r.status in ("accepted", "superseded")
+        for name in r.supersedes.split(",")
+        if name.strip()
+    }
+    for r in records:
+        if r.slug.startswith("testing-policy") and r.status == "superseded":
+            assert r.slug in ratified, f"{r.slug}: superseded with no accepted successor"
+
+
+def test_the_notes_page_never_reads_as_the_domain_page() -> None:
+    """Check 9 (FR-015). The domain-page parser reads any page under `domain/`
+    that says it's accepted and lists contexts. A notes page with either line
+    would change the repository's context list, and the notes page binds
+    nothing."""
+    header = []
+    for line in _NOTES.read_text().splitlines():
+        if line.startswith("## "):
+            break
+        header.append(line.strip())
+    for line in header:
+        assert not line.startswith(("Contexts:", "Outside parties:")), line
+        assert line != "State: accepted", line
+
+
+def test_each_area_line_uses_a_template_format() -> None:
+    """Check 10, records half (FR-016). The next run reads these lines to know
+    which interviews were offered, declined, or never offered, so a line in
+    none of the formats is one it can't read."""
+    patterns = [
+        re.compile(
+            "".join(".+" if part.startswith("<") else re.escape(part)
+                    for part in re.split(r"(<[^>]+>)", fmt)) + "$"
+        )
+        for fmt in _AREA_FORMATS
+    ]
+    lines = _area_lines()
+    assert lines, "no lines under ## Areas"
+    for line in lines:
+        assert any(p.match(line) for p in patterns), line
+
+
+def test_each_area_the_notes_page_names_is_a_context() -> None:
+    """Check 11 (FR-016a). wfctl's domain page names its contexts, so every
+    area on the notes page is one of them. A name that isn't would put an area
+    policy's `governs` on no page, and `wfctl arch context` would print that
+    policy on every branch."""
+    known = set(contexts(_ARCH) or ())
+    for line in _area_lines():
+        if line == _NO_CONTEXTS:
+            continue
+        area = line.split(":", 1)[0]
+        assert area in known, f"{area} isn't on the domain page's Contexts line"
+
+
+# --- the quickstart's findings in SKILL.md -----------------------------------
+#
+# These hold rules the quickstart runs broke, or found missing. The behavior
+# shows only in a run, so each test pins the sentence the run needed to read.
+
+_OPEN_DECISIONS = "## 9. Open decisions and unattended runs"
+_NOTES_PAGE = "## 11. The notes page"
+
+
+def test_an_open_decision_about_an_exemption_defaults_to_no_exemption() -> None:
+    """T026 run 1 wrote an open decision as "docs-only changes need no new
+    test", with that looser reading as its `Default`. The question bank asks
+    about exemptions in the negative, so a run that copies the question's
+    wording into the item lands on the waiver. Once the record is accepted,
+    that default reads as an approved exemption nobody decided."""
+    section = "\n".join(_section(_SKILL.read_text(), _OPEN_DECISIONS))
+    assert "the exemption doesn't apply" in section
+
+
+def test_an_unattended_run_says_which_closing_line_it_leaves_out() -> None:
+    """T026 found section 9 telling an unattended run to print "the same
+    closing lines" while offering no interview, which left the area offer line
+    unresolved. Printed, it tells the maintainer an interview is under way
+    that never started."""
+    section = "\n".join(_section(_SKILL.read_text(), _OPEN_DECISIONS))
+    assert "area offer line" in section
+
+
+def test_the_notes_page_rule_says_when_a_run_leaves_it_alone() -> None:
+    """T026 runs 2 to 4 found nothing new and left the notes page as it was,
+    while section 11 said to write it on every run. The runs were right, since
+    a rewrite with nothing new changes nothing, but a rule the runs break
+    teaches the next run to ignore it."""
+    section = "\n".join(_section(_SKILL.read_text(), _NOTES_PAGE))
+    assert "on every run" not in section
+    assert "leaves the page as it is" in section
+
+
+# --- 12 and 13: the grants and the reserved prefix ---------------------------
+
+
+def test_the_skill_and_wrapper_grant_the_same_commands_and_never_accept() -> None:
+    """Check 12 (FR-013, R-012). Each copy of `allowed-tools` governs one
+    entrance: the wrapper a typed `/testing-strategy`, the skill one the model
+    starts. A grant missing from either stops an unattended run on a prompt
+    nobody answers. A grant wide enough to cover `wfctl arch accept` lets the
+    skill accept the policy its own work is checked against.
+
+    Read as one line, as `test_brainstorm_allows_the_commands_its_records_need`
+    reads it, so a value wrapped over two lines fails here rather than losing
+    its second line in the host."""
+    lines = {where: _grants(path) for where, path in (("skill", _SKILL), ("wrapper", _WRAPPER))}
+    assert lines["skill"] == lines["wrapper"]
+    for where, line in lines.items():
+        tokens = set(re.findall(r"Bash\([^)]*\)|[^\s:]+", line.removeprefix("allowed-tools:")))
+        assert tokens == _GRANTS, f"{where}: {tokens ^ _GRANTS}"
+        for pattern in re.findall(r"Bash\(([^)]*)\)", line):
+            assert not fnmatchcase("wfctl arch accept testing-policy", pattern), (
+                f"{where}: {pattern} covers wfctl arch accept"
+            )
+
+
+def test_architecture_decisions_reserves_the_prefix() -> None:
+    """Check 13 (FR-014b, R-013). In a repository that installs the skill,
+    this line is the only warning an author gets before naming a record that
+    planning would read as policy, and `architecture-decisions` changes often
+    enough that an edit could drop it."""
+    section = "\n".join(
+        _section(_ARCH_DECISIONS.read_text(), "## Identity is the slug, and the slug is the filename")
+    )
+    assert "testing-policy" in section
+
+
+def test_code_review_checks_a_change_against_the_testing_policy() -> None:
+    """The accepted policy lets an agent claim a change needs no new test, and
+    the code review group is the only reader that confirms or rejects that
+    claim. If this step drops out of `code-review`, every claimed exemption
+    passes review unread, and nothing else in the pipeline notices."""
+    section = "\n".join(_section(_CODE_REVIEW.read_text(), "## Step 2 — Gather context first"))
+    assert "wfctl arch context" in section
+    assert "testing-policy" in section
+    assert "A rejected claim is a BLOCKER" in section
+    assert "Exemption confirmed:" in section
+
+
+def test_code_review_follows_the_revision_when_two_policies_share_a_scope() -> None:
+    """`wfctl arch accept` leaves the old policy accepted until the next
+    `/testing-strategy` run marks it superseded, so for a while `wfctl arch
+    context` prints both. A reviewer that applied both would enforce a rule
+    the revision removed, and raise a BLOCKER the maintainer already
+    overruled by accepting the revision."""
+    section = "\n".join(_section(_CODE_REVIEW.read_text(), "## Step 2 — Gather context first"))
+    assert "supersedes" in section
+    assert "same scope" in section
+
+
+def test_code_review_applies_an_area_relaxation_only_inside_its_area() -> None:
+    """`wfctl arch context` prints every record when a branch lists no
+    contexts, and an area policy whose `governs` names an unknown context
+    prints on every branch. Without this check, a reviewer would confirm an
+    exemption one area relaxed for a change in a different area."""
+    section = "\n".join(_section(_CODE_REVIEW.read_text(), "## Step 2 — Gather context first"))
+    assert "`governs`" in section
+    assert "## Relaxes" in section
+
+
+def test_every_accept_command_the_skill_prints_carries_a_citation() -> None:
+    """At a terminal, `wfctl arch accept` refuses a run without `--agreed`.
+    The skill prints the command for the maintainer to copy, so a line
+    without the citation fails on the first try in their own shell."""
+    text = _SKILL.read_text()
+    closing = text[text.index("## 12. Closing lines") : text.index("## What this skill never does")]
+    lines = [line for line in closing.splitlines() if "wfctl arch accept " in line]
+    assert lines, "section 12 prints no accept command"
+    for line in lines:
+        assert "--agreed" in line, f"accept line has no --agreed: {line.strip()}"

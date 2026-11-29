@@ -55,6 +55,11 @@ sequence number, for two reasons that both bite in this repo's workflow:
 For the same reason, **a record is never renamed.** A slug that turned out to be
 wrong is cheaper to live with than a link that silently resolves to nothing.
 
+One prefix is reserved. A slug starts with `testing-policy` only if the record
+is a testing policy, since planning and review find a repository's policies by
+that prefix alone. A proposed record that starts with it and isn't a policy is
+renamed, which is the one exception to the rule above.
+
 Name it for the decision, not the feature or the issue: `wfctl-runs-the-check`,
 not `verification-work` or `issue-69`.
 

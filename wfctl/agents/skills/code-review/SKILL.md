@@ -45,6 +45,22 @@ Before reading the diff, establish intent and rules:
 - **Project rules:** read `CLAUDE.md`/`AGENTS.md` and skim `.agents/skills/` — follow
   project conventions, security requirements, and naming. Review *against the
   project's* standards, not external preference.
+- **Testing policy:** run `wfctl arch context` and read each accepted record
+  whose name starts with `testing-policy`. Check the change against its rules.
+  If two accepted policies have the same scope, meaning both have no `governs`
+  field or both name the same area, follow the one whose `supersedes` names
+  the other and skip the other, since the old one stays accepted until the
+  next `/testing-strategy` run marks it superseded. An area policy, one with
+  a `governs` field, can print on a branch outside its area, such as a branch
+  that lists no contexts. Apply its `## Adds` and `## Relaxes` only when the
+  diff changes that area, and when you can't tell, hold the change to the
+  repo-wide rules. If a commit message claims one of the policy's exemptions, confirm or reject
+  the claim against the exemption's wording. Judge it by what the diff changes,
+  not by how the message describes the change. A rejected claim is a BLOCKER in
+  the format in Step 5, naming the rule the change now has to meet, since the
+  change skipped a test the policy requires. A confirmed claim goes in the
+  review as `Exemption confirmed: <commit> — <exemption> → <why the diff fits it>`,
+  so the maintainer sees which exemptions were checked.
 - **Read the tests first.** They reveal intent and coverage. Do they test behavior
   (not implementation)? Are edge cases covered? Would they catch a regression?
 
