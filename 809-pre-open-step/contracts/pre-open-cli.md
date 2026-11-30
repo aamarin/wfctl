@@ -19,15 +19,25 @@ Problems, printed grouped by kind, `fix` first:
   rm /…/exceptions/boundary.md
 ⚠ needs a person
   pre-open-is-pipeline-step (proposed)
-  ask the user to accept or reject each one
   auto-approve is on, so this goes in the PR body
 2 problems at e4f5a6b, recorded
 ```
 
 Each problem's `lines` print indented two spaces under its group, once. The
 contradiction's lines are the guard's block without its leading `✗ `. With
-auto-approve off, the `needs a person` group's last line is `ask the user
-before opening the PR` instead of the PR-body line.
+auto-approve off, the `needs a person` group ends with `ask the user to
+accept or reject each one` and `ask the user before opening the PR` instead of
+the PR-body line.
+
+A result from a tree with uncommitted changes exits 1, since the step reads it
+as stale. With no problems it prints one line:
+
+```
+⚠ pre-open: nothing found at e4f5a6b, but the tree has uncommitted changes, so the step reads this result as stale; commit and run it again
+```
+
+With problems, the usual output ends with `⚠ the tree has uncommitted changes,
+so the step reads this result as stale`.
 
 A check that couldn't finish, exit 1, with the error written to the pre-open
 result:
@@ -43,6 +53,7 @@ result:
 | any `fix` problem | 1 |
 | any `person` problem, auto-approve off | 1 |
 | a check couldn't finish | 1 |
+| the tree had uncommitted changes | 1 |
 
 ## `wfctl status`
 
@@ -69,9 +80,11 @@ pre-open: stale — checked at a1b2c3d, HEAD is e4f5a6b — run `wfctl pre-open`
 pre-open: the body doesn't mention pre-open-is-pipeline-step, which needs a person
 ```
 
-The first form is `pre-open: <display or reason> — run \`wfctl pre-open\``,
-printed for any in-progress state except an attended `person` problem, with
-the text taken from `assess()`. The last form is printed once per `person`
+The first form is `pre-open: <display> — run \`wfctl pre-open\``, printed
+for any in-progress state with no reason, with the text taken from `assess()`.
+A check that couldn't finish at HEAD prints `pre-open: <reason>` with no
+command, since a re-run rarely clears it. An attended `person` problem prints
+neither, since the step and the guard hold that run. The last form is printed once per `person`
 problem whose subject the body doesn't contain. Outside a git repository
 neither prints.
 

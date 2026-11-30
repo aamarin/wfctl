@@ -48,7 +48,8 @@ record's slug as subject and the `rm` line in `lines`. An unaccepted record is
 | no pre-open result | in_progress | | `not run on <sha7>` |
 | result carries `error` | in_progress | `the pre-open checks couldn't finish: <error>` | |
 | result's sha ≠ HEAD | in_progress | | `stale — checked at <a>, HEAD is <b>` |
-| result or tree dirty | in_progress | | `stale — checked at <a>, tree has uncommitted changes; commit first` |
+| tree dirty | in_progress | | `stale — checked at <a>, tree has uncommitted changes; commit first` |
+| result dirty, tree clean | in_progress | | `stale — checked at <a> on a tree with uncommitted changes` |
 | a shipped check missing from `checks` | in_progress | | `stale — <name> didn't run` |
 | any `fix` problem | in_progress | | `<n> to fix: <subject>, …` |
 | any `person` problem, auto-approve off | in_progress | `waiting on you: <subject> …` | |
