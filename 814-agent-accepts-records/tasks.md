@@ -104,9 +104,9 @@ These come from the second and third plan reviews' MINOR findings, which the pla
 - [X] T019 [P] Write `changes/814.addition.md` with `uv run towncrier create 814.addition.md --content "…"`, saying what a user notices. Verify: `uv run wfctl verify` sees it.
 - [X] T020 Run the definition of done: `uv run pytest -q`, `uv run ruff check wfctl/ tests/`, `uv run mypy`, `uv run wfctl doctor`, then `uv run wfctl verify`.
 - [X] T021 Run quickstart steps 1 to 4 on this branch, with the corrections in plan change 10 and correction 7: reinstall the global `wfctl` from the branch with `uv tool install --force .`, accept an uncommitted `scratch-decision.md` with `wfctl arch agent-accept`, check its Log line and a PR body through `wfctl check-body`, and show the threat-model refusal with a second scratch record. Verify: each output matches the contract.
-- [ ] T022 Run the review groups, as `opening-a-change` Step 1 says, and apply what they find.
-- [ ] T023 Run quickstart step 5: `uv run wfctl auto-approve off`, then `wfctl arch agent-accept scratch-decision` refuses. Note that the person's prompt check is the user's in auto mode. Then delete both scratch records and reinstall `wfctl` from `main` with `uv tool install --force` (PR-012). Verify: the refusal matches the contract.
-- [ ] T024 Open the PR per `opening-a-change`, from the template, with the exception reasons and any agent-accepted record named in the body, after confirming with the user.
+- [X] T022 Run the review groups, as `opening-a-change` Step 1 says, and apply what they find.
+- [X] T023 Run quickstart step 5: `uv run wfctl auto-approve off`, then `wfctl arch agent-accept scratch-decision` refuses. Note that the person's prompt check is the user's in auto mode. Then delete both scratch records and reinstall `wfctl` from `main` with `uv tool install --force` (PR-012). Verify: the refusal matches the contract.
+- [X] T024 Open the PR per `opening-a-change`, from the template, with the exception reasons and any agent-accepted record named in the body, after confirming with the user.
 
 ## Dependencies
 
