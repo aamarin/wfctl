@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" width="1000" height="560" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
+    .nocode { fill: none; stroke: #8c959f; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .name { fill: #1f2328; font-weight: 600; font-size: 14px; }
+    .count { fill: #59636e; font-size: 12px; }
+    .band { fill: #59636e; font-weight: 600; font-size: 13px; }
+    .label { fill: #1f2328; font-size: 12px; }
+    .caption { fill: #59636e; font-size: 13px; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .divider { stroke: #8c959f; stroke-width: 1; stroke-dasharray: 3 3; }
+    .head { fill: #57606a; }
+    .head-red { fill: #cf222e; }
+    .refused-label { fill: #cf222e; font-weight: 600; }
+    .wrong-way { stroke: #cf222e; stroke-width: 2; fill: none; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .box { fill: #161b22; stroke: #8b949e; }
+      .nocode { stroke: #6e7681; }
+      .divider { stroke: #6e7681; }
+      .name, .label { fill: #e6edf3; }
+      .count, .band, .caption { fill: #9198a1; }
+      .edge { stroke: #8b949e; }
+      .head { fill: #8b949e; }
+      .wrong-way { stroke: #ff7b72; }
+      .refused-label, .head-red { fill: #ff7b72; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head-red"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1000" height="560" rx="8" class="bg"/>
+
+  <text x="20" y="32" class="caption">Each arrow runs from the context that imports to the context it imports. Counts are commits since 2026-09-29.</text>
+
+  <!-- Upper band: contexts that rarely change -->
+  <rect x="40" y="70" width="190" height="60" rx="6" class="box"/>
+  <text x="135" y="96" text-anchor="middle" class="name">Architecture records</text>
+  <text x="135" y="116" text-anchor="middle" class="count">16 commits</text>
+
+  <rect x="340" y="70" width="200" height="60" rx="6" class="box"/>
+  <text x="440" y="96" text-anchor="middle" class="name">core (shared)</text>
+  <text x="440" y="116" text-anchor="middle" class="count">24 commits, all to _paths</text>
+
+  <rect x="660" y="70" width="150" height="60" rx="6" class="box"/>
+  <text x="735" y="96" text-anchor="middle" class="name">tracker (shared)</text>
+  <text x="735" y="116" text-anchor="middle" class="count">4 commits</text>
+
+  <rect x="860" y="70" width="130" height="60" rx="6" class="box"/>
+  <text x="925" y="96" text-anchor="middle" class="name">Install and drift</text>
+  <text x="925" y="116" text-anchor="middle" class="count">10 commits</text>
+
+  <!-- The line between the bands -->
+  <line x1="20" y1="270" x2="980" y2="270" class="divider"/>
+  <text x="980" y="262" text-anchor="end" class="band">▲ Rarely change</text>
+  <text x="980" y="290" text-anchor="end" class="band">▼ Change often</text>
+
+  <!-- Lower band: contexts that change often -->
+  <rect x="40" y="380" width="170" height="60" rx="6" class="box"/>
+  <text x="125" y="406" text-anchor="middle" class="name">Worktree guard</text>
+  <text x="125" y="426" text-anchor="middle" class="count">32 commits</text>
+
+  <rect x="330" y="380" width="220" height="60" rx="6" class="box"/>
+  <text x="440" y="406" text-anchor="middle" class="name">Evidence and derivation</text>
+  <text x="440" y="426" text-anchor="middle" class="count">148 commits</text>
+
+  <rect x="650" y="380" width="170" height="60" rx="6" class="box"/>
+  <text x="735" y="406" text-anchor="middle" class="name">Session continuity</text>
+  <text x="735" y="426" text-anchor="middle" class="count">34 commits</text>
+
+  <rect x="860" y="360" width="130" height="50" rx="6" class="nocode"/>
+  <text x="925" y="381" text-anchor="middle" class="name">Design method</text>
+  <text x="925" y="399" text-anchor="middle" class="count">76 skill commits</text>
+
+  <rect x="860" y="425" width="130" height="50" rx="6" class="nocode"/>
+  <text x="925" y="446" text-anchor="middle" class="name">Attention</text>
+  <text x="925" y="464" text-anchor="middle" class="count">no code yet</text>
+
+  <!-- Architecture records imports core -->
+  <line x1="230" y1="100" x2="338" y2="100" class="edge" marker-end="url(#arrow)"/>
+  <text x="284" y="92" text-anchor="middle" class="label">_io, _md, _paths</text>
+
+  <!-- core and tracker import each other -->
+  <line x1="540" y1="88" x2="658" y2="88" class="edge" marker-end="url(#arrow)"/>
+  <text x="600" y="80" text-anchor="middle" class="label">_tracker</text>
+  <line x1="660" y1="112" x2="542" y2="112" class="edge" marker-end="url(#arrow)"/>
+  <text x="600" y="128" text-anchor="middle" class="label"><tspan x="600">_io, _manifest,</tspan><tspan x="600" dy="1.3em">_paths</tspan></text>
+
+  <!-- Worktree guard imports -->
+  <line x1="180" y1="380" x2="369" y2="132" class="edge" marker-end="url(#arrow)"/>
+  <text x="290" y="225" text-anchor="end" class="label">_paths</text>
+  <line x1="210" y1="410" x2="328" y2="410" class="edge" marker-end="url(#arrow)"/>
+  <text x="270" y="384" text-anchor="middle" class="label"><tspan x="270">_review_gate,</tspan><tspan x="270" dy="1.3em">_spec_store</tspan></text>
+
+  <!-- Evidence and derivation imports -->
+  <line x1="440" y1="380" x2="440" y2="132" class="edge" marker-end="url(#arrow)"/>
+  <text x="448" y="215" class="label">_io, _md, _paths</text>
+  <path d="M400,440 V500 H20 V100 H38" class="edge" marker-end="url(#arrow)"/>
+  <text x="210" y="493" text-anchor="middle" class="label">arch</text>
+  <path d="M500,440 V520 H840 V100 H812" class="edge" marker-end="url(#arrow)"/>
+  <text x="670" y="513" text-anchor="middle" class="label">_tracker</text>
+
+  <!-- Session continuity imports -->
+  <line x1="670" y1="380" x2="521" y2="132" class="edge" marker-end="url(#arrow)"/>
+  <text x="624" y="315" text-anchor="end" class="label"><tspan x="624">_io, _manifest,</tspan><tspan x="624" dy="1.3em">_paths</tspan></text>
+  <line x1="735" y1="380" x2="735" y2="132" class="edge" marker-end="url(#arrow)"/>
+  <text x="743" y="215" class="label">_tracker</text>
+  <line x1="650" y1="410" x2="552" y2="410" class="edge" marker-end="url(#arrow)"/>
+  <text x="600" y="428" text-anchor="middle" class="label"><tspan x="600">evidence,</tspan><tspan x="600" dy="1.3em">_evidence,</tspan><tspan x="600" dy="1.3em">_review,</tspan><tspan x="600" dy="1.3em">_spec_store</tspan></text>
+
+  <text x="20" y="545" class="caption">No context that rarely changes imports one that changes often, so no arrow is red.</text>
+</svg>

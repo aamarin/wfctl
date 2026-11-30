@@ -5,8 +5,8 @@ Contexts: evidence-and-derivation, architecture-records, design-method, install-
 Outside parties: workmux, trackers, spec-kit, agent-host, consumer-repo, upstream-projects
 Person who knows the domain: Andre Marin
 Accepted: 2026-10-25, for #649. The user accepted the six bounded contexts and the outside parties as names that records and branches can use. The items under "Recommendation" aren't accepted, and each one becomes its own follow-up work.
-Amended: 2026-11-01, for #544. When the contexts were checked against the code, one capability had no context, so the user accepted the worktree guard as a seventh context. The user also agreed that the event log belongs to Evidence and derivation, and on 2026-11-02 named the package each context moves into. Also on 2026-11-02, the page gained the Shared packages table, which names the two packages any context may import, and the Record row in the vocabulary now says what a context's package may not export. The import check reads both. On 2026-11-16, for #766, the user agreed that the approval mode belongs to Evidence and derivation, since the gates it decides on belong there.
-Last checked against the code: 2026-11-01, b82fec7
+Amended: 2026-11-01, for #544. When the contexts were checked against the code, one capability had no context, so the user accepted the worktree guard as a seventh context. The user also agreed that the event log belongs to Evidence and derivation, and on 2026-11-02 named the package each context moves into. Also on 2026-11-02, the page gained the Shared packages table, which names the two packages any context may import, and the Record row in the vocabulary now says what a context's package may not export. The import check reads both. On 2026-11-16, for #766, the user agreed that the approval mode belongs to Evidence and derivation, since the gates it decides on belong there. On 2026-11-29, for #745, the page moved to the shorter domain model template and gained a drawing of the Context Map laid out by stability.
+Last checked against the code: 2026-11-29, 6e8b1f60, for the imports between contexts. The rest was last checked on 2026-11-01, b82fec7.
 Records this model draws on: `a-rule-is-expressed-as-a-check`, `install-modes`, `knowledge-placement`, `layer-model`, `level-4-owns-pattern-selection`, `no-hardcoded-agent`, `pipeline-state-is-one-payload`, `required-sections-are-wfctls`, `session-identity-from-named-agent`, `session-state-is-re-derived`, `supervisory-screen-owns-grouping`, `vendor-upstream-skills`, `wfctl-runs-the-verification`
 
 ## Domain vision statement
@@ -39,38 +39,49 @@ work instead of doing it.
 
 ## Evidence
 
-| Row | Claim | Label | Source | Contradicts |
-| --- | --- | --- | --- | --- |
-| E1 | A feature is a piece of work or functionality, usually tied to an issue. An issue can be split into sub-issues, so features and issues aren't one-to-one. | stated | Andre, 2026-09-29 | |
-| E2 | `wfctl doctor` reports that two spec directories claim issue 11. It also reports that issues 17 and 24 are each claimed by one directory and by a row in another feature's Issue Grouping Map. | observed | `wfctl doctor`, 2026-09-29 | |
-| E3 | When the restart hook clears the pane, "the session" means the agent conversation. | stated | Andre, 2026-09-29 | |
-| E4 | Work is done when it meets the agreed completion criteria, its tests are written and passing, and it's ready for review. A workflow step being done means something else. An issue is closed when its PR merges or it's superseded, and that isn't called done. | stated | Andre, 2026-09-29 | |
-| E5 | Printing all 13 accepted records at the start of a session is noise. The user wants the records for the boundaries the branch changes, and a branch can change several. | stated | Andre, 2026-09-29 | |
-| E6 | The design method skills wrap Spec Kit. The brainstorm runs before Spec Kit's steps, and a review runs before the spec is finalized. As a result, the spec that reaches implementation is more detailed. Spec Kit stays mostly unchanged, while the skills around it keep changing. | stated | Andre, 2026-09-29 | |
-| E7 | Session continuity depends on workmux lifecycle hooks to create a branch and to remove worktrees and stale specs. | stated | Andre, 2026-09-29 | |
-| E8 | workmux may add a sidebar that could replace wfctl's dashboard. No design for it exists yet. | stated | Andre, 2026-09-29 | |
-| E9 | The workmux `post_create` hook runs `wfctl install-skills` in a new worktree. | observed | `.workmux.yaml`, `post_create` | |
-| E10 | Of the 13 accepted records, 8 govern a boundary between wfctl and an outside party, 2 govern a boundary between two of wfctl's own contexts, 1 governs a single context, and 2 apply to the whole repository. | inferred | the placement table on this page | |
-| E11 | Pattern selection is meant to be language agnostic. It recognizes common problems that software development already has a documented pattern for. The Python catalog is one reference for it, not the goal. | stated | Andre, 2026-09-29 | `level-4-owns-pattern-selection` and the `python-pattern-selection` skill both name Python, and #416 tracks the gap that no other language has a catalog |
-| E12 | The C++ design book is Iglberger's *C++ Software Design*. The level-3 record template cites it, and the level-4 skill doesn't. The level-4 skill cites Ayeva and Kasampalis, *Mastering Python Design Patterns*, instead. | observed | `software-design-decisions/design-record-template.md`, `python-pattern-selection/SKILL.md` | |
-| E13 | The large modules have long comments that explain what the code does, which is a code smell. Currently, only an agent can maintain the code. It should be restructured so it's readable without those comments and its interacting pieces are modular. | stated | Andre, 2026-09-29 | |
-| E14 | `cli.py` has 7,420 of wfctl's 17,804 lines. The next largest are `_evidence.py` at 1,514, `_pipeline.py` at 1,120, and `_arch.py` at 983. | observed | `wc -l wfctl/*.py` at 63345fe | |
-| E15 | The user asked whether the six contexts leave out automated architecture checks, such as fitness functions that find violations or drift. | stated | Andre, 2026-09-29 | |
-| E16 | The references already cite fitness functions from *Building Evolutionary Architectures*, and name `a-rule-is-expressed-as-a-check` as wfctl's version of that claim. No record in wfctl declares a fitness function that checks it. | observed | `docs/references/README.md`, "Keeping an architecture true while it changes" | |
-| E17 | The six bounded contexts hold, and the user can't name a missing one. | stated | Andre, 2026-09-29 | |
-| E18 | `cli.py` has 8,983 of wfctl's 27,203 lines. The next largest are `_evidence.py` at 2,092, `_review.py` at 1,527, `_pipeline.py` at 1,303, and `_paths.py` at 1,179. | observed | `wc -l wfctl/*.py` at b82fec7 | |
-| E19 | The cross-worktree guard (`_guard.py` and `_hook.py`) decides whether a shell command may change another worktree. Its rules sort commands into ones that only read and ones that write. None of the six contexts uses those terms. | observed | `_guard.py` module docstring, b82fec7 | E17 |
-| E20 | The status code reads three session facts through `_session.py`: the blocks an agent reported, the approval mode, and whether a session is open. As a result, Evidence and derivation imports from Session continuity, which is the reverse of R6. | observed | function-local imports of `_session` in `_pipeline.py`, `_contract.py`, `_tracker.py`, and `_review_notes.py`, b82fec7 | R6 |
-| E21 | `_paths.py` holds four kinds of lookup: the repo, branch, and trunk; the arch root and which records a branch changed; the spec folder for a feature, including the Issue Grouping Map; and the state dir. | observed | the top-level functions in `_paths.py`, b82fec7 | |
-| E22 | The guard is its own context. The event log records things that happened, so it belongs to Evidence and derivation. Session continuity keeps only the handoff. | stated | Andre, 2026-11-01 | E17, E20 |
+One numbered entry per claim, so later sections can point back to it as E1, E2.
+
+1. A feature is a piece of work or functionality, usually tied to an issue. An issue can be split into sub-issues, so features and issues aren't one-to-one. — `stated`, from Andre, 2026-09-29. Contradicts: none.
+2. `wfctl doctor` reports that two spec directories claim issue 11. It also reports that issues 17 and 24 are each claimed by one directory and by a row in another feature's Issue Grouping Map. — `observed`, from `wfctl doctor`, 2026-09-29. Contradicts: none.
+3. When the restart hook clears the pane, "the session" means the agent conversation. — `stated`, from Andre, 2026-09-29. Contradicts: none.
+4. Work is done when it meets the agreed completion criteria, its tests are written and passing, and it's ready for review. A workflow step being done means something else. An issue is closed when its PR merges or it's superseded, and that isn't called done. — `stated`, from Andre, 2026-09-29. Contradicts: none.
+5. Printing all 13 accepted records at the start of a session is noise. The user wants the records for the boundaries the branch changes, and a branch can change several. — `stated`, from Andre, 2026-09-29. Contradicts: none.
+6. The design method skills wrap Spec Kit. The brainstorm runs before Spec Kit's steps, and a review runs before the spec is finalized. As a result, the spec that reaches implementation is more detailed. Spec Kit stays mostly unchanged, while the skills around it keep changing. — `stated`, from Andre, 2026-09-29. Contradicts: none.
+7. Session continuity depends on workmux lifecycle hooks to create a branch and to remove worktrees and stale specs. — `stated`, from Andre, 2026-09-29. Contradicts: none.
+8. workmux may add a sidebar that could replace wfctl's dashboard. No design for it exists yet. — `stated`, from Andre, 2026-09-29. Contradicts: none.
+9. The workmux `post_create` hook runs `wfctl install-skills` in a new worktree. — `observed`, from `.workmux.yaml`, `post_create`. Contradicts: none.
+10. Of the 13 accepted records, 8 govern a boundary between wfctl and an outside party, 2 govern a boundary between two of wfctl's own contexts, 1 governs a single context, and 2 apply to the whole repository. — `inferred`, from the placement list on this page. Contradicts: none.
+11. Pattern selection is meant to be language agnostic. It recognizes common problems that software development already has a documented pattern for. The Python catalog is one reference for it, not the goal. — `stated`, from Andre, 2026-09-29. Contradicts: `level-4-owns-pattern-selection` and the `python-pattern-selection` skill both name Python, and #416 tracks the gap that no other language has a catalog.
+12. The C++ design book is Iglberger's *C++ Software Design*. The level-3 record template cites it, and the level-4 skill doesn't. The level-4 skill cites Ayeva and Kasampalis, *Mastering Python Design Patterns*, instead. — `observed`, from `software-design-decisions/design-record-template.md` and `python-pattern-selection/SKILL.md`. Contradicts: none.
+13. The large modules have long comments that explain what the code does, which is a code smell. Currently, only an agent can maintain the code. It should be restructured so it's readable without those comments and its interacting pieces are modular. — `stated`, from Andre, 2026-09-29. Contradicts: none.
+14. `cli.py` has 7,420 of wfctl's 17,804 lines. The next largest are `_evidence.py` at 1,514, `_pipeline.py` at 1,120, and `_arch.py` at 983. — `observed`, from `wc -l wfctl/*.py` at 63345fe. Contradicts: none.
+15. The user asked whether the six contexts leave out automated architecture checks, such as fitness functions that find violations or drift. — `stated`, from Andre, 2026-09-29. Contradicts: none.
+16. The references already cite fitness functions from *Building Evolutionary Architectures*, and name `a-rule-is-expressed-as-a-check` as wfctl's version of that claim. No record in wfctl declares a fitness function that checks it. — `observed`, from `docs/references/README.md`, "Keeping an architecture true while it changes". Contradicts: none.
+17. The six bounded contexts hold, and the user can't name a missing one. — `stated`, from Andre, 2026-09-29. Contradicts: none.
+18. `cli.py` has 8,983 of wfctl's 27,203 lines. The next largest are `_evidence.py` at 2,092, `_review.py` at 1,527, `_pipeline.py` at 1,303, and `_paths.py` at 1,179. — `observed`, from `wc -l wfctl/*.py` at b82fec7. Contradicts: none.
+19. The cross-worktree guard (`_guard.py` and `_hook.py`) decides whether a shell command may change another worktree. Its rules sort commands into ones that only read and ones that write. None of the six contexts uses those terms. — `observed`, from the `_guard.py` module docstring, b82fec7. Contradicts: E17.
+20. The status code reads three session facts through `_session.py`: the blocks an agent reported, the approval mode, and whether a session is open. As a result, Evidence and derivation imports from Session continuity, which is the reverse of R6. — `observed`, from function-local imports of `_session` in `_pipeline.py`, `_contract.py`, `_tracker.py`, and `_review_notes.py`, b82fec7. Contradicts: R6.
+21. `_paths.py` holds four kinds of lookup: the repo, branch, and trunk; the arch root and which records a branch changed; the spec folder for a feature, including the Issue Grouping Map; and the state dir. — `observed`, from the top-level functions in `_paths.py`, b82fec7. Contradicts: none.
+22. The guard is its own context. The event log records things that happened, so it belongs to Evidence and derivation. Session continuity keeps only the handoff. — `stated`, from Andre, 2026-11-01. Contradicts: E17, E20.
+23. Since 2026-09-29, Evidence and derivation's modules have had 148 commits, Session continuity's 34, the worktree guard's 32, `core`'s 24, Architecture records' 16, Install and drift's 10, and `tracker`'s 4. All 24 of `core`'s commits went to `_paths.py`. Design method's skills, under `wfctl/agents/skills/`, have had 76. — `observed`, from `git log --follow --no-merges` on each context's modules at 6e8b1f60. Contradicts: none.
+24. `core` and `tracker` import each other. `_paths.py` imports `_tracker` inside four functions, and `_tracker.py` imports `_io`, `_manifest`, and `_paths`. — `observed`, from the import check's graph at 6e8b1f60. Contradicts: none.
+
+Labels: `observed`, `stated`, `inferred`, `open`. A decided claim links to its
+record instead of carrying a label.
 
 ## Scenarios
 
-| Row | Actor intent | Command | Rules | Outcome and events | Alternatives and failures | Evidence rows |
-| --- | --- | --- | --- | --- | --- | --- |
-| S1 | An agent starts work on the restart hook and needs the decisions that apply to it. | start a session | The branch names an issue. The session shows the records for the boundaries the branch changes. | The session starts and shows the records that apply. | Currently, all 13 records print no matter what the branch changes, so the agent has to judge which ones are relevant. | E5 |
-| S2 | A developer wants a new branch that's ready to work in. | create a worktree, then start a session | workmux creates the worktree, and its `post_create` hook installs the skills. The branch name includes the issue. | The worktree exists with the skills installed, and the session starts. | If no agent is set in the environment, the worktree gets `.agents/` but no `.claude/`, and the hook still exits 0. | E7, E9 |
-| S3 | An agent finishes a spec and wants the step to count as done. | write the artifact, then verify | A step is done when its artifact is on disk in the expected shape. The agent never certifies its own work as complete. | The step shows as done, and wfctl records a verification verdict against the tree it ran on. | A truncated write leaves a file that exists but doesn't have a spec's content. | E4 |
+One numbered entry per scenario, so later sections can point back to it as S1, S2.
+
+1. **An agent wants to start work on the restart hook with the decisions that apply to it.** They start a session. The rules that apply: the branch names an issue, and the session shows the records for the boundaries the branch changes. The result is that the session starts and shows the records that apply.
+   - If the branch lists no contexts, every accepted record prints no matter what the branch changes, and the agent has to judge which ones are relevant.
+   - Evidence: E5.
+2. **A developer wants a new branch that's ready to work in.** They create a worktree, then start a session. The rules that apply: workmux creates the worktree, its `post_create` hook installs the skills, and the branch name includes the issue. The result is that the worktree exists with the skills installed, and the session starts.
+   - If no agent is set in the environment, the worktree gets `.agents/` but no `.claude/`, and the hook still exits 0.
+   - Evidence: E7, E9.
+3. **An agent wants a finished spec to count as done.** They write the artifact, then verify. The rules that apply: a step is done when its artifact is on disk in the expected shape, and the agent never certifies its own work as complete. The result is that the step shows as done, and wfctl records a verification verdict against the tree it ran on.
+   - If a write is truncated, it leaves a file that exists but doesn't have a spec's content.
+   - Evidence: E4.
 
 ### Behavior
 
@@ -90,23 +101,23 @@ What it shows: three outside parties act along one line; workmux at the start, S
 
 ## Ubiquitous Language
 
-| Term | Context | Meaning | Example | Synonyms and forbidden meanings | Evidence |
-| --- | --- | --- | --- | --- | --- |
-| Feature | Evidence and derivation | A unit of work. The issue, the branch, and the spec directory are three ways to refer to it. | 541 is an issue, `541-bounded-contexts` is its branch, and its spec directory has the same name. | Not the issue alone, since one feature can group several issues. | E1, E2 |
-| Session | Session continuity | An agent conversation. wfctl records the ID its caller supplies. | The restart hook clears the pane, and a new session continues from the handoff. | Not the tmux pane, and not the workmux worktree. | E3 |
-| Done (work) | Evidence and derivation | The agreed criteria are met, the tests pass, and the work is ready for review. | A branch with its checks passing and a PR open. | Not closed. | E4 |
-| Done (step) | Evidence and derivation | A workflow step has its evidence on disk in the expected shape. | `specify` shows as done once `spec.md` has its required sections. | Not verified. | E4 |
-| Closed | outside wfctl, at the tracker | The PR merged, or the issue was superseded. Only a person decides to close it. | Issue 541 closes when its PR merges. | Not done. | E4 |
-| Verdict | Evidence and derivation | The recorded result of running the repo's verification command, along with the tree it ran against. | A passing run against a named commit. | Not an agent's statement that it finished. | `wfctl-runs-the-verification` |
-| Step | Evidence and derivation | One stage of the pipeline, in one of four states: done, in progress, pending, or skipped. | `plan` is in progress. | Not a glyph, since the renderer chooses the glyph. | `pipeline-state-is-one-payload` |
-| Handoff | Session continuity | The prose a session leaves for the next one. It's the one thing wfctl can't derive. | The Next Session TODO in the session summary. | Not session state that wfctl can recompute. | `session-state-is-re-derived` |
-| Record | Architecture records | One durable architecture decision, with a status of proposed, accepted, superseded, rejected, or retired. | `install-modes`. | Not a design write-up, which belongs to one feature. "Record" on its own means this, a lasting decision at level 2 or level 3. Anything Evidence and derivation keeps about one branch always has a qualifier, such as review run, verdict, or completion record. No context's package outside `arch` exports a bare `Record`, `record`, `records`, or `load_record`. A person's "doesn't apply" answer is a decision about one branch, so it belongs to Evidence and derivation and isn't a record. | `knowledge-placement`, `contexts-are-packages` |
-| Pattern | Design method | A documented solution to a common problem, recognized at level 4 once the boundary above it is settled. It's language agnostic, and a catalog for one language is one reference for it. | Using a callable instead of writing a Strategy hierarchy. | Not "Python pattern", since the Python catalog is one reference. | E11, E12 |
-| Fitness function | Architecture records | A check that objectively tests whether the code still follows one record. It relates to a record the way a unit test relates to a function (Ford, Parsons, Kua, and Sadalage, *Building Evolutionary Architectures*, ch. 2). | An import contract that fails when session code imports an evidence module's internals. | Not the verify command, which checks the change rather than a record. | `a-rule-is-expressed-as-a-check`, `docs/references/README.md` |
-| Drift | Install and drift | The installed skills differ from the bundle the running wfctl ships. | `doctor` reporting that a skill is behind. | Not architectural drift, where the code moves away from a record. That's a failing fitness function, so "drift" has two meanings. | `doctor`, E15 |
-| Attention | Attention | A worktree needs a person, and the reason why. | A pipeline blocked on a manual step. | Not activity, since a busy agent isn't asking for anything. | `supervisory-screen-owns-grouping` |
-| Event log | Evidence and derivation | The things that happened on a branch, one line per event, such as a session starting, a push, or a block an agent reported. | `wfctl end` appends a stop event. | Not the handoff, which is prose a person or agent writes for the next session. | E20, E22 |
-| Another worktree | Worktree guard | A worktree other than the one the agent's session runs in. The guard refuses a command there unless it only reads. | `cat ../432-start-session-loads-issue-context/AGENTS.md` is allowed, and `sed -i` on the same file is refused. | Not the spec store, which the guard lets every worktree commit to. | E19 |
+One entry per term, alphabetical.
+
+- **Another worktree** (Worktree guard): a worktree other than the one the agent's session runs in. The guard refuses a command there unless it only reads. For example, `cat ../432-start-session-loads-issue-context/AGENTS.md` is allowed, and `sed -i` on the same file is refused. Not to be confused with the spec store, which the guard lets every worktree commit to. Evidence: E19.
+- **Attention** (Attention): a worktree needs a person, and the reason why. For example, a pipeline blocked on a manual step. Not to be confused with activity, since a busy agent isn't asking for anything. Evidence: `supervisory-screen-owns-grouping`.
+- **Closed** (outside wfctl, at the tracker): the PR merged, or the issue was superseded. Only a person decides to close it. For example, issue 541 closes when its PR merges. Not to be confused with done. Evidence: E4.
+- **Done (step)** (Evidence and derivation): a workflow step has its evidence on disk in the expected shape. For example, `specify` shows as done once `spec.md` has its required sections. Not to be confused with verified. Evidence: E4.
+- **Done (work)** (Evidence and derivation): the agreed criteria are met, the tests pass, and the work is ready for review. For example, a branch with its checks passing and a PR open. Not to be confused with closed. Evidence: E4.
+- **Drift** (Install and drift): the installed skills differ from the bundle the running wfctl ships. For example, `doctor` reporting that a skill is behind. Not to be confused with architectural drift, where the code moves away from a record. That's a failing fitness function, so "drift" has two meanings. Evidence: `doctor`, E15.
+- **Event log** (Evidence and derivation): the things that happened on a branch, one line per event, such as a session starting, a push, or a block an agent reported. For example, `wfctl end` appends a stop event. Not to be confused with the handoff, which is prose a person or agent writes for the next session. Evidence: E20, E22.
+- **Feature** (Evidence and derivation): a unit of work. The issue, the branch, and the spec directory are three ways to refer to it. For example, 541 is an issue, `541-bounded-contexts` is its branch, and its spec directory has the same name. Not to be confused with the issue alone, since one feature can group several issues. Evidence: E1, E2.
+- **Fitness function** (Architecture records): a check that objectively tests whether the code still follows one record. It relates to a record the way a unit test relates to a function (Ford, Parsons, Kua, and Sadalage, *Building Evolutionary Architectures*, ch. 2). For example, an import contract that fails when session code imports an evidence module's internals. Not to be confused with the verify command, which checks the change rather than a record. Evidence: `a-rule-is-expressed-as-a-check`, `docs/references/README.md`.
+- **Handoff** (Session continuity): the prose a session leaves for the next one. It's the one thing wfctl can't derive. For example, the Next Session TODO in the session summary. Not to be confused with session state that wfctl can recompute. Evidence: `session-state-is-re-derived`.
+- **Pattern** (Design method): a documented solution to a common problem, recognized at level 4 once the boundary above it is settled. It's language agnostic, and a catalog for one language is one reference for it. For example, using a callable instead of writing a Strategy hierarchy. Not to be confused with "Python pattern", since the Python catalog is one reference. Evidence: E11, E12.
+- **Record** (Architecture records): one durable architecture decision, with a status of proposed, accepted, superseded, rejected, or retired. For example, `install-modes`. Not to be confused with a design write-up, which belongs to one feature. "Record" on its own means this, a lasting decision at level 2 or level 3. Anything Evidence and derivation keeps about one branch always has a qualifier, such as review run, verdict, or completion record. No context's package outside `arch` exports a bare `Record`, `record`, `records`, or `load_record`. A person's "doesn't apply" answer is a decision about one branch, so it belongs to Evidence and derivation and isn't a record. Evidence: `knowledge-placement`, `contexts-are-packages`.
+- **Session** (Session continuity): an agent conversation. wfctl records the ID its caller supplies. For example, the restart hook clears the pane, and a new session continues from the handoff. Not to be confused with the tmux pane or the workmux worktree. Evidence: E3.
+- **Step** (Evidence and derivation): one stage of the pipeline, in one of four states: done, in progress, pending, or skipped. For example, `plan` is in progress. Not to be confused with a glyph, since the renderer chooses the glyph. Evidence: `pipeline-state-is-one-payload`.
+- **Verdict** (Evidence and derivation): the recorded result of running the repo's verification command, along with the tree it ran against. For example, a passing run against a named commit. Not to be confused with an agent's statement that it finished. Evidence: `wfctl-runs-the-verification`.
 
 ## Subdomains
 
@@ -183,26 +194,70 @@ flowchart LR
     EV -->|"the checks a PR must pass"| WG
 ```
 
-| Relationship | Upstream | Downstream | Team relationship | Translation owner | Mechanism | Consistency and failure |
-| --- | --- | --- | --- | --- | --- | --- |
-| R1 | Spec Kit | Evidence and derivation | Conformist, since Spec Kit is another project and wfctl has no say in its steps | wfctl, which pins section names and checks them against the template it ships (`required-sections-are-wfctls`) | files in the spec directory | If upstream renames a heading, a test in wfctl's own suite fails. |
-| R2 | Design method | Spec Kit | wfctl adds a layer on top of Spec Kit and doesn't fork it (`vendor-upstream-skills`) | wfctl | `design.md` goes in before the steps, and reviews run around them | The next upstream pull reverts any edit inside a derived skill. |
-| R3 | Design method | Architecture records | Same owner. Skills propose records, and a person accepts them. | wfctl | a proposed record written to the arch root | The branch that wrote a proposed record pauses until a person decides on it. |
-| R4 | Architecture records | Evidence and derivation | Same owner | wfctl | `arch context` shows the accepted records in every session, and the "architecture accepted" fact reads the records this branch changed | Only the branch's own records can pause it. A record counts as decided once it's accepted, superseded, rejected, or retired. |
-| R5 | Design method | Install and drift | Same owner | wfctl | skill source under `wfctl/agents/`, shipped as package data | A skill fixed in source reaches a repo only when `install-skills` runs there. |
-| R6 | Evidence and derivation | Session continuity | Same owner, and the payload is the published language | wfctl | one status payload (`pipeline-state-is-one-payload`) | wfctl re-derives session state on every read (`session-state-is-re-derived`). |
-| R7 | Evidence and derivation | Attention | Same owner | wfctl | the same status payload | The screen shows what wfctl derives and doesn't decide anything. |
-| R8 | workmux | Session continuity | Conformist | wfctl | lifecycle hooks for creating branches and removing worktrees | A worktree made with bare `git worktree add` skips the hooks and registers no tmux session, and nothing reports it. |
-| R9 | workmux | Install and drift | Conformist | wfctl | the `post_create` hook running `install-skills` | The hook exits 0 even when it installs less than intended. |
-| R10 | workmux | Attention | Conformist | wfctl | agent state reported through hooks | An interrupted agent fires no hook, so it can show as working for days. |
-| R11 | Agent host | Session continuity | Conformist | wfctl. It maps the agent named in `WFCTL_AGENT` to the variable its host exports, and records the ID as given. | an opaque session ID (`session-identity-from-named-agent`) | wfctl refuses a conversation that presents a different ID. If `WFCTL_SESSION_ID` is unset and wfctl has no variable for the agent, the holder shows as `unknown`, and the gates work as they did before session IDs existed. |
-| R12 | Consumer repo | Evidence and derivation | Customer-supplier. The repo supplies the command, and wfctl records the verdict. | wfctl | a declared verification command | If no command is declared, wfctl reports the change as unverified. |
-| R13 | Install and drift | Consumer repo | wfctl owns either a whole file or one entry in a file the repo owns (`install-modes`) | wfctl | the manifest and three install modes | Overwriting a repo's own file loses its work, so wfctl backs up what it overwrites. |
-| R14 | Trackers | Attention | Conformist | wfctl | the tracker verbs | The screen has no facts about a PR until the tracker responds. |
-| R15 | Upstream projects | Design method | Conformist. wfctl layers its changes over what it takes and doesn't fork (`vendor-upstream-skills`). | wfctl | derived skills, plus the shell scripts and templates the Spec Kit runtime is built from, each with attribution | The next upstream pull reverts an edit made inside a derived file, and no conflict shows up. |
-| R16 | Agent host | Worktree guard | Conformist | wfctl, which reads the command text from the host's hook payload | a managed hook that runs before every shell command | The guard sees the command as text. A relative path that leads out of the worktree contains no worktree root, so the guard can't tell it apart from a path inside the worktree. |
-| R17 | workmux | Worktree guard | Conformist | wfctl | the worktree list git reports, for the worktrees workmux created | The guard doesn't protect a worktree that git doesn't know about. |
-| R18 | Evidence and derivation | Worktree guard | Same owner | wfctl | the guard calls the review and record checks before `gh pr create` or `gh pr merge` runs | If a check can't reach an answer, for example because a `gh` call timed out, the guard refuses the command with an error instead of allowing it. |
+The import check reads this drawing. An arrow between two of wfctl's contexts
+lets the context at its head import the context at its tail, so each arrow runs
+from the context that is imported to the context that imports it.
+
+#### Which way the imports point
+
+The drawing below shows the contexts laid out by how often their code changes,
+with one arrow for each import the code has today. Contexts that rarely change
+are above the dotted line, and contexts that change often are below it. Each
+arrow runs from the context that imports to the context it imports, which is
+the reverse of the drawing above. So a sound arrow points up, or stays inside
+its band. An arrow from a context above the line to one below it would be red,
+because a change to the context that changes often could then break the one
+that rarely does.
+
+![No context that rarely changes imports one that changes often, so no arrow is red](../drawings/wfctl-context-map-stability.svg)
+
+What it shows:
+
+1. No arrow is red. Every import between contexts points up the page or stays
+   inside its band.
+2. Every import between contexts matches an arrow in the drawing above, and
+   the import check's baseline lists no import that breaks the map. The
+   drawing above has three arrows with no import behind them: Design method to
+   Architecture records, Design method to Install and drift, and Evidence and
+   derivation to Attention. Design method is made of skills rather than Python,
+   and Attention has no package yet, so neither one has imports to draw. Both
+   have dashed boxes.
+3. The two shared packages import each other (E24). The import check allows
+   it, since the rule says only that a shared package may not import a
+   context. However, neither package can change or move without the other.
+   This cycle is tracked in #901.
+4. `core` sits above the line by its count, but all 24 of its commits went to
+   `_paths.py` (E23). Its other three modules haven't changed since 2026-09-29.
+   Splitting `_paths.py` is still open (E21).
+
+The counts are commits since 2026-09-29 to each context's modules, following
+files that moved into a package, and to `wfctl/agents/skills/` for Design
+method. The line falls between 24 commits and 32. The wiring, `cli.py` and
+`_entry.py`, imports every context, so the drawing leaves it out.
+
+#### Relationships
+
+One entry per arrow in the Context Map drawing, numbered so other sections can
+point back to it as R1, R2.
+
+- **R1: Spec Kit → Evidence and derivation** (Conformist, since Spec Kit is another project and wfctl has no say in its steps): files in the spec directory, translated by wfctl, which pins section names and checks them against the template it ships (`required-sections-are-wfctls`). If upstream renames a heading, a test in wfctl's own suite fails.
+- **R2: Design method → Spec Kit** (wfctl adds a layer on top of Spec Kit and doesn't fork it, per `vendor-upstream-skills`): `design.md` goes in before the steps, and reviews run around them, translated by wfctl. If someone edits a derived skill in place, the next upstream pull reverts the edit.
+- **R3: Design method → Architecture records** (same owner; skills propose records, and a person accepts them): a proposed record written to the arch root, translated by wfctl. If a person hasn't decided on a proposed record, the branch that wrote it pauses.
+- **R4: Architecture records → Evidence and derivation** (same owner): `arch context` shows the accepted records in every session, and the "architecture accepted" fact reads the records this branch changed, translated by wfctl. Only the branch's own records can pause it. A record counts as decided once it's accepted, superseded, rejected, or retired.
+- **R5: Design method → Install and drift** (same owner): skill source under `wfctl/agents/`, shipped as package data, translated by wfctl. If a skill is fixed in source, it reaches a repo only when `install-skills` runs there.
+- **R6: Evidence and derivation → Session continuity** (same owner, and the payload is the published language): one status payload (`pipeline-state-is-one-payload`), translated by wfctl. wfctl re-derives session state on every read (`session-state-is-re-derived`).
+- **R7: Evidence and derivation → Attention** (same owner): the same status payload, translated by wfctl. The screen shows what wfctl derives and doesn't decide anything.
+- **R8: workmux → Session continuity** (Conformist): lifecycle hooks for creating branches and removing worktrees, translated by wfctl. If a worktree is made with bare `git worktree add`, it skips the hooks and registers no tmux session, and nothing reports it.
+- **R9: workmux → Install and drift** (Conformist): the `post_create` hook running `install-skills`, translated by wfctl. The hook exits 0 even when it installs less than intended.
+- **R10: workmux → Attention** (Conformist): agent state reported through hooks, translated by wfctl. An interrupted agent fires no hook, so it can show as working for days.
+- **R11: Agent host → Session continuity** (Conformist): an opaque session ID (`session-identity-from-named-agent`), translated by wfctl, which maps the agent named in `WFCTL_AGENT` to the variable its host exports and records the ID as given. wfctl refuses a conversation that presents a different ID. If `WFCTL_SESSION_ID` is unset and wfctl has no variable for the agent, the holder shows as `unknown`, and the gates work as they did before session IDs existed.
+- **R12: Consumer repo → Evidence and derivation** (Customer-supplier; the repo supplies the command, and wfctl records the verdict): a declared verification command, translated by wfctl. If no command is declared, wfctl reports the change as unverified.
+- **R13: Install and drift → Consumer repo** (wfctl owns either a whole file or one entry in a file the repo owns, per `install-modes`): the manifest and three install modes, translated by wfctl. Overwriting a repo's own file loses its work, so wfctl backs up what it overwrites.
+- **R14: Trackers → Attention** (Conformist): the tracker verbs, translated by wfctl. The screen has no facts about a PR until the tracker responds.
+- **R15: Upstream projects → Design method** (Conformist; wfctl layers its changes over what it takes and doesn't fork, per `vendor-upstream-skills`): derived skills, plus the shell scripts and templates the Spec Kit runtime is built from, each with attribution, translated by wfctl. If someone edits a derived file in place, the next upstream pull reverts the edit, and no conflict shows up.
+- **R16: Agent host → Worktree guard** (Conformist): a managed hook that runs before every shell command, translated by wfctl, which reads the command text from the host's hook payload. The guard sees the command as text. A relative path that leads out of the worktree contains no worktree root, so the guard can't tell it apart from a path inside the worktree.
+- **R17: workmux → Worktree guard** (Conformist): the worktree list git reports, for the worktrees workmux created, translated by wfctl. The guard doesn't protect a worktree that git doesn't know about.
+- **R18: Evidence and derivation → Worktree guard** (same owner): the guard calls the review and record checks before `gh pr create` or `gh pr merge` runs, translated by wfctl. If a check can't reach an answer, for example because a `gh` call timed out, the guard refuses the command with an error instead of allowing it.
 
 ## Invariants and Aggregates
 
@@ -212,35 +267,32 @@ none — this round stayed at the strategic level, so it didn't do tactical desi
 
 Andre reviewed the six contexts on 2026-09-29 and confirmed they hold. Each placement below is this model's reading of the record. No record was changed to fit it.
 
-| Record | Governs | Why |
-| --- | --- | --- |
-| `pipeline-state-is-one-payload` | Evidence and derivation, toward Session continuity and Attention | Every view reads the same payload. |
-| `session-state-is-re-derived` | Session continuity and Evidence and derivation | Session continuity reads its state from evidence and derivation, and keeps only the handoff. |
-| `level-4-owns-pattern-selection` | inside Design method, between level 3 and level 4 | It decides which stage of the method handles pattern selection, and three skills have to follow it: `architecture-design` excludes "local pattern selection" by name, `software-design-decisions` leaves out a choice with no credible alternative, and `python-pattern-selection` is the skill it created. Several parts of one context share this rule, so it needs a record even though it crosses no context boundary. |
-| `install-modes` | Install and drift and the consumer repo | It decides whether wfctl or the repo owns a file. |
-| `layer-model` | Install and drift and the consumer repo | It separates source from generated output. |
-| `no-hardcoded-agent` | Install and drift and workmux | Committed hook config is shared across developers. |
-| `required-sections-are-wfctls` | Evidence and derivation and Spec Kit | wfctl pins section names that upstream could rename. |
-| `wfctl-runs-the-verification` | Evidence and derivation and the consumer repo | The repo declares the command, and wfctl records the verdict. |
-| `session-identity-from-named-agent` | Session continuity and the agent host | The host supplies the ID, and wfctl knows which variable carries it. |
-| `supervisory-screen-owns-grouping` | Attention, workmux, and the trackers | wfctl groups the worktrees, and the others supply facts. |
-| `vendor-upstream-skills` | Design method and the upstream projects | It requires attribution and layering, not forking. |
-| `a-rule-is-expressed-as-a-check` | the whole repository | It applies to every rule wfctl ships, whatever context the rule belongs to, and it's written as a repo-wide claim. |
-| `knowledge-placement` | the whole repository | It covers where anyone writing in this repository puts a fact, and no context in wfctl reads or enforces it. The code cites it only to explain where a comment goes. |
+- `pipeline-state-is-one-payload` governs Evidence and derivation, toward Session continuity and Attention. Every view reads the same payload.
+- `session-state-is-re-derived` governs Session continuity and Evidence and derivation. Session continuity reads its state from evidence and derivation, and keeps only the handoff.
+- `level-4-owns-pattern-selection` governs inside Design method, between level 3 and level 4. It decides which stage of the method handles pattern selection, and three skills have to follow it: `architecture-design` excludes "local pattern selection" by name, `software-design-decisions` leaves out a choice with no credible alternative, and `python-pattern-selection` is the skill it created. Several parts of one context share this rule, so it needs a record even though it crosses no context boundary.
+- `install-modes` governs Install and drift and the consumer repo. It decides whether wfctl or the repo owns a file.
+- `layer-model` governs Install and drift and the consumer repo. It separates source from generated output.
+- `no-hardcoded-agent` governs Install and drift and workmux. Committed hook config is shared across developers.
+- `required-sections-are-wfctls` governs Evidence and derivation and Spec Kit. wfctl pins section names that upstream could rename.
+- `wfctl-runs-the-verification` governs Evidence and derivation and the consumer repo. The repo declares the command, and wfctl records the verdict.
+- `session-identity-from-named-agent` governs Session continuity and the agent host. The host supplies the ID, and wfctl knows which variable carries it.
+- `supervisory-screen-owns-grouping` governs Attention, workmux, and the trackers. wfctl groups the worktrees, and the others supply facts.
+- `vendor-upstream-skills` governs Design method and the upstream projects. It requires attribution and layering, not forking.
+- `a-rule-is-expressed-as-a-check` governs the whole repository. It applies to every rule wfctl ships, whatever context the rule belongs to, and it's written as a repo-wide claim.
+- `knowledge-placement` governs the whole repository. It covers where anyone writing in this repository puts a fact, and no context in wfctl reads or enforces it. The code cites it only to explain where a comment goes.
 
 Proposed records are left as proposed on purpose, so they aren't placed here.
 
 ## Implementation feedback
 
-| Scenario or invariant | Code, test or spike | What it means for the model | Status |
-| --- | --- | --- | --- |
-| S2 | `.workmux.yaml` runs `install-skills` from `post_create`, and passes `--agent` only when `WFCTL_AGENT` is set. | R9 holds. When no agent is set, the hook fails silently on that edge. | consistent |
-| E1 | `wfctl doctor` reports features that claim the same issue. | The code already runs into features with several issues, and works around them with a grouping map. The language says a feature is a unit of work, and the issue is only one way to refer to it. | open |
-| E10 | The placement table above. | Most records govern a boundary with an outside party. If records could name only wfctl's own contexts, 8 of the 13 would have nothing to name. | open |
-| E19 | `_guard.py` and `_hook.py` at b82fec7. | The guard had no context. The user added Worktree guard as the seventh. | consistent |
-| E20 | The status code imported `_session` for the event log's facts until #766. Checked against #766's code on 2026-11-16, the status code reads them from `wfctl.evidence`. | The code reverses R6. The model keeps R6 as drawn and moves the event log into Evidence and derivation. #766 moved the event log's readers and writers and the approval mode into the `evidence` package, so the status code no longer imports session continuity. | consistent |
-| E21 | `_paths.py` at b82fec7. | The module serves three contexts and a shared core. It splits along those lines, so no context uses it to reach into another context's lookups. | open until #544's moves |
-| E19, E20 | Where the review, spec storage, and tracker modules sit. | The review records and PR checks belong to Evidence and derivation. Spec storage does too, because the status code checks whether specs were stored. Saving specs before a worktree is removed belongs to Session continuity. The tracker dispatch is a translation layer for an outside party. Several contexts share it, and it isn't a context. | consistent |
+- S2: `.workmux.yaml` runs `install-skills` from `post_create`, and passes `--agent` only when `WFCTL_AGENT` is set. This shows R9 holds. When no agent is set, the hook fails silently on that edge. Status: consistent.
+- E1: `wfctl doctor` reports features that claim the same issue. This shows the code already runs into features with several issues, and works around them with a grouping map. The language says a feature is a unit of work, and the issue is only one way to refer to it. Status: open.
+- E10: the placement list above shows most records govern a boundary with an outside party. If records could name only wfctl's own contexts, 8 of the 13 would have nothing to name. Status: open.
+- E19: `_guard.py` and `_hook.py` at b82fec7 show the guard had no context. The user added Worktree guard as the seventh. Status: consistent.
+- E20: the status code imported `_session` for the event log's facts until #766. Checked against #766's code on 2026-11-16, the status code reads them from `wfctl.evidence`. The code reversed R6, and the model keeps R6 as drawn and moves the event log into Evidence and derivation. #766 moved the event log's readers and writers and the approval mode into the `evidence` package, so the status code no longer imports session continuity. Status: consistent.
+- E21: `_paths.py` at b82fec7 serves three contexts and a shared core. It splits along those lines, so no context uses it to reach into another context's lookups. Status: open until #544's moves.
+- E19, E20: where the review, spec storage, and tracker modules sit shows the review records and PR checks belong to Evidence and derivation. Spec storage does too, because the status code checks whether specs were stored. Saving specs before a worktree is removed belongs to Session continuity. The tracker dispatch is a translation layer for an outside party. Several contexts share it, and it isn't a context. Status: consistent.
+- E23, E24: the imports between contexts at 6e8b1f60, drawn by stability under the Context Map, show no import from a context that rarely changes to one that changes often. The two shared packages import each other, which #901 tracks. Status: consistent, apart from #901.
 
 ## Recommendation: how a record declares what it governs
 
@@ -266,13 +318,11 @@ none — this round accepted no record. The 13 accepted records are placed above
 
 ## Open questions
 
-| Row | Question or conflict | Why it matters | Who can answer | Next evidence |
-| --- | --- | --- | --- | --- |
-| O1 | Does a workmux sidebar replace the dashboard, and if so, does Attention shrink or go away? | It changes what wfctl owns in the Attention context. | Andre | A design of the sidebar, or a trial of it. |
-| O2 | Where does a branch list the contexts it changes? | `arch context` can't use `governs` without that list. | Andre | Answered by `domain-page-names-contexts`. A branch lists them in one `Contexts` line in `design.md`. |
-| O3 | Which of a feature's issues claims the spec directory when the feature groups several issues? | The `doctor` reports in E2 show that the code and the language disagree. | Andre | Settle the language, then add a check. |
-| O4 | The record and the skill say "Python pattern selection", while the goal is language agnostic. | The term has two meanings, and an agent working in another language gets no pattern guidance. | Andre | #416, which already tracks the gap. |
-| O5 | Should one of the two meanings of "drift" get a new name? | Once fitness functions report architectural drift, `doctor`'s drift and a failing fitness function would share a word with different meanings. | Andre | A fitness function shipped under item 7. |
+1. Does a workmux sidebar replace the dashboard, and if so, does Attention shrink or go away? It matters because it changes what wfctl owns in the Attention context. Andre can answer it, and a design of the sidebar, or a trial of it, would settle it.
+2. Where does a branch list the contexts it changes? It matters because `arch context` can't use `governs` without that list. Answered by `domain-page-names-contexts`: a branch lists them in one `Contexts` line in `design.md`.
+3. Which of a feature's issues claims the spec directory when the feature groups several issues? It matters because the `doctor` reports in E2 show that the code and the language disagree. Andre can answer it, and settling the language, then adding a check, would settle it.
+4. The record and the skill say "Python pattern selection", while the goal is language agnostic. It matters because the term has two meanings, and an agent working in another language gets no pattern guidance. Andre can answer it, and #416 already tracks the gap.
+5. Should one of the two meanings of "drift" get a new name? It matters because once fitness functions report architectural drift, `doctor`'s drift and a failing fitness function would share a word with different meanings. Andre can answer it, and a fitness function shipped under item 7 would settle it.
 
 ## What reopens this model
 
@@ -281,3 +331,4 @@ none — this round accepted no record. The 13 accepted records are placed above
 - A branch changes a capability that has no context on this page.
 - A record doesn't fit any boundary on the map.
 - `resume`, or another command, keeps a position it didn't derive, which would move it out of the evidence and derivation context.
+- An arrow in the stability drawing turns red, or the line between the bands moves past a context.
