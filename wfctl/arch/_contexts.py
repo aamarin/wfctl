@@ -24,7 +24,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import NamedTuple
 
-from wfctl._paths import DOMAIN_DIR
+from wfctl.core import DOMAIN_DIR
 
 from . import _records
 

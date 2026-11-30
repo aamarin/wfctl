@@ -182,7 +182,7 @@ class Readers:
 
 
 def default_readers(repo_root: Path, agent_dir: Path, branch: str) -> Readers:
-    from wfctl import _evidence, _tracker, evidence
+    from wfctl import _evidence, evidence, tracker
 
     def records() -> tuple[int, int | None]:
         # `applying` is None whenever nothing was left out, whether the branch's
@@ -199,7 +199,7 @@ def default_readers(repo_root: Path, agent_dir: Path, branch: str) -> Readers:
             return None
 
     return Readers(
-        tracker=lambda section, verb, params: _tracker.read_text(repo_root, section, verb, params),
+        tracker=lambda section, verb, params: tracker.read_text(repo_root, section, verb, params),
         commits=lambda key: read_commits(repo_root, key),
         uncommitted=lambda: read_uncommitted(repo_root),
         handoff=handoff,

@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from wfctl._evidence import _REQUIRED_PLAN_SECTIONS, _REQUIRED_SPEC_SECTIONS
-from wfctl._paths import spec_scan
+from wfctl.core._paths import spec_scan
 from wfctl._plan_review import REPORT_NAME, identity
 
 if TYPE_CHECKING:

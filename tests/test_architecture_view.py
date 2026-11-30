@@ -205,8 +205,12 @@ def test_only_the_declared_edge_runs_upward(bands: dict[str, str]) -> None:
     assert upward == declared
 
 
-def test_the_private_crossings_are_the_nine_the_view_draws() -> None:
-    """Nine private names cross a module boundary, and the view names them.
+def test_the_private_crossings_are_the_ten_the_view_draws() -> None:
+    """Ten private names cross a module boundary, and the view names them.
+
+    Twelve until #767 made the two override names `cli` reads from `core`
+    public. The two `_contract` crossings into `_evidence` were missing from
+    this count before then.
 
     Ten until #679, when `report-block` stopped reaching `_STEP_NAMES` for the
     last step and named `implement` instead.
@@ -221,7 +225,7 @@ def test_the_private_crossings_are_the_nine_the_view_draws() -> None:
     `arch._contexts` reaches `arch._records._key_value` so the domain page's header lines
     and a record's frontmatter follow one rule for what counts as a key (#655).
 
-    Both directions matter: a tenth crossing is drift the drawing missed, and
+    Both directions matter: an eleventh crossing is drift the drawing missed, and
     a crossing that gets resolved leaves the drawing claiming a problem the
     code no longer has.
     """

@@ -24,6 +24,7 @@ from tests.conftest import (
     write_design_record,
     write_plan_review,
 )
+import wfctl.core
 from wfctl import _completion, _verify
 from wfctl.cli import app
 from wfctl._pipeline import (
@@ -457,7 +458,7 @@ def test_an_exception_answers_the_gate_without_asking_git(
     reads it with one file read and no subprocess, and a git that can't answer
     has no say in it.
     """
-    from wfctl import _paths
+    from wfctl.core import _paths
 
     def git_must_not_be_asked(*args: object, **kwargs: object) -> bool | None:
         raise AssertionError("the gate asked git after finding the exception")
@@ -465,6 +466,11 @@ def test_an_exception_answers_the_gate_without_asking_git(
     _arch_root(storyctl_dir, monkeypatch)
     storyctl_dir.make_spec_artifact("brainstorm")
     runner.invoke(app, ["arch", "none", "--reason", "copy edit"])
+    # `_evidence` reads this through `wfctl.core`, which caches a name the first
+    # time it's read, so a patch on `_paths` alone misses it. `_paths` calls it
+    # internally too, so both get patched. The package goes first: patched
+    # second, monkeypatch would read the fake through it and restore that.
+    monkeypatch.setattr(wfctl.core, "touched_on_this_branch", git_must_not_be_asked)
     monkeypatch.setattr(_paths, "touched_on_this_branch", git_must_not_be_asked)
 
     from wfctl._evidence import _architecture_answered
@@ -1663,7 +1669,7 @@ def test_an_out_of_tree_arch_root_is_named_absolutely(tmp_path: Path) -> None:
     Out-of-tree has no relative form worth showing, and `relative_to` raises
     rather than returning one — so the branch that is missing is the one that
     would take the whole command down."""
-    from wfctl._paths import arch_location
+    from wfctl.core._paths import arch_location
 
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -1676,7 +1682,7 @@ def test_an_out_of_tree_arch_root_is_named_absolutely(tmp_path: Path) -> None:
 def test_an_arch_root_at_the_repo_root_is_named_absolutely(tmp_path: Path) -> None:
     """`relative_to` returns `Path(".")` there, and "./" beside a slug reads as
     a stray typo rather than a location."""
-    from wfctl._paths import arch_location
+    from wfctl.core._paths import arch_location
 
     repo = tmp_path / "repo"
     repo.mkdir()

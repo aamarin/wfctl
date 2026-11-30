@@ -3028,7 +3028,7 @@ def test_keeping_specs_in_the_repo_records_no_location(    agent_dir: Path, monk
     """
     import os
     from wfctl import cli
-    from wfctl._paths import spec_root
+    from wfctl.core._paths import spec_root
     monkeypatch.setattr(cli, "_interactive", lambda: True)
     repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
 

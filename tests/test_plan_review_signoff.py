@@ -21,7 +21,7 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.conftest import CLEAN_PLAN, CLEAN_SPEC, write_plan_review
-from wfctl._paths import spec_scan
+from wfctl.core._paths import spec_scan
 from wfctl._pipeline import build_report
 from wfctl._plan_review import COPY_NAME, REPORT_NAME, identity
 from wfctl.cli import app

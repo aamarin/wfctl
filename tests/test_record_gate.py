@@ -203,7 +203,7 @@ def test_the_guard_lists_the_records_the_accepted_fact_lists(
     held for a record the fact never listed is held for a reason nothing else
     on screen names."""
     from wfctl._evidence import branch_records
-    from wfctl._paths import arch_root, trunk_branch
+    from wfctl.core._paths import arch_root, trunk_branch
     from wfctl._record_gate import touched
 
     record(repos.main, "old", "accepted")

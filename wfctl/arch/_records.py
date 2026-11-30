@@ -16,8 +16,8 @@ from itertools import dropwhile, takewhile
 from pathlib import Path
 from urllib.parse import unquote
 
-from wfctl import _md
-from wfctl._io import write_atomic
+from wfctl import core
+from wfctl.core import write_atomic
 
 from ._drawing import NO_DRAWING, Drawing, Problem, fingerprint, read_fence, read_svg
 
@@ -543,7 +543,7 @@ def _definitions(record: Record) -> dict[str, str]:
     """
     lines = record.body.splitlines()
     text = "\n".join(
-        "" if line.inside or line.fence else line.text for line in _md.walk_lines(lines)
+        "" if line.inside or line.fence else line.text for line in core.walk_markdown_lines(lines)
     )
     masked = _UNRENDERED.sub(_masked, text).split("\n")
     found: dict[str, str] = {}
@@ -658,7 +658,7 @@ def _is_svg_link(target: str) -> bool:
 
 
 def _read_heading(
-    walked: list[_md.Line],
+    walked: list[core.MarkdownLine],
     heading: str,
     record_dir: Path,
     definitions: dict[str, str],
@@ -725,7 +725,7 @@ def _drawing(record: Record) -> Drawing:
     summary is falsy for a caller's truthiness check, as it is for a record
     with no `## Boundary` at all.
 
-    Reads `_md.walk_lines` directly rather than `_unfenced`, which yields only
+    Reads `core.walk_markdown_lines` directly rather than `_unfenced`, which yields only
     the lines outside a fence, since a fence's interior is half of what this
     reads.
     """
@@ -734,7 +734,7 @@ def _drawing(record: Record) -> Drawing:
     if bounds is None:
         return NO_DRAWING
     heading, end = bounds
-    walked = list(_md.walk_lines(lines[heading + 1 : end]))
+    walked = list(core.walk_markdown_lines(lines[heading + 1 : end]))
     written = lines[heading].strip()
     # An SVG drawing is read with the fences under any non-kind `###` heading
     # left out, so a legend fenced under `### Key`, which the record template
@@ -754,7 +754,7 @@ def _drawing(record: Record) -> Drawing:
     return _read_heading(walked, written, record.path.parent, definitions)
 
 
-def _without_legend_fences(walked: list[_md.Line]) -> list[_md.Line]:
+def _without_legend_fences(walked: list[core.MarkdownLine]) -> list[core.MarkdownLine]:
     """`walked` minus every fenced block that sits under a non-kind `###`."""
     kept = []
     under_legend = False
@@ -796,8 +796,8 @@ def _drawings(record: Record) -> dict[str, Drawing]:
     if bounds is None:
         return {}
     heading, end = bounds
-    subsections: list[tuple[str, str, list[_md.Line]]] = []
-    for line in _md.walk_lines(lines[heading + 1 : end]):
+    subsections: list[tuple[str, str, list[core.MarkdownLine]]] = []
+    for line in core.walk_markdown_lines(lines[heading + 1 : end]):
         if not line.inside and not line.fence and line.text.strip().startswith("### "):
             written = line.text.strip()
             subsections.append((written[4:].strip().lower(), written, []))
@@ -1280,7 +1280,7 @@ def _unfenced(lines: list[str]) -> Iterator[tuple[int, str]]:
     document — and matching one would append a transition inside the example, or
     project the example as the decision the record reached.
 
-    Index is 0-based, because both callers use it to slice `lines`. `_md.walk`
+    Index is 0-based, because both callers use it to slice `lines`. `core.walk_markdown`
     numbers from 1 for findings that name a line to a reader, so the conversion
     happens here rather than at both call sites.
 
@@ -1301,7 +1301,7 @@ def _unfenced(lines: list[str]) -> Iterator[tuple[int, str]]:
     shape that changes meaning now, and `supersede` refuses it rather than
     editing the wrong section.
     """
-    for line in _md.walk_lines(lines):
+    for line in core.walk_markdown_lines(lines):
         if not line.inside and not line.fence:
             yield line.number - 1, line.text.strip()
 

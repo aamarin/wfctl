@@ -22,7 +22,7 @@ from typing import NamedTuple
 from rich.console import Console
 from rich.markup import escape
 
-from wfctl._io import append_event, write_atomic
+from wfctl.core import append_event, write_atomic
 
 # highlight=False: this output is read beside a test runner's own, and rich
 # colourising argv tokens makes the two hard to tell apart.

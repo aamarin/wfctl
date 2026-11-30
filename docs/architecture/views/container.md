@@ -1,5 +1,5 @@
 ---
-covers: [wfctl/_entry.py, wfctl/guard/_hook.py, wfctl/session/_restart.py, wfctl/session/_restart_send.py, wfctl/_io.py, wfctl/_spec_store.py, wfctl/_review_notes.py, .github/workflows/]
+covers: [wfctl/_entry.py, wfctl/guard/_hook.py, wfctl/session/_restart.py, wfctl/session/_restart_send.py, wfctl/core/_io.py, wfctl/_spec_store.py, wfctl/_review_notes.py, .github/workflows/]
 ---
 
 # wfctl container view
@@ -36,7 +36,7 @@ flowchart TB
     ci["CI review job<br/>.github/workflows/review.yml"]
   end
 
-  cli -->|"calls _io.append_event"| state
+  cli -->|"calls core.append_event"| state
   cli -->|"calls _spec_store.store"| specs
   cli -->|"calls _review_notes.record"| notes
   cli -->|"calls arch.load_records"| arch

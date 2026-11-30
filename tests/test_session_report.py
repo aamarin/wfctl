@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from wfctl import _tracker
+from wfctl.tracker import _tracker
 from wfctl.session import _session_report
 
 

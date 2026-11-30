@@ -17,7 +17,7 @@ from tests.conftest import CLEAN_PLAN, CLEAN_SPEC, write_scan
 from wfctl._evidence import (
     SCAN_MISSING, SCAN_NO_ROWS, SCAN_NO_VERDICT, scan_reason,
 )
-from wfctl._paths import spec_scan
+from wfctl.core._paths import spec_scan
 from wfctl._pipeline import _infer_steps, _PipelineStep, _PipelineSubStep, build_report
 from wfctl._plan_review import REPORT_NAME, identity
 

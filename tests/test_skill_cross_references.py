@@ -960,7 +960,7 @@ def test_every_issue_action_a_skill_files_names_a_verb_wfctl_records() -> None:
     forever. Six files agree on these names by hand today, which is the
     agreement a check exists to keep (`a-rule-is-expressed-as-a-check`).
     """
-    from wfctl._tracker import _RECORDED_VERBS
+    from wfctl.tracker._tracker import _RECORDED_VERBS
 
     filed = {
         (path.relative_to(_AGENTS), match)

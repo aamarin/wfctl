@@ -36,8 +36,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from wfctl import _paths, _review_config
-from wfctl._io import append_event, write_atomic
+from wfctl import core, _review_config
+from wfctl.core import append_event, write_atomic
 from wfctl._review_config import Group, Reviewer
 
 TRUNK_MESSAGE = "can't find the trunk branch; set trunk in wfctl.json"
@@ -347,13 +347,13 @@ def review_trunk(
     that isn't a branch name, raises `NoTrunk`, which is what the guard's
     `_judge` does with it too.
     """
-    name, problems = _paths.declared_trunk(repo_root)
+    name, problems = core.declared_trunk(repo_root)
     default = _git(
         repo_root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD",
         timeout=timeout, answers=(0, 1),
     ).stdout.strip()
     if not default or not _origin_fetches_every_branch(repo_root, timeout)[0]:
-        trunk = _paths.trunk_branch(repo_root, timeout=timeout)
+        trunk = core.trunk_branch(repo_root, timeout=timeout)
         if trunk is None:
             raise NoTrunk()
         return ReviewTrunk(trunk, None, ())
@@ -370,12 +370,12 @@ def review_trunk(
     data, reason = _read_config_at(repo_root, f"refs/remotes/{default}", timeout)
     if reason is not None:
         warnings.append(f"can't read wfctl.json on {default} ({reason}); wfctl reviews against {short}")
-    elif data is not None and _paths.TRUNK_KEY in data:
-        declared = data[_paths.TRUNK_KEY]
+    elif data is not None and core.TRUNK_KEY in data:
+        declared = data[core.TRUNK_KEY]
         if not isinstance(declared, str) or not declared.strip() or declared == "HEAD":
             warnings.append(f"trunk on {default} isn't a branch name; wfctl reviews against {short}")
         else:
-            used = _paths.resolve_declared(repo_root, declared, timeout=timeout) or ""
+            used = core.resolve_declared(repo_root, declared, timeout=timeout) or ""
             if not used:
                 raise NoTrunk(
                     f"can't find the trunk branch {declared}; check trunk in {where}, "
@@ -390,7 +390,7 @@ def review_trunk(
                 f"the trunk branch is {name}, the branch under review; "
                 f"check trunk in {_review_config.CONFIG_PATH}"
             )
-        mine = _paths.resolve_declared(repo_root, name, timeout=timeout)
+        mine = core.resolve_declared(repo_root, name, timeout=timeout)
         if mine is None:
             raise NoTrunk()
         if mine.removeprefix("origin/") != used.removeprefix("origin/"):
@@ -418,7 +418,7 @@ def trunk_refs(
     The remote ref comes first because a person's local `main` usually trails
     it, and excluding only the local branch would list everything merged since
     as the branch's own work. The local one is added because a commit can reach
-    the local `main` before it is pushed. `_paths.trunk_branch` names either
+    the local `main` before it is pushed. `core.trunk_branch` names either
     one, since a remote added with `git remote add` has no `origin/HEAD` and
     the trunk then resolves to the local name, so both are looked up.
 
@@ -426,7 +426,7 @@ def trunk_refs(
     the branch, and a tag on one of the branch's own commits made that work read
     as already on the trunk. A trunk found under neither name raises `NoTrunk`
     for the same reason: a clone that fetched only the feature branch has no
-    `main` branch, and `_paths.trunk_branch` then finds the tag.
+    `main` branch, and `core.trunk_branch` then finds the tag.
 
     The trunk has to be a different branch from the one under review, since
     every commit on the trunk is left out of the range. `branch` is the branch
@@ -465,7 +465,7 @@ def trunk_refs(
     if (
         found.source is None
         and found.name.startswith("origin/")
-        and _paths.declared_trunk(repo_root)[0] is None
+        and core.declared_trunk(repo_root)[0] is None
     ):
         _refuse_a_single_branch_clone(repo_root, local, timeout)
     refs = [
@@ -1600,7 +1600,7 @@ def pending_at_head(
                 pending={}, since={}, capped=(), trunk_ref=trunk_ref,
                 error=f"can't read the review config: {problems[0]}", remedy=CONFIG_REMEDY,
             )
-        agent_dir = _paths.resolve_agent_dir(repo_root, branch, create=False, timeout=timeout)
+        agent_dir = core.resolve_agent_dir(repo_root, branch, create=False, timeout=timeout)
         reviewed, signed = coverage_from_state(agent_dir, groups)
         pending = unreviewed(
             repo_root, groups, head, reviewed, signed, timeout, branch=branch,
@@ -1650,7 +1650,7 @@ def _capped(
     if not pending:
         return None, ()
     cap = trunk_rounds(repo_root, timeout, branch=branch).cap
-    rounds_dir = _paths.resolve_round_dir(repo_root, branch, create=False, timeout=timeout)
+    rounds_dir = core.resolve_round_dir(repo_root, branch, create=False, timeout=timeout)
     return cap, tuple(
         group for group in pending
         if rounds_in_window(agent_dir, group, rounds_dir) >= cap

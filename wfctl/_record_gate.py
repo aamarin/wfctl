@@ -53,7 +53,7 @@ def touched(session: _Session, trunk: str, head: str) -> list[Path]:
     and text come through the session, so a git error refuses here too.
     """
     from wfctl.arch import redraw_only
-    from wfctl._paths import arch_root, is_in_tree
+    from wfctl.core import arch_root, is_in_tree
 
     root = session.root
     arch = arch_root(root)
@@ -138,7 +138,7 @@ def refusal(session: _Session, branch: str, head: str, trunk: str) -> str | None
     """
     from wfctl import _design_exceptions
     from wfctl.arch import RULED_ON
-    from wfctl._paths import is_own_spec_dir, resolve_spec_dir
+    from wfctl.core import is_own_spec_dir, resolve_spec_dir
 
     records = touched(session, trunk, head)
     if not records:

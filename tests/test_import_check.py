@@ -931,7 +931,7 @@ def test_the_real_tree_passes_with_the_shipped_baseline(
     assert done.stdout.startswith("✓ imports follow the Context Map (")
 
 
-def test_the_shipped_baseline_places_23_modules_and_lists_no_violations(
+def test_the_shipped_baseline_places_18_modules_and_lists_no_violations(
     check: ModuleType,
 ) -> None:
     """US3 scenario 5, FR-014, SC-005. The R6 reversal, where evidence imported
@@ -941,7 +941,7 @@ def test_the_shipped_baseline_places_23_modules_and_lists_no_violations(
     The count pins that the baseline only shrinks as each move under #671 lands."""
     baseline = check.read_baseline(ROOT)
 
-    assert len(baseline.placements) == 23
+    assert len(baseline.placements) == 18
     assert baseline.violations == ()
     assert baseline.lines() == sorted(baseline.lines())
 

@@ -25,7 +25,7 @@ from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
-from wfctl import _md
+from wfctl import core
 
 RECORD = Path("checklists") / "implement-complete.md"
 """Relative to the feature directory. Named once for the two readers in
@@ -66,7 +66,7 @@ def render(tasks_text: str, today: date) -> str:
     but would still close a shorter tilde fence around the copy.
     """
     longest = max(
-        (len(marker) for line in _lines(tasks_text) if (marker := _md.opens_fence(line))),
+        (len(marker) for line in _lines(tasks_text) if (marker := core.opens_fence(line))),
         default=0,
     )
     fence = "~" * max(4, longest + 1)
@@ -85,7 +85,7 @@ def copy_of(record_text: str) -> str | None:
     fence closes. The last reads as no copy rather than a short one, since a
     task missing from the copy would read as finished.
     """
-    walked = list(_md.walk_lines(_lines(record_text)))
+    walked = list(core.walk_markdown_lines(_lines(record_text)))
     heading = next(
         (i for i, line in enumerate(walked) if not line.inside and line.text.strip() == _HEADING),
         None,

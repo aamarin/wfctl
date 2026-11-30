@@ -13,6 +13,7 @@ import types
 
 from typer.testing import CliRunner
 
+import wfctl.tracker
 from wfctl.cli import app
 
 runner = CliRunner()
@@ -181,13 +182,13 @@ def test_start_makes_no_tracker_call(
     the tracker config was malformed. With the grant gone nothing on `start`
     asks the tracker anything, so a tracker that fails loudly is never reached.
     """
-    from wfctl import _tracker
+    from wfctl.tracker import _tracker
 
     def refuse(*args, **kwargs):
         raise AssertionError("wfctl start reached the tracker")
 
     monkeypatch.setattr(_tracker, "_read_verb", refuse)
-    monkeypatch.setattr(_tracker, "dispatch", refuse)
+    monkeypatch.setattr(wfctl.tracker, "dispatch", refuse)
     root = storyctl_dir.repo_root
     (root / ".wf-skills-manifest.json").write_text(json.dumps({"tracker": "fake"}))
     trackers = root / ".agents" / "trackers"

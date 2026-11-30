@@ -183,7 +183,7 @@ the whole root, and a git pathspec naming a directory is recursive, so both are
 handed the exclusions by name: `records_on_this_branch`, which prints `record:`
 lines saying what an unattended run decided, and `_observe`, whose `boundary`
 says whether the boundary question was answered. A fourth reader added later has
-to make the same exclusion, and `_paths.non_record_subtrees` is where it finds
+to make the same exclusion, and `core.non_record_subtrees` is where it finds
 out — a list rather than a constant per directory, because `scans/` was named at
 each call site and `implementation/` then had to find all of them (#370).
 `declarations/` and `step-claims/` are on the list too. wfctl 0.23.0 and older

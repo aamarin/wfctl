@@ -14,7 +14,7 @@ it then refused to use.
 So this module holds the decision's whole runtime and imports `json`,
 `subprocess`, `sys` and `wfctl.guard._guard` — the last of which costs only `re`.
 `wfctl/_entry.py` is what reaches it without loading the CLI. A command already
-headed for a refusal also imports `wfctl._paths`, to find the spec and state
+headed for a refusal also imports `wfctl.core._paths`, to find the spec and state
 roots, and one of those that runs git imports `wfctl._spec_store`, to ask
 whether the spec root takes commits. A git command the user may approve in the
 spec root imports `wfctl._review_gate` too, for the permission modes where
@@ -83,7 +83,7 @@ def shared_roots(here: str) -> list[str | None]:
     """
     from pathlib import Path
 
-    from wfctl._paths import spec_root, state_root
+    from wfctl.core import spec_root, state_root
 
     found: list[str | None] = []
     for find in (spec_root, state_root):

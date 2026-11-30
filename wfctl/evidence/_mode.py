@@ -18,7 +18,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from wfctl._io import append_event, write_atomic
+from wfctl.core import append_event, write_atomic
 
 from ._events import read_events
 

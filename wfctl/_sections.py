@@ -32,7 +32,7 @@ import os
 import re
 from pathlib import Path
 
-from wfctl import _md
+from wfctl import core
 from wfctl._verify import CONFIG_PATH
 
 CONFIG_KEY = "change_sections"
@@ -116,12 +116,12 @@ def _section(body: str, name: str) -> str | None:
 
     A section runs to the next heading of the same or a higher level, so a reason
     broken up under sub-headings stays inside it. A heading inside a fence is
-    quoted text and opens nothing, which is what `_md.walk` is shared for.
+    quoted text and opens nothing, which is what `core.walk_markdown` is shared for.
     """
     wanted = name.strip().casefold()
     lines = [
         (line, _HEADING.match(line.text) if not line.inside and not line.fence else None)
-        for line in _md.walk(_COMMENT.sub("", body))
+        for line in core.walk_markdown(_COMMENT.sub("", body))
     ]
 
     level = 0

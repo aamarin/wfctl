@@ -958,7 +958,7 @@ def test_a_detached_worktree_writes_its_span_beside_its_other_saves(
     matches a span to an open worktree by creation time alone, so the folder's
     name doesn't affect the drop (PR-009).
     """
-    from wfctl._paths import resolve_agent_dir
+    from wfctl.core._paths import resolve_agent_dir
     from wfctl.cli import resolve_branch
 
     state_root = tmp_path / "xdg"

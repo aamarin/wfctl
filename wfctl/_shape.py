@@ -33,7 +33,7 @@ from __future__ import annotations
 import re
 from itertools import groupby
 
-from wfctl import _md
+from wfctl import core
 
 # Two or more spaces between two non-spaces: a column boundary someone typed.
 _HAND_ALIGNED = re.compile(r"\S {2,}\S")
@@ -52,7 +52,7 @@ _ALIGNED_RUN = 3
 def _blocks(text: str) -> list[tuple[int, list[str]]]:
     """Every fenced block as `(line number of its opening fence, its lines)`.
 
-    Grouping is `_md.walk`'s `opened` field and nothing else — the boundaries
+    Grouping is `core.walk_markdown`'s `opened` field and nothing else — the boundaries
     were decided by the walk, so this cannot disagree about where a block
     starts.
 
@@ -63,7 +63,7 @@ def _blocks(text: str) -> list[tuple[int, list[str]]]:
     the same finding it would have made had the author typed the closing line.
     """
     blocks: dict[int, list[str]] = {}
-    for line in _md.walk(text):
+    for line in core.walk_markdown(text):
         if line.inside and line.opened is not None:
             blocks.setdefault(line.opened, []).append(line.text)
     return sorted(blocks.items())

@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-import wfctl._tracker as _tracker
+import wfctl.tracker._tracker as _tracker
 from wfctl.cli import app
 
 runner = CliRunner()

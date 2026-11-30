@@ -231,7 +231,7 @@ def _main_worktree(path: str) -> str | None:
     """The main checkout of the project `path` is in, resolved, or None.
 
     Git lists the main worktree first. It is read here rather than through
-    `_paths.main_checkout` because that one runs git without `_quiet_env`, and
+    `core.main_checkout` because that one runs git without `_quiet_env`, and
     every git call in this module carries it so that none can prompt or take
     the index lock (`test_every_git_call_runs_without_a_prompt` pins it).
     """
@@ -513,7 +513,7 @@ def inside_worktree(spec_dir: Path, repo_root: Path) -> bool:
     module before every Bash call, and the module docstring explains why that
     has to stay cheap.
     """
-    from wfctl._paths import is_main_checkout
+    from wfctl.core import is_main_checkout
 
     inside = spec_dir.resolve().is_relative_to(repo_root.resolve())
     return inside and not is_main_checkout(repo_root)
@@ -891,8 +891,8 @@ def _subject(branch: str, repo_root: str | os.PathLike[str],
     branch with no key falls back to the branch name, which still says whose
     folder this is.
     """
-    from wfctl._paths import extract_issue_key
-    from wfctl._tracker import load_key_pattern
+    from wfctl.core import extract_issue_key
+    from wfctl.tracker import load_key_pattern
 
     key = extract_issue_key(branch, load_key_pattern(Path(os.fspath(repo_root))))
     if key == "unknown":

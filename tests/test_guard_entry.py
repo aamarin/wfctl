@@ -129,7 +129,7 @@ def test_the_refusal_path_never_imports_typer_or_rich() -> None:
         "hook.worktree_roots = lambda cwd: ('/r/a', ['/r', '/r/a', '/r/b'])\n"
         f"print(hook.worktree_guard({payload!r}), file=sys.stderr)\n"
         "loaded = {m for m in ('typer', 'rich', 'wfctl.cli') if m in sys.modules}\n"
-        "print(sorted(loaded), 'wfctl._paths' in sys.modules)\n"
+        "print(sorted(loaded), 'wfctl.core._paths' in sys.modules)\n"
     )
 
     assert result.returncode == 0, result.stderr

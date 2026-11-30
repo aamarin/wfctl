@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeVar
 
-from wfctl._paths import DRAWINGS_DIR
+from wfctl.core import DRAWINGS_DIR
 
 _T = TypeVar("_T")
 

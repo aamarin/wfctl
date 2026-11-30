@@ -1,4 +1,4 @@
-"""Tests for wfctl._md — the one fence walker its callers share.
+"""Tests for wfctl.core._md — the one fence walker its callers share.
 
 The closing rule is the whole reason this module exists, and before it existed
 each caller had its own. `_shape` implemented CommonMark's and the other two
@@ -10,7 +10,7 @@ that made three implementations disagree for a year without anyone noticing.
 """
 from __future__ import annotations
 
-from wfctl import _md
+from wfctl.core import _md
 
 
 def _inside(text: str) -> list[str]:

@@ -2189,7 +2189,7 @@ class _Session:
 
     @classmethod
     def open(cls, cwd: object) -> _Session:
-        from wfctl import _paths
+        from wfctl import core
 
         if not isinstance(cwd, str) or not cwd:
             raise _Failed("the hook payload names no working directory")
@@ -2200,7 +2200,7 @@ class _Session:
         if found.returncode != 0 or not found.stdout.strip():
             raise _Failed(f"the working directory {cwd} isn't inside a git repository")
         root = Path(found.stdout.strip())
-        return cls(cwd, root, _paths.resolve_branch(root, timeout=TIMEOUT))
+        return cls(cwd, root, core.resolve_branch(root, timeout=TIMEOUT))
 
     def run(self, *args: str, keep_cr: bool = False) -> str:
         """The command's output. `keep_cr` decodes it without translating a
@@ -2223,7 +2223,7 @@ class _Session:
 def _judge(target: Target, session: _Session) -> str | None:
     """The refusal for one judged command, or None when every group has
     reviewed the commit it acts on, or a sign-off covers what they haven't."""
-    from wfctl import _paths, _review
+    from wfctl import core, _review
 
     override = os.environ.get("WFCTL_BRANCH")
     if override:
@@ -2262,7 +2262,7 @@ def _judge(target: Target, session: _Session) -> str | None:
         found = json.loads(session.run(*view, "--json", "headRefName,headRefOid"))
         branch, head = str(found["headRefName"]), str(found["headRefOid"])
 
-    trunk_ref = _paths.trunk_branch(session.root, timeout=TIMEOUT)
+    trunk_ref = core.trunk_branch(session.root, timeout=TIMEOUT)
     if trunk_ref is None:
         raise _review.NoTrunk()
     trunk = trunk_ref.removeprefix("origin/")
