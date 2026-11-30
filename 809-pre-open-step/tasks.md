@@ -152,8 +152,8 @@ run reads stale.
 - [x] T028 [P] Fix the stale-prone comments named in the survey: `tests/test_evidence.py:4` and `tests/test_pipeline_payload_snapshot.py:457`. Verify: re-read.
 - [x] T029 Run `uv run pytest -q`, `uv run ruff check wfctl/ tests/`, and `uv run mypy`. All green. Verify: the three exit 0.
 - [x] T030 Add a `pre-open` label to `wfctl/_stall.py`'s `find_stall` beside the `review` one, so a stall on `pre-open` names the pre-open result rather than spec, plan, and tasks; include the pre-open result's `sha` and problem subjects in `digest()` when `ev.pre_open` is set (PR-006). Write the failing test first in `tests/test_stall.py`. Verify: `uv run pytest tests/test_stall.py -q`.
-- [ ] T031 Run `uv run wfctl install-skills --agent claude`, then exercise per quickstart.md on this branch after a review run, with at least one problem of each kind present. Record what each step printed in the PR's testing section. Verify: every quickstart step printed what the contract says.
-- [ ] T032 Run `uv run wfctl doctor` and `uv run wfctl verify`. Verify: both exit 0.
+- [x] T031 Run `uv run wfctl install-skills --agent claude`, then exercise per quickstart.md on this branch after a review run, with at least one problem of each kind present. Record what each step printed in the PR's testing section. Verify: every quickstart step printed what the contract says.
+- [x] T032 Run `uv run wfctl doctor` and `uv run wfctl verify`. Verify: both exit 0.
 
 ---
 
