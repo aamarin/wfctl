@@ -31,7 +31,7 @@ import pytest
 from typer.testing import CliRunner
 
 from wfctl.arch import _records as _arch
-from wfctl._paths import (
+from wfctl.core._paths import (
     IMPLEMENTATION_DIR,
     SCANS_DIR,
     non_record_subtrees,

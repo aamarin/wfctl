@@ -435,7 +435,7 @@ def approve_imports(repo_root: Path, digest: str, listed: str | None = None) -> 
     `listed` is the commit the additions were listed at. When HEAD has moved
     since, it refuses rather than approve a commit the user didn't read.
     """
-    from wfctl._paths import resolve_agent_dir, resolve_branch
+    from wfctl.core import resolve_agent_dir, resolve_branch
 
     if not _at_terminal() and not _prompted():
         raise _review.ReviewError(_TERMINAL_REFUSAL)

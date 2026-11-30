@@ -19,7 +19,8 @@ import pytest
 from typer.testing import CliRunner, Result
 
 from tests.test_review import commit, git, review_repo
-from wfctl import _paths, _review
+from wfctl import _review
+from wfctl.core import _paths
 from wfctl.cli import app
 
 

@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from wfctl._paths import DEFAULT_KEY_PATTERN, extract_issue_key, resolve_spec_dir
-from wfctl._tracker import load_key_pattern
+from wfctl.core._paths import DEFAULT_KEY_PATTERN, extract_issue_key, resolve_spec_dir
+from wfctl.tracker._tracker import load_key_pattern
 
 
 def _configure_key_pattern(repo_root: Path, pattern: object) -> None:

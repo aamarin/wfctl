@@ -1,5 +1,5 @@
 ---
-covers: [wfctl/agents/configs/, wfctl/agents/trackers/, wfctl/install/, wfctl/_tracker.py, .workmux.yaml]
+covers: [wfctl/agents/configs/, wfctl/agents/trackers/, wfctl/install/, wfctl/tracker/, .workmux.yaml]
 ---
 
 # wfctl system context view

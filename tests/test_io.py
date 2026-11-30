@@ -1,4 +1,4 @@
-"""Tests for wfctl._io — atomic writes and event log."""
+"""Tests for wfctl.core._io — atomic writes and event log."""
 from __future__ import annotations
 
 import json
@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import pytest
 
-from wfctl._io import append_event, write_atomic
+from wfctl.core._io import append_event, write_atomic
 
 
 def test_write_atomic_writes_valid_json(tmp_path: Path) -> None:

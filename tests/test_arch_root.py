@@ -9,7 +9,7 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.conftest import git_repo
-from wfctl._paths import arch_root, arch_root_declaration, is_in_tree
+from wfctl.core._paths import arch_root, arch_root_declaration, is_in_tree
 from wfctl.cli import app
 
 runner = CliRunner()

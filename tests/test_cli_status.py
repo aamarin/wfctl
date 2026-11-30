@@ -15,6 +15,7 @@ import types
 import pytest
 from typer.testing import CliRunner
 
+import wfctl.tracker
 from wfctl.evidence import record_blocked
 from wfctl.cli import app
 
@@ -328,12 +329,12 @@ def test_check_config_adds_no_line_when_every_template_has_the_section(
 
 
 def _fail_if_tracker_called(monkeypatch) -> None:
-    from wfctl import _tracker
+    from wfctl.tracker import _tracker
 
     def refuse(*args, **kwargs):
         raise AssertionError("status reached the tracker")
 
-    monkeypatch.setattr(_tracker, "read_text", refuse)
+    monkeypatch.setattr(wfctl.tracker, "read_text", refuse)
     monkeypatch.setattr(_tracker, "_run_verb", refuse)
 
 

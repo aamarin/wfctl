@@ -17,8 +17,7 @@ from pathlib import Path
 from rich.console import Console
 from rich.markup import escape
 
-from wfctl._io import append_event
-from wfctl._manifest import load_manifest
+from wfctl.core import append_event, load_manifest
 
 # highlight=False: don't let rich wrap quoted tokens (issue ids, verb names) in
 # ANSI — this output is parsed by agents, so keep it plain.
@@ -218,7 +217,7 @@ def load_key_pattern(repo_root: Path) -> str:
     missing/invalid, the field is absent, isn't a string, or won't compile — key
     resolution must never fail because a tracker step couldn't run.
     """
-    from wfctl._paths import DEFAULT_KEY_PATTERN
+    from wfctl.core import DEFAULT_KEY_PATTERN
 
     name = load_manifest(repo_root).get("tracker")
     if not name:

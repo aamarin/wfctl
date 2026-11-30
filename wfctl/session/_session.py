@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
 
-from wfctl._io import append_event, write_atomic
+from wfctl.core import append_event, write_atomic
 from wfctl.evidence import identity
 
 

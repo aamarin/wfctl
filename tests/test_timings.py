@@ -215,7 +215,7 @@ def test_an_earlier_save_moved_aside_is_skipped_too(tmp_path: Path) -> None:
 
 def _project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path, Path]:
     """A repository with a linked worktree, and a state folder holding two branch logs."""
-    from wfctl import _paths
+    from wfctl.core import _paths
 
     linked, admin = _linked_worktree(tmp_path)
     # Two days and a half hour old, so the open-now age prints as `2d 0h` on both

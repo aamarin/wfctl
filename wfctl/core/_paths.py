@@ -10,12 +10,12 @@ from pathlib import Path
 from collections.abc import Callable, Sequence
 from typing import NamedTuple
 
-from wfctl._manifest import load_manifest
+from ._manifest import load_manifest
 
 
-_STATE_DIR_OVERRIDE = "WFCTL_STATE_DIR"
+STATE_DIR_OVERRIDE = "WFCTL_STATE_DIR"
 _BRANCH_OVERRIDE = "WFCTL_BRANCH"
-_SPEC_DIR_OVERRIDE = "WFCTL_SPEC_DIR"
+SPEC_DIR_OVERRIDE = "WFCTL_SPEC_DIR"
 _ARCH_DIR_OVERRIDE = "WFCTL_ARCH_DIR"
 _REPO_ROOT_OVERRIDE = "WFCTL_REPO_ROOT"
 
@@ -499,7 +499,7 @@ def spec_root(repo_root: Path) -> Path:
     Adding a check back would rebuild the bug; `setup-plan.sh` already mkdir -p's
     the feature dir when it writes there.
     """
-    override = os.environ.get(_SPEC_DIR_OVERRIDE)
+    override = os.environ.get(SPEC_DIR_OVERRIDE)
     if override:
         return Path(override)
     found = spec_root_declaration(repo_root)
@@ -987,7 +987,7 @@ def delivery_issue_keys(spec_dir: Path, pattern: str) -> set[str] | None:
     only route to its epic.
 
     `pattern` must compile; unlike `extract_issue_key` this does not degrade a
-    bad one. `_tracker.load_key_pattern` is the only supported source and it
+    bad one. `tracker.load_key_pattern` is the only supported source and it
     guarantees a compilable value.
     """
     try:
@@ -1058,9 +1058,10 @@ def resolve_spec_dir(branch: str, repo_root: Path) -> Path | None:
     """
     root = spec_root(repo_root)
 
-    from wfctl import _tracker  # lazy: avoids import cycle at module load
+    # Local so loading `core` doesn't load `tracker`; #901 picks the direction.
+    from wfctl import tracker
 
-    pattern = _tracker.load_key_pattern(repo_root)
+    pattern = tracker.load_key_pattern(repo_root)
 
     def match(candidate: str) -> Path | None:
         exact = root / candidate
@@ -1133,9 +1134,10 @@ def is_own_spec_dir(spec_dir: Path, branch: str, repo_root: Path) -> bool:
     root = spec_root(repo_root)
     if spec_dir == root / branch:
         return True
-    from wfctl import _tracker  # lazy: avoids import cycle at module load
+    # Local so loading `core` doesn't load `tracker`; #901 picks the direction.
+    from wfctl import tracker
 
-    pattern = _tracker.load_key_pattern(repo_root)
+    pattern = tracker.load_key_pattern(repo_root)
     key = extract_issue_key(branch, pattern)
     return (
         key != "unknown"
@@ -1179,9 +1181,10 @@ def claim_conflicts(repo_root: Path) -> list[ClaimConflict]:
     if not root.is_dir():
         return []
 
-    from wfctl import _tracker  # lazy: avoids import cycle at module load
+    # Local so loading `core` doesn't load `tracker`; #901 picks the direction.
+    from wfctl import tracker
 
-    pattern = _tracker.load_key_pattern(repo_root)
+    pattern = tracker.load_key_pattern(repo_root)
 
     try:
         features = sorted(p for p in root.iterdir() if p.is_dir())
@@ -1280,13 +1283,13 @@ def state_root(repo_root: Path) -> Path:
     branch's, since a worktree handoff writes into a child branch's state dir
     from the parent's worktree.
     """
-    override = os.environ.get(_STATE_DIR_OVERRIDE)
+    override = os.environ.get(STATE_DIR_OVERRIDE)
     return Path(override) if override else project_state_dir(repo_root)
 
 
 def state_dir_pinned() -> bool:
     """Is `WFCTL_STATE_DIR` set, so that one folder serves every branch?"""
-    return bool(os.environ.get(_STATE_DIR_OVERRIDE))
+    return bool(os.environ.get(STATE_DIR_OVERRIDE))
 
 
 def resolve_agent_dir(
@@ -1304,7 +1307,7 @@ def resolve_agent_dir(
     repo with the claude layer, and creating a directory there would leave one
     behind for each branch anyone replied on.
     """
-    override = os.environ.get(_STATE_DIR_OVERRIDE)
+    override = os.environ.get(STATE_DIR_OVERRIDE)
     d = Path(override) if override else project_state_dir(repo_root, timeout=timeout) / branch
     if create:
         d.mkdir(parents=True, exist_ok=True)
@@ -1337,11 +1340,12 @@ def resolve_round_dir(
     and so does a `WFCTL_STATE_DIR` override, which pins one folder for every
     branch.
     """
-    from wfctl import _tracker  # lazy: avoids import cycle at module load
+    # Local so loading `core` doesn't load `tracker`; #901 picks the direction.
+    from wfctl import tracker
 
-    if os.environ.get(_STATE_DIR_OVERRIDE):
+    if os.environ.get(STATE_DIR_OVERRIDE):
         return resolve_agent_dir(repo_root, branch, create=create, timeout=timeout)
-    key = extract_issue_key(branch, _tracker.load_key_pattern(repo_root))
+    key = extract_issue_key(branch, tracker.load_key_pattern(repo_root))
     if key == "unknown":
         return resolve_agent_dir(repo_root, branch, create=create, timeout=timeout)
     d = project_state_dir(repo_root, timeout=timeout) / _ISSUE_STATE_FOLDER / key

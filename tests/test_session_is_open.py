@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from wfctl._io import append_event
+from wfctl.core._io import append_event
 from wfctl._pipeline import build_report
 from wfctl.cli import app
 

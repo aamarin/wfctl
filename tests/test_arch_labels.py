@@ -358,7 +358,7 @@ def test_the_corpus_of_proposed_records_stays_at_or_below_the_calibrated_ceiling
     regression in the mechanism should fail this test before it fails a
     person's judgment in `wfctl doctor` output (T031).
     """
-    from wfctl._paths import arch_root
+    from wfctl.core._paths import arch_root
 
     root = arch_root(Path(__file__).resolve().parents[1])
     records = [r for r in _arch.load_records(root) if r.status == "proposed"]

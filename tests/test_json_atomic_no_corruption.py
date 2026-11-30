@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
-from wfctl._io import write_atomic
+from wfctl.core._io import write_atomic
 
 
 def test_atomic_write_no_corruption_on_replace_failure(tmp_path: Path) -> None:

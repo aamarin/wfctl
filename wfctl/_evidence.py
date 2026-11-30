@@ -28,10 +28,10 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Literal, NamedTuple
 
 from wfctl import (
-    _completion, _design_exceptions, _md, _plan_review, _review, _spec_store, _tracker,
+    _completion, _design_exceptions, _plan_review, _review, _spec_store, core, tracker,
 )
 from wfctl.arch import RULED_ON
-from wfctl._paths import arch_root, resolve_branch, spec_scan
+from wfctl.core import arch_root, resolve_branch, spec_scan
 
 if TYPE_CHECKING:
     from wfctl import arch as _arch
@@ -564,7 +564,7 @@ def _uncommented(line: str, inside: bool) -> tuple[str, bool]:
     to park a section of a record without deleting it.
 
     Scanned rather than matched by regex. `re.DOTALL` over the whole document
-    would work and cannot run here — `_md.walk` has already split the text, and
+    would work and cannot run here — `core.walk_markdown` has already split the text, and
     re-joining it to run one regex would put fenced lines back in front of a
     matcher that must not see them.
     """
@@ -611,7 +611,7 @@ def _blanked(text: str, *, comments: bool) -> str:
     first wins the lines after it. Two passes cannot express that: fences have to
     run first so a `<!--` shown inside a block never opens a comment, and
     comments have to run first so a ``` shown inside a comment never opens a
-    block — a circle, and `_md.walk` resolving every fence up front is the half
+    block — a circle, and `core.walk_markdown` resolving every fence up front is the half
     of it that used to ship. A parked section holding a fence whose closer
     carries an info string left that fence open past the `-->`, and every heading
     in the rest of the document was blanked, so the artifact could never pass.
@@ -630,14 +630,14 @@ def _blanked(text: str, *, comments: bool) -> str:
             # A fenced line is blanked whole, so a comment opened inside one
             # never begins: `commented` is deliberately left untouched here.
             out.append("")
-            if _md.closes_fence(line, marker):
+            if core.closes_fence(line, marker):
                 marker = None
             continue
         if not commented:
             # A fence marker sits within three leading spaces, so nothing on the
             # line can precede it — being inside a comment at the *start* of the
             # line is the whole of the test.
-            marker = _md.opens_fence(line)
+            marker = core.opens_fence(line)
             if marker is not None:
                 out.append("")
                 continue
@@ -669,7 +669,7 @@ def quoted_out(text: str) -> str:
     read here quotes the rules it is checked against, so that is the common case
     rather than the exotic one.
 
-    Fences come from `_md.walk` and not from a regex of our own. The regex this
+    Fences come from `core.walk_markdown` and not from a regex of our own. The regex this
     replaced was a fourth private implementation in a package whose one fence
     walker exists because three modules each carrying their own answered
     differently — and it failed open on the three shapes that matter: `~~~`
@@ -882,7 +882,7 @@ def verification_block(repo_root: Path) -> str | None:
     itself, which is what lets a caller with no spec dir call it at all.
     """
     from wfctl import _verify
-    from wfctl._paths import resolve_agent_dir, resolve_branch
+    from wfctl.core import resolve_agent_dir, resolve_branch
 
     commands, errs = _verify.load_config(repo_root)
     if errs:
@@ -1004,7 +1004,7 @@ def _level_records(
     changed there. Level 2 is the arch root and level 3 is `design/`. A record the
     branch deleted is listed by git and has no file, so it isn't returned."""
     from wfctl import arch as _arch
-    from wfctl._paths import DESIGN_DIR, records_on_this_branch
+    from wfctl.core import DESIGN_DIR, records_on_this_branch
 
     if level == _design_exceptions.SOFTWARE_DESIGN:
         folder = arch / DESIGN_DIR
@@ -1050,7 +1050,7 @@ def listed_for_branch(repo_root: Path, branch: str) -> tuple[str, ...] | None:
     and the `Views` block both narrow by it, so the records and the views a
     session start shows can't follow two different lists."""
     from wfctl import arch as _arch
-    from wfctl._paths import resolve_spec_dir
+    from wfctl.core import resolve_spec_dir
 
     spec_dir = resolve_spec_dir(branch, repo_root)
     return _arch.listed(spec_dir) if spec_dir is not None else None
@@ -1089,7 +1089,7 @@ def context_gap(
     committed governing record missing.
     """
     from wfctl import arch as _arch
-    from wfctl._paths import arch_location, is_in_tree, trunk_branch
+    from wfctl.core import arch_location, is_in_tree, trunk_branch
 
     known = _arch.names(arch)
     if known is None:
@@ -1127,7 +1127,7 @@ def _architecture_answered(spec_dir: Path, repo_root: Path) -> tuple[str, str | 
         return None
 
     from wfctl import arch as _arch
-    from wfctl._paths import (
+    from wfctl.core import (
         DESIGN_DIR, decided_on_this_branch, design_record_checks, non_record_subtrees,
     )
 
@@ -1323,7 +1323,7 @@ def fact_definition_of_done(repo_root: Path, blocked: str | None) -> Fact:
     already decided, and this only asks which tree it was decided about.
     """
     from wfctl import _verify
-    from wfctl._paths import resolve_agent_dir, resolve_branch
+    from wfctl.core import resolve_agent_dir, resolve_branch
 
     name = "definition of done"
     commands, errs = _verify.load_config(repo_root)
@@ -1372,7 +1372,7 @@ def branch_records(
     `touched_on_this_branch` first, as the fact does.
     """
     from wfctl import arch as _arch
-    from wfctl._paths import non_record_subtrees, records_on_this_branch
+    from wfctl.core import non_record_subtrees, records_on_this_branch
 
     subdirs = [p for p in arch.iterdir() if p.is_dir()] if arch.is_dir() else []
     slugs = set(
@@ -1416,7 +1416,7 @@ def fact_architecture_accepted(repo_root: Path) -> Fact:
     accepted". A branch that supersedes a record leaves it `superseded`, which a
     person decided; holding that branch would mean holding it forever.
     """
-    from wfctl._paths import is_in_tree, non_record_subtrees, touched_on_this_branch
+    from wfctl.core import is_in_tree, non_record_subtrees, touched_on_this_branch
 
     name = "architecture accepted"
     arch = arch_root(repo_root)
@@ -1463,7 +1463,7 @@ def fact_records_committed(repo_root: Path) -> Fact:
     checkout whose branch had decided nothing.
     """
     from wfctl import arch as _arch
-    from wfctl._paths import is_in_tree, uncommitted_records
+    from wfctl.core import is_in_tree, uncommitted_records
 
     name = "records committed"
     arch = arch_root(repo_root)
@@ -1598,7 +1598,7 @@ def brainstorm_architecture(ev: Evidence) -> Assessment:
     refusable drawing there would read as a step never begun, and send the
     reader to start a step already half done.
     """
-    from wfctl._paths import design_record_checks
+    from wfctl.core import design_record_checks
 
     # Ahead of everything, the drawing check included, since that reads git too
     # and the setting says git has nothing to say here.
@@ -1669,7 +1669,7 @@ def _judge_drawings(repo_root: Path) -> Assessment:
     was never listed by git in the first place, trunk or not.
     """
     from wfctl import arch as _arch
-    from wfctl._paths import is_in_tree, trunk_branch
+    from wfctl.core import is_in_tree, trunk_branch
 
     arch = arch_root(repo_root)
     records = branch_records(repo_root, arch, added_only=True)
@@ -1741,7 +1741,7 @@ def brainstorm_threat_baseline(ev: Evidence) -> Assessment:
 
 def _threat_baseline_held(repo_root: Path) -> Assessment:
     """`brainstorm_threat_baseline`'s reading before the `spec.md` fold."""
-    from wfctl._paths import (
+    from wfctl.core import (
         design_record_checks, is_in_tree, non_record_subtrees, touched_on_this_branch,
         trunk_branch,
     )
@@ -1789,7 +1789,7 @@ def _has_threat_model(body: str) -> bool:
     """
     return any(
         not line.inside and not line.fence and _THREAT_MODEL_HEADING.match(line.text)
-        for line in _md.walk(body)
+        for line in core.walk_markdown(body)
     )
 
 
@@ -1849,7 +1849,7 @@ def brainstorm_software_design(ev: Evidence) -> Assessment:
     what git's silence means, and only then does the verdict pick which reason
     to show.
     """
-    from wfctl._paths import (
+    from wfctl.core import (
         DESIGN_DIR, arch_location, design_record_checks, touched_on_this_branch,
     )
 
@@ -2088,7 +2088,7 @@ def plan_review(ev: Evidence) -> Assessment:
     # plan as it is now whatever the report says about an earlier one, so a
     # stale or unreadable report under a signed-off plan still reads done.
     if ev.agent_dir is not None:
-        from wfctl._paths import resolve_branch
+        from wfctl.core import resolve_branch
 
         accepted = _plan_review.sign_offs(ev.agent_dir, resolve_branch(ev.repo_root))
         if accepted and _plan_review.identity(ev.spec_dir / "plan.md") in accepted:
@@ -2260,7 +2260,7 @@ def decompose(ev: Evidence) -> Assessment:
     # No tracker means no key to wait for. That repo said so deliberately
     # (`"tracker": null`), nothing there creates an issue, and gating on a key it
     # can never gain would strand the pipeline at decompose for the life of the repo.
-    pattern = _tracker.configured_key_pattern(ev.repo_root)
+    pattern = tracker.configured_key_pattern(ev.repo_root)
     unkeyed = _unkeyed_issues(delivery_md.read_text(), pattern) if pattern else None
     verdict: Verdict = (
         "inconclusive" if unkeyed is None else "unsatisfied" if unkeyed else "satisfied"

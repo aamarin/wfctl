@@ -272,12 +272,12 @@ This branch doesn't wire the catalog into planning. That is #877's work, built o
 
 #### 14. Where the catalog lives is the maintainer's decision
 
-The catalog is in `871-defect-catalog.md`, beside this file, under `scans/`. That keeps it out of the architecture records, because `wfctl arch context` reads only the top level of the architecture root, and the other readers skip the folders on `_paths.non_record_subtrees`, which already lists `scans/`. That location suits a one-off evaluation but not a catalog that a monthly assessment appends to. The scan describes one evaluation on one date, and a table that keeps growing beside it would drift from it.
+The catalog is in `871-defect-catalog.md`, beside this file, under `scans/`. That keeps it out of the architecture records, because `wfctl arch context` reads only the top level of the architecture root, and the other readers skip the folders on `core.non_record_subtrees`, which already lists `scans/`. That location suits a one-off evaluation but not a catalog that a monthly assessment appends to. The scan describes one evaluation on one date, and a table that keeps growing beside it would drift from it.
 
 The issue defers any new storage mechanism until the method is accepted. These are the options for the maintainer:
 
 1. Keep the catalog under `scans/` and accept that it is a snapshot. Each assessment then writes its own dated file.
-2. Move it to its own folder under the architecture root, outside `scans/`, which would have to be added to `_paths.non_record_subtrees`.
+2. Move it to its own folder under the architecture root, outside `scans/`, which would have to be added to `core.non_record_subtrees`.
 3. Keep it in the private agent-state repository beside the review reports it is built from, and publish only the family table.
 
 The first option needs no change and is where the catalog stays until the maintainer decides.

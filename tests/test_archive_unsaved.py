@@ -416,7 +416,7 @@ def test_an_earlier_save_is_moved_aside_under_a_timestamp(
     `wfctl timings` skips the moved-aside folder by its name, so the name the
     archive writes has to be one `is_moved_save` recognises. The loader once
     spelled the names out itself and missed this one."""
-    from wfctl._paths import is_moved_save
+    from wfctl.core._paths import is_moved_save
 
     repo = make_repo(tmp_path)
     (repo.worktree / "a.txt").write_text("first\n")

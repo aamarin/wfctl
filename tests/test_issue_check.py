@@ -10,7 +10,8 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.conftest import git_repo
-from wfctl import _tracker
+import wfctl.tracker
+from wfctl.tracker import _tracker
 from wfctl.session._issue_check import Facts, Outcome, decide, gather
 from wfctl.cli import app
 
@@ -437,7 +438,7 @@ def test_gather_never_asks_the_tracker_when_the_local_facts_decide(
     """An exempt checkout pays for no network call, and a keyless branch neither."""
     asked: list[str] = []
     monkeypatch.setattr(
-        _tracker, "read_state", lambda root, key: asked.append(key) or ("open", None)
+        wfctl.tracker, "read_state", lambda root, key: asked.append(key) or ("open", None)
     )
     main = git_repo(tmp_path / "main")
     _install(main, tracker="github")
@@ -525,7 +526,7 @@ def test_a_tracker_with_no_answer_warns_and_the_session_starts(
     monkeypatch.setenv("WFCTL_STATE_DIR", str(state))
     monkeypatch.delenv("WFCTL_BRANCH", raising=False)
     monkeypatch.chdir(wt)
-    monkeypatch.setattr(_tracker, "read_state", lambda root, key: (None, "connection refused"))
+    monkeypatch.setattr(wfctl.tracker, "read_state", lambda root, key: (None, "connection refused"))
 
     result = runner.invoke(app, ["start"])
 
@@ -600,7 +601,7 @@ def test_nothing_wfctl_ships_mentions_pre_create() -> None:
     rule now, and a line in the bundle naming the old hook is either a dead
     config block or a claim that is false.
     """
-    agents = Path(_tracker.__file__).parent / "agents"
+    agents = Path(_tracker.__file__).parents[1] / "agents"
     naming = sorted(
         str(p.relative_to(agents))
         for p in agents.rglob("*")

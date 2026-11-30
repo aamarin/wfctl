@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from wfctl import _paths, _review, _review_config
+from wfctl import _review, _review_config
+
+from wfctl.core import _paths
 from wfctl._review_config import Group, Reviewer
 
 
@@ -221,7 +223,7 @@ def test_range_restarts_at_the_merge_base_when_the_state_dir_is_empty(
     empty = tmp_path / "empty"
     empty.mkdir()
     monkeypatch.setenv("WFCTL_STATE_DIR", str(empty))
-    from wfctl._paths import resolve_agent_dir
+    from wfctl.core._paths import resolve_agent_dir
 
     started = _review.start(repo, resolve_agent_dir(repo, "637-x"), SECURITY, cap=9)
 

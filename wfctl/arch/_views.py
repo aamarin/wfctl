@@ -6,7 +6,7 @@ on the domain page's `Contexts` line. The agent draws each view and the user
 reviews it, so nothing here reads what a view draws. What this module reads is
 whether the file exists and which code its `covers` line names.
 
-A view is not a record. `views/` is on `_paths.non_record_subtrees`, so no
+A view is not a record. `views/` is on `core.non_record_subtrees`, so no
 reader of records counts one, and nothing here refuses anything.
 """
 from __future__ import annotations
@@ -16,7 +16,7 @@ import subprocess
 from pathlib import Path
 from typing import NamedTuple
 
-from wfctl._paths import VIEWS_DIR
+from wfctl.core import VIEWS_DIR
 
 from . import _contexts, _records
 

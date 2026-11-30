@@ -19,47 +19,52 @@ when this drawing stops matching it. See **Staleness** below.
    │   └─► session ─► session._restart ─► domain                       │
    │ session._restart_send 121   the restart's sender, own process     │
    ╰───────────────────────────────────────────────────────────────────╯
-      │      ╎ 7 private crossings into _pipeline (2 from _declared)
-      │      ╎ 2 into _paths ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╮
-      ▼      ▼                                                           ┊
-   ╭─ domain ─────────────────────────────────────────────────────╮      ┊
-   │ _pipeline 439   _evidence 603                                │      ┊
-   │ _verify 245     _tracker 497     _shape 260                  │      ┊
-   │ _change 199     _stall 137       _declared 302               │      ┊
-   │ _plan_review 114   _completion 150   _spec_store 1036        │      ┊
-   │ _sections 206  _review_config 272  _review 720               │      ┊
-   │ _review_gate 723  _review_notes 312  _design_exceptions 333  │      ┊
-   │ _record_gate 110                                             │      ┊
-   │ ┌ install/ ────────────────────────────────────────────────┐ │      ┊
-   │ │ _bundle 126   _settings 173   _workmux 274               │ │      ┊
-   │ │ _bob_settings 60   (_provenance sits in resolution)      │ │      ┊
-   │ └──────────────────────────────────────────────────────────┘ │      ┊
-   │ ┌ arch/ ───────────────────────────────────────────────────┐ │      ┊
-   │ │ _records 1046   _contexts 172   _views 155               │ │      ┊
-   │ └──────────────────────────────────────────────────────────┘ │      ┊
-   │ ┌ guard/ ──────────────────────────────────────────────────┐ │      ┊
-   │ │ _guard 784   (guard and guard._hook sit in surface)      │ │      ┊
-   │ └──────────────────────────────────────────────────────────┘ │      ┊
-   │ ┌ session/ ────────────────────────────────────────────────┐ │      ┊
-   │ │ _session 247   _session_report 431   _archive 539        │ │      ┊
-   │ │ _restart 751   _issue_check 295   _spec_copy 173         │ │      ┊
-   │ │ (_restart_send in surface, _copy_out in mechanism)       │ │      ┊
-   │ └──────────────────────────────────────────────────────────┘ │      ┊
-   │ ┌ evidence/ ───────────────────────────────────────────────┐ │      ┊
-   │ │ evidence 85   _events 342   _mode 110                    │ │      ┊
-   │ └──────────────────────────────────────────────────────────┘ │      ┊
-   ╰──────────────────────────────────────────────────────────────╯      ┊
-      │ ▲                                                                ┊
-      │ ┊  _paths      → _tracker.load_key_pattern      ← the one upward ┊
-      ▼ ┊  _tracker    → _paths.DEFAULT_KEY_PATTERN        edge, and the ┊
-   ╭─ resolution ─────────────────────────────────────╮     only cycle   ┊
-   │ _paths 931  _manifest 42  install/_provenance 173│◄────────────────╌╯
+      │      ╎ 6 private crossings into _pipeline (2 from _declared)
+      ▼      ▼
+   ╭─ domain ─────────────────────────────────────────────────────╮
+   │ _pipeline 439   _evidence 603                                │
+   │ _verify 245     _shape 260                                   │
+   │ _change 199     _stall 137       _declared 302               │
+   │ _plan_review 114   _completion 150   _spec_store 1036        │
+   │ _sections 206  _review_config 272  _review 720               │
+   │ _review_gate 723  _review_notes 312  _design_exceptions 333  │
+   │ _record_gate 110   _contract 490                             │
+   │ ┌ install/ ────────────────────────────────────────────────┐ │
+   │ │ _bundle 126   _settings 173   _workmux 274               │ │
+   │ │ _bob_settings 60   (_provenance sits in resolution)      │ │
+   │ └──────────────────────────────────────────────────────────┘ │
+   │ ┌ arch/ ───────────────────────────────────────────────────┐ │
+   │ │ _records 1046   _contexts 172   _views 155               │ │
+   │ │ _drawing 594                                             │ │
+   │ └──────────────────────────────────────────────────────────┘ │
+   │ ┌ guard/ ──────────────────────────────────────────────────┐ │
+   │ │ _guard 784   (guard and guard._hook sit in surface)      │ │
+   │ └──────────────────────────────────────────────────────────┘ │
+   │ ┌ session/ ────────────────────────────────────────────────┐ │
+   │ │ _session 247   _session_report 431   _archive 539        │ │
+   │ │ _restart 751   _issue_check 295   _spec_copy 173         │ │
+   │ │ (_restart_send in surface, _copy_out in mechanism)       │ │
+   │ └──────────────────────────────────────────────────────────┘ │
+   │ ┌ evidence/ ───────────────────────────────────────────────┐ │
+   │ │ evidence 85   _events 342   _mode 110                    │ │
+   │ │ _prompted 114   _timings 443                             │ │
+   │ └──────────────────────────────────────────────────────────┘ │
+   │ ┌ tracker/ ────────────────────────────────────────────────┐ │
+   │ │ tracker 66   _tracker 497                                │ │
+   │ └──────────────────────────────────────────────────────────┘ │
+   ╰──────────────────────────────────────────────────────────────╯
+      │ ▲
+      │ ┊  core._paths      → tracker.load_key_pattern  ← the one upward
+      ▼ ┊  tracker._tracker → core.DEFAULT_KEY_PATTERN    edge, and the
+   ╭─ resolution ─────────────────────────────────────╮     only cycle
+   │ core 218   core/_paths 931   core/_manifest 42   │
+   │ install/_provenance 173                          │
    ╰──────────────────────────────────────────────────╯
 
    ╭─ mechanism ──────────────────────────────────────╮  ◄── arch session._session
-   │ _io 43                            0 out · 7 in   │      evidence._events
-   │ _md 98                            0 out · 4 in   │      evidence._mode
-   │ session/_copy_out 108                            │      _tracker _verify cli
+   │ core/_io 43                       0 out · 7 in   │      evidence._events
+   │ core/_md 98                       0 out · 4 in   │      evidence._mode
+   │ session/_copy_out 108                            │      tracker._tracker _verify cli
    ╰──────────────────────────────────────────────────╯  ◄── arch _shape
                                                              _evidence _completion
 ```
@@ -69,12 +74,12 @@ importer: it is what the console script resolves to, and it decides which of the
 other two answers. It reaches `guard._hook` through the `guard` package, whose
 one re-export loads on first use. The package sits in surface with `guard._hook`
 because that re-export is the hook, while `guard._guard` holds the rules and
-sits in domain. `guard._hook` imports `guard._guard` directly. It imports `_paths` only
+sits in domain. `guard._hook` imports `guard._guard` directly. It imports `core` only
 when a command is about to be refused, to find the spec root and the state
 root, and `_spec_store` only when that command also runs git, to ask whether
 the spec root takes commits. It imports `_review_gate` only when a command
 contains `gh`, `merge`, `sign`, `notes`, or `--mirror`. That module imports `_review`,
-`_review_config`, and `_paths` only after a command has matched. When the check
+`_review_config`, and `core` only after a command has matched. When the check
 can't reach an answer, it raises, and `guard._hook` prints the refusal from
 `guard._guard`, since evidence may not import the guard.
 None of these imports pulls in `cli`, which is what lets the guard run without
@@ -88,9 +93,9 @@ beside it and for the matching reason, and `_pipeline._STEP_NAMES` from
 once every step reads `done` — see **Ten private names cross a module
 boundary** below.
 
-`_io` is drawn at the bottom because it may be imported from anywhere and
-imports nothing back — not because resolution reaches it. Neither `_paths` nor
-`_manifest` imports `_io`; its five importers are the four domain modules and
+`core._io` is drawn at the bottom because it may be imported from anywhere and
+imports nothing back — not because resolution reaches it. Neither `core._paths` nor
+`core._manifest` imports `core._io`; its five importers are the four domain modules and
 `cli`, named beside the box. A band below another is *available* to it, not
 used by it.
 
@@ -141,17 +146,17 @@ The boundary holds for control flow and **leaks on output** — see below. It is
 drawn here as one line because that is how it reads from the import graph, which
 is the third thing this drawing cannot show you.
 
-**domain / resolution.** `_paths` answers "where" and never "what should happen
+**domain / resolution.** `core._paths` answers "where" and never "what should happen
 next". Move the line up and every domain module grows its own idea of where the
 spec dir is, which is the split-artifact failure `resolve_spec_dir`'s docstring
-already refuses. Move it down and `_paths` starts deciding pipeline questions.
+already refuses. Move it down and `core._paths` starts deciding pipeline questions.
 
-**resolution / mechanism.** Both modules here know nothing about wfctl: `_io`
-knows about tempfiles and `os.replace`, `_md` about where a fenced block starts
+**resolution / mechanism.** Both modules here know nothing about wfctl: `core._io`
+knows about tempfiles and `os.replace`, `core._md` about where a fenced block starts
 and ends. Neither can name a spec dir, a branch or a pipeline step, and that is
 what the band collects.
 
-**The band was called `durability` until `_md` joined it, and the rename is the
+**The band was called `durability` until `core._md` joined it, and the rename is the
 correction rather than the change.** The third column has always been the
 admission rule and it decided every module here; the name and the "owns" cell
 described the single member that happened to satisfy it, so a second member
@@ -170,26 +175,26 @@ fenced example had the rest of the quotation scanned as prose.
 ### One cycle, over one constant
 
 ```
-   _paths.resolve_spec_dir  ──► _tracker.load_key_pattern(repo_root)
-   _tracker.load_key_pattern ──► _paths.DEFAULT_KEY_PATTERN
+   core._paths.resolve_spec_dir      ──► tracker.load_key_pattern(repo_root)
+   tracker._tracker.load_key_pattern ──► core.DEFAULT_KEY_PATTERN
 ```
 
-Both are function-local imports, so neither breaks module load. Only one says
-why: `_paths.py:379` carries *"lazy: avoids import cycle at module load"* and
-`_tracker.py:129` carries nothing. So the cycle is survived rather than managed
-— one author left a note and the next reader of `_tracker` has no way to learn
-that the import's position is load-bearing. Everything crossing it is one
-string, `r"\d+"`. Decided in `tracker-owns-the-issue-key-shape`.
+Both are function-local imports, and neither has to be. Each package
+re-exports lazily, so a top-level import on either side would still load
+cleanly. `core/_paths.py` keeps its four imports local so that loading `core`
+doesn't load `tracker`, until #901 decides which way the two depend.
+`tracker/_tracker.py` gives no reason for its one. Everything crossing the
+cycle is one string, `r"\d+"`. Decided in `tracker-owns-the-issue-key-shape`.
 
 ### Ten private names cross a module boundary
 
 ```
-   cli       → _paths._SPEC_DIR_OVERRIDE     "WFCTL_SPEC_DIR"
-   cli       → _paths._STATE_DIR_OVERRIDE    "WFCTL_STATE_DIR"
    cli       → _pipeline._current_step_name  which step still blocks
    cli       → _pipeline._infer_steps        the whole inference
    cli       → _pipeline._apply_block_hold   the host-block override, for `next`
    cli       → _pipeline._outstanding_pass   which pass holds the step up
+   _contract → _evidence._REQUIRED_SPEC_SECTIONS  the sections a spec must carry
+   _contract → _evidence._REQUIRED_PLAN_SECTIONS  the sections a plan must carry
    _declared → _pipeline._STEP_NAMES         the step a declaration may name
    _declared → _pipeline._STEPS              the passes it is ordered against
    arch._contexts → arch._records._key_value  the header lines it reads, by the same scan
@@ -201,7 +206,7 @@ below, which the test holds. A line number here would be a second copy that
 nothing checks, and `cli.py`'s numbers moved twice while this file was written.
 
 `_pipeline.py:53` states the rule the module intends — *"Public because `cli`
-imports them — the data above stays private"* — and five names on that same
+imports them — the data above stays private"* — and six names on that same
 module break it. `_apply_block_hold` joins the other two for the reason
 `next_cmd` gives inline: `build_report` already composes it with `_infer_steps`,
 but `next` cannot call `build_report` itself (`next_step_content`'s own docstring
@@ -226,14 +231,14 @@ finding rather than a silent drop.
 ### Two domain modules print, and the graph cannot see it
 
 ```
-   _tracker.py:23   console = Console(highlight=False)    6 console.print
-   _verify.py:25    console = Console(highlight=False)   10 console.print
-   _paths.py:49     raise SystemExit("wfctl: not a git repository")
+   tracker/_tracker.py:23   console = Console(highlight=False)    6 console.print
+   _verify.py:25            console = Console(highlight=False)   10 console.print
+   core/_paths.py:49        raise SystemExit("wfctl: not a git repository")
 ```
 
 The surface band is supposed to own console output and exit codes. Two domain
-modules emit rich markup directly, and `_paths` — a band lower still — exits the
-process. Both were deliberate locally: `_tracker`'s `highlight=False` carries the
+modules emit rich markup directly, and `core._paths` — a band lower still — exits the
+process. Both were deliberate locally: `tracker._tracker`'s `highlight=False` carries the
 comment *"this output is parsed by agents, so keep it plain"*, which is a module
 solving the ANSI problem for itself rather than being kept out of it.
 
@@ -267,7 +272,7 @@ lives in `guard._guard`, one band down, and both doors reach it the same way —
 is what makes the split safe to have: `_entry` holds no policy, and `guard._hook` holds
 none either, beyond deciding which fields of a payload it trusts. It also hands
 `guard._guard` the spec root and the state root so the guard can exempt them, and it
-asks `_paths` where both are rather than deciding that itself. Which folders in
+asks `core` where both are rather than deciding that itself. Which folders in
 the spec root take commits is a fact about the filesystem, so `guard._hook` asks git
 through `_spec_store.owns_branch`, the same rule the store applies before it
 commits, and `guard._guard` decides what the answer allows.
@@ -294,7 +299,7 @@ zero production callers and one test assertion; `_infer_steps` (line 131) is
 what `cli` and every other test call. The underscore is answering "what is this
 module's surface?" backwards. #115 is blocked on the same question.
 
-**`_io` is not purely mechanism.** Two functions: `write_atomic` would
+**`core._io` is not purely mechanism.** Two functions: `write_atomic` would
 be correct in any program; `append_event` knows the filename `events.jsonl`.
 `load_agentconfig`, which knew `current.json` and had no callers, is gone — the
 easy half of the same finding, cut ahead of the move. Decided in
@@ -339,18 +344,16 @@ red rather than stale.
 
 ```layers
 surface     cli _entry guard guard._hook session session._restart_send
-domain      _pipeline _evidence arch arch._records arch._drawing arch._contexts arch._views session._archive _spec_store session._spec_copy guard._guard _verify _tracker session._issue_check _shape session._session session._session_report _change _sections _stall session._restart _declared _contract _plan_review _completion _review_config _review _review_gate _review_notes _design_exceptions _record_gate evidence evidence._events evidence._mode evidence._prompted evidence._timings install install._bundle install._settings install._workmux install._bob_settings
-resolution  _paths _manifest install._provenance
-mechanism   _io _md session._copy_out
+domain      _pipeline _evidence arch arch._records arch._drawing arch._contexts arch._views session._archive _spec_store session._spec_copy guard._guard _verify tracker tracker._tracker session._issue_check _shape session._session session._session_report _change _sections _stall session._restart _declared _contract _plan_review _completion _review_config _review _review_gate _review_notes _design_exceptions _record_gate evidence evidence._events evidence._mode evidence._prompted evidence._timings install install._bundle install._settings install._workmux install._bob_settings
+resolution  core core._paths core._manifest install._provenance
+mechanism   core._io core._md session._copy_out
 ```
 
 ```upward
-_paths -> _tracker
+core._paths -> tracker
 ```
 
 ```crossings
-cli -> _paths._SPEC_DIR_OVERRIDE
-cli -> _paths._STATE_DIR_OVERRIDE
 cli -> _pipeline._current_step_name
 cli -> _pipeline._infer_steps
 cli -> _pipeline._apply_block_hold

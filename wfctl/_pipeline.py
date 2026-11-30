@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal, NamedTuple
 
 from wfctl import _evidence, _stall
-from wfctl._paths import arch_location, arch_root
+from wfctl.core import arch_location, arch_root
 from wfctl._evidence import DESIGN_BLOCK_REASON, EvidenceReader, Fact, State, build_evidence
 
 if TYPE_CHECKING:
@@ -1147,7 +1147,7 @@ def build_report(
     # `auto_approve=auto_approve(agent_dir)` two lines down reads as a
     # self-reference rather than a call.
     from wfctl.evidence import auto_approve as read_auto_approve
-    from wfctl._paths import resolve_branch
+    from wfctl.core import resolve_branch
     from wfctl.evidence import session_open_for, session_started
 
     branch = resolve_branch(repo_root)

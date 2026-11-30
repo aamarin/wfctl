@@ -35,10 +35,10 @@ time a write lands in one and not the other.
 send and a short turn's `end` can share one. Append order is the order things
 happened for every writer on one machine.
 
-Imports stay stdlib plus `wfctl._paths`, `wfctl._io`, and the event log's reader
-in `wfctl.evidence`: `_entry.py` reaches this on every reply end without loading
-the CLI, the same fast path the worktree guard takes, and for the same measured
-reason (`guard/_hook.py`).
+Imports stay stdlib plus `wfctl.core._paths`, `wfctl.core._io`, and the event
+log's reader in `wfctl.evidence`: `_entry.py` reaches this on every reply end
+without loading the CLI, the same fast path the worktree guard takes, and for
+the same measured reason (`guard/_hook.py`).
 """
 
 from __future__ import annotations
@@ -576,7 +576,7 @@ def amend_summary_for_late_events(state_dir: Path, events: Sequence[dict], end_p
     except OSError:
         return
 
-    from wfctl._io import write_atomic
+    from wfctl.core import write_atomic
 
     lines = ["", "## Recorded After This Summary Was Written", ""]
     for e in late:
@@ -625,8 +625,8 @@ def run_hook(
     The two callables are the hook's only effects past its own event, taken as
     arguments so a test can run the whole path without a pane or a process.
     """
-    from wfctl._io import append_event
-    from wfctl._paths import resolve_agent_dir, resolve_branch
+    from wfctl.core import append_event
+    from wfctl.core import resolve_agent_dir, resolve_branch
     from wfctl.evidence import read_events
 
     try:

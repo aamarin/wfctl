@@ -14,10 +14,6 @@ _contract.py evidence
 _declared.py evidence
 _design_exceptions.py evidence
 _evidence.py evidence
-_io.py core
-_manifest.py core
-_md.py core
-_paths.py core
 _pipeline.py evidence
 _plan_review.py evidence
 _record_gate.py evidence
@@ -29,5 +25,4 @@ _sections.py evidence
 _shape.py evidence
 _spec_store.py evidence
 _stall.py evidence
-_tracker.py tracker
 _verify.py evidence

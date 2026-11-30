@@ -164,7 +164,7 @@ def test_on_is_refused_after_this_conversation_ended_its_session(
     A raw comparison of the last session id with the caller would let this case
     through, which is the #200 bug `start`'s comment describes.
     """
-    from wfctl._io import append_event
+    from wfctl.core._io import append_event
 
     _session(monkeypatch, "me")
     runner.invoke(app, ["start"])

@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from wfctl._io import append_event
+from wfctl.core._io import append_event
 from wfctl.evidence import session_started
 
 

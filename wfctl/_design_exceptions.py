@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from wfctl import arch as _arch
-from wfctl._io import write_atomic
+from wfctl.core import write_atomic
 
 # The name `arch none` writes under. It has no dot before `.md`, which is what
 # keeps it out of `passes`: a pass is always `<step>.<pass>`.

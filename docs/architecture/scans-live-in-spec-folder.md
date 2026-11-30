@@ -127,7 +127,7 @@ The review scans committed before this change also move to their spec folders,
 since they review files the code repository doesn't carry. wfctl's own 114
 were moved by hand in #759, and pfms moved its own the same way. wfctl ships
 no command for the move, since no other repository had scans left to move.
-`scans/` stays on the `_paths.non_record_subtrees` list, because evaluation
+`scans/` stays on the `core.non_record_subtrees` list, because evaluation
 and spike scans are still committed under the arch root.
 
 ## Log

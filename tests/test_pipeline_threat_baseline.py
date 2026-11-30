@@ -18,6 +18,7 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.conftest import write_record
+import wfctl.core
 from wfctl import _design_exceptions, _evidence
 from wfctl._evidence import (
     BASELINE_UNANSWERED_REASON,
@@ -336,7 +337,7 @@ def test_git_that_cant_list_the_records_holds_rather_than_skips(
     pass silently. Asking `touched_on_this_branch` first is what tells the two
     apart."""
     _held(storyctl_dir, monkeypatch)
-    from wfctl import _paths
+    from wfctl.core import _paths
     real = _paths.touched_on_this_branch
 
     def fails_for_the_arch_root(repo_root: Path, path: Path, exclude: object = None) -> bool | None:
@@ -344,6 +345,11 @@ def test_git_that_cant_list_the_records_holds_rather_than_skips(
             return None
         return real(repo_root, path, exclude)  # type: ignore[arg-type]
 
+    # `_evidence` reads this through `wfctl.core`, which caches a name the first
+    # time it's read, so a patch on `_paths` alone misses it. `_paths` calls it
+    # internally too, so both get patched. The package goes first: patched
+    # second, monkeypatch would read the fake through it and restore that.
+    monkeypatch.setattr(wfctl.core, "touched_on_this_branch", fails_for_the_arch_root)
     monkeypatch.setattr(_paths, "touched_on_this_branch", fails_for_the_arch_root)
     ev = _evidence.build_evidence(storyctl_dir.spec_dir, storyctl_dir.repo_root)
     verdict = _evidence.brainstorm_threat_baseline(ev)

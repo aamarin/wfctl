@@ -24,7 +24,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import NamedTuple
 
-from wfctl._paths import SAVED_WORK_DIR, SAVED_WORK_STAGING_DIR, is_moved_save
+from wfctl.core import SAVED_WORK_DIR, SAVED_WORK_STAGING_DIR, is_moved_save
 
 from ._events import read_events, worktree_created
 

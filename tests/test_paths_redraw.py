@@ -51,7 +51,7 @@ def test_a_committed_redraw_is_dropped_by_skip_and_decides_nothing(tmp_path: Pat
     This is the reason for the exemption: without it the record gate refuses a
     branch that truthfully says no boundary moved.
     """
-    from wfctl._paths import decided_on_this_branch, records_on_this_branch
+    from wfctl.core._paths import decided_on_this_branch, records_on_this_branch
 
     repo, arch, record = _branch_with_record(tmp_path)
     _commit_redraw(repo, record)
@@ -67,7 +67,7 @@ def test_an_uncommitted_edit_beside_a_committed_redraw_keeps_the_record(tmp_path
     Diffing only `trunk...HEAD` saw the redraw alone and let the second edit
     through unreviewed (PR-025).
     """
-    from wfctl._paths import decided_on_this_branch, records_on_this_branch
+    from wfctl.core._paths import decided_on_this_branch, records_on_this_branch
 
     repo, arch, record = _branch_with_record(tmp_path)
     _commit_redraw(repo, record)
@@ -79,7 +79,7 @@ def test_an_uncommitted_edit_beside_a_committed_redraw_keeps_the_record(tmp_path
 
 def test_record_change_returns_the_diff_and_the_current_text(tmp_path: Path) -> None:
     """`skip` gets the merge-base diff of one file, plus the file as it stands now."""
-    from wfctl._paths import record_change
+    from wfctl.core._paths import record_change
 
     repo, arch, record = _branch_with_record(tmp_path)
     _commit_redraw(repo, record)
@@ -98,7 +98,7 @@ def test_record_change_ignores_the_users_diff_color_and_external_tool(tmp_path: 
     `color.ui=always` wraps each hunk header in escape codes, so a real redraw
     read as a boundary change, and `diff.external` replaces the hunks with
     whatever the tool prints, which can pass a change off as a redraw."""
-    from wfctl._paths import record_change
+    from wfctl.core._paths import record_change
 
     repo, arch, record = _branch_with_record(tmp_path)
     _commit_redraw(repo, record)
@@ -116,7 +116,7 @@ def test_record_change_ignores_the_users_diff_color_and_external_tool(tmp_path: 
 
 def test_an_untracked_new_record_is_never_dropped(tmp_path: Path) -> None:
     """The merge base has no file for a new record, so there is nothing to call a redraw."""
-    from wfctl._paths import decided_on_this_branch, record_change, records_on_this_branch
+    from wfctl.core._paths import decided_on_this_branch, record_change, records_on_this_branch
 
     repo, arch, _ = _branch_with_record(tmp_path)
     new = arch / "fresh.md"
@@ -129,7 +129,7 @@ def test_an_untracked_new_record_is_never_dropped(tmp_path: Path) -> None:
 
 def test_a_record_deleted_in_the_working_tree_is_never_dropped(tmp_path: Path) -> None:
     """A deletion is listed by git status, and a deleted file has no text to judge."""
-    from wfctl._paths import record_change, records_on_this_branch
+    from wfctl.core._paths import record_change, records_on_this_branch
 
     repo, arch, record = _branch_with_record(tmp_path)
     record.unlink()
@@ -144,7 +144,7 @@ def test_a_repo_with_no_trunk_never_drops_a_record(tmp_path: Path) -> None:
     The redraw is left uncommitted, since with no trunk the listing reads only
     `git status`, and a committed change wouldn't be listed for the skip to drop.
     """
-    from wfctl._paths import record_change, records_on_this_branch, trunk_branch
+    from wfctl.core._paths import record_change, records_on_this_branch, trunk_branch
 
     repo, arch, record = _branch_with_record(tmp_path)
     with record.open("a") as f:

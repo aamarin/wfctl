@@ -26,7 +26,7 @@ from pathlib import Path
 import pytest
 
 from tests.conftest import PLAN_SECTIONS, SPEC_SECTIONS, write_plan_review
-from wfctl._paths import spec_root
+from wfctl.core._paths import spec_root
 from wfctl._pipeline import (
     _STEPS,
     _current_step_name,

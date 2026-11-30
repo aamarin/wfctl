@@ -16,9 +16,9 @@ from pathlib import Path
 
 import pytest
 
-from wfctl import _tracker
+from wfctl.tracker import _tracker
 
-_SCRIPTS = Path(_tracker.__file__).parent / "agents" / "trackers"
+_SCRIPTS = Path(_tracker.__file__).parents[1] / "agents" / "trackers"
 
 _FAKE_GH = r"""#!/usr/bin/env bash
 calls=$(( $(cat "$FAKE_CALLS" 2>/dev/null || echo 0) + 1 ))

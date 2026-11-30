@@ -1,6 +1,6 @@
 """The event log: what happened on a branch, one JSON line per event.
 
-Every command appends here through `_io.append_event`, and this module holds
+Every command appends here through `core.append_event`, and this module holds
 the readers that answer from those lines, and the writers for the events that
 mean something to them. Whether a session started, who holds the branch, how the
 last session stopped, and which outward actions an agent's host refused are
@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
 
-from wfctl._io import append_event
+from wfctl.core import append_event
 
 
 def read_events(state_dir: Path) -> list[dict]:

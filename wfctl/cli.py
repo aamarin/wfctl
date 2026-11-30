@@ -14,13 +14,13 @@ from typing import TYPE_CHECKING, NamedTuple, NoReturn
 import typer
 from rich.console import Console
 
-from wfctl import _tracker, install
-from wfctl._manifest import MANIFEST_PATH as _MANIFEST_PATH
-from wfctl._manifest import load_manifest as _load_manifest
-from wfctl._manifest import save_manifest as _save_manifest
-from wfctl._manifest import BASE_SKILL_ROOT as _BASE_SKILL_ROOT
-from wfctl._paths import (
-    _SPEC_DIR_OVERRIDE,
+from wfctl import install, tracker
+from wfctl.core import MANIFEST_PATH as _MANIFEST_PATH
+from wfctl.core import load_manifest as _load_manifest
+from wfctl.core import save_manifest as _save_manifest
+from wfctl.core import BASE_SKILL_ROOT as _BASE_SKILL_ROOT
+from wfctl.core import (
+    SPEC_DIR_OVERRIDE,
     SAVED_WORK_DIR,
     SAVED_WORK_STAGING_DIR,
     arch_root,
@@ -179,7 +179,7 @@ def _resolve_context() -> tuple[Path, Path, str, str]:
     branch = resolve_branch(repo_root)
     # Default key shape is \d+ (GitHub); a tracker with non-numeric keys
     # (Jira/Linear/Shortcut) overrides it via key_pattern in its config.
-    issue = extract_issue_key(branch, _tracker.load_key_pattern(repo_root))
+    issue = extract_issue_key(branch, tracker.load_key_pattern(repo_root))
     agent_dir = resolve_agent_dir(repo_root, branch)
     _remove_session_fossils(agent_dir)
     return agent_dir, repo_root, branch, issue
@@ -422,7 +422,7 @@ def start_cmd(
     ),
 ) -> None:
     """Initialize agent session context."""
-    from wfctl._io import append_event
+    from wfctl.core import append_event
     from wfctl._pipeline import build_report
     from wfctl.evidence import last_session_id
     from wfctl.session import presented_identity
@@ -745,7 +745,7 @@ def report_block_cmd(
     from rich.markup import escape
 
     from wfctl._pipeline import build_report
-    from wfctl._paths import resolve_spec_dir
+    from wfctl.core import resolve_spec_dir
     from wfctl.evidence import record_blocked
 
     agent_dir, repo_root, branch, _ = _resolve_context()
@@ -820,7 +820,7 @@ def status_cmd(
         build_report,
         warnings_payload,
     )
-    from wfctl._paths import resolve_spec_dir
+    from wfctl.core import resolve_spec_dir
     from wfctl.evidence import revoked as read_revoked
 
     agent_dir, repo_root, branch, issue = _resolve_context()
@@ -1176,7 +1176,7 @@ def next_cmd() -> None:
         story_complete_file,
     )
     from wfctl._evidence import build_evidence
-    from wfctl._io import append_event
+    from wfctl.core import append_event
     from wfctl.evidence import auto_approve as read_auto_approve
 
     agent_dir, repo_root, branch, _ = _resolve_context()
@@ -1358,7 +1358,7 @@ def resume_cmd() -> None:
 
     from wfctl._pipeline import build_report, next_step_file, story_complete_file
     from wfctl.evidence import session_started
-    from wfctl._io import append_event
+    from wfctl.core import append_event
 
     agent_dir, repo_root, branch, _ = _resolve_context()
 
@@ -1678,7 +1678,7 @@ def state_dir_cmd(
     import os
     import subprocess as sp
 
-    from wfctl._paths import _STATE_DIR_OVERRIDE
+    from wfctl.core import STATE_DIR_OVERRIDE
 
     # This command's whole contract is that stdout is a path — `cd "$(wfctl
     # state-dir)"`, and the handoff writer's `cp … "$(wfctl state-dir --branch
@@ -1714,9 +1714,9 @@ def state_dir_cmd(
         # Answering with it anyway hands the caller the *active* branch's dir
         # under another branch's name — and the caller is about to write a
         # handoff there, over its own.
-        if os.environ.get(_STATE_DIR_OVERRIDE):
+        if os.environ.get(STATE_DIR_OVERRIDE):
             err.print(
-                f"[red]✗ {_STATE_DIR_OVERRIDE} pins one directory; "
+                f"[red]✗ {STATE_DIR_OVERRIDE} pins one directory; "
                 f"it cannot resolve --branch {branch}[/red]"
             )
             raise typer.Exit(1)
@@ -2195,7 +2195,7 @@ def timings_cmd(
     """
     from datetime import datetime, timezone
 
-    from wfctl import _paths
+    from wfctl import core
     from wfctl.evidence import (
         compute_summary,
         load_branch_events,
@@ -2206,7 +2206,7 @@ def timings_cmd(
 
     window = _parse_window(since)
     repo_root = _get_repo_root_or_exit()
-    root = _paths.state_root(repo_root)
+    root = core.state_root(repo_root)
     pinned = state_dir_pinned()
     events = load_branch_events(root, pinned=pinned)
     # An open worktree comes from git, not a log, so a project whose first
@@ -2239,10 +2239,10 @@ def feature_paths_cmd() -> None:
     single-quoted.
     """
     _, repo_root, branch, _ = _resolve_context()
-    from wfctl import _paths
+    from wfctl import core
 
     # No spec folder yet → the path setup-plan.sh will `mkdir -p`.
-    feature_dir = _paths.feature_dir(branch, repo_root)
+    feature_dir = core.feature_dir(branch, repo_root)
     fields = [
         ("REPO_ROOT", repo_root),
         ("CURRENT_BRANCH", branch),
@@ -2269,7 +2269,7 @@ app.add_typer(arch_app, name="arch")
 
 
 def _arch_location(root: Path, repo_root: Path) -> str:
-    """`_paths.arch_location`, escaped for the console.
+    """`core.arch_location`, escaped for the console.
 
     Escaped here rather than at each print, because one caller forgetting is
     silent: a path containing `[wip]` is legal on every platform and rich reads
@@ -2284,7 +2284,7 @@ def _arch_location(root: Path, repo_root: Path) -> str:
     """
     from rich.markup import escape
 
-    from wfctl._paths import arch_location
+    from wfctl.core import arch_location
 
     return escape(arch_location(root, repo_root))
 
@@ -2481,10 +2481,10 @@ def _context_refusal(context: str | None, bare_command: str, repo_root: Path) ->
     """
     from rich.markup import escape
 
-    from wfctl import _paths
+    from wfctl import core
     from wfctl import arch as _arch
 
-    arch = _paths.arch_root(repo_root)
+    arch = core.arch_root(repo_root)
     names = _arch.names(arch)
     if context is None:
         if names is None:
@@ -2495,7 +2495,7 @@ def _context_refusal(context: str | None, bare_command: str, repo_root: Path) ->
             f'      {bare_command} --context <name> --reason "<why>"'
         )
     if names is None:
-        where = _arch_location(arch / _paths.DOMAIN_DIR, repo_root)
+        where = _arch_location(arch / core.DOMAIN_DIR, repo_root)
         return (
             "[red]✗[/red] --context needs a name list on the domain page, and "
             f"{escape(where)}/ has none."
@@ -2554,7 +2554,7 @@ def arch_none_cmd(
     """
     from rich.markup import escape
 
-    from wfctl import _design_exceptions, _paths
+    from wfctl import core, _design_exceptions
 
     _, repo_root, branch, _ = _resolve_context()
 
@@ -2572,7 +2572,7 @@ def arch_none_cmd(
     # folder is never in the diff, so there is no visibility check here: the
     # reviewer's copy is the PR body, and `check-body` compares the two.
     _design_exceptions.write(
-        _paths.feature_dir(branch, repo_root), _design_exceptions.BOUNDARY, reason,
+        core.feature_dir(branch, repo_root), _design_exceptions.BOUNDARY, reason,
         context=context,
     )
     what = "no boundary changed" if context is None else f"{escape(context)} needs no new boundary"
@@ -2604,7 +2604,7 @@ def spec_none_cmd(
     """
     from rich.markup import escape
 
-    from wfctl import _design_exceptions, _paths
+    from wfctl import core, _design_exceptions
 
     _, repo_root, branch, _ = _resolve_context()
 
@@ -2615,7 +2615,7 @@ def spec_none_cmd(
 
     # Any spec artifact outranks the answer, so writing one beside it would be
     # a "no" the pipeline ignores the moment it's recorded.
-    feature_dir = _paths.feature_dir(branch, repo_root)
+    feature_dir = core.feature_dir(branch, repo_root)
     found = _design_exceptions.spec_artifact(feature_dir)
     if found is not None:
         console.print(
@@ -2685,7 +2685,7 @@ def step_none_cmd(
     """
     from rich.markup import escape
 
-    from wfctl import _declared, _design_exceptions, _paths
+    from wfctl import core, _declared, _design_exceptions
 
     _, repo_root, branch, _ = _resolve_context()
 
@@ -2744,7 +2744,7 @@ def step_none_cmd(
     # the first (FR-015, SC-005). A second claim on *this* pass replaces exactly
     # itself, the same overwrite-not-append rule `arch none` follows.
     _design_exceptions.write(
-        _paths.feature_dir(branch, repo_root), qualified_name, reason, context=context
+        core.feature_dir(branch, repo_root), qualified_name, reason, context=context
     )
     what = f"{qualified_name} does not apply" + (f" to {escape(context)}" if context else "")
     console.print(f'[green]✓[/green] Recorded: {what} — "{escape(reason)}"', soft_wrap=True)
@@ -2783,9 +2783,9 @@ def step_sign_off_cmd(
     from rich.markup import escape
 
     from wfctl import _plan_review
-    from wfctl._io import append_event
+    from wfctl.core import append_event
     from wfctl._pipeline import build_report
-    from wfctl._paths import spec_scan
+    from wfctl.core import spec_scan
 
     agent_dir, repo_root, branch, issue = _resolve_context()
 
@@ -2900,7 +2900,7 @@ def step_complete_cmd(
 
     from wfctl import _completion
     from wfctl._evidence import task_tally
-    from wfctl._io import write_atomic
+    from wfctl.core import write_atomic
     from wfctl._pipeline import build_report
 
     if step != "implement":
@@ -3538,8 +3538,8 @@ def spec_root_cmd(
     repo_root = get_repo_root()
 
     if path is None and not unset:
-        if os.environ.get(_SPEC_DIR_OVERRIDE):
-            source = _SPEC_DIR_OVERRIDE
+        if os.environ.get(SPEC_DIR_OVERRIDE):
+            source = SPEC_DIR_OVERRIDE
         else:
             found = spec_root_declaration(repo_root)
             source = (
@@ -3589,9 +3589,9 @@ def _issue_worked_elsewhere(repo_root: Path, branch: str, issue: str) -> bool:
     `175-fix-a` and `175-fix-b` — resolve to the same key and count as one piece
     of work in two places.
     """
-    from wfctl import _tracker
+    from wfctl import tracker
 
-    pattern = _tracker.load_key_pattern(repo_root)
+    pattern = tracker.load_key_pattern(repo_root)
     return any(
         other != branch and extract_issue_key(other, pattern) == issue
         for other in worktree_branches(repo_root)
@@ -3647,7 +3647,7 @@ def issue_cmd(
     Degrades gracefully (exit 0) when no tracker is configured or the active
     backend does not implement the verb.
     """
-    from wfctl import _tracker
+    from wfctl import tracker
 
     agent_dir, repo_root, branch, issue = _resolve_context()
     # `start`/`stop` are wired into worktree create and remove, where the issue
@@ -3690,7 +3690,7 @@ def issue_cmd(
             console.print("[red]✗ 'edit' needs --title, --body, or both[/red]")
             raise typer.Exit(2)
         raise typer.Exit(
-            _tracker.edit(
+            tracker.edit(
                 agent_dir, repo_root, issue_id, title, body,
                 wrote=_issue_write_recorder(agent_dir, branch),
             )
@@ -3700,7 +3700,7 @@ def issue_cmd(
         "title": title, "label": label, "action": action,
     }
     params = {k: v for k, v in params.items() if v is not None}
-    raise typer.Exit(_tracker.dispatch(
+    raise typer.Exit(tracker.dispatch(
         agent_dir, repo_root, verb, params, wrote=_issue_write_recorder(agent_dir, branch),
     ))
 
@@ -3731,7 +3731,7 @@ def _render_change_check(
     """`wfctl change check` — the composition, and the only impure half.
 
     `_change.compare` decides what a blank field means and stays pure;
-    `_tracker.read_fields` fetches; this reads the repository and renders. The
+    `tracker.read_fields` fetches; this reads the repository and renders. The
     same split `check-body` uses, and for the same reason its
     `_verification_finding` gives: the state lives in the command's own module,
     so neither of the other two learns what a repository is.
@@ -3746,13 +3746,13 @@ def _render_change_check(
     authored backend that prefixes its errors `[error]` has that prefix eaten by
     rich's markup parser, and one whose output carries a closing tag takes the
     command down with a `MarkupError` — destroying the only diagnostic on the
-    one path that has nothing else to say. `_tracker.dispatch` answers the same
+    one path that has nothing else to say. `tracker.dispatch` answers the same
     question with `markup=False`; these lines carry a marker of their own, so
     they escape instead.
     """
     from rich.markup import escape
 
-    from wfctl import _change, _tracker
+    from wfctl import _change, tracker
 
     required, errs = _change.load_required(repo_root)
     if errs:
@@ -3760,7 +3760,7 @@ def _render_change_check(
             console.print(f"[yellow]⚠[/yellow] {escape(err)}")
         return 1
 
-    change_fields, detail = _tracker.read_fields(repo_root, "changes", change_id)
+    change_fields, detail = tracker.read_fields(repo_root, "changes", change_id)
     if change_fields is None:
         if detail is None:
             console.print(
@@ -3786,7 +3786,7 @@ def _render_change_check(
         unread = False
         no_issue = "the branch carries no issue key"
     else:
-        issue_fields, issue_detail = _tracker.read_fields(repo_root, "verbs", issue)
+        issue_fields, issue_detail = tracker.read_fields(repo_root, "verbs", issue)
         unread = issue_fields is None
         no_issue = (
             "the tracker reports no fields for issues" if unread
@@ -3870,7 +3870,7 @@ def change_cmd(
     Degrades gracefully (exit 0) when no backend is configured or the active
     one does not implement the verb.
     """
-    from wfctl import _tracker
+    from wfctl import tracker
 
     agent_dir, repo_root, branch, issue = _resolve_context()
 
@@ -3882,7 +3882,7 @@ def change_cmd(
 
     params = {"id": change_id} if change_id is not None else {}
     raise typer.Exit(
-        _tracker.dispatch(
+        tracker.dispatch(
             agent_dir, repo_root, verb, params, section="changes", event="change",
             # The tracker reports only issue writes, so this is never called.
             wrote=lambda verb: None,
@@ -4734,7 +4734,7 @@ def _write_settings(path: Path, settings: dict) -> None:
     actually read untouched. `write_atomic` carries the mode over itself,
     before the replace, so a mode failure leaves the file unchanged.
     """
-    from wfctl._io import write_atomic
+    from wfctl.core import write_atomic
 
     write_atomic(
         path.resolve(), json.dumps(settings, indent=2, ensure_ascii=False) + "\n"
@@ -7244,7 +7244,7 @@ def tracker_check_cmd(
         console.print(f"[red]INVALID:[/red] {e}")
         raise typer.Exit(1)
 
-    errs = _tracker.validate_config(config)
+    errs = tracker.validate_config(config)
     if errs:
         console.print("[red]INVALID:[/red]")
         for err in errs:
@@ -8184,7 +8184,7 @@ def contract_regenerate_cmd(
             )
             raise typer.Exit(1)
 
-    from wfctl._io import write_atomic
+    from wfctl.core import write_atomic
 
     write_atomic(
         contract_path,
@@ -8228,7 +8228,7 @@ def _rewrite_status_payload_version(new_version: str) -> bool:
     pattern = re.compile(r'^STATUS_PAYLOAD_VERSION = "[^"]*"$', re.MULTILINE)
     if len(pattern.findall(text)) != 1:
         return False
-    from wfctl._io import write_atomic
+    from wfctl.core import write_atomic
 
     # `write_atomic`, not a plain `write_text`, for the same reason the JSON
     # file two lines up gets it: this module is live and importable, and a
@@ -8273,7 +8273,7 @@ def check_config_cmd() -> None:
     """
     from rich.markup import escape
 
-    from wfctl import _declared, _paths
+    from wfctl import core, _declared
 
     repo_root = get_repo_root()
     config_path = repo_root / _declared.CONFIG_PATH
@@ -8281,7 +8281,7 @@ def check_config_cmd() -> None:
     # declares its outside arch root in the manifest or `WFCTL_ARCH_DIR` and may
     # have no `wfctl.json` at all. It still prints under that file's name, since
     # the fix is a key in it.
-    design_checks = _paths.design_record_checks_problems(repo_root)
+    design_checks = core.design_record_checks_problems(repo_root)
 
     if not config_path.exists():
         if design_checks:
@@ -8293,7 +8293,7 @@ def check_config_cmd() -> None:
         return
 
     _, problems = _declared.load(repo_root, is_installed=_is_installed(repo_root))
-    problems += _paths.declared_trunk_problems(repo_root)
+    problems += core.declared_trunk_problems(repo_root)
     problems += design_checks
     from wfctl import session as _session
 
@@ -8335,11 +8335,11 @@ def check_config_cmd() -> None:
     # The resolved form beside the declared one, because they differ whenever
     # origin carries the branch and a reader diffing against trunk by hand
     # needs the one wfctl actually uses.
-    name, _ = _paths.declared_trunk(repo_root)
+    name, _ = core.declared_trunk(repo_root)
     if name is not None:
         console.print(
             f"[green]✓[/green] {_declared.CONFIG_PATH}: trunk {escape(name)}, "
-            f"read as {escape(_paths.trunk_branch(repo_root) or name)}"
+            f"read as {escape(core.trunk_branch(repo_root) or name)}"
         )
 
 
@@ -8423,7 +8423,7 @@ def check_specs_cmd() -> None:
     import subprocess
 
     from wfctl import _spec_store
-    from wfctl._paths import worktree_branches
+    from wfctl.core import worktree_branches
 
     repo_root = get_repo_root()
     root = spec_root(repo_root)
@@ -8529,7 +8529,7 @@ def _exception_findings(body: str) -> list[str]:
     Inherited means the spec folder isn't named after the branch, the same test
     the worktree guard uses.
     """
-    from wfctl import _design_exceptions, _paths
+    from wfctl import core, _design_exceptions
     from wfctl._evidence import branch_records
 
     try:
@@ -8548,7 +8548,7 @@ def _exception_findings(body: str) -> list[str]:
 
     carried = flat(body)
     found: list[str] = []
-    inherited = not _paths.is_own_spec_dir(spec_dir, branch, repo_root)
+    inherited = not core.is_own_spec_dir(spec_dir, branch, repo_root)
     records = branch_records(repo_root, arch_root(repo_root)) if inherited else {}
     for label, reason in _design_exceptions.reasons(spec_dir):
         if flat(reason) in carried:
@@ -9407,7 +9407,7 @@ def _check_record_placement(repo_root: Path) -> bool:
     from rich.markup import escape
 
     from wfctl import arch as _arch
-    from wfctl._paths import DESIGN_DIR, DOMAIN_DIR, IMPLEMENTATION_DIR
+    from wfctl.core import DESIGN_DIR, DOMAIN_DIR, IMPLEMENTATION_DIR
     from wfctl._evidence import missing_sections, quoted_out
 
     def carries(text: str, section: str) -> bool:
@@ -10024,7 +10024,7 @@ def doctor_cmd(
     _warn_missing_bootstrap(repo_root)
     _report_double_claimed_keys(
         repo_root,
-        only=extract_issue_key(resolve_branch(repo_root), _tracker.load_key_pattern(repo_root))
+        only=extract_issue_key(resolve_branch(repo_root), tracker.load_key_pattern(repo_root))
         if session else None,
     )
 

@@ -1,4 +1,4 @@
-"""Tests for wfctl._paths — path resolution."""
+"""Tests for wfctl.core._paths — path resolution."""
 from __future__ import annotations
 
 import json
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from wfctl._paths import (
+from wfctl.core._paths import (
     DECLARATIONS_DIR,
     STEP_CLAIMS_DIR,
     claim_conflicts,
@@ -607,7 +607,7 @@ def test_spec_root_precedence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     exporting it from a shell profile would redirect every repo wfctl touches.
     That is why the persistent setting lives in the manifest instead.
     """
-    from wfctl._paths import spec_root
+    from wfctl.core._paths import spec_root
 
     monkeypatch.delenv("WFCTL_SPEC_DIR", raising=False)
     assert spec_root(tmp_path) == tmp_path / "specs"
@@ -621,7 +621,7 @@ def test_spec_root_precedence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
 
 def test_spec_root_empty_value_is_not_set(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """An empty string means "not recorded", not "resolve to the repo root"."""
-    from wfctl._paths import spec_root
+    from wfctl.core._paths import spec_root
 
     monkeypatch.delenv("WFCTL_SPEC_DIR", raising=False)
     _write_manifest(tmp_path, spec_root="")
@@ -634,7 +634,7 @@ def test_spec_root_never_creates_the_directory(
     """A root that does not exist yet is the case that broke the create
     path — `resolve_spec_dir` returned None for it and the hardcoded fallback
     took over. Resolving must never validate or create it."""
-    from wfctl._paths import spec_root
+    from wfctl.core._paths import spec_root
 
     monkeypatch.delenv("WFCTL_SPEC_DIR", raising=False)
     target = tmp_path / "not-created-yet"
@@ -647,7 +647,7 @@ def test_spec_root_path_forms(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     """Absolute as-is; `~` expanded at read time; relative anchored to
     the manifest's own directory, never cwd — so one relative value declared
     once means one shared location from every worktree."""
-    from wfctl._paths import spec_root
+    from wfctl.core._paths import spec_root
 
     monkeypatch.delenv("WFCTL_SPEC_DIR", raising=False)
 
@@ -728,7 +728,7 @@ def test_unparseable_manifest_raises(tmp_path: Path, monkeypatch: pytest.MonkeyP
     Defaulting silently would put specs back inside the worktree with no signal
     — the exact failure this feature removes.
     """
-    from wfctl._paths import spec_root
+    from wfctl.core._paths import spec_root
 
     monkeypatch.delenv("WFCTL_SPEC_DIR", raising=False)
     (tmp_path / ".wf-skills-manifest.json").write_text("{not json")
@@ -772,7 +772,7 @@ def test_worktree_inherits_spec_root_from_main_checkout(
     pipeline first runs there. Without this, specs fall back into the worktree
     and die with it — the failure this feature removes.
     """
-    from wfctl._paths import spec_root
+    from wfctl.core._paths import spec_root
 
     monkeypatch.delenv("WFCTL_SPEC_DIR", raising=False)
     main, wt = _worktree_project(tmp_path)
@@ -785,7 +785,7 @@ def test_worktree_inherits_spec_root_from_main_checkout(
 def test_worktree_own_spec_root_wins(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The fallback is a fallback: a worktree that declares its own is not
     overridden by the main checkout's."""
-    from wfctl._paths import spec_root
+    from wfctl.core._paths import spec_root
 
     monkeypatch.delenv("WFCTL_SPEC_DIR", raising=False)
     main, wt = _worktree_project(tmp_path)
@@ -807,7 +807,7 @@ def test_no_main_checkout_reads_no_outside_manifest(
     """
     import subprocess
 
-    from wfctl._paths import spec_root
+    from wfctl.core._paths import spec_root
 
     monkeypatch.delenv("WFCTL_SPEC_DIR", raising=False)
     container = tmp_path / "container"
@@ -832,7 +832,7 @@ def test_unparseable_main_checkout_manifest_raises(
 ) -> None:
     """Raising covers both manifests. The current-repo half is pinned above;
     this is the half that only exists once the fallback does."""
-    from wfctl._paths import spec_root
+    from wfctl.core._paths import spec_root
 
     monkeypatch.delenv("WFCTL_SPEC_DIR", raising=False)
     main, wt = _worktree_project(tmp_path)
@@ -849,7 +849,7 @@ def test_relative_spec_root_in_main_checkout_is_one_shared_location(
     """Relative values across worktrees: one anchors to the manifest that
     declared it, so main checkout and worktree resolve to the same directory —
     the property that makes `../pfms-specs` usable at all."""
-    from wfctl._paths import spec_root
+    from wfctl.core._paths import spec_root
 
     monkeypatch.delenv("WFCTL_SPEC_DIR", raising=False)
     main, wt = _worktree_project(tmp_path)
@@ -1029,7 +1029,7 @@ def test_non_record_subtrees_names_views(tmp_path: Path) -> None:
     so the worktree guard asks for an accepted record that was never needed and
     the handoff says the boundary question was answered when it wasn't (#739)."""
     from tests.conftest import git_repo
-    from wfctl._paths import VIEWS_DIR, records_on_this_branch, touched_on_this_branch
+    from wfctl.core._paths import VIEWS_DIR, records_on_this_branch, touched_on_this_branch
 
     repo = git_repo(tmp_path / "repo")
     _run_git("-C", str(repo), "branch", "-M", "main")
@@ -1062,7 +1062,7 @@ def test_trunk_in_a_bare_layout_is_the_bare_repositorys_head(tmp_path: Path) -> 
     refused as naming no issue. The bare repository's own `HEAD` says `dev`.
     """
     from tests.conftest import git_repo
-    from wfctl._paths import trunk_branch
+    from wfctl.core._paths import trunk_branch
 
     src = git_repo(tmp_path / "src")
     _run_git("-C", str(src), "branch", "-M", "main")
@@ -1085,7 +1085,7 @@ def test_trunk_falls_back_to_the_name_guess_when_the_bare_heads_branch_is_gone(
     detection below the plain name guess it replaced, refusing the `main`
     worktree as naming no issue."""
     from tests.conftest import git_repo
-    from wfctl._paths import trunk_branch
+    from wfctl.core._paths import trunk_branch
 
     src = git_repo(tmp_path / "src")
     _run_git("-C", str(src), "branch", "-M", "main")
@@ -1109,7 +1109,7 @@ def test_trunk_in_a_normal_layout_ignores_the_main_checkouts_branch(tmp_path: Pa
     against it.
     """
     from tests.conftest import git_repo
-    from wfctl._paths import trunk_branch
+    from wfctl.core._paths import trunk_branch
 
     main = git_repo(tmp_path / "main")
     _run_git("-C", str(main), "branch", "-M", "main")
@@ -1146,7 +1146,7 @@ def test_a_declared_trunk_overrules_the_bare_repositorys_head(tmp_path: Path) ->
     """The failure #509 was filed about, in real git: a bare layout whose trunk
     is `dev` but whose HEAD, and whose name guess, both say `main`. Discovery
     has no source that can know better, so the repository says so itself."""
-    from wfctl._paths import trunk_branch
+    from wfctl.core._paths import trunk_branch
 
     _, dev_wt = _bare_layout_whose_head_is_main(tmp_path)
     assert trunk_branch(dev_wt) == "main"
@@ -1163,7 +1163,7 @@ def test_a_declared_trunk_is_read_as_origins_copy_when_the_remote_has_it(
     against a local `main` that can sit behind origin's, and records already on
     trunk would read as this branch's."""
     from tests.conftest import git_repo
-    from wfctl._paths import trunk_branch
+    from wfctl.core._paths import trunk_branch
 
     src = git_repo(tmp_path / "src")
     _run_git("-C", str(src), "branch", "-M", "main")
@@ -1184,7 +1184,7 @@ def test_a_declared_trunk_only_on_this_machine_is_read_as_the_local_branch(
     """A repository with no origin, which is also what a bare clone looks like,
     since it keeps no remote-tracking refs by default."""
     from tests.conftest import git_repo
-    from wfctl._paths import trunk_branch
+    from wfctl.core._paths import trunk_branch
 
     repo = git_repo(tmp_path / "repo")
     _run_git("-C", str(repo), "branch", "-M", "main")
@@ -1202,7 +1202,7 @@ def test_a_declared_trunk_that_names_no_branch_is_never_replaced_by_a_guess(
     would put a declaration wfctl could not use on the same footing as one it
     never read, which is the silence #509 was filed about."""
     from tests.conftest import git_repo
-    from wfctl._paths import declared_trunk_problems, trunk_branch
+    from wfctl.core._paths import declared_trunk_problems, trunk_branch
 
     repo = git_repo(tmp_path / "repo")
     _run_git("-C", str(repo), "branch", "-M", "main")
@@ -1221,7 +1221,7 @@ def test_a_declared_trunk_that_is_a_revision_expression_is_not_a_branch(
     branch diff ran against the wrong commit. The name has to be a ref that
     exists by exactly that spelling."""
     from tests.conftest import git_repo
-    from wfctl._paths import declared_trunk_problems, trunk_branch
+    from wfctl.core._paths import declared_trunk_problems, trunk_branch
 
     repo = git_repo(tmp_path / "repo")
     _run_git("-C", str(repo), "branch", "-M", "main")
@@ -1240,7 +1240,7 @@ def test_a_declared_trunk_of_head_is_refused_in_a_clone_with_an_origin(
     guessed. The revision-expression test above cannot see this: its fixture has
     no remote, so `HEAD` fails there for a different reason."""
     from tests.conftest import git_repo
-    from wfctl._paths import declared_trunk_problems, trunk_branch
+    from wfctl.core._paths import declared_trunk_problems, trunk_branch
 
     src = git_repo(tmp_path / "src")
     _run_git("-C", str(src), "branch", "-M", "main")
@@ -1256,7 +1256,7 @@ def test_an_unreadable_wfctl_json_leaves_trunk_to_discovery(tmp_path: Path) -> N
     """`doctor` and `check config` already report a file that will not parse,
     and `trunk_branch` runs inside `start`, which is no place for a traceback."""
     from tests.conftest import git_repo
-    from wfctl._paths import declared_trunk_problems, trunk_branch
+    from wfctl.core._paths import declared_trunk_problems, trunk_branch
 
     repo = git_repo(tmp_path / "repo")
     _run_git("-C", str(repo), "branch", "-M", "main")
@@ -1272,7 +1272,7 @@ def test_the_branch_diff_runs_against_a_declared_trunk(tmp_path: Path) -> None:
     record committed on `dev` before this branch was cut is trunk's, not this
     branch's; diffed against the guessed `main`, it read as work the branch did."""
     from tests.conftest import git_repo
-    from wfctl._paths import records_on_this_branch, touched_on_this_branch
+    from wfctl.core._paths import records_on_this_branch, touched_on_this_branch
 
     repo = git_repo(tmp_path / "repo")
     _run_git("-C", str(repo), "branch", "-M", "main")
@@ -1298,7 +1298,8 @@ def test_the_three_copies_of_the_config_filename_agree() -> None:
     would pull rich into the session-restart hook's fast path. Three copies of
     one name drift apart silently, and a trunk read from a different file than
     `check config` validates would be the silence this key exists to end."""
-    from wfctl import _declared, _paths, _verify
+    from wfctl import _declared, _verify
+    from wfctl.core import _paths
 
     assert _paths._CONFIG_PATH == _verify.CONFIG_PATH == _declared.CONFIG_PATH
 
@@ -1316,7 +1317,7 @@ def test_is_main_checkout_is_true_in_the_main_checkout_and_false_in_a_linked_wor
 
     from tests.conftest import git_repo
 
-    from wfctl._paths import is_main_checkout
+    from wfctl.core._paths import is_main_checkout
 
     main = git_repo(tmp_path / "main")
     worktree = tmp_path / "wt"
@@ -1335,7 +1336,7 @@ def test_is_main_checkout_is_false_in_a_bare_layout_worktree(tmp_path: Path) -> 
 
     from tests.conftest import git_repo
 
-    from wfctl._paths import is_main_checkout, main_checkout
+    from wfctl.core._paths import is_main_checkout, main_checkout
 
     source = git_repo(tmp_path / "source")
     bare = tmp_path / "project.git"
@@ -1427,20 +1428,20 @@ def _recording_run(
 
 
 def _bare_trunk(repo: Path, timeout: float | None) -> object:
-    from wfctl._paths import trunk_branch
+    from wfctl.core._paths import trunk_branch
 
     return trunk_branch(repo, timeout=timeout)
 
 
 def _declared_trunk(repo: Path, timeout: float | None) -> object:
-    from wfctl._paths import trunk_branch
+    from wfctl.core._paths import trunk_branch
 
     (repo / "wfctl.json").write_text(json.dumps({"trunk": "main"}))
     return trunk_branch(repo, timeout=timeout)
 
 
 def _guessed_trunk(repo: Path, timeout: float | None) -> object:
-    from wfctl._paths import trunk_branch
+    from wfctl.core._paths import trunk_branch
 
     return trunk_branch(repo, timeout=timeout)
 
@@ -1454,7 +1455,7 @@ def _agent_dir(repo: Path, timeout: float | None) -> object:
 
 
 def _project_state_dir(repo: Path, timeout: float | None) -> object:
-    from wfctl._paths import project_state_dir
+    from wfctl.core._paths import project_state_dir
 
     return project_state_dir(repo, timeout=timeout)
 
@@ -1464,19 +1465,19 @@ def _project_name(repo: Path, timeout: float | None) -> object:
 
 
 def _is_bare_layout(repo: Path, timeout: float | None) -> object:
-    from wfctl._paths import is_bare_layout
+    from wfctl.core._paths import is_bare_layout
 
     return is_bare_layout(repo, timeout=timeout)
 
 
 def _bare_head(repo: Path, timeout: float | None) -> object:
-    from wfctl._paths import _bare_head as bare_head
+    from wfctl.core._paths import _bare_head as bare_head
 
     return bare_head(repo, timeout=timeout)
 
 
 def resolve_declared(repo: Path, timeout: float | None) -> object:
-    from wfctl._paths import resolve_declared as resolve_declared
+    from wfctl.core._paths import resolve_declared as resolve_declared
 
     return resolve_declared(repo, "main", timeout=timeout)
 

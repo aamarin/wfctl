@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-import wfctl._tracker as _tracker
+import wfctl.tracker._tracker as _tracker
 from wfctl.cli import _GITHUB_TRACKER_FILES, app
 
 runner = CliRunner()
@@ -772,7 +772,7 @@ def test_shipped_github_config_is_valid_and_its_argv_paths_exist() -> None:
     `ALLOWED` learning it, and an argv naming a helper that never entered the
     bundle. Both read as fine in a diff.
     """
-    trackers = Path(_tracker.__file__).parent / "agents" / "trackers"
+    trackers = Path(_tracker.__file__).parents[1] / "agents" / "trackers"
     config = json.loads((trackers / "github.json").read_text())
     assert _tracker.validate_config(config) == []
     # Pinned so a later edit to the template can't drop `{field}`, which
@@ -793,7 +793,7 @@ def test_board_script_refuses_an_issue_key_that_is_not_a_number(tmp_path: Path) 
     as nothing-to-do, rather than passing it to `gh` and surfacing an API error
     from a worktree create.
     """
-    script = Path(_tracker.__file__).parent / "agents" / "trackers" / "github-board.sh"
+    script = Path(_tracker.__file__).parents[1] / "agents" / "trackers" / "github-board.sh"
     canary = tmp_path / "pwned"
     result = subprocess.run(
         ["bash", str(script), f"$(touch {canary})", "In Progress"],
@@ -814,7 +814,7 @@ def test_scaffold_skill_documents_every_verb_the_contract_allows() -> None:
     of the list and the copy is what goes stale.
     """
     skill = (
-        Path(_tracker.__file__).parent
+        Path(_tracker.__file__).parents[1]
         / "agents" / "skills" / "scaffold-tracker" / "SKILL.md"
     ).read_text()
     missing = [verb for verb in _tracker.ALLOWED if f"`{verb}`" not in skill]
@@ -828,7 +828,7 @@ def test_scaffold_skill_gives_edit_its_placeholders_and_the_script_route() -> No
     the body over the title. A Jira author also needs to be told that a
     differently named flag goes through a script (FR-011)."""
     skill = (
-        Path(_tracker.__file__).parent
+        Path(_tracker.__file__).parents[1]
         / "agents" / "skills" / "scaffold-tracker" / "SKILL.md"
     ).read_text()
     row = next(line for line in skill.splitlines() if line.startswith("| `edit`"))
@@ -984,7 +984,7 @@ def _run_board_script(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                       *args: str) -> list[str]:
     """Run the shipped script against the stub; return the mutation calls."""
     monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
-    script = Path(_tracker.__file__).parent / "agents" / "trackers" / "github-board.sh"
+    script = Path(_tracker.__file__).parents[1] / "agents" / "trackers" / "github-board.sh"
     result = subprocess.run(
         ["bash", str(script), *args], capture_output=True, text=True
     )
@@ -1059,7 +1059,7 @@ def test_board_script_survives_an_item_whose_status_is_unset(
     fake_gh.chmod(0o755)
     monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
 
-    script = Path(_tracker.__file__).parent / "agents" / "trackers" / "github-board.sh"
+    script = Path(_tracker.__file__).parents[1] / "agents" / "trackers" / "github-board.sh"
     result = subprocess.run(
         ["bash", str(script), "175", "In Progress"], capture_output=True, text=True
     )
@@ -1075,7 +1075,7 @@ def test_board_script_survives_an_item_whose_status_is_unset(
 
 @pytest.mark.parametrize("config", [
     Path(__file__).resolve().parent.parent / ".workmux.yaml",
-    Path(_tracker.__file__).parent / "agents" / "configs" / "workmux" / ".workmux.yaml",
+    Path(_tracker.__file__).parents[1] / "agents" / "configs" / "workmux" / ".workmux.yaml",
 ])
 def test_board_hooks_cannot_gate_a_worktree(config: Path) -> None:
     """Every `issue start`/`stop` hook swallows its own failure.
@@ -1201,7 +1201,7 @@ def _run_create_script(
 ) -> subprocess.CompletedProcess:
     monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
     script = (
-        Path(_tracker.__file__).parent
+        Path(_tracker.__file__).parents[1]
         / "agents" / "trackers" / "github-issue-create.sh"
     )
     return subprocess.run(
@@ -1330,7 +1330,7 @@ def test_every_shipped_tracker_script_is_named_by_a_verb() -> None:
     failure as invoking a script nothing ships. Both sections count, since
     `branch` invokes its script from `changes`.
     """
-    trackers = Path(_tracker.__file__).parent / "agents" / "trackers"
+    trackers = Path(_tracker.__file__).parents[1] / "agents" / "trackers"
     config = json.loads((trackers / "github.json").read_text())
     named = {
         tok for section in ("verbs", "changes")
@@ -1555,7 +1555,7 @@ def _run_state_script(
     )
     fake_gh.chmod(0o755)
     monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
-    script = Path(_tracker.__file__).parent / "agents" / "trackers" / "github-issue-state.sh"
+    script = Path(_tracker.__file__).parents[1] / "agents" / "trackers" / "github-issue-state.sh"
     return subprocess.run(["bash", str(script), "497"], capture_output=True, text=True)
 
 
@@ -1675,7 +1675,7 @@ def test_scaffold_skill_documents_every_change_verb_the_contract_allows() -> Non
     not to the skill is one no hand-authored backend will declare — `branch`
     arrived that way, with nothing checking the second map."""
     skill = (
-        Path(_tracker.__file__).parent
+        Path(_tracker.__file__).parents[1]
         / "agents" / "skills" / "scaffold-tracker" / "SKILL.md"
     ).read_text()
     missing = [verb for verb in _tracker.ALLOWED_CHANGES if f"`{verb}`" not in skill]

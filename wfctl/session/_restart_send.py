@@ -33,7 +33,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from wfctl._io import append_event
+from wfctl.core import append_event
 from ._restart import SEND_EVENT
 
 # Seconds. Defaults a plan may override, which is how the tests run in

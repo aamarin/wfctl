@@ -22,7 +22,7 @@ import pytest
 
 from wfctl import _review, _review_config, _review_gate
 from wfctl.guard import _hook
-from wfctl._paths import resolve_agent_dir
+from wfctl.core._paths import resolve_agent_dir
 
 from tests.conftest import git_repo
 

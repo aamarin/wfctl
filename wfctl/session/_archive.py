@@ -21,7 +21,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from wfctl._paths import (
+from wfctl.core import (
     SAVED_WORK_DIR,
     SAVED_WORK_STAGING_DIR,
     moved_save_name,
@@ -222,7 +222,7 @@ SAVE_KEY = "save_on_remove"
 def declared_paths(repo_root: Path) -> tuple[list[str], list[str]]:
     """Return (the paths `wfctl.json` lists under `save_on_remove`, problems).
 
-    Same shape as `_paths.declared_trunk`. An entry is a file or a folder, and
+    Same shape as `core.declared_trunk`. An entry is a file or a folder, and
     which one is read from the worktree at removal, since the main checkout
     that `check config` runs in may not hold it. An entry that can't be used
     comes back as a problem and is left out, so removal skips it with a warning

@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from wfctl import _manifest, _paths, _tracker
+from wfctl import core, tracker
 
 
 class Outcome(enum.Enum):
@@ -202,7 +202,7 @@ def _is_linked(repo_root: Path) -> bool:
 def _on_trunk(repo_root: Path, branch: str) -> bool:
     """`trunk_branch` answers `origin/main` when the remote publishes its HEAD,
     and a local branch is never named that."""
-    trunk = _paths.trunk_branch(repo_root)
+    trunk = core.trunk_branch(repo_root)
     if trunk is None:
         return False
     return branch == trunk.removeprefix("origin/")
@@ -216,12 +216,12 @@ def _installed(root: Path) -> bool:
     `git worktree add` then copies that tracked file into a worktree whose
     gitignored `.agents/` was never installed. Reading the manifest alone
     would read that worktree as installed and skip the NO_INSTALL refusal
-    Story 3 exists to give it. `_manifest.BASE_SKILL_ROOT` is the always-
+    Story 3 exists to give it. `core.BASE_SKILL_ROOT` is the always-
     installed base layer's destination, gitignored the same way `.agents/`
     itself is, so its presence is evidence installation actually ran.
     """
-    return (root / _manifest.MANIFEST_PATH).exists() and (
-        root / _manifest.BASE_SKILL_ROOT
+    return (root / core.MANIFEST_PATH).exists() and (
+        root / core.BASE_SKILL_ROOT
     ).is_dir()
 
 
@@ -232,7 +232,7 @@ def _base_source(root: Path) -> str | None:
     parse costs the flag rather than a traceback out of `start`.
     """
     try:
-        base = _manifest.load_manifest(root).get("base")
+        base = core.load_manifest(root).get("base")
     except ValueError:
         return None
     source = base.get("source") if isinstance(base, dict) else None
@@ -248,17 +248,17 @@ def names_no_issue(repo_root: Path, branch: str) -> bool:
     name can't reset the count (`review-round-issue-key`). A `WFCTL_STATE_DIR`
     override pins one folder for every branch, so no rename can reset it.
     """
-    if _paths.state_dir_pinned():
+    if core.state_dir_pinned():
         return False
-    pattern = _tracker.configured_key_pattern(repo_root)
+    pattern = tracker.configured_key_pattern(repo_root)
     if pattern is None or not _is_linked(repo_root) or _on_trunk(repo_root, branch):
         return False
     # Before the key test, as `_local_verdict` does: a detached HEAD has no
     # branch, and `resolve_branch` hands back the short hash, which parses as a
     # key when every character is a digit.
-    if _paths.is_detached(repo_root):
+    if core.is_detached(repo_root):
         return True
-    return _paths.extract_issue_key(branch, pattern) == "unknown"
+    return core.extract_issue_key(branch, pattern) == "unknown"
 
 
 def gather(repo_root: Path, branch: str, runner: str) -> Facts:
@@ -268,27 +268,27 @@ def gather(repo_root: Path, branch: str, runner: str) -> Facts:
     passes it in because the install and drift context works it out, and the
     Context Map draws no arrow from that context to this one.
     """
-    pattern = _tracker.configured_key_pattern(repo_root)
-    key = _paths.extract_issue_key(branch, pattern) if pattern is not None else "unknown"
-    main = _paths.main_checkout(repo_root)
+    pattern = tracker.configured_key_pattern(repo_root)
+    key = core.extract_issue_key(branch, pattern) if pattern is not None else "unknown"
+    main = core.main_checkout(repo_root)
     facts = Facts(
         linked=_is_linked(repo_root),
         on_trunk=_on_trunk(repo_root, branch),
         installed_here=_installed(repo_root),
         installed_in_main=_installed(main) if main is not None else None,
-        bare=_paths.is_bare_layout(repo_root),
+        bare=core.is_bare_layout(repo_root),
         agent=os.environ.get("WFCTL_AGENT") or None,
         base_source=_base_source(main) if main is not None else None,
         runner=runner,
         tracker_configured=pattern is not None,
-        detached=_paths.is_detached(repo_root),
+        detached=core.is_detached(repo_root),
         branch=branch,
         key=None if key == "unknown" else key,
     )
     if _local_verdict(facts) is not None:
         return facts
     assert facts.key is not None, "_local_verdict refuses a branch with no key"
-    state, detail = _tracker.read_state(repo_root, facts.key)
+    state, detail = tracker.read_state(repo_root, facts.key)
     return dataclasses.replace(
         facts, state=state, state_declined=state is None and detail is None,
         state_detail=detail,

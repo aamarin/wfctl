@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from wfctl import _paths
+from wfctl import core
 from wfctl._spec_store import inside_worktree
 
 from . import _copy_out
@@ -99,7 +99,7 @@ def copy_out(
             [f"ℹ spec dir {spec_dir} is not inside a worktree being removed — nothing to copy"],
         )
 
-    main = _paths.main_checkout(repo_root)
+    main = core.main_checkout(repo_root)
     if main is None:
         return CopyResult(
             "to_unsaved",
@@ -108,7 +108,7 @@ def copy_out(
             ["ℹ no main checkout — spec files are saved with the unsaved work"],
         )
 
-    dest = _paths.spec_root(main) / spec_dir.name
+    dest = core.spec_root(main) / spec_dir.name
     # WFCTL_SPEC_DIR is process-global, so it can name a root inside the worktree
     # being removed. The destination is then the spec dir itself, the comparison
     # finds every file already copied, and the removal deletes the only copy.

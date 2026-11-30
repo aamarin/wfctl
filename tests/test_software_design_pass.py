@@ -26,7 +26,7 @@ from tests.conftest import (
     write_record,
 )
 from wfctl import _design_exceptions
-from wfctl import _paths
+from wfctl.core import _paths
 from wfctl._evidence import (
     CHECKS_OFF_REASON,
     GIT_UNANSWERED_HELP,
