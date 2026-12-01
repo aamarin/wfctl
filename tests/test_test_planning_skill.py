@@ -135,6 +135,15 @@ def test_each_wrapper_grants_what_the_identity_check_runs(pointer: str) -> None:
     assert "Bash(cat*)" not in grants, pointer
 
 
+@pytest.mark.parametrize("path", [_SKILL, _WRAPPER])
+def test_the_skill_grants_no_git_command_that_writes_files(path: Path) -> None:
+    """The skill reads untrusted issue text, and it never runs `git show`. A
+    `Bash(git show*)` grant also lets through `git show --output=<path>`, which
+    writes any bytes to any path with no prompt, as the security review found."""
+    grants = _arch._frontmatter(path.read_text()).get("allowed-tools", "")
+    assert "Bash(git show" not in grants
+
+
 def test_the_contract_lists_the_ten_sections_in_order() -> None:
     """Every step reads the plan by its section names, such as `Inputs` for the
     identities and `Assessment` for the assessor's verdict. A contract that
