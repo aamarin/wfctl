@@ -8,7 +8,7 @@ handoffs:
     agent: speckit.clarify
     prompt: Clarify specification requirements
     send: true
-allowed-tools: Read Glob Write Edit Bash(wfctl status*) Bash(wfctl issue view*) Bash(git branch --show-current*) Bash(mkdir*) Bash(cat*) Bash(git hash-object*) Bash(wfctl feature-paths*)
+allowed-tools: Read Glob Write Edit Bash(wfctl status*) Bash(wfctl issue view*) Bash(git branch --show-current*) Bash(mkdir*) Bash(cat *) Bash(git hash-object*) Bash(wfctl feature-paths*)
 ---
 
 Read `.agents/skills/speckit-specify/SKILL.md` (or `../skills/speckit-specify/SKILL.md` relative to this file, if `.agents/skills` isn't present) for the complete specify workflow, and come back here: the two sections below

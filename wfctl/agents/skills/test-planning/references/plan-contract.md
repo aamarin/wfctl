@@ -169,7 +169,7 @@ where it was asked. #874's capture mechanism writes here once it ships.
 | specify, clarify, plan | Recompute the identities and refine the plan |
 | `/plan-review` | Reads the plan as an input and writes `Assessment` |
 | tasks | Puts the obligation IDs each test task carries in its line, as `[O1, O4]` |
-| analyze | Reports, as HIGH, a `planned` obligation with no task or reused test, and an input whose identity doesn't match |
+| analyze | Reports, as HIGH, a `planned` obligation with no task, and an input whose identity doesn't match |
 | decompose | Assigns each obligation to one sub-feature, gives a spanning one to the sub-feature that joins them and names it in both issue bodies, and stops on one no sub-feature delivers |
 | implement | Recomputes the identities, stops on a mismatch, and writes each obligation's cases |
 | design passes, step 4 | Runs `/test-planning` before the failing test on the no-spec route |
