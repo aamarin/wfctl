@@ -82,8 +82,14 @@ def load(
                 "'review' takes no declared passes; its groups are set under the review key"
             )
             continue
+        # The pre-open checks ship with wfctl, and whether a repository can add
+        # its own check is #810's to decide, since that is a contract with every
+        # repository that uses wfctl.
+        if key == "pre-open":
+            problems.append("'pre-open' takes no declared passes; its checks ship with wfctl")
+            continue
         if key not in _STEP_NAMES:
-            declarable = [name for name in _STEP_NAMES if name != "review"]
+            declarable = [name for name in _STEP_NAMES if name not in ("review", "pre-open")]
             problems.append(
                 f"'{key}' is not a pipeline step — one of: {', '.join(declarable)}"
             )

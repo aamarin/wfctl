@@ -11,6 +11,8 @@ import dataclasses
 import json
 from pathlib import Path
 
+import pytest
+
 from wfctl._evidence import Evidence
 from wfctl._review import HeadCoverage
 from wfctl._stall import STALL_AFTER, digest, find_stall
@@ -459,3 +461,56 @@ def test_the_json_payload_carries_the_verdict_body_when_stalled(storyctl_dir) ->
     assert stall["step"] == "implement"
     assert stall["passes"] == STALL_AFTER
     assert stall["unchanged"] == ["spec.md", "plan.md", "tasks.md"]
+
+
+def test_a_pre_open_pass_that_fixes_a_problem_moves_the_digest() -> None:
+    """A `/pre-open` pass that fixes a problem and commits records a new
+    result, and the three artifacts never change while the step is current,
+    so without the result the bound would stop a run that is fixing things
+    (PR-006)."""
+    ev = _evidence("a", "b", "c")
+    problem = {"check": "record-contradiction", "kind": "fix", "subject": "owns-a-thing", "lines": []}
+    before = {"sha": "a" * 40, "dirty": False, "at": "t", "checks": [], "problems": [problem]}
+    after = {**before, "sha": "b" * 40, "problems": []}
+
+    assert digest(dataclasses.replace(ev, pre_open=before)) != digest(
+        dataclasses.replace(ev, pre_open=after)
+    )
+
+
+@pytest.mark.parametrize("field, value", [("dirty", False), ("checks", ["record-contradiction"])])
+def test_a_pre_open_pass_that_freshens_the_result_moves_the_digest(field: str, value: object) -> None:
+    """Committing a dirty tree, or running a check that shipped since, takes
+    the step from stale to done at the same commit with the same problems. The
+    digest left out both fields, so the bound read that pass as no progress
+    (CodeRabbit on #908)."""
+    ev = _evidence("a", "b", "c")
+    before = {"sha": "a" * 40, "dirty": True, "at": "t", "checks": [], "problems": []}
+    after = {**before, field: value, "at": "later"}
+
+    assert digest(dataclasses.replace(ev, pre_open=before)) != digest(
+        dataclasses.replace(ev, pre_open=after)
+    )
+
+
+def test_the_pre_open_run_time_alone_does_not_move_the_digest() -> None:
+    """Two runs that found the same thing on the same tree are no progress, so
+    the time each one ran stays out of the digest."""
+    ev = _evidence("a", "b", "c")
+    before = {"sha": "a" * 40, "dirty": False, "at": "t", "checks": [], "problems": []}
+
+    assert digest(dataclasses.replace(ev, pre_open=before)) == digest(
+        dataclasses.replace(ev, pre_open={**before, "at": "later"})
+    )
+
+
+def test_a_stall_on_pre_open_names_the_pre_open_result_as_unchanged(tmp_path: Path) -> None:
+    """The step reads its recorded result, not the three artifacts."""
+    agent_dir = _log(tmp_path, *(
+        _pass("pre-open", "aaa", f"2026-09-10T10:0{i}:00Z") for i in range(4)
+    ))
+
+    found = find_stall(agent_dir)
+
+    assert found is not None
+    assert found.unchanged == ("pre-open result",)

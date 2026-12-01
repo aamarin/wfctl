@@ -135,6 +135,7 @@ def test_no_pipeline_state_produces_a_completion_claim(
     if tasks is not None:
         storyctl_dir.stage_upstream_of("tasks", tasks=tasks)
         storyctl_dir.make_spec_artifact("decompose")
+        storyctl_dir.pre_opened()
 
     output = _end(storyctl_dir)
     summary = _summary(storyctl_dir)

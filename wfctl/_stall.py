@@ -67,6 +67,10 @@ COVERED = ("spec.md", "plan.md", "tasks.md")
 # state rather than any of the three artifacts.
 REVIEW_COVERED = ("review state",)
 
+# What a stall on `pre-open` names as unchanged, since that step reads the
+# result `wfctl pre-open` records.
+PRE_OPEN_COVERED = ("pre-open result",)
+
 # Between the artifacts, so that a byte moving from the end of one file to the
 # start of the next changes the result. Without it the digest reads the three as
 # one stream and a move between them is invisible.
@@ -119,6 +123,17 @@ def digest(ev: "Evidence") -> str:
     # moving (research R10).
     if ev.review is not None:
         h.update(json.dumps(dataclasses.asdict(ev.review), sort_keys=True).encode("utf-8"))
+    # The same holds while `pre-open` is current, so a pass that fixes a
+    # problem and commits has to move the digest through the result's commit
+    # and what it still found (PR-006). `dirty` and `checks` count too, since
+    # committing a dirty tree or running a newly shipped check takes the step
+    # from stale to done with nothing else changed. The run time stays out, so
+    # two runs that found the same thing still read as no progress.
+    if ev.pre_open is not None:
+        found = sorted(p["subject"] for p in ev.pre_open["problems"])
+        h.update(json.dumps([
+            ev.pre_open["sha"], ev.pre_open["dirty"], sorted(ev.pre_open["checks"]), found,
+        ]).encode("utf-8"))
     return h.hexdigest()[:12]
 
 
@@ -257,7 +272,7 @@ def find_stall(
     attempts = observations - 1
     if attempts < STALL_AFTER:
         return None
-    # The review step reads no artifact, so naming the three would send the
-    # person to files the step never looked at.
-    unchanged = REVIEW_COVERED if step == "review" else covered
+    # The review and pre-open steps read no artifact, so naming the three would
+    # send the person to files the step never looked at.
+    unchanged = {"review": REVIEW_COVERED, "pre-open": PRE_OPEN_COVERED}.get(step, covered)
     return Stall(step=step, passes=attempts, unchanged=unchanged)

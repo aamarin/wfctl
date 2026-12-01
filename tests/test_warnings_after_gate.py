@@ -358,6 +358,7 @@ def test_the_story_complete_file_carries_the_warning_after_its_line(
     holding only once every task is closed. `resume` is the writer the
     orchestrate skill runs, so it is checked as well as `next`."""
     _warned(storyctl_dir)
+    storyctl_dir.pre_opened()
     runner.invoke(app, ["start"])
 
     assert runner.invoke(app, [command]).exit_code == 0
@@ -419,6 +420,7 @@ def test_next_prints_the_warning_under_the_story_complete_line(
     storyctl_dir: types.SimpleNamespace,
 ) -> None:
     _warned(storyctl_dir)
+    storyctl_dir.pre_opened()
     runner.invoke(app, ["start"])
 
     lines = runner.invoke(app, ["next"]).output.splitlines()

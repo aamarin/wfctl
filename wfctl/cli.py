@@ -1157,6 +1157,79 @@ def verify_cmd() -> None:
     raise typer.Exit(_verify.perform(agent_dir, repo_root, branch))
 
 
+@app.command("pre-open")
+def pre_open_cmd() -> None:
+    """Run the checks that need the final branch, and record what they found.
+
+    The pre-open step reads the recorded result rather than the agent's
+    report, so this command is the only way to finish the step
+    (`pre-open-is-pipeline-step.md`). It has no completion command.
+
+    The mode is read once, here, and decides two things together: the line
+    under the problems that need a person, and the exit code. Once `review` is
+    done, `status` runs `git rev-parse HEAD` and `git status` twice, once for
+    the verification record and once for this step's result. The two calls run
+    a moment apart on the same tree, and that cost is accepted for now.
+    """
+    from wfctl.evidence import auto_approve, run_checks, write_result
+
+    agent_dir, repo_root, branch, _ = _resolve_context()
+    granted = auto_approve(agent_dir)
+    result = run_checks(repo_root, branch)
+    write_result(agent_dir, result)
+    lines, code = _pre_open_report(result, granted)
+    for line in lines:
+        # Plain, since a line can name a path to `rm` that a person copies.
+        console.print(line, markup=False, highlight=False, soft_wrap=True)
+    raise typer.Exit(code)
+
+
+def _pre_open_report(result: dict, granted: bool) -> tuple[list[str], int]:
+    """The lines `wfctl pre-open` prints for `result`, and its exit code.
+
+    Problems to fix print first, since the agent acts on them, then the
+    problems that need a person. Each problem's lines print once, indented
+    under its group. A problem that needs a person exits 0 only under
+    auto-approve, where it goes in the PR body instead of stopping the run. A
+    result from a dirty tree exits 1, since the step reads it as stale.
+    """
+    if "error" in result:
+        return [f"✗ the pre-open checks couldn't finish: {result['error']}"], 1
+    sha = result["sha"][:7]
+    problems = result["problems"]
+    if not problems and result["dirty"]:
+        # The step reads a result from a dirty tree as stale, so a green line
+        # here would send an agent that reported it straight back.
+        return [
+            f"⚠ pre-open: nothing found at {sha}, but the tree has uncommitted changes, "
+            "so the step reads this result as stale; commit and run it again"
+        ], 1
+    if not problems:
+        return [f"✓ pre-open: nothing found at {sha}, recorded"], 0
+    fix = [p for p in problems if p["kind"] == "fix"]
+    person = [p for p in problems if p["kind"] == "person"]
+    lines: list[str] = []
+    if fix:
+        lines.append("✗ to fix")
+        lines += [f"  {line}" for p in fix for line in p["lines"]]
+    if person:
+        lines.append("⚠ needs a person")
+        lines += [f"  {line}" for p in person for line in p["lines"]]
+        if granted:
+            lines.append("  auto-approve is on, so this goes in the PR body")
+        else:
+            lines.append("  ask the user to accept or reject each one")
+            lines.append("  ask the user before opening the PR")
+    n = len(problems)
+    lines.append(f"{n} problem{'' if n == 1 else 's'} at {sha}, recorded")
+    if result["dirty"]:
+        lines.append(
+            "⚠ the tree has uncommitted changes, so the step reads this result as stale; "
+            "commit and run it again"
+        )
+    return lines, 1 if fix or (person and not granted) or result["dirty"] else 0
+
+
 @app.command("next")
 def next_cmd() -> None:
     """Write next actionable step to next-step.md."""
@@ -2924,10 +2997,10 @@ def step_complete_cmd(
 
     # The one inference every view renders, and it writes nothing, so asking
     # it from a writer has no side effect. `None` is the story complete, and
-    # `review` follows `implement`, so a re-record after the tasks closed is
-    # accepted there too (FR-013).
+    # `review` and `pre-open` follow `implement`, so a re-record after the
+    # tasks closed is accepted there too (FR-013).
     current = build_report(spec_dir, repo_root, agent_dir, _caller_identity()).current
-    if current not in ("implement", "review", None):
+    if current not in ("implement", "review", "pre-open", None):
         console.print(
             f"[red]✗[/red] implement is not reached yet: {current} is the current step"
         )
@@ -8484,6 +8557,63 @@ def _verification_finding() -> list[str]:
     return [] if reason is None else [f"verification: {reason}"]
 
 
+def _pre_open_findings(body: str) -> list[str]:
+    """Why the pre-open step isn't done on this tree, and each problem that
+    needs a person the body doesn't name.
+
+    It reads the step through the same `assess()` the pipeline uses, with the
+    live HEAD and the stored mode, so `check-body` and `status` can't disagree
+    about whether the step is done. A problem that needs a person blocks an
+    attended run until the user rules on it, and goes in the PR body under
+    auto-approve, so in both modes the body has to name its subject. A stale or
+    failed result lists no problems, since the next run may find different
+    ones.
+    """
+    from wfctl import _verify
+    from wfctl.evidence import CHECKS, assess, auto_approve, load_result
+
+    try:
+        repo_root = get_repo_root()
+    except SystemExit:
+        # Same reason as `_verification_finding`: outside a wfctl repo there is
+        # no branch to check.
+        return []
+    sha, dirty = _verify.code_identity(repo_root)
+    if not sha:
+        # `WFCTL_REPO_ROOT` can name a folder git doesn't know, and
+        # `get_repo_root` returns it without asking git. With no HEAD there's no
+        # commit for a result to match, so the step has nothing to report.
+        return []
+    agent_dir = resolve_agent_dir(repo_root, resolve_branch(repo_root), create=False)
+    result = load_result(agent_dir)
+    shipped = tuple(name for name, _ in CHECKS)
+    state, reason, display = assess(result, sha, dirty, shipped, auto_approve(agent_dir))
+    # A state with no reason is cleared by running the checks again. An error
+    # at HEAD carries a reason because a re-run rarely clears it, so it prints
+    # without the command. The attended wait on a person prints no line here:
+    # the step holds that run and the guard refuses the PR, while this command
+    # judges the body, which names the subject in either mode (FR-014). A
+    # problem to fix is the one reasonless state a bare re-run can't clear,
+    # since nothing has changed for the checks to find.
+    if state == "in_progress" and reason is None:
+        fix = [p for p in result["problems"] if p["kind"] == "fix"] if result else []
+        if fix and display is not None and display.startswith(f"{len(fix)} to fix: "):
+            return [
+                f"pre-open: {display} — do what `wfctl pre-open` printed for each, "
+                "then run it again"
+            ]
+        return [f"pre-open: {display} — run `wfctl pre-open`"]
+    if state == "in_progress" and result is not None and "error" in result:
+        return [f"pre-open: {reason}"]
+    if result is None:
+        return []
+    return [
+        f"pre-open: the body doesn't mention {p['subject']}, which needs a person"
+        for p in result["problems"]
+        if p["kind"] == "person" and p["subject"] not in body
+    ]
+
+
 def _section_findings(body: str) -> list[str]:
     """Why a listed section of `body` is unanswered, and why the list is unreadable.
 
@@ -8672,6 +8802,7 @@ def check_body_cmd(
         + _section_findings(body)
         + _exception_findings(body)
         + _verification_finding()
+        + _pre_open_findings(body)
     )
     if not found:
         console.print(f"[green]✓[/green] {path}: the body looks right", soft_wrap=True)

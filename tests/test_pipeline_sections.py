@@ -427,6 +427,7 @@ def test_the_table_pins_every_steps_unattended_flag() -> None:
         "decompose": "automatic",
         "implement": "automatic",
         "review": "automatic",
+        "pre-open": "automatic",
     }
 
 

@@ -17,7 +17,7 @@ import pytest
 from tests.test_paths import _delivery_map
 from tests import test_review_gate
 from tests.test_review_gate import Guard, Repos, git
-from wfctl import _design_exceptions, _review_gate
+from wfctl import _design_exceptions, _record_gate, _review_gate, evidence
 
 # `test_review_gate`'s repository and guard, shared rather than rebuilt: the
 # record checks run only after its review check, on the same repository.
@@ -354,6 +354,24 @@ def test_a_record_that_governs_a_context_the_branch_said_needs_none_is_refused(
     )
 
 
+def test_a_record_that_governs_two_excepted_contexts_names_both_exceptions(
+    repos: Repos, guard: Guard, specs: Path,
+) -> None:
+    """The check took only the first matching context, so deleting the one
+    exception it named and running again turned up the second. That's the
+    one-at-a-time loop #809 set out to end (CodeRabbit on #908)."""
+    first = own_context_exception(specs, "604-x", "session-continuity")
+    second = own_context_exception(specs, "604-x", "install-and-drift")
+    governed_record(repos.feature, "owns-a-thing", "session-continuity, install-and-drift")
+    repos.complete(repos.feature, "604-x")
+
+    code, err = guard("gh pr create --fill", repos.feature)
+
+    assert code == 2
+    assert f"rm {shlex.quote(str(first))}" in err
+    assert f"rm {shlex.quote(str(second))}" in err
+
+
 def test_a_record_for_a_different_context_is_not_a_contradiction(
     repos: Repos, guard: Guard, specs: Path,
 ) -> None:
@@ -478,3 +496,83 @@ def test_an_accepted_line_beside_a_redraw_still_contradicts_the_answer(
         "  The record answers the boundary question, so delete the exception:\n"
         f"  rm {shlex.quote(str(exception))}\n"
     )
+
+
+# --- #809: every problem, as the pre-open step reads them ---------------------
+
+
+def _checks(repos: Repos) -> tuple[_review_gate._Session, str, str, str]:
+    """The arguments the guard and the pre-open step both pass a record check."""
+    session = _review_gate._Session.open(str(repos.feature))
+    return session, "604-x", git(repos.feature, "rev-parse", "HEAD"), "refs/remotes/origin/main"
+
+
+def test_a_contradiction_is_one_fix_problem_holding_the_guards_lines(
+    repos: Repos, specs: Path,
+) -> None:
+    """The step prints a problem's lines under its own header, so the lines are
+    the guard's block without the `✗ ` and indent that only the guard's layout
+    needs."""
+    exception = own_exception(specs, "604-x")
+    record(repos.feature, "owns-a-thing", "accepted")
+
+    assert _record_gate.contradictions(*_checks(repos)) == [evidence.Problem(
+        _record_gate.CONTRADICTION, "fix", "owns-a-thing", (
+            "604-x touches docs/architecture/owns-a-thing.md, but its spec folder "
+            "says no boundary moved.",
+            "The record answers the boundary question, so delete the exception:",
+            f"rm {shlex.quote(str(exception))}",
+        ),
+    )]
+
+
+def test_each_unaccepted_record_is_one_person_problem(repos: Repos, specs: Path) -> None:
+    """`check-body` looks for each subject in the PR body, so a problem per
+    record lets it name the one record the body leaves out."""
+    record(repos.feature, "owns-a-thing", "proposed")
+    record(repos.feature, "owns-another", "proposed")
+
+    assert _record_gate.unaccepted(*_checks(repos)) == [
+        evidence.Problem(_record_gate.UNACCEPTED, "person", "owns-a-thing", ("owns-a-thing (proposed)",)),
+        evidence.Problem(_record_gate.UNACCEPTED, "person", "owns-another", ("owns-another (proposed)",)),
+    ]
+
+
+def test_one_refusal_names_a_contradiction_and_an_unaccepted_record(
+    repos: Repos, guard: Guard, specs: Path,
+) -> None:
+    """Before #809 the guard stopped at the contradiction, so the agent heard
+    about the proposed record only after deleting the exception and trying
+    again."""
+    exception = own_context_exception(specs, "604-x", "session-continuity")
+    governed_record(repos.feature, "owns-a-thing", "session-continuity")
+    governed_record(repos.feature, "owns-another", "attention", status="proposed")
+    repos.complete(repos.feature, "604-x")
+
+    code, err = guard("gh pr create --fill", repos.feature)
+
+    assert code == 2
+    assert err == (
+        "✗ 604-x touches docs/architecture/owns-a-thing.md, which governs "
+        "session-continuity, but its spec folder says session-continuity needs no new "
+        "boundary.\n"
+        "  The record answers that context, so delete the exception:\n"
+        f"  rm {shlex.quote(str(exception))}\n"
+        "✗ 604-x touches records nobody has accepted:\n"
+        "  owns-another (proposed)\n"
+        "  Ask a person to accept or reject each one before the PR opens.\n"
+    )
+
+
+def test_two_records_contradicting_one_context_are_both_named(
+    repos: Repos, specs: Path,
+) -> None:
+    """The per-context check used to return the first record it found, so the
+    second record's contradiction surfaced only on the next run."""
+    own_context_exception(specs, "604-x", "session-continuity")
+    governed_record(repos.feature, "owns-a-thing", "session-continuity")
+    governed_record(repos.feature, "owns-another", "session-continuity")
+
+    found = _record_gate.contradictions(*_checks(repos))
+
+    assert [p.subject for p in found] == ["owns-a-thing", "owns-another"]

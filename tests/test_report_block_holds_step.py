@@ -29,6 +29,7 @@ def test_a_block_filed_on_a_complete_story_holds_implement(
     tracker write after the story is complete is implementation work, so the
     fallback names `implement` rather than whatever row comes last."""
     storyctl_dir.stage_upstream_of("tasks", tasks="- [x] T001 done\n")
+    storyctl_dir.pre_opened()
     assert _payload()["current"] is None
 
     result = runner.invoke(app, ["report-block", "push", "--reason", "host refused"])
