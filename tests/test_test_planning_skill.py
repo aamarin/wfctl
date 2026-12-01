@@ -508,3 +508,80 @@ def test_decompose_may_edit_the_plan_it_adds_an_escalation_to() -> None:
         (_AGENTS / "commands" / "speckit.decompose.md").read_text()
     ).get("allowed-tools", "")
     assert "Edit" in grants.split()
+
+
+def test_decompose_assigns_obligations_before_it_creates_issues() -> None:
+    """The wrapper sent the agent through the whole delivery-plan workflow and
+    back, so the issues already existed when the rule to list obligation IDs in
+    their bodies arrived, and the wrapper grants no `wfctl issue edit`. A stop
+    on an undelivered obligation came after `delivery.md` was keyed, which
+    reads as decompose done (code panel run 009)."""
+    text = (_AGENTS / "commands" / "speckit.decompose.md").read_text()
+    section = " ".join(_section(text, "## Assign the test plan's obligations").split())
+    assert "before its Step 6" in section
+    assert "don't create the issues" in section
+
+
+def test_plan_review_keeps_the_assessment_write_outside_the_method() -> None:
+    """Section 6 told the fresh reviewer to write the test plan's `Assessment`
+    while the method it runs says it writes only the report and the plan copy.
+    A reviewer obeying the method left the section pending (code panel run 009)."""
+    text = (_AGENTS / "commands" / "plan-review.md").read_text()
+    section = " ".join(_section(text, "## 6. Independence").split())
+    assert "not the method's" in section
+
+
+def test_the_contract_gives_no_row_to_a_file_the_change_edits() -> None:
+    """Two examples hashed the files their change edits. On the spec route,
+    implement recomputes the rows before its completion record, so such a row
+    always mismatches and sends a finished change back to `/test-planning`
+    (code panel run 009, c1 and c2)."""
+    inputs = " ".join(_subsection(_CONTRACT.read_text(), "### Inputs").split())
+    assert "A file the change will edit gets no row" in inputs
+
+
+@pytest.mark.parametrize(
+    ("example", "edited"),
+    [("localized-bug.md", "wfctl/_session_report.py"), ("non-behavioral-edit.md", "README.md")],
+)
+def test_an_example_records_no_file_its_change_edits(example: str, edited: str) -> None:
+    """An agent sizes its plan by the closest example, so an example that
+    hashes its own edited file teaches the mismatch the contract rules out."""
+    inputs = _section((_EXAMPLES / example).read_text(), "## Inputs")
+    assert f"| {edited} |" not in inputs
+
+
+def test_the_contract_gives_no_row_to_the_review_report() -> None:
+    """The skill reads `plan-review.md` when plan-review sends it findings, and
+    the report is replaced on every review. A row for it would mismatch after
+    each review and send the agent back for nothing (code panel run 009)."""
+    inputs = " ".join(_subsection(_CONTRACT.read_text(), "### Inputs").split())
+    assert "`plan-review.md`" in inputs
+
+
+def test_the_contract_table_says_tasks_and_decompose_recompute() -> None:
+    """The wrappers for tasks and decompose recompute the identities first, and
+    the table a reader looks at first said only what each step writes."""
+    table = _section(_CONTRACT.read_text(), "## How each step uses the plan")
+    for step in ("| tasks |", "| decompose |"):
+        row = next(line for line in table.splitlines() if line.startswith(step))
+        assert "Recomputes the identities" in row, row
+
+
+@pytest.mark.parametrize("example", ["localized-bug.md", "cross-boundary-feature.md"])
+def test_a_new_case_says_what_it_does_rather_than_naming_a_test(example: str) -> None:
+    """The contract writes a new case as `new: <what it does>` and keeps
+    `path::name` for an existing test. A `new:` cell holding a path taught both
+    forms at once (code panel run 009)."""
+    cases = _section((_EXAMPLES / example).read_text(), "## Cases")
+    tests = re.findall(r"^\| C\d+ \| new: ([^|]+) \|", cases, re.MULTILINE)
+    assert tests
+    assert not [t for t in tests if "::" in t]
+
+
+def test_tasks_says_only_an_incomplete_retagged_task_reopens_implement() -> None:
+    """wfctl compares only incomplete tasks against the completion record's
+    copy, so retagging a ticked task changes nothing. The wrapper said any
+    retag reopens the step (code panel run 009)."""
+    text = " ".join((_AGENTS / "commands" / "speckit.tasks.md").read_text().split())
+    assert "retagging a task that's still incomplete" in text
