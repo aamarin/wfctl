@@ -143,6 +143,55 @@ def test_the_contract_lists_the_ten_sections_in_order() -> None:
     assert tuple(headings) == _SECTIONS
 
 
+_EXAMPLES = _SKILL_DIR / "examples"
+
+
+def _header(text: str, field: str) -> str:
+    """The value of a header line such as `Depth: light`."""
+    match = re.search(rf"^{field}: (.+)$", text, re.MULTILINE)
+    assert match, f"no {field} line"
+    return match.group(1).strip()
+
+
+def _obligation_sources(text: str) -> list[str]:
+    """The `Source` cell of each row in the plan's `Obligations` table."""
+    return re.findall(r"^\| O\d+ \| ([^|]+) \|", _section(text, "## Obligations"), re.MULTILINE)
+
+
+def test_the_three_examples_differ_in_depth_as_their_risk_calls_for() -> None:
+    """An agent sizes a new plan by the example closest to its change (SC-001).
+    An exemption claim that carried obligations, a light plan grown past three,
+    or a full plan that skipped a requirement would teach the wrong size, and
+    nothing else reads the examples' contents."""
+    exempt = (_EXAMPLES / "non-behavioral-edit.md").read_text()
+    assert _header(exempt, "Depth") == "exemption claim"
+    assert _section(exempt, "## Obligations").split("\n", 1)[1].strip() == "None."
+
+    light = (_EXAMPLES / "localized-bug.md").read_text()
+    assert _header(light, "Depth") == "light"
+    assert 1 <= len(_obligation_sources(light)) <= 3
+
+    full = (_EXAMPLES / "cross-boundary-feature.md").read_text()
+    assert _header(full, "Depth") == "full"
+    # The example is #877's own plan, whose spec states FR-001 to FR-020. The
+    # count is pinned because a range up to the highest one traced would miss a
+    # plan that dropped the last requirement.
+    traced = {int(n) for src in _obligation_sources(full) for n in re.findall(r"FR-(\d+)", src)}
+    assert traced == set(range(1, 21)), "a requirement has no obligation"
+
+
+@pytest.mark.parametrize("example", ["non-behavioral-edit.md", "localized-bug.md"])
+def test_a_no_spec_example_leaves_its_assessment_pending(example: str) -> None:
+    """No assessor runs before code on the no-spec route, so its plan's
+    `Assessment` stays pending (User Story 2, scenario 5). A no-spec example
+    with a verdict there would teach the planning agent to grade its own plan,
+    which the contract forbids."""
+    text = (_EXAMPLES / example).read_text()
+    assert _header(text, "Route") == "no-spec"
+    body = _section(text, "## Assessment").split("\n", 1)[1].strip()
+    assert body.startswith("Pending:"), body
+
+
 def _section(text: str, heading: str) -> str:
     """The body of a `##` section, up to the next `##` heading."""
     start = text.index(heading + "\n")
