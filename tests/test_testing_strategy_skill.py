@@ -606,7 +606,7 @@ def test_section_2_counts_a_policy_this_run_drafts_as_not_accepted() -> None:
     the policy first (code review run 002, c3 and c4 on #893)."""
     section = _flat(_raw_section("## 2."))
     assert "While no repo-wide policy is accepted, including one this run drafts" in section
-    assert "after you accept testing-policy" in section
+    assert "after you accept <slug>" in section
 
 
 def test_the_question_bank_leaves_policy_records_out_of_reason_3() -> None:
@@ -676,7 +676,7 @@ def test_every_route_to_an_area_policy_finds_it_by_governs_not_file_name() -> No
     #893)."""
     paragraph = _interview_paragraph()
     assert "whose `governs` field names the area" in paragraph
-    assert "never write over a superseded or rejected record" in paragraph
+    assert "You never write over a record that already has the name" in paragraph
 
 
 def test_every_route_to_an_area_policy_updates_a_proposed_one_in_place() -> None:
@@ -716,8 +716,67 @@ def test_section_12_shows_the_records_line_for_a_policy_not_yet_accepted() -> No
     assert (
         "To tie them to areas, write a domain page with a Contexts line "
         "(/model-the-domain does this), then run /testing-strategy again "
-        "after you accept testing-policy."
+        "after you accept <slug>."
     ) in lines
+
+
+def test_a_new_area_policy_skips_any_name_a_record_already_has() -> None:
+    """The run 004 fix kept a new area policy off a superseded or rejected
+    `testing-policy-<area>.md`, but wfctl has a fifth status, `retired`, and a
+    misnamed record can hold that name with another `governs` field. Both
+    were still written over (code review run 005, c1, c3 on #893)."""
+    paragraph = _interview_paragraph()
+    assert "If any record already has that name, whatever its status" in paragraph
+    assert "with no `supersedes` field" in paragraph
+
+
+def test_the_area_policy_lookup_runs_in_order() -> None:
+    """An area can have an accepted policy and a proposed revision of it at
+    once. Both rules match, and only their order says the run updates the
+    revision rather than starting another one (security run 006, s3 on
+    #893)."""
+    assert "Check these in order, and act on the first that matches" in _interview_paragraph()
+
+
+def test_the_repo_wide_policy_skips_a_rejected_record_too() -> None:
+    """Section 2 item 4 drafted a repo-wide policy only when no record
+    without a `governs` field existed, whatever its status, so one rejected
+    `testing-policy.md` stopped every later draft. Section 4 then had no rule
+    against writing over it (code review run 005, c1, c2 on #893)."""
+    assert "no proposed or accepted `testing-policy*` record without a `governs` field" in _flat(
+        _raw_section("## 2.")
+    )
+    assert "If any record already has that name, whatever its status" in _flat(
+        _raw_section("## 4.")
+    )
+
+
+def test_offers_find_an_area_policy_by_its_governs_field() -> None:
+    """Section 8 step 4 and section 9 skip an area that already has a policy,
+    but said nothing about how to find one. A lookup by file name finds the
+    superseded `testing-policy-<area>.md` and offers the area a second
+    interview (code review run 005, c1 on #893)."""
+    found = "found by its `governs` field"
+    assert found in _flat(_raw_section("## 8."))
+    assert found in _flat(_raw_section("## 9."))
+
+
+def test_closing_lines_name_a_policy_by_its_slug() -> None:
+    """A policy can carry a `-<change>` name when its plain name is taken, so
+    a closing line that spells out `testing-policy-<area>`, or the accept
+    command for `testing-policy`, names a record that may not exist (code
+    review run 005, c3, c4 on #893)."""
+    section = _raw_section("## 12.")
+    assert "  - testing-policy-<area>: relaxes" not in section
+    assert "accept testing-policy " not in section
+
+
+def test_the_template_names_the_fallback_for_a_taken_area_name() -> None:
+    """The template is what a run copies from, and it gave an area policy only
+    the plain name and the revision name (code review run 005, c3, c4 on
+    #893)."""
+    text = _flat(_TEMPLATE.read_text())
+    assert "If a record already has that name" in text
 
 
 def test_no_prose_line_in_the_skill_is_left_short_by_a_reflow() -> None:
