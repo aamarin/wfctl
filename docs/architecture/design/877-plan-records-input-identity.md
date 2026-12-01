@@ -67,6 +67,11 @@ it. Any mismatch sends the agent back to `test-planning` to refine the plan,
 which updates the row once the plan reflects the change. The analyze step
 reports a mismatch as a finding, and the implement step stops on one.
 
+A planning file in the spec folder with no row counts as a mismatch too, such
+as a `contracts/` file added after the plan was written. The planning files are
+a fixed list in the plan's contract, so every step lists the same ones. The
+issue and the records are checked only through the rows the plan already has.
+
 ## Diagram
 
 ```
@@ -125,3 +130,4 @@ leaves no trace. That gap closes when the follow-up check lands.
 
 - 2026-12-01  proposed  — #877 decides how a test plan shows that its inputs changed
 - 2026-12-01  accepted  — the maintainer approved it in the #877 session
+- 2026-12-01  amended   — a planning file with no row counts as a mismatch, from CodeRabbit's review of PR #924

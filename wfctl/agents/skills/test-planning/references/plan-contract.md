@@ -70,10 +70,14 @@ the issue, moving it on a project board, linking another issue, or closing one o
 its id too, since `wfctl issue view` prints those lines. Refining the plan after such a change takes one
 rerun that updates the row.
 
-The input set is every file step 2 of the skill reads, plus the issue. A step
-that recomputes the rows also lists that set, and an input with no row counts
-as changed, such as a `contracts/` file added after the plan was written. The
-step sends the agent to `/test-planning`, which adds the row.
+A planning file in the spec folder with no row counts as changed. The planning
+files are `design.md`, `spec.md`, `plan.md`, `research.md`, `data-model.md`,
+`quickstart.md`, and each file under `contracts/`, wherever they exist. For
+example, a `contracts/` file added after the plan was written has no row, so
+the step sends the agent to `/test-planning`, which adds one. The issue and the
+records are checked only through the rows the plan already has, since which
+records apply is a judgment, and a sub-feature branch reads its parent's plan,
+which names the parent's issue.
 
 ### Policy
 
@@ -186,9 +190,9 @@ where it was asked. #874's capture mechanism writes here once it ships.
 | specify, clarify, plan | Recompute the identities and refine the plan |
 | `/plan-review` | Reads the plan as an input and writes `Assessment` |
 | tasks | Puts the obligation IDs each test task carries in its line, as `[O1, O4]` |
-| analyze | Reports, as HIGH, a `planned` obligation with no task, and an input whose identity doesn't match |
+| analyze | Reports, as HIGH, a `planned` obligation with no task, and an input whose identity doesn't match or that has no row |
 | decompose | Assigns each `planned` obligation to one sub-feature, gives a spanning one to the sub-feature that joins them and names it in both issue bodies, and stops on one no sub-feature delivers |
-| implement | Recomputes the identities, stops on a mismatch, and writes each obligation's cases |
+| implement | Recomputes the identities, stops on a mismatch or a planning file with no row, and writes each obligation's cases |
 | design passes, step 4 | Runs `/test-planning` before the failing test on the no-spec route |
 
 A step that needs the plan and finds no `test-plan.md` stops and runs

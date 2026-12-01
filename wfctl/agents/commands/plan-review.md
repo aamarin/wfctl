@@ -17,7 +17,8 @@ This command runs in one of three modes, and section 1 chooses which:
    things: the report, a byte copy of the plan it read, the test plan's
    `Assessment` section, and one section of the scan file.
 2. A **revision** edits `plan.md` against the BLOCKER findings the last review
-   left open, and writes nothing else.
+   left open. When a BLOCKER also cites `test-plan.md`, it runs
+   `/test-planning` for that half.
 3. A **scan** writes the scan file section the last review should have left,
    from that review's report, and runs no review.
 

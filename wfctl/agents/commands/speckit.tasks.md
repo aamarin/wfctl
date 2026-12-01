@@ -37,7 +37,7 @@ step later is worse than not writing it.
 ## Carry the test plan's obligations
 
 Read `FEATURE_DIR/test-plan.md` before generating tasks. First recompute each row of its
-`Inputs` table, as its contract says, and if a row doesn't match, an input has no row, or there's
+`Inputs` table, as its contract says, and if a row doesn't match, a planning file has no row, or there's
 no `test-plan.md`, run `/test-planning` and come back.
 
 1. Each test task names the obligation IDs it carries, after its story label,

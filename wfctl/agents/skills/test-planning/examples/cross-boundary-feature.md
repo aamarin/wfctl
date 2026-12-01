@@ -13,6 +13,10 @@ Depth: full
 | spec.md | 229cb3c3def3c771fd0000df40f71ae5e3b4d4bf |
 | design.md | 4cb5454bcc4a1aa825f5876b087933b6b776d6c2 |
 | plan.md | adf1be2a6bfe5dbfacce1c8c4b9b64c2cb2abdca |
+| research.md | 95b3b1b04b033e553bb50ba67a3760b228233028 |
+| data-model.md | 41ca7fe7ef6314aa9b33ad99ed98aa03ac5061c6 |
+| quickstart.md | d63bbd7e359530dc6f138de7767a1f3ac9f9adea |
+| contracts/test-plan-contract.md | 56fe6419b2aeeb70659a208b58f8fa3c93e25eb1 |
 | issue #877 | 691d844c53a33a898bf25998d1f56e53e9eb4774 |
 | docs/architecture/testing-policy.md | 2bd8277a1e642a19b5527aa39453c201d38ba3f1 |
 | docs/architecture/test-plan-in-spec-folder.md | 6fd37e86352a8bf651dc65441d9a9c334a89b975 |

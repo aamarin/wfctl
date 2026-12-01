@@ -35,7 +35,7 @@ was chosen. Do not add work because a record mentions it and `tasks.md` does not
 Read `FEATURE_DIR/test-plan.md` before executing the first task, and recompute
 each row of its `Inputs` table as its contract says.
 
-1. If a row doesn't match, or an input has no row, stop. Print the input that changed and run
+1. If a row doesn't match, or a planning file has no row, stop. Print the input that changed and run
    `/test-planning` to refine the plan, then come back. An input that changed
    after the plan was written may have changed what the code must do, and code
    written against the old plan would pass tests that no longer show it.
@@ -43,7 +43,7 @@ each row of its `Inputs` table as its contract says.
    missing plan isn't a plan with nothing to test.
 
 Recompute the rows once more before running `wfctl step complete implement`
-at step 9b, and handle a mismatch the same way. An input that changed partway
+at step 9b, and handle a mismatch or a missing row the same way. An input that changed partway
 through the run would otherwise go unnoticed while the completion record
 closes the step against the old plan.
 
