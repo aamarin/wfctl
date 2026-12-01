@@ -27,7 +27,11 @@ dependencies = [
 # versions, so its first number is the year and the upper bound holds back the
 # next year's release, which is the one that could change the note file name
 # format that the release note check parses.
-dev = ["pytest>=8", "ruff>=0.15,<0.16", "mypy>=1.11,<3", "build>=1", "pyyaml>=6,<7", "towncrier>=26.9,<27"]
+#
+# pytest-cov is pinned to a minor for the same reason as ruff. CI calls it with
+# `--cov-report=markdown-append`, and a release that renames or drops a report
+# type fails the test job on a branch that changed nothing.
+dev = ["pytest>=8", "pytest-cov>=7.1,<7.2", "ruff>=0.15,<0.16", "mypy>=1.11,<3", "build>=1", "pyyaml>=6,<7", "towncrier>=26.9,<27"]
 
 [dependency-groups]
 # The same tools, reached the way `uv run` reaches things. uv installs a
@@ -63,6 +67,12 @@ markers = [
     "runs_mypy: shells out to mypy, so it costs seconds rather than milliseconds",
     "builds_wheel: shells out to a real `python -m build`, so it costs seconds rather than milliseconds",
 ]
+
+# Many tests run wfctl as its own process, the way an agent's hook does.
+# Without `patch`, coverage measures only the pytest process, and code reached
+# only through a subprocess, such as `_entry.py`, reads as 0% covered.
+[tool.coverage.run]
+patch = ["subprocess"]
 
 # The release notes live in `changes/`, one file per change. The release script
 # runs `towncrier build --draft`, which writes nothing, so the file named by
