@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: design-method
 ---
@@ -115,3 +115,4 @@ maintainer judge the plan at the PR.
 ## Log
 
 - 2026-12-01  proposed    — #877 decides where a change's test plan lives and who may judge it
+- 2026-12-01  accepted    — approved at the permission prompt · drawing drawings/test-plan-in-spec-folder-data-flow.svg sha256:a0b9765d4be4
