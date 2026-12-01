@@ -114,6 +114,19 @@ entries reach the same four read-only commands, and `uv run` in the current
 folder runs the wfctl that the repository itself pins, so no threat model
 section is written.
 
+This assumes the repository's own copy of wfctl is trusted. In a uv project,
+`uv run wfctl` syncs the environment and runs the wfctl the project installs,
+and the skill grants `Write` and `Edit` with no path limit. In an attended
+run, the agent can already run code it edited, after a prompt, so there the
+grant only skips the prompt for four read-only commands. With prompts turned
+off, the grant lets a run execute a copy of wfctl it edited, which it couldn't
+do otherwise. We accept that, because only wfctl's own repository and
+repositories that vendor wfctl's source have a copy the agent can edit. We
+didn't choose `uv run --frozen` or `--no-sync`, because neither stops uv from
+running edited source that is already installed in editable mode. We didn't
+choose granting no `uv run` form either, because that leaves every uv project
+with an unattended run that stops on its first prompt.
+
 ## Verification
 
 - `test_the_skill_and_wrapper_grant_the_same_commands_and_never_accept` passes

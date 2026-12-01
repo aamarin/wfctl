@@ -55,6 +55,10 @@ _GRANTS = {
     "Bash(wfctl arch-root)",
     "Bash(wfctl arch check*)",
     "Bash(wfctl status --json)",
+    "Bash(uv run wfctl arch context*)",
+    "Bash(uv run wfctl arch-root)",
+    "Bash(uv run wfctl arch check*)",
+    "Bash(uv run wfctl status --json)",
 }
 # The formats `contracts/skill-output.md` gives for the notes page's `## Areas`
 # lines. Pinned here so the template can't drop or reword one without the
@@ -123,6 +127,41 @@ def _section(text: str, heading: str) -> list[str]:
             break
         body.append(line)
     return body
+
+
+def _raw_section(heading_prefix: str) -> str:
+    """The text of `SKILL.md` from the heading starting with `heading_prefix`
+    to the next level-2 heading, with fenced blocks kept.
+
+    `_section` drops fenced blocks, and the closing lines and prompts the skill
+    prints sit inside them, so a test that pins one of those reads here. A
+    `## ` line inside a fence doesn't end the section.
+    """
+    kept: list[str] = []
+    fence = ""
+    for line in _SKILL.read_text().splitlines():
+        stripped = line.lstrip()
+        if not fence and line.startswith("## "):
+            if kept:
+                break
+            if line.startswith(heading_prefix):
+                kept.append(line)
+            continue
+        if kept:
+            kept.append(line)
+        if fence:
+            if stripped.startswith(fence) and stripped.strip("`~") == "":
+                fence = ""
+        elif match := re.match(r"(`{3,}|~{3,})", stripped):
+            fence = match.group(1)
+    assert kept, f"no heading starting {heading_prefix!r} in {_SKILL.name}"
+    return "\n".join(kept)
+
+
+def _flat(text: str) -> str:
+    """`text` with every run of whitespace collapsed to one space, so a
+    sentence the skill wraps across two lines still matches as one string."""
+    return " ".join(text.split())
 
 
 def _template_block(heading: str) -> str:
@@ -257,11 +296,17 @@ def test_the_question_bank_lists_exactly_three_area_reasons() -> None:
 def test_no_shipped_file_names_the_wfctl_repository() -> None:
     """Check 4 (SC-005). Each of these strings holds only in the wfctl
     repository, and the skill reaches every repository that installs it. The
-    skill names the arch root as `<arch-root>`, from `wfctl arch-root`."""
+    skill names the arch root as `<arch-root>`, from `wfctl arch-root`.
+
+    `uv run wfctl` is allowed, since any repository that pins wfctl through uv
+    runs it that way (#893). Any other `uv run` names one of wfctl's own
+    commands, such as `uv run pytest`."""
     for path in _SKILL_DIR.rglob("*.md") if _SKILL_DIR.is_dir() else []:
+        where = path.relative_to(_SKILL_DIR)
         text = path.read_text()
-        for needle in ("uv run", "docs/architecture", "wfctl/agents/", ".github/scripts/"):
-            assert needle not in text, f"{path.relative_to(_SKILL_DIR)}: {needle}"
+        assert not re.search(r"uv run(?! wfctl)", text), f"{where}: uv run"
+        for needle in ("docs/architecture", "wfctl/agents/", ".github/scripts/"):
+            assert needle not in text, f"{where}: {needle}"
 
 
 def test_no_shipped_file_names_one_of_wfctls_contexts() -> None:
@@ -452,6 +497,79 @@ def test_the_notes_page_rule_says_when_a_run_leaves_it_alone() -> None:
     assert "leaves the page as it is" in section
 
 
+# --- the four cases #893 found outside wfctl ---------------------------------
+#
+# The #876 quickstart ran the skill against pfms, a repository that isn't
+# wfctl, and reached four cases the skill had no rule for. Each test pins the
+# sentence or printed line a run needs to read.
+
+
+def test_section_12_names_the_records_and_model_the_domain_when_there_are_no_contexts() -> None:
+    """The #876 run found accepted pfms records showing a reason for an area
+    policy, and no domain page to tie them to. It printed the plain
+    no-contexts line and dropped the reasons without telling the maintainer,
+    who then had no way to learn an area policy was warranted (FR-001)."""
+    section = _raw_section("## 12.")
+    assert "These accepted records show a reason for an area policy:" in section
+    assert "/model-the-domain" in section
+
+
+def test_the_plain_no_contexts_line_is_unchanged() -> None:
+    """A repository with no contexts and no record showing an area reason gets
+    the line it got before #893. Rewording it would change the output for the
+    case that already worked (FR-004)."""
+    line = "No contexts on the domain page, so no area interviews are offered. Name an area to ask for one."
+    assert line in _raw_section("## 12.").splitlines()
+
+
+def test_section_2_notes_records_with_no_area_on_every_run() -> None:
+    """Section 8 returns early when the repo-wide policy is only proposed, and
+    an unattended run offers no interview. If the records line were left to
+    section 8, both of those runs would skip it, which is the case the #876
+    run met (FR-002)."""
+    items = [_flat(item) for item in re.split(r"\n(?=\d+\. )", _raw_section("## 2."))]
+    found = [i for i, item in enumerate(items) if "**Report records with no area**" in item]
+    assert found, "section 2 has no item for records with no area"
+    later = [i for i, item in enumerate(items) if "(section 8)" in item]
+    assert later and found[0] < later[0], "the item has to come before the one that runs section 8"
+    item = items[found[0]]
+    assert "on every run" in item
+    assert "both modes" in item
+    assert "whatever the repo-wide policy's status" in item
+
+
+def test_section_8_derives_no_area_name_from_a_record() -> None:
+    """A record about account deletion would suggest an area called
+    `account-deletion`, which no domain page lists. An area policy governing
+    it would print on every branch, so the skill names the record and leaves
+    the area to the maintainer (FR-005)."""
+    section = _flat(_raw_section("## 8."))
+    assert "Never derive an area name from a record's name or slug" in section
+
+
+def test_section_3_checks_two_files_answer_the_same_part_and_ranks_none() -> None:
+    """In pfms, `AGENTS.md:294` names `pnpm test:e2e` as the E2E command, and
+    `.claude/context/testing.md:167` says no E2E suite is used. The #876 run
+    met them and had no rule for two files that disagree. A run that
+    picks the newer or more formal file writes a rule nobody chose, and a run
+    that compares whole questions rather than their parts reports a conflict
+    between a file about whether the suite exists and one about whether CI
+    gates it (FR-006, FR-009)."""
+    section = _flat(_raw_section("## 3."))
+    assert "opposite answers to the same part of a question" in section
+    assert "No file outranks another because of its type or how recently it changed" in section
+    assert "Which one is true?" in section
+
+
+def test_section_4_names_the_maintainer_at_the_pr_when_no_reviewer_is_named() -> None:
+    """pfms has one maintainer and no `CODEOWNERS` file. Without a fallback,
+    the drawing names nobody as validator, or names the agent. Either way,
+    nobody but the agent checks the exemptions the agent claims (FR-010)."""
+    section = _flat(_raw_section("## 4."))
+    assert "the maintainer validates the classification, at the PR" in section
+    assert "never the agent that classified the change" in section
+
+
 # --- 12 and 13: the grants and the reserved prefix ---------------------------
 
 
@@ -471,9 +589,8 @@ def test_the_skill_and_wrapper_grant_the_same_commands_and_never_accept() -> Non
         tokens = set(re.findall(r"Bash\([^)]*\)|[^\s:]+", line.removeprefix("allowed-tools:")))
         assert tokens == _GRANTS, f"{where}: {tokens ^ _GRANTS}"
         for pattern in re.findall(r"Bash\(([^)]*)\)", line):
-            assert not fnmatchcase("wfctl arch accept testing-policy", pattern), (
-                f"{where}: {pattern} covers wfctl arch accept"
-            )
+            for command in ("wfctl arch accept testing-policy", "uv run wfctl arch accept testing-policy"):
+                assert not fnmatchcase(command, pattern), f"{where}: {pattern} covers {command}"
 
 
 def test_architecture_decisions_reserves_the_prefix() -> None:
