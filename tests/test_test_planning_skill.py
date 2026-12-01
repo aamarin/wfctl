@@ -373,6 +373,9 @@ _INPUT_CHECKS = (
     ("speckit.analyze.md", "## The test plan's two findings"),
     ("speckit.decompose.md", "## Assign the test plan's obligations"),
     ("speckit.implement.md", "## Check the test plan before the first task"),
+    # plan-review grades the plan, so a review right after a revise graded
+    # it against a plan.md the revise had already changed (code panel, #877).
+    ("plan-review.md", "## 4. What this pipeline names that the method does not"),
 )
 
 
@@ -428,6 +431,24 @@ def test_the_contract_table_names_a_missing_row_for_analyze_and_implement() -> N
     for step in ("| analyze |", "| implement |"):
         row = next(line for line in table.splitlines() if line.startswith(step))
         assert "no row" in row, row
+
+
+def test_the_skill_names_a_missing_row_as_a_reason_to_run() -> None:
+    """The contract and the steps that check the plan send a planning file
+    with no row here, and the skill's own list of when it runs named only a
+    row that doesn't match."""
+    when = " ".join(_section(_SKILL.read_text(), "## When to run it").split())
+    assert "has no row" in when
+
+
+def test_the_full_example_allows_comment_edits_to_python() -> None:
+    """C8 required an empty diff on `wfctl/*.py`, and #877 itself edits
+    comments in two Python files, so the example's own completion criterion
+    failed on the branch it describes."""
+    example = (_EXAMPLES / "cross-boundary-feature.md").read_text()
+    row = next(line for line in example.splitlines() if line.startswith("| C8 |"))
+    assert "is empty" not in row
+    assert "comments and docstrings" in row
 
 
 def test_the_skill_adds_a_row_for_an_input_with_none() -> None:
