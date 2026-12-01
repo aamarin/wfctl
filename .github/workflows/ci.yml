@@ -77,8 +77,25 @@ jobs:
           git config --global user.email ci@example.com
           git config --global user.name CI
 
+      # Coverage is reported and never gated, as testing-policy.md decides, so
+      # there is no --cov-fail-under. The markdown report goes to the job
+      # summary, where a drop shows up on the PR without opening the log.
+      #
+      # Only the 3.13 leg measures it. On 3.11, coverage has to trace every
+      # line, which made the guard's linear-time test take 6s against its 2s
+      # limit. On 3.12 and later, the sysmon core uses Python's monitoring API
+      # and adds no measurable time. One report per run is enough, and a
+      # conditional in the step keeps the matrix, and the check names the
+      # ruleset requires, unchanged.
       - name: Test
-        run: uv run pytest -q
+        env:
+          COVERAGE_CORE: sysmon
+        run: |
+          if [ "${{ matrix.python }}" = "3.13" ]; then
+            uv run pytest -q --cov=wfctl --cov-report=term --cov-report=markdown-append:"$GITHUB_STEP_SUMMARY"
+          else
+            uv run pytest -q
+          fi
 
   # The one property the other two jobs structurally cannot check. Both run
   # against the source tree, where the vendored trees are present and executable
