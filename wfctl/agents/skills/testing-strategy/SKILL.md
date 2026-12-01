@@ -90,13 +90,15 @@ Several of these can apply in one run. Do them in this order:
    both runs. Note the line here, and print it last among the closing lines.
    While no repo-wide policy is accepted, including one this run drafts,
    leave off `Or name an area.` at its end, and end its last sentence with
-   `after you accept testing-policy`. Section 8 step 1 asks the maintainer to
-   accept the policy before any area request.
+   `after you accept <slug>`, with the repo-wide policy's slug. Section 8
+   step 1 asks the maintainer to accept the policy before any area request.
 3. **Mark a superseded policy.** If an accepted policy record's `supersedes`
    names another record that's still accepted, the maintainer has accepted a
    revision since the last run (section 7).
-4. **Draft the repo-wide policy** if no `testing-policy*` record without a
-   `governs` field exists (section 4).
+4. **Draft the repo-wide policy** if no proposed or accepted `testing-policy*`
+   record without a `governs` field exists (section 4). A rejected, retired,
+   or superseded one doesn't count, since none of them is a policy anyone can
+   still accept or follow.
 5. **Update a proposed policy in place** if one exists, rather than writing a
    second record (section 5).
 6. **Revise an accepted policy** if the maintainer asks to change it
@@ -143,7 +145,11 @@ for it.
 ## 4. Draft the repo-wide policy
 
 Copy the `## Repo-wide policy` skeleton from `policy-record-template.md` to
-`<arch-root>/testing-policy.md`, and fill it from the evidence and the answers:
+`<arch-root>/testing-policy.md`. If any record already has that name, whatever
+its status, such as a rejected draft, name the new record
+`<arch-root>/testing-policy-<change>.md` instead, with no `supersedes` field
+and a `<change>` that follows section 6 step 1. You never write over a record
+that already has the name. Then fill it from the evidence and the answers:
 
 1. Keep `status: proposed` and `diagram: data-flow`, and add no `governs`
    field. Leaving `governs` out is what makes the policy apply to every change.
@@ -251,7 +257,8 @@ that change that area.
    reasons** in the question bank's `## Area reasons`. Name the reason and the
    evidence for each offer. An area that already has an area policy, proposed
    or accepted, gets no offer and keeps its `answered <date>; see <slug>` line
-   on the notes page. Every other area gets `interview not yet offered`. The
+   on the notes page, with the policy found by its `governs` field as the
+   paragraph below says. Every other area gets `interview not yet offered`. The
    maintainer can ask for any other area.
 
 When the maintainer answers an interview, whichever step above led to it,
@@ -260,15 +267,21 @@ first find each `testing-policy*` record from section 1 step 4 whose
 accepted revision is named `testing-policy-<area>-<change>.md` and leaves
 `testing-policy-<area>.md` superseded.
 
+Check these in order, and act on the first that matches. An accepted policy
+can have a proposed revision, and the order sends the answers to the
+revision:
+
 1. If one is proposed, update it in place (section 5).
 2. If one is accepted, write nothing to it: a change to its policy is a
    revision (section 6), since the skill never edits an accepted record.
 3. Otherwise copy the `## Area policy` skeleton to
-   `<arch-root>/testing-policy-<area>.md`. If a superseded or rejected record
-   already has that name, name the new record
-   `<arch-root>/testing-policy-<area>-<change>.md` instead, as section 6 does.
-   You never write over a superseded or rejected record, since it holds the
-   history of what the maintainer decided.
+   `<arch-root>/testing-policy-<area>.md`. If any record already has that
+   name, whatever its status or `governs` field, name the new record
+   `<arch-root>/testing-policy-<area>-<change>.md` instead, with no
+   `supersedes` field. `<change>` is a word or two for what this draft does
+   differently, such as `testing-policy-billing-contract-tests.md`. You never
+   write over a record that already has the name, since it holds the history
+   of what the maintainer decided.
 
 When you copy the skeleton:
 
@@ -331,8 +344,9 @@ If `auto_approve` is `true`:
    `## Open decisions`.
 2. Offer no area interview. Each area that shows a reason gets the unattended
    line on the notes page, so the next attended run knows what to offer. An
-   area that already has an area policy, proposed or accepted, keeps its
-   `answered <date>; see <slug>` line instead.
+   area that already has an area policy, proposed or accepted, found by its
+   `governs` field (section 8), keeps its `answered <date>; see <slug>` line
+   instead.
 3. Write nothing under `## Answers`.
 4. Write the same records and notes page as an attended run, all proposed, and
    print the same closing lines, except the area offer line. That line says an
@@ -403,7 +417,7 @@ A revision of the repo-wide policy, for each area policy it affects:
 
 ```
 These area policies relax a rule this revision changes. Review them before accepting:
-  - testing-policy-<area>: relaxes "<rule>"
+  - <slug>: relaxes "<rule>"
 ```
 
 Every revision:
@@ -434,8 +448,8 @@ An area offer:
 A request for an area policy while the repo-wide policy is only proposed:
 
 ```
-testing-policy isn't accepted yet, and an area policy builds on it. Accept it first:
-  wfctl arch accept testing-policy --agreed "<where you agreed>"
+<slug> isn't accepted yet, and an area policy builds on it. Accept it first:
+  wfctl arch accept <slug> --agreed "<where you agreed>"
 ```
 
 A repository whose domain page names no contexts:
@@ -459,7 +473,7 @@ drafts (section 2):
 ```
 No contexts on the domain page, so no area interviews are offered. These accepted records show a reason for an area policy:
   - <slug>: <reason, in plain words>
-To tie them to areas, write a domain page with a Contexts line (/model-the-domain does this), then run /testing-strategy again after you accept testing-policy.
+To tie them to areas, write a domain page with a Contexts line (/model-the-domain does this), then run /testing-strategy again after you accept <slug>.
 ```
 
 ## What this skill never does

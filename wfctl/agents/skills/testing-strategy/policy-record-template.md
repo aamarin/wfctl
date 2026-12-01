@@ -103,7 +103,8 @@ policies apply to a branch, using each record's `governs` field.
 A policy for one area of the code, which builds on whichever repo-wide policy
 is accepted. Its file is `<arch-root>/testing-policy-<area>.md`, and a revision
 of it is `<arch-root>/testing-policy-<area>-<change>.md` with the same
-`governs`. It carries no field naming the repo-wide policy. It lists only what
+`governs`. If a record already has that name, such as a rejected draft, a new
+area policy also takes a `-<change>` name, with no `supersedes` field. It carries no field naming the repo-wide policy. It lists only what
 it adds and what it relaxes, and repeats nothing the repo-wide policy already
 says.
 
