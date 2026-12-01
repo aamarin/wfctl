@@ -2098,7 +2098,7 @@ def plan_review(ev: Evidence) -> Assessment:
         return Assessment("in_progress", None, "the review records no plan.md identity")
     # The raw bytes, never `ev.plan_text`, which has fenced blocks and comments
     # blanked and would miss an edit to either. The reviewer hashes the file
-    # with `git hash-object --no-filters`, which sees every byte.
+    # with `cat <path> | git hash-object --stdin`, which sees every byte.
     if _plan_review.identity(ev.spec_dir / "plan.md") != recorded.plan_identity:
         return Assessment("in_progress", None, "stale; plan.md changed since the review")
     if recorded.open_blockers is None:

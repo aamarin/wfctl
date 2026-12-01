@@ -41,16 +41,19 @@ the heading.
 | docs/architecture/testing-policy.md | a07e51… |
 ```
 
-One row for each file or issue the plan was derived from. A bare file name,
-such as `spec.md`, is in the spec folder. A path with a folder in it, such as
-`contracts/cli.md` or `docs/architecture/testing-policy.md`, is looked up in
-the spec folder first and then under the repository root, as `/plan-review`
-does for its own inputs. An issue is written `issue #<n>`.
+One row for each file or issue the plan was derived from. A file is written
+relative to the spec folder when it's there, such as `spec.md` or
+`contracts/cli.md`, and relative to the repository root otherwise, such as
+`README.md` or `docs/architecture/testing-policy.md`. Every file row is looked
+up in the spec folder first and then under the repository root, as
+`/plan-review` does for its own inputs. An issue is written `issue #<n>`.
 
 Each identity is a git blob id:
 
 1. For a file, `cat <path> | git hash-object --stdin`, run from the repository
-   root, with the spec folder's path written out for a file there.
+   root, with the spec folder's path written out for a file there. The pipe
+   prints a hash even when `cat` finds no file, so read `cat`'s error, not the
+   hash, to tell whether the file is there before trying the repository root.
 2. For an issue, `wfctl issue view <n> | git hash-object --stdin`.
 
 For a file, the first command prints the same id as `/plan-review` records
