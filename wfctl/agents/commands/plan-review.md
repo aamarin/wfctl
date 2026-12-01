@@ -42,8 +42,8 @@ the entry in its `sub_steps` whose `name` is `plan-review`, and read that entry'
 | The pass reads | Mode |
 | --- | --- |
 | `in_progress` or `done`, annotation `no scan file`, `scan file has no verdict`, or `scan file has no coverage rows` | scan |
-| `in_progress`, annotation `N BLOCKER findings open`, every checked input row matches its file now, and no open BLOCKER cites `test-plan.md` | revise |
-| `in_progress`, annotation `N BLOCKER findings open`, and an open BLOCKER cites `test-plan.md` | review |
+| `in_progress`, annotation `N BLOCKER findings open`, every checked input row matches its file now, and every open BLOCKER that cites `test-plan.md` also cites `plan.md` | revise |
+| `in_progress`, annotation `N BLOCKER findings open`, and an open BLOCKER cites `test-plan.md` and not `plan.md` | review |
 | `in_progress`, annotation `N BLOCKER findings open`, and a checked input row does not match its file now | review |
 | `in_progress` with no annotation, or with `no review recorded`, `the review records no plan.md identity`, `stale; plan.md changed since the review`, or `the review records no BLOCKER count` | review |
 | `done` | review of the same plan, which the method runs as a re-review when the plan copy matches and in full otherwise |
@@ -108,8 +108,8 @@ not match into the review, which names them in its review scope, re-reads each
 one in full, and reviews the whole of `plan.md` against it, since the plan diff
 may be empty.
 
-An open BLOCKER that cites `test-plan.md` also means review. Revise mode edits
-only `plan.md`, and the `test-plan.md` row is never checked, so without this
+An open BLOCKER that cites `test-plan.md` and not `plan.md` also means review.
+Revise mode edits only `plan.md`, and the `test-plan.md` row is never checked, so without this
 rule a revise run would repeat with nothing to change until the stall count
 stopped the pipeline. The review refines the test plan before it starts, as
 section 4 says, and the review cap stops a run whose refinement leaves the gap
@@ -147,6 +147,9 @@ Reached only when section 1 chose it.
    the requirement in `spec.md`, is fine. Leave the report, the plan copy, the scan
    file, `spec.md`, `design.md`, the design records, and every other planning
    artifact exactly as they are.
+   A BLOCKER that cites both `plan.md` and `test-plan.md` is the one exception:
+   edit `plan.md` for its `plan.md` half, and run `/test-planning` with the
+   finding for the test plan's half.
 4. Do not run `setup-plan.sh`, and do not run `/speckit.plan`. `setup-plan.sh`
    copies the plan template over `plan.md`, which deletes the plan this run is
    revising.

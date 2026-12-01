@@ -56,8 +56,9 @@ Each identity is a git blob id:
    hash, to tell whether the file is there before trying the repository root.
 2. For an issue, `wfctl issue view <n> | git hash-object --stdin`. When the
    lookup fails, the pipe still prints the empty input's hash, so read
-   `wfctl issue view`'s error, not the hash. A failed lookup is not a changed
-   issue, and its hash is never recorded as the issue's identity.
+   `wfctl issue view`'s error, not the hash. A failed lookup stops the step.
+   Report the error, and record no identity for that row, since a refinement
+   can't read an issue the lookup couldn't reach.
 
 For a file, the first command prints the same id as `/plan-review` records
 for its own inputs, since it hashes them the same way.
