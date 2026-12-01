@@ -190,8 +190,8 @@ raises it with him before the PR opens.
 - [X] T028 Amend `docs/architecture/accept-supersedes-predecessor.md`, which is still `proposed` (PR-007). The refusal bullet names a record "whose status wfctl can't read" in place of "no `status` line". The superseded bullet says wfctl names the successor only when the older record's `Log` names one. Verify with `uv run wfctl arch check`
 - [X] T029 Create the release note with `uv run towncrier create 891.change.md --content "..."`. It says accepting a revision now marks the record it supersedes, and `/testing-strategy` no longer does; verify with `uv run wfctl verify`
 - [X] T030 Run the definition of done: `uv run pytest -q`, `uv run ruff check wfctl/ tests/`, `uv run mypy`, then `uv run wfctl doctor` — merge gate
-- [ ] T031 Run `wfctl store specs` to save the spec folder to `specs-trunk`
-- [ ] T032 Before the PR, raise PR-001 with Andre. Once #907 merges, `wfctl arch agent-accept` reaches the same code, so an agent-run accept would mark a person-accepted record superseded, and the record's reason for needing no threat model no longer holds. Ask him to accept `accept-supersedes-predecessor`. Ask before any push or PR
+- [X] T031 Run `wfctl store specs` to save the spec folder to `specs-trunk`
+- [X] T032 Before the PR, raise PR-001 with Andre. Once #907 merges, `wfctl arch agent-accept` reaches the same code, so an agent-run accept would mark a person-accepted record superseded, and the record's reason for needing no threat model no longer holds. Ask him to accept `accept-supersedes-predecessor`. Ask before any push or PR
 
 ---
 
