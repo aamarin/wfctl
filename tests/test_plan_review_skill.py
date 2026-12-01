@@ -304,3 +304,14 @@ def test_a_blocker_citing_both_plans_is_revised_in_both() -> None:
     revise = flat[flat.index("## 3. The revise mode") : flat.index("## 4. What this pipeline names")]
     assert "cites both `plan.md` and `test-plan.md`" in revise
     assert "/test-planning" in revise
+
+
+def test_the_mode_list_says_a_revision_can_refine_the_test_plan() -> None:
+    """The mode list said a revision writes nothing but `plan.md`. A BLOCKER
+    citing both `plan.md` and `test-plan.md` goes to revise mode, which runs
+    `/test-planning` for its test plan half, so the list contradicted the mode
+    table below it."""
+    text = _WRAPPER.read_text()
+    head = " ".join(text.split("The method lives in")[0].split())
+    assert "writes nothing else" not in head
+    assert "/test-planning" in head

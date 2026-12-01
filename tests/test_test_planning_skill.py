@@ -389,12 +389,45 @@ def test_each_input_check_sends_an_input_with_no_row_to_refinement(
     assert "has no row" in section
 
 
-def test_the_contract_counts_an_input_with_no_row_as_changed() -> None:
-    """The wrappers defer to the contract for how to recompute the rows. Unless
-    the contract names the input set, a step has nothing to compare the rows
-    against and can't tell that one is missing."""
+def test_the_contract_counts_only_a_planning_file_with_no_row_as_changed() -> None:
+    """The first version of the rule took its set from everything the skill
+    reads, which takes in the issue and the records that apply. A sub-feature
+    branch then found its own issue missing from its parent's plan on every
+    step, and listing the records needs a judgment the input-identity record
+    rejected, as the code panel found on #877. The set is now the planning
+    files in the spec folder, which any step can list."""
     inputs = " ".join(_subsection(_CONTRACT.read_text(), "### Inputs").split())
-    assert "with no row counts as changed" in inputs
+    assert "A planning file in the spec folder with no row counts as changed" in inputs
+    assert "only through the rows the plan already has" in inputs
+
+
+def test_the_full_example_lists_every_planning_file_it_was_written_from() -> None:
+    """The full example is #877's own plan, written after the plan step, and
+    it had no rows for `research.md`, `data-model.md`, `quickstart.md`, or its
+    contract. An agent copying its shape would write a plan that every step
+    then sends back for refinement."""
+    example = (_EXAMPLES / "cross-boundary-feature.md").read_text()
+    inputs = _section(example, "## Inputs")
+    for name in ("research.md", "data-model.md", "quickstart.md", "contracts/test-plan-contract.md"):
+        assert f"| {name} |" in inputs, name
+
+
+def test_implement_handles_a_missing_row_before_its_completion_record() -> None:
+    """The check before `wfctl step complete implement` said to handle "a
+    mismatch the same way", so a planning file added partway through the run
+    went unnoticed there."""
+    wrapper = (_AGENTS / "commands" / "speckit.implement.md").read_text()
+    section = " ".join(_section(wrapper, "## Check the test plan before the first task").split())
+    assert "handle a mismatch or a missing row the same way" in section
+
+
+def test_the_contract_table_names_a_missing_row_for_analyze_and_implement() -> None:
+    """The table of what each step does is where a reader looks first, and it
+    still said analyze and implement act only on an id that doesn't match."""
+    table = _section(_CONTRACT.read_text(), "## How each step uses the plan")
+    for step in ("| analyze |", "| implement |"):
+        row = next(line for line in table.splitlines() if line.startswith(step))
+        assert "no row" in row, row
 
 
 def test_the_skill_adds_a_row_for_an_input_with_none() -> None:
