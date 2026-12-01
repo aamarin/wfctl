@@ -750,6 +750,207 @@ def records_on_this_branch(
     return sorted(slugs)
 
 
+def on_trunk_at_base(repo_root: Path, path: Path, trunk: str) -> bool | None:
+    """Whether `trunk`'s tree had `path` where this branch left it, or None
+    when git can't say.
+
+    `wfctl arch agent-accept` refuses a record the trunk had, and refuses when
+    this answers None, so every way git can fail to answer is None and never
+    False (`agent-accepts-own-records`). That is the difference from
+    `records_on_this_branch(added_only=True)`, which reads a failed base as
+    "the base has nothing" because for a listing that direction is safe. Here
+    it would let the agent accept a trunk record.
+
+    `trunk` is passed in rather than found here, because the caller has to read
+    it from the default branch's `wfctl.json`, which the agent can't edit, and
+    `core` can't import the review module that does that.
+
+    Asked of the base's tree by file name, in any folder, never of git's
+    rename guess, for `records_on_this_branch`'s reason. A branch can move the
+    whole records folder and keep every slug, so a lookup by path would read
+    each trunk record as new. A file of the same name anywhere in the base's
+    tree counts, and a new record that happens to share a name with an
+    unrelated file waits for the user, which is the safe side. A trunk record
+    renamed on this branch still reads as new, which the record lists under
+    what it accepts.
+    """
+    try:
+        path.resolve().relative_to(repo_root.resolve())
+    except ValueError:
+        return None
+    base = trunk_merge_base(repo_root, trunk)
+    if base is None:
+        return None
+    paths = _tree_paths(repo_root, base)
+    if paths is None:
+        return None
+    return bool(_named(paths, path.name))
+
+
+def names_in_tree(repo_root: Path, commit: str) -> set[str] | None:
+    """The file names in `commit`'s tree, in any folder, or None when git
+    can't say. One listing for many records, where `on_trunk_at_base` would
+    list the tree once for each."""
+    paths = _tree_paths(repo_root, commit)
+    if paths is None:
+        return None
+    return {os.fsdecode(p.rsplit(b"/", 1)[-1]) for p in paths}
+
+
+def base_copy_of(repo_root: Path, commit: str, path: Path) -> Path | None:
+    """Where `commit`'s tree holds the file `path` names, or None.
+
+    The same path when the tree has it, and otherwise a file of the same name
+    in another folder, for `on_trunk_at_base`'s reason: a branch that moved
+    the records folder still has the trunk's copy, under another path. Of
+    several, the one whose folder holds the most of the record's neighbors by
+    name, since that folder is where the records were. An unrelated file of
+    the same name, such as an archived copy, sits among other files.
+    """
+    try:
+        rel = os.fsencode(path.resolve().relative_to(repo_root.resolve()).as_posix())
+    except ValueError:
+        return None
+    paths = _tree_paths(repo_root, commit) or []
+    found = _named(paths, path.name)
+    if not found:
+        return None
+    if rel in found:
+        return repo_root / os.fsdecode(rel)
+    neighbors = {os.fsencode(p.name) for p in path.parent.glob("*.md")}
+    folders: dict[bytes, int] = {}
+    for p in paths:
+        folder, _, name = p.rpartition(b"/")
+        if name in neighbors:
+            folders[folder] = folders.get(folder, 0) + 1
+    best = max(found, key=lambda p: folders.get(p.rpartition(b"/")[0], 0))
+    return repo_root / os.fsdecode(best)
+
+
+def _tree_paths(repo_root: Path, commit: str) -> list[bytes] | None:
+    """Every file path in `commit`'s tree, as git stores it, or None.
+
+    Bytes, and compared as bytes, because git stores a path's bytes and
+    `Path` encodes a name with the filesystem's encoding. Decoding git's side
+    with any one encoding can disagree with the other under some locale, and
+    a trunk record whose name then didn't match would read as new. `-z`,
+    because without it git quotes a path holding a non-ASCII or special
+    character. A failure is read from the exit code, not from an empty
+    listing.
+    """
+    listed = subprocess.run(
+        ["git", "--no-replace-objects", "ls-tree", "-r", "-z", "--full-name",
+         "--name-only", commit],
+        cwd=repo_root, capture_output=True, env=_trusted_env(),
+    )
+    if listed.returncode != 0:
+        return None
+    return [p for p in listed.stdout.split(b"\0") if p]
+
+
+def _named(paths: list[bytes], name: str) -> list[bytes]:
+    want = os.fsencode(name)
+    return [p for p in paths if p.rsplit(b"/", 1)[-1] == want]
+
+
+def trunk_merge_base(repo_root: Path, trunk: str) -> str | None:
+    """The commit where HEAD left `trunk`, or None when git can't say.
+
+    One function for the agent's accept and the `check-body` finding that
+    lists what it accepted, so the two measure from the same commit. The trunk
+    is read by full ref name through `_trunk_commit`, for its reason.
+    """
+    tip = _trunk_commit(repo_root, trunk)
+    if tip is None:
+        return None
+    base = _git_trusted(repo_root, "merge-base", tip, "HEAD")
+    if base.returncode != 0 or not base.stdout.strip():
+        return None
+    return base.stdout.strip()
+
+
+def _trunk_commit(repo_root: Path, trunk: str) -> str | None:
+    """The commit `trunk` names, read as a remote-tracking or local branch only.
+
+    A short name like `origin/main` resolves to a tag or a local branch of that
+    name before the remote-tracking ref, so a local `git branch origin/main
+    <old commit>` would move the merge base back. Asking for each full ref name
+    in turn leaves no lookup to shadow. None when neither exists.
+    """
+    for ref in (f"refs/remotes/{trunk}", f"refs/heads/{trunk}"):
+        found = _git_trusted(repo_root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+        if found.returncode == 0 and found.stdout.strip():
+            return found.stdout.strip()
+    return None
+
+
+def blob_text(repo_root: Path, commit: str, path: Path) -> str | None:
+    """The text of `path` as `commit` stores it, or None when it has none.
+
+    Read with replace refs and grafts off, as the trunk check reads, so the
+    `check-body` finding compares against the same history the agent's accept
+    measured. None also for a path outside the repository.
+    """
+    try:
+        rel = path.resolve().relative_to(repo_root.resolve()).as_posix()
+    except ValueError:
+        return None
+    shown = subprocess.run(
+        ["git", "--no-replace-objects", "show", f"{commit}:{rel}"],
+        cwd=repo_root, capture_output=True, env=_trusted_env(),
+    )
+    # UTF-8, as records are written, rather than the locale's encoding, so a
+    # non-UTF-8 locale can't crash the reader on a non-ASCII record.
+    return shown.stdout.decode("utf-8", errors="replace") if shown.returncode == 0 else None
+
+
+# A path no graft file can exist at, for `_git_trusted`.
+_NO_GRAFTS = os.path.join(os.devnull, "grafts")
+
+
+def _git_trusted(repo_root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """Run git with replace refs and grafts turned off.
+
+    The trunk check decides which records stay the user's, and a `git
+    replace` of a trunk commit, or a line in `.git/info/grafts`, would make
+    git report an older tree and a trunk record read as new.
+    `--no-replace-objects` turns off the first and doesn't reach the second,
+    so `GIT_GRAFT_FILE` points at a file that can't exist. The review code's
+    `_git` does the same for the same reason.
+
+    Its callers read commit IDs, so the decoding never meets a file name.
+    UTF-8 with surrogates keeps a stray byte from raising. `_tree_paths`
+    reads names, and reads them as bytes.
+    """
+    return subprocess.run(
+        ["git", "--no-replace-objects", *args],
+        cwd=repo_root, capture_output=True, encoding="utf-8", errors="surrogateescape",
+        env=_trusted_env(),
+    )
+
+
+# Variables that point git at a repository other than the working directory.
+# An inherited one would make the trunk check read that repository instead.
+_GIT_LOCATION_VARS = (
+    "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE",
+)
+
+
+def inherited_git_location() -> str | None:
+    """The first variable in the environment that points git at a repository
+    other than the working directory, or None."""
+    return next((k for k in _GIT_LOCATION_VARS if k in os.environ), None)
+
+
+def _trusted_env() -> dict[str, str]:
+    """The environment for `_git_trusted`, `_tree_paths`, and `blob_text`:
+    grafts off, and no inherited variable pointing git at another repository."""
+    env = {k: v for k, v in os.environ.items() if k not in _GIT_LOCATION_VARS}
+    env["GIT_GRAFT_FILE"] = _NO_GRAFTS
+    return env
+
+
 def _git_names(repo_root: Path) -> Callable[..., list[str]]:
     def names(*args: str) -> list[str]:
         r = subprocess.run(["git", *args], cwd=repo_root, capture_output=True, text=True)

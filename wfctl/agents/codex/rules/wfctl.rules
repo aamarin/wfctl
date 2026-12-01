@@ -35,7 +35,11 @@ prefix_rule(
     decision = "prompt",
     justification = "Accepting a record puts a decision in force, so you say yes first.",
     match = ["wfctl arch accept some-record"],
-    not_match = ["wfctl arch check-accept some-record", "wfctl arch context"],
+    not_match = [
+        "wfctl arch check-accept some-record",
+        "wfctl arch agent-accept some-record",
+        "wfctl arch context",
+    ],
 )
 
 prefix_rule(

@@ -1,5 +1,6 @@
 ---
 name: architecture-decisions
+allowed-tools: Bash(wfctl arch agent-accept *)
 description: 'Write an architecture decision as a durable record — one file per decision, naming which side owns a piece of truth and why the other side cannot compute it. Use when a design answers who owns a value, who computes it, or where authority for a question lives. Use when a boundary between two components is being drawn or moved. Use when a decision that is expensive to reverse has just been made in conversation and nothing has written it down.'
 ---
 
@@ -221,6 +222,32 @@ filename.
 Absent, empty or unrecognised reads as **not in force**, never as the common
 case: presenting an unreviewed decision as binding is what the field prevents.
 Write `proposed` while a human still has to agree.
+
+### Accepting your own record under auto-approve
+
+While auto-approve is on, you accept a record your branch adds as soon as it's
+complete, in whichever step wrote it, so every later step reads it as in
+force. Complete means its `Considered` section is filled and `wfctl arch
+check-accept <slug>` passes. Then run `wfctl arch agent-accept <slug>`. Its
+`Log` line says the agent accepted the record with no person asked, and the
+user reviews it at the PR (`agent-accepts-own-records`).
+
+The command refuses, and the record waits for the user, in cases such as
+these:
+
+1. Auto-approve is off.
+2. The record was on the trunk before this branch, including one this branch
+   amends or redraws, or wfctl can't read or trust the trunk to tell.
+3. A person accepted an earlier version of the record.
+4. The record has a `## Threat model` section.
+5. The record is a testing policy, which the maintainer accepts.
+6. The record supersedes another, either through its own `supersedes` key
+   or because another record's `Log` says it was superseded by this one.
+
+When it refuses, leave the record `proposed` and tell the user. Run `wfctl arch
+accept <slug>` only when they say to accept it, and Claude Code asks them to
+approve it first. In Claude Code's auto mode the guard refuses it instead, so
+ask the user to switch to the default mode or run it in their own terminal.
 
 ## When the branch already said no boundary moved
 
