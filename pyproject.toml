@@ -68,6 +68,12 @@ markers = [
     "builds_wheel: shells out to a real `python -m build`, so it costs seconds rather than milliseconds",
 ]
 
+# Many tests run wfctl as its own process, the way an agent's hook does.
+# Without `patch`, coverage measures only the pytest process, and code reached
+# only through a subprocess, such as `_entry.py`, reads as 0% covered.
+[tool.coverage.run]
+patch = ["subprocess"]
+
 # The release notes live in `changes/`, one file per change. The release script
 # runs `towncrier build --draft`, which writes nothing, so the file named by
 # `filename` is never created; it only selects the markdown template. This
