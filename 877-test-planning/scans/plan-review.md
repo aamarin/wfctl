@@ -94,3 +94,28 @@
 - **PR-017, MINOR, open.** The plan doesn't say how the missing-plan stop ends: whether the run goes on into the review, whether it writes a scan section, or what grant lets the command run `/test-planning`.
 - **PR-002, PR-003, PR-004, PR-005, PR-006, PR-013, MAJOR, open.** Unchanged since the review at 03:48Z. PR-002 is tracked as #912.
 - **PR-007 to PR-012, PR-015, PR-016, MINOR, open.** Unchanged since the review at 03:48Z.
+
+## Review 2026-12-01T13:26Z
+
+- Verdict: satisfied
+- Reviewed: plan.md adf1be2a6bfe5dbfacce1c8c4b9b64c2cb2abdca, spec.md 229cb3c3def3c771fd0000df40f71ae5e3b4d4bf, .specify/memory/constitution.md absent, design.md 4cb5454bcc4a1aa825f5876b087933b6b776d6c2, docs/architecture/design/877-plan-records-input-identity.md f0569dc9b6ecf989ebe7da27481dc241d73837d2, docs/architecture/test-plan-in-spec-folder.md ed4ccfd53c16450939eeeac77878536606ef86cf, docs/architecture/testing-policy.md 2bd8277a1e642a19b5527aa39453c201d38ba3f1, docs/architecture/design/plan-review-boundaries.md d42bf8973577c710e0c1e558f0bfc8fd204fa105, AGENTS.md 32bf044a559458eddf17da728138cfdcf0dc098e, research.md 95b3b1b04b033e553bb50ba67a3760b228233028, data-model.md 41ca7fe7ef6314aa9b33ad99ed98aa03ac5061c6, contracts/test-plan-contract.md 56fe6419b2aeeb70659a208b58f8fa3c93e25eb1, quickstart.md d63bbd7e359530dc6f138de7767a1f3ac9f9adea, scans/clarify.md 12f0ce4863a15e7a65740178912621ab8f7bb2ff, test-plan.md 6203b89ab7a97c568698b9d5dcb6d50547462b18, plan-review.plan.md adf1be2a6bfe5dbfacce1c8c4b9b64c2cb2abdca (base)
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 6 · MINOR 11 · Fixed since the earlier review: 0
+- Detail: /workspaces/wfctl-specs/877-test-planning/plan-review.md
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Outstanding (PR-018) |
+| Requirements and traceability | Outstanding (PR-010, PR-016, PR-019) |
+| Architecture and boundaries | Outstanding (PR-003, PR-005, PR-006, PR-009, PR-012) |
+| Adversarial implementation and verification | Outstanding (PR-002, PR-004, PR-007, PR-008, PR-011, PR-013, PR-015, PR-017) |
+| Security and reliability | Outstanding (PR-002, PR-007, PR-013, PR-017 on reliability; security doesn't apply, since the change is markdown agents read and touches no authorization, secrets, or sensitive data) |
+
+### Findings
+
+- **PR-018, MINOR, open.** `test-plan.md`'s `Inputs` row for `docs/architecture/test-plan-in-spec-folder.md` records `6fd37e…`, and the accepted record now hashes to `ed4ccfd…`. Stands because no step refreshed the row after the record was accepted.
+- **PR-019, MINOR, open.** No obligation in `test-plan.md` cites SC-001, SC-002, SC-003, SC-006, or User Story 2 scenario 5. Stands because no case checks that the exemption example has no obligations, that the cross-boundary example traces every requirement, or that a no-spec plan's `Assessment` reads as pending.
+- **PR-002, PR-003, PR-004, PR-005, PR-006, PR-013, MAJOR, open.** Unchanged since the review at 04:12Z. PR-002 is tracked as #912.
+- **PR-007 to PR-012, PR-015 to PR-017, MINOR, open.** Unchanged since the review at 04:12Z. The only changed input, the record's move from proposed to accepted, raises no new finding.

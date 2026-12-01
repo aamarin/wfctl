@@ -119,7 +119,12 @@ skills ship and cross-reference.
 
 ## Assessment
 
-Pending: plan review hasn't assessed this plan yet.
+gaps
+
+- PR-018: The test plan's `Inputs` row for the accepted record is stale.
+- PR-019: Four success criteria and one acceptance scenario have no obligation in the test plan.
+
+Reviewed: plan.md adf1be2a6bfe5dbfacce1c8c4b9b64c2cb2abdca on 2026-12-01T13:25Z
 
 ## Open clarifications
 
