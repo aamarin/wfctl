@@ -53,9 +53,12 @@ permission prompt.
    below. Don't assume a default, since a repository can declare its arch root
    anywhere.
 3. Run `wfctl arch context --all` for the accepted records. It lists only
-   accepted ones and counts the rest. Note each accepted record that shows
-   one of the three reasons in the question bank's `## Area reasons`, with
-   its reason, whether or not the repository has contexts. Leave out every
+   accepted ones and counts the rest, and prints only the first paragraph of
+   each decision, so read each accepted record's file in full under
+   `<arch-root>`. A reason can sit in a record's Context or further down its
+   Decision. Note each accepted record that shows one of the three reasons
+   in the question bank's `## Area reasons`, with its reason, whether or not
+   the repository has contexts. Leave out every
    `testing-policy*` record, since a policy is what the reasons argue for,
    not a reason for one. Section 2's records item and section 8 step 2 both
    read this list.
@@ -66,8 +69,8 @@ permission prompt.
    run that read only its output would write a second draft beside the first.
 5. Read the domain page: the file under `<arch-root>/domain/` whose header has
    `State: accepted` and a `Contexts` line. The names on that line are the
-   areas. If there's no such page, the repository has no areas, and section 8
-   says what that means.
+   areas. If there's no such page, or its line names none, the repository
+   has no areas, and section 8 says what that means.
 6. Read `<arch-root>/domain/testing-strategy.md` if it exists. Its `## Answers`
    section holds every question the maintainer already answered.
 7. Read the README, `AGENTS.md` or the repository's equivalent, the CI
@@ -79,7 +82,7 @@ Several of these can apply in one run. Do them in this order:
 
 1. **Report misnamed records**, on every run (section 10).
 2. **Report records with no area**, on every run. If there's no domain page,
-   or it has no `Contexts` line, and the list from section 1 step 3 isn't
+   or its `Contexts` line names no area, and the list from section 1 step 3 isn't
    empty, the run ends with the records closing line from section 12. This
    holds in both modes and whatever the repo-wide policy's status. Section 8
    stops early when the repo-wide policy is only proposed, and an unattended
@@ -231,7 +234,7 @@ that change that area.
    policy's additions and relaxations are measured against the repo-wide
    policy in force, and none is in force yet. Print the accept line for the
    repo-wide policy from section 12.
-2. **If there's no domain page, or it has no `Contexts` line**, offer no area
+2. **If there's no domain page, or its `Contexts` line names no area**, offer no area
    interview on your own. If the list from section 1 step 3 isn't empty,
    use the records line section 2 already noted, and print it once. It names
    each record and its reason. Otherwise print the plain no-contexts
