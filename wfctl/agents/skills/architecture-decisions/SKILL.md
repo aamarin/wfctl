@@ -285,10 +285,15 @@ record**, and the old one becomes `superseded` with the new one naming it:
 
 ```
 old record:  status: superseded
-             Log: - 2026-08-11  superseded  — unfalsifiable; moves to wfctl
+             Log: - 2026-08-11  superseded  — by wfctl-runs-the-check
 
-new record:  supersedes: agent-runs-the-check
+new record:  wfctl-runs-the-check
+             supersedes: agent-runs-the-check
 ```
+
+You don't make the old record's change yourself. When the user accepts the new
+record with `wfctl arch accept`, wfctl sets the old record's status to
+`superseded` and appends its `Log` line.
 
 Git holds the edit history. The file holds only what git cannot answer — and a
 body edited after the fact makes the record agree with the present, which is
@@ -342,5 +347,3 @@ where anything can be added.
       declaring a list has a `### <kind>` heading with a drawing for each
       kind, and no heading for a kind it doesn't declare.
 - [ ] `Log` has a dated line for the status the record currently carries.
-- [ ] If this supersedes a record, that record's `status` was changed to
-      `superseded` and got its own `Log` line — and nothing else in it was edited.

@@ -1698,11 +1698,27 @@ def _judge_drawings(repo_root: Path) -> Assessment:
 
     arch = arch_root(repo_root)
     records = branch_records(repo_root, arch, added_only=True)
+    # The record a revision supersedes may be on the trunk rather than added
+    # on this branch, so its refusal needs every record, loaded only when a
+    # proposed record names one (#891).
+    every = (
+        _arch.load_records(arch)
+        if any(r.status == "proposed" and r.supersedes for r in records.values())
+        else []
+    )
+
+    def problems(record: _arch.Record) -> list[str]:
+        found = _arch.accept_problems(record)
+        pred = _arch.predecessor_outcome(record, every) if every else None
+        if pred is not None and pred.kind == "refuse":
+            found.append(pred.message)
+        return found
+
     failing = [
         (slug, blockers)
         for slug in sorted(records)
         if records[slug].status == "proposed"
-        and (blockers := _arch.accept_problems(records[slug]))
+        and (blockers := problems(records[slug]))
     ]
     if not failing:
         if trunk_branch(repo_root) is None and is_in_tree(arch, repo_root):

@@ -1315,6 +1315,36 @@ $ wfctl arch accept
   wfctl arch accept <slug> --agreed "<where the human agreed>"
 ```
 
+If the record names an older record in its `supersedes` field, the accept also
+marks that older record superseded. It changes the older record's `status` from
+`accepted` to `superseded`, appends `- <date>  superseded  — by <slug>` to its
+`## Log`, and edits nothing else. wfctl checks the older record before writing
+either file, so a refusal leaves both records unchanged:
+
+- If no record has that name, or the record names itself, the accept refuses
+  and writes nothing.
+- If wfctl can't read the older record's status, or the older record is
+  `accepted` but has no `## Log` section, the accept refuses and writes
+  nothing. Correct the status or add the section, then run the accept again.
+- If the revision's own file name carries a line break, such as U+2028, the
+  accept refuses and writes nothing, since the older record's `Log` line names
+  the revision and a `Log` line is one line. Rename the file, then run the
+  accept again.
+- If the older record is `proposed`, `rejected`, `retired`, or already
+  `superseded`, the accept goes ahead, leaves it alone, and prints one line
+  naming its status.
+
+If the revision is accepted and the write to the older record then fails, for
+example because the file can't be written, wfctl prints the error and exits 1.
+It also prints the `Log` line to add to the older record. Until you add that
+line and set the older record's status to `superseded` by hand, both records
+are accepted.
+
+A dry run and `wfctl arch check-accept` both name the record the accept would
+mark. The listing above leaves out a proposed record whose older record would
+make the accept refuse. Re-accepting an amended record marks the older record
+the same way, and redrawing an accepted record changes no other record.
+
 `arch accept` also refuses a record with no drawing under `## Boundary`. The
 record's `diagram` field names the kind of drawing it carries: `data-flow`,
 `component`, `state`, or `sequence`. A record that needs more than one kind

@@ -1201,6 +1201,137 @@ def test_a_log_successor_that_also_claims_it_in_frontmatter_is_not_a_split(
     assert _arch.validate(records) == []
 
 
+# --- predecessor outcome (#891) ---------------------------------------------
+
+
+def _old(status: str, log: str = "- 2026-03-14  accepted    — because\n") -> str:
+    head = f"---\nstatus: {status}\n---\n" if status else "---\ndiagram: state\n---\n"
+    return head + "\n# Old\n\n" + (f"## Log\n\n{log}" if log else "")
+
+
+def _outcome(tmp_path: Path, old: str | None, supersedes: str = "old") -> _arch.Predecessor | None:
+    if old is not None:
+        _write(tmp_path, "old", old)
+    _write(tmp_path, "new", f"---\nstatus: proposed\nsupersedes: {supersedes}\n---\n\n# New\n")
+    records = _arch.load_records(tmp_path)
+    new = next(r for r in records if r.slug == "new")
+    return _arch.predecessor_outcome(new, records)
+
+
+def test_a_record_naming_no_predecessor_has_no_outcome(tmp_path: Path) -> None:
+    """A record with no `supersedes` must leave the accept exactly as it was
+    (FR-010), so the CLI prints nothing extra only if this answers None."""
+    _write(tmp_path, "new", RECORD.format(status="proposed"))
+    records = _arch.load_records(tmp_path)
+    assert _arch.predecessor_outcome(records[0], records) is None
+
+
+@pytest.mark.parametrize(
+    ("old", "supersedes", "message"),
+    [
+        (None, "new", "supersedes itself"),
+        (None, "old", "supersedes 'old', which is not a record here"),
+        (_old(""), "old", "supersedes 'old', which has no status wfctl can read"),
+        (_old("accepted", log=""), "old", "supersedes 'old', which has no ## Log section to record it in"),
+    ],
+    ids=["itself", "missing", "no-status", "no-log"],
+)
+def test_a_predecessor_the_mark_cannot_be_written_to_is_refused(
+    tmp_path: Path, old: str | None, supersedes: str, message: str
+) -> None:
+    """Each refusal is a case where the second write would fail or mean
+    nothing. The revision's `accepted` line can't be taken back once written,
+    so these have to be caught before either write, and the message is the
+    line the CLI prints under its `✗` header."""
+    outcome = _outcome(tmp_path, old, supersedes)
+    assert outcome is not None
+    assert (outcome.kind, outcome.message) == ("refuse", message)
+
+
+def test_a_revision_whose_name_carries_a_line_break_is_refused_before_either_write(
+    tmp_path: Path,
+) -> None:
+    """The second write appends `by <slug>` to the older record's Log, and
+    `_append_log` rejects a note that carries a line break. A file name can hold
+    U+2028, which `splitlines` treats as one. Answering `mark` for that slug let
+    the accept write the revision and then fail on the older record, leaving
+    both accepted, so the refusal has to come before either write."""
+    _write(tmp_path, "old", _old("accepted"))
+    _write(
+        tmp_path,
+        "new x",
+        "---\nstatus: proposed\nsupersedes: old\n---\n\n# New\n",
+    )
+    records = _arch.load_records(tmp_path)
+    new = next(r for r in records if r.slug == "new x")
+
+    outcome = _arch.predecessor_outcome(new, records)
+
+    assert outcome is not None
+    assert outcome.kind == "refuse"
+    assert "line break" in outcome.message
+
+
+def test_the_promotable_listing_leaves_out_a_revision_the_accept_would_refuse(
+    tmp_path: Path,
+) -> None:
+    """#891. The bare accept command lists what `acceptable` passes, and
+    `acceptable` judged one record at a time. A revision naming an accepted
+    record with no `## Log` section was listed, and its suggested command then
+    refused. Without the other records it can't see that, so it still passes."""
+    _write(tmp_path, "old", _old("accepted", log=""))
+    _write(
+        tmp_path,
+        "new",
+        RECORD.format(status="proposed").replace(
+            "status: proposed\n", "status: proposed\nsupersedes: old\n"
+        ),
+    )
+    records = _arch.load_records(tmp_path)
+    new = next(r for r in records if r.slug == "new")
+
+    assert _arch.acceptable(new) is True
+    assert _arch.acceptable(new, records) is False
+
+
+def test_an_accepted_predecessor_is_marked_and_handed_back(tmp_path: Path) -> None:
+    """The CLI passes `record` straight to `supersede`, so a mark that carried
+    no record, or the wrong one, would write to nothing or to the revision."""
+    outcome = _outcome(tmp_path, _old("accepted"))
+    assert outcome is not None
+    assert (outcome.kind, outcome.message) == ("mark", "old would be marked superseded.")
+    assert outcome.record is not None and outcome.record.slug == "old"
+
+
+@pytest.mark.parametrize(
+    ("log", "message"),
+    [
+        ("- 2026-03-15  superseded  — by new\n", "old is already superseded by new."),
+        ("- 2026-03-15  superseded  — by other\n", "old is already superseded by other, so it stays as it is."),
+        ("- 2026-03-15  superseded  — replaced\n", "old is already superseded, so it stays as it is."),
+    ],
+    ids=["by-new", "by-other", "no-successor"],
+)
+def test_a_superseded_predecessor_is_left_and_its_successor_named(
+    tmp_path: Path, log: str, message: str
+) -> None:
+    """Re-marking a superseded record would append a second superseded line,
+    and one already replaced by another record isn't this revision's to mark.
+    The message names the successor only when the `Log` names one."""
+    outcome = _outcome(tmp_path, _old("superseded", log=log))
+    assert outcome is not None
+    assert (outcome.kind, outcome.message) == ("leave", message)
+
+
+@pytest.mark.parametrize("status", ["proposed", "rejected", "retired"])
+def test_a_predecessor_not_in_force_is_left_alone(tmp_path: Path, status: str) -> None:
+    """Only an accepted record is in force, so only an accepted one needs
+    taking out of force. Marking a proposed one would skip its review."""
+    outcome = _outcome(tmp_path, _old(status, log="- 2026-03-14  proposed    — a\n"))
+    assert outcome is not None
+    assert (outcome.kind, outcome.message) == ("leave", f"old is {status}, so it stays as it is.")
+
+
 # --- the agent's accept (#814) ----------------------------------------------------
 
 def _logged(tmp_path: Path, *lines: str) -> _arch.Record:

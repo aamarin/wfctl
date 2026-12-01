@@ -92,18 +92,15 @@ Several of these can apply in one run. Do them in this order:
    leave off `Or name an area.` at its end, and end its last sentence with
    `after you accept <slug>`, with the repo-wide policy's slug. Section 8
    step 1 asks the maintainer to accept the policy before any area request.
-3. **Mark a superseded policy.** If an accepted policy record's `supersedes`
-   names another record that's still accepted, the maintainer has accepted a
-   revision since the last run (section 7).
-4. **Draft the repo-wide policy** if no proposed or accepted `testing-policy*`
+3. **Draft the repo-wide policy** if no proposed or accepted `testing-policy*`
    record without a `governs` field exists (section 4). A rejected, retired,
    or superseded one doesn't count, since none of them is a policy anyone can
    still accept or follow.
-5. **Update a proposed policy in place** if one exists, rather than writing a
+4. **Update a proposed policy in place** if one exists, rather than writing a
    second record (section 5).
-6. **Revise an accepted policy** if the maintainer asks to change it
+5. **Revise an accepted policy** if the maintainer asks to change it
    (section 6).
-7. **Offer area interviews** once a repo-wide policy is accepted, and draft
+6. **Offer area interviews** once a repo-wide policy is accepted, and draft
    the area policies the maintainer answers (section 8).
 
 ## 3. Ask only what changes the policy
@@ -206,29 +203,16 @@ supersedes it:
 4. For a revision of the repo-wide policy, list each accepted area policy whose
    `## Relaxes` names a rule the revision changes, so the maintainer reviews
    those before accepting.
-5. Print the step after the accept, in section 12.
 
 Don't touch the old record while the revision is proposed. Marking it
 superseded now would leave no policy in force for that scope until the
-maintainer accepts.
+maintainer accepts. When the maintainer accepts the revision, `wfctl arch
+accept` marks the old record superseded in the same run.
 
-## 7. Mark a superseded policy
-
-`wfctl arch accept` changes only the record it accepts, so nothing in wfctl
-moves the old one. When an accepted policy record's `supersedes` names a record
-that's still accepted, the maintainer has accepted the revision, and you finish
-the supersession:
-
-1. In the old record, change `status: accepted` to `status: superseded`.
-2. Append one line to its `## Log`:
-   `- <YYYY-MM-DD>  superseded  — by <slug of the revision>`
-3. Edit nothing else in it. This is the only change you ever make to an
-   accepted record.
-4. Print `Marked <old slug> superseded by <slug>.`
-
-Until a run does this, both records are accepted. A reader that finds two
-accepted policies with the same scope, meaning both have no `governs` field or
-both have the same one, follows the one whose `supersedes` names the other.
+A revision accepted before wfctl did this leaves both records accepted. A
+reader that finds two accepted policies with the same scope, meaning both have
+no `governs` field or both have the same one, follows the one whose
+`supersedes` names the other.
 
 ## 8. Area policies
 
@@ -420,23 +404,11 @@ These area policies relax a rule this revision changes. Review them before accep
   - <slug>: relaxes "<rule>"
 ```
 
-Every revision:
-
-```
-After you accept <slug>, run /testing-strategy again to mark <old slug> superseded.
-```
-
 A misnamed record, by its status:
 
 ```
 <slug> starts with testing-policy but isn't a policy record, so planning and review would read it as one. Rename it.
 <slug> starts with testing-policy but isn't a policy record, so planning and review would read it as one. It's accepted, so supersede it with a record whose name doesn't start with testing-policy.
-```
-
-A supersession this run made:
-
-```
-Marked <old slug> superseded by <slug>.
 ```
 
 An area offer:
@@ -481,7 +453,6 @@ To tie them to areas, write a domain page with a Contexts line (/model-the-domai
 - It never writes `status: accepted`, and never runs `wfctl arch accept`. The
   maintainer accepts, since the agent would otherwise be approving the rules
   its own work is checked against.
-- It never edits an accepted record, except to mark it superseded as section 7
-  says.
+- It never edits an accepted record.
 - It never guesses an answer the repository and the maintainer didn't give.
 - It never sets a cost budget or a universal coverage threshold.

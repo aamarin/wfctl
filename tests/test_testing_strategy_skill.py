@@ -384,7 +384,7 @@ def test_each_committed_policy_shapes_its_open_decisions() -> None:
 
 
 def test_each_superseded_policy_names_a_ratified_successor() -> None:
-    """Check 8 (R-008). The skill marks an old policy superseded only after the
+    """Check 8 (R-008). An old policy is marked superseded only when the
     maintainer accepts its revision. Marked earlier, no policy for that scope
     is in force, and `doctor`'s orphan check doesn't catch it, since it counts
     a successor of any status. A successor that is itself superseded passes,
@@ -876,9 +876,9 @@ def test_code_review_checks_a_change_against_the_testing_policy() -> None:
 
 
 def test_code_review_follows_the_revision_when_two_policies_share_a_scope() -> None:
-    """`wfctl arch accept` leaves the old policy accepted until the next
-    `/testing-strategy` run marks it superseded, so for a while `wfctl arch
-    context` prints both. A reviewer that applied both would enforce a rule
+    """A revision accepted before `wfctl arch accept` marked old records
+    superseded leaves the old policy accepted, so `wfctl arch context` prints
+    both. A reviewer that applied both would enforce a rule
     the revision removed, and raise a BLOCKER the maintainer already
     overruled by accepting the revision."""
     section = "\n".join(_section(_CODE_REVIEW.read_text(), "## Step 2 — Gather context first"))
