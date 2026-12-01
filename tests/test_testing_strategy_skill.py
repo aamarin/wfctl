@@ -560,6 +560,63 @@ def test_section_4_names_the_maintainer_at_the_pr_when_no_reviewer_is_named() ->
     assert "never the agent that classified the change" in section
 
 
+def test_section_2_records_item_covers_a_repository_with_no_domain_page() -> None:
+    """Section 1 step 5 defines the domain page as the file that has a
+    `Contexts` line, so a condition reading "the domain page has no
+    `Contexts` line" is never true, and pfms, which has no domain page at
+    all, would drop the records line on the unattended path (code review
+    c1, c2, c3 on #893)."""
+    section = _flat(_raw_section("## 2."))
+    assert "If there's no domain page, or it has no `Contexts` line" in section
+
+
+def test_section_2_drops_name_an_area_while_the_policy_is_only_proposed() -> None:
+    """While the repo-wide policy is only proposed, section 8 step 1 tells
+    the maintainer to accept it before asking for an area policy. A records
+    line ending "Or name an area" in the same run says the opposite (code
+    review c4 on #893)."""
+    section = _flat(_raw_section("## 2."))
+    assert "leave off `Or name an area.`" in section
+
+
+def test_section_1_leaves_testing_policy_records_out_of_the_area_reasons() -> None:
+    """Reason 3 counts an accepted record about how to test an area, and an
+    accepted `testing-policy` record matches that wording. Without the
+    exclusion, a repository with no contexts would see its own repo-wide
+    policy listed as a reason for an area policy (code review c1, c2, c4 on
+    #893)."""
+    section = _flat(_raw_section("## 1."))
+    assert "Leave out every `testing-policy*` record" in section
+
+
+def test_section_8_prints_the_records_line_once() -> None:
+    """Section 2 already notes the records line for the closing lines, and
+    section 8 step 2 reaches the same case when the policy is accepted. A
+    literal run that follows both prints the line twice (code review c1, c2,
+    c3, c4 on #893)."""
+    section = _flat(_raw_section("## 8."))
+    assert "the records line section 2 already noted, and print it once" in section
+
+
+def test_section_4_keeps_the_fallback_when_the_maintainer_names_no_validator() -> None:
+    """An attended run confirms the validator fallback with the maintainer.
+    If they decline and name nobody else, the slot would otherwise be left
+    to the agent to improvise, and it must never be blank (code review c2 on
+    #893)."""
+    section = _flat(_raw_section("## 4."))
+    assert "If the maintainer declines without naming another validator" in section
+
+
+def test_section_9_cites_both_files_and_keeps_the_validator_in_the_drawing() -> None:
+    """The unattended halves of the conflict rule and the validator rule
+    live in section 9, and the section 3 and section 4 tests check only the
+    attended prompt and the validator order. Without this pin, either half
+    could be reworded away unnoticed (code review c3 on #893)."""
+    section = _flat(_raw_section("## 9."))
+    assert "cite both after the default" in section
+    assert "The one exception is the validator" in section
+
+
 def test_the_skill_tells_the_agent_to_type_wfctl_with_no_wrapper() -> None:
     """In pfms the docs run wfctl as `uv run wfctl`, and a run that copies
     that form stops on a permission prompt, since the skill grants only the
