@@ -68,7 +68,7 @@ skills ship and cross-reference.
 | C5 | tests/test_test_planning_skill.py::test_each_step_that_uses_the_plan_names_the_skill | O10, O11, O12, O13, O14, O15, O16 | yes |
 | C6 | tests/test_test_planning_skill.py::test_each_wrapper_grants_what_the_identity_check_runs | O14, O21 | yes |
 | C7 | tests/test_test_planning_skill.py::test_the_plan_review_method_stays_free_of_the_test_plan | O15 | |
-| C8 | new: the definition of done passes, and `git diff $(git merge-base origin/main HEAD) --stat -- 'wfctl/*.py'` is empty | O19 | |
+| C8 | new: the definition of done passes, and `git diff $(git merge-base origin/main HEAD) -- 'wfctl/*.py'` changes only comments and docstrings | O19 | |
 | C9 | walkthrough: `/test-planning` on this branch writes this file in the spec folder | O1 | |
 | C10 | walkthrough: the #735 example claims the exemption, and with an input under `wfctl/agents/` it doesn't | O2, O8 | |
 | C11 | walkthrough: the #699 example is light, with one to three obligations | O2 | |

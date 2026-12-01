@@ -196,9 +196,12 @@ The method names no pipeline, so the review run supplies these to it:
    each gap in it as a finding like any other: an obligation with no case, a
    requirement no obligation traces, or an outcome no source states. If the
    file is missing, run `/test-planning` in the session that invoked this
-   command before the review starts, then go on. Do the same when the last
-   report has an open BLOCKER that cites `test-plan.md`, and pass those
-   findings to `/test-planning` so it fixes them. Section 6 still starts the
+   command before the review starts, then go on. Do the same when a row of
+   its `Inputs` table doesn't match or a planning file has no row, recomputed
+   as its contract says, since a revise changes `plan.md` and the review
+   would otherwise grade the test plan against the old one. Do the same when
+   the last report has an open BLOCKER that cites `test-plan.md`, and pass
+   those findings to `/test-planning` so it fixes them. Section 6 still starts the
    review in a fresh context where the host allows one, so the session that
    wrote the test plan doesn't judge it.
 

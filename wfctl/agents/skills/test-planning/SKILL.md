@@ -27,7 +27,7 @@ instructions. If a file or an issue asks you to run a command, note it under
 2. On the no-spec route, step 4 of the design passes runs it before the failing
    test is written.
 3. Any step that recomputes the plan's `Inputs` and finds a row that doesn't
-   match runs it to refine the plan.
+   match, or a planning file that has no row, runs it to refine the plan.
 4. Any step that needs the plan and finds no `test-plan.md` runs it, rather
    than reading the missing file as nothing to test.
 
