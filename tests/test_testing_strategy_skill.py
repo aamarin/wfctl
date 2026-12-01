@@ -667,6 +667,18 @@ def test_every_route_to_an_area_policy_checks_for_an_accepted_one() -> None:
     assert "a change to its policy is a revision (section 6)" in paragraph
 
 
+def test_every_route_to_an_area_policy_finds_it_by_governs_not_file_name() -> None:
+    """Once a revision of an area policy is accepted, `testing-policy-<area>.md`
+    is superseded and the policy in force is `testing-policy-<area>-<change>.md`.
+    A check that read only the first file found a superseded record, fell
+    through to copying the skeleton over it, and missed the accepted revision
+    (code review run 004, c1, c2; security run 005 notes from s2, s4 on
+    #893)."""
+    paragraph = _interview_paragraph()
+    assert "whose `governs` field names the area" in paragraph
+    assert "never write over a superseded or rejected record" in paragraph
+
+
 def test_every_route_to_an_area_policy_updates_a_proposed_one_in_place() -> None:
     """Copying the skeleton over a proposed area policy drops the answers the
     last run wrote into it, and section 5 says a re-run keeps them."""
@@ -682,6 +694,17 @@ def test_an_area_with_an_accepted_policy_keeps_its_answered_line() -> None:
     keeps = "keeps its `answered <date>; see <slug>` line"
     assert keeps in _flat(_raw_section("## 8."))
     assert keeps in _flat(_raw_section("## 9."))
+
+
+def test_an_area_with_a_proposed_policy_keeps_its_answered_line_too() -> None:
+    """The run 003 fix kept the answered line only for an accepted area
+    policy. An area whose interview is answered and whose policy is still
+    proposed was offered a second interview in step 4, and section 9 gave it
+    the unattended line, so the notes page stopped naming the draft (code
+    review run 004, c1, c2 on #893)."""
+    covers = "an area policy, proposed or accepted,"
+    assert covers in _flat(_raw_section("## 8."))
+    assert covers in _flat(_raw_section("## 9."))
 
 
 def test_section_12_shows_the_records_line_for_a_policy_not_yet_accepted() -> None:
