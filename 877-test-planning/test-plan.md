@@ -12,7 +12,7 @@ Depth: full
 | plan.md | adf1be2a6bfe5dbfacce1c8c4b9b64c2cb2abdca |
 | issue #877 | 691d844c53a33a898bf25998d1f56e53e9eb4774 |
 | docs/architecture/testing-policy.md | 2bd8277a1e642a19b5527aa39453c201d38ba3f1 |
-| docs/architecture/test-plan-in-spec-folder.md | 6fd37e86352a8bf651dc65441d9a9c334a89b975 |
+| docs/architecture/test-plan-in-spec-folder.md | ed4ccfd53c16450939eeeac77878536606ef86cf |
 | docs/architecture/design/877-plan-records-input-identity.md | f0569dc9b6ecf989ebe7da27481dc241d73837d2 |
 
 ## Policy
@@ -30,9 +30,9 @@ skills ship and cross-reference.
 | O2 | FR-002 | The depth is an exemption claim only under the policy's exemption, otherwise full on the spec route and light on the no-spec route | walkthrough | planned | C10, C11 |
 | O3 | FR-003 | The contract lists the ten sections in order | unit | planned | C4 |
 | O4 | FR-004 | Each obligation has the six fields, and a rerun reuses no ID and renumbers none | walkthrough | planned | C12 |
-| O5 | FR-005 | A case that shows two obligations is one row naming both | walkthrough | planned | C12 |
+| O5 | FR-005, SC-002 | A case that shows two obligations is one row naming both | walkthrough | planned | C12 |
 | O6 | FR-006 | Every plan gives P1 to P11 a row | unit, walkthrough | planned | C3, C12 |
-| O7 | FR-007 | A gap no input states is listed under `Escalations` with who decides, and no obligation states it | walkthrough | planned | C12 |
+| O7 | FR-007, SC-003 | A gap no input states is listed under `Escalations` with who decides, and no obligation states it | walkthrough | planned | C12 |
 | O8 | FR-008 | An exemption claim names the rule and the checks that still run, and a change under `wfctl/agents/` claims none | walkthrough | planned | C10 |
 | O9 | FR-009 | Each input row holds the piped blob id | walkthrough | planned | C13 |
 | O10 | FR-010 | Brainstorm seeds the plan, and specify, clarify, and plan refine it | unit | planned | C5 |
@@ -44,11 +44,13 @@ skills ship and cross-reference.
 | O16 | FR-016 | Step 4 of the design passes runs `/test-planning` before the failing test | unit | planned | C5 |
 | O17 | FR-017 | Each step that needs the plan and finds none runs `/test-planning` | walkthrough | planned | C16 |
 | O18 | FR-018 | The two references and three examples ship and `SKILL.md` names them | unit | planned | C2 |
-| O19 | FR-019 | No pipeline step, gate, command, or enforced schema is added, and every existing check passes | unit | planned | C8 |
+| O19 | FR-019, SC-006 | No pipeline step, gate, command, or enforced schema is added, and every existing check passes | unit | planned | C8 |
 | O20 | FR-020 | No Spec Kit-derived `SKILL.md` is edited | unit | planned | C17 |
 | O21 | 877-plan-records-input-identity, Decision | Every step that reads the plan can run the identity recompute | unit | planned | C6 |
 | O22 | SC-004 | One edited input gives exactly one mismatch finding | walkthrough | planned | C13 |
 | O23 | SC-005 | After decompose every obligation is assigned and each spanning one is in both bodies | walkthrough | planned | C14 |
+| O24 | SC-001 | The exemption example has no obligations, the localized bug example has one to three, and the cross-boundary example has an obligation for each of FR-001 to FR-020 | unit | planned | C20 |
+| O25 | User Story 2, scenario 5 | A no-spec plan's `Assessment` reads as pending | unit | planned | C21 |
 
 ## Cases
 
@@ -73,6 +75,8 @@ skills ship and cross-reference.
 | C17 | new: `git diff $(git merge-base origin/main HEAD) --name-only -- 'wfctl/agents/skills/speckit-*/SKILL.md'` lists only `speckit-brainstorm`, which wfctl owns | O20 | |
 | C18 | review: the contract's step table, the analyze section, and the implement section agree on HIGH and on the stop | O12, O14 | |
 | C19 | walkthrough: `install-skills` twice, then `doctor` reports no drift | O1 | |
+| C20 | tests/test_test_planning_skill.py::test_the_three_examples_differ_in_depth_as_their_risk_calls_for | O24 | |
+| C21 | tests/test_test_planning_skill.py::test_a_no_spec_example_leaves_its_assessment_pending | O25 | |
 
 ## Failure families
 
@@ -119,15 +123,11 @@ skills ship and cross-reference.
 
 ## Assessment
 
-gaps
+adequate
 
-- PR-018: The test plan's `Inputs` row for the accepted record is stale.
-- PR-019: Four success criteria and one acceptance scenario have no obligation in the test plan.
-
-Reviewed: plan.md adf1be2a6bfe5dbfacce1c8c4b9b64c2cb2abdca on 2026-12-01T13:25Z
+Reviewed: plan.md adf1be2a6bfe5dbfacce1c8c4b9b64c2cb2abdca on 2026-12-01T13:37Z
 
 ## Open clarifications
 
-- C15 needs a `/plan-review` run, and the branch has used the review cap's
-  three rounds. Asked: in the PR body, for a sign-off or for C15 to run after
-  merge.
+None. C15 ran on 2026-12-01, and the maintainer chose to fold the two gaps it
+found, PR-018 and PR-019, into this branch.

@@ -21,7 +21,7 @@ Review type: re-review
 | contracts/test-plan-contract.md | 56fe6419b2aeeb70659a208b58f8fa3c93e25eb1 | contract |
 | quickstart.md | d63bbd7e359530dc6f138de7767a1f3ac9f9adea | verification walkthrough |
 | scans/clarify.md | 12f0ce4863a15e7a65740178912621ab8f7bb2ff | clarify scan |
-| test-plan.md | 6203b89ab7a97c568698b9d5dcb6d50547462b18 | test plan |
+| test-plan.md | f25a07b74b457c8aa5dadd87b670b5967bc86a70 | test plan |
 | plan-review.plan.md | adf1be2a6bfe5dbfacce1c8c4b9b64c2cb2abdca | base of this re-review |
 
 ## Review scope
@@ -30,18 +30,16 @@ Review type: re-review
   row.
 - The plan diff is empty. `plan.md` is byte for byte the plan the earlier
   review read.
-- Changed since the earlier report: `docs/architecture/test-plan-in-spec-folder.md`.
-  Its only change is the status, from `proposed` to `accepted`, and a log
-  line. It was re-read in full and the whole of `plan.md` was reviewed
-  against it. The plan follows each of its rules: the file lives in the spec
-  folder, a missing plan stops the step and runs `test-planning`, only the
-  assessor writes `Assessment`, and a no-spec plan's `Assessment` reads as
-  pending. No finding follows from the change. `plan.md`'s Input line still
-  calls both records proposed, which forces no choice and isn't filed.
-- New input: `test-plan.md`, with the role `test plan`, which section 4 of the
-  command now adds. The earlier report had no row for it. It was read in full
-  with the verification lens, against `spec.md`, the contract, and the data
-  model, and its `Inputs` rows were recomputed. That raised PR-018 and PR-019.
+- Changed since the earlier report: `test-plan.md`, refined against PR-018
+  and PR-019. The earlier report's identity for it,
+  `6203b89ab7a97c568698b9d5dcb6d50547462b18`, was taken before that run wrote
+  `Assessment`, so the row could not have matched in any case. It was re-read
+  in full with the verification lens, against `spec.md`, the contract, and
+  the data model, and the whole of `plan.md` was reviewed against it. Its
+  seven `Inputs` rows were recomputed, the issue's with
+  `wfctl issue view 877 | git hash-object --stdin`, and each one matches.
+- The new cases C20 and C21 were read in `tests/test_test_planning_skill.py`,
+  and `uv run pytest -q tests/test_test_planning_skill.py` passes, 27 tests.
 - Every other input row matches its file.
 - Read as context, not as reviewed inputs: `tasks.md` and
   `wfctl/agents/commands/plan-review.md` as shipped on this branch. This review
@@ -69,18 +67,15 @@ Review type: re-review
 
 BLOCKER: 0
 MAJOR: 6
-MINOR: 11
+MINOR: 9
 
-No BLOCKER findings identified in this review. No earlier finding changed
-status, since `plan.md` is unchanged and the one changed input only moved a
-record to accepted.
+No BLOCKER findings identified in this review. Two earlier findings are now
+fixed, both in `test-plan.md`, and no new finding was raised.
 
-Two new MINOR findings come from reading `test-plan.md`. Its `Inputs` row for
-`test-plan-in-spec-folder.md` records the record's identity from before it was
-accepted, so the plan reads stale to every step that recomputes it (PR-018).
-Four success criteria and one acceptance scenario are covered in substance by
-obligations traced to functional requirements, but no obligation cites them,
-and two parts of SC-001 have no case that observes them (PR-019).
+The test plan's `Inputs` row for `test-plan-in-spec-folder.md` now records the
+accepted record's identity (PR-018). O24 and O25 cite SC-001 and User Story 2
+scenario 5, with cases C20 and C21 that read the three examples, and O5, O7,
+and O19 now cite SC-002, SC-003, and SC-006 (PR-019).
 
 The MAJOR findings, PR-002 to PR-006 and PR-013, still stand on the plan's
 evidence. `tasks.md` and the shipped command respond to most of them, and
@@ -504,55 +499,48 @@ issue #912 tracks PR-002, which the test plan also escalates.
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
   - `test-plan.md §Inputs`: records
     `docs/architecture/test-plan-in-spec-folder.md` as
-    `6fd37e86352a8bf651dc65441d9a9c334a89b975`
-  - The file now hashes to `ed4ccfd53c16450939eeeac77878536606ef86cf`. The
-    change moved the record from `proposed` to `accepted` and added a log line
-  - `data-model.md §States` and `spec.md §FR-012`, `§FR-014`: one differing
-    identity makes the plan stale, analyze reports it as HIGH, and implement
-    stops
-- Finding: The test plan wasn't refined after the record was accepted, so
-  every step that recomputes its identities reads it as stale. The other six
-  rows match their inputs, including the issue.
-- Why it matters: No obligation depends on the record's status, so the fix is
-  a refinement that updates one row. Until then the test plan's own mismatch
-  rule fires on this branch, and an `Assessment` written over it judges a plan
-  the pipeline treats as out of date.
-- Suggested response: Rerun `/test-planning` to refresh the row, and confirm
-  that no obligation changes.
+    `ed4ccfd53c16450939eeeac77878536606ef86cf`, which is the file's identity
+    now and the one this report records for it
+  - The other six rows, the issue's included, match their inputs
+- Finding: An earlier test plan recorded the record's identity from before it
+  was accepted, so every step that recomputes the identities read it as
+  stale. The refinement updated the row, and no obligation depended on the
+  record's status.
+- Why it matters: Fixed. The test plan's mismatch rule no longer fires on this
+  branch.
+- Suggested response: Fixed by `test-plan.md §Inputs`.
 - Corroborated by: adversarial implementation and verification
 
 ### PR-019: Four success criteria and one acceptance scenario have no obligation in the test plan
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `test-plan.md §Obligations`: sources are FR-001 to FR-020, the input
-    identity record, SC-004, and SC-005. No row cites SC-001, SC-002, SC-003,
-    SC-006, or User Story 2 scenario 5
-  - `spec.md §SC-001`: the exemption example has no obligations, and the
-    cross-boundary example has an obligation for every requirement it traces
-  - `test-plan.md §Cases` C10 and C11: C10 checks that the #735 example claims
-    the exemption, not that it has no obligations. C11 checks the #699 count
-  - `spec.md` User Story 2 scenario 5 and `contracts/test-plan-contract.md
-    §Assessment`: a no-spec plan's `Assessment` reads as pending
-- Finding: SC-002, SC-003, and SC-006 are covered in substance by O5, O7, and
-  O19, which trace to the functional requirements. SC-001 is covered only in
-  part: no case checks that the exemption claim has no obligations, or that
-  the cross-boundary example has an obligation for every requirement. No
-  obligation or case shows that a no-spec plan's `Assessment` reads as
-  pending.
-- Why it matters: The test plan is meant to let a reviewer tell an omitted
-  test from one that was never needed. A criterion with no obligation leaves
-  that question open for the two unobserved parts of SC-001 and for the
-  no-spec `Assessment`.
-- Suggested response: Add obligations for SC-001 and User Story 2 scenario 5,
-  with cases that read the two examples and a no-spec plan, and cite SC-002,
-  SC-003, and SC-006 on the obligations that already show them.
+  - `test-plan.md §Obligations`: O24 cites SC-001 and states its three parts.
+    O25 cites User Story 2 scenario 5. O5, O7, and O19 now cite SC-002,
+    SC-003, and SC-006 beside FR-005, FR-007, and FR-019
+  - `test-plan.md §Cases` C20 and C21, and
+    `tests/test_test_planning_skill.py`:
+    `test_the_three_examples_differ_in_depth_as_their_risk_calls_for` checks
+    that the exemption example's `Obligations` is `None.`, that the localized
+    bug example has one to three, and that the cross-boundary example traces
+    each of FR-001 to FR-020. `test_a_no_spec_example_leaves_its_assessment_pending`
+    checks that both no-spec examples have an `Assessment` that starts
+    `Pending:`
+  - `spec.md §SC-001` and User Story 2 scenario 5 state what those tests check
+- Finding: An earlier test plan cited none of SC-001, SC-002, SC-003, SC-006,
+  or User Story 2 scenario 5, and no case observed two parts of SC-001 or the
+  no-spec `Assessment`. Each now has an obligation, and the unobserved parts
+  have cases that pass.
+- Why it matters: Fixed. Every success criterion and the scenario now trace to
+  an obligation with a case.
+- Suggested response: Fixed by `test-plan.md §Obligations` O24 and O25, and
+  `§Cases` C20 and C21.
 - Corroborated by: requirements and traceability, verification
 
 ## Requirement-to-plan trace
@@ -567,7 +555,7 @@ issue #912 tracks PR-002, which the test plan also escalates.
 | FR-006 | research.md §R3 | PR-010 |
 | FR-007 | contracts §Escalations | covered |
 | FR-008 | contracts §Header, quickstart §Case 1 | covered |
-| FR-009 | research.md §R4 | PR-003, PR-007, PR-008, PR-018 |
+| FR-009 | research.md §R4 | PR-003, PR-007, PR-008; PR-018 fixed |
 | FR-010 | research.md §R5 | PR-003, PR-011 |
 | FR-011 | contracts §How each step uses the plan | PR-004, PR-009, PR-011 |
 | FR-012 | research.md §R6, quickstart §Input mismatch | covered for the mismatch; PR-004 for the obligation finding |
@@ -579,7 +567,7 @@ issue #912 tracks PR-002, which the test plan also escalates.
 | FR-018 | plan.md §Project Structure, research.md §R2 | PR-005 |
 | FR-019 | plan.md §Constitution Check | PR-009, PR-012 |
 | FR-020 | research.md §R5 | covered |
-| SC-001 | quickstart §Case 1 - 3 | covered in the plan; PR-019 for the test plan |
+| SC-001 | quickstart §Case 1 - 3 | covered; PR-019 fixed in the test plan |
 | SC-002 | quickstart §Case 3 | covered |
 | SC-003 | quickstart §Case 3 | covered |
 | SC-004 | quickstart §Input mismatch | covered |
@@ -621,9 +609,13 @@ issue #912 tracks PR-002, which the test plan also escalates.
   research item it overrides.
 - The plan's edits all land in wrappers or wfctl-owned skills.
 - `research.md §R2` picks real merged changes for the examples.
-- `test-plan.md` traces every functional requirement to an obligation with at
-  least one case, gives each of P1 to P11 a row with a case or a reason, and
-  escalates two gaps rather than stating an outcome for them.
+- `test-plan.md` traces every functional requirement and success criterion to
+  an obligation with at least one case, gives each of P1 to P11 a row with a
+  case or a reason, and escalates two gaps rather than stating an outcome for
+  them.
+- C20 pins the cross-boundary example's trace to the full set FR-001 to
+  FR-020, so an example that dropped the last requirement fails, where a range
+  up to the highest one traced would pass.
 
 ## Source freshness
 
