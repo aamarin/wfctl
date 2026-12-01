@@ -1,8 +1,8 @@
 """The plan review's contract with wfctl: the plan identity, the two report
 lines wfctl reads, and the pass reason the step roll-up carries.
 
-The reviewer computes the identity with `git hash-object --no-filters` and wfctl
-computes it in Python on every status read. The two sides never talk to each
+The reviewer computes the identity with `cat <path> | git hash-object --stdin`
+and wfctl computes it in Python on every status read. The two sides never talk to each
 other, so the only thing holding them to the same value is that they agree on
 the same bytes, and the identity tests below compare against git itself rather
 than against a hash written into the test.
@@ -37,6 +37,17 @@ def _git_hash(path: Path, *flags: str) -> str:
     return result.stdout.strip()
 
 
+def _reviewer_hash(path: Path) -> str:
+    """What the reviewer runs now, `cat <path> | git hash-object --stdin`.
+    `--stdin` applies no filter, so it agrees with `--no-filters`; checking
+    both keeps the tests honest if either side's command changes."""
+    result = subprocess.run(
+        ["git", "hash-object", "--stdin"],
+        cwd=path.parent, check=True, capture_output=True, input=path.read_bytes(),
+    )
+    return result.stdout.decode().strip()
+
+
 # --- identity (T003) -------------------------------------------------------
 
 
@@ -50,6 +61,7 @@ def test_the_identity_of_an_lf_file_is_the_hash_git_computes_without_filters(
     plan.write_bytes(b"# Plan\n\nOne line.\n")
 
     assert identity(plan) == _git_hash(plan, "--no-filters")
+    assert identity(plan) == _reviewer_hash(plan)
 
 
 def test_the_identity_of_a_crlf_file_ignores_the_repositorys_line_ending_rule(
@@ -70,6 +82,7 @@ def test_the_identity_of_a_crlf_file_ignores_the_repositorys_line_ending_rule(
     plan.write_bytes(b"# Plan\r\n\r\nOne line.\r\n")
 
     assert identity(plan) == _git_hash(plan, "--no-filters")
+    assert identity(plan) == _reviewer_hash(plan)
     assert identity(plan) != _git_hash(plan)
 
 
@@ -89,6 +102,7 @@ def test_the_identity_of_a_file_under_a_clean_filter_is_taken_from_its_raw_bytes
     plan.write_bytes(b"# Plan\n\nOne line.\n")
 
     assert identity(plan) == _git_hash(plan, "--no-filters")
+    assert identity(plan) == _reviewer_hash(plan)
     assert identity(plan) != _git_hash(plan)
 
 

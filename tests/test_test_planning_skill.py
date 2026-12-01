@@ -24,6 +24,7 @@ _AGENTS = Path(str(files("wfctl"))) / "agents"
 _SKILL_DIR = _AGENTS / "skills" / "test-planning"
 _SKILL = _SKILL_DIR / "SKILL.md"
 _CONTRACT = _SKILL_DIR / "references" / "plan-contract.md"
+_PLAN_REVIEW_SKILL = _SKILL_DIR.parent / "plan-review" / "SKILL.md"
 _FAMILIES = _SKILL_DIR / "references" / "techniques-and-families.md"
 _WRAPPER = _AGENTS / "commands" / "test-planning.md"
 
@@ -457,3 +458,53 @@ def test_the_skill_adds_a_row_for_an_input_with_none() -> None:
     it missing again and sent the agent back on every run."""
     steps = " ".join(_section(_SKILL.read_text(), "## Steps").split())
     assert "add a row for each input that has none" in steps
+
+
+def test_plan_review_says_how_to_tell_a_missing_input() -> None:
+    """The method's own identity step piped `cat` into `git hash-object
+    --stdin` without saying the pipe prints the empty blob's id when `cat`
+    finds no file. A reviewer following it recorded `e69de29b…` for the
+    constitution this repo lacks, and the wrapper's input check then read the
+    file as gone on every run and spent a round of the cap (code panel, #877)."""
+    step = " ".join(
+        _subsection(_PLAN_REVIEW_SKILL.read_text(), "### 2. Bind the review to the exact inputs").split()
+    )
+    assert "`cat`'s error" in step
+    assert "`absent`" in step
+
+
+def test_plan_review_rechecks_a_row_that_does_not_match() -> None:
+    """Run 007 found plan-review graded the test plan against a `plan.md` a
+    revise had already changed. The no-row test above pins only half of the
+    sentence that fixed it, so an edit could drop the mismatch clause and keep
+    the suite green."""
+    text = (_AGENTS / "commands" / "plan-review.md").read_text()
+    section = " ".join(_section(text, "## 4. What this pipeline names that the method does not").split())
+    assert "a row of its `Inputs` table doesn't match" in section
+
+
+def test_the_contract_table_says_plan_review_recomputes_before_grading() -> None:
+    """The table is where a reader looks first, and its `/plan-review` row
+    still said the review only reads the plan, after plan-review began
+    refining it on a mismatch or a missing row."""
+    table = _section(_CONTRACT.read_text(), "## How each step uses the plan")
+    row = next(line for line in table.splitlines() if line.startswith("| `/plan-review` |"))
+    assert "no row" in row, row
+
+
+def test_the_contract_gives_the_pending_line_for_each_route() -> None:
+    """The contract said a new plan starts with "the pending line" on both
+    routes, but gave only the no-spec route's, which says no assessor runs.
+    A spec-route plan copying it would deny the review that is coming."""
+    section = " ".join(_subsection(_CONTRACT.read_text(), "### Assessment").split())
+    assert "Pending: plan review hasn't assessed this plan yet." in section
+
+
+def test_decompose_may_edit_the_plan_it_adds_an_escalation_to() -> None:
+    """Decompose lists an obligation no sub-feature delivers under the plan's
+    `Escalations`, which edits a file that exists. With only `Write` granted,
+    an unattended run rewrites the whole plan or stops at the prompt."""
+    grants = _arch._frontmatter(
+        (_AGENTS / "commands" / "speckit.decompose.md").read_text()
+    ).get("allowed-tools", "")
+    assert "Edit" in grants.split()
