@@ -366,3 +366,40 @@ def test_a_failed_issue_lookup_stops_the_step() -> None:
     may have changed, as CodeRabbit found on PR #924."""
     inputs = " ".join(_subsection(_CONTRACT.read_text(), "### Inputs").split())
     assert "A failed lookup stops the step" in inputs
+
+
+_INPUT_CHECKS = (
+    ("speckit.tasks.md", "## Carry the test plan's obligations"),
+    ("speckit.analyze.md", "## The test plan's two findings"),
+    ("speckit.decompose.md", "## Assign the test plan's obligations"),
+    ("speckit.implement.md", "## Check the test plan before the first task"),
+)
+
+
+@pytest.mark.parametrize(("wrapper", "heading"), _INPUT_CHECKS)
+def test_each_input_check_sends_an_input_with_no_row_to_refinement(
+    wrapper: str, heading: str
+) -> None:
+    """A planning file added after the plan was written, such as
+    `contracts/new.md`, has no `Inputs` row. Recomputing the rows that exist
+    found nothing changed, so no step noticed the new file, as CodeRabbit
+    found on PR #924."""
+    text = (_AGENTS / "commands" / wrapper).read_text()
+    section = " ".join(_section(text, heading).split())
+    assert "has no row" in section
+
+
+def test_the_contract_counts_an_input_with_no_row_as_changed() -> None:
+    """The wrappers defer to the contract for how to recompute the rows. Unless
+    the contract names the input set, a step has nothing to compare the rows
+    against and can't tell that one is missing."""
+    inputs = " ".join(_subsection(_CONTRACT.read_text(), "### Inputs").split())
+    assert "with no row counts as changed" in inputs
+
+
+def test_the_skill_adds_a_row_for_an_input_with_none() -> None:
+    """A refinement sent to fix a missing row has to write it. Updating only
+    the rows that changed left the new file unrecorded, so the next step found
+    it missing again and sent the agent back on every run."""
+    steps = " ".join(_section(_SKILL.read_text(), "## Steps").split())
+    assert "add a row for each input that has none" in steps
