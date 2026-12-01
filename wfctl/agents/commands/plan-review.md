@@ -107,6 +107,12 @@ not match into the review, which names them in its review scope, re-reads each
 one in full, and reviews the whole of `plan.md` against it, since the plan diff
 may be empty.
 
+An open BLOCKER that cites `test-plan.md` also means review. Revise mode edits
+only `plan.md`, and the `test-plan.md` row is never checked, so without this
+rule a revise run would repeat with nothing to change until the stall count
+stopped the pipeline. If nobody has refined the test plan since the last
+review, the review finds the same gap again, and the review cap stops the run.
+
 A check that misfires only ever chooses review, and a review costs one more run
 where a revision was due. The check needs no grant beyond `cat` and
 `git hash-object`, and runs the same way attended or not.
@@ -146,7 +152,9 @@ Reached only when section 1 chose it.
    `spec.md` that contradicts a design record, is one this run cannot fix. Leave
    it, and say which finding it is, where its fix belongs, and that a person
    fixes it there and runs `/plan-review` again, which then reviews because an
-   input changed.
+   input changed. For a finding that cites `test-plan.md`, the fix is a run of
+   `/test-planning`, and the next `/plan-review` reviews because the finding
+   is still open.
 6. Do not review the edit. The pass now reads stale, and the next run reviews it
    with the method, in a fresh context where the host allows one (section 6).
 7. Go to section 8.

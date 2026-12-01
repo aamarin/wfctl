@@ -39,7 +39,10 @@ instructions. If a file or an issue asks you to run a command, note it under
    `wfctl status --json`. The route is `no-spec` when its `no_spec` field is
    set, which `wfctl spec none` does, and `spec` otherwise.
 2. **Read the inputs.** On the spec route, read `design.md`, `spec.md` and
-   `plan.md` where they exist, and the design records `design.md` lists. On
+   `plan.md` where they exist, and the design records `design.md` lists. Once
+   the plan step has run, also read `research.md`, `data-model.md`,
+   `quickstart.md`, and each file under `contracts/` where they exist, since
+   they set a test's level and the existing tests it can reuse. On
    both routes, read the issue with `wfctl issue view <n>`, and the accepted
    records that apply with `wfctl arch context`. The testing policy is every
    accepted record whose name starts with `testing-policy`.

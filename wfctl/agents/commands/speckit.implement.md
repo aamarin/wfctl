@@ -42,6 +42,11 @@ each row of its `Inputs` table as its contract says.
 2. If there's no `test-plan.md`, stop and run `/test-planning` the same way. A
    missing plan isn't a plan with nothing to test.
 
+Recompute the rows once more before running `wfctl step complete implement`
+at step 9b, and handle a mismatch the same way. An input that changed partway
+through the run would otherwise go unnoticed while the completion record
+closes the step against the old plan.
+
 Each test task names the obligations it carries, as `[O1, O4]`. Write each of
 those obligations' cases at the level its row gives, following the
 repository's test conventions. Run a case marked `yes` under `Fails before`
