@@ -136,7 +136,7 @@ def test_each_wrapper_grants_what_the_identity_check_runs(pointer: str) -> None:
 
 
 @pytest.mark.parametrize("path", [_SKILL, _WRAPPER])
-def test_the_skill_grants_no_git_command_that_writes_files(path: Path) -> None:
+def test_the_skill_grants_no_git_show(path: Path) -> None:
     """The skill reads untrusted issue text, and it never runs `git show`. A
     `Bash(git show*)` grant also lets through `git show --output=<path>`, which
     writes any bytes to any path with no prompt, as the security review found."""
@@ -206,3 +206,49 @@ def _section(text: str, heading: str) -> str:
     start = text.index(heading + "\n")
     end = text.find("\n## ", start + len(heading))
     return text[start:] if end == -1 else text[start:end]
+
+
+def _subsection(text: str, heading: str) -> str:
+    """The body under `heading`, up to the next heading of any level."""
+    start = text.index(heading + "\n")
+    end = text.find("\n#", start + len(heading))
+    return text[start:] if end == -1 else text[start:end]
+
+
+def test_decompose_assigns_only_the_planned_obligations() -> None:
+    """Decompose stops on an obligation no sub-feature delivers. A `reused`,
+    `withdrawn`, `escalated`, or `accepted risk` obligation has no task to
+    deliver it by design, so a section that assigned every obligation stopped
+    decompose on all of them, as the second code review found."""
+    wrapper = (_AGENTS / "commands" / "speckit.decompose.md").read_text()
+    section = _section(wrapper, "## Assign the test plan's obligations")
+    assert "`planned`" in section
+    assert "assigns every obligation" not in section
+
+
+def test_design_passes_lets_a_change_with_nothing_to_run_move_on() -> None:
+    """An exemption claim needs a testing policy rule to name. A repository
+    with no accepted policy can't claim one, so a step 4 whose only way out was
+    the exemption asked a copy edit there for a failing test it can't have."""
+    skill = (_AGENTS / "skills" / "design-passes" / "SKILL.md").read_text()
+    step = _subsection(skill, "### 4. Test first")
+    assert "nothing to run, say so" in step
+
+
+def test_the_contract_resolves_an_input_path_in_the_spec_folder_first() -> None:
+    """A plan derived from `contracts/x.md` in the spec folder writes that path
+    in its `Inputs` row. Read against the repository root alone, the row never
+    resolves, and every step sends the agent back to `/test-planning`.
+    `/plan-review` already tries the spec folder first."""
+    inputs = _subsection(_CONTRACT.read_text(), "### Inputs")
+    assert "spec folder first" in inputs
+
+
+def test_plan_review_hashes_through_stdin() -> None:
+    """The spec folder can be another worktree, and the worktree guard refuses
+    `git hash-object <path>` on a file there. Piping the bytes through `cat`
+    into `git hash-object --stdin` passes the guard and prints the same id,
+    since `--stdin` applies no filter either."""
+    command = (_AGENTS / "commands" / "plan-review.md").read_text()
+    assert "git hash-object --no-filters" not in command
+    assert "| git hash-object --stdin" in command
