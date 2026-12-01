@@ -171,11 +171,12 @@ it would be judging its own plan.
 
 1. On the spec route, the `/plan-review` command writes it from the review's
    findings: `adequate`, or `gaps` with one bullet per finding about the test
-   plan, and a line naming the plan and time it reviewed.
+   plan, and a line naming the plan and time it reviewed. Until the first
+   review, it reads "Pending: plan review hasn't assessed this plan yet."
 2. On the no-spec route, it reads "Pending: no assessor runs before code on
    this route (#878)."
 
-A new plan starts with the pending line on both routes.
+A new plan starts with its route's pending line.
 
 ### Open clarifications
 
@@ -188,7 +189,7 @@ where it was asked. #874's capture mechanism writes here once it ships.
 | --- | --- |
 | brainstorm | Seeds the plan once `design.md` is written |
 | specify, clarify, plan | Recompute the identities and refine the plan |
-| `/plan-review` | Reads the plan as an input and writes `Assessment` |
+| `/plan-review` | Recomputes the identities, refines the plan on a mismatch or a planning file with no row, then reads it as an input and writes `Assessment` |
 | tasks | Puts the obligation IDs each test task carries in its line, as `[O1, O4]` |
 | analyze | Reports, as HIGH, a `planned` obligation with no task, and an input whose identity doesn't match or that has no row |
 | decompose | Assigns each `planned` obligation to one sub-feature, gives a spanning one to the sub-feature that joins them and names it in both issue bodies, and stops on one no sub-feature delivers |

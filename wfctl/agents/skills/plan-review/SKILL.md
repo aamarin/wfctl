@@ -101,6 +101,10 @@ plan other than the one it read. Piping the bytes through `cat` also keeps the
 command valid when the feature directory sits in another checkout, where a git
 command naming the path can be refused.
 
+The pipe prints a hash even when `cat` finds no file, since that hash is the
+empty input's, `e69de29b…`. Read `cat`'s error, not the hash, to tell whether
+the file is there, and record `absent` for a file that isn't.
+
 Record the identities in the report's `## Reviewed inputs` table, one row per
 input:
 

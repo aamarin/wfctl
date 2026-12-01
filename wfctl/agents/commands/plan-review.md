@@ -201,9 +201,9 @@ The method names no pipeline, so the review run supplies these to it:
    as its contract says, since a revise changes `plan.md` and the review
    would otherwise grade the test plan against the old one. Do the same when
    the last report has an open BLOCKER that cites `test-plan.md`, and pass
-   those findings to `/test-planning` so it fixes them. Section 6 still starts the
-   review in a fresh context where the host allows one, so the session that
-   wrote the test plan doesn't judge it.
+   those findings to `/test-planning` so it fixes them. Section 6 still starts
+   the review in a fresh context where the host allows one, so the session
+   that wrote the test plan doesn't judge it.
 
 ## 5. Where the review writes
 
