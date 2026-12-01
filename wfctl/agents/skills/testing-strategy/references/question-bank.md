@@ -55,7 +55,8 @@ reason when it offers:
    approval prompt.
 3. The repository already treats it as special, such as its own CI job, its
    own review group in `wfctl.json`, or an accepted record about how to test
-   it.
+   it. A `testing-policy*` record isn't one, since a policy is what these
+   reasons argue for.
 
 For each offer, name the evidence and the area you tie it to, such as "the
 `ledger-tests` CI job, which runs only the tests for `billing`". If you
