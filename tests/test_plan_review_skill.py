@@ -260,3 +260,15 @@ def test_none_of_the_candidates_runner_files_ship() -> None:
         or p.name in {"wfctl.json.fragment", "wfctl-integration.md"}
     ]
     assert not offenders, offenders
+
+
+def test_an_open_test_plan_blocker_sends_the_next_run_to_review() -> None:
+    """Revise mode edits only `plan.md`, and `test-plan.md` is not a checked
+    input row, so a BLOCKER citing the test plan was revised on every run with
+    nothing changed until the stall count stopped the pipeline, as CodeRabbit
+    found on PR #924. Routing such a finding to review lets a refined test plan
+    clear it."""
+    text = _WRAPPER.read_text()
+    start = text.index("### The input check, before revising\n")
+    check = " ".join(text[start : text.index("\n## ", start)].split())
+    assert "cites `test-plan.md`" in check

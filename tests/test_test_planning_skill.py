@@ -281,3 +281,35 @@ def test_plan_review_hashes_through_stdin(path: Path) -> None:
     instructions = text.replace("prints the same id as `git hash-object --no-filters <path>`", "")
     assert "git hash-object --no-filters" not in instructions
     assert "| git hash-object --stdin" in text
+
+
+def test_decompose_resolves_the_spec_folder_before_reading_the_plan() -> None:
+    """The delivery-plan skill decompose follows never runs `wfctl
+    feature-paths`, so `FEATURE_DIR` has no value when the wrapper reads
+    `FEATURE_DIR/test-plan.md`. Where the spec root sits outside the working
+    tree, as it does in this repository, the agent then looks in the wrong
+    folder or skips the assignment, as Codex found on PR #924."""
+    wrapper = (_AGENTS / "commands" / "speckit.decompose.md").read_text()
+    section = _section(wrapper, "## Assign the test plan's obligations")
+    assert "wfctl feature-paths" in section
+
+
+@pytest.mark.parametrize("artifact", ["research.md", "data-model.md", "quickstart.md", "contracts/"])
+def test_the_skill_reads_what_the_plan_step_refines_it_against(artifact: str) -> None:
+    """`/speckit.plan` runs `/test-planning` once Phase 1's artifacts exist, so
+    the plan can be refined against them. A skill whose inputs stop at
+    `plan.md` never reads or hashes them, and a later edit to a contract can't
+    make the plan stale, as Codex found on PR #924."""
+    step = " ".join(_subsection(_SKILL.read_text(), "## Steps").split())
+    assert artifact in step
+
+
+def test_implement_checks_the_plan_again_before_its_completion_record() -> None:
+    """Implement checks the plan's inputs before the first task. An input that
+    changes partway through the run went unnoticed until the next invocation,
+    while the completion record closed the step against the old plan, as
+    CodeRabbit found on PR #924. One more check before `wfctl step complete
+    implement` stops the step closing on a stale plan."""
+    wrapper = (_AGENTS / "commands" / "speckit.implement.md").read_text()
+    section = " ".join(_section(wrapper, "## Check the test plan before the first task").split())
+    assert "wfctl step complete implement" in section
