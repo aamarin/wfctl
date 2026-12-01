@@ -70,6 +70,11 @@ the issue, moving it on a project board, linking another issue, or closing one o
 its id too, since `wfctl issue view` prints those lines. Refining the plan after such a change takes one
 rerun that updates the row.
 
+The input set is every file step 2 of the skill reads, plus the issue. A step
+that recomputes the rows also lists that set, and an input with no row counts
+as changed, such as a `contracts/` file added after the plan was written. The
+step sends the agent to `/test-planning`, which adds the row.
+
 ### Policy
 
 The accepted testing policy records that apply, by path, or the line "No

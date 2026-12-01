@@ -152,8 +152,9 @@ analyze, so the write isn't a third override of the skill's read-only rule.
 1. **An input whose identity doesn't match.** Recompute each row of the plan's
    `Inputs` table, as its contract says, before reading anything else in the
    plan. A row whose id differs means that input changed after the plan was
-   written, so the obligations may no longer match it. Report one finding per
-   row under pass F, naming the input, and remediate it by running
+   written, so the obligations may no longer match it. An input that has no row
+   changed too. Report one finding per
+   such input under pass F, naming it, and remediate it by running
    `/test-planning`.
 2. **An obligation no task carries.** Each obligation whose disposition is
    `planned` needs a test task in `tasks.md` naming its ID. Report each one

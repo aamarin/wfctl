@@ -35,7 +35,7 @@ was chosen. Do not add work because a record mentions it and `tasks.md` does not
 Read `FEATURE_DIR/test-plan.md` before executing the first task, and recompute
 each row of its `Inputs` table as its contract says.
 
-1. If a row doesn't match, stop. Print the input that changed and run
+1. If a row doesn't match, or an input has no row, stop. Print the input that changed and run
    `/test-planning` to refine the plan, then come back. An input that changed
    after the plan was written may have changed what the code must do, and code
    written against the old plan would pass tests that no longer show it.
