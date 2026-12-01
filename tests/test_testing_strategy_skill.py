@@ -579,6 +579,37 @@ def test_section_2_drops_name_an_area_while_the_policy_is_only_proposed() -> Non
     assert "leave off `Or name an area.`" in section
 
 
+def test_section_2_counts_a_policy_this_run_drafts_as_not_accepted() -> None:
+    """Section 2 notes the records line before item 4 drafts the repo-wide
+    policy. On a first run, the pfms case, no policy exists yet when the line
+    is noted, so a condition reading "while the policy is only proposed"
+    keeps "Or name an area" beside the line telling the maintainer to accept
+    the policy first (code review run 002, c3 and c4 on #893)."""
+    section = _flat(_raw_section("## 2."))
+    assert "While no repo-wide policy is accepted, including one this run drafts" in section
+    assert "after you accept testing-policy" in section
+
+
+def test_the_question_bank_leaves_policy_records_out_of_reason_3() -> None:
+    """Section 8 step 4 reads reason 3 from the question bank, not from
+    section 1's list. An accepted `testing-policy-billing` is an accepted
+    record about how to test `billing`, so without the exclusion in reason 3
+    every later run offers `billing` an interview for a policy it already has
+    (code review run 002, c2, c3 and c4 on #893)."""
+    reasons = _flat("\n".join(_section(_QUESTION_BANK.read_text(), "## Area reasons")))
+    assert "A `testing-policy*` record isn't one" in reasons
+
+
+def test_section_8_sends_an_area_with_an_accepted_policy_to_a_revision() -> None:
+    """If the maintainer asks for an area that already has an accepted
+    policy, answering an interview would write to the accepted record's own
+    path, and the skill never edits an accepted record (code review run 002,
+    c3 on #893)."""
+    section = _flat(_raw_section("## 8."))
+    assert "An area that already has an accepted area policy gets no offer" in section
+    assert "a change to its policy is a revision (section 6)" in section
+
+
 def test_section_1_leaves_testing_policy_records_out_of_the_area_reasons() -> None:
     """Reason 3 counts an accepted record about how to test an area, and an
     accepted `testing-policy` record matches that wording. Without the
@@ -605,6 +636,8 @@ def test_section_4_keeps_the_fallback_when_the_maintainer_names_no_validator() -
     #893)."""
     section = _flat(_raw_section("## 4."))
     assert "If the maintainer declines without naming another validator" in section
+    assert "keep the fallback, record the answer under `## Answers`" in section
+    assert "write an open decision (section 9)" in section
 
 
 def test_section_9_cites_both_files_and_keeps_the_validator_in_the_drawing() -> None:
