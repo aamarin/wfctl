@@ -1,7 +1,7 @@
 """The properties #314 bought, asserted so a later change cannot quietly spend them.
 
 The snapshot beside this file pins what the readers *conclude*. This pins
-their *shape* — that all eight still share one signature, that the step table
+their *shape* — that every reader still shares one signature, that the step table
 still holds one for every step, and that the one rule about inconclusive
 evidence is still reached by everything that can produce an inconclusive
 reading.
@@ -439,3 +439,30 @@ def test_records_for_branch_reads_an_unreadable_design_as_no_contexts_line(
     selection = _evidence.records_for_branch(tmp_path, "700-x")
 
     assert selection.unlisted and selection.left_out == 0
+
+
+@pytest.mark.parametrize("given", [True, False], ids=["ev-given", "ev-built"])
+def test_infer_steps_hands_every_reader_the_approval_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, given: bool,
+) -> None:
+    """The pre-open step reads the mode off `Evidence`, so the mode `build_report`
+    read once has to reach the readers on both paths into the walk. A second
+    read inside a reader could disagree with the one routing used (#809)."""
+    seen: list[Evidence] = []
+
+    def reader(ev: Evidence) -> Assessment:
+        seen.append(ev)
+        return Assessment("done")
+
+    monkeypatch.setattr(_pipeline, "_STEPS", {"specify": _pipeline.Step("/x", "automatic", reader)})
+    ev = _evidence_for(tmp_path)
+
+    _pipeline._infer_steps(ev.spec_dir, tmp_path, ev if given else None, auto_approve=True)
+
+    assert [e.auto_approve for e in seen] == [True]
+
+
+def test_build_evidence_leaves_the_approval_mode_off(tmp_path: Path) -> None:
+    """`build_evidence` never reads `mode.json`, so a caller that never asked
+    about the mode reads as attended (research R2)."""
+    assert _evidence_for(tmp_path).auto_approve is False

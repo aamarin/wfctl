@@ -512,8 +512,9 @@ _EDITS_ITS_OWN_ARTIFACT = {"specify", "implement"}
 # Steps whose evidence the agent never writes. `review` reads the files
 # `wfctl review check` and `wfctl review sign-off` write, and only those two may
 # mark it done (FR-007 of #679), so a `Write` grant on its route would be a grant
-# to forge the evidence rather than to produce it.
-_WFCTL_WRITES_THE_EVIDENCE = {"review"}
+# to forge the evidence rather than to produce it. `pre-open` reads the result
+# `wfctl pre-open` records, for the same reason (#809).
+_WFCTL_WRITES_THE_EVIDENCE = {"review", "pre-open"}
 
 
 def test_every_pipeline_step_may_write_its_own_artifact() -> None:

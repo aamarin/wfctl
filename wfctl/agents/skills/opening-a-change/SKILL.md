@@ -33,6 +33,11 @@ Pick up there. Two notes on running it from here:
 - Its Step 1 still applies in full. A description written against a failing suite
   describes something that does not work yet.
 
+Then this skill runs in this order: the review panel (Step 1), the pre-open
+checks with `/pre-open`, and only then the body (Steps 2 - 5). The pre-open
+checks read the branch after the review groups commit their fixes, and what
+they find can change the body.
+
 ## Step 1: Run the review panel
 
 A repository has one or more review groups, and every change runs all of them
@@ -152,6 +157,12 @@ and push again before Step 5 — `git push` moves commits and not a working tree
 so an uncommitted fix leaves the PR opening from the commit that still has the
 defect. A recorded verdict binds to the tree it ran against, which your fix has
 moved, so the verification is re-run after the commit rather than before it.
+
+Once every group has reviewed HEAD, run `/pre-open` before you open the
+template. It runs `wfctl pre-open`, which runs the checks that need the final
+branch and lists every problem together. Fix each problem under `to fix`,
+commit, and run it again. A problem under `needs a person` stops an attended
+run for the user. Under auto-approve, it goes in the body (Step 4).
 
 ## Step 2: Find the template
 
@@ -282,6 +293,13 @@ block on it.
   file, which a reviewer can't see, so the body is where a person reads why.
   The command prints each reason when it runs, and `check-body` names any
   reason the body is missing, word for word.
+- **Copy each problem that needs a person into the body.** `wfctl pre-open`
+  lists them under `needs a person`, such as a record nobody has accepted.
+  Under auto-approve the run doesn't stop for them, so the body is where the
+  user meets them. Name each problem by its subject, the first word of its
+  line, such as the record's slug. Put them in the section the template offers
+  for decisions left to the reviewer, or under Additional Context when it has
+  none. `check-body` reports a subject the body doesn't mention.
 - **Name the issue in the form the tracker parses** — GitHub `Closes #123`,
   Jira `Fixes PROJ-45` — not the key written into a sentence. This is the one
   attribute Step 6 cannot set: it lives in the body or nowhere, and it is what
@@ -451,6 +469,23 @@ from the code, the plan, and the domain model:
   person decide.
 - In an unattended run, fix the wrong copy and carry on. The design question
   was answered once already, so this is a clerical fix.
+
+**A fourth finding reads the pre-open step.** A `pre-open:` line says the
+checks haven't run on this tree, a problem is left to fix, a problem that needs
+a person is missing from the body, or a check couldn't finish:
+
+```
+pre-open: not run on e4f5a6b — run `wfctl pre-open`
+pre-open: stale — checked at a1b2c3d, HEAD is e4f5a6b — run `wfctl pre-open`
+pre-open: 1 to fix: owns-a-thing — do what `wfctl pre-open` printed for each, then run it again
+pre-open: the body doesn't mention pre-open-is-pipeline-step, which needs a person
+pre-open: the pre-open checks couldn't finish: git diff failed: bad revision
+```
+
+For the first three, run `/pre-open` and then read the body check again. If a
+subject is missing, add it to the body, as Step 4 says. If a check couldn't
+finish, stop and tell the user what it printed, since running the checks again
+rarely helps.
 
 This is the only check on the road every change takes, which is why it is here.
 `wfctl verify` was called from one place — `speckit-implement` step 9c — and that

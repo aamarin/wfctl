@@ -91,6 +91,48 @@ def reviewed_branch(path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return path
 
 
+def finished_branch(path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """`path` as a `reviewed_branch` whose pre-open result is recorded too, so
+    a story with every task closed reads complete.
+
+    The state dir is pinned to `path` itself, because these tests hand `path`
+    to `build_report` as the state dir, and a walk built without one resolves
+    the state dir from the environment. Left unpinned, that walk would read
+    the developer's XDG state dir, and the result written here would land
+    there.
+    """
+    reviewed_branch(path, monkeypatch)
+    monkeypatch.setenv("WFCTL_STATE_DIR", str(path))
+    pre_opened(path, path)
+    return path
+
+
+def pre_opened(repo_root: Path, agent_dir: Path) -> None:
+    """Record a pre-open result at `repo_root`'s HEAD that found nothing.
+
+    A finished story reads complete only once `pre-open` reads done, after
+    `review`. This writes the result directly rather than running `wfctl
+    pre-open`, since most fixtures have no trunk for the checks to diff
+    against. Call it after the last commit, since a result at an older HEAD
+    reads stale.
+
+    Fixtures leave scaffolding such as `.agents/` and `specs/` untracked, which
+    a real repository gitignores, and a dirty tree reads stale. So this tells
+    git to ignore the files untracked at that moment first.
+    """
+    from wfctl import _verify
+    from wfctl._contract import _ignore_untracked
+    from wfctl.evidence import CHECKS, write_result
+
+    _ignore_untracked(repo_root, agent_dir)
+    sha, dirty = _verify.code_identity(repo_root)
+    agent_dir.mkdir(parents=True, exist_ok=True)
+    write_result(agent_dir, {
+        "sha": sha, "dirty": dirty, "at": "2026-11-30T00:00:00Z",
+        "checks": [name for name, _ in CHECKS], "problems": [],
+    })
+
+
 def init_release_repo(path: Path, version: str) -> Path:
     """A repository on `main` at `version`, with a bare `origin` it has pushed to.
 
@@ -630,6 +672,7 @@ def storyctl_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> types.Simpl
         repo_root=tmp_path,
         make_spec_artifact=make_spec_artifact,
         stage_upstream_of=stage_upstream_of,
+        pre_opened=lambda: pre_opened(tmp_path, agent_dir),
     )
 
 

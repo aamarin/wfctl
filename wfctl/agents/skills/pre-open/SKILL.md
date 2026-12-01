@@ -1,0 +1,66 @@
+---
+name: pre-open
+description: Run the checks that need the final branch with `wfctl pre-open`, fix each problem it lists to fix, and leave each problem that needs a person for the user or the PR body. Use when `wfctl status` names `/pre-open`, after every review group has reviewed HEAD and before writing a PR body.
+compatibility: 'Requires wfctl to be installed'
+---
+
+# Pre-open checks
+
+The pipeline names this step once every review group has reviewed HEAD. The
+checks here read the branch that will open, after the review groups committed
+their fixes. `wfctl pre-open` runs every check, prints every problem together,
+and records what it found. The step reads that record, not your report, so
+running the command is the only way to finish the step.
+
+## 1. Commit first
+
+Commit any uncommitted change before you run the checks. A result recorded on a
+tree with uncommitted changes reads stale, and the step asks for another run.
+
+## 2. Run the checks
+
+```bash
+wfctl pre-open
+```
+
+Report what it printed, word for word. Problems are grouped by who acts on
+them: `✗ to fix` first, then `⚠ needs a person`.
+
+## 3. Fix each problem to fix
+
+Each problem under `✗ to fix` says what to do in its own lines, such as an `rm`
+that deletes a design exception a record now answers. Do what the lines say,
+commit any change to the repository, and run `wfctl pre-open` again. Repeat
+until nothing is left to fix. An exception lives in the spec folder, which
+the repository doesn't commit, so deleting one usually leaves nothing to
+commit. If `git status` shows the deletion, commit it.
+
+A commit after the reviews makes them stale too, so the order after a fix that
+commits is `wfctl verify`, the review groups, and then this step. `wfctl
+status` names each one in turn.
+
+## 4. Leave each problem that needs a person
+
+You can't settle a problem under `⚠ needs a person`, such as a record nobody has
+accepted. The group's last line says what happens next:
+
+1. `ask the user before opening the PR`: auto-approve is off. Stop, and ask the
+   user about each problem. Don't open the PR until they have ruled on it.
+2. `auto-approve is on, so this goes in the PR body`: the step is done, unless
+   a `⚠ the tree has uncommitted changes` line follows. In that case, commit and
+   run `wfctl pre-open` again first. When you write the PR body, name each
+   problem's subject there, as
+   `.agents/skills/opening-a-change` Step 4 says. `wfctl check-body` reports a
+   subject the body leaves out.
+
+## 5. When the checks can't finish
+
+`✗ the pre-open checks couldn't finish` means a check couldn't reach an answer,
+such as a `git` call that failed or timed out. Running it again rarely helps.
+Stop and tell the user what it printed.
+
+## 6. Hand back
+
+Invoke `speckit-orchestrate` once the step reads done or a problem is left for
+the user. Whether the pipeline goes on is the payload's answer, not this
+skill's.

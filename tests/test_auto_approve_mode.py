@@ -191,6 +191,7 @@ def test_the_mode_survives_a_finished_story(
     storyctl_dir.stage_upstream_of("tasks")
     storyctl_dir.make_spec_artifact("decompose")
     (storyctl_dir.spec_dir / "checklists" / "implement-complete.md").write_text("done\n")
+    storyctl_dir.pre_opened()
 
     payload = _payload()
     assert (payload["current"], payload["next_command"], payload["auto"]) == (None, None, None)

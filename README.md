@@ -16,10 +16,10 @@ wfctl doesn't run your agents. It builds on [Spec Kit](https://github.com/github
 wfctl is a command-line interface (CLI) for developers who build software with CLI coding agents, such as Claude Code or Codex, and who often run several of them at once. It does two things:
 
 1. It installs the skills and slash commands that carry a design method into your project.
-2. It reads the files that work leaves in your repository, and reports where each feature sits in a fixed pipeline of nine steps.
+2. It reads the files that work leaves in your repository, and reports where each feature sits in a fixed pipeline of ten steps.
 
 ```text
-brainstorm → specify → clarify → plan → tasks → analyze → decompose → implement → review
+brainstorm → specify → clarify → plan → tasks → analyze → decompose → implement → review → pre-open
 ```
 
 This is `wfctl status` on an open branch in this repository:
@@ -96,13 +96,13 @@ You install the skills once per repository, and everything after that runs from 
 
 ![You install the skills once per repository, then drive every feature through the pipeline and open each change as a PR.](docs/drawings/readme-lifecycle.svg)
 
-While a feature moves through the pipeline, both halves of wfctl work. The skills carry the design method into each step, and wfctl judges each step by what the step left on disk. wfctl names the next step, and the agent runs it. The orchestrate skill can carry the agent through all nine steps on its own, and it stops for a person when a step is blocked or stalls.
+While a feature moves through the pipeline, both halves of wfctl work. The skills carry the design method into each step, and wfctl judges each step by what the step left on disk. wfctl names the next step, and the agent runs it. The orchestrate skill can carry the agent through all ten steps on its own, and it stops for a person when a step is blocked or stalls.
 
 ![wfctl reads the files the agent wrote and reports the step, and the agent can't certify its own work.](docs/drawings/readme-evidence-loop.svg)
 
-Spec Kit runs the steps in the lower row. The steps in the upper row are wfctl's design method, and they include the refactor pass that runs over the finished code before implement is done. wfctl reads the evidence from all nine steps, whoever ran them.
+Spec Kit runs the steps in the lower row. The steps in the upper row are wfctl's design method, and they include the refactor pass that runs over the finished code before implement is done. wfctl reads the evidence from all ten steps, whoever ran them.
 
-![wfctl adds the top row and reads the evidence from all nine steps, whoever ran them.](docs/drawings/readme-pipeline.svg)
+![wfctl adds the top row and reads the evidence from all ten steps, whoever ran them.](docs/drawings/readme-pipeline.svg)
 
 ## A feature from start to finish
 
@@ -166,7 +166,7 @@ A small change, such as a bug fix or a copy edit, takes a shorter route. Run `/s
 4. The restart hook works only in the Claude layer. Other agent hosts are untested.
 5. wfctl gates one outward action, opening or merging a PR. Your agent's permission layer decides everything else, and wfctl records those actions without blocking them.
 6. The guard refuses `wfctl review sign-off` and `wfctl arch approve-imports` when an agent runs them. It doesn't refuse `wfctl arch accept`, so accepting a record relies on the agent leaving it to you (#756).
-7. The nine steps are fixed. A repository can add its own passes under any step except review.
+7. The ten steps are fixed. A repository can add its own passes under any step except review and pre-open.
 8. The method is language-agnostic, and wfctl has been used on C++, firmware, and full-stack web apps. The only language-specific pattern catalog is Python's (#416).
 
 ## Reference

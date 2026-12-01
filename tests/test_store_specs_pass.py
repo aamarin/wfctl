@@ -15,7 +15,9 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from tests.conftest import CLEAN_PLAN, CLEAN_SPEC, git_repo, write_plan_review, write_scan
+from tests.conftest import (
+    CLEAN_PLAN, CLEAN_SPEC, git_repo, pre_opened, write_plan_review, write_scan,
+)
 from tests.test_spec_store import _git, _remote_and_clones
 from wfctl import _evidence, _spec_store
 from wfctl.evidence import record_blocked, standing_blocks
@@ -130,6 +132,7 @@ def test_a_committed_and_pushed_spec_dir_reads_done_with_no_fetch(
             verbs.extend(args)
         return real(args, *a, **kw)  # type: ignore[call-overload]
 
+    pre_opened(finished.project, finished.state)
     monkeypatch.setattr(subprocess, "run", record)
 
     payload = _payload()
@@ -177,6 +180,7 @@ def test_a_claim_that_the_pass_does_not_apply_wins_over_the_reader(
         app, ["step", "none", "implement.store-specs", "--reason", "a throwaway spike"],
     )
     assert claimed.exit_code == 0, claimed.output
+    pre_opened(finished.project, finished.state)
 
     payload = _payload()
 
@@ -257,6 +261,7 @@ def test_a_store_after_the_block_records_the_action_and_lifts_the_hold(
 
     assert stored.exit_code == 0, stored.output
     assert standing_blocks(finished.state, BRANCH) == []
+    pre_opened(finished.project, finished.state)
     payload = _payload()
     assert _pass(payload)["state"] == "done"
     assert _implement(payload)["state"] == "done"
@@ -288,6 +293,7 @@ def test_a_layout_with_nowhere_to_push_reads_skipped_with_no_reason_and_no_warni
     }[kind]
 
     reading = _evidence.store_specs(_evidence.build_evidence(spec_dir, project, state))
+    pre_opened(project, state)
     payload = _payload()
 
     assert (reading.state, reading.reason, reading.display) == ("skipped", None, display)

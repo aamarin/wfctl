@@ -454,8 +454,8 @@ def test_the_matrix_reaches_both_design_states(tmp_path: Path) -> None:
 def test_the_snapshot_is_not_stale_against_the_step_table() -> None:
     """A step added to `_STEPS` without regenerating the snapshot is caught here.
 
-    Otherwise the snapshot keeps passing while covering eight of nine steps, and
-    the row it never checks is the new one.
+    Otherwise the snapshot keeps passing while it misses one step, and the row
+    it never checks is the new one.
     """
     from wfctl._pipeline import _STEP_NAMES
 

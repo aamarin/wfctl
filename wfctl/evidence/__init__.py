@@ -50,6 +50,7 @@ if TYPE_CHECKING:
         revoke_auto_approve,
         revoked,
     )
+    from ._pre_open import CHECKS, Problem, assess, load_result, run_checks, write_result
 
 _LAZY = {
     "StandingBlock": "._events",
@@ -83,6 +84,12 @@ _LAZY = {
     "claude_code_shell": "._prompted",
     "prompted_host": "._prompted",
     "prompted_match": "._prompted",
+    "CHECKS": "._pre_open",
+    "Problem": "._pre_open",
+    "assess": "._pre_open",
+    "load_result": "._pre_open",
+    "run_checks": "._pre_open",
+    "write_result": "._pre_open",
 }
 
 __all__ = [
@@ -117,6 +124,12 @@ __all__ = [
     "claude_code_shell",
     "prompted_host",
     "prompted_match",
+    "CHECKS",
+    "Problem",
+    "assess",
+    "load_result",
+    "run_checks",
+    "write_result",
 ]
 
 

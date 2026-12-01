@@ -19,6 +19,7 @@ import pytest
 from rich.console import Console
 from typer.testing import CliRunner
 
+from tests.conftest import pre_opened
 from wfctl import _verify
 from wfctl.cli import app
 
@@ -661,8 +662,11 @@ def test_check_body_is_silent_when_the_repository_declares_no_definition_of_done
     change at all. Making a record mandatory for every change would be a worse
     failure than the one #236 names.
     """
+    _ignore_state_dir(repo_root)
+    _commit(repo_root)
+    pre_opened(repo_root, verify_repo)
     result = runner.invoke(app, ["check-body", _body_file(repo_root)])
-    assert result.exit_code == 0
+    assert result.exit_code == 0, result.output
     assert "verification" not in result.output
 
 
@@ -680,6 +684,7 @@ def test_check_body_goes_quiet_once_the_definition_of_done_has_passed(
     _ignore_state_dir(repo_root)
     _commit(repo_root)
     assert _verify.perform(verify_repo, repo_root, "69-machine-checked-done") == 0
+    pre_opened(repo_root, verify_repo)
     result = runner.invoke(app, ["check-body", _body_file(repo_root)])
     assert result.exit_code == 0, result.output
 
@@ -746,6 +751,7 @@ def test_a_description_written_into_the_worktree_is_what_reads_dirty(
     _ignore_state_dir(repo_root)
     _commit(repo_root)
     assert _verify.perform(verify_repo, repo_root, "69-machine-checked-done") == 0
+    pre_opened(repo_root, verify_repo)
     assert runner.invoke(app, ["check-body", _body_file(repo_root)]).exit_code == 0
 
     inside = repo_root / "pr-body.md"

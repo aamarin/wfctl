@@ -8,7 +8,7 @@ by reading the code — not a summary of `README.md`, and not a restatement of
 
 A CLI that tracks where a feature sits in a spec-driven pipeline
 (brainstorm → specify → clarify → plan → tasks → analyze → decompose →
-implement → review) and tells the agent what to run next. It also ships the skills and
+implement → review → pre-open) and tells the agent what to run next. It also ships the skills and
 slash commands that drive that pipeline, and installs them into a project.
 
 Python 3.11+, `typer` + `rich`, no other runtime dependencies. Packaged with
@@ -34,7 +34,7 @@ There is no setup step. `uv run` resolves the environment from `uv.lock` on
 first use:
 
 ```bash
-uv run pytest -q          # 1393 tests, ~2min
+uv run pytest -q          # 5838 tests, ~17min
 uv run ruff check wfctl/ tests/
 uv run mypy               # wfctl/ and .github/scripts, from [tool.mypy]
 ```

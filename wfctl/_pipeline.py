@@ -17,7 +17,7 @@ one that does until someone runs it.
 from __future__ import annotations
 
 import shlex
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, NamedTuple
 
@@ -168,6 +168,12 @@ _STEPS: dict[str, Step] = {
     # (`679-review-is-its-own-step.md`). Automatic, so an unattended run starts
     # the panel; a group past its round cap blocks it with a reason instead.
     "review": Step("/fanning-out-code-review", _AUTOMATIC, _evidence.review),
+    # Its own row after review, since the review groups commit fixes and the
+    # checks have to read the branch that opens. The step reads the result
+    # `wfctl pre-open` records, not the agent's report
+    # (`pre-open-is-pipeline-step.md`). Automatic, so an unattended run fixes
+    # what it can and runs the checks again.
+    "pre-open": Step("/pre-open", _AUTOMATIC, _evidence.pre_open),
 }
 
 # Insertion order is pipeline order — derived, so it cannot disagree with the table.
@@ -445,6 +451,9 @@ def _infer_steps(
     # gain it.
     if ev is None:
         ev = build_evidence(spec_dir, repo_root)
+    # On `Evidence` so a reader sees the same mode this walk skips passes by,
+    # and never reads `mode.json` a second time.
+    ev = replace(ev, auto_approve=auto_approve)
 
     steps: list[_PipelineStep] = []
     cascade = False

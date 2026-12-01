@@ -24,7 +24,7 @@ def _names(steps) -> list[str]:
 
 STEP_NAMES = [
     "brainstorm", "specify", "clarify", "plan",
-    "tasks", "analyze", "decompose", "implement", "review",
+    "tasks", "analyze", "decompose", "implement", "review", "pre-open",
 ]
 
 class TestInferPipeline:
@@ -496,6 +496,7 @@ class TestStatus:
         write_plan_review(storyctl_dir.spec_dir)
         storyctl_dir.make_spec_artifact("analyze")
         storyctl_dir.make_spec_artifact("decompose")
+        storyctl_dir.pre_opened()
         runner.invoke(app, ["next"])
         content = (storyctl_dir.agent_dir / "next-step.md").read_text()
         assert "complete" in content.lower() or "PR" in content or "end-session" in content
