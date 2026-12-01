@@ -25,7 +25,9 @@ as its contract says. If a row doesn't match, or there's no `test-plan.md`, run
 `/test-planning` and come back.
 
 A split can lose a test that only made sense across the whole feature, so
-`delivery.md` assigns every obligation:
+`delivery.md` assigns each obligation whose disposition is `planned`. The other
+dispositions have no task to deliver them, since a `reused` obligation's test
+already exists and the rest name no new test:
 
 1. Each obligation goes to exactly one sub-feature, the one whose tasks carry
    it. List the IDs in that sub-feature's row of the Issue Grouping Map and in
@@ -34,11 +36,11 @@ A split can lose a test that only made sense across the whole feature, so
    together, goes to the sub-feature that joins them, the one that merges last.
    Name it in both issue bodies, so the earlier sub-feature's reviewer knows a
    later one depends on it.
-3. If no sub-feature delivers an obligation, stop. List it under the plan's
+3. If no sub-feature delivers a `planned` obligation, stop. List it under the plan's
    `Escalations` with the maintainer as who decides, and don't assign it to a
    sub-feature by default.
 
-A feature that stays one issue assigns every obligation to that issue, and
+A feature that stays one issue assigns every `planned` obligation to that issue, and
 there's nothing more to do.
 
 ## When `delivery.md` is written

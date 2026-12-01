@@ -48,5 +48,6 @@ no `test-plan.md`, run `/test-planning` and come back.
 
 The tag is part of the task's text, which wfctl matches on when it compares the
 task list against the copy `wfctl step complete implement` took. So retagging a
-task after implement starts reads as a changed task and reopens the step.
+task after `wfctl step complete implement` runs reads as a changed task and
+reopens the step.
 

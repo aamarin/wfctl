@@ -42,8 +42,10 @@ the heading.
 ```
 
 One row for each file or issue the plan was derived from. A bare file name,
-such as `spec.md`, is in the spec folder. A path with a folder in it is
-relative to the repository root. An issue is written `issue #<n>`.
+such as `spec.md`, is in the spec folder. A path with a folder in it, such as
+`contracts/cli.md` or `docs/architecture/testing-policy.md`, is looked up in
+the spec folder first and then under the repository root, as `/plan-review`
+does for its own inputs. An issue is written `issue #<n>`.
 
 Each identity is a git blob id:
 
@@ -51,15 +53,14 @@ Each identity is a git blob id:
    root, with the spec folder's path written out for a file there.
 2. For an issue, `wfctl issue view <n> | git hash-object --stdin`.
 
-For a file, the first command prints the same id as `git hash-object
---no-filters <path>`, which `/plan-review` uses for its own inputs, since
-neither applies a filter to the bytes.
+For a file, the first command prints the same id as `/plan-review` records
+for its own inputs, since it hashes them the same way.
 
 Every step that refines or reads the plan recomputes each row first. A row
 whose id differs means that input changed after the plan was written, and the
 step sends the agent to `/test-planning` to refine it. Moving the issue on a
-project board or linking another issue changes its id too, since `wfctl issue
-view` prints those lines. Refining the plan after such a change takes one
+project board, linking another issue, or closing one of its sub-issues changes
+its id too, since `wfctl issue view` prints those lines. Refining the plan after such a change takes one
 rerun that updates the row.
 
 ### Policy
@@ -174,7 +175,7 @@ where it was asked. #874's capture mechanism writes here once it ships.
 | `/plan-review` | Reads the plan as an input and writes `Assessment` |
 | tasks | Puts the obligation IDs each test task carries in its line, as `[O1, O4]` |
 | analyze | Reports, as HIGH, a `planned` obligation with no task, and an input whose identity doesn't match |
-| decompose | Assigns each obligation to one sub-feature, gives a spanning one to the sub-feature that joins them and names it in both issue bodies, and stops on one no sub-feature delivers |
+| decompose | Assigns each `planned` obligation to one sub-feature, gives a spanning one to the sub-feature that joins them and names it in both issue bodies, and stops on one no sub-feature delivers |
 | implement | Recomputes the identities, stops on a mismatch, and writes each obligation's cases |
 | design passes, step 4 | Runs `/test-planning` before the failing test on the no-spec route |
 

@@ -176,7 +176,9 @@ before code on this route yet (#878).
 
 Then commit a failing test before the code that fixes it. For a bug, the test
 reproduces the bug, and it's the plan's case marked as failing before the fix.
-For a change the plan claims the exemption for, say so and move on.
+For a change the plan claims the exemption for, say so and move on. When no
+testing policy applies, there's no rule to claim an exemption under, so for a
+copy edit or another change with nothing to run, say so and move on.
 
 ### 5. Refactor
 

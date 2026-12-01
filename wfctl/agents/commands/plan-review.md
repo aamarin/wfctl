@@ -90,11 +90,12 @@ four:
    `Assessment` section (section 5), so the row never matches afterwards. A
    test plan refined since the review is a separate gap, tracked in #912.
 
-For each checked row, run `git hash-object --no-filters <path>` with the path in
-its first cell resolved against `FEATURE_DIR`, and, when that exits non-zero
-because no file is there, resolved against `REPO_ROOT`. A non-zero exit at both
-is how a gone or still-absent file shows itself, not an error. The row does not
-match when any of these is true:
+For each checked row, run `cat <path> | git hash-object --stdin` with the path
+in its first cell resolved against `FEATURE_DIR`, and, when `cat` reports no
+such file, resolved against `REPO_ROOT`. The pipe prints a hash even when `cat`
+fails, so read `cat`'s error, not the hash, to tell whether the file is there.
+No file at both is how a gone or still-absent file shows itself, not an error.
+The row does not match when any of these is true:
 
 1. The hash differs from the row's second cell.
 2. The row recorded an identity, and the file is now gone.
@@ -107,8 +108,13 @@ one in full, and reviews the whole of `plan.md` against it, since the plan diff
 may be empty.
 
 A check that misfires only ever chooses review, and a review costs one more run
-where a revision was due. The check needs no grant beyond `git hash-object`, and
-runs the same way attended or not.
+where a revision was due. The check needs no grant beyond `cat` and
+`git hash-object`, and runs the same way attended or not.
+
+The bytes go through `cat` because the spec folder can be another worktree,
+and the worktree guard refuses `git hash-object <path>` on a file there.
+`--stdin` applies no filter, so it prints the same id as `git hash-object
+--no-filters <path>`.
 
 ## 2. The method, for the review mode only
 
@@ -192,7 +198,7 @@ The method names no pipeline, so the review run supplies these to it:
    writing it back out, which does not reliably reproduce CRLF line endings,
    trailing whitespace, or a long file byte for byte. Copy only after the method
    has finished reading the earlier copy as its base.
-3. After copying, run `git hash-object --no-filters` on the copy and check that
+3. After copying, run `cat <copy> | git hash-object --stdin` and check that
    it equals the identity the report records for `plan.md`. On a mismatch, copy
    once more. If the second copy also differs, add a line to the report's
    `## Review scope` saying that the plan copy does not match the plan the
@@ -222,8 +228,10 @@ The method names no pipeline, so the review run supplies these to it:
 
 Where the host can start a reviewer with a fresh context, such as a subagent,
 run the review in one. Give it sections 2, 4, and 5 of this file and the inputs
-section 1 found changed, have it write the report and the plan copy, and write
-the scan file here from the report it leaves.
+section 1 found changed, have it write the report, the plan copy, and the test
+plan's `Assessment` section, and write the scan file here from the report it
+leaves. The `Assessment` stays with the fresh reviewer, since this session may
+have written the test plan it grades.
 
 This matters most after a revise run, when the conversation now reviewing has
 just written the changes the review is about to judge. Where the host cannot
