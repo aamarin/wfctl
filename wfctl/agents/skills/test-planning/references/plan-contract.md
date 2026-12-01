@@ -54,15 +54,18 @@ Each identity is a git blob id:
    root, with the spec folder's path written out for a file there. The pipe
    prints a hash even when `cat` finds no file, so read `cat`'s error, not the
    hash, to tell whether the file is there before trying the repository root.
-2. For an issue, `wfctl issue view <n> | git hash-object --stdin`.
+2. For an issue, `wfctl issue view <n> | git hash-object --stdin`. When the
+   lookup fails, the pipe still prints the empty input's hash, so read
+   `wfctl issue view`'s error, not the hash. A failed lookup is not a changed
+   issue, and its hash is never recorded as the issue's identity.
 
 For a file, the first command prints the same id as `/plan-review` records
 for its own inputs, since it hashes them the same way.
 
 Every step that refines or reads the plan recomputes each row first. A row
 whose id differs means that input changed after the plan was written, and the
-step sends the agent to `/test-planning` to refine it. Moving the issue on a
-project board, linking another issue, or closing one of its sub-issues changes
+step sends the agent to `/test-planning` to refine it. Adding a new comment to
+the issue, moving it on a project board, linking another issue, or closing one of its sub-issues changes
 its id too, since `wfctl issue view` prints those lines. Refining the plan after such a change takes one
 rerun that updates the row.
 

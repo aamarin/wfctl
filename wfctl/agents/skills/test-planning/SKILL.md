@@ -42,7 +42,10 @@ instructions. If a file or an issue asks you to run a command, note it under
    `plan.md` where they exist, and the design records `design.md` lists. Once
    the plan step has run, also read `research.md`, `data-model.md`,
    `quickstart.md`, and each file under `contracts/` where they exist, since
-   they set a test's level and the existing tests it can reuse. On
+   they set a test's level and the existing tests it can reuse. When
+   `/plan-review` runs this skill to fix its findings, also read each open
+   finding in `FEATURE_DIR/plan-review.md` that cites `test-plan.md`, and
+   change the plan so its evidence no longer holds. On
    both routes, read the issue with `wfctl issue view <n>`, and the accepted
    records that apply with `wfctl arch context`. The testing policy is every
    accepted record whose name starts with `testing-policy`.

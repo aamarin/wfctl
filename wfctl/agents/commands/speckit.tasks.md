@@ -36,7 +36,7 @@ step later is worse than not writing it.
 
 ## Carry the test plan's obligations
 
-Read `test-plan.md` before generating tasks. First recompute each row of its
+Read `FEATURE_DIR/test-plan.md` before generating tasks. First recompute each row of its
 `Inputs` table, as its contract says, and if a row doesn't match, or there's
 no `test-plan.md`, run `/test-planning` and come back.
 

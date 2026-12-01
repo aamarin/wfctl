@@ -22,8 +22,9 @@ Read `.agents/skills/speckit-delivery-plan/SKILL.md` (or `../skills/speckit-deli
 
 Run `wfctl feature-paths` and read `FEATURE_DIR` from its output, since the
 delivery-plan workflow doesn't resolve it. Then read `FEATURE_DIR/test-plan.md`
-and recompute each row of its `Inputs` table, as its contract says. If a row doesn't match, or there's no `test-plan.md`, run
-`/test-planning` and come back.
+and recompute each row of its `Inputs` table, as its contract says. If a row
+doesn't match, or there's no `test-plan.md`, run `/test-planning` and come
+back.
 
 A split can lose a test that only made sense across the whole feature, so
 `delivery.md` assigns each obligation whose disposition is `planned`. The other

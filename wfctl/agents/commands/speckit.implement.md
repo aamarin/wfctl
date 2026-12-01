@@ -47,6 +47,11 @@ at step 9b, and handle a mismatch the same way. An input that changed partway
 through the run would otherwise go unnoticed while the completion record
 closes the step against the old plan.
 
+After either refinement, compare the plan's `planned` obligations against the
+tags in `tasks.md`. Analyze has already run, so nothing else catches an
+obligation the refinement added. For each one no task carries, add a test task
+tagged with its ID, and do it before the completion record.
+
 Each test task names the obligations it carries, as `[O1, O4]`. Write each of
 those obligations' cases at the level its row gives, following the
 repository's test conventions. Run a case marked `yes` under `Fails before`
