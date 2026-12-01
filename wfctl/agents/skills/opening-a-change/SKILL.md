@@ -300,6 +300,12 @@ block on it.
   line, such as the record's slug. Put them in the section the template offers
   for decisions left to the reviewer, or under Additional Context when it has
   none. `check-body` reports a subject the body doesn't mention.
+- **Name each record the agent accepted.** Under auto-approve, the agent
+  accepts the records its branch adds with `wfctl arch agent-accept`, and
+  nobody approves them during the session. The record's `Log` line says so in
+  the diff, and the body is where the reviewer reads it first. Name each slug
+  anywhere in the body, for example "The agent accepted
+  `decision-x` under auto-approve." `check-body` reports any it leaves out.
 - **Name the issue in the form the tracker parses** — GitHub `Closes #123`,
   Jira `Fixes PROJ-45` — not the key written into a sentence. This is the one
   attribute Step 6 cannot set: it lives in the body or nowhere, and it is what
@@ -428,10 +434,13 @@ response:
   change the body's boundary answer to yes and name the record, then open the
   PR again.
 - **A record nobody has accepted.** The branch changes a level-2 record that is
-  still `proposed`. Stop and ask the person to accept or reject each record the
-  refusal names. If they say to accept one, run `wfctl arch accept <slug>`, and
-  Claude Code asks them to approve it first. Don't accept a record on your own
-  reading, since the ruling is the person's.
+  still `proposed`. Under auto-approve, first run `wfctl arch agent-accept
+  <slug>` on each record this branch adds, and name each one it accepts in the
+  body. Then stop and ask the person to accept or reject each record still
+  `proposed`, including every one the command refused. If they say to accept
+  one, run `wfctl arch accept <slug>`, and Claude Code asks them to approve it
+  first. Don't run the person's accept on your own reading, since that ruling
+  is theirs.
 - **Any other refusal**, such as a chained command or an environment prefix,
   names the shape it refused. Run the command in the shape this step shows.
 

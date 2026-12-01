@@ -208,6 +208,10 @@ def refusal(session: GitSession, branch: str, head: str, trunk: str) -> str | No
         blocks.append("\n".join([
             f"✗ {branch} touches records nobody has accepted:",
             *(f"  {line}" for p in waiting for line in p.lines),
-            "  Ask a person to accept or reject each one before the PR opens.",
+            # The agent's accept makes its own checks and refuses what stays
+            # the person's, so naming it here can't widen what it accepts.
+            "  Under auto-approve, first run wfctl arch agent-accept <slug> on each record"
+            " this branch adds.",
+            "  Ask a person to accept or reject each one still proposed before the PR opens.",
         ]))
     return "\n".join(blocks) or None

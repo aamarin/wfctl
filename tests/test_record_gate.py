@@ -104,7 +104,9 @@ def test_a_proposed_record_holds_both_the_create_and_the_merge(
     expected = (
         "✗ 604-x touches records nobody has accepted:\n"
         "  owns-a-thing (proposed)\n"
-        "  Ask a person to accept or reject each one before the PR opens.\n"
+        "  Under auto-approve, first run wfctl arch agent-accept <slug> on each record"
+        " this branch adds.\n"
+        "  Ask a person to accept or reject each one still proposed before the PR opens.\n"
     )
 
     assert guard("gh pr create --fill", repos.feature) == (2, expected)
@@ -560,7 +562,9 @@ def test_one_refusal_names_a_contradiction_and_an_unaccepted_record(
         f"  rm {shlex.quote(str(exception))}\n"
         "✗ 604-x touches records nobody has accepted:\n"
         "  owns-another (proposed)\n"
-        "  Ask a person to accept or reject each one before the PR opens.\n"
+        "  Under auto-approve, first run wfctl arch agent-accept <slug> on each record"
+        " this branch adds.\n"
+        "  Ask a person to accept or reject each one still proposed before the PR opens.\n"
     )
 
 

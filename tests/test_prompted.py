@@ -18,6 +18,14 @@ def test_each_entry_matches_its_plain_form_alone_and_with_arguments(entry) -> No
     assert prompted_match(entry.text + "   \n") == entry
 
 
+def test_the_agents_accept_is_not_a_prompted_command() -> None:
+    """No `ask` rule names `wfctl arch agent-accept`, so the guard must not
+    treat it as one the host will ask about, while the person's accept keeps
+    its rule (`agent-accepts-own-records`, Must keep catching 11)."""
+    assert prompted_match("wfctl arch agent-accept s") is None
+    assert prompted_match("wfctl arch accept s") is not None
+
+
 @pytest.mark.parametrize("text", [
     " wfctl arch accept s",
     'wfctl "arch" accept s',

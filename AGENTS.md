@@ -555,8 +555,10 @@ plain `git fetch`. That refusal comes from wfctl, not the host, so don't report 
 Once the reviews are done, the guard checks the level-2 records the branch
 changes. It refuses when the branch's own spec folder still says no boundary
 moved, and prints the `rm` that deletes that answer, since the record replaces
-it. It also refuses while any of those records is still `proposed`. That one
-waits on a person: ask them to accept or reject the record, and run `wfctl arch
+it. It also refuses while any of those records is still `proposed`. Under
+auto-approve, the agent accepts a record its own branch adds with `wfctl arch
+agent-accept <slug>`, unless that command refuses it. Any other proposed record
+waits on a person: ask them to accept or reject it, and run `wfctl arch
 accept` only when they say to accept it. `opening-a-change` says what to do for
 each.
 
@@ -584,6 +586,16 @@ auto-approve doesn't turn off Claude Code's prompt, so under auto-approve the
 command still waits there for the user. Elsewhere, each command still needs a person at a terminal. To check
 a record without accepting it, run `wfctl arch check-accept <slug>`, which
 never asks.
+
+Under auto-approve, the agent accepts the records its own branch adds with
+`wfctl arch agent-accept <slug>`, which no `ask` rule names and the guard
+leaves alone (`agent-accepts-own-records`). The command makes its own checks.
+It refuses unless auto-approve is on with a grant behind it, the record wasn't
+on the trunk before the branch, no person accepted an earlier version of it,
+the record has no `## Threat model`, isn't a testing policy, and supersedes
+no other record, and every check `wfctl arch accept` runs passes. Its `Log`
+line says the agent accepted the record with no person asked, and
+`check-body` reports a PR body that doesn't name it.
 
 What wfctl keeps is the record. `wfctl issue` logs each write that succeeded as
 `issue-<verb>`, and `wfctl report-action push` logs a push, which is the only

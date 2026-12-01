@@ -1199,3 +1199,339 @@ def test_a_log_successor_that_also_claims_it_in_frontmatter_is_not_a_split(
     records = [_arch.parse_record(p) for p in sorted(tmp_path.glob("*.md"))]
 
     assert _arch.validate(records) == []
+
+
+# --- the agent's accept (#814) ----------------------------------------------------
+
+def _logged(tmp_path: Path, *lines: str) -> _arch.Record:
+    path = _write(
+        tmp_path,
+        "a-decision",
+        "---\nstatus: accepted\n---\n\n# A\n\n## Log\n\n" + "".join(f"{x}\n" for x in lines),
+    )
+    return _arch.parse_record(path)
+
+
+def test_an_agent_accept_line_marks_the_record_agent_accepted(tmp_path: Path) -> None:
+    """`check-body` lists a record by this reading, so the wording the command
+    writes and the wording this reads have to be the one constant."""
+    record = _logged(
+        tmp_path,
+        "- 2026-01-01  proposed    — x",
+        f"- 2026-01-02  accepted    — {_arch.AGENT_ACCEPT} · drawing d.svg sha256:abc",
+    )
+
+    assert _arch.agent_accepted(record)
+
+
+def test_an_agent_redraw_of_a_record_a_person_accepted_counts(tmp_path: Path) -> None:
+    """The redraw is the agent signing off a drawing nobody looked at in the
+    session, so the PR body has to name it as much as an accept."""
+    record = _logged(
+        tmp_path,
+        "- 2026-01-01  accepted    — on #1",
+        f"- 2026-01-02  redrawn     — {_arch.AGENT_ACCEPT} · drawing d.svg sha256:abc",
+    )
+
+    assert _arch.agent_accepted(record)
+
+
+def test_a_persons_later_accept_clears_the_agents(tmp_path: Path) -> None:
+    """Once the user accepts the amended record, nothing in it stands on the
+    agent's word, and listing it in the body would say something false."""
+    record = _logged(
+        tmp_path,
+        f"- 2026-01-01  accepted    — {_arch.AGENT_ACCEPT}",
+        "- 2026-01-02  amended     — x",
+        "- 2026-01-03  accepted    — approved at the permission prompt",
+    )
+
+    assert not _arch.agent_accepted(record)
+
+
+def test_an_agent_line_quoted_in_a_fence_is_not_an_accept(tmp_path: Path) -> None:
+    """A record documenting the format quotes the line, and a quote is not a
+    transition."""
+    record = _logged(
+        tmp_path,
+        "- 2026-01-01  accepted    — on #1",
+        "```",
+        f"- 2026-01-02  accepted    — {_arch.AGENT_ACCEPT}",
+        "```",
+    )
+
+    assert not _arch.agent_accepted(record)
+
+
+def test_a_record_with_no_log_is_not_agent_accepted(tmp_path: Path) -> None:
+    path = _write(tmp_path, "a-decision", "---\nstatus: proposed\n---\n\n# A\n")
+
+    assert not _arch.agent_accepted(_arch.parse_record(path))
+
+
+def test_a_threat_model_heading_in_a_fence_does_not_count() -> None:
+    """A record quoting the heading as an example has no threat model, the
+    same as `wfctl status` reads it."""
+    body = "# A\n\n```\n## Threat model\n```\n"
+
+    assert not _arch.has_threat_model(body)
+    assert _arch.has_threat_model("# A\n\n## Threat model\n\nx\n")
+
+
+def test_a_capitalised_threat_model_heading_counts_only_when_asked() -> None:
+    """The default matches `reviewing-security`'s case-sensitive grep. The
+    agent's accept asks for any case, so a capital M is not how a security
+    record slips past it."""
+    body = "# A\n\n## Threat Model\n"
+
+    assert not _arch.has_threat_model(body)
+    assert _arch.has_threat_model(body, any_case=True)
+
+
+def test_a_record_a_person_accepted_reads_as_person_accepted(tmp_path: Path) -> None:
+    """Security run 001, s1. Once a person accepted a record, its amendments
+    are theirs, even after the agent accepted a later version."""
+    record = _logged(
+        tmp_path,
+        "- 2026-01-01  accepted    — approved at the permission prompt",
+        "- 2026-01-02  amended     — x",
+        f"- 2026-01-03  accepted    — {_arch.AGENT_ACCEPT}",
+    )
+
+    assert _arch.person_accepted(record)
+
+
+def test_a_record_only_the_agent_accepted_is_not_person_accepted(tmp_path: Path) -> None:
+    record = _logged(
+        tmp_path,
+        "- 2026-01-01  proposed    — x",
+        f"- 2026-01-02  accepted    — {_arch.AGENT_ACCEPT}",
+        "- 2026-01-03  redrawn     — on #1 · drawing d.svg sha256:abc",
+    )
+
+    assert not _arch.person_accepted(record)
+
+
+def test_an_accepted_line_with_no_note_is_a_persons(tmp_path: Path) -> None:
+    """Code run 001, c1. Records accepted by hand before the command existed
+    can carry a bare line, and missing it would let the agent amend one."""
+    record = _logged(tmp_path, "- 2026-01-01  accepted")
+
+    assert _arch.person_accepted(record)
+
+
+def test_a_persons_bare_accepted_line_clears_the_agents(tmp_path: Path) -> None:
+    """Code run 002, c1 and c2. The two readers disagreed about a line with
+    no note, so the agent's accept stood after a person's bare one."""
+    record = _logged(
+        tmp_path,
+        f"- 2026-01-01  accepted    — {_arch.AGENT_ACCEPT}",
+        "- 2026-01-02  accepted",
+    )
+
+    assert not _arch.agent_accepted(record)
+
+
+@pytest.mark.parametrize("heading", [
+    "   ## Threat model", "##  Threat model", "### Threat model", "## THREAT MODEL",
+])
+def test_the_agents_threat_model_check_reads_heading_variants(heading: str) -> None:
+    """Code run 004, c2. The agent's check matched only a case slip, so an
+    indented heading, a double space, or a deeper heading got past it."""
+    assert _arch.has_threat_model(f"# A\n\n{heading}\n\nx\n", any_case=True)
+
+
+@pytest.mark.parametrize("body", [
+    "# A\n\n# Threat model\n\nx\n",
+    "# A\n\nThreat model\n============\n\nx\n",
+    "# A\n\nThreat Model\n------------\n\nx\n",
+])
+def test_the_agents_threat_model_check_reads_level_one_and_underlined_headings(body: str) -> None:
+    """Security run 006, s1. A level-1 heading, or one underlined with `=`
+    or `-`, got past the agent's check, the same slip as a capital M."""
+    assert _arch.has_threat_model(body, any_case=True)
+
+
+def test_a_persons_redraw_doesnt_clear_the_agents_accept(tmp_path: Path) -> None:
+    """PR #907, Codex and CodeRabbit. A person's `redrawn` line approves only
+    the drawing, so the decision still stands on the agent's accept and the
+    PR body still has to name it. Only a person's `accepted` line clears it."""
+    record = _logged(
+        tmp_path,
+        f"- 2026-01-01  accepted    — {_arch.AGENT_ACCEPT}",
+        "- 2026-01-02  redrawn     — approved at the permission prompt · drawing d.svg sha256:abc",
+    )
+
+    assert _arch.agent_accepted(record)
+
+
+@pytest.mark.parametrize("heading", [
+    "## Threat-model", "## Threat  model", "## 1. Threat model", "<h2>Threat model</h2>",
+])
+def test_the_agents_check_reads_any_heading_that_spells_threat_model(heading: str) -> None:
+    """Code run 005, c1. Each round found one more way to write the heading,
+    so the check reads a heading's letters, not its spelling."""
+    assert _arch.has_threat_model(f"# A\n\n{heading}\n\nx\n", any_case=True)
+
+
+def test_the_agents_check_ignores_threat_model_in_body_text() -> None:
+    """A sentence that mentions a threat model isn't a section."""
+    assert not _arch.has_threat_model("# A\n\nThis record has no threat model section.\n", any_case=True)
+
+
+@pytest.mark.parametrize("body", [
+    "---\nstatus: proposed\n---\n\n# How the agent reads a threat model\n\nx\n",
+    "---\nstatus: proposed\ngoverns: threat-model-store\n---\n\n# A\n\nx\n",
+])
+def test_the_agents_check_ignores_headings_that_only_mention_a_threat_model(body: str) -> None:
+    """Code run 006, c2 and c3. Matching letters that only contain "threat
+    model" refused a record whose title mentions one, and read the
+    frontmatter's closing line as an underline. Two accepted records in this
+    repository would have been refused."""
+    assert not _arch.has_threat_model(body, any_case=True)
+
+
+def test_a_persons_redraw_of_an_earlier_agent_accept_isnt_this_branchs(tmp_path: Path) -> None:
+    """Code run 006, all four reviewers. check-body compares the agent's last
+    line, so a person's later redraw on this branch doesn't make an earlier
+    PR's agent accept read as this branch's."""
+    before = (
+        "---\nstatus: accepted\n---\n\n# A\n\n## Log\n\n"
+        f"- 2026-01-01  accepted    — {_arch.AGENT_ACCEPT}\n"
+    )
+    after = before + "- 2026-01-05  redrawn     — approved at the permission prompt · drawing d.svg sha256:abc\n"
+
+    assert _arch.last_agent_line(before) == _arch.last_agent_line(after)
+
+
+def test_the_agents_check_decodes_character_references() -> None:
+    """PR #907, CodeRabbit. `Thre&#97;t` renders as "Threat", so removing the
+    reference instead of decoding it let the heading past the check."""
+    assert _arch.has_threat_model("# A\n\n## Thre&#97;t model\n\nx\n", any_case=True)
+    assert _arch.has_threat_model("# A\n\n## Threat&nbsp;model\n\nx\n", any_case=True)
+
+
+@pytest.mark.parametrize("heading", [
+    "## Threat models", "## Threat model: the guard", "## Threat model (accept check)",
+    "## Threat modeling", "## Threat model review cadence",
+])
+def test_the_agents_check_reads_every_heading_the_default_check_does(heading: str) -> None:
+    """Security run 007, all four reviewers. Requiring the words to be exactly
+    "threat model" let a heading through that `wfctl status` and the security
+    reviewers' grep count as a threat model. The agent's check is the looser
+    of the two, so it reads at least everything the default does."""
+    body = f"# A\n\n{heading}\n\nx\n"
+
+    assert _arch.has_threat_model(body)
+    assert _arch.has_threat_model(body, any_case=True)
+
+
+@pytest.mark.parametrize("heading", ["### Threat model", "## Threat Model"])
+def test_the_agents_check_reads_a_record_whose_frontmatter_never_closes(heading: str) -> None:
+    """Security run 008, all four reviewers. An unclosed frontmatter block
+    runs to the end of the file, so skipping it left nothing to scan."""
+    body = f"---\nstatus: proposed\n\n# A\n\n{heading}\n\nx\n"
+
+    assert _arch.has_threat_model(body, any_case=True)
+
+
+@pytest.mark.parametrize("body", [
+    "# A\n\n<!--\n```\n-->\n\n## Threat model\n\nx\n",
+    "# A\n\n```a`b\n\n## threat model\n\nx\n",
+])
+def test_the_agents_check_reads_lines_a_stray_fence_would_hide(body: str) -> None:
+    """Security run 009, s4. wfctl's markdown reader opens a code block at a
+    fence inside an HTML comment, and at a backtick fence whose info string
+    has a backtick, where a renderer opens none. The heading after it then
+    hid from the agent's check, so that check reads fenced lines too."""
+    assert _arch.has_threat_model(body, any_case=True)
+
+
+def test_the_agents_check_reads_unclosed_frontmatter_with_a_later_break() -> None:
+    """Security run 009, s1 and s2. With the frontmatter left open, a later
+    `---` break read as its closing line, and the check skipped every heading
+    above it."""
+    body = "---\nstatus: proposed\n\n# A\n\n## threat model\n\nx\n\n---\n\nmore\n"
+
+    assert _arch.has_threat_model(body, any_case=True)
+
+
+
+@pytest.mark.parametrize("body", [
+    "# A\n\n<h2>\nThreat model\n</h2>\n\nx\n",
+    "# A\n\n<h2>Threat\nmodel</h2>\n\nx\n",
+    "# A\n\nThreat\nmodel\n-----\n\nx\n",
+])
+def test_the_agents_check_reads_a_heading_split_across_lines(body: str) -> None:
+    """Code run 007, c1, c2, and c3. GitHub renders each of these as a
+    "Threat model" heading, and the check read one line at a time."""
+    assert _arch.has_threat_model(body, any_case=True)
+
+
+
+@pytest.mark.parametrize("fence", ["```", "~~~"])
+def test_the_agents_check_reads_an_underlined_heading_right_after_a_fence(fence: str) -> None:
+    """PR #907, CodeRabbit. An underlined heading can follow a closing fence
+    with no blank line, and the fence's lines were read as part of its text."""
+    body = f"# A\n\n{fence}python\ncode\n{fence}\nThreat model\n---\n\nx\n"
+
+    assert _arch.has_threat_model(body, any_case=True)
+
+
+
+@pytest.mark.parametrize("brk", ["***", "___", "* * *"])
+def test_the_agents_check_reads_an_underlined_heading_right_after_a_break(brk: str) -> None:
+    """PR #907, CodeRabbit. A thematic break ends the paragraph above it, so
+    an underlined heading right after one starts fresh, and the prose before
+    the break was read as part of its text."""
+    body = f"# A\n\nSome prose\n{brk}\nThreat model\n---\n\nx\n"
+
+    assert _arch.has_threat_model(body, any_case=True)
+
+
+
+@pytest.mark.parametrize("body", [
+    "Intro text\n<!-- note -->\nThreat model\n------------\n",
+    "Intro text\n<script></script>\nThreat model\n===\n",
+    "Intro text\n<?x?>\nThreat model\n---\n",
+    "    code line\nThreat model\n---\n",
+    "## Context\n    code\nThreat model\n===\n",
+])
+def test_the_agents_check_reads_an_underlined_heading_after_any_block(body: str) -> None:
+    """Security run 012, s3. Each kind of block that ends a paragraph needed
+    its own rule, and an HTML block or indented code still hid the heading
+    under it. The check now reads every line above the underline as a
+    possible start, so no block kind can hide one."""
+    assert _arch.has_threat_model(body, any_case=True)
+
+
+def test_the_agents_check_reads_an_html_heading_with_a_quoted_bracket() -> None:
+    """Security run 012, s4. A `>` inside a quoted attribute ended the tag
+    early, so the heading's text was never read."""
+    assert _arch.has_threat_model('# A\n\n<h2 title="a>b">Threat model</h2>\n', any_case=True)
+
+
+
+@pytest.mark.parametrize("body", [
+    "``` ``` Threat model\n===\n",
+    "Threat model\n```a``` text\n===\n",
+    "Intro\n~~~\nThreat model\n===\n",
+])
+def test_the_agents_check_reads_past_a_line_that_only_looks_like_a_fence(body: str) -> None:
+    """Code run 010, c2 and c3. A backtick line with another backtick on it
+    isn't a fence, and a heading can start on it or run through it, so a
+    fence line no longer ends the run the check reads."""
+    assert _arch.has_threat_model(body, any_case=True)
+
+
+def test_the_agents_check_stays_fast_on_a_long_paragraph() -> None:
+    """Code run 010, c2. Reading every start above an underline joined the
+    rest of the paragraph each time, which grew with the square of its
+    length."""
+    import time
+
+    body = "word\n" * 4000 + "---\n"
+    started = time.monotonic()
+
+    assert not _arch.has_threat_model(body, any_case=True)
+    assert time.monotonic() - started < 1.0

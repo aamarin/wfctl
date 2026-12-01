@@ -30,7 +30,7 @@ from typing import TYPE_CHECKING, Literal, NamedTuple
 from wfctl import (
     _completion, _design_exceptions, _plan_review, _review, _spec_store, core, tracker,
 )
-from wfctl.arch import RULED_ON
+from wfctl.arch import RULED_ON, has_threat_model
 from wfctl.core import arch_root, resolve_branch, spec_scan
 
 if TYPE_CHECKING:
@@ -194,11 +194,6 @@ BASELINE_UNANSWERED_HELP = (
 
 # Where the pass looks for the baseline, relative to the repository root.
 BASELINE_FILE = "THREAT_MODEL.md"
-
-# The heading that makes a record a per-control threat model. A prefix match,
-# the same as the `git grep -l '^## Threat model'` `reviewing-security` runs,
-# so the pass and the security reviewers agree on which records carry one.
-_THREAT_MODEL_HEADING = re.compile(r"^## Threat model")
 
 # Both brainstorm checks hold on this when git can't say whether the branch
 # wrote a record. One reason for both, since it's the same question asked of
@@ -1793,7 +1788,7 @@ def _threat_baseline_held(repo_root: Path) -> Assessment:
     if touched is None:
         return unanswered
     records = branch_records(repo_root, arch) if touched else {}
-    if not any(_has_threat_model(r.body) for r in records.values()):
+    if not any(has_threat_model(r.body) for r in records.values()):
         if touched and trunk_branch(repo_root) is None:
             # With no trunk the listing can't see a committed security record,
             # and only a committed baseline proves that record doesn't need one.
@@ -1807,20 +1802,6 @@ def _threat_baseline_held(repo_root: Path) -> Assessment:
     if not committed:
         return Assessment("in_progress", THREAT_BASELINE_REASON, remedy=THREAT_BASELINE_HELP)
     return Assessment("done")
-
-
-def _has_threat_model(body: str) -> bool:
-    """Whether `body` has a `## Threat model` heading outside fenced code.
-
-    Outside fences, so a record quoting the heading as an example doesn't
-    count. `reviewing-security`'s grep can't make that exclusion, so a record
-    whose only match is fenced is the one case where the two readers differ,
-    and the reviewers then read one extra record.
-    """
-    return any(
-        not line.inside and not line.fence and _THREAT_MODEL_HEADING.match(line.text)
-        for line in core.walk_markdown(body)
-    )
 
 
 def _baseline_committed(repo_root: Path) -> bool | None:
