@@ -32,15 +32,18 @@ Four decisions:
    that classified the change, and never left blank. If the repository names
    no other reviewer, the maintainer validates each exemption claim at the PR,
    and the drawing says so.
-4. **`uv run`.** The skill's grant line pre-approves each of its four read-only
-   commands after `uv run` as well as bare. The record
-   `docs/architecture/design/893-testing-strategy-grants-uv-run.md` holds the
-   decision.
+4. **`uv run`.** The skill keeps its four bare grants and tells the agent to
+   type each `wfctl` command with nothing in front of it, even if the
+   repository's docs say `uv run wfctl`. The record
+   `docs/architecture/design/893-testing-strategy-runs-bare-wfctl.md` holds the
+   decision. A first draft granted the `uv run` form too, and the security
+   review found that it let a run with prompts off execute code it had edited.
 
 The design was answered under `auto_approve`, so each decision below carries
 its basis, and the maintainer approves it at the PR. The handoff named two
 starting points, and both held up. Case 2 asks the maintainer rather than
-ranking files, and case 4 follows the grant `start-session` already ships.
+ranking files. Case 4 first followed the grant `start-session` ships, and the
+maintainer dropped that after the security review.
 
 ## Behavior
 
@@ -135,9 +138,10 @@ template's placeholder stays as it is.
 
 ### Case 4: wfctl through `uv run`
 
-Today, in a checkout that runs wfctl through `uv run`, an unattended run
-prompts on `uv run wfctl status --json` and stops there. After this change the
-same run reaches its closing lines with no prompt.
+Today, in a checkout whose docs run wfctl through `uv run`, an unattended run
+copies that form, prompts on `uv run wfctl status --json`, and stops there.
+After this change the run types `wfctl status --json`, which the skill already
+grants, and reaches its closing lines with no prompt.
 
 ## Boundaries and Ownership
 
@@ -152,16 +156,16 @@ was recorded with `wfctl arch none --context design-method`.
 
 | Checked | Assumed |
 |---|---|
-| Section 8 step 2 prints the no-contexts line and stops (`SKILL.md`, section 8). | Claude Code matches `allowed-tools` against the typed command, so a `uv run` entry pre-approves that form only. |
+| Section 8 step 2 prints the no-contexts line and stops (`SKILL.md`, section 8). | Every repository that runs the skill has a bare `wfctl` on its `PATH`. |
 | `model-the-domain` fills the domain page's `Contexts` line once the person accepts it (`model-the-domain/SKILL.md` line 110). | pfms has a file that calls E2E tests unused, as the issue says. The quickstart rerun confirms or corrects which file. |
-| pfms `AGENTS.md:294` lists `pnpm test:e2e`, and `AGENTS.md:363` says nothing gates `e2e/`. | `uv run` is the only other common way to run wfctl. |
+| pfms `AGENTS.md:294` lists `pnpm test:e2e`, and `AGENTS.md:363` says nothing gates `e2e/`. | |
 | `start-session` grants `uv run wfctl` and `uv run --project * wfctl` forms; no other shipped skill grants `uv run`. | |
 | The grant test compares the skill and wrapper lines against `_GRANTS` and checks no pattern matches `wfctl arch accept testing-policy`. | |
 | wfctl's own `testing-policy.md` has the code review group validate and the maintainer confirm at the PR (`maintainer-edits.md` in the #876 spec folder). | |
 
 ## Software design decisions
 
-- docs/architecture/design/893-testing-strategy-grants-uv-run.md — the skill pre-approves its four read-only commands after `uv run` as well as bare
+- docs/architecture/design/893-testing-strategy-runs-bare-wfctl.md — the skill keeps its bare grants and always types bare `wfctl`
 
 Cases 1 to 3 change what the skill says and asks, and make no structural
 choice, so they write no record.
@@ -195,14 +199,14 @@ choice, so they write no record.
 - [ ] A rerun against pfms, unattended, writing to a scratch folder, reaches
       all four cases and prints the new lines. Run it after
       `uv run wfctl install-skills`.
-- [ ] A run through `uv run wfctl` finishes without a prompt.
+- [ ] A run in a checkout whose docs say `uv run wfctl` types bare `wfctl`
+      and finishes without a prompt.
 - [ ] The edited sections don't touch section 7, so the branch merges cleanly
       with #891.
 
 ## MVP Scope
 
-In: the four rules in `SKILL.md`, the doubled grant line in the skill and the
-wrapper, one new closing line form in section 12, tests for each rule a file
+In: the four rules in `SKILL.md`, one new closing line form in section 12, tests for each rule a file
 can show, and a release note.
 
 Out: any change to `policy-record-template.md`'s record skeletons, section 7,

@@ -123,25 +123,28 @@ already does.
 
 ### User Story 4 - wfctl run through `uv run` (Priority: P2)
 
-A repository runs wfctl through `uv run`. An unattended run of the skill
-finishes without a permission prompt.
+A repository's docs run wfctl through `uv run`. An unattended run of the
+skill types bare `wfctl`, which the skill already grants, and finishes
+without a permission prompt. The skill doesn't grant the `uv run` form, since
+`uv run` syncs the project first and would let a run with prompts off execute
+code it had edited (`docs/architecture/design/893-testing-strategy-runs-bare-wfctl.md`).
 
 **Why this priority**: The prompt stops an unattended run outright, but the
 maintainer can work around it today by adding allow rules.
 
 **Independent Test**: Read the grant line in the skill and its wrapper, and
-run the skill unattended in a checkout that uses `uv run wfctl`.
+run the skill unattended in a checkout whose docs say `uv run wfctl`.
 
 **Acceptance Scenarios**:
 
 1. **Given** the skill and its wrapper, **When** their grant lines are read,
-   **Then** each of the four read-only commands appears bare and after
-   `uv run`, and both files carry the same set.
+   **Then** each of the four read-only commands appears in its bare form only,
+   and both files carry the same set.
 2. **Given** either grant line, **When** it's matched against
-   `wfctl arch accept testing-policy` or
-   `uv run wfctl arch accept testing-policy`, **Then** nothing matches.
-3. **Given** a checkout that runs wfctl through `uv run`, **When** the skill
-   runs unattended, **Then** it reaches its closing lines with no prompt.
+   `wfctl arch accept testing-policy`, **Then** nothing matches.
+3. **Given** a checkout whose docs say `uv run wfctl`, **When** the skill
+   runs unattended, **Then** it types bare `wfctl` and reaches its closing
+   lines with no prompt.
 
 ### Edge Cases
 
@@ -157,9 +160,10 @@ run the skill unattended in a checkout that uses `uv run wfctl`.
   PR. In an unattended run nobody can confirm it, so the maintainer validates.
 - If an accepted record and another file disagree, it's a conflict under
   story 2. The record doesn't win, since it may predate the other file.
-- If a repository runs wfctl through a wrapper other than `uv run`, such as
-  `pipx run`, the run still prompts, and the remedy is the repository's own
-  allow rule.
+- If a repository runs wfctl through any wrapper, such as `uv run` or
+  `pipx run`, the skill still types bare `wfctl`. If wfctl isn't on the
+  `PATH`, the command fails rather than prompting, and the remedy is to
+  install wfctl as a tool.
 
 ## Requirements _(mandatory)_
 
@@ -202,10 +206,10 @@ run the skill unattended in a checkout that uses `uv run wfctl`.
   with "the maintainer validates each exemption claim at the PR" as the
   default.
 - **FR-012**: The skill and its wrapper MUST grant each of their four
-  read-only commands in a bare form and a `uv run wfctl` form, and MUST carry
-  the same grant set.
-- **FR-013**: No grant in either file may match `wfctl arch accept`, bare or
-  after `uv run`.
+  read-only commands in the bare form only, and MUST carry the same grant
+  set. The skill MUST tell the agent to type each `wfctl` command with
+  nothing in front of `wfctl`, even if the repository's docs use a wrapper.
+- **FR-013**: No grant in either file may match `wfctl arch accept`.
 - **FR-014**: The change MUST NOT edit section 7 of the skill, and MUST NOT
   change the policy record format in `policy-record-template.md`.
 
@@ -238,8 +242,8 @@ run the skill unattended in a checkout that uses `uv run wfctl`.
 ## Validation Strategy _(mandatory)_
 
 - `uv run pytest -q`, with new tests in `tests/test_testing_strategy_skill.py`
-  for each rule a file can show: the doubled grant set, the no-accept match
-  for both forms, the closing line forms in section 12, the conflict step in
+  for each rule a file can show: the bare grant set and the instruction to
+  type bare `wfctl`, the no-accept match, the closing line forms in section 12, the conflict step in
   section 3, and the validator order in section 4.
 - A `git diff` against the merge base with `main` in the quickstart, showing
   section 7 and `policy-record-template.md` unchanged. A test can't hold this,
@@ -255,6 +259,7 @@ run the skill unattended in a checkout that uses `uv run wfctl`.
 - The four decisions were made under `auto_approve`, and the maintainer
   approves or changes them at the PR.
 - Claude Code matches an `allowed-tools` pattern against the command as
-  typed, so a `uv run` entry pre-approves that form only.
+  typed, so a bare `wfctl` entry doesn't pre-approve the `uv run` form.
+- Every repository that runs the skill has a bare `wfctl` on its `PATH`.
 - pfms has a file that calls end-to-end tests unused, as the issue says. The
   rerun confirms or corrects which file.
