@@ -85,9 +85,10 @@ Several of these can apply in one run. Do them in this order:
    stops early when the repo-wide policy is only proposed, and an unattended
    run offers no interview, so leaving the line to section 8 would drop it on
    both runs. Note the line here, and print it last among the closing lines.
-   While the repo-wide policy is only proposed, leave off `Or name an area.`
-   at its end, since section 8 step 1 asks the maintainer to accept the
-   policy before any area request.
+   While no repo-wide policy is accepted, including one this run drafts,
+   leave off `Or name an area.` at its end, and end its last sentence with
+   `after you accept testing-policy`. Section 8 step 1 asks the maintainer to
+   accept the policy before any area request.
 3. **Mark a superseded policy.** If an accepted policy record's `supersedes`
    names another record that's still accepted, the maintainer has accepted a
    revision since the last run (section 7).
@@ -162,7 +163,9 @@ Copy the `## Repo-wide policy` skeleton from `policy-record-template.md` to
    is never blank, because then nobody but the agent would check an
    exemption the agent claimed. If someone is at the prompt, confirm the fallback with the
    maintainer. If the maintainer declines without naming another validator,
-   keep the fallback and write an open decision (section 9). If nobody is at
+   keep the fallback, record the answer under `## Answers` on the notes page
+   so the next run doesn't ask again, and write an open decision (section 9).
+   If nobody is at
    the prompt, write it under `## Open decisions` (section 9).
 
 Then write the notes page (section 11), and end with the closing lines
@@ -232,9 +235,9 @@ that change that area.
    interview on your own. If the list from section 1 step 3 isn't empty,
    use the records line section 2 already noted, and print it once. It names
    each record and its reason. Otherwise print the plain no-contexts
-   line. Never derive an area
-   name from a record's name or slug, because no domain page lists that
-   name, and wfctl would print the policy on every branch. If the
+   line. Never derive an area name from a record's name or slug, because no
+   domain page lists that name, and wfctl would print the policy on every
+   branch. If the
    maintainer names an area anyway, use that name in `governs` and warn
    that wfctl can't check it, so `wfctl arch context` prints the policy on
    every branch. Code review then applies the policy's additions and
@@ -245,7 +248,10 @@ that change that area.
 4. **Otherwise, offer an interview only for an area that shows one of the three
    reasons** in the question bank's `## Area reasons`. Name the reason and the
    evidence for each offer. Every other area gets `interview not yet offered`
-   on the notes page. The maintainer can ask for any other area.
+   on the notes page. The maintainer can ask for any other area. An area that
+   already has an accepted area policy gets no offer, and a change to its
+   policy is a revision (section 6), since the skill never edits an accepted
+   record.
 
 When the maintainer answers an interview, copy the `## Area policy` skeleton to
 `<arch-root>/testing-policy-<area>.md`:
