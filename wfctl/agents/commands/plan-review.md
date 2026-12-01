@@ -1,6 +1,6 @@
 ---
 description: Review the feature's plan.md against its spec and design records before tasks, or revise plan.md against the BLOCKER findings the last review left open, and record each review in a scan file in the spec folder.
-allowed-tools: Read Glob Write Edit Bash(wfctl status*) Bash(wfctl feature-paths*) Bash(git hash-object*) Bash(git diff --no-index*) Bash(cp*) Bash(mkdir*) Bash(date -u*)
+allowed-tools: Read Glob Write Edit Bash(wfctl status*) Bash(wfctl feature-paths*) Bash(git hash-object*) Bash(git diff --no-index*) Bash(cp*) Bash(mkdir*) Bash(date -u*) Bash(cat*) Bash(wfctl issue view*)
 ---
 
 ## User Input
@@ -13,9 +13,9 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 This command runs in one of three modes, and section 1 chooses which:
 
-1. A **review** reads the plan with the `plan-review` method and writes three
-   things: the report, a byte copy of the plan it read, and one section of the
-   scan file.
+1. A **review** reads the plan with the `plan-review` method and writes four
+   things: the report, a byte copy of the plan it read, the test plan's
+   `Assessment` section, and one section of the scan file.
 2. A **revision** edits `plan.md` against the BLOCKER findings the last review
    left open, and writes nothing else.
 3. A **scan** writes the scan file section the last review should have left,
@@ -77,7 +77,7 @@ to have the fix reviewed would get an agent edit to `plan.md` instead.
 
 So on the first two rows, read `FEATURE_DIR/plan-review.md` and its
 `## Reviewed inputs` table before choosing. The checked rows are every row except
-three:
+four:
 
 1. `plan.md`. The pass has already compared it, and it matches, or the pass
    would read stale.
@@ -86,6 +86,9 @@ three:
    after a re-review.
 3. `plan-review.md`. A report records no row for itself, and a row naming the
    file it sits in can never match. Skip one if an older report carries it.
+4. `test-plan.md`. The review records it as an input and then writes its
+   `Assessment` section (section 5), so the row never matches afterwards. A
+   test plan refined since the review is a separate gap, tracked in #912.
 
 For each checked row, run `git hash-object --no-filters <path>` with the path in
 its first cell resolved against `FEATURE_DIR`, and, when that exits non-zero
@@ -170,6 +173,14 @@ The method names no pipeline, so the review run supplies these to it:
    `../skills/reading-design-records/SKILL.md` relative to this file, if
    `.agents/skills` isn't present).
 5. The inputs section 1 found changed, when it found any.
+6. The test plan, `FEATURE_DIR/test-plan.md`, with the role `test plan`. The
+   method reads it with its verification lens against the spec, and reports
+   each gap in it as a finding like any other: an obligation with no case, a
+   requirement no obligation traces, or an outcome no source states. If the
+   file is missing, run `/test-planning` in the session that invoked this
+   command before the review starts, then go on. Section 6 still starts the
+   review in a fresh context where the host allows one, so the session that
+   wrote the test plan doesn't judge it.
 
 ## 5. Where the review writes
 
@@ -196,6 +207,16 @@ The method names no pipeline, so the review run supplies these to it:
    makes no plan copy. Write the scan file section with the verdict
    `inconclusive`, naming the missing input, and stop. This is the
    one exit that does not hand back.
+6. After the plan copy, and before the scan file, replace the `## Assessment`
+   section of `FEATURE_DIR/test-plan.md`, or add it at the end when the heading
+   is missing. The verdict is `gaps` when an open finding cites `test-plan.md`,
+   with one bullet per such finding giving its ID and summary, and `adequate`
+   otherwise. The last line reads `Reviewed: plan.md <id> on <timestamp>`,
+   from the report's `plan.md` row and `date -u +%Y-%m-%dT%H:%MZ`. The verdict
+   follows from the findings the same way the scan file's does, so no judgment
+   moves out of the method. Only a review writes this section. The revise and
+   scan modes leave it alone, since neither reviewed anything, and the planning
+   agent never writes it, since it would be judging its own plan.
 
 ## 6. Independence
 

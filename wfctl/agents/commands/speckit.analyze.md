@@ -1,6 +1,6 @@
 ---
 description: Perform a cross-artifact consistency and quality analysis across spec.md, plan.md, and tasks.md after task generation, then write a scan file into the spec folder recording what it covered.
-allowed-tools: Read Glob Write Edit Bash(.specify/scripts/bash/check-prerequisites.sh*) Bash(wfctl status*) Bash(wfctl feature-paths*) Bash(wfctl issue create*) Bash(wfctl report-block*) Bash(mkdir*)
+allowed-tools: Read Glob Write Edit Bash(.specify/scripts/bash/check-prerequisites.sh*) Bash(wfctl status*) Bash(wfctl feature-paths*) Bash(wfctl issue create*) Bash(wfctl report-block*) Bash(mkdir*) Bash(cat*) Bash(git hash-object*) Bash(wfctl issue view*)
 ---
 
 ## User Input
@@ -140,6 +140,28 @@ is what makes it worth writing down rather than worth arguing with.
 `github/spec-kit`-derived (`vendor-upstream-skills`), so an in-place edit is
 reverted by the next upstream pull with no conflict to notice. Same layer, and
 the same reason, as the scan-file instruction below.
+
+## The test plan's two findings
+
+Read `FEATURE_DIR/test-plan.md` beside the three artifacts, and report two more
+kinds of finding, both HIGH. If there's no `test-plan.md`, run
+`/test-planning` first and analyze the plan it writes, since a missing plan
+isn't a plan with nothing to test.
+
+1. **An input whose identity doesn't match.** Recompute each row of the plan's
+   `Inputs` table, as its contract says, before reading anything else in the
+   plan. A row whose id differs means that input changed after the plan was
+   written, so the obligations may no longer match it. Report one finding per
+   row under pass F, naming the input, and remediate it by running
+   `/test-planning`.
+2. **An obligation no task carries.** Each obligation whose disposition is
+   `planned` needs a test task in `tasks.md` naming its ID. Report each one
+   that has none under pass E. Adding the task is an in-scope fix by the policy
+   below, since the plan already states the obligation.
+
+Both are HIGH because step 5 puts an implementation task missing its
+verification path there, which is what an obligation with no task is. A stale
+plan stops `/speckit.implement` anyway, so CRITICAL would add nothing.
 
 ## When nobody answers
 

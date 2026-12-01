@@ -1,0 +1,138 @@
+"""The parts of the `test-planning` skill that show in a file a test can read.
+
+The skill writes a change's test plan before its code, and the pipeline steps
+reach it through sections in their wrappers. How well a plan reads is checked
+by walking the installed skill through three cases, as `AGENTS.md` asks for a
+change under `wfctl/agents/`. What a test can check is the wiring: the skill
+ships with what it names, it carries every failure family, its contract keeps
+the plan's ten sections, and each step that should send an agent to it does.
+"""
+from __future__ import annotations
+
+import re
+from importlib.resources import files
+from pathlib import Path
+
+import pytest
+
+from wfctl.arch import _records as _arch
+
+# Resolved through `files("wfctl")` rather than the working tree, as in
+# `test_skill_cross_references`: conftest's autouse `bundle` fixture repoints
+# the install bundle at a fake tree, and this file reads the real one.
+_AGENTS = Path(str(files("wfctl"))) / "agents"
+_SKILL_DIR = _AGENTS / "skills" / "test-planning"
+_SKILL = _SKILL_DIR / "SKILL.md"
+_CONTRACT = _SKILL_DIR / "references" / "plan-contract.md"
+_FAMILIES = _SKILL_DIR / "references" / "techniques-and-families.md"
+_WRAPPER = _AGENTS / "commands" / "test-planning.md"
+
+# The plan's sections, in the order the contract gives them (FR-003). Pinned
+# here so the contract can't drop, rename, or reorder one without this failing.
+_SECTIONS = (
+    "Inputs",
+    "Policy",
+    "Obligations",
+    "Cases",
+    "Failure families",
+    "Escalations",
+    "Assumptions",
+    "Completion criteria",
+    "Assessment",
+    "Open clarifications",
+)
+
+# A backticked path into the skill's own `references/` or `examples/` folder.
+_OWN_PATH = re.compile(r"`((?:references|examples)/[\w./-]+\.md)`")
+
+
+def test_the_skill_and_its_command_ship_with_their_frontmatter() -> None:
+    """The skill is reached two ways: by its name, from the description an agent
+    host lists, and by `/test-planning`, which the wrapper makes callable on
+    every host. A skill missing its `name` or `description` is never matched,
+    and a wrapper missing its `description` lists as a blank command."""
+    skill = _arch._frontmatter(_SKILL.read_text())
+    assert skill.get("name") == "test-planning"
+    assert skill.get("description")
+    wrapper = _WRAPPER.read_text()
+    assert _arch._frontmatter(wrapper).get("description")
+    assert "skills/test-planning/SKILL.md" in wrapper
+
+
+def test_every_reference_and_example_the_skill_names_ships() -> None:
+    """A read of a missing file stops nothing, so an agent told to read the
+    contract or an example that never shipped plans without it and reports no
+    error (#829). The cross-reference test covers `references/`; this one adds
+    `examples/`, which only this skill has."""
+    named = set(_OWN_PATH.findall(_SKILL.read_text()))
+    assert {"references/plan-contract.md", "references/techniques-and-families.md"} <= named
+    missing = sorted(name for name in named if not (_SKILL_DIR / name).is_file())
+    assert not missing, f"named by SKILL.md but not shipped: {missing}"
+
+
+def test_the_families_reference_defines_p1_to_p11() -> None:
+    """The plan gives every family a row (FR-006). The skill ships to
+    repositories that don't have wfctl's defect evaluation, so a family the
+    reference leaves out is one no plan anywhere considers."""
+    rows = re.findall(r"^\| (P\d+) \|", _FAMILIES.read_text(), re.MULTILINE)
+    assert rows == [f"P{n}" for n in range(1, 12)]
+
+
+# Every file that sends an agent to the skill, one per pipeline step that
+# seeds, refines, reads, or assesses the plan, plus the no-spec route's step 4.
+# The Spec Kit-derived `speckit-*/SKILL.md` files are absent on purpose: an
+# edit there is reverted by the next upstream pull, so the wrappers carry it.
+_POINTERS = (
+    "skills/speckit-brainstorm/SKILL.md",
+    "commands/speckit.specify.md",
+    "commands/speckit.clarify.md",
+    "commands/speckit.plan.md",
+    "commands/speckit.tasks.md",
+    "commands/speckit.analyze.md",
+    "commands/speckit.decompose.md",
+    "commands/speckit.implement.md",
+    "commands/plan-review.md",
+    "skills/design-passes/SKILL.md",
+)
+
+
+@pytest.mark.parametrize("pointer", _POINTERS)
+def test_each_step_that_uses_the_plan_names_the_skill(pointer: str) -> None:
+    """A step that never names `/test-planning` never runs it, and the plan
+    then stops at whichever step last did. Nothing downstream reports that,
+    since a stale plan and a plan nobody refined read the same (P7)."""
+    assert "/test-planning" in (_AGENTS / pointer).read_text()
+
+
+def test_the_plan_review_method_stays_free_of_the_test_plan() -> None:
+    """`plan-review-boundaries` keeps the review method free of anything
+    specific to wfctl, and the method's boundaries make it read-only. The
+    `Assessment` write belongs to the `/plan-review` command, so a pointer
+    that drifted into the skill would break both."""
+    method = (_AGENTS / "skills" / "plan-review" / "SKILL.md").read_text()
+    assert "test-plan" not in method
+
+
+@pytest.mark.parametrize("pointer", [p for p in _POINTERS if p.startswith("commands/")])
+def test_each_wrapper_grants_what_the_identity_check_runs(pointer: str) -> None:
+    """Each step recomputes the plan's input identities with `cat` piped into
+    `git hash-object` and `wfctl issue view`. A wrapper whose `allowed-tools`
+    lacks one stops an unattended run at the first recompute (P7)."""
+    grants = _arch._frontmatter((_AGENTS / pointer).read_text()).get("allowed-tools", "")
+    for grant in ("Bash(cat*)", "Bash(git hash-object*)", "Bash(wfctl issue view*)"):
+        assert grant in grants, f"{pointer}: {grant}"
+
+
+def test_the_contract_lists_the_ten_sections_in_order() -> None:
+    """Every step reads the plan by its section names, such as `Inputs` for the
+    identities and `Assessment` for the assessor's verdict. A contract that
+    renamed or dropped one would leave a step reading a section no plan has."""
+    headings = re.findall(r"^### (.+)$", _section(_CONTRACT.read_text(), "## Sections"), re.MULTILINE)
+    assert tuple(headings) == _SECTIONS
+
+
+def _section(text: str, heading: str) -> str:
+    """The body of a `##` section, up to the next `##` heading."""
+    start = text.index(heading + "\n")
+    end = text.find("\n## ", start + len(heading))
+    return text[start:] if end == -1 else text[start:end]

@@ -4,7 +4,7 @@ handoffs:
   - label: Begin Implementation
     agent: speckit.implement
     prompt: Implement the delivery plan
-allowed-tools: Read Glob Write Bash(wfctl status*) Bash(wfctl issue create*) Bash(wfctl report-block*)
+allowed-tools: Read Glob Write Bash(wfctl status*) Bash(wfctl issue create*) Bash(wfctl report-block*) Bash(cat*) Bash(git hash-object*) Bash(wfctl issue view*) Bash(wfctl feature-paths*)
 ---
 
 ## User Input
@@ -17,6 +17,29 @@ You **MUST** consider the user input before proceeding (if not empty).
 If the user provides a custom grouping instruction (e.g., "group into 2 issues"), honour it.
 
 Read `.agents/skills/speckit-delivery-plan/SKILL.md` (or `../skills/speckit-delivery-plan/SKILL.md` relative to this file, if `.agents/skills` isn't present) for the complete decompose workflow, and come back here for the step's exit below.
+
+## Assign the test plan's obligations
+
+Read `FEATURE_DIR/test-plan.md` and recompute each row of its `Inputs` table,
+as its contract says. If a row doesn't match, or there's no `test-plan.md`, run
+`/test-planning` and come back.
+
+A split can lose a test that only made sense across the whole feature, so
+`delivery.md` assigns every obligation:
+
+1. Each obligation goes to exactly one sub-feature, the one whose tasks carry
+   it. List the IDs in that sub-feature's row of the Issue Grouping Map and in
+   its issue body.
+2. An obligation that spans two sub-features, such as one that shows they work
+   together, goes to the sub-feature that joins them, the one that merges last.
+   Name it in both issue bodies, so the earlier sub-feature's reviewer knows a
+   later one depends on it.
+3. If no sub-feature delivers an obligation, stop. List it under the plan's
+   `Escalations` with the maintainer as who decides, and don't assign it to a
+   sub-feature by default.
+
+A feature that stays one issue assigns every obligation to that issue, and
+there's nothing more to do.
 
 ## When `delivery.md` is written
 

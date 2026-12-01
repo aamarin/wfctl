@@ -4,7 +4,7 @@ handoffs:
   - label: Build Technical Plan
     agent: speckit.plan
     prompt: Create a plan for the spec. I am building with...
-allowed-tools: Read Glob Write Edit Bash(.specify/scripts/bash/check-prerequisites.sh*) Bash(wfctl status*) Bash(wfctl issue view*) Bash(wfctl feature-paths*) Bash(mkdir*)
+allowed-tools: Read Glob Write Edit Bash(.specify/scripts/bash/check-prerequisites.sh*) Bash(wfctl status*) Bash(wfctl issue view*) Bash(wfctl feature-paths*) Bash(mkdir*) Bash(cat*) Bash(git hash-object*)
 ---
 
 ## User Input
@@ -172,6 +172,14 @@ same terms the scan file's findings use.
 Not in `speckit-clarify/SKILL.md`, which is spec-kit-derived: an in-place edit
 there is reverted by the next upstream pull with no conflict to notice
 (`vendor-upstream-skills`).
+
+## Refine the test plan
+
+Once the clarifications are written into `spec.md`, run `/test-planning` to
+refine `test-plan.md`. An answer here often states an outcome the plan had
+listed under `Escalations`, and the plan turns that gap into an obligation
+only on a rerun. If there's no `test-plan.md`, the same command writes one,
+since a missing plan isn't a plan with nothing to test.
 
 ## Write the scan file
 
