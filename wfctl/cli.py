@@ -3084,7 +3084,12 @@ def arch_accept_cmd(
     running this again reruns every check and appends a `redrawn` line in place
     of a second `accepted` one (FR-022). When the record's last Log line is an
     `amended` line, running this again appends a second `accepted` line, since
-    the user hasn't agreed to the amended text yet (#838). The write needs a
+    the user hasn't agreed to the amended text yet (#838).
+
+    When the record's `supersedes` names an accepted record, accepting it also
+    sets that older record's status to `superseded` and appends a Log line
+    naming this one, so one run writes two files. The dry run names the older
+    record it would mark. A redraw marks nothing (#891). The write needs a
     person at a terminal or a host that asks first, and the dry run needs
     neither (FR-024).
     """
@@ -3120,7 +3125,7 @@ def _accept_record(slug: str, agreed: str | None, dry_run: bool, *, agent: bool)
     agent_dir, repo_root, branch, _ = _resolve_context()
     root = arch_root(repo_root)
     records = _arch.load_records(root)
-    promotable = [r for r in records if _arch.acceptable(r)]
+    promotable = [r for r in records if _arch.acceptable(r, records)]
     if agent:
         # Only what the agent's accept could take, so the listing doesn't
         # offer a record the command then refuses. Records the trunk had are
@@ -3157,7 +3162,7 @@ def _accept_record(slug: str, agreed: str | None, dry_run: bool, *, agent: bool)
             # place, so the command refuses it and the listing leaves it out.
             inside = [r for r in promotable if r.path.resolve().is_relative_to(repo_root.resolve())]
             shown = [r for r in inside if names is None or r.path.name not in names]
-        if not shown and agent and any(_arch.acceptable(r) for r in records):
+        if not shown and agent and any(_arch.acceptable(r, records) for r in records):
             # Proposed records are there, and each one waits on the user, so
             # "nothing is promotable" would tell an unattended run nothing waits.
             console.print(
@@ -3303,6 +3308,14 @@ def _accept_record(slug: str, agreed: str | None, dry_run: bool, *, agent: bool)
     # need three different sentences and only the console knows which ones.
     blockers = _arch.accept_blockers(record)
     refusals = _arch.kind_refusals(record)
+    # A redraw signs off a drawing the user already accepted the decision
+    # behind, so the older record was handled when that decision was accepted.
+    # A refusal joins the blockers because the revision's `accepted` line
+    # can't be taken back once it's written, so a mark that would fail has to
+    # stop the run before either write (#891).
+    pred = None if redraw else _arch.predecessor_outcome(record, records)
+    if pred is not None and pred.kind == "refuse":
+        blockers.append(pred.message)
     if blockers:
         console.print(f"[red]✗[/red] {escape(record.slug)} cannot be accepted yet.")
         for blocker in blockers:
@@ -3349,6 +3362,10 @@ def _accept_record(slug: str, agreed: str | None, dry_run: bool, *, agent: bool)
         console.print(
             f"[green]✓[/green] {escape(record.slug)}{sep} {outcome} — dry run, nothing written."
         )
+        if pred is not None and pred.kind == "mark":
+            console.print(f"  {escape(pred.message)}", soft_wrap=True)
+        elif pred is not None:
+            console.print(f"ℹ {escape(pred.message)}", soft_wrap=True)
         return
 
     # After every refusal above, because a dry run has to make each refusal the
@@ -3452,6 +3469,40 @@ def _accept_record(slug: str, agreed: str | None, dry_run: bool, *, agent: bool)
     # `_LOG_STATUS_WIDTH` was named to stop, at the caller that would have got it
     # wrong first.
     console.print(f"  [dim]Logged:[/dim] {escape(entry)}", soft_wrap=True)
+
+    if pred is None:
+        return
+    if pred.kind == "leave" or pred.record is None:
+        console.print(f"ℹ {escape(pred.message)}", soft_wrap=True)
+        return
+    old = pred.record
+    note = f"by {record.slug}"
+    try:
+        old_entry = _arch.supersede(old, date, note)
+    except (ValueError, OSError) as e:
+        # The revision is accepted by now, and that write stays. What the user
+        # needs is the one line that brings the older record into agreement,
+        # built by the same formatter the write would have used, so pasting it
+        # gives the record the line wfctl would have written.
+        detail = str(e).replace(str(old.path), _arch_location(old.path, repo_root))
+        console.print(
+            f"[red]✗[/red] {escape(old.slug)} could not be marked superseded: "
+            f"{escape(detail)}",
+            soft_wrap=True,
+        )
+        console.print(
+            "  Add this line to its ## Log and set its status to superseded:",
+            soft_wrap=True,
+        )
+        console.print(
+            f"  {escape(_arch.format_log_line(date, 'superseded', note))}", soft_wrap=True
+        )
+        raise typer.Exit(1) from None
+    console.print(
+        f"[green]✓[/green] {escape(old.slug)} is superseded by {escape(record.slug)}",
+        soft_wrap=True,
+    )
+    console.print(f"  [dim]Logged:[/dim] {escape(old_entry)}", soft_wrap=True)
 
 
 @arch_app.command("check-accept")

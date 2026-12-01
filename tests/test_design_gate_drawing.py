@@ -1212,3 +1212,23 @@ def test_a_redraw_beside_a_boundary_exception_leaves_the_exception_as_the_answer
     )
 
     assert design_block(storyctl_dir.spec_dir, storyctl_dir.repo_root) is None
+
+
+def test_a_revision_whose_predecessor_the_accept_would_refuse_holds_the_design_step(
+    storyctl_dir: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#891. The accept refuses a revision whose `supersedes` names an accepted
+    record with no `## Log` section, since the mark would have nowhere to go.
+    The gate read `accept_problems` alone, which looks at one record, so it
+    passed the revision and the refusal arrived only at the accept."""
+    root = _arch_root(storyctl_dir, monkeypatch)
+    storyctl_dir.make_spec_artifact("brainstorm")
+    write_record(root, "old", status="accepted", diagram="component", boundary=_FLOWCHART, log=False)
+    new = write_record(root, "new", diagram="component", boundary=_FLOWCHART)
+    new.write_text(new.read_text().replace("status: proposed\n", "status: proposed\nsupersedes: old\n"))
+
+    step = _brainstorm()
+
+    assert step["state"] == "in_progress"
+    assert step["reason"] == "new: supersedes 'old', which has no ## Log section to record it in"
+    assert step["remedy"] == _dry_run("new")

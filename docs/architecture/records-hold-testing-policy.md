@@ -120,13 +120,11 @@ A policy change is a new record that supersedes the old one, since an accepted
 record isn't edited. The new record needs its own name, and that name still
 starts with `testing-policy`, such as `testing-policy-adds-mutation-runs`.
 
-`wfctl arch accept` changes only the record it accepts, so nothing in wfctl
-marks the old policy superseded. The skill does it on its first run after the
-maintainer accepts the revision, changing only the old record's `status` and
-appending one `Log` line. Until that run, both records are accepted. If a
-reader finds two accepted policies with the same scope, meaning both have no
-`governs` field or both have the same one, it follows the one whose
-`supersedes` names the other.
+When the maintainer accepts the revision, `wfctl arch accept` marks the old
+policy superseded, since the revision's `supersedes` field names it
+(`accept-supersedes-predecessor.md`). If a reader still finds two accepted
+policies with the same scope, meaning both have no `governs` field or both have
+the same one, it follows the one whose `supersedes` names the other.
 
 `wfctl arch accept` refuses a record with no drawing, so every policy record
 draws something. The skill tells the author to draw who classifies a change,
@@ -145,3 +143,5 @@ the #623 methodology asks.
 
 - 2026-11-28  proposed    — #876 decides where a repository's testing policy is recorded and who approves it
 - 2026-11-28  accepted    — approved at the permission prompt · drawing drawings/records-hold-testing-policy-data-flow.svg sha256:9b7af0069f70
+- 2026-12-01  amended     — #891: `wfctl arch accept` marks the old policy superseded, so the skill no longer does
+- 2026-12-01  accepted    — approved at the permission prompt · drawing drawings/records-hold-testing-policy-data-flow.svg sha256:9b7af0069f70

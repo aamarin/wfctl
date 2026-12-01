@@ -193,3 +193,95 @@ def test_check_accept_says_exactly_what_the_dry_run_says(
     assert check.exit_code == dry.exit_code
     assert check.output == dry.output
     assert _tree(root) == before
+
+
+# --- the record a revision supersedes (#891)
+
+
+def _revision(root: Path, old_status: str | None, supersedes: str = "old") -> None:
+    """A passing record `new` that supersedes `supersedes`, and an `old` record
+    with `old_status` unless that is None."""
+    if old_status is not None:
+        write_record(root, "old", old_status, diagram="component", boundary=_BOUNDARY)
+    path = write_record(root, "new", diagram="component", boundary=_BOUNDARY)
+    path.write_text(
+        path.read_text().replace(
+            "status: proposed\n", f"status: proposed\nsupersedes: {supersedes}\n", 1
+        )
+    )
+
+
+def test_a_dry_run_says_the_predecessor_would_be_marked_and_writes_nothing(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The rehearsal names the second write as well as the first, so an author
+    sees that the older record will change before agreeing to the accept."""
+    root = _arch_root(agent_dir, monkeypatch)
+    _revision(root, "accepted")
+    before = _tree(root)
+
+    result = runner.invoke(app, ["arch", "accept", "new", "--dry-run"])
+
+    assert result.exit_code == 0, result.output
+    assert (
+        "✓ new would be accepted — dry run, nothing written.\n"
+        "  old would be marked superseded.\n"
+    ) in result.output
+    assert _tree(root) == before
+
+
+def test_a_dry_run_says_why_a_predecessor_that_is_not_accepted_stays(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A predecessor left alone gets the same line in the rehearsal as in the
+    accept, so the author isn't surprised by it afterwards."""
+    root = _arch_root(agent_dir, monkeypatch)
+    _revision(root, "proposed")
+
+    result = runner.invoke(app, ["arch", "accept", "new", "--dry-run"])
+
+    assert result.exit_code == 0, result.output
+    assert "ℹ old is proposed, so it stays as it is." in result.output
+
+
+def test_a_dry_run_refuses_a_predecessor_the_accept_would_refuse(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The refusal is a blocker like the record's own, so the rehearsal and the
+    accept print it the same way and both exit 1."""
+    root = _arch_root(agent_dir, monkeypatch)
+    _revision(root, None, supersedes="ghost")
+    before = _tree(root)
+
+    dry = runner.invoke(app, ["arch", "accept", "new", "--dry-run"])
+    real = runner.invoke(app, ["arch", "accept", "new", "--agreed", "on #891"])
+
+    assert dry.exit_code == 1
+    assert "supersedes 'ghost', which is not a record here" in dry.output
+    assert dry.output == real.output
+    assert _tree(root) == before
+
+
+@pytest.mark.parametrize(
+    ("old_status", "supersedes"),
+    [("accepted", "old"), ("rejected", "old"), (None, "ghost")],
+    ids=["mark", "leave", "refuse"],
+)
+def test_check_accept_says_what_the_dry_run_says_about_the_predecessor(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch,
+    old_status: str | None, supersedes: str,
+) -> None:
+    """`check-accept` runs the dry run, so all three outcomes for the older
+    record reach it. This guards a later change that gives the check its own
+    path and leaves the predecessor out of it."""
+    root = _arch_root(agent_dir, monkeypatch)
+    _revision(root, old_status, supersedes)
+    before = _tree(root)
+
+    check = runner.invoke(app, ["arch", "check-accept", "new"])
+    dry = runner.invoke(app, ["arch", "accept", "--dry-run", "--", "new"])
+
+    assert check.exit_code == dry.exit_code
+    assert check.output == dry.output
+    assert supersedes in check.output
+    assert _tree(root) == before

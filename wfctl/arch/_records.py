@@ -15,6 +15,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from itertools import dropwhile, takewhile
 from pathlib import Path
+from typing import Literal
 from urllib.parse import unquote
 
 from wfctl import core
@@ -118,6 +119,21 @@ class Refusal:
 
     problem: str
     fix: str
+
+
+@dataclass(frozen=True)
+class Predecessor:
+    """What accepting a revision does to the record its `supersedes` names.
+
+    `kind` is `mark`, `leave`, or `refuse`, and `message` is the line the CLI
+    prints for it. `record` is always set when `kind` is `mark`, so the caller
+    passes it to `supersede` without looking the slug up again.
+    """
+
+    slug: str
+    record: Record | None
+    kind: Literal["mark", "leave", "refuse"]
+    message: str
 
 
 @dataclass(frozen=True)
@@ -1406,6 +1422,29 @@ def _read_lines(record: Record) -> list[str]:
         return f.read().splitlines(keepends=True)
 
 
+def format_log_line(date: str, word: str, note: str) -> str:
+    """One `Log` line, as `_append_log` writes it, without writing it.
+
+    Exported for a caller that has to show the line it could not write, such
+    as the accept when marking the older record fails. Typing the line out by
+    hand from a message built some other way gives a second spelling of it,
+    and a reader of the Log would then find two formats for one transition.
+    """
+    return f"- {date}  {word:<{_LOG_STATUS_WIDTH}}— {note}"
+
+
+def _fits_one_log_line(note: str) -> bool:
+    """Whether `note` can sit on one `Log` line.
+
+    Every break `splitlines` honors counts, not only `\\n` and `\\r`, since
+    `redraw_only` and the Log readers split there too: a U+2028 in a pasted
+    citation would otherwise write a sign-off nothing reads. The accept's
+    predecessor check asks the same question before either write, so the two
+    share this test rather than each carrying a copy that could drift.
+    """
+    return note.splitlines() in ([note], [])
+
+
 def _append_log(lines: list[str], date: str, word: str, note: str) -> str:
     """Append one `Log` line to `lines` in place, and return the line.
 
@@ -1422,10 +1461,7 @@ def _append_log(lines: list[str], date: str, word: str, note: str) -> str:
     a citation pasted from a review thread is multi-line without anyone intending
     anything.
     """
-    # Every break `splitlines` honors, not only `\n` and `\r`, since
-    # `redraw_only` and the Log readers split there too: a U+2028 in a pasted
-    # citation would otherwise write a sign-off nothing reads.
-    if note.splitlines() not in ([note], []):
+    if not _fits_one_log_line(note):
         raise ValueError(
             "a log entry is one line, and this note carries a line break — it "
             "would write a second entry nothing distinguishes from a real one"
@@ -1440,7 +1476,7 @@ def _append_log(lines: list[str], date: str, word: str, note: str) -> str:
     # and the predecessor's entry destroyed.
     if insert_at > 0 and not lines[insert_at - 1].endswith(("\n", "\r")):
         lines[insert_at - 1] += eol
-    entry = f"- {date}  {word:<{_LOG_STATUS_WIDTH}}— {note}"
+    entry = format_log_line(date, word, note)
     lines.insert(insert_at, entry + eol)
     return entry
 
@@ -1526,7 +1562,7 @@ def supersede(record: Record, date: str, reason: str) -> str:
     return _set_status(record, "superseded", date, reason)
 
 
-def acceptable(record: Record) -> bool:
+def acceptable(record: Record, records: list[Record] | None = None) -> bool:
     """Whether `accept` could act on this record without raising.
 
     `proposed` is necessary but not sufficient — `accept_problems` names the
@@ -1546,10 +1582,21 @@ def acceptable(record: Record) -> bool:
     An accepted record that `needs_reaccept` says was amended counts too, since
     `accept` takes it, and a listing that left it out would say nothing is
     promotable while the amendment waits for the user's agreement.
+
+    Given every record, it also leaves out a record whose `supersedes` the
+    accept would refuse, such as one naming an accepted record with no
+    `## Log` section. Without `records` it can't look the older record up,
+    so it judges the record alone.
     """
-    return (
-        record.status == "proposed" or needs_reaccept(record)
-    ) and not accept_problems(record)
+    if not (record.status == "proposed" or needs_reaccept(record)):
+        return False
+    if accept_problems(record):
+        return False
+    if records is not None:
+        pred = predecessor_outcome(record, records)
+        if pred is not None and pred.kind == "refuse":
+            return False
+    return True
 
 
 def superseded_by(record: Record) -> str:
@@ -1585,6 +1632,75 @@ def successors_named(record: Record) -> list[str]:
         if m:
             found.append(m.group(1).rstrip(".,;:)`").lstrip("`"))
     return found
+
+
+def predecessor_outcome(
+    record: Record, records: list[Record]
+) -> Predecessor | None:
+    """What accepting `record` does to the record its `supersedes` names.
+
+    None when `record` names no predecessor. If the older record is accepted,
+    the accept marks it superseded, and if it has any other status, the accept
+    leaves it alone. The accept refuses when the mark can't be written: the
+    name is the revision's own or no record's, the older record's status
+    didn't parse, or an accepted older record has no `## Log` section. The
+    check runs before either write, because the revision's `accepted` line
+    can't be taken back once it's written.
+
+    The first two messages use `validate`'s wording, so `wfctl arch check` and
+    the accept describe the same problem the same way. The `## Log` check uses
+    `_log_bounds`, the reader `_set_status` uses, so the check and the write
+    agree on where the section is.
+
+    `accept` never checks the older record. A caller of `accept` other than
+    the CLI's accept command marks nothing and refuses nothing for it.
+    """
+    slug = record.supersedes
+    if not slug:
+        return None
+    if slug == record.slug:
+        return Predecessor(slug, None, "refuse", "supersedes itself")
+    old = next((r for r in records if r.slug == slug), None)
+    if old is None:
+        return Predecessor(
+            slug, None, "refuse", f"supersedes '{slug}', which is not a record here"
+        )
+    if not old.status:
+        return Predecessor(
+            slug, old, "refuse",
+            f"supersedes '{slug}', which has no status wfctl can read",
+        )
+    if old.status == IN_FORCE:
+        if _log_bounds(old.body.splitlines(keepends=True)) is None:
+            return Predecessor(
+                slug, old, "refuse",
+                f"supersedes '{slug}', which has no ## Log section to record it in",
+            )
+        # The Log line names this record, and `_append_log` refuses a note
+        # that can't sit on one line. A file name can carry U+2028, so the same
+        # test runs here, before the revision's own write, rather than after
+        # it, when the revision is already accepted.
+        if not _fits_one_log_line(f"by {record.slug}"):
+            return Predecessor(
+                slug, old, "refuse",
+                f"supersedes '{slug}', but its own name carries a line break, "
+                "which a ## Log line can't hold",
+            )
+        return Predecessor(slug, old, "mark", f"{slug} would be marked superseded.")
+    if old.status == "superseded":
+        successor = superseded_by(old)
+        if successor == record.slug:
+            message = f"{slug} is already superseded by {successor}."
+        elif successor:
+            message = (
+                f"{slug} is already superseded by {successor}, so it stays as it is."
+            )
+        else:
+            message = f"{slug} is already superseded, so it stays as it is."
+        return Predecessor(slug, old, "leave", message)
+    return Predecessor(
+        slug, old, "leave", f"{slug} is {old.status}, so it stays as it is."
+    )
 
 
 def accepted_on(record: Record) -> str:

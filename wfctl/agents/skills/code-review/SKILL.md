@@ -49,8 +49,9 @@ Before reading the diff, establish intent and rules:
   whose name starts with `testing-policy`. Check the change against its rules.
   If two accepted policies have the same scope, meaning both have no `governs`
   field or both name the same area, follow the one whose `supersedes` names
-  the other and skip the other, since the old one stays accepted until the
-  next `/testing-strategy` run marks it superseded. An area policy, one with
+  the other and skip the other. The old one stays accepted when the
+  maintainer accepted its revision before wfctl marked old records
+  superseded. An area policy, one with
   a `governs` field, can print on a branch outside its area, such as a branch
   that lists no contexts. Apply its `## Adds` and `## Relaxes` only when the
   diff changes that area, and when you can't tell, hold the change to the
