@@ -7,7 +7,7 @@ Depth: full
 
 | Input | Identity |
 | --- | --- |
-| spec.md | 229cb3c3def3c771fd0000df40f71ae5e3b4d4bf |
+| spec.md | db8c27ac7695c5ad4e43a0714b7a17913bc7f81e |
 | design.md | 4cb5454bcc4a1aa825f5876b087933b6b776d6c2 |
 | plan.md | adf1be2a6bfe5dbfacce1c8c4b9b64c2cb2abdca |
 | issue #877 | 691d844c53a33a898bf25998d1f56e53e9eb4774 |
@@ -38,7 +38,7 @@ skills ship and cross-reference.
 | O10 | FR-010 | Brainstorm seeds the plan, and specify, clarify, and plan refine it | unit | planned | C5 |
 | O11 | FR-011 | Tasks tags each test task with its obligation IDs | unit | planned | C5 |
 | O12 | FR-012 | Analyze reports an uncovered obligation and a changed input, both HIGH | unit, walkthrough | planned | C5, C13, C18 |
-| O13 | FR-013 | Decompose assigns each obligation once, gives a spanning one to the joining sub-feature named in both bodies, and stops on an unassigned one | unit, walkthrough | planned | C5, C14 |
+| O13 | FR-013 | Decompose assigns each `planned` obligation once, gives a spanning one to the joining sub-feature named in both bodies, and stops on an unassigned one | unit, walkthrough | planned | C5, C14 |
 | O14 | FR-014 | Implement recomputes the identities, stops on a mismatch, and hands each obligation on | unit | planned | C5, C6, C18 |
 | O15 | FR-015 | The `/plan-review` command writes `Assessment`, and the review skill stays free of the test plan | unit, walkthrough | planned | C5, C7, C15 |
 | O16 | FR-016 | Step 4 of the design passes runs `/test-planning` before the failing test | unit | planned | C5 |
@@ -48,7 +48,7 @@ skills ship and cross-reference.
 | O20 | FR-020 | No Spec Kit-derived `SKILL.md` is edited | unit | planned | C17 |
 | O21 | 877-plan-records-input-identity, Decision | Every step that reads the plan can run the identity recompute | unit | planned | C6 |
 | O22 | SC-004 | One edited input gives exactly one mismatch finding | walkthrough | planned | C13 |
-| O23 | SC-005 | After decompose every obligation is assigned and each spanning one is in both bodies | walkthrough | planned | C14 |
+| O23 | SC-005 | After decompose every `planned` obligation is assigned and each spanning one is in both bodies | walkthrough | planned | C14 |
 | O24 | SC-001 | The exemption example has no obligations, the localized bug example has one to three, and the cross-boundary example has an obligation for each of FR-001 to FR-020 | unit | planned | C20 |
 | O25 | User Story 2, scenario 5 | A no-spec plan's `Assessment` reads as pending | unit | planned | C21 |
 

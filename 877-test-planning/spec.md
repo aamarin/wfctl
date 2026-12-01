@@ -117,7 +117,7 @@ read the delivery map and both issue bodies.
 **Acceptance Scenarios**:
 
 1. **Given** a plan and a decomposition, **When** decompose runs, **Then**
-   every obligation is assigned to exactly one sub-feature.
+   every `planned` obligation is assigned to exactly one sub-feature.
 2. **Given** an obligation that spans two sub-features, **When** decompose
    runs, **Then** it goes to the sub-feature that joins them, and both issue
    bodies name it.
@@ -202,9 +202,10 @@ assessment for both routes.
 - **FR-011**: Tasks MUST give each test task the obligation IDs it carries.
 - **FR-012**: Analyze MUST report an obligation with no task or reused test,
   and an input whose identity doesn't match. Both findings are HIGH.
-- **FR-013**: Decompose MUST assign each obligation to one sub-feature, give a
-  spanning obligation to the sub-feature that joins them, and name it in both
-  issue bodies. When an obligation has no sub-feature that delivers it,
+- **FR-013**: Decompose MUST assign each `planned` obligation to one
+  sub-feature, give a spanning obligation to the sub-feature that joins them,
+  and name it in both issue bodies. When a `planned` obligation has no
+  sub-feature that delivers it,
   decompose MUST stop and list it under `Escalations`.
 - **FR-014**: Implement MUST compare the identities before writing code, stop
   on a mismatch, and hand each obligation to the test-writing guidance (#872).
@@ -249,7 +250,7 @@ assessment for both routes.
   expected behavior.
 - **SC-004**: Editing one input after the plan is written produces exactly one
   mismatch finding from analyze.
-- **SC-005**: After decompose, 100% of obligations are assigned, and each
+- **SC-005**: After decompose, 100% of `planned` obligations are assigned, and each
   spanning obligation appears in both sub-features' issue bodies.
 - **SC-006**: The full test suite, ruff, mypy, and `wfctl doctor` pass with no
   check removed or loosened.
