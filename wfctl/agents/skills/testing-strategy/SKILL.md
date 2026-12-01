@@ -164,12 +164,12 @@ Copy the `## Repo-wide policy` skeleton from `policy-record-template.md` to
 
    The validator is never the agent that classified the change, and the slot
    is never blank, because then nobody but the agent would check an
-   exemption the agent claimed. If someone is at the prompt, confirm the fallback with the
-   maintainer. If the maintainer declines without naming another validator,
-   keep the fallback, record the answer under `## Answers` on the notes page
-   so the next run doesn't ask again, and write an open decision (section 9).
-   If nobody is at
-   the prompt, write it under `## Open decisions` (section 9).
+   exemption the agent claimed. If someone is at the prompt, confirm the
+   fallback with the maintainer. If the maintainer declines without naming
+   another validator, keep the fallback, record the answer under `## Answers`
+   on the notes page so the next run doesn't ask again, and write an open
+   decision (section 9). If nobody is at the prompt, write it under
+   `## Open decisions` (section 9).
 
 Then write the notes page (section 11), and end with the closing lines
 (section 12).
@@ -234,30 +234,31 @@ that change that area.
    policy's additions and relaxations are measured against the repo-wide
    policy in force, and none is in force yet. Print the accept line for the
    repo-wide policy from section 12.
-2. **If there's no domain page, or its `Contexts` line names no area**, offer no area
-   interview on your own. If the list from section 1 step 3 isn't empty,
-   use the records line section 2 already noted, and print it once. It names
-   each record and its reason. Otherwise print the plain no-contexts
-   line. Never derive an area name from a record's name or slug, because no
-   domain page lists that name, and wfctl would print the policy on every
-   branch. If the
-   maintainer names an area anyway, use that name in `governs` and warn
-   that wfctl can't check it, so `wfctl arch context` prints the policy on
-   every branch. Code review then applies the policy's additions and
-   relaxations only to a change it can tie to that area, and holds every
-   other change to the repo-wide rules.
+2. **If there's no domain page, or its `Contexts` line names no area**, offer
+   no area interview on your own. If the list from section 1 step 3 isn't
+   empty, use the records line section 2 already noted, and print it once.
+   It names each record and its reason. Otherwise print the plain
+   no-contexts line. Never derive an area name from a record's name or slug,
+   because no domain page lists that name, and wfctl would print the policy
+   on every branch. If the maintainer names an area anyway, use that name in
+   `governs` and warn that wfctl can't check it, so `wfctl arch context`
+   prints the policy on every branch. Code review then applies the policy's
+   additions and relaxations only to a change it can tie to that area, and
+   holds every other change to the repo-wide rules.
 3. **If the maintainer names an area that isn't on the `Contexts` line**, say
    so and ask which context they mean.
 4. **Otherwise, offer an interview only for an area that shows one of the three
    reasons** in the question bank's `## Area reasons`. Name the reason and the
-   evidence for each offer. Every other area gets `interview not yet offered`
-   on the notes page. The maintainer can ask for any other area. An area that
-   already has an accepted area policy gets no offer, and a change to its
-   policy is a revision (section 6), since the skill never edits an accepted
-   record.
+   evidence for each offer. An area that already has an accepted area policy
+   gets no offer and keeps its `answered <date>; see <slug>` line on the notes
+   page. Every other area gets `interview not yet offered`. The maintainer can
+   ask for any other area.
 
-When the maintainer answers an interview, copy the `## Area policy` skeleton to
-`<arch-root>/testing-policy-<area>.md`:
+When the maintainer answers an interview, whichever step above led to it,
+read `<arch-root>/testing-policy-<area>.md` first. If it's accepted, write
+nothing to it: a change to its policy is a revision (section 6), since the
+skill never edits an accepted record. If it's proposed, update it in place
+(section 5). Otherwise copy the `## Area policy` skeleton to it:
 
 1. Set `governs: <area>`, keep `status: proposed` and `diagram: data-flow`,
    and add no field naming the repo-wide policy. The area policy builds on
@@ -317,7 +318,9 @@ If `auto_approve` is `true`:
 1. Ask nothing. Every question you would have asked goes under
    `## Open decisions`.
 2. Offer no area interview. Each area that shows a reason gets the unattended
-   line on the notes page, so the next attended run knows what to offer.
+   line on the notes page, so the next attended run knows what to offer. An
+   area that already has an accepted area policy keeps its
+   `answered <date>; see <slug>` line instead.
 3. Write nothing under `## Answers`.
 4. Write the same records and notes page as an attended run, all proposed, and
    print the same closing lines, except the area offer line. That line says an
@@ -436,6 +439,15 @@ in place of the line above:
 No contexts on the domain page, so no area interviews are offered. These accepted records show a reason for an area policy:
   - <slug>: <reason, in plain words>
 To tie them to areas, write a domain page with a Contexts line (/model-the-domain does this), then run /testing-strategy again. Or name an area.
+```
+
+The same line while no repo-wide policy is accepted, including one this run
+drafts (section 2):
+
+```
+No contexts on the domain page, so no area interviews are offered. These accepted records show a reason for an area policy:
+  - <slug>: <reason, in plain words>
+To tie them to areas, write a domain page with a Contexts line (/model-the-domain does this), then run /testing-strategy again after you accept testing-policy.
 ```
 
 ## What this skill never does
