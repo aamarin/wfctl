@@ -89,5 +89,5 @@
   <text x="805" y="290" text-anchor="middle" class="refused-label">✗</text>
   <text x="580" y="338" text-anchor="middle" class="refused-label">approves its own plan</text>
 
-  <text x="20" y="400" class="caption">The planning agent writes the test plan, but only the assessor judges it and only the sources set expected behavior.</text>
+  <text x="20" y="388" class="caption"><tspan x="20" dy="0">The planning agent writes the test plan, but only the assessor judges it</tspan><tspan x="20" dy="1.3em">and only the sources set expected behavior.</tspan></text>
 </svg>
