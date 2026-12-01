@@ -348,3 +348,21 @@ def test_tasks_reads_the_plan_from_the_spec_folder() -> None:
     `FEATURE_DIR/test-plan.md`."""
     wrapper = (_AGENTS / "commands" / "speckit.tasks.md").read_text()
     assert "FEATURE_DIR/test-plan.md" in _section(wrapper, "## Carry the test plan's obligations")
+
+
+def test_implement_gives_a_case_added_after_its_task_was_ticked_a_task() -> None:
+    """A refinement can add a case to an obligation whose test task is already
+    ticked. The obligation's ID still sits in a task tag, so a check on IDs
+    alone added nothing, and the step closed without the new case written or
+    run, as CodeRabbit found on PR #924."""
+    wrapper = (_AGENTS / "commands" / "speckit.implement.md").read_text()
+    section = " ".join(_section(wrapper, "## Check the test plan before the first task").split())
+    assert "after its task was ticked" in section
+
+
+def test_a_failed_issue_lookup_stops_the_step() -> None:
+    """The contract said a failed lookup isn't a changed issue, and no more. A
+    step that read that as "not a mismatch" went on against a plan the issue
+    may have changed, as CodeRabbit found on PR #924."""
+    inputs = " ".join(_subsection(_CONTRACT.read_text(), "### Inputs").split())
+    assert "A failed lookup stops the step" in inputs

@@ -285,10 +285,22 @@ def test_the_mode_table_sends_an_open_test_plan_blocker_to_review() -> None:
 def test_a_review_refines_the_test_plan_before_it_rereads_an_open_finding() -> None:
     """Routing a test-plan BLOCKER to review isn't enough on its own. Review
     mode ran `/test-planning` only for a missing file, so an unattended
-    pipeline reviewed the same test plan until the review cap stopped it,
-    and the revise-mode sentence naming the fix could never be reached."""
+    pipeline reviewed the same test plan until the review cap stopped it."""
     text = " ".join(_WRAPPER.read_text().split())
     section4 = text[text.index("## 4. What this pipeline names") : text.index("## 5. Where the review writes")]
     assert "an open BLOCKER that cites `test-plan.md`" in section4
-    revise = text[text.index("## 3. The revise mode") : text.index("## 4. What this pipeline names")]
-    assert "/test-planning" not in revise
+
+
+def test_a_blocker_citing_both_plans_is_revised_in_both() -> None:
+    """A BLOCKER citing `test-plan.md` went to review on every run, and review
+    can't edit `plan.md`. A finding that also needed a `plan.md` change then
+    stayed open with each run repeating the same route, as CodeRabbit found
+    on PR #924. Revise mode takes such a finding, edits `plan.md`, and runs
+    `/test-planning` for the test plan's half."""
+    text = _WRAPPER.read_text()
+    rows = [line for line in text.splitlines() if line.startswith("| ")]
+    assert any("cites `test-plan.md` and not `plan.md`" in row and row.rstrip().endswith("| review |") for row in rows)
+    flat = " ".join(text.split())
+    revise = flat[flat.index("## 3. The revise mode") : flat.index("## 4. What this pipeline names")]
+    assert "cites both `plan.md` and `test-plan.md`" in revise
+    assert "/test-planning" in revise
