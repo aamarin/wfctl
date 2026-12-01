@@ -16,9 +16,13 @@ $ARGUMENTS
 You **MUST** consider the user input before proceeding (if not empty).
 If the user provides a custom grouping instruction (e.g., "group into 2 issues"), honour it.
 
-Read `.agents/skills/speckit-delivery-plan/SKILL.md` (or `../skills/speckit-delivery-plan/SKILL.md` relative to this file, if `.agents/skills` isn't present) for the complete decompose workflow, and come back here for the step's exit below.
+Read `.agents/skills/speckit-delivery-plan/SKILL.md` (or `../skills/speckit-delivery-plan/SKILL.md` relative to this file, if `.agents/skills` isn't present) for the complete decompose workflow. Come back here twice: once after its Step 5 for the obligations below, and once at the end for the step's exit.
 
 ## Assign the test plan's obligations
+
+Do this after the workflow's Step 5 builds the Issue Grouping Map, and before
+its Step 6 creates any issue, so each issue body carries its obligation IDs
+when it's created.
 
 Run `wfctl feature-paths` and read `FEATURE_DIR` from its output, since the
 delivery-plan workflow doesn't resolve it. Then read `FEATURE_DIR/test-plan.md`
@@ -38,9 +42,11 @@ already exists and the rest name no new test:
    together, goes to the sub-feature that joins them, the one that merges last.
    Name it in both issue bodies, so the earlier sub-feature's reviewer knows a
    later one depends on it.
-3. If no sub-feature delivers a `planned` obligation, stop. List it under the plan's
-   `Escalations` with the maintainer as who decides, and don't assign it to a
-   sub-feature by default.
+3. If no sub-feature delivers a `planned` obligation, stop, and don't create the
+   issues. List it under the plan's `Escalations` with the maintainer as who
+   decides, and don't assign it to a sub-feature by default. The map's rows
+   stay unkeyed, so `wfctl status` reads decompose as unfinished until the
+   maintainer decides.
 
 A feature that stays one issue assigns every `planned` obligation to that issue, and
 there's nothing more to do.

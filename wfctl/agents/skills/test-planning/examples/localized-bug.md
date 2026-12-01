@@ -1,7 +1,7 @@
 This plan is for wfctl commit `3d967c6f`, which shell-quoted the issue key in
 the session report's pointer line after a review on PR #712 for issue #699.
-It's planned against wfctl's testing policy as it stands today, with the two
-files hashed as they were before the commit.
+It's planned against wfctl's testing policy as it stands today. The code and
+test files the fix edits get no row, as the contract says.
 
 # Test plan: Shell-quote the key in the session report's pointer line
 
@@ -12,8 +12,6 @@ Depth: light
 
 | Input | Identity |
 | --- | --- |
-| wfctl/_session_report.py | 81f019499c407defbf51a21d701a097a186d2959 |
-| tests/test_session_report.py | 0acbbfb79372764d7580c9d07523e6d63e86d697 |
 | issue #699 | 3fcb772c0926e172289138ce94f23e153850c8b4 |
 | docs/architecture/testing-policy.md | 2bd8277a1e642a19b5527aa39453c201d38ba3f1 |
 
@@ -35,7 +33,7 @@ exemption is claimed.
 
 | ID | Test | Shows | Fails before |
 | --- | --- | --- | --- |
-| C1 | new: tests/test_session_report.py::test_the_pointer_line_quotes_a_key_that_shell_would_expand | O1, O3 | yes |
+| C1 | new: the pointer line shell-quotes a key that a shell would expand, such as `$(touch$IFS/tmp/pwn)` | O1, O3 | yes |
 | C2 | tests/test_session_report.py::test_a_report_with_a_handoff_prints_the_header_and_leaves_out_the_body | O2 | |
 
 ## Failure families

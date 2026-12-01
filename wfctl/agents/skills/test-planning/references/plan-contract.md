@@ -48,6 +48,13 @@ relative to the spec folder when it's there, such as `spec.md` or
 up in the spec folder first and then under the repository root, as
 `/plan-review` does for its own inputs. An issue is written `issue #<n>`.
 
+A file the change will edit gets no row, since the plan states what that file
+must do and isn't derived from it. Implement recomputes the rows once the code
+is written, so a row for an edited file always mismatches and sends a finished
+change back to `/test-planning`. `plan-review.md` gets no row either, since
+each review replaces it, and the open findings it holds reach the plan when
+`/plan-review` runs this skill to fix them.
+
 Each identity is a git blob id:
 
 1. For a file, `cat <path> | git hash-object --stdin`, run from the repository
@@ -190,9 +197,9 @@ where it was asked. #874's capture mechanism writes here once it ships.
 | brainstorm | Seeds the plan once `design.md` is written |
 | specify, clarify, plan | Recompute the identities and refine the plan |
 | `/plan-review` | Recomputes the identities, refines the plan on a mismatch or a planning file with no row, then reads it as an input and writes `Assessment` |
-| tasks | Puts the obligation IDs each test task carries in its line, as `[O1, O4]` |
+| tasks | Recomputes the identities, refines the plan on a mismatch or a planning file with no row, then puts the obligation IDs each test task carries in its line, as `[O1, O4]` |
 | analyze | Reports, as HIGH, a `planned` obligation with no task, and an input whose identity doesn't match or that has no row |
-| decompose | Assigns each `planned` obligation to one sub-feature, gives a spanning one to the sub-feature that joins them and names it in both issue bodies, and stops on one no sub-feature delivers |
+| decompose | Recomputes the identities, refines the plan on a mismatch or a planning file with no row, then assigns each `planned` obligation to one sub-feature, gives a spanning one to the sub-feature that joins them and names it in both issue bodies, and stops on one no sub-feature delivers |
 | implement | Recomputes the identities, stops on a mismatch or a planning file with no row, and writes each obligation's cases |
 | design passes, step 4 | Runs `/test-planning` before the failing test on the no-spec route |
 

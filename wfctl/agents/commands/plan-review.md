@@ -245,10 +245,12 @@ The method names no pipeline, so the review run supplies these to it:
 
 Where the host can start a reviewer with a fresh context, such as a subagent,
 run the review in one. Give it sections 2, 4, and 5 of this file and the inputs
-section 1 found changed, have it write the report, the plan copy, and the test
-plan's `Assessment` section, and write the scan file here from the report it
-leaves. The `Assessment` stays with the fresh reviewer, since this session may
-have written the test plan it grades.
+section 1 found changed. Have it run the method, which writes the report and
+the plan copy, and then write the test plan's `Assessment` section as section
+5.6 says. That write is this command's step, not the method's, so the method
+stays read-only toward what it reviews. Write the scan file here from the
+report it leaves. The `Assessment` stays with the fresh reviewer, since this
+session may have written the test plan it grades.
 
 This matters most after a revise run, when the conversation now reviewing has
 just written the changes the review is about to judge. Where the host cannot

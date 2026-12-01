@@ -246,8 +246,8 @@ def test_the_contract_resolves_an_input_path_in_the_spec_folder_first() -> None:
 
 
 def test_the_contract_resolves_a_bare_name_at_the_repo_root_too() -> None:
-    """The no-spec example records `README.md`, a repository-root file, as a
-    bare name. A contract that kept bare names in the spec folder hashed a
+    """A plan can record a repository-root file such as `README.md` as a bare
+    name. A contract that kept bare names in the spec folder hashed a
     missing file there, got the empty blob's id, and sent every step back to
     `/test-planning` on a plan nobody needed to change."""
     inputs = " ".join(_subsection(_CONTRACT.read_text(), "### Inputs").split())

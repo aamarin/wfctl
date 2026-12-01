@@ -1,7 +1,7 @@
 This plan is for wfctl #735, commit `f397a9d1`, which added a README section
 on review and boundaries and updated `docs/reference.md`. It's planned against
-wfctl's testing policy as it stands today, with the two files hashed as they
-were before the commit.
+wfctl's testing policy as it stands today. The two files the edit changes get
+no row, as the contract says.
 
 # Test plan: Say in the README that wfctl reviews each change and checks boundaries
 
@@ -12,8 +12,6 @@ Depth: exemption claim
 
 | Input | Identity |
 | --- | --- |
-| README.md | 2ca31df370d72bfe7b15cc687b19a7031cd92861 |
-| docs/reference.md | e35e01a2f81798561fda11e1effd3055c59320e4 |
 | issue #735 | 8bcde2ae403adfb0164ae75c182f3c72da3672c6 |
 | docs/architecture/testing-policy.md | 2bd8277a1e642a19b5527aa39453c201d38ba3f1 |
 
