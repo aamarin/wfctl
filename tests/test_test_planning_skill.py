@@ -244,11 +244,40 @@ def test_the_contract_resolves_an_input_path_in_the_spec_folder_first() -> None:
     assert "spec folder first" in inputs
 
 
-def test_plan_review_hashes_through_stdin() -> None:
+def test_the_contract_resolves_a_bare_name_at_the_repo_root_too() -> None:
+    """The no-spec example records `README.md`, a repository-root file, as a
+    bare name. A contract that kept bare names in the spec folder hashed a
+    missing file there, got the empty blob's id, and sent every step back to
+    `/test-planning` on a plan nobody needed to change."""
+    inputs = " ".join(_subsection(_CONTRACT.read_text(), "### Inputs").split())
+    assert "A bare file name, such as `spec.md`, is in the spec folder." not in inputs
+    assert "Every file row" in inputs
+
+
+def test_the_contract_says_how_to_tell_a_missing_file() -> None:
+    """`cat <path> | git hash-object --stdin` prints a hash even when `cat`
+    finds no file, since the pipe's exit code is `git`'s. An agent that reads
+    only the hash never sees the file is missing and never looks at the
+    repository root, so the contract has to point it at `cat`'s error."""
+    inputs = " ".join(_subsection(_CONTRACT.read_text(), "### Inputs").split())
+    assert "`cat`'s error" in inputs
+
+
+_PLAN_REVIEW_FILES = (
+    _AGENTS / "commands" / "plan-review.md",
+    _AGENTS / "skills" / "plan-review" / "SKILL.md",
+    _AGENTS / "skills" / "plan-review" / "references" / "report-format.md",
+)
+
+
+@pytest.mark.parametrize("path", _PLAN_REVIEW_FILES, ids=lambda p: p.name)
+def test_plan_review_hashes_through_stdin(path: Path) -> None:
     """The spec folder can be another worktree, and the worktree guard refuses
     `git hash-object <path>` on a file there. Piping the bytes through `cat`
     into `git hash-object --stdin` passes the guard and prints the same id,
-    since `--stdin` applies no filter either."""
-    command = (_AGENTS / "commands" / "plan-review.md").read_text()
-    assert "git hash-object --no-filters" not in command
-    assert "| git hash-object --stdin" in command
+    since `--stdin` applies no filter either. Whitespace is collapsed first,
+    so a command wrapped across two lines still counts."""
+    text = " ".join(path.read_text().split())
+    instructions = text.replace("prints the same id as `git hash-object --no-filters <path>`", "")
+    assert "git hash-object --no-filters" not in instructions
+    assert "| git hash-object --stdin" in text
