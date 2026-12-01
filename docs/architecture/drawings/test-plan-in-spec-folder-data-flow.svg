@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 420" width="920" height="420" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
+    .name { fill: #1f2328; font-weight: 600; font-size: 14px; }
+    .label { fill: #1f2328; }
+    .caption { fill: #59636e; font-size: 13px; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .later { stroke-dasharray: 5 4; }
+    .head { fill: #57606a; }
+    .head-red { fill: #cf222e; }
+    .refused-edge { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .refused-label { fill: #cf222e; font-weight: 600; }
+    .failing-step, .wrong-way { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .group { fill: none; stroke: #8c959f; stroke-width: 1; stroke-dasharray: 3 3; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .box { fill: #161b22; stroke: #8b949e; }
+      .group { stroke: #6e7681; }
+      .name, .label { fill: #e6edf3; }
+      .caption { fill: #9198a1; }
+      .edge { stroke: #8b949e; }
+      .head { fill: #8b949e; }
+      .refused-edge, .failing-step, .wrong-way { stroke: #ff7b72; }
+      .refused-label, .head-red { fill: #ff7b72; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head-red"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="920" height="420" rx="8" class="bg"/>
+
+  <rect x="10" y="40" width="220" height="280" class="group"/>
+  <text x="20" y="60" class="name">inputs</text>
+  <rect x="255" y="40" width="210" height="280" class="group"/>
+  <text x="265" y="60" class="name">planning agent</text>
+  <rect x="480" y="40" width="160" height="280" class="group"/>
+  <text x="490" y="60" class="name">spec folder</text>
+  <rect x="700" y="40" width="210" height="280" class="group"/>
+  <text x="710" y="60" class="name">readers</text>
+
+  <rect x="25" y="80" width="190" height="46" rx="6" class="box"/>
+  <text x="120" y="108" text-anchor="middle" class="label">issue, spec, design</text>
+  <rect x="25" y="160" width="190" height="46" rx="6" class="box"/>
+  <text x="120" y="188" text-anchor="middle" class="label">testing policy records</text>
+  <rect x="25" y="240" width="190" height="46" rx="6" class="box"/>
+  <text x="120" y="268" text-anchor="middle" class="label">failure families</text>
+
+  <rect x="275" y="160" width="170" height="46" rx="6" class="box"/>
+  <text x="360" y="188" text-anchor="middle" class="label">test-planning skill</text>
+
+  <rect x="495" y="160" width="130" height="46" rx="6" class="box"/>
+  <text x="560" y="188" text-anchor="middle" class="label">test-plan.md</text>
+
+  <rect x="715" y="80" width="180" height="46" rx="6" class="box"/>
+  <text x="805" y="108" text-anchor="middle" class="label">tasks, analyze, decompose</text>
+  <rect x="715" y="160" width="180" height="46" rx="6" class="box"/>
+  <text x="805" y="188" text-anchor="middle" class="label">test-writing guidance</text>
+  <rect x="715" y="240" width="180" height="46" rx="6" class="box"/>
+  <text x="805" y="268" text-anchor="middle" class="label">independent assessor</text>
+
+  <path d="M215,103 H240 V263 H215" class="edge later"/>
+  <line x1="215" y1="183" x2="273" y2="183" class="edge later" marker-end="url(#arrow)"/>
+  <text x="246" y="226" class="label">reads inputs</text>
+
+  <line x1="445" y1="183" x2="493" y2="183" class="edge" marker-end="url(#arrow)"/>
+  <text x="469" y="175" text-anchor="middle" class="label">writes</text>
+
+  <path d="M625,183 H670 V103 H713" class="edge later" marker-end="url(#arrow)"/>
+  <line x1="670" y1="183" x2="713" y2="183" class="edge later" marker-end="url(#arrow)"/>
+  <text x="672" y="200" text-anchor="middle" class="label">reads plan</text>
+
+  <path d="M715,263 H560 V208" class="edge" marker-end="url(#arrow)"/>
+  <text x="640" y="256" text-anchor="middle" class="label">writes Assessment</text>
+
+  <path d="M805,80 V25 H430 V158" class="edge later" marker-end="url(#arrow)"/>
+  <text x="617" y="18" text-anchor="middle" class="label">file missing: run test-planning</text>
+
+  <path d="M290,160 V70 H120 V80" class="refused-edge"/>
+  <text x="120" y="84" text-anchor="middle" class="refused-label">✗</text>
+  <text x="360" y="100" text-anchor="middle" class="refused-label"><tspan x="360" dy="0">invents expected</tspan><tspan x="360" dy="1.3em">behavior</tspan></text>
+
+  <path d="M360,206 V345 H805 V286" class="refused-edge"/>
+  <text x="805" y="290" text-anchor="middle" class="refused-label">✗</text>
+  <text x="580" y="338" text-anchor="middle" class="refused-label">approves its own plan</text>
+
+  <text x="20" y="400" class="caption">The planning agent writes the test plan, but only the assessor judges it and only the sources set expected behavior.</text>
+</svg>
