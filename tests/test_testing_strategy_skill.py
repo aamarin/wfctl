@@ -55,10 +55,6 @@ _GRANTS = {
     "Bash(wfctl arch-root)",
     "Bash(wfctl arch check*)",
     "Bash(wfctl status --json)",
-    "Bash(uv run wfctl arch context*)",
-    "Bash(uv run wfctl arch-root)",
-    "Bash(uv run wfctl arch check*)",
-    "Bash(uv run wfctl status --json)",
 }
 # The formats `contracts/skill-output.md` gives for the notes page's `## Areas`
 # lines. Pinned here so the template can't drop or reword one without the
@@ -296,17 +292,11 @@ def test_the_question_bank_lists_exactly_three_area_reasons() -> None:
 def test_no_shipped_file_names_the_wfctl_repository() -> None:
     """Check 4 (SC-005). Each of these strings holds only in the wfctl
     repository, and the skill reaches every repository that installs it. The
-    skill names the arch root as `<arch-root>`, from `wfctl arch-root`.
-
-    `uv run wfctl` is allowed, since any repository that pins wfctl through uv
-    runs it that way (#893). Any other `uv run` names one of wfctl's own
-    commands, such as `uv run pytest`."""
+    skill names the arch root as `<arch-root>`, from `wfctl arch-root`."""
     for path in _SKILL_DIR.rglob("*.md") if _SKILL_DIR.is_dir() else []:
-        where = path.relative_to(_SKILL_DIR)
         text = path.read_text()
-        assert not re.search(r"uv run(?! wfctl)", text), f"{where}: uv run"
-        for needle in ("docs/architecture", "wfctl/agents/", ".github/scripts/"):
-            assert needle not in text, f"{where}: {needle}"
+        for needle in ("uv run", "docs/architecture", "wfctl/agents/", ".github/scripts/"):
+            assert needle not in text, f"{path.relative_to(_SKILL_DIR)}: {needle}"
 
 
 def test_no_shipped_file_names_one_of_wfctls_contexts() -> None:
@@ -570,6 +560,15 @@ def test_section_4_names_the_maintainer_at_the_pr_when_no_reviewer_is_named() ->
     assert "never the agent that classified the change" in section
 
 
+def test_the_skill_tells_the_agent_to_type_wfctl_with_no_wrapper() -> None:
+    """In pfms the docs run wfctl as `uv run wfctl`, and a run that copies
+    that form stops on a permission prompt, since the skill grants only the
+    bare form. Granting the `uv run` form too would let a run with prompts
+    off build and run a copy of wfctl it had edited, so the skill grants the
+    bare form alone and tells the agent to type it (#893)."""
+    assert "with nothing in front of `wfctl`" in _flat(_SKILL.read_text())
+
+
 # --- 12 and 13: the grants and the reserved prefix ---------------------------
 
 
@@ -589,8 +588,9 @@ def test_the_skill_and_wrapper_grant_the_same_commands_and_never_accept() -> Non
         tokens = set(re.findall(r"Bash\([^)]*\)|[^\s:]+", line.removeprefix("allowed-tools:")))
         assert tokens == _GRANTS, f"{where}: {tokens ^ _GRANTS}"
         for pattern in re.findall(r"Bash\(([^)]*)\)", line):
-            for command in ("wfctl arch accept testing-policy", "uv run wfctl arch accept testing-policy"):
-                assert not fnmatchcase(command, pattern), f"{where}: {pattern} covers {command}"
+            assert not fnmatchcase("wfctl arch accept testing-policy", pattern), (
+                f"{where}: {pattern} covers wfctl arch accept"
+            )
 
 
 def test_architecture_decisions_reserves_the_prefix() -> None:
