@@ -1,7 +1,7 @@
 ---
 name: test-planning
 description: "Write or refine a change's test plan before its code: the behaviors it must show, the tests that show them, the failure families that apply, and the gaps a person has to decide. Use on both routes, when brainstorm has written design.md, when a step finds an input changed since the plan was written, when a step needs the plan and finds none, and at step 4 of the design passes for a change that skips the spec. Writes test-plan.md in the spec folder; never writes its Assessment section."
-allowed-tools: Read Glob Grep Write Edit Bash(cat *) Bash(git hash-object*) Bash(git show*) Bash(wfctl feature-paths*) Bash(wfctl issue view*) Bash(wfctl status*) Bash(wfctl arch context*)
+allowed-tools: Read Glob Grep Write Edit Bash(cat *) Bash(git hash-object*) Bash(wfctl feature-paths*) Bash(wfctl issue view*) Bash(wfctl status*) Bash(wfctl arch context*)
 ---
 
 # Test planning
