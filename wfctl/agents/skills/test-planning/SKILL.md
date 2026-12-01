@@ -90,6 +90,15 @@ conventions, and runs a `Fails before` case once before the fix to see it fail.
 
 ## Examples
 
-Each example is a plan written with this skill for a merged wfctl change, one
-for each depth. They show how much a plan holds at each depth, not rules for
-another repository.
+Each example is a plan written with this skill for a wfctl change, one for each
+depth. They show how much a plan holds at each depth, not rules for another
+repository.
+
+1. `examples/non-behavioral-edit.md` is an exemption claim for a README and
+   docs edit, with no obligations.
+2. `examples/localized-bug.md` is a light plan for a one-function fix, with
+   three obligations, one regression case, one reused test, and one
+   escalation.
+3. `examples/cross-boundary-feature.md` is a full plan for a feature wired into
+   ten pipeline steps, where one case shows seven obligations and two gaps are
+   escalated.
