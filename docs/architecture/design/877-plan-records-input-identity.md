@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 governs: design-method
 ---
 
@@ -124,3 +124,4 @@ leaves no trace. That gap closes when the follow-up check lands.
 ## Log
 
 - 2026-12-01  proposed  — #877 decides how a test plan shows that its inputs changed
+- 2026-12-01  accepted  — the maintainer approved it in the #877 session
