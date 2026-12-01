@@ -313,3 +313,38 @@ def test_implement_checks_the_plan_again_before_its_completion_record() -> None:
     wrapper = (_AGENTS / "commands" / "speckit.implement.md").read_text()
     section = " ".join(_section(wrapper, "## Check the test plan before the first task").split())
     assert "wfctl step complete implement" in section
+
+
+def test_the_skill_reads_the_review_findings_it_is_sent_to_fix() -> None:
+    """`/plan-review` runs `/test-planning` before re-reviewing an open
+    BLOCKER that cites the test plan. A skill that never read
+    `plan-review.md` refined nothing, since its input hashes still matched."""
+    step = " ".join(_subsection(_SKILL.read_text(), "## Steps").split())
+    assert "plan-review.md" in step
+
+
+def test_implement_gives_an_obligation_added_partway_a_task() -> None:
+    """A refinement inside implement can add a `planned` obligation that no
+    task carries. Implement writes cases only for the IDs its tasks carry, so
+    the step closed with that obligation untested after analyze had already
+    run, as both code reviewers found."""
+    wrapper = (_AGENTS / "commands" / "speckit.implement.md").read_text()
+    section = " ".join(_section(wrapper, "## Check the test plan before the first task").split())
+    assert "no task carries" in section
+
+
+def test_the_contract_says_how_to_tell_a_failed_issue_lookup() -> None:
+    """When `wfctl issue view` fails, the pipe still prints the empty blob's
+    id and exits 0. A checking step then reads a false mismatch, and a
+    refining run records that id as the issue's identity."""
+    inputs = " ".join(_subsection(_CONTRACT.read_text(), "### Inputs").split())
+    assert "`wfctl issue view`'s error" in inputs
+    assert "a new comment" in inputs
+
+
+def test_tasks_reads_the_plan_from_the_spec_folder() -> None:
+    """A bare `test-plan.md` reads against the working tree, and this
+    repository's spec folder sits outside it. Every other step names
+    `FEATURE_DIR/test-plan.md`."""
+    wrapper = (_AGENTS / "commands" / "speckit.tasks.md").read_text()
+    assert "FEATURE_DIR/test-plan.md" in _section(wrapper, "## Carry the test plan's obligations")

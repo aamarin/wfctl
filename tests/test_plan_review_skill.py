@@ -272,3 +272,23 @@ def test_an_open_test_plan_blocker_sends_the_next_run_to_review() -> None:
     start = text.index("### The input check, before revising\n")
     check = " ".join(text[start : text.index("\n## ", start)].split())
     assert "cites `test-plan.md`" in check
+
+
+def test_the_mode_table_sends_an_open_test_plan_blocker_to_review() -> None:
+    """The mode table is what an agent reads to choose a mode. A rule that
+    lived only in the prose below it left the table's revise row choosing
+    revise for a test-plan BLOCKER, as both code reviewers found."""
+    rows = [line for line in _WRAPPER.read_text().splitlines() if line.startswith("| ")]
+    assert any("cites `test-plan.md`" in row and row.rstrip().endswith("| review |") for row in rows)
+
+
+def test_a_review_refines_the_test_plan_before_it_rereads_an_open_finding() -> None:
+    """Routing a test-plan BLOCKER to review isn't enough on its own. Review
+    mode ran `/test-planning` only for a missing file, so an unattended
+    pipeline reviewed the same test plan until the review cap stopped it,
+    and the revise-mode sentence naming the fix could never be reached."""
+    text = " ".join(_WRAPPER.read_text().split())
+    section4 = text[text.index("## 4. What this pipeline names") : text.index("## 5. Where the review writes")]
+    assert "an open BLOCKER that cites `test-plan.md`" in section4
+    revise = text[text.index("## 3. The revise mode") : text.index("## 4. What this pipeline names")]
+    assert "/test-planning" not in revise
