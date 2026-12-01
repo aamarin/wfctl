@@ -115,7 +115,14 @@ def test_the_plan_review_method_stays_free_of_the_test_plan() -> None:
     assert "test-plan" not in method
 
 
-@pytest.mark.parametrize("pointer", [p for p in _POINTERS if p.startswith("commands/")])
+# The brainstorm command names no plan step of its own, since its skill carries
+# the pointer, but the skill it runs still recomputes the identities.
+_GRANTING_WRAPPERS = [p for p in _POINTERS if p.startswith("commands/")] + [
+    "commands/speckit.brainstorm.md",
+]
+
+
+@pytest.mark.parametrize("pointer", _GRANTING_WRAPPERS)
 def test_each_wrapper_grants_what_the_identity_check_runs(pointer: str) -> None:
     """Each step recomputes the plan's input identities with `cat` piped into
     `git hash-object` and `wfctl issue view`. A wrapper whose `allowed-tools`

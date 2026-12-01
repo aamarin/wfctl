@@ -51,6 +51,10 @@ Each identity is a git blob id:
    root, with the spec folder's path written out for a file there.
 2. For an issue, `wfctl issue view <n> | git hash-object --stdin`.
 
+For a file, the first command prints the same id as `git hash-object
+--no-filters <path>`, which `/plan-review` uses for its own inputs, since
+neither applies a filter to the bytes.
+
 Every step that refines or reads the plan recomputes each row first. A row
 whose id differs means that input changed after the plan was written, and the
 step sends the agent to `/test-planning` to refine it. Moving the issue on a
