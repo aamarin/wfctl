@@ -648,6 +648,74 @@ def test_section_8_prints_the_records_line_once() -> None:
     assert "the records line section 2 already noted, and print it once" in section
 
 
+def _interview_paragraph() -> str:
+    """Section 8's paragraph that writes an area policy, from "When the
+    maintainer answers an interview" to the relaxation rule below it."""
+    section = _flat(_raw_section("## 8."))
+    start = section.index("When the maintainer answers an interview")
+    return section[start : section.index("**A relaxation is never written", start)]
+
+
+def test_every_route_to_an_area_policy_checks_for_an_accepted_one() -> None:
+    """Section 8 step 2 lets the maintainer name an area when the repository
+    has no contexts, and that route ends in the same paragraph as step 4's,
+    the one that copies the skeleton to `testing-policy-<area>.md`. The
+    accepted-policy check was only in step 4, so step 2's route wrote over an
+    accepted record (code review run 003, c1, c2, c3, c4 on #893)."""
+    paragraph = _interview_paragraph()
+    assert "If it's accepted, write nothing to it" in paragraph
+    assert "a change to its policy is a revision (section 6)" in paragraph
+
+
+def test_every_route_to_an_area_policy_updates_a_proposed_one_in_place() -> None:
+    """Copying the skeleton over a proposed area policy drops the answers the
+    last run wrote into it, and section 5 says a re-run keeps them."""
+    assert "If it's proposed, update it in place (section 5)" in _interview_paragraph()
+
+
+def test_an_area_with_an_accepted_policy_keeps_its_answered_line() -> None:
+    """Section 8 step 4 gave every area without an offer `interview not yet
+    offered`, and section 9 gave every area showing a reason the unattended
+    line. Either one replaced the `answered <date>; see <slug>` line of an
+    area whose policy is already accepted, so the notes page no longer named
+    that policy (code review run 003, c2, c3 on #893)."""
+    keeps = "keeps its `answered <date>; see <slug>` line"
+    assert keeps in _flat(_raw_section("## 8."))
+    assert keeps in _flat(_raw_section("## 9."))
+
+
+def test_section_12_shows_the_records_line_for_a_policy_not_yet_accepted() -> None:
+    """Section 2 asks for a records line without `Or name an area.` while no
+    repo-wide policy is accepted, but section 12 showed only the other form.
+    A run that copied it kept the sentence section 8 step 1 rules out (code
+    review run 003, c1, c2, c3, c4 on #893)."""
+    lines = _raw_section("## 12.").splitlines()
+    assert (
+        "To tie them to areas, write a domain page with a Contexts line "
+        "(/model-the-domain does this), then run /testing-strategy again "
+        "after you accept testing-policy."
+    ) in lines
+
+
+def test_no_prose_line_in_the_skill_is_left_short_by_a_reflow() -> None:
+    """Two edits in #893 left a wrapped sentence broken after a few words,
+    such as "If nobody is at" on its own line, which reads as a finished
+    line in a raw view (code review run 003, c4). A line ending in a colon,
+    such as "line:", introduces what follows and is short on purpose."""
+    body = _SKILL.read_text().split("---", 2)[2]
+    lines = _unfenced(body)
+    short = [
+        line
+        for line, after in zip(lines, lines[1:])
+        if line.strip()
+        and after.strip()
+        and not re.match(r"\s*(\d+\.|-)\s", after)
+        and len(line) < 30
+        and not line.rstrip().endswith(":")
+    ]
+    assert short == []
+
+
 def test_section_4_keeps_the_fallback_when_the_maintainer_names_no_validator() -> None:
     """An attended run confirms the validator fallback with the maintainer.
     If they decline and name nobody else, the slot would otherwise be left
