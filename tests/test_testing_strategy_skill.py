@@ -567,7 +567,26 @@ def test_section_2_records_item_covers_a_repository_with_no_domain_page() -> Non
     all, would drop the records line on the unattended path (code review
     c1, c2, c3 on #893)."""
     section = _flat(_raw_section("## 2."))
-    assert "If there's no domain page, or it has no `Contexts` line" in section
+    assert "If there's no domain page, or its `Contexts` line names no area" in section
+
+
+def test_section_8_treats_an_empty_contexts_line_as_no_contexts() -> None:
+    """An accepted domain page can carry a `Contexts` line that names nothing,
+    and `contexts()` returns an empty tuple for it. A condition that asks only
+    whether the line exists sends that repository down the path with areas,
+    where there are none to offer, and the records line pointing to
+    `/model-the-domain` never prints (CodeRabbit on PR #922)."""
+    section = _flat(_raw_section("## 8."))
+    assert "If there's no domain page, or its `Contexts` line names no area" in section
+
+
+def test_section_1_reads_each_accepted_record_in_full() -> None:
+    """`wfctl arch context --all` prints only the first paragraph of each
+    record's decision. A record that gives its area reason further down, in
+    its Context or later in its Decision, would be left off the records line
+    (Codex on PR #922)."""
+    section = _flat(_raw_section("## 1."))
+    assert "read each accepted record's file in full" in section
 
 
 def test_section_2_drops_name_an_area_while_the_policy_is_only_proposed() -> None:
