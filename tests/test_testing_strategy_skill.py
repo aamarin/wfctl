@@ -625,7 +625,7 @@ def test_section_8_sends_an_area_with_an_accepted_policy_to_a_revision() -> None
     path, and the skill never edits an accepted record (code review run 002,
     c3 on #893)."""
     section = _flat(_raw_section("## 8."))
-    assert "An area that already has an accepted area policy gets no offer" in section
+    assert "An area that already has an area policy, proposed or accepted, gets no offer" in section
     assert "a change to its policy is a revision (section 6)" in section
 
 
@@ -663,7 +663,7 @@ def test_every_route_to_an_area_policy_checks_for_an_accepted_one() -> None:
     accepted-policy check was only in step 4, so step 2's route wrote over an
     accepted record (code review run 003, c1, c2, c3, c4 on #893)."""
     paragraph = _interview_paragraph()
-    assert "If it's accepted, write nothing to it" in paragraph
+    assert "If one is accepted, write nothing to it" in paragraph
     assert "a change to its policy is a revision (section 6)" in paragraph
 
 
@@ -682,7 +682,7 @@ def test_every_route_to_an_area_policy_finds_it_by_governs_not_file_name() -> No
 def test_every_route_to_an_area_policy_updates_a_proposed_one_in_place() -> None:
     """Copying the skeleton over a proposed area policy drops the answers the
     last run wrote into it, and section 5 says a re-run keeps them."""
-    assert "If it's proposed, update it in place (section 5)" in _interview_paragraph()
+    assert "If one is proposed, update it in place (section 5)" in _interview_paragraph()
 
 
 def test_an_area_with_an_accepted_policy_keeps_its_answered_line() -> None:

@@ -249,16 +249,28 @@ that change that area.
    so and ask which context they mean.
 4. **Otherwise, offer an interview only for an area that shows one of the three
    reasons** in the question bank's `## Area reasons`. Name the reason and the
-   evidence for each offer. An area that already has an accepted area policy
-   gets no offer and keeps its `answered <date>; see <slug>` line on the notes
-   page. Every other area gets `interview not yet offered`. The maintainer can
-   ask for any other area.
+   evidence for each offer. An area that already has an area policy, proposed
+   or accepted, gets no offer and keeps its `answered <date>; see <slug>` line
+   on the notes page. Every other area gets `interview not yet offered`. The
+   maintainer can ask for any other area.
 
 When the maintainer answers an interview, whichever step above led to it,
-read `<arch-root>/testing-policy-<area>.md` first. If it's accepted, write
-nothing to it: a change to its policy is a revision (section 6), since the
-skill never edits an accepted record. If it's proposed, update it in place
-(section 5). Otherwise copy the `## Area policy` skeleton to it:
+first find each `testing-policy*` record from section 1 step 4 whose
+`governs` field names the area. Go by that field, not the file name, since an
+accepted revision is named `testing-policy-<area>-<change>.md` and leaves
+`testing-policy-<area>.md` superseded.
+
+1. If one is proposed, update it in place (section 5).
+2. If one is accepted, write nothing to it: a change to its policy is a
+   revision (section 6), since the skill never edits an accepted record.
+3. Otherwise copy the `## Area policy` skeleton to
+   `<arch-root>/testing-policy-<area>.md`. If a superseded or rejected record
+   already has that name, name the new record
+   `<arch-root>/testing-policy-<area>-<change>.md` instead, as section 6 does.
+   You never write over a superseded or rejected record, since it holds the
+   history of what the maintainer decided.
+
+When you copy the skeleton:
 
 1. Set `governs: <area>`, keep `status: proposed` and `diagram: data-flow`,
    and add no field naming the repo-wide policy. The area policy builds on
@@ -319,7 +331,7 @@ If `auto_approve` is `true`:
    `## Open decisions`.
 2. Offer no area interview. Each area that shows a reason gets the unattended
    line on the notes page, so the next attended run knows what to offer. An
-   area that already has an accepted area policy keeps its
+   area that already has an area policy, proposed or accepted, keeps its
    `answered <date>; see <slug>` line instead.
 3. Write nothing under `## Answers`.
 4. Write the same records and notes page as an attended run, all proposed, and
