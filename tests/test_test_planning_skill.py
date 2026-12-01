@@ -80,8 +80,10 @@ def test_the_families_reference_defines_p1_to_p11() -> None:
 
 # Every file that sends an agent to the skill, one per pipeline step that
 # seeds, refines, reads, or assesses the plan, plus the no-spec route's step 4.
-# The Spec Kit-derived `speckit-*/SKILL.md` files are absent on purpose: an
-# edit there is reverted by the next upstream pull, so the wrappers carry it.
+# The Spec Kit-derived specify, clarify, plan, tasks, analyze, and implement
+# skills are absent on purpose: an edit there is reverted by the next upstream
+# pull, so their wrappers carry it. `speckit-brainstorm` has no upstream, so it
+# carries its own pointer.
 _POINTERS = (
     "skills/speckit-brainstorm/SKILL.md",
     "commands/speckit.specify.md",
@@ -117,10 +119,13 @@ def test_the_plan_review_method_stays_free_of_the_test_plan() -> None:
 def test_each_wrapper_grants_what_the_identity_check_runs(pointer: str) -> None:
     """Each step recomputes the plan's input identities with `cat` piped into
     `git hash-object` and `wfctl issue view`. A wrapper whose `allowed-tools`
-    lacks one stops an unattended run at the first recompute (P7)."""
+    lacks one stops an unattended run at the first recompute (P7). The `cat`
+    grant carries a space before the `*`, since `Bash(cat*)` also matches any
+    command whose name starts with `cat`, which the security review flagged."""
     grants = _arch._frontmatter((_AGENTS / pointer).read_text()).get("allowed-tools", "")
-    for grant in ("Bash(cat*)", "Bash(git hash-object*)", "Bash(wfctl issue view*)"):
+    for grant in ("Bash(cat *)", "Bash(git hash-object*)", "Bash(wfctl issue view*)"):
         assert grant in grants, f"{pointer}: {grant}"
+    assert "Bash(cat*)" not in grants, pointer
 
 
 def test_the_contract_lists_the_ten_sections_in_order() -> None:
