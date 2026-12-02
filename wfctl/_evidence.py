@@ -1747,12 +1747,38 @@ def runs_at_head(repo_root: Path, head: tuple[str, bool]) -> tuple[bool, str | N
     full = _verify.load_record(agent_dir)
     full_at_head = full is not None and full["command"] == commands and full["sha"] == sha
     light = light_list(repo_root)
-    light_rec = _verify.load_light_record(agent_dir) if light is not None else None
-    light_pass = (
-        light_rec is not None and light is not None
-        and _record_block(light_rec, light, sha, dirty) is None
-    )
+    if light is None:
+        return full_at_head, None
+    light_rec = _verify.load_light_record(agent_dir)
+    light_pass = light_rec is not None and _record_block(light_rec, light, sha, dirty) is None
     return full_at_head, (sha[:7] if light_pass else None)
+
+
+def needs_full_pass_text(light_sha: str) -> str:
+    """What `status` and `check-body` both print for a light pass at HEAD with
+    no full run there and no open PR."""
+    return f"light pass at {light_sha}; the PR needs a full pass — run `wfctl verify`"
+
+
+def pr_verification_block(repo_root: Path) -> str | None:
+    """Why this branch isn't verified enough to open or update its PR, or None.
+
+    The full record, not the any-pass answer `implement` reads, since a light
+    pass finishes `implement` and the PR still needs a full one. A light pass at
+    HEAD with no full run there is the one case the answer turns on the tracker:
+    CI runs the full suite on every push to an open PR. `check-body` calls this
+    once per PR body, so it asks the tracker whenever the answer matters, with
+    no review state to narrow it the way `build_evidence` does.
+    """
+    from wfctl import _verify
+
+    reason = full_verification_block(repo_root)
+    if reason is None:
+        return None
+    full_at_head, light_at_head = runs_at_head(repo_root, _verify.code_identity(repo_root))
+    if light_at_head is None or full_at_head:
+        return reason
+    return None if open_pr(repo_root) else needs_full_pass_text(light_at_head)
 
 
 def _load_pre_open(repo_root: Path, agent_dir: Path | None) -> dict | None:
@@ -2556,13 +2582,7 @@ def full_verify(ev: Evidence) -> Assessment:
             "done", None,
             display=f"light pass at {ev.light_at_head}; CI runs the full suite on the open PR",
         )
-    return Assessment(
-        "in_progress", None,
-        display=(
-            f"light pass at {ev.light_at_head}; the PR needs a full pass — "
-            "run `wfctl verify`"
-        ),
-    )
+    return Assessment("in_progress", None, display=needs_full_pass_text(ev.light_at_head))
 
 
 def review(ev: Evidence) -> Assessment:

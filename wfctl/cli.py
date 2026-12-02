@@ -8971,8 +8971,7 @@ def _verification_finding() -> list[str]:
     passed. The middle one is `wfctl-runs-the-verification`'s own degrade clause
     and is what keeps a copy edit openable in a repo that checks nothing.
     """
-    from wfctl import _verify
-    from wfctl._evidence import full_verification_block, open_pr, runs_at_head
+    from wfctl._evidence import pr_verification_block
 
     try:
         repo_root = get_repo_root()
@@ -8981,21 +8980,8 @@ def _verification_finding() -> list[str]:
         # wfctl repo. Someone runs it there anyway, and a body that is fine is
         # not the place to report that git is missing.
         return []
-    # The full record, not the any-pass answer `implement` reads, since a light
-    # pass finishes `implement` and the PR still needs a full one. A light pass
-    # at HEAD with no full run there is the one case the answer turns on the PR.
-    reason = full_verification_block(repo_root)
-    if reason is None:
-        return []
-    full_at_head, light_at_head = runs_at_head(repo_root, _verify.code_identity(repo_root))
-    if light_at_head is not None and not full_at_head:
-        # CI runs the full suite on every push to an open PR. This command runs
-        # once per PR body, so it asks whenever the answer matters, with no
-        # review state to narrow it the way `status` does.
-        if open_pr(repo_root):
-            return []
-        reason = f"light pass at {light_at_head}; the PR needs a full pass — run `wfctl verify`"
-    return [f"verification: {reason}"]
+    reason = pr_verification_block(repo_root)
+    return [] if reason is None else [f"verification: {reason}"]
 
 
 def _pre_open_findings(body: str) -> list[str]:
