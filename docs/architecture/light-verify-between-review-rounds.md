@@ -76,8 +76,8 @@ wfctl could only guess at what that mode covers.
 
 - A separate subcommand, such as `wfctl verify-light`. We didn't choose this
   because both kinds run a declared list and record the result the same way,
-  and two commands would mean two records for `wfctl status` to compare. One
-  command with `--light` writes one record that names its kind.
+  so a second command would repeat the first. `--light` changes only which
+  list runs.
 - wfctl picks the tests itself, from the files a branch changed. We didn't
   choose this because the mapping from a file to its tests depends on the
   language and the project layout. Each repository already has a tool for it,
@@ -91,9 +91,11 @@ wfctl could only guess at what that mode covers.
 
 ## Consequences
 
-- The verify record gains the kind of run. A record written before this change
-  has no kind, and wfctl reads it as a full run, since `wfctl verify` ran the
-  full list.
+- wfctl keeps the last light pass and the last full pass apart, so a light run
+  never replaces the full pass the PR needs. A record written before this
+  change reads as a full pass, since `wfctl verify` ran the full list.
+  `design/935-verify-kinds-in-separate-records.md` decides how the two are
+  stored.
 - `wfctl status` shows which kind passed, and names `wfctl verify --light` or
   `wfctl verify` as the next command depending on where the branch is.
 - `pre-open` and `opening-a-change` say that a full pass comes before the PR.

@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 410" width="760" height="410" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
+    .name { fill: #1f2328; font-weight: 600; font-size: 14px; }
+    .label { fill: #1f2328; }
+    .caption { fill: #59636e; font-size: 13px; }
+    .divider-label { fill: #59636e; font-size: 12px; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .later { stroke-dasharray: 5 4; }
+    .head { fill: #57606a; }
+    .head-red { fill: #cf222e; }
+    .refused-label { fill: #cf222e; font-weight: 600; }
+    .failing-step { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .divider { stroke: #8c959f; stroke-width: 1; stroke-dasharray: 8 4; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .box { fill: #161b22; stroke: #8b949e; }
+      .divider { stroke: #6e7681; }
+      .name, .label { fill: #e6edf3; }
+      .caption, .divider-label { fill: #9198a1; }
+      .edge { stroke: #8b949e; }
+      .head { fill: #8b949e; }
+      .failing-step { stroke: #ff7b72; }
+      .refused-label, .head-red { fill: #ff7b72; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head-red"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="760" height="410" rx="8" class="bg"/>
+
+  <text x="30" y="32" class="name">Baseline: one record with a kind</text>
+  <text x="405" y="32" class="name">Decision: one record per kind</text>
+
+  <!-- readers, stable -->
+  <rect x="30" y="50" width="140" height="50" rx="6" class="box"/>
+  <text x="100" y="80" text-anchor="middle" class="name">implement step</text>
+  <rect x="210" y="50" width="140" height="50" rx="6" class="box"/>
+  <text x="280" y="80" text-anchor="middle" class="name">PR gate</text>
+
+  <rect x="405" y="50" width="150" height="50" rx="6" class="box"/>
+  <text x="480" y="80" text-anchor="middle" class="name">PR gate</text>
+  <rect x="585" y="50" width="150" height="50" rx="6" class="box"/>
+  <text x="660" y="80" text-anchor="middle" class="name">implement step</text>
+
+  <!-- boundary in force -->
+  <line x1="20" y1="135" x2="740" y2="135" class="divider"/>
+  <text x="190" y="152" text-anchor="middle" class="divider-label">boundary in force:<tspan x="190" dy="1.3em">only wfctl writes records</tspan></text>
+
+  <!-- records -->
+  <rect x="30" y="180" width="320" height="50" rx="6" class="box"/>
+  <text x="190" y="210" text-anchor="middle" class="name">verify.json + kind</text>
+
+  <rect x="405" y="180" width="150" height="50" rx="6" class="box"/>
+  <text x="480" y="210" text-anchor="middle" class="name">verify.json</text>
+  <rect x="585" y="180" width="150" height="50" rx="6" class="box"/>
+  <text x="660" y="201" text-anchor="middle" class="name">verify-light.json<tspan x="660" dy="1.3em">(new)</tspan></text>
+
+  <!-- writers, volatile -->
+  <rect x="30" y="300" width="140" height="50" rx="6" class="box"/>
+  <text x="100" y="330" text-anchor="middle" class="name">verify</text>
+  <rect x="210" y="300" width="140" height="50" rx="6" class="box"/>
+  <text x="280" y="330" text-anchor="middle" class="name">verify --light</text>
+
+  <rect x="405" y="300" width="150" height="50" rx="6" class="box"/>
+  <text x="480" y="330" text-anchor="middle" class="name">verify</text>
+  <rect x="585" y="300" width="150" height="50" rx="6" class="box"/>
+  <text x="660" y="330" text-anchor="middle" class="name">verify --light</text>
+
+  <!-- baseline edges -->
+  <line x1="100" y1="100" x2="100" y2="178" class="edge later" marker-end="url(#arrow)"/>
+  <text x="108" y="124" class="label">reads</text>
+  <line x1="280" y1="100" x2="280" y2="178" class="edge later" marker-end="url(#arrow)"/>
+  <text x="272" y="124" text-anchor="end" class="label">reads, checks kind</text>
+  <line x1="100" y1="300" x2="100" y2="232" class="edge" marker-end="url(#arrow)"/>
+  <text x="108" y="270" class="label">writes</text>
+  <line x1="280" y1="300" x2="280" y2="232" class="failing-step" marker-end="url(#arrow-red)"/>
+  <text x="272" y="262" text-anchor="end" class="refused-label">replaces the<tspan x="272" dy="1.3em">full pass</tspan></text>
+
+  <!-- decision edges -->
+  <line x1="480" y1="100" x2="480" y2="178" class="edge later" marker-end="url(#arrow)"/>
+  <text x="472" y="124" text-anchor="end" class="label">reads</text>
+  <line x1="660" y1="100" x2="660" y2="178" class="edge later" marker-end="url(#arrow)"/>
+  <text x="668" y="124" class="label">reads</text>
+  <line x1="620" y1="100" x2="530" y2="178" class="edge later" marker-end="url(#arrow)"/>
+  <text x="576" y="126" text-anchor="end" class="label">reads</text>
+  <line x1="480" y1="300" x2="480" y2="232" class="edge" marker-end="url(#arrow)"/>
+  <text x="488" y="270" class="label">writes</text>
+  <line x1="660" y1="300" x2="660" y2="232" class="edge" marker-end="url(#arrow)"/>
+  <text x="668" y="270" class="label">writes</text>
+
+  <text x="30" y="395" class="caption">A light run writes its own record, so it can't replace the full pass the PR needs.</text>
+</svg>
