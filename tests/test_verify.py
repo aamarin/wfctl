@@ -759,3 +759,87 @@ def test_a_description_written_into_the_worktree_is_what_reads_dirty(
     result = runner.invoke(app, ["check-body", str(inside)])
     assert result.exit_code == 1
     assert "tree has uncommitted changes" in result.output
+
+
+# --- the light list and its record (#935) -------------------------------------
+
+def test_a_missing_light_list_means_the_repository_has_not_chosen(repo_root: Path) -> None:
+    """`None` and `[]` are different answers. `None` is what prints the notice,
+    and `[]` is a repository that chose full runs on purpose and turned it off."""
+    _write_config(repo_root, '{"verify": [["pytest"]]}')
+    assert _verify.load_light_config(repo_root) == (None, [])
+
+
+def test_an_empty_light_list_is_a_choice_to_run_full_only(repo_root: Path) -> None:
+    _write_config(repo_root, '{"verify": [["pytest"]], "verify_light": []}')
+    assert _verify.load_light_config(repo_root) == ([], [])
+
+
+def test_a_light_list_loads_in_its_declared_order(repo_root: Path) -> None:
+    _write_config(
+        repo_root, '{"verify": [["pytest"]], "verify_light": [["ruff"], ["mypy"]]}'
+    )
+    assert _verify.load_light_config(repo_root) == ([["ruff"], ["mypy"]], [])
+
+
+@pytest.mark.parametrize(
+    "light",
+    ['"ruff check"', '["ruff check"]', '[[]]', '[["ruff", 3]]', '{"a": 1}'],
+    ids=["string-not-list", "string-element", "empty-argv", "non-string-token", "object"],
+)
+def test_a_malformed_light_list_reports_its_problems_and_loads_nothing(
+    repo_root: Path, light: str,
+) -> None:
+    """The same shape rules as `verify`, named for the key that broke them, so
+    `check config` and `verify --light` point at the right list."""
+    _write_config(repo_root, f'{{"verify": [["pytest"]], "verify_light": {light}}}')
+    commands, errs = _verify.load_light_config(repo_root)
+    assert commands is None
+    assert errs and all("'verify_light'" in e for e in errs)
+
+
+def test_a_malformed_light_list_never_blocks_the_full_list(repo_root: Path) -> None:
+    """The light list is optional. A typo in it costing the repository the full
+    check it already had would make adopting it a risk."""
+    _write_config(repo_root, '{"verify": [["pytest"]], "verify_light": ["ruff"]}')
+    assert _verify.load_config(repo_root) == ([["pytest"]], [])
+
+
+def test_the_light_record_is_its_own_file() -> None:
+    """A light run at the same commit as a full pass must not erase it
+    (`design/935-verify-kinds-in-separate-records`)."""
+    assert _verify.LIGHT_RECORD_NAME == "verify-light.json"
+    assert _verify.LIGHT_RECORD_NAME != _verify.RECORD_NAME
+
+
+def test_the_light_record_round_trips_with_the_full_record_s_fields(tmp_path: Path) -> None:
+    _verify.write_light_record(tmp_path, _record(command=[["ruff"]]))
+    assert _verify.load_light_record(tmp_path) == _record(command=[["ruff"]])
+    assert _verify.light_record_path(tmp_path).name == "verify-light.json"
+    assert _verify.load_record(tmp_path) is None
+
+
+def test_a_light_record_missing_a_field_reads_as_absent(tmp_path: Path) -> None:
+    rec = _record()
+    del rec["dirty"]
+    _verify.light_record_path(tmp_path).write_text(json.dumps(rec))
+    assert _verify.load_light_record(tmp_path) is None
+
+
+def _verify_events(state: Path) -> list[dict]:
+    return [
+        e for e in map(json.loads, (state / "events.jsonl").read_text().splitlines())
+        if e["event"] == "verify"
+    ]
+
+
+def test_a_full_run_s_event_says_it_was_full(verify_repo: Path, repo_root: Path) -> None:
+    """`wfctl timings` splits runs by this field, so a full run has to say so
+    rather than leave it to a reader's default."""
+    ok = _script(repo_root, "ok.py", "pass\n")
+    _write_config(repo_root, json.dumps({"verify": [ok]}))
+    assert _verify.perform(verify_repo, repo_root, "69-machine-checked-done", light=False) == 0
+    (event,) = _verify_events(verify_repo)
+    assert event["kind"] == "full"
+    rec = _verify.load_record(verify_repo)
+    assert rec is not None and set(rec) == set(_verify._RECORD_FIELDS)
