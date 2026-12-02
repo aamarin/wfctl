@@ -262,6 +262,15 @@ def perform(agent_dir: Path, repo_root: Path, branch: str, *, light: bool = Fals
                 console.print(escape(line), soft_wrap=True)
             return 1
         if light_commands:
+            # `light_list` counts a light record only with a valid, non-empty
+            # full list behind it, so a run without one would print a pass the
+            # pipeline never reads.
+            full, full_errs = load_config(repo_root)
+            if full_errs or not full:
+                problems = full_errs or light_notice(repo_root)[1]
+                for e in problems:
+                    console.print(f"[red]✗ {escape(e)}[/red]")
+                return 1
             return _run_and_record(agent_dir, repo_root, branch, light_commands, kind="light")
         console.print(
             "ℹ wfctl.json sets verify_light to [], so this repository runs "

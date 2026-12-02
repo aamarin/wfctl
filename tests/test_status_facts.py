@@ -726,3 +726,25 @@ def test_no_pass_asks_for_a_light_one_when_a_light_list_is_in_use(
     assert (fact["value"], fact["detail"]) == (
         "unmet", f"light pass needed at {sha[:7]} — run `wfctl verify --light`",
     )
+
+
+def test_a_light_pass_names_the_commit_its_record_verified(
+    storyctl_dir: types.SimpleNamespace,
+) -> None:
+    """PR #940 review. The fact re-read HEAD after `verification_block` accepted
+    the light record, so a commit landing in between put the pass on a commit
+    no run verified. `blocked` is handed in as None to stand for that earlier
+    acceptance."""
+    from wfctl import _evidence, _verify
+
+    storyctl_dir.stage_upstream_of("tasks")
+    sha = _declare_light(storyctl_dir.repo_root)
+    assert _verify.perform(
+        storyctl_dir.agent_dir, storyctl_dir.repo_root, "feature", light=True,
+    ) == 0
+    subprocess.run(
+        ["git", "-C", str(storyctl_dir.repo_root), "commit", "--allow-empty", "-m", "later"],
+        check=True, capture_output=True,
+    )
+    fact = _evidence.fact_definition_of_done(storyctl_dir.repo_root, None)
+    assert fact.detail == f"light pass at {sha[:7]}; no full pass at HEAD"

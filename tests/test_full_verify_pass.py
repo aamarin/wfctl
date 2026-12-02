@@ -261,3 +261,22 @@ def test_the_tracker_isn_t_asked_without_a_light_list(
     _verify.write_record(storyctl_dir.agent_dir, _rec(FULL, head))
     _report(storyctl_dir)
     assert tracker.calls == []
+
+
+def test_one_reading_of_the_full_record_answers_all_three_questions(
+    branch: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PR #940 review. `build_evidence` read the full record twice, so a failed
+    full run written between the reads counted as absent in one answer and as
+    the failure in the other, and `full_verify` read done over it. Here the
+    record vanishes after its first read, and the three answers still agree."""
+    _verify.write_light_record(branch.agent_dir, _rec(LIGHT, branch.head))
+    failed = _rec(FULL, branch.head, exit=1, failed=[["pytest", "-q"]])
+    reads = iter([failed])
+    monkeypatch.setattr(_verify, "load_record", lambda _dir: next(reads, None))
+    block, full_at_head, light_at_head = _evidence.full_readings(
+        branch.repo_root, _verify.code_identity(branch.repo_root),
+    )
+    assert full_at_head
+    assert block is not None and "pytest -q" in block
+    assert light_at_head == branch.head[:7]

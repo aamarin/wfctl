@@ -37,7 +37,10 @@ the same order it took the first time:
    refuses because the repository declares no light list, or because the
    list is malformed, run `wfctl verify` instead.
 2. Run the review groups on the fix.
-3. Run the full list once more, which the pipeline names as this command again.
+3. Hand back to `speckit-orchestrate`, as in section 4. If the PR isn't open
+   yet, the pipeline names this command again for the full run. If it's open,
+   the light pass is enough, since CI runs the full suite on every push, and
+   the pipeline goes on to `pre-open`.
 
 An inconclusive run means the tree changed while the suite ran. Commit or set
 aside what changed, and run this command again.

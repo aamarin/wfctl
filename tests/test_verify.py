@@ -886,6 +886,30 @@ def test_light_with_a_malformed_light_list_refuses_and_records_nothing(
     assert not events.exists() or '"verify"' not in events.read_text()
 
 
+@pytest.mark.parametrize(
+    "verify", [None, [], ["ruff"]], ids=["missing", "empty", "malformed"],
+)
+def test_light_without_a_valid_full_list_refuses_and_records_nothing(
+    verify_repo: Path, repo_root: Path, verify: list | None,
+) -> None:
+    """PR #940 review. `light_list` ignores a light record unless a valid,
+    non-empty full list stands behind it, so a light run here printed a green
+    verdict that `status` never counted. Refusing before the run keeps the
+    verdict and the pipeline in agreement."""
+    ok = _script(repo_root, "ok.py", "pass\n")
+    config: dict = {"verify_light": [ok]}
+    if verify is not None:
+        config["verify"] = verify
+    _write_config(repo_root, json.dumps(config))
+    result = runner.invoke(app, ["verify", "--light"])
+    assert result.exit_code == 1
+    assert "✗ wfctl.json:" in result.output
+    assert _verify.load_record(verify_repo) is None
+    assert _verify.load_light_record(verify_repo) is None
+    events = verify_repo / "events.jsonl"
+    assert not events.exists() or '"verify"' not in events.read_text()
+
+
 def test_light_with_an_empty_light_list_runs_and_records_the_full_list(
     verify_repo: Path, repo_root: Path,
 ) -> None:

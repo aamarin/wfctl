@@ -974,15 +974,11 @@ def full_verification_block(
     """
     from wfctl import _verify
 
+    # A repository with no `verify` list pays for no git call.
     commands, errs = _verify.load_config(repo_root)
-    if errs:
-        return "definition of done is malformed — run `wfctl verify`"
-    if not commands:
+    if not commands and not errs:
         return None
-    full = _verify.load_record(_branch_agent_dir(repo_root))
-    if full is None:
-        return "unverified — run `wfctl verify`"
-    return _record_block(full, commands, *(head or _verify.code_identity(repo_root)))
+    return full_readings(repo_root, head or _verify.code_identity(repo_root))[0]
 
 
 def _branch_agent_dir(repo_root: Path) -> Path:
@@ -1452,10 +1448,16 @@ def fact_definition_of_done(repo_root: Path, blocked: str | None) -> Fact:
     # the PR still needs. That would take review's state and the tracker's
     # answer, and no fact reads another owner's answer
     # (`readiness-is-not-a-step-state`). The `full-verify` row says it instead.
+    #
+    # Each detail names the commit its record verified, not a HEAD read after
+    # `blocked` was decided, since a commit in between would put a pass on a
+    # commit nothing verified.
     head, dirty = _verify.code_identity(repo_root)
     if record is not None and _record_block(record, commands, head, dirty) is None:
-        return Fact(name, "met", f"full pass at {head[:7]}")
-    return Fact(name, "met", f"light pass at {head[:7]}; no full pass at HEAD")
+        return Fact(name, "met", f"full pass at {record['sha'][:7]}")
+    light_rec = _verify.load_light_record(agent_dir)
+    sha = (light_rec["sha"] if light_rec else head)[:7]
+    return Fact(name, "met", f"light pass at {sha}; no full pass at HEAD")
 
 
 def branch_records(
@@ -1697,8 +1699,7 @@ def build_evidence(
     from wfctl import _verify
 
     head = _verify.code_identity(repo_root)
-    full_at_head, light_at_head = runs_at_head(repo_root, head)
-    full = full_verification_block(repo_root, head)
+    full, full_at_head, light_at_head = full_readings(repo_root, head)
     return replace(
         ev,
         pre_open=_load_pre_open(repo_root, agent_dir),
@@ -1736,27 +1737,43 @@ def open_pr(repo_root: Path) -> bool:
     return code == "ok" and text is not None
 
 
-def runs_at_head(repo_root: Path, head: tuple[str, bool]) -> tuple[bool, str | None]:
-    """Return (a full run of today's list happened at HEAD, a light pass's
-    short sha at HEAD or None).
+def full_readings(
+    repo_root: Path, head: tuple[str, bool],
+) -> tuple[str | None, bool, str | None]:
+    """Return (why there's no full pass at HEAD or None, whether a full run of
+    today's list happened at HEAD, a light pass's short sha at HEAD or None),
+    from one read of each record.
 
-    The first counts a run whatever its outcome. A full run that failed at HEAD
-    is a known failure, so the `full-verify` pass holds on it even with a PR
-    open, since CI would fail on the same commit.
+    The second counts a run whatever its outcome. A full run that failed at
+    HEAD is a known failure, so the `full-verify` pass holds on it even with a
+    PR open, since CI would fail on the same commit.
+
+    A caller that wants more than one of the three asks here. Two separate reads
+    can straddle a run that writes the full record, and then a failed full run
+    at HEAD reads as absent in one answer and as the failure in the other, so
+    `full_verify` reads done over a known failure.
     """
     from wfctl import _verify
 
     sha, dirty = head
+    commands, errs = _verify.load_config(repo_root)
     agent_dir = _branch_agent_dir(repo_root)
-    commands, _ = _verify.load_config(repo_root)
     full = _verify.load_record(agent_dir)
     full_at_head = full is not None and full["command"] == commands and full["sha"] == sha
+    if errs:
+        block: str | None = "definition of done is malformed — run `wfctl verify`"
+    elif not commands:
+        block = None
+    elif full is None:
+        block = "unverified — run `wfctl verify`"
+    else:
+        block = _record_block(full, commands, sha, dirty)
     light = light_list(repo_root)
     if light is None:
-        return full_at_head, None
+        return block, full_at_head, None
     light_rec = _verify.load_light_record(agent_dir)
     light_pass = light_rec is not None and _record_block(light_rec, light, sha, dirty) is None
-    return full_at_head, (sha[:7] if light_pass else None)
+    return block, full_at_head, (sha[:7] if light_pass else None)
 
 
 def needs_full_pass_text(light_sha: str) -> str:
@@ -1777,11 +1794,11 @@ def pr_verification_block(repo_root: Path) -> str | None:
     """
     from wfctl import _verify
 
-    head = _verify.code_identity(repo_root)
-    reason = full_verification_block(repo_root, head)
+    reason, full_at_head, light_at_head = full_readings(
+        repo_root, _verify.code_identity(repo_root),
+    )
     if reason is None:
         return None
-    full_at_head, light_at_head = runs_at_head(repo_root, head)
     if light_at_head is None or full_at_head:
         return reason
     return None if open_pr(repo_root) else needs_full_pass_text(light_at_head)
