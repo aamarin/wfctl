@@ -153,6 +153,19 @@ def test_without_a_light_list_the_pass_reads_the_full_record_alone(
     assert report.next_command == "/pre-open"
 
 
+def test_without_a_definition_of_done_the_pass_claims_no_full_run(
+    storyctl_dir: types.SimpleNamespace,
+) -> None:
+    """A repository with no `verify` list has nothing to run, so the pass reads
+    done. It said "full pass at <sha>" there, which named a run that never
+    happened, on every repository that installs wfctl without a list."""
+    storyctl_dir.stage_upstream_of("tasks")
+    _declare(storyctl_dir.repo_root, {})
+    p = _pass(_report(storyctl_dir))
+    assert p["state"] == "done"
+    assert "full pass" not in (p["annotation"] or "")
+
+
 def test_full_verification_block_ignores_a_light_pass(branch: types.SimpleNamespace) -> None:
     """The PR gate reads only the full record, so a light pass is never
     presented as a full one (`design/935-verify-kinds-in-separate-records`)."""

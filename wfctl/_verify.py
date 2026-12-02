@@ -312,7 +312,7 @@ def light_notice(repo_root: Path) -> tuple[list[str], list[str]]:
     light, light_errs = load_light_config(repo_root)
     if light_errs:
         return [], light_errs
-    if light is not None and not commands and not errs:
+    if light and not commands and not errs:
         return [], [
             f"{CONFIG_PATH}: 'verify_light' is declared but there's no 'verify' "
             "list, so nothing reads a light pass"

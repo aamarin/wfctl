@@ -27,6 +27,7 @@ _TESTS = (
     "tests/test_testing_strategy_skill.py",
     "tests/test_testing_strategy_skill_records.py",
     "tests/test_other.py",
+    "tests/test_changed_tests.py",
 )
 
 
@@ -132,3 +133,21 @@ def test_a_package_init_selects_nothing_by_name(scratch: Path) -> None:
     """`__init__.py` names no module, so it maps to no test file."""
     _change(scratch, "wfctl/evidence/__init__.py")
     assert _selected(scratch) == ["no tests match the change"]
+
+
+def test_a_ci_script_change_selects_the_test_named_for_it(scratch: Path) -> None:
+    """A script under `.github/scripts/` has its tests named the same way as a
+    module, and it selected nothing, so a change to the picker skipped its own
+    tests until the full run."""
+    _change(scratch, ".github/scripts/changed_tests.py")
+    assert _selected(scratch) == ["tests/test_changed_tests.py"]
+
+
+def test_a_base_that_doesn_t_exist_is_an_error_line_not_a_traceback(scratch: Path) -> None:
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--dry-run", "--base", "no-such-branch"],
+        cwd=scratch, capture_output=True, text=True,
+    )
+    assert result.returncode == 2
+    assert "Traceback" not in result.stderr
+    assert "no-such-branch" in result.stderr

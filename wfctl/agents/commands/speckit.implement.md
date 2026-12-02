@@ -90,6 +90,12 @@ naming the two choices. Run `wfctl verify` then, the way step 9c says. A
 repository that set `verify_light` to an empty list gets a full run from
 `--light` itself, so nothing more is needed there.
 
+If the light list is malformed, `wfctl verify --light` prints each problem
+under `✗ wfctl.json:` and exits 1 without running anything. Run `wfctl verify`
+then, and report the problems, since `wfctl.json` is the repository's to fix.
+Until it's fixed, wfctl reads the branch as having no light list and asks for
+the full one.
+
 This lives here rather than in `speckit-implement/SKILL.md` for the reason the
 host-refusal section below gives (#364).
 

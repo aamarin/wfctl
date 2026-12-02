@@ -33,7 +33,9 @@ A failed full run is a problem the light runs missed. Fix it and commit the
 fix. The fix is new code nobody has reviewed, so the branch goes back through
 the same order it took the first time:
 
-1. Run `wfctl verify --light`, which finishes `implement` again.
+1. Run `wfctl verify --light`, which finishes `implement` again. If it
+   refuses because the repository declares no light list, or because the
+   list is malformed, run `wfctl verify` instead.
 2. Run the review groups on the fix.
 3. Run the full list once more, which the pipeline names as this command again.
 

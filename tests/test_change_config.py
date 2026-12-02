@@ -165,3 +165,12 @@ def test_check_config_reports_a_light_list_with_no_verify_list(
     code, out = _check(storyctl_dir.repo_root, {"verify_light": [["ruff"]]})
     assert code == 1
     assert "verify_light" in out and "no 'verify'" in out
+
+
+def test_check_config_passes_an_empty_light_list_with_no_verify_list(
+    storyctl_dir: types.SimpleNamespace,
+) -> None:
+    """An empty light list declares no light runs, so with no full list there
+    is nothing left unread. It failed `check config` for a harmless setting."""
+    code, out = _check(storyctl_dir.repo_root, {"verify_light": []})
+    assert code == 0, out

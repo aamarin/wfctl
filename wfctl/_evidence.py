@@ -959,13 +959,18 @@ def light_list(repo_root: Path) -> list[list[str]] | None:
     return light or None
 
 
-def full_verification_block(repo_root: Path) -> str | None:
+def full_verification_block(
+    repo_root: Path, head: tuple[str, bool] | None = None,
+) -> str | None:
     """Why the branch has no full pass at HEAD, or None if it has one.
 
     `verification_block` with the light record left out. The `full-verify`
     substep and `check-body` read this, since the PR needs a full pass and a
     light one is never presented as one
     (`design/935-verify-kinds-in-separate-records`).
+
+    `head` is `code_identity`'s answer when the caller already has it, so one
+    report reads HEAD once and every reader in it judges the same commit.
     """
     from wfctl import _verify
 
@@ -977,7 +982,7 @@ def full_verification_block(repo_root: Path) -> str | None:
     full = _verify.load_record(_branch_agent_dir(repo_root))
     if full is None:
         return "unverified — run `wfctl verify`"
-    return _record_block(full, commands, *_verify.code_identity(repo_root))
+    return _record_block(full, commands, *(head or _verify.code_identity(repo_root)))
 
 
 def _branch_agent_dir(repo_root: Path) -> Path:
@@ -1693,7 +1698,7 @@ def build_evidence(
 
     head = _verify.code_identity(repo_root)
     full_at_head, light_at_head = runs_at_head(repo_root, head)
-    full = full_verification_block(repo_root)
+    full = full_verification_block(repo_root, head)
     return replace(
         ev,
         pre_open=_load_pre_open(repo_root, agent_dir),
@@ -1772,10 +1777,11 @@ def pr_verification_block(repo_root: Path) -> str | None:
     """
     from wfctl import _verify
 
-    reason = full_verification_block(repo_root)
+    head = _verify.code_identity(repo_root)
+    reason = full_verification_block(repo_root, head)
     if reason is None:
         return None
-    full_at_head, light_at_head = runs_at_head(repo_root, _verify.code_identity(repo_root))
+    full_at_head, light_at_head = runs_at_head(repo_root, head)
     if light_at_head is None or full_at_head:
         return reason
     return None if open_pr(repo_root) else needs_full_pass_text(light_at_head)
@@ -2573,8 +2579,11 @@ def full_verify(ev: Evidence) -> Assessment:
     CI runs the suite again would hide a known failure.
     """
     if ev.full_verification is None:
-        head = ev.head_identity[0][:7] if ev.head_identity else ""
-        return Assessment("done", None, display=f"full pass at {head}" if head else None)
+        # Also None with no `verify` list, where nothing ran, so the text names
+        # a run only when a full record of today's list is at HEAD.
+        if not ev.full_at_head or not ev.head_identity:
+            return Assessment("done", None)
+        return Assessment("done", None, display=f"full pass at {ev.head_identity[0][:7]}")
     if not ev.light_declared or ev.full_at_head or ev.light_at_head is None:
         return Assessment("in_progress", None, display=ev.full_verification)
     if ev.open_pr:

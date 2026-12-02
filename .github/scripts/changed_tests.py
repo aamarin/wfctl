@@ -7,7 +7,8 @@ files by name (`docs/architecture/design/935-light-list-matches-test-names.md`):
 1. A test file under `tests/` runs itself.
 2. A file under `wfctl/agents/skills/<skill>/` runs `tests/test_<skill>*.py`,
    with dashes in the skill name turned into underscores.
-3. A module `wfctl/<path>/_<name>.py` or `wfctl/<name>.py` runs
+3. A module `wfctl/<path>/_<name>.py` or `wfctl/<name>.py`, or a script
+   `.github/scripts/<name>.py`, runs
    `tests/test_<name>.py` and `tests/test_<name>_*.py`.
 4. A change to `tests/conftest.py`, `pyproject.toml`, or `uv.lock` runs the
    whole suite, since it can change any test.
@@ -30,12 +31,14 @@ _WHOLE_SUITE_FILES = {"tests/conftest.py", "pyproject.toml", "uv.lock"}
 _SKILLS = "wfctl/agents/skills/"
 
 
-def changed_paths(base: str) -> list[str]:
-    """Paths changed between where the branch left `base` and HEAD."""
+def changed_paths(base: str) -> list[str] | None:
+    """Paths changed between where the branch left `base` and HEAD, or None
+    when git can't compare them, such as a base the clone doesn't have."""
     out = subprocess.run(
-        ["git", "diff", "--name-only", f"{base}...HEAD"],
-        capture_output=True, text=True, check=True,
+        ["git", "diff", "--name-only", f"{base}...HEAD"], capture_output=True, text=True,
     )
+    if out.returncode != 0:
+        return None
     return [line for line in out.stdout.splitlines() if line]
 
 
@@ -58,7 +61,9 @@ def patterns_for(path: str) -> list[str] | None:
     if path.startswith(_SKILLS):
         skill = Path(path[len(_SKILLS):]).parts[0].replace("-", "_")
         return [f"tests/test_{skill}*.py"]
-    if p.parts[:1] == ("wfctl",) and p.suffix == ".py" and p.name != "__init__.py":
+    in_package = p.parts[:1] == ("wfctl",)
+    if (in_package or p.parts[:2] == (".github", "scripts")) and p.suffix == ".py" \
+            and p.name != "__init__.py":
         name = p.stem.removeprefix("_")
         return [f"tests/test_{name}.py", f"tests/test_{name}_*.py"]
     return []
@@ -89,7 +94,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     root = Path.cwd()
-    selection = select(changed_paths(args.base or default_base()), root)
+    base = args.base or default_base()
+    paths = changed_paths(base)
+    if paths is None:
+        # Exit 2, not 1, so the verify record tells a picker that couldn't
+        # start apart from tests that failed.
+        print(f"can't compare HEAD with {base}: git diff failed", file=sys.stderr)
+        return 2
+    selection = select(paths, root)
     if selection == []:
         print(NOTHING)
         return 0
