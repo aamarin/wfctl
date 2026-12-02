@@ -36,8 +36,9 @@ the repository doesn't commit, so deleting one usually leaves nothing to
 commit. If `git status` shows the deletion, commit it.
 
 A commit after the reviews makes them stale too, so the order after a fix that
-commits is `wfctl verify`, the review groups, and then this step. `wfctl
-status` names each one in turn.
+commits is `wfctl verify --light` (or `wfctl verify` if the repository
+declares no light list), the review groups, `/full-verify` when the pipeline
+names it, and then this step. `wfctl status` names each one in turn.
 
 ## 4. Leave each problem that needs a person
 

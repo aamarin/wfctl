@@ -50,17 +50,17 @@ passed on the current tree. A run restarted after that tick would move on and
 never come back for the pass. With one box still open, a restart returns to
 `/speckit.implement`. `wfctl step complete implement` at step 9b is no later
 point, because the completion record it writes is a second way of saying the
-same thing. Before 9c, so that `wfctl verify` judges the tree the pass left
+same thing. Before 9c, so that step 9c's run judges the tree the pass left
 rather than the one it started from.
 
 If step 9c fails and the fix changes production code, run the pass again over
-what the fix changed rather than the whole diff, then run `wfctl verify`
-again. The fix lands after the last tick, so without this second pass review
-receives code the pass never saw.
+what the fix changed rather than the whole diff, then run step 9c again. The
+fix lands after the last tick, so without this second pass review receives
+code the pass never saw.
 
 The baseline is the last check the tasks ran on this tree, when that check is
-known and passed. Run `wfctl verify` as the baseline only where it is not
-known, because that is a second full run of the definition of done.
+known and passed. Run step 9c's command as the baseline only where it is not
+known, because that is a second run of the definition of done.
 
 This lives here rather than in `speckit-implement/SKILL.md` for the reason the
 host-refusal section below gives (#364). It rides inside the step rather than
@@ -72,6 +72,26 @@ spec-kit's `after_implement` hook fires at step 11, after the completion
 record and after `wfctl verify`, so a pass there would change the tree that
 the verdict describes. A pass that selects nothing is a finished pass. Its
 report still says what it inspected.
+
+## Run the light list at step 9c
+
+Step 9c of the skill runs `wfctl verify`. This step replaces it: run `wfctl
+verify --light` instead, and report its verdict the way step 9c says.
+
+A light list runs a subset of the definition of done, such as the tests for
+the files the branch changed, in seconds rather than the full suite's minutes.
+A light pass at HEAD finishes `implement`. The full run happens once, after
+every review group has reviewed HEAD, when the pipeline names `/full-verify`.
+Running the full list here would repeat it after every review fix.
+
+If `wfctl verify --light` refuses because the repository declares no
+`verify_light`, it exits 1 without running anything and prints a notice
+naming the two choices. Run `wfctl verify` then, the way step 9c says. A
+repository that set `verify_light` to an empty list gets a full run from
+`--light` itself, so nothing more is needed there.
+
+This lives here rather than in `speckit-implement/SKILL.md` for the reason the
+host-refusal section below gives (#364).
 
 ## Record the step complete through wfctl
 
