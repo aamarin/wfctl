@@ -41,7 +41,7 @@ skills ship and cross-reference.
 | O6 | FR-006 | Every plan gives P1 to P11 a row | unit, walkthrough | planned | C3, C12 |
 | O7 | FR-007 | A gap no input states is listed under `Escalations` with who decides, and no obligation states it | walkthrough | planned | C12 |
 | O8 | FR-008 | An exemption claim names the rule and the checks that still run, and a change under `wfctl/agents/` claims none | walkthrough | planned | C10 |
-| O9 | FR-009 | Each input row holds the piped blob id | walkthrough | planned | C13 |
+| O9 | FR-009 | Each input row holds the piped blob id, and the issue's id covers only its title and body | unit, walkthrough | planned | C13, C22, C23 |
 | O10 | FR-010 | Brainstorm seeds the plan, and specify, clarify, and plan refine it | unit | planned | C5 |
 | O11 | FR-011 | Tasks tags each test task with its obligation IDs | unit | planned | C5 |
 | O12 | FR-012 | Analyze reports an uncovered obligation and a changed input, both HIGH | unit, walkthrough | planned | C5, C13, C18 |
@@ -51,7 +51,7 @@ skills ship and cross-reference.
 | O16 | FR-016 | Step 4 of the design passes runs `/test-planning` before the failing test | unit | planned | C5 |
 | O17 | FR-017 | Each step that needs the plan and finds none runs `/test-planning` | walkthrough | planned | C16 |
 | O18 | FR-018 | The two references and three examples ship and `SKILL.md` names them | unit | planned | C2 |
-| O19 | FR-019 | No pipeline step, gate, command, or enforced schema is added, and every existing check passes | unit | planned | C8 |
+| O19 | FR-019 | No pipeline step, gate, command, or enforced schema is added, except the `content` tracker verb, and every existing check passes | unit | planned | C8 |
 | O20 | FR-020 | No Spec Kit-derived `SKILL.md` is edited | unit | planned | C17 |
 | O21 | 877-plan-records-input-identity, Decision | Every step that reads the plan can run the identity recompute | unit | planned | C6 |
 | O22 | SC-004 | One edited input gives exactly one mismatch finding | walkthrough | planned | C13 |
@@ -68,7 +68,7 @@ skills ship and cross-reference.
 | C5 | tests/test_test_planning_skill.py::test_each_step_that_uses_the_plan_names_the_skill | O10, O11, O12, O13, O14, O15, O16 | yes |
 | C6 | tests/test_test_planning_skill.py::test_each_wrapper_grants_what_the_identity_check_runs | O14, O21 | yes |
 | C7 | tests/test_test_planning_skill.py::test_the_plan_review_method_stays_free_of_the_test_plan | O15 | |
-| C8 | new: the definition of done passes, and `git diff $(git merge-base origin/main HEAD) -- 'wfctl/*.py'` changes only comments and docstrings | O19 | |
+| C8 | new: the definition of done passes, and `git diff $(git merge-base origin/main HEAD) -- 'wfctl/*.py'` changes only comments, docstrings, help text, and the `content` entry in `_tracker.py`'s verb allowlist | O19 | |
 | C9 | walkthrough: `/test-planning` on this branch writes this file in the spec folder | O1 | |
 | C10 | walkthrough: the #735 example claims the exemption, and with an input under `wfctl/agents/` it doesn't | O2, O8 | |
 | C11 | walkthrough: the #699 example is light, with one to three obligations | O2 | |
@@ -80,6 +80,8 @@ skills ship and cross-reference.
 | C17 | new: `git diff $(git merge-base origin/main HEAD) --name-only -- 'wfctl/agents/skills/speckit-*/SKILL.md'` lists only `speckit-brainstorm`, which wfctl owns | O20 | |
 | C18 | review: the contract's step table, the analyze section, and the implement section agree on HIGH and on the stop | O12, O14 | |
 | C19 | walkthrough: `install-skills` twice, then `doctor` reports no drift | O1 | |
+| C22 | tests/test_tracker.py::test_the_github_content_verb_reads_only_the_title_and_body | O9 | yes |
+| C23 | tests/test_test_planning_skill.py::test_the_issue_identity_hashes_the_title_and_body_alone | O9 | yes |
 
 ## Failure families
 

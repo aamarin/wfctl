@@ -461,11 +461,14 @@ def test_the_skill_names_a_missing_row_as_a_reason_to_run() -> None:
 def test_the_full_example_allows_comment_edits_to_python() -> None:
     """C8 required an empty diff on `wfctl/*.py`, and #877 itself edits
     comments in two Python files, so the example's own completion criterion
-    failed on the branch it describes."""
+    failed on the branch it describes. The branch later added the `content`
+    tracker verb, which is one allowlist entry in `_tracker.py`, so C8 names
+    that entry too."""
     example = (_EXAMPLES / "cross-boundary-feature.md").read_text()
     row = next(line for line in example.splitlines() if line.startswith("| C8 |"))
     assert "is empty" not in row
-    assert "comments and docstrings" in row
+    assert "comments, docstrings, help text" in row
+    assert "the `content` entry" in row
 
 
 def test_the_skill_adds_a_row_for_an_input_with_none() -> None:
