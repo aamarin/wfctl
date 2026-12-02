@@ -40,11 +40,12 @@ def test_a_repository_that_declares_nothing_renders_byte_identically(
     indented row, blank line, or header of its own.
 
     Since #501 that premise is "nothing beyond the built-in passes" rather than
-    "nothing at all". `plan` carries the plan review as a built-in pass, and
-    `implement` carries the store of the spec dir (#359). A built-in pass is
+    "nothing at all". `plan` carries the plan review as a built-in pass,
+    `implement` carries the store of the spec dir (#359), and `review` carries
+    the one full verify run before the PR (#935). A built-in pass is
     not a declaration: every repository gets it with no `wfctl.json`, so it
-    draws the same row before and after the empty file is written. Those two
-    are the indented rows here, because `brainstorm`'s three passes are hidden
+    draws the same row before and after the empty file is written. Those
+    three are the indented rows here, because `brainstorm`'s three passes are hidden
     while that step reads `skipped`. Any other indented row is one this
     repository never asked for.
     """
@@ -58,7 +59,9 @@ def test_a_repository_that_declares_nothing_renders_byte_identically(
     indented = [line for line in after.splitlines() if line.startswith("  ")]
     # The column is sized to the longest pass name in the payload, which with
     # nothing declared is the built-in `software-design`.
-    assert indented == ["  plan-review      ○", "  store-specs      ○"], (
+    assert indented == [
+        "  plan-review      ○", "  store-specs      ○", "  full-verify      ○",
+    ], (
         f"an indented row appeared with nothing declared: {indented!r}"
     )
 
