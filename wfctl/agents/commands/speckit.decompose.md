@@ -16,19 +16,24 @@ $ARGUMENTS
 You **MUST** consider the user input before proceeding (if not empty).
 If the user provides a custom grouping instruction (e.g., "group into 2 issues"), honour it.
 
-Read `.agents/skills/speckit-delivery-plan/SKILL.md` (or `../skills/speckit-delivery-plan/SKILL.md` relative to this file, if `.agents/skills` isn't present) for the complete decompose workflow. Come back here twice: once after its Step 5 for the obligations below, and once at the end for the step's exit.
-
-## Assign the test plan's obligations
-
-Do this after the workflow's Step 5 builds the Issue Grouping Map, and before
-its Step 6 creates any issue, so each issue body carries its obligation IDs
-when it's created.
+## Check the test plan first
 
 Run `wfctl feature-paths` and read `FEATURE_DIR` from its output, since the
 delivery-plan workflow doesn't resolve it. Then read `FEATURE_DIR/test-plan.md`
 and recompute each row of its `Inputs` table, as its contract says. If a row
-doesn't match, a planning file has no row, or there's no `test-plan.md`, run `/test-planning` and come
-back.
+doesn't match, a planning file has no row, or there's no `test-plan.md`, run
+`/test-planning` and come back. This happens before the workflow groups any
+task, because a refined test plan can change the obligations the grouping has
+to carry.
+
+Read `.agents/skills/speckit-delivery-plan/SKILL.md` (or `../skills/speckit-delivery-plan/SKILL.md` relative to this file, if `.agents/skills` isn't present) for the complete decompose workflow. Come back here twice: once after its Step 4 for the obligations below, and once at the end for the step's exit.
+
+## Assign the test plan's obligations
+
+Do this after the workflow's Step 4 builds the Issue Grouping Map, and before
+its Step 5 writes `delivery.md`. The map's rows carry the obligation IDs when
+the plan is first written, and each issue body carries them when Step 7
+creates it.
 
 A split can lose a test that only made sense across the whole feature, so
 `delivery.md` assigns each obligation whose disposition is `planned`. The other

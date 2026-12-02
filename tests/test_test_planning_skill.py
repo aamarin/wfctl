@@ -291,7 +291,7 @@ def test_decompose_resolves_the_spec_folder_before_reading_the_plan() -> None:
     tree, as it does in this repository, the agent then looks in the wrong
     folder or skips the assignment, as Codex found on PR #924."""
     wrapper = (_AGENTS / "commands" / "speckit.decompose.md").read_text()
-    section = _section(wrapper, "## Assign the test plan's obligations")
+    section = _section(wrapper, "## Check the test plan first")
     assert "wfctl feature-paths" in section
 
 
@@ -372,7 +372,7 @@ def test_a_failed_issue_lookup_stops_the_step() -> None:
 _INPUT_CHECKS = (
     ("speckit.tasks.md", "## Carry the test plan's obligations"),
     ("speckit.analyze.md", "## The test plan's two findings"),
-    ("speckit.decompose.md", "## Assign the test plan's obligations"),
+    ("speckit.decompose.md", "## Check the test plan first"),
     ("speckit.implement.md", "## Check the test plan before the first task"),
     # plan-review grades the plan, so a review right after a revise graded
     # it against a plan.md the revise had already changed (code panel, #877).
