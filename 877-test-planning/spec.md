@@ -196,7 +196,8 @@ assessment for both routes.
   MUST NOT claim the exemption.
 - **FR-009**: The `Inputs` table MUST give each input's git blob id, computed
   with `cat <path> | git hash-object --stdin` for a file and from
-  `wfctl issue view <n>` for the issue.
+  `wfctl issue content <n>`, which prints only the title and body, for the
+  issue.
 - **FR-010**: Brainstorm MUST seed the plan after `design.md`, and specify,
   clarify, and plan MUST refine it.
 - **FR-011**: Tasks MUST give each test task the obligation IDs it carries.
@@ -221,7 +222,9 @@ assessment for both routes.
   bug, and a cross-boundary feature.
 - **FR-019**: The change MUST NOT add a pipeline step, a gate, a wfctl
   command, or a schema wfctl enforces, and every existing check MUST stay in
-  force.
+  force. The one exception is the `content` tracker verb, which
+  `wfctl issue content` runs to print an issue's title and body for FR-009.
+  It reads the issue and enforces nothing.
 - **FR-020**: Changes to Spec Kit-derived `SKILL.md` files MUST go in their
   command wrappers instead.
 

@@ -11,11 +11,12 @@ Every change gets a written test plan before its code. wfctl ships a new skill,
 `test-planning`, and a `/test-planning` command that writes `test-plan.md` in the
 change's spec folder and refines it when its inputs change. The existing steps
 reach the skill through sections added to their wrappers and layer skills. No
-pipeline step, gate, or wfctl command is added, and no Python under `wfctl/`
-changes.
+pipeline step or gate is added. The one addition to wfctl's Python is a
+`content` tracker verb, which `wfctl issue content` runs to print an issue's
+title and body so the plan can hash them (FR-009, FR-019).
 
-The work is markdown under `wfctl/agents/`, one new test file, and a release
-note. The test file checks that the skill ships, that every wrapper that should
+The work is markdown under `wfctl/agents/`, the `content` verb, one new test
+file, and a release note. The test file checks that the skill ships, that every wrapper that should
 name it does, and that the references carry each failure family. The three
 example plans come from walking the installed skill through real wfctl changes.
 
@@ -37,8 +38,10 @@ assumes the host can read files and run `wfctl`, `cat`, and
 `git hash-object --stdin`, and nothing else.
 **Project Type**: CLI with shipped agent skills.
 **Performance Goals**: None. A plan is written once per step that refines it.
-**Constraints**: No change to wfctl's Python, no new pipeline step or gate, and
-no schema wfctl enforces (FR-019). The Spec Kit-derived `SKILL.md` files stay
+**Constraints**: No new pipeline step or gate, and no schema wfctl enforces
+(FR-019). wfctl's Python changes only to add the `content` entry to the tracker
+verb allowlist in `wfctl/tracker/_tracker.py` and its line in `wfctl issue`'s
+help, since that verb reads the issue and enforces nothing. The Spec Kit-derived `SKILL.md` files stay
 unedited (FR-020). The skill's guidance stays short, and the detail goes in its
 references.
 **Scale/Scope**: One new skill folder with six files, one new command wrapper,
@@ -56,8 +59,8 @@ records the substitution.
       done, `install-skills` and `doctor`, the new
       `tests/test_test_planning_skill.py`, and the three-case walkthrough in
       `quickstart.md`.
-- [x] Complexity is justified: the change adds one skill, one wrapper, and no
-      code. The only structure beyond prose is the `Inputs` table, which
+- [x] Complexity is justified: the change adds one skill, one wrapper, and one
+      read-only tracker verb. The only structure beyond prose is the `Inputs` table, which
       `877-plan-records-input-identity.md` justifies against the no-identity
       baseline.
 - [x] Ownership is stated: the planning agent writes the obligations, cases,
@@ -122,7 +125,13 @@ wfctl/agents/commands/speckit.implement.md        # compare identities, hand off
 wfctl/agents/commands/plan-review.md              # review test-plan.md, write Assessment
 wfctl/agents/skills/design-passes/SKILL.md        # step 4 runs test-planning
 
+wfctl/tracker/_tracker.py                   # `content` in the verb allowlist
+wfctl/agents/trackers/github.json           # GitHub's `content` command
+wfctl/agents/skills/scaffold-tracker/SKILL.md     # documents `content`
+wfctl/cli.py                                # `wfctl issue` help lists `content`
+
 tests/test_test_planning_skill.py           # new
+tests/test_tracker.py                       # pins GitHub's `content` command
 changes/877.addition.md                     # new
 ```
 

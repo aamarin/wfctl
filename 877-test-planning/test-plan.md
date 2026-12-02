@@ -7,14 +7,14 @@ Depth: full
 
 | Input | Identity |
 | --- | --- |
-| spec.md | db8c27ac7695c5ad4e43a0714b7a17913bc7f81e |
-| design.md | 4cb5454bcc4a1aa825f5876b087933b6b776d6c2 |
-| plan.md | adf1be2a6bfe5dbfacce1c8c4b9b64c2cb2abdca |
-| research.md | 95b3b1b04b033e553bb50ba67a3760b228233028 |
-| data-model.md | 41ca7fe7ef6314aa9b33ad99ed98aa03ac5061c6 |
+| spec.md | 61e04d20f231616892dd1ccf217b9d5d55edfc36 |
+| design.md | 22022b016469baecf629bfbf67a48baee0f97dd5 |
+| plan.md | 340d91e9c0da3e3eaa1465e28815542ee69bd47b |
+| research.md | 402ccab67dc93c46e317d0ace1779f4ccc7f680f |
+| data-model.md | 2137046ad7a274d118e0869e54216b685787a99e |
 | quickstart.md | d63bbd7e359530dc6f138de7767a1f3ac9f9adea |
-| contracts/test-plan-contract.md | 56fe6419b2aeeb70659a208b58f8fa3c93e25eb1 |
-| issue #877 | 691d844c53a33a898bf25998d1f56e53e9eb4774 |
+| contracts/test-plan-contract.md | 038df5f16bc65e41d49b2e4ca92dc729777e7a8e |
+| issue #877 | 381c353c60c9332de515a04b2edb328f1d610efa |
 | docs/architecture/testing-policy.md | 2bd8277a1e642a19b5527aa39453c201d38ba3f1 |
 
 ## Policy
@@ -36,7 +36,7 @@ skills ship and cross-reference.
 | O6 | FR-006 | Every plan gives P1 to P11 a row | unit, walkthrough | planned | C3, C12 |
 | O7 | FR-007, SC-003 | A gap no input states is listed under `Escalations` with who decides, and no obligation states it | walkthrough | planned | C12 |
 | O8 | FR-008 | An exemption claim names the rule and the checks that still run, and a change under `wfctl/agents/` claims none | walkthrough | planned | C10 |
-| O9 | FR-009 | Each input row holds the piped blob id | walkthrough | planned | C13 |
+| O9 | FR-009 | Each input row holds the piped blob id, and the issue's id covers only its title and body | unit, walkthrough | planned | C13, C22, C23 |
 | O10 | FR-010 | Brainstorm seeds the plan, and specify, clarify, and plan refine it | unit | planned | C5 |
 | O11 | FR-011 | Tasks tags each test task with its obligation IDs | unit | planned | C5 |
 | O12 | FR-012 | Analyze reports an uncovered obligation and a changed input, both HIGH | unit, walkthrough | planned | C5, C13, C18 |
@@ -46,7 +46,7 @@ skills ship and cross-reference.
 | O16 | FR-016 | Step 4 of the design passes runs `/test-planning` before the failing test | unit | planned | C5 |
 | O17 | FR-017 | Each step that needs the plan and finds none runs `/test-planning` | walkthrough | planned | C16 |
 | O18 | FR-018 | The two references and three examples ship and `SKILL.md` names them | unit | planned | C2 |
-| O19 | FR-019, SC-006 | No pipeline step, gate, command, or enforced schema is added, and every existing check passes | unit | planned | C8 |
+| O19 | FR-019, SC-006 | No pipeline step, gate, command, or enforced schema is added, except the `content` tracker verb, and every existing check passes | unit | planned | C8 |
 | O20 | FR-020 | No Spec Kit-derived `SKILL.md` is edited | unit | planned | C17 |
 | O21 | 877-plan-records-input-identity, Decision | Every step that reads the plan can run the identity recompute | unit | planned | C6 |
 | O22 | SC-004 | One edited input gives exactly one mismatch finding | walkthrough | planned | C13 |
@@ -65,7 +65,7 @@ skills ship and cross-reference.
 | C5 | tests/test_test_planning_skill.py::test_each_step_that_uses_the_plan_names_the_skill | O10, O11, O12, O13, O14, O15, O16 | yes |
 | C6 | tests/test_test_planning_skill.py::test_each_wrapper_grants_what_the_identity_check_runs | O14, O21 | yes |
 | C7 | tests/test_test_planning_skill.py::test_the_plan_review_method_stays_free_of_the_test_plan | O15 | |
-| C8 | new: the definition of done passes, and `git diff $(git merge-base origin/main HEAD) -- 'wfctl/*.py'` changes only comments and docstrings | O19 | |
+| C8 | new: the definition of done passes, and `git diff $(git merge-base origin/main HEAD) -- 'wfctl/*.py'` changes only comments, docstrings, help text, and the `content` entry in `_tracker.py`'s verb allowlist | O19 | |
 | C9 | walkthrough: `/test-planning` on this branch writes this file in the spec folder | O1 | |
 | C10 | walkthrough: the #735 example claims the exemption, and with an input under `wfctl/agents/` it doesn't | O2, O8 | |
 | C11 | walkthrough: the #699 example is light, with one to three obligations | O2 | |
@@ -79,6 +79,8 @@ skills ship and cross-reference.
 | C19 | walkthrough: `install-skills` twice, then `doctor` reports no drift | O1 | |
 | C20 | tests/test_test_planning_skill.py::test_the_three_examples_differ_in_depth_as_their_risk_calls_for | O24 | |
 | C21 | tests/test_test_planning_skill.py::test_a_no_spec_example_leaves_its_assessment_pending | O25 | |
+| C22 | tests/test_tracker.py::test_the_github_content_verb_reads_only_the_title_and_body | O9 | yes |
+| C23 | tests/test_test_planning_skill.py::test_the_issue_identity_hashes_the_title_and_body_alone | O9 | yes |
 
 ## Failure families
 
@@ -112,8 +114,8 @@ skills ship and cross-reference.
 - A Claude Code command's `allowed-tools` apply while the command it invokes,
   `/test-planning`, runs its own grants. C6 checks the wrappers carry the
   grants either way.
-- `wfctl issue view 877` prints the same text on two runs a minute apart. It
-  did on 2026-12-01.
+- `wfctl issue content 877` prints only the title and body, so a new label,
+  link, or comment leaves its id the same.
 
 ## Completion criteria
 
@@ -125,9 +127,12 @@ skills ship and cross-reference.
 
 ## Assessment
 
-adequate
+gaps
 
-Reviewed: plan.md adf1be2a6bfe5dbfacce1c8c4b9b64c2cb2abdca on 2026-12-01T13:37Z
+- PR-022: The refined test plan dropped the rows for the records it draws on
+- PR-023: The record's failed-lookup stop has no obligation in the test plan
+
+Reviewed: plan.md 340d91e9c0da3e3eaa1465e28815542ee69bd47b on 2026-12-02T13:59Z
 
 ## Open clarifications
 

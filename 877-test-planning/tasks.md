@@ -172,6 +172,7 @@ skill, `tests/test_plan_review_skill.py`, and a `/plan-review` run.
 - [X] T035 [P] Fix the label in `docs/architecture/drawings/` for `test-plan-in-spec-folder` that `wfctl doctor` reports running past the drawing's edge, by wrapping it onto two lines or shortening it, and commit the drawing with the record's path only; verify with `uv run wfctl doctor` and `wfctl arch check docs/architecture/test-plan-in-spec-folder.md`
 - [X] T036 Run `uv run wfctl install-skills` and `uv run wfctl install-skills --agent claude`, then `uv run wfctl doctor`; verify it exits 0
 - [X] T037 Run the definition of done: `uv run pytest -q`, `uv run ruff check wfctl/ tests/`, `uv run mypy`, and `uv run wfctl verify` — merge gate
+- [X] T038 Add the `content` tracker verb so the issue's identity hashes only its title and body (FR-009, FR-019): its entry in `ALLOWED` in `wfctl/tracker/_tracker.py`, GitHub's command in `wfctl/agents/trackers/github.json`, its row in `scaffold-tracker/SKILL.md`, its line in `wfctl issue`'s help in `wfctl/cli.py`, and `Bash(wfctl issue content*)` in every wrapper that grants `Bash(wfctl issue view*)`. Point step 4 of `test-planning/SKILL.md` and identity item 2 of `plan-contract.md` at `wfctl issue content <n> | git hash-object --stdin`; verify with `tests/test_tracker.py::test_the_github_content_verb_reads_only_the_title_and_body` and `tests/test_test_planning_skill.py::test_the_issue_identity_hashes_the_title_and_body_alone`
 
 ---
 

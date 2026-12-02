@@ -112,7 +112,7 @@ the code review group and the maintainer judge the plan at the PR.
 | Checked | Assumed |
 | --- | --- |
 | `cat <path> \| git hash-object --stdin` prints the same blob id as `git rev-parse HEAD:<path>` | A byte change to an input is a fair signal to look at the plan again |
-| The worktree guard allows the piped hash on the spec folder and refuses `git hash-object <path>` | `wfctl issue view` prints the same text for an unedited issue |
+| The worktree guard allows the piped hash on the spec folder and refuses `git hash-object <path>` | `wfctl issue content` prints the same text until someone edits the issue's title or body |
 | A sub-feature branch resolves to its parent's spec folder through `delivery.md` | Agents follow a wrapper section that names the skill and its file |
 | `wfctl store specs` saves every file in the spec folder | |
 

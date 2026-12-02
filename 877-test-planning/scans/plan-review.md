@@ -144,3 +144,57 @@
 - **PR-019, MINOR, fixed.** Fixed by `test-plan.md §Obligations` O24 (SC-001) and O25 (User Story 2, scenario 5), with cases C20 and C21, and by SC-002, SC-003, and SC-006 cited on O5, O7, and O19.
 - **PR-002, PR-003, PR-004, PR-005, PR-006, PR-013, MAJOR, open.** Unchanged since the review at 13:26Z. PR-002 is tracked as #912.
 - **PR-007 to PR-012, PR-015 to PR-017, MINOR, open.** Unchanged since the review at 13:26Z.
+
+## Review 2026-12-02T13:56Z
+
+- Verdict: unsatisfied
+- Reviewed: plan.md adf1be2a6bfe5dbfacce1c8c4b9b64c2cb2abdca, spec.md 61e04d20f231616892dd1ccf217b9d5d55edfc36, .specify/memory/constitution.md absent, design.md 22022b016469baecf629bfbf67a48baee0f97dd5, docs/architecture/design/877-plan-records-input-identity.md 91f542eab449ea71c968a9d93bccb675c7aba087, docs/architecture/test-plan-in-spec-folder.md ed4ccfd53c16450939eeeac77878536606ef86cf, docs/architecture/testing-policy.md 2bd8277a1e642a19b5527aa39453c201d38ba3f1, docs/architecture/design/plan-review-boundaries.md d42bf8973577c710e0c1e558f0bfc8fd204fa105, AGENTS.md 32bf044a559458eddf17da728138cfdcf0dc098e, research.md 402ccab67dc93c46e317d0ace1779f4ccc7f680f, data-model.md 2137046ad7a274d118e0869e54216b685787a99e, contracts/test-plan-contract.md 038df5f16bc65e41d49b2e4ca92dc729777e7a8e, quickstart.md d63bbd7e359530dc6f138de7767a1f3ac9f9adea, scans/clarify.md 12f0ce4863a15e7a65740178912621ab8f7bb2ff, test-plan.md 2e7bca2eb59a69601e6acfaf92ada6a1ff3d973e, plan-review.plan.md adf1be2a6bfe5dbfacce1c8c4b9b64c2cb2abdca (base)
+- Review type: re-review
+- Open: BLOCKER 1 · MAJOR 7 · MINOR 11 · Fixed since the earlier review: 1
+- Detail: /workspaces/wfctl-specs/877-test-planning/plan-review.md
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Outstanding (PR-022) |
+| Requirements and traceability | Outstanding (PR-010, PR-016, PR-020, PR-023, PR-024) |
+| Architecture and boundaries | Outstanding (PR-003, PR-005, PR-006, PR-009, PR-012, PR-021) |
+| Adversarial implementation and verification | Outstanding (PR-002, PR-004, PR-008, PR-011, PR-013, PR-015, PR-017; PR-007 fixed) |
+| Security and reliability | Outstanding (PR-002, PR-013, PR-017, PR-021 on reliability; security doesn't apply, since the change adds one read-only tracker verb and touches no authorization, secrets, or sensitive data) |
+
+### Findings
+
+- **PR-020, BLOCKER, open.** `plan.md §Summary` and `§Constraints` say the change adds no Python and no command, citing FR-019, and `§Project Structure` lists neither `wfctl/tracker/_tracker.py` nor `wfctl/agents/trackers/github.json`. `spec.md` FR-009 and FR-019 now require the `content` verb. Stands because the plan contradicts the spec it implements.
+- **PR-021, MAJOR, open.** The plan says nothing about a step that can't run `content`, such as one on an old tracker config, a non-GitHub tracker, or an older installed wfctl. The command prints a notice, exits 0, and the pipe hashes the notice. Stands because the shipped contract and release note cover it, and the plan doesn't.
+- **PR-022, MINOR, open.** `test-plan.md §Inputs` has no row for either design record the plan draws on, including `877-plan-records-input-identity.md`, which O21 cites and which was amended. Its Assumptions still name `wfctl issue view 877`.
+- **PR-023, MINOR, open.** The record's failed-lookup stop has no obligation in `test-plan.md`, and two existing tests that observe it aren't listed as cases.
+- **PR-024, MINOR, open.** `design.md §Recommended Direction` still says wfctl's code doesn't change.
+- **PR-007, MINOR, fixed.** Fixed by `spec.md` FR-009, the input identity record, `research.md` R4, and `github.json`, which now hash the issue's title and body alone.
+- **PR-002, PR-003, PR-004, PR-005, PR-006, PR-013, MAJOR, open.** Unchanged since the review at 13:38Z. PR-002 is tracked as #912.
+- **PR-008 to PR-012, PR-015 to PR-017, MINOR, open.** Unchanged since the review at 13:38Z.
+
+## Review 2026-12-02T14:01Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 340d91e9c0da3e3eaa1465e28815542ee69bd47b, spec.md 61e04d20f231616892dd1ccf217b9d5d55edfc36, .specify/memory/constitution.md absent, design.md 22022b016469baecf629bfbf67a48baee0f97dd5, docs/architecture/design/877-plan-records-input-identity.md 91f542eab449ea71c968a9d93bccb675c7aba087, docs/architecture/test-plan-in-spec-folder.md ed4ccfd53c16450939eeeac77878536606ef86cf, docs/architecture/testing-policy.md 2bd8277a1e642a19b5527aa39453c201d38ba3f1, docs/architecture/design/plan-review-boundaries.md d42bf8973577c710e0c1e558f0bfc8fd204fa105, AGENTS.md 32bf044a559458eddf17da728138cfdcf0dc098e, research.md 402ccab67dc93c46e317d0ace1779f4ccc7f680f, data-model.md 2137046ad7a274d118e0869e54216b685787a99e, contracts/test-plan-contract.md 038df5f16bc65e41d49b2e4ca92dc729777e7a8e, quickstart.md d63bbd7e359530dc6f138de7767a1f3ac9f9adea, scans/clarify.md 12f0ce4863a15e7a65740178912621ab8f7bb2ff, test-plan.md 9b423e7f7bb7c91cc448d1114e3377ec14f3b627, plan-review.plan.md adf1be2a6bfe5dbfacce1c8c4b9b64c2cb2abdca (base)
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 7 · MINOR 12 · Fixed since the earlier review: 1
+- Detail: /workspaces/wfctl-specs/877-test-planning/plan-review.md
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Outstanding (PR-022) |
+| Requirements and traceability | Outstanding (PR-010, PR-016, PR-023, PR-024, PR-025; PR-020 fixed) |
+| Architecture and boundaries | Outstanding (PR-003, PR-005, PR-006, PR-009, PR-012, PR-021) |
+| Adversarial implementation and verification | Outstanding (PR-002, PR-004, PR-008, PR-011, PR-013, PR-015, PR-017) |
+| Security and reliability | Outstanding (PR-002, PR-013, PR-017, PR-021 on reliability; security doesn't apply, since the change adds one read-only tracker verb and touches no authorization, secrets, or sensitive data) |
+
+### Findings
+
+- **PR-020, BLOCKER, fixed.** Fixed by `plan.md §Summary`, `§Technical Context`, `§Constitution Check`, and `§Project Structure`, which now name the `content` verb as FR-019's exception and list the tracker files and `tests/test_tracker.py`.
+- **PR-025, MINOR, open.** The plan doesn't list three edits the branch makes: the plan-review skill and its report format switch to the `cat | git hash-object --stdin` pipe, `wfctl/_evidence.py` and `wfctl/_plan_review.py` change a comment and a docstring, and the Scale/Scope counts leave out the tracker files and `tests/test_tracker.py`. None changes behavior.
+- **PR-002, PR-003, PR-004, PR-005, PR-006, PR-013, PR-021, MAJOR, open.** Unchanged since the review at 13:56Z. PR-002 is tracked as #912.
+- **PR-008 to PR-012, PR-015 to PR-017, PR-022 to PR-024, MINOR, open.** Unchanged since the review at 13:56Z, with PR-022's stale Assumptions line fixed and its two record rows still missing.

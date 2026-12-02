@@ -62,14 +62,18 @@ the definition and the test shape, not the incidents that produced them.
 
 **Decision**: As `877-plan-records-input-identity.md` decides, each input's row
 holds `cat <path> | git hash-object --stdin` for a file and
-`wfctl issue view <n> | git hash-object --stdin` for the issue.
+`wfctl issue content <n> | git hash-object --stdin` for the issue.
 
 **Reason**: The record compares this against the no-identity baseline, a `HEAD`
 hash, and timestamps. It was checked in this worktree: the guard allows the
-piped form on the spec folder, and two runs of `wfctl issue view 877` printed
-the same id.
+piped form on the spec folder. The issue was first hashed from
+`wfctl issue view 877`, which printed the same id on two runs a minute apart.
+A day later the id had changed with no edit to the body, because `issue view`
+prints links, labels, and the comment count beside the text. The `content`
+verb prints the title and body alone.
 
-**Alternatives**: The record's `Considered` section covers them.
+**Alternatives**: The record's `Considered` section covers them. Hashing
+`issue view` was the first version, and we replaced it for the reason above.
 
 ## R5. Each step's section goes in the file wfctl owns for that step
 

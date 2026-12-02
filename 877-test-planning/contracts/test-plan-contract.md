@@ -38,7 +38,7 @@ the heading.
 ```
 
 Each identity is `cat <path> | git hash-object --stdin` for a file, or
-`wfctl issue view <n> | git hash-object --stdin` for the issue. Every step that
+`wfctl issue content <n> | git hash-object --stdin` for the issue. Every step that
 refines or reads the plan recomputes each row first. A mismatch sends the agent
 to `test-planning`.
 

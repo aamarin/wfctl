@@ -33,7 +33,7 @@ One row per file or issue the plan was derived from.
 | Field | Rule |
 | --- | --- |
 | Input | A path relative to the repository or spec folder, or `issue #<n>` |
-| Identity | `cat <path> \| git hash-object --stdin`, or `wfctl issue view <n> \| git hash-object --stdin` |
+| Identity | `cat <path> \| git hash-object --stdin`, or `wfctl issue content <n> \| git hash-object --stdin` |
 
 The planning agent computes the identity. Every step that refines or reads the
 plan recomputes it before using the plan.
