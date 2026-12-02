@@ -403,7 +403,7 @@ def test_the_verify_table_counts_timed_runs_and_orders_commands_by_first_appeara
         ],
     }
     lines = _lines(events)
-    assert "Verify, 2 of 3 runs carry timings" in lines
+    assert "Verify (full), 2 of 3 runs carry timings" in lines
     table = [ln for ln in lines if ln.startswith("  ")][3:]
     assert [ln.split()[0] for ln in table[1:]] == ["pytest", "ruff", "whole"]
     assert "2m 20s" in table[1] and "3m 10s" in table[1]
@@ -418,9 +418,9 @@ def test_a_command_with_no_numeric_duration_shows_a_dash() -> None:
 
 
 def test_the_verify_section_has_three_shapes() -> None:
-    assert "Verify, no runs in the last 30 days" in _lines({"a": [{"ts": _at(1), "event": "start"}]})
+    assert "Verify (full), no runs in the last 30 days" in _lines({"a": [{"ts": _at(1), "event": "start"}]})
     untimed = _lines({"a": [_verify(_at(1), None)]})
-    assert "Verify, 0 of 1 runs carry timings" in untimed
+    assert "Verify (full), 0 of 1 runs carry timings" in untimed
     assert not any(ln.strip().startswith("command") for ln in untimed)
 
 
@@ -475,7 +475,7 @@ def test_a_window_reaching_before_year_one_counts_every_event(days: int) -> None
 def test_the_window_defaults_to_30_days_and_all_prints_its_own_heading(tmp_path: Path) -> None:
     events = {"a": [_verify(_at(10), 1.0), _verify(_at(40), 1.0)]}
     assert _lines(events)[0] == "wfctl timings — last 30 days, 1 branch"
-    assert "Verify, 1 of 1 runs carry timings" in _lines(events)
+    assert "Verify (full), 1 of 1 runs carry timings" in _lines(events)
     assert _lines(events, days=90)[0].startswith("wfctl timings — last 90 days")
     assert _lines(events, days=None)[0] == "wfctl timings — all events, 1 branch"
 
@@ -564,3 +564,40 @@ def test_200_branch_logs_compute_in_under_two_seconds(tmp_path: Path) -> None:
     events = load_branch_events(tmp_path)
     compute_summary(events, [], "main", 30, NOW)
     assert time.monotonic() - started < 2.0
+
+
+# #935 — light runs and full runs apart
+
+def test_light_runs_count_only_under_their_own_block() -> None:
+    """FR-016. The point of a light list is that full runs get rarer, which is
+    only visible if a light run's seconds don't dilute the full figures."""
+    events = {"a": [
+        _verify(_at(3), 900.0, [_cmd("pytest", 890.0)], kind="full"),
+        _verify(_at(2), 20.0, [_cmd("ruff", 2.0)], kind="light"),
+        _verify(_at(1), 30.0, [_cmd("ruff", 3.0)], kind="light"),
+    ]}
+    summary = compute_summary(events, [], "main", 30, NOW)
+    assert (summary.verify_runs, summary.verify_timed) == (1, 1)
+    assert [r.command for r in summary.commands] == ["pytest"]
+    assert (summary.light_runs, summary.light_timed) == (2, 2)
+    assert [r.command for r in summary.light_commands] == ["ruff"]
+    assert summary.light_whole_run == (25.0, 30.0)
+
+    lines = _lines(events)
+    full_at = lines.index("Verify (full), 1 of 1 runs carry timings")
+    light_at = lines.index("Verify (light), 2 of 2 runs carry timings")
+    assert full_at < light_at
+
+
+def test_an_event_with_no_kind_counts_as_full() -> None:
+    """Every event written before #935 came from `wfctl verify`, which always ran
+    the full list."""
+    events = {"a": [_verify(_at(1), 5.0, [_cmd("pytest", 4.0)])]}
+    summary = compute_summary(events, [], "main", 30, NOW)
+    assert (summary.verify_runs, summary.light_runs) == (1, 0)
+
+
+def test_the_light_block_is_left_out_when_the_window_holds_no_light_run() -> None:
+    lines = _lines({"a": [_verify(_at(1), 5.0, [_cmd("pytest", 4.0)], kind="full")]})
+    assert "Verify (full), 1 of 1 runs carry timings" in lines
+    assert not any(ln.startswith("Verify (light)") for ln in lines)
