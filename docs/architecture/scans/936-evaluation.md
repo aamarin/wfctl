@@ -16,9 +16,9 @@ This is an `evaluation`, the kind of scan file written when a branch runs no pip
 | A | Profile a full run and split the time into fixture setup, subprocess launches, and test logic | Resolved (finding 1) |
 | B | A prebuilt repository copied per test, measured on the slowest file and the full suite | Resolved (findings 2 and 3) |
 | C | A session-scoped repository for tests that only read it | Deferred: bounded from finding 2's numbers, not measured on its own (finding 4) |
-| D | Calling wfctl in-process where a test doesn't need a separate process | Resolved: under 10 s to gain (finding 5) |
+| D | Calling wfctl in-process where a test doesn't need a separate process | Deferred: estimated from finding 1's subprocess total, not measured on any file (finding 5) |
 | E | What `pytest-xdist` costs and saves on this machine, and whether the tests are safe to run that way | Resolved (findings 6 and 7) |
-| F | Each recommended change measured under contention as well as on a quiet machine | Resolved, with a limit on the xdist contention numbers (findings 3 and 6) |
+| F | Each recommended change measured under contention as well as on a quiet machine | Partial: the copied fixtures and xdist were measured both ways, with a limit on the xdist contention numbers (findings 3 and 6). The `bundle` change was measured only under load (finding 1) |
 | G | A recommendation, and the change it implies | Resolved (finding 8) |
 
 ### Findings
@@ -37,7 +37,7 @@ A single `git` call costs about 2 ms, mostly in the kernel. That's why system ti
 
 Two fixture costs grow as the run goes on rather than staying flat:
 
-1. The autouse `bundle` fixture calls `tmp_path_factory.mktemp`, which lists the whole temp folder to pick the next number. Setup for a test that starts no process grows from 3.4 ms at the start of the run to 14 ms at the end. Replacing it with `tempfile.mkdtemp` cut a full run from 498.8 s to 440.8 s, which is 58 s or 12%. This was measured on the 16-core host under load 4 - 6, and it's the largest single saving found.
+1. The autouse `bundle` fixture calls `tmp_path_factory.mktemp`, which lists the whole temp folder to pick the next number. Setup for a test that starts no process grows from 3.4 ms at the start of the run to 14 ms at the end. Replacing it with `tempfile.mkdtemp` cut a full run from 498.8 s to 440.8 s, which is 58 s or 12%. This was measured on the 16-core host under load 4 - 6, and it's the largest single saving found. It wasn't measured on a quiet machine. The quiet rounds in finding 3 include the change in both variants, so they don't isolate it either.
 2. pytest keeps the last three runs' temp folders under `/tmp/pytest-of-vscode`, and every worktree shares that folder. Each run deletes the fourth-oldest. Deleting one full run's folder, about 300,000 entries, took 15 s, and that cost lands on whichever run starts next, in any worktree.
 
 The three `test_guard_entry` failures seen from the `main` checkout on 2026-12-01 don't reproduce from this worktree.
@@ -65,9 +65,9 @@ The contended rounds ran on the 16-core host, before the rebuild, while other wo
 
 This wasn't measured on its own. Copying a repository costs about 4.6 ms against 18.6 ms to build it. So once fixtures copy, sharing one repository across read-only tests saves only the remaining 4.6 ms per test. Even if every test that takes a repository fixture were read-only, that's well under the 21 - 57 s the copy already saves. Deciding which tests only read their repository would also mean auditing every one of them, and a wrong guess makes a test depend on the order tests run in. We didn't choose it for that reason.
 
-#### 5. Calling wfctl in-process saves under 10 s
+#### 5. Calling wfctl in-process would save under 10 s, by estimate
 
-The two files that start wfctl most are `test_contract_regenerate` (10.8 s) and `test_evidence` (10.5 s). Both start a separate process on purpose, since the process is the behavior they test. Python and wfctl subprocesses take about 37 s across the suite, and most of that belongs to tests like these. So converting the rest saves under 10 s, and we didn't pursue it.
+This wasn't measured on any file. The figure is an estimate from finding 1's subprocess total. The two files that start wfctl most are `test_contract_regenerate` (10.8 s) and `test_evidence` (10.5 s). Both start a separate process on purpose, since the process is the behavior they test. Python and wfctl subprocesses take about 37 s across the suite, and most of that belongs to tests like these. So converting the rest would save under 10 s, and we didn't pursue it.
 
 #### 6. `pytest-xdist` cuts a full run to under a third, and 8 workers is the ceiling here
 
@@ -96,7 +96,7 @@ Four quiet runs at 4 and 8 workers produced no failure that only shows up under 
 
 In order of cost against saving:
 
-1. Replace `tmp_path_factory.mktemp` in the `bundle` fixture with a folder named from a counter. It's a few lines in `tests/conftest.py`, and it saved 58 s (12%) of a full run on the 16-core host. It also makes the wrapped-output test from finding 7 deterministic.
+1. Replace `tmp_path_factory.mktemp` in the `bundle` fixture with a folder named from a counter. It's a few lines in `tests/conftest.py`, and it saved 58 s (12%) of a full run on the 16-core host under load. It also makes the wrapped-output test from finding 7 deterministic.
 2. Copy the five repository fixtures from session-scoped templates. That saves about 9% of a quiet full run, 31 - 38% of the review gate files, and 6 - 13% of CPU time. The change stays inside `tests/conftest.py` and `tests/test_review_gate.py`, so moving modules under #768 doesn't touch it.
 3. Adopt `pytest-xdist` with `-n 4` for local runs, once the tests in finding 7 are fixed. Four workers give 3.2x on a quiet machine and 2.9x under contention, both against a quiet serial run, while leaving half the cores free for other worktrees. Eight workers add only about 20 s more, and nearly double the extra CPU.
 
