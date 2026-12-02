@@ -126,14 +126,26 @@ _GRANTING_WRAPPERS = [p for p in _POINTERS if p.startswith("commands/")] + [
 @pytest.mark.parametrize("pointer", _GRANTING_WRAPPERS)
 def test_each_wrapper_grants_what_the_identity_check_runs(pointer: str) -> None:
     """Each step recomputes the plan's input identities with `cat` piped into
-    `git hash-object` and `wfctl issue view`. A wrapper whose `allowed-tools`
+    `git hash-object` and `wfctl issue content`. A wrapper whose `allowed-tools`
     lacks one stops an unattended run at the first recompute (P7). The `cat`
     grant carries a space before the `*`, since `Bash(cat*)` also matches any
     command whose name starts with `cat`, which the security review flagged."""
     grants = _arch._frontmatter((_AGENTS / pointer).read_text()).get("allowed-tools", "")
-    for grant in ("Bash(cat *)", "Bash(git hash-object*)", "Bash(wfctl issue view*)"):
+    for grant in ("Bash(cat *)", "Bash(git hash-object*)", "Bash(wfctl issue content*)"):
         assert grant in grants, f"{pointer}: {grant}"
     assert "Bash(cat*)" not in grants, pointer
+
+
+@pytest.mark.parametrize("path", [_SKILL, _CONTRACT])
+def test_the_issue_identity_hashes_the_title_and_body_alone(path: Path) -> None:
+    """The issue row's identity was the hash of `wfctl issue view`, which prints
+    the issue's links, labels, and comment count beside its text. #877's own
+    plan went stale with its body untouched, and implement stops on a stale
+    row, so a finished branch was sent back to `/test-planning`. The identity
+    now hashes `wfctl issue content`, which prints the title and body alone."""
+    text = path.read_text()
+    assert "wfctl issue content <n> | git hash-object --stdin" in text
+    assert "wfctl issue view <n> | git hash-object" not in " ".join(text.split())
 
 
 @pytest.mark.parametrize("path", [_SKILL, _WRAPPER])
