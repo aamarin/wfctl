@@ -3089,6 +3089,24 @@ def test_a_plain_spelling_passes_in_a_mode_that_asks(prompted_repo, mode: str) -
     assert prompted_repo.run("wfctl arch accept s", mode=mode) == (0, "")
 
 
+@pytest.mark.parametrize("mode", ["auto", "default", "acceptEdits", "bypassPermissions", None])
+@pytest.mark.parametrize("command", [
+    "wfctl arch agent-accept s",
+    "uv run wfctl arch agent-accept s",
+    'git commit -m "add wfctl arch agent-accept s"',
+])
+def test_the_agents_accept_passes_the_guard_in_every_mode(
+    prompted_repo, command: str, mode: str | None,
+) -> None:
+    """`agent-accepts-own-records`, Must let through 3 and 4. The agent's
+    accept makes its own checks and no `ask` rule names it, so the guard
+    leaves it alone in every mode. A refusal in auto mode would bring back the
+    stop the command exists to remove (#814)."""
+    prompted_repo.auto_approve(True)
+
+    assert prompted_repo.run(command, mode=mode) == (0, "")
+
+
 def test_the_rule_is_read_from_the_launch_checkout_not_the_cd_target(
     prompted_repo, tmp_path, monkeypatch,
 ) -> None:

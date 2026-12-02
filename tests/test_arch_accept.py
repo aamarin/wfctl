@@ -11,6 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from click.testing import Result
 from typer.testing import CliRunner
 
 from wfctl.cli import app
@@ -20,7 +21,10 @@ runner = CliRunner()
 pytestmark = pytest.mark.usefixtures("ask_rules_installed")
 
 
-def _record(root: Path, slug: str, status: str, log: str = "- 2026-03-14  proposed    — x") -> Path:
+def _record(
+    root: Path, slug: str, status: str, log: str = "- 2026-03-14  proposed    — x",
+    supersedes: str = "",
+) -> Path:
     """A record with a `## Log` and a drawing, unlike `test_remaining_commands._record`.
 
     The transition under test appends to `## Log` and raises without one, so a
@@ -32,7 +36,9 @@ def _record(root: Path, slug: str, status: str, log: str = "- 2026-03-14  propos
     root.mkdir(parents=True, exist_ok=True)
     path = root / f"{slug}.md"
     path.write_text(
-        f"---\nstatus: {status}\ndiagram: state\n---\n\n# {slug}\n\n## Decision\n\nx\n\n"
+        f"---\nstatus: {status}\ndiagram: state\n"
+        + (f"supersedes: {supersedes}\n" if supersedes else "")
+        + f"---\n\n# {slug}\n\n## Decision\n\nx\n\n"
         f"## Boundary\n\n```mermaid\nflowchart LR\n  A --> B\n```\n\n## Log\n\n{log}\n"
     )
     return path
@@ -549,3 +555,235 @@ def test_with_no_terminal_and_no_claude_code_the_accept_still_refuses(
     assert "needs a person at an interactive terminal" in result.output
     assert "wfctl arch check-accept" in result.output
     assert path.read_text() == before
+
+
+# --- accepting a revision marks the record it supersedes (#891)
+
+
+def _accepted_on(revision: Path) -> str:
+    """The date the accept wrote into the revision's own `accepted` line.
+
+    The command reads the clock once and writes that date into both records.
+    Reading the clock again here would fail a run that crosses UTC midnight
+    between the two reads, so the expected date comes from the revision."""
+    last = revision.read_text().rstrip("\n").splitlines()[-1]
+    assert "  accepted  " in last, last
+    return last.split()[1]
+
+
+def _accept(slug: str = "new") -> Result:
+    return runner.invoke(app, ["arch", "accept", slug, "--agreed", "on #891"])
+
+
+def _snapshot(root: Path) -> dict[str, bytes]:
+    return {p.name: p.read_bytes() for p in sorted(root.iterdir())}
+
+
+def test_accepting_a_revision_marks_the_accepted_record_it_supersedes(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SC-002: the older record's diff is its status line and one Log line.
+
+    Before #891 the author marked the older record by hand after the accept,
+    and when nobody did, two accepted records disagreed in the contract. The
+    test compares every line because "changes nothing else" is the part of the
+    rule a looser check, such as `"superseded" in text`, would miss.
+    """
+    root = _arch_root(agent_dir, monkeypatch)
+    old = _record(root, "old", "accepted")
+    new = _record(root, "new", "proposed", supersedes="old")
+    before = old.read_text().splitlines()
+
+    result = _accept()
+
+    assert result.exit_code == 0, result.output
+    assert "✓ old is superseded by new" in result.output
+    date = _accepted_on(new)
+    expected = [
+        "status: superseded" if line == "status: accepted" else line for line in before
+    ] + [f"- {date}  superseded  — by new"]
+    assert old.read_text().splitlines() == expected
+    assert f"Logged: - {date}  superseded  — by new" in result.output
+
+
+def test_a_revision_with_no_supersedes_writes_only_its_own_two_lines(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A record that names no predecessor prints the same two lines it did
+    before #891 and leaves every other file as it was."""
+    root = _arch_root(agent_dir, monkeypatch)
+    _record(root, "old", "accepted")
+    _record(root, "new", "proposed")
+    before = _snapshot(root)
+
+    result = _accept()
+
+    assert result.exit_code == 0, result.output
+    assert len(result.output.strip().splitlines()) == 2
+    assert _snapshot(root)["old.md"] == before["old.md"]
+
+
+def test_reaccepting_an_amended_revision_marks_a_predecessor_still_accepted(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Accepting an amendment is still an accept of the decision, so a
+    predecessor left accepted is marked then."""
+    root = _arch_root(agent_dir, monkeypatch)
+    old = _record(root, "old", "accepted")
+    _record(root, "new", "accepted", log=_AMENDED_LOG, supersedes="old")
+
+    result = _accept()
+
+    assert result.exit_code == 0, result.output
+    assert "amendment accepted" in result.output
+    assert "status: superseded\n" in old.read_text()
+
+
+def test_a_redraw_of_the_revision_leaves_the_predecessor_alone(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A redraw signs off a drawing, not the decision. The predecessor was
+    handled when the decision was accepted, so the redraw writes nothing to it."""
+    root = _arch_root(agent_dir, monkeypatch)
+    old = _record(root, "old", "accepted")
+    _record(root, "new", "accepted", supersedes="old")
+    monkeypatch.setattr("wfctl.arch.needs_reaccept", lambda r: False)
+    monkeypatch.setattr("wfctl.arch.needs_redraw", lambda r: True)
+    monkeypatch.setattr("wfctl.arch.redraw", lambda r, d, c, expect=None: f"- {d}  redrawn     — x")
+    before = old.read_bytes()
+
+    result = _accept()
+
+    assert result.exit_code == 0, result.output
+    assert "drawing signed off" in result.output
+    assert "superseded" not in result.output
+    assert old.read_bytes() == before
+
+
+def test_an_amended_predecessor_is_marked_and_drops_out_of_the_listing(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A bare accept lists an accepted record amended since its acceptance as
+    waiting for agreement (#838). Once a revision replaces it, there's nothing
+    left to agree to, so the mark takes it off that list."""
+    root = _arch_root(agent_dir, monkeypatch)
+    old = _record(root, "old", "accepted", log=_AMENDED_LOG)
+    _record(root, "new", "proposed", supersedes="old")
+
+    result = _accept()
+
+    assert result.exit_code == 0, result.output
+    assert "status: superseded\n" in old.read_text()
+    listing = runner.invoke(app, ["arch", "accept"]).output
+    assert "    old\n" not in listing
+
+
+@pytest.mark.parametrize("error", ["oserror", "valueerror"])
+def test_a_mark_that_fails_keeps_the_acceptance_and_prints_the_line_to_add(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch, error: str
+) -> None:
+    """The revision's `accepted` line is written first and stays. When the
+    second write fails, the user gets the one line that finishes the job, in
+    the format wfctl would have written, with the path shortened."""
+    root = _arch_root(agent_dir, monkeypatch)
+    old = _record(root, "old", "accepted")
+    new = _record(root, "new", "proposed", supersedes="old")
+    before = old.read_bytes()
+
+    def fail(record: object, date: str, reason: str) -> str:
+        if error == "oserror":
+            raise OSError("disk full")
+        raise ValueError(f"{old} has no status line")
+
+    monkeypatch.setattr("wfctl.arch.supersede", fail)
+
+    result = _accept()
+
+    assert result.exit_code == 1
+    assert "status: accepted\n" in new.read_text()
+    assert old.read_bytes() == before
+    out = result.output
+    assert "✗ old could not be marked superseded: " in out
+    assert str(old) not in out
+    assert "Add this line to its ## Log and set its status to superseded:" in out
+    assert f"  - {_accepted_on(new)}  superseded  — by new" in out
+
+
+@pytest.mark.parametrize(("old_text", "supersedes", "line"), [
+    (None, "ghost", "supersedes 'ghost', which is not a record here"),
+    (None, "new", "supersedes itself"),
+    ("---\nstatus: accepted\n---\n\n# old\n", "old",
+     "supersedes 'old', which has no ## Log section to record it in"),
+    ("---\nstatus: bogus\n---\n\n# old\n\n## Log\n\n- x\n", "old",
+     "supersedes 'old', which has no status wfctl can read"),
+])
+def test_a_predecessor_the_accept_cannot_mark_refuses_before_any_write(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch,
+    old_text: str | None, supersedes: str, line: str,
+) -> None:
+    """If the accept found one of these after the revision's write, the
+    revision would stay accepted beside a predecessor nobody marked. So each
+    one stops the run before either write."""
+    root = _arch_root(agent_dir, monkeypatch)
+    if old_text is not None:
+        root.mkdir(parents=True, exist_ok=True)
+        (root / "old.md").write_text(old_text)
+    _record(root, "new", "proposed", supersedes=supersedes)
+    before = _snapshot(root)
+
+    result = _accept()
+
+    assert result.exit_code == 1, result.output
+    assert _snapshot(root) == before
+    lines = result.output.splitlines()
+    head = lines.index("✗ new cannot be accepted yet.")
+    assert lines[head + 1].strip() == line
+
+
+def test_the_revisions_own_blocker_prints_before_the_supersedes_refusal(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The revision's own problems come first, since the author fixes them in
+    the file they already have open."""
+    root = _arch_root(agent_dir, monkeypatch)
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "new.md").write_text(
+        "---\nstatus: proposed\nsupersedes: ghost\n---\n\n# new\n\n## Decision\n\nx\n\n"
+        "## Log\n\n- 2026-03-14  proposed    — x\n"
+    )
+
+    result = _accept()
+
+    assert result.exit_code == 1
+    after_head = result.output.split("✗ new cannot be accepted yet.\n", 1)[1].splitlines()
+    assert "ghost" not in after_head[0]
+    assert any("supersedes 'ghost'" in line for line in after_head[1:])
+
+
+@pytest.mark.parametrize(("status", "log", "message"), [
+    ("proposed", "- 2026-03-14  proposed    — x", "old is proposed, so it stays as it is."),
+    ("rejected", "- 2026-03-14  rejected    — x", "old is rejected, so it stays as it is."),
+    ("retired", "- 2026-03-14  retired     — x", "old is retired, so it stays as it is."),
+    ("superseded", "- 2026-03-14  superseded  — by new",
+     "old is already superseded by new."),
+    ("superseded", "- 2026-03-14  superseded  — by other",
+     "old is already superseded by other, so it stays as it is."),
+    ("superseded", "- 2026-03-14  superseded  — x",
+     "old is already superseded, so it stays as it is."),
+])
+def test_a_predecessor_that_is_not_accepted_stays_as_it_is(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch,
+    status: str, log: str, message: str,
+) -> None:
+    """Only an accepted predecessor is in the contract, so only that one is
+    marked. The accept leaves any other status alone and says why."""
+    root = _arch_root(agent_dir, monkeypatch)
+    old = _record(root, "old", status, log=log)
+    _record(root, "new", "proposed", supersedes="old")
+    before = old.read_bytes()
+
+    result = _accept()
+
+    assert result.exit_code == 0, result.output
+    assert f"ℹ {message}" in result.output
+    assert old.read_bytes() == before

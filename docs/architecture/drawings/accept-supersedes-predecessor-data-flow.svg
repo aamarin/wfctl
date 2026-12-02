@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" width="900" height="400" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
+    .name { fill: #1f2328; font-weight: 600; font-size: 14px; }
+    .label { fill: #1f2328; }
+    .caption { fill: #59636e; font-size: 13px; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .later { stroke-dasharray: 5 4; }
+    .head { fill: #57606a; }
+    .head-red { fill: #cf222e; }
+    .refused-edge { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .refused-label { fill: #cf222e; font-weight: 600; }
+    .failing-step, .wrong-way { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .group { fill: none; stroke: #8c959f; stroke-width: 1; stroke-dasharray: 3 3; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .box { fill: #161b22; stroke: #8b949e; }
+      .group { stroke: #6e7681; }
+      .name, .label { fill: #e6edf3; }
+      .caption { fill: #9198a1; }
+      .edge { stroke: #8b949e; }
+      .head { fill: #8b949e; }
+      .refused-edge, .failing-step, .wrong-way { stroke: #ff7b72; }
+      .refused-label, .head-red { fill: #ff7b72; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head-red"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="900" height="400" rx="8" class="bg"/>
+
+  <rect x="10" y="50" width="260" height="265" class="group"/>
+  <text x="20" y="70" class="name">agent</text>
+  <rect x="300" y="50" width="220" height="265" class="group"/>
+  <text x="310" y="70" class="name">maintainer</text>
+  <rect x="550" y="50" width="340" height="265" class="group"/>
+  <text x="560" y="70" class="name">wfctl</text>
+
+  <rect x="30" y="85" width="220" height="46" rx="6" class="box"/>
+  <text x="140" y="113" text-anchor="middle" class="label">drafts the revision</text>
+  <rect x="30" y="250" width="220" height="46" rx="6" class="box"/>
+  <text x="140" y="278" text-anchor="middle" class="label">testing-strategy skill</text>
+
+  <rect x="330" y="85" width="160" height="46" rx="6" class="box"/>
+  <text x="410" y="113" text-anchor="middle" class="label">accepts the revision</text>
+
+  <rect x="590" y="85" width="260" height="46" rx="6" class="box"/>
+  <text x="720" y="113" text-anchor="middle" class="label">wfctl arch accept</text>
+  <rect x="570" y="250" width="140" height="46" rx="6" class="box"/>
+  <text x="640" y="278" text-anchor="middle" class="label">revision record</text>
+  <rect x="730" y="250" width="150" height="46" rx="6" class="box"/>
+  <text x="805" y="278" text-anchor="middle" class="label">older record</text>
+
+  <line x1="250" y1="120" x2="328" y2="120" class="edge later" marker-end="url(#arrow)"/>
+  <text x="289" y="150" text-anchor="middle" class="label"><tspan x="289" dy="0">proposed</tspan><tspan x="289" dy="1.3em">revision</tspan></text>
+
+  <line x1="490" y1="108" x2="588" y2="108" class="edge" marker-end="url(#arrow)"/>
+  <text x="539" y="150" text-anchor="middle" class="label"><tspan x="539" dy="0">runs arch</tspan><tspan x="539" dy="1.3em">accept</tspan></text>
+
+  <line x1="620" y1="131" x2="620" y2="248" class="edge" marker-end="url(#arrow)"/>
+  <text x="628" y="185" class="label"><tspan x="628" dy="0">marks it</tspan><tspan x="628" dy="1.3em">accepted</tspan></text>
+
+  <line x1="780" y1="131" x2="780" y2="248" class="edge" marker-end="url(#arrow)"/>
+  <text x="788" y="185" class="label"><tspan x="788" dy="0">marks it</tspan><tspan x="788" dy="1.3em">superseded</tspan></text>
+
+  <path d="M140,296 V345 H805 V298" class="refused-edge"/>
+  <text x="805" y="312" text-anchor="middle" class="refused-label">✗</text>
+  <text x="470" y="338" text-anchor="middle" class="refused-label">changes the older record's status</text>
+
+  <text x="20" y="385" class="caption">Accepting the revision marks the old record superseded, and the agent never edits an accepted record's status</text>
+</svg>

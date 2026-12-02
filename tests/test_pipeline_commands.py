@@ -62,6 +62,7 @@ _EXPECTED_STEPS = [
     ("decompose",  "/speckit.decompose",  True),
     ("implement",  "/speckit.implement",  True),
     ("review",     "/fanning-out-code-review", True),
+    ("pre-open",   "/pre-open",           True),
 ]
 
 
@@ -216,6 +217,7 @@ def test_a_finished_pipeline_prints_the_checked_completion_messages(
     storyctl_dir.make_spec_artifact("tasks", "- [x] T001 done\n")
     # And a reviewed plan, since an unreviewed one appends a warning to the file.
     write_plan_review(storyctl_dir.spec_dir)
+    storyctl_dir.pre_opened()
 
     result = runner.invoke(app, ["next"])
 
@@ -913,6 +915,7 @@ def test_a_verified_story_reports_complete_rather_than_a_next_step(
     gated: types.SimpleNamespace,
 ) -> None:
     _verify.write_record(gated.agent_dir, _record(gated))
+    gated.pre_opened()
     result = runner.invoke(app, ["next"])
     assert STORY_COMPLETE_CONSOLE in result.output
 
@@ -1456,6 +1459,7 @@ def test_state_6_a_finished_story_says_so(
     """
     storyctl_dir.stage_upstream_of("tasks", tasks="- [x] T001 done\n")
     storyctl_dir.make_spec_artifact("decompose")
+    storyctl_dir.pre_opened()
 
     lines = _status_lines(storyctl_dir)
 
@@ -2172,7 +2176,7 @@ def test_review_follows_implement_and_names_the_panel(
 
     payload = _payload()
 
-    assert [s["name"] for s in payload["steps"]][-2:] == ["implement", "review"]
+    assert [s["name"] for s in payload["steps"]][-3:] == ["implement", "review", "pre-open"]
     assert payload["current"] == "review"
     assert payload["next_command"] == "/fanning-out-code-review"
     assert payload["auto"] is True
@@ -2189,8 +2193,8 @@ def test_review_reads_done_once_every_group_reviewed_head(
     payload = _payload()
 
     assert _review_row(payload)["state"] == "done"
-    assert payload["current"] is None
-    assert payload["next_command"] is None
+    assert payload["current"] == "pre-open"
+    assert payload["next_command"] == "/pre-open"
 
 
 def test_review_reads_done_when_a_person_approved_head(
@@ -2240,6 +2244,48 @@ def test_the_review_row_reads_done_exactly_when_the_guard_finds_nothing_unreview
 
     assert guard.error is None
     assert (row["state"] == "done") == (guard.pending == {})
+
+
+def _pre_open_row(payload: dict) -> dict:
+    return next(s for s in payload["steps"] if s["name"] == "pre-open")
+
+
+def test_pre_open_follows_a_finished_review_and_runs_unattended(
+    storyctl_dir: types.SimpleNamespace,
+) -> None:
+    """FR-001. With no pre-open result, the step names its command and stays
+    automatic, so an unattended run reaches the checks before the PR body."""
+    head = _implemented_on_a_feature_branch(storyctl_dir)
+    _review_every_group(storyctl_dir)
+
+    payload = _payload()
+
+    assert payload["current"] == "pre-open"
+    assert payload["next_command"] == "/pre-open"
+    assert payload["auto"] is True
+    assert _pre_open_row(payload)["annotation"] == f"not run on {head[:7]}"
+
+
+def test_pre_open_waits_for_the_review(storyctl_dir: types.SimpleNamespace) -> None:
+    """FR-002. The checks read the final branch, and the review groups commit
+    fixes, so a run before the review finishes checks a branch that moves."""
+    _implemented_on_a_feature_branch(storyctl_dir)
+
+    assert _pre_open_row(_payload())["state"] == "pending"
+
+
+def test_a_no_spec_branch_does_not_skip_pre_open(storyctl_dir: types.SimpleNamespace) -> None:
+    """FR-001. A recorded "no spec" skips the spec rows, and a branch that
+    skipped the spec still changes records the checks have to read."""
+    _git(storyctl_dir.repo_root, "checkout", "-q", "-b", "418-storyctl")
+    head = _commit(storyctl_dir.repo_root, "fix.txt")
+    _spec_none(NO_SPEC)
+    _review_every_group(storyctl_dir)
+
+    row = _pre_open_row(_payload())
+
+    assert row["state"] == "in_progress"
+    assert row["annotation"] == f"not run on {head[:7]}"
 
 
 def test_a_cap_of_zero_stops_an_unattended_run_and_asks_for_the_person(

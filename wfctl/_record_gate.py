@@ -14,6 +14,12 @@ has a per-context form, for a repo whose domain page lists contexts:
    an unattended run could open and merge a PR whose boundary nobody approved,
    and `wfctl status` showing an unmet fact was the only sign.
 
+Each rule is a function returning every problem it finds, and `refusal` joins
+them for the guard. The pre-open step runs the same two functions, so the guard
+and the step can't disagree about a branch
+(`docs/architecture/design/809-check-returns-every-result.md`). Both read the
+changed records, so a refusal runs that diff twice.
+
 The records are read at the commit the command acts on, through git, never from
 the working tree: `gh pr merge` from the `main` checkout judges a branch that
 isn't checked out, and the working tree there holds `main`'s records.
@@ -26,10 +32,18 @@ from __future__ import annotations
 
 import shlex
 from pathlib import Path
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from wfctl.evidence import Problem
+
+# The names the pre-open step records for each check, so a result written
+# before a check shipped reads as missing it.
+CONTRADICTION = "record-contradiction"
+UNACCEPTED = "record-unaccepted"
 
 
-class _Session(Protocol):
+class GitSession(Protocol):
     """The two things these checks need from `_review_gate`'s session: the
     checkout to judge, and a git call that raises on failure so any error
     refuses. Named here rather than imported, since that class is private."""
@@ -39,7 +53,7 @@ class _Session(Protocol):
     def run(self, *args: str, keep_cr: bool = False) -> str: ...
 
 
-def touched(session: _Session, trunk: str, head: str) -> list[Path]:
+def touched(session: GitSession, trunk: str, head: str) -> list[Path]:
     """The level-2 records the branch adds or modifies, as repo-relative paths.
 
     Three dots, so a record the trunk gained after the branch point isn't the
@@ -88,17 +102,17 @@ def touched(session: _Session, trunk: str, head: str) -> list[Path]:
     ]
 
 
-def _status(session: _Session, head: str, path: Path) -> str:
+def _status(session: GitSession, head: str, path: Path) -> str:
     from wfctl.arch import parse_status
 
     return parse_status(session.run("git", "show", f"{head}:{path}"))
 
 
-def _context_contradiction(
-    session: _Session, branch: str, head: str, records: list[Path], spec_dir: Path
-) -> str | None:
-    """The refusal for a record that governs a context the branch said needs no
-    new boundary, or None.
+def _context_contradictions(
+    session: GitSession, branch: str, head: str, records: list[Path], spec_dir: Path
+) -> list[Problem]:
+    """A problem for each record that governs a context the branch said needs
+    no new boundary.
 
     The per-context form of the first rule. With a name list a branch-wide "no"
     can't be written, so that rule never fires and this one catches the same
@@ -109,62 +123,95 @@ def _context_contradiction(
     """
     from wfctl import _design_exceptions
     from wfctl.arch import parse_governs
+    from wfctl.evidence import Problem
 
     said_none = set(_design_exceptions.boundary_contexts(spec_dir))
     if not said_none:
-        return None
+        return []
+    found = []
     for record in records:
         governs = parse_governs(session.run("git", "show", f"{head}:{record}"))
-        context = next((c for c in governs if c in said_none), None)
-        if context is None:
-            continue
-        exception = _design_exceptions.path(
-            spec_dir, _design_exceptions.BOUNDARY, context=context
-        )
-        return "\n".join([
-            f"✗ {branch} touches {record}, which governs {context}, "
-            f"but its spec folder says {context} needs no new boundary.",
-            "  The record answers that context, so delete the exception:",
-            f"  rm {shlex.quote(str(exception))}",
-        ])
-    return None
+        # Every matching context, so one run names every exception to delete
+        # rather than one per run.
+        for context in (c for c in governs if c in said_none):
+            exception = _design_exceptions.path(
+                spec_dir, _design_exceptions.BOUNDARY, context=context
+            )
+            found.append(Problem(CONTRADICTION, "fix", record.stem, (
+                f"{branch} touches {record}, which governs {context}, "
+                f"but its spec folder says {context} needs no new boundary.",
+                "The record answers that context, so delete the exception:",
+                f"rm {shlex.quote(str(exception))}",
+            )))
+    return found
 
 
-def refusal(session: _Session, branch: str, head: str, trunk: str) -> str | None:
-    """The refusal for the branch's records at `head`, or None to allow it.
+def contradictions(session: GitSession, branch: str, head: str, trunk: str) -> list[Problem]:
+    """A `fix` problem for each record the branch changes that contradicts its
+    own "no boundary moved" answer, branch-wide or for one context.
 
     `trunk` is the ref `trunk_branch` returned, `origin/` prefix and all, since
-    that is the ref git diffs against.
+    that is the ref git diffs against. A branch-wide "no" is contradicted by
+    every record, so the per-context answers aren't read beside it.
     """
     from wfctl import _design_exceptions
-    from wfctl.arch import RULED_ON
     from wfctl.core import is_own_spec_dir, resolve_spec_dir
+    from wfctl.evidence import Problem
 
     records = touched(session, trunk, head)
     if not records:
-        return None
-
+        return []
     # An epic's folder that a sub-issue falls back to isn't the sub-issue's: the
     # epic's "no" stays true for its other sub-issues, and the record answers it
     # for this one.
     spec_dir = resolve_spec_dir(branch, session.root)
-    if spec_dir is not None and is_own_spec_dir(spec_dir, branch, session.root):
-        if _design_exceptions.boundary(spec_dir) is not None:
-            exception = _design_exceptions.path(spec_dir, _design_exceptions.BOUNDARY)
-            return "\n".join([
-                f"✗ {branch} touches {records[0]}, but its spec folder says no boundary moved.",
-                "  The record answers the boundary question, so delete the exception:",
-                f"  rm {shlex.quote(str(exception))}",
-            ])
-        contradiction = _context_contradiction(session, branch, head, records, spec_dir)
-        if contradiction is not None:
-            return contradiction
+    if spec_dir is None or not is_own_spec_dir(spec_dir, branch, session.root):
+        return []
+    if _design_exceptions.boundary(spec_dir) is None:
+        return _context_contradictions(session, branch, head, records, spec_dir)
+    exception = _design_exceptions.path(spec_dir, _design_exceptions.BOUNDARY)
+    return [
+        Problem(CONTRADICTION, "fix", record.stem, (
+            f"{branch} touches {record}, but its spec folder says no boundary moved.",
+            "The record answers the boundary question, so delete the exception:",
+            f"rm {shlex.quote(str(exception))}",
+        ))
+        for record in records
+    ]
 
-    statuses = ((p.stem, _status(session, head, p)) for p in records)
-    waiting = [(slug, status) for slug, status in statuses if status not in RULED_ON]
-    if not waiting:
-        return None
-    lines = [f"✗ {branch} touches records nobody has accepted:"]
-    lines += [f"  {slug} ({status or 'unreadable'})" for slug, status in waiting]
-    lines.append("  Ask a person to accept or reject each one before the PR opens.")
-    return "\n".join(lines)
+
+def unaccepted(session: GitSession, branch: str, head: str, trunk: str) -> list[Problem]:
+    """A `person` problem for each record the branch changes whose status
+    nobody has ruled on."""
+    from wfctl.arch import RULED_ON
+    from wfctl.evidence import Problem
+
+    statuses = ((p.stem, _status(session, head, p)) for p in touched(session, trunk, head))
+    return [
+        Problem(UNACCEPTED, "person", slug, (f"{slug} ({status or 'unreadable'})",))
+        for slug, status in statuses if status not in RULED_ON
+    ]
+
+
+def refusal(session: GitSession, branch: str, head: str, trunk: str) -> str | None:
+    """The refusal for the branch's records at `head`, or None to allow it.
+
+    Every contradiction prints first, each as its own `✗` block, then every
+    unaccepted record under one header.
+    """
+    blocks = [
+        "\n".join([f"✗ {p.lines[0]}", *(f"  {line}" for line in p.lines[1:])])
+        for p in contradictions(session, branch, head, trunk)
+    ]
+    waiting = unaccepted(session, branch, head, trunk)
+    if waiting:
+        blocks.append("\n".join([
+            f"✗ {branch} touches records nobody has accepted:",
+            *(f"  {line}" for p in waiting for line in p.lines),
+            # The agent's accept makes its own checks and refuses what stays
+            # the person's, so naming it here can't widen what it accepts.
+            "  Under auto-approve, first run wfctl arch agent-accept <slug> on each record"
+            " this branch adds.",
+            "  Ask a person to accept or reject each one still proposed before the PR opens.",
+        ]))
+    return "\n".join(blocks) or None

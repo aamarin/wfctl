@@ -1,7 +1,7 @@
 ---
 name: 'speckit-brainstorm'
 description: 'Use when the pipeline reports `brainstorm` as the current step, or when `wfctl status` gives `/speckit.brainstorm` as the next command — runs the four design levels over a feature, writes the level-2 and level-3 records, and produces `design.md` for speckit pickup.'
-allowed-tools: Read Glob Write Bash(wfctl feature-paths*) Bash(wfctl status*) Bash(wfctl arch-root*) Bash(wfctl arch context*) Bash(wfctl arch check*) Bash(wfctl arch none*) Bash(wfctl step none brainstorm.software-design *) Bash(wfctl arch check-accept *) Bash(mkdir*) Bash(git log*) Bash(git add*) Bash(git commit*) Bash(cat *) Bash(git hash-object*) Bash(wfctl issue view*) Bash(wfctl issue content*)
+allowed-tools: Read Glob Write Bash(wfctl feature-paths*) Bash(wfctl status*) Bash(wfctl arch-root*) Bash(wfctl arch context*) Bash(wfctl arch check*) Bash(wfctl arch none*) Bash(wfctl step none brainstorm.software-design *) Bash(wfctl arch check-accept *) Bash(wfctl arch agent-accept *) Bash(mkdir*) Bash(git log*) Bash(git add*) Bash(git commit*) Bash(cat *) Bash(git hash-object*) Bash(wfctl issue view*) Bash(wfctl issue content*)
 compatibility: 'Requires wfctl to be installed'
 ---
 
@@ -62,18 +62,28 @@ is added. The grant in this file's `allowed-tools` covers that one command line
 and no other exception. It doesn't stop an exception file being written by hand,
 so the person reading the reason in the PR body is what catches a wrong one.
 
-**Records land `proposed`.** An agent never writes `accepted` — that transition
-is a human's, and it is what makes "come back and change this later" real rather
-than a re-litigation. Do not paraphrase the mode as approval you were given.
+**Records land `proposed`.** Never edit a record's status to `accepted` by
+hand. That transition belongs to a command, so the `Log` line records who
+accepted it. Do not paraphrase the mode as approval you were given.
 
-The transition has a command, `wfctl arch accept <slug>`, and having one does
-not make it yours to run on your own judgment. Run it only when the user says
-to accept a record, and Claude Code asks them to approve it before it runs.
-That holds under `auto_approve` too. The mode answers design gates, not this
-one, so don't run the accept to clear a gate. If the user does ask, Claude
-Code's prompt still waits for their yes. `a-human-accepts-a-decision` is the record, and this is the one thing
-the mode moves nothing about — the approval it relocates to the PR *is* this
-transition.
+**Under `auto_approve`, accept a record your branch adds as soon as it's
+complete.** Complete means its `Considered` section is filled and `wfctl arch
+check-accept <slug>` passes. Then run `wfctl arch agent-accept <slug>`, so
+specify, plan, and every later step read the record as in force. Its `Log`
+line says the agent accepted it with no person asked, and the user reviews
+that decision at the PR (`agent-accepts-own-records`). The command refuses a
+record that was on the trunk before this branch, a record a person accepted
+before, a record with a `## Threat model` section, a testing policy, a record
+that supersedes another, and any record while the mode is off. Leave a refused record
+`proposed` and say in `design.md` that the user accepts it.
+
+The person's accept, `wfctl arch accept <slug>`, isn't yours to run on your own
+judgment. Run it only when the user says to accept a record, and Claude Code
+asks them to approve it before it runs. In Claude Code's auto mode the guard
+refuses it instead, so ask the user to switch to the default mode or run it in
+their own terminal. That holds under `auto_approve` too, so don't run it to
+clear a gate. `a-human-accepts-a-decision` is the record, and
+`agent-accepts-own-records` narrows it to allow the agent's accept above.
 
 Create the destination directory:
 

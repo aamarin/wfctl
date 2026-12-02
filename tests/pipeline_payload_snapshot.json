@@ -62,6 +62,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "analyzed (no tracker)": [
@@ -124,6 +131,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -192,6 +206,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "decompose-keyed (no tracker)": [
@@ -254,6 +275,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -322,6 +350,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "decompose-keyed-no-scans (no tracker)": [
@@ -384,6 +419,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -452,6 +494,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "decompose-no-map (no tracker)": [
@@ -514,6 +563,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -582,6 +638,13 @@
       "reason": "the trunk branch is main, the branch under review; check trunk in wfctl.json",
       "remedy": null,
       "state": "in_progress"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "decompose-skipped (no tracker)": [
@@ -647,6 +710,13 @@
       "reason": "the trunk branch is main, the branch under review; check trunk in wfctl.json",
       "remedy": null,
       "state": "in_progress"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "decompose-unkeyed-tasks-closed": [
@@ -712,6 +782,13 @@
       "reason": "the trunk branch is main, the branch under review; check trunk in wfctl.json",
       "remedy": null,
       "state": "in_progress"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "decompose-unkeyed-tasks-closed (no tracker)": [
@@ -777,6 +854,13 @@
       "reason": "the trunk branch is main, the branch under review; check trunk in wfctl.json",
       "remedy": null,
       "state": "in_progress"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "decompose-unkeyed-tasks-open": [
@@ -839,6 +923,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -907,6 +998,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "design-failing-drawing": [
@@ -969,6 +1067,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -1037,6 +1142,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "design-no-record": [
@@ -1099,6 +1211,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -1167,6 +1286,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "design-only (no tracker)": [
@@ -1229,6 +1355,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -1297,6 +1430,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "design-past-boundary (no tracker)": [
@@ -1359,6 +1499,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -1427,6 +1574,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "empty": [
@@ -1489,6 +1643,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -1557,6 +1718,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "implement-failed": [
@@ -1619,6 +1787,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -1687,6 +1862,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "implement-malformed-config": [
@@ -1749,6 +1931,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -1817,6 +2006,13 @@
       "reason": "the trunk branch is main, the branch under review; check trunk in wfctl.json",
       "remedy": null,
       "state": "in_progress"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "implement-stale-definition": [
@@ -1879,6 +2075,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -1947,6 +2150,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "implement-stale-sha": [
@@ -2009,6 +2219,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -2077,6 +2294,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "implement-verified": [
@@ -2142,6 +2366,13 @@
       "reason": "the trunk branch is main, the branch under review; check trunk in wfctl.json",
       "remedy": null,
       "state": "in_progress"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "no-spec-dir": [
@@ -2204,6 +2435,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -2272,6 +2510,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "spec-clarified (no tracker)": [
@@ -2334,6 +2579,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -2402,6 +2654,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "spec-clarified-no-scan (no tracker)": [
@@ -2464,6 +2723,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -2532,6 +2798,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "spec-marked (no tracker)": [
@@ -2594,6 +2867,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -2662,6 +2942,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "spec-only (no tracker)": [
@@ -2724,6 +3011,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -2792,6 +3086,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "spec-plan-unclarified (no tracker)": [
@@ -2854,6 +3155,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -2922,6 +3230,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "tasks-closed (no tracker)": [
@@ -2984,6 +3299,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -3052,6 +3374,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "tasks-no-checkbox (no tracker)": [
@@ -3114,6 +3443,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -3182,6 +3518,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "tasks-no-checkbox-but-implemented (no tracker)": [
@@ -3244,6 +3587,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -3312,6 +3662,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "tasks-only-a-fenced-example (no tracker)": [
@@ -3374,6 +3731,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -3442,6 +3806,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "tasks-open (no tracker)": [
@@ -3504,6 +3875,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -3572,6 +3950,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "tasks-open-but-implemented (no tracker)": [
@@ -3634,6 +4019,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"
@@ -3702,6 +4094,13 @@
       "reason": "the trunk branch is main, the branch under review; check trunk in wfctl.json",
       "remedy": null,
       "state": "in_progress"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "tasks-open-implemented-with-copy (no tracker)": [
@@ -3767,6 +4166,13 @@
       "reason": "the trunk branch is main, the branch under review; check trunk in wfctl.json",
       "remedy": null,
       "state": "in_progress"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "tasks-open-unreviewed": [
@@ -3832,6 +4238,13 @@
       "reason": null,
       "remedy": null,
       "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
     }
   ],
   "tasks-open-unreviewed (no tracker)": [
@@ -3894,6 +4307,13 @@
     {
       "annotation": null,
       "name": "review",
+      "reason": null,
+      "remedy": null,
+      "state": "pending"
+    },
+    {
+      "annotation": null,
+      "name": "pre-open",
       "reason": null,
       "remedy": null,
       "state": "pending"

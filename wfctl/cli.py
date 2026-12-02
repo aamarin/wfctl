@@ -1157,6 +1157,79 @@ def verify_cmd() -> None:
     raise typer.Exit(_verify.perform(agent_dir, repo_root, branch))
 
 
+@app.command("pre-open")
+def pre_open_cmd() -> None:
+    """Run the checks that need the final branch, and record what they found.
+
+    The pre-open step reads the recorded result rather than the agent's
+    report, so this command is the only way to finish the step
+    (`pre-open-is-pipeline-step.md`). It has no completion command.
+
+    The mode is read once, here, and decides two things together: the line
+    under the problems that need a person, and the exit code. Once `review` is
+    done, `status` runs `git rev-parse HEAD` and `git status` twice, once for
+    the verification record and once for this step's result. The two calls run
+    a moment apart on the same tree, and that cost is accepted for now.
+    """
+    from wfctl.evidence import auto_approve, run_checks, write_result
+
+    agent_dir, repo_root, branch, _ = _resolve_context()
+    granted = auto_approve(agent_dir)
+    result = run_checks(repo_root, branch)
+    write_result(agent_dir, result)
+    lines, code = _pre_open_report(result, granted)
+    for line in lines:
+        # Plain, since a line can name a path to `rm` that a person copies.
+        console.print(line, markup=False, highlight=False, soft_wrap=True)
+    raise typer.Exit(code)
+
+
+def _pre_open_report(result: dict, granted: bool) -> tuple[list[str], int]:
+    """The lines `wfctl pre-open` prints for `result`, and its exit code.
+
+    Problems to fix print first, since the agent acts on them, then the
+    problems that need a person. Each problem's lines print once, indented
+    under its group. A problem that needs a person exits 0 only under
+    auto-approve, where it goes in the PR body instead of stopping the run. A
+    result from a dirty tree exits 1, since the step reads it as stale.
+    """
+    if "error" in result:
+        return [f"✗ the pre-open checks couldn't finish: {result['error']}"], 1
+    sha = result["sha"][:7]
+    problems = result["problems"]
+    if not problems and result["dirty"]:
+        # The step reads a result from a dirty tree as stale, so a green line
+        # here would send an agent that reported it straight back.
+        return [
+            f"⚠ pre-open: nothing found at {sha}, but the tree has uncommitted changes, "
+            "so the step reads this result as stale; commit and run it again"
+        ], 1
+    if not problems:
+        return [f"✓ pre-open: nothing found at {sha}, recorded"], 0
+    fix = [p for p in problems if p["kind"] == "fix"]
+    person = [p for p in problems if p["kind"] == "person"]
+    lines: list[str] = []
+    if fix:
+        lines.append("✗ to fix")
+        lines += [f"  {line}" for p in fix for line in p["lines"]]
+    if person:
+        lines.append("⚠ needs a person")
+        lines += [f"  {line}" for p in person for line in p["lines"]]
+        if granted:
+            lines.append("  auto-approve is on, so this goes in the PR body")
+        else:
+            lines.append("  ask the user to accept or reject each one")
+            lines.append("  ask the user before opening the PR")
+    n = len(problems)
+    lines.append(f"{n} problem{'' if n == 1 else 's'} at {sha}, recorded")
+    if result["dirty"]:
+        lines.append(
+            "⚠ the tree has uncommitted changes, so the step reads this result as stale; "
+            "commit and run it again"
+        )
+    return lines, 1 if fix or (person and not granted) or result["dirty"] else 0
+
+
 @app.command("next")
 def next_cmd() -> None:
     """Write next actionable step to next-step.md."""
@@ -2924,10 +2997,10 @@ def step_complete_cmd(
 
     # The one inference every view renders, and it writes nothing, so asking
     # it from a writer has no side effect. `None` is the story complete, and
-    # `review` follows `implement`, so a re-record after the tasks closed is
-    # accepted there too (FR-013).
+    # `review` and `pre-open` follow `implement`, so a re-record after the
+    # tasks closed is accepted there too (FR-013).
     current = build_report(spec_dir, repo_root, agent_dir, _caller_identity()).current
-    if current not in ("implement", "review", None):
+    if current not in ("implement", "review", "pre-open", None):
         console.print(
             f"[red]✗[/red] implement is not reached yet: {current} is the current step"
         )
@@ -3011,9 +3084,26 @@ def arch_accept_cmd(
     running this again reruns every check and appends a `redrawn` line in place
     of a second `accepted` one (FR-022). When the record's last Log line is an
     `amended` line, running this again appends a second `accepted` line, since
-    the user hasn't agreed to the amended text yet (#838). The write needs a
+    the user hasn't agreed to the amended text yet (#838).
+
+    When the record's `supersedes` names an accepted record, accepting it also
+    sets that older record's status to `superseded` and appends a Log line
+    naming this one, so one run writes two files. The dry run names the older
+    record it would mark. A redraw marks nothing (#891). The write needs a
     person at a terminal or a host that asks first, and the dry run needs
     neither (FR-024).
+    """
+    _accept_record(slug, agreed, dry_run, agent=False)
+
+
+def _accept_record(slug: str, agreed: str | None, dry_run: bool, *, agent: bool) -> None:
+    """The accept, shared by the person's accept, its dry run, and the agent's.
+
+    One body for the three, so every refusal the person's accept makes, the
+    rehearsal and the agent's accept make too. A refusal added later reaches
+    all three without anyone remembering to copy it. `arch_accept_cmd`'s
+    docstring explains each check, and `arch_agent_accept_cmd`'s says what the
+    agent's path adds and skips.
     """
     import difflib
     import textwrap
@@ -3022,16 +3112,32 @@ def arch_accept_cmd(
     from rich.markup import escape
 
     from wfctl import arch as _arch
+    from wfctl import core
     from wfctl.evidence import prompted_host
 
+    command = "wfctl arch agent-accept" if agent else "wfctl arch accept"
     # Before anything is read, so no other refusal hides that nothing would
-    # have asked the user.
+    # have asked the user. The agent's accept asks nobody and still runs this
+    # check, since a repo missing the `ask` rule for `wfctl auto-approve on`
+    # would let the agent grant itself the mode that accept trusts.
     if not dry_run:
-        _refuse_unprotected("wfctl arch accept")
-    _, repo_root, _, _ = _resolve_context()
+        _refuse_unprotected(command)
+    agent_dir, repo_root, branch, _ = _resolve_context()
     root = arch_root(repo_root)
     records = _arch.load_records(root)
-    promotable = [r for r in records if _arch.acceptable(r)]
+    promotable = [r for r in records if _arch.acceptable(r, records)]
+    if agent:
+        # Only what the agent's accept could take, so the listing doesn't
+        # offer a record the command then refuses. Records the trunk had are
+        # left out when the listing prints, since that takes git.
+        successors = _successors(records)
+        promotable = [
+            r for r in promotable
+            if not r.slug.startswith("testing-policy")
+            and not _arch.has_threat_model(r.body, any_case=True)
+            and not _arch.person_accepted(r)
+            and r.slug not in successors
+        ]
 
     def refuse_with_listing(headline: str) -> None:
         """Print `headline`, then what could be accepted, and exit 1.
@@ -3046,16 +3152,41 @@ def arch_accept_cmd(
         `verify` and `arch none` each refuse in their own way.
         """
         console.print(headline)
-        if not promotable:
+        shown = promotable
+        unread = False
+        if agent:
+            base = _agent_trunk_base(repo_root)
+            names = core.names_in_tree(repo_root, base) if base else None
+            unread = names is None
+            # A record outside the repository is one the trunk check can't
+            # place, so the command refuses it and the listing leaves it out.
+            inside = [r for r in promotable if r.path.resolve().is_relative_to(repo_root.resolve())]
+            shown = [r for r in inside if names is None or r.path.name not in names]
+        if not shown and agent and any(_arch.acceptable(r, records) for r in records):
+            # Proposed records are there, and each one waits on the user, so
+            # "nothing is promotable" would tell an unattended run nothing waits.
+            console.print(
+                "  No record this branch adds is waiting for the agent's accept. The "
+                "proposed records here were on the trunk, or are ones the agent's accept "
+                "refuses, so the user accepts them.",
+                soft_wrap=True,
+            )
+            raise typer.Exit(1)
+        if not shown:
             console.print(
                 "  Every record is already accepted or ended — nothing is promotable."
             )
             raise typer.Exit(1)
         console.print("\n  [dim]Proposed, and promotable:[/dim]")
-        for r in promotable:
+        if unread:
+            console.print(
+                "  [dim]wfctl couldn't read the trunk, so this lists records it had too.[/dim]"
+            )
+        for r in shown:
             console.print(f"    {escape(r.slug)}")
         console.print(
-            '\n  wfctl arch accept <slug> --agreed "<where the human agreed>"'
+            "\n  wfctl arch agent-accept <slug>" if agent
+            else '\n  wfctl arch accept <slug> --agreed "<where the human agreed>"'
         )
         raise typer.Exit(1)
 
@@ -3087,11 +3218,21 @@ def arch_accept_cmd(
     # An accepted record amended since its last agreement is accepted again
     # (#838). That `accepted` line carries the drawing fingerprints too, so it
     # signs off a changed drawing as well, and the redraw path isn't needed.
+    if agent:
+        _refuse_without_grant(agent_dir, record.slug)
+        # Taken before any check, and compared again just before the write.
+        checked_drawings = _arch.drawing_fingerprints(record)
     reaccept = _arch.needs_reaccept(record)
     redraw = not reaccept and _arch.needs_redraw(record)
     if record.status != "proposed" and not (redraw or reaccept):
         console.print(_not_promotable(record))
         raise typer.Exit(1)
+    if agent:
+        _refuse_testing_policy(record.slug)
+        _refuse_trunk_record(repo_root, branch, record.slug, record.path)
+        _refuse_person_accepted(record)
+        _refuse_successor(record, records)
+        _refuse_threat_model(record.slug, record.body)
 
     # With no terminal under a host that asks first, the user's yes at the
     # prompt is the agreement, so the citation is optional there
@@ -3105,7 +3246,7 @@ def arch_accept_cmd(
     given = agreed is not None
     agreed = agreed or ""
     prompted = not _at_terminal() and prompted_host()
-    if not agreed.strip() and not prompted and (given or not dry_run):
+    if not agent and not agreed.strip() and not prompted and (given or not dry_run):
         console.print(
             "[red]✗[/red] --agreed is required: say where the human agreed to this."
         )
@@ -3141,6 +3282,16 @@ def arch_accept_cmd(
     # review thread arrives multi-line without anyone intending anything, and the
     # module's message has to be true for `supersede`'s reason as well, so it
     # cannot name the flag the person actually typed.
+    # The agent's marker is how the Log readers tell its accept from a
+    # person's, so a person's citation that starts with it would read back as
+    # the agent's, and a later amendment wouldn't count their agreement.
+    if agreed.strip().startswith(_arch.AGENT_ACCEPT):
+        console.print(
+            f'[red]✗[/red] "{escape(_arch.AGENT_ACCEPT)}" is the agent\'s marker, so a '
+            "person's citation can't start with it — say where the decision was agreed.",
+            soft_wrap=True,
+        )
+        raise typer.Exit(1)
     if agreed.splitlines() not in ([agreed], []):
         console.print(
             "[red]✗[/red] --agreed must be one line. A citation carrying a line "
@@ -3157,6 +3308,14 @@ def arch_accept_cmd(
     # need three different sentences and only the console knows which ones.
     blockers = _arch.accept_blockers(record)
     refusals = _arch.kind_refusals(record)
+    # A redraw signs off a drawing the user already accepted the decision
+    # behind, so the older record was handled when that decision was accepted.
+    # A refusal joins the blockers because the revision's `accepted` line
+    # can't be taken back once it's written, so a mark that would fail has to
+    # stop the run before either write (#891).
+    pred = None if redraw else _arch.predecessor_outcome(record, records)
+    if pred is not None and pred.kind == "refuse":
+        blockers.append(pred.message)
     if blockers:
         console.print(f"[red]✗[/red] {escape(record.slug)} cannot be accepted yet.")
         for blocker in blockers:
@@ -3203,6 +3362,10 @@ def arch_accept_cmd(
         console.print(
             f"[green]✓[/green] {escape(record.slug)}{sep} {outcome} — dry run, nothing written."
         )
+        if pred is not None and pred.kind == "mark":
+            console.print(f"  {escape(pred.message)}", soft_wrap=True)
+        elif pred is not None:
+            console.print(f"ℹ {escape(pred.message)}", soft_wrap=True)
         return
 
     # After every refusal above, because a dry run has to make each refusal the
@@ -3212,7 +3375,7 @@ def arch_accept_cmd(
     # reads the variable Claude Code sets, which an agent could set by hand,
     # so it stops a mistake rather than a deliberate bypass. A pseudo-terminal,
     # such as one `script` provides, passes it too (research R-013).
-    if not _at_terminal() and not prompted:
+    if not agent and not _at_terminal() and not prompted:
         console.print(
             "[red]✗[/red] wfctl arch accept needs a person at an interactive terminal.\n"
             "  An agent can check a record with wfctl arch check-accept.",
@@ -3221,15 +3384,52 @@ def arch_accept_cmd(
         raise typer.Exit(1)
 
     # The Log line claims only what wfctl saw: the command ran after a prompt.
-    citation = agreed.strip() or "approved at the permission prompt"
+    citation = _arch.AGENT_ACCEPT if agent else (
+        agreed.strip() or "approved at the permission prompt"
+    )
     # UTC, like every other timestamp wfctl writes (`session/_session.py`,
     # `_verify.py`, `_io.py`, `session/_archive.py`). The cost is named rather than hidden: a maintainer
     # west of UTC accepting late in the evening records tomorrow's date. A column
     # that is local for one contributor and UTC for another is not orderable,
     # which is the larger of the two costs.
     date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    # The agent's checks ran on the record and its drawings as they were
+    # loaded, and the write reads both again. If either changed in between,
+    # the write would put in force, or sign off, something no check saw, so
+    # the agent's accept refuses. The person's accept doesn't, since the
+    # person approved the command and reads the result.
+    if agent:
+        try:
+            with record.path.open(newline="") as f:
+                checked_text = f.read()
+        except (OSError, UnicodeDecodeError):
+            console.print(
+                f"[red]✗[/red] wfctl couldn't read {escape(record.slug)} again before "
+                "writing, so nothing was written.\n  Restore the record or finish saving "
+                "it, then run wfctl arch agent-accept again.",
+                soft_wrap=True,
+            )
+            raise typer.Exit(1)
+    # One read for both comparisons: `checked_text` is what the write is told
+    # to expect, so the text compared here is the text that goes in force.
+    # `record.body` was read with universal newlines, so CRLF is folded first.
+    if agent and (
+        checked_text.replace("\r\n", "\n").replace("\r", "\n") != record.body
+        or _arch.drawing_fingerprints(record) != checked_drawings
+    ):
+        console.print(
+            f"[red]✗[/red] {escape(record.slug)} changed while wfctl was checking it, so "
+            "nothing was written.\n  Run wfctl arch agent-accept again to check the "
+            "record as it is now.",
+            soft_wrap=True,
+        )
+        raise typer.Exit(1)
     try:
-        entry = (_arch.redraw if redraw else _arch.accept)(record, date, citation)
+        # The agent's write refuses unless the file still reads as checked,
+        # in the same read the write uses (`_refuse_if_changed`).
+        entry = (_arch.redraw if redraw else _arch.accept)(
+            record, date, citation, expect=checked_text if agent else None,
+        )
     except ValueError as e:
         # The three refusals above are chosen from `record.status`, which this
         # command holds. These are the ones only the write can discover — a record
@@ -3243,6 +3443,17 @@ def arch_accept_cmd(
         # the sentence that says what to do.
         detail = str(e).replace(str(record.path), _arch_location(record.path, repo_root))
         console.print(f"[red]✗[/red] {escape(detail)}", soft_wrap=True)
+        raise typer.Exit(1) from None
+    except (OSError, UnicodeDecodeError):
+        # The write reads the record once more, and the file can move or stop
+        # decoding in between. The write is atomic, so a failure leaves the
+        # record as it was, and saying so is the truth.
+        console.print(
+            f"[red]✗[/red] wfctl couldn't read {escape(record.slug)} while writing, so "
+            f"nothing was written.\n  Restore the record or finish saving it, then run "
+            f"{command} again.",
+            soft_wrap=True,
+        )
         raise typer.Exit(1) from None
 
     done = (
@@ -3259,6 +3470,40 @@ def arch_accept_cmd(
     # wrong first.
     console.print(f"  [dim]Logged:[/dim] {escape(entry)}", soft_wrap=True)
 
+    if pred is None:
+        return
+    if pred.kind == "leave" or pred.record is None:
+        console.print(f"ℹ {escape(pred.message)}", soft_wrap=True)
+        return
+    old = pred.record
+    note = f"by {record.slug}"
+    try:
+        old_entry = _arch.supersede(old, date, note)
+    except (ValueError, OSError) as e:
+        # The revision is accepted by now, and that write stays. What the user
+        # needs is the one line that brings the older record into agreement,
+        # built by the same formatter the write would have used, so pasting it
+        # gives the record the line wfctl would have written.
+        detail = str(e).replace(str(old.path), _arch_location(old.path, repo_root))
+        console.print(
+            f"[red]✗[/red] {escape(old.slug)} could not be marked superseded: "
+            f"{escape(detail)}",
+            soft_wrap=True,
+        )
+        console.print(
+            "  Add this line to its ## Log and set its status to superseded:",
+            soft_wrap=True,
+        )
+        console.print(
+            f"  {escape(_arch.format_log_line(date, 'superseded', note))}", soft_wrap=True
+        )
+        raise typer.Exit(1) from None
+    console.print(
+        f"[green]✓[/green] {escape(old.slug)} is superseded by {escape(record.slug)}",
+        soft_wrap=True,
+    )
+    console.print(f"  [dim]Logged:[/dim] {escape(old_entry)}", soft_wrap=True)
+
 
 @arch_app.command("check-accept")
 def arch_check_accept_cmd(
@@ -3271,7 +3516,248 @@ def arch_check_accept_cmd(
     so an unattended run that checks a drawing would wait on a prompt nobody
     answers. This spelling sits outside every rule, so it never asks.
     """
-    arch_accept_cmd(slug=slug, agreed=None, dry_run=True)
+    _accept_record(slug, None, True, agent=False)
+
+
+@arch_app.command("agent-accept")
+def arch_agent_accept_cmd(
+    slug: str = typer.Argument(
+        "", help="The record to accept. Omit to list what could be accepted."
+    ),
+) -> None:
+    """Accept a record this branch adds, as the agent, while auto-approve is on.
+
+    The agent's way to put its own decision in force during an unattended run,
+    so the steps after brainstorm read the record as binding
+    (`agent-accepts-own-records`). The user still reviews it at the PR, where
+    the record's `Log` line says the agent accepted it and nobody was asked.
+
+    A command of its own because Claude Code's `ask` rule for `wfctl arch
+    accept` lives in `.claude/settings.json` and doesn't change with wfctl's
+    mode. No rule names this one, so the checks that keep the user's records
+    the user's are here, in the command:
+
+    1. Auto-approve is on, and the newest mode event is a grant.
+    2. The trunk's tree didn't have the record where this branch left it, and
+       wfctl could read that trunk from the default branch to say so.
+    3. No person accepted any version of the record, since an amendment would
+       change a decision they agreed to.
+    4. The record has no heading whose letters spell "threat model", however
+       it's written.
+    5. The record isn't a testing policy, which the maintainer accepts.
+    6. The record supersedes no other record.
+    7. Every check `wfctl arch accept` runs before its write.
+
+    It needs no terminal and no `--agreed`, since nobody is asked. Every
+    refusal writes nothing and names `wfctl arch accept` as the user's way to
+    accept the record.
+    """
+    _accept_record(slug, None, False, agent=True)
+
+
+def _refuse_without_grant(agent_dir: Path, slug: str) -> None:
+    """Exit 1 unless auto-approve is on with a grant behind it.
+
+    Both halves, because `mode.json` is one value an edit can set, and the
+    event log is where the grant and the review cap's revocation are recorded.
+    `auto_approve` reads a missing or malformed file as off, so a state dir
+    that lost it falls back to the user.
+    """
+    from rich.markup import escape
+
+    from wfctl.evidence import auto_approve, newest_is_grant, revoked
+
+    ask = f"Ask the user to accept it with wfctl arch accept {escape(slug)}."
+    if not auto_approve(agent_dir):
+        reason = revoked(agent_dir)
+        why = f"wfctl turned it off: {escape(reason)}" if reason else "it's off"
+        console.print(
+            f"[red]✗[/red] wfctl arch agent-accept runs only while auto-approve is on, "
+            f"and {why}.\n  {ask}",
+            soft_wrap=True,
+        )
+        raise typer.Exit(1)
+    if not newest_is_grant(agent_dir):
+        console.print(
+            "[red]✗[/red] wfctl arch agent-accept found auto-approve on with no grant "
+            "behind it in the event log.\n"
+            "  Ask the user to run wfctl auto-approve on, or to accept it with "
+            f"wfctl arch accept {escape(slug)}.",
+            soft_wrap=True,
+        )
+        raise typer.Exit(1)
+
+
+def _refuse_trunk_record(repo_root: Path, branch: str, slug: str, path: Path) -> None:
+    """Exit 1 when the trunk had the record where this branch left it, or when
+    wfctl can't tell.
+
+    The trunk is the one reviews measure against, read from the default
+    branch's `wfctl.json`, because the agent can edit the branch's own and an
+    older trunk there would make a trunk record read as new. When the clone
+    has no default branch to trust, `review_trunk` falls back to the working
+    tree's trunk and says so with a `source` of None, and that is refused too.
+    "Can't tell" is a refusal, never "new".
+    """
+    from rich.markup import escape
+
+    from wfctl import _review, core
+
+    ask = f"Ask the user to accept it with wfctl arch accept {escape(slug)}."
+    # A record outside the repository has no Log line the PR diff can show,
+    # and the trunk check can't place it, so it waits for the user for that
+    # reason rather than a git failure.
+    if not path.resolve().is_relative_to(repo_root.resolve()):
+        console.print(
+            f"[red]✗[/red] {escape(slug)} is outside the repository, so the PR can't show "
+            f"the agent's Log line.\n  {ask}",
+            soft_wrap=True,
+        )
+        raise typer.Exit(1)
+    # The git calls that name the trunk keep the environment they inherit, so
+    # a variable pointing git at another clone could name a trunk that moves
+    # the branch point back. The tree read strips them, and this refuses
+    # before the name is read.
+    inherited = core.inherited_git_location()
+    if inherited:
+        console.print(
+            f"[red]✗[/red] {inherited} is set, so git could read another repository and "
+            f"wfctl can't tell whether {escape(slug)} is new on this branch.\n"
+            f"  Unset {inherited} and run the command again, or {ask[0].lower()}{ask[1:]}",
+            soft_wrap=True,
+        )
+        raise typer.Exit(1)
+    try:
+        resolved = _review.review_trunk(repo_root, branch=branch)
+    except _review.ReviewError as e:
+        console.print(
+            "[red]✗[/red] wfctl couldn't find the trunk branch, so it can't tell whether "
+            f"{escape(slug)} is new on this branch.\n  {escape(str(e))}\n  {ask}",
+            soft_wrap=True,
+        )
+        raise typer.Exit(1)
+    if resolved.source is None:
+        console.print(
+            "[red]✗[/red] wfctl couldn't confirm the trunk from the default branch, so it "
+            f"can't tell whether {escape(slug)} is new on this branch.\n"
+            "  This clone has no origin/HEAD, or origin doesn't fetch every branch, so the "
+            "trunk would come from this branch's own wfctl.json. Running git remote "
+            f"set-head origin --auto sets origin/HEAD.\n  {ask}",
+            soft_wrap=True,
+        )
+        raise typer.Exit(1)
+    trunk = resolved.name
+    shown = escape(trunk.removeprefix("origin/"))
+    on_trunk = core.on_trunk_at_base(repo_root, path, trunk)
+    if on_trunk is None:
+        console.print(
+            f"[red]✗[/red] wfctl couldn't read {shown}, so it can't tell whether "
+            f"{escape(slug)} is new on this branch.\n  {ask}",
+            soft_wrap=True,
+        )
+        raise typer.Exit(1)
+    if on_trunk:
+        console.print(
+            f"[red]✗[/red] {escape(slug)} was on {shown} before this branch, so the user "
+            "accepts it.\n  The agent accepts only records this branch adds. Ask the user "
+            f"to run wfctl arch accept {escape(slug)}.",
+            soft_wrap=True,
+        )
+        raise typer.Exit(1)
+
+
+def _successors(records: "list[Record]") -> set[str]:
+    """The slugs any record names as a successor: each record with a
+    `supersedes` key, and each slug a `superseded — by` Log line names.
+
+    A record names one predecessor in `supersedes`, so a decision that
+    replaced two marks the second on that record's Log line instead (#833),
+    and `validate` counts either one.
+    """
+    from wfctl import arch as _arch
+
+    named = {slug for r in records for slug in _arch.successors_named(r)} - {""}
+    return named | {r.slug for r in records if r.supersedes.strip()}
+
+
+def _refuse_successor(record: "Record", records: "list[Record]") -> None:
+    """Exit 1 for a record that supersedes another.
+
+    A successor replaces a decision someone else accepted, so the agent
+    accepting it would overrule that decision with nobody asked.
+    """
+    from rich.markup import escape
+
+    if record.slug in _successors(records):
+        slug = escape(record.slug)
+        console.print(
+            f"[red]✗[/red] {slug} supersedes another record, so the user accepts it.\n"
+            f"  Ask the user to run wfctl arch accept {slug}.",
+            soft_wrap=True,
+        )
+        raise typer.Exit(1)
+
+
+def _refuse_testing_policy(slug: str) -> None:
+    """Exit 1 for a testing-policy record, which the maintainer accepts.
+
+    The `testing-strategy` skill drafts these for the maintainer and never
+    accepts one, and the policy is the bar the agent's own work is judged
+    against, so an agent accepting it would be grading that work. The
+    `testing-policy` prefix is reserved for policy records
+    (`records-hold-testing-policy`), so the slug is enough to tell.
+    """
+    from rich.markup import escape
+
+    if slug.startswith("testing-policy"):
+        console.print(
+            f"[red]✗[/red] {escape(slug)} is a testing policy, so the maintainer accepts it.\n"
+            f"  Ask the user to run wfctl arch accept {escape(slug)}.",
+            soft_wrap=True,
+        )
+        raise typer.Exit(1)
+
+
+def _refuse_person_accepted(record: "Record") -> None:
+    """Exit 1 when a person accepted any version of the record.
+
+    Their agreement covers the text they read. An amendment changes it, and
+    for a branch record with a threat model, the amendment could be the one
+    that removes the section the next check reads.
+    """
+    from rich.markup import escape
+
+    from wfctl import arch as _arch
+
+    if _arch.person_accepted(record):
+        slug = escape(record.slug)
+        console.print(
+            f"[red]✗[/red] {slug} was accepted by a person, so the user accepts its amendments.\n"
+            f"  Ask the user to run wfctl arch accept {slug}.",
+            soft_wrap=True,
+        )
+        raise typer.Exit(1)
+
+
+def _refuse_threat_model(slug: str, body: str) -> None:
+    """Exit 1 when the record has a threat model, however its heading is written.
+
+    The user accepts every threat model (`security-change-needs-threat-model`),
+    and a heading written another way is a slip the agent's accept shouldn't
+    let through, so this reads any heading whose letters spell "threat model",
+    where `wfctl status` reads only `## Threat model`.
+    """
+    from rich.markup import escape
+
+    from wfctl import arch as _arch
+
+    if _arch.has_threat_model(body, any_case=True):
+        console.print(
+            f"[red]✗[/red] {escape(slug)} has a threat model, so the user accepts it.\n"
+            f"  Ask the user to run wfctl arch accept {escape(slug)}.",
+            soft_wrap=True,
+        )
+        raise typer.Exit(1)
 
 
 def _not_promotable(record: "Record") -> str:
@@ -8485,6 +8971,63 @@ def _verification_finding() -> list[str]:
     return [] if reason is None else [f"verification: {reason}"]
 
 
+def _pre_open_findings(body: str) -> list[str]:
+    """Why the pre-open step isn't done on this tree, and each problem that
+    needs a person the body doesn't name.
+
+    It reads the step through the same `assess()` the pipeline uses, with the
+    live HEAD and the stored mode, so `check-body` and `status` can't disagree
+    about whether the step is done. A problem that needs a person blocks an
+    attended run until the user rules on it, and goes in the PR body under
+    auto-approve, so in both modes the body has to name its subject. A stale or
+    failed result lists no problems, since the next run may find different
+    ones.
+    """
+    from wfctl import _verify
+    from wfctl.evidence import CHECKS, assess, auto_approve, load_result
+
+    try:
+        repo_root = get_repo_root()
+    except SystemExit:
+        # Same reason as `_verification_finding`: outside a wfctl repo there is
+        # no branch to check.
+        return []
+    sha, dirty = _verify.code_identity(repo_root)
+    if not sha:
+        # `WFCTL_REPO_ROOT` can name a folder git doesn't know, and
+        # `get_repo_root` returns it without asking git. With no HEAD there's no
+        # commit for a result to match, so the step has nothing to report.
+        return []
+    agent_dir = resolve_agent_dir(repo_root, resolve_branch(repo_root), create=False)
+    result = load_result(agent_dir)
+    shipped = tuple(name for name, _ in CHECKS)
+    state, reason, display = assess(result, sha, dirty, shipped, auto_approve(agent_dir))
+    # A state with no reason is cleared by running the checks again. An error
+    # at HEAD carries a reason because a re-run rarely clears it, so it prints
+    # without the command. The attended wait on a person prints no line here:
+    # the step holds that run and the guard refuses the PR, while this command
+    # judges the body, which names the subject in either mode (FR-014). A
+    # problem to fix is the one reasonless state a bare re-run can't clear,
+    # since nothing has changed for the checks to find.
+    if state == "in_progress" and reason is None:
+        fix = [p for p in result["problems"] if p["kind"] == "fix"] if result else []
+        if fix and display is not None and display.startswith(f"{len(fix)} to fix: "):
+            return [
+                f"pre-open: {display} — do what `wfctl pre-open` printed for each, "
+                "then run it again"
+            ]
+        return [f"pre-open: {display} — run `wfctl pre-open`"]
+    if state == "in_progress" and result is not None and "error" in result:
+        return [f"pre-open: {reason}"]
+    if result is None:
+        return []
+    return [
+        f"pre-open: the body doesn't mention {p['subject']}, which needs a person"
+        for p in result["problems"]
+        if p["kind"] == "person" and p["subject"] not in body
+    ]
+
+
 def _section_findings(body: str) -> list[str]:
     """Why a listed section of `body` is unanswered, and why the list is unreadable.
 
@@ -8587,6 +9130,102 @@ def _exception_findings(body: str) -> list[str]:
     return found
 
 
+def _agent_accept_findings(body: str) -> list[str]:
+    """Each record the agent accepted on this branch whose slug `body` doesn't carry.
+
+    The fourth rule `check-body` applies. The record's `Log` line already says
+    the agent accepted it, but in the diff, and the body is what the reviewer
+    reads first (`agent-accepts-own-records`). The slug is looked for anywhere
+    in the body, as exception reasons are, so wfctl names no section. It has
+    to stand alone, with no letter, digit, or hyphen on either side, so
+    `decision-x-v2` doesn't stand for `decision-x`.
+
+    Every agent-accepted record in the arch root is a candidate, and one whose
+    last accept line the branch point already held was accepted in an earlier
+    PR, even if this branch edits something else in it.
+    The trunk is the one the accept reads, from the default branch's
+    `wfctl.json`, so a branch that redefines its own trunk can't hide a record
+    from this check. When wfctl can't find or read the trunk, every
+    agent-accepted record is listed rather than none, and the body clears
+    each one by naming it.
+    """
+    from wfctl import arch as _arch
+    from wfctl import core
+
+    try:
+        repo_root = get_repo_root()
+    except SystemExit:
+        # Same reason as `_verification_finding`: outside a wfctl repo there are
+        # no records to read.
+        return []
+    accepted = [r for r in _arch.load_records(arch_root(repo_root)) if _arch.agent_accepted(r)]
+    if not accepted:
+        return []
+    base = _agent_trunk_base(repo_root)
+
+    def accepted_before_this_branch(record: "Record") -> bool:
+        # The agent's last line is the one the branch point already held, so
+        # an earlier PR wrote it, whatever else this branch adds to the record,
+        # a person's redraw included. Lines are compared stripped, so a CRLF
+        # working copy of an LF blob reads the same.
+        if base is None:
+            return False
+        # Found by file name, so a branch that moved the records folder still
+        # reads an earlier PR's copy.
+        where = core.base_copy_of(repo_root, base, record.path)
+        stored = core.blob_text(repo_root, base, where) if where else None
+        if stored is None:
+            return False
+        return _arch.last_agent_line(stored) == _arch.last_agent_line(record.body)
+
+    carried = " ".join(body.split())
+    unnamed = [
+        record.slug
+        for record in sorted(accepted, key=lambda r: r.slug)
+        if not re.search(rf"(?<![\w-]){re.escape(record.slug)}(?![\w-])", carried)
+        and not accepted_before_this_branch(record)
+    ]
+    found = [
+        f"{slug} was accepted by the agent on this branch, and the body doesn't name "
+        "it. List each record the agent accepted, so the reviewer knows nobody "
+        "approved it in the session."
+        for slug in unnamed
+    ]
+    # Without a branch point every agent-accepted record is a candidate, so the
+    # body can clear each one by naming it, and this line says why the list
+    # may be longer than the branch's own.
+    if base is None and found:
+        found.append(
+            "check-body couldn't read the trunk, so it lists every record the agent "
+            "has accepted, not only this branch's."
+        )
+    return found
+
+
+def _agent_trunk_base(repo_root: Path) -> str | None:
+    """Where this branch left the trunk the agent's accept reads, or None.
+
+    The merge base, not the trunk's tip, so a branch behind the trunk isn't
+    asked about records a later trunk PR amended. The trunk comes from the
+    default branch's `wfctl.json`, as `_refuse_trunk_record` reads it, and
+    `core.trunk_merge_base` is the step both share. A trunk read from the
+    working tree is None too, since the branch can set it. So is any trunk
+    read with an inherited `GIT_DIR` or similar variable, which could name
+    another repository's trunk, as `_refuse_trunk_record` refuses.
+    """
+    from wfctl import _review, core
+
+    if core.inherited_git_location():
+        return None
+    try:
+        resolved = _review.review_trunk(repo_root, branch=resolve_branch(repo_root))
+    except _review.ReviewError:
+        return None
+    if resolved.source is None:
+        return None
+    return core.trunk_merge_base(repo_root, resolved.name)
+
+
 @app.command("check-body")
 def check_body_cmd(
     path: Path = typer.Argument(..., help="The change description to check, as a file"),
@@ -8641,6 +9280,9 @@ def check_body_cmd(
     A third rule reads the branch's spec folder and event log: every design
     exception's reason and every plan sign-off's reason has to appear somewhere
     in the body, since the reviewer can't see either (`_exception_findings`).
+    A fourth names each record the agent accepted on the branch, so the
+    reviewer knows which decisions nobody approved in the session
+    (`_agent_accept_findings`).
 
     **A rule this cannot settle does not belong here.** The review panel's
     disposition table was checked here until #347, and what ended it is that the
@@ -8672,7 +9314,9 @@ def check_body_cmd(
         _shape.body_findings(body)
         + _section_findings(body)
         + _exception_findings(body)
+        + _agent_accept_findings(body)
         + _verification_finding()
+        + _pre_open_findings(body)
     )
     if not found:
         console.print(f"[green]✓[/green] {path}: the body looks right", soft_wrap=True)

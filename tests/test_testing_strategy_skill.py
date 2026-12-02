@@ -125,6 +125,41 @@ def _section(text: str, heading: str) -> list[str]:
     return body
 
 
+def _raw_section(heading_prefix: str) -> str:
+    """The text of `SKILL.md` from the heading starting with `heading_prefix`
+    to the next level-2 heading, with fenced blocks kept.
+
+    `_section` drops fenced blocks, and the closing lines and prompts the skill
+    prints sit inside them, so a test that pins one of those reads here. A
+    `## ` line inside a fence doesn't end the section.
+    """
+    kept: list[str] = []
+    fence = ""
+    for line in _SKILL.read_text().splitlines():
+        stripped = line.lstrip()
+        if not fence and line.startswith("## "):
+            if kept:
+                break
+            if line.startswith(heading_prefix):
+                kept.append(line)
+            continue
+        if kept:
+            kept.append(line)
+        if fence:
+            if stripped.startswith(fence) and stripped.strip("`~") == "":
+                fence = ""
+        elif match := re.match(r"(`{3,}|~{3,})", stripped):
+            fence = match.group(1)
+    assert kept, f"no heading starting {heading_prefix!r} in {_SKILL.name}"
+    return "\n".join(kept)
+
+
+def _flat(text: str) -> str:
+    """`text` with every run of whitespace collapsed to one space, so a
+    sentence the skill wraps across two lines still matches as one string."""
+    return " ".join(text.split())
+
+
 def _template_block(heading: str) -> str:
     """The one four-backtick block under `heading` in the template.
 
@@ -349,7 +384,7 @@ def test_each_committed_policy_shapes_its_open_decisions() -> None:
 
 
 def test_each_superseded_policy_names_a_ratified_successor() -> None:
-    """Check 8 (R-008). The skill marks an old policy superseded only after the
+    """Check 8 (R-008). An old policy is marked superseded only when the
     maintainer accepts its revision. Marked earlier, no policy for that scope
     is in force, and `doctor`'s orphan check doesn't catch it, since it counts
     a successor of any status. A successor that is itself superseded passes,
@@ -452,6 +487,347 @@ def test_the_notes_page_rule_says_when_a_run_leaves_it_alone() -> None:
     assert "leaves the page as it is" in section
 
 
+# --- the four cases #893 found outside wfctl ---------------------------------
+#
+# The #876 quickstart ran the skill against pfms, a repository that isn't
+# wfctl, and reached four cases the skill had no rule for. Each test pins the
+# sentence or printed line a run needs to read.
+
+
+def test_section_12_names_the_records_and_model_the_domain_when_there_are_no_contexts() -> None:
+    """The #876 run found accepted pfms records showing a reason for an area
+    policy, and no domain page to tie them to. It printed the plain
+    no-contexts line and dropped the reasons without telling the maintainer,
+    who then had no way to learn an area policy was warranted (FR-001)."""
+    section = _raw_section("## 12.")
+    assert "These accepted records show a reason for an area policy:" in section
+    assert "/model-the-domain" in section
+
+
+def test_the_plain_no_contexts_line_is_unchanged() -> None:
+    """A repository with no contexts and no record showing an area reason gets
+    the line it got before #893. Rewording it would change the output for the
+    case that already worked (FR-004)."""
+    line = "No contexts on the domain page, so no area interviews are offered. Name an area to ask for one."
+    assert line in _raw_section("## 12.").splitlines()
+
+
+def test_section_2_notes_records_with_no_area_on_every_run() -> None:
+    """Section 8 returns early when the repo-wide policy is only proposed, and
+    an unattended run offers no interview. If the records line were left to
+    section 8, both of those runs would skip it, which is the case the #876
+    run met (FR-002)."""
+    items = [_flat(item) for item in re.split(r"\n(?=\d+\. )", _raw_section("## 2."))]
+    found = [i for i, item in enumerate(items) if "**Report records with no area**" in item]
+    assert found, "section 2 has no item for records with no area"
+    later = [i for i, item in enumerate(items) if "(section 8)" in item]
+    assert later and found[0] < later[0], "the item has to come before the one that runs section 8"
+    item = items[found[0]]
+    assert "on every run" in item
+    assert "both modes" in item
+    assert "whatever the repo-wide policy's status" in item
+
+
+def test_section_8_derives_no_area_name_from_a_record() -> None:
+    """A record about account deletion would suggest an area called
+    `account-deletion`, which no domain page lists. An area policy governing
+    it would print on every branch, so the skill names the record and leaves
+    the area to the maintainer (FR-005)."""
+    section = _flat(_raw_section("## 8."))
+    assert "Never derive an area name from a record's name or slug" in section
+
+
+def test_section_3_checks_two_files_answer_the_same_part_and_ranks_none() -> None:
+    """In pfms, `AGENTS.md:294` names `pnpm test:e2e` as the E2E command, and
+    `.claude/context/testing.md:167` says no E2E suite is used. The #876 run
+    met them and had no rule for two files that disagree. A run that
+    picks the newer or more formal file writes a rule nobody chose, and a run
+    that compares whole questions rather than their parts reports a conflict
+    between a file about whether the suite exists and one about whether CI
+    gates it (FR-006, FR-009)."""
+    section = _flat(_raw_section("## 3."))
+    assert "opposite answers to the same part of a question" in section
+    assert "No file outranks another because of its type or how recently it changed" in section
+    assert "Which one is true?" in section
+
+
+def test_section_4_names_the_maintainer_at_the_pr_when_no_reviewer_is_named() -> None:
+    """pfms has one maintainer and no `CODEOWNERS` file. Without a fallback,
+    the drawing names nobody as validator, or names the agent. Either way,
+    nobody but the agent checks the exemptions the agent claims (FR-010)."""
+    section = _flat(_raw_section("## 4."))
+    assert "the maintainer validates the classification, at the PR" in section
+    assert "never the agent that classified the change" in section
+
+
+def test_section_2_records_item_covers_a_repository_with_no_domain_page() -> None:
+    """Section 1 step 5 defines the domain page as the file that has a
+    `Contexts` line, so a condition reading "the domain page has no
+    `Contexts` line" is never true, and pfms, which has no domain page at
+    all, would drop the records line on the unattended path (code review
+    c1, c2, c3 on #893)."""
+    section = _flat(_raw_section("## 2."))
+    assert "If there's no domain page, or its `Contexts` line names no area" in section
+
+
+def test_section_8_treats_an_empty_contexts_line_as_no_contexts() -> None:
+    """An accepted domain page can carry a `Contexts` line that names nothing,
+    and `contexts()` returns an empty tuple for it. A condition that asks only
+    whether the line exists sends that repository down the path with areas,
+    where there are none to offer, and the records line pointing to
+    `/model-the-domain` never prints (CodeRabbit on PR #922)."""
+    section = _flat(_raw_section("## 8."))
+    assert "If there's no domain page, or its `Contexts` line names no area" in section
+
+
+def test_section_1_reads_each_accepted_record_in_full() -> None:
+    """`wfctl arch context --all` prints only the first paragraph of each
+    record's decision. A record that gives its area reason further down, in
+    its Context or later in its Decision, would be left off the records line
+    (Codex on PR #922)."""
+    section = _flat(_raw_section("## 1."))
+    assert "read each accepted record's file in full" in section
+
+
+def test_section_2_drops_name_an_area_while_the_policy_is_only_proposed() -> None:
+    """While the repo-wide policy is only proposed, section 8 step 1 tells
+    the maintainer to accept it before asking for an area policy. A records
+    line ending "Or name an area" in the same run says the opposite (code
+    review c4 on #893)."""
+    section = _flat(_raw_section("## 2."))
+    assert "leave off `Or name an area.`" in section
+
+
+def test_section_2_counts_a_policy_this_run_drafts_as_not_accepted() -> None:
+    """Section 2 notes the records line before item 4 drafts the repo-wide
+    policy. On a first run, the pfms case, no policy exists yet when the line
+    is noted, so a condition reading "while the policy is only proposed"
+    keeps "Or name an area" beside the line telling the maintainer to accept
+    the policy first (code review run 002, c3 and c4 on #893)."""
+    section = _flat(_raw_section("## 2."))
+    assert "While no repo-wide policy is accepted, including one this run drafts" in section
+    assert "after you accept <slug>" in section
+
+
+def test_the_question_bank_leaves_policy_records_out_of_reason_3() -> None:
+    """Section 8 step 4 reads reason 3 from the question bank, not from
+    section 1's list. An accepted `testing-policy-billing` is an accepted
+    record about how to test `billing`, so without the exclusion in reason 3
+    every later run offers `billing` an interview for a policy it already has
+    (code review run 002, c2, c3 and c4 on #893)."""
+    reasons = _flat("\n".join(_section(_QUESTION_BANK.read_text(), "## Area reasons")))
+    assert "A `testing-policy*` record isn't one" in reasons
+
+
+def test_section_8_sends_an_area_with_an_accepted_policy_to_a_revision() -> None:
+    """If the maintainer asks for an area that already has an accepted
+    policy, answering an interview would write to the accepted record's own
+    path, and the skill never edits an accepted record (code review run 002,
+    c3 on #893)."""
+    section = _flat(_raw_section("## 8."))
+    assert "An area that already has an area policy, proposed or accepted, gets no offer" in section
+    assert "a change to its policy is a revision (section 6)" in section
+
+
+def test_section_1_leaves_testing_policy_records_out_of_the_area_reasons() -> None:
+    """Reason 3 counts an accepted record about how to test an area, and an
+    accepted `testing-policy` record matches that wording. Without the
+    exclusion, a repository with no contexts would see its own repo-wide
+    policy listed as a reason for an area policy (code review c1, c2, c4 on
+    #893)."""
+    section = _flat(_raw_section("## 1."))
+    assert "Leave out every `testing-policy*` record" in section
+
+
+def test_section_8_prints_the_records_line_once() -> None:
+    """Section 2 already notes the records line for the closing lines, and
+    section 8 step 2 reaches the same case when the policy is accepted. A
+    literal run that follows both prints the line twice (code review c1, c2,
+    c3, c4 on #893)."""
+    section = _flat(_raw_section("## 8."))
+    assert "the records line section 2 already noted, and print it once" in section
+
+
+def _interview_paragraph() -> str:
+    """Section 8's paragraph that writes an area policy, from "When the
+    maintainer answers an interview" to the relaxation rule below it."""
+    section = _flat(_raw_section("## 8."))
+    start = section.index("When the maintainer answers an interview")
+    return section[start : section.index("**A relaxation is never written", start)]
+
+
+def test_every_route_to_an_area_policy_checks_for_an_accepted_one() -> None:
+    """Section 8 step 2 lets the maintainer name an area when the repository
+    has no contexts, and that route ends in the same paragraph as step 4's,
+    the one that copies the skeleton to `testing-policy-<area>.md`. The
+    accepted-policy check was only in step 4, so step 2's route wrote over an
+    accepted record (code review run 003, c1, c2, c3, c4 on #893)."""
+    paragraph = _interview_paragraph()
+    assert "If one is accepted, write nothing to it" in paragraph
+    assert "a change to its policy is a revision (section 6)" in paragraph
+
+
+def test_every_route_to_an_area_policy_finds_it_by_governs_not_file_name() -> None:
+    """Once a revision of an area policy is accepted, `testing-policy-<area>.md`
+    is superseded and the policy in force is `testing-policy-<area>-<change>.md`.
+    A check that read only the first file found a superseded record, fell
+    through to copying the skeleton over it, and missed the accepted revision
+    (code review run 004, c1, c2; security run 005 notes from s2, s4 on
+    #893)."""
+    paragraph = _interview_paragraph()
+    assert "whose `governs` field names the area" in paragraph
+    assert "You never write over a record that already has the name" in paragraph
+
+
+def test_every_route_to_an_area_policy_updates_a_proposed_one_in_place() -> None:
+    """Copying the skeleton over a proposed area policy drops the answers the
+    last run wrote into it, and section 5 says a re-run keeps them."""
+    assert "If one is proposed, update it in place (section 5)" in _interview_paragraph()
+
+
+def test_an_area_with_an_accepted_policy_keeps_its_answered_line() -> None:
+    """Section 8 step 4 gave every area without an offer `interview not yet
+    offered`, and section 9 gave every area showing a reason the unattended
+    line. Either one replaced the `answered <date>; see <slug>` line of an
+    area whose policy is already accepted, so the notes page no longer named
+    that policy (code review run 003, c2, c3 on #893)."""
+    keeps = "keeps its `answered <date>; see <slug>` line"
+    assert keeps in _flat(_raw_section("## 8."))
+    assert keeps in _flat(_raw_section("## 9."))
+
+
+def test_an_area_with_a_proposed_policy_keeps_its_answered_line_too() -> None:
+    """The run 003 fix kept the answered line only for an accepted area
+    policy. An area whose interview is answered and whose policy is still
+    proposed was offered a second interview in step 4, and section 9 gave it
+    the unattended line, so the notes page stopped naming the draft (code
+    review run 004, c1, c2 on #893)."""
+    covers = "an area policy, proposed or accepted,"
+    assert covers in _flat(_raw_section("## 8."))
+    assert covers in _flat(_raw_section("## 9."))
+
+
+def test_section_12_shows_the_records_line_for_a_policy_not_yet_accepted() -> None:
+    """Section 2 asks for a records line without `Or name an area.` while no
+    repo-wide policy is accepted, but section 12 showed only the other form.
+    A run that copied it kept the sentence section 8 step 1 rules out (code
+    review run 003, c1, c2, c3, c4 on #893)."""
+    lines = _raw_section("## 12.").splitlines()
+    assert (
+        "To tie them to areas, write a domain page with a Contexts line "
+        "(/model-the-domain does this), then run /testing-strategy again "
+        "after you accept <slug>."
+    ) in lines
+
+
+def test_a_new_area_policy_skips_any_name_a_record_already_has() -> None:
+    """The run 004 fix kept a new area policy off a superseded or rejected
+    `testing-policy-<area>.md`, but wfctl has a fifth status, `retired`, and a
+    misnamed record can hold that name with another `governs` field. Both
+    were still written over (code review run 005, c1, c3 on #893)."""
+    paragraph = _interview_paragraph()
+    assert "If any record already has that name, whatever its status" in paragraph
+    assert "with no `supersedes` field" in paragraph
+
+
+def test_the_area_policy_lookup_runs_in_order() -> None:
+    """An area can have an accepted policy and a proposed revision of it at
+    once. Both rules match, and only their order says the run updates the
+    revision rather than starting another one (security run 006, s3 on
+    #893)."""
+    assert "Check these in order, and act on the first that matches" in _interview_paragraph()
+
+
+def test_the_repo_wide_policy_skips_a_rejected_record_too() -> None:
+    """Section 2 item 4 drafted a repo-wide policy only when no record
+    without a `governs` field existed, whatever its status, so one rejected
+    `testing-policy.md` stopped every later draft. Section 4 then had no rule
+    against writing over it (code review run 005, c1, c2 on #893)."""
+    assert "no proposed or accepted `testing-policy*` record without a `governs` field" in _flat(
+        _raw_section("## 2.")
+    )
+    assert "If any record already has that name, whatever its status" in _flat(
+        _raw_section("## 4.")
+    )
+
+
+def test_offers_find_an_area_policy_by_its_governs_field() -> None:
+    """Section 8 step 4 and section 9 skip an area that already has a policy,
+    but said nothing about how to find one. A lookup by file name finds the
+    superseded `testing-policy-<area>.md` and offers the area a second
+    interview (code review run 005, c1 on #893)."""
+    found = "found by its `governs` field"
+    assert found in _flat(_raw_section("## 8."))
+    assert found in _flat(_raw_section("## 9."))
+
+
+def test_closing_lines_name_a_policy_by_its_slug() -> None:
+    """A policy can carry a `-<change>` name when its plain name is taken, so
+    a closing line that spells out `testing-policy-<area>`, or the accept
+    command for `testing-policy`, names a record that may not exist (code
+    review run 005, c3, c4 on #893)."""
+    section = _raw_section("## 12.")
+    assert "  - testing-policy-<area>: relaxes" not in section
+    assert "accept testing-policy " not in section
+
+
+def test_the_template_names_the_fallback_for_a_taken_area_name() -> None:
+    """The template is what a run copies from, and it gave an area policy only
+    the plain name and the revision name (code review run 005, c3, c4 on
+    #893)."""
+    text = _flat(_TEMPLATE.read_text())
+    assert "If a record already has that name" in text
+
+
+def test_no_prose_line_in_the_skill_is_left_short_by_a_reflow() -> None:
+    """Two edits in #893 left a wrapped sentence broken after a few words,
+    such as "If nobody is at" on its own line, which reads as a finished
+    line in a raw view (code review run 003, c4). A line ending in a colon,
+    such as "line:", introduces what follows and is short on purpose."""
+    body = _SKILL.read_text().split("---", 2)[2]
+    lines = _unfenced(body)
+    short = [
+        line
+        for line, after in zip(lines, lines[1:])
+        if line.strip()
+        and after.strip()
+        and not re.match(r"\s*(\d+\.|-)\s", after)
+        and len(line) < 30
+        and not line.rstrip().endswith(":")
+    ]
+    assert short == []
+
+
+def test_section_4_keeps_the_fallback_when_the_maintainer_names_no_validator() -> None:
+    """An attended run confirms the validator fallback with the maintainer.
+    If they decline and name nobody else, the slot would otherwise be left
+    to the agent to improvise, and it must never be blank (code review c2 on
+    #893)."""
+    section = _flat(_raw_section("## 4."))
+    assert "If the maintainer declines without naming another validator" in section
+    assert "keep the fallback, record the answer under `## Answers`" in section
+    assert "write an open decision (section 9)" in section
+
+
+def test_section_9_cites_both_files_and_keeps_the_validator_in_the_drawing() -> None:
+    """The unattended halves of the conflict rule and the validator rule
+    live in section 9, and the section 3 and section 4 tests check only the
+    attended prompt and the validator order. Without this pin, either half
+    could be reworded away unnoticed (code review c3 on #893)."""
+    section = _flat(_raw_section("## 9."))
+    assert "cite both after the default" in section
+    assert "The one exception is the validator" in section
+
+
+def test_the_skill_tells_the_agent_to_type_wfctl_with_no_wrapper() -> None:
+    """In pfms the docs run wfctl as `uv run wfctl`, and a run that copies
+    that form stops on a permission prompt, since the skill grants only the
+    bare form. Granting the `uv run` form too would let a run with prompts
+    off build and run a copy of wfctl it had edited, so the skill grants the
+    bare form alone and tells the agent to type it (#893)."""
+    assert "with nothing in front of `wfctl`" in _flat(_SKILL.read_text())
+
+
 # --- 12 and 13: the grants and the reserved prefix ---------------------------
 
 
@@ -500,9 +876,9 @@ def test_code_review_checks_a_change_against_the_testing_policy() -> None:
 
 
 def test_code_review_follows_the_revision_when_two_policies_share_a_scope() -> None:
-    """`wfctl arch accept` leaves the old policy accepted until the next
-    `/testing-strategy` run marks it superseded, so for a while `wfctl arch
-    context` prints both. A reviewer that applied both would enforce a rule
+    """A revision accepted before `wfctl arch accept` marked old records
+    superseded leaves the old policy accepted, so `wfctl arch context` prints
+    both. A reviewer that applied both would enforce a rule
     the revision removed, and raise a BLOCKER the maintainer already
     overruled by accepting the revision."""
     section = "\n".join(_section(_CODE_REVIEW.read_text(), "## Step 2 — Gather context first"))

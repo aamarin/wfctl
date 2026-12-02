@@ -23,7 +23,9 @@ from pathlib import Path
 
 import pytest
 
-from tests.conftest import CLEAN_PLAN, CLEAN_SPEC, reviewed_branch, write_plan_review
+from tests.conftest import (
+    CLEAN_PLAN, CLEAN_SPEC, finished_branch, write_plan_review,
+)
 from wfctl._pipeline import _infer_steps, _PipelineStep, build_report
 
 # The issue's file: a `tasks.md` a step wrote and no task in it.
@@ -131,7 +133,7 @@ def test_the_implementation_sentinel_passes_by_a_task_free_tasks_step(
     written by hand at the end of implementation, which is the declaration that
     was missing when a bare file cleared both steps unattended.
     """
-    reviewed_branch(tmp_path, monkeypatch)
+    finished_branch(tmp_path, monkeypatch)
     feature = _feature(
         spec_tree, _PROSE, **{"checklists/implement-complete.md": "done 2026-09-09\n"}
     )

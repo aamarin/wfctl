@@ -394,6 +394,52 @@ def _warn_without_holding(env: FixtureRepo) -> None:
     )
 
 
+def _ignore_untracked(repo_root: Path, agent_dir: Path) -> None:
+    """Exclude the paths untracked right now through `info/exclude`, which
+    isn't committed. Only those paths, so a tracked change or a file written
+    afterwards still reads as dirty. A state dir inside the repo is excluded
+    whole, since `status` writes new files there on every read."""
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", *args], cwd=repo_root, capture_output=True, text=True, check=True,
+        ).stdout
+
+    untracked = git("ls-files", "--others", "--exclude-standard", "--directory").splitlines()
+    root, state = repo_root.resolve(), agent_dir.resolve()
+    if state == root:
+        # A test that pins the state dir to the repo root itself excludes
+        # everything at the top level, since any new file there may be state.
+        untracked.append("*")
+    elif state.is_relative_to(root):
+        untracked.append(f"{state.relative_to(root).as_posix()}/")
+    path = repo_root / git("rev-parse", "--git-path", "info/exclude").strip()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    existing = path.read_text() if path.exists() else ""
+    path.write_text(existing + "".join(f"/{entry}\n" for entry in untracked))
+
+
+def _pre_opened(env: FixtureRepo) -> None:
+    """Record a pre-open result at HEAD that found nothing, so `pre-open`, the
+    step after `review`, reads done and the story reads finished.
+
+    The result is written directly rather than by running `wfctl pre-open`,
+    since a fixture repo has no trunk for the checks to diff against.
+
+    The fixture leaves its installed skills, state dir, and specs untracked,
+    which a real repository gitignores. Untracked files read as a dirty tree,
+    and a dirty tree reads stale, so this tells git to ignore them first.
+    """
+    from wfctl import _verify
+    from wfctl.evidence import CHECKS, write_result
+
+    _ignore_untracked(env.repo_root, env.agent_dir)
+    sha, dirty = _verify.code_identity(env.repo_root)
+    write_result(env.agent_dir, {
+        "sha": sha, "dirty": dirty, "at": "2026-01-01T00:00:00Z",
+        "checks": [name for name, _ in CHECKS], "problems": [],
+    })
+
+
 def fixture_states() -> dict[str, FixtureRepo]:
     """The five throwaway repos FR-013a's comparison needs — nothing
     outstanding, a standing block, an outstanding manual pass, a stall, and a
@@ -426,6 +472,7 @@ def fixture_states() -> dict[str, FixtureRepo]:
         states["quiet"] = quiet
         stage_upstream_of(quiet, "tasks")
         _warn_without_holding(quiet)
+        _pre_opened(quiet)
 
         blocked = build_fixture_repo("blocked")
         states["blocked"] = blocked

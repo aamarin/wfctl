@@ -7,6 +7,7 @@ because those are the two things a reader cannot get right by eye.
 """
 from __future__ import annotations
 
+import html
 import re
 import shlex
 from collections import Counter
@@ -14,6 +15,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from itertools import dropwhile, takewhile
 from pathlib import Path
+from typing import Literal
 from urllib.parse import unquote
 
 from wfctl import core
@@ -117,6 +119,21 @@ class Refusal:
 
     problem: str
     fix: str
+
+
+@dataclass(frozen=True)
+class Predecessor:
+    """What accepting a revision does to the record its `supersedes` names.
+
+    `kind` is `mark`, `leave`, or `refuse`, and `message` is the line the CLI
+    prints for it. `record` is always set when `kind` is `mark`, so the caller
+    passes it to `supersede` without looking the slug up again.
+    """
+
+    slug: str
+    record: Record | None
+    kind: Literal["mark", "leave", "refuse"]
+    message: str
 
 
 @dataclass(frozen=True)
@@ -869,6 +886,17 @@ def _sign_off_note(record: Record) -> str:
     )
 
 
+def drawing_fingerprints(record: Record) -> str:
+    """The SVG fingerprints an accept would sign off for `record` right now.
+
+    The same text the `Log` line carries after the citation. `wfctl arch
+    agent-accept` reads it once with its checks and again before the write,
+    and refuses when the two differ, so a drawing edited in between isn't
+    signed off.
+    """
+    return _sign_off_note(record)
+
+
 def needs_redraw(record: Record) -> bool:
     """Whether accepting this accepted record again would sign off its drawing.
 
@@ -1376,12 +1404,45 @@ REDRAWN_LINE = re.compile(
 )
 
 
+def _refuse_if_changed(record: Record, lines: list[str], expect: str | None) -> None:
+    """Raise when `expect` is given and the file no longer reads exactly that.
+
+    In the same read the write uses, so nothing can change the file between
+    this comparison and the text that goes in force.
+    """
+    if expect is not None and "".join(lines) != expect:
+        raise ValueError(f"{record.path}: changed while wfctl was checking it, so nothing was written")
+
+
 def _read_lines(record: Record) -> list[str]:
     # newline="": `read_text` translates CRLF to LF, which would rewrite every
     # line in a CRLF record — a whole-body diff from a function contracted to
     # change one field and add one line.
     with record.path.open(newline="") as f:
         return f.read().splitlines(keepends=True)
+
+
+def format_log_line(date: str, word: str, note: str) -> str:
+    """One `Log` line, as `_append_log` writes it, without writing it.
+
+    Exported for a caller that has to show the line it could not write, such
+    as the accept when marking the older record fails. Typing the line out by
+    hand from a message built some other way gives a second spelling of it,
+    and a reader of the Log would then find two formats for one transition.
+    """
+    return f"- {date}  {word:<{_LOG_STATUS_WIDTH}}— {note}"
+
+
+def _fits_one_log_line(note: str) -> bool:
+    """Whether `note` can sit on one `Log` line.
+
+    Every break `splitlines` honors counts, not only `\\n` and `\\r`, since
+    `redraw_only` and the Log readers split there too: a U+2028 in a pasted
+    citation would otherwise write a sign-off nothing reads. The accept's
+    predecessor check asks the same question before either write, so the two
+    share this test rather than each carrying a copy that could drift.
+    """
+    return note.splitlines() in ([note], [])
 
 
 def _append_log(lines: list[str], date: str, word: str, note: str) -> str:
@@ -1400,10 +1461,7 @@ def _append_log(lines: list[str], date: str, word: str, note: str) -> str:
     a citation pasted from a review thread is multi-line without anyone intending
     anything.
     """
-    # Every break `splitlines` honors, not only `\n` and `\r`, since
-    # `redraw_only` and the Log readers split there too: a U+2028 in a pasted
-    # citation would otherwise write a sign-off nothing reads.
-    if note.splitlines() not in ([note], []):
+    if not _fits_one_log_line(note):
         raise ValueError(
             "a log entry is one line, and this note carries a line break — it "
             "would write a second entry nothing distinguishes from a real one"
@@ -1418,12 +1476,14 @@ def _append_log(lines: list[str], date: str, word: str, note: str) -> str:
     # and the predecessor's entry destroyed.
     if insert_at > 0 and not lines[insert_at - 1].endswith(("\n", "\r")):
         lines[insert_at - 1] += eol
-    entry = f"- {date}  {word:<{_LOG_STATUS_WIDTH}}— {note}"
+    entry = format_log_line(date, word, note)
     lines.insert(insert_at, entry + eol)
     return entry
 
 
-def _set_status(record: Record, status: str, date: str, note: str) -> str:
+def _set_status(
+    record: Record, status: str, date: str, note: str, *, expect: str | None = None,
+) -> str:
     """Change `record`'s status to `status` and append one `Log` line saying so.
 
     The whole of a status transition, shared by the two that exist. Not because
@@ -1450,8 +1510,13 @@ def _set_status(record: Record, status: str, date: str, note: str) -> str:
     Returns the entry it wrote, so a caller reporting the transition quotes the
     line rather than re-composing it from the same parts — two spellings of one
     line are two spellings that can drift.
+
+    `expect` is the file's text as the caller checked it. When given, the write
+    refuses unless the file still reads exactly that, so the text that goes in
+    force is the text that was checked.
     """
     lines = _read_lines(record)
+    _refuse_if_changed(record, lines, expect)
 
     end = _frontmatter_end(lines)
     if end is None:
@@ -1497,7 +1562,7 @@ def supersede(record: Record, date: str, reason: str) -> str:
     return _set_status(record, "superseded", date, reason)
 
 
-def acceptable(record: Record) -> bool:
+def acceptable(record: Record, records: list[Record] | None = None) -> bool:
     """Whether `accept` could act on this record without raising.
 
     `proposed` is necessary but not sufficient — `accept_problems` names the
@@ -1517,10 +1582,21 @@ def acceptable(record: Record) -> bool:
     An accepted record that `needs_reaccept` says was amended counts too, since
     `accept` takes it, and a listing that left it out would say nothing is
     promotable while the amendment waits for the user's agreement.
+
+    Given every record, it also leaves out a record whose `supersedes` the
+    accept would refuse, such as one naming an accepted record with no
+    `## Log` section. Without `records` it can't look the older record up,
+    so it judges the record alone.
     """
-    return (
-        record.status == "proposed" or needs_reaccept(record)
-    ) and not accept_problems(record)
+    if not (record.status == "proposed" or needs_reaccept(record)):
+        return False
+    if accept_problems(record):
+        return False
+    if records is not None:
+        pred = predecessor_outcome(record, records)
+        if pred is not None and pred.kind == "refuse":
+            return False
+    return True
 
 
 def superseded_by(record: Record) -> str:
@@ -1534,17 +1610,97 @@ def superseded_by(record: Record) -> str:
     trailing punctuation and any backticks removed. The caller still checks that a record with
     that slug exists, so a line naming nothing real leaves the warning.
     """
+    named = successors_named(record)
+    return named[-1] if named else ""
+
+
+def successors_named(record: Record) -> list[str]:
+    """Every successor the record's `superseded` Log lines name, in order.
+
+    `superseded_by` answers which record replaced this one, which is the
+    last. The agent's accept needs every one, since a record superseded
+    more than once names an earlier successor on an earlier line.
+    """
     lines = record.body.splitlines(keepends=True)
     bounds = _log_bounds(lines)
     if bounds is None:
-        return ""
+        return []
     heading, end = bounds
-    found = ""
+    found = []
     for _, stripped in _unfenced(lines[heading:end]):
         m = re.match(r"-\s+\d{4}-\d{2}-\d{2}\s+superseded\b.*?\bby\s+(\S+)", stripped)
         if m:
-            found = m.group(1).rstrip(".,;:)`").lstrip("`")
+            found.append(m.group(1).rstrip(".,;:)`").lstrip("`"))
     return found
+
+
+def predecessor_outcome(
+    record: Record, records: list[Record]
+) -> Predecessor | None:
+    """What accepting `record` does to the record its `supersedes` names.
+
+    None when `record` names no predecessor. If the older record is accepted,
+    the accept marks it superseded, and if it has any other status, the accept
+    leaves it alone. The accept refuses when the mark can't be written: the
+    name is the revision's own or no record's, the older record's status
+    didn't parse, or an accepted older record has no `## Log` section. The
+    check runs before either write, because the revision's `accepted` line
+    can't be taken back once it's written.
+
+    The first two messages use `validate`'s wording, so `wfctl arch check` and
+    the accept describe the same problem the same way. The `## Log` check uses
+    `_log_bounds`, the reader `_set_status` uses, so the check and the write
+    agree on where the section is.
+
+    `accept` never checks the older record. A caller of `accept` other than
+    the CLI's accept command marks nothing and refuses nothing for it.
+    """
+    slug = record.supersedes
+    if not slug:
+        return None
+    if slug == record.slug:
+        return Predecessor(slug, None, "refuse", "supersedes itself")
+    old = next((r for r in records if r.slug == slug), None)
+    if old is None:
+        return Predecessor(
+            slug, None, "refuse", f"supersedes '{slug}', which is not a record here"
+        )
+    if not old.status:
+        return Predecessor(
+            slug, old, "refuse",
+            f"supersedes '{slug}', which has no status wfctl can read",
+        )
+    if old.status == IN_FORCE:
+        if _log_bounds(old.body.splitlines(keepends=True)) is None:
+            return Predecessor(
+                slug, old, "refuse",
+                f"supersedes '{slug}', which has no ## Log section to record it in",
+            )
+        # The Log line names this record, and `_append_log` refuses a note
+        # that can't sit on one line. A file name can carry U+2028, so the same
+        # test runs here, before the revision's own write, rather than after
+        # it, when the revision is already accepted.
+        if not _fits_one_log_line(f"by {record.slug}"):
+            return Predecessor(
+                slug, old, "refuse",
+                f"supersedes '{slug}', but its own name carries a line break, "
+                "which a ## Log line can't hold",
+            )
+        return Predecessor(slug, old, "mark", f"{slug} would be marked superseded.")
+    if old.status == "superseded":
+        successor = superseded_by(old)
+        if successor == record.slug:
+            message = f"{slug} is already superseded by {successor}."
+        elif successor:
+            message = (
+                f"{slug} is already superseded by {successor}, so it stays as it is."
+            )
+        else:
+            message = f"{slug} is already superseded, so it stays as it is."
+        return Predecessor(slug, old, "leave", message)
+    return Predecessor(
+        slug, old, "leave", f"{slug} is {old.status}, so it stays as it is."
+    )
 
 
 def accepted_on(record: Record) -> str:
@@ -1586,7 +1742,196 @@ def accepted_on(record: Record) -> str:
     return found
 
 
-def accept(record: Record, date: str, citation: str) -> str:
+# The citation `wfctl arch agent-accept` writes on its `Log` line, and the text
+# `check-body` looks for to list the records the agent accepted. One constant,
+# so the line the command writes and the line the check reads can't drift
+# apart (`agent-accepts-own-records`).
+AGENT_ACCEPT = "by the agent under auto-approve, with no person asked"
+
+
+# An `accepted` or `redrawn` Log line, with its word and its optional note.
+# One pattern for every reader below, so they can't disagree about which
+# lines count.
+_ACCEPT_LINE = re.compile(
+    rf"-\s+\d{{4}}-\d{{2}}-\d{{2}}\s+(accepted|{REDRAWN})\b(?:\s+—\s+(.*))?"
+)
+
+
+def _accept_lines(body: str) -> list[tuple[str, str, str]]:
+    """Each `accepted` or `redrawn` line in `body`'s `## Log`, oldest first,
+    as `(word, note, stripped line)`.
+
+    Scoped to the `## Log` section and outside fences, for `accepted_on`'s
+    reasons. The note is optional, so a person's bare line still counts.
+    """
+    lines = body.splitlines(keepends=True)
+    bounds = _log_bounds(lines)
+    if bounds is None:
+        return []
+    heading, end = bounds
+    found = []
+    for _, stripped in _unfenced(lines[heading:end]):
+        m = _ACCEPT_LINE.match(stripped)
+        if m:
+            found.append((m.group(1), m.group(2) or "", stripped.strip()))
+    return found
+
+
+def agent_accepted(record: Record) -> bool:
+    """Whether the decision in this record stands on the agent's accept.
+
+    The agent's `accepted` or `redrawn` line sets it. A person's `accepted`
+    line clears it, since the person then agreed to the decision. A person's
+    `redrawn` line leaves it as it was, because a redraw signs off only the
+    drawing and the decision still has no person behind it.
+    """
+    by_agent = False
+    for word, note, _ in _accept_lines(record.body):
+        if note.startswith(AGENT_ACCEPT):
+            by_agent = True
+        elif word == "accepted":
+            by_agent = False
+    return by_agent
+
+
+def last_agent_line(body: str) -> str | None:
+    """The last `accepted` or `redrawn` line the agent wrote in `body`'s `## Log`,
+    stripped, or None.
+
+    The `check-body` finding compares this line at the branch point and now,
+    so an earlier PR's agent accept stays an earlier PR's even when this
+    branch adds a person's redraw or an amendment after it.
+    """
+    found = [line for _, note, line in _accept_lines(body) if note.startswith(AGENT_ACCEPT)]
+    return found[-1] if found else None
+
+
+def person_accepted(record: Record) -> bool:
+    """Whether any `accepted` line in the record's `## Log` came from a person.
+
+    `wfctl arch agent-accept` refuses such a record. Once the user accepted a
+    version, amending it changes a decision they agreed to, and a branch
+    record they accepted may be one whose threat model the agent could
+    otherwise strip and then accept again. A line whose note doesn't start
+    with `AGENT_ACCEPT` counts as a person's, which errs toward the user.
+    """
+    lines = record.body.splitlines(keepends=True)
+    bounds = _log_bounds(lines)
+    if bounds is None:
+        return False
+    heading, end = bounds
+    for _, stripped in _unfenced(lines[heading:end]):
+        m = _ACCEPT_LINE.match(stripped)
+        # The note is optional, as `accepted_on` reads it, since a hand-written
+        # line with none is still a person's accept.
+        if m and m.group(1) == "accepted" and not (m.group(2) or "").startswith(AGENT_ACCEPT):
+            return True
+    return False
+
+
+# The heading that makes a record a per-control threat model. A prefix match,
+# the same as the `git grep -l '^## Threat model'` `reviewing-security` runs,
+# so the pass and the security reviewers agree on which records carry one.
+_THREAT_MODEL_HEADING = re.compile(r"^## Threat model")
+# The agent's accept reads a heading as a threat model when its words start
+# with "threat model" once case, numbering, punctuation, spacing, inline HTML
+# tags, and character references are set aside: any level, indented up to
+# three spaces, underlined with `=` or `-`, or written as an HTML heading. A
+# heading that mentions a threat model later on, such as a record's title,
+# isn't one. Reading the start rather than the whole heading keeps the check a
+# superset of `_THREAT_MODEL_HEADING`, which matches a prefix too.
+# Named apart from `_ATX_HEADING` and `_SETEXT_UNDERLINE` above, which
+# `_definitions` reads, so a change to one reader can't reach the other.
+_TM_ATX_HEADING = re.compile(r"^ {0,3}#{1,6}(?:[ \t]+(.*))?$")
+# An HTML heading's text runs to its closing tag, or to a blank line when the
+# tag is never closed, since GitHub renders one either way, across lines. A
+# quoted attribute can hold a `>`, so the tag skips over quoted values.
+_HTML_HEADING = re.compile(
+    r"""<h([1-6])\b(?:[^>"']|"[^"]*"|'[^']*')*>(.*?)(?:</h\1\s*>|\n[ \t]*\n|\Z)""",
+    re.IGNORECASE | re.DOTALL,
+)
+_TM_SETEXT_UNDERLINE = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
+
+
+def _spells_threat_model(text: str) -> bool:
+    # Character references decode to what they render, so `Thre&#97;t` reads
+    # as "Threat", and the entity for a space separates words like a space.
+    plain = html.unescape(re.sub(r"<[^>]*>", " ", text))
+    return re.sub(r"[^a-z]", "", plain.lower()).startswith("threatmodel")
+
+
+def has_threat_model(body: str, *, any_case: bool = False) -> bool:
+    """Whether `body` has a `## Threat model` heading outside fenced code.
+
+    Outside fences, so a record quoting the heading as an example doesn't
+    count. `reviewing-security`'s grep can't make that exclusion, so a record
+    whose only match is fenced is the one case where the two readers differ,
+    and the reviewers then read one extra record.
+
+    `any_case` is for `wfctl arch agent-accept`, which refuses a record with a
+    threat model. It reads a heading whose words are "threat model" however
+    the heading is formatted, so a slip in formatting isn't how a security
+    record gets past it, while the default keeps agreeing with the
+    case-sensitive grep the security reviewers and two tests pin.
+    """
+    strict = any(
+        not line.inside and not line.fence and _THREAT_MODEL_HEADING.match(line.text)
+        for line in core.walk_markdown(body)
+    )
+    if strict or not any_case:
+        return strict
+    # Every line is read, fenced or not, and the frontmatter too. wfctl's
+    # markdown reader opens a code block where a renderer opens none, such as
+    # at a fence inside an HTML comment, and an unclosed frontmatter block
+    # has no reliable end, so skipping either let a heading through. The
+    # cost is that a record quoting the heading in a code block goes to the
+    # user's accept. The frontmatter's closing `---` reads as an underline
+    # beneath its last key, which never spells a threat model unless the key
+    # does, and refusing that record is the safe side.
+    if any(_spells_threat_model(m.group(2)) for m in _HTML_HEADING.finditer(body)):
+        return True
+    # An underline makes a heading of the paragraph above it, which can run
+    # over several lines. Many kinds of block end a paragraph, such as an HTML
+    # block or indented code, and a rule for each one missed the next. So each
+    # line above the underline is read as a possible first line, and a
+    # heading that starts anywhere in the run counts. The cost is that a
+    # paragraph whose later line starts with "threat model" waits for the
+    # user. Only a blank line or an underline ends the run. A fence line, a
+    # thematic break, or an ATX heading stays in it, since a line that only
+    # looks like one, such as a backtick line with another backtick on it,
+    # can be where the heading starts.
+    paragraph: list[str] = []
+    for text in body.splitlines():
+        heading = _TM_ATX_HEADING.match(text)
+        if heading and _spells_threat_model(heading.group(1) or ""):
+            return True
+        if _TM_SETEXT_UNDERLINE.match(text):
+            if any(_starts_threat_model(paragraph[start:]) for start in range(len(paragraph))):
+                return True
+            paragraph = []
+        elif text.strip():
+            paragraph.append(text)
+        else:
+            paragraph = []
+    return False
+
+
+def _starts_threat_model(lines: list[str]) -> bool:
+    """Whether `lines`, read as one heading, starts with "threat model".
+
+    Lines are added only until the text holds the eleven letters the check
+    reads, so each start costs a few lines, not the rest of the paragraph.
+    """
+    text = ""
+    for line in lines:
+        text = f"{text} {line}"
+        plain = html.unescape(re.sub(r"<[^>]*>", " ", text))
+        if len(re.sub(r"[^a-z]", "", plain.lower())) >= len("threatmodel"):
+            break
+    return _spells_threat_model(text)
+
+
+def accept(record: Record, date: str, citation: str, *, expect: str | None = None) -> str:
     """Mark `record` accepted: change `status`, append one `Log` line.
 
     The transition `a-human-accepts-a-decision` gives a human. wfctl performs it
@@ -1628,10 +1973,10 @@ def accept(record: Record, date: str, citation: str) -> str:
         raise ValueError("; ".join(blockers))
     # The fingerprint goes on the line the agreement is recorded on, since it
     # says which version of the drawing that agreement covers (FR-020).
-    return _set_status(record, IN_FORCE, date, citation + _sign_off_note(record))
+    return _set_status(record, IN_FORCE, date, citation + _sign_off_note(record), expect=expect)
 
 
-def redraw(record: Record, date: str, citation: str) -> str:
+def redraw(record: Record, date: str, citation: str, *, expect: str | None = None) -> str:
     """Sign off an accepted record's changed drawing with one `redrawn` Log line.
 
     The status stays `accepted`, and `accepted_on` keeps the original date,
@@ -1652,6 +1997,7 @@ def redraw(record: Record, date: str, citation: str) -> str:
     if not needs_redraw(record):
         raise ValueError(f"{record.path}: every drawing matches its fingerprint")
     lines = _read_lines(record)
+    _refuse_if_changed(record, lines, expect)
     try:
         entry = _append_log(lines, date, REDRAWN, citation + _sign_off_note(record))
     except ValueError as e:

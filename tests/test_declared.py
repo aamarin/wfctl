@@ -27,8 +27,8 @@ def test_a_repository_that_declares_nothing_still_carries_wfctls_own_passes(
 
 
 def test_unknown_step_key_is_a_finding(declaring_repo: types.SimpleNamespace) -> None:
-    """A typo'd step name — the eight are spelled out so the author does not
-    have to open the source to find the right one."""
+    """A typo'd step name — the declarable steps are spelled out so the author
+    does not have to open the source to find the right one."""
     declaring_repo.write_config({"brainstrom": [{"name": "x", "manual": True, "evidence": "x.md"}]})
     _, problems = _declared.load(declaring_repo.root)
     assert any("brainstrom" in p and "one of:" in p for p in problems)
@@ -43,6 +43,26 @@ def test_a_pass_declared_under_review_is_a_finding(declaring_repo: types.SimpleN
         "'review' takes no declared passes; its groups are set under the review key",
     ]
     assert "review" not in passes
+
+
+def test_a_pass_declared_under_pre_open_is_a_finding(declaring_repo: types.SimpleNamespace) -> None:
+    """The pre-open step's checks ship with wfctl, and whether a repository can
+    add its own is #810's to decide, so a declared pass there would be a
+    public option nobody chose."""
+    declaring_repo.write_config({"pre-open": [{"name": "x", "manual": True, "evidence": "x.md"}]})
+    passes, problems = _declared.load(declaring_repo.root)
+    assert problems == [
+        "'pre-open' takes no declared passes; its checks ship with wfctl",
+    ]
+    assert "pre-open" not in passes
+
+
+def test_the_unknown_step_finding_lists_neither_review_nor_pre_open(
+    declaring_repo: types.SimpleNamespace,
+) -> None:
+    declaring_repo.write_config({"brainstrom": [{"name": "x", "manual": True, "evidence": "x.md"}]})
+    _, problems = _declared.load(declaring_repo.root)
+    assert problems[0].endswith("one of: brainstorm, specify, clarify, plan, tasks, analyze, decompose, implement")
 
 
 def test_missing_name_is_a_finding(declaring_repo: types.SimpleNamespace) -> None:

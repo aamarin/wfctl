@@ -30,7 +30,7 @@ from typing import TYPE_CHECKING, Literal, NamedTuple
 from wfctl import (
     _completion, _design_exceptions, _plan_review, _review, _spec_store, core, tracker,
 )
-from wfctl.arch import RULED_ON
+from wfctl.arch import RULED_ON, has_threat_model
 from wfctl.core import arch_root, resolve_branch, spec_scan
 
 if TYPE_CHECKING:
@@ -195,11 +195,6 @@ BASELINE_UNANSWERED_HELP = (
 # Where the pass looks for the baseline, relative to the repository root.
 BASELINE_FILE = "THREAT_MODEL.md"
 
-# The heading that makes a record a per-control threat model. A prefix match,
-# the same as the `git grep -l '^## Threat model'` `reviewing-security` runs,
-# so the pass and the security reviewers agree on which records carry one.
-_THREAT_MODEL_HEADING = re.compile(r"^## Threat model")
-
 # Both brainstorm checks hold on this when git can't say whether the branch
 # wrote a record. One reason for both, since it's the same question asked of
 # two folders, and the remedy names the two settings that answer it for the
@@ -345,6 +340,16 @@ class Evidence:
     # spec" is in effect, since that branch has no task list to say whether
     # the work has started, and True otherwise.
     own_commits: bool = True
+    # The approval mode `_infer_steps` was handed, set there before any reader
+    # runs. `build_evidence` never reads `mode.json`, since `build_report`
+    # already reads it once for routing, and a second read could disagree with
+    # the first while the file is being written (research R2).
+    auto_approve: bool = False
+    # The last pre-open result and HEAD's (sha, dirty), read only once `review`
+    # is done, since a branch earlier in the pipeline would pay two git calls
+    # for nothing.
+    pre_open: dict | None = None
+    head_identity: tuple[str, bool] | None = None
 
 
 def _file_exists(path: Path) -> bool:
@@ -1570,9 +1575,29 @@ def build_evidence(
         )
     if implement(ev).state != "done":
         return ev
-    return replace(
+    ev = replace(
         ev, review=_review.pending_at_head(repo_root, resolve_branch(repo_root), for_status=True),
     )
+    if review(ev).state != "done":
+        return ev
+    from wfctl import _verify
+
+    return replace(
+        ev,
+        pre_open=_load_pre_open(repo_root, agent_dir),
+        head_identity=_verify.code_identity(repo_root),
+    )
+
+
+def _load_pre_open(repo_root: Path, agent_dir: Path | None) -> dict | None:
+    """The branch's pre-open result. A caller with no state dir to hand gets
+    the branch's own, read without creating it, as `verification_block` does."""
+    from wfctl.core import resolve_agent_dir
+    from wfctl.evidence import load_result
+
+    if agent_dir is None:
+        agent_dir = resolve_agent_dir(repo_root, resolve_branch(repo_root), create=False)
+    return load_result(agent_dir)
 
 
 def brainstorm_architecture(ev: Evidence) -> Assessment:
@@ -1673,11 +1698,27 @@ def _judge_drawings(repo_root: Path) -> Assessment:
 
     arch = arch_root(repo_root)
     records = branch_records(repo_root, arch, added_only=True)
+    # The record a revision supersedes may be on the trunk rather than added
+    # on this branch, so its refusal needs every record, loaded only when a
+    # proposed record names one (#891).
+    every = (
+        _arch.load_records(arch)
+        if any(r.status == "proposed" and r.supersedes for r in records.values())
+        else []
+    )
+
+    def problems(record: _arch.Record) -> list[str]:
+        found = _arch.accept_problems(record)
+        pred = _arch.predecessor_outcome(record, every) if every else None
+        if pred is not None and pred.kind == "refuse":
+            found.append(pred.message)
+        return found
+
     failing = [
         (slug, blockers)
         for slug in sorted(records)
         if records[slug].status == "proposed"
-        and (blockers := _arch.accept_problems(records[slug]))
+        and (blockers := problems(records[slug]))
     ]
     if not failing:
         if trunk_branch(repo_root) is None and is_in_tree(arch, repo_root):
@@ -1763,7 +1804,7 @@ def _threat_baseline_held(repo_root: Path) -> Assessment:
     if touched is None:
         return unanswered
     records = branch_records(repo_root, arch) if touched else {}
-    if not any(_has_threat_model(r.body) for r in records.values()):
+    if not any(has_threat_model(r.body) for r in records.values()):
         if touched and trunk_branch(repo_root) is None:
             # With no trunk the listing can't see a committed security record,
             # and only a committed baseline proves that record doesn't need one.
@@ -1777,20 +1818,6 @@ def _threat_baseline_held(repo_root: Path) -> Assessment:
     if not committed:
         return Assessment("in_progress", THREAT_BASELINE_REASON, remedy=THREAT_BASELINE_HELP)
     return Assessment("done")
-
-
-def _has_threat_model(body: str) -> bool:
-    """Whether `body` has a `## Threat model` heading outside fenced code.
-
-    Outside fences, so a record quoting the heading as an example doesn't
-    count. `reviewing-security`'s grep can't make that exclusion, so a record
-    whose only match is fenced is the one case where the two readers differ,
-    and the reviewers then read one extra record.
-    """
-    return any(
-        not line.inside and not line.fence and _THREAT_MODEL_HEADING.match(line.text)
-        for line in core.walk_markdown(body)
-    )
 
 
 def _baseline_committed(repo_root: Path) -> bool | None:
@@ -2390,3 +2417,21 @@ def _review_display(coverage: _review.HeadCoverage) -> str:
         )
         by_state.setdefault(state, []).append(group)
     return "; ".join(f"{', '.join(groups)}: {state}" for state, groups in by_state.items())
+
+
+def pre_open(ev: Evidence) -> Assessment:
+    """The pre-open result names HEAD on a clean tree, every check wfctl ships
+    ran, and nothing is left to fix.
+
+    The row reads pending until `review` is done, since the review groups
+    commit fixes and the checks have to read the branch that opens. A problem
+    that needs a person blocks the step only with auto-approve off, read from
+    the mode the walk was handed, so turning auto-approve off makes the step
+    stop again with nothing to re-run (`pre-open-is-pipeline-step.md`).
+    """
+    from wfctl.evidence import CHECKS, assess
+
+    if ev.head_identity is None or review(ev).state != "done":
+        return Assessment("pending")
+    shipped = tuple(name for name, _ in CHECKS)
+    return Assessment(*assess(ev.pre_open, *ev.head_identity, shipped, ev.auto_approve))

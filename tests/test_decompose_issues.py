@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.conftest import CLEAN_SPEC, reviewed_branch, write_plan_review
+from tests.conftest import CLEAN_SPEC, finished_branch, write_plan_review
 from wfctl._pipeline import _infer_steps, build_report
 
 # The two halves of the PFMS file. Two shapes are deliberate. The `PR
@@ -235,7 +235,7 @@ def test_a_story_that_already_shipped_is_not_sent_back_to_decompose(
     filled in. The annotation survives, because the rows really are unkeyed; only
     the blocking stops.
     """
-    reviewed_branch(tmp_path, monkeypatch)
+    finished_branch(tmp_path, monkeypatch)
     _use_tracker(tmp_path)
     feature = _feature(
         spec_tree,

@@ -107,6 +107,7 @@ def test_a_block_filed_once_the_pipeline_reads_complete_still_holds_the_last_ste
     after implementation and verification finish, which is the second state, and
     it has to hold the last step or the next session reads the work as done."""
     storyctl_dir.stage_upstream_of("tasks")
+    storyctl_dir.pre_opened()
     assert _payload()["current"] is None
 
     result = runner.invoke(app, ["report-block", "issue-close", "--reason", "host refused"])
@@ -138,6 +139,7 @@ def test_recording_the_action_names_the_hold_it_lifted(
     mistyped name would otherwise exit 0 over a hold still standing, and the
     screen would read the same as a release."""
     storyctl_dir.stage_upstream_of("tasks")
+    storyctl_dir.pre_opened()
     runner.invoke(app, ["report-block", "push", "--reason", "host refused"])
 
     typo = runner.invoke(app, ["report-action", "pushh"])

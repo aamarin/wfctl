@@ -18,6 +18,20 @@ from wfctl.cli import app
 
 runner = CliRunner()
 
+
+@pytest.fixture(autouse=True)
+def _pre_open_is_not_under_test(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Silence `check-body`'s pre-open finding for every test here.
+
+    These tests are about the body's own findings, and several assert an exit
+    code of 0 to show nothing else fired. Their repositories have no pre-open
+    result, and some leave untracked files that would make a seeded one read
+    stale, so the pre-open line would fail them for a reason they don't cover.
+    `tests/test_pre_open.py` tests the finding itself.
+    """
+    monkeypatch.setattr("wfctl.cli._pre_open_findings", lambda body: [])
+
+
 # The shipped template, read through the package rather than the repo root: what
 # a consuming project installs is the copy under question. This repository's own
 # copy differs from it by the "Type of Change" section, which `test_install_config`
