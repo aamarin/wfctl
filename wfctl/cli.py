@@ -8972,7 +8972,7 @@ def _verification_finding() -> list[str]:
     and is what keeps a copy edit openable in a repo that checks nothing.
     """
     from wfctl import _verify
-    from wfctl._evidence import runs_at_head, full_verification_block
+    from wfctl._evidence import full_verification_block, open_pr, runs_at_head
 
     try:
         repo_root = get_repo_root()
@@ -8989,6 +8989,11 @@ def _verification_finding() -> list[str]:
         return []
     full_at_head, light_at_head = runs_at_head(repo_root, _verify.code_identity(repo_root))
     if light_at_head is not None and not full_at_head:
+        # CI runs the full suite on every push to an open PR. This command runs
+        # once per PR body, so it asks whenever the answer matters, with no
+        # review state to narrow it the way `status` does.
+        if open_pr(repo_root):
+            return []
         reason = f"light pass at {light_at_head}; the PR needs a full pass — run `wfctl verify`"
     return [f"verification: {reason}"]
 

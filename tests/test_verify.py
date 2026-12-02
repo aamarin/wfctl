@@ -1094,3 +1094,40 @@ def test_check_body_with_no_run_at_all_reports_the_full_record_s_reason(
     result = runner.invoke(app, ["check-body", _body_file(repo_root)])
     assert result.exit_code == 1
     assert "verification: unverified — run `wfctl verify`" in result.output
+
+
+def test_check_body_accepts_a_light_pass_once_the_pr_is_open(
+    verify_repo: Path, repo_root: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Rule 3 in `contracts/cli.md`. CI runs the full suite on every push to an
+    open PR, so a push after it opens needs only a light run."""
+    from wfctl import _evidence
+
+    calls: list[str] = []
+    monkeypatch.setattr(
+        _evidence, "_branch_change", lambda root, branch: (calls.append(branch), ("#9", "ok"))[1],
+    )
+    _light_branch(verify_repo, repo_root)
+    assert _verify.perform(verify_repo, repo_root, "69-machine-checked-done", light=True) == 0
+    pre_opened(repo_root, verify_repo)
+    result = runner.invoke(app, ["check-body", _body_file(repo_root)])
+    assert result.exit_code == 0, result.output
+    assert calls
+
+
+def test_check_body_reports_a_failed_full_run_without_asking_the_tracker(
+    verify_repo: Path, repo_root: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from wfctl import _evidence
+
+    calls: list[str] = []
+    monkeypatch.setattr(
+        _evidence, "_branch_change", lambda root, branch: (calls.append(branch), ("#9", "ok"))[1],
+    )
+    full, _, sha = _light_branch(verify_repo, repo_root)
+    _verify.write_record(verify_repo, _record(command=[full], sha=sha, exit=1, failed=[full]))
+    assert _verify.perform(verify_repo, repo_root, "69-machine-checked-done", light=True) == 0
+    result = runner.invoke(app, ["check-body", _body_file(repo_root)])
+    assert result.exit_code == 1
+    assert "verification: failed" in result.output
+    assert calls == []

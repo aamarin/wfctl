@@ -160,3 +160,91 @@ def test_full_verification_block_ignores_a_light_pass(branch: types.SimpleNamesp
     assert _evidence.full_verification_block(branch.repo_root) == "unverified — run `wfctl verify`"
     _verify.write_record(branch.agent_dir, _rec(FULL, branch.head))
     assert _evidence.full_verification_block(branch.repo_root) is None
+
+
+# --- an open PR ends local full runs (US3) ------------------------------------
+
+class _FakeTracker:
+    """The tracker's branch read, answering `answer` and counting each call, so
+    a test can say both what the answer was and whether it was asked at all."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+        self.answer: tuple[str | None, str] = ("#77 open", "ok")
+
+    def __call__(self, repo_root: Path, branch: str) -> tuple[str | None, str]:
+        self.calls.append(branch)
+        return self.answer
+
+
+@pytest.fixture
+def tracker(monkeypatch: pytest.MonkeyPatch) -> _FakeTracker:
+    fake = _FakeTracker()
+    monkeypatch.setattr(_evidence, "_branch_change", fake)
+    return fake
+
+
+def test_an_open_pr_and_a_light_pass_finish_the_pass(
+    branch: types.SimpleNamespace, tracker: _FakeTracker,
+) -> None:
+    """FR-009. CI runs the full suite on every push once the PR is open, so a
+    local full run would repeat it."""
+    _verify.write_light_record(branch.agent_dir, _rec(LIGHT, branch.head))
+    report = _report(branch)
+    p = _pass(report)
+    assert (p["state"], p["annotation"]) == (
+        "done", f"light pass at {branch.head[:7]}; CI runs the full suite on the open PR",
+    )
+    assert report.next_command == "/pre-open"
+    assert tracker.calls
+
+
+@pytest.mark.parametrize("outcome", [{"exit": 1, "failed": [["pytest", "-q"]]}, {"inconclusive": True}])
+def test_an_open_pr_doesn_t_excuse_a_full_run_that_failed_at_head(
+    branch: types.SimpleNamespace, tracker: _FakeTracker, outcome: dict,
+) -> None:
+    """CI would fail on the same commit, so reading done would hide a known
+    failure. The tracker isn't asked, since its answer can't change this."""
+    _verify.write_record(branch.agent_dir, _rec(FULL, branch.head, **outcome))
+    _verify.write_light_record(branch.agent_dir, _rec(LIGHT, branch.head))
+    assert _pass(_report(branch))["state"] == "in_progress"
+    assert tracker.calls == []
+
+
+@pytest.mark.parametrize("code", ["none", "no-tracker", "unsupported", "failed", "timeout", "bad-config"])
+def test_every_answer_but_an_open_pr_asks_for_a_full_run(
+    branch: types.SimpleNamespace, tracker: _FakeTracker, code: str,
+) -> None:
+    """FR-010. A failed lookup costs a test run and never lets a branch skip one."""
+    tracker.answer = (None, code)
+    _verify.write_light_record(branch.agent_dir, _rec(LIGHT, branch.head))
+    p = _pass(_report(branch))
+    assert p["state"] == "in_progress"
+    assert "the PR needs a full pass" in p["annotation"]
+
+
+def test_the_tracker_isn_t_asked_before_review_is_done(
+    branch: types.SimpleNamespace, tracker: _FakeTracker,
+) -> None:
+    """FR-010a. No step before review waits on the network."""
+    _report(branch)
+    assert tracker.calls == []
+
+
+def test_the_tracker_isn_t_asked_once_a_full_pass_is_at_head(
+    branch: types.SimpleNamespace, tracker: _FakeTracker,
+) -> None:
+    _verify.write_record(branch.agent_dir, _rec(FULL, branch.head))
+    _verify.write_light_record(branch.agent_dir, _rec(LIGHT, branch.head))
+    _report(branch)
+    assert tracker.calls == []
+
+
+def test_the_tracker_isn_t_asked_without_a_light_list(
+    storyctl_dir: types.SimpleNamespace, tracker: _FakeTracker,
+) -> None:
+    storyctl_dir.stage_upstream_of("tasks")
+    head = _declare(storyctl_dir.repo_root, {"verify": FULL})
+    _verify.write_record(storyctl_dir.agent_dir, _rec(FULL, head))
+    _report(storyctl_dir)
+    assert tracker.calls == []

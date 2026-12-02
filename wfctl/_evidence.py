@@ -1693,14 +1693,42 @@ def build_evidence(
 
     head = _verify.code_identity(repo_root)
     full_at_head, light_at_head = runs_at_head(repo_root, head)
+    full = full_verification_block(repo_root)
     return replace(
         ev,
         pre_open=_load_pre_open(repo_root, agent_dir),
         head_identity=head,
-        full_verification=full_verification_block(repo_root),
+        full_verification=full,
         full_at_head=full_at_head,
         light_at_head=light_at_head,
+        # Asked only when the answer can change what `full_verify` reads, so no
+        # earlier step and no branch with a full run at HEAD waits on the
+        # network (FR-010a). Never cached, since a PR can open or close between
+        # two runs.
+        open_pr=(
+            full is not None and light_at_head is not None and not full_at_head
+            and open_pr(repo_root)
+        ),
     )
+
+
+def _branch_change(repo_root: Path, branch: str) -> tuple[str | None, str]:
+    """The tracker's open change for `branch`, through the read the session
+    report already makes, so no tracker gains a verb. Tests replace it."""
+    from wfctl import tracker
+
+    return tracker.read_text(repo_root, "changes", "branch", {"branch": branch})
+
+
+def open_pr(repo_root: Path) -> bool:
+    """Whether the tracker reports an open PR for this branch.
+
+    Only an `ok` answer with text counts. Every other code, `timeout` and
+    `failed` included, reads as no PR, so a failed lookup costs a test run and
+    never lets a branch skip one (`open-pr-ends-local-full-verify`).
+    """
+    text, code = _branch_change(repo_root, resolve_branch(repo_root))
+    return code == "ok" and text is not None
 
 
 def runs_at_head(repo_root: Path, head: tuple[str, bool]) -> tuple[bool, str | None]:
