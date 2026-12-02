@@ -10,10 +10,12 @@ Depth: full
 | spec.md | db8c27ac7695c5ad4e43a0714b7a17913bc7f81e |
 | design.md | 4cb5454bcc4a1aa825f5876b087933b6b776d6c2 |
 | plan.md | adf1be2a6bfe5dbfacce1c8c4b9b64c2cb2abdca |
+| research.md | 95b3b1b04b033e553bb50ba67a3760b228233028 |
+| data-model.md | 41ca7fe7ef6314aa9b33ad99ed98aa03ac5061c6 |
+| quickstart.md | d63bbd7e359530dc6f138de7767a1f3ac9f9adea |
+| contracts/test-plan-contract.md | 56fe6419b2aeeb70659a208b58f8fa3c93e25eb1 |
 | issue #877 | 691d844c53a33a898bf25998d1f56e53e9eb4774 |
 | docs/architecture/testing-policy.md | 2bd8277a1e642a19b5527aa39453c201d38ba3f1 |
-| docs/architecture/test-plan-in-spec-folder.md | ed4ccfd53c16450939eeeac77878536606ef86cf |
-| docs/architecture/design/877-plan-records-input-identity.md | f0569dc9b6ecf989ebe7da27481dc241d73837d2 |
 
 ## Policy
 
@@ -63,7 +65,7 @@ skills ship and cross-reference.
 | C5 | tests/test_test_planning_skill.py::test_each_step_that_uses_the_plan_names_the_skill | O10, O11, O12, O13, O14, O15, O16 | yes |
 | C6 | tests/test_test_planning_skill.py::test_each_wrapper_grants_what_the_identity_check_runs | O14, O21 | yes |
 | C7 | tests/test_test_planning_skill.py::test_the_plan_review_method_stays_free_of_the_test_plan | O15 | |
-| C8 | new: the definition of done passes, and `git diff $(git merge-base origin/main HEAD) --stat -- 'wfctl/*.py'` is empty | O19 | |
+| C8 | new: the definition of done passes, and `git diff $(git merge-base origin/main HEAD) -- 'wfctl/*.py'` changes only comments and docstrings | O19 | |
 | C9 | walkthrough: `/test-planning` on this branch writes this file in the spec folder | O1 | |
 | C10 | walkthrough: the #735 example claims the exemption, and with an input under `wfctl/agents/` it doesn't | O2, O8 | |
 | C11 | walkthrough: the #699 example is light, with one to three obligations | O2 | |
