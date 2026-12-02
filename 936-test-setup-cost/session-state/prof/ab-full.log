@@ -1,0 +1,8 @@
+full copied round1 {"rc": 1, "wall": 387.29, "user": 153.31, "sys": 223.9, "maxrss_mb": 141.4, "load": ["4.42", "2.36", "1.19"]} 1 failed, 6023 passed, 1 skipped, 42 errors in 384.63s (0:06:24)
+full built round1 {"rc": 1, "wall": 464.26, "user": 177.29, "sys": 283.25, "maxrss_mb": 142.4, "load": ["7.27", "5.12", "2.86"]} 1 failed, 6023 passed, 1 skipped, 42 errors in 462.46s (0:07:42)
+full copied round2 {"rc": 1, "wall": 444.01, "user": 181.85, "sys": 251.74, "maxrss_mb": 141.6, "load": ["7.69", "6.23", "4.19"]} 1 failed, 6023 passed, 1 skipped, 42 errors in 442.19s (0:07:22)
+full built round2 {"rc": 1, "wall": 541.92, "user": 203.22, "sys": 310.37, "maxrss_mb": 143.8, "load": ["8.01", "7.64", "5.82"]} 1 failed, 6023 passed, 1 skipped, 42 errors in 540.15s (0:09:00)
+full2 copied round1 {"rc": 1, "wall": 390.03, "user": 154.34, "sys": 235.04, "maxrss_mb": 141.5, "load": ["2.52", "2.23", "1.41"]} 1 failed, 6065 passed, 1 skipped in 388.38s (0:06:28)
+full2 built round1 {"rc": 1, "wall": 411.35, "user": 156.72, "sys": 255.96, "maxrss_mb": 141.5, "load": ["1.36", "1.79", "1.52"]} 1 failed, 6065 passed, 1 skipped in 409.79s (0:06:49)
+full2 copied round2 {"rc": 1, "wall": 376.54, "user": 148.21, "sys": 228.68, "maxrss_mb": 141.9, "load": ["1.70", "1.66", "1.55"]} 1 failed, 6065 passed, 1 skipped in 375.04s (0:06:15)
+full2 built round2 {"rc": 1, "wall": 433.9, "user": 160.83, "sys": 274.31, "maxrss_mb": 136.7, "load": ["1.72", "1.86", "1.72"]} 1 failed, 6065 passed, 1 skipped in 432.36s (0:07:12)

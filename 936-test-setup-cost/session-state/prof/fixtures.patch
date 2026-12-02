@@ -1,0 +1,220 @@
+diff --git a/tests/conftest.py b/tests/conftest.py
+index 530278a1..31ba3174 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -42,7 +42,29 @@ os.environ["NO_COLOR"] = "1"
+ os.environ.pop("FORCE_COLOR", None)
+ 
+ 
++_TEMPLATES: dict[str, Path] = {}
++
++
++def _from_template(key: str, build: Callable[[Path], object], dest: Path) -> None:
++    import shutil
++    import tempfile
++    if os.environ.get("AB_BUILT"):
++        build(dest)
++        return
++    tpl = _TEMPLATES.get(key)
++    if tpl is None:
++        tpl = Path(tempfile.mkdtemp(prefix=f"tpl-{key}-")) / "repo"
++        build(tpl)
++        _TEMPLATES[key] = tpl
++    shutil.copytree(tpl, dest, symlinks=True, dirs_exist_ok=True)
++
++
+ def init_git(path: Path) -> Path:
++    _from_template("init_git", _init_git, path)
++    return path
++
++
++def _init_git(path: Path) -> Path:
+     """An initialized git repo at `path`, with a committer identity and no commits.
+ 
+     The identity is not cosmetic: `git commit` fails outright when neither the
+@@ -69,10 +91,12 @@ def git_repo(path: Path) -> Path:
+     `test_arch_root` cover two resolvers built on one walk, so a fixture drifting
+     between them would hide the divergence they exist to catch.
+     """
+-    init_git(path)
+-    (path / "README.md").write_text("x\n")
+-    subprocess.run(["git", "-C", str(path), "add", "README.md"], check=True, capture_output=True)
+-    subprocess.run(["git", "-C", str(path), "commit", "-m", "init"], check=True, capture_output=True)
++    def build(path: Path) -> None:
++        _init_git(path)
++        (path / "README.md").write_text("x\n")
++        subprocess.run(["git", "-C", str(path), "add", "README.md"], check=True, capture_output=True)
++        subprocess.run(["git", "-C", str(path), "commit", "-m", "init"], check=True, capture_output=True)
++    _from_template("git_repo", build, path)
+     return path
+ 
+ 
+@@ -312,7 +336,8 @@ def bundle(
+     tests use `tmp_path` as the destination repo root, and a bundle unpacked
+     there would show up inside the repo under test.
+     """
+-    root = tmp_path_factory.mktemp("bundle")
++    import tempfile
++    root = Path(tempfile.mkdtemp(prefix="bundle", dir=tmp_path_factory.getbasetemp()))
+     skill = root / "agents" / "skills" / "test-skill"
+     skill.mkdir(parents=True)
+     (skill / "SKILL.md").write_text("# test-skill\n")
+@@ -327,23 +352,25 @@ def bundle(
+ def agent_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+     """Isolated state dir backed by a real git repo — wfctl resolves the branch
+     and repo root by shelling out to git."""
+-    subprocess.run(["git", "init", str(tmp_path)], check=True, capture_output=True)
+-    subprocess.run(
+-        ["git", "-C", str(tmp_path), "config", "user.email", "test@test.com"],
+-        check=True, capture_output=True,
+-    )
+-    subprocess.run(
+-        ["git", "-C", str(tmp_path), "config", "user.name", "Test"],
+-        check=True, capture_output=True,
+-    )
+-    (tmp_path / "README.md").write_text("test\n")
+-    subprocess.run(
+-        ["git", "-C", str(tmp_path), "add", "README.md"], check=True, capture_output=True
+-    )
+-    subprocess.run(
+-        ["git", "-C", str(tmp_path), "commit", "-m", "init"],
+-        check=True, capture_output=True,
+-    )
++    def build(tmp_path: Path) -> None:
++        subprocess.run(["git", "init", str(tmp_path)], check=True, capture_output=True)
++        subprocess.run(
++            ["git", "-C", str(tmp_path), "config", "user.email", "test@test.com"],
++            check=True, capture_output=True,
++        )
++        subprocess.run(
++            ["git", "-C", str(tmp_path), "config", "user.name", "Test"],
++            check=True, capture_output=True,
++        )
++        (tmp_path / "README.md").write_text("test\n")
++        subprocess.run(
++            ["git", "-C", str(tmp_path), "add", "README.md"], check=True, capture_output=True
++        )
++        subprocess.run(
++            ["git", "-C", str(tmp_path), "commit", "-m", "init"],
++            check=True, capture_output=True,
++        )
++    _from_template("agent_dir", build, tmp_path)
+     d = tmp_path / ".wfctl-state"
+     d.mkdir()
+     monkeypatch.setenv("WFCTL_STATE_DIR", str(d))
+@@ -586,6 +613,11 @@ _STEP_ARTIFACTS: dict[str, object] = {
+ @pytest.fixture
+ def storyctl_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> types.SimpleNamespace:
+     """Isolated fixture: git repo + specs layout + env overrides."""
++    _from_template("storyctl_dir", _storyctl_repo, tmp_path)
++    return _storyctl_rest(tmp_path, monkeypatch)
++
++
++def _storyctl_repo(tmp_path: Path) -> None:
+     subprocess.run(["git", "init", str(tmp_path)], check=True, capture_output=True)
+     subprocess.run(
+         ["git", "-C", str(tmp_path), "config", "user.email", "test@test.com"],
+@@ -619,6 +651,8 @@ def storyctl_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> types.Simpl
+         check=True, capture_output=True,
+     )
+ 
++
++def _storyctl_rest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> types.SimpleNamespace:
+     agent_dir = tmp_path / ".agent-runs"
+     agent_dir.mkdir()
+     spec_dir = tmp_path / "specs" / "418-storyctl"
+diff --git a/tests/test_pre_open.py b/tests/test_pre_open.py
+index c843122c..54e6df97 100644
+--- a/tests/test_pre_open.py
++++ b/tests/test_pre_open.py
+@@ -156,6 +156,8 @@ def test_a_problem_to_fix_keeps_the_step_automatic() -> None:
+ 
+ repos = test_review_gate.repos
+ guard = test_review_gate.guard
++_repos_template = test_review_gate._repos_template
++_repos_built = test_review_gate._repos_built
+ runner = CliRunner()
+ 
+ 
+diff --git a/tests/test_record_gate.py b/tests/test_record_gate.py
+index f910de17..253c81c7 100644
+--- a/tests/test_record_gate.py
++++ b/tests/test_record_gate.py
+@@ -23,6 +23,8 @@ from wfctl import _design_exceptions, _record_gate, _review_gate, evidence
+ # record checks run only after its review check, on the same repository.
+ repos = test_review_gate.repos
+ guard = test_review_gate.guard
++_repos_template = test_review_gate._repos_template
++_repos_built = test_review_gate._repos_built
+ 
+ RECORD = "---\nstatus: {status}\n---\n\n# A decision\n"
+ 
+diff --git a/tests/test_review_gate.py b/tests/test_review_gate.py
+index 58a1c66b..39476bae 100644
+--- a/tests/test_review_gate.py
++++ b/tests/test_review_gate.py
+@@ -114,8 +114,63 @@ class Repos:
+             assert _review.check(agent_dir, group.name).complete
+ 
+ 
++@pytest.fixture(scope="session")
++def _repos_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
++    tmp_path = tmp_path_factory.mktemp("repos-template")
++    origin = tmp_path / "origin.git"
++    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
++    main = tmp_path / "widgets"
++    subprocess.run(["git", "init", "-q", "-b", "main", str(main)], check=True)
++    for key, val in (("user.email", "test@test.com"), ("user.name", "Test")):
++        git(main, "config", key, val)
++    commit(main, "init")
++    git(main, "remote", "add", "origin", str(origin))
++    git(main, "push", "-q", "-u", "origin", "main")
++    git(main, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
++    for branch in ("604-x", "630-x"):
++        path = tmp_path / branch
++        git(main, "worktree", "add", "-q", "-b", branch, str(path), "main")
++        commit(path, f"{branch}.txt")
++        git(path, "push", "-q", "origin", branch)
++    return tmp_path
++
++
++@pytest.fixture
++def repos(
++    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest,
++) -> Repos:
++    if os.environ.get("AB_BUILT"):
++        return request.getfixturevalue("_repos_built")
++    _repos_template = request.getfixturevalue("_repos_template")
++    import shutil
++    shutil.copytree(_repos_template, tmp_path, symlinks=True, dirs_exist_ok=True)
++    main = tmp_path / "widgets"
++    cfg = main / ".git" / "config"
++    cfg.write_text(cfg.read_text().replace(str(_repos_template), str(tmp_path)))
++    worktrees = [tmp_path / "604-x", tmp_path / "630-x"]
++    git(main, "worktree", "repair", *map(str, worktrees))
++    bin_dir = tmp_path / "bin"
++    bin_dir.mkdir()
++    stub = bin_dir / "gh"
++    stub.write_text(_STUB.format(python=sys.executable))
++    stub.chmod(0o755)
++    table = tmp_path / "gh.json"
++    table.write_text(json.dumps({
++        "repo": THIS_REPO,
++        "prs": {
++            "630": {"headRefName": "630-x", "headRefOid": git(worktrees[1], "rev-parse", "HEAD")},
++        },
++    }))
++    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
++    monkeypatch.setenv("GH_STUB", str(table))
++    for name in ("WFCTL_BRANCH", "WFCTL_STATE_DIR", "WFCTL_REPO_ROOT", "WFCTL_SPEC_DIR"):
++        monkeypatch.delenv(name, raising=False)
++    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg"))
++    return Repos(tmp_path, main, worktrees[0], worktrees[1], table)
++
++
+ @pytest.fixture
+-def repos(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repos:
++def _repos_built(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repos:
+     """`main` with one commit, and worktrees on `604-x` and `630-x`, each one
+     commit past it and pushed.
+ 

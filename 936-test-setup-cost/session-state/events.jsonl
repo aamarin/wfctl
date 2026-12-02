@@ -1,0 +1,24 @@
+{"ts": "2026-12-01T23:43:03Z", "event": "issue", "verb": "start", "tracker": "github"}
+{"ts": "2026-12-01T23:43:12Z", "event": "start", "branch": "936-test-setup-cost", "step": "brainstorm", "session_id": "8133994e-9493-4266-bf8c-1c173a929581"}
+{"ts": "2026-12-01T23:43:36Z", "event": "issue", "verb": "view", "tracker": "github"}
+{"ts": "2026-12-02T04:41:00Z", "event": "mode", "auto_approve": true, "session": "8133994e-9493-4266-bf8c-1c173a929581"}
+{"ts": "2026-12-02T13:04:19Z", "event": "start", "branch": "936-test-setup-cost", "step": "implement", "session_id": "96a85c88-1926-4a8a-a0a5-c41fb2a89a20"}
+{"ts": "2026-12-02T16:27:34Z", "event": "issue", "verb": "view", "tracker": "github"}
+{"ts": "2026-12-02T16:36:53Z", "event": "verify", "branch": "936-test-setup-cost", "exit": 0, "sha": "1a72e4156a3259357d56ae0dc5b0238016a6b7db", "failed": [], "inconclusive": false, "seconds": 472.0, "commands": [{"command": "uv run --frozen --extra dev pytest -q", "exit": 0, "seconds": 471.2}, {"command": "uv run --frozen --extra dev ruff check wfctl/ tests/", "exit": 0, "seconds": 0.0}, {"command": "uv run --frozen --extra dev mypy", "exit": 0, "seconds": 0.2}, {"command": "uv run --frozen --extra dev python .github/scripts/check_release_note.py", "exit": 0, "seconds": 0.1}, {"command": "uv run --frozen --extra dev python .github/scripts/check_imports.py", "exit": 0, "seconds": 0.5}]}
+{"ts": "2026-12-02T17:17:15Z", "event": "issue", "verb": "create", "tracker": "github"}
+{"ts": "2026-12-02T17:17:15Z", "event": "notify-action", "branch": "936-test-setup-cost", "action": "issue-create"}
+{"ts": "2026-12-02T17:17:21Z", "event": "issue", "verb": "create", "tracker": "github"}
+{"ts": "2026-12-02T17:17:21Z", "event": "notify-action", "branch": "936-test-setup-cost", "action": "issue-create"}
+{"ts": "2026-12-02T17:19:10Z", "event": "review-start", "group": "security", "run": 1, "head": "d8148aef61a5ea63c3b287fc680c0c67a83f57b5", "reviewers": 4}
+{"ts": "2026-12-02T17:19:55Z", "event": "session-restart", "session": "96a85c88-1926-4a8a-a0a5-c41fb2a89a20", "decision": "hold-children", "occupancy": 216057, "threshold": 200000, "handle": null, "children": ["Security reviewer s2", "Security reviewer s1"]}
+{"ts": "2026-12-02T17:20:48Z", "event": "session-restart", "session": "96a85c88-1926-4a8a-a0a5-c41fb2a89a20", "decision": "end", "occupancy": 222535, "threshold": 200000, "handle": "936-test-setup-cost"}
+{"ts": "2026-12-02T17:20:50Z", "event": "session-restart-send", "session": "96a85c88-1926-4a8a-a0a5-c41fb2a89a20", "text": "/end-session restart", "exit": 0}
+{"ts": "2026-12-02T17:20:54Z", "event": "end", "branch": "936-test-setup-cost", "step": "implement stale \u2014 verified at 1a72e41, HEAD is d8148ae", "continued": true}
+{"ts": "2026-12-02T17:21:58Z", "event": "session-restart", "session": "96a85c88-1926-4a8a-a0a5-c41fb2a89a20", "decision": "clear", "occupancy": 241381, "threshold": 200000, "handle": "936-test-setup-cost"}
+{"ts": "2026-12-02T17:22:00Z", "event": "session-restart-send", "session": "96a85c88-1926-4a8a-a0a5-c41fb2a89a20", "text": "/clear", "exit": 0}
+{"ts": "2026-12-02T17:22:05Z", "event": "session-restart-send", "session": "96a85c88-1926-4a8a-a0a5-c41fb2a89a20", "text": "/start-session", "exit": 0}
+{"ts": "2026-12-02T17:22:07Z", "event": "start", "branch": "936-test-setup-cost", "step": "implement", "session_id": "7cb63e18-dbec-4086-9cf1-4495457583a1"}
+{"ts": "2026-12-02T17:25:14Z", "event": "review-sign-off", "sha": "d8148aef61a5ea63c3b287fc680c0c67a83f57b5", "rounds": {"security": 1}}
+{"ts": "2026-12-02T17:25:20Z", "event": "notify-action", "branch": "936-test-setup-cost", "action": "store-reviews"}
+{"ts": "2026-12-02T17:33:19Z", "event": "verify", "branch": "936-test-setup-cost", "exit": 0, "sha": "d8148aef61a5ea63c3b287fc680c0c67a83f57b5", "failed": [], "inconclusive": false, "seconds": 474.1, "commands": [{"command": "uv run --frozen --extra dev pytest -q", "exit": 0, "seconds": 473.3}, {"command": "uv run --frozen --extra dev ruff check wfctl/ tests/", "exit": 0, "seconds": 0.0}, {"command": "uv run --frozen --extra dev mypy", "exit": 0, "seconds": 0.3}, {"command": "uv run --frozen --extra dev python .github/scripts/check_release_note.py", "exit": 0, "seconds": 0.1}, {"command": "uv run --frozen --extra dev python .github/scripts/check_imports.py", "exit": 0, "seconds": 0.4}]}
+{"ts": "2026-12-02T17:33:51Z", "event": "notify-action", "branch": "936-test-setup-cost", "action": "push"}
