@@ -96,8 +96,10 @@ wfctl could only guess at what that mode covers.
   change reads as a full pass, since `wfctl verify` ran the full list.
   `design/935-verify-kinds-in-separate-records.md` decides how the two are
   stored.
-- `wfctl status` shows which kind passed, and names `wfctl verify --light` or
-  `wfctl verify` as the next command depending on where the branch is.
+- `wfctl status` shows which kind passed. Before review is done it names
+  `wfctl verify --light` as the next command. After review, a `full-verify`
+  substep under `review` names `/full-verify`, a command that runs `wfctl
+  verify`.
 - `pre-open` and `opening-a-change` say that a full pass comes before the PR.
 - Once a PR is open, wfctl stops asking for a full run, as
   `open-pr-ends-local-full-verify` says.

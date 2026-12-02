@@ -56,7 +56,9 @@ against the list named by `kind`.
 wfctl keeps two files in the branch's state dir. `verify.json` holds the last
 full run, with the same fields and meaning it has today. `verify-light.json`
 holds the last light run, with the same fields. `wfctl verify --light` writes
-only the light file, and `wfctl verify` writes only the full one.
+only the light file, and `wfctl verify` writes only the full one. The kind comes
+from the list wfctl ran, so when a repository sets `verify_light` to an empty
+list, `--light` runs the full list and writes the full file.
 
 The implement step reads both and is done when either one passed at HEAD. The PR
 gate reads only `verify.json`. Each file's stale check compares its `command`
