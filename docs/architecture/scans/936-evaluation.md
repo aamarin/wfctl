@@ -1,6 +1,6 @@
 # Evaluation scan for #936
 
-This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It measures where a full run of the test suite spends its time, tries the cheapest fixes on the same tests, and recommends which ones to make. The coverage rows below come from the four items in the issue's "What this issue does" list and the handoff's request to measure under contention, and they were written down before any measurement came back. Nothing here changes the suite. Each fix it recommends is a proposal for the maintainer, filed as its own issue.
+This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It measures where a full run of the test suite spends its time, tries the cheapest fixes on the same tests, and recommends which ones to make. The coverage rows below come from the four items in the issue's "What this issue does" list and the handoff's request to measure under contention, and they were written down before any measurement came back. Nothing here changes the suite. Each fix it recommends is a proposal for the maintainer, filed as its own issue (#941, #942, and #943).
 
 ## Session 2026-12-02
 
@@ -100,10 +100,12 @@ In order of cost against saving:
 2. Copy the five repository fixtures from session-scoped templates. That saves about 9% of a quiet full run, 31 - 38% of the review gate files, and 6 - 13% of CPU time. The change stays inside `tests/conftest.py` and `tests/test_review_gate.py`, so moving modules under #768 doesn't touch it.
 3. Adopt `pytest-xdist` with `-n 4` for local runs, once the tests in finding 7 are fixed. Four workers give 3.2x on a quiet machine and 2.9x under contention, both against a quiet serial run, while leaving half the cores free for other worktrees. Eight workers add only about 20 s more, and nearly double the extra CPU.
 
-None of these touch how often `wfctl verify` runs, which #935 covers. Two follow-up issues carry the changes: one for items 1 and 2, and one for item 3 together with the test fixes it depends on.
+None of these touch how often `wfctl verify` runs, which #935 covers. #941 carries items 1 and 2, and #942 carries item 3 together with the test fixes it depends on.
 
 ### Follow-ups
 
-1. Fixture changes: the `bundle` counter and the copied repository templates.
-2. Parallel readiness: the contract tests on a temp copy, wall-clock budgets that tolerate load, and `-n 4` as the local default.
-3. pytest's shared temp folder: give each worktree its own `--basetemp`, so one worktree's cleanup doesn't land on another worktree's run.
+All three are sub-issues of #669, which tracks how long `wfctl verify` takes locally.
+
+1. #941: the `bundle` counter and the copied repository templates.
+2. #942: the contract tests on a temp copy, wall-clock budgets that tolerate load, and `-n 4` as the local default.
+3. #943: a separate pytest temp folder for each worktree, so one worktree's cleanup doesn't land on another worktree's run.
