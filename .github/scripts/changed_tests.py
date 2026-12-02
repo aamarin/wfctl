@@ -6,7 +6,9 @@ files by name (`docs/architecture/design/935-light-list-matches-test-names.md`):
 
 1. A test file under `tests/` runs itself.
 2. A file under `wfctl/agents/skills/<skill>/` runs `tests/test_<skill>*.py`,
-   with dashes in the skill name turned into underscores.
+   with dashes in the skill name turned into underscores. Any file under
+   `wfctl/agents/` also runs `tests/test_skill_cross_references.py`, since
+   most skills and every command have no test file named for them.
 3. A module `wfctl/<path>/_<name>.py` or `wfctl/<name>.py`, or a script
    `.github/scripts/<name>.py`, runs
    `tests/test_<name>.py` and `tests/test_<name>_*.py`.
@@ -28,7 +30,9 @@ from pathlib import Path
 WHOLE_SUITE = "whole suite"
 NOTHING = "no tests match the change"
 _WHOLE_SUITE_FILES = {"tests/conftest.py", "pyproject.toml", "uv.lock"}
+_AGENTS = "wfctl/agents/"
 _SKILLS = "wfctl/agents/skills/"
+_CROSS_REFERENCES = "tests/test_skill_cross_references.py"
 
 
 def changed_paths(base: str) -> list[str] | None:
@@ -60,7 +64,9 @@ def patterns_for(path: str) -> list[str] | None:
         return [path] if p.name.startswith("test_") and p.suffix == ".py" else []
     if path.startswith(_SKILLS):
         skill = Path(path[len(_SKILLS):]).parts[0].replace("-", "_")
-        return [f"tests/test_{skill}*.py"]
+        return [_CROSS_REFERENCES, f"tests/test_{skill}*.py"]
+    if path.startswith(_AGENTS):
+        return [_CROSS_REFERENCES]
     in_package = p.parts[:1] == ("wfctl",)
     if (in_package or p.parts[:2] == (".github", "scripts")) and p.suffix == ".py" \
             and p.name != "__init__.py":

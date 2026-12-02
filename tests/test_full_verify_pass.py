@@ -166,13 +166,25 @@ def test_without_a_definition_of_done_the_pass_claims_no_full_run(
     assert "full pass" not in (p["annotation"] or "")
 
 
-def test_full_verification_block_ignores_a_light_pass(branch: types.SimpleNamespace) -> None:
+def test_the_full_reading_ignores_a_light_pass(branch: types.SimpleNamespace) -> None:
     """The PR gate reads only the full record, so a light pass is never
     presented as a full one (`design/935-verify-kinds-in-separate-records`)."""
+    head = _verify.code_identity(branch.repo_root)
     _verify.write_light_record(branch.agent_dir, _rec(LIGHT, branch.head))
-    assert _evidence.full_verification_block(branch.repo_root) == "unverified — run `wfctl verify`"
+    assert _evidence.full_readings(branch.repo_root, head)[0] == "unverified — run `wfctl verify`"
     _verify.write_record(branch.agent_dir, _rec(FULL, branch.head))
-    assert _evidence.full_verification_block(branch.repo_root) is None
+    assert _evidence.full_readings(branch.repo_root, head)[0] is None
+
+
+def test_a_full_run_on_a_dirty_tree_doesn_t_hold_an_open_pr_s_light_pass(
+    branch: types.SimpleNamespace, tracker: "_FakeTracker",
+) -> None:
+    """PR #940 review. A full run on uncommitted changes didn't test HEAD, so
+    it isn't a known failure at HEAD the way a failed clean run is. It held the
+    pass anyway, and asked for a local full run that the open PR's CI repeats."""
+    _verify.write_light_record(branch.agent_dir, _rec(LIGHT, branch.head))
+    _verify.write_record(branch.agent_dir, _rec(FULL, branch.head, dirty=True))
+    assert _pass(_report(branch))["state"] == "done"
 
 
 # --- an open PR ends local full runs (US3) ------------------------------------

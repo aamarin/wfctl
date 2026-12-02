@@ -71,9 +71,12 @@ by name:
 1. A file under `tests/` runs itself.
 2. A file under `wfctl/agents/skills/<skill>/` runs
    `tests/test_<skill>*.py`, with dashes in the skill name turned into
-   underscores.
-3. A module `wfctl/<path>/_<name>.py` or `wfctl/<name>.py` runs
-   `tests/test_<name>.py` and `tests/test_<name>_*.py`.
+   underscores. Any file under `wfctl/agents/` also runs
+   `tests/test_skill_cross_references.py`, since most skills and every command
+   have no test file named for them.
+3. A module `wfctl/<path>/_<name>.py` or `wfctl/<name>.py`, or a script
+   `.github/scripts/<name>.py`, runs `tests/test_<name>.py` and
+   `tests/test_<name>_*.py`.
 4. A change to `tests/conftest.py`, `pyproject.toml`, or `uv.lock` runs the
    whole suite, since it can change any test.
 5. Any other file selects no tests.

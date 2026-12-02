@@ -355,9 +355,10 @@ class Evidence:
     pre_open: dict | None = None
     head_identity: tuple[str, bool] | None = None
     # What the `full-verify` pass reads, also only once `review` is done:
-    # `full_verification_block`'s answer, whether a full run of today's list
-    # happened at HEAD whatever its outcome, the short sha of a light pass at
-    # HEAD, and whether the tracker reports an open PR for the branch.
+    # `full_readings`' three answers (why there's no full pass at HEAD, whether
+    # a full run of today's list happened on HEAD's clean tree whatever its
+    # outcome, and the short sha of a light pass at
+    # HEAD), and whether the tracker reports an open PR for the branch.
     full_verification: str | None = None
     full_at_head: bool = False
     light_at_head: str | None = None
@@ -959,28 +960,6 @@ def light_list(repo_root: Path) -> list[list[str]] | None:
     return light or None
 
 
-def full_verification_block(
-    repo_root: Path, head: tuple[str, bool] | None = None,
-) -> str | None:
-    """Why the branch has no full pass at HEAD, or None if it has one.
-
-    `verification_block` with the light record left out. The `full-verify`
-    substep and `check-body` read this, since the PR needs a full pass and a
-    light one is never presented as one
-    (`design/935-verify-kinds-in-separate-records`).
-
-    `head` is `code_identity`'s answer when the caller already has it, so one
-    report reads HEAD once and every reader in it judges the same commit.
-    """
-    from wfctl import _verify
-
-    # A repository with no `verify` list pays for no git call.
-    commands, errs = _verify.load_config(repo_root)
-    if not commands and not errs:
-        return None
-    return full_readings(repo_root, head or _verify.code_identity(repo_root))[0]
-
-
 def _branch_agent_dir(repo_root: Path) -> Path:
     """The branch's state dir, read without creating it: `check-body` and
     `status` both land here, and neither should leave a state dir behind on a
@@ -1456,7 +1435,12 @@ def fact_definition_of_done(repo_root: Path, blocked: str | None) -> Fact:
     if record is not None and _record_block(record, commands, head, dirty) is None:
         return Fact(name, "met", f"full pass at {record['sha'][:7]}")
     light_rec = _verify.load_light_record(agent_dir)
-    sha = (light_rec["sha"] if light_rec else head)[:7]
+    light = light_list(repo_root)
+    passed = (
+        light_rec is not None and light_rec["command"] == light
+        and light_rec["exit"] == 0 and not _inconclusive(light_rec)
+    )
+    sha = (light_rec["sha"] if light_rec and passed else head)[:7]
     return Fact(name, "met", f"light pass at {sha}; no full pass at HEAD")
 
 
@@ -1744,8 +1728,8 @@ def full_readings(
     today's list happened at HEAD, a light pass's short sha at HEAD or None),
     from one read of each record.
 
-    The second counts a run whatever its outcome. A full run that failed at
-    HEAD is a known failure, so the `full-verify` pass holds on it even with a
+    The second counts a run on HEAD's clean tree whatever its outcome. A full
+    run that failed there is a known failure, so the `full-verify` pass holds on it even with a
     PR open, since CI would fail on the same commit.
 
     A caller that wants more than one of the three asks here. Two separate reads
@@ -1759,7 +1743,12 @@ def full_readings(
     commands, errs = _verify.load_config(repo_root)
     agent_dir = _branch_agent_dir(repo_root)
     full = _verify.load_record(agent_dir)
-    full_at_head = full is not None and full["command"] == commands and full["sha"] == sha
+    # A run on uncommitted changes didn't test HEAD, so it's no known failure
+    # there and doesn't hold an open PR's light pass.
+    full_at_head = (
+        full is not None and full["command"] == commands and full["sha"] == sha
+        and not full["dirty"]
+    )
     if errs:
         block: str | None = "definition of done is malformed — run `wfctl verify`"
     elif not commands:

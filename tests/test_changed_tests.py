@@ -28,6 +28,7 @@ _TESTS = (
     "tests/test_testing_strategy_skill_records.py",
     "tests/test_other.py",
     "tests/test_changed_tests.py",
+    "tests/test_skill_cross_references.py",
 )
 
 
@@ -79,9 +80,26 @@ def test_a_skill_change_selects_that_skill_s_test_files(scratch: Path) -> None:
     """Most review fixes here change skill text, which coverage tracing can't see."""
     _change(scratch, "wfctl/agents/skills/testing-strategy/SKILL.md")
     assert _selected(scratch) == [
+        "tests/test_skill_cross_references.py",
         "tests/test_testing_strategy_skill.py",
         "tests/test_testing_strategy_skill_records.py",
     ]
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["wfctl/agents/skills/code-review/SKILL.md", "wfctl/agents/commands/full-verify.md"],
+    ids=["skill-with-no-tests-of-its-own", "command"],
+)
+def test_any_bundled_skill_or_command_change_runs_the_cross_reference_tests(
+    scratch: Path, path: str,
+) -> None:
+    """PR #940 review. Most skills have no test file named for them, and a
+    command matched nothing, so a skill-text review fix ran no tests at all and
+    a broken cross-reference waited for the full run, or for CI once the PR was
+    open."""
+    _change(scratch, path)
+    assert _selected(scratch) == ["tests/test_skill_cross_references.py"]
 
 
 @pytest.mark.parametrize(
