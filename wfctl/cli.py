@@ -1149,12 +1149,18 @@ def status_cmd(
 
 
 @app.command("verify")
-def verify_cmd() -> None:
+def verify_cmd(
+    light: bool = typer.Option(
+        False, "--light",
+        help="Run the `verify_light` list instead of `verify`, the check to run "
+        "after each review fix.",
+    ),
+) -> None:
     """Run this repository's definition of done and record the outcome."""
     from wfctl import _verify
 
     agent_dir, repo_root, branch, _ = _resolve_context()
-    raise typer.Exit(_verify.perform(agent_dir, repo_root, branch))
+    raise typer.Exit(_verify.perform(agent_dir, repo_root, branch, light=light))
 
 
 @app.command("pre-open")
@@ -8791,6 +8797,10 @@ def check_config_cmd() -> None:
     from wfctl import _review_config
 
     problems += _review_config.load(repo_root)[1]
+    from wfctl import _verify
+
+    light_notice, light_problems = _verify.light_notice(repo_root)
+    problems += light_problems
     # A file that won't parse is found by every reader, and one line per reader
     # would read as several problems.
     problems = list(dict.fromkeys(problems))
@@ -8827,6 +8837,8 @@ def check_config_cmd() -> None:
             f"[green]✓[/green] {_declared.CONFIG_PATH}: trunk {escape(name)}, "
             f"read as {escape(core.trunk_branch(repo_root) or name)}"
         )
+    for line in light_notice:
+        console.print(escape(line), soft_wrap=True)
 
 
 @check_app.command("reviews")

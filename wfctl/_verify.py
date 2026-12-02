@@ -246,6 +246,86 @@ def _now() -> str:
 def perform(agent_dir: Path, repo_root: Path, branch: str, *, light: bool = False) -> int:
     """Run the definition of done, record the outcome, return an exit code.
 
+    `light` picks the `verify_light` list. A missing light list refuses and
+    writes nothing, and an empty one runs the full list as a full run, since
+    the kind a record carries comes from the list wfctl ran, never from the
+    flag the agent passed.
+    """
+    if light:
+        light_commands, light_errs = load_light_config(repo_root)
+        if light_errs:
+            for e in light_errs:
+                console.print(f"[red]✗ {escape(e)}[/red]")
+            return 1
+        if light_commands is None:
+            for line in NOTICE:
+                console.print(escape(line), soft_wrap=True)
+            return 1
+        if not light_commands:
+            console.print(
+                "ℹ wfctl.json sets verify_light to [], so this repository runs "
+                "the full list every round.",
+                soft_wrap=True,
+            )
+
+    commands, errs = load_config(repo_root)
+    if errs:
+        for e in errs:
+            console.print(f"[red]✗ {escape(e)}[/red]")
+        return 1
+    if not commands:
+        console.print(
+            "ℹ No definition of done configured — nothing to verify.\n"
+            "  Add a `verify` list to wfctl.json."
+        )
+        return 0
+
+    code = _run_and_record(agent_dir, repo_root, branch, commands)
+    if not light:
+        notice, problems = light_notice(repo_root)
+        for problem in problems:
+            console.print(f"[red]✗ {escape(problem)}[/red]")
+        for line in notice:
+            console.print(escape(line), soft_wrap=True)
+    return code
+
+
+# Two lines, because the second names both choices and the first is what a
+# repository reads in a scrolled log to know why every round ran the full list.
+NOTICE = (
+    "ℹ wfctl.json declares no verify_light, so every review round runs the full list.",
+    '  Declare a light list to run between rounds, or set "verify_light": [] to keep full runs.',
+)
+
+
+def light_notice(repo_root: Path) -> tuple[list[str], list[str]]:
+    """Return (notice lines, light-list problems) for `verify` and `check config`.
+
+    The notice prints only when `verify` is a valid non-empty list and
+    `verify_light` is missing, since otherwise its first line isn't true. A
+    malformed `verify_light` gives its problems instead. A `verify_light`
+    declared with no `verify` list is a problem too, since no step reads a light
+    pass without a full list behind it.
+    """
+    commands, errs = load_config(repo_root)
+    light, light_errs = load_light_config(repo_root)
+    if light_errs:
+        return [], light_errs
+    if light is not None and not commands and not errs:
+        return [], [
+            f"{CONFIG_PATH}: 'verify_light' is declared but there's no 'verify' "
+            "list, so nothing reads a light pass"
+        ]
+    if light is None and commands and not errs:
+        return list(NOTICE), []
+    return [], []
+
+
+def _run_and_record(
+    agent_dir: Path, repo_root: Path, branch: str, commands: list[list[str]],
+) -> int:
+    """Run one list, write its record and event, and print the verdict.
+
     Identity is captured before *and* after the run. A suite takes minutes and an
     agent edits while it runs; one capture cannot tell a clean run from a run
     whose tree moved underneath it, and a verdict against a moving tree describes
@@ -262,18 +342,6 @@ def perform(agent_dir: Path, repo_root: Path, branch: str, *, light: bool = Fals
     record untouched — `run_verification` raises straight through this function
     and the write below is never reached.
     """
-    commands, errs = load_config(repo_root)
-    if errs:
-        for e in errs:
-            console.print(f"[red]✗ {escape(e)}[/red]")
-        return 1
-    if not commands:
-        console.print(
-            "ℹ No definition of done configured — nothing to verify.\n"
-            "  Add a `verify` list to wfctl.json."
-        )
-        return 0
-
     run_started = time.monotonic()
     sha_before, dirty_before = code_identity(repo_root)
     results = run_verification(repo_root, commands)

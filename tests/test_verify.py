@@ -843,3 +843,128 @@ def test_a_full_run_s_event_says_it_was_full(verify_repo: Path, repo_root: Path)
     assert event["kind"] == "full"
     rec = _verify.load_record(verify_repo)
     assert rec is not None and set(rec) == set(_verify._RECORD_FIELDS)
+
+
+# --- US4: the repository chooses whether to run light (#935) ------------------
+
+_NOTICE = "wfctl.json declares no verify_light, so every review round runs the full list."
+_NOTICE_CHOICES = 'or set "verify_light": [] to keep full runs.'
+
+
+def test_light_with_no_light_list_refuses_and_records_nothing(
+    verify_repo: Path, repo_root: Path,
+) -> None:
+    """FR-015. Running the full list under `--light` would write a full pass the
+    agent never asked for, and running nothing would leave `implement` waiting
+    for a record that never comes. Refusing with the two choices is the one
+    answer that tells the repository what to do."""
+    ok = _script(repo_root, "ok.py", "pass\n")
+    _write_config(repo_root, json.dumps({"verify": [ok]}))
+    result = runner.invoke(app, ["verify", "--light"])
+    assert result.exit_code == 1
+    assert _NOTICE in result.output and _NOTICE_CHOICES in result.output
+    assert _verify.load_record(verify_repo) is None
+    assert _verify.load_light_record(verify_repo) is None
+    events = verify_repo / "events.jsonl"
+    assert not events.exists() or '"verify"' not in events.read_text()
+
+
+def test_light_with_a_malformed_light_list_refuses_and_records_nothing(
+    verify_repo: Path, repo_root: Path,
+) -> None:
+    """The problems print in place of the notice, since the notice would tell a
+    repository that declared a list that it declared none."""
+    ok = _script(repo_root, "ok.py", "pass\n")
+    _write_config(repo_root, json.dumps({"verify": [ok], "verify_light": ["ruff"]}))
+    result = runner.invoke(app, ["verify", "--light"])
+    assert result.exit_code == 1
+    assert "✗ wfctl.json: 'verify_light' entry 1" in result.output
+    assert _NOTICE not in result.output
+    assert _verify.load_record(verify_repo) is None
+    assert _verify.load_light_record(verify_repo) is None
+    events = verify_repo / "events.jsonl"
+    assert not events.exists() or '"verify"' not in events.read_text()
+
+
+def test_light_with_an_empty_light_list_runs_and_records_the_full_list(
+    verify_repo: Path, repo_root: Path,
+) -> None:
+    """FR-015. An empty list is a repository that runs full every round, so the
+    kind comes from the list wfctl ran rather than the flag the agent passed."""
+    ok = _script(repo_root, "ok.py", "pass\n")
+    _write_config(repo_root, json.dumps({"verify": [ok], "verify_light": []}))
+    result = runner.invoke(app, ["verify", "--light"])
+    assert result.exit_code == 0, result.output
+    assert (
+        "ℹ wfctl.json sets verify_light to [], so this repository runs the full "
+        "list every round." in result.output
+    )
+    rec = _verify.load_record(verify_repo)
+    assert rec is not None and rec["command"] == [ok]
+    assert _verify.load_light_record(verify_repo) is None
+    (event,) = _verify_events(verify_repo)
+    assert event["kind"] == "full"
+
+
+def test_verify_prints_the_notice_after_its_verdict_when_no_light_list_is_declared(
+    verify_repo: Path, repo_root: Path,
+) -> None:
+    ok = _script(repo_root, "ok.py", "pass\n")
+    _write_config(repo_root, json.dumps({"verify": [ok]}))
+    result = runner.invoke(app, ["verify"])
+    assert result.exit_code == 0
+    out = result.output
+    assert _NOTICE in out and _NOTICE_CHOICES in out
+    assert out.index("verified") < out.index(_NOTICE)
+
+
+def test_verify_keeps_a_failing_exit_code_when_it_prints_the_notice(
+    verify_repo: Path, repo_root: Path,
+) -> None:
+    bad = _script(repo_root, "bad.py", "import sys; sys.exit(1)\n")
+    _write_config(repo_root, json.dumps({"verify": [bad]}))
+    result = runner.invoke(app, ["verify"])
+    assert result.exit_code == 1
+    assert _NOTICE in result.output
+
+
+def test_verify_prints_no_notice_once_a_light_list_is_declared_or_set_empty(
+    verify_repo: Path, repo_root: Path,
+) -> None:
+    ok = _script(repo_root, "ok.py", "pass\n")
+    for light in ([], [ok]):
+        _write_config(repo_root, json.dumps({"verify": [ok], "verify_light": light}))
+        result = runner.invoke(app, ["verify"])
+        assert result.exit_code == 0
+        assert _NOTICE not in result.output
+
+
+def test_verify_prints_a_malformed_light_list_s_problems_instead_of_the_notice(
+    verify_repo: Path, repo_root: Path,
+) -> None:
+    """The full run still runs and passes, since the light list never blocks it."""
+    ok = _script(repo_root, "ok.py", "pass\n")
+    _write_config(repo_root, json.dumps({"verify": [ok], "verify_light": "ruff"}))
+    result = runner.invoke(app, ["verify"])
+    assert result.exit_code == 0
+    assert "'verify_light' must be a list of commands" in result.output
+    assert _NOTICE not in result.output
+
+
+def test_verify_with_no_definition_of_done_prints_no_notice(
+    verify_repo: Path, repo_root: Path,
+) -> None:
+    """The notice says every round runs the full list, which isn't true of a
+    repository that has no list to run."""
+    result = runner.invoke(app, ["verify"])
+    assert result.exit_code == 0
+    assert _NOTICE not in result.output
+
+
+def test_doctor_never_prints_the_light_notice(verify_repo: Path, repo_root: Path) -> None:
+    """`doctor` reports drift in what wfctl installed, and a repository's own
+    `wfctl.json` choice is neither."""
+    ok = _script(repo_root, "ok.py", "pass\n")
+    _write_config(repo_root, json.dumps({"verify": [ok]}))
+    result = runner.invoke(app, ["doctor"])
+    assert "verify_light" not in result.output
