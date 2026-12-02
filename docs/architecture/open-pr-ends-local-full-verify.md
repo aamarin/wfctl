@@ -53,6 +53,13 @@ can't answer it, because nothing wfctl writes records that a PR was opened.
 The agent shouldn't answer it either, since a claim that the PR is open is
 what would let it skip the full run, and it would be grading its own work.
 
+This keeps the answer out of the agent's own report, but not out of its reach.
+The tracker command is defined in `.agents/trackers/`, which `install-skills`
+writes and the agent can edit, so an agent could make the lookup report an open
+PR. If it did, the agent would skip the local full run, and CI would still run
+the full suite on the PR before it merges. We accept that, since the local run
+saves time and doesn't stand in for CI.
+
 wfctl decides "does this branch still need a full run?". It reads the
 tracker's answer, and when the tracker fails or times out, wfctl asks for the
 full run. A failed lookup then costs a test run and never lets a branch skip
