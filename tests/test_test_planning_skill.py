@@ -518,8 +518,38 @@ def test_decompose_assigns_obligations_before_it_creates_issues() -> None:
     reads as decompose done (code panel run 009)."""
     text = (_AGENTS / "commands" / "speckit.decompose.md").read_text()
     section = " ".join(_section(text, "## Assign the test plan's obligations").split())
-    assert "before its Step 6" in section
     assert "don't create the issues" in section
+
+
+def test_decompose_anchors_the_obligations_to_the_skills_own_steps() -> None:
+    """The wrapper said the map came from Step 5 and the issues from Step 6. In
+    the skill, Step 4 draws the map, Step 5 writes `delivery.md`, and Step 7
+    creates the issues, so a walkthrough assigned obligations after the plan was
+    written and patched them in. The numbers are read from the skill, so a
+    renumbering upstream fails here rather than in a walkthrough."""
+    skill = (_AGENTS / "skills" / "speckit-delivery-plan" / "SKILL.md").read_text()
+    steps = {
+        int(m.group(1)): m.group(2)
+        for m in re.finditer(
+            r"\*\*Step (\d+) — (.*?)(?=\n\*\*Step \d+ — |\n---)", skill, re.S
+        )
+    }
+    map_step = next(n for n, body in steps.items() if "task→issue map" in body)
+    write_step = next(n for n, body in steps.items() if "write `delivery.md`" in body)
+    text = (_AGENTS / "commands" / "speckit.decompose.md").read_text()
+    section = " ".join(_section(text, "## Assign the test plan's obligations").split())
+    assert f"after the workflow's Step {map_step}" in section
+    assert f"before its Step {write_step} writes `delivery.md`" in section
+
+
+def test_decompose_checks_the_test_plan_before_the_workflow_starts() -> None:
+    """The recompute sat in the obligations section, after the map was drawn, so
+    a mismatch sent the agent to `/test-planning`, whose refinement could change
+    the obligations the map was already grouped around."""
+    text = (_AGENTS / "commands" / "speckit.decompose.md").read_text()
+    recompute = text.index("recompute each row of its `Inputs` table")
+    workflow = text.index("for the complete decompose workflow")
+    assert recompute < workflow
 
 
 def test_plan_review_keeps_the_assessment_write_outside_the_method() -> None:
