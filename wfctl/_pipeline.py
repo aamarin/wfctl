@@ -167,7 +167,17 @@ _STEPS: dict[str, Step] = {
     # unreviewed code don't read as the same state
     # (`679-review-is-its-own-step.md`). Automatic, so an unattended run starts
     # the panel; a group past its round cap blocks it with a reason instead.
-    "review": Step("/fanning-out-code-review", _AUTOMATIC, _evidence.review),
+    #
+    # `full-verify` sits under `review` because a pass comes up only once its
+    # step's own reading is done, which is exactly when the one full run before
+    # the PR is due: every group has reviewed HEAD, and `pre-open` waits behind
+    # it. Automatic, so an unattended run makes the full run itself (#935).
+    "review": Step(
+        "/fanning-out-code-review", _AUTOMATIC, _evidence.review,
+        sub_steps=(
+            SubStep("full-verify", "/full-verify", _AUTOMATIC, _evidence.full_verify),
+        ),
+    ),
     # Its own row after review, since the review groups commit fixes and the
     # checks have to read the branch that opens. The step reads the result
     # `wfctl pre-open` records, not the agent's report

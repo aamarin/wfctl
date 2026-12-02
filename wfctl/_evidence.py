@@ -354,6 +354,14 @@ class Evidence:
     # for nothing.
     pre_open: dict | None = None
     head_identity: tuple[str, bool] | None = None
+    # What the `full-verify` pass reads, also only once `review` is done:
+    # `full_verification_block`'s answer, whether a full run of today's list
+    # happened at HEAD whatever its outcome, the short sha of a light pass at
+    # HEAD, and whether the tracker reports an open PR for the branch.
+    full_verification: str | None = None
+    full_at_head: bool = False
+    light_at_head: str | None = None
+    open_pr: bool = False
 
 
 def _file_exists(path: Path) -> bool:
@@ -1683,11 +1691,40 @@ def build_evidence(
         return ev
     from wfctl import _verify
 
+    head = _verify.code_identity(repo_root)
+    full_at_head, light_at_head = runs_at_head(repo_root, head)
     return replace(
         ev,
         pre_open=_load_pre_open(repo_root, agent_dir),
-        head_identity=_verify.code_identity(repo_root),
+        head_identity=head,
+        full_verification=full_verification_block(repo_root),
+        full_at_head=full_at_head,
+        light_at_head=light_at_head,
     )
+
+
+def runs_at_head(repo_root: Path, head: tuple[str, bool]) -> tuple[bool, str | None]:
+    """Return (a full run of today's list happened at HEAD, a light pass's
+    short sha at HEAD or None).
+
+    The first counts a run whatever its outcome. A full run that failed at HEAD
+    is a known failure, so the `full-verify` pass holds on it even with a PR
+    open, since CI would fail on the same commit.
+    """
+    from wfctl import _verify
+
+    sha, dirty = head
+    agent_dir = _branch_agent_dir(repo_root)
+    commands, _ = _verify.load_config(repo_root)
+    full = _verify.load_record(agent_dir)
+    full_at_head = full is not None and full["command"] == commands and full["sha"] == sha
+    light = light_list(repo_root)
+    light_rec = _verify.load_light_record(agent_dir) if light is not None else None
+    light_pass = (
+        light_rec is not None and light is not None
+        and _record_block(light_rec, light, sha, dirty) is None
+    )
+    return full_at_head, (sha[:7] if light_pass else None)
 
 
 def _load_pre_open(repo_root: Path, agent_dir: Path | None) -> dict | None:
@@ -2465,6 +2502,39 @@ def implement(ev: Evidence) -> Assessment:
 # The line `review start` prints when it refuses a capped group, since the
 # panel this step routes to would be refused the same way.
 REVIEW_CAPPED_REMEDY = "  Ask the user to sign off, and run `wfctl review sign-off` once they say to."
+
+
+def full_verify(ev: Evidence) -> Assessment:
+    """One full run at HEAD before the PR, or an open PR and a light pass
+    (`light-verify-between-review-rounds`, `open-pr-ends-local-full-verify`).
+
+    Reached only once `review`'s own reading is done, since a pass is read only
+    after its step's. Every reading puts its text in `display` and leaves
+    `reason` as None, for the reason `store_specs` gives: a reason rolls up onto
+    `review`, and a held `review` routes to the review panel with `auto: false`
+    instead of to `/full-verify`.
+
+    A full run that failed or was inconclusive at HEAD holds the pass whatever
+    the tracker says. CI would fail on the same commit, so reading done because
+    CI runs the suite again would hide a known failure.
+    """
+    if ev.full_verification is None:
+        head = ev.head_identity[0][:7] if ev.head_identity else ""
+        return Assessment("done", None, display=f"full pass at {head}" if head else None)
+    if not ev.light_declared or ev.full_at_head or ev.light_at_head is None:
+        return Assessment("in_progress", None, display=ev.full_verification)
+    if ev.open_pr:
+        return Assessment(
+            "done", None,
+            display=f"light pass at {ev.light_at_head}; CI runs the full suite on the open PR",
+        )
+    return Assessment(
+        "in_progress", None,
+        display=(
+            f"light pass at {ev.light_at_head}; the PR needs a full pass — "
+            "run `wfctl verify`"
+        ),
+    )
 
 
 def review(ev: Evidence) -> Assessment:

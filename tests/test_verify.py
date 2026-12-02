@@ -1031,3 +1031,66 @@ def test_a_light_run_whose_tree_changes_records_no_pass(
     assert "✗ inconclusive — the tree changed while verifying; re-run" in result.output
     rec = _verify.load_light_record(verify_repo)
     assert rec is not None and rec["inconclusive"] is True
+
+
+# --- check-body reads the full record (#935) -----------------------------------
+
+def _light_branch(verify_repo: Path, repo_root: Path) -> tuple[list[str], list[str], str]:
+    """A committed branch with a light list in use and no tracker, so no PR."""
+    full = _script(repo_root, "full.py", "pass\n")
+    light = _script(repo_root, "light.py", "pass\n")
+    _write_config(repo_root, json.dumps({"verify": [full], "verify_light": [light]}))
+    _ignore_state_dir(repo_root)
+    _commit(repo_root)
+    sha, _ = _verify.code_identity(repo_root)
+    return full, light, sha
+
+
+def test_check_body_holds_a_branch_with_only_a_light_pass(
+    verify_repo: Path, repo_root: Path,
+) -> None:
+    """FR-011 and SC-003. A light pass finishes `implement`, so without this the
+    branch reaches the PR with the full suite never run locally."""
+    _, _, sha = _light_branch(verify_repo, repo_root)
+    assert _verify.perform(verify_repo, repo_root, "69-machine-checked-done", light=True) == 0
+    pre_opened(repo_root, verify_repo)
+    result = runner.invoke(app, ["check-body", _body_file(repo_root)])
+    assert result.exit_code == 1
+    assert (
+        f"verification: light pass at {sha[:7]}; the PR needs a full pass — run `wfctl verify`"
+        in result.output
+    )
+
+
+def test_check_body_accepts_a_full_pass_with_a_light_run_after_it(
+    verify_repo: Path, repo_root: Path,
+) -> None:
+    _light_branch(verify_repo, repo_root)
+    assert _verify.perform(verify_repo, repo_root, "69-machine-checked-done") == 0
+    assert _verify.perform(verify_repo, repo_root, "69-machine-checked-done", light=True) == 0
+    pre_opened(repo_root, verify_repo)
+    result = runner.invoke(app, ["check-body", _body_file(repo_root)])
+    assert result.exit_code == 0, result.output
+    assert "verification" not in result.output
+
+
+def test_check_body_reports_a_failed_full_run_even_with_a_light_pass(
+    verify_repo: Path, repo_root: Path,
+) -> None:
+    full, _, sha = _light_branch(verify_repo, repo_root)
+    _verify.write_record(
+        verify_repo, _record(command=[full], sha=sha, exit=1, failed=[full]),
+    )
+    assert _verify.perform(verify_repo, repo_root, "69-machine-checked-done", light=True) == 0
+    result = runner.invoke(app, ["check-body", _body_file(repo_root)])
+    assert result.exit_code == 1
+    assert f"verification: failed — 1 of 1 at {sha[:7]}" in result.output
+
+
+def test_check_body_with_no_run_at_all_reports_the_full_record_s_reason(
+    verify_repo: Path, repo_root: Path,
+) -> None:
+    _light_branch(verify_repo, repo_root)
+    result = runner.invoke(app, ["check-body", _body_file(repo_root)])
+    assert result.exit_code == 1
+    assert "verification: unverified — run `wfctl verify`" in result.output

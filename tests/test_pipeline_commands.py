@@ -156,6 +156,17 @@ def test_plan_carries_the_plan_review_pass_and_tasks_waits_for_review() -> None:
     assert _STEPS["tasks"].on_finish == "review_required"
 
 
+def test_review_carries_the_full_verify_pass_and_runs_it_unattended() -> None:
+    """#935. The pass's command has to be a shipped slash command, since an
+    unattended loop emits it as `EXECUTE_COMMAND`, and automatic, so one full
+    run before the PR doesn't stop a run that nobody is watching."""
+    passes = {sub.name: sub for sub in _STEPS["review"].sub_steps}
+
+    assert list(passes) == ["full-verify"]
+    assert passes["full-verify"].command == "/full-verify"
+    assert passes["full-verify"].on_finish == "automatic"
+
+
 def test_an_undefined_step_yields_an_empty_command() -> None:
     """`next_cmd` treats an empty command as a finished pipeline.
 
