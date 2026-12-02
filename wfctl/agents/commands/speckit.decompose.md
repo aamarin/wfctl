@@ -48,7 +48,7 @@ already exists and the rest name no new test:
    Name it in both issue bodies, so the earlier sub-feature's reviewer knows a
    later one depends on it.
 3. If no sub-feature delivers a `planned` obligation, stop, and don't create the
-   issues. List it under the plan's `Escalations` with the maintainer as who
+   issues. List it under `test-plan.md`'s `Escalations` with the maintainer as who
    decides, and don't assign it to a sub-feature by default. The map's rows
    stay unkeyed, so `wfctl status` reads decompose as unfinished until the
    maintainer decides.

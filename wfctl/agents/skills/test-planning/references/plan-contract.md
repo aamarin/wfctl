@@ -62,8 +62,8 @@ Each identity is a git blob id:
    prints a hash even when `cat` finds no file, so read `cat`'s error, not the
    hash, to tell whether the file is there before trying the repository root.
 2. For an issue, `wfctl issue content <n> | git hash-object --stdin`. The
-   `content` verb prints the issue's title and body and nothing else. When the
-   lookup fails, the pipe still prints the empty input's hash, so read
+   `content` verb prints the issue's title and body and nothing else. The pipe
+   prints a hash even when the lookup fails, so read
    `wfctl issue content`'s output, not the hash. An error, or a line saying
    the tracker doesn't support `content`, is a failed lookup. A failed lookup
    stops the step. Report it, and record no identity for that row,
