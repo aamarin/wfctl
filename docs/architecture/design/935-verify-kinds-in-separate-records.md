@@ -60,8 +60,11 @@ only the light file, and `wfctl verify` writes only the full one. The kind comes
 from the list wfctl ran, so when a repository sets `verify_light` to an empty
 list, `--light` runs the full list and writes the full file.
 
-The implement step reads both and is done when either one passed at HEAD. The PR
-gate reads only `verify.json`. Each file's stale check compares its `command`
+The implement step reads both and is done when either one passed at HEAD. A full
+pass counts only from `verify.json`. The PR gate, which is the `full-verify`
+substep under `review` and `check-body`, reads the light file only to say a
+light pass is at HEAD, which an open PR accepts in place of a full one
+(`open-pr-ends-local-full-verify`). Each file's stale check compares its `command`
 against its own list, `verify` or `verify_light`. The `verify` event in the event
 log gains a `kind` field, so `wfctl timings` can report the two kinds apart, and
 an event with no `kind` reads as full.
@@ -94,14 +97,15 @@ the PR gate reads.
 
 ## Consequences
 
-- The PR gate and `check-body` read the same file they read today, so they need
-  no change to keep asking for a full pass.
+- `check-body` switches from the any-pass check that `implement` uses to a
+  full-pass check, so a light pass alone no longer satisfies it.
 - `wfctl status` reads two files instead of one to decide whether implement is
   done, and says which kind passed.
 - A full pass at HEAD also completes the implement step, so the agent doesn't
   need a light run after a full one.
 - A light record left from before a full run stays on disk. It can't mislead the
-  PR gate, since the PR gate never reads it.
+  PR gate, since a full pass at HEAD wins over any light record, and a light
+  record at an older commit counts for nothing.
 
 ## Verification
 

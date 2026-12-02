@@ -13,6 +13,8 @@ run, wfctl asks the tracker whether the branch has an open PR. If it does, a
 light pass at HEAD is enough, since CI runs the full suite on every push. If
 there's no open PR, or the tracker can't answer, wfctl asks for a full run.
 So when the agent pushes a fix after the PR opens, it runs only the light list.
+A full run that failed at HEAD still holds the branch with a PR open, since CI
+would fail on the same commit.
 
 ## Boundary
 
