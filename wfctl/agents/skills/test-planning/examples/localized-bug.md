@@ -12,7 +12,7 @@ Depth: light
 
 | Input | Identity |
 | --- | --- |
-| issue #699 | 3fcb772c0926e172289138ce94f23e153850c8b4 |
+| issue #699 | b78f273cfc98e5bd8499b3f82a830e4bcc833781 |
 | docs/architecture/testing-policy.md | 2bd8277a1e642a19b5527aa39453c201d38ba3f1 |
 
 ## Policy

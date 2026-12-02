@@ -61,21 +61,25 @@ Each identity is a git blob id:
    root, with the spec folder's path written out for a file there. The pipe
    prints a hash even when `cat` finds no file, so read `cat`'s error, not the
    hash, to tell whether the file is there before trying the repository root.
-2. For an issue, `wfctl issue view <n> | git hash-object --stdin`. When the
+2. For an issue, `wfctl issue content <n> | git hash-object --stdin`. The
+   `content` verb prints the issue's title and body and nothing else. When the
    lookup fails, the pipe still prints the empty input's hash, so read
-   `wfctl issue view`'s error, not the hash. A failed lookup stops the step.
-   Report the error, and record no identity for that row, since a refinement
-   can't read an issue the lookup couldn't reach.
+   `wfctl issue content`'s output, not the hash. An error, or a line saying
+   the tracker doesn't support `content`, is a failed lookup. A failed lookup
+   stops the step. Report it, and record no identity for that row,
+   since a refinement can't read an issue the lookup couldn't reach. Don't
+   hash `wfctl issue view` instead, because it prints links, labels, and the
+   comment count, which change while the issue's text stays the same.
 
 For a file, the first command prints the same id as `/plan-review` records
 for its own inputs, since it hashes them the same way.
 
 Every step that refines or reads the plan recomputes each row first. A row
 whose id differs means that input changed after the plan was written, and the
-step sends the agent to `/test-planning` to refine it. Adding a new comment to
-the issue, moving it on a project board, linking another issue, or closing one of its sub-issues changes
-its id too, since `wfctl issue view` prints those lines. Refining the plan after such a change takes one
-rerun that updates the row.
+step sends the agent to `/test-planning` to refine it. The issue's id changes
+only when someone edits its title or body. A new comment, a label, a project
+board move, or a linked issue leaves the id the same. A decision made in a
+comment reaches the plan once it's written into the issue body or the spec.
 
 A planning file in the spec folder with no row counts as changed. The planning
 files are `design.md`, `spec.md`, `plan.md`, `research.md`, `data-model.md`,

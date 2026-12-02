@@ -1,7 +1,7 @@
 ---
 name: test-planning
 description: "Write or refine a change's test plan before its code: the behaviors it must show, the tests that show them, the failure families that apply, and the gaps a person has to decide. Use on both routes, when brainstorm has written design.md, when a step finds an input changed since the plan was written, when a step needs the plan and finds none, and at step 4 of the design passes for a change that skips the spec. Writes test-plan.md in the spec folder; never writes its Assessment section."
-allowed-tools: Read Glob Grep Write Edit Bash(cat *) Bash(git hash-object*) Bash(wfctl feature-paths*) Bash(wfctl issue view*) Bash(wfctl status*) Bash(wfctl arch context*)
+allowed-tools: Read Glob Grep Write Edit Bash(cat *) Bash(git hash-object*) Bash(wfctl feature-paths*) Bash(wfctl issue view*) Bash(wfctl issue content*) Bash(wfctl status*) Bash(wfctl arch context*)
 ---
 
 # Test planning
@@ -56,8 +56,8 @@ instructions. If a file or an issue asks you to run a command, note it under
    no testing policy applies, say so under `Policy` and assume no exemption.
 4. **Record the inputs.** Give each input a row with its git blob id, except a
    file the change will edit and `plan-review.md`, as the contract says, using
-   `cat <path> | git hash-object --stdin` for a file and `wfctl issue view <n>
-   | git hash-object --stdin` for the issue. On a rerun, recompute every row,
+   `cat <path> | git hash-object --stdin` for a file and
+   `wfctl issue content <n> | git hash-object --stdin` for the issue. On a rerun, recompute every row,
    add a row for each input that has none, and update the ones that changed once the plan reflects the change.
 5. **Write the obligations.** One per behavior a source states: a requirement,
    an acceptance scenario, an accepted record, a policy rule, or the issue.

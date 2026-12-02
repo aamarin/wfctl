@@ -33,8 +33,13 @@ later.
 - A sub-feature branch resolves to its parent's spec folder through
   `delivery.md` (`resolve_spec_dir` in `wfctl/core/_paths.py`), so its plan and
   the plan's inputs are the same files the parent hashed.
-- `wfctl issue view <n>` prints the issue's metadata and body as text, which
-  can be hashed the same way.
+- `wfctl issue content <n>` prints the issue's title and body as plain text,
+  which can be hashed the same way. On GitHub, it prints the same id whether
+  `gh` runs with the `GITHUB_TOKEN` login or the one stored in its config.
+- `wfctl issue view <n>` isn't stable enough to hash. It prints the issue's
+  links, labels, project, and comment count beside its text. #877's own plan
+  went stale this way on 2026-12-02 while its body had been unchanged since
+  2026-11-27.
 
 ## Assumed
 
@@ -42,9 +47,11 @@ later.
   look. A reformatted spec gives a false alarm, which costs one re-read. If
   false alarms turn out to be frequent, hashing only the sections the plan cites
   would be the fix.
-- The issue's printed form stays stable between two runs with no edit to the
-  issue. A new comment changes the hash, which is intended, since a comment can
-  carry a decision.
+- The issue's title and body change only when someone edits them. A new
+  comment leaves the hash the same. We didn't include comments because the
+  agent writes comments on its own issue, and each one would send it back to
+  `/test-planning`. A decision made in a comment reaches the plan once it's
+  written into the issue body or the spec.
 
 ## Direct baseline
 
@@ -59,7 +66,10 @@ show its reasoning.
 The plan's `Inputs` section is a table with one row per input and two columns:
 the input, and its identity. A file's identity is its git blob id, computed
 with `cat <path> | git hash-object --stdin`. An issue's identity is the blob id
-of what `wfctl issue view <n>` prints. An accepted record is listed by its path
+of what `wfctl issue content <n>` prints, which is the title and body alone.
+A tracker that can't print them alone leaves the verb out. A step then can't
+compute the issue's identity, so it stops and reports the failed lookup, as it
+does for any other. An accepted record is listed by its path
 like any other file.
 
 Every step that refines or reads the plan recomputes each identity before using
@@ -131,3 +141,4 @@ leaves no trace. That gap closes when the follow-up check lands.
 - 2026-12-01  proposed  — #877 decides how a test plan shows that its inputs changed
 - 2026-12-01  accepted  — the maintainer approved it in the #877 session
 - 2026-12-01  amended   — a planning file with no row counts as a mismatch, from CodeRabbit's review of PR #924
+- 2026-12-02  amended   — the issue's identity hashes its title and body through the new `content` verb, since `issue view` output changed with no edit; the maintainer approved it in the #877 session

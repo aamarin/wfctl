@@ -17,7 +17,7 @@ Depth: full
 | data-model.md | 41ca7fe7ef6314aa9b33ad99ed98aa03ac5061c6 |
 | quickstart.md | d63bbd7e359530dc6f138de7767a1f3ac9f9adea |
 | contracts/test-plan-contract.md | 56fe6419b2aeeb70659a208b58f8fa3c93e25eb1 |
-| issue #877 | 691d844c53a33a898bf25998d1f56e53e9eb4774 |
+| issue #877 | 381c353c60c9332de515a04b2edb328f1d610efa |
 | docs/architecture/testing-policy.md | 2bd8277a1e642a19b5527aa39453c201d38ba3f1 |
 | docs/architecture/test-plan-in-spec-folder.md | 6fd37e86352a8bf651dc65441d9a9c334a89b975 |
 | docs/architecture/design/877-plan-records-input-identity.md | f0569dc9b6ecf989ebe7da27481dc241d73837d2 |
@@ -113,8 +113,8 @@ skills ship and cross-reference.
 - A Claude Code command's `allowed-tools` apply while the command it invokes,
   `/test-planning`, runs its own grants. C6 checks the wrappers carry the
   grants either way.
-- `wfctl issue view 877` prints the same text on two runs a minute apart. It
-  did on 2026-12-01.
+- `wfctl issue content 877` prints only the title and body, so a new label,
+  link, or comment leaves its id the same.
 
 ## Completion criteria
 

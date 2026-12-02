@@ -5,7 +5,7 @@ handoffs:
     agent: speckit.specify
     prompt: The design document is ready in specs/<branch>/design.md. Run specify.
     send: true
-allowed-tools: Read Glob Write Bash(wfctl feature-paths*) Bash(wfctl status*) Bash(wfctl arch-root*) Bash(wfctl arch context*) Bash(wfctl arch check*) Bash(wfctl arch none*) Bash(wfctl step none brainstorm.software-design *) Bash(wfctl arch check-accept *) Bash(mkdir*) Bash(git log*) Bash(git add*) Bash(git commit*) Bash(cat *) Bash(git hash-object*) Bash(wfctl issue view*)
+allowed-tools: Read Glob Write Bash(wfctl feature-paths*) Bash(wfctl status*) Bash(wfctl arch-root*) Bash(wfctl arch context*) Bash(wfctl arch check*) Bash(wfctl arch none*) Bash(wfctl step none brainstorm.software-design *) Bash(wfctl arch check-accept *) Bash(mkdir*) Bash(git log*) Bash(git add*) Bash(git commit*) Bash(cat *) Bash(git hash-object*) Bash(wfctl issue view*) Bash(wfctl issue content*)
 ---
 
 Read `.agents/skills/speckit-brainstorm/SKILL.md` (or `../skills/speckit-brainstorm/SKILL.md` relative to this file, if `.agents/skills` isn't present) for the complete brainstorming workflow. That skill is the layer over `brainstorming` and `idea-refine`; this file states no rule of its own.

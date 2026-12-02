@@ -4,7 +4,7 @@ handoffs:
   - label: Build Technical Plan
     agent: speckit.plan
     prompt: Create a plan for the spec. I am building with...
-allowed-tools: Read Glob Write Edit Bash(.specify/scripts/bash/check-prerequisites.sh*) Bash(wfctl status*) Bash(wfctl issue view*) Bash(wfctl feature-paths*) Bash(mkdir*) Bash(cat *) Bash(git hash-object*)
+allowed-tools: Read Glob Write Edit Bash(.specify/scripts/bash/check-prerequisites.sh*) Bash(wfctl status*) Bash(wfctl issue view*) Bash(wfctl issue content*) Bash(wfctl feature-paths*) Bash(mkdir*) Bash(cat *) Bash(git hash-object*)
 ---
 
 ## User Input

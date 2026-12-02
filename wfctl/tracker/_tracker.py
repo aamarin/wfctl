@@ -50,6 +50,12 @@ ALLOWED = {
     # would read every other backend as having nothing set — silently, which is
     # the mistake a label read parsing `view` once made.
     "fields": {"id"},
+    # `content` prints an issue's title and body and nothing else, so a test
+    # plan can hash it and see when the issue's text changed. `view` prints
+    # whatever the client shows a person, and on GitHub that includes links,
+    # labels, and the comment count, which change while the text stays the
+    # same and made #877's own plan read as stale.
+    "content": {"id"},
     # `state` reads whether an issue is open, in wfctl's words rather than the
     # tracker's: `open`, `closed` or `missing`. The backend owns which word
     # applies and wfctl owns what each does to a session

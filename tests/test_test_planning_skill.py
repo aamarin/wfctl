@@ -347,12 +347,16 @@ def test_implement_gives_an_obligation_added_partway_a_task() -> None:
 
 
 def test_the_contract_says_how_to_tell_a_failed_issue_lookup() -> None:
-    """When `wfctl issue view` fails, the pipe still prints the empty blob's
+    """When `wfctl issue content` fails, the pipe still prints the empty blob's
     id and exits 0. A checking step then reads a false mismatch, and a
-    refining run records that id as the issue's identity."""
+    refining run records that id as the issue's identity. A tracker without
+    the verb prints a notice and exits 0 too, and its hash would then match on
+    every run while tracking nothing. The contract also says what leaves the id
+    alone, so a step doesn't send the agent back over a new label."""
     inputs = " ".join(_subsection(_CONTRACT.read_text(), "### Inputs").split())
-    assert "`wfctl issue view`'s error" in inputs
-    assert "a new comment" in inputs
+    assert "`wfctl issue content`'s output" in inputs
+    assert "doesn't support `content`" in inputs
+    assert "A new comment, a label" in inputs
 
 
 def test_tasks_reads_the_plan_from_the_spec_folder() -> None:

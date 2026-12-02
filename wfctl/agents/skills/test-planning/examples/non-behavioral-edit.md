@@ -12,7 +12,7 @@ Depth: exemption claim
 
 | Input | Identity |
 | --- | --- |
-| issue #735 | 8bcde2ae403adfb0164ae75c182f3c72da3672c6 |
+| issue #735 | ed23cdf9fbbfdea983706f27445cda5480302399 |
 | docs/architecture/testing-policy.md | 2bd8277a1e642a19b5527aa39453c201d38ba3f1 |
 
 ## Policy

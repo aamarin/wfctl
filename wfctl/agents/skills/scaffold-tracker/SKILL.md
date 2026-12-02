@@ -31,6 +31,7 @@ stale — which it did, one release after `start` and `stop` were added.
 | `edit`    | change an issue's title or body, one field per call | `{id}`, `{field}` (title\|body), `{value}` |
 | `labels`  | list one issue's labels      | `{id}`                                     |
 | `fields`  | one issue's attributes, as JSON | `{id}`                                  |
+| `content` | one issue's title and body, as text | `{id}`                              |
 | `state`   | whether an issue is open     | `{id}`                                     |
 | `start`   | work on an issue has begun  | `{id}`                                     |
 | `stop`    | work on an issue has stopped| `{id}`                                     |
@@ -86,6 +87,15 @@ A backend that cannot tell leaves `state` out, and `wfctl start` checks the
 branch's key alone. The GitHub backend's `state` is a script for the reason in
 rule 3: `gh` exits 1 alike for an unknown number and a dead connection, and only
 its error text tells them apart.
+
+`content` prints **the issue's title and body and nothing else**: the title,
+a blank line, then the body. A test plan hashes this output to tell when the
+issue's text changed, so leave out every other field, such as labels, links,
+assignees, or a comment count. Any of those can change while the text stays
+the same, and the plan would then read as stale. Print plain text rather than
+JSON, so an upgrade to the tracker's client doesn't change the hash by
+reformatting it. A tracker that can't print the two fields alone leaves the
+verb out.
 
 `parent` prints **one line naming the issue's parent**, such as an epic, or
 nothing and exit 0 when the issue has none. `wfctl status --session` prints the
