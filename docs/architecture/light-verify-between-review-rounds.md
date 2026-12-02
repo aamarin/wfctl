@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: evidence-and-derivation, consumer-repo
 ---
@@ -107,3 +107,4 @@ wfctl could only guess at what that mode covers.
 ## Log
 
 - 2026-12-02  proposed    — #935, brainstorm level 2
+- 2026-12-02  accepted    — by the agent under auto-approve, with no person asked · drawing drawings/light-verify-between-review-rounds-data-flow.svg sha256:c995a8ac7f47

@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: evidence-and-derivation, trackers
 ---
@@ -86,3 +86,4 @@ one.
 ## Log
 
 - 2026-12-02  proposed    — #935, brainstorm level 2
+- 2026-12-02  accepted    — by the agent under auto-approve, with no person asked · drawing drawings/open-pr-ends-local-full-verify-data-flow.svg sha256:d6f1b4197ce5
