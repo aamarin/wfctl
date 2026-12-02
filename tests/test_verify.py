@@ -968,3 +968,66 @@ def test_doctor_never_prints_the_light_notice(verify_repo: Path, repo_root: Path
     _write_config(repo_root, json.dumps({"verify": [ok]}))
     result = runner.invoke(app, ["doctor"])
     assert "verify_light" not in result.output
+
+
+# --- US1: a light run after each review fix (#935) ----------------------------
+
+def test_light_runs_only_the_light_list_and_writes_only_the_light_record(
+    verify_repo: Path, repo_root: Path,
+) -> None:
+    """FR-003 and FR-012. The full record stays as it was, so a light run after
+    a full pass can't cost the branch the pass the PR needs."""
+    _ignore_state_dir(repo_root)
+    full = _script(repo_root, "full.py", "open('full-ran','w').write('x')\n")
+    light = _script(repo_root, "light.py", "pass\n")
+    _write_config(repo_root, json.dumps({"verify": [full], "verify_light": [light]}))
+    _commit(repo_root)
+    _verify.write_record(verify_repo, _record(sha="f" * 40))
+    before = _verify.record_path(verify_repo).read_bytes()
+
+    result = runner.invoke(app, ["verify", "--light"])
+    assert result.exit_code == 0, result.output
+    sha, _ = _verify.code_identity(repo_root)
+    assert f"✓ verified (light) — 1 of 1 passed at {sha[:7]}" in result.output
+    assert not (repo_root / "full-ran").exists()
+    rec = _verify.load_light_record(verify_repo)
+    assert rec is not None and rec["command"] == [light] and rec["sha"] == sha
+    assert _verify.record_path(verify_repo).read_bytes() == before
+    (event,) = _verify_events(verify_repo)
+    assert event["kind"] == "light"
+
+
+def test_a_failing_light_run_names_its_failed_commands(
+    verify_repo: Path, repo_root: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(_verify, "console", Console(width=1000, highlight=False))
+    _ignore_state_dir(repo_root)
+    ok = _script(repo_root, "ok.py", "pass\n")
+    bad = _script(repo_root, "bad.py", "import sys; sys.exit(1)\n")
+    _write_config(repo_root, json.dumps({"verify": [ok], "verify_light": [ok, bad]}))
+    _commit(repo_root)
+    result = runner.invoke(app, ["verify", "--light"])
+    assert result.exit_code == 1
+    sha, _ = _verify.code_identity(repo_root)
+    assert f"✗ failed (light) — 1 of 2 at {sha[:7]}" in result.output
+    assert f"    {shlex.join(bad)}" in result.output
+    rec = _verify.load_light_record(verify_repo)
+    assert rec is not None and rec["failed"] == [bad]
+    assert _verify.load_record(verify_repo) is None
+
+
+def test_a_light_run_whose_tree_changes_records_no_pass(
+    verify_repo: Path, repo_root: Path,
+) -> None:
+    """The same rule a full run has (FR-016), since a light pass finishes
+    `implement` the same way."""
+    _ignore_state_dir(repo_root)
+    ok = _script(repo_root, "ok.py", "pass\n")
+    mutate = _script(repo_root, "mutate.py", "open('sneaky.txt','w').write('x')\n")
+    _write_config(repo_root, json.dumps({"verify": [ok], "verify_light": [mutate]}))
+    _commit(repo_root)
+    result = runner.invoke(app, ["verify", "--light"])
+    assert result.exit_code == 1
+    assert "✗ inconclusive — the tree changed while verifying; re-run" in result.output
+    rec = _verify.load_light_record(verify_repo)
+    assert rec is not None and rec["inconclusive"] is True

@@ -314,6 +314,10 @@ class Evidence:
     # `build_report`'s own seam comment names that as the thing this collapse
     # exists to prevent.
     verification: str | None
+    # Whether `verify` and `verify_light` are both valid non-empty lists, so a
+    # held `implement` routes to `wfctl verify --light`. Defaulted so an
+    # `Evidence` built by hand in a test keeps compiling.
+    light_declared: bool = False
     # The state dir, where `plan_review` finds the `sign-off` events that are
     # the only source of a sign-off (research R8). None for a caller that has
     # no state dir to hand, and then no sign-off is seen, so a signed-off plan
@@ -887,7 +891,6 @@ def verification_block(repo_root: Path) -> str | None:
     itself, which is what lets a caller with no spec dir call it at all.
     """
     from wfctl import _verify
-    from wfctl.core import resolve_agent_dir, resolve_branch
 
     commands, errs = _verify.load_config(repo_root)
     if errs:
@@ -895,32 +898,121 @@ def verification_block(repo_root: Path) -> str | None:
     if not commands:
         return None
 
-    # Read-only: `check-body` and `status` both land here, and neither should
-    # leave a state dir behind on a branch wfctl was never run on.
-    agent_dir = resolve_agent_dir(repo_root, resolve_branch(repo_root), create=False)
-    record = _verify.load_record(agent_dir)
-    if record is None:
+    agent_dir = _branch_agent_dir(repo_root)
+    full = _verify.load_record(agent_dir)
+    light = light_list(repo_root)
+    if light is None:
+        # Before any git call, as today: a branch nobody has verified pays
+        # nothing to be told so.
+        if full is None:
+            return "unverified — run `wfctl verify`"
+        return _record_block(full, commands, *_verify.code_identity(repo_root))
+
+    # A record of a list nobody declares any more counts as absent here, so a
+    # changed list falls through to asking for a new light pass.
+    light_rec = _verify.load_light_record(agent_dir)
+    full = full if full is not None and full["command"] == commands else None
+    light_rec = light_rec if light_rec is not None and light_rec["command"] == light else None
+    sha, dirty = _verify.code_identity(repo_root)
+    for rec in (full, light_rec):
+        if rec is not None and _record_block(rec, rec["command"], sha, dirty) is None:
+            return None
+    # The light record first, since the light run is the one the agent was just
+    # told to run. Both name `--light`, because a light pass is all `implement`
+    # needs.
+    at_head = [
+        (kind, rec) for kind, rec in (("light", light_rec), ("full", full))
+        if rec is not None and rec["sha"] == sha
+    ]
+    for kind, rec in at_head:
+        if _inconclusive(rec):
+            return f"{kind} run inconclusive — re-run `wfctl verify --light`"
+        if rec["exit"] != 0:
+            return f"{kind} run {_failed_text(rec)}"
+    if at_head:
+        return f"stale — verified at {sha[:7]}, tree has uncommitted changes"
+    return f"light pass needed at {sha[:7]} — run `wfctl verify --light`"
+
+
+def light_list(repo_root: Path) -> list[list[str]] | None:
+    """The light list when one is in use, or None.
+
+    In use means `verify` and `verify_light` are both valid non-empty lists. A
+    missing, empty, or malformed light list leaves every reader on today's
+    full-only path, so a typo in the optional list never changes what
+    `implement` needs.
+    """
+    from wfctl import _verify
+
+    commands, errs = _verify.load_config(repo_root)
+    if errs or not commands:
+        return None
+    light, _ = _verify.load_light_config(repo_root)
+    return light or None
+
+
+def full_verification_block(repo_root: Path) -> str | None:
+    """Why the branch has no full pass at HEAD, or None if it has one.
+
+    `verification_block` with the light record left out. The `full-verify`
+    substep and `check-body` read this, since the PR needs a full pass and a
+    light one is never presented as one
+    (`design/935-verify-kinds-in-separate-records`).
+    """
+    from wfctl import _verify
+
+    commands, errs = _verify.load_config(repo_root)
+    if errs:
+        return "definition of done is malformed — run `wfctl verify`"
+    if not commands:
+        return None
+    full = _verify.load_record(_branch_agent_dir(repo_root))
+    if full is None:
         return "unverified — run `wfctl verify`"
+    return _record_block(full, commands, *_verify.code_identity(repo_root))
+
+
+def _branch_agent_dir(repo_root: Path) -> Path:
+    """The branch's state dir, read without creating it: `check-body` and
+    `status` both land here, and neither should leave a state dir behind on a
+    branch wfctl was never run on."""
+    from wfctl.core import resolve_agent_dir, resolve_branch
+
+    return resolve_agent_dir(repo_root, resolve_branch(repo_root), create=False)
+
+
+def _inconclusive(record: dict) -> bool:
     # The rule, not a second copy of it. A run whose tree moved underneath it
     # produced no verdict, and `wfctl.json` is the repo undertaking to produce
     # one — so this blocks by `promised-evidence-blocks-on-silence`, and it
     # blocks for the reason stated there rather than for a reason local to here.
     # Wired through `blocks` so the two gates cannot drift again: changing the
     # rule has to change both, because there is one rule.
-    if blocks("inconclusive" if record["inconclusive"] else "satisfied", "repo-declared"):
+    return blocks("inconclusive" if record["inconclusive"] else "satisfied", "repo-declared")
+
+
+def _failed_text(record: dict) -> str:
+    # Name the commands, not just the count: SC-006 requires a blocked user to
+    # learn which one failed from `status` alone.
+    failed = [shlex.join(c) for c in record["failed"]]
+    return (
+        f"failed — {len(failed)} of {len(record['command'])} "
+        f"at {record['sha'][:7]}: {', '.join(failed)}"
+    )
+
+
+def _record_block(record: dict, commands: list[list[str]], sha: str, dirty: bool) -> str | None:
+    """Why one record isn't a pass of `commands` at `sha` on a clean tree.
+
+    The order of the reasons lives here alone, so the any-pass and full-pass
+    answers can't drift apart in it.
+    """
+    if _inconclusive(record):
         return "inconclusive — re-run `wfctl verify`"
     if record["exit"] != 0:
-        failed = [shlex.join(c) for c in record["failed"]]
-        # Name the commands, not just the count: SC-006 requires a blocked user
-        # to learn which one failed from `status` alone.
-        return (
-            f"failed — {len(failed)} of {len(record['command'])} "
-            f"at {record['sha'][:7]}: {', '.join(failed)}"
-        )
+        return _failed_text(record)
     if record["command"] != commands:
         return "stale — definition of done changed since it was verified"
-
-    sha, dirty = _verify.code_identity(repo_root)
     if record["sha"] != sha:
         return f"stale — verified at {record['sha'][:7]}, HEAD is {sha[:7]}"
     if record["dirty"] or dirty:
@@ -1328,7 +1420,6 @@ def fact_definition_of_done(repo_root: Path, blocked: str | None) -> Fact:
     already decided, and this only asks which tree it was decided about.
     """
     from wfctl import _verify
-    from wfctl.core import resolve_agent_dir, resolve_branch
 
     name = "definition of done"
     commands, errs = _verify.load_config(repo_root)
@@ -1338,11 +1429,20 @@ def fact_definition_of_done(repo_root: Path, blocked: str | None) -> Fact:
     if blocked:
         return Fact(name, "unmet", blocked)
 
-    record = _verify.load_record(
-        resolve_agent_dir(repo_root, resolve_branch(repo_root), create=False)
-    )
-    sha = record["sha"][:7] if record else ""
-    return Fact(name, "met", f"passed at {sha}" if sha else "passed on this tree")
+    agent_dir = _branch_agent_dir(repo_root)
+    record = _verify.load_record(agent_dir)
+    if light_list(repo_root) is None:
+        sha = record["sha"][:7] if record else ""
+        return Fact(name, "met", f"passed at {sha}" if sha else "passed on this tree")
+
+    # With a light list in use, the fact says which kind passed and never what
+    # the PR still needs. That would take review's state and the tracker's
+    # answer, and no fact reads another owner's answer
+    # (`readiness-is-not-a-step-state`). The `full-verify` row says it instead.
+    head, dirty = _verify.code_identity(repo_root)
+    if record is not None and _record_block(record, commands, head, dirty) is None:
+        return Fact(name, "met", f"full pass at {head[:7]}")
+    return Fact(name, "met", f"light pass at {head[:7]}; no full pass at HEAD")
 
 
 def branch_records(
@@ -1559,6 +1659,7 @@ def build_evidence(
         tasks_done=done,
         tasks_total=total,
         verification=verification_block(repo_root),
+        light_declared=light_list(repo_root) is not None,
         agent_dir=agent_dir,
         uncopied_record=tasks_open.uncopied,
         no_spec=_design_exceptions.spec_in_effect(spec_dir),

@@ -836,6 +836,12 @@ def infer_pipeline(spec_dir: Path | None, repo_root: Path) -> list[tuple[str, bo
     return [(s.name, s.state in ("done", "skipped")) for s in steps]
 
 
+def verify_command_for(ev: _evidence.Evidence | None) -> str:
+    """The command a held `implement` routes to. `status` and `resume` both
+    call it, so the two can't name different runs."""
+    return "wfctl verify --light" if ev is not None and ev.light_declared else "wfctl verify"
+
+
 def next_step_content(
     step: str,
     blocked: str | None = None,
@@ -844,6 +850,7 @@ def next_step_content(
     outstanding: _PipelineSubStep | None = None,
     auto_approve: bool = False,
     block_action: str | None = None,
+    verify_command: str = "wfctl verify",
 ) -> tuple[str, bool]:
     """Return (command, auto_flag) for the given pipeline step.
 
@@ -925,8 +932,11 @@ def next_step_content(
         # other blocked step routes to itself, because re-entering it is where
         # its answers get given. The flag is what changes, not usually the
         # destination.
+        # `verify_command` comes from the caller, like `tasks_open`, since this
+        # function reads no disk: `wfctl verify --light` when the repository
+        # declares a light list.
         if step == "implement" and not tasks_open:
-            return "wfctl verify", False
+            return verify_command, False
         return _STEPS[step].command, False
     if outstanding is not None:
         if outstanding.command is None:
@@ -1203,6 +1213,7 @@ def build_report(
         name, blocked, tasks_open=bool(ev and ev.tasks_open),
         outstanding=outstanding, auto_approve=granted,
         block_action=block.action if block is not None else None,
+        verify_command=verify_command_for(ev),
     )
     # After the routing call above, for the reason `manual_pass_reason` gives.
     # Written onto the step rather than kept beside the payload: `resume` and

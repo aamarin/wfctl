@@ -261,12 +261,13 @@ def perform(agent_dir: Path, repo_root: Path, branch: str, *, light: bool = Fals
             for line in NOTICE:
                 console.print(escape(line), soft_wrap=True)
             return 1
-        if not light_commands:
-            console.print(
-                "ℹ wfctl.json sets verify_light to [], so this repository runs "
-                "the full list every round.",
-                soft_wrap=True,
-            )
+        if light_commands:
+            return _run_and_record(agent_dir, repo_root, branch, light_commands, kind="light")
+        console.print(
+            "ℹ wfctl.json sets verify_light to [], so this repository runs "
+            "the full list every round.",
+            soft_wrap=True,
+        )
 
     commands, errs = load_config(repo_root)
     if errs:
@@ -280,7 +281,7 @@ def perform(agent_dir: Path, repo_root: Path, branch: str, *, light: bool = Fals
         )
         return 0
 
-    code = _run_and_record(agent_dir, repo_root, branch, commands)
+    code = _run_and_record(agent_dir, repo_root, branch, commands, kind="full")
     if not light:
         notice, problems = light_notice(repo_root)
         for problem in problems:
@@ -323,8 +324,12 @@ def light_notice(repo_root: Path) -> tuple[list[str], list[str]]:
 
 def _run_and_record(
     agent_dir: Path, repo_root: Path, branch: str, commands: list[list[str]],
+    *, kind: str,
 ) -> int:
     """Run one list, write its record and event, and print the verdict.
+
+    `kind` is `"full"` or `"light"`. It picks the record file, goes into the
+    event for `wfctl timings`, and marks a light verdict as `(light)`.
 
     Identity is captured before *and* after the run. A suite takes minutes and an
     agent edits while it runs; one capture cannot tell a clean run from a run
@@ -360,11 +365,11 @@ def _run_and_record(
         "inconclusive": inconclusive,
         "at": _now(),
     }
-    write_record(agent_dir, record)
+    (write_light_record if kind == "light" else write_record)(agent_dir, record)
     # `branch` is what splits a shared `WFCTL_STATE_DIR` log back into branches
     # for `wfctl timings`, as it does for every other event that carries one.
     append_event(
-        agent_dir, "verify", branch=branch, kind="full", exit=exit_code, sha=sha_before,
+        agent_dir, "verify", branch=branch, kind=kind, exit=exit_code, sha=sha_before,
         failed=[shlex.join(c) for c in failed], inconclusive=inconclusive,
         seconds=round(total_seconds, 1),
         # `wfctl timings` groups runs by this text, so it's `shlex.join`: with a
@@ -381,16 +386,17 @@ def _run_and_record(
 
     short = sha_before[:7] or "no commit"
     total = len(commands)
+    label = " (light)" if kind == "light" else ""
     if inconclusive:
         console.print("[red]✗ inconclusive — the tree changed while verifying; re-run[/red]")
         return 1
     if failed:
-        console.print(f"[red]✗ failed — {len(failed)} of {total} at {short}[/red]")
+        console.print(f"[red]✗ failed{label} — {len(failed)} of {total} at {short}[/red]")
         for argv in failed:
             console.print(f"    {escape(shlex.join(argv))}")
         return 1
 
-    console.print(f"[green]✓[/green] verified — {total} of {total} passed at {short}")
+    console.print(f"[green]✓[/green] verified{label} — {total} of {total} passed at {short}")
     if dirty_before:
         console.print(
             "[yellow]⚠[/yellow] working tree has uncommitted changes — "

@@ -1252,6 +1252,7 @@ def next_cmd() -> None:
         next_step_content,
         next_step_file,
         stale_no_spec_warning,
+        verify_command_for,
         story_complete_file,
     )
     from wfctl._evidence import build_evidence
@@ -1315,6 +1316,7 @@ def next_cmd() -> None:
         step_name, blocked, tasks_open=bool(ev and ev.tasks_open),
         outstanding=outstanding, auto_approve=granted,
         block_action=block.action if block is not None else None,
+        verify_command=verify_command_for(ev),
     )
 
     # Shared with `build_report`, which applies it to the same step's `reason`
