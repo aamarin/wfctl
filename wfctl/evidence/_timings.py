@@ -61,10 +61,17 @@ class Summary:
     open_count: int = 0
     open_oldest_seconds: float | None = None
     no_span_branches: int = 0
+    # Full runs. An event with no `kind` predates #935 and came from `wfctl
+    # verify`, which always ran the full list, so it counts here.
     verify_runs: int = 0
     verify_timed: int = 0
     commands: list[CommandRow] = field(default_factory=list)
     whole_run: tuple[float, float] | None = None
+    # Light runs, kept apart so a light run's seconds don't dilute the full figures.
+    light_runs: int = 0
+    light_timed: int = 0
+    light_commands: list[CommandRow] = field(default_factory=list)
+    light_whole_run: tuple[float, float] | None = None
 
 
 def _parse(value: object) -> datetime | None:
@@ -305,9 +312,14 @@ def compute_summary(
         {b for b in active if b not in with_span and b not in open_branches and b != local_trunk}
     )
 
-    summary.verify_runs = len(verifies)
-    summary.verify_timed, summary.whole_run, summary.commands = _verify_figures(
-        [event for _, event in sorted(verifies, key=lambda pair: pair[0])]
+    ordered = [event for _, event in sorted(verifies, key=lambda pair: pair[0])]
+    full = [e for e in ordered if e.get("kind", "full") != "light"]
+    light = [e for e in ordered if e.get("kind") == "light"]
+    summary.verify_runs = len(full)
+    summary.verify_timed, summary.whole_run, summary.commands = _verify_figures(full)
+    summary.light_runs = len(light)
+    summary.light_timed, summary.light_whole_run, summary.light_commands = (
+        _verify_figures(light)
     )
     return summary
 
@@ -407,13 +419,30 @@ def render_summary(summary: Summary) -> list[str]:
         )
 
     lines.append("")
-    if not summary.verify_runs:
-        lines.append("Verify, no runs" + ("" if days is None else f" in the last {days} days"))
-        return lines
-    lines.append(
-        f"Verify, {summary.verify_timed} of {summary.verify_runs} runs carry timings"
-    )
-    if not summary.verify_timed:
+    lines.extend(_verify_block(
+        "full", days, summary.verify_runs, summary.verify_timed,
+        summary.commands, summary.whole_run,
+    ))
+    # Left out with no light run in the window, so a repository that declares
+    # no light list sees one block, as it did before #935.
+    if summary.light_runs:
+        lines.append("")
+        lines.extend(_verify_block(
+            "light", days, summary.light_runs, summary.light_timed,
+            summary.light_commands, summary.light_whole_run,
+        ))
+    return lines
+
+
+def _verify_block(
+    kind: str, days: int | None, runs: int, timed: int,
+    commands: list[CommandRow], whole_run: tuple[float, float] | None,
+) -> list[str]:
+    """One kind's heading and command table."""
+    if not runs:
+        return [f"Verify ({kind}), no runs" + ("" if days is None else f" in the last {days} days")]
+    lines = [f"Verify ({kind}), {timed} of {runs} runs carry timings"]
+    if not timed:
         return lines
 
     header = ("command", "runs", "median", "max")
@@ -423,13 +452,12 @@ def render_summary(summary: Summary) -> list[str]:
             format_duration(row.seconds_median) if row.seconds_median is not None else "—",
             format_duration(row.seconds_max) if row.seconds_max is not None else "—",
         )
-        for row in summary.commands
+        for row in commands
     ]
-    if summary.whole_run is not None:
-        whole_median, whole_max = summary.whole_run
+    if whole_run is not None:
+        whole_median, whole_max = whole_run
         rows.append(
-            ("whole run", str(summary.verify_timed),
-             format_duration(whole_median), format_duration(whole_max))
+            ("whole run", str(timed), format_duration(whole_median), format_duration(whole_max))
         )
     widths = [max(len(header[i]), *(len(r[i]) for r in rows)) for i in range(4)]
 

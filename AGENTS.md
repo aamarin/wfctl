@@ -52,6 +52,13 @@ All three commands above green, and the branch committing its release note (see
 Releasing). That is the whole bar for a code change. CI runs the three commands
 on 3.11 and 3.13, and runs the release note check as its own `release-note` job.
 
+This repo also declares a `verify_light` list, which runs ruff, mypy, the two
+checks, and only the tests whose names match the files the branch changed
+(`.github/scripts/changed_tests.py`). `wfctl verify --light` runs it after each
+review fix, and the pipeline asks for one full `wfctl verify` before the PR.
+A light pass is not the bar above. It skips any test whose name doesn't match
+a changed file, and the full run is what catches those.
+
 Then `uv run wfctl doctor` — it reports drift between what wfctl installed in this
 repo and what it now ships. Exit 1 means a finding that still stands.
 

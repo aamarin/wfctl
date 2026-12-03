@@ -314,6 +314,10 @@ class Evidence:
     # `build_report`'s own seam comment names that as the thing this collapse
     # exists to prevent.
     verification: str | None
+    # Whether `verify` and `verify_light` are both valid non-empty lists, so a
+    # held `implement` routes to `wfctl verify --light`. Defaulted so an
+    # `Evidence` built by hand in a test keeps compiling.
+    light_declared: bool = False
     # The state dir, where `plan_review` finds the `sign-off` events that are
     # the only source of a sign-off (research R8). None for a caller that has
     # no state dir to hand, and then no sign-off is seen, so a signed-off plan
@@ -350,6 +354,15 @@ class Evidence:
     # for nothing.
     pre_open: dict | None = None
     head_identity: tuple[str, bool] | None = None
+    # What the `full-verify` pass reads, also only once `review` is done:
+    # `full_readings`' three answers (why there's no full pass at HEAD, whether
+    # a full run of today's list happened on HEAD's clean tree whatever its
+    # outcome, and the short sha of a light pass at
+    # HEAD), and whether the tracker reports an open PR for the branch.
+    full_verification: str | None = None
+    full_at_head: bool = False
+    light_at_head: str | None = None
+    open_pr: bool = False
 
 
 def _file_exists(path: Path) -> bool:
@@ -887,7 +900,6 @@ def verification_block(repo_root: Path) -> str | None:
     itself, which is what lets a caller with no spec dir call it at all.
     """
     from wfctl import _verify
-    from wfctl.core import resolve_agent_dir, resolve_branch
 
     commands, errs = _verify.load_config(repo_root)
     if errs:
@@ -895,32 +907,100 @@ def verification_block(repo_root: Path) -> str | None:
     if not commands:
         return None
 
-    # Read-only: `check-body` and `status` both land here, and neither should
-    # leave a state dir behind on a branch wfctl was never run on.
-    agent_dir = resolve_agent_dir(repo_root, resolve_branch(repo_root), create=False)
-    record = _verify.load_record(agent_dir)
-    if record is None:
-        return "unverified — run `wfctl verify`"
+    agent_dir = _branch_agent_dir(repo_root)
+    full = _verify.load_record(agent_dir)
+    light = light_list(repo_root)
+    if light is None:
+        # Before any git call, as today: a branch nobody has verified pays
+        # nothing to be told so.
+        if full is None:
+            return "unverified — run `wfctl verify`"
+        return _record_block(full, commands, *_verify.code_identity(repo_root))
+
+    # A record of a list nobody declares any more counts as absent here, so a
+    # changed list falls through to asking for a new light pass.
+    light_rec = _verify.load_light_record(agent_dir)
+    full = full if full is not None and full["command"] == commands else None
+    light_rec = light_rec if light_rec is not None and light_rec["command"] == light else None
+    sha, dirty = _verify.code_identity(repo_root)
+    for rec in (full, light_rec):
+        if rec is not None and _record_block(rec, rec["command"], sha, dirty) is None:
+            return None
+    # The light record first, since the light run is the one the agent was just
+    # told to run. Both name `--light`, because a light pass is all `implement`
+    # needs.
+    at_head = [
+        (kind, rec) for kind, rec in (("light", light_rec), ("full", full))
+        if rec is not None and rec["sha"] == sha
+    ]
+    for kind, rec in at_head:
+        if _inconclusive(rec):
+            return f"{kind} run inconclusive — re-run `wfctl verify --light`"
+        if rec["exit"] != 0:
+            return f"{kind} run {_failed_text(rec)}"
+    if at_head:
+        return f"stale — verified at {sha[:7]}, tree has uncommitted changes"
+    return f"light pass needed at {sha[:7]} — run `wfctl verify --light`"
+
+
+def light_list(repo_root: Path) -> list[list[str]] | None:
+    """The light list when one is in use, or None.
+
+    In use means `verify` and `verify_light` are both valid non-empty lists. A
+    missing, empty, or malformed light list leaves every reader on today's
+    full-only path, so a typo in the optional list never changes what
+    `implement` needs.
+    """
+    from wfctl import _verify
+
+    commands, errs = _verify.load_config(repo_root)
+    if errs or not commands:
+        return None
+    light, _ = _verify.load_light_config(repo_root)
+    return light or None
+
+
+def _branch_agent_dir(repo_root: Path) -> Path:
+    """The branch's state dir, read without creating it: `check-body` and
+    `status` both land here, and neither should leave a state dir behind on a
+    branch wfctl was never run on."""
+    from wfctl.core import resolve_agent_dir, resolve_branch
+
+    return resolve_agent_dir(repo_root, resolve_branch(repo_root), create=False)
+
+
+def _inconclusive(record: dict) -> bool:
     # The rule, not a second copy of it. A run whose tree moved underneath it
     # produced no verdict, and `wfctl.json` is the repo undertaking to produce
     # one — so this blocks by `promised-evidence-blocks-on-silence`, and it
     # blocks for the reason stated there rather than for a reason local to here.
     # Wired through `blocks` so the two gates cannot drift again: changing the
     # rule has to change both, because there is one rule.
-    if blocks("inconclusive" if record["inconclusive"] else "satisfied", "repo-declared"):
+    return blocks("inconclusive" if record["inconclusive"] else "satisfied", "repo-declared")
+
+
+def _failed_text(record: dict) -> str:
+    # Name the commands, not just the count: SC-006 requires a blocked user to
+    # learn which one failed from `status` alone.
+    failed = [shlex.join(c) for c in record["failed"]]
+    return (
+        f"failed — {len(failed)} of {len(record['command'])} "
+        f"at {record['sha'][:7]}: {', '.join(failed)}"
+    )
+
+
+def _record_block(record: dict, commands: list[list[str]], sha: str, dirty: bool) -> str | None:
+    """Why one record isn't a pass of `commands` at `sha` on a clean tree.
+
+    The order of the reasons lives here alone, so the any-pass and full-pass
+    answers can't drift apart in it.
+    """
+    if _inconclusive(record):
         return "inconclusive — re-run `wfctl verify`"
     if record["exit"] != 0:
-        failed = [shlex.join(c) for c in record["failed"]]
-        # Name the commands, not just the count: SC-006 requires a blocked user
-        # to learn which one failed from `status` alone.
-        return (
-            f"failed — {len(failed)} of {len(record['command'])} "
-            f"at {record['sha'][:7]}: {', '.join(failed)}"
-        )
+        return _failed_text(record)
     if record["command"] != commands:
         return "stale — definition of done changed since it was verified"
-
-    sha, dirty = _verify.code_identity(repo_root)
     if record["sha"] != sha:
         return f"stale — verified at {record['sha'][:7]}, HEAD is {sha[:7]}"
     if record["dirty"] or dirty:
@@ -1328,7 +1408,6 @@ def fact_definition_of_done(repo_root: Path, blocked: str | None) -> Fact:
     already decided, and this only asks which tree it was decided about.
     """
     from wfctl import _verify
-    from wfctl.core import resolve_agent_dir, resolve_branch
 
     name = "definition of done"
     commands, errs = _verify.load_config(repo_root)
@@ -1338,11 +1417,31 @@ def fact_definition_of_done(repo_root: Path, blocked: str | None) -> Fact:
     if blocked:
         return Fact(name, "unmet", blocked)
 
-    record = _verify.load_record(
-        resolve_agent_dir(repo_root, resolve_branch(repo_root), create=False)
+    agent_dir = _branch_agent_dir(repo_root)
+    record = _verify.load_record(agent_dir)
+    if light_list(repo_root) is None:
+        sha = record["sha"][:7] if record else ""
+        return Fact(name, "met", f"passed at {sha}" if sha else "passed on this tree")
+
+    # With a light list in use, the fact says which kind passed and never what
+    # the PR still needs. That would take review's state and the tracker's
+    # answer, and no fact reads another owner's answer
+    # (`readiness-is-not-a-step-state`). The `full-verify` row says it instead.
+    #
+    # Each detail names the commit its record verified, not a HEAD read after
+    # `blocked` was decided, since a commit in between would put a pass on a
+    # commit nothing verified.
+    head, dirty = _verify.code_identity(repo_root)
+    if record is not None and _record_block(record, commands, head, dirty) is None:
+        return Fact(name, "met", f"full pass at {record['sha'][:7]}")
+    light_rec = _verify.load_light_record(agent_dir)
+    light = light_list(repo_root)
+    passed = (
+        light_rec is not None and light_rec["command"] == light
+        and light_rec["exit"] == 0 and not _inconclusive(light_rec)
     )
-    sha = record["sha"][:7] if record else ""
-    return Fact(name, "met", f"passed at {sha}" if sha else "passed on this tree")
+    sha = (light_rec["sha"] if light_rec and passed else head)[:7]
+    return Fact(name, "met", f"light pass at {sha}; no full pass at HEAD")
 
 
 def branch_records(
@@ -1559,6 +1658,7 @@ def build_evidence(
         tasks_done=done,
         tasks_total=total,
         verification=verification_block(repo_root),
+        light_declared=light_list(repo_root) is not None,
         agent_dir=agent_dir,
         uncopied_record=tasks_open.uncopied,
         no_spec=_design_exceptions.spec_in_effect(spec_dir),
@@ -1582,11 +1682,115 @@ def build_evidence(
         return ev
     from wfctl import _verify
 
+    head = _verify.code_identity(repo_root)
+    full, full_at_head, light_at_head = full_readings(repo_root, head)
     return replace(
         ev,
         pre_open=_load_pre_open(repo_root, agent_dir),
-        head_identity=_verify.code_identity(repo_root),
+        head_identity=head,
+        full_verification=full,
+        full_at_head=full_at_head,
+        light_at_head=light_at_head,
+        # Asked only when the answer can change what `full_verify` reads, so no
+        # earlier step and no branch with a full run at HEAD waits on the
+        # network (FR-010a). Never cached, since a PR can open or close between
+        # two runs.
+        open_pr=(
+            full is not None and light_at_head is not None and not full_at_head
+            and open_pr(repo_root)
+        ),
     )
+
+
+def _branch_change(repo_root: Path, branch: str) -> tuple[str | None, str]:
+    """The tracker's open change for `branch`, through the read the session
+    report already makes, so no tracker gains a verb. Tests replace it."""
+    from wfctl import tracker
+
+    return tracker.read_text(repo_root, "changes", "branch", {"branch": branch})
+
+
+def open_pr(repo_root: Path) -> bool:
+    """Whether the tracker reports an open PR for this branch.
+
+    Only an `ok` answer with text counts. Every other code, `timeout` and
+    `failed` included, reads as no PR, so a failed lookup costs a test run and
+    never lets a branch skip one (`open-pr-ends-local-full-verify`).
+    """
+    text, code = _branch_change(repo_root, resolve_branch(repo_root))
+    return code == "ok" and text is not None
+
+
+def full_readings(
+    repo_root: Path, head: tuple[str, bool],
+) -> tuple[str | None, bool, str | None]:
+    """Return (why there's no full pass at HEAD or None, whether a full run of
+    today's list happened at HEAD, a light pass's short sha at HEAD or None),
+    from one read of each record.
+
+    The second counts a run on HEAD's clean tree whatever its outcome. A full
+    run that failed there is a known failure, so the `full-verify` pass holds on it even with a
+    PR open, since CI would fail on the same commit.
+
+    A caller that wants more than one of the three asks here. Two separate reads
+    can straddle a run that writes the full record, and then a failed full run
+    at HEAD reads as absent in one answer and as the failure in the other, so
+    `full_verify` reads done over a known failure.
+    """
+    from wfctl import _verify
+
+    sha, dirty = head
+    commands, errs = _verify.load_config(repo_root)
+    agent_dir = _branch_agent_dir(repo_root)
+    full = _verify.load_record(agent_dir)
+    # A run on uncommitted changes didn't test HEAD, so it's no known failure
+    # there and doesn't hold an open PR's light pass.
+    full_at_head = (
+        full is not None and full["command"] == commands and full["sha"] == sha
+        and not full["dirty"]
+    )
+    if errs:
+        block: str | None = "definition of done is malformed — run `wfctl verify`"
+    elif not commands:
+        block = None
+    elif full is None:
+        block = "unverified — run `wfctl verify`"
+    else:
+        block = _record_block(full, commands, sha, dirty)
+    light = light_list(repo_root)
+    if light is None:
+        return block, full_at_head, None
+    light_rec = _verify.load_light_record(agent_dir)
+    light_pass = light_rec is not None and _record_block(light_rec, light, sha, dirty) is None
+    return block, full_at_head, (sha[:7] if light_pass else None)
+
+
+def needs_full_pass_text(light_sha: str) -> str:
+    """What `status` and `check-body` both print for a light pass at HEAD with
+    no full run there and no open PR."""
+    return f"light pass at {light_sha}; the PR needs a full pass — run `wfctl verify`"
+
+
+def pr_verification_block(repo_root: Path) -> str | None:
+    """Why this branch isn't verified enough to open or update its PR, or None.
+
+    The full record, not the any-pass answer `implement` reads, since a light
+    pass finishes `implement` and the PR still needs a full one. A light pass at
+    HEAD with no full run there is the one case the answer turns on the tracker:
+    CI runs the full suite on every push to an open PR. `check-body` calls this
+    once per PR body, so it asks the tracker whenever the answer matters, with
+    no review state to narrow it the way `build_evidence` does.
+    """
+    from wfctl import _verify
+
+    reason, full_at_head, light_at_head = full_readings(
+        repo_root, _verify.code_identity(repo_root),
+    )
+    if reason is None:
+        return None
+    if light_at_head is None or full_at_head:
+        return reason
+    return None if open_pr(repo_root) else needs_full_pass_text(light_at_head)
 
 
 def _load_pre_open(repo_root: Path, agent_dir: Path | None) -> dict | None:
@@ -2364,6 +2568,36 @@ def implement(ev: Evidence) -> Assessment:
 # The line `review start` prints when it refuses a capped group, since the
 # panel this step routes to would be refused the same way.
 REVIEW_CAPPED_REMEDY = "  Ask the user to sign off, and run `wfctl review sign-off` once they say to."
+
+
+def full_verify(ev: Evidence) -> Assessment:
+    """One full run at HEAD before the PR, or an open PR and a light pass
+    (`light-verify-between-review-rounds`, `open-pr-ends-local-full-verify`).
+
+    Reached only once `review`'s own reading is done, since a pass is read only
+    after its step's. Every reading puts its text in `display` and leaves
+    `reason` as None, for the reason `store_specs` gives: a reason rolls up onto
+    `review`, and a held `review` routes to the review panel with `auto: false`
+    instead of to `/full-verify`.
+
+    A full run that failed or was inconclusive at HEAD holds the pass whatever
+    the tracker says. CI would fail on the same commit, so reading done because
+    CI runs the suite again would hide a known failure.
+    """
+    if ev.full_verification is None:
+        # Also None with no `verify` list, where nothing ran, so the text names
+        # a run only when a full record of today's list is at HEAD.
+        if not ev.full_at_head or not ev.head_identity:
+            return Assessment("done", None)
+        return Assessment("done", None, display=f"full pass at {ev.head_identity[0][:7]}")
+    if not ev.light_declared or ev.full_at_head or ev.light_at_head is None:
+        return Assessment("in_progress", None, display=ev.full_verification)
+    if ev.open_pr:
+        return Assessment(
+            "done", None,
+            display=f"light pass at {ev.light_at_head}; CI runs the full suite on the open PR",
+        )
+    return Assessment("in_progress", None, display=needs_full_pass_text(ev.light_at_head))
 
 
 def review(ev: Evidence) -> Assessment:

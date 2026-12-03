@@ -42,7 +42,8 @@ def test_a_pass_declared_under_review_is_a_finding(declaring_repo: types.SimpleN
     assert problems == [
         "'review' takes no declared passes; its groups are set under the review key",
     ]
-    assert "review" not in passes
+    # `full-verify` is built in (#935), so the step keeps it and gains nothing.
+    assert [s.name for s in passes["review"]] == ["full-verify"]
 
 
 def test_a_pass_declared_under_pre_open_is_a_finding(declaring_repo: types.SimpleNamespace) -> None:

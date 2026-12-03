@@ -165,6 +165,36 @@ and that file wins over everything else until a person deletes it. The spec
 folder isn't part of the PR, so you copy the reason into the PR body, and `wfctl
 check-body` reports any reason the body is missing.
 
+## Running a light list between review rounds (`verify_light`)
+
+A repository can declare a light list beside `verify`, a faster subset of its
+definition of done, such as the tests for the files the branch changed:
+
+```json
+{
+  "verify": [["pytest", "-q"], ["ruff", "check", "."]],
+  "verify_light": [["python", "scripts/changed_tests.py"], ["ruff", "check", "."]]
+}
+```
+
+`wfctl verify --light` runs it and keeps its own record beside the full one. A
+light pass at HEAD finishes `implement`, so the agent runs the light list after
+each review fix. Once every review group has reviewed HEAD, the `full-verify`
+pass under `review` asks for one full run with `wfctl verify`. If the tracker
+reports an open PR for the branch, a light pass at HEAD is enough, since CI runs
+the full suite on every push. `wfctl check-body` reads the full record the same
+way.
+
+The key has three settings:
+
+1. Left out, every `wfctl verify` and `wfctl check config` prints a notice
+   naming the other two, and `--light` refuses with the same notice.
+2. An empty list keeps a full run every round, for a repository whose CI skips
+   tests the local run covers. `--light` then runs the full list.
+3. A list of commands turns on the light runs. A malformed list is a `wfctl
+   check config` finding, and until it's fixed, wfctl reads the repository as
+   having no light list.
+
 ## Declaring your trunk (`trunk`)
 
 wfctl needs to know your trunk branch for two things:
@@ -380,8 +410,8 @@ it and only the implementation ships.
 | `status` | Show pipeline progress inferred from spec artifacts |
 | `resume` | Re-infer step from filesystem, write `next-step.md`, print current state |
 | `next` | Write next actionable step to `next-step.md` (automation shortcut) |
-| `verify` | Run this repository's definition of done and record the outcome, with each command's duration |
-| `timings` | Print how long features keep a worktree open, and how long each verify command takes, across every branch. `--since 90d` or `--since all` changes the default 30 days. It reads the event logs and git's worktree folder, and stores nothing |
+| `verify` | Run this repository's definition of done and record the outcome, with each command's duration. `--light` runs the `verify_light` list instead (see below) |
+| `timings` | Print how long features keep a worktree open, and how long each verify command takes, across every branch, with full and light runs in separate blocks. `--since 90d` or `--since all` changes the default 30 days. It reads the event logs and git's worktree folder, and stores nothing |
 | `end` | End the current session and write summary scaffold |
 | `archive unsaved` | Stop a removal that would lose uncommitted edits or unmerged commits, and save the untracked files and the files and folders `save_on_remove` lists to `unsaved/` in the state dir |
 | `store specs` | Commit this branch's spec dir in its spec store, merge the remote's changes, and push. A spec dir inside the worktree is copied to the main checkout's spec dir instead; `--overwrite` replaces files that differ |

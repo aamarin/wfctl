@@ -461,7 +461,14 @@ has since moved off:
 verification: unverified — run `wfctl verify`
 verification: failed — 1 of 3 at a1b2c3d: pytest -q
 verification: stale — verified at a1b2c3d, HEAD is e4f5a6b
+verification: light pass at a1b2c3d; the PR needs a full pass — run `wfctl verify`
 ```
+
+The check reads the record of the full `verify` list. A repository can also
+declare a light list, a subset such as the tests for the changed files, which
+runs after each review fix. A light pass at HEAD isn't enough to open a PR,
+and the last line above says so. Once the PR is open, CI runs the full suite
+on every push, so a light pass at HEAD is enough and the line goes away.
 
 Run `wfctl verify`, then read the body check again. It is not a gate and there is
 no flag to silence it: a change that should ship unverified ships unverified, and

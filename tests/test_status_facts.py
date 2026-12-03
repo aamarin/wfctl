@@ -669,3 +669,82 @@ def test_a_record_renamed_out_of_the_top_level_is_named(
     fact = _facts()["records committed"]
     assert fact["value"] == "unmet"
     assert "a-decision.md" in fact["detail"]
+
+
+# --- which kind of pass is at HEAD (#935) -------------------------------------
+
+def _declare_light(repo: Path) -> str:
+    from wfctl import _verify
+
+    (repo / "wfctl.json").write_text(
+        json.dumps({"verify": [["true"], ["true", "full"]], "verify_light": [["true"]]})
+    )
+    subprocess.run(["git", "-C", str(repo), "add", "wfctl.json"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-m", "declare checks"],
+                   check=True, capture_output=True)
+    sha, _ = _verify.code_identity(repo)
+    return sha
+
+
+def test_a_full_pass_says_it_was_full_when_a_light_list_is_in_use(
+    storyctl_dir: types.SimpleNamespace,
+) -> None:
+    from wfctl import _verify
+
+    storyctl_dir.stage_upstream_of("tasks")
+    sha = _declare_light(storyctl_dir.repo_root)
+    assert _verify.perform(storyctl_dir.agent_dir, storyctl_dir.repo_root, "feature") == 0
+    fact = _facts()["definition of done"]
+    assert (fact["value"], fact["detail"]) == ("met", f"full pass at {sha[:7]}")
+
+
+def test_a_light_pass_is_met_and_says_no_full_pass_is_at_head(
+    storyctl_dir: types.SimpleNamespace,
+) -> None:
+    """FR-013. The fact says which kind passed and nothing about review or the
+    PR, since it reads only the config and the two records. The `full-verify`
+    row is what says the PR still needs a full pass."""
+    from wfctl import _verify
+
+    storyctl_dir.stage_upstream_of("tasks")
+    sha = _declare_light(storyctl_dir.repo_root)
+    assert _verify.perform(
+        storyctl_dir.agent_dir, storyctl_dir.repo_root, "feature", light=True,
+    ) == 0
+    fact = _facts()["definition of done"]
+    assert (fact["value"], fact["detail"]) == (
+        "met", f"light pass at {sha[:7]}; no full pass at HEAD",
+    )
+
+
+def test_no_pass_asks_for_a_light_one_when_a_light_list_is_in_use(
+    storyctl_dir: types.SimpleNamespace,
+) -> None:
+    storyctl_dir.stage_upstream_of("tasks")
+    sha = _declare_light(storyctl_dir.repo_root)
+    fact = _facts()["definition of done"]
+    assert (fact["value"], fact["detail"]) == (
+        "unmet", f"light pass needed at {sha[:7]} — run `wfctl verify --light`",
+    )
+
+
+def test_a_light_pass_names_the_commit_its_record_verified(
+    storyctl_dir: types.SimpleNamespace,
+) -> None:
+    """PR #940 review. The fact re-read HEAD after `verification_block` accepted
+    the light record, so a commit landing in between put the pass on a commit
+    no run verified. `blocked` is handed in as None to stand for that earlier
+    acceptance."""
+    from wfctl import _evidence, _verify
+
+    storyctl_dir.stage_upstream_of("tasks")
+    sha = _declare_light(storyctl_dir.repo_root)
+    assert _verify.perform(
+        storyctl_dir.agent_dir, storyctl_dir.repo_root, "feature", light=True,
+    ) == 0
+    subprocess.run(
+        ["git", "-C", str(storyctl_dir.repo_root), "commit", "--allow-empty", "-m", "later"],
+        check=True, capture_output=True,
+    )
+    fact = _evidence.fact_definition_of_done(storyctl_dir.repo_root, None)
+    assert fact.detail == f"light pass at {sha[:7]}; no full pass at HEAD"

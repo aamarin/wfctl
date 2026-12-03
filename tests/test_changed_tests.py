@@ -1,0 +1,171 @@
+"""`.github/scripts/changed_tests.py`, the test picker in this repository's
+light list (#935, `design/935-light-list-matches-test-names`).
+
+Each test builds a scratch repository with a `main` branch, changes some files
+on a feature branch, and runs the script with `--dry-run`, which prints the
+selection instead of running pytest on it. A rule that selects too little is
+the failure that matters here, since the light run then passes over a test the
+change broke, and the first to fail is the full run before the PR.
+"""
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parent.parent / ".github" / "scripts" / "changed_tests.py"
+
+_TESTS = (
+    "tests/conftest.py",
+    "tests/test_verify.py",
+    "tests/test_verify_light_records.py",
+    "tests/test_timings.py",
+    "tests/test_cli.py",
+    "tests/test_cli_status.py",
+    "tests/test_testing_strategy_skill.py",
+    "tests/test_testing_strategy_skill_records.py",
+    "tests/test_other.py",
+    "tests/test_changed_tests.py",
+    "tests/test_skill_cross_references.py",
+)
+
+
+def _git(root: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+
+
+@pytest.fixture
+def scratch(tmp_path: Path) -> Path:
+    """A repository on a feature branch cut from `main`, holding every file the
+    rules map from and to."""
+    _git(tmp_path, "init", "-b", "main")
+    _git(tmp_path, "config", "user.email", "t@t")
+    _git(tmp_path, "config", "user.name", "t")
+    for rel in (
+        *_TESTS, "wfctl/_verify.py", "wfctl/cli.py", "wfctl/evidence/_timings.py",
+        "wfctl/evidence/__init__.py",
+        "wfctl/agents/skills/testing-strategy/SKILL.md", "README.md", "pyproject.toml",
+        "uv.lock",
+    ):
+        path = tmp_path / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x\n")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-m", "base")
+    _git(tmp_path, "checkout", "-b", "feature")
+    return tmp_path
+
+
+def _change(root: Path, *paths: str) -> None:
+    for rel in paths:
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(path.read_text() + "y\n" if path.exists() else "y\n")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-m", "change")
+
+
+def _selected(root: Path) -> list[str]:
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--dry-run", "--base", "main"],
+        cwd=root, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout.splitlines()
+
+
+def test_a_skill_change_selects_that_skill_s_test_files(scratch: Path) -> None:
+    """Most review fixes here change skill text, which coverage tracing can't see."""
+    _change(scratch, "wfctl/agents/skills/testing-strategy/SKILL.md")
+    assert _selected(scratch) == [
+        "tests/test_skill_cross_references.py",
+        "tests/test_testing_strategy_skill.py",
+        "tests/test_testing_strategy_skill_records.py",
+    ]
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["wfctl/agents/skills/code-review/SKILL.md", "wfctl/agents/commands/full-verify.md"],
+    ids=["skill-with-no-tests-of-its-own", "command"],
+)
+def test_any_bundled_skill_or_command_change_runs_the_cross_reference_tests(
+    scratch: Path, path: str,
+) -> None:
+    """PR #940 review. Most skills have no test file named for them, and a
+    command matched nothing, so a skill-text review fix ran no tests at all and
+    a broken cross-reference waited for the full run, or for CI once the PR was
+    open."""
+    _change(scratch, path)
+    assert _selected(scratch) == ["tests/test_skill_cross_references.py"]
+
+
+@pytest.mark.parametrize(
+    ("module", "expected"),
+    [
+        ("wfctl/_verify.py", ["tests/test_verify.py", "tests/test_verify_light_records.py"]),
+        ("wfctl/cli.py", ["tests/test_cli.py", "tests/test_cli_status.py"]),
+        ("wfctl/evidence/_timings.py", ["tests/test_timings.py"]),
+    ],
+    ids=["top-level-private", "top-level-public", "in-a-package"],
+)
+def test_a_module_change_selects_the_tests_named_for_it(
+    scratch: Path, module: str, expected: list[str],
+) -> None:
+    """`test_<name>.py` and `test_<name>_*.py`. A module inside a package counts
+    too, since #768 moves more of them there."""
+    _change(scratch, module)
+    assert _selected(scratch) == expected
+
+
+def test_a_test_file_change_selects_that_file(scratch: Path) -> None:
+    _change(scratch, "tests/test_other.py")
+    assert _selected(scratch) == ["tests/test_other.py"]
+
+
+@pytest.mark.parametrize("path", ["tests/conftest.py", "pyproject.toml", "uv.lock"])
+def test_a_change_that_can_reach_any_test_selects_the_whole_suite(
+    scratch: Path, path: str,
+) -> None:
+    _change(scratch, path)
+    assert _selected(scratch) == ["whole suite"]
+
+
+def test_a_docs_only_change_selects_nothing_and_passes(scratch: Path) -> None:
+    _change(scratch, "README.md", "docs/guide.md")
+    assert _selected(scratch) == ["no tests match the change"]
+
+
+def test_a_deleted_test_file_is_left_out(scratch: Path) -> None:
+    """pytest fails on a path that doesn't exist, which would fail the light
+    run for a change that only removed a test."""
+    (scratch / "tests" / "test_other.py").unlink()
+    _git(scratch, "add", "-A")
+    _git(scratch, "commit", "-m", "remove a test")
+    assert _selected(scratch) == ["no tests match the change"]
+
+
+def test_a_package_init_selects_nothing_by_name(scratch: Path) -> None:
+    """`__init__.py` names no module, so it maps to no test file."""
+    _change(scratch, "wfctl/evidence/__init__.py")
+    assert _selected(scratch) == ["no tests match the change"]
+
+
+def test_a_ci_script_change_selects_the_test_named_for_it(scratch: Path) -> None:
+    """A script under `.github/scripts/` has its tests named the same way as a
+    module, and it selected nothing, so a change to the picker skipped its own
+    tests until the full run."""
+    _change(scratch, ".github/scripts/changed_tests.py")
+    assert _selected(scratch) == ["tests/test_changed_tests.py"]
+
+
+def test_a_base_that_doesn_t_exist_is_an_error_line_not_a_traceback(scratch: Path) -> None:
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--dry-run", "--base", "no-such-branch"],
+        cwd=scratch, capture_output=True, text=True,
+    )
+    assert result.returncode == 2
+    assert "Traceback" not in result.stderr
+    assert "no-such-branch" in result.stderr

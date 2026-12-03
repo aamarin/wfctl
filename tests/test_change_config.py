@@ -101,3 +101,76 @@ def test_a_file_that_is_not_json_requires_nothing_and_says_nothing(
 def test_a_top_level_that_is_not_an_object_requires_nothing(tmp_path: Path) -> None:
     _write(tmp_path, ["change_check"])
     assert load_required(tmp_path) == ([], [])
+
+
+# --- `check config` and `verify_light` (#935) ---------------------------------
+
+import types  # noqa: E402
+
+from typer.testing import CliRunner  # noqa: E402
+
+from wfctl.cli import app  # noqa: E402
+
+_runner = CliRunner()
+_NOTICE = "wfctl.json declares no verify_light, so every review round runs the full list."
+
+
+def _check(root: Path, payload: object) -> tuple[int, str]:
+    (root / "wfctl.json").write_text(json.dumps(payload))
+    result = _runner.invoke(app, ["check", "config"])
+    return result.exit_code, result.output
+
+
+def test_check_config_prints_the_light_notice_and_still_passes(
+    storyctl_dir: types.SimpleNamespace,
+) -> None:
+    """A missing key isn't a problem, so the exit code stays 0. The notice is
+    there so a repository paying for a full run every round knows it can choose."""
+    code, out = _check(storyctl_dir.repo_root, {"verify": [["pytest"]]})
+    assert code == 0, out
+    assert "ℹ " + _NOTICE in out
+
+
+def test_check_config_says_nothing_about_light_runs_without_a_verify_list(
+    storyctl_dir: types.SimpleNamespace,
+) -> None:
+    code, out = _check(storyctl_dir.repo_root, {})
+    assert code == 0
+    assert "verify_light" not in out
+
+
+def test_check_config_is_quiet_once_a_light_list_is_chosen(
+    storyctl_dir: types.SimpleNamespace,
+) -> None:
+    for light in ([], [["ruff"]]):
+        code, out = _check(storyctl_dir.repo_root, {"verify": [["pytest"]], "verify_light": light})
+        assert code == 0, out
+        assert "verify_light" not in out
+
+
+def test_check_config_reports_a_malformed_light_list(
+    storyctl_dir: types.SimpleNamespace,
+) -> None:
+    code, out = _check(storyctl_dir.repo_root, {"verify": [["pytest"]], "verify_light": ["ruff"]})
+    assert code == 1
+    assert "'verify_light' entry 1" in out
+    assert _NOTICE not in out
+
+
+def test_check_config_reports_a_light_list_with_no_verify_list(
+    storyctl_dir: types.SimpleNamespace,
+) -> None:
+    """No step reads a light pass without a full list to fall back on, so the
+    light list would be read by nothing."""
+    code, out = _check(storyctl_dir.repo_root, {"verify_light": [["ruff"]]})
+    assert code == 1
+    assert "verify_light" in out and "no 'verify'" in out
+
+
+def test_check_config_passes_an_empty_light_list_with_no_verify_list(
+    storyctl_dir: types.SimpleNamespace,
+) -> None:
+    """An empty light list declares no light runs, so with no full list there
+    is nothing left unread. It failed `check config` for a harmless setting."""
+    code, out = _check(storyctl_dir.repo_root, {"verify_light": []})
+    assert code == 0, out
