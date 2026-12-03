@@ -1,7 +1,7 @@
 ---
 name: 'speckit-brainstorm'
 description: 'Use when the pipeline reports `brainstorm` as the current step, or when `wfctl status` gives `/speckit.brainstorm` as the next command — runs the four design levels over a feature, writes the level-2 and level-3 records, and produces `design.md` for speckit pickup.'
-allowed-tools: Read Glob Write Bash(wfctl feature-paths*) Bash(wfctl status*) Bash(wfctl arch-root*) Bash(wfctl arch context*) Bash(wfctl arch check*) Bash(wfctl arch none*) Bash(wfctl step none brainstorm.software-design *) Bash(wfctl arch check-accept *) Bash(wfctl arch agent-accept *) Bash(mkdir*) Bash(git log*) Bash(git add*) Bash(git commit*)
+allowed-tools: Read Glob Write Bash(wfctl feature-paths*) Bash(wfctl status*) Bash(wfctl arch-root*) Bash(wfctl arch context*) Bash(wfctl arch check*) Bash(wfctl arch none*) Bash(wfctl step none brainstorm.software-design *) Bash(wfctl arch check-accept *) Bash(wfctl arch agent-accept *) Bash(mkdir*) Bash(git log*) Bash(git add*) Bash(git commit*) Bash(cat *) Bash(git hash-object*) Bash(wfctl issue view*) Bash(wfctl issue content*)
 compatibility: 'Requires wfctl to be installed'
 ---
 
@@ -205,6 +205,13 @@ Prose rather than a check, deliberately. Once the file has been overwritten
 there is no artifact left showing it happened, so nothing downstream could see
 the violation — `a-rule-is-expressed-as-a-check` puts this case on the other
 side of its own test, and delivers the rule at the moment it binds.
+
+**Seed the test plan once `design.md` is written.** Run `/test-planning`, which
+writes `test-plan.md` beside `design.md` from the design, the issue, and the
+accepted testing policy. Specify, clarify, and plan refine it from there. The
+plan is seeded here because `design.md` is the first file that states what the
+change must do, and a plan started later is written after the requirements
+that should have shaped it.
 
 **Pipeline:** invoke `speckit-orchestrate`.
 

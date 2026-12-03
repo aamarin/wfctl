@@ -9,7 +9,7 @@ handoffs:
     agent: speckit.implement
     prompt: Start the implementation in phases
     send: true
-allowed-tools: Read Glob Write Bash(.specify/scripts/bash/check-prerequisites.sh*) Bash(wfctl feature-paths*)
+allowed-tools: Read Glob Write Bash(.specify/scripts/bash/check-prerequisites.sh*) Bash(wfctl feature-paths*) Bash(cat *) Bash(git hash-object*) Bash(wfctl issue view*) Bash(wfctl issue content*)
 ---
 
 ## User Input
@@ -33,4 +33,22 @@ them, which is below.
 **Before generating tasks**, not after. A task that reverses a recorded decision
 is a defect `/speckit.analyze` reports as pass G; writing it and catching it one
 step later is worse than not writing it.
+
+## Carry the test plan's obligations
+
+Read `FEATURE_DIR/test-plan.md` before generating tasks. First recompute each row of its
+`Inputs` table, as its contract says, and if a row doesn't match, a planning file has no row, or there's
+no `test-plan.md`, run `/test-planning` and come back.
+
+1. Each test task names the obligation IDs it carries, after its story label,
+   as `[O1, O4]`. A reviewer reads that tag to trace a test back to the
+   behavior it shows.
+2. Every obligation whose disposition is `planned` gets a task. One whose
+   disposition is `reused` needs none, since its test already exists.
+
+The tag is part of the task's text, which wfctl matches on when it compares the
+task list against the copy `wfctl step complete implement` took. So retagging a
+task that's still incomplete after `wfctl step complete implement` runs reads as
+a new task and reopens the step. A ticked task isn't compared, so retagging one
+changes nothing.
 

@@ -4087,10 +4087,10 @@ def _issue_worked_elsewhere(repo_root: Path, branch: str, issue: str) -> bool:
 @app.command("issue")
 def issue_cmd(
     verb: str = typer.Argument(
-        ..., help="list | view | close | comment | create | label | edit | start | stop"
+        ..., help="list | view | content | close | comment | create | label | edit | start | stop"
     ),
     issue_id: str = typer.Argument(
-        None, help="Issue ID (view / close / comment / label / edit / start / stop)"
+        None, help="Issue ID (view / content / close / comment / label / edit / start / stop)"
     ),
     comment: str = typer.Option(None, "--comment", help="Comment text (close)"),
     body: str = typer.Option(None, "--body", help="Body text (comment / create / edit)"),
@@ -4106,6 +4106,7 @@ def issue_cmd(
     \b
       list                                          list open issues
       view    <id>                                  show one issue
+      content <id>                                  print its title and body
       close   <id> --comment TEXT                   close with a comment
       comment <id> --body TEXT                      add a comment
       create       --title T --body TEXT            open a new issue

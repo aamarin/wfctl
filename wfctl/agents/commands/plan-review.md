@@ -1,6 +1,6 @@
 ---
 description: Review the feature's plan.md against its spec and design records before tasks, or revise plan.md against the BLOCKER findings the last review left open, and record each review in a scan file in the spec folder.
-allowed-tools: Read Glob Write Edit Bash(wfctl status*) Bash(wfctl feature-paths*) Bash(git hash-object*) Bash(git diff --no-index*) Bash(cp*) Bash(mkdir*) Bash(date -u*)
+allowed-tools: Read Glob Write Edit Bash(wfctl status*) Bash(wfctl feature-paths*) Bash(git hash-object*) Bash(git diff --no-index*) Bash(cp*) Bash(mkdir*) Bash(date -u*) Bash(cat *) Bash(wfctl issue view*) Bash(wfctl issue content*)
 ---
 
 ## User Input
@@ -13,11 +13,12 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 This command runs in one of three modes, and section 1 chooses which:
 
-1. A **review** reads the plan with the `plan-review` method and writes three
-   things: the report, a byte copy of the plan it read, and one section of the
-   scan file.
+1. A **review** reads the plan with the `plan-review` method and writes four
+   things: the report, a byte copy of the plan it read, the test plan's
+   `Assessment` section, and one section of the scan file.
 2. A **revision** edits `plan.md` against the BLOCKER findings the last review
-   left open, and writes nothing else.
+   left open. When a BLOCKER also cites `test-plan.md`, it runs
+   `/test-planning` for that half.
 3. A **scan** writes the scan file section the last review should have left,
    from that review's report, and runs no review.
 
@@ -42,7 +43,8 @@ the entry in its `sub_steps` whose `name` is `plan-review`, and read that entry'
 | The pass reads | Mode |
 | --- | --- |
 | `in_progress` or `done`, annotation `no scan file`, `scan file has no verdict`, or `scan file has no coverage rows` | scan |
-| `in_progress`, annotation `N BLOCKER findings open`, and every checked input row matches its file now | revise |
+| `in_progress`, annotation `N BLOCKER findings open`, every checked input row matches its file now, and every open BLOCKER that cites `test-plan.md` also cites `plan.md` | revise |
+| `in_progress`, annotation `N BLOCKER findings open`, and an open BLOCKER cites `test-plan.md` and not `plan.md` | review |
 | `in_progress`, annotation `N BLOCKER findings open`, and a checked input row does not match its file now | review |
 | `in_progress` with no annotation, or with `no review recorded`, `the review records no plan.md identity`, `stale; plan.md changed since the review`, or `the review records no BLOCKER count` | review |
 | `done` | review of the same plan, which the method runs as a re-review when the plan copy matches and in full otherwise |
@@ -77,7 +79,7 @@ to have the fix reviewed would get an agent edit to `plan.md` instead.
 
 So on the first two rows, read `FEATURE_DIR/plan-review.md` and its
 `## Reviewed inputs` table before choosing. The checked rows are every row except
-three:
+four:
 
 1. `plan.md`. The pass has already compared it, and it matches, or the pass
    would read stale.
@@ -86,12 +88,16 @@ three:
    after a re-review.
 3. `plan-review.md`. A report records no row for itself, and a row naming the
    file it sits in can never match. Skip one if an older report carries it.
+4. `test-plan.md`. The review records it as an input and then writes its
+   `Assessment` section (section 5), so the row never matches afterwards. A
+   test plan refined since the review is a separate gap, tracked in #912.
 
-For each checked row, run `git hash-object --no-filters <path>` with the path in
-its first cell resolved against `FEATURE_DIR`, and, when that exits non-zero
-because no file is there, resolved against `REPO_ROOT`. A non-zero exit at both
-is how a gone or still-absent file shows itself, not an error. The row does not
-match when any of these is true:
+For each checked row, run `cat <path> | git hash-object --stdin` with the path
+in its first cell resolved against `FEATURE_DIR`, and, when `cat` reports no
+such file, resolved against `REPO_ROOT`. The pipe prints a hash even when `cat`
+fails, so read `cat`'s error, not the hash, to tell whether the file is there.
+No file at both is how a gone or still-absent file shows itself, not an error.
+The row does not match when any of these is true:
 
 1. The hash differs from the row's second cell.
 2. The row recorded an identity, and the file is now gone.
@@ -103,9 +109,21 @@ not match into the review, which names them in its review scope, re-reads each
 one in full, and reviews the whole of `plan.md` against it, since the plan diff
 may be empty.
 
+An open BLOCKER that cites `test-plan.md` and not `plan.md` also means review.
+Revise mode edits only `plan.md`, and the `test-plan.md` row is never checked, so without this
+rule a revise run would repeat with nothing to change until the stall count
+stopped the pipeline. The review refines the test plan before it starts, as
+section 4 says, and the review cap stops a run whose refinement leaves the gap
+in place.
+
 A check that misfires only ever chooses review, and a review costs one more run
-where a revision was due. The check needs no grant beyond `git hash-object`, and
-runs the same way attended or not.
+where a revision was due. The check needs no grant beyond `cat` and
+`git hash-object`, and runs the same way attended or not.
+
+The bytes go through `cat` because the spec folder can be another worktree,
+and the worktree guard refuses `git hash-object <path>` on a file there.
+`--stdin` applies no filter, so it prints the same id as `git hash-object
+--no-filters <path>`.
 
 ## 2. The method, for the review mode only
 
@@ -130,6 +148,9 @@ Reached only when section 1 chose it.
    the requirement in `spec.md`, is fine. Leave the report, the plan copy, the scan
    file, `spec.md`, `design.md`, the design records, and every other planning
    artifact exactly as they are.
+   A BLOCKER that cites both `plan.md` and `test-plan.md` is the one exception:
+   edit `plan.md` for its `plan.md` half, and run `/test-planning` with the
+   finding for the test plan's half.
 4. Do not run `setup-plan.sh`, and do not run `/speckit.plan`. `setup-plan.sh`
    copies the plan template over `plan.md`, which deletes the plan this run is
    revising.
@@ -170,6 +191,19 @@ The method names no pipeline, so the review run supplies these to it:
    `../skills/reading-design-records/SKILL.md` relative to this file, if
    `.agents/skills` isn't present).
 5. The inputs section 1 found changed, when it found any.
+6. The test plan, `FEATURE_DIR/test-plan.md`, with the role `test plan`. The
+   method reads it with its verification lens against the spec, and reports
+   each gap in it as a finding like any other: an obligation with no case, a
+   requirement no obligation traces, or an outcome no source states. If the
+   file is missing, run `/test-planning` in the session that invoked this
+   command before the review starts, then go on. Do the same when a row of
+   its `Inputs` table doesn't match or a planning file has no row, recomputed
+   as its contract says, since a revise changes `plan.md` and the review
+   would otherwise grade the test plan against the old one. Do the same when
+   the last report has an open BLOCKER that cites `test-plan.md`, and pass
+   those findings to `/test-planning` so it fixes them. Section 6 still starts
+   the review in a fresh context where the host allows one, so the session
+   that wrote the test plan doesn't judge it.
 
 ## 5. Where the review writes
 
@@ -181,7 +215,7 @@ The method names no pipeline, so the review run supplies these to it:
    writing it back out, which does not reliably reproduce CRLF line endings,
    trailing whitespace, or a long file byte for byte. Copy only after the method
    has finished reading the earlier copy as its base.
-3. After copying, run `git hash-object --no-filters` on the copy and check that
+3. After copying, run `cat <copy> | git hash-object --stdin` and check that
    it equals the identity the report records for `plan.md`. On a mismatch, copy
    once more. If the second copy also differs, add a line to the report's
    `## Review scope` saying that the plan copy does not match the plan the
@@ -196,13 +230,27 @@ The method names no pipeline, so the review run supplies these to it:
    makes no plan copy. Write the scan file section with the verdict
    `inconclusive`, naming the missing input, and stop. This is the
    one exit that does not hand back.
+6. After the plan copy, and before the scan file, replace the `## Assessment`
+   section of `FEATURE_DIR/test-plan.md`, or add it at the end when the heading
+   is missing. The verdict is `gaps` when an open finding cites `test-plan.md`,
+   with one bullet per such finding giving its ID and summary, and `adequate`
+   otherwise. The last line reads `Reviewed: plan.md <id> on <timestamp>`,
+   from the report's `plan.md` row and `date -u +%Y-%m-%dT%H:%MZ`. The verdict
+   follows from the findings the same way the scan file's does, so no judgment
+   moves out of the method. Only a review writes this section. The revise and
+   scan modes leave it alone, since neither reviewed anything, and the planning
+   agent never writes it, since it would be judging its own plan.
 
 ## 6. Independence
 
 Where the host can start a reviewer with a fresh context, such as a subagent,
 run the review in one. Give it sections 2, 4, and 5 of this file and the inputs
-section 1 found changed, have it write the report and the plan copy, and write
-the scan file here from the report it leaves.
+section 1 found changed. Have it run the method, which writes the report and
+the plan copy, and then write the test plan's `Assessment` section as section
+5.6 says. That write is this command's step, not the method's, so the method
+stays read-only toward what it reviews. Write the scan file here from the
+report it leaves. The `Assessment` stays with the fresh reviewer, since this
+session may have written the test plan it grades.
 
 This matters most after a revise run, when the conversation now reviewing has
 just written the changes the review is about to judge. Where the host cannot

@@ -8,7 +8,7 @@ handoffs:
     agent: speckit.clarify
     prompt: Clarify specification requirements
     send: true
-allowed-tools: Read Glob Write Edit Bash(wfctl status*) Bash(wfctl issue view*) Bash(git branch --show-current*) Bash(mkdir*)
+allowed-tools: Read Glob Write Edit Bash(wfctl status*) Bash(wfctl issue view*) Bash(wfctl issue content*) Bash(git branch --show-current*) Bash(mkdir*) Bash(cat *) Bash(git hash-object*) Bash(wfctl feature-paths*)
 ---
 
 Read `.agents/skills/speckit-specify/SKILL.md` (or `../skills/speckit-specify/SKILL.md` relative to this file, if `.agents/skills` isn't present) for the complete specify workflow, and come back here: the two sections below
@@ -24,6 +24,14 @@ unused (#473). When nothing was typed, `design.md` is the description: the
 skill already treats it as "the canonical handoff contract", and brainstorm is
 the step that wrote it. Where there is no `design.md` either, the step has
 nothing to specify from and stops, as the skill says.
+
+## Refine the test plan
+
+Once `spec.md` is written, run `/test-planning` to refine `test-plan.md` from
+it. The spec states the requirements most obligations trace to, so the plan
+brainstorm seeded is missing them until this run. If there's no `test-plan.md`,
+the same command writes one, since a missing plan isn't a plan with nothing to
+test.
 
 ## When the spec is written
 

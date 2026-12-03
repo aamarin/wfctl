@@ -13,7 +13,7 @@ run says.
 
 1. The `plan.md` row under `## Reviewed inputs`. Its first cell is exactly
    `plan.md`, and its second is the identity from
-   `git hash-object --no-filters`, 40 lowercase hex characters, with nothing
+   `cat plan.md | git hash-object --stdin`, 40 lowercase hex characters, with nothing
    else in the cell.
 2. The `BLOCKER: <n>` line under `## Summary`, alone on its line, where `<n>`
    counts the findings in this report whose status is `open` and whose priority

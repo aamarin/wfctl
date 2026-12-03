@@ -166,9 +166,19 @@ nothing.
 
 ### 4. Test first
 
-Commit a failing test before the code that fixes it. For a bug, the test
-reproduces the bug. For a copy edit or another change with nothing to run, say so
-and move on.
+Run `/test-planning` first. It writes `test-plan.md` in the spec folder at the
+depth this change calls for: a light plan for a localized fix, or an exemption
+claim naming the testing policy rule for a change with nothing to run. The plan
+says which test to write and which existing tests already cover the rest, so
+the test below is chosen from what the change must show rather than from what
+is easy to write. Its `Assessment` reads as pending, since no assessor runs
+before code on this route yet (#878).
+
+Then commit a failing test before the code that fixes it. For a bug, the test
+reproduces the bug, and it's the plan's case marked as failing before the fix.
+For a change the plan claims the exemption for, say so and move on. When no
+testing policy applies, there's no rule to claim an exemption under, so for a
+copy edit or another change with nothing to run, say so and move on.
 
 ### 5. Refactor
 
@@ -197,4 +207,5 @@ leaves it empty, writes N/A, or gives a yes or no with no reason.
 - [ ] `wfctl arch context` and the domain model were read before step 2 decided
       anything.
 - [ ] A change inside an existing boundary wrote no file under the arch root.
+- [ ] `test-plan.md` was written before the failing test.
 - [ ] The failing test was committed before the fix.

@@ -16,8 +16,9 @@ wfctl reads two lines of the report and nothing else:
 Everything else in the report belongs to the skill.
 
 The plan identity is a git blob hash taken with no filters (research R1). The
-reviewer computes it with `git hash-object --no-filters`, and `identity` below
-computes the same value from the same bytes. Plain `git hash-object` applies a
+reviewer computes it with `cat <path> | git hash-object --stdin`, which prints
+the same value as `git hash-object --no-filters <path>`, and `identity` below
+computes that value from the same bytes. `git hash-object <path>` applies a
 repository's line-ending rules and clean filters first, and then the two sides
 disagree on a plan nobody edited.
 

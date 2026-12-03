@@ -1,6 +1,6 @@
 ---
 description: Execute the implementation plan by processing and executing all tasks defined in tasks.md
-allowed-tools: Read Glob Write Edit Bash(.specify/scripts/bash/check-prerequisites.sh*) Bash(git rev-parse*) Bash(git diff*) Bash(git status*) Bash(git merge-base*) Bash(git log*) Bash(wfctl feature-paths*) Bash(wfctl arch context*) Bash(wfctl arch-root*) Bash(wfctl verify*) Bash(wfctl step complete*) Bash(wfctl report-block*)
+allowed-tools: Read Glob Write Edit Bash(.specify/scripts/bash/check-prerequisites.sh*) Bash(git rev-parse*) Bash(git diff*) Bash(git status*) Bash(git merge-base*) Bash(git log*) Bash(wfctl feature-paths*) Bash(wfctl arch context*) Bash(wfctl arch-root*) Bash(wfctl verify*) Bash(wfctl step complete*) Bash(wfctl report-block*) Bash(cat *) Bash(git hash-object*) Bash(wfctl issue view*) Bash(wfctl issue content*)
 ---
 
 ## User Input
@@ -29,6 +29,37 @@ record read after the code exists describes whatever got built.
 job; reading it is what keeps a task's implementation faithful to the shape that
 was chosen. Do not add work because a record mentions it and `tasks.md` does not
 — that is a finding for `/speckit.analyze`, not a licence to widen the change.
+
+## Check the test plan before the first task
+
+Read `FEATURE_DIR/test-plan.md` before executing the first task, and recompute
+each row of its `Inputs` table as its contract says.
+
+1. If a row doesn't match, or a planning file has no row, stop. Print the input that changed and run
+   `/test-planning` to refine the plan, then come back. An input that changed
+   after the plan was written may have changed what the code must do, and code
+   written against the old plan would pass tests that no longer show it.
+2. If there's no `test-plan.md`, stop and run `/test-planning` the same way. A
+   missing plan isn't a plan with nothing to test.
+
+Recompute the rows once more before running `wfctl step complete implement`
+at step 9b, and handle a mismatch or a missing row the same way. An input that changed partway
+through the run would otherwise go unnoticed while the completion record
+closes the step against the old plan.
+
+After either refinement, compare the plan's `planned` obligations against the
+tags in `tasks.md`. Analyze has already run, so nothing else catches an
+obligation the refinement added. For each one no task carries, add a test task
+tagged with its ID. Do the same for an obligation whose cases the refinement
+added or changed after its task was ticked, since that task wrote the earlier
+cases. Do both before the completion record.
+
+Each test task names the obligations it carries, as `[O1, O4]`. Write each of
+those obligations' cases at the level its row gives, following the
+repository's test conventions. Run a case marked `yes` under `Fails before`
+once before the fix, and see it fail. Dedicated test-writing guidance is
+tracked in #872, and until it ships, the obligation's row and cases are the
+whole of what the task hands on.
 
 ## Refactor the finished diff, before it is verified
 

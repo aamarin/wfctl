@@ -784,6 +784,22 @@ def test_shipped_github_config_is_valid_and_its_argv_paths_exist() -> None:
                 assert (trackers / Path(token).name).exists(), token
 
 
+def test_the_github_content_verb_reads_only_the_title_and_body() -> None:
+    """A test plan records the hash of what `content` prints for its issue, and
+    each later step stops when the hash differs. The plan for #877 went stale
+    with its body untouched, because the hash covered all of `gh issue view`,
+    including links, labels, and the comment count. Asking `gh` for the title
+    and body alone, as raw text from `--jq`, keeps every other field and any
+    change to `gh`'s JSON formatting out of the hash."""
+    trackers = Path(_tracker.__file__).parents[1] / "agents" / "trackers"
+    config = json.loads((trackers / "github.json").read_text())
+    argv = config["verbs"]["content"]
+    assert argv[:4] == ["gh", "issue", "view", "{id}"]
+    assert argv[argv.index("--json") + 1] == "title,body"
+    assert "--jq" in argv
+    assert _tracker.ALLOWED["content"] == {"id"}
+
+
 def test_board_script_refuses_an_issue_key_that_is_not_a_number(tmp_path: Path) -> None:
     """A key that is not a key stops at the door, before any call is made.
 

@@ -260,3 +260,58 @@ def test_none_of_the_candidates_runner_files_ship() -> None:
         or p.name in {"wfctl.json.fragment", "wfctl-integration.md"}
     ]
     assert not offenders, offenders
+
+
+def test_an_open_test_plan_blocker_sends_the_next_run_to_review() -> None:
+    """Revise mode edits only `plan.md`, and `test-plan.md` is not a checked
+    input row, so a BLOCKER citing the test plan was revised on every run with
+    nothing changed until the stall count stopped the pipeline, as CodeRabbit
+    found on PR #924. Routing such a finding to review lets a refined test plan
+    clear it."""
+    text = _WRAPPER.read_text()
+    start = text.index("### The input check, before revising\n")
+    check = " ".join(text[start : text.index("\n## ", start)].split())
+    assert "cites `test-plan.md`" in check
+
+
+def test_the_mode_table_sends_an_open_test_plan_blocker_to_review() -> None:
+    """The mode table is what an agent reads to choose a mode. A rule that
+    lived only in the prose below it left the table's revise row choosing
+    revise for a test-plan BLOCKER, as both code reviewers found."""
+    rows = [line for line in _WRAPPER.read_text().splitlines() if line.startswith("| ")]
+    assert any("cites `test-plan.md`" in row and row.rstrip().endswith("| review |") for row in rows)
+
+
+def test_a_review_refines_the_test_plan_before_it_rereads_an_open_finding() -> None:
+    """Routing a test-plan BLOCKER to review isn't enough on its own. Review
+    mode ran `/test-planning` only for a missing file, so an unattended
+    pipeline reviewed the same test plan until the review cap stopped it."""
+    text = " ".join(_WRAPPER.read_text().split())
+    section4 = text[text.index("## 4. What this pipeline names") : text.index("## 5. Where the review writes")]
+    assert "an open BLOCKER that cites `test-plan.md`" in section4
+
+
+def test_a_blocker_citing_both_plans_is_revised_in_both() -> None:
+    """A BLOCKER citing `test-plan.md` went to review on every run, and review
+    can't edit `plan.md`. A finding that also needed a `plan.md` change then
+    stayed open with each run repeating the same route, as CodeRabbit found
+    on PR #924. Revise mode takes such a finding, edits `plan.md`, and runs
+    `/test-planning` for the test plan's half."""
+    text = _WRAPPER.read_text()
+    rows = [line for line in text.splitlines() if line.startswith("| ")]
+    assert any("cites `test-plan.md` and not `plan.md`" in row and row.rstrip().endswith("| review |") for row in rows)
+    flat = " ".join(text.split())
+    revise = flat[flat.index("## 3. The revise mode") : flat.index("## 4. What this pipeline names")]
+    assert "cites both `plan.md` and `test-plan.md`" in revise
+    assert "/test-planning" in revise
+
+
+def test_the_mode_list_says_a_revision_can_refine_the_test_plan() -> None:
+    """The mode list said a revision writes nothing but `plan.md`. A BLOCKER
+    citing both `plan.md` and `test-plan.md` goes to revise mode, which runs
+    `/test-planning` for its test plan half, so the list contradicted the mode
+    table below it."""
+    text = _WRAPPER.read_text()
+    head = " ".join(text.split("The method lives in")[0].split())
+    assert "writes nothing else" not in head
+    assert "/test-planning" in head

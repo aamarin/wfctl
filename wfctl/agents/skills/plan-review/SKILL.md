@@ -91,13 +91,19 @@ Before judging content, record the path and content identity of every input the
 review reads. The identity is the output of:
 
 ```bash
-git hash-object --no-filters <path>
+cat <path> | git hash-object --stdin
 ```
 
-`--no-filters` hashes the bytes on disk. Plain `git hash-object` applies a
+`--stdin` hashes the bytes on disk. `git hash-object <path>` applies a
 repository's line-ending rules and clean filters first, so it can report a
 different value for a file nobody edited, and the review would then describe a
-plan other than the one it read.
+plan other than the one it read. Piping the bytes through `cat` also keeps the
+command valid when the feature directory sits in another checkout, where a git
+command naming the path can be refused.
+
+The pipe prints a hash even when `cat` finds no file, since that hash is the
+empty input's, `e69de29b…`. Read `cat`'s error, not the hash, to tell whether
+the file is there, and record `absent` for a file that isn't.
 
 Record the identities in the report's `## Reviewed inputs` table, one row per
 input:
