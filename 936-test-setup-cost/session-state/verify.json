@@ -1,0 +1,56 @@
+{
+  "command": [
+    [
+      "uv",
+      "run",
+      "--frozen",
+      "--extra",
+      "dev",
+      "pytest",
+      "-q"
+    ],
+    [
+      "uv",
+      "run",
+      "--frozen",
+      "--extra",
+      "dev",
+      "ruff",
+      "check",
+      "wfctl/",
+      "tests/"
+    ],
+    [
+      "uv",
+      "run",
+      "--frozen",
+      "--extra",
+      "dev",
+      "mypy"
+    ],
+    [
+      "uv",
+      "run",
+      "--frozen",
+      "--extra",
+      "dev",
+      "python",
+      ".github/scripts/check_release_note.py"
+    ],
+    [
+      "uv",
+      "run",
+      "--frozen",
+      "--extra",
+      "dev",
+      "python",
+      ".github/scripts/check_imports.py"
+    ]
+  ],
+  "exit": 0,
+  "failed": [],
+  "sha": "d8148aef61a5ea63c3b287fc680c0c67a83f57b5",
+  "dirty": false,
+  "inconclusive": false,
+  "at": "2026-12-02T17:33:19Z"
+}

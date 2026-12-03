@@ -1,0 +1,36 @@
+{
+  "group": "security",
+  "run": 1,
+  "base": "7cdd6e291df7ace3fec7f6b1815284cefde25c51",
+  "head": "d8148aef61a5ea63c3b287fc680c0c67a83f57b5",
+  "commits": [
+    "d8148aef61a5ea63c3b287fc680c0c67a83f57b5",
+    "1a72e4156a3259357d56ae0dc5b0238016a6b7db"
+  ],
+  "reviewers": [
+    {
+      "id": "s1",
+      "model": "claude",
+      "state": "expected"
+    },
+    {
+      "id": "s2",
+      "model": "claude",
+      "state": "expected"
+    },
+    {
+      "id": "s3",
+      "model": "codex",
+      "state": "expected",
+      "command": "codex exec --sandbox read-only"
+    },
+    {
+      "id": "s4",
+      "model": "codex",
+      "state": "expected",
+      "command": "codex exec --sandbox read-only"
+    }
+  ],
+  "started_at": "2026-12-02T17:19:10Z",
+  "completed_at": null
+}
