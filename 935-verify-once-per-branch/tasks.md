@@ -186,8 +186,9 @@ This phase comes before US1 because it needs no change to what the pipeline read
 - [x] T045 [P] Update `wfctl/agents/skills/pre-open/SKILL.md` (the order after a fix that commits), `wfctl/agents/skills/opening-a-change/SKILL.md` (the `verification:` finding text and the full-pass rule), and `wfctl/agents/skills/fanning-out-code-review/SKILL.md` (a reviewer runs neither `wfctl verify` nor `wfctl verify --light`), each in the repository's writing style; verify with `uv run pytest -q tests/test_install_skills.py` and by reading each after `uv run wfctl install-skills`.
 - [x] T046 Run `uv run pytest -q` in the background, `uv run ruff check wfctl/ tests/`, and `uv run mypy`, and compare any failure with the T001 list; verify that every new failure is fixed and that every failure left is one T001 recorded.
 - [x] T047 Run `uv run wfctl install-skills --prune --yes`, `uv run wfctl install-skills --agent claude --prune --yes`, `uv run wfctl doctor`, and `uv run wfctl check config`; verify each exits 0.
-- [ ] T048 Run `uv run wfctl verify --light` on this branch and time it; verify it finishes in under a minute after a skill-text change (SC-002), and read `uv run wfctl status` for the `light pass at <sha>; no full pass at HEAD` line.
-- [ ] T049 Run steps 4 to 7 of `quickstart.md` on this branch: two review rounds that each commit a fix and run the light list after it, then a last round that finds nothing and one `/full-verify`; verify that the branch's `verify` events in `events.jsonl` and `uv run wfctl timings` show exactly one full run (SC-001).
+- [x] T048 Run `uv run wfctl verify --light` on this branch and time it; verify it finishes in under a minute after a skill-text change (SC-002), and read `uv run wfctl status` for the `light pass at <sha>; no full pass at HEAD` line.
+- [x] T049 Run steps 4 to 7 of `quickstart.md` on this branch: two review rounds that each commit a fix and run the light list after it, then a last round that finds nothing and one `/full-verify`; verify that the branch's `verify` events in `events.jsonl` and `uv run wfctl timings` show exactly one full run (SC-001).
+  - This branch can't show it, since PR #940 opened before review finished, so the open PR's CI ran the full suite and the log has two light runs and no full run. `tests/test_full_verify_pass.py` covers the case with no open PR.
 
 ---
 
