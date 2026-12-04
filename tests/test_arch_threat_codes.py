@@ -172,6 +172,20 @@ def test_a_coded_item_inside_a_fenced_example_is_not_counted(tmp_path: Path) -> 
     assert marker_warnings(tmp_path) == ["threat model items have no codes"]
 
 
+def test_a_heading_inside_a_comment_does_not_end_the_threat_model(tmp_path: Path) -> None:
+    """#959. GitHub hides the comment, so the reader sees one section with one
+    item. The check read `# draft note` as a heading, stopped there, and warned
+    that the drawing's `I1` marker had no item, pointing at the drawing rather
+    than the comment."""
+    write_svg(tmp_path, "I1")
+    tm = threat_model(catch=(item("I1"),)).replace(
+        "### Must keep catching", "<!--\n# draft note\n-->\n### Must keep catching"
+    )
+    write_record(tmp_path, tm)
+
+    assert marker_warnings(tmp_path) == []
+
+
 @pytest.mark.parametrize("code", ["S1", "T1", "R1", "I1", "D1", "E1", "I10"])
 def test_every_stride_letter_reads_as_a_code(tmp_path: Path, code: str) -> None:
     """C8. Each STRIDE letter is a code, and so is a two-digit counter."""
