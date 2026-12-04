@@ -110,8 +110,10 @@ skill's front page says so the planning agent doesn't follow it.
 
 ## Verification
 
-- Run `/speckit.implement` on this branch's own tasks and confirm the agent
-  reads `implementing-the-plan.md` before its first test task.
+- Install the skills on this branch and confirm the implement wrapper and
+  step 4 of the design passes both send the agent to `implementing-the-plan.md`.
+  This branch writes its own tests while that reference is still a stub, so
+  the check is the routing, not an agent reading it first.
 - Confirm `implementing-the-plan.md` and the design passes don't restate a rule
   from `clean-code/references/tests.md`.
 
