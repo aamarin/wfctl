@@ -1,0 +1,3 @@
+# `spec` does not apply
+
+No behavior change beyond the guard's documented bar: prompt-approves-person-commands lists what the worktree guard must keep catching and must let through, and both fixes stop false refusals of commands on neither list (a wfctl substitution with a fixed subcommand beside a variable, #937; backticked text in a quoted heredoc body, #938) while every Must keep catching form stays refused, as #792 did for the same guard. No significant design decision: the control's threat model and lists are unchanged, and the change narrows two expansion readings that guard-catches-literal-accept already called best effort. No ownership change: the guard makes the same decision from the same command text.
