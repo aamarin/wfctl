@@ -1544,21 +1544,80 @@ def first_signed_off(agent_dir: Path, groups: Sequence[Group]) -> str | None:
     return sha if any(g.first and g.name == group for g in groups) else None
 
 
+def agent_sign_off_path(agent_dir: Path) -> Path:
+    return agent_dir / "reviews" / "agent-sign-off.json"
+
+
+@dataclass(frozen=True)
+class AgentSignOff:
+    """The agent's sign-off under auto-approve. `after` is the person's
+    sign-off commit it followed, or None when there was none."""
+
+    sha: str
+    after: str | None
+
+
+def agent_sign_off(agent_dir: Path, sha: str, after: str | None) -> None:
+    """Record auto-approve's sign-off through `sha`, replacing any earlier one.
+
+    A file of its own rather than a field of `sign-off.json`, since that file
+    opens each group's round window and the agent's sign-off must not
+    (`905-agent-sign-off-own-file.md`). `after` names the person's sign-off
+    it followed, so a second agent sign-off can be refused until a person
+    signs off again.
+    """
+    path = agent_sign_off_path(agent_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    record = {"sha": sha, "at": _now(), "after": after}
+    write_atomic(path, json.dumps(record, indent=2) + "\n")
+    append_event(agent_dir, "review-agent-sign-off", sha=sha, after=after)
+
+
+def agent_signed_off(agent_dir: Path) -> AgentSignOff | None:
+    """The agent's sign-off, or None when there is none or the file is broken.
+
+    Broken reads as none, unlike the person's file, since a hand-edited file
+    must not cover commits and an error here would fail every coverage read,
+    the guard's included, until someone deleted it. None only ever leaves
+    commits unreviewed.
+    """
+    path = agent_sign_off_path(agent_dir)
+    if not path.exists():
+        return None
+    try:
+        record = _read_json(path)
+    except ReviewError:
+        return None
+    sha, after = record.get("sha"), record.get("after")
+    if not isinstance(sha, str) or not sha or not (after is None or isinstance(after, str)):
+        return None
+    return AgentSignOff(sha, after)
+
+
 def coverage_from_state(
-    agent_dir: Path, groups: Sequence[Group],
+    agent_dir: Path, groups: Sequence[Group], *, agent: bool = True,
 ) -> tuple[dict[str, str | None], tuple[str, ...], tuple[str, ...]]:
     """What the state directory says was reviewed: each group's last reviewed
-    commit, the sign-off as zero or one commit, and the first group's own
-    sign-off the same way.
+    commit, the signed-off commits, and the first group's own sign-off as zero
+    or one commit.
+
+    The signed-off commits are the person's sign-off and, unless `agent` is
+    False, the agent's. `review sign-off` passes False, so a person signing
+    off on the agent's commit sees what it covers and writes their own note
+    there.
 
     The notes reader in `_review_notes` returns the same three values, so the
     guard and CI count with one function (`627-unreviewed-takes-coverage.md`).
     """
     signed = signed_off(agent_dir)
+    by_agent = agent_signed_off(agent_dir) if agent else None
     first = first_signed_off(agent_dir, groups)
+    tips = tuple(dict.fromkeys(
+        s for s in (signed, by_agent.sha if by_agent else None) if s is not None
+    ))
     return (
         {g.name: last_reviewed(agent_dir, g.name) for g in groups},
-        () if signed is None else (signed,),
+        tips,
         () if first is None else (first,),
     )
 
