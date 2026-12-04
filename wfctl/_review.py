@@ -1544,6 +1544,62 @@ def first_signed_off(agent_dir: Path, groups: Sequence[Group]) -> str | None:
     return sha if any(g.first and g.name == group for g in groups) else None
 
 
+_BLOCKER = re.compile(r"^[\s*_`#>|-]*BLOCKER\b")
+_SEVERITY = re.compile(r"^[\s*_`#>|-]*Severity\s*:")
+
+
+@dataclass(frozen=True)
+class Blocker:
+    """A report line that stops the agent's sign-off: the run, the reviewer,
+    and the line as written."""
+
+    run: int
+    reviewer: str
+    line: str
+
+
+def _is_security(group: Group) -> bool:
+    # By name as well as by skill, so renaming the rubric of the group named
+    # `security` doesn't drop the rule (plan review PR-004).
+    return group.name == "security" or group.skill == "reviewing-security"
+
+
+def last_run_blocker(agent_dir: Path, group: Group) -> Blocker | None:
+    """The first blocker in the latest completed run of `group` since the
+    person's latest sign-off, or None.
+
+    A blocker is a line opening on `BLOCKER`, the code rubric's top severity,
+    in any group. In a security group, any `Severity:` line counts, since the
+    record leaves no security finding to the agent (`agent-signs-off-at-round-cap`).
+    Only the latest completed run is read, because a finding fixed in a later
+    round is gone from that round's reports, and runs before the person's
+    sign-off are left out, because the person decided about those.
+    """
+    numbers = _run_numbers(agent_dir, group.name)
+    start = (signed_off_rounds(agent_dir) or {}).get(group.name, 0)
+    if numbers and start > numbers[-1]:
+        # A count recorded on another branch of the issue. `_in_window` reads
+        # the whole branch in this case, and so does this.
+        start = 0
+    runs = group_dir(agent_dir, group.name) / "runs"
+    security = _is_security(group)
+    for number in reversed([n for n in numbers if n > start]):
+        path = runs / f"{number:03d}"
+        record = _read_json(path / "run.json")
+        if not record.get("completed_at"):
+            continue
+        for reviewer in Run(number, path, record).reviewers:
+            rid = str(reviewer.get("id", ""))
+            report = path / f"{rid}.md"
+            if not REVIEWER_ID.fullmatch(rid) or not report.is_file():
+                continue
+            for line in report.read_text(errors="replace").splitlines():
+                if _BLOCKER.match(line) or (security and _SEVERITY.match(line)):
+                    return Blocker(number, rid, line)
+        return None
+    return None
+
+
 def agent_sign_off_path(agent_dir: Path) -> Path:
     return agent_dir / "reviews" / "agent-sign-off.json"
 
