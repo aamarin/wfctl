@@ -1273,10 +1273,12 @@ _DELIMITER = re.compile(r"<<(-?)[ \t]*((?:'[^'\n]*'|\"[^\"\n]*\"|\\.|[^\s;&|<>()
 # as commands: a shell or a program that runs its input, named bare or by
 # its path, or a line that redefines what a name runs, as `alias python3=sh`
 # or a new `PATH` does.
+# A name followed by `=` is a variable being set, such as `rc=0`, and runs
+# nothing.
 _RUNS_BODY = re.compile(
     r"(?<![\w.-])(?:sh|bash|zsh|dash|ksh|mksh|oksh|ash|yash|csh|tcsh|rc|fish|eval|ssh|su|watch"
     r"|script|tmux|parallel|at|batch"
-    r"|source|xargs|alias|hash|functions?|enable|exec|builtin|command)(?![\w./-])"
+    r"|source|xargs|alias|hash|functions?|enable|exec|builtin|command)(?![\w./=-])"
     r"|(?<![\w./-])\.(?=[ \t])|\bPATH=|\(\)|\bSHELL\b"
     # A program named by an expansion, as in `| $SHELL` or `$X <<'EOF'`.
     r"|(?:^|[|;&(]|\n)[ \t]*[\"']?\$"

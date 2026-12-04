@@ -2922,6 +2922,8 @@ _MARKDOWN_HEREDOC = (
 
 @pytest.mark.parametrize("command", [
     pytest.param(_MARKDOWN_HEREDOC, id="the-938-command"),
+    pytest.param("rc=0\n" + _MARKDOWN_HEREDOC, id="after-an-assignment-to-rc"),
+    pytest.param("at=1 sh=2\n" + _MARKDOWN_HEREDOC, id="after-assignments-to-at-and-sh"),
     "python3 - <<'EOF'\ns = s.replace(\"`-n 4`, `-n 8`, in-process wfctl `x`\", \"\")\nEOF",
     'python3 - <<"EOF"\nnote = "`a` and `b (c` then wfctl $HOME"\nEOF',
     "python3 - <<\\EOF\nnote = '`a` `$(x)` `y'\nEOF\nwc -l s.md",
@@ -2935,7 +2937,8 @@ def test_backticked_markdown_in_a_quoted_heredoc_is_not_refused(command: str) ->
     substitution. The guard read the backticks as expansions, and whether
     it refused turned on how they paired across the whole body, so removing
     one unrelated line cleared it. The first case is the refused command,
-    verbatim."""
+    verbatim. The next two set a variable named like a shell before it,
+    which the security panel on #937 found turned the fix off."""
     assert _person_refusals(command) == []
 
 
