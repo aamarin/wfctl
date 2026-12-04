@@ -883,7 +883,7 @@ def _sign_offs(record: Record) -> list[tuple[Drawing, str | None, str]]:
     signed: dict[str, str] = {}
     if bounds is not None:
         heading, end = bounds
-        for _, stripped in _unfenced(lines[heading:end]):
+        for stripped in _log_entries(lines[heading:end]):
             if re.match(r"-\s+\d{4}-\d{2}-\d{2}\s+(?:accepted|redrawn)\b", stripped):
                 for m in _SIGN_OFF.finditer(stripped):
                     # A citation holding " · drawing " starts the match early,
@@ -950,7 +950,7 @@ def needs_reaccept(record: Record) -> bool:
         return False
     heading, end = bounds
     last = ""
-    for _, stripped in _unfenced(lines[heading:end]):
+    for stripped in _log_entries(lines[heading:end]):
         m = re.match(r"-\s+\d{4}-\d{2}-\d{2}\s+(\w+)", stripped)
         if m:
             last = m.group(1)
@@ -1356,6 +1356,23 @@ def _pointed_at(lines: list[str]) -> list[str]:
     return []
 
 
+def _log_entries(lines: list[str]) -> Iterator[str]:
+    """Every stripped line of a `## Log` slice outside a fenced code block,
+    lines inside an HTML comment included.
+
+    The Log readers decide what the agent's accept refuses, such as a record a
+    person accepted or one another record names as its successor. A line hidden
+    in a comment still counts, because wrapping a person's accept in `<!-- -->`
+    would otherwise let the agent accept a record the person had accepted
+    (#959). Reading it errs toward the user, and it is what these readers did
+    before the walk learned comments. Headings are still found by `_unfenced`,
+    which skips comments, so a `## Log` in a comment doesn't bound the Log.
+    """
+    for line in core.walk_markdown_lines(lines):
+        if not line.fence and (not line.inside or line.comment):
+            yield line.text.strip()
+
+
 def _unfenced(lines: list[str]) -> Iterator[tuple[int, str]]:
     """`(index, stripped line)` for every line outside a fenced code block.
 
@@ -1684,7 +1701,7 @@ def successors_named(record: Record) -> list[str]:
         return []
     heading, end = bounds
     found = []
-    for _, stripped in _unfenced(lines[heading:end]):
+    for stripped in _log_entries(lines[heading:end]):
         m = re.match(r"-\s+\d{4}-\d{2}-\d{2}\s+superseded\b.*?\bby\s+(\S+)", stripped)
         if m:
             found.append(m.group(1).rstrip(".,;:)`").lstrip("`"))
@@ -1788,7 +1805,7 @@ def accepted_on(record: Record) -> str:
         return ""
     heading, end = bounds
     found = ""
-    for _, stripped in _unfenced(lines[heading:end]):
+    for stripped in _log_entries(lines[heading:end]):
         # The rendered shape `_set_status` writes, matched loosely enough to also
         # catch the hand-written entries that predate it — those pad to the same
         # column but were typed, so a stricter match would silently read them as
@@ -1827,7 +1844,7 @@ def _accept_lines(body: str) -> list[tuple[str, str, str]]:
         return []
     heading, end = bounds
     found = []
-    for _, stripped in _unfenced(lines[heading:end]):
+    for stripped in _log_entries(lines[heading:end]):
         m = _ACCEPT_LINE.match(stripped)
         if m:
             found.append((m.group(1), m.group(2) or "", stripped.strip()))
@@ -1877,7 +1894,7 @@ def person_accepted(record: Record) -> bool:
     if bounds is None:
         return False
     heading, end = bounds
-    for _, stripped in _unfenced(lines[heading:end]):
+    for stripped in _log_entries(lines[heading:end]):
         m = _ACCEPT_LINE.match(stripped)
         # The note is optional, as `accepted_on` reads it, since a hand-written
         # line with none is still a person's accept.

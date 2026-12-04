@@ -1479,7 +1479,7 @@ def test_a_successor_named_inside_a_comment_is_still_named(tmp_path: Path) -> No
     """Security run 001 on #959, s2. The agent's accept refuses a record
     another record's Log names as its successor, and hiding that line in a
     comment let it through."""
-    record = _logged(tmp_path, "<!-- - 2026-12-01  superseded  — by successor -->")
+    record = _logged(tmp_path, "<!--", "- 2026-12-01  superseded  — by successor", "-->")
 
     assert _arch.successors_named(record) == ["successor"]
 
