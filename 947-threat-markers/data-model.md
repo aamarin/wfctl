@@ -18,13 +18,15 @@ One code read from a list item, with the list it sits in.
 | `code` | the threat code |
 | `heading` | `Must keep catching`, `Accepts`, or `Must let through` |
 
-An item is a top-level list item outside any fence, inside one of the three `###` subsections of `## Threat model`. It's either numbered (`1.` or `1)`) or bulleted (`-`, `*`, or `+`), matching `^(?:\d+[.)]|[-*+])\s`. Bullets count too, since a threat model written with bullets would otherwise have no items, and FR-022 would never fire. An item's code is read with `^(?:\d+[.)]|[-*+])\s+\((CODE)\)\s`. An item whose parenthesis holds something other than a code has no item code.
+An item is a top-level list item outside any fence, inside one of the three `###` subsections of `## Threat model`. It's either numbered (`1.` or `1)`) or bulleted (`-`, `*`, or `+`), indented 0 - 3 spaces as Markdown allows, matching `^( {0,3})(?:\d+[.)]|[-*+])(?:\s+|$)`. Bullets count too, since a threat model written with bullets would otherwise have no items, and FR-022 would never fire. An empty item, such as `2.` alone on its line, counts. A horizontal rule such as `- - -` doesn't. An item's code is read with `^ {0,3}(?:\d+[.)]|[-*+])\s+\((CODE)\)(?:\s|$)`, so an item holding only `(I1)` is coded. An item whose parenthesis holds something other than a code has no item code.
+
+A list line is a new item when it's indented less than the column where the text of the item above it starts. A line indented that far or further is nested inside the item and isn't read. A paragraph after a blank line, indented less than the item's text, ends the list, so the next item starts a new one.
 
 A heading matches when it starts with the expected text, ignoring case, at the expected level: `## Threat model` for the section, and `### Must keep catching`, `### Accepts`, or `### Must let through` for a list. So `## Threat Model` and `## Threat model for the token` both open the section, and `### Must Keep Catching` opens its list. Setext and HTML headings, and headings at other levels, aren't read (research R-003). The section ends at the next `##` heading, and a list ends at the next `###` or `##` heading.
 
 ## Uncoded item
 
-An item, as defined above, with no item code. The item's number is its position in its list, counting from 1, so a bulleted item has a number too. An indented list line is a nested list inside an item, not an item, so it's never read.
+An item, as defined above, with no item code. The item's number is its position in its list, counting from 1, so a bulleted item has a number too. A nested list inside an item isn't read.
 
 ## Marker
 

@@ -27,9 +27,9 @@
 
 ## R-005 Marker labels and the label warning
 
-- Decision: the VR-007 label loop skips any label that's a marker, using the module's marker test.
-- Rationale: `_content_words` drops tokens of two characters or fewer, so `I1` produces no words and the loop already skips it. A two-digit code such as `I10` is three characters and would warn. The skip is one condition in the existing loop, and C9 covers it with `I10`.
-- Alternatives considered: relying on the length rule alone, which breaks at the tenth threat of one letter.
+- Decision: the VR-007 label loop skips a label that's a marker only when it comes from an SVG drawing on a record with a threat model.
+- Rationale: a matched marker's code is in its item's text, so it passes the label check anyway. An unmatched marker already gets "drawing marker ... has no item", and the label warning would report the same mistake twice. Markers are read only from SVG drawings, so a code-shaped label in a fence, or on a record with no threat model, is a step's or a store's name and keeps its warning. The code review of 7a32cd8 found the first version skipped every code-shaped label, on every record.
+- Alternatives considered: skipping every code-shaped label, which silenced the warning for `S12` naming a step the prose never mentions.
 
 ## R-006 Message wording and the fix
 
