@@ -421,7 +421,7 @@ then `c1` to `c3`, then `m1` and `m2`. That's why no two groups may share a
 first letter.
 
 `review.rounds` caps how many times each group runs on one branch between
-sign-offs, and the default is 3. `wfctl review start` refuses a run past the
+sign-offs, and the default is 4. `wfctl review start` refuses a run past the
 cap until the user signs off, and each sign-off gives every group the cap's
 number of rounds again. A sign-off of the first group alone gives no group
 more rounds. A cap of 0 means no review runs, so every change needs

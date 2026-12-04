@@ -2240,9 +2240,9 @@ def test_the_branchs_wfctl_json_is_read_as_utf8_like_the_trunks(
 
 
 @pytest.mark.parametrize(("text", "cap"), [
-    (None, 3),
-    ("{}", 3),
-    ('{"review": {}}', 3),
+    (None, 4),
+    ("{}", 4),
+    ('{"review": {}}', 4),
     ('{"review": {"rounds": 5}}', 5),
     ('{"review": {"rounds": 0}}', 0),
 ])
@@ -2274,10 +2274,10 @@ def test_trunk_rounds_uses_the_default_and_warns_on_a_value_it_cannot_use(
 
     found = _review.trunk_rounds(repo, None, branch="637-x")
 
-    assert found.cap == 3
+    assert found.cap == 4
     assert found.warning == (
         "review.rounds on origin/main isn't a whole number of 0 or more; "
-        "wfctl uses the default of 3"
+        "wfctl uses the default of 4"
     )
 
 
@@ -2291,9 +2291,9 @@ def test_trunk_rounds_names_the_review_key_when_it_is_not_an_object(
 
     found = _review.trunk_rounds(repo, None, branch="637-x")
 
-    assert found.cap == 3
+    assert found.cap == 4
     assert found.warning == (
-        "review on origin/main isn't an object; wfctl uses the default of 3"
+        "review on origin/main isn't an object; wfctl uses the default of 4"
     )
 
 
@@ -2305,10 +2305,10 @@ def test_trunk_rounds_warns_when_the_trunks_file_is_not_a_json_object(
 
     found = _review.trunk_rounds(repo, None, branch="637-x")
 
-    assert found.cap == 3
+    assert found.cap == 4
     assert found.warning is not None
     assert found.warning.startswith("can't read wfctl.json on origin/main (")
-    assert found.warning.endswith("); wfctl uses the default of 3")
+    assert found.warning.endswith("); wfctl uses the default of 4")
 
 
 def test_trunk_rounds_reads_the_local_branch_when_there_is_no_remote(

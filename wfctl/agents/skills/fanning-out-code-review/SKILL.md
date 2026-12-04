@@ -103,7 +103,7 @@ wfctl review start security
 ```
 
 ```text
-security run 003 · round 3 of 3 · 2 commits since a1b2c3d · head 9f8e7d6
+security run 003 · round 3 of 4 · 2 commits since a1b2c3d · head 9f8e7d6
 reports: <state>/reviews/security/runs/003/
 s1 claude
 s2 claude

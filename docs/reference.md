@@ -378,7 +378,7 @@ no command for it, `review start` leaves its reviewers out of the run and
 prints a `⚠` line naming them.
 
 `review.rounds` caps how many runs each group gets between sign-offs, and the
-default is 3. Past the cap, `review start` refuses until a person runs `wfctl
+default is 4. Past the cap, `review start` refuses until a person runs `wfctl
 review sign-off` in their own terminal. Each sign-off resets every group's
 rounds, except a sign-off of the first group alone, which resets none.
 
