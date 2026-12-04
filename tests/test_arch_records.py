@@ -1528,6 +1528,21 @@ def test_a_log_wrapped_whole_in_a_comment_is_still_read(tmp_path: Path) -> None:
     assert _arch.successors_named(record) == ["successor"]
 
 
+def test_a_commented_heading_inside_the_log_hides_no_entry_below_it(tmp_path: Path) -> None:
+    """Security run 003 on #959, s1 and s2. A `## ` line inside a comment
+    ended the Log section, so the readers skipped a person's accept and a
+    successor line below the comment, and the agent could accept the record."""
+    record = _bodied(
+        tmp_path,
+        "## Log\n\n<!--\n## old notes\n-->\n\n"
+        "- 2026-01-01  accepted    — approved at the permission prompt\n"
+        "- 2026-12-01  superseded  — by successor\n",
+    )
+
+    assert _arch.person_accepted(record)
+    assert _arch.successors_named(record) == ["successor"]
+
+
 def test_a_persons_bare_accepted_line_clears_the_agents(tmp_path: Path) -> None:
     """Code run 002, c1 and c2. The two readers disagreed about a line with
     no note, so the agent's accept stood after a person's bare one."""
