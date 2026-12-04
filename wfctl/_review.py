@@ -1279,6 +1279,20 @@ def judge(text: str, head: str) -> str | None:
         return "no Reviewed: line"
     if not any(len(sha) >= _MIN_SHA and head.lower().startswith(sha) for sha in named):
         return f"names {named[-1][:_MIN_SHA]}, not {head[:_MIN_SHA]}"
+    if verdict_at_end(text) is None:
+        return "no verdict at the end"
+    return None
+
+
+def verdict_at_end(text: str) -> str | None:
+    """The report's verdict, `approve` or `request changes`, or None when it
+    doesn't end on one.
+
+    The verdict word sits on the last non-blank line, with the verdict anchor
+    on that line or the one before it. `judge` counts a report by this, and
+    the blocker check reads the same verdict, so no verdict form can count
+    toward a run and still be missed as a change request.
+    """
     # A reviewer that wraps its report in a code fence ends on the fence, and
     # the verdict is the line inside it.
     lines = [
@@ -1286,11 +1300,10 @@ def judge(text: str, head: str) -> str | None:
     ]
     last = lines[-1] if lines else ""
     before = lines[-2] if len(lines) > 1 else ""
-    if not _VERDICT_WORD.search(last) or not (
-        _VERDICT_ANCHOR.match(last) or _VERDICT_ANCHOR.match(before)
-    ):
-        return "no verdict at the end"
-    return None
+    word = _VERDICT_WORD.search(last)
+    if word is None or not (_VERDICT_ANCHOR.match(last) or _VERDICT_ANCHOR.match(before)):
+        return None
+    return word.group(0).lower()
 
 
 def _relay_reason(text: str) -> str | None:
@@ -1554,7 +1567,6 @@ def first_signed_off(agent_dir: Path, groups: Sequence[Group]) -> str | None:
 _PREFIX = r"^[\s*_`#>|\-\[(.\d)]*"
 _BLOCKER = re.compile(_PREFIX + r"BLOCKER\b")
 _SEVERITY = re.compile(_PREFIX + r"Severity[\s*_`]*[:|]")
-_ASKS_FOR_CHANGES = re.compile(r"Verdict\W*Request changes", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -1603,16 +1615,15 @@ def last_run_blocker(agent_dir: Path, group: Group) -> Blocker | None:
             report = path / f"{rid}.md"
             if not REVIEWER_ID.fullmatch(rid) or not report.is_file():
                 continue
-            lines = report.read_text(errors="replace").splitlines()
-            for line in lines:
+            text = report.read_text(errors="replace")
+            for line in text.splitlines():
                 if _BLOCKER.match(line) or (security and _SEVERITY.match(line)):
                     return Blocker(number, rid, line)
-            # Every counted report ends on a verdict, so a security reviewer
-            # asking for changes is a finding even when no line above matched.
-            if security:
-                for line in reversed(lines):
-                    if _ASKS_FOR_CHANGES.search(line):
-                        return Blocker(number, rid, line.strip())
+            # Every counted report ends on a verdict, read the way `judge`
+            # reads it, so a security reviewer asking for changes is a finding
+            # even when no line above matched.
+            if security and verdict_at_end(text) == "request changes":
+                return Blocker(number, rid, "Verdict: Request changes")
         return None
     return None
 
