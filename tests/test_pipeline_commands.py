@@ -140,19 +140,20 @@ def test_step_table_resolves_in_order() -> None:
 def test_plan_carries_the_plan_review_pass_and_tasks_waits_for_review() -> None:
     """FR-001 and FR-003, as the table states them (research R4).
 
-    The pass is built in, so no repository declares it, and it requires review
-    so that a revision after an open BLOCKER does not run with nobody there.
-    `tasks` requires review so that the stop after a clean review is in the
-    payload rather than in a skill's memory. Either value flipped back to
+    The pass is built in, so no repository declares it. It is automatic since
+    #946, because a review edits no plan, and its reader holds only the open
+    BLOCKER reading for a person, so a revision does not run with nobody
+    there. `tasks` requires review so that the stop after a clean review is
+    in the payload rather than in a skill's memory. That value flipped back to
     `automatic` lets an attended run walk from a finished review into `tasks`,
-    and no run shows it until a person finds tasks built over a plan they meant
-    to read first.
+    and no run shows it until a person finds tasks built over a plan they
+    meant to read first.
     """
     passes = {sub.name: sub for sub in _STEPS["plan"].sub_steps}
 
     assert list(passes) == ["plan-review"]
     assert passes["plan-review"].command == "/plan-review"
-    assert passes["plan-review"].on_finish == "review_required"
+    assert passes["plan-review"].on_finish == "automatic"
     assert _STEPS["tasks"].on_finish == "review_required"
 
 
