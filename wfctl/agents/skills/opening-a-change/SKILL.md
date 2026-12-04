@@ -97,7 +97,7 @@ since that one also skips security and code.
 
 **wfctl stops a group after the repository's round cap.** `wfctl review start`
 counts each group's runs since the latest sign-off and refuses one past
-`review.rounds`, which is 3 by default. When it refuses, stop and show the user
+`review.rounds`, which is 4 by default. When it refuses, stop and show the user
 the refusal it printed, and ask whether they want to sign off or proceed some
 other way. If they say to sign off, run `wfctl review sign-off --head <sha>`
 with the branch's head commit, and Claude Code asks them to approve the command
@@ -109,8 +109,27 @@ group `review.rounds` more rounds, and the first of them reviews the commits
 the sign-off covered. A sign-off of the first group alone, with `--group`,
 gives no group more rounds. The agent shouldn't start another round, or sign off
 unless the user asks. In a host that can't ask first, the guard refuses the
-sign-off, so the user runs it in their own terminal. While auto-approve is on,
-Claude Code still asks, so the sign-off waits at the prompt for the user.
+sign-off, so the user runs it in their own terminal.
+
+**Under auto-approve, the round cap ends the review instead of the run.** When
+`review start` refuses at the cap and its second line says auto-approve is on,
+don't ask the user. Do these steps instead:
+
+1. File an issue for each finding you didn't fix, with `wfctl issue create`.
+   Fill the body from the repository's issue template under
+   `.github/ISSUE_TEMPLATE/` when there is one.
+2. Run `wfctl review agent-sign-off --head <sha>` with the branch's head
+   commit.
+3. Name the sign-off's commit and the issues you filed in the PR body.
+   `wfctl check-body` reports a body that leaves the commit out.
+
+The command refuses when a group still has rounds left, when a group's last
+run didn't complete, or when a group's last completed run reports a blocker
+or any security finding. Each refusal says what to do next. A blocker or a
+security finding stops the run even after you fix it, and so does a second
+agent sign-off: ask the user to sign off with `wfctl review sign-off --head
+<sha>`. The guard leaves the agent's command alone, so it runs in auto mode
+too.
 
 **None of the panel's output goes in the description.** That covers every
 finding, whether you applied it, accepted it, or rejected it, and it covers the
@@ -432,7 +451,7 @@ response:
 - **Commits no review covered.** The guard lists them under each group. Go back
   to Step 1 and run the groups it names, then open the PR again. If
   `review start` refuses a group at the round cap, ask the user for a
-  sign-off, as Step 1 says.
+  sign-off, or under auto-approve sign off yourself, as Step 1 says.
 - **The review check failed.** Something stopped the check from reaching an
   answer, such as a `gh` call that timed out or a record it couldn't read. Stop
   and tell the person, naming the error the refusal printed. Don't retry the

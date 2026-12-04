@@ -125,6 +125,14 @@ review and exits 0. Go on to the next group. When it refuses
 at the cap, stop and follow `opening-a-change` Step 1, which asks the user for a
 sign-off.
 
+Under auto-approve, the refusal's second line says so, and the cap ends the
+review instead. Finish every group that still has rounds left first. Then file
+an issue for each finding you didn't fix, with `wfctl issue create`, and run
+`wfctl review agent-sign-off --head <sha>` with the branch's head commit. The
+command refuses when a group's last completed run reports a blocker or any
+security finding, so stop there and ask the user, as `opening-a-change` Step 1
+says.
+
 A line with `✗ unavailable` names a reviewer whose model's command isn't on
 `PATH`, or whose model has no command in the trunk's `wfctl.json`. wfctl leaves
 it out of the run and prints a `⚠` line saying which. Pass
