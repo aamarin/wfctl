@@ -737,3 +737,115 @@ def test_with_commands_takes_each_command_from_the_map_and_leaves_claude_alone()
         ("s2", "codex", "codex exec --sandbox read-only"),
         ("s3", "gemini", None),
     ]
+
+
+# A first review group (#945): one group the trunk marks with `"when": "first"`
+# runs once, before the others (`first-review-group-sign-off`).
+
+_RABBIT = {"group": "rabbit", "when": "first", "reviewers": [{"name": "claude", "count": 1}]}
+
+
+def _named(groups: list[Group]) -> list[tuple[str, bool]]:
+    return [(g.name, g.first) for g in groups]
+
+
+def test_a_group_marked_first_is_first_and_runs_ahead_of_security_and_code() -> None:
+    """The review skill runs the groups in this order, so it reaches the first
+    group before `review start` refuses the others (FR-001, FR-012)."""
+    groups, problems = parse(json.dumps({"review": {"groups": [
+        {"group": "money-rules", "reviewers": [{"name": "claude", "count": 1}]},
+        _RABBIT,
+    ]}}))
+    assert problems == []
+    assert _named(groups) == [
+        ("rabbit", True), ("security", False), ("code", False), ("money-rules", False),
+    ]
+
+
+def test_a_group_with_no_when_key_is_not_first() -> None:
+    """A repository with no first group keeps today's order (FR-010)."""
+    groups, _ = parse(json.dumps({"review": {"groups": [
+        {"group": "money-rules", "reviewers": [{"name": "claude", "count": 1}]},
+    ]}}))
+    assert _named(groups) == [("security", False), ("code", False), ("money-rules", False)]
+
+
+def test_a_when_value_other_than_first_is_a_finding() -> None:
+    """A typo such as `last` would otherwise read as an ordinary group, and the
+    repository would never learn its first group isn't first (FR-002)."""
+    _, problems = parse(json.dumps({"review": {"groups": [{**_RABBIT, "when": "last"}]}}))
+    assert problems == ["review group 'rabbit': when must be \"first\""]
+
+
+def test_two_first_groups_are_one_finding_naming_both() -> None:
+    """Only one group can run first, and a trunk with two fails every PR, so the
+    branch that adds the second has to find out first (FR-002, R-008)."""
+    _, problems = parse(json.dumps({"review": {"groups": [
+        _RABBIT, {**_RABBIT, "group": "extra"},
+    ]}}))
+    assert problems == [
+        "review groups 'rabbit' and 'extra' are both first; only one group can run first"
+    ]
+
+
+@pytest.mark.parametrize("name", ["security", "code"])
+def test_security_or_code_marked_first_is_a_finding(name: str) -> None:
+    """A first group can be signed off alone, so a first `security` would let a
+    person skip security alone, which `first-review-group-sign-off` decided
+    against ("Must keep catching" 9)."""
+    _, problems = parse(json.dumps({"review": {"groups": [
+        {"group": name, "when": "first"},
+    ]}}))
+    assert problems == [f"review group '{name}': security and code can't be first"]
+
+
+def test_one_first_group_is_no_finding() -> None:
+    """The control case for the first-group findings above. A rule written too
+    broadly, such as one that counts the first group itself as a second one,
+    would refuse every repository that uses `when` at all."""
+    _, problems = parse(json.dumps({"review": {"groups": [_RABBIT]}}))
+    assert problems == []
+
+
+def test_required_clears_first_on_a_group_only_the_head_lists() -> None:
+    """A branch that adds a first group of its own owes every commit to it, or
+    the branch could add one and skip it ("Must keep catching" 4, FR-003)."""
+    trunk, _ = parse(None)
+    head, _ = parse(json.dumps({"review": {"groups": [{**_RABBIT, "group": "extra"}]}}))
+    assert _named(required(trunk, head)) == [
+        ("security", False), ("code", False), ("extra", False),
+    ]
+
+
+def test_required_keeps_the_trunks_first_flag_on_a_group_both_list() -> None:
+    """A branch that marks `money-rules` first changes nothing, and one that
+    removes `when` from `rabbit` leaves it first ("Must keep catching" 3,
+    FR-003)."""
+    money = {"group": "money-rules", "reviewers": [{"name": "claude", "count": 1}]}
+    trunk, _ = parse(json.dumps({"review": {"groups": [_RABBIT, money]}}))
+    head, _ = parse(json.dumps({"review": {"groups": [
+        {k: v for k, v in _RABBIT.items() if k != "when"},
+        {**money, "when": "first"},
+    ]}}))
+    assert _named(required(trunk, head)) == [
+        ("rabbit", True), ("security", False), ("code", False), ("money-rules", False),
+    ]
+
+
+def test_two_first_groups_on_the_branch_are_a_finding_even_though_only_the_trunk_counts(
+    config_repo: Path,
+) -> None:
+    """The flag counts only on the trunk, so two first groups on a branch
+    change nothing it owes. They would break the trunk once merged, though, so
+    the branch's copy is checked too (R-008)."""
+    trunk = _commit_config(config_repo, None)
+    head = _commit_config(config_repo, json.dumps({"review": {"groups": [
+        _RABBIT, {**_RABBIT, "group": "extra"},
+    ]}}))
+
+    _, problems = required_at(config_repo, head, trunk)
+
+    assert problems == [
+        f"wfctl.json at {head[:7]}: review groups 'rabbit' and 'extra' are both "
+        "first; only one group can run first"
+    ]

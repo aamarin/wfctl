@@ -28,6 +28,14 @@ from wfctl._review_config import Group
 NOTES_REF = "refs/notes/wfctl-review"
 SIGN_OFF_LINE = "signed off by a person"
 _GROUP_PREFIX = "reviewed by "
+# A person's sign-off of the first group alone, as `<prefix><group><suffix>`.
+# An older wfctl matches neither line above, so it skips this one (R-009).
+FIRST_SIGN_OFF_PREFIX = "signed off for "
+FIRST_SIGN_OFF_SUFFIX = " by a person"
+
+
+def first_sign_off_line(group: str) -> str:
+    return f"{FIRST_SIGN_OFF_PREFIX}{group}{FIRST_SIGN_OFF_SUFFIX}"
 
 
 def group_line(group: str) -> str:
@@ -42,10 +50,14 @@ def coverage_from_notes(
     *,
     branch: str | None = None,
     trunk: str | None = None,
-) -> tuple[dict[str, str | None], tuple[str, ...]]:
-    """What the notes say was reviewed: each group's last reviewed commit, and
-    every signed-off commit. `_review.coverage_from_state` returns the same two
-    values from the state directory.
+) -> tuple[dict[str, str | None], tuple[str, ...], tuple[str, ...]]:
+    """What the notes say was reviewed: each group's last reviewed commit,
+    every signed-off commit, and every commit signed off for the first group
+    alone. `_review.coverage_from_state` returns the same three values from the
+    state directory.
+
+    A first-group sign-off counts only when it names a group in `groups`
+    marked first, so a line naming security can't skip security.
 
     Only the branch's own commits are read, the ones `head` reaches and the
     trunk refs don't (research R3). Commits on the trunk carry notes from
@@ -62,8 +74,10 @@ def coverage_from_notes(
     commits = _review.branch_commits(repo_root, head, refs, timeout)
     noted = _noted(repo_root, timeout)
     names = {g.name for g in groups}
+    firsts = {first_sign_off_line(g.name) for g in groups if g.first}
     last: dict[str, str | None] = {g.name: None for g in groups}
     signed: list[str] = []
+    first_signed: list[str] = []
     for sha in commits:
         blob = noted.get(sha)
         if blob is None:
@@ -72,11 +86,14 @@ def coverage_from_notes(
             if line == SIGN_OFF_LINE:
                 if sha not in signed:
                     signed.append(sha)
+            elif line in firsts:
+                if sha not in first_signed:
+                    first_signed.append(sha)
             elif line.startswith(_GROUP_PREFIX):
                 name = line.removeprefix(_GROUP_PREFIX)
                 if name in names and last[name] is None:
                     last[name] = sha
-    return last, tuple(signed)
+    return last, tuple(signed), tuple(first_signed)
 
 
 def _noted(repo_root: Path, timeout: float | None) -> dict[str, str]:
@@ -143,7 +160,7 @@ def unlisted(
     # the default branch's `wfctl.json`, so a branch that declares its own
     # trunk can't move the range a sign-off covers (`review-round-cap`).
     trunk = _review.review_trunk(repo_root, timeout, branch=branch).name.removeprefix("origin/")
-    last, signed = coverage_from_notes(
+    last, signed, _ = coverage_from_notes(
         repo_root, head, [Group(group, "", ())], timeout, branch=branch, trunk=trunk,
     )
     commits = _review.commit_range(

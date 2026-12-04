@@ -2565,8 +2565,8 @@ def implement(ev: Evidence) -> Assessment:
     return Assessment("done", None, tally)
 
 
-# The line `review start` prints when it refuses a capped group, since the
-# panel this step routes to would be refused the same way.
+# The line `review start` prints when it refuses a capped group other than the
+# first, since the panel this step routes to would be refused the same way.
 REVIEW_CAPPED_REMEDY = "  Ask the user to sign off, and run `wfctl review sign-off` once they say to."
 
 
@@ -2618,10 +2618,23 @@ def review(ev: Evidence) -> Assessment:
     if coverage.error is not None:
         return Assessment("in_progress", coverage.error, remedy=coverage.remedy)
     if coverage.capped:
-        return Assessment("in_progress", _capped_reason(coverage), remedy=REVIEW_CAPPED_REMEDY)
+        return Assessment("in_progress", _capped_reason(coverage), remedy=_capped_remedy(coverage))
     if not coverage.pending:
         return Assessment("done")
     return Assessment("in_progress", None, _review_display(coverage))
+
+
+def _capped_remedy(coverage: _review.HeadCoverage) -> str:
+    """The first group's own sign-off when it is the only capped group, since
+    the ordinary one also waives security and code. With another group capped
+    beside it, one ordinary sign-off releases both. A cap of 0 caps every
+    pending group, so the first group is capped alone there only when it is
+    the only group owed, which is the case the guard names the same sign-off
+    for.
+    """
+    if coverage.first is not None and coverage.capped == (coverage.first,):
+        return f"  {_review.first_sign_off_hint(coverage.first)}"
+    return REVIEW_CAPPED_REMEDY
 
 
 def _capped_reason(coverage: _review.HeadCoverage) -> str:

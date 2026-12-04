@@ -2232,3 +2232,524 @@ def test_sign_off_with_a_branch_that_does_not_exist_refuses(
 
     assert result.exit_code == 1
     assert result.output.splitlines() == ["✗ there's no local branch named release/v9.9.9"]
+
+
+# --- the first group (#945) ----------------------------------------------------
+
+
+RABBIT_FIRST = json.dumps({"review": {"groups": [
+    {"group": "rabbit", "when": "first", "reviewers": [{"name": "claude", "count": 1}]},
+]}})
+
+
+def _first_panel_reviewed(repo: Path) -> tuple[str, str]:
+    """`rabbit` reviews commit a, then `security` and `code` review fix commit
+    b, recorded both in the state directory and as notes, the way a run that
+    completed here and was pushed leaves them."""
+    from tests.test_review import CODE, RABBIT, SECURITY, complete, head_state
+
+    a = commit(repo, "a")
+    complete(repo, head_state(repo), RABBIT)
+    noted(repo, a, "reviewed by rabbit")
+    b = commit(repo, "b")
+    complete(repo, head_state(repo), SECURITY)
+    complete(repo, head_state(repo), CODE)
+    noted(repo, b, "reviewed by security", "reviewed by code")
+    return a, b
+
+
+def test_the_guard_and_ci_agree_the_first_group_owes_nothing_after_its_review(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """SC-004. The guard and `wfctl status` read the state directory, and CI
+    reads the notes. Both ask the same check, so both let the PR through, and
+    both list a later fix under security and code only (Scenarios 2 and 3)."""
+    from wfctl import _review
+
+    declare_on_main(tmp_path, repo, RABBIT_FIRST)
+    _first_panel_reviewed(repo)
+
+    assert _review.pending_at_head(repo, "637-x").pending == {}
+    assert run("check", "reviews", "--base", "main").exit_code == 0
+
+    c = commit(repo, "c")
+
+    assert _review.pending_at_head(repo, "637-x").pending == {
+        "security": (c,), "code": (c,),
+    }
+    result = run("check", "reviews", "--base", "main")
+    assert result.exit_code == 1
+    assert f"    {c[:7]} c   (security, code)" in result.output.splitlines()
+
+
+def test_sign_off_after_the_first_groups_review_lists_nothing_under_it(
+    tmp_path: Path, repo: Path, terminal: None,
+) -> None:
+    """R-007. Sign-off also lists the commits CI would count as reviewed that
+    no run listed, and for the first group that is every commit after its one
+    review. Without the skip, sign-off would ask for rabbit while the guard
+    doesn't."""
+    declare_on_main(tmp_path, repo, RABBIT_FIRST)
+    _first_panel_reviewed(repo)
+
+    result = run("review", "sign-off")
+
+    assert result.output == "nothing unreviewed; no sign-off needed\n"
+
+
+def test_check_on_the_first_group_names_its_own_sign_off_for_a_commit_only_the_local_trunk_has(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """The ordinary sign-off also waives security and code, and an agent
+    passes on whichever sign-off it reads last. The first group's own
+    sign-off is enough for its run, since it needs one review or one sign-off
+    on the branch (c1 and c2 on #956)."""
+    declare_on_main(tmp_path, repo, RABBIT_FIRST)
+    git(repo, "checkout", "-q", "main")
+    unpushed = commit(repo, "unpushed")
+    git(repo, "checkout", "-q", "-B", "637-x")
+    head = commit(repo, "a")
+    started = run("review", "start", "rabbit")
+    assert started.exit_code == 0, started.output
+    reports = Path(started.output.splitlines()[1].removeprefix("reports: "))
+    (reports / "r1.md").write_text(report(head))
+
+    result = run("review", "check", "rabbit")
+
+    assert result.exit_code == 0, result.output
+    lines = result.output.splitlines()
+    assert lines[-2] == (
+        f"⚠ didn't write the review note: CI would count 1 commit no rabbit run "
+        f"reviewed: {unpushed[:7]}"
+    )
+    assert lines[-1] == (
+        "  It isn't on origin/main. If origin/main is out of date, run git fetch and "
+        "`wfctl review check rabbit` again. Otherwise ask the user to sign off on rabbit "
+        "alone: wfctl review sign-off --group rabbit --head <sha>"
+    )
+    assert note_on(repo, head) is None
+
+
+def test_start_before_the_first_group_prints_the_refusal_and_the_sign_off_route(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """The contract's three lines. The third tells the agent what to ask the
+    user for when the first group can't run, so it doesn't ask for an
+    ordinary sign-off that also skips security and code (PR-015)."""
+    declare_on_main(tmp_path, repo, RABBIT_FIRST)
+    commit(repo, "a")
+
+    result = run("review", "start", "security")
+
+    assert result.exit_code == 1
+    assert result.output.splitlines() == [
+        "✗ rabbit runs first, and it hasn't reviewed this branch yet",
+        "  Run wfctl review start rabbit, commit fixes for what it finds, then start security.",
+        "  If rabbit can't run, ask the user to sign off on rabbit alone: "
+        "wfctl review sign-off --group rabbit --head <sha>",
+    ]
+    assert not runs(tmp_path).exists()
+
+
+def test_start_ignores_a_first_group_only_the_working_tree_or_branch_marks(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """R-002 and US3 Scenario 2. The trunk alone marks a group first, so a
+    `when` the working tree or the branch adds doesn't hold back the others."""
+    commit(repo, "a")
+    (repo / "wfctl.json").write_text(RABBIT_FIRST)
+
+    assert run("review", "start", "code").exit_code == 0
+
+    commit(repo, "wfctl.json", RABBIT_FIRST)
+
+    assert run("review", "start", "security").exit_code == 0
+
+
+def _first_sign_off_path(tmp_path: Path) -> Path:
+    return tmp_path / "state" / "reviews" / "first-sign-off.json"
+
+
+def test_group_sign_off_signs_off_the_first_group_alone(
+    tmp_path: Path, repo: Path, terminal: None,
+) -> None:
+    """FR-006a and Scenario 5. It lists only the first group's commits, writes
+    a sign-off covering only that group, and the panel can then start."""
+    declare_on_main(tmp_path, repo, RABBIT_FIRST)
+    a = commit(repo, "a")
+    b = commit(repo, "b")
+
+    result = run("review", "sign-off", "--group", "rabbit", input=f"{b[:7]}\n")
+
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines() == [
+        f"rabbit  {a[:7]} a",
+        f"rabbit  {b[:7]} b",
+        f"Type {b[:7]} to sign off on these commits: "
+        f"✓ signed off rabbit at {b[:7]}; security and code still review every commit",
+        "✓ sent review notes to origin",
+    ]
+    assert json.loads(_first_sign_off_path(tmp_path).read_text())["group"] == "rabbit"
+    assert not (tmp_path / "state" / "reviews" / "sign-off.json").exists()
+    assert "signed off for rabbit by a person" in git(
+        repo, "notes", "--ref=wfctl-review", "show", b,
+    )
+    assert run("review", "start", "security").exit_code == 0
+
+
+def test_group_sign_off_lists_a_commit_only_the_local_trunk_has(
+    tmp_path: Path, repo: Path, terminal: None,
+) -> None:
+    """CI measures the branch against `origin/main`, so a commit only the local
+    `main` has is a branch commit there, and the note on the head covers it
+    for the first group. The ordinary sign-off lists such a commit. Without
+    the same listing here, the person signs the first group off for a commit
+    they were never shown."""
+    declare_on_main(tmp_path, repo, RABBIT_FIRST)
+    git(repo, "checkout", "-q", "main")
+    unpushed = commit(repo, "unpushed")
+    git(repo, "checkout", "-q", "-B", "637-x")
+    a = commit(repo, "a")
+
+    result = run("review", "sign-off", "--group", "rabbit", input=f"{a[:7]}\n")
+
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines()[:2] == [
+        f"rabbit  {unpushed[:7]} unpushed",
+        f"rabbit  {a[:7]} a",
+    ]
+
+
+def test_group_sign_off_lists_local_trunk_commits_on_a_branch_with_none_of_its_own(
+    tmp_path: Path, repo: Path, terminal: None,
+) -> None:
+    """A branch with no commits of its own past the local `main` has nothing
+    the first group owes locally, but CI measures against `origin/main` and
+    counts every commit only the local `main` has. The sign-off once said "no
+    sign-off needed" there, and CI then failed the first group on commits
+    nobody was shown."""
+    declare_on_main(tmp_path, repo, RABBIT_FIRST)
+    git(repo, "checkout", "-q", "main")
+    unpushed = commit(repo, "unpushed")
+    git(repo, "checkout", "-q", "-B", "637-x")
+
+    result = run("review", "sign-off", "--group", "rabbit", input=f"{unpushed[:7]}\n")
+
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines()[0] == f"rabbit  {unpushed[:7]} unpushed"
+    assert json.loads(_first_sign_off_path(tmp_path).read_text())["group"] == "rabbit"
+    assert "signed off for rabbit by a person" in git(
+        repo, "notes", "--ref=wfctl-review", "show", unpushed,
+    )
+
+
+def test_group_sign_off_on_a_branch_with_none_of_its_own_needs_no_second_one(
+    tmp_path: Path, repo: Path, terminal: None,
+) -> None:
+    """The branch has no commits of its own, so the first group's sign-off
+    never lands on one, and the local check never sees the group as reviewed.
+    The sign-off then listed the same local `main` commit on every run and
+    asked for the sha again, though the guard and CI were both satisfied, and
+    the retry that rewrites a failed note could never be reached."""
+    declare_on_main(tmp_path, repo, RABBIT_FIRST)
+    git(repo, "checkout", "-q", "main")
+    unpushed = commit(repo, "unpushed")
+    git(repo, "checkout", "-q", "-B", "637-x")
+    first = run("review", "sign-off", "--group", "rabbit", input=f"{unpushed[:7]}\n")
+    assert first.exit_code == 0, first.output
+
+    again = run("review", "sign-off", "--group", "rabbit", input="\n")
+
+    assert again.exit_code == 0, again.output
+    assert again.output.splitlines()[0] == "rabbit has nothing unreviewed; no sign-off needed"
+
+
+def test_group_sign_off_writes_a_missing_note_again_on_a_branch_with_none_of_its_own(
+    tmp_path: Path, repo: Path, terminal: None,
+) -> None:
+    """On a branch with no commits of its own, the first group's sign-off sits
+    on a commit only the local `main` has. Running `--group` again has to
+    reach the retry that rewrites a failed note there too, rather than list
+    the commit and ask for the sha again."""
+    from wfctl import _review
+
+    declare_on_main(tmp_path, repo, RABBIT_FIRST)
+    git(repo, "checkout", "-q", "main")
+    unpushed = commit(repo, "unpushed")
+    git(repo, "checkout", "-q", "-B", "637-x")
+    _review.first_sign_off(tmp_path / "state", unpushed, "rabbit")
+
+    result = run("review", "sign-off", "--group", "rabbit")
+
+    assert result.output.splitlines()[0] == (
+        f"✓ recorded the rabbit sign-off through {unpushed[:7]} as a review note"
+    )
+
+
+def test_sign_off_leaves_out_what_the_first_groups_own_sign_off_covers(
+    tmp_path: Path, repo: Path, terminal: None,
+) -> None:
+    """The `--group` form leaves out a commit under the first group's own
+    sign-off, and the ordinary sign-off didn't. After a first-group sign-off
+    on a commit only the local `main` has, the ordinary sign-off listed that
+    commit under the first group again, beside security and code."""
+    declare_on_main(tmp_path, repo, RABBIT_FIRST)
+    git(repo, "checkout", "-q", "main")
+    unpushed = commit(repo, "unpushed")
+    git(repo, "checkout", "-q", "-B", "637-x")
+    run("review", "sign-off", "--group", "rabbit", input=f"{unpushed[:7]}\n")
+
+    result = run("review", "sign-off", input=f"{unpushed[:7]}\n")
+
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines()[:2] == [
+        f"security  {unpushed[:7]} unpushed",
+        f"code      {unpushed[:7]} unpushed",
+    ]
+
+
+def test_sign_off_lists_the_first_groups_local_trunk_commits_on_a_branch_with_none_of_its_own(
+    tmp_path: Path, repo: Path, terminal: None,
+) -> None:
+    """The ordinary sign-off skipped the first group whenever the local check
+    owed it nothing, reading that as the group having reviewed. On a branch
+    with no commits of its own, nothing is owed locally while CI counts the
+    commit only the local `main` has for every group, the first included. So
+    the person saw it under security and code but not under the first group
+    the note also covers."""
+    declare_on_main(tmp_path, repo, RABBIT_FIRST)
+    git(repo, "checkout", "-q", "main")
+    unpushed = commit(repo, "unpushed")
+    git(repo, "checkout", "-q", "-B", "637-x")
+
+    result = run("review", "sign-off", input=f"{unpushed[:7]}\n")
+
+    assert result.exit_code == 0, result.output
+    assert ["rabbit", unpushed[:7], "unpushed"] in [
+        line.split() for line in result.output.splitlines()
+    ]
+
+
+def test_group_sign_off_refuses_when_it_cant_list_what_ci_would_count(
+    tmp_path: Path, repo: Path, terminal: None,
+) -> None:
+    """The note covers what CI counts, so a sign-off that can't list those
+    commits stops before asking, as the ordinary sign-off does. The first group
+    gets its own test because it reaches the shared check by its own path, and
+    only while it still owes a review."""
+    declare_on_main(tmp_path, repo, RABBIT_FIRST)
+    commit(repo, "a")
+    run_dir = tmp_path / "state" / "reviews" / "rabbit" / "runs" / "001"
+    run_dir.mkdir(parents=True)
+    (run_dir / "run.json").write_text("[]")
+
+    result = run("review", "sign-off", "--group", "rabbit")
+
+    assert result.exit_code == 1, result.output
+    assert result.output.splitlines() == [
+        "✗ can't list the commits CI would count as signed off: "
+        f"can't read {run_dir / 'run.json'}: not a JSON object",
+    ]
+    assert not _first_sign_off_path(tmp_path).exists()
+
+
+def test_group_sign_off_refuses_a_group_that_is_not_first(
+    tmp_path: Path, repo: Path, terminal: None,
+) -> None:
+    """Scenario 6, "Must keep catching" 8. A sign-off for security alone would
+    let a person skip security, which the record decided against."""
+    declare_on_main(tmp_path, repo, RABBIT_FIRST)
+    commit(repo, "a")
+
+    result = run("review", "sign-off", "--group", "security")
+
+    assert result.exit_code == 1
+    assert result.output.splitlines() == [
+        "✗ only the first group can be signed off alone, and that's rabbit",
+        "  To sign off every group, run wfctl review sign-off without --group.",
+    ]
+    assert not (tmp_path / "state" / "reviews").exists()
+
+
+def test_group_sign_off_with_no_first_group_refuses(
+    tmp_path: Path, repo: Path, terminal: None,
+) -> None:
+    commit(repo, "a")
+
+    result = run("review", "sign-off", "--group", "rabbit")
+
+    assert result.exit_code == 1
+    assert result.output == (
+        "✗ this repository has no first review group, so --group has nothing to sign off\n"
+    )
+    assert not (tmp_path / "state" / "reviews").exists()
+
+
+def test_group_sign_off_refuses_a_head_that_is_not_the_branchs(
+    tmp_path: Path, repo: Path, terminal: None,
+) -> None:
+    """R-009. `--group` keeps `--head`, since the sha in the command is how the
+    user sees at the prompt which commit they approve."""
+    declare_on_main(tmp_path, repo, RABBIT_FIRST)
+    head = commit(repo, "a")
+
+    result = run("review", "sign-off", "--group", "rabbit", "--head", "0000000")
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[0] == (
+        f"✗ --head 0000000 isn't the commit being approved, which is {head[:7]}. "
+        "Nothing written."
+    )
+    assert not _first_sign_off_path(tmp_path).exists()
+
+
+def test_group_sign_off_with_nothing_owed_writes_nothing(
+    tmp_path: Path, repo: Path, terminal: None,
+) -> None:
+    declare_on_main(tmp_path, repo, RABBIT_FIRST)
+    b = commit(repo, "a")
+    run("review", "sign-off", "--group", "rabbit", input=f"{b[:7]}\n")
+    before = _first_sign_off_path(tmp_path).read_text()
+
+    result = run("review", "sign-off", "--group", "rabbit")
+
+    assert result.output == "rabbit has nothing unreviewed; no sign-off needed\n"
+    assert _first_sign_off_path(tmp_path).read_text() == before
+
+
+def test_group_sign_off_writes_a_missing_note_again(
+    tmp_path: Path, repo: Path, terminal: None,
+) -> None:
+    """A failed note write leaves the guard passing and CI failing. Running
+    `--group` again is the way back, rather than an ordinary sign-off that
+    also skips security and code (PR-014)."""
+    from wfctl import _review
+
+    declare_on_main(tmp_path, repo, RABBIT_FIRST)
+    head = commit(repo, "a")
+    _review.first_sign_off(tmp_path / "state", head, "rabbit")
+
+    result = run("review", "sign-off", "--group", "rabbit")
+
+    assert result.output.splitlines()[0] == (
+        f"✓ recorded the rabbit sign-off through {head[:7]} as a review note"
+    )
+    assert "signed off for rabbit by a person" in git(
+        repo, "notes", "--ref=wfctl-review", "show", head,
+    )
+
+
+def test_group_sign_off_writes_a_missing_note_after_a_later_commit(
+    tmp_path: Path, repo: Path, terminal: None,
+) -> None:
+    """The first group's sign-off covers the whole branch, so a commit made
+    before the retry leaves nothing owed. The retry has to write the note on
+    the commit the user approved, or CI never gets it (CodeRabbit on #956)."""
+    from wfctl import _review
+
+    declare_on_main(tmp_path, repo, RABBIT_FIRST)
+    approved = commit(repo, "a")
+    _review.first_sign_off(tmp_path / "state", approved, "rabbit")
+    later = commit(repo, "b")
+
+    result = run("review", "sign-off", "--group", "rabbit")
+
+    assert result.output.splitlines()[0] == (
+        f"✓ recorded the rabbit sign-off through {approved[:7]} as a review note"
+    )
+    assert "signed off for rabbit by a person" in git(
+        repo, "notes", "--ref=wfctl-review", "show", approved,
+    )
+    assert later not in git(repo, "notes", "--ref=wfctl-review", "list")
+
+
+def test_prompted_group_sign_off_repairs_the_note_on_the_approved_head(
+    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Behind Claude Code's prompt `--head` is required, and the retry names
+    the commit the user approved, not the later HEAD. Checking it against HEAD
+    refused the repair (CodeRabbit on #956)."""
+    from wfctl import _review
+
+    monkeypatch.setenv("CLAUDECODE", "1")
+    declare_on_main(tmp_path, repo, RABBIT_FIRST)
+    approved = commit(repo, "a")
+    _review.first_sign_off(tmp_path / "state", approved, "rabbit")
+    commit(repo, "b")
+
+    result = run("review", "sign-off", "--group", "rabbit", "--head", approved[:7])
+
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines()[0] == (
+        f"✓ recorded the rabbit sign-off through {approved[:7]} as a review note"
+    )
+    assert "signed off for rabbit by a person" in git(
+        repo, "notes", "--ref=wfctl-review", "show", approved,
+    )
+
+
+def test_start_with_the_first_group_at_the_cap_asks_for_its_own_sign_off(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """A first group whose CLI keeps failing reaches the cap without a review.
+    An ordinary sign-off would also waive security and code, so the hint names
+    the sign-off that skips the first group alone (CodeRabbit on #956)."""
+    declare_on_main(tmp_path, repo, RABBIT_FIRST)
+    commit(repo, "a")
+    start_rounds(3, "rabbit")
+
+    result = run("review", "start", "rabbit")
+
+    assert result.exit_code == 1
+    assert result.output.splitlines() == [
+        "✗ rabbit has run 3 of 3 rounds on this branch, the most review.rounds allows",
+        "  If rabbit can't run, ask the user to sign off on rabbit alone: "
+        "wfctl review sign-off --group rabbit --head <sha>",
+    ]
+
+
+def test_group_sign_off_offers_the_commit_only_the_local_trunk_has_after_a_refused_note(
+    tmp_path: Path, repo: Path, terminal: None,
+) -> None:
+    """`review check rabbit` refuses the note when CI would count a commit
+    only the local `main` has, and names `sign-off --group rabbit` as the way
+    out. That sign-off then found nothing owed, since rabbit's run had
+    completed, and CI never got a rabbit note (CodeRabbit on #956)."""
+    declare_on_main(tmp_path, repo, RABBIT_FIRST)
+    git(repo, "checkout", "-q", "main")
+    unpushed = commit(repo, "unpushed")
+    git(repo, "checkout", "-q", "-B", "637-x")
+    head = commit(repo, "a")
+    started = run("review", "start", "rabbit")
+    reports = Path(started.output.splitlines()[1].removeprefix("reports: "))
+    (reports / "r1.md").write_text(report(head))
+    run("review", "check", "rabbit")
+    assert note_on(repo, head) is None
+
+    result = run("review", "sign-off", "--group", "rabbit", input=f"{head[:7]}\n")
+
+    assert f"{unpushed[:7]}" in result.output
+    assert "signed off for rabbit by a person" in (note_on(repo, head) or "")
+
+
+def test_sign_off_lists_the_commit_only_the_local_trunk_has_under_the_first_group_after_a_refused_note(
+    tmp_path: Path, repo: Path, terminal: None,
+) -> None:
+    """The ordinary sign-off covers every group, the first included. When
+    `review check rabbit` refused the note, the completed run made sign-off
+    skip rabbit's commits, so it wrote a note covering a commit the user was
+    never shown under rabbit (CodeRabbit on #956)."""
+    declare_on_main(tmp_path, repo, RABBIT_FIRST)
+    git(repo, "checkout", "-q", "main")
+    unpushed = commit(repo, "unpushed")
+    git(repo, "checkout", "-q", "-B", "637-x")
+    head = commit(repo, "a")
+    started = run("review", "start", "rabbit")
+    reports = Path(started.output.splitlines()[1].removeprefix("reports: "))
+    (reports / "r1.md").write_text(report(head))
+    run("review", "check", "rabbit")
+    assert note_on(repo, head) is None
+
+    result = run("review", "sign-off", input=f"{head[:7]}\n")
+
+    assert f"rabbit    {unpushed[:7]} unpushed" in result.output.splitlines()

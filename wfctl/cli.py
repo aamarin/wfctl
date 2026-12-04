@@ -5,8 +5,8 @@ import json
 import os
 import re
 import sys
-from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, NoReturn
@@ -7822,8 +7822,13 @@ def _review_groups_or_exit(repo_root: Path, branch: str) -> _LocalGroups:
     required, trunk_ref = _required_groups_or_exit(repo_root, branch)
     names = {g.name for g in required}
     by_name = {g.name: g for g in working}
-    groups = [by_name.get(g.name, g) for g in required]
-    groups += [g for g in working if g.name not in names]
+    # Only the trunk marks a group first, so the flag never rides along with
+    # the working tree's copy of a group (research R-002).
+    groups = [
+        replace(by_name[g.name], first=g.first) if g.name in by_name else g
+        for g in required
+    ]
+    groups += [replace(g, first=False) for g in working if g.name not in names]
     trunk = trunk_ref.removeprefix("refs/remotes/origin/").removeprefix("refs/heads/")
     return _LocalGroups(groups, trunk, names)
 
@@ -7876,12 +7881,37 @@ def _note_covers_only_reviewed(
         f"no {group} run reviewed: {shas}"
     )
     it, isnt = ("it", "It isn't") if n == 1 else ("them", "They aren't")
+    if _is_first_group(repo_root, group, head, branch):
+        otherwise = (
+            f"Otherwise ask the user to sign off on {group} alone: "
+            f"{_review.first_sign_off_command(group)}"
+        )
+    else:
+        otherwise = f"Otherwise a person has to sign off on {it} with `wfctl review sign-off`."
     _say(
         f"  {isnt} on origin/{found.trunk}. If origin/{found.trunk} is out of date, run "
-        f"git fetch and `{again}` again. Otherwise a person has to sign off on {it} "
-        "with `wfctl review sign-off`."
+        f"git fetch and `{again}` again. {otherwise}"
     )
     return False
+
+
+def _is_first_group(repo_root: Path, group: str, head: str, branch: str) -> bool:
+    """Whether the trunk marks `group` first, best-effort.
+
+    `review check` loads no group list, so a broken `review` key on the trunk
+    can't stop a finished review from being recorded (PR-024). This runs only
+    once the note is already refused, and any failure reads as False, which
+    names the ordinary sign-off the warning gave before the first group
+    existed.
+    """
+    from wfctl import _review, _review_config
+
+    try:
+        trunk_ref = _review.trunk_refs(repo_root, branch=branch)[0]
+        groups, problems = _review_config.required_at(repo_root, head, trunk_ref)
+    except _review.ReviewError:
+        return False
+    return not problems and any(g.first and g.name == group for g in groups)
 
 
 def _send_review_notes(repo_root: Path, agent_dir: Path, branch: str) -> None:
@@ -7985,11 +8015,24 @@ def review_start_cmd(
         started = _review.start(
             repo_root, agent_dir, chosen, branch=branch, cap=cap,
             rounds_dir=resolve_round_dir(repo_root, branch),
-            commands_ref=trunk_commands.ref,
+            commands_ref=trunk_commands.ref, groups=groups,
         )
+    except _review.FirstGroupPending as e:
+        _say(f"✗ {e}")
+        _say(
+            f"  Run wfctl review start {e.first}, commit fixes for what it finds, "
+            f"then start {e.group}."
+        )
+        _say(f"  {_review.first_sign_off_hint(e.first)}")
+        raise typer.Exit(1)
     except _review.RoundCapReached as e:
         _say(f"✗ {e}")
-        _say("  Ask the user to sign off, and run `wfctl review sign-off` once they say to.")
+        # An ordinary sign-off would also waive security and code, which a
+        # first group stuck at the cap has no reason to cost.
+        if any(g.first and g.name == e.group for g in groups):
+            _say(f"  {_review.first_sign_off_hint(e.group)}")
+        else:
+            _say("  Ask the user to sign off, and run `wfctl review sign-off` once they say to.")
         raise typer.Exit(1)
     except _review.ReviewError as e:
         _say(f"✗ {e}")
@@ -8101,8 +8144,9 @@ def review_groups_cmd() -> None:
     """List the review groups in the order they run, with each one's skill and
     reviewers.
 
-    Security and code always run first, in that order, and every other group
-    follows in the order `wfctl.json` lists it.
+    A group the trunk marks `"when": "first"` runs ahead of everything, once
+    per branch. Security and code run next, in that order, and every other
+    group follows in the order `wfctl.json` lists it.
     """
     repo_root = _get_repo_root_or_exit()
     groups = _review_groups_or_exit(repo_root, resolve_branch(repo_root)).groups
@@ -8247,9 +8291,19 @@ def review_sign_off_cmd(
         help="The sha of the commit you're signing off on. Required when the "
         "agent runs it under Claude Code.",
     ),
+    group_name: str = typer.Option(
+        None, "--group",
+        help="Sign off on the first review group alone, when it can't run. "
+        "Every other group still reviews every commit.",
+    ),
 ) -> None:
     """Sign off on the commits no review covered, as a person at a terminal or
     through the agent after you approve it at Claude Code's prompt.
+
+    `--group <name>` signs off on the first review group alone, for when it
+    can't run, such as when the CodeRabbit CLI isn't installed. It accepts only
+    the trunk's first group, covers no other group, and opens no round window,
+    so security and code still review every commit.
 
     Lists every group's unreviewed commits, then asks you to type the head
     commit's short sha. With no terminal under Claude Code, it skips that
@@ -8291,11 +8345,17 @@ def review_sign_off_cmd(
             raise typer.Exit(1)
     groups, _ = _required_groups_or_exit(repo_root, branch, head)
     agent_dir = resolve_agent_dir(repo_root, branch)
+    if group_name is not None:
+        _sign_off_first_group(
+            repo_root, agent_dir, branch, branch_name, head, groups, group_name,
+            named_head, prompted,
+        )
+        return
     try:
         head = head or _review.head_commit(repo_root)
-        last, local_sign_off = _review.coverage_from_state(agent_dir, groups)
+        last, local_sign_off, first_signed = _review.coverage_from_state(agent_dir, groups)
         pending = _review.unreviewed(
-            repo_root, groups, head, last, local_sign_off, branch=branch,
+            repo_root, groups, head, last, local_sign_off, first_signed, branch=branch,
         )
         # The commits CI would count as reviewed that no run listed, such as
         # one only the local `main` has, are listed too. `review check` writes
@@ -8304,24 +8364,33 @@ def review_sign_off_cmd(
         # covers was listed when it was made, and is left out so a sign-off
         # whose note write failed can still be repaired below.
         signed_here = _review.present_tips(repo_root, local_sign_off)
+        # The first group's own sign-off covers its commits too, as it does in
+        # the `--group` form, so a commit that sign-off already showed isn't
+        # listed under the first group again.
+        first_here = _review.present_tips(repo_root, [*local_sign_off, *first_signed])
+        # Whether the first group reviewed is read from the notes CI reads, as
+        # the `--group` form does, since `review check` can complete a run and
+        # still refuse its note. A first-group sign-off saved here counts too,
+        # since a person approved it and only its note can be missing.
+        noted = (
+            _review_notes.coverage_from_notes(repo_root, head, groups, branch=branch)
+            if any(g.first for g in groups) else None
+        )
         for g in groups:
-            try:
-                extra = _review_notes.unlisted(
-                    repo_root, agent_dir, g.name, head, branch=branch,
-                ).commits
-            except _review.ReviewError as e:
-                # A repository with no `origin` refuses too. An origin added
-                # later receives the note from `wfctl store reviews`, and CI
-                # would read it as covering commits nobody was shown.
-                _say(f"✗ can't list the commits CI would count as signed off: {e}")
-                if isinstance(e, (_review.NoTrunk, _review.NoRemoteTrunk)):
-                    if _review_notes.has_origin(repo_root):
-                        _say("  Check trunk in wfctl.json and git fetch, then sign off again.")
-                    else:
-                        _say("  Add an origin remote and push the trunk, then sign off again.")
-                raise typer.Exit(1)
-            extra = tuple(
-                c for c in extra if not _review.is_under(repo_root, c, signed_here)
+            # A first group that has reviewed on the branch owes nothing after
+            # that review, and CI doesn't ask for those commits either
+            # (research R-007). The rule is asked directly rather than read
+            # from the group's absence in `pending`, since a branch with no
+            # commits of its own owes nothing locally while CI still counts
+            # every commit only the local `main` has.
+            if g.first and noted and _review.reviewed_on_branch(
+                repo_root, head, g.name, noted[0], noted[1], (*noted[2], *first_signed),
+                None, branch=branch, trunk=None,
+            ):
+                continue
+            extra = _unlisted_or_exit(
+                repo_root, agent_dir, g.name, head, branch,
+                first_here if g.first else signed_here,
             )
             if extra:
                 pending[g.name] = tuple(dict.fromkeys((*extra, *pending.get(g.name, ()))))
@@ -8360,21 +8429,174 @@ def review_sign_off_cmd(
     rounds = _review.round_counts(
         agent_dir, resolve_round_dir(repo_root, branch, create=False),
     )
-    # An agent's shell has no terminal to type into, so the user's yes at the
-    # host's prompt stands in for the typed sha. That yes comes before the
-    # commits above are listed, which is why `--head` is required there: the
-    # sha in the command is what the user saw.
     if not prompted:
-        try:
-            typed = input(f"Type {head[:7]} to sign off on these commits: ")
-        except EOFError:
-            typed = ""
-        if typed.strip() != head[:7]:
-            _say("✗ not signed off; nothing written")
-            raise typer.Exit(1)
+        _typed_head_or_exit(head)
     _review.sign_off(agent_dir, head, rounds)
     _say(f"✓ signed off through {head[:7]}")
     if _record_review_note(repo_root, head, _review_notes.SIGN_OFF_LINE, again) is not None:
+        _send_review_notes(repo_root, agent_dir, branch)
+
+
+def _unlisted_or_exit(
+    repo_root: Path,
+    agent_dir: Path,
+    group: str,
+    head: str,
+    branch: str,
+    signed_here: Sequence[str],
+) -> tuple[str, ...]:
+    """The commits CI would count as signed off for `group` that no run
+    listed, leaving out those the last sign-off here covers. Exits when they
+    can't be listed, since a note written anyway would cover whatever CI
+    finds.
+    """
+    from wfctl import _review, _review_notes
+
+    try:
+        extra = _review_notes.unlisted(repo_root, agent_dir, group, head, branch=branch).commits
+    except _review.ReviewError as e:
+        # A repository with no `origin` refuses too. An origin added later
+        # receives the note from `wfctl store reviews`, and CI would read it
+        # as covering commits nobody was shown.
+        _say(f"✗ can't list the commits CI would count as signed off: {e}")
+        if isinstance(e, (_review.NoTrunk, _review.NoRemoteTrunk)):
+            if _review_notes.has_origin(repo_root):
+                _say("  Check trunk in wfctl.json and git fetch, then sign off again.")
+            else:
+                _say("  Add an origin remote and push the trunk, then sign off again.")
+        raise typer.Exit(1)
+    return tuple(c for c in extra if not _review.is_under(repo_root, c, signed_here))
+
+
+def _typed_head_or_exit(head: str) -> None:
+    """Ask the person at the terminal to type the head's short sha, and exit
+    with nothing written unless they do.
+
+    An agent's shell has no terminal to type into, so there the user's yes at
+    the host's prompt stands in for the typed sha. That yes comes before the
+    commits are listed, which is why `--head` is required there: the sha in
+    the command is what the user saw.
+    """
+    try:
+        typed = input(f"Type {head[:7]} to sign off on these commits: ")
+    except EOFError:
+        typed = ""
+    if typed.strip() != head[:7]:
+        _say("✗ not signed off; nothing written")
+        raise typer.Exit(1)
+
+
+def _sign_off_first_group(
+    repo_root: Path,
+    agent_dir: Path,
+    branch: str,
+    branch_name: str | None,
+    head: str | None,
+    groups: list[_ReviewGroup],
+    name: str,
+    named_head: str | None,
+    prompted: bool,
+) -> None:
+    """`review sign-off --group`: a sign-off covering the first group alone.
+
+    Only the trunk's first group, because a sign-off for any single group would
+    let a person skip security alone (`first-review-group-sign-off.md`). It
+    takes `--head` the same way as the ordinary form, since the sha in the
+    command is what the user approves at the prompt.
+    """
+    from wfctl import _review, _review_notes
+
+    first = next((g for g in groups if g.first), None)
+    if first is None:
+        _say("✗ this repository has no first review group, so --group has nothing to sign off")
+        raise typer.Exit(1)
+    if name != first.name:
+        _say(f"✗ only the first group can be signed off alone, and that's {first.name}")
+        _say("  To sign off every group, run wfctl review sign-off without --group.")
+        raise typer.Exit(1)
+    again = (
+        "wfctl review sign-off" + (f" --branch {branch_name}" if branch_name else "")
+        + f" --group {first.name}"
+    )
+    try:
+        head = head or _review.head_commit(repo_root)
+        last, local_sign_off, first_signed = _review.coverage_from_state(agent_dir, [first])
+        owed = _review.unreviewed(
+            repo_root, [first], head, last, local_sign_off, first_signed, branch=branch,
+        ).get(first.name, ())
+        # The note covers what CI counts, which can include a commit only the
+        # local `main` has, so the person sees those too, as the ordinary
+        # sign-off shows them. A first group that has reviewed owes them
+        # nothing either, under the rule CI applies, though measured here against
+        # the local trunk rather than CI's `origin` one. That rule is asked
+        # directly rather than read from an empty `owed`, since a branch with
+        # no commits of its own owes nothing locally while CI still counts
+        # every commit only the local `main` has. A commit under the first
+        # group's own sign-off is left out as well: on such a branch that
+        # sign-off can only land on a commit the local `main` has, where the
+        # local rule never sees it, so it would list the same commit again on
+        # every run. The review is read from the notes, not the state
+        # directory, since `review check` can complete a run and still refuse
+        # its note, and this sign-off is then the way to the note CI lacks. A
+        # first-group sign-off saved here counts as well, since a person
+        # approved it and only its note is missing.
+        n_last, n_signed, n_first = _review_notes.coverage_from_notes(
+            repo_root, head, [first], branch=branch,
+        )
+        if not _review.reviewed_on_branch(
+            repo_root, head, first.name, n_last, n_signed, (*n_first, *first_signed), None,
+            branch=branch, trunk=None,
+        ):
+            extra = _unlisted_or_exit(
+                repo_root, agent_dir, first.name, head, branch,
+                _review.present_tips(repo_root, [*local_sign_off, *first_signed]),
+            )
+            owed = tuple(dict.fromkeys((*extra, *owed)))
+        subjects = _review.subjects(repo_root, list(owed))
+        # A sign-off whose note write failed leaves the guard passing and CI
+        # failing, and running this again is the way back to the note. An
+        # ordinary sign-off would also skip security and code (PR-014). The
+        # signed-off commit can sit below HEAD, since the first group's
+        # sign-off covers the whole branch and a commit made before the retry
+        # leaves nothing owed. The note goes on the commit the user approved.
+        saved = None if owed else _review.first_signed_off(agent_dir, [first])
+        if saved and not (
+            _review.present_tips(repo_root, [saved])
+            and _review.is_under(repo_root, saved, [head])
+        ):
+            saved = None
+    except _review.ReviewError as e:
+        _say(f"✗ {e}")
+        raise typer.Exit(1)
+    if prompted or named_head is not None:
+        refused = _review.named_head_refusal(named_head, head, again)
+        # A repair writes no new approval, so `--head` may name the commit the
+        # user approved the first time, which is the sha the earlier prompt
+        # showed and the one the failure told them to run again.
+        if refused and saved:
+            refused = _review.named_head_refusal(named_head, saved, again)
+        if refused:
+            _say(refused)
+            raise typer.Exit(1)
+    line = _review_notes.first_sign_off_line(first.name)
+    if not owed:
+        if saved:
+            added = _record_review_note(repo_root, saved, line, again)
+            if added is None:
+                return
+            if added:
+                _say(f"✓ recorded the {first.name} sign-off through {saved[:7]} as a review note")
+                _send_review_notes(repo_root, agent_dir, branch)
+                return
+        _say(f"{first.name} has nothing unreviewed; no sign-off needed")
+        return
+    for pending_line in _review.pending_lines({first.name: owed}, subjects):
+        _say(pending_line)
+    if not prompted:
+        _typed_head_or_exit(head)
+    _review.first_sign_off(agent_dir, head, first.name)
+    _say(f"✓ signed off {first.name} at {head[:7]}; security and code still review every commit")
+    if _record_review_note(repo_root, head, line, again) is not None:
         _send_review_notes(repo_root, agent_dir, branch)
 
 

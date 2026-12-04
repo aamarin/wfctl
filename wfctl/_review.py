@@ -102,6 +102,19 @@ class NoRun(ReviewError):
         super().__init__(f"{group} has no run; run wfctl review start {group}")
 
 
+class FirstGroupPending(ReviewError):
+    """Another group was started before the first group reviewed the branch.
+
+    The first group runs once, ahead of the others, so the panel reviews its
+    fixes instead of a second run of it (`first-review-group-sign-off.md`).
+    """
+
+    def __init__(self, first: str, group: str) -> None:
+        self.first = first
+        self.group = group
+        super().__init__(f"{first} runs first, and it hasn't reviewed this branch yet")
+
+
 class RoundCapReached(ReviewError):
     """A group has used the rounds `review.rounds` allows, and a commit is left
     that no sign-off covers.
@@ -720,10 +733,7 @@ def commit_range(
     the same name. A caller that leaves it out gets no such check. `trunk`
     names the trunk outright, as `trunk_refs` describes.
     """
-    shallow = _git(repo_root, "rev-parse", "--is-shallow-repository", timeout=timeout)
-    if shallow.stdout.strip() == "true":
-        raise ShallowClone()
-    _refuse_rewritten_history(repo_root, timeout)
+    _refuse_unreliable_history(repo_root, timeout)
     refs = trunk_refs(repo_root, timeout, branch=branch, trunk=trunk)
     base = None
     if last_reviewed is not None and is_commit(repo_root, last_reviewed, timeout):
@@ -743,6 +753,19 @@ def commit_range(
         if len(parents) < 2 or _has_own_edits(repo_root, sha, parents, timeout):
             commits.append(sha)
     return Range(base, tuple(commits))
+
+
+def _refuse_unreliable_history(repo_root: Path, timeout: float | None) -> None:
+    """Raise when git can't list every commit on the branch, or can show a
+    reviewer other content than a commit holds.
+
+    Every reader that decides what a group reviewed runs this first, so a
+    reader that lists commits its own way can't drop the refusals.
+    """
+    shallow = _git(repo_root, "rev-parse", "--is-shallow-repository", timeout=timeout)
+    if shallow.stdout.strip() == "true":
+        raise ShallowClone()
+    _refuse_rewritten_history(repo_root, timeout)
 
 
 def _refuse_rewritten_history(repo_root: Path, timeout: float | None) -> None:
@@ -1126,8 +1149,16 @@ def start(
     cap: int,
     rounds_dir: Path | None = None,
     commands_ref: str | None = None,
+    groups: Sequence[Group] = (),
 ) -> Started:
     """Write the next run record for `group`, or nothing when it's up to date.
+
+    `groups` is every group the branch reviews. When one of them is first and
+    `unreviewed` still lists it, any other group raises `FirstGroupPending`.
+    That comes before the round cap, so a group at its cap is told to wait
+    for the first group rather than to ask for a sign-off covering every
+    group. It asks `unreviewed` rather than repeating the rule, so it lifts
+    exactly when the guard stops listing the first group (research R-004).
 
     A run is never started with no commits, since there's nothing to review and
     a record would read as a review waiting on reports. A run where no reviewer
@@ -1156,6 +1187,14 @@ def start(
     found = commit_range(
         repo_root, head, last_reviewed(agent_dir, group.name), timeout, branch=branch,
     )
+    first = next((g for g in groups if g.first), None)
+    if found.commits and first is not None and first.name != group.name:
+        if unreviewed(
+            repo_root, [first], head, *coverage_from_state(agent_dir, [first]),
+            timeout=timeout,
+            branch=branch,
+        ):
+            raise FirstGroupPending(first.name, group.name)
     # Resolved when called rather than bound as the default, so `shutil.which`
     # is whatever the module holds at the time.
     reviewers, unavailable = _availability(
@@ -1464,19 +1503,63 @@ def rounds_in_window(agent_dir: Path, group: str, rounds_dir: Path | None = None
     return _in_window(used, signed_off_rounds(agent_dir), group)
 
 
+def first_sign_off_path(agent_dir: Path) -> Path:
+    return agent_dir / "reviews" / "first-sign-off.json"
+
+
+def first_sign_off(agent_dir: Path, sha: str, group: str) -> None:
+    """Record a person's sign-off of the first group alone through `sha`,
+    replacing any earlier one.
+
+    A file of its own rather than a field of `sign-off.json`, since that file
+    covers every group and opens each group's round window. This one covers
+    the first group and decides nothing about the others
+    (`945-first-group-rule-in-unreviewed.md`).
+    """
+    path = first_sign_off_path(agent_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    record = {"sha": sha, "group": group, "at": _now()}
+    write_atomic(path, json.dumps(record, indent=2) + "\n")
+    append_event(agent_dir, "review-first-sign-off", group=group, head=sha)
+
+
+def first_signed_off(agent_dir: Path, groups: Sequence[Group]) -> str | None:
+    """The commit a person last signed the first group off through, or None.
+
+    Read only when the file names a group marked first, since the state
+    directory is the agent's to write and a file naming another group would
+    otherwise skip that group's review. With no group marked first the file
+    isn't opened, since every coverage read comes through here and a leftover
+    file from a trunk that dropped `when` would otherwise fail them all.
+    """
+    if not any(g.first for g in groups):
+        return None
+    path = first_sign_off_path(agent_dir)
+    if not path.exists():
+        return None
+    record = _read_json(path)
+    sha, group = record.get("sha"), record.get("group")
+    if not isinstance(sha, str) or not sha:
+        raise ReviewError(f"can't read {path}: no sha")
+    return sha if any(g.first and g.name == group for g in groups) else None
+
+
 def coverage_from_state(
     agent_dir: Path, groups: Sequence[Group],
-) -> tuple[dict[str, str | None], tuple[str, ...]]:
+) -> tuple[dict[str, str | None], tuple[str, ...], tuple[str, ...]]:
     """What the state directory says was reviewed: each group's last reviewed
-    commit, and the sign-off as zero or one commit.
+    commit, the sign-off as zero or one commit, and the first group's own
+    sign-off the same way.
 
-    The notes reader in `_review_notes` returns the same two values, so the
+    The notes reader in `_review_notes` returns the same three values, so the
     guard and CI count with one function (`627-unreviewed-takes-coverage.md`).
     """
     signed = signed_off(agent_dir)
+    first = first_signed_off(agent_dir, groups)
     return (
         {g.name: last_reviewed(agent_dir, g.name) for g in groups},
         () if signed is None else (signed,),
+        () if first is None else (first,),
     )
 
 
@@ -1486,6 +1569,7 @@ def unreviewed(
     head: str,
     last_reviewed: Mapping[str, str | None],
     signed_off: Sequence[str],
+    first_signed: Sequence[str] = (),
     timeout: float | None = None,
     *,
     branch: str | None = None,
@@ -1498,6 +1582,14 @@ def unreviewed(
     ancestors, so a commit added after every sign-off is unreviewed again.
     Every group has to have reviewed the head, so a fix the code group commits
     after the security group's run is unreviewed for `security`.
+
+    The first group is the exception (`first-review-group-sign-off.md`). It
+    reviews once per branch, so it owes nothing once its last reviewed commit,
+    a signed-off commit, or a commit in `first_signed` is one of the branch's
+    own commits that `head` reaches. `first_signed` is a person's sign-off of
+    the first group alone, and no other group reads it. The rule lives here
+    rather than in each caller, so the guard, `wfctl status`, sign-off, and CI
+    can't disagree about it (`945-first-group-rule-in-unreviewed.md`).
     """
     signed = present_tips(repo_root, signed_off, timeout)
     covered: dict[str, bool] = {}
@@ -1509,6 +1601,11 @@ def unreviewed(
 
     found: dict[str, tuple[str, ...]] = {}
     for group in groups:
+        if group.first and reviewed_on_branch(
+            repo_root, head, group.name, last_reviewed, signed_off, first_signed, timeout,
+            branch=branch, trunk=trunk,
+        ):
+            continue
         commits = commit_range(
             repo_root, head, last_reviewed.get(group.name), timeout,
             branch=branch, trunk=trunk,
@@ -1519,7 +1616,61 @@ def unreviewed(
     return found
 
 
+def reviewed_on_branch(
+    repo_root: Path,
+    head: str,
+    group: str,
+    last_reviewed: Mapping[str, str | None],
+    signed_off: Sequence[str],
+    first_signed: Sequence[str],
+    timeout: float | None,
+    *,
+    branch: str | None,
+    trunk: str | None,
+) -> bool:
+    """Whether the first group's last reviewed commit, a signed-off commit, or
+    a first-group sign-off is one of the branch's own commits up to `head`.
+
+    The branch's own commits, not any ancestor, because the state reader can
+    return a commit that has since reached the trunk, and that commit is no
+    review of this branch's work (research R-001). A rebase that drops the
+    commit leaves it out of the range too, so the group owes the branch again.
+    It takes the coverage rather than a list of commits, so `unreviewed` and
+    both sign-offs can't each pick a different list.
+
+    Membership is read from `branch_commits` rather than `commit_range`, whose
+    list leaves out a clean merge of the trunk, and a first group can review at
+    one. It makes the same shallow-clone and rewritten-history refusals first.
+    """
+    wanted = {c for c in (last_reviewed.get(group), *signed_off, *first_signed) if c}
+    if not wanted:
+        return False
+    _refuse_unreliable_history(repo_root, timeout)
+    refs = trunk_refs(repo_root, timeout, branch=branch, trunk=trunk)
+    own = branch_commits(repo_root, head, refs, timeout)
+    return not wanted.isdisjoint(own)
+
+
 CONFIG_REMEDY = "  Fix review in the wfctl.json the error names, then run wfctl check config."
+
+
+def first_sign_off_hint(group: str) -> str:
+    """The sign-off that skips the first group alone, for every place that
+    would otherwise name the ordinary one, which also waives security and code.
+
+    `review start`, `wfctl status`, and the guard each name it, and an agent
+    acts on whichever it read last, so the three share one spelling. The guard
+    prints this hint beside the ordinary sign-off, and its own sentence, built
+    on `first_sign_off_command`, when the first group is the only one owed.
+    """
+    return (
+        f"If {group} can't run, ask the user to sign off on {group} alone: "
+        f"{first_sign_off_command(group)}"
+    )
+
+
+def first_sign_off_command(group: str) -> str:
+    return f"wfctl review sign-off --group {group} --head <sha>"
 
 
 def has_own_commits(repo_root: Path, branch: str, timeout: float | None = None) -> bool:
@@ -1556,7 +1707,9 @@ class HeadCoverage:
     the two can't disagree (`review-step-reads-guard-state`). `since`, `capped`
     and `cap` are filled only for status, which shows them; the guard never
     reads them and doesn't pay for them. `cap` is the trunk's round cap, read
-    only when a group is pending, so the blocked line can name it.
+    only when a group is pending, so the blocked line can name it. `first` is
+    the trunk's first group, if any, so a remedy can name its own sign-off
+    rather than the ordinary one.
     """
 
     pending: dict[str, tuple[str, ...]]
@@ -1566,6 +1719,7 @@ class HeadCoverage:
     error: str | None
     remedy: str | None
     cap: int | None = None
+    first: str | None = None
 
 
 def pending_at_head(
@@ -1601,14 +1755,15 @@ def pending_at_head(
                 error=f"can't read the review config: {problems[0]}", remedy=CONFIG_REMEDY,
             )
         agent_dir = core.resolve_agent_dir(repo_root, branch, create=False, timeout=timeout)
-        reviewed, signed = coverage_from_state(agent_dir, groups)
+        reviewed, signed, first_signed = coverage_from_state(agent_dir, groups)
         pending = unreviewed(
-            repo_root, groups, head, reviewed, signed, timeout, branch=branch,
+            repo_root, groups, head, reviewed, signed, first_signed, timeout, branch=branch,
         )
+        first = next((g.name for g in groups if g.first), None)
         if not for_status:
             return HeadCoverage(
                 pending=pending, since={}, capped=(), trunk_ref=trunk_ref,
-                error=None, remedy=None,
+                error=None, remedy=None, first=first,
             )
         cap, capped = _capped(repo_root, branch, agent_dir, pending, timeout)
     except ReviewError as e:
@@ -1621,7 +1776,7 @@ def pending_at_head(
     }
     return HeadCoverage(
         pending=pending, since=since, capped=capped, trunk_ref=trunk_ref,
-        error=None, remedy=None, cap=cap,
+        error=None, remedy=None, cap=cap, first=first,
     )
 
 

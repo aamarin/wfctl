@@ -66,11 +66,35 @@ security  reviewing-security  s1 s2 s3 claude
 code      code-review         c1 c2 c3 claude
 ```
 
-The second column is the skill each of the group's reviewers follows. Security
-and code always run first, in that order, and any group the repository adds
-runs after them. Run this skill once per group, in that order. Commit each
-group's fixes before the next group starts, so the code group reviews the
-security group's fixes and a later group reviews both.
+The second column is the skill each of the group's reviewers follows. Unless
+the trunk marks a first group, described below, security and code run first,
+in that order, and any group the repository adds runs after them. Run this
+skill once per group, in that order. Commit each group's fixes before the next
+group starts, so the code group reviews the security group's fixes and a later
+group reviews both.
+
+A repository can mark one group with `"when": "first"` in the trunk's
+`wfctl.json`, such as a CodeRabbit group with an hourly limit. That group is
+listed ahead of security and code, and it reviews once per branch. Run it
+first, commit fixes for what it finds, and then run the other groups, which
+review those fixes. After its one review, later commits don't need it, so
+don't run it again when a later round repeats security and code. The
+exception is a rebase that drops the commit it reviewed. The branch then owes
+the first group again, so run it again before the others.
+
+`review start` refuses every other group until the first group has reviewed:
+
+```text
+✗ rabbit runs first, and it hasn't reviewed this branch yet
+  Run wfctl review start rabbit, commit fixes for what it finds, then start security.
+  If rabbit can't run, ask the user to sign off on rabbit alone: wfctl review sign-off --group rabbit --head <sha>
+```
+
+If the first group can't run, for example because its CLI isn't installed or
+its hourly limit is used up, tell the user and ask them to sign off on that
+group alone. If they say to, run `wfctl review sign-off --group <name> --head
+<sha>` with the branch's head commit. Never ask for an ordinary sign-off
+instead, since that one also skips security and code.
 
 Start the group:
 
@@ -340,8 +364,9 @@ before it is.
 A run where no reviewer could run never completes. `review check` prints
 `incomplete: no reviewer in security could run`. The only ways forward are to
 make a model available or to have a person sign off. Tell the person, since the
-sign-off is their decision. If they say to sign off, run `wfctl review
-sign-off --head <sha>` with the branch's head commit, and Claude Code asks them
+sign-off is their decision. If the group is the first group, ask for the
+`--group` sign-off described above. Otherwise, if they say to sign off, run
+`wfctl review sign-off --head <sha>` with the branch's head commit, and Claude Code asks them
 to approve it first. In a host that can't ask first, the guard refuses the
 sign-off, so the user runs it in their own terminal.
 

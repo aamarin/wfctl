@@ -37,7 +37,7 @@ def note(repo: Path, sha: str, *lines: str) -> None:
 
 def notes_coverage(
     repo: Path, head: str, groups: list[Group],
-) -> tuple[dict[str, str | None], tuple[str, ...]]:
+) -> tuple[dict[str, str | None], tuple[str, ...], tuple[str, ...]]:
     return _review_notes.coverage_from_notes(repo, head, groups)
 
 
@@ -54,7 +54,7 @@ def test_a_groups_last_reviewed_commit_is_its_nearest_noted_ancestor(repo: Path)
     head = commit(repo, "c")
 
     assert notes_coverage(repo, head, [SECURITY, CODE]) == (
-        {"security": newer, "code": newer}, (),
+        {"security": newer, "code": newer}, (), (),
     )
 
 
@@ -65,7 +65,7 @@ def test_a_line_wfctl_does_not_recognize_is_skipped(repo: Path) -> None:
     note(repo, head, "reviewed by security, run 003", "", "  reviewed by code  ")
 
     assert notes_coverage(repo, head, [SECURITY, CODE]) == (
-        {"security": None, "code": head}, (),
+        {"security": None, "code": head}, (), (),
     )
 
 
@@ -75,7 +75,7 @@ def test_a_line_for_a_group_no_list_names_is_ignored(repo: Path) -> None:
     head = commit(repo, "a")
     note(repo, head, "reviewed by money-rules")
 
-    assert notes_coverage(repo, head, [SECURITY]) == ({"security": None}, ())
+    assert notes_coverage(repo, head, [SECURITY]) == ({"security": None}, (), ())
 
 
 def test_every_commit_with_a_sign_off_line_is_returned(repo: Path) -> None:
@@ -98,7 +98,7 @@ def test_notes_on_trunk_commits_are_never_read(tmp_path: Path, repo: Path) -> No
     git(repo, "merge", "-q", "--no-edit", "origin/main")
     head = commit(repo, "a")
 
-    assert notes_coverage(repo, head, [SECURITY]) == ({"security": None}, ())
+    assert notes_coverage(repo, head, [SECURITY]) == ({"security": None}, (), ())
 
 
 def test_a_note_git_cannot_read_is_an_error_naming_the_commit(repo: Path) -> None:
@@ -118,7 +118,7 @@ def test_a_repository_with_no_notes_has_no_coverage(repo: Path) -> None:
     head = commit(repo, "a")
 
     assert notes_coverage(repo, head, [SECURITY, CODE]) == (
-        {"security": None, "code": None}, (),
+        {"security": None, "code": None}, (), (),
     )
 
 
@@ -932,3 +932,43 @@ def test_approving_under_claude_code_still_refuses_from_a_worktree(
     assert code == 1
     assert "installed wfctl" in out
     assert head_note(imports_repo) == ""
+
+
+# --- the first group (#945) ----------------------------------------------------
+
+
+def test_the_notes_read_a_first_group_sign_off_for_the_first_group_only(repo: Path) -> None:
+    """CI reads this line to count the user's sign-off of the first group.
+    The guard blocks note writes, but the reader also ignores the line for a
+    group that isn't first, in case one names another group."""
+    from tests.test_review import RABBIT
+
+    commit(repo, "a")
+    b = commit(repo, "b")
+    note(repo, b, "signed off for rabbit by a person")
+    plain_rabbit = Group("rabbit", "code-review", RABBIT.reviewers)
+
+    assert notes_coverage(repo, b, [RABBIT, SECURITY]) == (
+        {"rabbit": None, "security": None}, (), (b,),
+    )
+    assert notes_coverage(repo, b, [plain_rabbit, SECURITY])[2] == ()
+
+
+def test_both_readers_give_the_same_coverage_after_a_first_group_sign_off(
+    repo: Path, state: Path,
+) -> None:
+    """SC-004: the guard and CI agree on the first group's sign-off."""
+    from tests.test_review import FIRST_PANEL
+
+    a = commit(repo, "a")
+    b = commit(repo, "b")
+    _review.first_sign_off(state, b, "rabbit")
+    note(repo, b, "signed off for rabbit by a person")
+
+    from_state = _review.coverage_from_state(state, FIRST_PANEL)
+    from_notes = notes_coverage(repo, b, FIRST_PANEL)
+
+    assert from_state == from_notes
+    found = _review.unreviewed(repo, FIRST_PANEL, b, *from_notes)
+    assert found == _review.unreviewed(repo, FIRST_PANEL, b, *from_state)
+    assert found == {"security": (a, b), "code": (a, b)}

@@ -84,6 +84,17 @@ security group reviews both in its next run. Security doesn't run again before
 code starts. Each run is short, since a group's run covers only the commits
 since its last complete run.
 
+**A group the trunk marks `"when": "first"` runs once, before the rounds.**
+`wfctl review groups` lists it ahead of security and code. Run it once, commit
+fixes for what it finds, and then start the rounds of security and code, which
+review those fixes. It isn't part of the loop that repeats each round, since
+after its one review later commits don't need it. `wfctl review start` refuses
+the other groups until it has reviewed. If it can't run, such as when its CLI
+isn't installed or its hourly limit is used up, tell the user and ask them to
+sign off on that group alone. If they say to, run `wfctl review sign-off
+--group <name> --head <sha>`. Don't ask for an ordinary sign-off instead,
+since that one also skips security and code.
+
 **wfctl stops a group after the repository's round cap.** `wfctl review start`
 counts each group's runs since the latest sign-off and refuses one past
 `review.rounds`, which is 3 by default. When it refuses, stop and show the user
@@ -91,9 +102,12 @@ the refusal it printed, and ask whether they want to sign off or proceed some
 other way. If they say to sign off, run `wfctl review sign-off --head <sha>`
 with the branch's head commit, and Claude Code asks them to approve the command
 before it runs. The sha is how the prompt shows them which commit they're
-signing off on. A sign-off gives each
+signing off on. When the first group is the one at the cap, the refusal names
+`wfctl review sign-off --group <name> --head <sha>` instead, so ask for that
+one. A sign-off gives each
 group `review.rounds` more rounds, and the first of them reviews the commits
-the sign-off covered. The agent shouldn't start another round, or sign off
+the sign-off covered. A sign-off of the first group alone, with `--group`,
+gives no group more rounds. The agent shouldn't start another round, or sign off
 unless the user asks. In a host that can't ask first, the guard refuses the
 sign-off, so the user runs it in their own terminal. While auto-approve is on,
 Claude Code still asks, so the sign-off waits at the prompt for the user.

@@ -2307,8 +2307,19 @@ def _judge(target: Target, session: _Session) -> str | None:
     subjects = _review.subjects(session.root, [c for cs in pending.values() for c in cs], TIMEOUT)
     lines = [f"✗ {branch} has commits no review covered:"]
     lines += [f"  {line}" for line in _review.pending_lines(pending, subjects)]
+    first = coverage.first
+    if first is not None and set(pending) == {first}:
+        # Only the first group is owed, so an ordinary sign-off would read as
+        # the way past security and code, which the agent shouldn't learn.
+        lines.append(
+            f"  Run wfctl review start {first}, or if {first} can't run, ask the user to "
+            f"sign off on {first} alone: {_review.first_sign_off_command(first)}"
+        )
+        return "\n".join(lines)
     lines += [
         "  Run the review groups (wfctl review start <group>), or ask the user to sign off",
         "  and run `wfctl review sign-off` once they say to.",
     ]
+    if first in pending:
+        lines.append(f"  {_review.first_sign_off_hint(first)}")
     return "\n".join(lines)
