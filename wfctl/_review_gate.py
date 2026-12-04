@@ -232,8 +232,11 @@ def read(
     # backslash-newline in a quoted heredoc's body. In the joined text, a body
     # line ending in `\` merges with the closing line after it, so the body
     # would seem to run past the line where the shell ends it.
+    # The same goes for finding a quoted heredoc's body to leave out.
+    bodiless = _quoted_bodies_dropped(command)
+    expanding = None if bodiless is None else bodiless.replace("\\\n", "")
     for p in () if _writes_heredoc_only(command) else _PERSON_COMMANDS:
-        if _runs_person_command(joined, p):
+        if _runs_person_command(joined, p, expanding=expanding):
             refused.extend(_person_refusal(p, command, cwd, payload))
     if any(_writes_notes(part) for part in _SEPARATOR.split(command)):
         refused.append(NOTES_REFUSAL)
@@ -457,7 +460,9 @@ def _not_plain(p: _PersonCommand, command: str) -> str:
     )
 
 
-def _runs_person_command(text: str, p: _PersonCommand, nested: str = "") -> bool:
+def _runs_person_command(
+    text: str, p: _PersonCommand, nested: str = "", expanding: str | None = None,
+) -> bool:
     """Whether the text runs the real person-only command `p`, such as `wfctl
     arch accept` (research R-013), or spells out its three words anywhere.
 
@@ -490,6 +495,10 @@ def _runs_person_command(text: str, p: _PersonCommand, nested: str = "") -> bool
 
     The accept's dry run stays open because it writes nothing, and a person
     checking a drawing runs it. `_dry_run` says which `--dry-run` words count.
+
+    `expanding` is the text with each quoted heredoc's body left out, from
+    `_quoted_bodies_dropped`. The literal words are searched for in the
+    whole text, and every reading after that reads `expanding` instead.
     """
     text = _ansi_c_unquoted(text)
     # Quotes and backslashes removed, since `ar""ch` and `acc\ept` are the
@@ -503,9 +512,12 @@ def _runs_person_command(text: str, p: _PersonCommand, nested: str = "") -> bool
     # would only add false refusals.
     if not nested and _reads_text_only(text):
         return False
-    if p.group not in plain and p.verb not in plain and not (
-        "wfctl" in plain.lower() and _expands(plain)
-    ):
+    # A quoted heredoc's body runs nothing the shell expands, so the readings
+    # below, which are all about expansions, read the text without it.
+    if expanding is not None:
+        text = _ansi_c_unquoted(expanding)
+        plain = _QUOTING.sub("", text)
+    if not _may_name(plain, p):
         return False
     # The shell runs a substitution's body as a script of its own, so a
     # runner or a separator inside it, as in `"$(cd /tmp && wfctl …)"`,
@@ -517,6 +529,11 @@ def _runs_person_command(text: str, p: _PersonCommand, nested: str = "") -> bool
         for body, how in map(_body_reading, _substitution_bodies(text))
     ):
         return True
+    if nested != "prose":
+        text = _fixed_bodies_blanked(text)
+        plain = _QUOTING.sub("", text)
+        if not _may_name(plain, p):
+            return False
     # A comment runs nothing, but a quoting form the guard misreads can make
     # a command look like one, so a comment naming the accept is refused.
     if p.loose.search(_QUOTING.sub("", _uncommented(text)[1])):
@@ -539,6 +556,15 @@ def _runs_person_command(text: str, p: _PersonCommand, nested: str = "") -> bool
         "tmux" in programs and bool(_TMUX_CHAIN.search(text))
     )
     return any(_runs_in(words, p, substituted, nested, piped) for words in commands)
+
+
+def _may_name(plain: str, p: _PersonCommand) -> bool:
+    """Whether the text, with quotes removed, holds a word of the command or
+    wfctl's name beside an expansion that could supply one. Text with
+    neither can't run the command, so the readings after this are skipped."""
+    return p.group in plain or p.verb in plain or (
+        "wfctl" in plain.lower() and _expands(plain)
+    )
 
 
 def _spells_out(plain: str, text: str, p: _PersonCommand) -> bool:
@@ -814,12 +840,17 @@ def _past_words(words: list[str], j: int, p: _PersonCommand) -> int | None:
 
 def _substitution_bodies(text: str) -> list[str]:
     """The text inside each outermost `$(…)` the shell would run, or running
-    to the end of the text when it never closes.
+    to the end of the text when it never closes."""
+    return [text[start:end] for start, end in _substitution_spans(text)]
+
+
+def _substitution_spans(text: str) -> list[tuple[int, int]]:
+    """Where each outermost `$(…)` body starts and ends in the text.
 
     A `$(` inside single quotes is text, so it opens nothing. Inside double
     quotes the shell still runs it, so it opens a body there.
     """
-    bodies = []
+    spans = []
     k, double = 0, False
     while k < len(text):
         c = text[k]
@@ -831,11 +862,39 @@ def _substitution_bodies(text: str) -> list[str]:
             double, k = not double, k + 1
         elif text.startswith("$(", k):
             end = _body_end(text, k + 2)
-            bodies.append(text[k + 2:end])
+            spans.append((k + 2, end))
             k = end + 1
         else:
             k += 1
-    return bodies
+    return spans
+
+
+# A `$(…)` body that runs wfctl with a fixed subcommand, such as `wfctl
+# state-dir --branch $b`. The subcommand is a plain word, so an option or an
+# expansion in its place doesn't match.
+_FIXED_SUBCOMMAND = re.compile(r"\s*(?i:wfctl)[ \t]+([a-z][a-z0-9-]*)(?=[\s;&|)]|\Z)")
+_PERSON_GROUPS = frozenset({"arch", "review"})
+
+
+def _fixed_bodies_blanked(text: str) -> str:
+    """The text with each `$(…)` body that runs wfctl with a fixed subcommand
+    other than `arch` or `review` replaced by `:`.
+
+    The caller has already read every body as a script, which is where an
+    accept inside one is found, including a second command such as `$(wfctl
+    status; wfctl arch $A)`. What the outer reading adds is the body's
+    output standing in for wfctl's name, as in `$(command -v wfctl) $C`.
+    Only a body whose own program is wfctl's name, with a subcommand that
+    can't become one of the three, is blanked, so `cp a "$(wfctl state-dir
+    --branch $b)/s.md"` no longer reads the `$b` as building the accept
+    (#937). The blank is still a substitution, so `"$(wfctl state-dir)"
+    arch $A` keeps its expansion in the name's place.
+    """
+    for start, end in reversed(_substitution_spans(text)):
+        m = _FIXED_SUBCOMMAND.match(text, start, end)
+        if m and m[1] not in _PERSON_GROUPS:
+            text = text[:start] + ":" + text[end:]
+    return text
 
 
 def _body_end(text: str, start: int) -> int:
@@ -1206,6 +1265,90 @@ _MAX_SKIPPED = 64
 _UNREADABLE_DEPTH = 4
 # A heredoc's `<<` or `<<-`, not a here-string's `<<<`.
 _HEREDOC = re.compile(r"(?<!<)<<(?!<)")
+# A heredoc operator's delimiter word: `<<` or `<<-`, then the word up to the
+# first unquoted blank or operator character.
+_DELIMITER = re.compile(r"<<(-?)[ \t]*((?:'[^'\n]*'|\"[^\"\n]*\"|\\.|[^\s;&|<>()'\"\\])+)")
+# Outside the bodies, a word that can make the heredoc's reader run its body
+# as commands: a shell or a program that runs its input, or a line that
+# redefines what a name runs, as `alias python3=sh` or a new `PATH` does.
+_RUNS_BODY = re.compile(
+    r"(?<![\w./-])(?:sh|bash|zsh|dash|ksh|fish|eval|ssh|su|watch|script|tmux|parallel"
+    r"|source|xargs|alias|hash|functions?|enable|exec|builtin|command)(?![\w.-])"
+    r"|(?<![\w./-])\.(?=[ \t])|\bPATH=|\(\)"
+)
+
+
+def _quoted_bodies_dropped(text: str) -> str | None:
+    """The text as written with each quoted heredoc's body left out, or None
+    when no body is quoted or a reader outside them could run one.
+
+    With a quoted delimiter (`<<'EOF'`, `<<"EOF"`, `<<\\EOF`) the shell
+    expands nothing in the body, so a backtick there is text, such as a
+    Markdown code span. The substitution, backtick, and `loose` readings
+    matched those as expansions and refused a Python script editing a
+    handoff (#938). The caller still searches the whole text for the
+    literal words, so a body that spells out the command is refused.
+
+    The scan reads quotes and comments the way the shell does, so a `<<`
+    inside quotes opens no heredoc, and it ends a quoted body at the first
+    line that is the delimiter, with no backslash-newline joined, which is
+    where the shell ends it. A text the scan can't finish keeps every body.
+    """
+    out: list[str] = []
+    pending: list[tuple[str, bool, bool]] = []
+    dropped = False
+    k, quote, at = 0, "", 0
+    while k < len(text):
+        c = text[k]
+        if quote:
+            if c == quote:
+                quote = ""
+            elif c == "\\" and quote == '"':
+                k += 1
+            k += 1
+            continue
+        if c == "\\":
+            k += 2
+            continue
+        if c in "'\"":
+            quote = c
+        elif c == "#" and (k == 0 or text[k - 1] in " \t\n;&|("):
+            newline = text.find("\n", k)
+            k = len(text) if newline < 0 else newline
+            continue
+        elif text.startswith("<<", k) and not text.startswith("<<<", k):
+            m = _DELIMITER.match(text, k)
+            if m is None:
+                return None
+            word = m[2]
+            pending.append((_QUOTING.sub("", word), bool(m[1]), word != _QUOTING.sub("", word)))
+            k = m.end()
+            continue
+        elif c == "\n" and pending:
+            out.append(text[at:k + 1])
+            k += 1
+            for delimiter, tabs, quoted in pending:
+                end = k
+                while end < len(text):
+                    newline = text.find("\n", end)
+                    line = text[end:] if newline < 0 else text[end:newline]
+                    if (line.lstrip("\t") if tabs else line) == delimiter:
+                        break
+                    end = len(text) if newline < 0 else newline + 1
+                if not quoted:
+                    out.append(text[k:end])
+                dropped = dropped or quoted
+                k = end
+            pending, at = [], k
+            continue
+        k += 1
+    if quote:
+        return None
+    out.append(text[at:])
+    kept = "".join(out)
+    if not dropped or _RUNS_BODY.search(kept):
+        return None
+    return kept
 
 
 def _in_order(plain: str, p: _PersonCommand = _ACCEPT) -> bool:
