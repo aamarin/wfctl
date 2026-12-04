@@ -493,9 +493,14 @@ def validate(
                 ))
 
     # A revision accepted before `accept` marked its predecessor superseded
-    # leaves both accepted (testing-strategy skill, section 7). The fix the
-    # finding would print is already done, so the older record is skipped.
-    replaced = {r.supersedes for r in records if r.status == IN_FORCE and r.supersedes}
+    # leaves both accepted (testing-strategy skill, section 6). The fix the
+    # finding would print is already done, so the older record is skipped. A
+    # record naming itself replaces nothing, as the supersession check above
+    # already says, so it keeps its own shape findings.
+    replaced = {
+        r.supersedes for r in records
+        if r.status == IN_FORCE and r.supersedes and r.supersedes != r.slug
+    }
     for record in records:
         if record.slug in replaced:
             continue
@@ -1126,6 +1131,9 @@ def policy_shape_problems(record: Record) -> list[Refusal]:
     named wrong, and only its author knows which. An accepted record is never
     edited or renamed (`records-hold-testing-policy`), so its fix is always a
     record that supersedes it, as the skill's sections 6 and 12 say.
+
+    A frontmatter block that never closes is the one problem reported, since
+    every key and section read past it would be a guess.
     """
     if not record.slug.startswith(POLICY_PREFIX) or record.status not in ("proposed", IN_FORCE):
         return []
@@ -1141,6 +1149,8 @@ def policy_shape_problems(record: Record) -> list[Refusal]:
     # file, which keeps a status readable. Here it would turn every body line
     # holding a colon into a key the policy can't carry, and the scope read
     # from `governs` would be a guess, so the missing line is the one problem.
+    # A `---` divider further down the body still reads as the closing line,
+    # since this check and the parser share `_frontmatter_end`.
     if lines and lines[0].strip() == "---" and _frontmatter_end(lines) == len(lines):
         return [Refusal("has frontmatter with no closing '---' line", fix)]
     front = _frontmatter(record.body)

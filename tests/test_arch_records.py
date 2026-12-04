@@ -2149,7 +2149,7 @@ def test_each_fix_follows_the_records_status() -> None:
 
 def test_an_accepted_policy_an_accepted_revision_supersedes_is_not_an_error() -> None:
     """A revision accepted before wfctl marked its predecessor superseded leaves
-    both records accepted, and section 7 of the skill says that's a state a
+    both records accepted, and section 6 of the skill says that's a state a
     reader resolves through `supersedes`. The printed fix was to supersede the
     old record, which is already done, so an error there would fail doctor on
     every run with nothing left to run."""
@@ -2167,6 +2167,19 @@ def test_an_accepted_policy_an_accepted_revision_supersedes_is_not_an_error() ->
         supersedes="testing-policy", body=new.body, diagram=new.diagram,
     )
     assert [f.level for f in _arch.validate([old, draft]) if f.slug == "testing-policy"]
+
+
+def test_a_policy_that_supersedes_itself_still_reports_its_shape() -> None:
+    """A self-reference replaces nothing, and the existing supersession check
+    already refuses to count one. Counting it here would hide the record's
+    shape problems behind the `supersedes itself` error."""
+    record = _policy(status="accepted", sections=())
+    record = _arch.Record(
+        slug=record.slug, path=record.path, status=record.status,
+        supersedes=record.slug, body=record.body, diagram=record.diagram,
+    )
+    messages = [f.message for f in _arch.validate([record])]
+    assert any("no '## Rules' section" in m for m in messages)
 
 
 def test_frontmatter_that_never_closes_is_one_problem_not_one_per_body_line() -> None:
