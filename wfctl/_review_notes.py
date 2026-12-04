@@ -405,7 +405,6 @@ def rerun(repo_root: Path, branch: str, timeout: float = _GH_TIMEOUT) -> Rerun:
 # CI's comparison is the enforcement.
 
 IMPORTS_APPROVED_PREFIX = "imports approved "
-_CHECK = ".github/scripts/check_imports.py"
 _TERMINAL_REFUSAL = "wfctl arch approve-imports needs a person at an interactive terminal"
 
 
@@ -577,10 +576,12 @@ def run_approve_imports(repo_root: Path, named_head: str | None = None) -> int:
     if fetched.returncode != 0:
         print(f"✗ git fetch {trunk} failed: {_shown(fetched.stderr.strip())}")
         return 1
-    script = _run(repo_root, "show", f"{trunk}:{_CHECK}")
+    from wfctl.evidence import IMPORT_CHECK_SCRIPT
+
+    script = _run(repo_root, "show", f"{trunk}:{IMPORT_CHECK_SCRIPT}")
     if script.returncode != 0:
         print(
-            f"✗ {trunk} has no {_CHECK}, so there's nothing on the trunk to check additions "
+            f"✗ {trunk} has no {IMPORT_CHECK_SCRIPT}, so there's nothing on the trunk to check additions "
             "against. The first baseline is approved by merging its PR by hand."
         )
         return 1
