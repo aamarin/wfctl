@@ -233,8 +233,8 @@ def read(
     # line ending in `\` merges with the closing line after it, so the body
     # would seem to run past the line where the shell ends it.
     # The same goes for finding a quoted heredoc's body to leave out.
-    bodiless = _quoted_bodies_dropped(command)
-    expanding = None if bodiless is None else bodiless.replace("\\\n", "")
+    blanked = _quoted_backticks_blanked(command)
+    expanding = None if blanked is None else blanked.replace("\\\n", "")
     for p in () if _writes_heredoc_only(command) else _PERSON_COMMANDS:
         if _runs_person_command(joined, p, expanding=expanding):
             refused.extend(_person_refusal(p, command, cwd, payload))
@@ -496,9 +496,10 @@ def _runs_person_command(
     The accept's dry run stays open because it writes nothing, and a person
     checking a drawing runs it. `_dry_run` says which `--dry-run` words count.
 
-    `expanding` is the text with each quoted heredoc's body left out, from
-    `_quoted_bodies_dropped`. The literal words are searched for in the
-    whole text, and every reading after that reads `expanding` instead.
+    `expanding` is the text with the backticks in quoted heredoc bodies
+    blanked, from `_quoted_backticks_blanked`. The literal words are searched
+    for in the text as typed, and every reading after that reads `expanding`
+    instead.
     """
     text = _ansi_c_unquoted(text)
     # Quotes and backslashes removed, since `ar""ch` and `acc\ept` are the
@@ -512,8 +513,8 @@ def _runs_person_command(
     # would only add false refusals.
     if not nested and _reads_text_only(text):
         return False
-    # A quoted heredoc's body runs nothing the shell expands, so the readings
-    # below, which are all about expansions, read the text without it.
+    # A backtick in a quoted heredoc's body is text, so the readings below,
+    # which are all about expansions, read the text with those blanked.
     if expanding is not None:
         text = _ansi_c_unquoted(expanding)
         plain = _QUOTING.sub("", text)
@@ -1269,34 +1270,63 @@ _HEREDOC = re.compile(r"(?<!<)<<(?!<)")
 # first unquoted blank or operator character.
 _DELIMITER = re.compile(r"<<(-?)[ \t]*((?:'[^'\n]*'|\"[^\"\n]*\"|\\.|[^\s;&|<>()'\"\\])+)")
 # Outside the bodies, a word that can make the heredoc's reader run its body
-# as commands: a shell or a program that runs its input, or a line that
-# redefines what a name runs, as `alias python3=sh` or a new `PATH` does.
+# as commands: a shell or a program that runs its input, named bare or by
+# its path, or a line that redefines what a name runs, as `alias python3=sh`
+# or a new `PATH` does.
 _RUNS_BODY = re.compile(
-    r"(?<![\w./-])(?:sh|bash|zsh|dash|ksh|fish|eval|ssh|su|watch|script|tmux|parallel"
-    r"|source|xargs|alias|hash|functions?|enable|exec|builtin|command)(?![\w.-])"
-    r"|(?<![\w./-])\.(?=[ \t])|\bPATH=|\(\)"
+    r"(?<![\w.-])(?:sh|bash|zsh|dash|ksh|fish|eval|ssh|su|watch|script|tmux|parallel"
+    r"|source|xargs|alias|hash|functions?|enable|exec|builtin|command)(?![\w./-])"
+    r"|(?<![\w./-])\.(?=[ \t])|\bPATH=|\(\)|\bSHELL\b"
+    # A program named by an expansion, as in `| $SHELL` or `$X <<'EOF'`.
+    r"|(?:^|[|;&(]|\n)[ \t]*[\"']?\$"
+)
+# Outside the bodies, a form whose quoting the scan below doesn't follow, so
+# it can't tell where a heredoc starts: `${x#<<'E'}` holds no heredoc, and
+# `$'\''` holds no open quote.
+_UNSCANNED = re.compile(r"\$\{|\$\(\(|\$'|`")
+# A pair of backticks on one line, and what inside one could build a word of
+# a person-only command once a shell runs it: wfctl's name, a word of one of
+# the three, or an expansion, glob, brace, or escape that hides one.
+_CODE_SPAN = re.compile(r"`([^`\n]*)`")
+_BUILDS_WORD = re.compile(
+    r"(?i)wfctl|(?<![\w-])(?:arch|review|accept|sign-off|approve-imports)(?![\w-])"
+    r"|[$*?\[{\\]"
 )
 
 
-def _quoted_bodies_dropped(text: str) -> str | None:
-    """The text as written with each quoted heredoc's body left out, or None
-    when no body is quoted or a reader outside them could run one.
+def _span_text(m: re.Match[str]) -> str:
+    """A code span's backticks blanked, unless what's inside could build a
+    word of a person-only command."""
+    return m[0] if _BUILDS_WORD.search(m[1]) else f" {m[1]} "
+
+
+def _quoted_backticks_blanked(text: str) -> str | None:
+    """The text as written with each backtick blanked on the body lines of a
+    quoted heredoc that don't name wfctl, or None when nothing changed or the
+    body may run as commands.
 
     With a quoted delimiter (`<<'EOF'`, `<<"EOF"`, `<<\\EOF`) the shell
     expands nothing in the body, so a backtick there is text, such as a
-    Markdown code span. The substitution, backtick, and `loose` readings
-    matched those as expansions and refused a Python script editing a
-    handoff (#938). The caller still searches the whole text for the
-    literal words, so a body that spells out the command is refused.
+    Markdown code span. The guard read those as substitutions, pairing them
+    across lines inside a Python string, and refused a script editing a
+    handoff that named no person-only command (#938).
+
+    The program reading the body can still hand a line to a shell, as
+    `os.system` does, so only backticks go, and only on lines that don't
+    name wfctl. A `$` expansion beside wfctl stays read, and so does a
+    backtick on a line that names it, as in `os.system('wfctl `echo arch`
+    accept')`. A body a shell may read keeps every backtick.
 
     The scan reads quotes and comments the way the shell does, so a `<<`
     inside quotes opens no heredoc, and it ends a quoted body at the first
     line that is the delimiter, with no backslash-newline joined, which is
-    where the shell ends it. A text the scan can't finish keeps every body.
+    where the shell ends it. A text the scan can't finish, or one holding a
+    form it doesn't follow, is left as it is.
     """
     out: list[str] = []
+    outside: list[str] = []
     pending: list[tuple[str, bool, bool]] = []
-    dropped = False
+    blanked = False
     k, quote, at = 0, "", 0
     while k < len(text):
         c = text[k]
@@ -1326,6 +1356,7 @@ def _quoted_bodies_dropped(text: str) -> str | None:
             continue
         elif c == "\n" and pending:
             out.append(text[at:k + 1])
+            outside.append(text[at:k + 1])
             k += 1
             for delimiter, tabs, quoted in pending:
                 end = k
@@ -1335,9 +1366,13 @@ def _quoted_bodies_dropped(text: str) -> str | None:
                     if (line.lstrip("\t") if tabs else line) == delimiter:
                         break
                     end = len(text) if newline < 0 else newline + 1
-                if not quoted:
-                    out.append(text[k:end])
-                dropped = dropped or quoted
+                body = text[k:end]
+                if quoted:
+                    body = _CODE_SPAN.sub(_span_text, body)
+                    blanked = blanked or body != text[k:end]
+                else:
+                    outside.append(body)
+                out.append(body)
                 k = end
             pending, at = [], k
             continue
@@ -1345,10 +1380,11 @@ def _quoted_bodies_dropped(text: str) -> str | None:
     if quote:
         return None
     out.append(text[at:])
-    kept = "".join(out)
-    if not dropped or _RUNS_BODY.search(kept):
+    outside.append(text[at:])
+    rest = "".join(outside)
+    if not blanked or _RUNS_BODY.search(rest) or _UNSCANNED.search(rest):
         return None
-    return kept
+    return "".join(out)
 
 
 def _in_order(plain: str, p: _PersonCommand = _ACCEPT) -> bool:

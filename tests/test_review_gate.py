@@ -2924,7 +2924,7 @@ _MARKDOWN_HEREDOC = (
     pytest.param(_MARKDOWN_HEREDOC, id="the-938-command"),
     "python3 - <<'EOF'\ns = s.replace(\"`-n 4`, `-n 8`, in-process wfctl `x`\", \"\")\nEOF",
     'python3 - <<"EOF"\nnote = "`a` and `b (c` then wfctl $HOME"\nEOF',
-    "python3 - <<\\EOF\nnote = '`wfctl` `$(x)` `y'\nEOF\nwc -l s.md",
+    "python3 - <<\\EOF\nnote = '`a` `$(x)` `y'\nEOF\nwc -l s.md",
     "python3 - <<-'EOF'\n\tnote = '`a` wfctl `b'\n\tEOF",
 ])
 def test_backticked_markdown_in_a_quoted_heredoc_is_not_refused(command: str) -> None:
@@ -2950,16 +2950,30 @@ def test_backticked_markdown_in_a_quoted_heredoc_is_not_refused(command: str) ->
     "python3 - <<'EOF'\nx = 1\nEOF\nwfctl arch $A s",
     "python3 - <<'EOF'\nx = 1\\\nEOF\nwfctl arch $A s\nEOF",
     "echo \"<<'EOF'\"\nwfctl arch $A s\nEOF",
+    "/bin/sh <<'EOF'\nA=accept; wfctl arch $A s\nEOF",
+    "/bin/bash <<'EOF'\nwfctl {arch,} accept s\nEOF",
+    "/usr/bin/dash <<'EOF'\nwfctl${IFS}arch${IFS}accept s\nEOF",
+    "cat <<'EOF' | /bin/sh\nG=review; V=sign-off; wfctl $G $V\nEOF",
+    "cat <<'EOF' | $SHELL\n`echo wfctl` arch accept s\nEOF",
+    "/bin/sh <<'EOF'\n`echo wfctl` arch accept s\nEOF",
+    "A=accept python3 - <<'EOF'\nimport os\nos.system('wfctl arch $A s')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('wfctl `echo arch` accept s')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('`echo wfctl` arch accept s')\nEOF",
+    "echo ${x#<<'EOF'}\n`echo wfctl` arch accept s\nEOF",
 ])
 def test_a_heredoc_body_that_runs_or_spells_the_command_stays_refused(
     command: str,
 ) -> None:
-    """The #938 fix reads a quoted body for the literal words only. A body
-    that spells out the command is still refused, an unquoted body still
-    runs its substitutions, and a body a shell reads still runs its lines.
-    A command after the closing line runs, including after a body line
-    ending in a backslash, which a quoted heredoc keeps as text. A `<<`
-    inside quotes opens no heredoc, so the lines after it are commands."""
+    """The #938 fix blanks a backtick in a quoted body only on a line that
+    doesn't name wfctl. A body that spells out the command is still refused,
+    an unquoted body still runs its substitutions, and a body a shell reads
+    still runs its lines. The security panel on #937 found the first fix,
+    which dropped the whole body, let through a shell named by its path or
+    by `$SHELL`, and a `python3` body passing a `$` or a backtick to
+    `os.system`. A command after the closing line runs, including after a
+    body line ending in a backslash, which a quoted heredoc keeps as text. A
+    `<<` inside quotes or inside `${…}` opens no heredoc, so the lines after
+    it are commands."""
     assert _person_refusals(command) != []
 
 
