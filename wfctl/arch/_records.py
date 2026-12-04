@@ -1351,27 +1351,21 @@ def _pointed_at(lines: list[str]) -> list[str]:
 
 def _log_entries(lines: list[str]) -> Iterator[str]:
     """Every stripped line of the record's `## Log`, the one `_log_bounds`
-    appends to, outside fenced code blocks, with HTML comments read as text.
+    appends to, outside fenced code blocks and HTML comments.
 
     The readers that take the last matching line, such as `needs_reaccept`
-    and `accepted_on`, read this one section. It is where every write lands,
-    so a commented Log elsewhere in the record can't change their answer.
-    A comment inside the section is still read, and a `## ` line inside one
-    doesn't end the section, since `_unfenced` skips comments (#959). The
-    one exception is a commented `## Log` heading, which ends the section,
-    so a commented Log below the real one is left to `_every_log_entry`.
+    and `accepted_on`, read exactly the lines a write can land on. So a
+    comment anywhere in the record, a commented Log included, can't change
+    their answer, and a commented heading inside the Log doesn't end it,
+    since `_section_bounds` skips comments the same way (#959).
     """
     bounds = _section_bounds(lines, "## log")
     if bounds is None:
         return
     heading, end = bounds
     for line in core.walk_markdown_lines(lines[heading + 1 : end]):
-        if line.fence or (line.inside and not line.comment):
-            continue
-        stripped = line.text.strip()
-        if stripped.lower() == "## log":
-            return
-        yield stripped
+        if not line.fence and not line.inside:
+            yield line.text.strip()
 
 
 def _every_log_entry(lines: list[str]) -> Iterator[str]:
@@ -1819,7 +1813,8 @@ def accepted_on(record: Record) -> str:
     `_log_bounds` exists at all: a record is free to *show* a log entry above its
     own log — a format being documented, a predecessor being quoted — and outside
     a fence that line is indistinguishable from the real thing. `_log_entries`
-    reads only the Log a write appends to, and skips fenced lines in it.
+    reads only the Log a write appends to, and skips fenced and commented
+    lines in it.
     """
     lines = record.body.splitlines(keepends=True)
     found = ""
