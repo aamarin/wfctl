@@ -71,11 +71,12 @@ def _run_script(
     timeout = SCRIPT_TIMEOUT
     with tempfile.TemporaryDirectory() as scratch:
         copy = Path(scratch) / "check_imports.py"
-        copy.write_text(script)
+        copy.write_text(script, encoding="utf-8")
         try:
             return subprocess.run(
                 [sys.executable, "-I", str(copy), *args],
-                cwd=root, capture_output=True, text=True, timeout=timeout,
+                cwd=root, capture_output=True, text=True, encoding="utf-8",
+                timeout=timeout,
             )
         except subprocess.TimeoutExpired:
             raise RuntimeError(f"{check}: timed out after {timeout}s") from None
@@ -90,7 +91,9 @@ def import_rules(session: GitSession, branch: str, sha: str, trunk: str) -> list
     """An import that breaks the Context Map, as one problem to fix.
 
     The script's output is the problem's text, passed through unparsed, since
-    it already says what broke and what to do about it.
+    it already says what broke and what to do about it. A crash in the script
+    also exits 1, with a traceback on stderr and nothing on stdout, so an
+    exit 1 with no output is an error rather than an empty problem.
     """
     from wfctl.evidence._pre_open import Problem
 
@@ -100,7 +103,7 @@ def import_rules(session: GitSession, branch: str, sha: str, trunk: str) -> list
     done = _run_script("import-rules", session.root, script)
     if done.returncode == 0:
         return []
-    if done.returncode != 1:
+    if done.returncode != 1 or not done.stdout.strip():
         raise _failed("import-rules", done)
     printed = [f"  {_shown(line)}" if line else "" for line in done.stdout.rstrip("\n").splitlines()]
     return [Problem("import-rules", "fix", "import-rules", (_RULES_HEADER, *printed))]

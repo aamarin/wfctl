@@ -9,8 +9,8 @@ own work (`docs/architecture/pre-open-is-pipeline-step.md`).
 The worktree guard imports `_record_gate` before every shell command an agent
 runs, and `_record_gate` imports `Problem` from here. That's why this module's
 top level loads only the standard library, `_record_gate`, and `_import_check`,
-whose own top levels are standard library too. Everything heavier loads inside the function
-that needs it.
+whose own top levels are standard library too. Everything heavier loads inside
+the function that needs it.
 """
 from __future__ import annotations
 

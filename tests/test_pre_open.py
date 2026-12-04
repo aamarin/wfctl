@@ -799,15 +799,19 @@ def test_a_json_pass_that_fails_is_an_error_not_a_request_to_approve(branch: Rep
 
 @pytest.mark.parametrize(("source", "check"), [
     ("sys.exit(0 if '--approvals' in argv else 2)\n", "import-rules"),
+    ("if '--approvals' not in argv:\n    raise FileNotFoundError('x')\nsys.exit(0)\n",
+     "import-rules"),
     ("ADDITIONS = ['_a.py evidence']\n" + _LISTS.replace("1 if", "2 if"), "import-approval"),
     ("print('not json')\nsys.exit(0)\n", "import-approval"),
     ("ADDITIONS = 'not a list'\n" + _LISTS, "import-approval"),
-], ids=["rules-exit-2", "approval-exit-2", "json-unreadable", "additions-not-a-list"])
+], ids=["rules-exit-2", "rules-crash", "approval-exit-2", "json-unreadable", "additions-not-a-list"])
 def test_an_outcome_the_check_cant_read_is_an_error(
     branch: Repos, source: str, check: str,
 ) -> None:
     """FR-007. Only 0 and 1 are the script's answers, and reading anything else
-    as one of them would turn a broken run into nothing found or a problem."""
+    as one of them would turn a broken run into nothing found or a problem.
+    A crash exits 1 too, but prints nothing on stdout, and a rule failure
+    always says what broke there."""
     stub_check(branch, source)
 
     code, out = _pre_open()
