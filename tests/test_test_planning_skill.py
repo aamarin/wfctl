@@ -788,3 +788,44 @@ def test_plan_review_adds_a_missing_assessment_before_open_clarifications() -> N
     text = _flat(_AGENTS / "commands" / "plan-review.md")
     assert "add it at the end when the heading is missing" not in text
     assert "before `## Open clarifications`" in text
+
+
+@pytest.mark.parametrize("example", ["non-behavioral-edit.md", *_ILLUSTRATIVE])
+def test_every_example_keeps_all_eleven_headings(example: str) -> None:
+    """The contract has a plan keep every heading, and the exemption-claim
+    example shipped with ten after `Implementation` was added, because no
+    step wrote the new section's pending line."""
+    headings = re.findall(r"^## (.+)$", (_EXAMPLES / example).read_text(), re.MULTILINE)
+    assert tuple(h for h in headings if h in _SECTIONS) == _SECTIONS
+
+
+def test_a_new_plan_gets_the_implementation_pending_line() -> None:
+    """Nothing wrote the new section's pending line, so new plans had ten
+    headings. The planning agent writes it once, as it does for
+    `Assessment`."""
+    step = " ".join(_SKILL.read_text().split("9. **Write the rest.**", 1)[1].split("## Rules", 1)[0].split())
+    assert "`Implementation`" in step
+    assert "pending" in step
+
+
+@pytest.mark.parametrize("path", [_CONTRACT, _REFERENCE])
+def test_a_supplemental_case_says_it_cant_fail_before(path: Path) -> None:
+    """The gap analysis runs after the code is committed, so a case it adds
+    can't have a failing commit first. An example once showed one failing
+    before the fix it was added after."""
+    paragraphs = [" ".join(p.split()) for p in path.read_text().split("\n\n")]
+    assert any("upplemental case" in p and "can't fail before" in p for p in paragraphs)
+
+
+def test_the_contract_says_how_a_walkthrough_row_records_evidence() -> None:
+    """A walkthrough has no test to pass, and the full example wrote `ran at`
+    rows the contract never defined."""
+    section = _contract_implementation()
+    assert "`ran at`" in section
+    assert "`read at`" in section
+
+
+def test_plan_review_places_assessment_when_open_clarifications_is_missing_too() -> None:
+    """Without this, a plan missing both headings gets `Assessment` wherever
+    the reviewer guesses, which can be after `Implementation`."""
+    assert "before `## Implementation`" in _flat(_AGENTS / "commands" / "plan-review.md")
