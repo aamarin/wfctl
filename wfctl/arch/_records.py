@@ -11,7 +11,7 @@ import html
 import re
 import shlex
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from itertools import dropwhile, takewhile
 from pathlib import Path
@@ -1378,7 +1378,8 @@ def _every_log_entry(lines: list[str]) -> Iterator[str]:
 
     The two readers that refuse the agent's accept, `person_accepted` and
     `successors_named`, read this, because either refuses on any matching
-    line. So a person's accept wrapped in `<!-- -->` still counts, and so does
+    line. So a person's accept on its own line inside `<!--` and `-->` still
+    counts, and so does
     one in a whole `## Log` section wrapped in a comment or in a second `## Log`
     section (#959). Each section runs to the next `## ` heading outside a
     comment, so a commented `## ` line inside a Log hides no entry below it.
@@ -1398,7 +1399,8 @@ def _every_log_entry(lines: list[str]) -> Iterator[str]:
 
 
 def _unfenced(lines: list[str]) -> Iterator[tuple[int, str]]:
-    """`(index, stripped line)` for every line outside a fenced code block.
+    """`(index, stripped line)` for every line outside a fenced code block
+    and outside an HTML comment (#959).
 
     Shared by the two heading scans so they cannot disagree about what a fence
     is. A record that documents the record format carries fenced `## Log` and
@@ -1569,7 +1571,8 @@ def _append_log(lines: list[str], date: str, word: str, note: str) -> str:
 
     The one place a Log line is formatted, so a status change and a redraw
     can't write it two ways. Raises, leaving `lines` unchanged, when the file
-    has no `## Log` section or `note` carries a line break.
+    has no `## Log` section, the section ends in an unclosed comment or fence,
+    or `note` carries a line break.
 
     A line break in `note` is the sharpest of the two, because it does not look
     like a failure. One `Log` entry is one line, so a note carrying a break writes
@@ -1730,21 +1733,28 @@ def superseded_by(record: Record) -> str:
     record replaced it. The successor is the first word after `by `, with
     trailing punctuation and any backticks removed. The caller still checks that a record with
     that slug exists, so a line naming nothing real leaves the warning.
+
+    It keeps the last line, so it reads `_log_entries`, and a comment can't
+    change which record it names (#959).
     """
-    named = successors_named(record)
+    named = _successors(_log_entries(record.body.splitlines(keepends=True)))
     return named[-1] if named else ""
 
 
 def successors_named(record: Record) -> list[str]:
     """Every successor the record's `superseded` Log lines name, in order.
 
-    `superseded_by` answers which record replaced this one, which is the
-    last. The agent's accept needs every one, since a record superseded
-    more than once names an earlier successor on an earlier line.
+    The agent's accept needs every one, since a record superseded more than
+    once names an earlier successor on an earlier line. It refuses on any
+    match, so it reads `_every_log_entry`, comments included.
     """
-    lines = record.body.splitlines(keepends=True)
+    return _successors(_every_log_entry(record.body.splitlines(keepends=True)))
+
+
+def _successors(entries: Iterable[str]) -> list[str]:
+    """The successor each `superseded` line in `entries` names, in order."""
     found = []
-    for stripped in _every_log_entry(lines):
+    for stripped in entries:
         m = re.match(r"-\s+\d{4}-\d{2}-\d{2}\s+superseded\b.*?\bby\s+(\S+)", stripped)
         if m:
             found.append(m.group(1).rstrip(".,;:)`").lstrip("`"))
@@ -1760,8 +1770,9 @@ def predecessor_outcome(
     the accept marks it superseded, and if it has any other status, the accept
     leaves it alone. The accept refuses when the mark can't be written: the
     name is the revision's own or no record's, the older record's status
-    didn't parse, or an accepted older record has no `## Log` section. The
-    check runs before either write, because the revision's `accepted` line
+    didn't parse, an accepted older record has no `## Log` section or one
+    ending in an unclosed comment or fence, or the revision's name carries a
+    line break. The check runs before either write, because the revision's `accepted` line
     can't be taken back once it's written.
 
     The first two messages use `validate`'s wording, so `wfctl arch check` and
@@ -1882,8 +1893,8 @@ def _accept_lines(body: str) -> list[tuple[str, str, str]]:
     """Each `accepted` or `redrawn` line in `body`'s `## Log`, oldest first,
     as `(word, note, stripped line)`.
 
-    Scoped to the `## Log` section and outside fences, for `accepted_on`'s
-    reasons. The note is optional, so a person's bare line still counts.
+    Scoped to the `## Log` section and outside fences and comments, for
+    `accepted_on`'s reasons. The note is optional, so a person's bare line still counts.
     """
     lines = body.splitlines(keepends=True)
     found = []
