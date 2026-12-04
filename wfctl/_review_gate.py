@@ -1320,8 +1320,8 @@ def _quoted_bodies_dropped(text: str) -> str | None:
             m = _DELIMITER.match(text, k)
             if m is None:
                 return None
-            word = m[2]
-            pending.append((_QUOTING.sub("", word), bool(m[1]), word != _QUOTING.sub("", word)))
+            bare = _QUOTING.sub("", m[2])
+            pending.append((bare, bool(m[1]), bare != m[2]))
             k = m.end()
             continue
         elif c == "\n" and pending:
