@@ -18,6 +18,7 @@ from typer.testing import CliRunner
 from tests.conftest import CLEAN_PLAN, CLEAN_SPEC, write_plan_review
 from wfctl import evidence
 from wfctl._pipeline import PipelineReport, build_report
+from wfctl.core import spec_scan
 from wfctl.cli import app
 
 runner = CliRunner()
@@ -52,15 +53,18 @@ def _plan(report: PipelineReport) -> dict:
 def test_a_plan_nobody_has_reviewed_names_the_review(
     storyctl_dir: types.SimpleNamespace, granted: bool
 ) -> None:
-    """R4's first row, after `/speckit.plan` (FR-002). Attended, the pipeline
-    stops and names `/plan-review`; granted, the loop runs it. The pass being
-    current is the whole of the first review happening at all, since a pass
-    that read `pending` here would let `tasks` become current and skip it."""
+    """R4's first row, after `/speckit.plan` (FR-002). The pass being current
+    is the whole of the first review happening at all, since a pass that read
+    `pending` here would let `tasks` become current and skip it.
+
+    Automatic in both modes since #946. A review edits no plan, so it has
+    nothing for a person to approve, and #945's attended run stopped here
+    for a go-ahead nobody needed."""
     _planned(storyctl_dir, granted)
 
     report = _report(storyctl_dir)
 
-    assert (report.current, report.next_command, report.auto) == ("plan", "/plan-review", granted)
+    assert (report.current, report.next_command, report.auto) == ("plan", "/plan-review", True)
     assert _plan(report)["reason"] is None
 
 
@@ -71,7 +75,10 @@ def test_a_review_with_an_open_blocker_names_the_review_again(
     """R4's second row (FR-026). The command is the same in both modes, and
     what the wrapper does with it (revise, or review a changed input) is its
     own business (R5). What wfctl owes is that `tasks` is not the answer and
-    that `auto` is the grant, so an attended run stops for a person here."""
+    that `auto` is the grant, so an attended run stops for a person here.
+
+    This is the one reading of the pass that waits for a person (#946),
+    because it is the only one on which the wrapper may edit `plan.md`."""
     _planned(storyctl_dir, granted)
     _review(storyctl_dir, blockers=2)
 
@@ -93,7 +100,11 @@ def test_a_revised_plan_names_the_review_again(
 
     An edit to a plan whose review was clean is the other half of this row,
     and it needs the stale reading, so it is tested with that reading
-    (rows 4 and 5 of data-model.md § Pass state)."""
+    (rows 4 and 5 of data-model.md § Pass state).
+
+    Automatic in both modes since #946. The report still counts a BLOCKER,
+    but the plan it read is gone, so the next run is a review of the
+    revision, not a second revision. #945 stopped here attended."""
     _planned(storyctl_dir, granted)
     _review(storyctl_dir, blockers=1)
     plan_md = storyctl_dir.spec_dir / "plan.md"
@@ -101,7 +112,42 @@ def test_a_revised_plan_names_the_review_again(
 
     report = _report(storyctl_dir)
 
-    assert (report.current, report.next_command, report.auto) == ("plan", "/plan-review", granted)
+    assert (report.current, report.next_command, report.auto) == ("plan", "/plan-review", True)
+
+
+@_MODES
+def test_a_plan_edited_after_a_clean_review_names_the_review_without_waiting(
+    storyctl_dir: types.SimpleNamespace, granted: bool
+) -> None:
+    """#945's second stop. The review found no BLOCKER, the user had the
+    agent fold the MAJOR findings into `plan.md`, and the pass read stale.
+    The re-review edits nothing, so an attended run goes straight on to it."""
+    _planned(storyctl_dir, granted)
+    _review(storyctl_dir, blockers=0)
+    plan_md = storyctl_dir.spec_dir / "plan.md"
+    plan_md.write_text(plan_md.read_text() + "\nFolded in the MAJOR findings.\n")
+
+    report = _report(storyctl_dir)
+
+    assert (report.current, report.next_command, report.auto) == ("plan", "/plan-review", True)
+    assert _plan(report)["sub_steps"][0]["annotation"] == "stale; plan.md changed since the review"
+
+
+@_MODES
+def test_a_clean_review_missing_its_scan_file_names_the_review_without_waiting(
+    storyctl_dir: types.SimpleNamespace, granted: bool
+) -> None:
+    """The wrapper's scan mode writes the scan file from a report that
+    already exists, and edits no plan, so nothing in it waits for a person
+    (#946)."""
+    _planned(storyctl_dir, granted)
+    _review(storyctl_dir, blockers=0)
+    spec_scan(storyctl_dir.spec_dir, "plan-review").unlink()
+
+    report = _report(storyctl_dir)
+
+    assert (report.current, report.next_command, report.auto) == ("plan", "/plan-review", True)
+    assert _plan(report)["sub_steps"][0]["annotation"] == "no scan file"
 
 
 @_MODES
