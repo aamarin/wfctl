@@ -115,21 +115,25 @@ sign-off, so the user runs it in their own terminal.
 `review start` refuses at the cap and its second line says auto-approve is on,
 don't ask the user. Do these steps instead:
 
-1. File an issue for each finding you didn't fix, with `wfctl issue create`.
-   Fill the body from the repository's issue template under
+1. Read each group's last round. If any report has a blocker, or the security
+   group reported any finding, stop and ask the user to sign off with `wfctl
+   review sign-off --head <sha>`, without filing anything. An issue on a
+   public tracker can describe an exploit before its fix ships, so a security
+   finding is never filed on this path.
+2. File an issue for each other finding you didn't fix, with `wfctl issue
+   create`. Fill the body from the repository's issue template under
    `.github/ISSUE_TEMPLATE/` when there is one.
-2. Run `wfctl review agent-sign-off --head <sha>` with the branch's head
+3. Run `wfctl review agent-sign-off --head <sha>` with the branch's head
    commit.
-3. Name the sign-off's commit and the issues you filed in the PR body.
+4. Name the sign-off's commit and the issues you filed in the PR body.
    `wfctl check-body` reports a body that leaves the commit out.
 
 The command refuses when a group still has rounds left, when a group's last
 run didn't complete, or when a group's last completed run reports a blocker
 or any security finding. Each refusal says what to do next. A blocker or a
 security finding stops the run even after you fix it, and so does a second
-agent sign-off: ask the user to sign off with `wfctl review sign-off --head
-<sha>`. The guard leaves the agent's command alone, so it runs in auto mode
-too.
+agent sign-off. The guard leaves the agent's command alone, so it runs in auto
+mode too.
 
 **None of the panel's output goes in the description.** That covers every
 finding, whether you applied it, accepted it, or rejected it, and it covers the
