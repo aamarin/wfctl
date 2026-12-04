@@ -21,6 +21,7 @@ from urllib.parse import unquote
 from wfctl import core
 from wfctl.core import write_atomic
 
+from . import _threat_codes
 from ._drawing import NO_DRAWING, Drawing, Problem, fingerprint, read_fence, read_svg
 
 
@@ -406,9 +407,18 @@ def validate(
         bounds = _section_bounds(lines, "## boundary")
         rest = lines if bounds is None else lines[: bounds[0]] + lines[bounds[1] :]
         record_words = _content_words("\n".join(rest))
+        has_threat_model = _threat_codes.has_threat_model(record.body)
         # Not deduplicated, so a one-kind record warns once per repeat of a
         # label, as it did before lists (SC-004).
-        for label in (label for d in drawings for label in d.labels):
+        for drawing, label in ((d, label) for d in drawings for label in d.labels):
+            # A matched marker's code is in its item's text, so it would pass
+            # anyway. An unmatched one already gets "drawing marker ... has no
+            # item", and this would report the same mistake twice. A marker is
+            # a label with the marker class, so a step named `S12`, or any
+            # label on a record with no threat model, is checked like any
+            # other label.
+            if has_threat_model and label in drawing.markers:
+                continue
             label_words = _content_words(label)
             # No readable words at all — an ASCII sketch, a fence of prose —
             # compares nothing rather than inventing a finding (research R-004's
@@ -426,6 +436,16 @@ def validate(
             findings.append(Finding(
                 "warning", record.slug, f"drawing label '{label}' runs past the drawing's edge"
             ))
+
+    for record in records:
+        # Threat codes against the drawing's markers (#947), as warnings on
+        # `proposed` only, for VR-007's reasons. `accept_blockers` refuses the
+        # same problems, since a mismatch that gets past accept is never
+        # reported again.
+        if record.status != "proposed":
+            continue
+        for problem in _threat_codes.problems(record.body, _all_drawings(record), proposed=True):
+            findings.append(Finding("warning", record.slug, problem.problem))
 
     for record in records:
         # The failure-row rule (#495), as a warning, `proposed` only, for
@@ -1112,7 +1132,44 @@ def accept_blockers(record: Record) -> list[str]:
         # drawn, "no drawing" already says the whole of it, and a second line
         # about a failure row in a drawing that does not exist fixes nothing.
         blockers.append(f"a sequence drawing with no step that fails: {sequence.failure_fix}")
+    # Whatever the status, since an accepted record reaches here on a redraw
+    # sign-off or a re-accept, and the user is agreeing to the record again.
+    # The check stays quiet on an accepted record with no codes and no
+    # markers, which predates the convention and can't be edited.
+    for problem in _threat_codes.problems(
+        record.body, _all_drawings(record), proposed=record.status == "proposed"
+    ):
+        blockers.append(f"{problem.problem}: {problem.fix}")
     return blockers
+
+
+def placement_note(record: Record, repo_root: Path | None = None) -> str | None:
+    """The note that wfctl doesn't check where a marker sits, or None.
+
+    The check compares codes but can't tell which flow a marker is drawn on,
+    so a clean check would read as "the drawing is right" (#947). The CLI
+    prints this only after every refusal has passed, since beside a refusal it
+    would read as the one thing left to check. `wfctl doctor` doesn't print it,
+    since doctor runs on every session start and the note would repeat there.
+
+    Paths are relative to `repo_root` when they sit inside it.
+    """
+    drawings = _threat_codes.marked_drawings(record.body, _all_drawings(record))
+    shown = []
+    for d in drawings:
+        if d.path is None:
+            continue
+        path = d.path.resolve()
+        if repo_root is not None and path.is_relative_to(repo_root.resolve()):
+            path = path.relative_to(repo_root.resolve())
+        shown.append(str(path))
+    if not shown:
+        return None
+    names = shown[0] if len(shown) == 1 else ", ".join(shown[:-1]) + " and " + shown[-1]
+    return (
+        f"{record.slug}: wfctl doesn't check which flow each marker sits on. "
+        f"Look at {names} before accepting."
+    )
 
 
 def accept_problems(record: Record) -> list[str]:

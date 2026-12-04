@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.test_arch_threat_codes import item, threat_model, write_record, write_svg
 from wfctl.arch import _records as _arch
 from wfctl.arch._drawing import fence_labels
 
@@ -131,6 +132,62 @@ def test_vr007_fires_on_proposed_only(tmp_path: Path, status: str) -> None:
     findings = _arch.validate([_arch.parse_record(path)])
 
     assert not [f for f in findings if "shibboleth" in f.message]
+
+
+def test_a_threat_marker_label_is_not_reported_as_appearing_nowhere_else(
+    tmp_path: Path,
+) -> None:
+    """A marker with no item already gets "drawing marker 'I10' has no item",
+    so a second warning that the label appears nowhere else would report the
+    same mistake twice (#947)."""
+    write_svg(tmp_path, "I1", "I10")
+    write_record(tmp_path, threat_model(catch=(item("I1"),)))
+
+    findings = _arch.validate(_arch.load_records(tmp_path))
+
+    assert not [f for f in findings if "appears nowhere else" in f.message]
+
+
+def test_a_code_shaped_svg_label_without_the_marker_class_still_warns(tmp_path: Path) -> None:
+    """Only a label with the `threat-code` class is a marker. A step named
+    `S12` on the same drawing is checked like any other label (#958 review)."""
+    write_svg(tmp_path, "I1", plain=("S12",))
+    write_record(tmp_path, threat_model(catch=(item("I1"),)))
+
+    findings = _arch.validate(_arch.load_records(tmp_path))
+
+    assert [f for f in findings if "'S12' appears nowhere else" in f.message]
+
+
+def test_a_code_shaped_fence_label_on_a_record_with_a_threat_model_still_warns(
+    tmp_path: Path,
+) -> None:
+    """Markers are read only from SVG drawings, so nothing reports a fence
+    label shaped like a code. Skipping it left `S12` unreported on any record
+    with a threat model (#947 code review, round 2)."""
+    write_record(
+        tmp_path,
+        threat_model(catch=(item(""),)),
+        boundary='```mermaid\nflowchart LR\n  A["S12"] --> B["the form"]\n```\n',
+    )
+
+    findings = _arch.validate(_arch.load_records(tmp_path))
+
+    assert [f for f in findings if "'S12' appears nowhere else" in f.message]
+
+
+def test_a_code_shaped_label_on_a_record_with_no_threat_model_still_warns(
+    tmp_path: Path,
+) -> None:
+    """With no threat model, `S12` is a step's or a store's name, not a
+    marker. Skipping it on every record silenced the warning for a step the
+    prose never mentions (#947 code review)."""
+    write_svg(tmp_path, "S12")
+    write_record(tmp_path)
+
+    findings = _arch.validate(_arch.load_records(tmp_path))
+
+    assert [f for f in findings if "'S12' appears nowhere else" in f.message]
 
 
 def test_a_quoted_transition_label_is_read_once_not_twice(tmp_path: Path) -> None:

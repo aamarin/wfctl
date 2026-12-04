@@ -121,6 +121,41 @@ def test_a_successor_record_is_a_note_not_a_finding_every_round() -> None:
     assert "These notes don't by themselves make your verdict `Request changes`" in reviewer
 
 
+def test_the_reference_gives_each_list_item_a_code_and_its_drawing_a_marker() -> None:
+    """`wfctl doctor` and `wfctl arch accept` compare the codes at the start of
+    each item with the markers on the record's SVG (#947). An author who never
+    reads the item form writes items the check can't read, and the record is
+    refused for "items have no codes" with nothing in the page to say why."""
+    reference = " ".join(_REFERENCE.read_text().split())
+
+    # FR-001: the code in parentheses at the start of the item.
+    assert "1. (I1) A token printed to the first-boot log: `print(token)`" in reference
+    assert "starts with its code in parentheses" in reference
+    # FR-002: the letter and the counter.
+    for letter in ("`S`", "`T`", "`R`", "`I`", "`D`", "`E`", "`L`"):
+        assert letter in reference, letter
+    assert "starts at 1 for each letter" in reference
+    assert "across `Must keep catching` and `Accepts` together" in reference
+    # FR-003: a bare code is the record's own, and another model is named.
+    assert "A bare code always means this record's own threat" in reference
+    assert "threat T1 in `THREAT_MODEL.md`" in reference
+    # FR-004: the marker on the flow.
+    assert "puts a marker with the item's code on the flow the item targets" in reference
+    # FR-005: accepted records aren't backfilled.
+    assert "needs a superseding record" in reference
+
+
+def test_the_reference_tells_the_author_to_show_the_drawing_before_an_accept() -> None:
+    """The check compares codes but can't tell which flow a marker sits on, so
+    a clean check would otherwise read as "the drawing is right". The plan
+    walkthrough found nothing put the drawing in front of the user (FR-024)."""
+    reference = " ".join(_REFERENCE.read_text().split())
+
+    assert "render its drawing in light and dark mode" in reference
+    assert "show both images to the user" in reference
+    assert "wfctl doesn't check which flow a marker sits on" in reference
+
+
 def test_design_levels_sends_one_control_to_the_record_and_the_system_to_the_baseline() -> None:
     """Upstream's `threat-model` builds a whole-system map and spawns a batch of
     subagents over several minutes. A design session about one control that

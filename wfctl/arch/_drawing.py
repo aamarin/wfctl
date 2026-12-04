@@ -39,6 +39,12 @@ class Problem:
 FENCE_FAILURE_FIX = "add an alt, opt, break or critical block, or a lost message (-x)"
 SVG_FAILURE_FIX = 'add class="failing-step" to the element that fails'
 
+# The class on a threat marker's `<text>`, as `drawing-style.md` teaches it.
+# The class rather than the text decides, so a step the author named `S1`
+# can't stand in for the marker of a threat coded `(S1)`. Renaming it stops
+# every marker already drawn from counting.
+MARKER_CLASS = "threat-code"
+
 
 @dataclass(frozen=True)
 class Drawing:
@@ -53,6 +59,9 @@ class Drawing:
 
     format: str = "none"
     labels: tuple[str, ...] = ()
+    # The labels whose `<text>` carries `MARKER_CLASS`, also in `labels`.
+    # Only an SVG has them, since a fence has no classes.
+    markers: tuple[str, ...] = ()
     shows_failure: bool = False
     failure_fix: str = ""
     past_edge: tuple[str, ...] = ()
@@ -246,8 +255,11 @@ def _past(line: tuple[str, float, float, str], edge: tuple[float, float]) -> boo
     return left < edge[0] or left + width > edge[1]
 
 
-def _read_tree(root: ET.Element) -> tuple[tuple[str, ...], bool, tuple[str, ...]]:
-    """The labels, the failing step, and the labels past the edge.
+def _read_tree(
+    root: ET.Element,
+) -> tuple[tuple[str, ...], tuple[str, ...], bool, tuple[str, ...]]:
+    """The labels, the markers among them, the failing step, and the labels
+    past the edge.
 
     Labels are measured at their written `x`, with any `transform` ignored:
     the drawing style teaches absolute coordinates, and composing transforms
@@ -360,6 +372,7 @@ def _read_tree(root: ET.Element) -> tuple[tuple[str, ...], bool, tuple[str, ...]
         ]
 
     labels: list[str] = []
+    markers: list[str] = []
     past_edge: list[str] = []
     for el in root.iter():
         if _local(el.tag) != "text":
@@ -368,11 +381,13 @@ def _read_tree(root: ET.Element) -> tuple[tuple[str, ...], bool, tuple[str, ...]
         if not label:
             continue
         labels.append(label)
+        if MARKER_CLASS in classes(el):
+            markers.append(label)
         if edge is not None and any(_past(line, edge) for line in lines(el)):
             past_edge.append(label)
 
     shows_failure = any("failing-step" in classes(el) for el in root.iter())
-    return tuple(labels), shows_failure, tuple(past_edge)
+    return tuple(labels), tuple(markers), shows_failure, tuple(past_edge)
 
 
 def read_svg(link: str, record_dir: Path) -> Drawing:
@@ -451,10 +466,11 @@ def read_svg(link: str, record_dir: Path) -> Drawing:
         return _broken(
             f"drawing {link} isn't an SVG: its root element is not <svg>", unreadable, path
         )
-    labels, shows_failure, past_edge = _read_tree(root)
+    labels, markers, shows_failure, past_edge = _read_tree(root)
     return Drawing(
         format="svg",
         labels=labels,
+        markers=markers,
         shows_failure=shows_failure,
         failure_fix=SVG_FAILURE_FIX,
         past_edge=past_edge,
