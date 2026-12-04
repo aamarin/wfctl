@@ -2169,6 +2169,19 @@ def test_an_accepted_policy_an_accepted_revision_supersedes_is_not_an_error() ->
     assert [f.level for f in _arch.validate([old, draft]) if f.slug == "testing-policy"]
 
 
+def test_a_proposed_policy_an_accepted_record_supersedes_still_gets_its_warning() -> None:
+    """Accepting a revision leaves a proposed predecessor as it is, so this
+    state needs no hand edit. The skip is for an accepted record whose fix is
+    already done, and a proposed one is still a draft someone can fix."""
+    old = _policy(sections=())
+    new = _policy(status="accepted", slug="testing-policy-v2")
+    new = _arch.Record(
+        slug=new.slug, path=new.path, status=new.status,
+        supersedes="testing-policy", body=new.body, diagram=new.diagram,
+    )
+    assert [f.level for f in _arch.validate([old, new]) if f.slug == "testing-policy"]
+
+
 def test_a_policy_that_supersedes_itself_still_reports_its_shape() -> None:
     """A self-reference replaces nothing, and the existing supersession check
     already refuses to count one. Counting it here would hide the record's

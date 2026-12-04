@@ -502,7 +502,9 @@ def validate(
         if r.status == IN_FORCE and r.supersedes and r.supersedes != r.slug
     }
     for record in records:
-        if record.slug in replaced:
+        # Only an accepted record: accepting a revision leaves a proposed
+        # predecessor as it is, and a draft can still be fixed.
+        if record.status == IN_FORCE and record.slug in replaced:
             continue
         # A testing policy's shape (#890). A warning on a proposed record, for
         # VR-007's reasons, since `accept_blockers` refuses the same problems
@@ -1151,7 +1153,7 @@ def policy_shape_problems(record: Record) -> list[Refusal]:
     # from `governs` would be a guess, so the missing line is the one problem.
     # A `---` divider further down the body still reads as the closing line,
     # since this check and the parser share `_frontmatter_end`.
-    if lines and lines[0].strip() == "---" and _frontmatter_end(lines) == len(lines):
+    if _frontmatter_end(lines) == len(lines):
         return [Refusal("has frontmatter with no closing '---' line", fix)]
     front = _frontmatter(record.body)
 

@@ -354,8 +354,9 @@ proposed one is renamed in place. An accepted one is superseded by a record
 whose name doesn't start with `testing-policy`, since an accepted record isn't
 renamed. Leave a superseded one alone, because nobody can rename it, and
 `wfctl arch context` never prints it. Leave an accepted one alone too when
-another accepted record names it in `supersedes`, since section 6 says a reader
-follows the newer record, and the fix is already done.
+another accepted record names it in `supersedes`, since the fix this section
+asks for is already done. Section 6 describes how a revision accepted before
+wfctl marked its predecessor leaves both records accepted.
 
 A record whose frontmatter has no closing `---` line has one problem, the
 missing line, so name that instead of every key and section after it.
