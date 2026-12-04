@@ -1599,6 +1599,53 @@ def test_a_persons_accept_in_a_commented_log_does_not_clear_the_agents(tmp_path:
     assert _arch.person_accepted(record)
 
 
+def _written(tmp_path: Path, body: str, *entries: tuple[str, str, str]) -> _arch.Record:
+    """The record after wfctl's own Log writer appends each entry to `body`."""
+    lines = body.splitlines(keepends=True)
+    for date, word, note in entries:
+        _arch._append_log(lines, date, word, note)
+    return _bodied(tmp_path, "".join(lines))
+
+
+_COMMENTED_LOG_INSIDE = "## Log\n\n- 2026-01-01  proposed    — drafted\n\n<!--\n## Log\n-->\n"
+
+
+def test_the_agents_accept_written_below_a_commented_log_is_read(tmp_path: Path) -> None:
+    """Security run 005 on #959, s1 and s2. The last-line readers stopped at
+    a commented `## Log` inside the real Log, while wfctl writes below the
+    comment, so the agent's own accept went unread and `check-body` didn't
+    ask the PR body to name the record."""
+    record = _written(
+        tmp_path, _COMMENTED_LOG_INSIDE, ("2026-02-01", "accepted", _arch.AGENT_ACCEPT)
+    )
+
+    assert _arch.agent_accepted(record)
+    assert _arch.last_agent_line(record.body) is not None
+
+
+def test_an_amendment_and_a_reaccept_below_a_commented_log_are_read(tmp_path: Path) -> None:
+    """Security run 005 on #959, s1 and s2. The same split hid an amendment
+    from `needs_reaccept`, and hid the re-accept after it, so `accepted_on`
+    kept the old date."""
+    amended = _written(
+        tmp_path,
+        _COMMENTED_LOG_INSIDE,
+        ("2026-02-01", "accepted", "approved"),
+        ("2026-03-01", "amended", "scope"),
+    )
+    assert _arch.needs_reaccept(amended)
+
+    reaccepted = _written(
+        tmp_path,
+        _COMMENTED_LOG_INSIDE,
+        ("2026-02-01", "accepted", "approved"),
+        ("2026-03-01", "amended", "scope"),
+        ("2026-04-01", "accepted", "approved"),
+    )
+    assert not _arch.needs_reaccept(reaccepted)
+    assert _arch.accepted_on(reaccepted) == "2026-04-01"
+
+
 def test_a_persons_bare_accepted_line_clears_the_agents(tmp_path: Path) -> None:
     """Code run 002, c1 and c2. The two readers disagreed about a line with
     no note, so the agent's accept stood after a person's bare one."""
