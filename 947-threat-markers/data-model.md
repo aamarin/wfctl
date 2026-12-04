@@ -30,7 +30,7 @@ An item, as defined above, with no item code. The item's number is its position 
 
 ## Marker
 
-A drawing label whose whole text is a threat code. Labels come from every SVG drawing `_svg_drawings` returns, and the markers are their union, so a code drawn twice or on two drawings is one marker.
+A drawing label whose `<text>` carries the `threat-code` class. The SVG reader keeps these in `Drawing.markers`, beside `labels`. Markers come from every SVG drawing `_svg_drawings` returns, and the check takes their union, so a code drawn twice or on two drawings is one marker. A marker whose text isn't a code stays in the union and is reported as matching no item.
 
 ## Problems
 

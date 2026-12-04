@@ -102,7 +102,7 @@ Records accepted before this convention have no codes, and their text can't be e
 - **FR-006**: `drawing-style.md` MUST describe the threat marker: its code, its shape and color for each response, and where it sits on a flow.
 - **FR-007**: The skeleton in `drawing-style.md` MUST carry one class per response (caught, accepted, let through) in its `<style>` block, with a light rule and a dark rule for each, following the same pattern as the skeleton's other classes.
 - **FR-008**: The caught marker MUST render as a green circle, the accepted marker as an amber circle with a dashed outline, and the let-through marker as a blue square, so the response doesn't depend on color alone.
-- **FR-009**: A marker MUST be an SVG `<text>` element whose whole text is one code. A label with any other words isn't a marker.
+- **FR-009**: A marker MUST be an SVG `<text>` element carrying the `threat-code` class, and its whole text is its code. A label without the class isn't a marker, whatever it says, and a marker whose text isn't one code matches no item.
 - **FR-010**: `wfctl doctor` MUST print a warning for a proposed record whose SVG drawing has a marker with no list item carrying the same code. The warning names the record and the marker's code.
 - **FR-011**: `wfctl doctor` MUST print a warning for a proposed record whose list has an item with a code that no marker on its SVG drawing carries. The warning names the record and the item's code.
 - **FR-012**: `wfctl doctor`'s marker check MUST print nothing for a record that isn't proposed, a record with no `## Threat model` section, or a record that links no SVG drawing. A record whose SVG links are all broken still links one, so it isn't quiet. `wfctl arch accept` checks every record it's asked to accept, whatever its status (FR-017). It's quiet for a record with no `## Threat model` section, a record that links no SVG drawing, and an accepted record whose items carry no codes and whose drawing has no markers.
@@ -123,7 +123,7 @@ Records accepted before this convention have no codes, and their text can't be e
 
 - **Threat code**: One letter and a counter, such as `I1` or `L2`, unique within one record. It links a list item to a marker.
 - **List item**: One top-level item, numbered or bulleted, in a threat model's `Must keep catching`, `Accepts`, or `Must let through` list. It starts with a code in parentheses.
-- **Marker**: A label on the record's SVG drawing whose whole text is one code, drawn on the flow the matching item targets. Its color and shape show which list the item is in.
+- **Marker**: A label on the record's SVG drawing with the `threat-code` class, holding one code, drawn on the flow the matching item targets. Its color and shape show which list the item is in.
 
 ## Success Criteria _(mandatory)_
 
