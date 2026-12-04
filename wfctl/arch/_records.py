@@ -492,6 +492,15 @@ def validate(
                     f"{shlex.quote(record.slug)}",
                 ))
 
+    for record in records:
+        # A testing policy's shape (#890). A warning on a proposed record, for
+        # VR-007's reasons, since `accept_blockers` refuses the same problems
+        # before the draft takes effect. An error on an accepted one, because
+        # planning already reads it as policy and only a new record fixes it.
+        level = "warning" if record.status == "proposed" else "error"
+        for shape in policy_shape_problems(record):
+            findings.append(Finding(level, record.slug, f"{shape.problem} — {shape.fix}"))
+
     if names is not None:
         for record in records:
             # An error, run on every status like VR-006: a misspelled name
@@ -1081,6 +1090,71 @@ def _kind_list(sep: str, last_sep: str) -> str:
     return sep.join(DIAGRAM_KINDS[:-1]) + last_sep + DIAGRAM_KINDS[-1]
 
 
+# The prefix `records-hold-testing-policy` reserves for policy records, and the
+# frontmatter keys a policy may carry. Both come from section 10 of the
+# `testing-strategy` skill, which a test holds against these values, so the
+# skill's verdict on a record and wfctl's can't drift apart.
+POLICY_PREFIX = "testing-policy"
+POLICY_KEYS = ("status", "diagram", "governs", "supersedes")
+
+# The sections each scope requires. An area policy holds only what it adds to
+# the repo-wide policy or relaxes from it, so the repo-wide sections are the
+# ones it must not carry.
+_REPO_WIDE_SECTIONS = ("Rules", "Exemptions")
+_AREA_SECTIONS = ("Adds", "Relaxes")
+
+
+def policy_shape_problems(record: Record) -> list[Refusal]:
+    """Each way a `testing-policy*` record differs from a policy's shape.
+
+    Empty for a record outside the prefix, and for any status but `proposed`
+    and `accepted`: section 10 of the skill leaves a superseded record alone,
+    since nobody can rename it, and a rejected or retired one is no policy
+    anyone follows.
+
+    `governs` decides the scope by its presence, not its value, because the
+    skill's own test reads it that way, and doctor has to agree with the skill
+    on every record. One fix per status rather than per problem: a record with
+    the prefix and the wrong shape may be a policy written wrong or a record
+    named wrong, and only its author knows which.
+    """
+    if not record.slug.startswith(POLICY_PREFIX) or record.status not in ("proposed", IN_FORCE):
+        return []
+    fix = (
+        "give it a testing policy's shape, or rename it so its name doesn't "
+        "start with testing-policy"
+        if record.status == "proposed"
+        else "amend it into a testing policy's shape and accept it again, or "
+        "supersede it with a record whose name doesn't start with testing-policy"
+    )
+    front = _frontmatter(record.body)
+    lines = record.body.splitlines()
+
+    def has(section: str) -> bool:
+        return _section_bounds(lines, f"## {section}") is not None
+
+    problems = [
+        f"has '{key}' in its frontmatter, which a testing policy doesn't carry"
+        for key in front
+        if key not in POLICY_KEYS
+    ]
+    if "governs" in front:
+        problems += [
+            f"is an area testing policy with no '## {s}' section"
+            for s in _AREA_SECTIONS if not has(s)
+        ]
+        problems += [
+            f"is an area testing policy, so it can't carry '## {s}'"
+            for s in _REPO_WIDE_SECTIONS if has(s)
+        ]
+    else:
+        problems += [
+            f"is a repo-wide testing policy with no '## {s}' section"
+            for s in _REPO_WIDE_SECTIONS if not has(s)
+        ]
+    return [Refusal(problem, fix) for problem in problems]
+
+
 def accept_blockers(record: Record) -> list[str]:
     """Every reason `accept` would refuse `record`, in reading order.
 
@@ -1140,6 +1214,11 @@ def accept_blockers(record: Record) -> list[str]:
         record.body, _all_drawings(record), proposed=record.status == "proposed"
     ):
         blockers.append(f"{problem.problem}: {problem.fix}")
+    # Last, and on every path that reaches here, a re-accept and a redraw
+    # included, for the threat codes' reason above. An accepted policy can't be
+    # edited into shape without a re-accept, so this is where that one lands.
+    for shape in policy_shape_problems(record):
+        blockers.append(f"{shape.problem}: {shape.fix}")
     return blockers
 
 

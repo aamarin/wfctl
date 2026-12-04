@@ -3147,7 +3147,7 @@ def _accept_record(slug: str, agreed: str | None, dry_run: bool, *, agent: bool)
         successors = _successors(records)
         promotable = [
             r for r in promotable
-            if not r.slug.startswith("testing-policy")
+            if not r.slug.startswith(_arch.POLICY_PREFIX)
             and not _arch.has_threat_model(r.body, any_case=True)
             and not _arch.person_accepted(r)
             and r.slug not in successors
@@ -3733,7 +3733,9 @@ def _refuse_testing_policy(slug: str) -> None:
     """
     from rich.markup import escape
 
-    if slug.startswith("testing-policy"):
+    from wfctl import arch as _arch
+
+    if slug.startswith(_arch.POLICY_PREFIX):
         console.print(
             f"[red]✗[/red] {escape(slug)} is a testing policy, so the maintainer accepts it.\n"
             f"  Ask the user to run wfctl arch accept {escape(slug)}.",

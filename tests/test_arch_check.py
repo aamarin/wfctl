@@ -219,3 +219,29 @@ def test_a_broken_repository_is_refused_not_exempted(
 
     assert result.exit_code == 1
     assert "git cannot read this tree" in result.output
+
+
+def test_a_malformed_testing_policy_is_checked_like_any_other_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`arch check` answers whether a reviewer will read the record, and never
+    reads the arch root, so a policy's shape is doctor's and accept's to
+    report (#890). The output names the record's commit state and nothing
+    about its sections."""
+    repo = _repo(tmp_path / "r")
+    root = repo / "docs" / "architecture"
+    root.mkdir(parents=True)
+    good = root / "testing-policy.md"
+    bad = root / "testing-policy-ci.md"
+    good.write_text("---\nstatus: proposed\n---\n\n## Rules\n\n## Exemptions\n")
+    bad.write_text("---\nstatus: proposed\nowner: x\n---\n\n# not a policy\n")
+    subprocess.run(["git", "checkout", "-qb", "feat"], cwd=repo, check=True)
+    _commit(repo, good)
+    _commit(repo, bad)
+    monkeypatch.chdir(repo)
+
+    passed = runner.invoke(app, ["arch", "check", str(good)])
+    result = runner.invoke(app, ["arch", "check", str(bad)])
+
+    assert result.exit_code == passed.exit_code == 0, result.output
+    assert result.output.replace("testing-policy-ci", "testing-policy") == passed.output

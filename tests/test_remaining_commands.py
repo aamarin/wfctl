@@ -847,6 +847,82 @@ def test_doctor_says_nothing_about_a_healthy_record_set(
     assert "new-way" not in result.output
 
 
+def _policy(root: Path, slug: str, status: str, front: str, sections: str) -> None:
+    """A `testing-policy*` record carrying `Owns truth`, so the placement
+    check stays quiet and doctor's only finding is the shape."""
+    root.mkdir(parents=True, exist_ok=True)
+    (root / f"{slug}.md").write_text(
+        f"---\nstatus: {status}\ndiagram: data-flow\n{front}---\n\n# {slug}\n\n"
+        f"## {LEVEL_2_SECTION}\n\nThe maintainer.\n\n{sections}"
+    )
+
+
+def test_doctor_warns_on_a_malformed_proposed_policy_without_failing(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A draft is mid-edit, so an error would fail every session while the
+    author is still writing it. `accept` refuses the same problems, so a draft
+    that is never fixed still can't take effect."""
+    root = _arch_root(agent_dir, monkeypatch)
+    _policy(root, "testing-policy-ci", "proposed", "owner: someone\n", "## Rules\n\n- a\n")
+
+    result = runner.invoke(app, ["doctor"])
+
+    assert result.exit_code == 0, result.output
+    # Joined, since rich wraps a long finding at the terminal width.
+    flat = " ".join(result.output.split())
+    fix = "give it a testing policy's shape, or rename it"
+    assert (
+        "⚠ testing-policy-ci: has 'owner' in its frontmatter, which a testing "
+        f"policy doesn't carry — {fix}"
+    ) in flat, result.output
+    assert (
+        "⚠ testing-policy-ci: is a repo-wide testing policy with no '## Exemptions' "
+        f"section — {fix}"
+    ) in flat, result.output
+
+
+def test_doctor_fails_on_a_malformed_accepted_policy(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An accepted policy is in force, and planning reads it as one, so a
+    malformed one is a standing problem until a record replaces it."""
+    root = _arch_root(agent_dir, monkeypatch)
+    _policy(root, "testing-policy-ci", "accepted", "", "## Rules\n\n- a\n")
+
+    result = runner.invoke(app, ["doctor"])
+
+    assert result.exit_code == 1, result.output
+    assert (
+        "✗ testing-policy-ci: is a repo-wide testing policy with no '## Exemptions' "
+        "section — amend it into a testing policy's shape and accept it again"
+    ) in " ".join(result.output.split()), result.output
+
+
+def test_doctor_reports_a_policy_for_each_rule_in_the_issue(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#890 lists four rules. One record breaks each, so a rule the check
+    forgot shows up as a record doctor stayed quiet about."""
+    root = _arch_root(agent_dir, monkeypatch)
+    ok = "## Rules\n\n- a\n\n## Exemptions\n\n- b\n"
+    _policy(root, "testing-policy-key", "proposed", "owner: x\n", ok)
+    _policy(root, "testing-policy-wide", "proposed", "", "## Rules\n\n- a\n")
+    _policy(root, "testing-policy-area", "proposed", "governs: arch\n", ok)
+    _policy(root, "testing-policy-misnamed", "proposed", "", "## Decision\n\nNot a policy.\n")
+
+    result = runner.invoke(app, ["doctor"])
+
+    flat = " ".join(result.output.split())
+    for line in [
+        "testing-policy-key: has 'owner'",
+        "testing-policy-wide: is a repo-wide testing policy with no '## Exemptions'",
+        "testing-policy-area: is an area testing policy, so it can't carry '## Rules'",
+        "testing-policy-misnamed: is a repo-wide testing policy with no '## Rules'",
+    ]:
+        assert line in flat, (line, result.output)
+
+
 def _domain_page(root: Path, *header: str) -> None:
     (root / "domain").mkdir(parents=True, exist_ok=True)
     (root / "domain" / "wfctl.md").write_text(

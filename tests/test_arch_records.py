@@ -2005,3 +2005,155 @@ def test_doctor_never_prints_the_placement_note(
     write_record(root, threat_model(catch=(item("I1"),)))
 
     assert "marker sits on" not in CliRunner().invoke(app, ["doctor"]).output
+
+
+# --- a testing policy's shape (#890) -----------------------------------------
+
+
+def _policy(
+    *,
+    status: str = "proposed",
+    governs: str | None = None,
+    extra: str = "",
+    sections: tuple[str, ...] = ("Rules", "Exemptions"),
+    slug: str = "testing-policy",
+) -> _arch.Record:
+    """A policy record with a drawing and a Log, so `accept_problems` has
+    nothing to say about it but its shape."""
+    front = f"status: {status}\ndiagram: data-flow\n"
+    if governs is not None:
+        front += f"governs: {governs}\n".replace(": \n", ":\n")
+    front += extra
+    body = "".join(f"## {name}\n\n- an item\n\n" for name in sections)
+    text = (
+        f"---\n{front}---\n\n# A policy\n\n## Decision\n\nText.\n\n"
+        f"## Boundary\n\n```mermaid\nflowchart LR\n  A --> B\n```\n\n{body}"
+        "## Log\n\n- 2026-12-04  proposed    — drafted\n"
+    )
+    return _arch.Record(
+        slug=slug, path=Path(f"{slug}.md"), status=status, supersedes="",
+        body=text, diagram="data-flow",
+    )
+
+
+def _problems(record: _arch.Record) -> list[str]:
+    return [r.problem for r in _arch.policy_shape_problems(record)]
+
+
+def test_a_well_shaped_repo_wide_and_area_policy_have_no_problems() -> None:
+    """The negative half every rule below needs: a check that fires on a
+    policy written from the skill's own template would be read past."""
+    assert _problems(_policy()) == []
+    assert _problems(_policy(governs="arch", sections=("Adds", "Relaxes"))) == []
+
+
+def test_a_frontmatter_key_outside_the_four_is_named() -> None:
+    """Issue rule 1. A key such as `owner` goes stale on the first revision,
+    and nothing reads it, so a policy carrying one was written by hand."""
+    assert _problems(_policy(extra="owner: andre\n")) == [
+        "has 'owner' in its frontmatter, which a testing policy doesn't carry"
+    ]
+
+
+def test_a_repo_wide_policy_names_each_missing_section() -> None:
+    """Issue rule 2. Each missing section is its own line, so the author
+    fixes both in one pass rather than finding the second after the first."""
+    assert _problems(_policy(sections=("Rules",))) == [
+        "is a repo-wide testing policy with no '## Exemptions' section"
+    ]
+    assert _problems(_policy(sections=())) == [
+        "is a repo-wide testing policy with no '## Rules' section",
+        "is a repo-wide testing policy with no '## Exemptions' section",
+    ]
+
+
+def test_an_area_policy_names_a_missing_section_and_one_it_shouldnt_carry() -> None:
+    """Issue rule 3. An area policy holds only what it adds or relaxes, so a
+    `## Rules` section restates the repo-wide policy and goes stale with it."""
+    assert _problems(_policy(governs="arch", sections=("Adds", "Rules"))) == [
+        "is an area testing policy with no '## Relaxes' section",
+        "is an area testing policy, so it can't carry '## Rules'",
+    ]
+
+
+def test_a_record_outside_the_prefix_is_never_checked() -> None:
+    """Issue rule 4 is about the prefix: the shape is reserved to names that
+    start with `testing-policy`, and any other record may look like anything."""
+    assert _problems(_policy(slug="policy-notes", extra="owner: x\n", sections=())) == []
+
+
+@pytest.mark.parametrize("status", ["superseded", "rejected", "retired", ""])
+def test_only_proposed_and_accepted_policies_are_checked(status: str) -> None:
+    """Section 10 of the skill leaves a superseded record alone, since nobody
+    can rename it, and a rejected or retired one is no policy anyone follows."""
+    assert _problems(_policy(status=status, sections=())) == []
+    assert _problems(_policy(status="proposed", sections=()))
+    assert _problems(_policy(status="accepted", sections=()))
+
+
+def test_an_empty_governs_line_still_makes_an_area_policy() -> None:
+    """The skill's own test reads `governs` by key presence, and doctor has to
+    reach the same verdict on every record the skill passes."""
+    assert _problems(_policy(governs="", sections=("Adds", "Relaxes"))) == []
+
+
+def test_a_fenced_heading_is_not_the_section() -> None:
+    """A policy that documents its own format quotes the heading in a fence,
+    and that quote isn't the section it names."""
+    record = _policy(sections=("Rules",))
+    record = _arch.Record(
+        slug=record.slug, path=record.path, status=record.status, supersedes="",
+        body=record.body.replace("## Log", "```\n## Exemptions\n```\n\n## Log"),
+        diagram=record.diagram,
+    )
+    assert _problems(record) == [
+        "is a repo-wide testing policy with no '## Exemptions' section"
+    ]
+
+
+def test_a_heading_in_another_case_still_counts() -> None:
+    """Every other record section is matched without regard to case, and a
+    policy check that disagreed would report a section wfctl reads elsewhere."""
+    record = _policy()
+    record = _arch.Record(
+        slug=record.slug, path=record.path, status=record.status, supersedes="",
+        body=record.body.replace("## Rules", "## rules").replace(
+            "## Exemptions", "## EXEMPTIONS"
+        ),
+        diagram=record.diagram,
+    )
+    assert _problems(record) == []
+
+
+def test_open_decisions_is_not_part_of_the_shape() -> None:
+    """The template carries `## Open decisions`, but section 10 and the issue
+    name only four sections, so a policy without one isn't misnamed."""
+    assert "## Open decisions" not in _policy().body
+    assert _problems(_policy()) == []
+
+
+def test_each_fix_follows_the_records_status() -> None:
+    """A proposed record can be renamed; an accepted one can't, so its fix is
+    an amendment accepted again or a record that supersedes it."""
+    proposed = _arch.policy_shape_problems(_policy(sections=()))
+    accepted = _arch.policy_shape_problems(_policy(status="accepted", sections=()))
+    assert {r.fix for r in proposed} == {
+        "give it a testing policy's shape, or rename it so its name "
+        "doesn't start with testing-policy"
+    }
+    assert {r.fix for r in accepted} == {
+        "amend it into a testing policy's shape and accept it again, or supersede "
+        "it with a record whose name doesn't start with testing-policy"
+    }
+
+
+def test_accept_problems_lists_each_shape_problem() -> None:
+    """The design gate and the promotable listing read `accept_problems`, so a
+    shape problem missing there would let a branch through brainstorm with a
+    policy `accept` then refuses."""
+    problems = _arch.accept_problems(_policy(extra="owner: x\n"))
+    assert problems == [
+        "has 'owner' in its frontmatter, which a testing policy doesn't carry: "
+        "give it a testing policy's shape, or rename it so its name doesn't "
+        "start with testing-policy"
+    ]
