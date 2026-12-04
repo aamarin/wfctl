@@ -1098,8 +1098,12 @@ def accept_blockers(record: Record) -> list[str]:
     """
     blockers: list[str] = []
     distinct = _distinct_kinds(record)
-    if _log_bounds(record.body.splitlines(keepends=True)) is None:
+    body_lines = record.body.splitlines(keepends=True)
+    log = _log_bounds(body_lines)
+    if log is None:
         blockers.append("no '## Log' section to append to")
+    elif _log_ends_open(body_lines, log[1]):
+        blockers.append(_LOG_ENDS_OPEN)
     # Only up to one kind. A record declaring more gets one `kind_refusals`
     # line per missing drawing, and this line would say the same thing again.
     if len(distinct) <= 1:
@@ -1539,6 +1543,27 @@ def _fits_one_log_line(note: str) -> bool:
     return note.splitlines() in ([note], [])
 
 
+_LOG_ENDS_OPEN = (
+    "the '## Log' section ends in an unclosed comment or code block, "
+    "so a new entry would be hidden inside it"
+)
+
+
+def _log_ends_open(lines: list[str], insert_at: int) -> bool:
+    """Whether a comment or fence is still open where a Log entry would go.
+
+    A Log ending in an unclosed comment or fence runs to the end of the file,
+    so the entry would land inside it, where the Log readers skip it and
+    GitHub hides it (#959). A probe line after the insertion point shows
+    whether the block is still open there. `_append_log` refuses on it, and
+    the two checks that run before a write, `accept_blockers` and
+    `_predecessor`, ask the same question so neither passes a record the
+    write then refuses.
+    """
+    probe = list(core.walk_markdown_lines([*lines[:insert_at], "probe\n"]))[-1]
+    return probe.inside
+
+
 def _append_log(lines: list[str], date: str, word: str, note: str) -> str:
     """Append one `Log` line to `lines` in place, and return the line.
 
@@ -1564,16 +1589,8 @@ def _append_log(lines: list[str], date: str, word: str, note: str) -> str:
     if bounds is None:
         raise ValueError("no '## Log' section to append to")
     _, insert_at = bounds
-    # A Log ending in an unclosed comment or fence runs to the end of the
-    # file, so the entry would land inside it, where the Log readers skip it
-    # and GitHub hides it (#959). A probe line after the insertion point
-    # shows whether the block is still open there.
-    probe = list(core.walk_markdown_lines([*lines[:insert_at], "probe\n"]))[-1]
-    if probe.inside:
-        raise ValueError(
-            "the '## Log' section ends in an unclosed comment or code block, "
-            "so a new entry would be hidden inside it"
-        )
+    if _log_ends_open(lines, insert_at):
+        raise ValueError(_LOG_ENDS_OPEN)
     eol = "\r\n" if lines and lines[0].endswith("\r\n") else "\n"
     # A file need not end in a newline, and joining onto one that doesn't would
     # weld the new entry onto the previous line — two transitions on one line,
@@ -1771,10 +1788,17 @@ def predecessor_outcome(
             f"supersedes '{slug}', which has no status wfctl can read",
         )
     if old.status == IN_FORCE:
-        if _log_bounds(old.body.splitlines(keepends=True)) is None:
+        old_lines = old.body.splitlines(keepends=True)
+        old_log = _log_bounds(old_lines)
+        if old_log is None:
             return Predecessor(
                 slug, old, "refuse",
                 f"supersedes '{slug}', which has no ## Log section to record it in",
+            )
+        if _log_ends_open(old_lines, old_log[1]):
+            return Predecessor(
+                slug, old, "refuse",
+                f"supersedes '{slug}', whose ## Log ends in an unclosed comment or code block",
             )
         # The Log line names this record, and `_append_log` refuses a note
         # that can't sit on one line. A file name can carry U+2028, so the same
