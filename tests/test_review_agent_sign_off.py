@@ -461,3 +461,63 @@ def test_review_start_at_the_cap_names_the_agent_path_under_auto_approve(
         "  Auto-approve is on: file the unfixed findings, then run "
         f"wfctl review agent-sign-off --head {tip[:7]}."
     )
+
+
+# --- the review check on GitHub ---------------------------------------------------
+
+
+def ci_check(repo: Path) -> object:
+    """`check reviews` the way CI runs it: detached, with `--base`."""
+    git(repo, "checkout", "-q", "--detach")
+    return run("check", "reviews", "--base", "main")
+
+
+def test_ci_counts_the_agents_sign_off_and_says_so(tmp_path: Path, repo: Path) -> None:
+    """C14. CI recounts the rounds from the notes and passes, and its line
+    tells a reviewer that no person signed off on these commits."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+    assert sign(tip).exit_code == 0
+
+    result = ci_check(repo)
+
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines() == [
+        "✓ Every commit on this PR has been reviewed.",
+        f"  Commits through {tip[:7]} are covered by auto-approve's sign-off, not a person's.",
+    ]
+
+
+def test_ci_fails_an_agent_sign_off_the_notes_dont_support(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """C15. The agent writes its own state directory, so a note removed or
+    never written leaves CI counting fewer rounds, and the PR fails."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+    assert sign(tip).exit_code == 0
+    git(repo, "notes", f"--ref={NOTES}", "remove", git(repo, "rev-parse", "HEAD~2"))
+
+    result = ci_check(repo)
+
+    assert result.exit_code == 1
+    assert tip[:7] in result.output
+
+
+def test_ci_fails_an_agent_sign_off_while_the_first_group_never_reviewed(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """C16. The trunk's first group reviews every branch once, and the
+    agent's line doesn't stand in for it."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+    assert sign(tip).exit_code == 0
+    push_to_main(tmp_path, repo, "wfctl.json", RABBIT_FIRST)
+
+    result = ci_check(repo)
+
+    assert result.exit_code == 1
+    assert "rabbit" in result.output
