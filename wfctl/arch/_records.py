@@ -1350,20 +1350,41 @@ def _pointed_at(lines: list[str]) -> list[str]:
 
 
 def _log_entries(lines: list[str]) -> Iterator[str]:
+    """Every stripped line of the record's `## Log`, the one `_log_bounds`
+    appends to, outside fenced code blocks, with HTML comments read as text.
+
+    The readers that take the last matching line, such as `needs_reaccept`
+    and `accepted_on`, read this one section. It is where every write lands,
+    so a commented Log elsewhere in the record can't change their answer.
+    A comment inside the section is still read, and a `## ` line inside one
+    doesn't end the section, since `_unfenced` skips comments (#959). The
+    one exception is a commented `## Log` heading, which ends the section,
+    so a commented Log below the real one is left to `_every_log_entry`.
+    """
+    bounds = _section_bounds(lines, "## log")
+    if bounds is None:
+        return
+    heading, end = bounds
+    for line in core.walk_markdown_lines(lines[heading + 1 : end]):
+        if line.fence or (line.inside and not line.comment):
+            continue
+        stripped = line.text.strip()
+        if stripped.lower() == "## log":
+            return
+        yield stripped
+
+
+def _every_log_entry(lines: list[str]) -> Iterator[str]:
     """Every stripped line under any `## Log` heading in the record, outside
     fenced code blocks, with HTML comments read as plain text.
 
-    The Log readers decide what the agent's accept refuses, such as a record a
-    person accepted or one another record names as its successor. So they read
-    a comment the way they did before the walk learned comments (#959): a
-    person's accept wrapped in `<!-- -->` still counts, and so does a whole
-    `## Log` section wrapped in one. Every `## Log` section is read, not only
-    the first, so a decoy `## Log` above the real one hides nothing. Each runs
-    to the next `## ` heading outside a comment, so a commented `## ` line
-    inside a Log hides no entry below it. All of this errs toward the user.
-
-    `_log_bounds` still finds the one Log a write appends to, through
-    `_unfenced`, which skips comments, so a new entry never lands inside one.
+    The two readers that refuse the agent's accept, `person_accepted` and
+    `successors_named`, read this, because either refuses on any matching
+    line. So a person's accept wrapped in `<!-- -->` still counts, and so does
+    one in a whole `## Log` section wrapped in a comment or in a second `## Log`
+    section (#959). Each section runs to the next `## ` heading outside a
+    comment, so a commented `## ` line inside a Log hides no entry below it.
+    All of this errs toward the user.
     """
     in_log = False
     for line in core.walk_markdown_lines(lines):
@@ -1702,7 +1723,7 @@ def successors_named(record: Record) -> list[str]:
     """
     lines = record.body.splitlines(keepends=True)
     found = []
-    for stripped in _log_entries(lines):
+    for stripped in _every_log_entry(lines):
         m = re.match(r"-\s+\d{4}-\d{2}-\d{2}\s+superseded\b.*?\bby\s+(\S+)", stripped)
         if m:
             found.append(m.group(1).rstrip(".,;:)`").lstrip("`"))
@@ -1797,8 +1818,8 @@ def accepted_on(record: Record) -> str:
     Scoped to the `## Log` section rather than run over the body, for the reason
     `_log_bounds` exists at all: a record is free to *show* a log entry above its
     own log — a format being documented, a predecessor being quoted — and outside
-    a fence that line is indistinguishable from the real thing. `_unfenced` covers
-    the fenced case and only that one.
+    a fence that line is indistinguishable from the real thing. `_log_entries`
+    reads only the Log a write appends to, and skips fenced lines in it.
     """
     lines = record.body.splitlines(keepends=True)
     found = ""
@@ -1883,7 +1904,7 @@ def person_accepted(record: Record) -> bool:
     with `AGENT_ACCEPT` counts as a person's, which errs toward the user.
     """
     lines = record.body.splitlines(keepends=True)
-    for stripped in _log_entries(lines):
+    for stripped in _every_log_entry(lines):
         m = _ACCEPT_LINE.match(stripped)
         # The note is optional, as `accepted_on` reads it, since a hand-written
         # line with none is still a person's accept.
@@ -1924,7 +1945,8 @@ def _spells_threat_model(text: str) -> bool:
 
 
 def has_threat_model(body: str, *, any_case: bool = False) -> bool:
-    """Whether `body` has a `## Threat model` heading outside fenced code.
+    """Whether `body` has a `## Threat model` heading outside fenced code and
+    HTML comments.
 
     Outside fences and HTML comments, so a record quoting the heading as an
     example, or parking it in a comment GitHub hides, doesn't count.
@@ -1949,9 +1971,10 @@ def has_threat_model(body: str, *, any_case: bool = False) -> bool:
     # it did at a fence inside an HTML comment until #959. An unclosed
     # frontmatter block has no reliable end, so skipping either let a
     # heading through. The cost is that a record quoting the heading in a
-    # code block goes to the user's accept. The frontmatter's closing `---` reads as an underline
-    # beneath its last key, which never spells a threat model unless the key
-    # does, and refusing that record is the safe side.
+    # code block or a comment goes to the user's accept. The frontmatter's
+    # closing `---` reads as an underline beneath its last key, which never
+    # spells a threat model unless the key does, and refusing that record is
+    # the safe side.
     if any(_spells_threat_model(m.group(2)) for m in _HTML_HEADING.finditer(body)):
         return True
     # An underline makes a heading of the paragraph above it, which can run

@@ -1484,7 +1484,7 @@ def test_a_successor_named_inside_a_comment_is_still_named(tmp_path: Path) -> No
     assert _arch.successors_named(record) == ["successor"]
 
 
-def test_a_log_heading_inside_a_comment_is_not_the_log(tmp_path: Path) -> None:
+def test_a_decoy_log_in_a_comment_above_the_real_one_hides_no_accept(tmp_path: Path) -> None:
     """A decoy `## Log` in a comment above the real one used to bound the Log
     to the decoy, so the person's accept below it went unread."""
     path = _write(
