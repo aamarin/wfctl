@@ -29,7 +29,7 @@ A plan may go deeper than its route calls for, and never shallower.
 
 The eleven sections appear in this order, each as a `##` heading. The planning
 agent writes the first ten, except `Assessment`, and the implementing agent
-writes the last. A light plan or
+fills in the last. A light plan or
 an exemption claim writes "None." under a section with nothing in it, and keeps
 the heading.
 
@@ -144,7 +144,8 @@ naming all of them. Case IDs follow the same rule as obligation IDs.
 the change, and blank otherwise. That covers a regression and every new case
 for behavior the change adds or fixes, and the testing policy asks each of
 them for a failing test committed first. A case for behavior the change keeps,
-or an existing test reused as it is, is blank.
+an existing test reused as it is, or a supplemental case the gap analysis adds
+after the code, is blank.
 
 ### Failure families
 
@@ -205,9 +206,10 @@ where it was asked. #874's capture mechanism writes here once it ships.
 The evidence the implementing agent records as it writes the tests, read by
 the post-code testing reviewer (#879) and the maintainer. Only the implementing
 agent writes it, following `implementing-the-plan.md`. The planning agent
-never writes or removes it, and the implementing agent never writes `accepted
+writes only its pending line on a new plan and never changes or removes it, and the implementing agent never writes `accepted
 risk` or calls its own tests adequate. Until implement starts, it reads
-"Pending: implementation hasn't started."
+"Pending: implementation hasn't started." A plan written before this section
+existed has no heading, and the implementing agent adds it at the end.
 
 It opens with a `Coverage` line, then two `###` subsections, `Case evidence`
 and `Gaps`, each holding one table. The example shows the line and both tables
@@ -238,19 +240,26 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
    "can't fail before" and why.
 3. A reused test is `reused, unchanged` or `changed for <obligation>`, with the
    old and new expectation.
-4. Every row names the commit the test last passed at (`passes at`).
-5. `Gaps` lists every uncovered decision in the changed lines with one choice:
+4. Every test row names the commit the test last passed at (`passes at`). A
+   walkthrough row names the commit it ran at and what it showed (`ran at`),
+   and a review row the commit it read (`read at`). A walkthrough or review
+   that wasn't run says why and where a person was asked to decide, such as
+   an `Escalations` entry or the PR body.
+5. A supplemental case the gap analysis adds tests code that's already
+   committed, so its row says "can't fail before" with that reason, and its
+   `Fails before` is blank.
+6. `Gaps` lists every uncovered decision in the changed lines with one choice:
    `supplemental case <id>`, `no test: <reason>`, or `escalated as <E id>`. With
    none, the table is replaced by "The analysis ran and found no uncovered
    decision in the changed lines."
-6. The `Coverage` line says which coverage was read, branch or line, and the
+7. The `Coverage` line says which coverage was read, branch or line, and the
    command, or "none: no coverage tool; decisions read from the diff".
-7. After a rebase or an amend, the agent reruns each affected test at its new
+8. After a rebase or an amend, the agent reruns each affected test at its new
    commit and records the new ids. After a squash merge, the branch's commits
    are fetched through the PR, such as GitHub's `refs/pull/<n>/head`.
-8. A sub-feature from decompose writes only the rows for the cases it delivers,
+9. A sub-feature from decompose writes only the rows for the cases it delivers,
    and stores the spec folder before the next wave starts.
-9. The section is complete before `wfctl step complete implement` on the spec
+10. The section is complete before `wfctl step complete implement` on the spec
    route, and before step 6 of the design passes on the no-spec route.
 
 ## How each step uses the plan

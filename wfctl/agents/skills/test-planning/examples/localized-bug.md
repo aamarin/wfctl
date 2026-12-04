@@ -35,7 +35,7 @@ exemption is claimed.
 | --- | --- | --- | --- |
 | C1 | new: the pointer line shell-quotes a key that a shell would expand, such as `$(touch$IFS/tmp/pwn)` | O1, O3 | yes |
 | C2 | tests/test_session_report.py::test_a_report_with_a_handoff_prints_the_header_and_leaves_out_the_body | O2 | |
-| C3 | new: the pointer line quotes a key holding a space, added by the gap analysis below | O1 | yes |
+| C3 | new: the pointer line quotes a key holding a space, added by the gap analysis below | O1 | |
 
 ## Failure families
 
@@ -92,9 +92,9 @@ Coverage: branch, `uv run pytest --cov=wfctl --cov-branch tests/test_session_rep
 
 | Case | Test | Evidence |
 | --- | --- | --- |
-| C1 | tests/test_session_report.py::test_the_pointer_line_quotes_a_key_a_shell_would_expand | failed at `<commit-1>`: `AssertionError` showing the key printed unquoted; passes at `<commit-3>` |
-| C2 | tests/test_session_report.py::test_a_report_with_a_handoff_prints_the_header_and_leaves_out_the_body | reused, unchanged; passes at `<commit-3>` |
-| C3 | tests/test_session_report.py::test_the_pointer_line_quotes_a_key_holding_a_space | failed at `<commit-2>`: `AssertionError` showing `a b` printed unquoted; passes at `<commit-3>` |
+| C1 | tests/test_session_report.py::test_the_pointer_line_quotes_a_key_a_shell_would_expand | failed at `<commit-1>`: `AssertionError` showing the key printed unquoted; passes at `<commit-2>` |
+| C2 | tests/test_session_report.py::test_a_report_with_a_handoff_prints_the_header_and_leaves_out_the_body | reused, unchanged; passes at `<commit-2>` |
+| C3 | tests/test_session_report.py::test_the_pointer_line_quotes_a_key_holding_a_space | can't fail before: the gap analysis added it after the fix was committed; passes at `<commit-2>` |
 
 ### Gaps
 

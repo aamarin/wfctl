@@ -93,7 +93,9 @@ same thing. Before 9c, so that step 9c's run judges the tree the pass left
 rather than the one it started from.
 
 If step 9c fails and the fix changes production code, run the pass again over
-what the fix changed rather than the whole diff, then run step 9c again. The
+what the fix changed rather than the whole diff, run the reference's gap
+analysis over it and update the plan's `Implementation` section, then run step
+9c again. The
 fix lands after the last tick, so without this second pass review receives
 code the pass never saw.
 

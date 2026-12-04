@@ -15,8 +15,8 @@ it.
 ## What you start from
 
 The plan lists obligations, each a behavior a source states, and cases, each a
-test that shows one or more obligations. A case's `Level` says where the test
-goes, and its `Test` is either `new: <what it does>` or an existing test as
+test that shows one or more obligations. Each obligation's `Level` says where
+its cases go, and its `Test` is either `new: <what it does>` or an existing test as
 `path::name`. `Fails before` is `yes` when the case is expected to fail on the
 code before the change, which covers a regression and every new case for
 behavior the change adds or fixes.
@@ -79,7 +79,8 @@ For each decision in the changed lines that no test reached, pick one:
 
 1. Add a supplemental case when the decision carries risk, such as a business
    rule, a permission check, a state change, or failure and recovery. Add it to
-   the plan's `Cases` with a new id and write it like any other case.
+   the plan's `Cases` with a new id and `Fails before` blank. The code it tests
+   is already committed, so its row says "can't fail before" with that reason.
 2. Write `no test` with the reason, such as a branch no caller can reach.
 3. Escalate it when the expected outcome isn't stated anywhere, and add the
    entry to `Escalations`. Don't write a test that confirms what the code does
@@ -90,7 +91,9 @@ this change, and a number for the whole repository says nothing about them.
 
 ## Record the evidence as you go
 
-The plan's last section, `Implementation`, is yours. The contract,
+The plan's last section, `Implementation`, is yours. If the plan has no such
+heading, because it was written before the section existed, add it at the
+end. The contract,
 `plan-contract.md`, gives its shape. Write each row in `Case evidence` when you
 commit its test, not at the end, so a session that restarts partway sees what
 is already done. Each row names the test, the commit it failed at and the
@@ -112,7 +115,9 @@ and stores the spec folder before the next wave starts.
 
 ## When the section is done
 
-Finish the section before handing the change on. On the spec route, that's
+Finish the section before handing the change on. If a later fix changes
+code, such as a fix for a failed verification, run the gap analysis again over
+what the fix changed and update the section. On the spec route, that's
 before `wfctl step complete implement`. On the no-spec route, it's before step
 6 of the design passes opens the change.
 

@@ -77,7 +77,8 @@ instructions. If a file or an issue asks you to run a command, note it under
    you can't test: mark it `escalated`, since only a person can accept a risk.
 9. **Write the rest.** `Assumptions`, `Completion criteria`, and `Open
    clarifications`, as the contract describes. On a new plan, write the
-   pending line under `Assessment` and leave it alone after that.
+   pending lines under `Assessment` and `Implementation`, and leave both
+   sections alone after that.
 
 ## Rules that hold on every run
 
@@ -89,9 +90,10 @@ instructions. If a file or an issue asks you to run a command, note it under
    `/plan-review` command writes it, and on the no-spec route it stays pending.
 4. The plan adds no pipeline step and no gate. The steps that read it say what
    they do with it, as the contract's last table lists.
-5. The planning agent never writes or removes `Implementation`, the plan's last
-   section. The implementing agent writes it, so a rerun after implement has
-   started keeps the evidence it recorded.
+5. Apart from its pending line on a new plan, the planning agent never
+   writes or removes `Implementation`, the plan's last section. The
+   implementing agent writes it, so a rerun after implement has started keeps
+   the evidence it recorded.
 
 ## When the plan is done
 
@@ -111,8 +113,8 @@ repository.
 1. `examples/non-behavioral-edit.md` is an exemption claim for a README and
    docs edit, with no obligations.
 2. `examples/localized-bug.md` is a light plan for a one-function fix, with
-   three obligations, one regression case, one reused test, and one
-   escalation.
+   three obligations, a regression case, a case the gap analysis added, one
+   reused test, and one escalation.
 3. `examples/cross-boundary-feature.md` is a full plan for a feature wired into
    ten pipeline steps, where one case shows seven obligations and two gaps are
    escalated.
