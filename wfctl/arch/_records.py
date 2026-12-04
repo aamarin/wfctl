@@ -1938,9 +1938,10 @@ def has_threat_model(body: str, *, any_case: bool = False) -> bool:
     if strict or not any_case:
         return strict
     # Every line is read, fenced or not, and the frontmatter too. wfctl's
-    # markdown reader opens a code block where a renderer opens none, such as
-    # at a fence inside an HTML comment, and an unclosed frontmatter block
-    # has no reliable end, so skipping either let a heading through. The
+    # markdown reader can open a code block where a renderer opens none, and
+    # it did at a fence inside an HTML comment until #959. An unclosed
+    # frontmatter block has no reliable end, so skipping either let a
+    # heading through. The
     # cost is that a record quoting the heading in a code block goes to the
     # user's accept. The frontmatter's closing `---` reads as an underline
     # beneath its last key, which never spells a threat model unless the key
