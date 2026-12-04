@@ -21,13 +21,13 @@
 
 ## R-004 What a marker is
 
-- Decision: a label whose whole text matches `^[STRIDEL][1-9]\d*$`. The drawing reader already joins a `<text>` element's text into one label.
-- Rationale: FR-009. A label such as `I1 token` doesn't match, so it stays an ordinary label.
-- Alternatives considered: requiring the marker class on the `<text>`, which would tie the check to the color, and clarify Q2 left color out.
+- Decision: a `<text>` element carrying the `threat-code` class. Its text is the marker's code, and the check compares it with the items whatever it holds, so a marker reading `I01` or `I1 token` is reported as matching no item.
+- Rationale: FR-009. The first version read any label whose whole text matched `^[STRIDEL][1-9]\d*$`. CodeRabbit's review of #958 showed that a drawing naming its steps `S1` and `S2` had them read as markers, so the step `S1` stood in for the spoofing item `(S1)` whose marker was never drawn, and nothing warned. With the class, both mistakes are reported: a step label is only a label, and a marker missing its class leaves its item unmarked. `threat-code` is the class on the code's text, not one of the three color classes, so the check still doesn't compare color (FR-019). Renaming the class stops every drawn marker from counting, so `test_drawing_style_links.py` and the guide test in `test_arch_threat_codes.py` pin it.
+- Alternatives considered: the code-shaped text, the first version, which let a step named like a code satisfy an item silently.
 
 ## R-005 Marker labels and the label warning
 
-- Decision: the VR-007 label loop skips a label that's a marker only when it comes from an SVG drawing on a record with a threat model.
+- Decision: the VR-007 label loop skips a label that's a marker only when it comes from an SVG drawing on a record with a threat model. Since R-004 changed, a marker is a label with the `threat-code` class, so a plain `S12` on the same drawing is warned about like any other label.
 - Rationale: a matched marker's code is in its item's text, so it passes the label check anyway. An unmatched marker already gets "drawing marker ... has no item", and the label warning would report the same mistake twice. Markers are read only from SVG drawings, so a code-shaped label in a fence, or on a record with no threat model, is a step's or a store's name and keeps its warning. The code review of 7a32cd8 found the first version skipped every code-shaped label, on every record.
 - Alternatives considered: skipping every code-shaped label, which silenced the warning for `S12` naming a step the prose never mentions.
 
