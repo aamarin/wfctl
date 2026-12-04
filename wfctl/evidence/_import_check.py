@@ -65,8 +65,10 @@ def _run_script(
     """Run `script` on the tree at `root`, the way CI and `approve-imports` do.
 
     `-I` keeps the branch's tree off `sys.path`, so a module the branch adds
-    can't shadow one the script imports. A timeout raises with the check's
-    name, which `run_checks` records as the result's error.
+    can't shadow one the script imports. `-I` also ignores `PYTHONUTF8`, so
+    `-X utf8` goes on the command line, since the script prints `✓` and `✗`
+    and a latin-1 locale would make that print raise. A timeout raises with
+    the check's name, which `run_checks` records as the result's error.
     """
     timeout = SCRIPT_TIMEOUT
     with tempfile.TemporaryDirectory() as scratch:
@@ -74,8 +76,8 @@ def _run_script(
         copy.write_text(script, encoding="utf-8")
         try:
             return subprocess.run(
-                [sys.executable, "-I", str(copy), *args],
-                cwd=root, capture_output=True, text=True, encoding="utf-8",
+                [sys.executable, "-I", "-X", "utf8", str(copy), *args],
+                cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace",
                 timeout=timeout,
             )
         except subprocess.TimeoutExpired:
@@ -115,7 +117,9 @@ def import_approval(session: GitSession, branch: str, sha: str, trunk: str) -> l
     The approval mode exits 1 both for a git failure and for unapproved
     additions. So the `--json` pass runs first: it lists the additions without
     reading the approval notes, and any failure there is an error. Only when
-    it lists some does the plain run say whether a person approved them.
+    it lists some does the plain run say whether a person approved them. As
+    in `import_rules`, an exit 1 with nothing on stdout is a crash, not an
+    answer.
     """
     from wfctl.evidence._pre_open import Problem
 
@@ -133,7 +137,7 @@ def import_approval(session: GitSession, branch: str, sha: str, trunk: str) -> l
     judged = _run_script("import-approval", session.root, script, "--approvals", "--base", trunk)
     if judged.returncode == 0:
         return []
-    if judged.returncode != 1:
+    if judged.returncode != 1 or not judged.stdout.strip():
         raise _failed("import-approval", judged)
     return [Problem("import-approval", "person", "approve-imports", _approval_lines(additions))]
 

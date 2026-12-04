@@ -592,11 +592,14 @@ def stub_check(repos: Repos, source: str) -> None:
     _on_trunk(repos, {_SCRIPT: "import json, sys, time\nargv = sys.argv[1:]\n" + source})
 
 
-# A `--json` pass that lists `ADDITIONS`, and a plain approval run that exits 1.
+# A `--json` pass that lists `ADDITIONS`, and a plain approval run that exits 1
+# with a line on stdout, as the real script does.
 _LISTS = (
     "if '--json' in argv:\n"
     "    print(json.dumps({'merge_base': 'b' * 40, 'additions': ADDITIONS, 'digest': 'd' * 64}))\n"
     "    sys.exit(0)\n"
+    "if '--approvals' in argv:\n"
+    "    print('not approved')\n"
     "sys.exit(1 if '--approvals' in argv else 0)\n"
 )
 
@@ -802,9 +805,12 @@ def test_a_json_pass_that_fails_is_an_error_not_a_request_to_approve(branch: Rep
     ("if '--approvals' not in argv:\n    raise FileNotFoundError('x')\nsys.exit(0)\n",
      "import-rules"),
     ("ADDITIONS = ['_a.py evidence']\n" + _LISTS.replace("1 if", "2 if"), "import-approval"),
+    ("ADDITIONS = ['_a.py evidence']\n" + _LISTS.replace(
+        "print('not approved')", "raise RuntimeError('x')",
+    ), "import-approval"),
     ("print('not json')\nsys.exit(0)\n", "import-approval"),
     ("ADDITIONS = 'not a list'\n" + _LISTS, "import-approval"),
-], ids=["rules-exit-2", "rules-crash", "approval-exit-2", "json-unreadable", "additions-not-a-list"])
+], ids=["rules-exit-2", "rules-crash", "approval-exit-2", "approval-crash", "json-unreadable", "additions-not-a-list"])
 def test_an_outcome_the_check_cant_read_is_an_error(
     branch: Repos, source: str, check: str,
 ) -> None:
@@ -818,6 +824,27 @@ def test_an_outcome_the_check_cant_read_is_an_error(
 
     assert code == 1
     assert out.startswith(f"✗ the pre-open checks couldn't finish: {check}: "), out
+
+
+def test_the_trunk_script_runs_in_utf8_mode(branch: Repos) -> None:
+    """The script prints `✓` and `✗`. Under a locale that isn't UTF-8, such as
+    latin-1, the child's print would raise and the check would fail before it
+    reported anything, and `-I` ignores `PYTHONUTF8`, so the flag goes on the
+    command line."""
+    stub_check(branch, (
+        "if '--approvals' in argv:\n"
+        "    print(json.dumps({'merge_base': 'b' * 40, 'additions': [], 'digest': 'd' * 64}))\n"
+        "    sys.exit(0)\n"
+        "print('utf8 mode', sys.flags.utf8_mode)\n"
+        "sys.exit(1)\n"
+    ))
+
+    _pre_open()
+
+    result = load_result(_state(branch))
+    assert result is not None
+    [problem] = result["problems"]
+    assert "  utf8 mode 1" in problem["lines"]
 
 
 def test_a_run_past_the_timeout_is_an_error(
