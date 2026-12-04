@@ -521,3 +521,38 @@ def test_ci_fails_an_agent_sign_off_while_the_first_group_never_reviewed(
 
     assert result.exit_code == 1
     assert "rabbit" in result.output
+
+
+# --- the PR body --------------------------------------------------------------------
+
+
+def sign_off_findings(tmp_path: Path, body: str) -> list[str]:
+    path = tmp_path / "body.md"
+    path.write_text(body)
+    result = run("check-body", str(path))
+    return [line for line in result.output.splitlines() if "auto-approve's sign-off" in line]
+
+
+def test_check_body_asks_for_the_agents_sign_off(tmp_path: Path, repo: Path) -> None:
+    """C17, FR-014. The reviewer reads the body first, and the sign-off is one
+    nobody approved in the session, so the body has to name its commit."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+    assert sign(tip).exit_code == 0
+
+    assert sign_off_findings(tmp_path, "## Summary\n\nA change.\n") == [
+        f"⚠ agent sign-off: the body doesn't name auto-approve's sign-off at {tip[:7]}. "
+        "Add a line naming it and the issues filed."
+    ]
+    assert sign_off_findings(
+        tmp_path, f"## Summary\n\nAuto-approve signed off at {tip[:7]}; filed #1.\n",
+    ) == []
+
+
+def test_check_body_says_nothing_without_an_agent_sign_off(tmp_path: Path, repo: Path) -> None:
+    """C17. A branch the user signed off on, or one with no sign-off, needs no
+    such line."""
+    fix(repo)
+
+    assert sign_off_findings(tmp_path, "## Summary\n\nA change.\n") == []
