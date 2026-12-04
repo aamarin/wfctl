@@ -1543,6 +1543,62 @@ def test_a_commented_heading_inside_the_log_hides_no_entry_below_it(tmp_path: Pa
     assert _arch.successors_named(record) == ["successor"]
 
 
+def test_a_persons_accept_in_a_second_log_section_counts(tmp_path: Path) -> None:
+    """Code run 002 on #959, c2. Main read only the first `## Log`, so a
+    person's accept in a second one, with no comment involved, let the
+    agent accept the record."""
+    record = _bodied(
+        tmp_path,
+        "## Log\n\n- 2026-01-03  proposed    — drafted\n\n## Notes\n\nText.\n\n"
+        "## Log\n\n- 2026-01-01  accepted    — approved at the permission prompt\n",
+    )
+
+    assert _arch.person_accepted(record)
+
+
+_AMENDED_LOG = "## Log\n\n- 2026-01-01  accepted    — approved\n- 2026-02-01  amended     — scope\n"
+_ACCEPTED_LOG = "## Log\n\n- 2026-01-01  amended     — scope\n- 2026-02-01  accepted    — approved\n"
+
+
+def test_a_commented_log_below_the_real_one_does_not_hide_an_amendment(tmp_path: Path) -> None:
+    """Code run 002 on #959, c1 and c2. The last-line readers read every
+    Log, so a commented Log ending `accepted` below the real one, which ends
+    `amended`, turned the re-accept off and both accepts refused."""
+    record = _bodied(
+        tmp_path,
+        _AMENDED_LOG + "\n<!--\n## Log\n\n- 2026-03-01  accepted    — approved\n-->\n",
+    )
+
+    assert _arch.needs_reaccept(record)
+    assert _arch.accepted_on(record) == "2026-01-01"
+
+
+def test_a_commented_log_below_the_real_one_does_not_invent_an_amendment(tmp_path: Path) -> None:
+    """Code run 002 on #959, c2. The same split the other way kept
+    `needs_reaccept` true after every accept, so each accept wrote another
+    `accepted` line."""
+    record = _bodied(
+        tmp_path,
+        _ACCEPTED_LOG + "\n<!--\n## Log\n\n- 2026-03-01  amended     — scope\n-->\n",
+    )
+
+    assert not _arch.needs_reaccept(record)
+
+
+def test_a_persons_accept_in_a_commented_log_does_not_clear_the_agents(tmp_path: Path) -> None:
+    """Code run 002 on #959, c2. A person's accept in a commented Log below
+    the real one cleared the agent's accept for `check-body`, though the
+    refusal side still reads it as a person's."""
+    record = _bodied(
+        tmp_path,
+        f"## Log\n\n- 2026-01-01  accepted    — {_arch.AGENT_ACCEPT}\n"
+        "\n<!--\n## Log\n\n- 2026-03-01  accepted    — approved\n-->\n",
+    )
+
+    assert _arch.agent_accepted(record)
+    assert _arch.person_accepted(record)
+
+
 def test_a_persons_bare_accepted_line_clears_the_agents(tmp_path: Path) -> None:
     """Code run 002, c1 and c2. The two readers disagreed about a line with
     no note, so the agent's accept stood after a person's bare one."""
