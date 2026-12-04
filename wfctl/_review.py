@@ -1548,8 +1548,13 @@ def first_signed_off(agent_dir: Path, groups: Sequence[Group]) -> str | None:
     return sha if any(g.first and g.name == group for g in groups) else None
 
 
-_BLOCKER = re.compile(r"^[\s*_`#>|-]*BLOCKER\b")
-_SEVERITY = re.compile(r"^[\s*_`#>|-]*Severity\s*:")
+# The prefix admits markdown decoration, a table pipe, a list number, and a
+# bracket, since reviewers drift from the rubric's example format, and a
+# blocker in a form these miss would pass the only gate that reads reports.
+_PREFIX = r"^[\s*_`#>|\-\[(.\d)]*"
+_BLOCKER = re.compile(_PREFIX + r"BLOCKER\b")
+_SEVERITY = re.compile(_PREFIX + r"Severity[\s*_`]*[:|]")
+_ASKS_FOR_CHANGES = re.compile(r"Verdict\W*Request changes", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -1573,8 +1578,9 @@ def last_run_blocker(agent_dir: Path, group: Group) -> Blocker | None:
     person's latest sign-off, or None.
 
     A blocker is a line opening on `BLOCKER`, the code rubric's top severity,
-    in any group. In a security group, any `Severity:` line counts, since the
-    record leaves no security finding to the agent (`agent-signs-off-at-round-cap`).
+    in any group. In a security group, any `Severity:` line counts, and so
+    does a `Request changes` verdict, since the record leaves no security
+    finding to the agent (`agent-signs-off-at-round-cap`).
     Only the latest completed run is read, because a finding fixed in a later
     round is gone from that round's reports, and runs before the person's
     sign-off are left out, because the person decided about those.
@@ -1597,9 +1603,16 @@ def last_run_blocker(agent_dir: Path, group: Group) -> Blocker | None:
             report = path / f"{rid}.md"
             if not REVIEWER_ID.fullmatch(rid) or not report.is_file():
                 continue
-            for line in report.read_text(errors="replace").splitlines():
+            lines = report.read_text(errors="replace").splitlines()
+            for line in lines:
                 if _BLOCKER.match(line) or (security and _SEVERITY.match(line)):
                     return Blocker(number, rid, line)
+            # Every counted report ends on a verdict, so a security reviewer
+            # asking for changes is a finding even when no line above matched.
+            if security:
+                for line in reversed(lines):
+                    if _ASKS_FOR_CHANGES.search(line):
+                        return Blocker(number, rid, line.strip())
         return None
     return None
 
