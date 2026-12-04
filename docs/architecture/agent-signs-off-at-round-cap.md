@@ -26,6 +26,31 @@ agent-sign-off --head <sha>`. wfctl runs its own checks before it signs off:
 5. No first group still owes its one review.
 6. `--head` names the branch's tip.
 
+If a check fails, wfctl refuses the sign-off and names the check that failed.
+What happens next depends on the check:
+
+1. If auto-approve is off or has no grant behind it, the run stops as it does
+   today, and the user signs off (using `wfctl review sign-off`).
+2. If the trunk's cap is 0, no review runs, so the run stops and every change
+   needs the user's sign-off.
+3. If a group still has rounds left, the agent runs that group's next round
+   and asks again afterward. If the group can't start a round because an
+   earlier agent sign-off left it no rounds, the run stops and waits for the
+   user's sign-off.
+4. If the last round has a blocker, the run stops, even when the agent has
+   fixed it, since no round is left to review the fix. The user either signs
+   off, which gives every group the cap's number of rounds again so the agent
+   can review the fix, or tells the agent what to change first.
+5. If the first group still owes its review, the agent runs that group and
+   asks again afterward. If the first group can't run, the agent asks the user
+   to sign off on that group alone, as it does today.
+6. If `--head` isn't the branch's tip, the agent asks again with the tip, and
+   wfctl runs every check against it.
+
+A stop leaves the branch as it is, and the agent opens no PR until the user
+signs off. If the `review` job on GitHub doesn't count the agent's sign-off,
+the PR's `review` check fails, and the user signs off on the PR's head.
+
 The sign-off writes `signed off by auto-approve` to the review notes, a line
 apart from a person's `signed off by a person`. It gives no group more rounds,
 so a second one can't follow until a person signs off. The `review` job on
