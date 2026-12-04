@@ -1241,8 +1241,13 @@ def test_a_record_naming_no_predecessor_has_no_outcome(tmp_path: Path) -> None:
         (None, "old", "supersedes 'old', which is not a record here"),
         (_old(""), "old", "supersedes 'old', which has no status wfctl can read"),
         (_old("accepted", log=""), "old", "supersedes 'old', which has no ## Log section to record it in"),
+        (
+            _old("accepted", log="- 2026-03-14  accepted    — because\n\n<!-- TODO\n"),
+            "old",
+            "supersedes 'old', whose ## Log ends in an unclosed comment or code block",
+        ),
     ],
-    ids=["itself", "missing", "no-status", "no-log"],
+    ids=["itself", "missing", "no-status", "no-log", "unclosed-log"],
 )
 def test_a_predecessor_the_mark_cannot_be_written_to_is_refused(
     tmp_path: Path, old: str | None, supersedes: str, message: str
@@ -1660,6 +1665,19 @@ def test_a_log_entry_is_not_written_into_an_unclosed_block(opener: str) -> None:
     with pytest.raises(ValueError, match="unclosed"):
         _arch._append_log(lines, "2026-02-01", "accepted", _arch.AGENT_ACCEPT)
     assert lines == before
+
+
+def test_check_accept_names_a_log_that_ends_in_an_unclosed_block(tmp_path: Path) -> None:
+    """Security run 007 on #959, s1 and s2. `_append_log` refuses a Log that
+    ends in an unclosed block, but `accept_problems` didn't report it. As a
+    result, `check-accept` passed a record that `accept` then refused."""
+    _write(tmp_path, "rec", RECORD.format(status="proposed") + "\n<!-- TODO\n")
+    record = _arch.load_records(tmp_path)[0]
+
+    assert (
+        "the '## Log' section ends in an unclosed comment or code block, "
+        "so a new entry would be hidden inside it"
+    ) in _arch.accept_problems(record)
 
 
 def test_a_persons_bare_accepted_line_clears_the_agents(tmp_path: Path) -> None:
