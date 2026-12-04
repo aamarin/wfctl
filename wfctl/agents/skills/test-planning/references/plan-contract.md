@@ -205,9 +205,10 @@ where it was asked. #874's capture mechanism writes here once it ships.
 
 The evidence the implementing agent records as it writes the tests, read by
 the post-code testing reviewer (#879) and the maintainer. Only the implementing
-agent writes it, following `implementing-the-plan.md`. The planning agent
-writes only its pending line on a new plan and never changes or removes it, and the implementing agent never writes `accepted
-risk` or calls its own tests adequate. Until implement starts, it reads
+agent fills it in, following `implementing-the-plan.md`. The planning agent
+writes only its pending line on a new plan and never changes or removes it.
+The implementing agent never writes `accepted risk` or calls its own tests
+adequate. Until implement starts, it reads
 "Pending: implementation hasn't started." A plan written before this section
 existed has no heading, and the implementing agent adds it at the end.
 
@@ -260,7 +261,7 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
 9. A sub-feature from decompose writes only the rows for the cases it delivers,
    and stores the spec folder before the next wave starts.
 10. The section is complete before `wfctl step complete implement` on the spec
-   route, and before step 6 of the design passes on the no-spec route.
+    route, and before step 6 of the design passes on the no-spec route.
 
 ## How each step uses the plan
 

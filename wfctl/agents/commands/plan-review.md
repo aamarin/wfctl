@@ -233,8 +233,8 @@ The method names no pipeline, so the review run supplies these to it:
 6. After the plan copy, and before the scan file, replace the `## Assessment`
    section of `FEATURE_DIR/test-plan.md`, or add it before `## Open clarifications`
    when the heading is missing, so it stays ahead of `Implementation`. If
-   `Open clarifications` is missing too, add it before `## Implementation`, or
-   at the end when the plan has neither. The verdict is `gaps` when an open finding cites `test-plan.md`,
+   `Open clarifications` is missing too, add `Assessment` before
+   `## Implementation`, or at the end when the plan has neither. The verdict is `gaps` when an open finding cites `test-plan.md`,
    with one bullet per such finding giving its ID and summary, and `adequate`
    otherwise. The last line reads `Reviewed: plan.md <id> on <timestamp>`,
    from the report's `plan.md` row and `date -u +%Y-%m-%dT%H:%MZ`. The verdict

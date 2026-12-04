@@ -94,7 +94,7 @@ Coverage: branch, `uv run pytest --cov=wfctl --cov-branch tests/test_session_rep
 | --- | --- | --- |
 | C1 | tests/test_session_report.py::test_the_pointer_line_quotes_a_key_a_shell_would_expand | failed at `<commit-1>`: `AssertionError` showing the key printed unquoted; passes at `<commit-2>` |
 | C2 | tests/test_session_report.py::test_a_report_with_a_handoff_prints_the_header_and_leaves_out_the_body | reused, unchanged; passes at `<commit-2>` |
-| C3 | tests/test_session_report.py::test_the_pointer_line_quotes_a_key_holding_a_space | can't fail before: the gap analysis added it after the fix was committed; passes at `<commit-2>` |
+| C3 | tests/test_session_report.py::test_the_pointer_line_quotes_a_key_holding_a_space | can't fail before: the gap analysis added it after the fix was committed; passes at `<commit-3>` |
 
 ### Gaps
 

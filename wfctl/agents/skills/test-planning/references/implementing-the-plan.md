@@ -16,8 +16,8 @@ it.
 
 The plan lists obligations, each a behavior a source states, and cases, each a
 test that shows one or more obligations. Each obligation's `Level` says where
-its cases go, and its `Test` is either `new: <what it does>` or an existing test as
-`path::name`. `Fails before` is `yes` when the case is expected to fail on the
+its cases go. Each case's `Test` is either `new: <what it does>` or an existing
+test as `path::name`. `Fails before` is `yes` when the case is expected to fail on the
 code before the change, which covers a regression and every new case for
 behavior the change adds or fixes.
 
@@ -96,8 +96,9 @@ heading, because it was written before the section existed, add it at the
 end. The contract,
 `plan-contract.md`, gives its shape. Write each row in `Case evidence` when you
 commit its test, not at the end, so a session that restarts partway sees what
-is already done. Each row names the test, the commit it failed at and the
+is already done. Each test row names the test, the commit it failed at and the
 failure line where it was expected to fail, and the commit it last passed at.
+A walkthrough row names the commit it ran at and what it showed instead.
 List every gap in `Gaps` with its choice, or say the analysis ran and found
 none.
 
@@ -115,9 +116,7 @@ and stores the spec folder before the next wave starts.
 
 ## When the section is done
 
-Finish the section before handing the change on. If a later fix changes
-code, such as a fix for a failed verification, run the gap analysis again over
-what the fix changed and update the section. On the spec route, that's
+Finish the section before handing the change on. On the spec route, that's
 before `wfctl step complete implement`. On the no-spec route, it's before step
 6 of the design passes opens the change.
 
