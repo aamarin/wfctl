@@ -1075,6 +1075,9 @@ def test_the_cap_is_read_from_the_trunk(tmp_path: Path, repo: Path) -> None:
     note(repo, tip, AGENT)
 
     assert notes_coverage(repo, tip, [SECURITY, CODE])[1] == ()
+    # An agent line opens a new window, so the first one goes before the
+    # second round is counted.
+    git(repo, "notes", "--ref=wfctl-review", "remove", tip)
     reviewed_rounds(repo, 1, "security", "code")
     later = commit(repo, "fix again")
     note(repo, later, AGENT)

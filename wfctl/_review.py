@@ -491,7 +491,7 @@ def trunk_refs(
 
 
 def _trunk_config(
-    repo_root: Path, timeout: float | None, branch: str | None,
+    repo_root: Path, timeout: float | None, branch: str | None, trunk: str | None = None,
 ) -> tuple[str, dict[str, object] | None, str | None]:
     """The short name of the trunk ref `trunk_refs` returns first, and
     `wfctl.json` as it is there, with why it couldn't be read.
@@ -499,7 +499,7 @@ def _trunk_config(
     That is the ref `commit_range` measures from, so the cap, the commands, and
     the commit range all come from the same trunk.
     """
-    ref = trunk_refs(repo_root, timeout, branch=branch)[0]
+    ref = trunk_refs(repo_root, timeout, branch=branch, trunk=trunk)[0]
     short = ref.removeprefix("refs/remotes/").removeprefix("refs/heads/")
     data, reason = _read_config_at(repo_root, ref, timeout)
     return short, data, reason
@@ -516,7 +516,11 @@ class TrunkRounds:
 
 
 def trunk_rounds(
-    repo_root: Path, timeout: float | None = None, *, branch: str | None = None,
+    repo_root: Path,
+    timeout: float | None = None,
+    *,
+    branch: str | None = None,
+    trunk: str | None = None,
 ) -> TrunkRounds:
     """The round cap from `wfctl.json` on the trunk `trunk_refs` returns first.
 
@@ -526,7 +530,7 @@ def trunk_rounds(
     set one. A value that can't be used gets the default and a warning, since a
     refusal would stop every review in the repository until the trunk was fixed.
     """
-    short, data, reason = _trunk_config(repo_root, timeout, branch)
+    short, data, reason = _trunk_config(repo_root, timeout, branch, trunk)
     fallback = _review_config.DEFAULT_ROUNDS
     if reason is not None:
         return TrunkRounds(

@@ -27,6 +27,9 @@ from wfctl._review_config import Group
 
 NOTES_REF = "refs/notes/wfctl-review"
 SIGN_OFF_LINE = "signed off by a person"
+# Auto-approve's sign-off. CI counts it only after recounting the rounds from
+# the notes (`agent-signs-off-at-round-cap`), and an older wfctl skips it.
+AGENT_SIGN_OFF_LINE = "signed off by auto-approve"
 _GROUP_PREFIX = "reviewed by "
 # A person's sign-off of the first group alone, as `<prefix><group><suffix>`.
 # An older wfctl matches neither line above, so it skips this one (R-009).
@@ -50,6 +53,7 @@ def coverage_from_notes(
     *,
     branch: str | None = None,
     trunk: str | None = None,
+    agent: bool = True,
 ) -> tuple[dict[str, str | None], tuple[str, ...], tuple[str, ...]]:
     """What the notes say was reviewed: each group's last reviewed commit,
     every signed-off commit, and every commit signed off for the first group
@@ -66,23 +70,56 @@ def coverage_from_notes(
     it, since a run starts where the last one ended, and so the note covers
     every branch commit before it (research R1).
 
+    The signed-off commits include each agent sign-off the notes recount
+    counts (`counted_agent_sign_offs`), unless `agent` is False. `unlisted`
+    passes False, since it reads one group with a stand-in list and can't
+    recount the way CI does (plan review PR-010).
+
     The notes are read one commit at a time rather than through `git log
     --notes`, because that reads a note whose content is missing as empty,
     and the commit then passes as unreviewed with no word about why.
     """
+    notes = _branch_notes(repo_root, head, timeout, branch=branch, trunk=trunk)
+    last, signed, first_signed = _coverage(notes, groups)
+    if agent and any(AGENT_SIGN_OFF_LINE in lines for _, lines in notes):
+        counted = _counted(repo_root, notes, groups, timeout, branch=branch, trunk=trunk)
+        signed = (*signed, *(c for c in counted if c not in signed))
+    return last, signed, first_signed
+
+
+# One branch commit and its note's lines, oldest commit first.
+_Notes = list[tuple[str, list[str]]]
+
+
+def _branch_notes(
+    repo_root: Path,
+    head: str,
+    timeout: float | None,
+    *,
+    branch: str | None,
+    trunk: str | None,
+) -> _Notes:
     refs = _review.trunk_refs(repo_root, timeout, branch=branch, trunk=trunk)
     commits = _review.branch_commits(repo_root, head, refs, timeout)
     noted = _noted(repo_root, timeout)
+    return [
+        (sha, _read(repo_root, sha, noted[sha], timeout) if sha in noted else [])
+        for sha in reversed(commits)
+    ]
+
+
+def _coverage(
+    notes: _Notes, groups: Sequence[Group],
+) -> tuple[dict[str, str | None], tuple[str, ...], tuple[str, ...]]:
+    """The coverage the person's lines and the group lines give, with no
+    agent sign-off counted."""
     names = {g.name for g in groups}
     firsts = {first_sign_off_line(g.name) for g in groups if g.first}
     last: dict[str, str | None] = {g.name: None for g in groups}
     signed: list[str] = []
     first_signed: list[str] = []
-    for sha in commits:
-        blob = noted.get(sha)
-        if blob is None:
-            continue
-        for line in _read(repo_root, sha, blob, timeout):
+    for sha, lines in reversed(notes):
+        for line in lines:
             if line == SIGN_OFF_LINE:
                 if sha not in signed:
                     signed.append(sha)
@@ -94,6 +131,126 @@ def coverage_from_notes(
                 if name in names and last[name] is None:
                     last[name] = sha
     return last, tuple(signed), tuple(first_signed)
+
+
+@dataclass(frozen=True)
+class AgentRecount:
+    """Why the notes don't count an agent sign-off. With every field unset,
+    they count it.
+
+    `shortfall` is the first owing group short of the cap, how many commits in
+    the window carry its line, and the sign-off the window starts after, or
+    None for the start of the branch. `first_owed` names a first group that
+    never reviewed the branch, and `no_cap` is set when the cap is 0.
+    """
+
+    shortfall: tuple[str, int, str | None] | None = None
+    first_owed: str | None = None
+    no_cap: bool = False
+
+    @property
+    def counted(self) -> bool:
+        return self.shortfall is None and self.first_owed is None and not self.no_cap
+
+
+def agent_sign_off_counts(
+    repo_root: Path,
+    candidate: str,
+    groups: Sequence[Group],
+    cap: int,
+    timeout: float | None = None,
+    *,
+    branch: str | None = None,
+    trunk: str | None = None,
+) -> AgentRecount:
+    """Whether the notes would count an agent sign-off on `candidate`, which
+    doesn't have to carry the line yet. CI asks about each line it finds, and
+    the agent's command asks before writing one, so the two can't disagree
+    (research R3, FR-020)."""
+    notes = _branch_notes(repo_root, candidate, timeout, branch=branch, trunk=trunk)
+    return _recount(repo_root, notes, groups, cap, timeout, branch=branch, trunk=trunk)
+
+
+def counted_agent_sign_offs(
+    repo_root: Path,
+    head: str,
+    groups: Sequence[Group],
+    timeout: float | None = None,
+    *,
+    branch: str | None = None,
+    trunk: str | None = None,
+) -> tuple[str, ...]:
+    """The branch commits up to `head` whose agent sign-off line the notes
+    recount counts, oldest first."""
+    notes = _branch_notes(repo_root, head, timeout, branch=branch, trunk=trunk)
+    return _counted(repo_root, notes, groups, timeout, branch=branch, trunk=trunk)
+
+
+def _counted(
+    repo_root: Path,
+    notes: _Notes,
+    groups: Sequence[Group],
+    timeout: float | None,
+    *,
+    branch: str | None,
+    trunk: str | None,
+) -> tuple[str, ...]:
+    # The trunk's cap, not the branch's, since the agent can edit the
+    # branch's `wfctl.json` (C9).
+    cap = _review.trunk_rounds(repo_root, timeout, branch=branch, trunk=trunk).cap
+    return tuple(
+        sha for i, (sha, lines) in enumerate(notes)
+        if AGENT_SIGN_OFF_LINE in lines
+        and _recount(
+            repo_root, notes[: i + 1], groups, cap, timeout, branch=branch, trunk=trunk,
+        ).counted
+    )
+
+
+def _recount(
+    repo_root: Path,
+    notes: _Notes,
+    groups: Sequence[Group],
+    cap: int,
+    timeout: float | None,
+    *,
+    branch: str | None,
+    trunk: str | None,
+) -> AgentRecount:
+    """Recount the rounds for an agent sign-off on the last commit in `notes`.
+
+    The window opens after the newest older commit carrying a person's or an
+    agent's sign-off line, since either one gave every group the cap's rounds
+    again. The groups that owe commits at the candidate are worked out with no
+    agent sign-off counted, so a candidate can't excuse itself. Each owing
+    group then needs `cap` commits in the window carrying its line, since each
+    completed round notes its head.
+    """
+    if cap < 1:
+        return AgentRecount(no_cap=True)
+    candidate = notes[-1][0]
+    begins = 0
+    start: str | None = None
+    for i, (sha, lines) in enumerate(notes[:-1]):
+        if SIGN_OFF_LINE in lines or AGENT_SIGN_OFF_LINE in lines:
+            begins, start = i + 1, sha
+    last, signed, first_signed = _coverage(notes, groups)
+    for group in groups:
+        if group.first and not _review.reviewed_on_branch(
+            repo_root, candidate, group.name, last, signed, first_signed, timeout,
+            branch=branch, trunk=trunk,
+        ):
+            return AgentRecount(first_owed=group.name)
+    owing = _review.unreviewed(
+        repo_root, groups, candidate, last, signed, first_signed, timeout,
+        branch=branch, trunk=trunk,
+    )
+    for group in groups:
+        if group.name in owing:
+            noted = sum(1 for _, lines in notes[begins:] if group_line(group.name) in lines)
+            if noted < cap:
+                return AgentRecount(shortfall=(group.name, noted, start))
+    return AgentRecount()
 
 
 def _noted(repo_root: Path, timeout: float | None) -> dict[str, str]:
@@ -162,6 +319,7 @@ def unlisted(
     trunk = _review.review_trunk(repo_root, timeout, branch=branch).name.removeprefix("origin/")
     last, signed, _ = coverage_from_notes(
         repo_root, head, [Group(group, "", ())], timeout, branch=branch, trunk=trunk,
+        agent=False,
     )
     commits = _review.commit_range(
         repo_root, head, last[group], timeout, branch=branch, trunk=trunk,
