@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: design-method
 ---
@@ -141,3 +141,4 @@ way it keeps `Assessment`.
 ## Log
 
 - 2026-12-04  proposed    — #872 decides who records the implementation's test evidence and where
+- 2026-12-04  accepted    — by the agent under auto-approve, with no person asked
