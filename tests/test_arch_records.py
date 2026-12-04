@@ -1497,6 +1497,37 @@ def test_a_log_heading_inside_a_comment_is_not_the_log(tmp_path: Path) -> None:
     assert _arch.person_accepted(_arch.parse_record(path))
 
 
+def _bodied(tmp_path: Path, body: str) -> _arch.Record:
+    path = _write(tmp_path, "a-decision", "---\nstatus: accepted\n---\n\n# A\n\n" + body)
+    return _arch.parse_record(path)
+
+
+def test_a_persons_accept_in_a_commented_log_above_the_real_one_counts(tmp_path: Path) -> None:
+    """Code run 001 on #959, c1. A whole `## Log` section in a comment, heading
+    and all, dropped out once headings stopped being found inside comments, so
+    the agent could accept a record the person had accepted."""
+    record = _bodied(
+        tmp_path,
+        "<!--\n## Log\n\n- 2026-01-01  accepted    — approved at the permission prompt\n-->\n\n"
+        "## Log\n\n- 2026-01-03  proposed    — drafted\n",
+    )
+
+    assert _arch.person_accepted(record)
+
+
+def test_a_log_wrapped_whole_in_a_comment_is_still_read(tmp_path: Path) -> None:
+    """Code run 001 on #959, c2. The same shape with no Log outside the
+    comment, for both readers the agent's accept refuses on."""
+    record = _bodied(
+        tmp_path,
+        "<!--\n## Log\n\n- 2026-01-01  accepted    — approved at the permission prompt\n"
+        "- 2026-12-01  superseded  — by successor\n-->\n",
+    )
+
+    assert _arch.person_accepted(record)
+    assert _arch.successors_named(record) == ["successor"]
+
+
 def test_a_persons_bare_accepted_line_clears_the_agents(tmp_path: Path) -> None:
     """Code run 002, c1 and c2. The two readers disagreed about a line with
     no note, so the agent's accept stood after a person's bare one."""
