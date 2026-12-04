@@ -3017,6 +3017,19 @@ def test_a_heredoc_body_that_runs_or_spells_the_command_stays_refused(
     "{ $B",
     "if true; then $B",
     "for x in y; do X=0 $B",
+    "OUT=$(mktemp) $B",
+    'X="$(pwd)" $B',
+    "X='a;b' $B",
+    "X='a b' $B",
+    "if ! $B",
+    "while { $B",
+    "case x in x) ! $B",
+    "sudo -u root $B",
+    "timeout -s KILL 5 $B",
+    "flock /tmp/l $B",
+    "echo $HOME; python3 -",
+    'echo "Done! $OUT"; python3 -',
+    'python3 - "$FILE"',
 ])
 def test_a_quoted_heredoc_read_by_a_program_in_a_variable_keeps_its_spans(
     prefix: str,
@@ -3024,9 +3037,12 @@ def test_a_quoted_heredoc_read_by_a_program_in_a_variable_keeps_its_spans(
     """A program named by a variable may be a shell, which runs every
     backtick in the body. The security panel on #937 found the check for it
     looked only at a `$` that opens the command, so an assignment or a
-    runner such as `time` ahead of it turned the #938 fix back on. The
-    span here can't build a person-only command, so the refusal list
-    doesn't change, and the test reads the blanking itself."""
+    runner such as `time` ahead of it turned the #938 fix back on. Three
+    rounds of widening a list of runners and keywords each missed a form,
+    so any word that starts with a `$` now keeps the spans, including a
+    plain argument, which a shell could still be reading. The span here
+    can't build a person-only command, so the refusal list doesn't change,
+    and the test reads the blanking itself."""
     command = f"{prefix} <<'EOF'\nnote = ' `a` and `b` '\nEOF"
 
     assert _review_gate._quoted_backticks_blanked(command) is None
@@ -3036,22 +3052,22 @@ def test_a_quoted_heredoc_read_by_a_program_in_a_variable_keeps_its_spans(
     "python3 -",
     'python3 - > "$OUT"',
     "X=$Y python3 -",
-    "echo $HOME; python3 -",
-    'echo "Done! $OUT"; python3 -',
-    "echo 'ok{ $x'; python3 -",
+    'X="$Y" python3 -',
+    'python3 - 2>"$ERR"',
+    "echo 'ok{$x'; python3 -",
 ])
 def test_a_variable_outside_command_position_leaves_the_938_fix_on(
     prefix: str,
 ) -> None:
-    """The check for a program in a variable reads a `$` only where the
-    program name goes, so a redirect target, an assignment's value, or
-    another command's argument leaves the fix for #938 in place."""
+    """A `$` that doesn't start a word, such as a redirect target or an
+    assignment's value, can't name the program that reads the body, so it
+    leaves the fix for #938 in place."""
     command = f"{prefix} <<'EOF'\nnote = ' `a` and `b` '\nEOF"
 
     assert _review_gate._quoted_backticks_blanked(command) is not None
 
 
-@pytest.mark.parametrize("word", ["1=1", "a=1;", "-1"])
+@pytest.mark.parametrize("word", ["1=1", "a=1;", "-1", "a=$(x)", "> >"])
 def test_many_prefix_like_words_are_read_in_linear_time(word: str) -> None:
     """The security panel on #937 found the check for a program behind an
     assignment or runner took exponential time on words that more than one

@@ -1280,18 +1280,12 @@ _RUNS_BODY = re.compile(
     r"|script|tmux|parallel|at|batch"
     r"|source|xargs|alias|hash|functions?|enable|exec|builtin|command)(?![\w./=-])"
     r"|(?<![\w./-])\.(?=[ \t])|\bPATH=|\(\)|\bSHELL\b"
-    # A program named by an expansion, as in `| $SHELL` or `$X <<'EOF'`,
-    # after any `!`, `{`, keyword, assignment, runner from this list, or
-    # option or number word, since `X=0 $B` and `timeout 5 $B` still run
-    # `$B`. A runner option that takes a separate value, as `sudo -u root`
-    # does, ends the match. The repeat is possessive and no word runs past
-    # an operator, so a long run of words such as `1=1` is read once
-    # rather than tried in every split.
-    r"|(?:^|[|;&(]|\n)[ \t]*+"
-    r"(?:(?:[!{]|then|do|else|elif|coproc|[A-Za-z_]\w*=[^\s|;&()]*"
-    r"|(?:[^\s|;&()$]*/)?(?:time|nice|nohup|env|timeout|stdbuf|sudo|doas"
-    r"|setsid|ionice|taskset|chrt)|-[^\s|;&()]*|\d[^\s|;&()]*)[ \t]++)*+"
-    r"[\"']?\$"
+    # A word that starts with an expansion, which may name the program that
+    # reads the body, as in `| $SHELL` or `X=0 timeout 5 $B <<'EOF'`. Every
+    # such word counts, an argument included, since a list of the runners
+    # and keywords that can stand before the program always missed one. A
+    # redirect target or an assignment's value names no program.
+    r"|(?:^|(?<=[\s|;&()]))(?<![<>][ \t])[\"']?\$"
 )
 # Outside the bodies, a form whose quoting the scan below doesn't follow, so
 # it can't tell where a heredoc starts: `${x#<<'E'}` holds no heredoc, and
