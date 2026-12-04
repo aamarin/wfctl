@@ -2968,6 +2968,13 @@ def test_backticked_markdown_in_a_quoted_heredoc_is_not_refused(command: str) ->
     "python3 - <<'EOF'\nimport os\nos.system('wfctl `cat g` sign-off')\nEOF",
     "python3 - <<'EOF'\nimport os\nos.system('`cat n` arch accept s')\nEOF",
     "node - <<'EOF'\nrequire('child_process').execSync('wfctl arch `cat v` s')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('wfctl arch \\\n`cat v` s')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('wfctl arch ' +\f'`cat v` s')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('wfctl review ' +\v'`cat v`')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('wfctl arch ' + '`cat v` s')\nEOF",
+    "perl <<'EOF'\nsystem('wfctl arch ' .\f'`cat v` s');\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('wfctl `printf ar`\"ch\" accept s')\nEOF",
+    "oksh <<'EOF'\nwfctl arch \\\n`cat v` s\nEOF",
     "mksh <<'EOF'\nwfctl arch `cat v` s\nEOF",
     "at now <<'EOF'\nwfctl arch `cat v` s\nEOF",
 ])
@@ -2983,7 +2990,9 @@ def test_a_heredoc_body_that_runs_or_spells_the_command_stays_refused(
     `python3` body passing a `$` or a backtick to `os.system`. Its second
     round found a span judged by what's inside it alone let through one
     that completes a word, as `` `printf ar`ch `` does, or stands after
-    wfctl's name, as in `wfctl arch `cat v``. A command after the closing line runs, including after a
+    wfctl's name, as in `wfctl arch `cat v``. Its third round found a form
+    feed or a backslash-newline splitting the span from wfctl's name into
+    two lines the guard read apart, though Python and the shell join them. A command after the closing line runs, including after a
     body line ending in a backslash, which a quoted heredoc keeps as text. A
     `<<` inside quotes or inside `${…}` opens no heredoc, so the lines after
     it are commands."""

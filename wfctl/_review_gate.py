@@ -1274,7 +1274,7 @@ _DELIMITER = re.compile(r"<<(-?)[ \t]*((?:'[^'\n]*'|\"[^\"\n]*\"|\\.|[^\s;&|<>()
 # its path, or a line that redefines what a name runs, as `alias python3=sh`
 # or a new `PATH` does.
 _RUNS_BODY = re.compile(
-    r"(?<![\w.-])(?:sh|bash|zsh|dash|ksh|mksh|ash|yash|csh|tcsh|fish|eval|ssh|su|watch"
+    r"(?<![\w.-])(?:sh|bash|zsh|dash|ksh|mksh|oksh|ash|yash|csh|tcsh|rc|fish|eval|ssh|su|watch"
     r"|script|tmux|parallel|at|batch"
     r"|source|xargs|alias|hash|functions?|enable|exec|builtin|command)(?![\w./-])"
     r"|(?<![\w./-])\.(?=[ \t])|\bPATH=|\(\)|\bSHELL\b"
@@ -1300,12 +1300,32 @@ _COMMAND_WORD = re.compile(
 )
 
 
+def _logical_lines(body: str) -> list[str]:
+    """The body's lines, each with its newline, split only at a newline and
+    with a line ending in a backslash joined to the next.
+
+    A shell and Python both join a backslash-newline, and both read a form
+    feed or a vertical tab as a blank inside a line, so a span on the line
+    after `wfctl arch \\` stands where the verb goes (`str.splitlines`
+    splits at all of those).
+    """
+    lines: list[str] = []
+    for line in body.split("\n"):
+        if lines and lines[-1].endswith("\\\n"):
+            lines[-1] += line + "\n"
+        else:
+            lines.append(line + "\n")
+    lines[-1] = lines[-1][:-1]
+    return lines
+
+
 def _line_spans_blanked(line: str) -> str:
     """The line with the backticks of each code span blanked, unless the
     span could stand in for, or complete, a word of a person-only command.
 
     A span stays when what's inside could build a word, when it touches a
-    word character or another backtick, as `` `echo ar`ch `` does, when
+    word character, a quote, a backslash, or another backtick, any of which
+    the shell joins into one word, as `` `echo ar`ch `` does, when
     wfctl's name comes before it on the line, as in `wfctl arch `cat v``,
     and on any line holding a word of one of the three, since a span there
     can stand in for the name. What's left is a code span in prose, such
@@ -1317,7 +1337,7 @@ def _line_spans_blanked(line: str) -> str:
     for m in _CODE_SPAN.finditer(line):
         before = line[m.start() - 1] if m.start() else " "
         after = line[m.end()] if m.end() < len(line) else " "
-        glued = any(c.isalnum() or c in "_-`" for c in (before, after))
+        glued = any(c.isalnum() or c in "_-`'\"\\" for c in (before, after))
         named = "wfctl" in line[:m.start()].lower()
         keep = glued or named or _BUILDS_WORD.search(m[1])
         out.append(line[at:m.start()] + (m[0] if keep else f" {m[1]} "))
@@ -1392,9 +1412,7 @@ def _quoted_backticks_blanked(text: str) -> str | None:
                     end = len(text) if newline < 0 else newline + 1
                 body = text[k:end]
                 if quoted:
-                    body = "".join(
-                        map(_line_spans_blanked, body.splitlines(keepends=True))
-                    )
+                    body = "".join(map(_line_spans_blanked, _logical_lines(body)))
                     blanked = blanked or body != text[k:end]
                 else:
                     outside.append(body)
