@@ -2078,6 +2078,50 @@ def test_coverage_from_state_reads_each_group_and_the_one_sign_off(
     assert _review.coverage_from_state(state, [SECURITY])[1] == (reviewed,)
 
 
+def test_coverage_from_state_counts_the_agents_sign_off_beside_a_persons(
+    repo: Path, state: Path
+) -> None:
+    """The guard, status, and the review step read coverage through this one
+    function, so the agent's sign-off has to cover commits here, beside the
+    person's, without being written to the person's file
+    (`905-agent-sign-off-own-file.md`)."""
+    person = commit(repo, "a")
+    _review.sign_off(state, person)
+    agent = commit(repo, "b")
+    _review.agent_sign_off(state, agent, person)
+
+    reviewed, signed, first = _review.coverage_from_state(state, [SECURITY])
+
+    assert set(signed) == {person, agent}
+    assert _review.unreviewed(repo, [SECURITY], agent, reviewed, signed, first) == {}
+    assert _review.signed_off(state) == person
+
+
+def test_coverage_without_the_agent_leaves_its_sign_off_out(repo: Path, state: Path) -> None:
+    """`review sign-off` asks for coverage without the agent's tip. Otherwise a
+    person signing off on the agent's commit finds nothing pending, and can't
+    write the note CI needs when it refuses the agent's line (plan review
+    PR-002)."""
+    agent = commit(repo, "a")
+    _review.agent_sign_off(state, agent, None)
+
+    assert _review.coverage_from_state(state, [SECURITY], agent=False)[1] == ()
+    assert _review.coverage_from_state(state, [SECURITY])[1] == (agent,)
+
+
+@pytest.mark.parametrize("text", ["not json", "[1]", '{"sha": 7}', '{"after": null}'])
+def test_a_malformed_agent_sign_off_reads_as_none(state: Path, text: str) -> None:
+    """The state directory is the agent's to write, and a broken file must not
+    read as a sign-off. Read as an error instead, it would fail every coverage
+    read, the guard's included, until someone deleted it."""
+    path = _review.agent_sign_off_path(state)
+    path.parent.mkdir(parents=True)
+    path.write_text(text)
+
+    assert _review.agent_signed_off(state) is None
+    assert _review.coverage_from_state(state, [SECURITY])[1] == ()
+
+
 def test_a_group_review_covers_every_commit_up_to_it(repo: Path) -> None:
     """`unreviewed` takes coverage as arguments, so CI can pass what it read
     from the notes and count with the same function the guard does
