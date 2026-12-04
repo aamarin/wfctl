@@ -1281,11 +1281,16 @@ _RUNS_BODY = re.compile(
     r"|source|xargs|alias|hash|functions?|enable|exec|builtin|command)(?![\w./=-])"
     r"|(?<![\w./-])\.(?=[ \t])|\bPATH=|\(\)|\bSHELL\b"
     # A program named by an expansion, as in `| $SHELL` or `$X <<'EOF'`,
-    # after any assignments, runners, and their options, since `X=0 $B` and
-    # `timeout 5 $B` still run `$B`.
-    r"|(?:^|[|;&(!{]|\n)[ \t]*"
-    r"(?:(?:\w+=\S*|(?:\S*/)?(?:time|nice|nohup|env|timeout|stdbuf|sudo|doas"
-    r"|setsid|ionice|taskset|chrt)|-\S*|\d\S*)[ \t]+)*"
+    # after any `!`, `{`, keyword, assignment, runner from this list, or
+    # option or number word, since `X=0 $B` and `timeout 5 $B` still run
+    # `$B`. A runner option that takes a separate value, as `sudo -u root`
+    # does, ends the match. The repeat is possessive and no word runs past
+    # an operator, so a long run of words such as `1=1` is read once
+    # rather than tried in every split.
+    r"|(?:^|[|;&(]|\n)[ \t]*+"
+    r"(?:(?:[!{]|then|do|else|elif|coproc|[A-Za-z_]\w*=[^\s|;&()]*"
+    r"|(?:[^\s|;&()$]*/)?(?:time|nice|nohup|env|timeout|stdbuf|sudo|doas"
+    r"|setsid|ionice|taskset|chrt)|-[^\s|;&()]*|\d[^\s|;&()]*)[ \t]++)*+"
     r"[\"']?\$"
 )
 # Outside the bodies, a form whose quoting the scan below doesn't follow, so

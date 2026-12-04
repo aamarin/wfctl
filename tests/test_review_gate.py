@@ -3013,6 +3013,10 @@ def test_a_heredoc_body_that_runs_or_spells_the_command_stays_refused(
     "timeout 5 $B",
     "/usr/bin/time $B",
     "true; X=0 $B",
+    "! $B",
+    "{ $B",
+    "if true; then $B",
+    "for x in y; do X=0 $B",
 ])
 def test_a_quoted_heredoc_read_by_a_program_in_a_variable_keeps_its_spans(
     prefix: str,
@@ -3033,6 +3037,8 @@ def test_a_quoted_heredoc_read_by_a_program_in_a_variable_keeps_its_spans(
     'python3 - > "$OUT"',
     "X=$Y python3 -",
     "echo $HOME; python3 -",
+    'echo "Done! $OUT"; python3 -',
+    "echo 'ok{ $x'; python3 -",
 ])
 def test_a_variable_outside_command_position_leaves_the_938_fix_on(
     prefix: str,
@@ -3043,6 +3049,21 @@ def test_a_variable_outside_command_position_leaves_the_938_fix_on(
     command = f"{prefix} <<'EOF'\nnote = ' `a` and `b` '\nEOF"
 
     assert _review_gate._quoted_backticks_blanked(command) is not None
+
+
+@pytest.mark.parametrize("word", ["1=1", "a=1;", "-1"])
+def test_many_prefix_like_words_are_read_in_linear_time(word: str) -> None:
+    """The security panel on #937 found the check for a program behind an
+    assignment or runner took exponential time on words that more than one
+    of its alternatives matched, such as `1=1`. Twenty-four of them took 7
+    seconds, and a guard hook that times out lets the command run with no
+    verdict."""
+    command = (word + " ") * 2000 + "python3 - <<'EOF'\nnote = ' `a` '\nEOF"
+
+    started = time.monotonic()
+    _review_gate._quoted_backticks_blanked(command)
+
+    assert time.monotonic() - started < 1.0
 
 
 @pytest.mark.parametrize("command", [
