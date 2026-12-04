@@ -1,0 +1,463 @@
+"""Tests for `wfctl review agent-sign-off`, auto-approve's sign-off once the
+round cap ends the review (`agent-signs-off-at-round-cap`, #905).
+
+Every refusal here stops with nothing written, since the record's threat
+model counts on the state directory and the notes staying as they were.
+"""
+from __future__ import annotations
+
+import itertools
+import json
+from pathlib import Path
+
+import pytest
+
+from tests.test_review import commit, git, push_to_main, review_repo
+from tests.test_review_cli import RABBIT_FIRST, run
+from wfctl import _review, evidence
+
+pytestmark = pytest.mark.usefixtures("ask_rules_installed")
+
+
+@pytest.fixture
+def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    repo = review_repo(tmp_path, monkeypatch)
+    monkeypatch.setenv("NO_COLOR", "1")
+    monkeypatch.setenv("WFCTL_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.chdir(repo)
+    return repo
+
+
+@pytest.fixture
+def terminal(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("wfctl.cli._at_terminal", lambda: True)
+
+_N = itertools.count()
+NOTES = "refs/notes/wfctl-review"
+
+
+def state(tmp_path: Path) -> Path:
+    return tmp_path / "state"
+
+
+def grant(tmp_path: Path) -> None:
+    evidence.grant_auto_approve(state(tmp_path), True)
+
+
+def note(repo: Path, sha: str) -> list[str]:
+    shown = git(repo, "notes", f"--ref={NOTES}", "show", sha) if _has_note(repo, sha) else ""
+    return [line.strip() for line in shown.splitlines() if line.strip()]
+
+
+def _has_note(repo: Path, sha: str) -> bool:
+    listed = git(repo, "notes", f"--ref={NOTES}", "list")
+    return any(line.endswith(sha) for line in listed.splitlines())
+
+
+def round_of(repo: Path, group: str, findings: dict[str, str] | None = None) -> None:
+    """Start a run of `group` at HEAD, write every reviewer's report, and
+    complete it with `review check`, which writes the note."""
+    started = run("review", "start", group)
+    assert started.exit_code == 0, started.output
+    lines = started.output.splitlines()
+    reports = Path(lines[1].removeprefix("reports: "))
+    head = git(repo, "rev-parse", "HEAD")
+    for line in lines[2:]:
+        rid = line.split()[0]
+        body = (findings or {}).get(rid, "No findings.")
+        (reports / f"{rid}.md").write_text(
+            f"Reviewed: {head[:7]}\n\n{body}\n\nVerdict: Request changes\n"
+        )
+    checked = run("review", "check", group)
+    assert checked.exit_code == 0, checked.output
+
+
+def rounds(repo: Path, n: int, *, code: dict[str, str] | None = None) -> None:
+    """`n` rounds of security and code, each on a new commit. `code` holds the
+    findings for code's last round."""
+    for i in range(n):
+        commit(repo, f"round-{next(_N)}")
+        round_of(repo, "security")
+        round_of(repo, "code", code if i == n - 1 else None)
+
+
+def fix(repo: Path) -> str:
+    return commit(repo, f"fix-{next(_N)}")
+
+
+STOP = "  The run stops here. Ask the user to sign off with wfctl review sign-off --head {}."
+
+
+def sign(head: str) -> object:
+    return run("review", "agent-sign-off", "--head", head[:7])
+
+
+# --- signing off ------------------------------------------------------------------
+
+
+def test_at_the_cap_it_signs_off_writes_its_note_and_sends_it(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """C12. Four rounds of each group with no blocker, then a fix commit the
+    cap leaves unreviewed: the agent signs off on that commit, in its own
+    state file, and the note reaches `origin` so CI can recount it."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+
+    result = sign(tip)
+
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines()[:2] == [
+        f"✓ signed off through {tip[:7]} as auto-approve",
+        f"  Name this sign-off and {tip[:7]} in the PR body, with the issues filed "
+        "for unfixed findings.",
+    ]
+    recorded = json.loads((state(tmp_path) / "reviews" / "agent-sign-off.json").read_text())
+    assert (recorded["sha"], recorded["after"]) == (tip, None)
+    assert not (state(tmp_path) / "reviews" / "sign-off.json").exists()
+    assert "signed off by auto-approve" in note(repo, tip)
+    assert git(repo, "ls-remote", "origin", NOTES).split()[0] == git(repo, "rev-parse", NOTES)
+    assert _review.pending_at_head(repo, "637-x").pending == {}
+
+
+def test_help_names_the_persons_sign_off() -> None:
+    """FR-016. An agent reading the help learns the person's command is the
+    way out when this one refuses."""
+    result = run("review", "agent-sign-off", "--help")
+
+    assert "wfctl review sign-off" in " ".join(result.output.split())
+
+
+def test_a_rerun_after_the_note_was_lost_writes_it_again(tmp_path: Path, repo: Path) -> None:
+    """C26. The state file is written before the note, so a failed note write
+    leaves a sign-off CI can't see, and running the command again repairs it
+    rather than refusing as a second sign-off."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+    assert sign(tip).exit_code == 0
+    git(repo, "notes", f"--ref={NOTES}", "remove", tip)
+
+    result = sign(tip)
+
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines()[0] == (
+        f"✓ recorded auto-approve's sign-off through {tip[:7]} as a review note"
+    )
+    assert "signed off by auto-approve" in note(repo, tip)
+
+
+# --- refusals ------------------------------------------------------------------------
+
+
+def assert_nothing_written(tmp_path: Path, repo: Path, tip: str) -> None:
+    assert not (state(tmp_path) / "reviews" / "agent-sign-off.json").exists()
+    assert "signed off by auto-approve" not in note(repo, tip)
+
+
+def test_with_auto_approve_off_it_refuses_and_names_the_persons_command(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """C2. Without auto-approve, the sign-off is the user's."""
+    rounds(repo, 4)
+    tip = fix(repo)
+
+    result = sign(tip)
+
+    assert result.exit_code == 1
+    assert result.output.splitlines() == [
+        "✗ wfctl review agent-sign-off runs only while auto-approve is on, and it's off.",
+        STOP.format(tip[:7]),
+    ]
+    assert_nothing_written(tmp_path, repo, tip)
+
+
+def test_with_no_grant_behind_the_mode_it_refuses(tmp_path: Path, repo: Path) -> None:
+    """C2. `mode.json` is one value an edit can set, so the grant event has to
+    be there too, as `arch agent-accept` requires."""
+    (state(tmp_path)).mkdir(parents=True, exist_ok=True)
+    (state(tmp_path) / evidence.MODE_NAME).write_text('{"auto_approve": true}')
+    rounds(repo, 4)
+    tip = fix(repo)
+
+    result = sign(tip)
+
+    assert result.exit_code == 1
+    assert result.output.splitlines() == [
+        "✗ wfctl review agent-sign-off found auto-approve on with no grant behind it "
+        "in the event log.",
+        "  The run stops here. Ask the user to run wfctl auto-approve on, or to sign "
+        f"off with wfctl review sign-off --head {tip[:7]}.",
+    ]
+    assert_nothing_written(tmp_path, repo, tip)
+
+
+def test_without_the_ask_rules_it_refuses(
+    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C27, FR-019. Without the ask rule for `wfctl auto-approve on`, the agent
+    could grant itself the mode and then end its own review."""
+    monkeypatch.setenv("CLAUDECODE", "1")
+    monkeypatch.setattr("wfctl.cli._protection_gaps", lambda root, agent="claude": ["x"])
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+
+    result = sign(tip)
+
+    assert result.exit_code == 1
+    assert result.output.startswith("✗ wfctl review agent-sign-off needs wfctl's protections")
+    assert_nothing_written(tmp_path, repo, tip)
+
+
+def test_a_head_that_isnt_the_tip_is_refused(tmp_path: Path, repo: Path) -> None:
+    """C11. A commit added after the agent decided isn't one it checked."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    older = fix(repo)
+    tip = fix(repo)
+
+    result = sign(older)
+
+    assert result.exit_code == 1
+    assert result.output.splitlines() == [
+        f"✗ --head {older[:7]} isn't the tip, which is {tip[:7]}. Nothing written.",
+        f"  Run it again with --head {tip[:7]}.",
+    ]
+    assert_nothing_written(tmp_path, repo, tip)
+
+
+def test_a_cap_of_zero_leaves_every_sign_off_to_the_user(tmp_path: Path, repo: Path) -> None:
+    """C3. A cap of 0 means every change needs a person (record E4)."""
+    push_to_main(tmp_path, repo, "wfctl.json", json.dumps({"review": {"rounds": 0}}))
+    git(repo, "merge", "-q", "--no-edit", "origin/main")
+    grant(tmp_path)
+    tip = fix(repo)
+
+    result = sign(tip)
+
+    assert result.exit_code == 1
+    assert result.output.splitlines() == [
+        "✗ review.rounds is 0, so every change needs the user's sign-off.",
+        STOP.format(tip[:7]),
+    ]
+
+
+def test_with_nothing_owed_there_is_nothing_to_sign(tmp_path: Path, repo: Path) -> None:
+    """C30. Every group reviewed the tip, so a sign-off would cover nothing."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = git(repo, "rev-parse", "HEAD")
+
+    result = sign(tip)
+
+    assert result.exit_code == 0
+    assert result.output.splitlines() == ["nothing unreviewed; no sign-off needed"]
+    assert_nothing_written(tmp_path, repo, tip)
+
+
+def test_a_group_with_rounds_left_runs_its_next_round(tmp_path: Path, repo: Path) -> None:
+    """C4. The cap ends the review only once every owing group has used it."""
+    grant(tmp_path)
+    rounds(repo, 3)
+    tip = fix(repo)
+
+    result = sign(tip)
+
+    assert result.exit_code == 1
+    assert result.output.splitlines() == [
+        "✗ security has run 3 of 4 rounds on this branch.",
+        "  Run wfctl review start security for its next round, then ask again.",
+    ]
+    assert_nothing_written(tmp_path, repo, tip)
+
+
+def test_an_incomplete_last_run_stops_the_run(tmp_path: Path, repo: Path) -> None:
+    """C24. A run with reports missing hasn't said whether it found a blocker."""
+    grant(tmp_path)
+    rounds(repo, 3)
+    commit(repo, f"round-{next(_N)}")
+    round_of(repo, "security")
+    assert run("review", "start", "code").exit_code == 0
+    tip = git(repo, "rev-parse", "HEAD")
+
+    result = sign(tip)
+
+    assert result.exit_code == 1
+    assert result.output.splitlines() == [
+        "✗ code run 004 hasn't completed.",
+        STOP.format(tip[:7]),
+    ]
+
+
+def test_a_blocker_in_the_last_round_stops_the_run(tmp_path: Path, repo: Path) -> None:
+    """C5. A finding marked to fix before merging is the user's to waive."""
+    grant(tmp_path)
+    line = "BLOCKER wfctl/x.py:L3 — the lock is never released"
+    rounds(repo, 4, code={"c2": line})
+    tip = fix(repo)
+
+    result = sign(tip)
+
+    assert result.exit_code == 1
+    assert result.output.splitlines() == [
+        f"✗ code run 004: c2 reports a blocker: {line}",
+        STOP.format(tip[:7]),
+    ]
+    assert_nothing_written(tmp_path, repo, tip)
+
+
+def test_a_blocker_in_a_group_that_owes_nothing_still_stops_the_run(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """C5b, plan review PR-001. A blocker left unfixed is exactly the case
+    where its group owes nothing, since a fix commit would make it owe."""
+    grant(tmp_path)
+    rounds(repo, 3)
+    commit(repo, f"round-{next(_N)}")
+    round_of(repo, "security")
+    tip = fix(repo)
+    round_of(repo, "code", {"c1": "BLOCKER x.py:L1 — broken"})
+
+    result = sign(tip)
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[0] == (
+        "✗ code run 004: c1 reports a blocker: BLOCKER x.py:L1 — broken"
+    )
+
+
+def test_any_security_finding_stops_the_run(tmp_path: Path, repo: Path) -> None:
+    """C6. The record leaves no security finding to the agent."""
+    grant(tmp_path)
+    rounds(repo, 3)
+    commit(repo, f"round-{next(_N)}")
+    round_of(repo, "security", {"s3": "* Severity: Low"})
+    round_of(repo, "code")
+    tip = fix(repo)
+
+    result = sign(tip)
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[0] == (
+        "✗ security run 004: s3 reports a blocker: * Severity: Low"
+    )
+
+
+def test_a_first_group_that_never_reviewed_runs_first(tmp_path: Path, repo: Path) -> None:
+    """C10. The agent's sign-off doesn't stand in for the trunk's first group."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    push_to_main(tmp_path, repo, "wfctl.json", RABBIT_FIRST)
+    tip = fix(repo)
+
+    result = sign(tip)
+
+    assert result.exit_code == 1
+    assert result.output.splitlines() == [
+        "✗ rabbit hasn't reviewed this branch, and the trunk runs it first.",
+        "  Run wfctl review start rabbit, then ask again.",
+    ]
+
+
+def test_a_second_agent_sign_off_waits_for_the_user(tmp_path: Path, repo: Path) -> None:
+    """C7. One agent sign-off per person's sign-off, so the agent can't keep
+    adding commits past the cap."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    first = fix(repo)
+    assert sign(first).exit_code == 0
+    tip = fix(repo)
+
+    result = sign(tip)
+
+    assert result.exit_code == 1
+    assert result.output.splitlines() == [
+        f"✗ auto-approve already signed off at {first[:7]} since the user's last sign-off.",
+        STOP.format(tip[:7]),
+    ]
+
+
+def test_review_start_still_refuses_after_an_agent_sign_off(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """C8. The agent's sign-off opens no round window, so the cap still holds
+    until a person signs off."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    assert sign(fix(repo)).exit_code == 0
+    fix(repo)
+
+    result = run("review", "start", "security")
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[0] == (
+        "✗ security has run 4 of 4 rounds on this branch, the most review.rounds allows"
+    )
+
+
+def test_the_local_recount_refuses_what_ci_would_not_count(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """C28, FR-020. The state directory shows four rounds, but one round's
+    note is gone, so CI would count three. The command refuses before it
+    writes a sign-off CI would fail."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    second = git(repo, "rev-parse", "HEAD~2")
+    git(repo, "notes", f"--ref={NOTES}", "remove", second)
+    tip = fix(repo)
+
+    result = sign(tip)
+
+    assert result.exit_code == 1
+    assert result.output.splitlines() == [
+        "✗ The review notes show security reviewed on 3 of 4 commits on this branch, "
+        "so the review check on GitHub wouldn't count this sign-off.",
+        STOP.format(tip[:7]),
+    ]
+    assert_nothing_written(tmp_path, repo, tip)
+
+
+# --- the person's sign-off after the agent's ------------------------------------
+
+
+def test_a_person_can_sign_off_on_the_agents_commit(
+    tmp_path: Path, repo: Path, terminal: None,
+) -> None:
+    """C25, plan review PR-002. If CI refuses the agent's line, the user signs
+    off on the same commit, so the person's command must still see the
+    commits there and write its own line."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+    assert sign(tip).exit_code == 0
+
+    result = run("review", "sign-off", input=f"{tip[:7]}\n")
+
+    assert result.exit_code == 0, result.output
+    assert tip[:7] in result.output
+    assert f"✓ signed off through {tip[:7]}" in result.output
+    assert "signed off by a person" in note(repo, tip)
+
+
+# --- review start at the cap ---------------------------------------------------------
+
+
+def test_review_start_at_the_cap_names_the_agent_path_under_auto_approve(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """C29, FR-021. Under auto-approve the cap ends the review, so the line
+    tells the agent to file and sign off rather than to ask the user."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+
+    result = run("review", "start", "security")
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[1] == (
+        "  Auto-approve is on: file the unfixed findings, then run "
+        f"wfctl review agent-sign-off --head {tip[:7]}."
+    )
