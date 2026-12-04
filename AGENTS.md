@@ -430,6 +430,17 @@ branch's, since the agent can edit the branch. Raising the cap is a change
 merged to the trunk, and `review start` warns when a branch sets a different
 value.
 
+Under auto-approve, the cap ends the review instead of the run. Once every
+group that owes commits has used its rounds, the agent files an issue for each
+finding it didn't fix and signs off itself (using `wfctl review agent-sign-off
+--head <sha>`). The command refuses when a group's last run didn't complete,
+when a group's last completed run reports a blocker or any security finding,
+and when the agent already signed off since the user's last sign-off. It
+stores its sign-off in `reviews/agent-sign-off.json`, apart from the user's,
+so it gives no group more rounds. The review check on GitHub counts the
+agent's note only after it recounts the rounds from the notes, and `check-body`
+asks the PR body to name the commit (`agent-signs-off-at-round-cap`).
+
 For the same reason, reviews read `trunk` from `wfctl.json` on the default
 branch, the one `origin/HEAD` names, and not from the branch. If your trunk
 isn't your default branch, such as `develop`, declare it in the default
