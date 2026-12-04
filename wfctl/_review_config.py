@@ -5,10 +5,11 @@ the worktree guard can't disagree about which reviewers a repository declared.
 The guard imports this module on a matched command, so it imports nothing that
 loads `typer` or `rich`.
 
-`security` and `code` always run first, in that order, whether or not the list
-names them, and every other group follows in list order. The code group reviews
-the security group's fixes, and a custom group reviews the result of both
-(`622-review-groups-list.md`).
+A group marked `"when": "first"` runs ahead of everything, once per branch
+(`first-review-group-sign-off.md`). `security` and `code` run next, in that
+order, whether or not the list names them, and every other group follows in
+list order. The code group reviews the security group's fixes, and a custom
+group reviews the result of both (`622-review-groups-list.md`).
 """
 from __future__ import annotations
 
@@ -38,7 +39,10 @@ _DEFAULT_REVIEWERS: list[object] = [{"name": CLAUDE, "count": 3}]
 # Every key each level may hold. A misspelled key, such as `reviewer` for
 # `reviewers`, would otherwise fall back to the default and pass as valid.
 _REVIEW_KEYS = ("commands", "groups", "rounds")
-_GROUP_KEYS = ("group", "skill", "reviewers")
+_GROUP_KEYS = ("group", "skill", "reviewers", "when")
+# The only value `when` takes. A group carrying it reviews once per branch and
+# can be signed off alone, so `security` and `code` can't carry it.
+FIRST = "first"
 _REVIEWER_KEYS = ("name", "count")
 
 # A group name becomes a directory under `reviews/`, so it can't hold a slash
@@ -71,9 +75,14 @@ class Reviewer:
 
 @dataclass(frozen=True)
 class Group:
+    """`first` is set only on the trunk's group marked `"when": "first"`.
+    `required` clears it on a group only the branch lists, so a branch can't
+    mark a group first and skip it."""
+
     name: str
     skill: str
     reviewers: tuple[Reviewer, ...]
+    first: bool = False
 
 
 def load(repo_root: Path) -> tuple[list[Group], list[str]]:
@@ -287,7 +296,8 @@ def _resolve(
     at the wrong fix.
     """
     problems = problems if problems is not None else []
-    order = [*_BUILT_IN, *(n for n in declared if n not in _BUILT_IN)]
+    firsts = _firsts(declared, problems)
+    order = [*firsts, *_BUILT_IN, *(n for n in declared if n not in (*_BUILT_IN, *firsts))]
 
     first_letter: dict[str, str] = {}
     for name in order:
@@ -319,8 +329,34 @@ def _resolve(
             continue
         reviewers = _reviewers(name, listed, commands, problems)
         if reviewers is not None:
-            groups.append(Group(name, skill, reviewers))
+            groups.append(Group(name, skill, reviewers, first=name in firsts))
     return groups
+
+
+def _firsts(declared: dict[str, dict[str, object]], problems: list[str]) -> list[str]:
+    """The groups marked `"when": "first"`, appending what's wrong with each
+    `when` to `problems`.
+
+    These are findings in every copy `parse` reads, not only the trunk's. A
+    branch's flag changes nothing it owes, but it would break the trunk once
+    merged, and a broken trunk fails every PR (research R-008).
+    """
+    firsts: list[str] = []
+    for name, entry in declared.items():
+        if "when" not in entry:
+            continue
+        if entry["when"] != FIRST:
+            problems.append(f"review group '{name}': when must be \"{FIRST}\"")
+        elif name in _BUILT_IN:
+            problems.append(f"review group '{name}': security and code can't be first")
+        else:
+            firsts.append(name)
+    if len(firsts) > 1:
+        problems.append(
+            f"review groups '{firsts[0]}' and '{firsts[1]}' are both first; "
+            "only one group can run first"
+        )
+    return firsts
 
 
 def _reviewers(
@@ -403,9 +439,12 @@ def required(trunk: Sequence[Group], head: Sequence[Group]) -> list[Group]:
     Each side was validated on its own, so a trunk group and a head group that
     share a first letter aren't a problem here. Only `relay` reads that letter,
     and it refuses an id that matches two groups.
+
+    Only the trunk marks a group first. A group only the head lists loses the
+    flag, so a branch that adds a first group owes it every commit (FR-003).
     """
     names = {g.name for g in trunk}
-    return [*trunk, *(g for g in head if g.name not in names)]
+    return [*trunk, *(replace(g, first=False) for g in head if g.name not in names)]
 
 
 def required_at(

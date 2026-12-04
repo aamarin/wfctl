@@ -393,11 +393,27 @@ only when its `reviewers` key is missing, so listing `security` to change its
 skill keeps its reviewers. An empty `reviewers` list is a finding, not a way to
 skip a group.
 
-`security` and `code` always run first, in that order, whether or not the list
-names them. The code group reviews the security group's fixes. Every other
-group follows in list order and reviews the result of both. By default, the
-`security` group runs the `reviewing-security` skill and every other group
-runs `code-review`. Any group can name its own skill with `skill`.
+Unless the trunk marks a first group, described below, `security` and `code`
+run first, in that order, whether or not the list names them. The code group
+reviews the security group's fixes. Every other group follows in list order and
+reviews the result of both. By default, the `security` group runs the
+`reviewing-security` skill and every other group runs `code-review`. Any group
+can name its own skill with `skill`.
+
+One group can carry `"when": "first"`, such as a CodeRabbit group with an
+hourly limit. It runs ahead of `security` and `code`, and it reviews once per
+branch. The agent runs it, commits fixes for what it finds, and then runs the
+other groups, which review those fixes. After its one review, later commits
+don't need it, while every other group still reviews every commit.
+`wfctl review start` refuses the other groups until it has reviewed. wfctl
+reads `when` from the trunk's `wfctl.json` only, so a branch can't mark a group
+first and skip it. `security` and `code` can't be first, and `check config`
+reports a second first group.
+
+If the first group can't run, the agent asks the user to sign off on it alone
+(using `wfctl review sign-off --group <name> --head <sha>`). That sign-off
+covers only the first group, so `security` and `code` still review every
+commit. The command refuses any other group.
 
 A reviewer's ID is its group's first letter and its position in the group's
 list. The file above gives `s1` to `s4`, with `s3` and `s4` on Codex,
@@ -407,7 +423,8 @@ first letter.
 `review.rounds` caps how many times each group runs on one branch between
 sign-offs, and the default is 3. `wfctl review start` refuses a run past the
 cap until the user signs off, and each sign-off gives every group the cap's
-number of rounds again. A cap of 0 means no review runs, so every change needs
+number of rounds again. A sign-off of the first group alone gives no group
+more rounds. A cap of 0 means no review runs, so every change needs
 a sign-off. wfctl reads the value from the trunk's `wfctl.json`, not the
 branch's, since the agent can edit the branch. Raising the cap is a change
 merged to the trunk, and `review start` warns when a branch sets a different

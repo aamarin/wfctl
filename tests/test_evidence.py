@@ -275,9 +275,11 @@ def _coverage(
     error: str | None = None,
     remedy: str | None = None,
     cap: int | None = None,
+    first: str | None = None,
 ) -> HeadCoverage:
     return HeadCoverage(
         pending or {}, since or {}, capped, "refs/remotes/origin/main", error, remedy, cap,
+        first,
     )
 
 
@@ -310,6 +312,57 @@ def test_review_holds_on_a_group_with_no_rounds_left(tmp_path: Path) -> None:
     assert reading.reason == "security has used its 3 review rounds, so a person has to sign off"
     assert reading.display is None
     assert reading.remedy == "  Ask the user to sign off, and run `wfctl review sign-off` once they say to."
+
+
+def test_review_with_only_the_first_group_capped_asks_for_its_own_sign_off(
+    tmp_path: Path,
+) -> None:
+    """An unattended agent acts on the status remedy, not on `review start`'s
+    refusal. An ordinary sign-off would also waive security and code, so a
+    first group stuck at the cap gets the sign-off that skips it alone (c1 and
+    c2 on #956)."""
+    ev = _implemented(tmp_path, _coverage(
+        pending={"rabbit": (C1,)}, since={"rabbit": None}, capped=("rabbit",), cap=3,
+        first="rabbit",
+    ))
+
+    assert _evidence.review(ev).remedy == (
+        "  If rabbit can't run, ask the user to sign off on rabbit alone: "
+        "wfctl review sign-off --group rabbit --head <sha>"
+    )
+
+
+def test_review_with_another_group_capped_beside_the_first_asks_for_the_ordinary_sign_off(
+    tmp_path: Path,
+) -> None:
+    """The ordinary sign-off covers the first group too, so one sign-off
+    releases every capped group at once."""
+    ev = _implemented(tmp_path, _coverage(
+        pending={"rabbit": (C1,), "security": (C1,)}, since={"rabbit": None, "security": None},
+        capped=("rabbit", "security"), cap=3, first="rabbit",
+    ))
+
+    assert _evidence.review(ev).remedy == (
+        "  Ask the user to sign off, and run `wfctl review sign-off` once they say to."
+    )
+
+
+def test_review_at_a_cap_of_zero_with_only_the_first_group_owed_asks_for_its_own_sign_off(
+    tmp_path: Path,
+) -> None:
+    """A cap of 0 caps every pending group, and here the first group is the
+    only one pending. The guard names the first group's own sign-off in that
+    state, and status gave the ordinary one, so the two disagreed (c2 on
+    #956)."""
+    ev = _implemented(tmp_path, _coverage(
+        pending={"rabbit": (C1,)}, since={"rabbit": None}, capped=("rabbit",), cap=0,
+        first="rabbit",
+    ))
+
+    assert _evidence.review(ev).remedy == (
+        "  If rabbit can't run, ask the user to sign off on rabbit alone: "
+        "wfctl review sign-off --group rabbit --head <sha>"
+    )
 
 
 def test_review_names_every_capped_group_together(tmp_path: Path) -> None:

@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 440" width="900" height="440" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
+    .new { fill: #ddf4ff; stroke: #0969da; stroke-width: 1.5; }
+    .name { fill: #1f2328; font-weight: 600; font-size: 14px; }
+    .label { fill: #1f2328; font-size: 12px; }
+    .heading { fill: #59636e; font-weight: 600; font-size: 13px; }
+    .caption { fill: #59636e; font-size: 13px; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .head { fill: #57606a; }
+    .divider { stroke: #8c959f; stroke-width: 1.5; stroke-dasharray: 8 4; }
+    .split { stroke: #d0d7de; stroke-width: 1; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .box { fill: #161b22; stroke: #8b949e; }
+      .new { fill: #0c2d6b; stroke: #4493f8; }
+      .name, .label { fill: #e6edf3; }
+      .heading, .caption { fill: #9198a1; }
+      .edge { stroke: #8b949e; }
+      .head { fill: #8b949e; }
+      .divider { stroke: #6e7681; }
+      .split { stroke: #30363d; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="900" height="440" rx="8" class="bg"/>
+
+  <text x="20" y="24" class="heading">baseline</text>
+  <text x="470" y="24" class="heading">decision</text>
+  <line x1="450" y1="10" x2="450" y2="390" class="split"/>
+
+  <line x1="10" y1="170" x2="890" y2="170" class="divider"/>
+  <text x="890" y="162" text-anchor="end" class="label">evidence-and-derivation</text>
+  <text x="890" y="186" text-anchor="end" class="label">callers</text>
+
+  <!-- baseline -->
+  <rect x="20" y="50" width="180" height="44" rx="6" class="box"/>
+  <text x="110" y="77" text-anchor="middle" class="name">unreviewed</text>
+  <rect x="250" y="50" width="180" height="44" rx="6" class="box"/>
+  <text x="340" y="77" text-anchor="middle" class="name">trunk wfctl.json</text>
+
+  <rect x="20" y="320" width="120" height="44" rx="6" class="box"/>
+  <text x="80" y="347" text-anchor="middle" class="name">guard, status</text>
+  <rect x="160" y="320" width="120" height="44" rx="6" class="box"/>
+  <text x="220" y="347" text-anchor="middle" class="name">sign-off</text>
+  <rect x="300" y="320" width="120" height="44" rx="6" class="box"/>
+  <text x="360" y="347" text-anchor="middle" class="name">CI job</text>
+
+  <line x1="60" y1="320" x2="60" y2="96" class="edge" marker-end="url(#arrow)"/>
+  <line x1="200" y1="320" x2="110" y2="96" class="edge" marker-end="url(#arrow)"/>
+  <line x1="340" y1="320" x2="160" y2="96" class="edge" marker-end="url(#arrow)"/>
+  <text x="26" y="240" class="label">calls</text>
+
+  <line x1="100" y1="320" x2="290" y2="96" class="edge" marker-end="url(#arrow)"/>
+  <line x1="240" y1="320" x2="340" y2="96" class="edge" marker-end="url(#arrow)"/>
+  <line x1="390" y1="320" x2="390" y2="96" class="edge" marker-end="url(#arrow)"/>
+  <text x="398" y="230" class="label">reads,</text>
+  <text x="398" y="246" class="label">filters</text>
+
+  <!-- decision -->
+  <rect x="470" y="50" width="180" height="44" rx="6" class="box"/>
+  <text x="560" y="72" text-anchor="middle" class="name">unreviewed
+    <tspan x="560" dy="1.2em" class="label">skips a reviewed first group</tspan>
+  </text>
+  <rect x="700" y="50" width="180" height="44" rx="6" class="new"/>
+  <text x="790" y="77" text-anchor="middle" class="name">Group.first (new)</text>
+
+  <line x1="652" y1="72" x2="698" y2="72" class="edge" marker-end="url(#arrow)"/>
+  <text x="675" y="64" text-anchor="middle" class="label">reads</text>
+
+  <rect x="470" y="320" width="120" height="44" rx="6" class="box"/>
+  <text x="530" y="347" text-anchor="middle" class="name">guard, status</text>
+  <rect x="610" y="320" width="120" height="44" rx="6" class="box"/>
+  <text x="670" y="347" text-anchor="middle" class="name">sign-off</text>
+  <rect x="750" y="320" width="120" height="44" rx="6" class="box"/>
+  <text x="810" y="347" text-anchor="middle" class="name">CI job</text>
+
+  <line x1="510" y1="320" x2="510" y2="96" class="edge" marker-end="url(#arrow)"/>
+  <line x1="650" y1="320" x2="560" y2="96" class="edge" marker-end="url(#arrow)"/>
+  <line x1="790" y1="320" x2="610" y2="96" class="edge" marker-end="url(#arrow)"/>
+  <text x="476" y="240" class="label">calls</text>
+
+  <text x="20" y="420" class="caption">The baseline copies the rule into three callers. The decision keeps it in one check, so the callers don't change.</text>
+</svg>

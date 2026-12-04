@@ -237,6 +237,63 @@ def test_an_unreviewed_branch_is_refused_with_its_commits_under_each_group(
     )
 
 
+RABBIT_FIRST = {"group": "rabbit", "when": "first", "reviewers": [{"name": "claude", "count": 1}]}
+
+
+def _rabbit_first_on_main(repos: Repos) -> None:
+    """The trunk marks `rabbit` first. `when` is read from the trunk only, so
+    the feature branch needs no rebase onto it."""
+    (repos.main / "wfctl.json").write_text(json.dumps({"review": {"groups": [RABBIT_FIRST]}}))
+    git(repos.main, "add", "wfctl.json")
+    git(repos.main, "commit", "-q", "-m", "mark rabbit first")
+    git(repos.main, "push", "-q", "origin", "main")
+
+
+def test_a_pending_first_group_names_its_own_sign_off_beside_the_ordinary_one(
+    repos: Repos, guard: Guard,
+) -> None:
+    """The ordinary sign-off also waives security and code, so the refusal
+    names the sign-off that skips the first group alone (c1 on #956)."""
+    _rabbit_first_on_main(repos)
+    head = git(repos.feature, "rev-parse", "HEAD")[:7]
+
+    code, err = guard("gh pr create --fill", repos.feature)
+
+    assert code == 2
+    assert err == (
+        "✗ 604-x has commits no review covered:\n"
+        f"  rabbit    {head} add 604-x.txt\n"
+        f"  security  {head} add 604-x.txt\n"
+        f"  code      {head} add 604-x.txt\n"
+        "  Run the review groups (wfctl review start <group>), or ask the user to sign off\n"
+        "  and run `wfctl review sign-off` once they say to.\n"
+        "  If rabbit can't run, ask the user to sign off on rabbit alone: "
+        "wfctl review sign-off --group rabbit --head <sha>\n"
+    )
+
+
+def test_only_the_first_group_pending_names_only_its_own_sign_off(
+    repos: Repos, guard: Guard,
+) -> None:
+    """Security and code reviewed the branch before the trunk marked rabbit
+    first. An ordinary sign-off here would waive nothing more than the
+    `--group` one, but it reads as the way past security and code, which
+    the agent shouldn't be taught."""
+    repos.complete(repos.feature, "604-x")
+    _rabbit_first_on_main(repos)
+    head = git(repos.feature, "rev-parse", "HEAD")[:7]
+
+    code, err = guard("gh pr create --fill", repos.feature)
+
+    assert code == 2
+    assert err == (
+        "✗ 604-x has commits no review covered:\n"
+        f"  rabbit  {head} add 604-x.txt\n"
+        "  Run wfctl review start rabbit, or if rabbit can't run, ask the user to sign off "
+        "on rabbit alone: wfctl review sign-off --group rabbit --head <sha>\n"
+    )
+
+
 def test_a_fix_the_code_group_commits_is_unreviewed_for_security(
     repos: Repos, guard: Guard,
 ) -> None:
@@ -3024,6 +3081,14 @@ def test_the_release_sign_off_the_script_prints_passes(prompted_repo) -> None:
     neither of which is a shell character, so Claude Code's rule matches it
     and the guard has to let it through to the prompt."""
     assert prompted_repo.run("wfctl review sign-off --branch release/v0.32.0") == (0, "")
+
+
+def test_the_first_group_sign_off_passes_to_the_prompt(prompted_repo) -> None:
+    """The `review start` refusal tells the agent to ask the user for this
+    line (#945). `--group` is an option on the same command, so the existing
+    `ask` rule matches it and the guard has to let it through to the
+    prompt."""
+    assert prompted_repo.run("wfctl review sign-off --group rabbit --head abc1234") == (0, "")
 
 
 def test_a_plain_spelling_passes_while_auto_approve_is_on(prompted_repo) -> None:

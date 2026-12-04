@@ -273,13 +273,14 @@ setting answers both checks for every branch.
 ## Review groups (`review`)
 
 The `review` step comes after implement. It's done when every review group has
-reviewed the branch's newest commit, or a person has signed off on it. The
-worktree guard and `wfctl status` read the review state wfctl keeps for the
-branch on your machine. `wfctl check reviews` reads the git notes in the clone
-it runs in. All three count unreviewed commits with the same function. They
-can still disagree, for example when wfctl wrote no note for a completed run,
-or the note didn't reach `origin`. `wfctl store reviews` resends a note that
-didn't arrive.
+reviewed the branch's newest commit, or a person has signed off on it. A first
+group, described below, needs one review or one sign-off anywhere on the
+branch instead. The worktree guard and `wfctl status` read the review state
+wfctl keeps for the branch on your machine. `wfctl check reviews` reads the
+git notes in the clone it runs in. All three count unreviewed commits with the
+same function. They can still disagree, for example when wfctl wrote no note
+for a completed run, or the note didn't reach `origin`. `wfctl store reviews`
+resends a note that didn't arrive.
 
 ```mermaid
 flowchart LR
@@ -333,9 +334,18 @@ under the `review` key in `wfctl.json`:
 `commands` maps each model other than Claude to the command that starts it.
 `groups` lists the groups. Each group names its reviewers as a model and a
 count, up to 20 in a group, and can name its own skill with `skill`.
-`security` and `code` always run first, in that order, so the code group
-reviews the security group's fixes. Every other group follows in list order.
+Unless the trunk marks a first group, `security` and `code` run first, in that
+order, so the code group reviews the security group's fixes. Every other group
+follows in list order.
 `wfctl check config` reports every problem in the key.
+
+One group can carry `"when": "first"`, such as a CodeRabbit group with an
+hourly limit. It runs ahead of `security` and `code`, once per branch, and the
+other groups review its fixes. `review start` refuses the other groups until it
+has reviewed. Only the trunk's `wfctl.json` can mark a group first, and
+`security` and `code` can't be first. If the first group can't run, a person
+signs off on it alone with `wfctl review sign-off --group <name>`, and every
+other group still reviews every commit.
 
 A run has three steps, and `/fanning-out-code-review` drives them:
 
@@ -370,7 +380,7 @@ prints a `⚠` line naming them.
 `review.rounds` caps how many runs each group gets between sign-offs, and the
 default is 3. Past the cap, `review start` refuses until a person runs `wfctl
 review sign-off` in their own terminal. Each sign-off resets every group's
-rounds.
+rounds, except a sign-off of the first group alone, which resets none.
 
 While any group has commits it hasn't reviewed, the worktree guard refuses `gh
 pr create` and `gh pr merge` and lists those commits under each group. It also
@@ -431,7 +441,7 @@ it and only the implementation ships.
 | `review start` | Start the next run of a review group, listing its reviewers and where their reports go |
 | `review check` | Check the latest run's reports, and complete the run once every expected reviewer has reported |
 | `review groups` | List the review groups in the order they run, with each one's skill and reviewers |
-| `review sign-off` | Sign off on the commits no review covered, as a person at a terminal; the guard refuses it from an agent |
+| `review sign-off` | Sign off on the commits no review covered, as a person at a terminal; the guard refuses it from an agent. `--group <name>` signs off on the first review group alone |
 | `issue` | Run the active issue tracker for a verb (`list`/`view`/`close`/`comment`/`create`/`label`/`edit`/`start`/`stop`) |
 | `report-action` | Record an outward action wfctl didn't perform itself (a `git push`); lifts a matching hold |
 | `report-block` | Record that your agent's own host refused an outward action before wfctl ran; holds the step |

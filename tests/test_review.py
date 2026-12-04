@@ -376,6 +376,43 @@ def test_range_refuses_a_shallow_clone(tmp_path: Path, repo: Path) -> None:
         _review.commit_range(shallow, head, None)
 
 
+def test_the_first_group_branch_check_refuses_a_shallow_clone(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """`reviewed_on_branch` reads membership from `branch_commits`, which has
+    no refusals of its own. A shallow clone would hide a first-group review
+    past the cut and owe the group again, so the check refuses as the range
+    does."""
+    commit(repo, "a")
+    head = commit(repo, "b")
+    git(repo, "checkout", "-q", "main")
+    shallow = tmp_path / "shallow"
+    subprocess.run(
+        ["git", "clone", "-q", "--depth", "1", "--no-single-branch",
+         f"file://{repo}", str(shallow)],
+        check=True,
+    )
+    git(shallow, "checkout", "-q", "637-x")
+
+    with pytest.raises(_review.ShallowClone, match="git fetch --unshallow"):
+        _review.reviewed_on_branch(
+            shallow, head, "rabbit", {"rabbit": head}, (), (), None, branch=None, trunk=None,
+        )
+
+
+def test_the_first_group_branch_check_refuses_a_replace_ref(repo: Path) -> None:
+    """A replace ref can make `git show` read other content than the commit
+    the first group reviewed, so the check refuses it as the range does."""
+    base = commit(repo, "a")
+    head = commit(repo, "b")
+    git(repo, "replace", head, base)
+
+    with pytest.raises(_review.ReviewError, match="replace"):
+        _review.reviewed_on_branch(
+            repo, head, "rabbit", {"rabbit": head}, (), (), None, branch=None, trunk=None,
+        )
+
+
 def test_range_judges_a_feature_head_from_the_main_checkout(repo: Path) -> None:
     """The merge gate judges a pull request's head from the `main` checkout. A
     check that compared the trunk with the checked-out branch refused every
@@ -2035,7 +2072,7 @@ def test_coverage_from_state_reads_each_group_and_the_one_sign_off(
     reviewed = complete(repo, state, CODE).head
 
     assert _review.coverage_from_state(state, [SECURITY, CODE]) == (
-        {"security": None, "code": reviewed}, (),
+        {"security": None, "code": reviewed}, (), (),
     )
     _review.sign_off(state, reviewed)
     assert _review.coverage_from_state(state, [SECURITY])[1] == (reviewed,)
@@ -2895,3 +2932,275 @@ def test_since_is_none_without_an_error_when_the_reviewed_commit_is_gone(repo: P
 
     assert coverage.error is None
     assert coverage.since["security"] is None
+
+
+# --- the first group (#945) ----------------------------------------------------
+
+
+RABBIT = Group("rabbit", "code-review", (Reviewer("r1", "claude", None),), first=True)
+FIRST_PANEL = [RABBIT, SECURITY, CODE]
+
+
+def owed(
+    repo: Path, head: str, reviewed: dict[str, str | None], signed: tuple[str, ...] = (),
+) -> dict[str, tuple[str, ...]]:
+    return _review.unreviewed(repo, FIRST_PANEL, head, reviewed, signed)
+
+
+def test_the_first_group_owes_nothing_after_its_review_and_the_others_owe_its_fixes(
+    repo: Path,
+) -> None:
+    """The whole point of #945: CodeRabbit reviews once, and the panel reviews
+    its fixes instead of another CodeRabbit run (Scenario 1, "Must let
+    through" 1)."""
+    a = commit(repo, "a")
+    b = commit(repo, "b")
+
+    found = owed(repo, b, {"rabbit": a, "security": None, "code": None})
+
+    assert found == {"security": (a, b), "code": (a, b)}
+
+
+def test_a_branch_the_first_group_never_reviewed_owes_it_every_commit(repo: Path) -> None:
+    """"Must keep catching" 1: the first group is still required at merge
+    (FR-009)."""
+    a = commit(repo, "a")
+    b = commit(repo, "b")
+
+    found = owed(repo, b, {"rabbit": None, "security": b, "code": b})
+
+    assert found == {"rabbit": (a, b)}
+
+
+def test_a_fix_after_the_first_groups_review_is_unreviewed_for_the_other_groups(
+    repo: Path,
+) -> None:
+    """"Must keep catching" 2: the first group's review covers nothing for
+    any other group."""
+    a = commit(repo, "a")
+    b = commit(repo, "b")
+
+    found = owed(repo, b, {"rabbit": a, "security": a, "code": b})
+
+    assert found == {"security": (b,)}
+
+
+def test_an_ordinary_sign_off_covers_the_first_group_with_the_rest(repo: Path) -> None:
+    """"Must let through" 4: an ordinary sign-off covers every group, as it
+    does today."""
+    commit(repo, "a")
+    b = commit(repo, "b")
+
+    assert owed(repo, b, {"rabbit": None, "security": None, "code": None}, (b,)) == {}
+
+
+def test_an_ordinary_sign_off_counts_as_the_first_groups_one_review(repo: Path) -> None:
+    """A later commit still needs security and code, and not the first group,
+    since the sign-off stood in for its one review."""
+    a = commit(repo, "a")
+    b = commit(repo, "b")
+
+    found = owed(repo, b, {"rabbit": None, "security": None, "code": None}, (a,))
+
+    assert found == {"security": (b,), "code": (b,)}
+
+
+def test_with_no_first_group_every_group_owes_every_commit_as_today(repo: Path) -> None:
+    """FR-010 and "Must let through" 2."""
+    a = commit(repo, "a")
+    b = commit(repo, "b")
+
+    found = _review.unreviewed(
+        repo, [SECURITY, CODE], b, {"security": a, "code": None}, (),
+    )
+
+    assert found == {"security": (b,), "code": (a, b)}
+
+
+def test_a_first_group_review_that_reached_the_trunk_does_not_cover_the_branch(
+    repo: Path,
+) -> None:
+    """The state reader can return a commit that has since reached the trunk,
+    and that commit is no review of this branch's own work (research R-001)."""
+    a = commit(repo, "a")
+    git(repo, "push", "-q", "origin", "HEAD:main")
+    git(repo, "fetch", "-q", "origin")
+    b = commit(repo, "b")
+
+    found = owed(repo, b, {"rabbit": a, "security": b, "code": b})
+
+    assert found == {"rabbit": (b,)}
+
+
+def test_a_rebase_that_drops_the_first_groups_commit_makes_it_owe_the_branch_again(
+    repo: Path,
+) -> None:
+    """R-005: the reviewed commit is no longer an ancestor of the head."""
+    a = commit(repo, "a")
+    git(repo, "reset", "-q", "--hard", "main")
+    c = commit(repo, "a-rewritten")
+
+    found = owed(repo, c, {"rabbit": a, "security": c, "code": c})
+
+    assert found == {"rabbit": (c,)}
+
+
+def test_start_refuses_another_group_before_the_first_group_has_reviewed(
+    repo: Path, state: Path,
+) -> None:
+    """Scenario 1, "Must keep catching" 6. If the agent ran the first group
+    after the panel, its fixes would cost the panel another round, which is
+    the work running it first saves. A refused start writes nothing and
+    spends no round."""
+    commit(repo, "a")
+
+    with pytest.raises(_review.FirstGroupPending) as raised:
+        _review.start(repo, state, SECURITY, cap=9, groups=FIRST_PANEL)
+
+    assert (raised.value.first, raised.value.group) == ("rabbit", "security")
+    assert not (state / "reviews" / "security").exists()
+
+
+def test_start_refuses_while_the_first_groups_run_is_incomplete(
+    repo: Path, state: Path,
+) -> None:
+    """Scenario 3: a run that hasn't completed has no last reviewed commit."""
+    commit(repo, "a")
+    _review.start(repo, state, RABBIT, cap=9, groups=FIRST_PANEL)
+
+    with pytest.raises(_review.FirstGroupPending):
+        _review.start(repo, state, SECURITY, cap=9, groups=FIRST_PANEL)
+
+
+def test_start_runs_another_group_once_the_first_group_has_reviewed(
+    repo: Path, state: Path,
+) -> None:
+    """Scenario 2, and Scenario 4: the first group can run again, which counts
+    as a round ("Must let through" 3, FR-008)."""
+    commit(repo, "a")
+    complete(repo, state, RABBIT)
+    commit(repo, "b")
+
+    started = _review.start(repo, state, SECURITY, cap=9, groups=FIRST_PANEL)
+    again = _review.start(repo, state, RABBIT, cap=9, groups=FIRST_PANEL)
+
+    assert started.run is not None
+    assert again.run is not None
+    assert again.rounds == 1
+
+
+def test_start_refuses_when_the_first_groups_review_reached_the_trunk(
+    repo: Path, state: Path,
+) -> None:
+    """R-004: `start` asks `unreviewed`, so it carries the branch-commit
+    condition the guard applies rather than a copy of the rule without it."""
+    commit(repo, "a")
+    complete(repo, state, RABBIT)
+    git(repo, "push", "-q", "origin", "HEAD:main")
+    git(repo, "fetch", "-q", "origin")
+    commit(repo, "b")
+
+    with pytest.raises(_review.FirstGroupPending):
+        _review.start(repo, state, SECURITY, cap=9, groups=FIRST_PANEL)
+
+
+def test_a_capped_group_gets_the_first_group_refusal_rather_than_the_cap_one(
+    repo: Path, state: Path,
+) -> None:
+    """The cap refusal asks the user for an ordinary sign-off, which also
+    skips security and code. The first-group refusal names the sign-off that
+    skips only the first group."""
+    commit(repo, "a")
+
+    with pytest.raises(_review.FirstGroupPending):
+        _review.start(repo, state, SECURITY, cap=0, groups=FIRST_PANEL)
+
+
+def test_a_first_group_sign_off_releases_the_first_group_and_no_other(
+    repo: Path, state: Path,
+) -> None:
+    """Scenario 5 and "Must let through" 5: a person signs off the first group
+    alone when it can't run, and security and code still owe every commit.
+    "Must keep catching" 7: it counts for no other group."""
+    a = commit(repo, "a")
+    b = commit(repo, "b")
+    _review.first_sign_off(state, b, "rabbit")
+
+    assert _review.coverage_from_state(state, FIRST_PANEL)[2] == (b,)
+    assert pending(repo, state, FIRST_PANEL, b) == {"security": (a, b), "code": (a, b)}
+    assert _review.unreviewed(repo, [SECURITY], b, {"security": None}, (), (b,)) == {
+        "security": (a, b),
+    }
+
+
+def test_a_first_group_sign_off_naming_a_group_that_is_not_first_is_ignored(
+    repo: Path, state: Path,
+) -> None:
+    """The state file is the agent's to write, so the reader counts it only
+    for the trunk's first group, behind the command's own refusal."""
+    commit(repo, "a")
+    b = commit(repo, "b")
+    _review.first_sign_off(state, b, "security")
+
+    assert _review.coverage_from_state(state, FIRST_PANEL)[2] == ()
+
+
+def test_a_first_group_sign_off_leaves_the_ordinary_sign_off_and_round_windows(
+    repo: Path, state: Path,
+) -> None:
+    """FR-006a. It decides nothing about the other groups, so it opens no new
+    round window for them."""
+    commit(repo, "a")
+    _review.start(repo, state, RABBIT, cap=9, groups=FIRST_PANEL)
+    b = commit(repo, "b")
+    _review.first_sign_off(state, b, "rabbit")
+
+    assert not _review.sign_off_path(state).exists()
+    assert _review.latest_sign_off(state) == (None, None)
+    assert _review.rounds_in_window(state, "rabbit") == 1
+
+
+def test_start_runs_another_group_after_a_first_group_sign_off(
+    repo: Path, state: Path,
+) -> None:
+    """The release the walkthrough asked for: CodeRabbit can't run, the user
+    signs it off alone, and the panel goes ahead."""
+    commit(repo, "a")
+    b = commit(repo, "b")
+    _review.first_sign_off(state, b, "rabbit")
+
+    started = _review.start(repo, state, SECURITY, cap=9, groups=FIRST_PANEL)
+
+    assert started.run is not None
+
+
+def test_a_leftover_first_group_sign_off_is_not_read_when_no_group_is_first(
+    state: Path,
+) -> None:
+    """A trunk that drops `when` can leave the file behind, and the guard,
+    status, and both sign-offs read coverage on every call. A broken leftover
+    file would fail all of them in a repository where it decides nothing
+    (CodeRabbit on #956)."""
+    path = _review.first_sign_off_path(state)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("not json")
+
+    assert _review.first_signed_off(state, [SECURITY, CODE]) is None
+
+
+def test_a_first_group_review_at_a_clean_merge_of_main_counts_for_the_branch(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """A clean merge of `main` is left out of the range a group reviews, but
+    it is still one of the branch's commits. A first group that reviewed at
+    one would otherwise owe the next commit and hold back the other groups
+    (CodeRabbit on #956)."""
+    commit(repo, "a")
+    push_to_main(tmp_path, repo, "m1")
+    git(repo, "merge", "-q", "--no-edit", "origin/main")
+    merge = git(repo, "rev-parse", "HEAD")
+    b = commit(repo, "b")
+
+    found = owed(repo, b, {"rabbit": merge, "security": b, "code": b})
+
+    assert found == {}
