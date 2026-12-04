@@ -64,7 +64,11 @@ sign-off it followed, or null when there was none. `reviews/sign-off.json`
 stays the person's alone.
 
 1. `coverage_from_state` returns both files' commits as signed-off tips. So the
-   guard, status, the review step, and `unreviewed` need no change.
+   guard, status, the review step, and `unreviewed` need no change. The one
+   exception is `review sign-off`, which asks for coverage without the agent's
+   tip. Otherwise a person signing off on the agent's commit would find nothing
+   pending, and couldn't write `signed off by a person` there when CI refuses
+   the agent's line.
 2. `latest_sign_off` reads only the person's file. So `review start` counts the
    window exactly as today, and the agent's sign-off opens no window.
 3. `wfctl review agent-sign-off` refuses when the agent file's recorded person
@@ -76,7 +80,9 @@ stays the person's alone.
    number of branch commits since the latest sign-off note of either kind, and
    a first group has reviewed on the branch. The recount lives in
    `_review_notes`, beside the reader, so `check reviews` and every other
-   caller get the same answer.
+   caller get the same answer. `wfctl review agent-sign-off` runs the same
+   recount over the local notes before it writes anything, so a sign-off CI
+   wouldn't count is refused locally first.
 
 ## Diagram
 
