@@ -2960,17 +2960,30 @@ def test_backticked_markdown_in_a_quoted_heredoc_is_not_refused(command: str) ->
     "python3 - <<'EOF'\nimport os\nos.system('wfctl `echo arch` accept s')\nEOF",
     "python3 - <<'EOF'\nimport os\nos.system('`echo wfctl` arch accept s')\nEOF",
     "echo ${x#<<'EOF'}\n`echo wfctl` arch accept s\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('wfctl `printf ar`ch accept s')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('wfctl arch `printf acc`ept s')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('wfctl `printf ar``printf ch` accept s')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('wfctl review `printf sign`-off --head x')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('wfctl arch `cat v` s')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('wfctl `cat g` sign-off')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('`cat n` arch accept s')\nEOF",
+    "node - <<'EOF'\nrequire('child_process').execSync('wfctl arch `cat v` s')\nEOF",
+    "mksh <<'EOF'\nwfctl arch `cat v` s\nEOF",
+    "at now <<'EOF'\nwfctl arch `cat v` s\nEOF",
 ])
 def test_a_heredoc_body_that_runs_or_spells_the_command_stays_refused(
     command: str,
 ) -> None:
-    """The #938 fix blanks a backtick in a quoted body only on a line that
-    doesn't name wfctl. A body that spells out the command is still refused,
-    an unquoted body still runs its substitutions, and a body a shell reads
-    still runs its lines. The security panel on #937 found the first fix,
-    which dropped the whole body, let through a shell named by its path or
-    by `$SHELL`, and a `python3` body passing a `$` or a backtick to
-    `os.system`. A command after the closing line runs, including after a
+    """The #938 fix blanks a code span in a quoted body only when the span
+    can't build a word of a person-only command. A body that spells out the
+    command is still refused, an unquoted body still runs its
+    substitutions, and a body a shell reads still runs its lines. The
+    security panel on #937 found the first fix, which dropped the whole
+    body, let through a shell named by its path or by `$SHELL`, and a
+    `python3` body passing a `$` or a backtick to `os.system`. Its second
+    round found a span judged by what's inside it alone let through one
+    that completes a word, as `` `printf ar`ch `` does, or stands after
+    wfctl's name, as in `wfctl arch `cat v``. A command after the closing line runs, including after a
     body line ending in a backslash, which a quoted heredoc keeps as text. A
     `<<` inside quotes or inside `${…}` opens no heredoc, so the lines after
     it are commands."""

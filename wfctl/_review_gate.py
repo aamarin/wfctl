@@ -1274,7 +1274,8 @@ _DELIMITER = re.compile(r"<<(-?)[ \t]*((?:'[^'\n]*'|\"[^\"\n]*\"|\\.|[^\s;&|<>()
 # its path, or a line that redefines what a name runs, as `alias python3=sh`
 # or a new `PATH` does.
 _RUNS_BODY = re.compile(
-    r"(?<![\w.-])(?:sh|bash|zsh|dash|ksh|fish|eval|ssh|su|watch|script|tmux|parallel"
+    r"(?<![\w.-])(?:sh|bash|zsh|dash|ksh|mksh|ash|yash|csh|tcsh|fish|eval|ssh|su|watch"
+    r"|script|tmux|parallel|at|batch"
     r"|source|xargs|alias|hash|functions?|enable|exec|builtin|command)(?![\w./-])"
     r"|(?<![\w./-])\.(?=[ \t])|\bPATH=|\(\)|\bSHELL\b"
     # A program named by an expansion, as in `| $SHELL` or `$X <<'EOF'`.
@@ -1294,16 +1295,40 @@ _BUILDS_WORD = re.compile(
 )
 
 
-def _span_text(m: re.Match[str]) -> str:
-    """A code span's backticks blanked, unless what's inside could build a
-    word of a person-only command."""
-    return m[0] if _BUILDS_WORD.search(m[1]) else f" {m[1]} "
+_COMMAND_WORD = re.compile(
+    r"(?i)(?<![\w-])(?:arch|review|accept|sign-off|approve-imports)(?![\w-])"
+)
+
+
+def _line_spans_blanked(line: str) -> str:
+    """The line with the backticks of each code span blanked, unless the
+    span could stand in for, or complete, a word of a person-only command.
+
+    A span stays when what's inside could build a word, when it touches a
+    word character or another backtick, as `` `echo ar`ch `` does, when
+    wfctl's name comes before it on the line, as in `wfctl arch `cat v``,
+    and on any line holding a word of one of the three, since a span there
+    can stand in for the name. What's left is a code span in prose, such
+    as `` `test_evidence` (10.5 s) and in-process wfctl ``.
+    """
+    if _COMMAND_WORD.search(line):
+        return line
+    out, at = [], 0
+    for m in _CODE_SPAN.finditer(line):
+        before = line[m.start() - 1] if m.start() else " "
+        after = line[m.end()] if m.end() < len(line) else " "
+        glued = any(c.isalnum() or c in "_-`" for c in (before, after))
+        named = "wfctl" in line[:m.start()].lower()
+        keep = glued or named or _BUILDS_WORD.search(m[1])
+        out.append(line[at:m.start()] + (m[0] if keep else f" {m[1]} "))
+        at = m.end()
+    return "".join(out) + line[at:]
 
 
 def _quoted_backticks_blanked(text: str) -> str | None:
-    """The text as written with each backtick blanked on the body lines of a
-    quoted heredoc that don't name wfctl, or None when nothing changed or the
-    body may run as commands.
+    """The text as written with the code spans in each quoted heredoc's body
+    blanked, as `_line_spans_blanked` reads them, or None when nothing
+    changed or the body may run as commands.
 
     With a quoted delimiter (`<<'EOF'`, `<<"EOF"`, `<<\\EOF`) the shell
     expands nothing in the body, so a backtick there is text, such as a
@@ -1312,10 +1337,9 @@ def _quoted_backticks_blanked(text: str) -> str | None:
     handoff that named no person-only command (#938).
 
     The program reading the body can still hand a line to a shell, as
-    `os.system` does, so only backticks go, and only on lines that don't
-    name wfctl. A `$` expansion beside wfctl stays read, and so does a
-    backtick on a line that names it, as in `os.system('wfctl `echo arch`
-    accept')`. A body a shell may read keeps every backtick.
+    `os.system` does, so only a span that can't build a word of the command
+    loses its backticks, and every `$` expansion stays read. A body a shell
+    may read keeps every backtick.
 
     The scan reads quotes and comments the way the shell does, so a `<<`
     inside quotes opens no heredoc, and it ends a quoted body at the first
@@ -1368,7 +1392,9 @@ def _quoted_backticks_blanked(text: str) -> str | None:
                     end = len(text) if newline < 0 else newline + 1
                 body = text[k:end]
                 if quoted:
-                    body = _CODE_SPAN.sub(_span_text, body)
+                    body = "".join(
+                        map(_line_spans_blanked, body.splitlines(keepends=True))
+                    )
                     blanked = blanked or body != text[k:end]
                 else:
                     outside.append(body)
