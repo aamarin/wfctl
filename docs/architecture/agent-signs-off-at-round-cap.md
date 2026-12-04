@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: evidence-and-derivation, worktree-guard, consumer-repo, trackers
 supersedes: review-round-cap
@@ -254,3 +254,4 @@ lists, since it would be grading its own change.
 - 2026-12-04  proposed    — #905 level 2, superseding `review-round-cap`.
   Under auto-approve, wfctl signs off once the round cap ends the review, and
   the agent files the findings it didn't fix.
+- 2026-12-04  accepted    — approved at the permission prompt · drawing drawings/agent-signs-off-at-round-cap-data-flow.svg sha256:dc267f405e5b
