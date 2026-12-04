@@ -1359,8 +1359,8 @@ def _log_entries(lines: list[str]) -> Iterator[str]:
     person's accept wrapped in `<!-- -->` still counts, and so does a whole
     `## Log` section wrapped in one. Every `## Log` section is read, not only
     the first, so a decoy `## Log` above the real one hides nothing. Each runs
-    to the next `## ` heading, as `_section_bounds` has it. All of this errs
-    toward the user.
+    to the next `## ` heading outside a comment, so a commented `## ` line
+    inside a Log hides no entry below it. All of this errs toward the user.
 
     `_log_bounds` still finds the one Log a write appends to, through
     `_unfenced`, which skips comments, so a new entry never lands inside one.
@@ -1372,7 +1372,7 @@ def _log_entries(lines: list[str]) -> Iterator[str]:
         stripped = line.text.strip()
         if stripped.lower() == "## log":
             in_log = True
-        elif stripped.startswith("## "):
+        elif stripped.startswith("## ") and not line.comment:
             in_log = False
         elif in_log:
             yield stripped
