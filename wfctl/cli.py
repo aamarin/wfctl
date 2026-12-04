@@ -3094,6 +3094,12 @@ def arch_accept_cmd(
     `amended` line, running this again appends a second `accepted` line, since
     the user hasn't agreed to the amended text yet (#838).
 
+    A record with a threat model and an SVG drawing is refused while the codes
+    that start its list items don't match the markers on its drawing, on the
+    first accept, a redraw, and a re-accept alike (#947). Once they match, the
+    command prints a note naming each drawing, since wfctl doesn't check which
+    flow a marker sits on and the user should look.
+
     When the record's `supersedes` names an accepted record, accepting it also
     sets that older record's status to `superseded` and appends a Log line
     naming this one, so one run writes two files. The dry run names the older
@@ -3360,7 +3366,15 @@ def _accept_record(slug: str, agreed: str | None, dry_run: bool, *, agent: bool)
         console.print(f"\n  {_arch_location(record.path, repo_root)}", soft_wrap=True)
         raise typer.Exit(1)
 
+    # Printed after the record's refusals, so a refused record shows its
+    # refusal alone: before the dry run returns, so `check-accept` puts the
+    # note in front of the user before they're asked, and after the terminal
+    # check on a real accept (#947).
+    note = _arch.placement_note(record, repo_root)
+
     if dry_run:
+        if note:
+            console.print(f"ℹ {escape(note)}", soft_wrap=True)
         outcome = (
             "drawing would be signed off" if redraw
             else "amendment would be accepted" if reaccept
@@ -3390,6 +3404,8 @@ def _accept_record(slug: str, agreed: str | None, dry_run: bool, *, agent: bool)
             soft_wrap=True,
         )
         raise typer.Exit(1)
+    if note:
+        console.print(f"ℹ {escape(note)}", soft_wrap=True)
 
     # The Log line claims only what wfctl saw: the command ran after a prompt.
     citation = _arch.AGENT_ACCEPT if agent else (

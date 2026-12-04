@@ -101,6 +101,40 @@ Domain documents keep their mermaid drawings until #761 gives them a folder.
    warns about a label on a proposed record that appears nowhere else in it,
    since that usually means the drawing and the text describe different things.
    A label with no words, such as a lone ✗ or ●, is skipped.
+10. **Threat markers.** A record with a `## Threat model` section puts a marker
+    on the flow each list item targets, so a reader can see which threat hits
+    which flow. The marker is a shape with a `<text>` inside it holding the
+    code that starts the item, such as `I1`
+    (`architecture-decisions/references/threat-model.md` defines the codes).
+    The shape shows how the control responds, by color and by shape, so the
+    response doesn't depend on color alone:
+    1. Caught, an item in `Must keep catching`: a green circle,
+       `class="threat-caught"`.
+    2. Accepted, an item in `Accepts`: an amber circle with a dashed outline,
+       `class="threat-accepted"`.
+    3. Let through, an item in `Must let through`: a blue square,
+       `class="threat-let-through"`, drawn as a `<rect>`.
+
+    The code's `<text>` carries `class="threat-code"`, and wfctl counts a
+    label as a marker only when it has that class. That way, a step you named
+    `S1` isn't read as the marker for a threat coded `(S1)`. Put the marker on its
+    flow's line, away from the flow's label, so neither covers the other. A
+    threat that targets two flows gets a marker on each. On the skeleton's
+    edge, a caught `I1` marker sits near the edge's source end:
+
+    ```svg
+    <circle cx="168" cy="95" r="11" class="threat-caught"/>
+    <text x="168" y="99" text-anchor="middle" class="threat-code">I1</text>
+    ```
+
+    A marker's whole text is the code. If it holds anything else, such as
+    `I01` or `I1 token`, `wfctl arch accept` refuses the record.
+    `wfctl doctor` reports on a proposed record that the marker matches no
+    item, but only once every SVG the record links can be read. Until then,
+    it reports the broken drawing instead.
+    `wfctl doctor` and `wfctl arch accept` compare the markers with the codes
+    in the record's lists, but they can't tell which flow a marker sits on, so
+    look at the rendered drawing to check that.
 
 ## Colors and the background
 
@@ -135,6 +169,10 @@ change all of them with one edit.
     .refused-label { fill: #cf222e; font-weight: 600; }
     .failing-step, .wrong-way { stroke: #cf222e; stroke-width: 2; fill: none; }
     .group { fill: none; stroke: #8c959f; stroke-width: 1; stroke-dasharray: 3 3; }
+    .threat-caught { fill: #dafbe1; stroke: #1a7f37; stroke-width: 1.5; }
+    .threat-accepted { fill: #fff8c5; stroke: #9a6700; stroke-width: 1.5; stroke-dasharray: 3 2; }
+    .threat-let-through { fill: #ddf4ff; stroke: #0969da; stroke-width: 1.5; }
+    .threat-code { fill: #1f2328; font-weight: 600; font-size: 10px; }
     @media (prefers-color-scheme: dark) {
       .bg { fill: #0d1117; }
       .box { fill: #161b22; stroke: #8b949e; }
@@ -145,6 +183,10 @@ change all of them with one edit.
       .head { fill: #8b949e; }
       .refused-edge, .failing-step, .wrong-way { stroke: #ff7b72; }
       .refused-label, .head-red { fill: #ff7b72; }
+      .threat-caught { fill: #04260f; stroke: #3fb950; }
+      .threat-accepted { fill: #2e2205; stroke: #d29922; }
+      .threat-let-through { fill: #0c2d6b; stroke: #58a6ff; }
+      .threat-code { fill: #e6edf3; }
     }
   </style>
   <defs>

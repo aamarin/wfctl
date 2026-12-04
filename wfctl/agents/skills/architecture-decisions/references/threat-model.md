@@ -78,8 +78,11 @@ a short description, a colon, and the form in backticks as the item's last code
 span:
 
 ```markdown
-1. Behind a runner the host's rule doesn't match: `env wfctl arch accept s`
+1. (E1) Behind a runner the host's rule doesn't match: `env wfctl arch accept s`
 ```
+
+The `(E1)` at the start is the item's code, described in *Codes and markers*
+below.
 
 A form can't hold a backtick, since the backticks mark where it starts and ends.
 Describe a form that needs one, such as a command substitution in backticks, in
@@ -102,6 +105,61 @@ Optional. List the ordinary work the control must not refuse, in the same item
 shape. A change that starts refusing one is a regression in the other direction.
 Write this part whenever a control reads text, since a text check that's too
 broad blocks commit messages, searches, and notes that only name the command.
+
+## Codes and markers
+
+A code is a short name for one item in the three lists, and the record's
+drawing shows the same code on the flow that item targets. That way a reader
+can see which threat hits which flow without reading every item, and a flow with
+no marker reads as unchecked.
+
+Each item in `Must keep catching`, `Accepts`, and `Must let through` starts with
+its code in parentheses, followed by the item's usual text:
+
+```markdown
+### Must keep catching
+
+1. (I1) A token printed to the first-boot log: `print(token)`
+```
+
+A code is one letter and a counter:
+
+1. An item in `Must keep catching` or `Accepts` takes the threat's STRIDE
+   letter: `S` for spoofing, `T` for tampering, `R` for repudiation, `I` for
+   information disclosure, `D` for denial of service, and `E` for elevation of
+   privilege.
+2. An item in `Must let through` isn't a threat, so it takes `L`.
+3. The counter starts at 1 for each letter. It runs across `Must keep catching`
+   and `Accepts` together, so if `I1` is caught, the next information
+   disclosure threat is `I2`, whichever of the two lists it's in.
+
+Each code is used once in a record. Once one item has a code, every item in the
+three lists needs one.
+
+A bare code always means this record's own threat. To refer to a threat in an
+app-wide threat model, name that model's file, as in "threat T1 in
+`THREAT_MODEL.md`".
+
+A record with an SVG drawing puts a marker with the item's code on the flow the
+item targets. `drawing-style.md` in `design-levels` describes the marker's shape
+and color for each list, and its skeleton carries the classes. wfctl finds the
+markers by the `threat-code` class on the code's `<text>`. A threat that
+targets two flows gets a marker on each.
+
+While the record is proposed, `wfctl doctor` warns when a marker's code has no
+item, an item's code has no marker, a code is used twice, or a code's letter
+doesn't match its list. `wfctl arch accept` refuses the record for the same
+reasons, so fix the lists or the drawing before asking the user to accept it.
+A proposed record with an SVG drawing and no codes at all is refused too.
+
+wfctl doesn't check which flow a marker sits on. So when you ask the user to
+accept a record with markers, render its drawing in light and dark mode as
+`drawing-style.md` describes, show both images to the user, and tell them that
+wfctl doesn't check which flow a marker sits on.
+
+Adding codes to an accepted record's lists edits accepted text, which needs a
+superseding record. So records accepted before this convention keep their
+lists as they are, and a record that supersedes one adds the codes.
 
 ## How to write it
 

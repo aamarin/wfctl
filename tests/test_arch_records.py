@@ -5,6 +5,14 @@ from pathlib import Path
 
 import pytest
 
+from tests.test_arch_threat_codes import (
+    item,
+    marker_blockers,
+    svg_text,
+    threat_model,
+    write_record,
+    write_svg,
+)
 from wfctl.arch import _records as _arch
 
 
@@ -1666,3 +1674,334 @@ def test_the_agents_check_stays_fast_on_a_long_paragraph() -> None:
 
     assert not _arch.has_threat_model(body, any_case=True)
     assert time.monotonic() - started < 1.0
+
+
+# --- threat markers at acceptance (#947) ----------------------------------------
+#
+# The check's own cases are in `test_arch_threat_codes.py`. These pin that
+# every accept path refuses what `wfctl doctor` warns about, since an accepted
+# record's text is frozen and the check stops reading it, so a mismatch that
+# gets past accept is never reported again.
+
+
+def _accept_cli(agent_dir: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The arch root under a repo the CLI resolves, with a terminal faked."""
+    root = agent_dir.parent / "docs" / "architecture"
+    monkeypatch.setenv("WFCTL_ARCH_DIR", str(root))
+    monkeypatch.setenv("NO_COLOR", "1")
+    # The real accept refuses without a terminal (FR-024), and CliRunner is
+    # never one.
+    monkeypatch.setattr("wfctl.cli._at_terminal", lambda: True)
+    return root
+
+
+def _invoke(*args: str) -> tuple[int, str]:
+    from typer.testing import CliRunner
+
+    from wfctl.cli import app
+
+    result = CliRunner().invoke(app, ["arch", *args])
+    return result.exit_code, result.output
+
+
+def _sha(text: str) -> str:
+    import hashlib
+
+    return hashlib.sha256(text.encode()).hexdigest()[:12]
+
+
+def test_a_mismatched_proposed_record_gets_a_blocker_naming_each_code(tmp_path: Path) -> None:
+    """C19. Each blocker carries its fix, so a refused accept says what to do."""
+    write_svg(tmp_path, "I2")
+    path = write_record(tmp_path, threat_model(catch=(item("I1"),)))
+
+    assert marker_blockers(path) == [
+        "drawing marker 'I2' has no item in the threat model: add the item, or remove the marker",
+        "threat model item 'I1' has no marker on the drawing: "
+        "draw the marker on the flow the item targets",
+    ]
+
+
+@pytest.mark.usefixtures("ask_rules_installed")
+def test_check_accept_refuses_a_mismatch_and_leaves_the_record_proposed(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C19. FR-017: the refusal reaches the command an agent runs before
+    asking for an accept, not only the person's accept."""
+    root = _accept_cli(agent_dir, monkeypatch)
+    write_svg(root, "I2")
+    path = write_record(root, threat_model(catch=(item("I1"),)))
+    before = path.read_text()
+
+    code, output = _invoke("check-accept", "a")
+
+    assert code == 1
+    assert "✗ a cannot be accepted yet." in output
+    assert "drawing marker 'I2' has no item in the threat model" in output
+    assert "threat model item 'I1' has no marker on the drawing" in output
+    assert path.read_text() == before
+
+
+def test_the_quiet_cases_get_no_marker_blocker(tmp_path: Path) -> None:
+    """C20. A matching record, one with no threat model, one drawn as a fence,
+    and an accepted record from before the convention all pass the check."""
+    matching = tmp_path / "matching"
+    write_svg(matching, "I1")
+    no_tm = tmp_path / "no-tm"
+    write_svg(no_tm, "I1")
+    fence = tmp_path / "fence"
+    older = tmp_path / "older"
+    write_svg(older, plain=("a word label",))
+
+    paths = [
+        write_record(matching, threat_model(catch=(item("I1"),))),
+        write_record(no_tm),
+        write_record(
+            fence, threat_model(catch=(item(""),)),
+            boundary="```mermaid\nflowchart LR\n  A --> B\n```\n",
+        ),
+        write_record(
+            older, threat_model(catch=(item(""),)), status="accepted",
+            log="- 2026-03-14  accepted    — x",
+        ),
+    ]
+
+    for path in paths:
+        assert marker_blockers(path) == [], path.parent.name
+
+
+def test_each_list_rule_is_a_blocker_as_well_as_a_warning(tmp_path: Path) -> None:
+    """C21, C23, C26, C27. Accept refuses what doctor warns about, with a fix."""
+    cases = {
+        "wrong-list": (
+            threat_model(catch=(item("L1"),)), ("L1",),
+            "threat model item 'L1' is under 'Must keep catching', but L codes go under "
+            "'Must let through': use the threat's STRIDE letter, or move the item to "
+            "'Must let through'",
+        ),
+        "repeated": (
+            threat_model(catch=(item("I1"),), accepts=(item("I1"),)), ("I1",),
+            "threat model code 'I1' is on 2 items: give each item its own code",
+        ),
+        "uncoded": (
+            threat_model(catch=(item("I1"),), accepts=(item(""),)), ("I1",),
+            "threat model item 1 under 'Accepts' has no code: "
+            "start the item with its code, such as (I1)",
+        ),
+        "no-codes": (
+            threat_model(catch=(item(""),)), (),
+            "threat model items have no codes: start each item with its code, such as "
+            "(I1), and draw its marker on the flow it targets",
+        ),
+    }
+    for name, (tm, labels, blocker) in cases.items():
+        write_svg(tmp_path / name, *labels)
+        assert marker_blockers(write_record(tmp_path / name, tm)) == [blocker], name
+
+
+def test_a_marker_in_the_wrong_shape_is_no_blocker(tmp_path: Path) -> None:
+    """C22."""
+    write_svg(
+        tmp_path, "I1",
+        extra='<rect x="0" y="9" width="22" height="22" class="threat-let-through"/>',
+    )
+
+    assert marker_blockers(write_record(tmp_path, threat_model(catch=(item("I1"),)))) == []
+
+
+def test_an_accepted_record_with_no_codes_is_refused_only_for_its_markers(
+    tmp_path: Path,
+) -> None:
+    """C27. A record accepted before the convention can't gain codes without a
+    superseding record, so its redraw isn't refused for having none. A marker
+    drawn on it still has no item, which is a mismatch."""
+    accepted = {"status": "accepted", "log": "- 2026-03-14  accepted    — x"}
+    write_svg(tmp_path / "plain", plain=("a word label",))
+    write_svg(tmp_path / "marked", "I1")
+
+    assert marker_blockers(
+        write_record(tmp_path / "plain", threat_model(catch=(item(""),)), **accepted)
+    ) == []
+    assert marker_blockers(
+        write_record(tmp_path / "marked", threat_model(catch=(item(""),)), **accepted)
+    ) == [
+        "drawing marker 'I1' has no item in the threat model: add the item, or remove the marker"
+    ]
+
+
+@pytest.mark.usefixtures("ask_rules_installed")
+@pytest.mark.parametrize("codes", [True, False], ids=["coded", "uncoded"])
+def test_a_redraw_that_drops_a_marker_is_refused(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch, codes: bool
+) -> None:
+    """C25. A redraw reruns every acceptance check, so a layout fix can't drop
+    a marker the user signed off. A record with no codes and no markers is
+    signed off as before."""
+    root = _accept_cli(agent_dir, monkeypatch)
+    signed = svg_text("I1") if codes else svg_text(plain=("a word label",))
+    write_svg(root, plain=("a word label", "moved"))
+    path = write_record(
+        root,
+        threat_model(catch=(item("I1" if codes else ""),)),
+        status="accepted",
+        log=f"- 2026-03-14  accepted    — x · drawing drawings/a-data-flow.svg sha256:{_sha(signed)}",
+    )
+    before = path.read_text()
+
+    code, output = _invoke("accept", "a", "--agreed", "layout check")
+
+    if codes:
+        assert code == 1
+        assert "threat model item 'I1' has no marker on the drawing" in output
+        assert path.read_text() == before
+    else:
+        assert code == 0, output
+        assert " redrawn " in path.read_text().splitlines()[-1]
+
+
+@pytest.mark.usefixtures("ask_rules_installed")
+@pytest.mark.parametrize("codes", [True, False], ids=["coded", "uncoded"])
+def test_a_reaccept_that_adds_an_unmarked_item_is_refused(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch, codes: bool
+) -> None:
+    """C25. An amendment that adds an item with no marker is refused when the
+    user accepts it again, and the record stays accepted with no new line."""
+    root = _accept_cli(agent_dir, monkeypatch)
+    markers = ("I1",) if codes else ()
+    plain = () if codes else ("a word label",)
+    write_svg(root, *markers, plain=plain)
+    catch = (item("I1"), item("T1")) if codes else (item(""), item(""))
+    path = write_record(
+        root,
+        threat_model(catch=catch),
+        status="accepted",
+        log=(
+            "- 2026-03-14  accepted    — x · drawing drawings/a-data-flow.svg "
+            f"sha256:{_sha(svg_text(*markers, plain=plain))}\n"
+            "- 2026-03-15  amended     — adds a second form"
+        ),
+    )
+    before = path.read_text()
+
+    code, output = _invoke("accept", "a", "--agreed", "the amendment")
+
+    if codes:
+        assert code == 1
+        assert "threat model item 'T1' has no marker on the drawing" in output
+        assert path.read_text() == before
+        assert _arch.parse_record(path).status == "accepted"
+    else:
+        assert code == 0, output
+        assert " accepted " in path.read_text().splitlines()[-1]
+
+
+# --- the placement note (C28) ----------------------------------------------------
+
+_NOTE = "ℹ a: wfctl doesn't check which flow each marker sits on. Look at"
+
+
+@pytest.mark.usefixtures("ask_rules_installed")
+@pytest.mark.parametrize(
+    "args", [("check-accept", "a"), ("accept", "--dry-run", "a"), ("accept", "a", "--agreed", "x")],
+    ids=["check-accept", "dry-run", "accept"],
+)
+def test_a_record_with_markers_that_passes_prints_the_placement_note(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch, args: tuple[str, ...]
+) -> None:
+    """C28. The check can't tell which flow a marker sits on, so a clean check
+    would otherwise read as "the drawing is right" (FR-023)."""
+    root = _accept_cli(agent_dir, monkeypatch)
+    write_svg(root, "I1")
+    write_record(root, threat_model(catch=(item("I1"),)))
+
+    code, output = _invoke(*args)
+
+    assert code == 0, output
+    assert f"{_NOTE} docs/architecture/drawings/a-data-flow.svg before accepting." in " ".join(
+        output.split()
+    )
+
+
+@pytest.mark.usefixtures("ask_rules_installed")
+def test_the_placement_note_is_left_out_when_there_is_nothing_to_place(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C28. No markers means nothing to place, and doctor runs on every
+    session start, so the note would repeat there on every run."""
+    root = _accept_cli(agent_dir, monkeypatch)
+    write_svg(root, plain=("a word label",))
+    write_record(root)
+
+    code, output = _invoke("check-accept", "a")
+
+    assert code == 0, output
+    assert "marker sits on" not in output
+
+
+@pytest.mark.usefixtures("ask_rules_installed")
+@pytest.mark.parametrize(
+    "diagram, boundary, supersedes",
+    [
+        ("sequence", None, ""),
+        ("[data-flow, state]", "### data-flow\n\n" + "![f](drawings/a-data-flow.svg)\n", ""),
+        ("data-flow", None, "a"),
+    ],
+    ids=["failing-step", "kind-refusal", "predecessor"],
+)
+def test_a_refused_record_prints_its_refusal_and_no_note(
+    agent_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    diagram: str,
+    boundary: str | None,
+    supersedes: str,
+) -> None:
+    """C28. The note is for a record about to be accepted. Printed beside a
+    refusal, it reads as though the drawing were the only thing left to check.
+    The three refusals come from `accept_blockers`, `kind_refusals`, and the
+    predecessor check."""
+    root = _accept_cli(agent_dir, monkeypatch)
+    write_svg(root, "I1")
+    path = write_record(
+        root, threat_model(catch=(item("I1"),)), diagram=diagram,
+        **({"boundary": boundary} if boundary else {}),
+    )
+    if supersedes:
+        text = path.read_text().replace("---\n\n", f"supersedes: {supersedes}\n---\n\n", 1)
+        path.write_text(text)
+
+    code, output = _invoke("check-accept", "a")
+
+    assert code == 1, output
+    assert "marker sits on" not in output
+
+
+def test_an_accept_refused_for_no_terminal_prints_no_note(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C28. The terminal refusal came after the note, so an accept with no
+    terminal printed the note and then refused (#947 code review)."""
+    root = _accept_cli(agent_dir, monkeypatch)
+    monkeypatch.setattr("wfctl.cli._at_terminal", lambda: False)
+    write_svg(root, "I1")
+    write_record(root, threat_model(catch=(item("I1"),)))
+
+    code, output = _invoke("accept", "a", "--agreed", "x")
+
+    assert code == 1, output
+    assert "needs a person at an interactive terminal" in output
+    assert "marker sits on" not in output
+
+
+def test_doctor_never_prints_the_placement_note(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C28."""
+    from typer.testing import CliRunner
+
+    from wfctl.cli import app
+
+    root = _accept_cli(agent_dir, monkeypatch)
+    write_svg(root, "I1")
+    write_record(root, threat_model(catch=(item("I1"),)))
+
+    assert "marker sits on" not in CliRunner().invoke(app, ["doctor"]).output
