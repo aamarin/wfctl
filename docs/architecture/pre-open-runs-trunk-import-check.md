@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: evidence-and-derivation
 ---
@@ -117,3 +117,4 @@ about the widening.
 - 2026-12-04  proposed  — #810: the pre-open step runs the import check, and
   the #809 design record left open which copy runs and whether a repository
   declares it
+- 2026-12-04  accepted    — by the agent under auto-approve, with no person asked · drawing drawings/pre-open-runs-trunk-import-check-data-flow.svg sha256:19b3bc49bb47
