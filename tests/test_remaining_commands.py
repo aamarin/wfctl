@@ -895,7 +895,7 @@ def test_doctor_fails_on_a_malformed_accepted_policy(
     assert result.exit_code == 1, result.output
     assert (
         "✗ testing-policy-ci: is a repo-wide testing policy with no '## Exemptions' "
-        "section — amend it into a testing policy's shape and accept it again"
+        "section — supersede it with a record that has a testing policy's shape"
     ) in " ".join(result.output.split()), result.output
 
 

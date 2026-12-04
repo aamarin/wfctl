@@ -2133,8 +2133,8 @@ def test_open_decisions_is_not_part_of_the_shape() -> None:
 
 
 def test_each_fix_follows_the_records_status() -> None:
-    """A proposed record can be renamed; an accepted one can't, so its fix is
-    an amendment accepted again or a record that supersedes it."""
+    """A proposed record can be renamed. An accepted one is never edited or
+    renamed, so its fix is a record that supersedes it, as the skill says."""
     proposed = _arch.policy_shape_problems(_policy(sections=()))
     accepted = _arch.policy_shape_problems(_policy(status="accepted", sections=()))
     assert {r.fix for r in proposed} == {
@@ -2142,8 +2142,8 @@ def test_each_fix_follows_the_records_status() -> None:
         "doesn't start with testing-policy"
     }
     assert {r.fix for r in accepted} == {
-        "amend it into a testing policy's shape and accept it again, or supersede "
-        "it with a record whose name doesn't start with testing-policy"
+        "supersede it with a record that has a testing policy's shape, or with "
+        "one whose name doesn't start with testing-policy"
     }
 
 

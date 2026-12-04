@@ -496,7 +496,8 @@ def validate(
         # A testing policy's shape (#890). A warning on a proposed record, for
         # VR-007's reasons, since `accept_blockers` refuses the same problems
         # before the draft takes effect. An error on an accepted one, because
-        # planning already reads it as policy and only a new record fixes it.
+        # planning already reads it as policy and only a record superseding it
+        # fixes it.
         level = "warning" if record.status == "proposed" else "error"
         for shape in policy_shape_problems(record):
             findings.append(Finding(level, record.slug, f"{shape.problem} — {shape.fix}"))
@@ -1116,7 +1117,9 @@ def policy_shape_problems(record: Record) -> list[Refusal]:
     skill's own test reads it that way, and doctor has to agree with the skill
     on every record. One fix per status rather than per problem: a record with
     the prefix and the wrong shape may be a policy written wrong or a record
-    named wrong, and only its author knows which.
+    named wrong, and only its author knows which. An accepted record is never
+    edited or renamed (`records-hold-testing-policy`), so its fix is always a
+    record that supersedes it, as the skill's sections 6 and 12 say.
     """
     if not record.slug.startswith(POLICY_PREFIX) or record.status not in ("proposed", IN_FORCE):
         return []
@@ -1124,8 +1127,8 @@ def policy_shape_problems(record: Record) -> list[Refusal]:
         "give it a testing policy's shape, or rename it so its name doesn't "
         "start with testing-policy"
         if record.status == "proposed"
-        else "amend it into a testing policy's shape and accept it again, or "
-        "supersede it with a record whose name doesn't start with testing-policy"
+        else "supersede it with a record that has a testing policy's shape, or "
+        "with one whose name doesn't start with testing-policy"
     )
     front = _frontmatter(record.body)
     lines = record.body.splitlines()
@@ -1215,8 +1218,8 @@ def accept_blockers(record: Record) -> list[str]:
     ):
         blockers.append(f"{problem.problem}: {problem.fix}")
     # Last, and on every path that reaches here, a re-accept and a redraw
-    # included, for the threat codes' reason above. An accepted policy can't be
-    # edited into shape without a re-accept, so this is where that one lands.
+    # included, for the threat codes' reason above: the person is agreeing to
+    # the record again, so they hear what's still wrong with it.
     for shape in policy_shape_problems(record):
         blockers.append(f"{shape.problem}: {shape.fix}")
     return blockers

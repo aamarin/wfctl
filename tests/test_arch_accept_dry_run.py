@@ -347,7 +347,8 @@ def test_accepting_a_malformed_policy_again_is_refused(
     agent_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An amended accepted record is agreed to again (#838), and the person
-    agreeing should hear what's still wrong with it. The redraw path reaches
+    agreeing should hear what's still wrong with it, with the fix the skill
+    gives for an accepted policy. The redraw path reaches
     the same `accept_blockers` call, so this stands for both."""
     root = _arch_root(agent_dir, monkeypatch)
     log = (
@@ -360,6 +361,6 @@ def test_accepting_a_malformed_policy_again_is_refused(
 
     assert result.exit_code == 1, result.output
     assert (
-        "is a repo-wide testing policy with no '## Exemptions' section: amend it "
-        "into a testing policy's shape and accept it again"
+        "is a repo-wide testing policy with no '## Exemptions' section: supersede "
+        "it with a record that has a testing policy's shape"
     ) in " ".join(result.output.split())
