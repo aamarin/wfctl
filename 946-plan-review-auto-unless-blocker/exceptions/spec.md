@@ -1,0 +1,3 @@
+# `spec` does not apply
+
+No behavior change: the plan-review pass is documented as review-required only so the revision after an open BLOCKER waits for a person or a grant (FR-003, FR-026), and the code also held the review and scan modes, which edit no plan; this makes the code match that. The stop before tasks is unchanged. No significant design decision: one routing rule in _pipeline.py reads the pass's annotation, status --json keeps its shape, and the revision stays held, so no control refuses less of what it was written to refuse. No ownership change: wfctl still computes auto, from the same reading.
