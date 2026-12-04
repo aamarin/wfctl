@@ -1646,6 +1646,22 @@ def test_an_amendment_and_a_reaccept_below_a_commented_log_are_read(tmp_path: Pa
     assert _arch.accepted_on(reaccepted) == "2026-04-01"
 
 
+@pytest.mark.parametrize(
+    "opener", ["<!-- TODO\n", "<!--\n## Notes\n", "```\n"], ids=["comment", "comment-heading", "fence"]
+)
+def test_a_log_entry_is_not_written_into_an_unclosed_block(opener: str) -> None:
+    """Security run 006 on #959, s1 and s2. A Log ending in an unclosed
+    comment or fence runs to the end of the file, so wfctl wrote the agent's
+    accept inside it. The Log readers skip that line, and `check-body` then
+    didn't ask the PR body to name the record."""
+    lines = f"## Log\n\n- 2026-01-01  proposed    — drafted\n\n{opener}".splitlines(keepends=True)
+    before = list(lines)
+
+    with pytest.raises(ValueError, match="unclosed"):
+        _arch._append_log(lines, "2026-02-01", "accepted", _arch.AGENT_ACCEPT)
+    assert lines == before
+
+
 def test_a_persons_bare_accepted_line_clears_the_agents(tmp_path: Path) -> None:
     """Code run 002, c1 and c2. The two readers disagreed about a line with
     no note, so the agent's accept stood after a person's bare one."""
