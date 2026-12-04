@@ -1108,6 +1108,39 @@ def test_a_label_in_a_transformed_group_is_measured_as_written(tmp_path: Path) -
     assert drawing.past_edge == (_TWELVE,)  # type: ignore[attr-defined]
 
 
+# The caption from #945's `first-review-group-sign-off-data-flow.svg`: 118
+# characters at 13px, starting at x=20. In an 800px drawing it renders to
+# about x=670, which is 0.42 of the font size per character.
+_CAPTION = (
+    "The first group reviews once, and every other group reviews every commit. "
+    "A person can sign off the first group alone."
+)
+
+
+def test_a_long_caption_that_renders_inside_the_drawing_is_not_past_the_edge(
+    tmp_path: Path,
+) -> None:
+    """At 0.6 of the font size per character, this caption estimated to 920px
+    and warned in an 800px drawing it fits in. A warning on drawings that
+    render fine teaches the reader to ignore it (#954)."""
+    assert len(_CAPTION) == 118
+    drawing = _summary(
+        tmp_path, f'<text x="20" y="20" font-size="13">{_CAPTION}</text>', 'viewBox="0 0 800 100"'
+    )
+
+    assert drawing.past_edge == ()  # type: ignore[attr-defined]
+
+
+def test_a_long_caption_that_renders_past_the_edge_still_warns(tmp_path: Path) -> None:
+    """The same caption renders to about x=665, so in a 600px drawing it runs
+    off the edge. Lowering the estimate must not hide that."""
+    drawing = _summary(
+        tmp_path, f'<text x="20" y="20" font-size="13">{_CAPTION}</text>', 'viewBox="0 0 600 100"'
+    )
+
+    assert drawing.past_edge == (_CAPTION,)  # type: ignore[attr-defined]
+
+
 _WIDE = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 100">'
     f'<text x="380" y="20" font-size="13">{_TWELVE}</text></svg>\n'
@@ -1119,7 +1152,7 @@ def test_doctor_warns_about_a_label_past_the_edge_on_a_proposed_record(tmp_path:
     record = _record(tmp_path, "![x](drawings/a-data-flow.svg)\n\n## Decision\n\nThe file goes missing.")
 
     assert [f.message for f in _arch.validate([record])] == [
-        "drawing label 'file missing' runs past the drawing's edge"
+        "drawing label 'file missing' may run past the drawing's edge. Open the drawing to check before you change it."
     ]
 
 
@@ -1147,6 +1180,6 @@ def test_a_multi_kind_record_gets_the_edge_check_on_each_kinds_svg(tmp_path: Pat
     )
 
     assert [f.message for f in _arch.validate([record])] == [
-        "drawing label 'file missing' runs past the drawing's edge",
-        "drawing label 'state missing' runs past the drawing's edge",
+        "drawing label 'file missing' may run past the drawing's edge. Open the drawing to check before you change it.",
+        "drawing label 'state missing' may run past the drawing's edge. Open the drawing to check before you change it.",
     ]
