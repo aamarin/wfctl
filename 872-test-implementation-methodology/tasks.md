@@ -50,7 +50,7 @@ Tests come first and each is committed failing on an assertion, with its failing
 
 - [x] T025 Write `changes/872.addition.md` with `uv run towncrier create`
 - [x] T026 [O23] `uv run wfctl install-skills`, follow the installed reference for the gap analysis and the rest of this branch's `Implementation` section, and check one recorded failing commit with `git switch --detach`
-- [ ] T027 [O13] File the follow-up issue for a wfctl check that reads the recorded failing commits, and note its number for the PR body
+- [x] T027 [O13] File the follow-up issue for a wfctl check that reads the recorded failing commits, and note its number for the PR body
 - [x] T028 Run `uv run ruff check wfctl/ tests/` and `uv run mypy`
 
 ## Dependencies

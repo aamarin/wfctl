@@ -71,7 +71,7 @@ that skills ship and cross-reference.
 | C9 | walkthrough: this branch's own implement writes its `Implementation` section; the tests were committed against the contract while the reference was a stub, and the gap analysis and the rest follow the installed reference | O2, O6 | |
 | C10 | new: the test-planning examples carry an `Implementation` section marked illustrative, with placeholder ids, for the localized bug and the cross-boundary feature, between them naming a reused, a changed, and a regression case and a gap of each disposition | O11, O21 | yes |
 | C11 | walkthrough: check each citation in the craft reference and its source map against the source, recorded in the PR body | O12 | |
-| C12 | walkthrough: the follow-up issue's number is in the PR body | O13 | |
+| C12 | walkthrough: the follow-up issue's number in the PR body | ran at 44e1403e: filed as #961, which the PR body names |
 | C13 | new: the test-planning skill's rules say a rerun never writes or removes `Implementation` | O14 | yes |
 | C14 | new: the implement wrapper says to finish `Implementation` before `wfctl step complete implement` | O17 | yes |
 | C15 | new: the design passes say to finish the gap analysis and `Implementation` before step 6 hands off | O17 | yes |
