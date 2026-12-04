@@ -174,15 +174,24 @@ the test below is chosen from what the change must show rather than from what
 is easy to write. Its `Assessment` reads as pending, since no assessor runs
 before code on this route yet (#878).
 
-Then commit a failing test before the code that fixes it. For a bug, the test
-reproduces the bug, and it's the plan's case marked as failing before the fix.
+Then write the plan's cases by
+`.agents/skills/test-planning/references/implementing-the-plan.md`, and commit
+a failing test before the code that fixes it. For a bug, the test reproduces
+the bug, and it's the plan's case marked `yes` under `Fails before`. The test
+has to fail on an assertion about the bug, not on a missing name, and its
+commit goes in the plan's `Implementation` section.
 For a change the plan claims the exemption for, say so and move on. When no
 testing policy applies, there's no rule to claim an exemption under, so for a
 copy edit or another change with nothing to run, say so and move on.
 
 ### 5. Refactor
 
-Once the change works, make one behavior-preserving pass over the diff with
+Once the change works, run the reference's gap analysis over the changed
+lines, and finish the plan's `Implementation` section before step 6 hands the
+change off. This route has no completion record, so this is the last point
+before a reviewer reads it.
+
+Then make one behavior-preserving pass over the diff with
 `.agents/skills/clean-code`. Add `.agents/skills/python-pattern-selection` when a
 pattern name comes to mind, and `.agents/skills/python-package-layout` when the
 change creates a Python package, changes what one exports, or splits a module
@@ -209,3 +218,5 @@ leaves it empty, writes N/A, or gives a yes or no with no reason.
 - [ ] A change inside an existing boundary wrote no file under the arch root.
 - [ ] `test-plan.md` was written before the failing test.
 - [ ] The failing test was committed before the fix.
+- [ ] The plan's `Implementation` section names the failing commit and was
+      finished before the hand-off.
