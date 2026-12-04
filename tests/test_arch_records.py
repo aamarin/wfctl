@@ -1175,6 +1175,25 @@ def test_a_log_line_naming_the_record_itself_still_warns(tmp_path: Path) -> None
     assert _orphan_warnings(tmp_path) == ["old-way"]
 
 
+def test_a_commented_successor_below_the_real_one_does_not_replace_it(
+    tmp_path: Path,
+) -> None:
+    """Code run 003 on #959, c1 and c3. `superseded_by` kept the last line
+    `successors_named` found, and that reader includes comments. As a result,
+    a commented line below the real one changed which record `validate` and
+    the supersede message named. The agent's accept still refuses on every
+    successor, comments included."""
+    path = _superseded(
+        tmp_path, "old-way",
+        "- 2026-11-20  superseded  — by new-way (#833)\n"
+        "<!--\n- 2026-11-21  superseded  — by decoy\n-->",
+    )
+    record = _arch.parse_record(path)
+
+    assert _arch.superseded_by(record) == "new-way"
+    assert _arch.successors_named(record) == ["new-way", "decoy"]
+
+
 def test_a_log_successor_and_a_different_frontmatter_successor_is_a_split(
     tmp_path: Path,
 ) -> None:
