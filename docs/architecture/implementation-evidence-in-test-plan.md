@@ -124,7 +124,9 @@ agent invented.
 ## Consequences
 
 wfctl's code doesn't change. The plan contract gains an eleventh section,
-`Implementation`, after `Assessment`, and the planning agent never writes it.
+`Implementation`, as its last section after `Open clarifications`. The planning
+agent writes only its pending line on a new plan, and the implementing agent
+fills it in.
 `wfctl store specs` saves it with the rest of the plan, so it survives the
 branch's removal and a squash merge.
 
