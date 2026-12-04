@@ -9290,11 +9290,21 @@ def check_reviews_cmd(
                 owed.setdefault(sha, []).append(group.name)
         order = _review.branch_commits(repo_root, head, refs)[::-1]
         subjects = _review.subjects(repo_root, list(owed))
+        by_agent = _review_notes.counted_agent_sign_offs(
+            repo_root, head, groups, branch=branch, trunk=base,
+        ) if not owed else ()
     except _review.ReviewError as e:
         fail(str(e))
 
     if not owed:
         _say("✓ Every commit on this PR has been reviewed.")
+        # A reviewer reading the check sees that no person signed off on
+        # these commits, and finds the reason in the PR body.
+        if by_agent:
+            _say(
+                f"  Commits through {by_agent[-1][:7]} are covered by auto-approve's "
+                "sign-off, not a person's."
+            )
         return
     position = {sha: i for i, sha in enumerate(order)}
     commits = sorted(owed, key=lambda sha: position.get(sha, len(position)))
