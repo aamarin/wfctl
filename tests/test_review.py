@@ -3342,6 +3342,31 @@ def test_a_security_report_asking_for_changes_is_a_blocker(repo: Path, state: Pa
     )
 
 
+@pytest.mark.parametrize("ending", [
+    "## Verdict\n\nRequest changes",
+    "Verdict (security): Request changes",
+    "**Verdict:** _Request changes_",
+])
+def test_every_verdict_form_judge_counts_is_read_as_a_change_request(
+    repo: Path, state: Path, ending: str,
+) -> None:
+    """A report counts toward the run when `judge` finds its verdict, so the
+    blocker check has to read the verdict the same way. Otherwise a split or
+    labelled verdict counts and its change request is missed (security
+    review s1 and s2, round 2, on #905)."""
+    commit(repo, "a")
+    started = _review.start(repo, state, SECURITY, cap=9)
+    assert started.run is not None
+    for r in started.expected:
+        body = f"A finding, in prose.\n\n{ending}" if r == "s1" else "No findings.\n\nVerdict: Approve"
+        (started.run.path / f"{r}.md").write_text(f"Reviewed: {started.head[:7]}\n\n{body}\n")
+    assert _review.check(state, "security").complete
+
+    found = _review.last_run_blocker(state, SECURITY)
+
+    assert found is not None and found.reviewer == "s1"
+
+
 def test_a_code_report_asking_for_changes_is_not_a_blocker(repo: Path, state: Path) -> None:
     """A code reviewer asks for changes over a WARNING too, and the agent may
     file a warning, so only a BLOCKER line stops the run there."""
