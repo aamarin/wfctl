@@ -3002,6 +3002,49 @@ def test_a_heredoc_body_that_runs_or_spells_the_command_stays_refused(
     assert _person_refusals(command) != []
 
 
+@pytest.mark.parametrize("prefix", [
+    "$B",
+    "X=0 $B",
+    'X=0 "$B"',
+    "time $B",
+    "nice -n 5 $B",
+    "nohup $B",
+    "env -i X=1 $B",
+    "timeout 5 $B",
+    "/usr/bin/time $B",
+    "true; X=0 $B",
+])
+def test_a_quoted_heredoc_read_by_a_program_in_a_variable_keeps_its_spans(
+    prefix: str,
+) -> None:
+    """A program named by a variable may be a shell, which runs every
+    backtick in the body. The security panel on #937 found the check for it
+    looked only at a `$` that opens the command, so an assignment or a
+    runner such as `time` ahead of it turned the #938 fix back on. The
+    span here can't build a person-only command, so the refusal list
+    doesn't change, and the test reads the blanking itself."""
+    command = f"{prefix} <<'EOF'\nnote = ' `a` and `b` '\nEOF"
+
+    assert _review_gate._quoted_backticks_blanked(command) is None
+
+
+@pytest.mark.parametrize("prefix", [
+    "python3 -",
+    'python3 - > "$OUT"',
+    "X=$Y python3 -",
+    "echo $HOME; python3 -",
+])
+def test_a_variable_outside_command_position_leaves_the_938_fix_on(
+    prefix: str,
+) -> None:
+    """The check for a program in a variable reads a `$` only where the
+    program name goes, so a redirect target, an assignment's value, or
+    another command's argument leaves the fix for #938 in place."""
+    command = f"{prefix} <<'EOF'\nnote = ' `a` and `b` '\nEOF"
+
+    assert _review_gate._quoted_backticks_blanked(command) is not None
+
+
 @pytest.mark.parametrize("command", [
     "cat =(wfctl arch accept rec) --dry-run",
     "cat =(script -q /dev/null wfctl arch accept rec) --dry-run",

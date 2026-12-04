@@ -1280,8 +1280,13 @@ _RUNS_BODY = re.compile(
     r"|script|tmux|parallel|at|batch"
     r"|source|xargs|alias|hash|functions?|enable|exec|builtin|command)(?![\w./=-])"
     r"|(?<![\w./-])\.(?=[ \t])|\bPATH=|\(\)|\bSHELL\b"
-    # A program named by an expansion, as in `| $SHELL` or `$X <<'EOF'`.
-    r"|(?:^|[|;&(]|\n)[ \t]*[\"']?\$"
+    # A program named by an expansion, as in `| $SHELL` or `$X <<'EOF'`,
+    # after any assignments, runners, and their options, since `X=0 $B` and
+    # `timeout 5 $B` still run `$B`.
+    r"|(?:^|[|;&(!{]|\n)[ \t]*"
+    r"(?:(?:\w+=\S*|(?:\S*/)?(?:time|nice|nohup|env|timeout|stdbuf|sudo|doas"
+    r"|setsid|ionice|taskset|chrt)|-\S*|\d\S*)[ \t]+)*"
+    r"[\"']?\$"
 )
 # Outside the bodies, a form whose quoting the scan below doesn't follow, so
 # it can't tell where a heredoc starts: `${x#<<'E'}` holds no heredoc, and
