@@ -5,6 +5,7 @@ import json
 import os
 import re
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -3248,3 +3249,94 @@ def test_a_first_group_review_at_a_clean_merge_of_main_counts_for_the_branch(
     found = owed(repo, b, {"rabbit": merge, "security": b, "code": b})
 
     assert found == {}
+
+
+# --- blockers in the last completed run (#905) ---------------------------------
+
+
+def complete_with(
+    repo: Path, state: Path, group: Group, findings: Mapping[str, str],
+) -> _review.Started:
+    """`complete`, with `findings[rid]` written above that reviewer's verdict."""
+    started = _review.start(repo, state, group, cap=9)
+    assert started.run is not None
+    for r in started.expected:
+        body = findings.get(r, "No findings.")
+        (started.run.path / f"{r}.md").write_text(
+            f"Reviewed: {started.head[:7]}\n\n{body}\n\nVerdict: Request changes\n"
+        )
+    assert _review.check(state, group.name).complete
+    return started
+
+
+CUSTOM_SECURITY = Group("sec-extra", "reviewing-security", SECURITY.reviewers)
+SECURITY_OWN_SKILL = Group("security", "our-security-rubric", SECURITY.reviewers)
+
+
+@pytest.mark.parametrize(("group", "line"), [
+    (CODE, "BLOCKER wfctl/x.py:L3 — the lock is never released"),
+    (CODE, "- **BLOCKER** wfctl/x.py:L3 — it isn't released"),
+    (CODE, "| BLOCKER | wfctl/x.py | it isn't released |"),
+    (SECURITY, "* Severity: Medium"),
+    (SECURITY_OWN_SKILL, "* Severity: Low"),
+    (CUSTOM_SECURITY, "**Severity:** High"),
+])
+def test_a_blocker_in_the_last_completed_run_is_found(
+    repo: Path, state: Path, group: Group, line: str,
+) -> None:
+    """The agent can't sign off past a finding the rubric marks as one to fix
+    before merging, and any security finding counts, since the record leaves
+    no security finding to the agent's judgment (`agent-signs-off-at-round-cap`).
+    The group named `security` counts by name, whatever its skill, so a
+    repository can't drop the rule by renaming the rubric (plan review PR-004)."""
+    commit(repo, "a")
+    started = complete_with(repo, state, group, {"s2" if group is not CODE else "c2": line})
+
+    found = _review.last_run_blocker(state, group)
+
+    assert found is not None
+    assert (found.run, found.reviewer, found.line) == (
+        started.run.number, "s2" if group is not CODE else "c2", line,
+    )
+
+
+@pytest.mark.parametrize(("group", "line"), [
+    (CODE, "No blocker here, and a BLOCKER would be named first."),
+    (CODE, "WARNING wfctl/x.py:L3 — rename this"),
+    (CODE, "* Severity: High"),
+    (SECURITY, "No findings."),
+])
+def test_prose_and_other_severities_are_not_blockers(
+    repo: Path, state: Path, group: Group, line: str,
+) -> None:
+    """The word in prose, a lower severity, and a `Severity:` line outside a
+    security group aren't blockers, or every review that mentions the word
+    would stop the run."""
+    commit(repo, "a")
+    complete_with(repo, state, group, {f"{group.name[0]}1": line})
+
+    assert _review.last_run_blocker(state, group) is None
+
+
+def test_only_the_latest_completed_run_is_read(repo: Path, state: Path) -> None:
+    """A blocker fixed in a later round is gone from that round's reports, and
+    an incomplete later run hasn't said anything yet, so the latest completed
+    run is the one read."""
+    commit(repo, "a")
+    complete_with(repo, state, CODE, {"c1": "BLOCKER x.py:L1 — broken"})
+    commit(repo, "b")
+    complete_with(repo, state, CODE, {})
+    commit(repo, "c")
+    _review.start(repo, state, CODE, cap=9)
+
+    assert _review.last_run_blocker(state, CODE) is None
+
+
+def test_a_run_before_the_persons_sign_off_is_not_read(repo: Path, state: Path) -> None:
+    """The person decided about every finding before their sign-off, so only
+    runs in the window since it count."""
+    commit(repo, "a")
+    blocked = complete_with(repo, state, CODE, {"c1": "BLOCKER x.py:L1 — broken"})
+    _review.sign_off(state, blocked.head)
+
+    assert _review.last_run_blocker(state, CODE) is None
