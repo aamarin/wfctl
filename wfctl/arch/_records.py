@@ -879,17 +879,14 @@ def _sign_offs(record: Record) -> list[tuple[Drawing, str | None, str]]:
     Log section for the reason `accepted_on` gives.
     """
     lines = record.body.splitlines(keepends=True)
-    bounds = _log_bounds(lines)
     signed: dict[str, str] = {}
-    if bounds is not None:
-        heading, end = bounds
-        for stripped in _log_entries(lines[heading:end]):
-            if re.match(r"-\s+\d{4}-\d{2}-\d{2}\s+(?:accepted|redrawn)\b", stripped):
-                for m in _SIGN_OFF.finditer(stripped):
-                    # A citation holding " · drawing " starts the match early,
-                    # and the link is what follows the last one.
-                    link = m.group(1).rsplit(" · drawing ", 1)[-1]
-                    signed[link] = m.group(2)
+    for stripped in _log_entries(lines):
+        if re.match(r"-\s+\d{4}-\d{2}-\d{2}\s+(?:accepted|redrawn)\b", stripped):
+            for m in _SIGN_OFF.finditer(stripped):
+                # A citation holding " · drawing " starts the match early,
+                # and the link is what follows the last one.
+                link = m.group(1).rsplit(" · drawing ", 1)[-1]
+                signed[link] = m.group(2)
     return [
         (d, signed.get(d.link), fingerprint(d.path))
         for d in _svg_drawings(record)
@@ -945,12 +942,8 @@ def needs_reaccept(record: Record) -> bool:
     if record.status != IN_FORCE:
         return False
     lines = record.body.splitlines(keepends=True)
-    bounds = _log_bounds(lines)
-    if bounds is None:
-        return False
-    heading, end = bounds
     last = ""
-    for stripped in _log_entries(lines[heading:end]):
+    for stripped in _log_entries(lines):
         m = re.match(r"-\s+\d{4}-\d{2}-\d{2}\s+(\w+)", stripped)
         if m:
             last = m.group(1)
@@ -1357,20 +1350,32 @@ def _pointed_at(lines: list[str]) -> list[str]:
 
 
 def _log_entries(lines: list[str]) -> Iterator[str]:
-    """Every stripped line of a `## Log` slice outside a fenced code block,
-    lines inside an HTML comment included.
+    """Every stripped line under any `## Log` heading in the record, outside
+    fenced code blocks, with HTML comments read as plain text.
 
     The Log readers decide what the agent's accept refuses, such as a record a
-    person accepted or one another record names as its successor. A line hidden
-    in a comment still counts, because wrapping a person's accept in `<!-- -->`
-    would otherwise let the agent accept a record the person had accepted
-    (#959). Reading it errs toward the user, and it is what these readers did
-    before the walk learned comments. Headings are still found by `_unfenced`,
-    which skips comments, so a `## Log` in a comment doesn't bound the Log.
+    person accepted or one another record names as its successor. So they read
+    a comment the way they did before the walk learned comments (#959): a
+    person's accept wrapped in `<!-- -->` still counts, and so does a whole
+    `## Log` section wrapped in one. Every `## Log` section is read, not only
+    the first, so a decoy `## Log` above the real one hides nothing. Each runs
+    to the next `## ` heading, as `_section_bounds` has it. All of this errs
+    toward the user.
+
+    `_log_bounds` still finds the one Log a write appends to, through
+    `_unfenced`, which skips comments, so a new entry never lands inside one.
     """
+    in_log = False
     for line in core.walk_markdown_lines(lines):
-        if not line.fence and (not line.inside or line.comment):
-            yield line.text.strip()
+        if line.fence or (line.inside and not line.comment):
+            continue
+        stripped = line.text.strip()
+        if stripped.lower() == "## log":
+            in_log = True
+        elif stripped.startswith("## "):
+            in_log = False
+        elif in_log:
+            yield stripped
 
 
 def _unfenced(lines: list[str]) -> Iterator[tuple[int, str]]:
@@ -1696,12 +1701,8 @@ def successors_named(record: Record) -> list[str]:
     more than once names an earlier successor on an earlier line.
     """
     lines = record.body.splitlines(keepends=True)
-    bounds = _log_bounds(lines)
-    if bounds is None:
-        return []
-    heading, end = bounds
     found = []
-    for stripped in _log_entries(lines[heading:end]):
+    for stripped in _log_entries(lines):
         m = re.match(r"-\s+\d{4}-\d{2}-\d{2}\s+superseded\b.*?\bby\s+(\S+)", stripped)
         if m:
             found.append(m.group(1).rstrip(".,;:)`").lstrip("`"))
@@ -1800,12 +1801,8 @@ def accepted_on(record: Record) -> str:
     the fenced case and only that one.
     """
     lines = record.body.splitlines(keepends=True)
-    bounds = _log_bounds(lines)
-    if bounds is None:
-        return ""
-    heading, end = bounds
     found = ""
-    for stripped in _log_entries(lines[heading:end]):
+    for stripped in _log_entries(lines):
         # The rendered shape `_set_status` writes, matched loosely enough to also
         # catch the hand-written entries that predate it — those pad to the same
         # column but were typed, so a stricter match would silently read them as
@@ -1839,12 +1836,8 @@ def _accept_lines(body: str) -> list[tuple[str, str, str]]:
     reasons. The note is optional, so a person's bare line still counts.
     """
     lines = body.splitlines(keepends=True)
-    bounds = _log_bounds(lines)
-    if bounds is None:
-        return []
-    heading, end = bounds
     found = []
-    for stripped in _log_entries(lines[heading:end]):
+    for stripped in _log_entries(lines):
         m = _ACCEPT_LINE.match(stripped)
         if m:
             found.append((m.group(1), m.group(2) or "", stripped.strip()))
@@ -1890,11 +1883,7 @@ def person_accepted(record: Record) -> bool:
     with `AGENT_ACCEPT` counts as a person's, which errs toward the user.
     """
     lines = record.body.splitlines(keepends=True)
-    bounds = _log_bounds(lines)
-    if bounds is None:
-        return False
-    heading, end = bounds
-    for stripped in _log_entries(lines[heading:end]):
+    for stripped in _log_entries(lines):
         m = _ACCEPT_LINE.match(stripped)
         # The note is optional, as `accepted_on` reads it, since a hand-written
         # line with none is still a person's accept.
@@ -1937,10 +1926,11 @@ def _spells_threat_model(text: str) -> bool:
 def has_threat_model(body: str, *, any_case: bool = False) -> bool:
     """Whether `body` has a `## Threat model` heading outside fenced code.
 
-    Outside fences, so a record quoting the heading as an example doesn't
-    count. `reviewing-security`'s grep can't make that exclusion, so a record
-    whose only match is fenced is the one case where the two readers differ,
-    and the reviewers then read one extra record.
+    Outside fences and HTML comments, so a record quoting the heading as an
+    example, or parking it in a comment GitHub hides, doesn't count.
+    `reviewing-security`'s grep can't make either exclusion, so a record whose
+    only match is fenced or commented is where the two readers differ, and the
+    reviewers then read one extra record.
 
     `any_case` is for `wfctl arch agent-accept`, which refuses a record with a
     threat model. It reads a heading whose words are "threat model" however
@@ -1958,9 +1948,8 @@ def has_threat_model(body: str, *, any_case: bool = False) -> bool:
     # markdown reader can open a code block where a renderer opens none, and
     # it did at a fence inside an HTML comment until #959. An unclosed
     # frontmatter block has no reliable end, so skipping either let a
-    # heading through. The
-    # cost is that a record quoting the heading in a code block goes to the
-    # user's accept. The frontmatter's closing `---` reads as an underline
+    # heading through. The cost is that a record quoting the heading in a
+    # code block goes to the user's accept. The frontmatter's closing `---` reads as an underline
     # beneath its last key, which never spells a threat model unless the key
     # does, and refusing that record is the safe side.
     if any(_spells_threat_model(m.group(2)) for m in _HTML_HEADING.finditer(body)):
