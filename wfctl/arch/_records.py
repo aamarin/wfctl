@@ -1564,6 +1564,16 @@ def _append_log(lines: list[str], date: str, word: str, note: str) -> str:
     if bounds is None:
         raise ValueError("no '## Log' section to append to")
     _, insert_at = bounds
+    # A Log ending in an unclosed comment or fence runs to the end of the
+    # file, so the entry would land inside it, where the Log readers skip it
+    # and GitHub hides it (#959). A probe line after the insertion point
+    # shows whether the block is still open there.
+    probe = list(core.walk_markdown_lines([*lines[:insert_at], "probe\n"]))[-1]
+    if probe.inside:
+        raise ValueError(
+            "the '## Log' section ends in an unclosed comment or code block, "
+            "so a new entry would be hidden inside it"
+        )
     eol = "\r\n" if lines and lines[0].endswith("\r\n") else "\n"
     # A file need not end in a newline, and joining onto one that doesn't would
     # weld the new entry onto the previous line — two transitions on one line,
