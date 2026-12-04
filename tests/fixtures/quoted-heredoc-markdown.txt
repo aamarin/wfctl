@@ -1,0 +1,15 @@
+cd /home/vscode/.local/state/wfctl/wfctl/936-test-setup-cost && python3 - <<'EOF'
+p = "session-summary.md"
+s = open(p).read()
+s = s.replace("""7. `test_contract_regenerate` (10.8 s) and `test_evidence` (10.5 s) launch processes as the behavior under test, so in-process wfctl saves under 10 s suite-wide.
+""", """7. `test_contract_regenerate` (10.8 s) and `test_evidence` (10.5 s) launch processes as the behavior under test, so in-process wfctl saves under 10 s suite-wide.
+8. Full-suite copied-versus-built A/B (`prof/ab-full.log`, bundle mkdtemp in both): round 1 387.3 s against 464.3 s, round 2 444.0 s against 541.9 s, so 77 s and 98 s (17 - 18%) saved. That's a floor. Copied ran first in each round while load rose (4.4 to 8.0), which biases it up, but 42 tests in `test_pre_open.py` and `test_record_gate.py` errored in both variants (`fixture '_repos_template' not found`, since they borrow `repos` from `test_review_gate`), and those are the tests the template speeds up most. Fixed by exporting `_repos_template` and `_repos_built` in both files: they now run in 10.6 s copied against 15.4 s built.
+9. The container was rebuilt at 05:43 on 2026-12-02 onto an 8-core host with only `python3-minimal`, which has no `json`. Five tests that launch the system `python3` failed in every worktree (`test_restart_send` x3, `test_restart_hook_cli`, `test_verify::test_shell_metacharacters_are_literal_arguments`), each restart test spending about 13 s before failing. The user installed `python3` at 13:15; all pass now. Numbers from before item 9 were on the 16-core host.
+""")
+s = s.replace("""(`_repos_template`, with `AB_BUILT=1` switching back to the built fixture).""", """(`_repos_template`, with `AB_BUILT=1` switching back to the built fixture), plus two-line fixture exports in `tests/test_pre_open.py` and `tests/test_record_gate.py`. `AB_BUILT=1` switches every templated fixture back, not only `repos`.""")
+s = s.replace("""1. Read `prof/ab-full.log` for the full-suite copied-versus-built A/B, and rerun `bash prof/ab.sh full 2` from the worktree if it is incomplete.
+2. Measure `pytest-xdist` with `uv run --with pytest-xdist`: full runs at `-n 4`, `-n 8`, and `-n 16`, on a quiet machine and under contention, with peak memory per worker.""", """1. Read `prof/xdist.log` for the xdist runs (`bash prof/xdist.sh quiet 0 4 8 16`, copied fixtures, serial baseline first since the host changed). Rerun whatever is missing. Still to do: the same counts under contention, and the copied-versus-built A/B again now that the 42 tests run.""")
+s = s.replace("3. Revert the test edits", "2. Revert the test edits").replace("4. File the fixture changes", "3. File the fixture changes")
+open(p, "w").write(s)
+EOF
+sed -n '/Next Session TODO/,$p' session-summary.md

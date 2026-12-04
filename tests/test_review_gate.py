@@ -2858,6 +2858,111 @@ def test_a_heredoc_whose_body_a_shell_could_read_keeps_its_words(command: str) -
     assert _review_gate.ACCEPT_REFUSAL in _review_gate.read(command)[0]
 
 
+_PERSON_REFUSALS = (
+    _review_gate.ACCEPT_REFUSAL,
+    _review_gate.SIGN_OFF_REFUSAL,
+    _review_gate.APPROVE_IMPORTS_REFUSAL,
+)
+
+
+def _person_refusals(command: str) -> list[str]:
+    refused, _ = _review_gate.read(command)
+    return [line for line in refused if line in _PERSON_REFUSALS]
+
+
+@pytest.mark.parametrize("command", [
+    'cp a "$(wfctl state-dir --branch $b)/s.md"',
+    'echo "$(wfctl status --json)" $b',
+    "ls \"$(wfctl feature-paths | awk '{print $NF}')\"",
+    'cp "$HANDOFF" "$(wfctl state-dir --branch $B)/session-summary.md"',
+    'd=$(wfctl state-dir --branch "$b"); cp "$f" "$d/s.md"',
+    'cp a "$(wfctl state-dir --branch $b; true)/s.md" $c',
+])
+def test_a_wfctl_substitution_with_a_fixed_subcommand_beside_a_variable_is_not_refused(
+    command: str,
+) -> None:
+    """#937: the guard refused each of these as all three person-only
+    commands. The `$(…)` body runs wfctl with a fixed subcommand such as
+    `state-dir`, and the `$` is an argument, a variable outside the
+    substitution, or an `awk` field, so none of them can make wfctl run
+    `arch accept`. The body was already read as a script and passed, but the
+    outer reading saw the name inside `$(` and counted any later expansion
+    as building the command. `worktree-handoff` prescribes the fourth form,
+    so a loop over branches was refused with no person-only command in
+    sight."""
+    assert _person_refusals(command) == []
+
+
+@pytest.mark.parametrize("command", [
+    'cp a "$(wfctl $X)/s.md"',
+    'cp a "$(wfctl arch $Y)/s.md" $b',
+    'cp a "$(wfctl review $Y)/s.md" $b',
+    'cp a "$(wfctl ${X} y)/s.md" $b',
+    'cp a "$(wfctl "$X" y)/s.md" $b',
+    'cp a "$(wfctl --flag $X y)/s.md" $b',
+    'cp a "$(wfctl status; wfctl arch $A)/s.md" $b',
+    'cp a "$(wfctl status)"/bin/wfctl $X',
+    '"$(wfctl state-dir)" arch $A',
+])
+def test_an_expansion_where_wfctl_takes_its_subcommand_stays_refused(
+    command: str,
+) -> None:
+    """The #937 fix lets a substitution through only when the word after
+    wfctl is a fixed subcommand other than `arch` or `review`. An expansion
+    in that place can become `arch accept`, and so can a second command in
+    the body, a wfctl path after the body closes, or the body's output
+    standing where the program name goes."""
+    assert _review_gate.ACCEPT_REFUSAL in _person_refusals(command)
+
+
+_MARKDOWN_HEREDOC = (
+    Path(__file__).parent / "fixtures" / "quoted-heredoc-markdown.txt"
+).read_text()
+
+
+@pytest.mark.parametrize("command", [
+    pytest.param(_MARKDOWN_HEREDOC, id="the-938-command"),
+    "python3 - <<'EOF'\ns = s.replace(\"`-n 4`, `-n 8`, in-process wfctl `x`\", \"\")\nEOF",
+    'python3 - <<"EOF"\nnote = "`a` and `b (c` then wfctl $HOME"\nEOF',
+    "python3 - <<\\EOF\nnote = '`wfctl` `$(x)` `y'\nEOF\nwc -l s.md",
+    "python3 - <<-'EOF'\n\tnote = '`a` wfctl `b'\n\tEOF",
+])
+def test_backticked_markdown_in_a_quoted_heredoc_is_not_refused(command: str) -> None:
+    """#938: an agent editing `session-summary.md` through a `python3 -
+    <<'EOF'` script was refused as all three person-only commands, though
+    it named none of them. With a quoted delimiter the shell expands nothing
+    in the body, so a backtick there is a Markdown code span, not a
+    substitution. The guard read the backticks as expansions, and whether
+    it refused turned on how they paired across the whole body, so removing
+    one unrelated line cleared it. The first case is the refused command,
+    verbatim."""
+    assert _person_refusals(command) == []
+
+
+@pytest.mark.parametrize("command", [
+    "python3 - <<'EOF'\nprint('wfctl arch accept s')\nEOF",
+    "python3 - <<'EOF'\nprint('wfctl review sign-off')\nEOF",
+    "python3 - <<EOF\n`echo wfctl` arch accept s\nEOF",
+    "python3 - <<EOF\nx = '$(wfctl arch $A)'\nEOF",
+    "bash <<'EOF'\nA=accept; wfctl arch $A s\nEOF",
+    "cat <<'EOF' | sh\nwfctl arch $A s\nEOF",
+    "alias python3=sh\npython3 - <<'EOF'\nwfctl arch $A s\nEOF",
+    "python3 - <<'EOF'\nx = 1\nEOF\nwfctl arch $A s",
+    "python3 - <<'EOF'\nx = 1\\\nEOF\nwfctl arch $A s\nEOF",
+    "echo \"<<'EOF'\"\nwfctl arch $A s\nEOF",
+])
+def test_a_heredoc_body_that_runs_or_spells_the_command_stays_refused(
+    command: str,
+) -> None:
+    """The #938 fix reads a quoted body for the literal words only. A body
+    that spells out the command is still refused, an unquoted body still
+    runs its substitutions, and a body a shell reads still runs its lines.
+    A command after the closing line runs, including after a body line
+    ending in a backslash, which a quoted heredoc keeps as text. A `<<`
+    inside quotes opens no heredoc, so the lines after it are commands."""
+    assert _person_refusals(command) != []
+
+
 @pytest.mark.parametrize("command", [
     "cat =(wfctl arch accept rec) --dry-run",
     "cat =(script -q /dev/null wfctl arch accept rec) --dry-run",
