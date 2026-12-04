@@ -9550,6 +9550,39 @@ def _exception_findings(body: str) -> list[str]:
     return found
 
 
+def _agent_sign_off_findings(body: str) -> list[str]:
+    """A finding when the agent signed off on a commit of this branch and
+    `body` doesn't carry that commit's short sha.
+
+    The reviewer reads the body first, and nobody approved the agent's
+    sign-off in the session (`agent-signs-off-at-round-cap`). The sha is
+    looked for anywhere in the body, standing alone, as `_agent_accept_findings`
+    looks for a slug. A sign-off on a commit the branch no longer has, such as
+    after a rebase, covers nothing, so it needs no line.
+    """
+    from wfctl import _review
+
+    try:
+        repo_root = get_repo_root()
+        branch = resolve_branch(repo_root)
+    except SystemExit:
+        return []
+    signed = _review.agent_signed_off(resolve_agent_dir(repo_root, branch))
+    if signed is None:
+        return []
+    on_branch = _review.git(
+        repo_root, "merge-base", "--is-ancestor", signed.sha, "HEAD",
+        timeout=None, answers=(0, 1, 128),
+    ).returncode == 0
+    short = signed.sha[:7]
+    if not on_branch or re.search(rf"(?<![0-9a-fA-F]){short}", body):
+        return []
+    return [
+        f"agent sign-off: the body doesn't name auto-approve's sign-off at {short}. "
+        "Add a line naming it and the issues filed."
+    ]
+
+
 def _agent_accept_findings(body: str) -> list[str]:
     """Each record the agent accepted on this branch whose slug `body` doesn't carry.
 
@@ -9702,7 +9735,8 @@ def check_body_cmd(
     in the body, since the reviewer can't see either (`_exception_findings`).
     A fourth names each record the agent accepted on the branch, so the
     reviewer knows which decisions nobody approved in the session
-    (`_agent_accept_findings`).
+    (`_agent_accept_findings`). A fifth asks for the commit auto-approve signed
+    off on, for the same reason (`_agent_sign_off_findings`).
 
     **A rule this cannot settle does not belong here.** The review panel's
     disposition table was checked here until #347, and what ended it is that the
@@ -9735,6 +9769,7 @@ def check_body_cmd(
         + _section_findings(body)
         + _exception_findings(body)
         + _agent_accept_findings(body)
+        + _agent_sign_off_findings(body)
         + _verification_finding()
         + _pre_open_findings(body)
     )
