@@ -1459,6 +1459,44 @@ def test_an_accepted_line_with_no_note_is_a_persons(tmp_path: Path) -> None:
     assert _arch.person_accepted(record)
 
 
+def test_a_persons_accepted_line_inside_a_comment_still_counts(tmp_path: Path) -> None:
+    """Security run 001 on #959, s2. Once the walk hid comments, wrapping a
+    person's accept in `<!-- -->` let the agent accept a record the person
+    had accepted. A Log line in a comment is read, which errs toward the user,
+    as it did before."""
+    record = _logged(
+        tmp_path,
+        "<!--",
+        "- 2026-01-01  accepted    — approved at the permission prompt",
+        "-->",
+        f"- 2026-01-03  accepted    — {_arch.AGENT_ACCEPT}",
+    )
+
+    assert _arch.person_accepted(record)
+
+
+def test_a_successor_named_inside_a_comment_is_still_named(tmp_path: Path) -> None:
+    """Security run 001 on #959, s2. The agent's accept refuses a record
+    another record's Log names as its successor, and hiding that line in a
+    comment let it through."""
+    record = _logged(tmp_path, "<!-- - 2026-12-01  superseded  — by successor -->")
+
+    assert _arch.successors_named(record) == ["successor"]
+
+
+def test_a_log_heading_inside_a_comment_is_not_the_log(tmp_path: Path) -> None:
+    """A decoy `## Log` in a comment above the real one used to bound the Log
+    to the decoy, so the person's accept below it went unread."""
+    path = _write(
+        tmp_path,
+        "a-decision",
+        "---\nstatus: accepted\n---\n\n# A\n\n<!--\n## Log\n-->\n\n## Log\n\n"
+        "- 2026-01-01  accepted    — approved at the permission prompt\n",
+    )
+
+    assert _arch.person_accepted(_arch.parse_record(path))
+
+
 def test_a_persons_bare_accepted_line_clears_the_agents(tmp_path: Path) -> None:
     """Code run 002, c1 and c2. The two readers disagreed about a line with
     no note, so the agent's accept stood after a person's bare one."""
