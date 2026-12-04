@@ -2147,6 +2147,41 @@ def test_each_fix_follows_the_records_status() -> None:
     }
 
 
+def test_an_accepted_policy_an_accepted_revision_supersedes_is_not_an_error() -> None:
+    """A revision accepted before wfctl marked its predecessor superseded leaves
+    both records accepted, and section 7 of the skill says that's a state a
+    reader resolves through `supersedes`. The printed fix was to supersede the
+    old record, which is already done, so an error there would fail doctor on
+    every run with nothing left to run."""
+    old = _policy(status="accepted", sections=())
+    new = _policy(status="accepted", slug="testing-policy-v2")
+    new = _arch.Record(
+        slug=new.slug, path=new.path, status=new.status,
+        supersedes="testing-policy", body=new.body, diagram=new.diagram,
+    )
+    assert [f for f in _arch.validate([old, new]) if f.slug == "testing-policy"] == []
+    # A proposed revision doesn't count, since the old record is still the
+    # policy in force until someone accepts it.
+    draft = _arch.Record(
+        slug=new.slug, path=new.path, status="proposed",
+        supersedes="testing-policy", body=new.body, diagram=new.diagram,
+    )
+    assert [f.level for f in _arch.validate([old, draft]) if f.slug == "testing-policy"]
+
+
+def test_frontmatter_that_never_closes_is_one_problem_not_one_per_body_line() -> None:
+    """With no closing `---`, the frontmatter runs to the end of the file, so
+    every body line holding a colon would read as a key the policy can't carry.
+    One line naming the real problem is the fix the author needs."""
+    record = _policy(extra="Rationale: text\n")
+    body = record.body.replace("---\n\n# A policy", "\n# A policy", 1)
+    record = _arch.Record(
+        slug=record.slug, path=record.path, status=record.status, supersedes="",
+        body=body, diagram=record.diagram,
+    )
+    assert _problems(record) == ["has frontmatter with no closing '---' line"]
+
+
 def test_accept_problems_lists_each_shape_problem() -> None:
     """The design gate and the promotable listing read `accept_problems`, so a
     shape problem missing there would let a branch through brainstorm with a

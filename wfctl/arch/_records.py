@@ -492,7 +492,13 @@ def validate(
                     f"{shlex.quote(record.slug)}",
                 ))
 
+    # A revision accepted before `accept` marked its predecessor superseded
+    # leaves both accepted (testing-strategy skill, section 7). The fix the
+    # finding would print is already done, so the older record is skipped.
+    replaced = {r.supersedes for r in records if r.status == IN_FORCE and r.supersedes}
     for record in records:
+        if record.slug in replaced:
+            continue
         # A testing policy's shape (#890). A warning on a proposed record, for
         # VR-007's reasons, since `accept_blockers` refuses the same problems
         # before the draft takes effect. An error on an accepted one, because
@@ -1130,8 +1136,14 @@ def policy_shape_problems(record: Record) -> list[Refusal]:
         else "supersede it with a record that has a testing policy's shape, or "
         "with one whose name doesn't start with testing-policy"
     )
-    front = _frontmatter(record.body)
     lines = record.body.splitlines()
+    # `_frontmatter_end` reads an unclosed block as running to the end of the
+    # file, which keeps a status readable. Here it would turn every body line
+    # holding a colon into a key the policy can't carry, and the scope read
+    # from `governs` would be a guess, so the missing line is the one problem.
+    if lines and lines[0].strip() == "---" and _frontmatter_end(lines) == len(lines):
+        return [Refusal("has frontmatter with no closing '---' line", fix)]
+    front = _frontmatter(record.body)
 
     def has(section: str) -> bool:
         return _section_bounds(lines, f"## {section}") is not None

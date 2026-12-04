@@ -10206,7 +10206,11 @@ def _check_arch_records(repo_root: Path) -> bool:
     (#109) is the exception: a foreign record that happens to carry a
     `diagram:` key outside `DIAGRAM_KINDS` gets an `error` with no dependency on
     `supersedes:` at all, because a misspelled kind is wfctl's own convention
-    being read back, not a convention the record has to have opted into.
+    being read back, not a convention the record has to have opted into. The
+    policy-shape check (#890) is the other: an accepted record whose name starts
+    with `testing-policy` and isn't shaped like one is an `error`. MADR and
+    adr-tools number their file names, so a foreign record reaches it only by
+    taking wfctl's own prefix.
 
     Validates the top-level tier only, because `load_records` globs one level.
     That is the tier boundary `design-levels` draws — `<arch-root>/design/` is
