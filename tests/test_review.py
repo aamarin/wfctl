@@ -3256,14 +3256,18 @@ def test_a_first_group_review_at_a_clean_merge_of_main_counts_for_the_branch(
 
 def complete_with(
     repo: Path, state: Path, group: Group, findings: Mapping[str, str],
+    verdict: str | None = None,
 ) -> _review.Started:
-    """`complete`, with `findings[rid]` written above that reviewer's verdict."""
+    """`complete`, with `findings[rid]` written above that reviewer's verdict.
+    The verdict is `Request changes` for a reviewer with findings and
+    `Approve` for one without, unless `verdict` names one for every report."""
     started = _review.start(repo, state, group, cap=9)
     assert started.run is not None
     for r in started.expected:
         body = findings.get(r, "No findings.")
+        said = verdict or ("Request changes" if r in findings else "Approve")
         (started.run.path / f"{r}.md").write_text(
-            f"Reviewed: {started.head[:7]}\n\n{body}\n\nVerdict: Request changes\n"
+            f"Reviewed: {started.head[:7]}\n\n{body}\n\nVerdict: {said}\n"
         )
     assert _review.check(state, group.name).complete
     return started
@@ -3280,6 +3284,10 @@ SECURITY_OWN_SKILL = Group("security", "our-security-rubric", SECURITY.reviewers
     (SECURITY, "* Severity: Medium"),
     (SECURITY_OWN_SKILL, "* Severity: Low"),
     (CUSTOM_SECURITY, "**Severity:** High"),
+    (SECURITY, "- **Severity**: High"),
+    (SECURITY, "| Severity | High |"),
+    (CODE, "1. BLOCKER x.py:L3 — broken"),
+    (CODE, "[BLOCKER] x.py:L3 — broken"),
 ])
 def test_a_blocker_in_the_last_completed_run_is_found(
     repo: Path, state: Path, group: Group, line: str,
@@ -3313,9 +3321,34 @@ def test_prose_and_other_severities_are_not_blockers(
     security group aren't blockers, or every review that mentions the word
     would stop the run."""
     commit(repo, "a")
-    complete_with(repo, state, group, {f"{group.name[0]}1": line})
+    complete_with(repo, state, group, {f"{group.name[0]}1": line}, verdict="Approve")
 
     assert _review.last_run_blocker(state, group) is None
+
+
+def test_a_security_report_asking_for_changes_is_a_blocker(repo: Path, state: Path) -> None:
+    """Every counted report ends on a verdict, so a security reviewer's
+    `Request changes` can't be missing the way a `Severity` line in an
+    unexpected format can. Read alone, the line patterns let a finding in a
+    shape they miss through (security review s2 on #905)."""
+    commit(repo, "a")
+    started = complete_with(repo, state, SECURITY, {"s2": "A finding, in prose."})
+
+    found = _review.last_run_blocker(state, SECURITY)
+
+    assert found is not None
+    assert (found.run, found.reviewer, found.line) == (
+        started.run.number, "s2", "Verdict: Request changes",
+    )
+
+
+def test_a_code_report_asking_for_changes_is_not_a_blocker(repo: Path, state: Path) -> None:
+    """A code reviewer asks for changes over a WARNING too, and the agent may
+    file a warning, so only a BLOCKER line stops the run there."""
+    commit(repo, "a")
+    complete_with(repo, state, CODE, {"c1": "WARNING x.py:L1 — rename this"})
+
+    assert _review.last_run_blocker(state, CODE) is None
 
 
 def test_only_the_latest_completed_run_is_read(repo: Path, state: Path) -> None:

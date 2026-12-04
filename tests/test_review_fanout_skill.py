@@ -265,3 +265,16 @@ def test_the_skills_end_an_auto_approved_review_at_the_cap(skill: Path) -> None:
     assert "wfctl issue create" in prose
     assert "blocker" in prose and "security finding" in prose
     assert "3 by default" not in prose
+
+
+@pytest.mark.parametrize("skill", [_SKILL, _OPENING])
+def test_the_skills_stop_on_a_security_finding_before_filing_anything(skill: Path) -> None:
+    """A filed issue on a public tracker can describe an exploit before its
+    fix ships, so the agent checks for a blocker or security finding first
+    and files nothing when it finds one (record I1; security review s1 and
+    s2 on #905)."""
+    prose = " ".join(skill.read_text().split())
+    at_cap = prose[prose.index("auto-approve"):]
+
+    assert "without filing anything" in at_cap
+    assert at_cap.index("without filing anything") < at_cap.index("wfctl issue create")

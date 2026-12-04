@@ -65,8 +65,9 @@ def round_of(repo: Path, group: str, findings: dict[str, str] | None = None) -> 
     for line in lines[2:]:
         rid = line.split()[0]
         body = (findings or {}).get(rid, "No findings.")
+        verdict = "Request changes" if rid in (findings or {}) else "Approve"
         (reports / f"{rid}.md").write_text(
-            f"Reviewed: {head[:7]}\n\n{body}\n\nVerdict: Request changes\n"
+            f"Reviewed: {head[:7]}\n\n{body}\n\nVerdict: {verdict}\n"
         )
     checked = run("review", "check", group)
     assert checked.exit_code == 0, checked.output
