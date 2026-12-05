@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 governs: session-continuity
 ---
 
@@ -128,3 +128,4 @@ test's `tmp_path`.
 ## Log
 
 - 2026-12-05  proposed  — #982, where the state store's code lives and what it reuses
+- 2026-12-05  accepted  — Andre, in the #982 brainstorm session on 2026-12-05
