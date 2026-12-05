@@ -52,9 +52,19 @@ tags in `tasks.md`. Analyze has already run, so nothing else catches an
 obligation the refinement added. For each one no task carries, add a test task
 tagged with its ID. Do the same for an obligation whose cases the refinement
 added or changed after its task was ticked, since that task wrote the earlier
-cases. Do both before the completion record. A case marked `yes` that arrives
-after its code is committed records `failed before <commit>`, as
-`implementing-the-plan.md` says, rather than a failure made up to fill the row.
+cases. Do both before the completion record.
+
+A case marked `yes` that arrives after its code is committed is replayed at
+the parent of the first commit of that code, as `implementing-the-plan.md`
+says. Its row records `failed before <commit>`, naming that first commit,
+rather than a failure made up to fill the row. Two situations also need an
+`Escalations` entry for the maintainer:
+
+1. If the replay fails on a missing name instead of an assertion, the row
+   records `no failure about the behavior before <commit>: <error>`.
+2. If the plan's policy asks for a separate failing commit and grants no
+   exemption for a late case, the case can't meet it. Name the entry in the
+   PR body so the maintainer sees it before the merge.
 
 Each test task names the obligations it carries, as `[O1, O4]`. Write each of
 those obligations' cases by `.agents/skills/test-planning/references/implementing-the-plan.md`
