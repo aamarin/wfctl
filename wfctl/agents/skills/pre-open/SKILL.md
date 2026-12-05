@@ -31,9 +31,23 @@ them: `✗ to fix` first, then `⚠ needs a person`.
 Each problem under `✗ to fix` says what to do in its own lines, such as an `rm`
 that deletes a design exception a record now answers. Do what the lines say,
 commit any change to the repository, and run `wfctl pre-open` again. Repeat
-until nothing is left to fix. An exception lives in the spec folder, which
-the repository doesn't commit, so deleting one usually leaves nothing to
-commit. If `git status` shows the deletion, commit it.
+until nothing is left to fix. An exception lives in the spec folder, which the
+repository doesn't commit, so deleting one usually leaves nothing to commit. If
+`git status` shows the deletion, commit it.
+
+A problem headed `import check: an import breaks the Context Map` comes from
+the trunk's copy of the import check, and the lines under it are what that
+script printed. Usually a module imports another context's module instead of
+its package. Fix it the way the script says, such as by moving the code into
+the importing context or importing the name from the package, then commit.
+Don't edit the import check script, and don't add a baseline line to make the
+problem go away. The trunk's copy is what runs, so an edit to the branch's copy
+changes nothing here, and a new baseline line only turns the problem into one
+that needs a person. When the script says a baseline line matches no import or
+places nothing, and tells you to delete it, delete it and commit the change.
+A fix that removes an import, or
+moves a module into its package, leaves its baseline line behind, and a
+deletion needs nobody's approval.
 
 A commit after the reviews makes them stale too, so the order after a fix that
 commits is `wfctl verify --light` (or `wfctl verify` if the repository
@@ -43,7 +57,12 @@ names it, and then this step. `wfctl status` names each one in turn.
 ## 4. Leave each problem that needs a person
 
 You can't settle a problem under `⚠ needs a person`, such as a record nobody has
-accepted. The group's last line says what happens next:
+accepted. An `approve-imports` problem is another: the branch widens what the
+import check lets through, for example with a new baseline line, and nobody has
+approved it. Only the user keeps a widening, by running `wfctl arch
+approve-imports`. You can drop one instead, by reverting it and making the
+change another way, and then the problem is one you fixed. The group's last
+line says what happens next:
 
 1. `ask the user before opening the PR`: auto-approve is off. Stop, and ask the
    user about each problem. Don't open the PR until they have ruled on it.

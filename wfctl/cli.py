@@ -1224,7 +1224,7 @@ def _pre_open_report(result: dict, granted: bool) -> tuple[list[str], int]:
         if granted:
             lines.append("  auto-approve is on, so this goes in the PR body")
         else:
-            lines.append("  ask the user to accept or reject each one")
+            lines.append("  ask the user about each one")
             lines.append("  ask the user before opening the PR")
     n = len(problems)
     lines.append(f"{n} problem{'' if n == 1 else 's'} at {sha}, recorded")

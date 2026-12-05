@@ -359,3 +359,24 @@ def test_a_command_with_no_path_loads_only_the_hook_module() -> None:
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "['wfctl.guard._hook']"
+
+
+def test_importing_the_pre_open_checks_loads_no_wfctl_module_beyond_its_own() -> None:
+    """FR-011 (#810). The guard loads `_pre_open` through `_record_gate` when
+    it judges opening or merging a PR, and `_pre_open` imports the import
+    checks at its top level to build `CHECKS`. A top-level import of `_review`
+    or `cli` in either would add its cost to that guard call, and no other
+    test would notice."""
+    result = _run(
+        "import sys\n"
+        "import wfctl.evidence._pre_open\n"
+        "print(sorted(m for m in sys.modules if m.startswith('wfctl')))\n"
+        "print(sorted(m for m in ('typer', 'rich') if m in sys.modules))\n"
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [
+        "['wfctl', 'wfctl._record_gate', 'wfctl.evidence', "
+        "'wfctl.evidence._import_check', 'wfctl.evidence._pre_open']",
+        "[]",
+    ]
