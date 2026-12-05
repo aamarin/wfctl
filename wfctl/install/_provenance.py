@@ -88,10 +88,19 @@ def parse(raw: str | None) -> Origin:
     vcs = payload.get("vcs_info")
     if isinstance(vcs, dict):
         commit = vcs.get("commit_id")
-        name = vcs.get("vcs")
-        if not isinstance(commit, str) or not commit or not isinstance(name, str) or not name:
+        if not isinstance(commit, str) or not commit:
             return Origin(Kind.UNREADABLE)
-        return Origin(Kind.VCS, url, commit, pinned="requested_revision" in vcs, vcs=name)
+        # A missing `vcs` keeps the origin rather than voiding it: an
+        # unreadable origin sends doctor's remedy to upstream, which for a fork
+        # is a swap of lineage, and a bare url only costs uv's refusal.
+        name = vcs.get("vcs")
+        return Origin(
+            Kind.VCS,
+            url,
+            commit,
+            pinned="requested_revision" in vcs,
+            vcs=name if isinstance(name, str) else "",
+        )
     if isinstance(payload.get("dir_info"), dict):
         return Origin(Kind.DIRECTORY, url)
     if isinstance(payload.get("archive_info"), dict):
