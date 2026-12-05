@@ -559,6 +559,28 @@ def test_review_start_at_the_cap_ignores_an_open_run_in_a_group_that_owes_nothin
     assert sign(tip).exit_code == 0
 
 
+def test_review_start_at_the_cap_runs_a_group_with_rounds_left_first(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """If security has used its rounds and code hasn't, the agent's sign-off
+    refuses until code runs its last round. The line named the sign-off
+    anyway, so the skills filed issues for one that refused (code review c4
+    on #905, run 006)."""
+    grant(tmp_path)
+    rounds(repo, 3)
+    commit(repo, f"round-{next(_N)}")
+    round_of(repo, "security")
+    fix(repo)
+
+    result = run("review", "start", "security")
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[1] == (
+        "  Auto-approve is on: run wfctl review start code for its next round first. "
+        "The agent signs off once every group that owes commits has used its rounds."
+    )
+
+
 # --- the review check on GitHub ---------------------------------------------------
 
 

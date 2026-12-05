@@ -2954,6 +2954,38 @@ def test_coverage_for_status_keeps_the_agent_from_signing_while_the_last_round_i
     assert not coverage.agent_may_sign
 
 
+def test_coverage_for_status_ignores_an_open_run_in_a_group_that_owes_nothing(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """If the first group's run never completes and the user signs off on that
+    group alone, its open run stays its latest for good. Status read open runs
+    in every group, so it asked the user on every later commit, while the
+    agent's sign-off would succeed (code review c2 on #905, run 005; the
+    status half, c1 and c2 in run 006)."""
+    from wfctl import evidence
+
+    push_to_main(tmp_path, repo, "wfctl.json", json.dumps({"review": {
+        "rounds": 1,
+        "groups": [{"group": "rabbit", "when": "first",
+                    "reviewers": [{"name": "claude", "count": 1}]}],
+    }}) + "\n")
+    git(repo, "merge", "-q", "--ff-only", "origin/main")
+    agent_dir = head_state(repo)
+    evidence.grant_auto_approve(agent_dir, True)
+    a = commit(repo, "a")
+    _review.start(repo, agent_dir, RABBIT, cap=1)
+    _review.first_sign_off(agent_dir, a, "rabbit")
+    commit(repo, "b")
+    complete(repo, agent_dir, SECURITY)
+    complete(repo, agent_dir, CODE)
+    commit(repo, "c")
+
+    coverage = _review.pending_at_head(repo, "637-x", for_status=True)
+
+    assert coverage.capped == ("security", "code")
+    assert coverage.agent_may_sign
+
+
 def test_coverage_for_status_answers_no_when_a_state_file_cant_be_read(
     tmp_path: Path, repo: Path,
 ) -> None:
