@@ -2872,21 +2872,21 @@ def _person_refusals(command: str) -> list[str]:
 
 @pytest.mark.parametrize("command", [
     'cp a "$(wfctl state-dir --branch $b)/s.md"',
-    'echo "$(wfctl arch-root)" $b',
+    'echo "$(wfctl state-dir)" $b',
     'cp "$HANDOFF" "$(wfctl state-dir --branch $B)/session-summary.md"',
     'd=$(wfctl state-dir --branch "$b"); cp "$f" "$d/s.md"',
-    'echo "$(wfctl spec-root 2>&1)" $b',
-    'echo "$(wfctl state-dir --branch "a;b|c")" $b',
-    'ls "$(wfctl feature-paths)" $b',
+    'cp "$f" "$(wfctl state-dir --branch=${b})/s.md"',
+    'cp "$f" "$(wfctl state-dir --branch 937-guard)/s.md"',
 ])
-def test_a_wfctl_substitution_with_a_fixed_subcommand_beside_a_variable_is_not_refused(
+def test_a_wfctl_state_dir_substitution_beside_a_variable_is_not_refused(
     command: str,
 ) -> None:
     """#937: the guard refused each of these as all three person-only
-    commands. The `$(…)` body runs a wfctl subcommand that prints a path,
-    such as `state-dir`, and the `$` is an argument or a variable outside
-    the substitution, so none of them can make wfctl run `arch accept`. The body was already read as a script and passed, but the
-    outer reading saw the name inside `$(` and counted any later expansion
+    commands. The whole `$(…)` body is `wfctl state-dir`, with at most a
+    `--branch` naming one plain word or variable, and the `$` is an argument
+    or a variable outside the substitution, so none of them can make wfctl
+    run `arch accept`. The body was already read as a script and passed, but
+    the outer reading saw the name inside `$(` and counted any later expansion
     as building the command. `worktree-handoff` prescribes the fourth form,
     so a loop over branches was refused with no person-only command in
     sight."""
@@ -2916,12 +2916,25 @@ def test_a_wfctl_substitution_with_a_fixed_subcommand_beside_a_variable_is_not_r
     "$(wfctl status <(echo wfctl)) $G $V s",
     "G=ar$(true)ch V=acc$(true)ept $(wfctl issue content 937) $G $V record",
     '"$(wfctl status --json)" $G $V s',
+    'G=ar$(true)ch V=acc$(true)ept; $(wfctl spec-root wfctl) $G $V s',
+    'G=ar$(true)ch V=acc$(true)ept $(wfctl arch-root) $G $V s',
+    'cp a "$(wfctl feature-paths)" $G $V',
+    "$(wfctl state-dir # don't pass the branch\n); echo wfctl $G $V | sh # done (that's it)",
+    "$(wfctl state-dir #'\n); echo wfctl $G $V | sh #')",
+    ": $(wfctl state-dir `'`); echo wfctl $G $V | sh #')",
+    ': $(wfctl state-dir `"`); echo wfctl $G $V | sh #")',
+    "$(wfctl state-dir \\\\\necho wfctl) $G $V s",
+    "bash -c \"$(wfctl state-dir --branch 'x;wfctl') $G $V s\"",
+    'eval "$(wfctl state-dir --branch $b) $G $V s"',
+    'echo "$(wfctl state-dir --branch $b) $G $V s" | sh',
+    'sh -c "$(wfctl state-dir --branch $b) $G $V s"',
 ])
 def test_an_expansion_where_wfctl_takes_its_subcommand_stays_refused(
     command: str,
 ) -> None:
-    """The #937 fix lets a substitution through only when the word after
-    wfctl is a fixed subcommand other than `arch` or `review`. An expansion
+    """The #937 fix lets a substitution through only when its whole body
+    is `wfctl state-dir`, with at most a `--branch` naming one plain word or
+    variable, and no shell in the command reads text back. An expansion
     in that place can become `arch accept`, and so can a second command in
     the body, a wfctl path after the body closes, or the body's output
     standing where the program name goes. The code panel on #937 found the
@@ -2931,7 +2944,12 @@ def test_an_expansion_where_wfctl_takes_its_subcommand_stays_refused(
     substitution, `>(…)` or `<(…)`, does the same. Security run 014 found
     a subcommand that prints tracker text does too: an issue titled `wfctl`
     puts the name in the program's place through `$(wfctl issue content
-    937)`, so only a subcommand that prints a path is let through."""
+    937)`. Security run 015 found the same through `spec-root`, which
+    also sets a path, and `arch-root`, whose path a setting chooses. It
+    found a quote in a comment or a backtick in the body hid where the body
+    ends, an escaped backslash before a newline hid a second command, and
+    `bash -c`, `eval` or `| sh` re-read a branch name such as `x;wfctl` as
+    a command."""
     assert _review_gate.ACCEPT_REFUSAL in _person_refusals(command)
 
 
