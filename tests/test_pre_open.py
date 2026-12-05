@@ -988,6 +988,7 @@ def test_an_unapproved_line_with_a_traceback_is_an_error(branch: Repos) -> None:
     assert "needs a person" not in out
     # The error used to show stdout or stderr, never both, so the traceback
     # under the unapproved line was the half it dropped.
+    assert _UNAPPROVED in out, out
     assert "after the line" in out, out
 
 
