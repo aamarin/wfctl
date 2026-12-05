@@ -27,18 +27,22 @@ from typing import NamedTuple
 # an indented code block and opens nothing. The info string is captured because
 # it is what separates an opening fence from a closing one.
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+# CommonMark's HTML block of type 2: a comment that starts its line, within the
+# same three spaces. One that opens partway through a line is inline HTML, which
+# is paragraph text to the walk; `_evidence` and `_sections` strip those
+# themselves.
+_COMMENT_OPEN = re.compile(r"^ {0,3}<!--")
 
 
 def opens_fence(line: str) -> str | None:
     """The delimiter run this line opens a fenced block with, or None.
 
     Exported beside the walk for the caller that cannot use it. `_evidence`
-    interleaves fences with a second quoting shape, and has to decide *per line*
-    which of the two is open; a walk that has already resolved every fence has
-    made that decision for it, and made it the wrong way round for a fence that
-    only exists inside an HTML comment. The rule itself stays here, which is the
-    whole of what this module is for — a caller reaching for these is reusing
-    the fence rule, not carrying a fourth copy of it.
+    interleaves fences with comments that open partway through a line, which
+    the walk leaves as prose, so it has to decide *per line* which of the two is
+    open. The rule itself stays here, which is the whole of what this module is
+    for — a caller reaching for these is reusing the fence rule, not carrying a
+    fourth copy of it.
     """
     fence = _FENCE.match(line)
     return fence.group(1) if fence else None
@@ -71,11 +75,13 @@ class Line(NamedTuple):
     """Verbatim. Callers that want it stripped do their own stripping."""
 
     inside: bool
-    """Inside a fenced block. The fence delimiters themselves are not inside —
-    they are the boundary, and `_arch` prints one as output."""
+    """Inside a fenced block or an HTML comment, so not prose. The fence
+    delimiters themselves are not inside — they are the boundary, and `_arch`
+    prints one as output. A comment's first and last lines are inside, since
+    GitHub renders neither."""
 
     opened: int | None
-    """For a line inside a block, the line number of its opening fence.
+    """For a line inside a block, the line number of the line that opened it.
     None elsewhere. This is what lets a caller group a walk back into blocks
     without re-deriving the boundaries."""
 
@@ -84,6 +90,12 @@ class Line(NamedTuple):
     callers need to tell it from both: two skip it, and `_arch` prints it. It is
     reported rather than left to a caller's own regex because a caller matching
     its own would be deciding again what this walk already decided."""
+
+    comment: bool
+    """This line is part of an HTML comment, delimiters included. A comment
+    line is `inside` too, so a caller asking only whether a line is prose
+    needs nothing more. `_shape` groups fenced blocks, and a comment is not
+    one, so it reads this."""
 
 
 def walk_lines(lines: Iterable[str]) -> Iterator[Line]:
@@ -97,21 +109,38 @@ def walk_lines(lines: Iterable[str]) -> Iterator[Line]:
 
     Trailing newlines are harmless to the fence match: `.` does not cross one and
     `$` sits before it, so ``` and ```` compare the same either way.
+
+    A comment is opaque the way a fence is (#959). GitHub hides it, so a `#`
+    line inside one is no heading, and a section reader that saw one there
+    ended the section early. Whichever of the two opens first holds until it
+    closes: a ``` inside a comment opens no fence, and a `<!--` inside a fence
+    opens no comment. The comment closes on the first line holding `-->`,
+    which is its opening line when it fits on one, and an unclosed one takes
+    the rest of the document, as an unclosed fence does.
     """
     marker: str | None = None
+    commented = False
     opened = 0
     for number, line in enumerate(lines, 1):
+        if commented:
+            commented = "-->" not in line
+            yield Line(number, line, True, opened, False, True)
+            continue
         if marker is None:
+            if _COMMENT_OPEN.match(line):
+                commented, opened = "-->" not in line, number
+                yield Line(number, line, True, number, False, True)
+                continue
             opener = opens_fence(line)
-            yield Line(number, line, False, None, opener is not None)
+            yield Line(number, line, False, None, opener is not None, False)
             if opener is not None:
                 marker, opened = opener, number
             continue
         if closes_fence(line, marker):
             marker = None
-            yield Line(number, line, False, None, True)
+            yield Line(number, line, False, None, True, False)
             continue
-        yield Line(number, line, True, opened, False)
+        yield Line(number, line, True, opened, False, False)
 
 
 def walk(text: str) -> Iterator[Line]:

@@ -64,7 +64,7 @@ def _blocks(text: str) -> list[tuple[int, list[str]]]:
     """
     blocks: dict[int, list[str]] = {}
     for line in core.walk_markdown(text):
-        if line.inside and line.opened is not None:
+        if line.inside and not line.comment and line.opened is not None:
             blocks.setdefault(line.opened, []).append(line.text)
     return sorted(blocks.items())
 

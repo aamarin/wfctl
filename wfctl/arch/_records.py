@@ -11,7 +11,7 @@ import html
 import re
 import shlex
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from itertools import dropwhile, takewhile
 from pathlib import Path
@@ -881,17 +881,14 @@ def _sign_offs(record: Record) -> list[tuple[Drawing, str | None, str]]:
     Log section for the reason `accepted_on` gives.
     """
     lines = record.body.splitlines(keepends=True)
-    bounds = _log_bounds(lines)
     signed: dict[str, str] = {}
-    if bounds is not None:
-        heading, end = bounds
-        for _, stripped in _unfenced(lines[heading:end]):
-            if re.match(r"-\s+\d{4}-\d{2}-\d{2}\s+(?:accepted|redrawn)\b", stripped):
-                for m in _SIGN_OFF.finditer(stripped):
-                    # A citation holding " · drawing " starts the match early,
-                    # and the link is what follows the last one.
-                    link = m.group(1).rsplit(" · drawing ", 1)[-1]
-                    signed[link] = m.group(2)
+    for stripped in _log_entries(lines):
+        if re.match(r"-\s+\d{4}-\d{2}-\d{2}\s+(?:accepted|redrawn)\b", stripped):
+            for m in _SIGN_OFF.finditer(stripped):
+                # A citation holding " · drawing " starts the match early,
+                # and the link is what follows the last one.
+                link = m.group(1).rsplit(" · drawing ", 1)[-1]
+                signed[link] = m.group(2)
     return [
         (d, signed.get(d.link), fingerprint(d.path))
         for d in _svg_drawings(record)
@@ -947,12 +944,8 @@ def needs_reaccept(record: Record) -> bool:
     if record.status != IN_FORCE:
         return False
     lines = record.body.splitlines(keepends=True)
-    bounds = _log_bounds(lines)
-    if bounds is None:
-        return False
-    heading, end = bounds
     last = ""
-    for _, stripped in _unfenced(lines[heading:end]):
+    for stripped in _log_entries(lines):
         m = re.match(r"-\s+\d{4}-\d{2}-\d{2}\s+(\w+)", stripped)
         if m:
             last = m.group(1)
@@ -1107,8 +1100,12 @@ def accept_blockers(record: Record) -> list[str]:
     """
     blockers: list[str] = []
     distinct = _distinct_kinds(record)
-    if _log_bounds(record.body.splitlines(keepends=True)) is None:
+    body_lines = record.body.splitlines(keepends=True)
+    log = _log_bounds(body_lines)
+    if log is None:
         blockers.append("no '## Log' section to append to")
+    elif _log_ends_open(body_lines, log[1]):
+        blockers.append(_LOG_ENDS_OPEN)
     # Only up to one kind. A record declaring more gets one `kind_refusals`
     # line per missing drawing, and this line would say the same thing again.
     if len(distinct) <= 1:
@@ -1358,8 +1355,58 @@ def _pointed_at(lines: list[str]) -> list[str]:
     return []
 
 
+def _log_entries(lines: list[str]) -> Iterator[str]:
+    """Every stripped line of the record's `## Log`, the one `_log_bounds`
+    appends to, outside fenced code blocks and HTML comments.
+
+    The readers that take the last matching line, such as `needs_reaccept`
+    and `accepted_on`, read exactly the lines a write can land on. So a
+    comment anywhere in the record, a commented Log included, can't change
+    their answer, and a commented heading inside the Log doesn't end it,
+    since `_section_bounds` skips comments the same way (#959).
+    """
+    bounds = _section_bounds(lines, "## log")
+    if bounds is None:
+        return
+    heading, end = bounds
+    for line in core.walk_markdown_lines(lines[heading + 1 : end]):
+        if not line.fence and not line.inside:
+            yield line.text.strip()
+
+
+def _every_log_entry(lines: list[str]) -> Iterator[str]:
+    """Every stripped line under any `## Log` heading in the record, outside
+    fenced code blocks, with HTML comments read as plain text.
+
+    The two readers that refuse the agent's accept, `person_accepted` and
+    `successors_named`, read this, because either refuses on any matching
+    line. So a person's accept on its own line inside `<!--` and `-->` still
+    counts, and so does
+    one in a whole `## Log` section wrapped in a comment or in a second `## Log`
+    section (#959). Each section runs to the next `## ` heading outside a
+    comment, so a commented `## ` line inside a Log hides no entry below it.
+    A comment's own `<!--` and `-->` are taken off the line, so an entry
+    commented out on one line reads the same as one inside a longer comment.
+    All of this errs toward the user.
+    """
+    in_log = False
+    for line in core.walk_markdown_lines(lines):
+        if line.fence or (line.inside and not line.comment):
+            continue
+        stripped = line.text.strip()
+        if line.comment:
+            stripped = stripped.removeprefix("<!--").removesuffix("-->").strip()
+        if stripped.lower() == "## log":
+            in_log = True
+        elif _SECTION_HEADING.match(line.text) and not line.comment:
+            in_log = False
+        elif in_log:
+            yield stripped
+
+
 def _unfenced(lines: list[str]) -> Iterator[tuple[int, str]]:
-    """`(index, stripped line)` for every line outside a fenced code block.
+    """`(index, stripped line)` for every line outside a fenced code block
+    and outside an HTML comment (#959).
 
     Shared by the two heading scans so they cannot disagree about what a fence
     is. A record that documents the record format carries fenced `## Log` and
@@ -1393,6 +1440,11 @@ def _unfenced(lines: list[str]) -> Iterator[tuple[int, str]]:
             yield line.number - 1, line.text.strip()
 
 
+# A level-2 heading as markdown reads one: at most three spaces of indent,
+# since a line indented four is code and renders inside the section above it.
+_SECTION_HEADING = re.compile(r"^ {0,3}## ")
+
+
 def _section_bounds(lines: list[str], heading: str) -> tuple[int, int] | None:
     """`(heading index, end index)` for the first `## <heading>` section, or None.
 
@@ -1416,9 +1468,9 @@ def _section_bounds(lines: list[str], heading: str) -> tuple[int, int] | None:
     target = heading.lower()
     for i, stripped in _unfenced(lines):
         if heading_idx is None:
-            if stripped.lower() == target:
+            if stripped.lower() == target and _SECTION_HEADING.match(lines[i]):
                 heading_idx = i
-        elif stripped.startswith("## "):
+        elif _SECTION_HEADING.match(lines[i]):
             end = i
             break
     if heading_idx is None:
@@ -1504,12 +1556,34 @@ def _fits_one_log_line(note: str) -> bool:
     return note.splitlines() in ([note], [])
 
 
+_LOG_ENDS_OPEN = (
+    "the '## Log' section ends in an unclosed comment or code block, "
+    "so a new entry would be hidden inside it"
+)
+
+
+def _log_ends_open(lines: list[str], insert_at: int) -> bool:
+    """Whether a comment or fence is still open where a Log entry would go.
+
+    A Log ending in an unclosed comment or fence runs to the end of the file,
+    so the entry would land inside it, where the Log readers skip it and
+    GitHub hides it (#959). A probe line after the insertion point shows
+    whether the block is still open there. `_append_log` refuses on it, and
+    the two checks that run before a write, `accept_blockers` and
+    `_predecessor`, ask the same question so neither passes a record the
+    write then refuses.
+    """
+    probe = list(core.walk_markdown_lines([*lines[:insert_at], "probe\n"]))[-1]
+    return probe.inside
+
+
 def _append_log(lines: list[str], date: str, word: str, note: str) -> str:
     """Append one `Log` line to `lines` in place, and return the line.
 
     The one place a Log line is formatted, so a status change and a redraw
     can't write it two ways. Raises, leaving `lines` unchanged, when the file
-    has no `## Log` section or `note` carries a line break.
+    has no `## Log` section, the section ends in an unclosed comment or fence,
+    or `note` carries a line break.
 
     A line break in `note` is the sharpest of the two, because it does not look
     like a failure. One `Log` entry is one line, so a note carrying a break writes
@@ -1529,6 +1603,8 @@ def _append_log(lines: list[str], date: str, word: str, note: str) -> str:
     if bounds is None:
         raise ValueError("no '## Log' section to append to")
     _, insert_at = bounds
+    if _log_ends_open(lines, insert_at):
+        raise ValueError(_LOG_ENDS_OPEN)
     eol = "\r\n" if lines and lines[0].endswith("\r\n") else "\n"
     # A file need not end in a newline, and joining onto one that doesn't would
     # weld the new entry onto the previous line — two transitions on one line,
@@ -1668,25 +1744,28 @@ def superseded_by(record: Record) -> str:
     record replaced it. The successor is the first word after `by `, with
     trailing punctuation and any backticks removed. The caller still checks that a record with
     that slug exists, so a line naming nothing real leaves the warning.
+
+    It keeps the last line, so it reads `_log_entries`, and a comment can't
+    change which record it names (#959).
     """
-    named = successors_named(record)
+    named = _successors(_log_entries(record.body.splitlines(keepends=True)))
     return named[-1] if named else ""
 
 
 def successors_named(record: Record) -> list[str]:
     """Every successor the record's `superseded` Log lines name, in order.
 
-    `superseded_by` answers which record replaced this one, which is the
-    last. The agent's accept needs every one, since a record superseded
-    more than once names an earlier successor on an earlier line.
+    The agent's accept needs every one, since a record superseded more than
+    once names an earlier successor on an earlier line. It refuses on any
+    match, so it reads `_every_log_entry`, comments included.
     """
-    lines = record.body.splitlines(keepends=True)
-    bounds = _log_bounds(lines)
-    if bounds is None:
-        return []
-    heading, end = bounds
+    return _successors(_every_log_entry(record.body.splitlines(keepends=True)))
+
+
+def _successors(entries: Iterable[str]) -> list[str]:
+    """The successor each `superseded` line in `entries` names, in order."""
     found = []
-    for _, stripped in _unfenced(lines[heading:end]):
+    for stripped in entries:
         m = re.match(r"-\s+\d{4}-\d{2}-\d{2}\s+superseded\b.*?\bby\s+(\S+)", stripped)
         if m:
             found.append(m.group(1).rstrip(".,;:)`").lstrip("`"))
@@ -1702,8 +1781,9 @@ def predecessor_outcome(
     the accept marks it superseded, and if it has any other status, the accept
     leaves it alone. The accept refuses when the mark can't be written: the
     name is the revision's own or no record's, the older record's status
-    didn't parse, or an accepted older record has no `## Log` section. The
-    check runs before either write, because the revision's `accepted` line
+    didn't parse, an accepted older record has no `## Log` section or one
+    ending in an unclosed comment or fence, or the revision's name carries a
+    line break. The check runs before either write, because the revision's `accepted` line
     can't be taken back once it's written.
 
     The first two messages use `validate`'s wording, so `wfctl arch check` and
@@ -1730,10 +1810,17 @@ def predecessor_outcome(
             f"supersedes '{slug}', which has no status wfctl can read",
         )
     if old.status == IN_FORCE:
-        if _log_bounds(old.body.splitlines(keepends=True)) is None:
+        old_lines = old.body.splitlines(keepends=True)
+        old_log = _log_bounds(old_lines)
+        if old_log is None:
             return Predecessor(
                 slug, old, "refuse",
                 f"supersedes '{slug}', which has no ## Log section to record it in",
+            )
+        if _log_ends_open(old_lines, old_log[1]):
+            return Predecessor(
+                slug, old, "refuse",
+                f"supersedes '{slug}', whose ## Log ends in an unclosed comment or code block",
             )
         # The Log line names this record, and `_append_log` refuses a note
         # that can't sit on one line. A file name can carry U+2028, so the same
@@ -1781,16 +1868,13 @@ def accepted_on(record: Record) -> str:
     Scoped to the `## Log` section rather than run over the body, for the reason
     `_log_bounds` exists at all: a record is free to *show* a log entry above its
     own log — a format being documented, a predecessor being quoted — and outside
-    a fence that line is indistinguishable from the real thing. `_unfenced` covers
-    the fenced case and only that one.
+    a fence that line is indistinguishable from the real thing. `_log_entries`
+    reads only the Log a write appends to, and skips fenced and commented
+    lines in it.
     """
     lines = record.body.splitlines(keepends=True)
-    bounds = _log_bounds(lines)
-    if bounds is None:
-        return ""
-    heading, end = bounds
     found = ""
-    for _, stripped in _unfenced(lines[heading:end]):
+    for stripped in _log_entries(lines):
         # The rendered shape `_set_status` writes, matched loosely enough to also
         # catch the hand-written entries that predate it — those pad to the same
         # column but were typed, so a stricter match would silently read them as
@@ -1820,16 +1904,12 @@ def _accept_lines(body: str) -> list[tuple[str, str, str]]:
     """Each `accepted` or `redrawn` line in `body`'s `## Log`, oldest first,
     as `(word, note, stripped line)`.
 
-    Scoped to the `## Log` section and outside fences, for `accepted_on`'s
-    reasons. The note is optional, so a person's bare line still counts.
+    Scoped to the `## Log` section and outside fences and comments, for
+    `accepted_on`'s reasons. The note is optional, so a person's bare line still counts.
     """
     lines = body.splitlines(keepends=True)
-    bounds = _log_bounds(lines)
-    if bounds is None:
-        return []
-    heading, end = bounds
     found = []
-    for _, stripped in _unfenced(lines[heading:end]):
+    for stripped in _log_entries(lines):
         m = _ACCEPT_LINE.match(stripped)
         if m:
             found.append((m.group(1), m.group(2) or "", stripped.strip()))
@@ -1875,11 +1955,7 @@ def person_accepted(record: Record) -> bool:
     with `AGENT_ACCEPT` counts as a person's, which errs toward the user.
     """
     lines = record.body.splitlines(keepends=True)
-    bounds = _log_bounds(lines)
-    if bounds is None:
-        return False
-    heading, end = bounds
-    for _, stripped in _unfenced(lines[heading:end]):
+    for stripped in _every_log_entry(lines):
         m = _ACCEPT_LINE.match(stripped)
         # The note is optional, as `accepted_on` reads it, since a hand-written
         # line with none is still a person's accept.
@@ -1920,12 +1996,14 @@ def _spells_threat_model(text: str) -> bool:
 
 
 def has_threat_model(body: str, *, any_case: bool = False) -> bool:
-    """Whether `body` has a `## Threat model` heading outside fenced code.
+    """Whether `body` has a `## Threat model` heading outside fenced code and
+    HTML comments.
 
-    Outside fences, so a record quoting the heading as an example doesn't
-    count. `reviewing-security`'s grep can't make that exclusion, so a record
-    whose only match is fenced is the one case where the two readers differ,
-    and the reviewers then read one extra record.
+    Outside fences and HTML comments, so a record quoting the heading as an
+    example, or parking it in a comment GitHub hides, doesn't count.
+    `reviewing-security`'s grep can't make either exclusion, so a record whose
+    only match is fenced or commented is where the two readers differ, and the
+    reviewers then read one extra record.
 
     `any_case` is for `wfctl arch agent-accept`, which refuses a record with a
     threat model. It reads a heading whose words are "threat model" however
@@ -1940,13 +2018,14 @@ def has_threat_model(body: str, *, any_case: bool = False) -> bool:
     if strict or not any_case:
         return strict
     # Every line is read, fenced or not, and the frontmatter too. wfctl's
-    # markdown reader opens a code block where a renderer opens none, such as
-    # at a fence inside an HTML comment, and an unclosed frontmatter block
-    # has no reliable end, so skipping either let a heading through. The
-    # cost is that a record quoting the heading in a code block goes to the
-    # user's accept. The frontmatter's closing `---` reads as an underline
-    # beneath its last key, which never spells a threat model unless the key
-    # does, and refusing that record is the safe side.
+    # markdown reader can open a code block where a renderer opens none, and
+    # it did at a fence inside an HTML comment until #959. An unclosed
+    # frontmatter block has no reliable end, so skipping either let a
+    # heading through. The cost is that a record quoting the heading in a
+    # code block or a comment goes to the user's accept. The frontmatter's
+    # closing `---` reads as an underline beneath its last key, which never
+    # spells a threat model unless the key does, and refusing that record is
+    # the safe side.
     if any(_spells_threat_model(m.group(2)) for m in _HTML_HEADING.finditer(body)):
         return True
     # An underline makes a heading of the paragraph above it, which can run

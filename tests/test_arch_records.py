@@ -1175,6 +1175,25 @@ def test_a_log_line_naming_the_record_itself_still_warns(tmp_path: Path) -> None
     assert _orphan_warnings(tmp_path) == ["old-way"]
 
 
+def test_a_commented_successor_below_the_real_one_does_not_replace_it(
+    tmp_path: Path,
+) -> None:
+    """Code run 003 on #959, c1 and c3. `superseded_by` kept the last line
+    `successors_named` found, and that reader includes comments. As a result,
+    a commented line below the real one changed which record `validate` and
+    the supersede message named. The agent's accept still refuses on every
+    successor, comments included."""
+    path = _superseded(
+        tmp_path, "old-way",
+        "- 2026-11-20  superseded  — by new-way (#833)\n"
+        "<!--\n- 2026-11-21  superseded  — by decoy\n-->",
+    )
+    record = _arch.parse_record(path)
+
+    assert _arch.superseded_by(record) == "new-way"
+    assert _arch.successors_named(record) == ["new-way", "decoy"]
+
+
 def test_a_log_successor_and_a_different_frontmatter_successor_is_a_split(
     tmp_path: Path,
 ) -> None:
@@ -1241,8 +1260,13 @@ def test_a_record_naming_no_predecessor_has_no_outcome(tmp_path: Path) -> None:
         (None, "old", "supersedes 'old', which is not a record here"),
         (_old(""), "old", "supersedes 'old', which has no status wfctl can read"),
         (_old("accepted", log=""), "old", "supersedes 'old', which has no ## Log section to record it in"),
+        (
+            _old("accepted", log="- 2026-03-14  accepted    — because\n\n<!-- TODO\n"),
+            "old",
+            "supersedes 'old', whose ## Log ends in an unclosed comment or code block",
+        ),
     ],
-    ids=["itself", "missing", "no-status", "no-log"],
+    ids=["itself", "missing", "no-status", "no-log", "unclosed-log"],
 )
 def test_a_predecessor_the_mark_cannot_be_written_to_is_refused(
     tmp_path: Path, old: str | None, supersedes: str, message: str
@@ -1457,6 +1481,256 @@ def test_an_accepted_line_with_no_note_is_a_persons(tmp_path: Path) -> None:
     record = _logged(tmp_path, "- 2026-01-01  accepted")
 
     assert _arch.person_accepted(record)
+
+
+def test_a_persons_accepted_line_inside_a_comment_still_counts(tmp_path: Path) -> None:
+    """Security run 001 on #959, s2. Once the walk hid comments, wrapping a
+    person's accept in `<!-- -->` let the agent accept a record the person
+    had accepted. A Log line in a comment is read, which errs toward the user,
+    as it did before."""
+    record = _logged(
+        tmp_path,
+        "<!--",
+        "- 2026-01-01  accepted    — approved at the permission prompt",
+        "-->",
+        f"- 2026-01-03  accepted    — {_arch.AGENT_ACCEPT}",
+    )
+
+    assert _arch.person_accepted(record)
+
+
+def test_a_successor_named_inside_a_comment_is_still_named(tmp_path: Path) -> None:
+    """Security run 001 on #959, s2. The agent's accept refuses a record
+    another record's Log names as its successor, and hiding that line in a
+    comment let it through."""
+    record = _logged(tmp_path, "<!--", "- 2026-12-01  superseded  — by successor", "-->")
+
+    assert _arch.successors_named(record) == ["successor"]
+
+
+def test_a_decoy_log_in_a_comment_above_the_real_one_hides_no_accept(tmp_path: Path) -> None:
+    """A decoy `## Log` in a comment above the real one used to bound the Log
+    to the decoy, so the person's accept below it went unread."""
+    path = _write(
+        tmp_path,
+        "a-decision",
+        "---\nstatus: accepted\n---\n\n# A\n\n<!--\n## Log\n-->\n\n## Log\n\n"
+        "- 2026-01-01  accepted    — approved at the permission prompt\n",
+    )
+
+    assert _arch.person_accepted(_arch.parse_record(path))
+
+
+def _bodied(tmp_path: Path, body: str) -> _arch.Record:
+    path = _write(tmp_path, "a-decision", "---\nstatus: accepted\n---\n\n# A\n\n" + body)
+    return _arch.parse_record(path)
+
+
+def test_a_persons_accept_in_a_commented_log_above_the_real_one_counts(tmp_path: Path) -> None:
+    """Code run 001 on #959, c1. A whole `## Log` section in a comment, heading
+    and all, dropped out once headings stopped being found inside comments, so
+    the agent could accept a record the person had accepted."""
+    record = _bodied(
+        tmp_path,
+        "<!--\n## Log\n\n- 2026-01-01  accepted    — approved at the permission prompt\n-->\n\n"
+        "## Log\n\n- 2026-01-03  proposed    — drafted\n",
+    )
+
+    assert _arch.person_accepted(record)
+
+
+def test_a_log_wrapped_whole_in_a_comment_is_still_read(tmp_path: Path) -> None:
+    """Code run 001 on #959, c2. The same shape with no Log outside the
+    comment, for both readers the agent's accept refuses on."""
+    record = _bodied(
+        tmp_path,
+        "<!--\n## Log\n\n- 2026-01-01  accepted    — approved at the permission prompt\n"
+        "- 2026-12-01  superseded  — by successor\n-->\n",
+    )
+
+    assert _arch.person_accepted(record)
+    assert _arch.successors_named(record) == ["successor"]
+
+
+def test_a_commented_heading_inside_the_log_hides_no_entry_below_it(tmp_path: Path) -> None:
+    """Security run 003 on #959, s1 and s2. A `## ` line inside a comment
+    ended the Log section, so the readers skipped a person's accept and a
+    successor line below the comment, and the agent could accept the record."""
+    record = _bodied(
+        tmp_path,
+        "## Log\n\n<!--\n## old notes\n-->\n\n"
+        "- 2026-01-01  accepted    — approved at the permission prompt\n"
+        "- 2026-12-01  superseded  — by successor\n",
+    )
+
+    assert _arch.person_accepted(record)
+    assert _arch.successors_named(record) == ["successor"]
+
+
+def test_a_persons_accept_in_a_one_line_comment_still_counts(tmp_path: Path) -> None:
+    """A follow-up to security run 001 on #959. A person's accept wrapped in
+    a comment on its own line refused the agent's accept, but the same line
+    with `<!--` and `-->` on it kept its delimiters, matched no Log line, and
+    let the agent accept the record."""
+    record = _logged(
+        tmp_path,
+        "<!-- - 2026-01-01  accepted    — approved at the permission prompt -->",
+        "<!-- - 2026-12-01  superseded  — by successor -->",
+        f"- 2026-01-03  accepted    — {_arch.AGENT_ACCEPT}",
+    )
+
+    assert _arch.person_accepted(record)
+    assert _arch.successors_named(record) == ["successor"]
+
+
+def test_an_indented_heading_inside_the_log_hides_no_entry_below_it(tmp_path: Path) -> None:
+    """A follow-up to security run 003 on #959. A line indented four spaces
+    is code, which GitHub renders inside the Log, but every Log reader
+    stripped it first and read `## ` as the next section, so the agent's
+    accept skipped a person's accept and a successor line below it."""
+    record = _bodied(
+        tmp_path,
+        "## Log\n\n- 2026-01-01  proposed    — drafted\n\n    ## old notes\n\n"
+        "- 2026-01-02  accepted    — approved at the permission prompt\n"
+        "- 2026-12-01  superseded  — by successor\n",
+    )
+
+    assert _arch.person_accepted(record)
+    assert _arch.successors_named(record) == ["successor"]
+    assert _arch.accepted_on(record) == "2026-01-02"
+    assert _arch.superseded_by(record) == "successor"
+
+
+def test_a_persons_accept_in_a_second_log_section_counts(tmp_path: Path) -> None:
+    """Code run 002 on #959, c2. Main read only the first `## Log`, so a
+    person's accept in a second one, with no comment involved, let the
+    agent accept the record."""
+    record = _bodied(
+        tmp_path,
+        "## Log\n\n- 2026-01-03  proposed    — drafted\n\n## Notes\n\nText.\n\n"
+        "## Log\n\n- 2026-01-01  accepted    — approved at the permission prompt\n",
+    )
+
+    assert _arch.person_accepted(record)
+
+
+_AMENDED_LOG = "## Log\n\n- 2026-01-01  accepted    — approved\n- 2026-02-01  amended     — scope\n"
+_ACCEPTED_LOG = "## Log\n\n- 2026-01-01  amended     — scope\n- 2026-02-01  accepted    — approved\n"
+
+
+def test_a_commented_log_below_the_real_one_does_not_hide_an_amendment(tmp_path: Path) -> None:
+    """Code run 002 on #959, c1 and c2. The last-line readers read every
+    Log, so a commented Log ending `accepted` below the real one, which ends
+    `amended`, turned the re-accept off and both accepts refused."""
+    record = _bodied(
+        tmp_path,
+        _AMENDED_LOG + "\n<!--\n## Log\n\n- 2026-03-01  accepted    — approved\n-->\n",
+    )
+
+    assert _arch.needs_reaccept(record)
+    assert _arch.accepted_on(record) == "2026-01-01"
+
+
+def test_a_commented_log_below_the_real_one_does_not_invent_an_amendment(tmp_path: Path) -> None:
+    """Code run 002 on #959, c2. The same split the other way kept
+    `needs_reaccept` true after every accept, so each accept wrote another
+    `accepted` line."""
+    record = _bodied(
+        tmp_path,
+        _ACCEPTED_LOG + "\n<!--\n## Log\n\n- 2026-03-01  amended     — scope\n-->\n",
+    )
+
+    assert not _arch.needs_reaccept(record)
+
+
+def test_a_persons_accept_in_a_commented_log_does_not_clear_the_agents(tmp_path: Path) -> None:
+    """Code run 002 on #959, c2. A person's accept in a commented Log below
+    the real one cleared the agent's accept for `check-body`, though the
+    refusal side still reads it as a person's."""
+    record = _bodied(
+        tmp_path,
+        f"## Log\n\n- 2026-01-01  accepted    — {_arch.AGENT_ACCEPT}\n"
+        "\n<!--\n## Log\n\n- 2026-03-01  accepted    — approved\n-->\n",
+    )
+
+    assert _arch.agent_accepted(record)
+    assert _arch.person_accepted(record)
+
+
+def _written(tmp_path: Path, body: str, *entries: tuple[str, str, str]) -> _arch.Record:
+    """The record after wfctl's own Log writer appends each entry to `body`."""
+    lines = body.splitlines(keepends=True)
+    for date, word, note in entries:
+        _arch._append_log(lines, date, word, note)
+    return _bodied(tmp_path, "".join(lines))
+
+
+_COMMENTED_LOG_INSIDE = "## Log\n\n- 2026-01-01  proposed    — drafted\n\n<!--\n## Log\n-->\n"
+
+
+def test_the_agents_accept_written_below_a_commented_log_is_read(tmp_path: Path) -> None:
+    """Security run 005 on #959, s1 and s2. The last-line readers stopped at
+    a commented `## Log` inside the real Log, while wfctl writes below the
+    comment, so the agent's own accept went unread and `check-body` didn't
+    ask the PR body to name the record."""
+    record = _written(
+        tmp_path, _COMMENTED_LOG_INSIDE, ("2026-02-01", "accepted", _arch.AGENT_ACCEPT)
+    )
+
+    assert _arch.agent_accepted(record)
+    assert _arch.last_agent_line(record.body) is not None
+
+
+def test_an_amendment_and_a_reaccept_below_a_commented_log_are_read(tmp_path: Path) -> None:
+    """Security run 005 on #959, s1 and s2. The same split hid an amendment
+    from `needs_reaccept`, and hid the re-accept after it, so `accepted_on`
+    kept the old date."""
+    amended = _written(
+        tmp_path,
+        _COMMENTED_LOG_INSIDE,
+        ("2026-02-01", "accepted", "approved"),
+        ("2026-03-01", "amended", "scope"),
+    )
+    assert _arch.needs_reaccept(amended)
+
+    reaccepted = _written(
+        tmp_path,
+        _COMMENTED_LOG_INSIDE,
+        ("2026-02-01", "accepted", "approved"),
+        ("2026-03-01", "amended", "scope"),
+        ("2026-04-01", "accepted", "approved"),
+    )
+    assert not _arch.needs_reaccept(reaccepted)
+    assert _arch.accepted_on(reaccepted) == "2026-04-01"
+
+
+@pytest.mark.parametrize(
+    "opener", ["<!-- TODO\n", "<!--\n## Notes\n", "```\n"], ids=["comment", "comment-heading", "fence"]
+)
+def test_a_log_entry_is_not_written_into_an_unclosed_block(opener: str) -> None:
+    """Security run 006 on #959, s1 and s2. A Log ending in an unclosed
+    comment or fence runs to the end of the file, so wfctl wrote the agent's
+    accept inside it. The Log readers skip that line, and `check-body` then
+    didn't ask the PR body to name the record."""
+    lines = f"## Log\n\n- 2026-01-01  proposed    — drafted\n\n{opener}".splitlines(keepends=True)
+    before = list(lines)
+
+    with pytest.raises(ValueError, match="unclosed"):
+        _arch._append_log(lines, "2026-02-01", "accepted", _arch.AGENT_ACCEPT)
+    assert lines == before
+
+
+def test_check_accept_names_a_log_that_ends_in_an_unclosed_block(tmp_path: Path) -> None:
+    """Security run 007 on #959, s1 and s2. `_append_log` refuses a Log that
+    ends in an unclosed block, but `accept_problems` didn't report it. As a
+    result, `check-accept` passed a record that `accept` then refused."""
+    _write(tmp_path, "rec", RECORD.format(status="proposed") + "\n<!-- TODO\n")
+    record = _arch.load_records(tmp_path)[0]
+
+    assert (
+        "the '## Log' section ends in an unclosed comment or code block, "
+        "so a new entry would be hidden inside it"
+    ) in _arch.accept_problems(record)
 
 
 def test_a_persons_bare_accepted_line_clears_the_agents(tmp_path: Path) -> None:

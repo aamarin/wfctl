@@ -172,6 +172,20 @@ def test_a_coded_item_inside_a_fenced_example_is_not_counted(tmp_path: Path) -> 
     assert marker_warnings(tmp_path) == ["threat model items have no codes"]
 
 
+def test_a_heading_inside_a_comment_does_not_end_the_threat_model(tmp_path: Path) -> None:
+    """#959. GitHub hides the comment, so the reader sees one section with one
+    item. The check read `# draft note` as a heading, stopped there, and warned
+    that the drawing's `I1` marker had no item, pointing at the drawing rather
+    than the comment."""
+    write_svg(tmp_path, "I1")
+    tm = threat_model(catch=(item("I1"),)).replace(
+        "### Must keep catching", "<!--\n# draft note\n-->\n### Must keep catching"
+    )
+    write_record(tmp_path, tm)
+
+    assert marker_warnings(tmp_path) == []
+
+
 @pytest.mark.parametrize("code", ["S1", "T1", "R1", "I1", "D1", "E1", "I10"])
 def test_every_stride_letter_reads_as_a_code(tmp_path: Path, code: str) -> None:
     """C8. Each STRIDE letter is a code, and so is a two-digit counter."""
@@ -417,6 +431,28 @@ def test_an_indented_item_after_a_paragraph_starts_a_new_item(tmp_path: Path) ->
     section = (
         "## Threat model\n\n### Must keep catching\n\n"
         f"- {item('I1')}\n\nA paragraph between the two.\n\n  - {item('')}\n\n"
+    )
+    write_record(tmp_path, section)
+
+    assert marker_warnings(tmp_path) == [
+        "threat model item 2 under 'Must keep catching' has no code"
+    ]
+
+
+@pytest.mark.parametrize(
+    "comment", ["<!-- separator -->", "<!--\n# draft note\n-->"], ids=["one-line", "multi-line"]
+)
+def test_an_indented_item_after_a_comment_starts_a_new_item(
+    tmp_path: Path, comment: str
+) -> None:
+    """A comment at the margin ends the list, the same as a paragraph, so an
+    item indented 2 spaces after it is a new item. Once #959 hid comments
+    from the reader, the comment ended nothing, and an uncoded item below it
+    read as nested and escaped "has no code" (CodeRabbit on PR #971)."""
+    write_svg(tmp_path, "I1")
+    section = (
+        "## Threat model\n\n### Must keep catching\n\n"
+        f"- {item('I1')}\n{comment}\n  - {item('')}\n\n"
     )
     write_record(tmp_path, section)
 
