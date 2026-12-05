@@ -997,6 +997,12 @@ def test_a_yes_case_added_after_its_code_has_a_row_form() -> None:
 # and the wrapper summarize the reference, and #988 found the policy sentence
 # in the reference alone, so each rule is checked in all three.
 _LATE_CASE_FILES = (_REFERENCE, _CONTRACT, _IMPLEMENT)
+_MISSING_NAME_ESCALATES = {
+    _REFERENCE: "add an `Escalations` entry for the maintainer saying the case has no failure to show",
+    _CONTRACT: "gets an `Escalations` entry for the maintainer in two situations",
+    _IMPLEMENT: "Two situations also need an `Escalations` entry for the maintainer",
+}
+_OPENING = _AGENTS / "skills" / "opening-a-change" / "SKILL.md"
 
 
 @pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
@@ -1017,7 +1023,11 @@ def test_a_late_replay_that_fails_on_a_missing_name_is_escalated(path: Path) -> 
     missing import or fixture, which the reference already says isn't
     evidence. The agent had no row form for it, so it would either record the
     error as a failure or leave the row empty (#988, gap 2)."""
-    assert "no failure about the behavior before <commit>" in _flat(path)
+    text = _flat(path)
+    assert "no failure about the behavior before <commit>" in text
+    # The row form alone passed with the escalation sentence deleted (code
+    # panel run 001), so each file's own escalation wording is checked too.
+    assert _MISSING_NAME_ESCALATES[path] in text
 
 
 @pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
@@ -1027,3 +1037,50 @@ def test_a_late_case_names_the_first_commit_of_its_code(path: Path) -> None:
     commit's parent has none of the code, so it is the one replay that can
     show the failure (#988, gap 3)."""
     assert "the first commit of that code" in _flat(path)
+
+
+@pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
+def test_a_late_case_in_both_situations_gets_one_entry(path: Path) -> None:
+    """A late case can fail its replay on a missing name under a policy that
+    also asks for a separate failing commit. Without a rule, an agent could
+    write two entries for one case, and the maintainer would answer the same
+    case twice (walkthrough of #988's installed skill)."""
+    assert "one entry that says both" in _flat(path)
+
+
+def test_the_wrapper_says_the_missing_name_row_replaces_failed_before() -> None:
+    """The wrapper first says a late case records `failed before <commit>`,
+    then gives the missing-name row form. Read in that order, an agent could
+    record both (walkthrough of #988's installed skill)."""
+    assert "`no failure about the behavior before <commit>: <error>` instead" in _flat(_IMPLEMENT)
+
+
+@pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
+def test_a_late_case_row_names_its_entry_before_passes_at(path: Path) -> None:
+    """The contract said the row "ends with" `escalated as <E id>` while its
+    own example put `passes at` last, which every test row needs, and the
+    wrapper never named the marker at all (code panel run 001)."""
+    assert "`escalated as <E id>`, before `passes at`" in _flat(path)
+
+
+@pytest.mark.parametrize("path", [_CONTRACT, _IMPLEMENT], ids=lambda p: p.name)
+def test_a_summary_lists_every_replay_error_that_isnt_evidence(path: Path) -> None:
+    """The wrapper said only "a missing name", while the reference lists an
+    import, a name, a file, and a fixture. An agent reading the wrapper alone
+    would record a missing fixture as a failure (code panel run 001)."""
+    assert "a missing import, name, file, or fixture" in _flat(path)
+
+
+def test_the_contract_lists_a_late_case_under_escalations() -> None:
+    """The contract defined `Escalations` as behavior no input states, so an
+    entry for a late case's missing evidence had no place in the definition
+    the planning and implementing agents both read (code panel run 001)."""
+    section = " ".join(_subsection(_CONTRACT.read_text(), "### Escalations").split())
+    assert "late case" in section
+
+
+def test_opening_a_change_names_a_late_case_entry_in_the_body() -> None:
+    """The implement step said to name a late case's entry in the PR body,
+    but `opening-a-change` writes the body, often in a later session, and it
+    never mentioned test-plan escalations (code panel run 001)."""
+    assert "`Escalations` entry for a late case" in _flat(_OPENING)
