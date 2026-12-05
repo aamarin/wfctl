@@ -41,3 +41,43 @@
   control characters, which `approve-imports` escapes.
 - **PR-008, MINOR, open.** SC-004 and the mixed-trailer edge case have no
   obligation in the test plan.
+
+## Review 2026-12-05T13:50Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 09c301a3dcc521470a965b73c731f33bbac88c09, spec.md 754feb5c440ca5a8abbcea63809c5cd1c239094a, .specify/memory/constitution.md absent, research.md f7c9ff6a787af2f5cde429db88412558af688998, data-model.md a3aa56f725407765c82dd5323fef8a507823424a, quickstart.md b1ef2a3d8aed2b1844d59738ffbc2569e6128108, contracts/pre-open-output.md 12629b7e2121274b98d7a8cd4cdee21821fa9b67, design.md 50630ccccec293a75dae756608099eb9506f1115, test-plan.md 64e9216c1f25d55db5ae2cac79a09aef00577eaa, docs/architecture/design/810-import-check-existing-flags.md c2257b2682014c3271565237e7e396707f4c2643, docs/architecture/pre-open-runs-trunk-import-check.md 792eb1a3fc79d706bae42530062eaac1e9d1f95c, docs/architecture/pre-open-is-pipeline-step.md 22bedbe218688f2b2ce2f3662746c6b16421d54e, plan-review.plan.md 09c301a3dcc521470a965b73c731f33bbac88c09 (base)
+- Review type: re-review (plan unchanged; spec.md, research.md, quickstart.md, and contracts/pre-open-output.md changed and were re-read in full)
+- Open: BLOCKER 0 · MAJOR 0 · MINOR 5 · Fixed since the earlier review: 8
+- Detail: /home/pfms/wfctl-specs/810-pre-open-import-check/plan-review.md
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Outstanding (PR-009) |
+| Requirements and traceability | Outstanding (PR-010, PR-011) |
+| Architecture and boundaries | Resolved (PR-005 fixed) |
+| Adversarial implementation and verification | Outstanding (PR-012, PR-013) |
+| Security and reliability | Resolved (PR-007 fixed) |
+
+### Findings
+
+- **PR-001 to PR-008, fixed.** Fixed by the revised research.md R1 (`git
+  ls-tree`), US2 and quickstart (a flat `wfctl/_new.py`), the "no merge base"
+  trigger in US3 and the contract, C9 and C10 in the test plan, one indent and
+  addition form across R5, data-model.md, and the contract, escaped additions
+  under FR-013, and obligations O20 and O21.
+- **PR-009, MINOR, open.** design.md §Level 1 still shows a missing trunk ref
+  with the `import-approval:` prefix, the old addition form, and a
+  baseline-only branch, which the spec and contract contradict.
+- **PR-010, MINOR, open.** Test-plan O6 cites US3 AS2 for the exit-code
+  outcome, which the revised spec numbers AS3.
+- **PR-011, MINOR, open.** plan.md §Project Structure lists the earlier case
+  set, leaves out `test_guard_entry.py`, and estimates 12 tests against 20
+  cases.
+- **PR-012, MINOR, open.** A git failure in the plain `--approvals` pass maps
+  to a person problem, contradicting SC-003, and no case covers it. Tracked in
+  #974.
+- **PR-013, MINOR, open.** The rule check reads the working directory while
+  the result binds the HEAD commit, which the plan relies on the `dirty` flag
+  for without saying so. Tracked in #973.

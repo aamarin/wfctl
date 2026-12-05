@@ -111,13 +111,12 @@ Every `planned` case passes, every reused case still passes, C8's changed assert
 
 gaps
 
-- PR-002: C2 and C3 build on a branch that adds only a baseline line, which also fails the rule check as a stale placement, so C2's auto-approve exit 0 and C3's `✓` line can't hold; the branch needs a flat `wfctl/_new.py` too.
-- PR-003: C5's state (trunk ref present for `git show`, missing for `--base`) isn't reachable without an unnamed seam, and a missing trunk ref fails in `trunk_refs` before any import check runs.
-- PR-004: C9 compares `_review_notes._CHECK`, which research R4 deletes, and string identity doesn't prove one shared constant.
-- PR-005: C10 runs the guard on `git status`, which never loads `_pre_open.py`, so it can't observe a breach of FR-011.
-- PR-008: SC-004 and the spec edge case of a record problem plus an import widening under one trailer have no obligation or case.
+- PR-010: O6 cites US3 AS2 for the exit-code outcome, which the revised spec numbers AS3, so no obligation cites US3 AS3.
+- PR-011: `plan.md §Project Structure` lists an earlier set of cases and no `tests/test_guard_entry.py`, while the test plan puts C9, C17, C18, and C20 in `tests/test_pre_open.py` and C10 in `tests/test_guard_entry.py`.
+- PR-012: a git failure in the plain approval pass exits 1 and becomes a request to approve, against SC-003's "never", and no case covers a second-pass failure.
+- PR-013: the rule check reads the working directory while the result is bound to HEAD, correct only through the `dirty` flag, and no case runs pre-open on a tree with uncommitted or ignored changes.
 
-Reviewed: plan.md 09c301a3dcc521470a965b73c731f33bbac88c09 on 2026-12-04T21:08Z
+Reviewed: plan.md 09c301a3dcc521470a965b73c731f33bbac88c09 on 2026-12-05T13:48Z
 
 ## Open clarifications
 
