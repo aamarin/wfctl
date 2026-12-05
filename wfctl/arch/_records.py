@@ -95,6 +95,12 @@ class Record:
 
     @property
     def in_force(self) -> bool:
+        """Whether `status` says accepted, read from this record alone.
+
+        A record an accepted revision replaced still reads True here, since
+        only the whole set can say it was replaced. `in_force(records)` is the
+        projection that leaves it out (#978).
+        """
         return self.status == IN_FORCE
 
     @property
