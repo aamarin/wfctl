@@ -1858,8 +1858,10 @@ class HeadCoverage:
     rather than the ordinary one. `agent_may_sign` says whether the agent's
     sign-off would get past the checks that read only the state dir: the
     grant, one agent sign-off per user sign-off, a completed latest run in
-    each group that owes commits, and no blocker in the last completed round. Status points an unattended run
-    at that sign-off only when those checks pass.
+    each group that owes commits, and no blocker in the last completed round.
+    Status points an unattended run at that sign-off only when those checks
+    pass. It still reads `capped` beside it, since the sign-off also waits for
+    every group that owes commits to use its rounds.
     """
 
     pending: dict[str, tuple[str, ...]]
@@ -1950,6 +1952,9 @@ def agent_may_sign(
     An open run counts only in a group that owes commits, as in the command.
     A first group the user signed off alone owes nothing and never runs again,
     so a run it left open when its tool hit a limit stays its latest for good.
+    Callers pass `pending_at_head`'s groups, which count the agent's own
+    sign-off and the command's don't. The two differ only after an agent
+    sign-off since the user's last one, which this refuses first.
     """
     from wfctl.evidence import newest_is_grant
 
