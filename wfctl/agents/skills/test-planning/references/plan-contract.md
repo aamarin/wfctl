@@ -248,7 +248,8 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
    came after the code. A case for behavior the change keeps says "can't fail
    before" and why.
 3. A late case gets an `Escalations` entry for the maintainer in two
-   situations, and its row ends with `escalated as <E id>`:
+   situations, and its row ends with `escalated as <E id>`. A case in both
+   gets one entry that says both.
    1. If the replay fails on a missing import, name, file, or fixture instead
       of an assertion, the row records
       `no failure about the behavior before <commit>: <error>`, since that

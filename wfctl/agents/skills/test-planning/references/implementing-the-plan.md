@@ -52,7 +52,7 @@ A case marked `yes` can also arrive late: a case a refinement adds after its
 code is committed. Its test can't come first, so replay it instead:
 
 1. Find the first commit of that code. When the code spans several commits,
-   that commit's parent is the only one that holds none of it, so a later
+   that commit's parent is the last one that holds none of it, so a later
    commit's parent can pass the test or fail it on half the code.
 2. Check out that parent, restore the test from the branch, and run it.
 3. Record the failure you see there as `failed before <commit>`, naming the
@@ -68,12 +68,19 @@ it would have to be committed before the code. Record the error you saw as
 If the plan's policy asks for a separate failing commit and grants no
 exemption for a late case, the case can't meet it. Its row says the case came
 after the code and why. Add an `Escalations` entry for the maintainer, who
-decides whether the evidence is enough, and name the entry in the PR body so the
-maintainer sees it before the merge. Don't claim an exemption the policy
+decides whether the evidence is enough, and name the entry in the PR body so
+the maintainer sees it before the merge. Don't claim an exemption the policy
 doesn't grant.
 
 In both cases, the row ends its evidence with `escalated as <E id>`, naming
-the entry, so a reviewer reading the row finds it.
+the entry, so a reviewer reading the row finds it. A case in both situations
+gets one entry that says both. For example:
+
+```markdown
+- E4  C6 came after its code when a refinement added it, so it has no failing
+      commit, which the testing policy asks for. Decides: maintainer. Held:
+      the row stands as recorded until the maintainer answers at the PR.
+```
 
 When two or more `yes` cases share the code that makes them pass, write and run
 all their failing tests before that code, and commit them together where the

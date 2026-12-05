@@ -61,10 +61,12 @@ rather than a failure made up to fill the row. Two situations also need an
 `Escalations` entry for the maintainer:
 
 1. If the replay fails on a missing name instead of an assertion, the row
-   records `no failure about the behavior before <commit>: <error>`.
+   records `no failure about the behavior before <commit>: <error>` instead.
 2. If the plan's policy asks for a separate failing commit and grants no
    exemption for a late case, the case can't meet it. Name the entry in the
    PR body so the maintainer sees it before the merge.
+
+A case in both situations gets one entry that says both.
 
 Each test task names the obligations it carries, as `[O1, O4]`. Write each of
 those obligations' cases by `.agents/skills/test-planning/references/implementing-the-plan.md`
