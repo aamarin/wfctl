@@ -3290,6 +3290,9 @@ SECURITY_OWN_SKILL = Group("security", "our-security-rubric", SECURITY.reviewers
     # in another case and still approves would otherwise pass the check.
     (SECURITY, "severity: Low"),
     (SECURITY, "* SEVERITY: High"),
+    # Code review c1 and c2, run 001: the same drift in the code rubric's word.
+    (CODE, "Blocker: x.py:L3 — broken"),
+    (CODE, "- **Blocker** x.py:L3 — broken"),
     (CODE, "1. BLOCKER x.py:L3 — broken"),
     (CODE, "[BLOCKER] x.py:L3 — broken"),
 ])

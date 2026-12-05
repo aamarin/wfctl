@@ -365,6 +365,39 @@ def test_review_at_a_cap_of_zero_with_only_the_first_group_owed_asks_for_its_own
     )
 
 
+def test_review_at_the_cap_under_auto_approve_keeps_the_run_going(tmp_path: Path) -> None:
+    """Under auto-approve the cap ends the review, not the run. A reason here
+    would stop an unattended run that reads `resume` after a restart, when
+    `review start` would have sent it to the agent's sign-off instead
+    (`agent-signs-off-at-round-cap`; code review c2 on #905, run 001)."""
+    ev = _implemented(tmp_path, _coverage(
+        pending={"security": (C1,)}, since={"security": REVIEWED}, capped=("security",), cap=4,
+    ))
+    ev = dataclasses.replace(ev, auto_approve=True)
+
+    reading = _evidence.review(ev)
+
+    assert reading.state == "in_progress"
+    assert reading.reason is None
+    assert reading.display == (
+        "security has used its 4 review rounds; auto-approve ends the review with "
+        "wfctl review agent-sign-off"
+    )
+
+
+def test_review_at_a_cap_of_zero_under_auto_approve_still_needs_a_person(
+    tmp_path: Path,
+) -> None:
+    """The agent's sign-off refuses a cap of 0, so the row keeps the person's
+    remedy there (record E4)."""
+    ev = _implemented(tmp_path, _coverage(
+        pending={"security": (C1,)}, since={"security": None}, capped=("security",), cap=0,
+    ))
+    ev = dataclasses.replace(ev, auto_approve=True)
+
+    assert _evidence.review(ev).reason == "review.rounds is 0, so a person has to sign off"
+
+
 def test_review_names_every_capped_group_together(tmp_path: Path) -> None:
     ev = _implemented(tmp_path, _coverage(
         pending={"security": (C1,), "code": (C1,)}, since={"security": None, "code": None},

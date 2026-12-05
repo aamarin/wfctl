@@ -450,7 +450,10 @@ def test_review_start_at_the_cap_names_the_agent_path_under_auto_approve(
     tmp_path: Path, repo: Path,
 ) -> None:
     """C29, FR-021. Under auto-approve the cap ends the review, so the line
-    tells the agent to file and sign off rather than to ask the user."""
+    tells the agent to file and sign off rather than to ask the user. It names
+    the stop before the filing, since an agent acting on this line alone would
+    otherwise file a security finding on a public tracker before the command
+    checks for one (code review c1 on #905, run 001)."""
     grant(tmp_path)
     rounds(repo, 4)
     tip = fix(repo)
@@ -459,7 +462,8 @@ def test_review_start_at_the_cap_names_the_agent_path_under_auto_approve(
 
     assert result.exit_code == 1
     assert result.output.splitlines()[1] == (
-        "  Auto-approve is on: file the unfixed findings, then run "
+        "  Auto-approve is on: on a blocker or any security finding, ask the user "
+        "and file nothing. Otherwise file the unfixed findings, then run "
         f"wfctl review agent-sign-off --head {tip[:7]}."
     )
 

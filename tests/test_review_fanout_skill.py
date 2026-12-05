@@ -294,3 +294,14 @@ def test_the_skills_file_no_security_finding_from_any_round(skill: Path) -> None
     assert at_cap.index("any round since the user's last sign-off") < at_cap.index(
         "wfctl issue create"
     )
+
+
+@pytest.mark.parametrize("skill", [_SKILL, _OPENING])
+def test_the_skills_file_no_blocker_deferred_from_an_earlier_round(skill: Path) -> None:
+    """A blocker deferred in round 1 never reappears in the last round either,
+    and filing it while signing off opens a PR the user shouldn't merge (code
+    review c1 and c2 on #905, run 001)."""
+    prose = " ".join(skill.read_text().split())
+    at_cap = prose[prose.index("auto-approve"):]
+
+    assert "a blocker or a security finding you didn't fix in any round" in at_cap
