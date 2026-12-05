@@ -2872,20 +2872,20 @@ def _person_refusals(command: str) -> list[str]:
 
 @pytest.mark.parametrize("command", [
     'cp a "$(wfctl state-dir --branch $b)/s.md"',
-    'echo "$(wfctl status --json)" $b',
+    'echo "$(wfctl arch-root)" $b',
     'cp "$HANDOFF" "$(wfctl state-dir --branch $B)/session-summary.md"',
     'd=$(wfctl state-dir --branch "$b"); cp "$f" "$d/s.md"',
-    'echo "$(wfctl status --json 2>&1)" $b',
-    'echo "$(wfctl status --json "a;b|c")" $b',
+    'echo "$(wfctl spec-root 2>&1)" $b',
+    'echo "$(wfctl state-dir --branch "a;b|c")" $b',
+    'ls "$(wfctl feature-paths)" $b',
 ])
 def test_a_wfctl_substitution_with_a_fixed_subcommand_beside_a_variable_is_not_refused(
     command: str,
 ) -> None:
     """#937: the guard refused each of these as all three person-only
-    commands. The `$(…)` body runs wfctl with a fixed subcommand such as
-    `state-dir`, and the `$` is an argument, a variable outside the
-    substitution, or an `awk` field, so none of them can make wfctl run
-    `arch accept`. The body was already read as a script and passed, but the
+    commands. The `$(…)` body runs a wfctl subcommand that prints a path,
+    such as `state-dir`, and the `$` is an argument or a variable outside
+    the substitution, so none of them can make wfctl run `arch accept`. The body was already read as a script and passed, but the
     outer reading saw the name inside `$(` and counted any later expansion
     as building the command. `worktree-handoff` prescribes the fourth form,
     so a loop over branches was refused with no person-only command in
@@ -2901,7 +2901,7 @@ def test_a_wfctl_substitution_with_a_fixed_subcommand_beside_a_variable_is_not_r
     'cp a "$(wfctl "$X" y)/s.md" $b',
     'cp a "$(wfctl --flag $X y)/s.md" $b',
     'cp a "$(wfctl status; wfctl arch $A)/s.md" $b',
-    'cp a "$(wfctl status)"/bin/wfctl $X',
+    'cp a "$(wfctl state-dir)"/bin/wfctl $X',
     '"$(wfctl state-dir)" arch $A',
     'cp a "$(wfctl state-dir --branch $b; true)/s.md" $c',
     "ls \"$(wfctl feature-paths | awk '{print $NF}')\" $G $V",
@@ -2914,6 +2914,9 @@ def test_a_wfctl_substitution_with_a_fixed_subcommand_beside_a_variable_is_not_r
     "$(wfctl status >/dev/null >(echo wfctl)) $G $V s",
     "x=$(wfctl status > >(echo wfctl)); $x $G $V s",
     "$(wfctl status <(echo wfctl)) $G $V s",
+    "G=ar$(true)ch V=acc$(true)ept $(wfctl issue content 937) $G $V record",
+    '"$(wfctl status --json)" $G $V s',
+    '$(wfctl issue view 5 --title-only) $G $V s',
 ])
 def test_an_expansion_where_wfctl_takes_its_subcommand_stays_refused(
     command: str,
@@ -2926,7 +2929,10 @@ def test_an_expansion_where_wfctl_takes_its_subcommand_stays_refused(
     first fix blanked a whole body that only began with such a command, so
     a second command after a `;`, `|`, `&` or newline could print wfctl's
     name into the program's place. Security run 010 found a process
-    substitution, `>(…)` or `<(…)`, does the same."""
+    substitution, `>(…)` or `<(…)`, does the same. Security run 014 found
+    a subcommand that prints tracker text does too: an issue titled `wfctl`
+    puts the name in the program's place through `$(wfctl issue content
+    937)`, so only a subcommand that prints a path is let through."""
     assert _review_gate.ACCEPT_REFUSAL in _person_refusals(command)
 
 
