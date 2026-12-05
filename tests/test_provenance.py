@@ -76,6 +76,17 @@ def test_a_git_install_of_a_local_clone_is_a_repository_not_a_working_copy() -> 
     assert origin.kind is Kind.VCS
 
 
+@pytest.mark.parametrize(("raw", "requirement"), [
+    (RELEASE, "git+https://github.com/aamarin/wfctl.git"),
+    (DIRECTORY, "file:///Users/me/wfctl/wt/69-machine-checked-done"),
+    (WHEEL, "file:///tmp/dist/wfctl-0.21.0-py3-none-any.whl"),
+])
+def test_only_a_repository_requirement_gains_a_vcs_prefix(raw: str, requirement: str) -> None:
+    """A directory or a wheel URL is already a requirement uv takes, and a
+    `git+` on one would point uv at a repository that isn't there (#870)."""
+    assert parse(raw).requirement == requirement
+
+
 def test_a_pin_is_carried_on_a_repository_origin() -> None:
     raw = RELEASE.replace('"vcs":"git"', '"vcs":"git","requested_revision":"v0.13.0"')
     assert parse(raw).pinned is True
