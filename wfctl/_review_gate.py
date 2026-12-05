@@ -1349,15 +1349,21 @@ _ASSIGNED = re.compile(
 )
 # A whole-word name, or a path ending in it, as in `~/.local/bin/wfctl`.
 _WHOLE_NAME = re.compile(r"(?i)(?<![\w-])wfctl(?![\w./-])")
-# A `$(…)` naming wfctl, which may look its program up, as `cp "$(env which
-# wfctl)" x` does. A backticked name is left out, since Markdown such as
-# `` `wfctl status` `` holds one in nearly every handoff.
-_SUBSTITUTED = re.compile(r"\$\(([^()\n]*)\)")
-# A command that gives its words a new name: `set --` the positional words,
-# and `cp`, `ln`, `install`, `mv` or `hash -p` wfctl's program to a new path
-# or name. A path elsewhere, as in a comment or `Path('~/.config/wfctl')`,
-# names nothing, so the #938 fix stays on.
-_RENAMES = re.compile(r"(?<![\w-])(?:set[ \t]+--|(?:cp|ln|install|mv|hash)\b)")
+# A path to wfctl's program, which any command can copy to a new name, as
+# `cat ~/.local/bin/wfctl > x`, `rsync` or `tee x <` do, so a list of copy
+# commands always misses one. A folder named after it, `…/wfctl/s.md`,
+# doesn't count, and neither does a path on a comment line.
+_PROGRAM_PATH = re.compile(r"(?i)/wfctl(?![\w./-])")
+_COMMENT_LINE = re.compile(r"(?m)^[ \t]*#.*$")
+# A command that copies wfctl's program by its bare name, after a `cd` into
+# its folder, or `set --` the positional words. It counts only where a
+# command starts, after a quote or `(` that may open a script, so prose such
+# as "uv tool install wfctl" or "head hash …, which wfctl recorded" names
+# nothing.
+_RENAMES = re.compile(
+    r"(?:^|(?<=[(`'\"]))[ \t]*"
+    r"(?:set[ \t]+--|(?:cp|ln|install|mv|hash|rsync|scp|tee|cat|dd)(?![\w-]))"
+)
 _COMMAND_BREAK = re.compile(r"[\n;&|]")
 
 
@@ -1366,16 +1372,19 @@ def _binds_name(body: str) -> bool:
     later line can run, read as written and again with its quotes and
     backslash-newlines removed, since `W="wf"ctl` binds the name too.
 
-    The name counts in an assignment's whole value, inside a `$(…)`, or
-    anywhere in a command that `_RENAMES` starts, with no cap on its length:
-    a cap of 64 characters let `alias x='<65 blanks>wfctl'` through.
+    The name counts in an assignment's whole value, inside a `$(…)`, after
+    a command `_RENAMES` starts, and as a path to the program anywhere off
+    a comment line, with no cap on its length: a cap of 64 characters let
+    `alias x='<65 blanks>wfctl'` through. A backticked name is left out,
+    since Markdown such as `` `wfctl status` `` holds one in nearly every
+    handoff.
     """
     joined = _QUOTING.sub("", body.replace("\\\n", ""))
     for text in (body, joined):
-        if any(
-            _WHOLE_NAME.search(m[1])
-            for pattern in (_ASSIGNED, _SUBSTITUTED)
-            for m in pattern.finditer(text)
+        if (
+            _PROGRAM_PATH.search(_COMMENT_LINE.sub("", text))
+            or any(_WHOLE_NAME.search(m[1]) for m in _ASSIGNED.finditer(text))
+            or any(map(_WHOLE_NAME.search, _substituted(text)))
         ):
             return True
         for command in _COMMAND_BREAK.split(text):
@@ -1383,6 +1392,32 @@ def _binds_name(body: str) -> bool:
             if r and _WHOLE_NAME.search(command, r.end()):
                 return True
     return False
+
+
+def _substituted(text: str) -> list[str]:
+    """What each outermost `$(…)` in the text holds, read with its
+    parentheses balanced across lines and its quotes ignored, so an
+    unbalanced `(` in a string runs the body to the end of the text.
+
+    This errs toward reading more as a body: `$(cd /; (which wfctl))`,
+    `$(<newline>which wfctl)` and `$(echo "(" …; echo wfctl)` each look
+    wfctl's program up.
+    """
+    bodies, depth, start = [], 0, 0
+    for k, c in enumerate(text):
+        if c == "(":
+            if depth == 0 and text[k - 1:k] == "$":
+                start = k + 1
+                depth = 1
+            elif depth:
+                depth += 1
+        elif c == ")" and depth:
+            depth -= 1
+            if depth == 0:
+                bodies.append(text[start:k])
+    if depth:
+        bodies.append(text[start:])
+    return bodies
 
 
 def _logical_lines(body: str) -> list[str]:
