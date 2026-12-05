@@ -3030,6 +3030,10 @@ def test_a_heredoc_body_that_runs_or_spells_the_command_stays_refused(
     "echo $HOME; python3 -",
     'echo "Done! $OUT"; python3 -',
     'python3 - "$FILE"',
+    '""$0',
+    "''$0",
+    "env ''$0",
+    "x=1 ''$0",
 ])
 def test_a_quoted_heredoc_read_by_a_program_in_a_variable_keeps_its_spans(
     prefix: str,
@@ -3055,6 +3059,11 @@ def test_a_quoted_heredoc_read_by_a_program_in_a_variable_keeps_its_spans(
     'X="$Y" python3 -',
     'python3 - 2>"$ERR"',
     "echo 'ok{$x'; python3 -",
+    'python3 - >  "$OUT"',
+    'python3 - >\t"$OUT"',
+    'python3 - 2>  "$ERR"',
+    'python3 - >> \t "$OUT"',
+    "X=/a$Y python3 -",
 ])
 def test_a_variable_outside_command_position_leaves_the_938_fix_on(
     prefix: str,

@@ -1281,12 +1281,19 @@ _RUNS_BODY = re.compile(
     r"|source|xargs|alias|hash|functions?|enable|exec|builtin|command)(?![\w./=-])"
     r"|(?<![\w./-])\.(?=[ \t])|\bPATH=|\(\)|\bSHELL\b"
     # A word that starts with an expansion, which may name the program that
-    # reads the body, as in `| $SHELL` or `X=0 timeout 5 $B <<'EOF'`. Every
-    # such word counts, an argument included, since a list of the runners
-    # and keywords that can stand before the program always missed one. A
-    # redirect target or an assignment's value names no program.
-    r"|(?:^|(?<=[\s|;&()]))(?<![<>][ \t])[\"']?\$"
+    # reads the body, as in `| $SHELL`, `X=0 timeout 5 $B <<'EOF'` or
+    # `''$0`. Every such word counts, an argument included, since a list of
+    # the runners and keywords that can stand before the program always
+    # missed one. A redirect target names no program, and the caller joins
+    # it to its operator first. Neither does an assignment's value. A `$`
+    # later in a word, as in `/usr$0`, doesn't count: this scan doesn't track
+    # quotes, so it would also match `sed -n '/x/,$p'`, the #938 command.
+    r"|(?:^|(?<=[\s|;&()]))[\"']*+\$"
 )
+# The blank between a redirect operator and its target, as in `>  "$OUT"`,
+# so the target reads as part of the operator rather than as a word of its
+# own. An escaped `\>` is a literal character, not an operator.
+_REDIRECT_GAP = re.compile(r"(?<!\\)([<>])[ \t]+")
 # Outside the bodies, a form whose quoting the scan below doesn't follow, so
 # it can't tell where a heredoc starts: `${x#<<'E'}` holds no heredoc, and
 # `$'\''` holds no open quote.
@@ -1432,7 +1439,7 @@ def _quoted_backticks_blanked(text: str) -> str | None:
     out.append(text[at:])
     outside.append(text[at:])
     rest = "".join(outside)
-    if not blanked or _RUNS_BODY.search(rest) or _UNSCANNED.search(rest):
+    if not blanked or _RUNS_BODY.search(_REDIRECT_GAP.sub(r"\1", rest)) or _UNSCANNED.search(rest):
         return None
     return "".join(out)
 
