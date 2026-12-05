@@ -1341,13 +1341,23 @@ _BUILDS_WORD = re.compile(rf"(?i)wfctl|{_A_COMMAND_WORD}|[$*?\[{{\\]")
 # wfctl, as in `p = "~/.local/state/wfctl/s.md"`, binds nothing. An
 # assignment's value is the one shell word right after the `=`, however
 # long, as in `alias x='<65 blanks>wfctl'`, so a Python line such as `s =
-# s.replace("… in-process wfctl …")` binds nothing.
-_ASSIGNED = re.compile(r"=((?:'[^'\n]*'|\"[^\"\n]*\"|[^\s;&|'\"])+)")
-_SET_POSITIONAL = re.compile(r"\bset[ \t]+--")
-_WHOLE_NAME = re.compile(r"(?i)(?<![\w-])wfctl(?![\w./-])")
-_NAMES_PROGRAM = re.compile(
-    r"(?i)(?:/|(?:\$\(|`)[ \t]*(?:command[ \t]+-v|which|type[ \t]+-p)[ \t]+)wfctl(?![\w./-])"
+# s.replace("… in-process wfctl …")` binds nothing. The word takes in an
+# escaped blank, even one a Python string doubled (`W=\\ wfctl`), and a
+# whole `$(…)`, as in `alias x=$(echo wfctl)`.
+_ASSIGNED = re.compile(
+    r"=((?:\\+.|\$\([^()\n]*\)|'[^'\n]*'|\"[^\"\n]*\"|[^\s;&|'\"\\])+)"
 )
+# A whole-word name, or a path ending in it, as in `~/.local/bin/wfctl`.
+_WHOLE_NAME = re.compile(r"(?i)(?<![\w-])wfctl(?![\w./-])")
+# A `$(…)` naming wfctl, which may look its program up, as `cp "$(env which
+# wfctl)" x` does. A backticked name is left out, since Markdown such as
+# `` `wfctl status` `` holds one in nearly every handoff.
+_SUBSTITUTED = re.compile(r"\$\(([^()\n]*)\)")
+# A command that gives its words a new name: `set --` the positional words,
+# and `cp`, `ln`, `install`, `mv` or `hash -p` wfctl's program to a new path
+# or name. A path elsewhere, as in a comment or `Path('~/.config/wfctl')`,
+# names nothing, so the #938 fix stays on.
+_RENAMES = re.compile(r"(?<![\w-])(?:set[ \t]+--|(?:cp|ln|install|mv|hash)\b)")
 _COMMAND_BREAK = re.compile(r"[\n;&|]")
 
 
@@ -1356,19 +1366,21 @@ def _binds_name(body: str) -> bool:
     later line can run, read as written and again with its quotes and
     backslash-newlines removed, since `W="wf"ctl` binds the name too.
 
-    The name counts in an assignment's whole value, or anywhere in a command
-    after `set --`, with no cap on its length: a cap of 64 characters let
-    `alias x='<65 blanks>wfctl'` through.
+    The name counts in an assignment's whole value, inside a `$(…)`, or
+    anywhere in a command that `_RENAMES` starts, with no cap on its length:
+    a cap of 64 characters let `alias x='<65 blanks>wfctl'` through.
     """
     joined = _QUOTING.sub("", body.replace("\\\n", ""))
     for text in (body, joined):
-        if _NAMES_PROGRAM.search(text) or any(
-            _WHOLE_NAME.search(m[1]) for m in _ASSIGNED.finditer(text)
+        if any(
+            _WHOLE_NAME.search(m[1])
+            for pattern in (_ASSIGNED, _SUBSTITUTED)
+            for m in pattern.finditer(text)
         ):
             return True
         for command in _COMMAND_BREAK.split(text):
-            s = _SET_POSITIONAL.search(command)
-            if s and _WHOLE_NAME.search(command, s.end()):
+            r = _RENAMES.search(command)
+            if r and _WHOLE_NAME.search(command, r.end()):
                 return True
     return False
 
