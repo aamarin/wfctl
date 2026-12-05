@@ -9658,6 +9658,9 @@ def hook_session_restart_cmd() -> None:
 # from, and where every remedy points, is the recorded origin instead — see
 # _installed_build.
 _WFCTL_REPO = "https://github.com/aamarin/wfctl.git"
+# The same repository as uv takes it on a command line, for the remedy printed
+# when nothing was recorded. uv refuses a repository url without `git+`.
+_WFCTL_REQUIREMENT = f"git+{_WFCTL_REPO}"
 
 
 def _parse_semver(v: str) -> tuple | None:
@@ -9671,13 +9674,16 @@ class _Build(NamedTuple):
     """What the running wfctl records about where it came from."""
 
     url: str
-    """The repository installed from. Every remedy names this, pinned or not."""
+    """The repository installed from, as `git ls-remote` reads it."""
 
     commit: str
     """The commit installed, for comparing against a branch tip."""
 
     pinned: bool
     """The user asked for a fixed revision, so drift against a branch is not news."""
+
+    requirement: str
+    """The same repository as uv reads it. Every remedy names this, pinned or not."""
 
 
 def _installed_build() -> _Build | None:
@@ -9704,7 +9710,12 @@ def _installed_build() -> _Build | None:
     origin = install.read()
     if origin.kind is not install.Kind.VCS:
         return None
-    return _Build(url=origin.url, commit=origin.commit, pinned=origin.pinned)
+    return _Build(
+        url=origin.url,
+        commit=origin.commit,
+        pinned=origin.pinned,
+        requirement=origin.requirement,
+    )
 
 
 def _remote_state(url: str) -> tuple[str, str, list[str]] | None:
@@ -9767,7 +9778,7 @@ def _check_wfctl_version() -> bool:
     # comparable. Telling a fork user to install from upstream would replace
     # their build with a different lineage: the one instruction doctor must
     # never give.
-    remedy = build.url if build else _WFCTL_REPO
+    remedy = build.requirement if build else _WFCTL_REQUIREMENT
 
     # A pin is a deliberate choice of revision, so only the *branch* half is
     # suppressed; the release half and the remedy still apply.

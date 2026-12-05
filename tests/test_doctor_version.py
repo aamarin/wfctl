@@ -116,7 +116,7 @@ def test_installed_build_reads_a_vcs_install(build) -> None:
     from wfctl.cli import _installed_build
 
     build(_direct_url())
-    assert _installed_build() == (UPSTREAM, BUILT, False)
+    assert _installed_build() == (UPSTREAM, BUILT, False, f"git+{UPSTREAM}")
 
 
 @pytest.mark.real_version_check
@@ -125,7 +125,7 @@ def test_installed_build_reads_a_fork(build) -> None:
     from wfctl.cli import _installed_build
 
     build(_direct_url(url=FORK))
-    assert _installed_build() == (FORK, BUILT, False)
+    assert _installed_build() == (FORK, BUILT, False, f"git+{FORK}")
 
 
 @pytest.mark.real_version_check
@@ -138,7 +138,7 @@ def test_a_pin_keeps_its_origin(build) -> None:
     from wfctl.cli import _installed_build
 
     build(_direct_url(url=FORK, requested_revision="v0.13.0"))
-    assert _installed_build() == (FORK, BUILT, True)
+    assert _installed_build() == (FORK, BUILT, True, f"git+{FORK}")
 
 
 # --- what the remote says right now -----------------------------------------
@@ -286,7 +286,7 @@ def test_drift_is_reported_with_both_commits_and_a_remedy(
     assert "latest release" in out
     assert "build behind master — d8688f6 → 271bb2c" in out
     assert "bundled skills are from this build too" in out
-    assert f"reinstall: uv tool install --force {UPSTREAM}" in out
+    assert f"reinstall: uv tool install --force git+{UPSTREAM}" in out
 
 
 # --- the remedy is a requirement uv can parse (#870) --------------------------
@@ -528,13 +528,13 @@ def test_every_remedy_names_the_fork_not_upstream(
     build(_direct_url(url=FORK))
     monkeypatch.setattr(subprocess, "run", _ls_remote())
     _check_wfctl_version()
-    assert f"reinstall: uv tool install --force {FORK}" in _report(capsys)
+    assert f"reinstall: uv tool install --force git+{FORK}" in _report(capsys)
 
     build(_direct_url(url=FORK), version="0.9.0")
     monkeypatch.setattr(subprocess, "run", _ls_remote())
     _check_wfctl_version()
     out = _report(capsys)
-    assert f"upgrade: uv tool install --upgrade {FORK}" in out
+    assert f"upgrade: uv tool install --upgrade git+{FORK}" in out
     assert UPSTREAM not in out
 
 
@@ -559,7 +559,7 @@ def test_a_pinned_fork_is_told_to_upgrade_from_its_own_fork(
     assert _check_wfctl_version() is True
     out = _report(capsys)
 
-    assert f"upgrade: uv tool install --upgrade {FORK}" in out
+    assert f"upgrade: uv tool install --upgrade git+{FORK}" in out
     assert UPSTREAM not in out
 
 
@@ -762,7 +762,7 @@ def test_report_invariants_hold_for_every_combination(
         # Derived from the payload, not the case name: a name-based guess is a
         # second source of truth about the same fact, and gets them out of step.
         expected = FORK if payload and FORK in payload else UPSTREAM
-        assert "".join(expected.split()) in squashed, out
+        assert f"git+{expected}" in squashed, out
         if expected == FORK:
             assert "".join(UPSTREAM.split()) not in squashed, out
 
