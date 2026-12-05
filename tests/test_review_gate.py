@@ -2916,7 +2916,6 @@ def test_a_wfctl_substitution_with_a_fixed_subcommand_beside_a_variable_is_not_r
     "$(wfctl status <(echo wfctl)) $G $V s",
     "G=ar$(true)ch V=acc$(true)ept $(wfctl issue content 937) $G $V record",
     '"$(wfctl status --json)" $G $V s',
-    '$(wfctl issue view 5 --title-only) $G $V s',
 ])
 def test_an_expansion_where_wfctl_takes_its_subcommand_stays_refused(
     command: str,

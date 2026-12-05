@@ -859,6 +859,10 @@ def _substitution_spans(text: str) -> list[tuple[int, int]]:
 # state-dir --branch $b`. The subcommand is a plain word, so an option or an
 # expansion in its place doesn't match.
 _FIXED_SUBCOMMAND = re.compile(r"\s*(?i:wfctl)[ \t]+([a-z][a-z0-9-]*)(?=[\s;&|)]|\Z)")
+# The subcommands whose output is a path wfctl builds, never text from the
+# tracker or the user. `status` and `issue content` print an issue's title,
+# and an issue titled `wfctl` would put the name where the program goes.
+_PATH_SUBCOMMANDS = frozenset({"state-dir", "feature-paths", "arch-root", "spec-root"})
 # In a body with its quoted strings and escapes removed, what starts a second
 # command: a `;`, a pipe, a newline, or an `&` that isn't part of a redirect
 # such as `2>&1` or `&>`.
@@ -869,18 +873,19 @@ _SECOND_COMMAND = re.compile(r"[;|\n]|[<>]\(|(?<![<>])&(?!>)")
 
 
 def _fixed_bodies_blanked(text: str) -> str:
-    """The text with each `$(…)` body that runs only wfctl, with a fixed
-    subcommand other than `arch` or `review`, replaced by `:`.
+    """The text with each `$(…)` body that runs only wfctl, with a
+    subcommand that prints a path, replaced by `:`.
 
     The caller has already read every body as a script, which is where an
     accept inside one is found, including a second command such as `$(wfctl
     status; wfctl arch $A)`. What the outer reading adds is the body's
     output standing in for wfctl's name, as in `$(command -v wfctl) $C`.
-    Only a body whose own program is wfctl's name, with a subcommand that
-    can't become one of the three, is blanked, so `cp a "$(wfctl state-dir
+    Only a body whose own program is wfctl's name, with a subcommand whose
+    output is a path wfctl builds, is blanked, so `cp a "$(wfctl state-dir
     --branch $b)/s.md"` no longer reads the `$b` as building the accept
-    (#937). The blank is still a substitution, so `"$(wfctl state-dir)"
-    arch $A` keeps its expansion in the name's place.
+    (#937). The path comes from the repository and its settings, never
+    from tracker text, so the blank drops the name. A command that spells a word of the accept after it, as `"$(wfctl
+    state-dir)" arch $A` does, is still refused for that word.
 
     A body with a second command stays, since that command's output joins
     wfctl's, as `$(wfctl status; echo wfctl) $G $V` and `$(wfctl status
@@ -889,7 +894,7 @@ def _fixed_bodies_blanked(text: str) -> str:
     for start, end in reversed(_substitution_spans(text)):
         m = _FIXED_SUBCOMMAND.match(text, start, end)
         if (
-            m and m[1] not in _PERSON_GROUPS
+            m and m[1] in _PATH_SUBCOMMANDS
             and not _SECOND_COMMAND.search(_BODY_STRINGS.sub("", text[m.end():end]))
         ):
             text = text[:start] + ":" + text[end:]
@@ -1260,9 +1265,6 @@ _ACCEPT = _PersonCommand.of("arch", "accept", True, ACCEPT_REFUSAL)
 _SIGN_OFF = _PersonCommand.of("review", "sign-off", False, SIGN_OFF_REFUSAL)
 _APPROVE_IMPORTS = _PersonCommand.of("arch", "approve-imports", False, APPROVE_IMPORTS_REFUSAL)
 _PERSON_COMMANDS = (_ACCEPT, _SIGN_OFF, _APPROVE_IMPORTS)
-# Built from the list above, so a fourth person-only command is protected by
-# `_fixed_bodies_blanked` without a second list to update.
-_PERSON_GROUPS = frozenset(p.group for p in _PERSON_COMMANDS)
 _MAX_SKIPPED = 64
 _UNREADABLE_DEPTH = 4
 # A heredoc's `<<` or `<<-`, not a here-string's `<<<`.
