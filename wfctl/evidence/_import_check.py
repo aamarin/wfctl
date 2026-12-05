@@ -164,7 +164,10 @@ def import_approval(session: GitSession, branch: str, sha: str, trunk: str) -> l
     every other exit 1 is an error.
 
     The approval mode reads every file through git, never the worktree, so
-    it runs in the checkout and needs no export of `sha`.
+    it runs in the checkout rather than on an export. It reads the branch's
+    commits from `HEAD`, not from `sha`. If `HEAD` moves during the run, the
+    answer belongs to another commit, and `assess` reports the saved result
+    as stale once `HEAD` no longer matches the `sha` it records.
     """
     from wfctl.evidence._pre_open import Problem
 
