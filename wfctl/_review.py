@@ -1857,8 +1857,8 @@ class HeadCoverage:
     the trunk's first group, if any, so a remedy can name its own sign-off
     rather than the ordinary one. `agent_may_sign` says whether the agent's
     sign-off would get past the checks that read only the state dir: the
-    grant, one agent sign-off per user sign-off, a completed latest run, and
-    no blocker in the last completed round. Status points an unattended run
+    grant, one agent sign-off per user sign-off, a completed latest run in
+    each group that owes commits, and no blocker in the last completed round. Status points an unattended run
     at that sign-off only when those checks pass.
     """
 
@@ -1917,7 +1917,7 @@ def pending_at_head(
                 error=None, remedy=None, first=first,
             )
         cap, capped = _capped(repo_root, branch, agent_dir, pending, timeout)
-        may_sign = bool(capped) and agent_may_sign(agent_dir, groups)
+        may_sign = bool(capped) and agent_may_sign(agent_dir, groups, pending)
     except ReviewError as e:
         return HeadCoverage(
             pending={}, since={}, capped=(), trunk_ref=trunk_ref, error=str(e), remedy=None,
@@ -1933,11 +1933,13 @@ def pending_at_head(
     )
 
 
-def agent_may_sign(agent_dir: Path, groups: Sequence[Group]) -> bool:
+def agent_may_sign(
+    agent_dir: Path, groups: Sequence[Group], owing: Collection[str],
+) -> bool:
     """Whether the agent's sign-off would get past the refusals that read only
     the state dir: a grant is behind the mode, the agent hasn't signed off
-    since the user's last sign-off, every group's latest run has completed,
-    and no group's last completed run reports a blocker.
+    since the user's last sign-off, the latest run of every group in `owing`
+    has completed, and no group's last completed run reports a blocker.
 
     Status and the cap refusal in `review start` both read it, so neither
     sends an unattended run toward a sign-off that refuses, and the skills
@@ -1945,9 +1947,9 @@ def agent_may_sign(agent_dir: Path, groups: Sequence[Group]) -> bool:
     review notes, and it still runs every one of them itself. A state file
     that can't be read answers False, which asks the user.
 
-    The command refuses an open run only in a group that owes commits, and
-    this reads every group. A group that owes nothing has no reason to have a
-    run open, and the stricter answer only asks the user.
+    An open run counts only in a group that owes commits, as in the command.
+    A first group the user signed off alone owes nothing and never runs again,
+    so a run it left open when its tool hit a limit stays its latest for good.
     """
     from wfctl.evidence import newest_is_grant
 
@@ -1955,8 +1957,8 @@ def agent_may_sign(agent_dir: Path, groups: Sequence[Group]) -> bool:
         earlier = agent_signed_off(agent_dir)
         if earlier is not None and earlier.after == signed_off(agent_dir):
             return False
-        for g in groups:
-            latest = latest_run(agent_dir, g.name)
+        for name in owing:
+            latest = latest_run(agent_dir, name)
             if latest is not None and not latest.record.get("completed_at"):
                 return False
         if any(last_run_blocker(agent_dir, g) is not None for g in groups):
