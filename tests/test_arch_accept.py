@@ -78,6 +78,30 @@ def test_accepting_a_record_puts_it_in_the_contract_and_drops_the_withheld_count
     assert "1 record not shown (1 proposed)" in after
 
 
+@pytest.mark.parametrize("args", [[], ["--all"]], ids=["branch", "all"])
+def test_arch_context_leaves_out_a_record_an_accepted_revision_replaced(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch, args: list[str]
+) -> None:
+    """#978. Both records say `accepted` when the revision was accepted before
+    `accept` marked its predecessor, so `arch context` printed both as binding.
+    The replaced record is still counted in the `not shown` line, since a
+    record that drops out with no count reads as a decision nobody made."""
+    monkeypatch.setenv("NO_COLOR", "1")
+    root = _arch_root(agent_dir, monkeypatch)
+    _record(root, "old-rule", "accepted", log="- 2026-03-14  accepted    — x")
+    _record(
+        root, "new-rule", "accepted", log="- 2026-03-15  accepted    — x",
+        supersedes="old-rule",
+    )
+
+    out = runner.invoke(app, ["arch", "context", *args]).output
+
+    assert "new-rule" in out.splitlines()
+    assert "old-rule" not in out.splitlines()
+    assert "# Architectural contract — 1 accepted decision" in out
+    assert "1 record not shown (1 replaced)" in out
+
+
 def test_a_record_nobody_accepted_stays_out_of_the_contract(
     agent_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

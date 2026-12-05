@@ -331,6 +331,56 @@ def test_only_accepted_is_in_force(tmp_path: Path) -> None:
     assert projected == {"accepted", "predecessor", "successor"}
 
 
+def _revision(slug: str, supersedes: str, status: str = "accepted") -> str:
+    return RECORD.format(status=status).replace(
+        "diagram: state\n", f"diagram: state\nsupersedes: {supersedes}\n"
+    )
+
+
+def test_an_accepted_record_an_accepted_revision_supersedes_is_not_in_force(
+    tmp_path: Path,
+) -> None:
+    """#978. A revision accepted before `accept` marked its predecessor
+    superseded, or a status edited by hand, leaves both records accepted.
+    Test planning and code review read every record `arch context` prints, so
+    the replaced one went on steering the work as if nothing had replaced it."""
+    _write(tmp_path, "old", RECORD.format(status="accepted"))
+    _write(tmp_path, "new", _revision("new", "old"))
+
+    records = _arch.load_records(tmp_path)
+
+    assert [r.slug for r in _arch.in_force(records)] == ["new"]
+    assert _arch.excluded_by_status(records) == {"replaced": 1}
+
+
+def test_only_the_newest_of_three_accepted_revisions_is_in_force(tmp_path: Path) -> None:
+    """#978. Each revision replaces the one it names, so a record two steps
+    back is replaced too, even though nothing names it but the middle one."""
+    _write(tmp_path, "first", RECORD.format(status="accepted"))
+    _write(tmp_path, "second", _revision("second", "first"))
+    _write(tmp_path, "third", _revision("third", "second"))
+
+    assert [r.slug for r in _arch.in_force(_arch.load_records(tmp_path))] == ["third"]
+
+
+def test_a_proposed_revision_leaves_the_record_it_supersedes_in_force(tmp_path: Path) -> None:
+    """The accepted record binds until someone accepts its revision, so a
+    draft naming it in `supersedes` can't take it out of the contract."""
+    _write(tmp_path, "old", RECORD.format(status="accepted"))
+    _write(tmp_path, "draft", _revision("draft", "old", status="proposed"))
+
+    assert [r.slug for r in _arch.in_force(_arch.load_records(tmp_path))] == ["old"]
+
+
+def test_a_record_that_supersedes_itself_stays_in_force(tmp_path: Path) -> None:
+    """A self-reference replaces nothing, as doctor's `supersedes itself`
+    error already says. Dropping the record here would hide a typo's record
+    from the contract while doctor reports the typo."""
+    _write(tmp_path, "loop", _revision("loop", "loop"))
+
+    assert [r.slug for r in _arch.in_force(_arch.load_records(tmp_path))] == ["loop"]
+
+
 def test_an_empty_root_projects_an_empty_set(tmp_path: Path) -> None:
     """Not an error: every repo has no records until it writes its first one.
     A root that does not exist yet is the same state."""

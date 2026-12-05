@@ -1055,3 +1055,115 @@ def test_the_reader_finds_the_items_in_every_existing_threat_model() -> None:
     assert records
     for record in records:
         assert _threat_codes.read_items(record.body), record.slug
+
+
+# --- a threat model that names no threat (#960) -----------------------------------
+
+
+_NO_THREAT = "the threat model lists nothing under 'Must keep catching' or 'Accepts'"
+_FENCE = "```mermaid\nflowchart LR\n  A --> B\n```\n"
+
+
+def no_threat_warnings(root: Path) -> list[str]:
+    return [
+        f.message for f in _arch.validate(_arch.load_records(root))
+        if f.message.startswith(_NO_THREAT)
+    ]
+
+
+def no_threat_blockers(path: Path) -> list[str]:
+    return [
+        b for b in _arch.accept_blockers(_arch.parse_record(path)) if b.startswith(_NO_THREAT)
+    ]
+
+
+@pytest.mark.parametrize("drawn", ["svg", "fence"])
+def test_a_proposed_threat_model_that_names_no_threat_warns_and_is_refused(
+    tmp_path: Path, drawn: str
+) -> None:
+    """#960. With no items, the code check has nothing to compare, so a threat
+    model naming no threat reached the user with no warning from doctor or
+    accept. The rule reads the lists, not the drawing, so a fenced drawing
+    doesn't turn it off the way it turns off the marker check."""
+    if drawn == "svg":
+        write_svg(tmp_path, "L1")
+    record = write_record(
+        tmp_path,
+        threat_model(let=(item("L1"),)),
+        boundary=_LINK if drawn == "svg" else _FENCE,
+    )
+
+    assert no_threat_warnings(tmp_path) == [_NO_THREAT]
+    assert no_threat_blockers(record) == [
+        f"{_NO_THREAT}: list at least one form the control must keep catching, or, "
+        "for a change that removes the control, the forms it gives up under 'Accepts'"
+    ]
+
+
+def test_a_threat_model_with_no_list_headings_names_no_threat(tmp_path: Path) -> None:
+    """A section holding only prose has no list to hold an item, which is the
+    same gap as three empty lists."""
+    record = write_record(
+        tmp_path, "## Threat model\n\nWho the control defends against.\n\n", boundary=_FENCE
+    )
+
+    assert no_threat_warnings(tmp_path) == [_NO_THREAT]
+    assert len(no_threat_blockers(record)) == 1
+
+
+@pytest.mark.parametrize(
+    "tm",
+    [
+        threat_model(accepts=(item(""),)),
+        threat_model(catch=(item(""),), bullet=True),
+    ],
+    ids=["accepts-only", "catch-only-bulleted"],
+)
+def test_a_threat_model_naming_one_threat_in_either_list_passes(tmp_path: Path, tm: str) -> None:
+    """A record that removes a control catches nothing afterwards and lists
+    what it gave up under `Accepts`, which the threat model guide allows
+    (`design/960-threat-model-names-a-threat.md`). A bulleted item is an item."""
+    record = write_record(tmp_path, tm, boundary=_FENCE)
+
+    assert no_threat_warnings(tmp_path) == []
+    assert no_threat_blockers(record) == []
+
+
+def test_an_accepted_threat_model_that_names_no_threat_is_not_reported(tmp_path: Path) -> None:
+    """#960's Shape. An accepted record's text can't be edited, so a warning
+    would fail every doctor run with only a superseding record to clear it.
+    The refusal stays off on a re-accept for the same reason."""
+    record = write_record(
+        tmp_path,
+        threat_model(),
+        status="accepted",
+        boundary=_FENCE,
+        log=f"{_PROPOSED_LOG}\n- 2026-03-15  accepted    — x",
+    )
+
+    assert no_threat_warnings(tmp_path) == []
+    assert no_threat_blockers(record) == []
+
+
+def test_no_record_in_this_repository_names_no_threat() -> None:
+    """Every threat model here lists at least five forms under `Must keep
+    catching`, so the rule fails no record already on `main`."""
+    for record in _arch.load_records(_ARCH_ROOT):
+        assert [f for f in _arch.validate([record]) if f.message.startswith(_NO_THREAT)] == []
+        assert [b for b in _arch.accept_blockers(record) if b.startswith(_NO_THREAT)] == []
+
+
+def test_check_accept_refuses_a_threat_model_that_names_no_threat(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#960, through the command a person runs before an accept, so the
+    refusal reaches the console and the exit code."""
+    root = agent_dir.parent / "docs" / "architecture"
+    monkeypatch.setenv("WFCTL_ARCH_DIR", str(root))
+    monkeypatch.setenv("NO_COLOR", "1")
+    write_record(root, threat_model(let=(item("L1"),)), boundary=_FENCE)
+
+    result = runner.invoke(app, ["arch", "check-accept", "a"])
+
+    assert result.exit_code == 1, result.output
+    assert _NO_THREAT in " ".join(result.output.split())
