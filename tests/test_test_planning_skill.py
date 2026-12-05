@@ -829,3 +829,51 @@ def test_plan_review_places_assessment_when_open_clarifications_is_missing_too()
     """Without this, a plan missing both headings gets `Assessment` wherever
     the reviewer guesses, which can be after `Implementation`."""
     assert "before `## Implementation`" in _flat(_AGENTS / "commands" / "plan-review.md")
+
+
+@pytest.mark.parametrize(
+    ("path", "refactor"),
+    [(_IMPLEMENT, "behaviour-preserving pass"), (_DESIGN_PASSES, "behavior-preserving pass")],
+)
+def test_the_gap_analysis_runs_after_the_refactor_pass(path: Path, refactor: str) -> None:
+    """A refactor can add or move a decision in the changed lines. Both files
+    ran the gap analysis before the refactor pass, so the evidence described a
+    tree the reviewer never saw (CodeRabbit on PR #969)."""
+    text = _flat(path)
+    assert text.index(refactor) < text.index("gap analysis")
+
+
+def test_design_passes_asks_for_a_failing_commit_only_where_a_case_expects_one() -> None:
+    """Step 4 lets an exempt change or one with nothing to run go on without
+    a failing test, and the checklist still asked every change for a failing
+    commit, so those changes could never pass it (CodeRabbit on PR #969)."""
+    checklist = _flat(_DESIGN_PASSES).split("## Verification", 1)[1]
+    assert "The failing test was committed before the fix." not in checklist
+    assert "names the failing commit and" not in checklist
+
+
+def test_cases_that_share_code_commit_their_failing_tests_first() -> None:
+    """When two `yes` cases share the code that makes them pass, writing the
+    first case's code turns the second test green before it ever fails, and
+    the reference gave that second case no path (CodeRabbit on PR #969)."""
+    section = _flat(_REFERENCE).split("## Write each failing test before its code", 1)[1].split("## ", 1)[0]
+    assert "share" in section
+    assert "before that code" in section
+
+
+def test_the_gap_analysis_covers_an_untaken_branch_of_a_reached_decision() -> None:
+    """A permission check tested only on its allowed path was reached, so the
+    reference asked for no disposition on its denied path, which branch
+    coverage reports (CodeRabbit on PR #969)."""
+    section = _flat(_REFERENCE).split("## Find what the changed code leaves untested", 1)[1].split("## ", 1)[0]
+    assert "no test reached" not in section
+    assert "branch no test took" in section
+
+
+def test_the_localized_example_reports_no_gap_for_a_fix_with_no_decision() -> None:
+    """The #699 fix changed one f-string and no decision, so coverage had no
+    gap to report. The example showed a whitespace branch that doesn't exist,
+    traced to an obligation that never states it (CodeRabbit on PR #969)."""
+    text = (_EXAMPLES / "localized-bug.md").read_text()
+    assert "| C3 |" not in text
+    assert "found no uncovered decision in the changed lines" in _example_implementation("localized-bug.md")

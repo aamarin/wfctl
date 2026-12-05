@@ -48,3 +48,13 @@ def test_the_reference_names_no_plan_ids() -> None:
     """Case and obligation ids such as `C3` and `O4` belong to one plan. In a
     reference read by every repository they mean nothing."""
     assert not re.search(r"\b[CO]\d+\b", _TESTS_MD.read_text())
+
+
+def test_the_coverage_recipe_stops_when_the_merge_base_is_missing() -> None:
+    """Unquoted, a failed `git merge-base` leaves `git diff` comparing the
+    working tree with the index, which prints nothing on a clean branch, so
+    the gap analysis finds no changed lines and says nothing (CodeRabbit on
+    PR #969)."""
+    agents = (Path(__file__).resolve().parents[1] / "AGENTS.md").read_text()
+    assert 'git diff -U0 "$(git merge-base origin/main HEAD)" -- wfctl/' in agents
+    assert "git fetch origin main" in agents
