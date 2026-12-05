@@ -1338,23 +1338,30 @@ def _content_words(text: str) -> set[str]:
     }
 
 
+# The statuses of a record that took effect at some point. A successor in one
+# of them replaced its predecessor, whatever happened to it afterwards.
+_TOOK_EFFECT = frozenset({IN_FORCE, "superseded", "retired"})
+
+
 def replaced_slugs(records: list[Record]) -> set[str]:
-    """The slugs an accepted record names in `supersedes`.
+    """The slugs named in `supersedes` by a record that took effect.
 
     A revision accepted before `accept` marked its predecessor superseded, or a
-    `status` edited by hand, leaves both records accepted (#978). Only an
-    accepted successor counts, since a draft doesn't bind until someone accepts
-    it. A record naming itself replaces nothing, as `validate`'s self-reference
-    check already says.
+    `status` edited by hand, leaves both records accepted (#978). A successor
+    that is now superseded or retired still counts: accepting a third revision
+    over such a pair marks only the middle one superseded, and the first would
+    otherwise come back. A proposed or rejected successor never took effect, so
+    it replaces nothing. A record naming itself replaces nothing either, as
+    `validate`'s self-reference check already says.
     """
     return {
         r.supersedes for r in records
-        if r.status == IN_FORCE and r.supersedes and r.supersedes != r.slug
+        if r.status in _TOOK_EFFECT and r.supersedes and r.supersedes != r.slug
     }
 
 
 def in_force(records: list[Record]) -> list[Record]:
-    """The projection: `accepted` records no accepted record replaces, in the order given."""
+    """The projection: `accepted` records nothing that took effect replaces, in the order given."""
     gone = replaced_slugs(records)
     return [r for r in records if r.in_force and r.slug not in gone]
 
