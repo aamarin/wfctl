@@ -3019,6 +3019,11 @@ def test_backticked_markdown_in_a_quoted_heredoc_is_not_refused(command: str) ->
     "python3 - <<'EOF'\nimport os\nos.system('''W=/usr/bin/wfctl\n$W `cat g` `cat v` s\n''')\nEOF",
     "python3 - <<'EOF'\nimport os\nos.system(\"w''fctl `cat g` `cat v` s\")\nEOF",
     "python3 - <<'EOF'\nimport os\nos.system('w\\\\fctl `cat g` `cat v` s')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''W=wfctlx\n${W%x} `cat g` `cat v` s\n''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''W=wfctl.x\n${W%.x} `cat g` `cat v` s\n''')\nEOF",
+    "cat >a\\'b ; sh -s '' <<'EOF'\nA=arch V=accept\n`cat n` $A $V s\nEOF",
+    "true >x\\\" ; bash \"\" <<'EOF'\nA=arch V=accept\n`cat n` $A $V s\nEOF",
+    "true >\"a\\\"\" sh\"\" -s <<'EOF'\nA=arch V=accept\n`cat n` $A $V s\nEOF",
 ])
 def test_a_heredoc_body_that_runs_or_spells_the_command_stays_refused(
     command: str,
@@ -3130,6 +3135,8 @@ def test_an_escaped_hash_before_a_shell_keeps_the_bodys_spans(pipe: str) -> None
     'echo ">" ; $P -s "x"',
     "echo '<' ; sh -s 'x'",
     'echo "a>b" | bash "-s"',
+    'echo 2>"a\\"" ; sh -s "x"',
+    "cat >a\\'b ; sh -s ''",
 ])
 def test_a_quoted_redirect_character_before_a_shell_keeps_its_spans(
     prefix: str,
@@ -3139,7 +3146,9 @@ def test_a_quoted_redirect_character_before_a_shell_keeps_its_spans(
     quoted string took the next quoted string as its target, and the `sh`
     between the two went with it. The body's spans were blanked, and
     `` `cat n` $A $V `` ran wfctl's name from a file with no refusal, which
-    `main` refuses. Only a `<` or `>` outside quotes is a redirect."""
+    `main` refuses. Only a `<` or `>` outside quotes is a redirect. Security
+    run 011 found the target itself read with no escapes, so `"a\\""` or
+    `a\\'b` opened a quote that ran on past the `sh`."""
     command = f"{prefix} <<'EOF'\nnote = ' `a` and `b` '\nEOF"
 
     assert _review_gate._quoted_backticks_blanked(command) is None

@@ -1315,8 +1315,10 @@ _RUNS_BODY = re.compile(
 # program, so neither a `$` in it nor a name like `$SHELL` counts. An escaped
 # `\>` is a literal character, not an operator, and a `(` after one starts a
 # process substitution, whose command stays.
+# The target reads escapes the way the shell does, since `>a\'b` holds no
+# open quote, and a quote read there would run on past the next word.
 _REDIRECT_AND_TARGET = re.compile(
-    r"(?<!\\)[<>]&?[ \t]*(?:'[^'\n]*'|\"[^\"\n]*\"|[^\s;&|()<>'\"])*"
+    r"(?<!\\)[<>]&?[ \t]*(?:\\.|'[^'\n]*'|\"(?:\\.|[^\"\\\n])*\"|[^\s;&|()<>'\"\\])*"
 )
 # Outside the bodies, a form whose quoting the scan below doesn't follow, so
 # it can't tell where a heredoc starts: `${x#<<'E'}` holds no heredoc, and
@@ -1374,10 +1376,12 @@ def _line_spans_blanked(line: str) -> str:
     A span stays when what's inside could build a word, when it touches a
     word character, a quote, a backslash, or another backtick, any of which
     the shell joins into one word, as `` `echo ar`ch `` does, when
-    wfctl's name comes before it on the line, as in `wfctl arch `cat v``,
-    and on any line holding a word of one of the three, since a span there
-    can stand in for the name. What's left is a code span in prose, such
-    as `` `test_evidence` (10.5 s) and in-process wfctl ``.
+    wfctl's name or a `$` comes before it on the line, as in `wfctl arch
+    `cat v`` or `${W%x} `cat g``, and on any line holding a word of one of
+    the three, since a span there can stand in for the name. A `$` counts
+    because an expansion can trim or join a bound name into wfctl's, as
+    `W=wfctlx` and `A=wf B=ctl` do. What's left is a code span in prose,
+    such as `` `test_evidence` (10.5 s) and in-process wfctl ``.
     """
     lower = line.lower()
     # `w''fctl` and `w\\fctl` run as wfctl, and where the name ends in the
@@ -1387,7 +1391,7 @@ def _line_spans_blanked(line: str) -> str:
     ):
         return line
     out, at = [], 0
-    name_at = lower.find("wfctl")
+    name_at = min((i for i in (lower.find("wfctl"), line.find("$")) if i >= 0), default=-1)
     for m in _CODE_SPAN.finditer(line):
         before = line[m.start() - 1] if m.start() else " "
         after = line[m.end()] if m.end() < len(line) else " "
