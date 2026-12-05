@@ -52,7 +52,9 @@ tags in `tasks.md`. Analyze has already run, so nothing else catches an
 obligation the refinement added. For each one no task carries, add a test task
 tagged with its ID. Do the same for an obligation whose cases the refinement
 added or changed after its task was ticked, since that task wrote the earlier
-cases. Do both before the completion record.
+cases. Do both before the completion record. A case marked `yes` that arrives
+after its code is committed records `failed before <commit>`, as
+`implementing-the-plan.md` says, rather than a failure made up to fill the row.
 
 Each test task names the obligations it carries, as `[O1, O4]`. Write each of
 those obligations' cases by `.agents/skills/test-planning/references/implementing-the-plan.md`

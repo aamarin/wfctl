@@ -48,6 +48,13 @@ For each case marked `yes` under `Fails before`:
    `failed at <commit>`, naming its own commit. A test that shares a commit
    with its code is `failed before <commit>`, naming that shared commit.
 
+A case marked `yes` can also arrive late: a case a refinement adds after its
+code is committed. Its test can't come first, so check out the commit before
+that code, restore the test from the branch, run it, and record the failure you
+see there as `failed before <commit>`, naming the commit that holds the code.
+If the plan's policy asks for a separate failing commit, this case can't meet
+it, so its row also says the case came after the code and why.
+
 When two or more `yes` cases share the code that makes them pass, write and run
 all their failing tests before that code, and commit them together where the
 policy asks for a separate commit. Otherwise the code for the first case turns
@@ -63,9 +70,10 @@ requires the separate commit, and a repository with no testing policy doesn't.
 The separate commit is the stronger evidence, because a reviewer can check it
 out and see the failure. For `failed before <commit>`, the reviewer instead
 checks out that commit's parent, restores the test from the commit, and runs
-it. That shows the failure only when
-the code under test already existed there, so a failure seen against a stub
-that was never committed can't be replayed, and the row says so. In #947, a
+it, taking the test from the branch for a case that came after its code. That
+shows the failure only when the code under test already existed there, so a
+failure seen against a stub that was never committed can't be replayed, and
+the row says so. In #947, a
 test and its code shared one commit in wfctl, and splitting it later would
 only have shown the test failing on a missing module.
 

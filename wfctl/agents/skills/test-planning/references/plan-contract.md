@@ -241,8 +241,11 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
    committed failing is `failed at <commit>`, which a testing policy can
    require. A test that shares a commit with its code is
    `failed before <commit>`, and the reviewer checks out that commit's
-   parent, restores the test from the commit, and runs it. A case for behavior
-   the change keeps says "can't fail before" and why.
+   parent, restores the test from the commit, and runs it. So is a case a
+   refinement adds after its code is committed, naming the commit that holds
+   the code, with the test taken from the branch and a note that the case came
+   after the code. A case for behavior the change keeps says "can't fail
+   before" and why.
 3. A reused test is `reused, unchanged` or `changed for <obligation>`, with the
    old and new expectation.
 4. Every test row names the commit the test last passed at (`passes at`). A
