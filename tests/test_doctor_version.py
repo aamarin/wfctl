@@ -36,7 +36,9 @@ def _plain(s: str) -> str:
     return re.sub(r"\x1b\[[0-9;]*m", "", s)
 
 
-def _direct_url(url: str = UPSTREAM, commit: str = BUILT, requested_revision: str = "") -> str:
+def _direct_url(
+    url: str = UPSTREAM, commit: str = BUILT, requested_revision: str = "", vcs: str = "git"
+) -> str:
     """A PEP 610 payload shaped like the ones uv and pip actually write.
 
     Recorded from real `pip` and `uv` installs rather than invented: `vcs_info`
@@ -45,10 +47,10 @@ def _direct_url(url: str = UPSTREAM, commit: str = BUILT, requested_revision: st
     The shapes with no `vcs_info` at all are spelled out at their use sites,
     since each is a different top-level shape rather than a variation on this one.
     """
-    vcs = {"vcs": "git", "commit_id": commit}
+    info = {"vcs": vcs, "commit_id": commit}
     if requested_revision:
-        vcs["requested_revision"] = requested_revision
-    return json.dumps({"url": url, "vcs_info": vcs})
+        info["requested_revision"] = requested_revision
+    return json.dumps({"url": url, "vcs_info": info})
 
 
 @pytest.fixture
@@ -285,6 +287,86 @@ def test_drift_is_reported_with_both_commits_and_a_remedy(
     assert "build behind master — d8688f6 → 271bb2c" in out
     assert "bundled skills are from this build too" in out
     assert f"reinstall: uv tool install --force {UPSTREAM}" in out
+
+
+# --- the remedy is a requirement uv can parse (#870) --------------------------
+#
+# PEP 610 records a Git install's url bare and names the VCS in `vcs_info.vcs`.
+# uv refuses the bare url for a repository, so a remedy printed from it fails
+# as soon as someone copies it. rich wraps a long line at the console width, so
+# these compare with whitespace removed.
+
+
+def _squashed(out: str) -> str:
+    return "".join(out.split())
+
+
+@pytest.mark.real_version_check
+def test_both_remedies_for_a_git_install_carry_the_git_prefix(
+    build, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """The line #870 found failing, and the upgrade line built the same way.
+
+    `uv tool install --force https://github.com/aamarin/wfctl` failed with
+    "references a Git repository, but is missing the `git+` prefix". These are
+    the two lines docs/reference.md shows.
+    """
+    from wfctl.cli import _check_wfctl_version
+
+    build(_direct_url())
+    monkeypatch.setattr(subprocess, "run", _ls_remote())
+    _check_wfctl_version()
+    assert _squashed(f"reinstall: uv tool install --force git+{UPSTREAM}") in _squashed(
+        _report(capsys)
+    )
+
+    build(_direct_url(), version="0.9.0")
+    monkeypatch.setattr(subprocess, "run", _ls_remote())
+    _check_wfctl_version()
+    assert _squashed(f"upgrade: uv tool install --upgrade git+{UPSTREAM}") in _squashed(
+        _report(capsys)
+    )
+
+
+@pytest.mark.parametrize(
+    ("vcs", "url"),
+    [
+        ("git", "https://github.com/someone/wfctl.git"),
+        ("git", "ssh://git@github.com/someone/wfctl.git"),
+        ("git", "file:///srv/mirrors/wfctl"),
+        ("hg", "https://hg.example.org/wfctl"),
+    ],
+)
+@pytest.mark.real_version_check
+def test_the_prefix_is_the_recorded_vcs_and_the_url_keeps_its_scheme(
+    vcs: str, url: str, build, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """A fixed `git+https://` is right for the common install and wrong for
+    every other one: an ssh or local-mirror install, or another VCS."""
+    from wfctl.cli import _check_wfctl_version
+
+    build(_direct_url(url=url, vcs=vcs))
+    monkeypatch.setattr(subprocess, "run", _ls_remote())
+    _check_wfctl_version()
+    assert _squashed(f"reinstall: uv tool install --force {vcs}+{url}") in _squashed(
+        _report(capsys)
+    )
+
+
+@pytest.mark.real_version_check
+def test_an_install_with_no_recorded_origin_upgrades_from_a_git_requirement(
+    build, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """With no repository on record, the remedy falls back to upstream, and that
+    fallback has to be a requirement uv parses too, as docs/reference.md shows."""
+    from wfctl.cli import _check_wfctl_version
+
+    build(json.dumps({"url": "file:///w/wfctl", "dir_info": {"editable": True}}), version="0.9.0")
+    monkeypatch.setattr(subprocess, "run", _ls_remote())
+    _check_wfctl_version()
+    assert _squashed(
+        "upgrade: uv tool install --upgrade git+https://github.com/aamarin/wfctl.git"
+    ) in _squashed(_report(capsys))
 
 
 @pytest.mark.real_version_check
