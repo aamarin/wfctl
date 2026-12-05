@@ -3286,6 +3286,10 @@ SECURITY_OWN_SKILL = Group("security", "our-security-rubric", SECURITY.reviewers
     (CUSTOM_SECURITY, "**Severity:** High"),
     (SECURITY, "- **Severity**: High"),
     (SECURITY, "| Severity | High |"),
+    # Security review s1 and s2, run 003: a reviewer that writes the label
+    # in another case and still approves would otherwise pass the check.
+    (SECURITY, "severity: Low"),
+    (SECURITY, "* SEVERITY: High"),
     (CODE, "1. BLOCKER x.py:L3 — broken"),
     (CODE, "[BLOCKER] x.py:L3 — broken"),
 ])

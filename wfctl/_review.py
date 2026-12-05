@@ -1566,7 +1566,9 @@ def first_signed_off(agent_dir: Path, groups: Sequence[Group]) -> str | None:
 # blocker in a form these miss would pass the only gate that reads reports.
 _PREFIX = r"^[\s*_`#>|\-\[(.\d)]*"
 _BLOCKER = re.compile(_PREFIX + r"BLOCKER\b")
-_SEVERITY = re.compile(_PREFIX + r"Severity[\s*_`]*[:|]")
+# Case-blind for the same reason: a reviewer that writes `severity:` and still
+# approves has nothing else in its report that stops the run.
+_SEVERITY = re.compile(_PREFIX + r"Severity[\s*_`]*[:|]", re.IGNORECASE)
 
 
 @dataclass(frozen=True)

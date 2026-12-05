@@ -127,10 +127,13 @@ sign-off.
 
 Under auto-approve, the refusal's second line says so, and the cap ends the
 review instead. Finish every group that still has rounds left first. If a
-group's last round has a blocker or any security finding,
-stop and ask the user, without filing anything, since an issue on a public
-tracker can describe an exploit before its fix ships. Otherwise file an issue
-for each finding you didn't fix, with `wfctl issue create`, and run `wfctl
+group's last round has a blocker, or the security group reported a finding
+you didn't fix in any round since the user's last sign-off, stop and ask the
+user, without filing anything, since an issue on a public tracker can
+describe an exploit before its fix ships. Each round reviews only the
+commits since the round before, so a security finding you deferred in an
+early round doesn't show up in the last one. Otherwise file an issue for
+each finding you didn't fix, with `wfctl issue create`, and run `wfctl
 review agent-sign-off --head <sha>` with the branch's head commit, as
 `opening-a-change` Step 1 says.
 

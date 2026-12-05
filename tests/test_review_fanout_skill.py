@@ -278,3 +278,19 @@ def test_the_skills_stop_on_a_security_finding_before_filing_anything(skill: Pat
 
     assert "without filing anything" in at_cap
     assert at_cap.index("without filing anything") < at_cap.index("wfctl issue create")
+
+
+@pytest.mark.parametrize("skill", [_SKILL, _OPENING])
+def test_the_skills_file_no_security_finding_from_any_round(skill: Path) -> None:
+    """Each round reviews only the commits since the one before, so a security
+    finding the agent deferred in round 1 never reappears in the last round.
+    Checking the last round alone let the filing step send it to a public
+    tracker (record I2 accepts filing only findings outside the security
+    group; security review s2 on #905, run 003)."""
+    prose = " ".join(skill.read_text().split())
+    at_cap = prose[prose.index("auto-approve"):]
+
+    assert "any round since the user's last sign-off" in at_cap
+    assert at_cap.index("any round since the user's last sign-off") < at_cap.index(
+        "wfctl issue create"
+    )
