@@ -249,8 +249,9 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
 5. A supplemental case the gap analysis adds tests code that's already
    committed, so its row says "can't fail before" with that reason, and its
    `Fails before` is blank.
-6. `Gaps` lists every uncovered decision in the changed lines with one choice:
-   `supplemental case <id>`, `no test: <reason>`, or `escalated as <E id>`. With
+6. `Gaps` lists every decision in the changed lines with a branch no test
+   took, each with one choice: `supplemental case <id>`, `no test: <reason>`,
+   or `escalated as <E id>`. With
    none, the table is replaced by "The analysis ran and found no uncovered
    decision in the changed lines."
 7. The `Coverage` line says which coverage was read, branch or line, and the

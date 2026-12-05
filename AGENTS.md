@@ -263,8 +263,11 @@ the tests the change touches, compared against the diff:
 
 ```bash
 uv run pytest -q --cov=wfctl --cov-branch --cov-report=term-missing tests/<changed tests>
-git diff -U0 $(git merge-base origin/main HEAD) -- wfctl/
+git diff -U0 "$(git merge-base origin/main HEAD)" -- wfctl/
 ```
+
+If `git diff` stops with `fatal: bad revision ''`, this clone has no `origin/main`.
+Run `git fetch origin main` and run the diff again.
 
 CI reports the whole package's figure with no threshold (`testing-policy.md`),
 so nothing here compares against a number.

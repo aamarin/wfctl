@@ -63,24 +63,25 @@ following the repository's test conventions. A case marked `yes` under
 its test failing on an assertion before the code that makes it pass, and
 record the commit in the plan's `Implementation` section as you go.
 
-Once the last task's tests pass, run the reference's gap analysis over the
-changed lines, then finish the plan's `Implementation` section before running
-`wfctl step complete implement` at step 9b. The completion record closes the
-step against the tree as it is, so evidence written after it reaches the
-reviewer incomplete.
-
 ## Refactor the finished diff, before it is verified
 
 **Once the last task's work is done, and before you tick its box**, run one
 behaviour-preserving pass over the branch's diff. Read
 `.agents/skills/clean-code/SKILL.md` (or `../skills/clean-code/SKILL.md`
 relative to this file), then follow its routing row for a finished
-implementation's diff. Then tick the last box and go on to step 9.
+implementation's diff.
 
 The front page first, not the reference alone. It carries what the pass works
 under and the reference does not restate: accepted records outrank every
 heuristic, the priority order that settles a conflict between two goals, and
 writing in the target language's own idiom.
+
+Then run the gap analysis in `implementing-the-plan.md` over the changed
+lines, and finish the plan's `Implementation` section before running `wfctl
+step complete implement` at step 9b. The analysis comes after the pass because
+a refactor can add or move a decision in those lines. The completion record
+closes the step against the tree as it is, so evidence written after it
+reaches the reviewer incomplete. Then tick the last box and go on to step 9.
 
 Before the last tick, because the tick is what `wfctl` reads as the tasks being
 closed. Once every box is ticked, `implement` reads as finished wherever the

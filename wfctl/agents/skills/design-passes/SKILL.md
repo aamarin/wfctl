@@ -186,17 +186,18 @@ copy edit or another change with nothing to run, say so and move on.
 
 ### 5. Refactor
 
-Once the change works, run the reference's gap analysis over the changed
-lines, and finish the plan's `Implementation` section before step 6 hands the
-change off. This route has no completion record, so this is the last point
-before a reviewer reads it.
-
-Then make one behavior-preserving pass over the diff with
+Once the change works, make one behavior-preserving pass over the diff with
 `.agents/skills/clean-code`. Add `.agents/skills/python-pattern-selection` when a
 pattern name comes to mind, and `.agents/skills/python-package-layout` when the
 change creates a Python package, changes what one exports, or splits a module
 inside one. Each refactor is its own commit, so a reviewer can
 see that behavior didn't change. If there is nothing to refactor, say that.
+
+Then run the gap analysis in `implementing-the-plan.md` over the changed
+lines, and finish the plan's `Implementation` section before step 6 hands the
+change off. The analysis comes after the refactor because a refactor can add
+or move a decision in those lines. This route has no completion record, so
+this is the last point before a reviewer reads the section.
 
 ### 6. Hand off
 
@@ -216,7 +217,9 @@ leaves it empty, writes N/A, or gives a yes or no with no reason.
 - [ ] `wfctl arch context` and the domain model were read before step 2 decided
       anything.
 - [ ] A change inside an existing boundary wrote no file under the arch root.
-- [ ] `test-plan.md` was written before the failing test.
-- [ ] The failing test was committed before the fix.
-- [ ] The plan's `Implementation` section names the failing commit and was
-      finished before the hand-off.
+- [ ] `test-plan.md` was written before any code.
+- [ ] Each case marked `yes` under `Fails before` had its failing test
+      committed before the fix, and the plan's `Implementation` section names
+      that commit.
+- [ ] The plan's `Implementation` section was finished after the refactor and
+      before the hand-off.

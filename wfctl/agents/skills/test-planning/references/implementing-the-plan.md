@@ -44,6 +44,11 @@ For each case marked `yes` under `Fails before`:
    it pass. Record the commit and the failure line in the case's row.
 5. Write the code, run the test until it passes, and commit.
 
+When two or more `yes` cases share the code that makes them pass, write and
+commit all their failing tests before that code. Otherwise the code for the
+first case turns the second test green before it ever fails. Each case's row
+names the same failing commit with its own failure line.
+
 The testing policy requires this order for every change that alters behavior,
 and the recorded commit is how a reviewer checks it. In #947, a test and its
 code shared one commit, and splitting it later would only have shown the test
@@ -75,7 +80,10 @@ whose other side never did. The command comes from the repository's own
 instructions or its testing policy. If the repository has no coverage tool,
 read each decision in the diff by hand and say so.
 
-For each decision in the changed lines that no test reached, pick one:
+A decision a test reached on one side only, such as a permission check tested
+on its allowed path and never on its denied one, still has a branch no test
+took. For each decision in the changed lines with a branch no test took, pick
+one:
 
 1. Add a supplemental case when the decision carries risk, such as a business
    rule, a permission check, a state change, or failure and recovery. Add it to
