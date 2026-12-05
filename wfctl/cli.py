@@ -8617,11 +8617,11 @@ def _cap_line_under_auto_approve(
     and has rounds left runs first, whatever its last round said, since its
     next round can clear a blocker or an open run of its own. It runs only
     while `agent_sign_off_open` holds, since no round can add a grant or undo
-    an earlier agent sign-off, and the line asks the user otherwise. Once every such
-    group is capped, the line names the agent's sign-off only when
-    `agent_may_sign` says it can succeed, since the skills file issues on that
-    line before they sign off. It reads the coverage status reads, so the two
-    can't disagree.
+    an earlier agent sign-off, and the line asks the user otherwise. Once
+    every such group is capped, the line names the agent's sign-off only when
+    `agent_may_sign` says it can succeed, since the skills file issues on
+    that line before they sign off. It reads the coverage status reads, so
+    the two can't disagree.
     """
     from wfctl import _review
     from wfctl.evidence import auto_approve
