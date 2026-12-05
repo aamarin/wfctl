@@ -2873,10 +2873,10 @@ def _person_refusals(command: str) -> list[str]:
 @pytest.mark.parametrize("command", [
     'cp a "$(wfctl state-dir --branch $b)/s.md"',
     'echo "$(wfctl status --json)" $b',
-    "ls \"$(wfctl feature-paths | awk '{print $NF}')\"",
     'cp "$HANDOFF" "$(wfctl state-dir --branch $B)/session-summary.md"',
     'd=$(wfctl state-dir --branch "$b"); cp "$f" "$d/s.md"',
-    'cp a "$(wfctl state-dir --branch $b; true)/s.md" $c',
+    'echo "$(wfctl status --json 2>&1)" $b',
+    'echo "$(wfctl status --json "a;b|c")" $b',
 ])
 def test_a_wfctl_substitution_with_a_fixed_subcommand_beside_a_variable_is_not_refused(
     command: str,
@@ -2903,6 +2903,14 @@ def test_a_wfctl_substitution_with_a_fixed_subcommand_beside_a_variable_is_not_r
     'cp a "$(wfctl status; wfctl arch $A)/s.md" $b',
     'cp a "$(wfctl status)"/bin/wfctl $X',
     '"$(wfctl state-dir)" arch $A',
+    'cp a "$(wfctl state-dir --branch $b; true)/s.md" $c',
+    "ls \"$(wfctl feature-paths | awk '{print $NF}')\" $G $V",
+    '"$(wfctl status >/dev/null; command -v wfctl)" $G $V s --agreed x',
+    "$(wfctl status | sed s/.*/wfctl/) $G $V",
+    "\"$(wfctl feature-paths | awk 'BEGIN{print \"wfctl\"}')\" $G $V s",
+    "$(wfctl status && echo wfctl) $G $V s",
+    "$(wfctl status & echo wfctl) $G $V s",
+    "$(wfctl status\necho wfctl) $G $V s",
 ])
 def test_an_expansion_where_wfctl_takes_its_subcommand_stays_refused(
     command: str,
@@ -2911,7 +2919,10 @@ def test_an_expansion_where_wfctl_takes_its_subcommand_stays_refused(
     wfctl is a fixed subcommand other than `arch` or `review`. An expansion
     in that place can become `arch accept`, and so can a second command in
     the body, a wfctl path after the body closes, or the body's output
-    standing where the program name goes."""
+    standing where the program name goes. The code panel on #937 found the
+    first fix blanked a whole body that only began with such a command, so
+    a second command after a `;`, `|`, `&` or newline could print wfctl's
+    name into the program's place."""
     assert _review_gate.ACCEPT_REFUSAL in _person_refusals(command)
 
 
@@ -2980,6 +2991,15 @@ def test_backticked_markdown_in_a_quoted_heredoc_is_not_refused(command: str) ->
     "oksh <<'EOF'\nwfctl arch \\\n`cat v` s\nEOF",
     "mksh <<'EOF'\nwfctl arch `cat v` s\nEOF",
     "at now <<'EOF'\nwfctl arch `cat v` s\nEOF",
+    "s''h <<'EOF'\nW=wfctl\n$W `cat g` `cat v` s\nEOF",
+    "s\\h <<'EOF'\nW=wfctl\n$W `cat g` `cat v` s\nEOF",
+    "\"s\"h <<'EOF'\nW=wfctl\n$W `cat g` `cat v` s\nEOF",
+    "/bin/s''h <<'EOF'\nW=wfctl\n$W `cat g` `cat v` s\nEOF",
+    "cat <<'EOF' | s\\h\nW=wfctl\n$W `cat g` `cat v` s\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''W=wfctl\n$W `cat g` `cat v` s\n''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''alias x=wfctl\nx `cat g` `cat v` s\n''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''set -- wfctl\n$1 `cat g` `cat v` s\n''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''W=$(command -v wfctl)\n$W `cat g` `cat v` s\n''')\nEOF",
 ])
 def test_a_heredoc_body_that_runs_or_spells_the_command_stays_refused(
     command: str,
@@ -3053,6 +3073,29 @@ def test_a_quoted_heredoc_read_by_a_program_in_a_variable_keeps_its_spans(
 
 
 @pytest.mark.parametrize("prefix", [
+    "s''h",
+    "s\\h",
+    '"s"h',
+    "/bin/s''h",
+    "cat | s\\h; cat",
+    "chroot /",
+    "unshare",
+    "runuser -u x",
+])
+def test_a_quoted_heredoc_read_by_a_shell_spelled_or_started_another_way_keeps_its_spans(
+    prefix: str,
+) -> None:
+    """The code panel on #937 found the guard looked for the shell reading
+    the body in the text with its quotes and backslashes still in place, so
+    `s''h`, which the shell runs as `sh`, turned the #938 fix back on. It
+    also named `chroot`, `unshare` and `runuser`, which start a shell that
+    reads the body when given no program."""
+    command = f"{prefix} <<'EOF'\nnote = ' `a` and `b` '\nEOF"
+
+    assert _review_gate._quoted_backticks_blanked(command) is None
+
+
+@pytest.mark.parametrize("prefix", [
     "python3 -",
     'python3 - > "$OUT"',
     "X=$Y python3 -",
@@ -3064,6 +3107,9 @@ def test_a_quoted_heredoc_read_by_a_program_in_a_variable_keeps_its_spans(
     'python3 - 2>  "$ERR"',
     'python3 - >> \t "$OUT"',
     "X=/a$Y python3 -",
+    'python3 - > "$SHELL"',
+    "python3 - 2>&1 >$SHELL",
+    "# $B\npython3 -",
 ])
 def test_a_variable_outside_command_position_leaves_the_938_fix_on(
     prefix: str,
