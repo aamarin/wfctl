@@ -101,9 +101,16 @@ def _section(body: str) -> list[core.MarkdownLine] | None:
 
     The lines run to the end of the record, since only `read_items` can tell
     a heading that ends the section from one nested in an item. The fence
-    lines themselves stay in, because a fence at the margin ends a list.
+    lines themselves stay in, because a fence at the margin ends a list. So
+    does a comment's opening line, since a comment at the margin ends a list
+    too. The rest of the comment stays out, so a `#` line inside it is no
+    heading (#959).
     """
-    lines = [line for line in core.walk_markdown(body) if not line.inside]
+    lines = [
+        line
+        for line in core.walk_markdown(body)
+        if not line.inside or (line.comment and line.number == line.opened)
+    ]
     start = next((i for i, line in enumerate(lines) if _SECTION.match(line.text)), None)
     if start is None:
         return None
