@@ -277,7 +277,7 @@ def _coverage(
     cap: int | None = None,
     first: str | None = None,
     agent_may_sign: bool = False,
-    agent_sign_off_open: bool = True,
+    agent_sign_off_open: bool = False,
 ) -> HeadCoverage:
     return HeadCoverage(
         pending or {}, since or {}, capped, "refs/remotes/origin/main", error, remedy, cap,
@@ -438,7 +438,7 @@ def test_review_at_the_cap_under_auto_approve_runs_a_group_with_rounds_left_what
     ev = _implemented(tmp_path, _coverage(
         pending={"security": (C1,), "code": (C1, C2)},
         since={"security": REVIEWED, "code": REVIEWED},
-        capped=("security",), cap=4, agent_may_sign=False,
+        capped=("security",), cap=4, agent_may_sign=False, agent_sign_off_open=True,
     ))
     ev = dataclasses.replace(ev, auto_approve=True)
 

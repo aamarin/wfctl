@@ -605,6 +605,33 @@ def test_review_start_at_the_cap_with_no_grant_asks_the_user_though_a_group_has_
     )
 
 
+def test_review_start_at_the_cap_after_an_agent_sign_off_asks_the_user_though_a_group_has_rounds_left(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """If the agent already signed off since the user's last sign-off, no
+    review round can undo that, so a second agent sign-off refuses. Code was
+    up to date at the first one with a round left, so a later commit sent the
+    run to code's next round. Only a stubbed status test pinned that the line
+    asks the user instead (code review c1 and c2 on #905, run 009)."""
+    grant(tmp_path)
+    for i in range(4):
+        commit(repo, f"round-{next(_N)}")
+        round_of(repo, "security")
+        if i % 2:
+            round_of(repo, "code")
+    first = fix(repo)
+    round_of(repo, "code")
+    assert sign(first).exit_code == 0
+    fix(repo)
+
+    result = run("review", "start", "security")
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[1] == (
+        "  Ask the user to sign off, and run `wfctl review sign-off` once they say to."
+    )
+
+
 def test_review_start_at_the_cap_runs_a_group_with_rounds_left_after_its_blocker(
     tmp_path: Path, repo: Path,
 ) -> None:
