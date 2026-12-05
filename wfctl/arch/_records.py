@@ -446,6 +446,10 @@ def validate(
         # reported again.
         if record.status != "proposed":
             continue
+        # A threat model that names no threat comes first, since with no items
+        # the code checks below have nothing to say about it (#960).
+        if empty := _threat_codes.names_no_threat(record.body):
+            findings.append(Finding("warning", record.slug, empty.problem))
         for problem in _threat_codes.problems(record.body, _all_drawings(record), proposed=True):
             findings.append(Finding("warning", record.slug, problem.problem))
 
@@ -1232,6 +1236,11 @@ def accept_blockers(record: Record) -> list[str]:
         # drawn, "no drawing" already says the whole of it, and a second line
         # about a failure row in a drawing that does not exist fixes nothing.
         blockers.append(f"a sequence drawing with no step that fails: {sequence.failure_fix}")
+    # Proposed only, unlike the code checks below: an accepted record with
+    # empty lists can't be edited, and refusing its re-accept would leave only
+    # a superseding record to clear it (#960).
+    if record.status == "proposed" and (empty := _threat_codes.names_no_threat(record.body)):
+        blockers.append(f"{empty.problem}: {empty.fix}")
     # Whatever the status, since an accepted record reaches here on a redraw
     # sign-off or a re-accept, and the user is agreeing to the record again.
     # The check stays quiet on an accepted record with no codes and no

@@ -90,7 +90,9 @@ the item's words, and pin it in the control's own tests.
 
 Each form gets a test that fails if the control lets it through. A change that
 lets one through is a regression. A change that removes a control leaves this
-list empty and says so.
+list empty, and lists the forms it no longer catches under `Accepts`. While the
+record is proposed, `wfctl doctor` warns about a threat model with nothing
+under either list, and `wfctl arch accept` refuses it.
 
 ### Accepts
 

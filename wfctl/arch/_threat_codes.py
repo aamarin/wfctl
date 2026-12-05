@@ -216,6 +216,28 @@ def has_threat_model(body: str) -> bool:
     return _section(body) is not None
 
 
+def names_no_threat(body: str) -> Problem | None:
+    """The problem when the threat model has no item under `Must keep catching` or `Accepts`.
+
+    None without a threat model, or with an item in either list (#960). Items
+    under `Must let through` don't count, since they're ordinary work and not
+    threats. `Must keep catching` alone can be empty, because a record that
+    removes a control catches nothing afterwards and lists what it gave up
+    under `Accepts` (`design/960-threat-model-names-a-threat.md`). Unlike
+    `problems`, this reads no drawing, so a record drawn as a fence or not
+    drawn at all is checked too.
+    """
+    if _section(body) is None:
+        return None
+    if any(i.heading in (CATCH, ACCEPTS) for i in read_items(body)):
+        return None
+    return Problem(
+        f"the threat model lists nothing under '{CATCH}' or '{ACCEPTS}'",
+        "list at least one form the control must keep catching, or, for a change that "
+        f"removes the control, the forms it gives up under '{ACCEPTS}'",
+    )
+
+
 def _readable_svgs(drawings: Sequence[Drawing]) -> list[Drawing]:
     """The SVG drawings that could be read.
 
