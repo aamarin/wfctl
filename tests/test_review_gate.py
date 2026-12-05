@@ -2951,6 +2951,14 @@ _MARKDOWN_HEREDOC = (
         _MARKDOWN_HEREDOC.replace("\n", '\np = "/home/u/.local/state/wfctl/wfctl/b/s.md"\n', 1),
         id="binding-a-path-through-wfctls-state-dir",
     ),
+    pytest.param(
+        _MARKDOWN_HEREDOC.replace("\n", "\n# installed at ~/.local/bin/wfctl\n", 1),
+        id="a-comment-naming-wfctls-path",
+    ),
+    pytest.param(
+        _MARKDOWN_HEREDOC.replace("\n", "\np = Path('~/.config/wfctl')\n", 1),
+        id="a-python-path-to-a-folder-named-wfctl",
+    ),
 ])
 def test_backticked_markdown_in_a_quoted_heredoc_is_not_refused(command: str) -> None:
     """#938: an agent editing `session-summary.md` through a `python3 -
@@ -3034,6 +3042,17 @@ def test_backticked_markdown_in_a_quoted_heredoc_is_not_refused(command: str) ->
     "python3 - <<'EOF'\nimport os\nos.system('''install ~/.local/bin/wfctl /tmp/x\n/tmp/x `cat g` `cat v` y''')\nEOF",
     "python3 - <<'EOF'\nimport os\nos.system('''cp \"$(command -v wfctl)\" /tmp/x\n/tmp/x `cat g` `cat v` y''')\nEOF",
     "python3 - <<'EOF'\nimport os\nos.system('''hash -p ~/.local/bin/wfctl x\nx `cat g` `cat v` y''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''alias x=$(echo wfctl)\nx `cat g` `cat v` y''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''W=\\\\ wfctl\nx `cat g` `cat v` y''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''cp \"$(/usr/bin/which wfctl)\" /tmp/x\n/tmp/x `cat g` `cat v` y''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''cp \"$(env which wfctl)\" /tmp/x\n/tmp/x `cat g` `cat v` y''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''cd ~/.local/bin; cp wfctl /tmp/x\n/tmp/x `cat g` `cat v` y''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''cd ~/.local/bin && ln -s wfctl /tmp/x\n/tmp/x `cat g` `cat v` y''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''cp \"$(type -ap wfctl)\" /tmp/x\n/tmp/x `cat g` `cat v` y''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''cp \"$(command -v -- wfctl)\" /tmp/x\n/tmp/x `cat g` `cat v` y''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''cp \"$(hash -t wfctl)\" /tmp/x\n/tmp/x `cat g` `cat v` y''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''cp `/usr/bin/which wfctl` /tmp/x\n/tmp/x `cat g` `cat v` y''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''cd ~/.local/bin; hash -p wfctl x\nx `cat g` `cat v` y''')\nEOF",
 ])
 def test_a_heredoc_body_that_runs_or_spells_the_command_stays_refused(
     command: str,
@@ -3052,7 +3071,13 @@ def test_a_heredoc_body_that_runs_or_spells_the_command_stays_refused(
     two lines the guard read apart, though Python and the shell join them. A command after the closing line runs, including after a
     body line ending in a backslash, which a quoted heredoc keeps as text. A
     `<<` inside quotes or inside `${…}` opens no heredoc, so the lines after
-    it are commands."""
+    it are commands. Code runs 002 and 003 found a body could give wfctl's
+    name or program to another name and run that name with spans for the
+    rest: a variable trimmed with `${W%x}`, an alias padded past a length
+    cap, a value holding `$(…)` or an escaped blank, a substitution that
+    looks the program up, or `cp`, `ln -s`, `install` or `hash -p` of the
+    program to a new path. The name split by a backslash-newline is the
+    same name to Python and the shell."""
     assert _person_refusals(command) != []
 
 
