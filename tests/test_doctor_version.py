@@ -15,6 +15,7 @@ stubs `importlib.metadata` itself and conftest's release stub would bypass it.
 from __future__ import annotations
 
 import json
+import shlex
 import subprocess
 
 import pytest
@@ -343,7 +344,10 @@ def test_the_prefix_is_the_recorded_vcs_and_the_url_keeps_its_scheme(
     vcs: str, url: str, build, monkeypatch: pytest.MonkeyPatch, capsys
 ) -> None:
     """A fixed `git+https://` is right for the common install and wrong for
-    every other one: an ssh or local-mirror install, or another VCS."""
+    every other one: an ssh or local-mirror install, or another VCS. uv
+    installs from Git only, so the hg row checks that the prefix comes from
+    the record, not that uv accepts the line. No uv command reinstalls a
+    Mercurial build."""
     from wfctl.cli import _check_wfctl_version
 
     build(_direct_url(url=url, vcs=vcs))
@@ -432,7 +436,25 @@ def test_a_remedy_prints_brackets_in_the_record_verbatim(
     build(_direct_url(url=url, vcs=vcs))
     monkeypatch.setattr(subprocess, "run", _ls_remote())
     _check_wfctl_version()
-    assert f"reinstall: uv tool install --force {vcs}+{url}" in _report(capsys)
+    assert f"reinstall: uv tool install --force {shlex.quote(f'{vcs}+{url}')}" in _report(capsys)
+
+
+@pytest.mark.real_version_check
+def test_a_remedy_is_quoted_for_the_shell_it_is_pasted_into(
+    build, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """The remedy is copied into a shell, and its vcs and url come from a file
+    on disk. Unquoted, a space in either split the requirement into two
+    arguments. The `update:` line quotes its source for the same reason."""
+    from wfctl.cli import _check_wfctl_version
+
+    build(_direct_url(url="https://example.org/my repo/wfctl.git"))
+    monkeypatch.setattr(subprocess, "run", _ls_remote())
+    _check_wfctl_version()
+    assert (
+        "reinstall: uv tool install --force 'git+https://example.org/my repo/wfctl.git'"
+        in _report(capsys)
+    )
 
 
 @pytest.mark.real_version_check
