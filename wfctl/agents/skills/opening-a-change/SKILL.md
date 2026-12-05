@@ -113,10 +113,12 @@ sign-off, so the user runs it in their own terminal.
 
 **Under auto-approve, the round cap ends the review instead of the run.** When
 `review start` refuses at the cap and its second line says auto-approve is on,
-don't ask the user. In every round before that, don't defer a blocker or a
-security finding: fix it on this branch. If the fix doesn't belong on this
-branch, stop and ask the user, who decides whether to fix it first in a
-separate worktree. At the cap, do these steps instead:
+don't ask the user. If that line names `wfctl review start <group>`, another
+group still has rounds left: run that group's next round and file nothing yet.
+In every round before the cap, don't defer a blocker or a security finding:
+fix it on this branch. If the fix doesn't belong on this branch, stop and ask
+the user, who decides whether to fix it first in a separate worktree. Once the
+line names `wfctl review agent-sign-off`, do these steps instead:
 
 1. Read each group's last round. If any report has a blocker, or the security
    group reported any finding, stop and ask the user to sign off with `wfctl

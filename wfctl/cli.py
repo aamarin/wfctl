@@ -7982,7 +7982,6 @@ def review_start_cmd(
     """
     from wfctl import _review, _review_config
     from wfctl import session as _session
-    from wfctl.evidence import auto_approve
 
     repo_root = _get_repo_root_or_exit()
     branch = resolve_branch(repo_root)
@@ -8048,31 +8047,8 @@ def review_start_cmd(
         # first group stuck at the cap has no reason to cost.
         if any(g.first and g.name == e.group for g in groups):
             _say(f"  {_review.first_sign_off_hint(e.group)}")
-        elif e.cap >= 1 and auto_approve(agent_dir) and (
-            coverage := _review.pending_at_head(repo_root, branch, for_status=True)
-        ).agent_may_sign:
-            # Under auto-approve the cap ends the review, and the agent's own
-            # command checks the rest (`agent-signs-off-at-round-cap`). The
-            # skills file issues on this line before they sign off, so it
-            # names the agent's path only when that sign-off can succeed, which
-            # needs every group that owes commits to have used its rounds. The
-            # coverage is the one status reads, so the two can't disagree.
-            left = [g for g in coverage.pending if g not in coverage.capped]
-            if left:
-                _say(
-                    f"  Auto-approve is on: run wfctl review start {left[0]} for its next "
-                    "round first. The agent signs off once every group that owes commits "
-                    "has used its rounds."
-                )
-            else:
-                tip = _review.head_commit(repo_root)[:7]
-                _say(
-                    "  Auto-approve is on: on a blocker or any security finding, ask the "
-                    "user and file nothing. Otherwise file the unfixed findings, then run "
-                    f"wfctl review agent-sign-off --head {tip}."
-                )
         else:
-            _say("  Ask the user to sign off, and run `wfctl review sign-off` once they say to.")
+            _say(_cap_line_under_auto_approve(repo_root, branch, agent_dir, e.cap))
         raise typer.Exit(1)
     except _review.ReviewError as e:
         _say(f"✗ {e}")
@@ -8624,6 +8600,50 @@ def review_agent_sign_off_cmd(
         repo_root, head, _review_notes.AGENT_SIGN_OFF_LINE, again,
     ) is not None:
         _send_review_notes(repo_root, agent_dir, branch)
+
+
+_ASK_FOR_SIGN_OFF = (
+    "  Ask the user to sign off, and run `wfctl review sign-off` once they say to."
+)
+
+
+def _cap_line_under_auto_approve(
+    repo_root: Path, branch: str, agent_dir: Path, cap: int,
+) -> str:
+    """The second line of the cap refusal for any group but the first.
+
+    Under auto-approve the cap ends the review, and the agent's own command
+    checks the rest (`agent-signs-off-at-round-cap`). A group that owes commits
+    and has rounds left runs first, whatever its last round said, since its
+    next round can clear a blocker or an open run of its own. Once every such
+    group is capped, the line names the agent's sign-off only when
+    `agent_may_sign` says it can succeed, since the skills file issues on that
+    line before they sign off. It reads the coverage status reads, so the two
+    can't disagree.
+    """
+    from wfctl import _review
+    from wfctl.evidence import auto_approve
+
+    if cap < 1 or not auto_approve(agent_dir):
+        return _ASK_FOR_SIGN_OFF
+    coverage = _review.pending_at_head(repo_root, branch, for_status=True)
+    if coverage.error is not None:
+        return _ASK_FOR_SIGN_OFF
+    left = [g for g in coverage.pending if g not in coverage.capped]
+    if left:
+        return (
+            f"  Auto-approve is on: run wfctl review start {left[0]} for its next round "
+            "first, and file nothing yet. The agent signs off once every group that owes "
+            "commits has used its rounds."
+        )
+    if not coverage.agent_may_sign:
+        return _ASK_FOR_SIGN_OFF
+    tip = _review.head_commit(repo_root)[:7]
+    return (
+        "  Auto-approve is on: on a blocker or any security finding, ask the user and "
+        "file nothing. Otherwise file the unfixed findings, then run "
+        f"wfctl review agent-sign-off --head {tip}."
+    )
 
 
 def _unlisted_or_exit(

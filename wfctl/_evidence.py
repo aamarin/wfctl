@@ -2617,10 +2617,15 @@ def review(ev: Evidence) -> Assessment:
         return Assessment("pending")
     if coverage.error is not None:
         return Assessment("in_progress", coverage.error, remedy=coverage.remedy)
+    left = [g for g in coverage.pending if g not in coverage.capped]
     if (
-        coverage.capped and ev.auto_approve and coverage.agent_may_sign and coverage.cap
+        coverage.capped and ev.auto_approve and coverage.cap
         and coverage.first not in coverage.capped
+        and (left or coverage.agent_may_sign)
     ):
+        # A group with rounds left runs first whatever `agent_may_sign` says,
+        # since its next round can clear a blocker or an open run of its own.
+        # The check decides only once every group that owes commits is capped.
         # The cap ends the review, not the run, so no reason holds an
         # unattended run. A cap of 0, a capped first group, a mode with no
         # grant, a second agent sign-off, an open last round, and a blocker in
