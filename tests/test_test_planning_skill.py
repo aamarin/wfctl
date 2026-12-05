@@ -877,3 +877,21 @@ def test_the_localized_example_reports_no_gap_for_a_fix_with_no_decision() -> No
     text = (_EXAMPLES / "localized-bug.md").read_text()
     assert "| C3 |" not in text
     assert "found no uncovered decision in the changed lines" in _example_implementation("localized-bug.md")
+
+
+def test_the_skill_says_which_example_carries_the_supplemental_case() -> None:
+    """The supplemental case moved from the localized example to the
+    cross-boundary one, and the skill's list of examples still put it in the
+    localized one (code panel run 003)."""
+    examples = _flat(_SKILL).split("`examples/localized-bug.md`", 1)[1].split("`examples/cross-boundary-feature.md`", 1)
+    assert "gap analysis" not in examples[0]
+    assert "supplemental case" in examples[1].split("\n## ", 1)[0]
+
+
+def test_the_cross_boundary_gap_names_a_decision_with_a_branch() -> None:
+    """The example's supplemental gap named the `content` verb's `--jq`
+    filter, a plain concatenation with no branch, which is the defect the
+    localized example's C3 was removed for (code panel run 003)."""
+    gaps = _subsection((_EXAMPLES / "cross-boundary-feature.md").read_text(), "### Gaps")
+    assert "--jq" not in gaps
+    assert "supplemental case" in gaps

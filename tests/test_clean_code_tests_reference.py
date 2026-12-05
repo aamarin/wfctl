@@ -58,3 +58,13 @@ def test_the_coverage_recipe_stops_when_the_merge_base_is_missing() -> None:
     agents = (Path(__file__).resolve().parents[1] / "AGENTS.md").read_text()
     assert 'git diff -U0 "$(git merge-base origin/main HEAD)" -- wfctl/' in agents
     assert "git fetch origin main" in agents
+
+
+def test_the_coverage_section_counts_an_untaken_branch_of_a_reached_decision() -> None:
+    """The plan reference counts a decision a test reached on one side only as
+    a gap. This reference still said "no test reached", so the two disagreed
+    about a permission check tested only on its allowed path (code panel run
+    003)."""
+    text = " ".join(_TESTS_MD.read_text().split())
+    assert "no test reached" not in text
+    assert "branch no test took" in text
