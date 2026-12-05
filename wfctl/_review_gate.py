@@ -855,48 +855,48 @@ def _substitution_spans(text: str) -> list[tuple[int, int]]:
     return spans
 
 
-# A `$(…)` body that runs wfctl with a fixed subcommand, such as `wfctl
-# state-dir --branch $b`. The subcommand is a plain word, so an option or an
-# expansion in its place doesn't match.
-_FIXED_SUBCOMMAND = re.compile(r"\s*(?i:wfctl)[ \t]+([a-z][a-z0-9-]*)(?=[\s;&|)]|\Z)")
-# The subcommands whose output is a path wfctl builds, never text from the
-# tracker or the user. `status` and `issue content` print an issue's title,
-# and an issue titled `wfctl` would put the name where the program goes.
-_PATH_SUBCOMMANDS = frozenset({"state-dir", "feature-paths", "arch-root", "spec-root"})
-# In a body with its quoted strings and escapes removed, what starts a second
-# command: a `;`, a pipe, a newline, or an `&` that isn't part of a redirect
-# such as `2>&1` or `&>`.
-_BODY_STRINGS = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"|\\.", re.S)
-# A process substitution, `>(…)` or `<(…)`, runs a second command whose
-# output can land in the body's.
-_SECOND_COMMAND = re.compile(r"[;|\n]|[<>]\(|(?<![<>])&(?!>)")
+# The one `$(…)` body the outer reading skips: `wfctl state-dir`, with at
+# most a `--branch` naming one plain word or one variable, matched against the
+# whole body as written. A comment, a backtick, a quote, a backslash or a
+# second word in the body fails the match, since each can hide where the body
+# ends or start a second command there. `state-dir` only prints a path, where
+# `spec-root` also sets one and `arch-root` prints whatever path a setting
+# chooses.
+_STATE_DIR_BODY = re.compile(
+    r"[ \t]*wfctl[ \t]+state-dir"
+    r"(?:[ \t]+--branch(?:[ \t]+|=)(?:[\w./-]+|\$(?:\w+|\{\w+\})|\"\$(?:\w+|\{\w+\})\"))?[ \t]*"
+)
+# A command that hands text back to a shell can read a branch name such as
+# `x;wfctl` in the path as a second command, as `bash -c`, `eval` and `| sh`
+# do, so a text holding one keeps the outer reading. Other ways to re-read
+# text, such as an interpreter or a script written to a file, are "Accepts"
+# items 2, 5 and 7 of `prompt-approves-person-commands.md`.
+_REREADS = re.compile(
+    r"(?<![\w./-])(?:eval|source|exec|xargs|(?:ba|da|z|k|mk|c|tc|fi|y)?sh)(?![\w-])"
+    r"|(?<![\w./-])\.(?=[ \t])|\|"
+)
 
 
 def _fixed_bodies_blanked(text: str) -> str:
-    """The text with each `$(…)` body that runs only wfctl, with a
-    subcommand that prints a path, replaced by `:`.
+    """The text with each `$(…)` body that `_STATE_DIR_BODY` matches
+    replaced by `:`, unless the text hands text back to a shell.
 
     The caller has already read every body as a script, which is where an
     accept inside one is found, including a second command such as `$(wfctl
     status; wfctl arch $A)`. What the outer reading adds is the body's
     output standing in for wfctl's name, as in `$(command -v wfctl) $C`.
-    Only a body whose own program is wfctl's name, with a subcommand whose
-    output is a path wfctl builds, is blanked, so `cp a "$(wfctl state-dir
-    --branch $b)/s.md"` no longer reads the `$b` as building the accept
-    (#937). The path comes from the repository and its settings, never
-    from tracker text, so the blank drops the name. A command that spells a word of the accept after it, as `"$(wfctl
-    state-dir)" arch $A` does, is still refused for that word.
-
-    A body with a second command stays, since that command's output joins
-    wfctl's, as `$(wfctl status; echo wfctl) $G $V` and `$(wfctl status
-    >(echo wfctl)) $G $V` do.
+    Only that body is blanked, so `cp a "$(wfctl state-dir --branch
+    $b)/s.md"` no longer reads the `$b` as building the accept (#937). A
+    command that spells a word of the accept after it, as `"$(wfctl
+    state-dir)" arch $A` does, is still refused for that word. Every other
+    body stays: a subcommand that prints tracker text, such as `issue
+    content`, can print wfctl's name, and a second command in the body can
+    print it too.
     """
+    if _REREADS.search(text):
+        return text
     for start, end in reversed(_substitution_spans(text)):
-        m = _FIXED_SUBCOMMAND.match(text, start, end)
-        if (
-            m and m[1] in _PATH_SUBCOMMANDS
-            and not _SECOND_COMMAND.search(_BODY_STRINGS.sub("", text[m.end():end]))
-        ):
+        if _STATE_DIR_BODY.fullmatch(text, start, end):
             text = text[:start] + ":" + text[end:]
     return text
 
