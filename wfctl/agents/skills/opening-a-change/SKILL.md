@@ -307,6 +307,15 @@ block on it.
   file, which a reviewer can't see, so the body is where a person reads why.
   The command prints each reason when it runs, and `check-body` names any
   reason the body is missing, word for word.
+- **Name each test-plan `Escalations` entry for a late case in the body.** A
+  case the test plan adds after its code is committed can't always show the
+  evidence its row needs, and `implementing-the-plan.md` in the test-planning
+  skill sends it to the maintainer as an entry in `test-plan.md`, which a
+  reviewer can't see. Run `wfctl feature-paths` and read `test-plan.md` in the
+  `FEATURE_DIR` it prints. For each row of its `Case evidence` table that says
+  `escalated as <E id>`, name the entry and say what it asks. Put them in the
+  section the template offers for decisions left to the reviewer, or under
+  Additional Context when it has none.
 - **Copy each problem that needs a person into the body.** `wfctl pre-open`
   lists them under `needs a person`, such as a record nobody has accepted.
   Under auto-approve the run doesn't stop for them, so the body is where the
