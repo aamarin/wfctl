@@ -285,3 +285,82 @@ def test_check_accept_says_what_the_dry_run_says_about_the_predecessor(
     assert check.output == dry.output
     assert supersedes in check.output
     assert _tree(root) == before
+
+
+# --- a testing policy's shape (#890) -----------------------------------------
+
+
+def _policy(root: Path, slug: str, status: str, front: str, sections: str, log: str) -> Path:
+    """A policy with a drawing and a Log, so its shape is all `accept` refuses."""
+    root.mkdir(parents=True, exist_ok=True)
+    path = root / f"{slug}.md"
+    path.write_text(
+        f"---\nstatus: {status}\ndiagram: data-flow\n{front}---\n\n# {slug}\n\n"
+        f"{_BOUNDARY}{sections}## Log\n\n{log}"
+    )
+    return path
+
+
+_PROPOSED = "- 2026-12-04  proposed    — drafted\n"
+_SECTIONS = "## Rules\n\n- a\n\n## Exemptions\n\n- b\n\n"
+
+
+def test_accept_and_check_accept_refuse_a_malformed_proposed_policy(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Once accepted, a policy can't be edited back into shape without a
+    second agreement, so the refusal has to come before the first one. Both
+    problems print, so the author fixes them in one pass."""
+    root = _arch_root(agent_dir, monkeypatch)
+    _policy(root, "testing-policy-ci", "proposed", "owner: x\n", "## Rules\n\n- a\n\n", _PROPOSED)
+    before = _tree(root)
+
+    dry = runner.invoke(app, ["arch", "accept", "testing-policy-ci", "--dry-run"])
+    check = runner.invoke(app, ["arch", "check-accept", "testing-policy-ci"])
+
+    assert (dry.exit_code, check.exit_code) == (1, 1)
+    flat = " ".join(dry.output.split())
+    assert "✗ testing-policy-ci cannot be accepted yet." in flat
+    assert "has 'owner' in its frontmatter, which a testing policy doesn't carry: give it" in flat
+    assert "is a repo-wide testing policy with no '## Exemptions' section: give it" in flat
+    assert "has 'owner'" in check.output
+    assert _tree(root) == before
+
+
+def test_the_promotable_listing_leaves_out_a_malformed_policy(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The listing offers each record its own command would accept, so naming
+    a malformed policy there sends the reader to a refusal."""
+    root = _arch_root(agent_dir, monkeypatch)
+    _policy(root, "testing-policy", "proposed", "", _SECTIONS, _PROPOSED)
+    _policy(root, "testing-policy-ci", "proposed", "", "## Rules\n\n- a\n\n", _PROPOSED)
+
+    result = runner.invoke(app, ["arch", "accept", "--dry-run"])
+
+    listed = [ln.strip() for ln in result.output.splitlines()]
+    assert "testing-policy" in listed, result.output
+    assert "testing-policy-ci" not in listed, result.output
+
+
+def test_accepting_a_malformed_policy_again_is_refused(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An amended accepted record is agreed to again (#838), and the person
+    agreeing should hear what's still wrong with it, with the fix the skill
+    gives for an accepted policy. The redraw path reaches
+    the same `accept_blockers` call, so this stands for both."""
+    root = _arch_root(agent_dir, monkeypatch)
+    log = (
+        "- 2026-12-01  accepted    — at the prompt\n"
+        "- 2026-12-02  amended     — dropped a section\n"
+    )
+    _policy(root, "testing-policy", "accepted", "", "## Rules\n\n- a\n\n", log)
+
+    result = runner.invoke(app, ["arch", "accept", "testing-policy", "--dry-run"])
+
+    assert result.exit_code == 1, result.output
+    assert (
+        "is a repo-wide testing policy with no '## Exemptions' section: supersede "
+        "it with a record that has a testing policy's shape"
+    ) in " ".join(result.output.split())

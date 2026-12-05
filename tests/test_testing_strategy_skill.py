@@ -25,7 +25,14 @@ from pathlib import Path
 
 import pytest
 
-from wfctl.arch import contexts, load_records
+from wfctl.arch import (
+    POLICY_KEYS,
+    POLICY_PREFIX,
+    Record,
+    contexts,
+    load_records,
+    policy_shape_problems,
+)
 
 # Resolved through `files("wfctl")` rather than the working tree, as in
 # `test_skill_cross_references`: conftest's autouse `bundle` fixture repoints
@@ -44,7 +51,6 @@ _CODE_REVIEW = _AGENTS / "skills" / "code-review" / "SKILL.md"
 _ARCH = Path(__file__).resolve().parents[1] / "docs" / "architecture"
 _NOTES = _ARCH / "domain" / "testing-strategy.md"
 
-_POLICY_KEYS = {"status", "diagram", "governs", "supersedes"}
 _GRANTS = {
     "Read",
     "Glob",
@@ -104,10 +110,6 @@ def _unfenced(text: str) -> list[str]:
             continue
         kept.append(line)
     return kept
-
-
-def _headings(text: str) -> set[str]:
-    return {line.strip() for line in _unfenced(text) if line.startswith("## ")}
 
 
 def _section(text: str, heading: str) -> list[str]:
@@ -192,7 +194,7 @@ def _live_policies() -> list[tuple[str, str]]:
     return [
         (r.slug, r.body)
         for r in load_records(_ARCH)
-        if r.slug.startswith("testing-policy") and r.status in ("proposed", "accepted")
+        if r.slug.startswith(POLICY_PREFIX) and r.status in ("proposed", "accepted")
     ]
 
 
@@ -212,23 +214,26 @@ def _area_lines() -> list[str]:
 # --- checks the same in every rule, for a record or a skeleton ---------------
 
 
+def _shape_problems(name: str, text: str) -> list[str]:
+    """wfctl's verdict on `text` as a proposed policy, so this suite and
+    `wfctl doctor` judge a policy's shape with one definition (#890). The
+    slug and status are fixed, since a skeleton has neither a file name nor
+    a status wfctl would check."""
+    record = Record(
+        slug=POLICY_PREFIX, path=Path(f"{name}.md"), status="proposed", supersedes="", body=text
+    )
+    return [r.problem for r in policy_shape_problems(record)]
+
+
 def _assert_policy_keys(name: str, text: str) -> None:
-    keys = set(_frontmatter(text))
-    assert keys, f"{name}: no frontmatter"
-    assert keys <= _POLICY_KEYS, f"{name}: keys outside {_POLICY_KEYS}: {keys - _POLICY_KEYS}"
+    assert _frontmatter(text), f"{name}: no frontmatter"
+    keys = [p for p in _shape_problems(name, text) if p.startswith("has '")]
+    assert not keys, f"{name}: {keys}"
 
 
 def _assert_scope_sections(name: str, text: str) -> None:
-    headings = _headings(text)
-    if "governs" in _frontmatter(text):
-        assert {"## Adds", "## Relaxes"} <= headings, f"{name}: an area policy needs Adds and Relaxes"
-        assert not {"## Rules", "## Exemptions"} & headings, (
-            f"{name}: an area policy restates no repo-wide section"
-        )
-    else:
-        assert {"## Rules", "## Exemptions"} <= headings, (
-            f"{name}: a repo-wide policy needs Rules and Exemptions"
-        )
+    sections = [p for p in _shape_problems(name, text) if not p.startswith("has '")]
+    assert not sections, f"{name}: {sections}"
 
 
 def _assert_open_decisions(name: str, text: str) -> None:
@@ -375,6 +380,23 @@ def test_each_committed_policy_has_its_scopes_sections() -> None:
     the check that holds the reserved prefix."""
     for slug, text in _live_policies():
         _assert_scope_sections(slug, text)
+
+
+def test_section_10_names_the_keys_and_sections_wfctl_checks() -> None:
+    """#890. Section 10 is the rule a run of the skill applies, and `wfctl
+    doctor` applies `policy_shape_problems`. The suite reads the shape through
+    wfctl's check, so this is the one place the skill's prose is held to it.
+    A key or section added to one and not the other fails here."""
+    text = _flat(_raw_section("## 10."))
+    keys = re.search(r"frontmatter holds only (.*?), and either", text)
+    assert keys, "section 10 no longer lists the frontmatter keys"
+    assert tuple(re.findall(r"`([a-z]+)`", keys.group(1))) == POLICY_KEYS
+    named = set(re.findall(r"`## ([A-Z][a-z]+)`", text))
+    assert named == {"Rules", "Exemptions", "Adds", "Relaxes"}
+    wide = _shape_problems("wide", "---\nstatus: proposed\n---\n")
+    area = _shape_problems("area", "---\nstatus: proposed\ngoverns: x\n---\n## Rules\n")
+    checked = {m for p in wide + area for m in re.findall(r"'## ([A-Za-z]+)'", p)}
+    assert checked == named
 
 
 def test_each_committed_policy_shapes_its_open_decisions() -> None:
