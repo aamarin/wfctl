@@ -170,7 +170,9 @@ considers P1 to P4 and P7 first, and still gives the rest a row.
 ```
 
 Each expected behavior that no input states, with who decides it and what the
-plan does until then. No obligation states an outcome for an escalated gap,
+plan does until then. A late case whose replay shows no failure about the
+behavior, or that the testing policy can't take, gets an entry here too, as
+`implementing-the-plan.md` says. No obligation states an outcome for an escalated gap,
 since the agent would be inventing the rule its own tests then confirm.
 
 ### Assumptions
@@ -248,8 +250,8 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
    came after the code. A case for behavior the change keeps says "can't fail
    before" and why.
 3. A late case gets an `Escalations` entry for the maintainer in two
-   situations, and its row ends with `escalated as <E id>`. A case in both
-   gets one entry that says both.
+   situations, and its row's evidence names it as `escalated as <E id>`,
+   before `passes at`. A case in both gets one entry that says both.
    1. If the replay fails on a missing import, name, file, or fixture instead
       of an assertion, the row records
       `no failure about the behavior before <commit>: <error>`, since that

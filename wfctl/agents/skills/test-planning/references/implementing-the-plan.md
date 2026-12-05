@@ -72,9 +72,10 @@ decides whether the evidence is enough, and name the entry in the PR body so
 the maintainer sees it before the merge. Don't claim an exemption the policy
 doesn't grant.
 
-In both cases, the row ends its evidence with `escalated as <E id>`, naming
-the entry, so a reviewer reading the row finds it. A case in both situations
-gets one entry that says both. For example:
+In either situation, the row's evidence names the entry as
+`escalated as <E id>`, before `passes at`, so a reviewer reading the row finds
+it. A case in both situations gets one entry that says both. For example, an
+entry for a case the policy can't take:
 
 ```markdown
 - E4  C6 came after its code when a refinement added it, so it has no failing

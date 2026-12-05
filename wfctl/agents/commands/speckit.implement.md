@@ -58,10 +58,12 @@ A case marked `yes` that arrives after its code is committed is replayed at
 the parent of the first commit of that code, as `implementing-the-plan.md`
 says. Its row records `failed before <commit>`, naming that first commit,
 rather than a failure made up to fill the row. Two situations also need an
-`Escalations` entry for the maintainer:
+`Escalations` entry for the maintainer, and the row's evidence names it as
+`escalated as <E id>`, before `passes at`:
 
-1. If the replay fails on a missing name instead of an assertion, the row
-   records `no failure about the behavior before <commit>: <error>` instead.
+1. If the replay fails on a missing import, name, file, or fixture instead of
+   an assertion, the row records
+   `no failure about the behavior before <commit>: <error>` instead.
 2. If the plan's policy asks for a separate failing commit and grants no
    exemption for a late case, the case can't meet it. Name the entry in the
    PR body so the maintainer sees it before the merge.
