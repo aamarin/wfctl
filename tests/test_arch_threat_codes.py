@@ -439,6 +439,28 @@ def test_an_indented_item_after_a_paragraph_starts_a_new_item(tmp_path: Path) ->
     ]
 
 
+@pytest.mark.parametrize(
+    "comment", ["<!-- separator -->", "<!--\n# draft note\n-->"], ids=["one-line", "multi-line"]
+)
+def test_an_indented_item_after_a_comment_starts_a_new_item(
+    tmp_path: Path, comment: str
+) -> None:
+    """A comment at the margin ends the list, the same as a paragraph, so an
+    item indented 2 spaces after it is a new item. Once #959 hid comments
+    from the reader, the comment ended nothing, and an uncoded item below it
+    read as nested and escaped "has no code" (CodeRabbit on PR #971)."""
+    write_svg(tmp_path, "I1")
+    section = (
+        "## Threat model\n\n### Must keep catching\n\n"
+        f"- {item('I1')}\n{comment}\n  - {item('')}\n\n"
+    )
+    write_record(tmp_path, section)
+
+    assert marker_warnings(tmp_path) == [
+        "threat model item 2 under 'Must keep catching' has no code"
+    ]
+
+
 def test_a_divider_line_under_a_list_heading_is_not_an_item(tmp_path: Path) -> None:
     """`- - -` and `* * *` are horizontal rules in Markdown, and were read as
     uncoded items (#947 code review, round 2)."""
