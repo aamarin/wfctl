@@ -883,9 +883,10 @@ def test_the_skill_says_which_example_carries_the_supplemental_case() -> None:
     """The supplemental case moved from the localized example to the
     cross-boundary one, and the skill's list of examples still put it in the
     localized one (code panel run 003)."""
-    examples = _flat(_SKILL).split("`examples/localized-bug.md`", 1)[1].split("`examples/cross-boundary-feature.md`", 1)
-    assert "gap analysis" not in examples[0]
-    assert "supplemental case" in examples[1].split("\n## ", 1)[0]
+    text = _SKILL.read_text()
+    examples = text.split("`examples/localized-bug.md`", 1)[1].split("`examples/cross-boundary-feature.md`", 1)
+    assert "gap analysis" not in " ".join(examples[0].split())
+    assert "supplemental case" in " ".join(examples[1].split("\n## ", 1)[0].split())
 
 
 def test_the_cross_boundary_gap_names_a_decision_with_a_branch() -> None:
@@ -895,3 +896,54 @@ def test_the_cross_boundary_gap_names_a_decision_with_a_branch() -> None:
     gaps = _subsection((_EXAMPLES / "cross-boundary-feature.md").read_text(), "### Gaps")
     assert "--jq" not in gaps
     assert "supplemental case" in gaps
+
+
+_LATER_FIX = "rerun the gap analysis over the lines the fix changed"
+
+
+def test_a_later_fix_reruns_the_gap_analysis_over_what_it_changed() -> None:
+    """The section was finished before the completion record, and a fix after a
+    failed verification or for a review finding reran only the refactor pass,
+    so the evidence could describe code the reviewer no longer saw (#977, and
+    an external review of PR #969)."""
+    reference = _flat(_REFERENCE)
+    assert _LATER_FIX in reference
+    assert "update the rows it affects" in reference
+    assert _LATER_FIX in _flat(_IMPLEMENT)
+    assert "later fix to production code" in _flat(_CONTRACT)
+    checklist = _flat(_DESIGN_PASSES).split("## Verification", 1)[1]
+    assert "updated after each later fix to production code" in checklist
+
+
+def test_the_implement_wrapper_no_longer_says_later_evidence_is_incomplete() -> None:
+    """The wrapper gave the completion record as the reason no evidence could
+    be written after it, which contradicts updating the section after a step
+    9c fix (#977)."""
+    assert "evidence written after it reaches the reviewer incomplete" not in _flat(_IMPLEMENT)
+
+
+def test_a_separate_failing_commit_is_the_repository_policy_not_the_method() -> None:
+    """The reference ships to every repository, and it said "the testing
+    policy requires" a failing test in its own commit, which is wfctl's policy.
+    A repository with no testing policy got wfctl's rule (external review of
+    PR #969). Seeing the test fail first stays the method everywhere."""
+    reference = _flat(_REFERENCE)
+    assert "The testing policy requires this order for every change" not in reference
+    assert "when the plan's `Policy` section names a testing policy that requires it" in reference
+    assert "Write the test and see it fail before the code on every repository" in reference
+    assert "`failed before <commit>`" in reference
+    assert "`failed before`" in _flat(_CONTRACT)
+
+
+def test_the_routes_ask_for_the_separate_commit_only_under_a_policy() -> None:
+    """Both routes told the agent to commit the failing test before the code
+    with no condition, so the reference's policy split never reached them
+    (external review of PR #969)."""
+    implement = _flat(_IMPLEMENT)
+    assert "Commit its test failing on an assertion before the code that makes it pass, and" not in implement
+    assert "where the plan's `Policy` section asks for it" in implement
+    design = _flat(_DESIGN_PASSES)
+    assert "and commit a failing test before the code that fixes it" not in design
+    assert "where the plan's `Policy` section asks for it" in design
+    checklist = design.split("## Verification", 1)[1]
+    assert "committed before the fix" not in checklist
