@@ -11,7 +11,11 @@ If the approval script fails while it reads the approval notes, pre-open asks
 the user to approve the branch's additions instead of reporting the failure.
 The user may be asked about additions a person already approved, and the git
 error or traceback that caused it is never shown (#974). Nothing unapproved
-gets through, since both answers block the PR.
+can merge either way, because the required `review` check runs the same
+approval check on the PR and fails until a person approves. Pre-open only
+decides whether the PR opens. An error stops it, and so does an unapproved
+answer in an attended run. Under auto-approve, the unapproved answer goes into
+the PR body and the PR opens.
 
 The `810-import-check-existing-flags.md` record runs the approval check in two
 passes:
