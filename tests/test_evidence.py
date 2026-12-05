@@ -276,10 +276,11 @@ def _coverage(
     remedy: str | None = None,
     cap: int | None = None,
     first: str | None = None,
+    agent_may_sign: bool = False,
 ) -> HeadCoverage:
     return HeadCoverage(
         pending or {}, since or {}, capped, "refs/remotes/origin/main", error, remedy, cap,
-        first,
+        first, agent_may_sign,
     )
 
 
@@ -372,6 +373,7 @@ def test_review_at_the_cap_under_auto_approve_keeps_the_run_going(tmp_path: Path
     (`agent-signs-off-at-round-cap`; code review c2 on #905, run 001)."""
     ev = _implemented(tmp_path, _coverage(
         pending={"security": (C1,)}, since={"security": REVIEWED}, capped=("security",), cap=4,
+        agent_may_sign=True,
     ))
     ev = dataclasses.replace(ev, auto_approve=True)
 
@@ -382,6 +384,46 @@ def test_review_at_the_cap_under_auto_approve_keeps_the_run_going(tmp_path: Path
     assert reading.display == (
         "security has used its 4 review rounds; auto-approve ends the review with "
         "wfctl review agent-sign-off"
+    )
+
+
+def test_review_at_the_cap_under_auto_approve_keeps_the_reason_when_the_agent_cannot_sign(
+    tmp_path: Path,
+) -> None:
+    """The agent's sign-off refuses with no grant behind the mode, and refuses a
+    second sign-off since the user's last. Status pointed at it in both cases,
+    so an unattended run met two refusals before it stopped (code review c1
+    and c2 on #905, run 002)."""
+    ev = _implemented(tmp_path, _coverage(
+        pending={"security": (C1,)}, since={"security": REVIEWED}, capped=("security",), cap=4,
+        agent_may_sign=False,
+    ))
+    ev = dataclasses.replace(ev, auto_approve=True)
+
+    assert _evidence.review(ev).reason == (
+        "security has used its 4 review rounds, so a person has to sign off"
+    )
+
+
+def test_review_at_the_cap_under_auto_approve_runs_the_groups_with_rounds_left_first(
+    tmp_path: Path,
+) -> None:
+    """The skill finishes every group with rounds left before the agent signs
+    off. The row named only the capped group and pointed at the sign-off, which
+    hid code's unreviewed commits (code review c4 on #905, run 002)."""
+    ev = _implemented(tmp_path, _coverage(
+        pending={"security": (C1,), "code": (C1, C2)},
+        since={"security": REVIEWED, "code": REVIEWED},
+        capped=("security",), cap=4, agent_may_sign=True,
+    ))
+    ev = dataclasses.replace(ev, auto_approve=True)
+
+    reading = _evidence.review(ev)
+
+    assert reading.reason is None
+    assert reading.display == (
+        f"code: 2 commits unreviewed since {REVIEWED[:7]}; then security has used its "
+        "4 review rounds; auto-approve ends the review with wfctl review agent-sign-off"
     )
 
 

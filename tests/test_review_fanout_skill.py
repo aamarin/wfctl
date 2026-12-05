@@ -297,6 +297,19 @@ def test_the_skills_file_no_security_finding_from_any_round(skill: Path) -> None
 
 
 @pytest.mark.parametrize("skill", [_SKILL, _OPENING])
+def test_the_skills_fold_a_blocker_or_security_fix_into_the_branch(skill: Path) -> None:
+    """Record E16 says the skill tells the agent to fix a blocker or security
+    finding on the branch, and to stop when the fix doesn't belong there, so
+    the user decides whether a separate worktree goes first. The skills only
+    said to stop (code review c1 and c2 on #905, run 002)."""
+    prose = " ".join(skill.read_text().split())
+    at_cap = prose[prose.index("auto-approve"):]
+
+    assert "fix it on this branch" in at_cap
+    assert "separate worktree" in at_cap
+
+
+@pytest.mark.parametrize("skill", [_SKILL, _OPENING])
 def test_the_skills_file_no_blocker_deferred_from_an_earlier_round(skill: Path) -> None:
     """A blocker deferred in round 1 never reappears in the last round either,
     and filing it while signing off opens a PR the user shouldn't merge (code

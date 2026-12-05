@@ -2882,6 +2882,33 @@ def test_coverage_for_status_caps_nothing_a_person_approved(tmp_path: Path, repo
     assert _review.pending_at_head(repo, "637-x", for_status=True).capped == ()
 
 
+def test_coverage_for_status_lets_the_agent_sign_only_with_a_grant_and_no_earlier_sign_off(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """`review agent-sign-off` refuses with no grant behind the mode and after
+    an earlier agent sign-off since the user's last one. Status read neither,
+    so it pointed an unattended run at a command that refused (code review c1
+    and c2 on #905, run 002)."""
+    from wfctl import evidence
+
+    push_to_main(tmp_path, repo, "wfctl.json", '{"review": {"rounds": 1}}\n')
+    git(repo, "merge", "-q", "--ff-only", "origin/main")
+    agent_dir = head_state(repo)
+    commit(repo, "a")
+    complete(repo, agent_dir, SECURITY)
+    commit(repo, "b")
+
+    def may_sign() -> bool:
+        return _review.pending_at_head(repo, "637-x", for_status=True).agent_may_sign
+
+    assert not may_sign()
+    evidence.grant_auto_approve(agent_dir, True)
+    assert may_sign()
+    _review.agent_sign_off(agent_dir, commit(repo, "c"), _review.signed_off(agent_dir))
+    commit(repo, "d")
+    assert not may_sign()
+
+
 def test_coverage_for_the_guard_reads_no_caps_and_creates_no_tally_folder(
     tmp_path: Path, repo: Path,
 ) -> None:
@@ -3295,6 +3322,11 @@ SECURITY_OWN_SKILL = Group("security", "our-security-rubric", SECURITY.reviewers
     (CODE, "- **Blocker** x.py:L3 — broken"),
     (CODE, "1. BLOCKER x.py:L3 — broken"),
     (CODE, "[BLOCKER] x.py:L3 — broken"),
+    # Code review c1, c2 and c4, run 002: a label with nothing behind it
+    # still stops the run. Telling it apart from a real blocker would mean
+    # reading the reviewer's prose, and a wrong guess there signs off over a
+    # blocker, while this one only asks the user.
+    (CODE, "Blocker: none"),
 ])
 def test_a_blocker_in_the_last_completed_run_is_found(
     repo: Path, state: Path, group: Group, line: str,
