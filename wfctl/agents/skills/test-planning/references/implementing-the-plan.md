@@ -73,8 +73,9 @@ doesn't grant.
 
 In either situation, name the entry in the PR body so the maintainer sees it
 before the merge. The row's evidence names the entry as `escalated as <E id>`,
-before `passes at`, so a reviewer reading the row finds it. A case in both situations gets one entry that says both. For example, an
-entry for a case the policy can't take:
+before `passes at`, so a reviewer reading the row finds it. A case in both
+situations gets one entry that says both. For example, an entry for a case the
+policy can't take:
 
 ```markdown
 - E4  C6 came after its code when a refinement added it, so it has no failing
