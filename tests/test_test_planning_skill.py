@@ -974,3 +974,18 @@ def test_a_shared_commit_failure_is_replayed_with_the_test_restored() -> None:
     assert _REPLAY in _flat(_CONTRACT)
     assert "runs it against that commit's parent" not in _flat(_CONTRACT)
     assert "failed before 4e5f6a7" in _CONTRACT.read_text()
+
+
+_LATE_CASE = "a case a refinement adds after its code is committed"
+
+
+def test_a_yes_case_added_after_its_code_has_a_row_form() -> None:
+    """A refinement partway through implement can add a `yes` case whose code
+    is already committed. "Can't fail before" covers only kept behavior and
+    supplemental cases, and `failed before <commit>` assumed the test shared
+    the commit with its code, so the agent had no honest way to fill the row
+    (CodeRabbit on PR #969, third pass)."""
+    assert _LATE_CASE in _flat(_REFERENCE)
+    assert _LATE_CASE in _flat(_CONTRACT)
+    assert "naming the commit that holds the code" in _flat(_REFERENCE)
+    assert "`failed before <commit>`" in _flat(_IMPLEMENT)
