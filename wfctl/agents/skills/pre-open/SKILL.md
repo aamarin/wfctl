@@ -38,10 +38,12 @@ the trunk's copy of the import check, and the lines under it are what that
 script printed. Usually a module imports another context's module instead of
 its package. Fix it the way the script says, such as by moving the code into
 the importing context or importing the name from the package, then commit.
-Don't edit the import check script or its baseline to make the problem go
-away. The trunk's copy is what runs, so an edit to the branch's copy changes
-nothing here, and a new baseline line only turns the problem into one that
-needs a person. An exception lives in the spec folder, which
+Don't edit the import check script, and don't add a baseline line to make the
+problem go away. The trunk's copy is what runs, so an edit to the branch's copy
+changes nothing here, and a new baseline line only turns the problem into one
+that needs a person. Deleting a baseline line is fine when the script says it
+matches nothing any more, since a fix that removes an import leaves its line
+behind, and a deletion needs nobody's approval. An exception lives in the spec folder, which
 the repository doesn't commit, so deleting one usually leaves nothing to
 commit. If `git status` shows the deletion, commit it.
 
