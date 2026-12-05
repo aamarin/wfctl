@@ -40,9 +40,9 @@ For each case marked `yes` under `Fails before`:
 3. If the code under test doesn't exist yet, add the smallest stub that does
    exist and gives a wrong result, such as a function that returns an empty
    list, and run the test again.
-4. Commit the test, with the stub if you needed one, before the code that makes
-   it pass, when the plan's `Policy` section names a testing policy that requires it.
-   Otherwise the test can share a commit with its code.
+4. Commit the test, with the stub if you needed one, before the code that
+   makes it pass, when the plan's `Policy` section names a testing policy that
+   requires it. Otherwise the test can share a commit with its code.
 5. Write the code, run the test until it passes, and commit.
 6. Record the failure line in the case's row. A test committed failing is
    `failed at <commit>`, naming its own commit. A test that shares a commit
@@ -61,8 +61,9 @@ plan's `Policy` section says which testing policy applies. wfctl's own policy
 requires the separate commit, and a repository with no testing policy doesn't.
 
 The separate commit is the stronger evidence, because a reviewer can check it
-out and see the failure. For `failed before <commit>`, the reviewer runs the
-test against that commit's parent instead. That shows the failure only when
+out and see the failure. For `failed before <commit>`, the reviewer instead
+checks out that commit's parent, restores the test from the commit, and runs
+it. That shows the failure only when
 the code under test already existed there, so a failure seen against a stub
 that was never committed can't be replayed, and the row says so. In #947, a
 test and its code shared one commit in wfctl, and splitting it later would
@@ -118,8 +119,9 @@ heading, because it was written before the section existed, add it at the
 end. The contract,
 `plan-contract.md`, gives its shape. Write each row in `Case evidence` when you
 commit its test, not at the end, so a session that restarts partway sees what
-is already done. Each test row names the test, the commit it failed at and the
-failure line where it was expected to fail, and the commit it last passed at.
+is already done. Each test row names the test, its `failed at <commit>` or
+`failed before <commit>` and the failure line where it was expected to fail,
+and the commit it last passed at.
 A walkthrough row names the commit it ran at and what it showed instead.
 List every gap in `Gaps` with its choice, or say the analysis ran and found
 none.

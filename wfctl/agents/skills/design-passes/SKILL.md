@@ -179,8 +179,9 @@ Then write the plan's cases by
 failing test before the code that fixes it. Commit the test first where the
 plan's `Policy` section asks for it. For a bug, the test reproduces the bug,
 and it's the plan's case marked `yes` under `Fails before`. The test has to
-fail on an assertion about the bug, not on a missing name, and the commit it
-failed at or before goes in the plan's `Implementation` section.
+fail on an assertion about the bug, not on a missing name, and its
+`failed at <commit>` or `failed before <commit>` goes in the plan's
+`Implementation` section.
 For a change the plan claims the exemption for, say so and move on. When no
 testing policy applies, there's no rule to claim an exemption under, so for a
 copy edit or another change with nothing to run, say so and move on.
@@ -223,7 +224,7 @@ leaves it empty, writes N/A, or gives a yes or no with no reason.
 - [ ] `test-plan.md` was written before any code.
 - [ ] Each case marked `yes` under `Fails before` had its test seen failing
       before the fix, committed first where the plan's `Policy` section asks
-      for it, and the plan's `Implementation` section names the commit it
-      failed at or before.
+      for it, and the plan's `Implementation` section records its
+      `failed at <commit>` or `failed before <commit>`.
 - [ ] The plan's `Implementation` section was finished after the refactor and
       before the hand-off, and updated after each later fix to production code.

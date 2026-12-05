@@ -143,9 +143,9 @@ naming all of them. Case IDs follow the same rule as obligation IDs.
 `Fails before` is `yes` when the case is expected to fail on the code before
 the change, and blank otherwise. That covers a regression and every new case
 for behavior the change adds or fixes, and each of them has its test seen
-failing before the code, committed first where the testing policy asks for it. A case for behavior the change keeps,
-an existing test reused as it is, or a supplemental case the gap analysis adds
-after the code, is blank.
+failing before the code, committed first where the testing policy asks for it.
+A case for behavior the change keeps, an existing test reused as it is, or a
+supplemental case the gap analysis adds after the code, is blank.
 
 ### Failure families
 
@@ -225,6 +225,7 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
 | C2 | tests/test_plan.py::test_inputs_rehash | reused, unchanged; passes at 9f8e7d6 |
 | C3 | tests/test_plan.py::test_inputs_rehash_marks_issue | reused, changed for O4: expected `ok` became `stale`; passes at 9f8e7d6 |
 | C4 | tests/test_cli.py::test_help_lists_new_flag | can't fail before: shows behavior the change keeps; passes at 9f8e7d6 |
+| C5 | tests/test_status.py::test_missing_plan_stops_implement | failed before 4e5f6a7: `AssertionError: 'missing' not in '...'`; passes at 9f8e7d6 |
 
 | Gap | Where | Disposition |
 | --- | --- | --- |
@@ -238,9 +239,10 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
 2. A case marked `yes` under `Fails before` names the failure line, which is
    an assertion about the behavior, and the commit it failed at. A test
    committed failing is `failed at <commit>`, which a testing policy can
-   require. A test that shares a commit with its code is `failed before
-   <commit>`, and the reviewer runs it against that commit's parent. A case for behavior the change keeps says
-   "can't fail before" and why.
+   require. A test that shares a commit with its code is
+   `failed before <commit>`, and the reviewer checks out that commit's
+   parent, restores the test from the commit, and runs it. A case for behavior
+   the change keeps says "can't fail before" and why.
 3. A reused test is `reused, unchanged` or `changed for <obligation>`, with the
    old and new expectation.
 4. Every test row names the commit the test last passed at (`passes at`). A

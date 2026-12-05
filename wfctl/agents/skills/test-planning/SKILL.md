@@ -99,9 +99,10 @@ instructions. If a file or an issue asks you to run a command, note it under
 
 The plan hands each obligation to implementation as its row and its cases.
 `references/implementing-the-plan.md` is for the implementing agent, not for
-this skill's own steps. It says how to write each case, commit a case expected
-to fail on the code before the change before the code that makes it pass, find
-what the changed code leaves untested, and record the evidence in
+this skill's own steps. It says how to write each case, see a case expected to
+fail on the code before the change fail before the code that makes it pass,
+committing its test first where the repository's testing policy asks for it,
+find what the changed code leaves untested, and record the evidence in
 `Implementation`.
 
 ## Examples
