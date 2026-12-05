@@ -1567,6 +1567,40 @@ def test_a_commented_heading_inside_the_log_hides_no_entry_below_it(tmp_path: Pa
     assert _arch.successors_named(record) == ["successor"]
 
 
+def test_a_persons_accept_in_a_one_line_comment_still_counts(tmp_path: Path) -> None:
+    """A follow-up to security run 001 on #959. A person's accept wrapped in
+    a comment on its own line refused the agent's accept, but the same line
+    with `<!--` and `-->` on it kept its delimiters, matched no Log line, and
+    let the agent accept the record."""
+    record = _logged(
+        tmp_path,
+        "<!-- - 2026-01-01  accepted    — approved at the permission prompt -->",
+        "<!-- - 2026-12-01  superseded  — by successor -->",
+        f"- 2026-01-03  accepted    — {_arch.AGENT_ACCEPT}",
+    )
+
+    assert _arch.person_accepted(record)
+    assert _arch.successors_named(record) == ["successor"]
+
+
+def test_an_indented_heading_inside_the_log_hides_no_entry_below_it(tmp_path: Path) -> None:
+    """A follow-up to security run 003 on #959. A line indented four spaces
+    is code, which GitHub renders inside the Log, but every Log reader
+    stripped it first and read `## ` as the next section, so the agent's
+    accept skipped a person's accept and a successor line below it."""
+    record = _bodied(
+        tmp_path,
+        "## Log\n\n- 2026-01-01  proposed    — drafted\n\n    ## old notes\n\n"
+        "- 2026-01-02  accepted    — approved at the permission prompt\n"
+        "- 2026-12-01  superseded  — by successor\n",
+    )
+
+    assert _arch.person_accepted(record)
+    assert _arch.successors_named(record) == ["successor"]
+    assert _arch.accepted_on(record) == "2026-01-02"
+    assert _arch.superseded_by(record) == "successor"
+
+
 def test_a_persons_accept_in_a_second_log_section_counts(tmp_path: Path) -> None:
     """Code run 002 on #959, c2. Main read only the first `## Log`, so a
     person's accept in a second one, with no comment involved, let the
