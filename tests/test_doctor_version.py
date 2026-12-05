@@ -390,6 +390,50 @@ def test_a_fork_record_with_no_usable_vcs_still_names_the_fork(
     assert UPSTREAM not in out
 
 
+LONG_SSH_FORK = "ssh://git@github.com/someone-with-a-long-name/wfctl.git"
+
+
+@pytest.mark.real_version_check
+def test_a_remedy_longer_than_the_console_stays_on_one_line(
+    build, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """/start-session reads doctor through a pipe, where rich folds at 80
+    columns. The `git+` prefix pushed an ssh or long-named fork's remedy past
+    that, and a folded command no longer runs when pasted. The squashed
+    comparisons above can't see a fold, so this one compares lines as printed."""
+    from wfctl.cli import _check_wfctl_version
+
+    build(_direct_url(url=LONG_SSH_FORK))
+    monkeypatch.setattr(subprocess, "run", _ls_remote())
+    _check_wfctl_version()
+    lines = _report(capsys).splitlines()
+    assert f"    reinstall: uv tool install --force git+{LONG_SSH_FORK}" in lines
+
+    build(_direct_url(url=LONG_SSH_FORK), version="0.9.0")
+    monkeypatch.setattr(subprocess, "run", _ls_remote())
+    _check_wfctl_version()
+    lines = _report(capsys).splitlines()
+    assert f"    upgrade: uv tool install --upgrade git+{LONG_SSH_FORK}" in lines
+
+
+@pytest.mark.parametrize(
+    ("vcs", "url"),
+    [("git[/]", UPSTREAM), ("git", "https://example.org/[/x]/wfctl.git")],
+)
+@pytest.mark.real_version_check
+def test_a_remedy_prints_brackets_in_the_record_verbatim(
+    vcs: str, url: str, build, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """The vcs and url come from a file on disk and went to rich as markup, so
+    a `[/x]` in either raised MarkupError and took doctor down with it."""
+    from wfctl.cli import _check_wfctl_version
+
+    build(_direct_url(url=url, vcs=vcs))
+    monkeypatch.setattr(subprocess, "run", _ls_remote())
+    _check_wfctl_version()
+    assert f"reinstall: uv tool install --force {vcs}+{url}" in _report(capsys)
+
+
 @pytest.mark.real_version_check
 def test_drift_report_states_no_commit_count(
     build, monkeypatch: pytest.MonkeyPatch, capsys
