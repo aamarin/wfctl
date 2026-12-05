@@ -170,10 +170,12 @@ considers P1 to P4 and P7 first, and still gives the rest a row.
 ```
 
 Each expected behavior that no input states, with who decides it and what the
-plan does until then. A late case whose replay shows no failure about the
-behavior, or that the testing policy can't take, gets an entry here too, as
-`implementing-the-plan.md` says. No obligation states an outcome for an escalated gap,
+plan does until then. No obligation states an outcome for an escalated gap,
 since the agent would be inventing the rule its own tests then confirm.
+
+A late case whose replay shows no failure about the behavior, or that the
+testing policy can't take, gets an entry here too, as
+`implementing-the-plan.md` says.
 
 ### Assumptions
 
@@ -251,14 +253,15 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
    before" and why.
 3. A late case gets an `Escalations` entry for the maintainer in two
    situations, and its row's evidence names it as `escalated as <E id>`,
-   before `passes at`. A case in both gets one entry that says both.
+   before `passes at`. In either situation, name the entry in the PR body so
+   the maintainer sees it before the merge. A case in both gets one entry that
+   says both.
    1. If the replay fails on a missing import, name, file, or fixture instead
       of an assertion, the row records
       `no failure about the behavior before <commit>: <error>`, since that
       error isn't evidence.
    2. If the plan's policy asks for a separate failing commit and grants no
-      exemption for a late case, the case can't meet it. The agent names the
-      entry in the PR body, so the maintainer sees it before the merge.
+      exemption for a late case, the case can't meet it.
 4. A reused test is `reused, unchanged` or `changed for <obligation>`, with the
    old and new expectation.
 5. Every test row names the commit the test last passed at (`passes at`). A

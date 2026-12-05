@@ -68,13 +68,12 @@ it would have to be committed before the code. Record the error you saw as
 If the plan's policy asks for a separate failing commit and grants no
 exemption for a late case, the case can't meet it. Its row says the case came
 after the code and why. Add an `Escalations` entry for the maintainer, who
-decides whether the evidence is enough, and name the entry in the PR body so
-the maintainer sees it before the merge. Don't claim an exemption the policy
+decides whether the evidence is enough. Don't claim an exemption the policy
 doesn't grant.
 
-In either situation, the row's evidence names the entry as
-`escalated as <E id>`, before `passes at`, so a reviewer reading the row finds
-it. A case in both situations gets one entry that says both. For example, an
+In either situation, name the entry in the PR body so the maintainer sees it
+before the merge. The row's evidence names the entry as `escalated as <E id>`,
+before `passes at`, so a reviewer reading the row finds it. A case in both situations gets one entry that says both. For example, an
 entry for a case the policy can't take:
 
 ```markdown
