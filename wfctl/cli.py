@@ -9778,7 +9778,12 @@ def _check_wfctl_version() -> bool:
     # comparable. Telling a fork user to install from upstream would replace
     # their build with a different lineage: the one instruction doctor must
     # never give.
-    remedy = build.requirement if build else _WFCTL_REQUIREMENT
+    #
+    # Quoted because the line is pasted into a shell and the requirement comes
+    # from a file on disk. An ordinary requirement passes through unchanged.
+    import shlex
+
+    remedy = shlex.quote(build.requirement if build else _WFCTL_REQUIREMENT)
 
     # A pin is a deliberate choice of revision, so only the *branch* half is
     # suppressed; the release half and the remedy still apply.

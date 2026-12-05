@@ -90,8 +90,9 @@ That is roughly twenty lines per reader and no new module.
 A new module, `_provenance`, holds the parse. `parse(raw)` is pure and turns
 the file's text into an `Origin`, a frozen record carrying its kind (repository,
 directory, archive, index, or unreadable), its URL, the VCS that `vcs_info`
-names, its commit, and whether the revision was pinned. `read()` fetches the text from the installed distribution
-and calls `parse`. Three thin readers sit on top of it.
+names, its commit, and whether the revision was pinned. `read()` fetches the
+text from the installed distribution and calls `parse`. Three thin readers sit
+on top of it.
 
 1. `_installed_build()` in `cli.py` keeps its signature and its docstring. It
    returns a `_Build` for a repository origin and None for every other kind.
