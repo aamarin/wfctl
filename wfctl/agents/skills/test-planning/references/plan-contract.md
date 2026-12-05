@@ -1,7 +1,7 @@
 # The test plan's shape
 
 Every test plan is one file, `test-plan.md`, in the folder `wfctl
-feature-paths` prints as `FEATURE_DIR`. This page gives its header, its ten
+feature-paths` prints as `FEATURE_DIR`. This page gives its header, its eleven
 sections in order, and what each pipeline step does with it. It's guidance an
 agent follows and a reviewer reads. wfctl's code doesn't parse the plan.
 
@@ -27,7 +27,9 @@ A plan may go deeper than its route calls for, and never shallower.
 
 ## Sections
 
-The ten sections appear in this order, each as a `##` heading. A light plan or
+The eleven sections appear in this order, each as a `##` heading. The planning
+agent writes the first ten, except `Assessment`, and the implementing agent
+fills in the last. A light plan or
 an exemption claim writes "None." under a section with nothing in it, and keeps
 the heading.
 
@@ -136,9 +138,14 @@ checks that still run, such as the test suite and the linters.
 
 A case is one test, new or existing. `Test` is `new: <what it does>` or an
 existing test as `path::name`. A case that shows several obligations is one row
-naming all of them. `Fails before` is `yes` for a regression case, which fails
-on the code before the change, and blank otherwise. Case IDs follow the same
-rule as obligation IDs.
+naming all of them. Case IDs follow the same rule as obligation IDs.
+
+`Fails before` is `yes` when the case is expected to fail on the code before
+the change, and blank otherwise. That covers a regression and every new case
+for behavior the change adds or fixes, and each of them has its test seen
+failing before the code, committed first where the testing policy asks for it.
+A case for behavior the change keeps, an existing test reused as it is, or a
+supplemental case the gap analysis adds after the code, is blank.
 
 ### Failure families
 
@@ -194,6 +201,79 @@ A new plan starts with its route's pending line.
 Questions raised while planning that a person still has to answer, each with
 where it was asked. #874's capture mechanism writes here once it ships.
 
+### Implementation
+
+The evidence the implementing agent records as it writes the tests, read by
+the post-code testing reviewer (#879) and the maintainer. Only the implementing
+agent fills it in, following `implementing-the-plan.md`. The planning agent
+writes only its pending line on a new plan and never changes or removes it.
+The implementing agent never writes `accepted risk` or calls its own tests
+adequate. Until implement starts, it reads
+"Pending: implementation hasn't started." A plan written before this section
+existed has no heading, and the implementing agent adds it at the end.
+
+It opens with a `Coverage` line, then two `###` subsections, `Case evidence`
+and `Gaps`, each holding one table. The example shows the line and both tables
+without their headings:
+
+```text
+Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against the changed lines
+
+| Case | Test | Evidence |
+| --- | --- | --- |
+| C1 | tests/test_status.py::test_stale_plan_stops_implement | failed at a1b2c3d: `AssertionError: 'stale' not in '...'`; passes at 9f8e7d6 |
+| C2 | tests/test_plan.py::test_inputs_rehash | reused, unchanged; passes at 9f8e7d6 |
+| C3 | tests/test_plan.py::test_inputs_rehash_marks_issue | reused, changed for O4: expected `ok` became `stale`; passes at 9f8e7d6 |
+| C4 | tests/test_cli.py::test_help_lists_new_flag | can't fail before: shows behavior the change keeps; passes at 9f8e7d6 |
+| C5 | tests/test_status.py::test_missing_plan_stops_implement | failed before 4e5f6a7: `AssertionError: 'missing' not in '...'`; passes at 9f8e7d6 |
+
+| Gap | Where | Disposition |
+| --- | --- | --- |
+| G1 | wfctl/_plan.py:88, the branch where the issue lookup times out | supplemental case C9 |
+| G2 | wfctl/_plan.py:120, `else` after an exhaustive match | no test: unreachable, the caller validates the route first |
+| G3 | wfctl/_plan.py:140, an unknown family name in the policy | escalated as E3 |
+```
+
+1. Every case gets a row in `Case evidence`, by its id. A case that wasn't
+   written says why, and its obligation goes to `Escalations`.
+2. A case marked `yes` under `Fails before` names the failure line, which is
+   an assertion about the behavior, and the commit it failed at. A test
+   committed failing is `failed at <commit>`, which a testing policy can
+   require. A test that shares a commit with its code is
+   `failed before <commit>`, and the reviewer checks out that commit's
+   parent, restores the test from the commit, and runs it. So is a case a
+   refinement adds after its code is committed, naming the commit that holds
+   the code, with the test taken from the branch and a note that the case came
+   after the code. A case for behavior the change keeps says "can't fail
+   before" and why.
+3. A reused test is `reused, unchanged` or `changed for <obligation>`, with the
+   old and new expectation.
+4. Every test row names the commit the test last passed at (`passes at`). A
+   walkthrough row names the commit it ran at and what it showed (`ran at`),
+   and a review row the commit it read (`read at`). A walkthrough or review
+   that wasn't run says why and where a person was asked to decide, such as
+   an `Escalations` entry or the PR body.
+5. A supplemental case the gap analysis adds tests code that's already
+   committed, so its row says "can't fail before" with that reason, and its
+   `Fails before` is blank.
+6. `Gaps` lists every decision in the changed lines with a branch no test
+   took, each with one choice: `supplemental case <id>`, `no test: <reason>`,
+   or `escalated as <E id>`. With
+   none, the table is replaced by "The analysis ran and found no uncovered
+   decision in the changed lines."
+7. The `Coverage` line says which coverage was read, branch or line, and the
+   command, or "none: no coverage tool; decisions read from the diff".
+8. After a rebase or an amend, the agent reruns each affected test at its new
+   commit and records the new ids. After a squash merge, the branch's commits
+   are fetched through the PR, such as GitHub's `refs/pull/<n>/head`.
+9. A sub-feature from decompose writes only the rows for the cases it delivers,
+   and stores the spec folder before the next wave starts.
+10. The section is complete before `wfctl step complete implement` on the spec
+    route, and before step 6 of the design passes on the no-spec route. A later
+    fix to production code, such as one after a failed verification or one for
+    a review finding, reruns the gap analysis over the lines it changed and
+    updates the rows it affects.
+
 ## How each step uses the plan
 
 | Step | What it does |
@@ -204,8 +284,8 @@ where it was asked. #874's capture mechanism writes here once it ships.
 | tasks | Recomputes the identities, refines the plan on a mismatch or a planning file with no row, then puts the obligation IDs each test task carries in its line, as `[O1, O4]` |
 | analyze | Reports, as HIGH, a `planned` obligation with no task, and an input whose identity doesn't match or that has no row |
 | decompose | Recomputes the identities, refines the plan on a mismatch or a planning file with no row, then assigns each `planned` obligation to one sub-feature, gives a spanning one to the sub-feature that joins them and names it in both issue bodies, and stops on one no sub-feature delivers |
-| implement | Recomputes the identities, stops on a mismatch or a planning file with no row, and writes each obligation's cases |
-| design passes, step 4 | Runs `/test-planning` before the failing test on the no-spec route |
+| implement | Recomputes the identities, stops on a mismatch or a planning file with no row, writes each obligation's cases by `implementing-the-plan.md`, and writes `Implementation` |
+| design passes, steps 4 and 5 | Runs `/test-planning` before the failing test on the no-spec route, writes the cases by `implementing-the-plan.md`, and finishes `Implementation` before step 6 |
 
 A step that needs the plan and finds no `test-plan.md` stops and runs
 `/test-planning`. It doesn't read the missing file as nothing to test.

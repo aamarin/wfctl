@@ -77,3 +77,24 @@ Pending: no assessor runs before code on this route (#878).
 ## Open clarifications
 
 None.
+
+## Implementation
+
+This section is illustrative. The fix this plan is for committed its test and
+its code together, so its history has no failing commit to name. The rows show what the
+implementing agent would have recorded, with placeholder ids such as
+`<commit-1>` in place of real ones.
+
+Coverage: branch, `uv run pytest --cov=wfctl --cov-branch tests/test_session_report.py`, read against the changed lines
+
+### Case evidence
+
+| Case | Test | Evidence |
+| --- | --- | --- |
+| C1 | tests/test_session_report.py::test_the_pointer_line_quotes_a_key_a_shell_would_expand | failed at `<commit-1>`: `AssertionError` showing the key printed unquoted; passes at `<commit-2>` |
+| C2 | tests/test_session_report.py::test_a_report_with_a_handoff_prints_the_header_and_leaves_out_the_body | reused, unchanged; passes at `<commit-2>` |
+
+### Gaps
+
+The analysis ran and found no uncovered decision in the changed lines. The fix
+changed one f-string inside an existing `if`, and C1 takes that branch.

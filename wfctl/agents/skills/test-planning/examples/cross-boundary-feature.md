@@ -46,7 +46,7 @@ skills ship and cross-reference.
 | O11 | FR-011 | Tasks tags each test task with its obligation IDs | unit | planned | C5 |
 | O12 | FR-012 | Analyze reports an uncovered obligation and a changed input, both HIGH | unit, walkthrough | planned | C5, C13, C18 |
 | O13 | FR-013 | Decompose assigns each `planned` obligation once, gives a spanning one to the joining sub-feature named in both bodies, and stops on an unassigned one | unit, walkthrough | planned | C5, C14 |
-| O14 | FR-014 | Implement recomputes the identities, stops on a mismatch, and hands each obligation on | unit | planned | C5, C6, C18 |
+| O14 | FR-014 | Implement recomputes the identities, stops on a mismatch, and hands each obligation on | unit, walkthrough | planned | C5, C6, C18, C24 |
 | O15 | FR-015 | The `/plan-review` command writes `Assessment`, and the review skill stays free of the test plan | unit, walkthrough | planned | C5, C7, C15 |
 | O16 | FR-016 | Step 4 of the design passes runs `/test-planning` before the failing test | unit | planned | C5 |
 | O17 | FR-017 | Each step that needs the plan and finds none runs `/test-planning` | walkthrough | planned | C16 |
@@ -82,6 +82,7 @@ skills ship and cross-reference.
 | C19 | walkthrough: `install-skills` twice, then `doctor` reports no drift | O1 | |
 | C22 | tests/test_tracker.py::test_the_github_content_verb_reads_only_the_title_and_body | O9 | yes |
 | C23 | tests/test_test_planning_skill.py::test_the_issue_identity_hashes_the_title_and_body_alone | O9 | yes |
+| C24 | walkthrough: add a planning file with no row in `Inputs`, run implement's identity recompute, and see it stop, added by the gap analysis | O14 | |
 
 ## Failure families
 
@@ -135,3 +136,48 @@ Pending: plan review hasn't assessed this plan yet.
 - C15 needs a `/plan-review` run, and the branch has used the review cap's
   three rounds. Asked: in the PR body, for a sign-off or for C15 to run after
   merge.
+
+## Implementation
+
+This section is illustrative. It shows what the implementing agent records
+for a full plan, with placeholder ids such as `<commit-1>` in place of real
+ones. C4 is shown as a changed reused test and C24 as a supplemental case, which
+neither was in #877, so the two examples together show every kind of row the
+contract names.
+
+Coverage: branch, `uv run pytest --cov=wfctl --cov-branch tests/test_test_planning_skill.py tests/test_plan_review_reader.py tests/test_tracker.py`, read against the changed lines
+
+### Case evidence
+
+| Case | Test | Evidence |
+| --- | --- | --- |
+| C1 | tests/test_test_planning_skill.py::test_the_skill_and_its_command_ship_with_their_frontmatter | failed at `<commit-1>`: `AssertionError: assert None == 'test-planning'`; passes at `<commit-9>` |
+| C2 | tests/test_test_planning_skill.py::test_every_reference_and_example_the_skill_names_ships | failed at `<commit-1>`: `AssertionError: named by SKILL.md but not shipped`; passes at `<commit-9>` |
+| C3 | tests/test_test_planning_skill.py::test_the_families_reference_defines_p1_to_p11 | failed at `<commit-1>`: `assert [] == ['P1', …]`; passes at `<commit-9>` |
+| C4 | tests/test_test_planning_skill.py::test_the_contract_lists_the_ten_sections_in_order | reused, changed for O3: the pinned tuple gained `Open clarifications`; failed at `<commit-1>`; passes at `<commit-9>` |
+| C5 | tests/test_test_planning_skill.py::test_each_step_that_uses_the_plan_names_the_skill | failed at `<commit-1>`: `assert '/test-planning' in …`; passes at `<commit-9>` |
+| C6 | tests/test_test_planning_skill.py::test_each_wrapper_grants_what_the_identity_check_runs | failed at `<commit-1>`: `AssertionError: commands/speckit.tasks.md: Bash(cat *)`; passes at `<commit-9>` |
+| C7 | tests/test_test_planning_skill.py::test_the_plan_review_method_stays_free_of_the_test_plan | can't fail before: the review method never named the plan, and the test keeps it that way; passes at `<commit-9>` |
+| C8 | walkthrough: the diff of `wfctl/*.py` against the merge base | ran at `<commit-9>`: comments, help text, and the `content` verb only |
+| C9 | walkthrough: `/test-planning` on the branch | ran at `<commit-5>`: wrote the plan in the spec folder |
+| C10 | walkthrough: the #735 exemption claim | ran at `<commit-5>`: claimed it, and refused it with an input under `wfctl/agents/` |
+| C11 | walkthrough: the #699 light plan | ran at `<commit-5>`: three obligations |
+| C12 | walkthrough: rerun on this plan | ran at `<commit-6>`: ids, family rows, and escalations held |
+| C13 | walkthrough: edit `spec.md`, run analyze | ran at `<commit-6>`: one HIGH finding, then reverted |
+| C14 | walkthrough: two-sub-feature `delivery.md` | ran at `<commit-7>`: stopped on the dropped assignment |
+| C15 | walkthrough: `/plan-review` writes `Assessment` | not run: the review cap's rounds were used, and the PR body asks for a sign-off |
+| C16 | review: each section sends a missing plan to `/test-planning` | read at `<commit-8>`: all ten do |
+| C17 | new: the diff of Spec Kit-derived `SKILL.md` files | ran at `<commit-9>`: only `speckit-brainstorm` |
+| C18 | review: the contract, analyze, and implement agree | read at `<commit-8>`: HIGH and the stop agree |
+| C19 | walkthrough: `install-skills` twice, then `doctor` | ran at `<commit-9>`: no drift |
+| C22 | tests/test_tracker.py::test_the_github_content_verb_reads_only_the_title_and_body | failed at `<commit-3>`: `AssertionError` showing the labels in the output; passes at `<commit-9>` |
+| C23 | tests/test_test_planning_skill.py::test_the_issue_identity_hashes_the_title_and_body_alone | failed at `<commit-3>`: `assert 'wfctl issue content <n> \| git hash-object --stdin' in …`; passes at `<commit-9>` |
+| C24 | walkthrough: a planning file with no row | can't fail before: the gap analysis added it after the wrapper was committed; ran at `<commit-10>`: stopped on the file with no row |
+
+### Gaps
+
+| Gap | Where | Disposition |
+| --- | --- | --- |
+| G1 | `/plan-review`'s input check, for a `test-plan.md` row that no longer matches after `/test-planning` refines the plan | escalated as E1 |
+| G2 | the `content` verb's branch for a tracker that doesn't support it | no test: the tracker reports `unsupported` through the existing verb check, which `tests/test_tracker.py` already covers |
+| G3 | `speckit.implement.md`'s identity recompute, for a planning file with no row in `Inputs`, read from the diff since coverage doesn't measure a command wrapper | supplemental case C24 |

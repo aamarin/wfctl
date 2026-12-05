@@ -52,14 +52,19 @@ tags in `tasks.md`. Analyze has already run, so nothing else catches an
 obligation the refinement added. For each one no task carries, add a test task
 tagged with its ID. Do the same for an obligation whose cases the refinement
 added or changed after its task was ticked, since that task wrote the earlier
-cases. Do both before the completion record.
+cases. Do both before the completion record. A case marked `yes` that arrives
+after its code is committed records `failed before <commit>`, as
+`implementing-the-plan.md` says, rather than a failure made up to fill the row.
 
 Each test task names the obligations it carries, as `[O1, O4]`. Write each of
-those obligations' cases at the level its row gives, following the
-repository's test conventions. Run a case marked `yes` under `Fails before`
-once before the fix, and see it fail. Dedicated test-writing guidance is
-tracked in #872, and until it ships, the obligation's row and cases are the
-whole of what the task hands on.
+those obligations' cases by `.agents/skills/test-planning/references/implementing-the-plan.md`
+(or `../skills/test-planning/references/implementing-the-plan.md` relative to
+this file, if `.agents/skills` isn't present), at the level its row gives and
+following the repository's test conventions. A case marked `yes` under
+`Fails before` is one expected to fail on the code before the change. Write
+its test and see it fail on an assertion before the code that makes it pass,
+commit it first where the plan's `Policy` section asks for it, and record the
+evidence in the plan's `Implementation` section as you go.
 
 ## Refactor the finished diff, before it is verified
 
@@ -67,7 +72,7 @@ whole of what the task hands on.
 behaviour-preserving pass over the branch's diff. Read
 `.agents/skills/clean-code/SKILL.md` (or `../skills/clean-code/SKILL.md`
 relative to this file), then follow its routing row for a finished
-implementation's diff. Then tick the last box and go on to step 9.
+implementation's diff.
 
 The front page first, not the reference alone. It carries what the pass works
 under and the reference does not restate: accepted records outrank every
@@ -84,10 +89,19 @@ point, because the completion record it writes is a second way of saying the
 same thing. Before 9c, so that step 9c's run judges the tree the pass left
 rather than the one it started from.
 
+After the pass, run the gap analysis in `implementing-the-plan.md` over the
+changed lines, and finish the plan's `Implementation` section before running `wfctl
+step complete implement` at step 9b. The analysis comes after the pass because
+a refactor can add or move a decision in those lines. Finishing it first
+means the completion record closes the step with its evidence in place. Then
+tick the last box and go on to step 9.
+
 If step 9c fails and the fix changes production code, run the pass again over
-what the fix changed rather than the whole diff, then run step 9c again. The
-fix lands after the last tick, so without this second pass review receives
-code the pass never saw.
+what the fix changed rather than the whole diff. Then rerun the gap analysis
+over the lines the fix changed and update the rows it affects, as
+`implementing-the-plan.md` says, and run step 9c again. The fix lands after
+the last tick, so without these two steps review receives code the pass never
+saw and evidence that describes the code before the fix.
 
 The baseline is the last check the tasks ran on this tree, when that check is
 known and passed. Run step 9c's command as the baseline only where it is not

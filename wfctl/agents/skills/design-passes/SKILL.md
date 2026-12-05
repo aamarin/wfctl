@@ -174,8 +174,14 @@ the test below is chosen from what the change must show rather than from what
 is easy to write. Its `Assessment` reads as pending, since no assessor runs
 before code on this route yet (#878).
 
-Then commit a failing test before the code that fixes it. For a bug, the test
-reproduces the bug, and it's the plan's case marked as failing before the fix.
+Then write the plan's cases by
+`.agents/skills/test-planning/references/implementing-the-plan.md`, and see a
+failing test before the code that fixes it. Commit the test first where the
+plan's `Policy` section asks for it. For a bug, the test reproduces the bug,
+and it's the plan's case marked `yes` under `Fails before`. The test has to
+fail on an assertion about the bug, not on a missing name, and its
+`failed at <commit>` or `failed before <commit>` goes in the plan's
+`Implementation` section.
 For a change the plan claims the exemption for, say so and move on. When no
 testing policy applies, there's no rule to claim an exemption under, so for a
 copy edit or another change with nothing to run, say so and move on.
@@ -188,6 +194,14 @@ pattern name comes to mind, and `.agents/skills/python-package-layout` when the
 change creates a Python package, changes what one exports, or splits a module
 inside one. Each refactor is its own commit, so a reviewer can
 see that behavior didn't change. If there is nothing to refactor, say that.
+
+Then run the gap analysis in `implementing-the-plan.md` over the changed
+lines, and finish the plan's `Implementation` section before step 6 hands the
+change off. The analysis comes after the refactor because a refactor can add
+or move a decision in those lines. This route has no completion record, so
+this is the last point before a reviewer reads the section. A later fix, such
+as one for a review finding, updates the section as `implementing-the-plan.md`
+says.
 
 ### 6. Hand off
 
@@ -207,5 +221,10 @@ leaves it empty, writes N/A, or gives a yes or no with no reason.
 - [ ] `wfctl arch context` and the domain model were read before step 2 decided
       anything.
 - [ ] A change inside an existing boundary wrote no file under the arch root.
-- [ ] `test-plan.md` was written before the failing test.
-- [ ] The failing test was committed before the fix.
+- [ ] `test-plan.md` was written before any code.
+- [ ] Each case marked `yes` under `Fails before` had its test seen failing
+      before the fix, committed first where the plan's `Policy` section asks
+      for it, and the plan's `Implementation` section records its
+      `failed at <commit>` or `failed before <commit>`.
+- [ ] The plan's `Implementation` section was finished after the refactor and
+      before the hand-off, and updated after each later fix to production code.

@@ -76,6 +76,10 @@ Pending: no assessor runs before code on this route (#878).
 
 None.
 
+## Implementation
+
+Pending: implementation hasn't started.
+
 ---
 
 Had the change also edited a file under `wfctl/agents/`, such as a skill the
