@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: session-continuity
 ---
@@ -89,3 +89,4 @@ files that aren't wfctl's, and push them to a remote chosen for something else.
 ## Log
 
 - 2026-12-05  proposed    — #982, wfctl stores the state dir when a worktree is removed
+- 2026-12-05  accepted    — approved at the permission prompt · drawing drawings/state-commit-needs-own-repo-data-flow.svg sha256:517f90272124
