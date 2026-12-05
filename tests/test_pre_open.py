@@ -201,7 +201,9 @@ def test_a_proposed_record_under_auto_approve_goes_in_the_pr_body(branch: Repos)
     )
     result = load_result(_state(branch))
     assert result is not None
-    assert result["checks"] == ["record-contradiction", "record-unaccepted"]
+    assert result["checks"] == [
+        "record-contradiction", "record-unaccepted", "import-rules", "import-approval",
+    ]
     assert result["sha"] == _head(branch)
     assert [p["subject"] for p in result["problems"]] == ["owns-a-thing"]
 
@@ -370,7 +372,7 @@ def test_one_run_lists_a_contradiction_and_an_unaccepted_record(branch: Repos) -
         f"  rm {shlex.quote(str(exception))}\n"
         "⚠ needs a person\n"
         "  owns-another (proposed)\n"
-        "  ask the user to accept or reject each one\n"
+        "  ask the user about each one\n"
         "  ask the user before opening the PR\n"
         f"2 problems at {_head(branch)[:7]}, recorded\n"
     )
@@ -532,3 +534,356 @@ def test_stub_a_check_added_to_the_tuple_runs_and_is_recorded(
         "in_progress", None, "stale — stub didn't run",
     )
     assert guard("gh pr create --fill", branch.feature) == before
+
+
+# --- #810: the trunk's import check ------------------------------------------
+#
+# `trunk_check` puts this repository's own `check_imports.py`, domain page, an
+# empty baseline, and a `review.yml` on `main`, the way `imports_repo` in
+# `test_review_notes.py` does, and rebases `604-x` onto it. `stub_check` puts a
+# script of the test's own on `main` instead, for the outcomes the real script
+# can't be made to produce.
+
+ROOT = Path(__file__).resolve().parent.parent
+_SCRIPT = ".github/scripts/check_imports.py"
+_PAGE = "docs/architecture/domain/wfctl.md"
+_BASELINE = ".github/scripts/check_imports.baseline"
+_IMPORT_CHECKS = ("import-rules", "import-approval")
+_TO_KEEP = "To keep it, the user runs `wfctl arch approve-imports` in their own terminal."
+_TO_DROP = "To drop it, revert it and make the change another way."
+
+
+def _write(root: Path, rel: str, text: str) -> None:
+    (root / rel).parent.mkdir(parents=True, exist_ok=True)
+    (root / rel).write_text(text)
+
+
+def _on_trunk(repos: Repos, files: dict[str, str]) -> None:
+    for rel, text in files.items():
+        _write(repos.main, rel, text)
+    git(repos.main, "add", "-A")
+    git(repos.main, "commit", "-q", "-m", "the import check")
+    git(repos.main, "push", "-q", "origin", "main")
+    git(repos.feature, "rebase", "-q", "main")
+    # The rebase rewrote a pushed branch, and helpers such as `record` push it.
+    git(repos.feature, "push", "-q", "-f", "origin", "HEAD")
+
+
+def _commit(repos: Repos, files: dict[str, str], message: str = "a review fix") -> None:
+    for rel, text in files.items():
+        _write(repos.feature, rel, text)
+    git(repos.feature, "add", "-A")
+    git(repos.feature, "commit", "-q", "-m", message)
+
+
+@pytest.fixture
+def trunk_check(branch: Repos) -> Repos:
+    _on_trunk(branch, {
+        _SCRIPT: (ROOT / _SCRIPT).read_text(),
+        _PAGE: (ROOT / _PAGE).read_text(),
+        _BASELINE: "",
+        ".github/workflows/review.yml": "name: Review\n",
+    })
+    return branch
+
+
+def stub_check(repos: Repos, source: str) -> None:
+    """A trunk script that runs `source` with `argv` bound to its arguments."""
+    _on_trunk(repos, {_SCRIPT: "import json, sys, time\nargv = sys.argv[1:]\n" + source})
+
+
+# A `--json` pass that lists `ADDITIONS`, and a plain approval run that exits 1
+# with a line on stdout, as the real script does.
+_LISTS = (
+    "if '--json' in argv:\n"
+    "    print(json.dumps({'merge_base': 'b' * 40, 'additions': ADDITIONS, 'digest': 'd' * 64}))\n"
+    "    sys.exit(0)\n"
+    "if '--approvals' in argv:\n"
+    "    print('not approved')\n"
+    "sys.exit(1 if '--approvals' in argv else 0)\n"
+)
+
+
+def _trunk_output(repos: Repos, *args: str) -> list[str]:
+    """What the trunk's script prints on the branch's tree, run the way CI runs it."""
+    import subprocess
+    import sys
+
+    done = subprocess.run(
+        [sys.executable, "-I", str(repos.main / _SCRIPT), *args],
+        cwd=repos.feature, capture_output=True, text=True,
+    )
+    return done.stdout.rstrip("\n").splitlines()
+
+
+def _new_module(repos: Repos) -> None:
+    """A flat module and the baseline line that places it, which the rule check
+    accepts and the approval check lists as a widening (PR-002)."""
+    _commit(repos, {"wfctl/_new.py": "", _BASELINE: "_new.py evidence\n"})
+
+
+def _widening_block(trailer: list[str]) -> str:
+    return "".join(f"{line}\n" for line in [
+        "⚠ needs a person",
+        "  approve-imports: this branch adds 1 line the import check reads, "
+        "and nobody has approved it",
+        "    _new.py evidence",
+        f"  {_TO_KEEP}",
+        f"  {_TO_DROP}",
+        *trailer,
+    ])
+
+
+def test_the_import_check_path_is_named_in_one_place() -> None:
+    """FR-009. `wfctl arch approve-imports` and pre-open both read the trunk's
+    copy, so a path spelled twice could drift and leave one of them reading a
+    file that isn't there, which reads as a trunk with no script."""
+    from wfctl import _review_notes
+
+    assert not hasattr(_review_notes, "_CHECK")
+    naming = [p for p in (ROOT / "wfctl").rglob("*.py") if _SCRIPT in p.read_text()]
+    assert [p.relative_to(ROOT).as_posix() for p in naming] == ["wfctl/evidence/_import_check.py"]
+
+
+def test_import_rules_lists_an_import_through_a_module_to_fix(trunk_check: Repos) -> None:
+    """Issue #810's Done when. A review fix that imports through another
+    context's module is found before the PR opens, with the text the trunk's
+    script printed, and fixing it clears it."""
+    bad = {"wfctl/evidence/_bad.py": "from wfctl.session import _restart\n"}
+    _commit(trunk_check, {
+        "wfctl/__init__.py": "", "wfctl/evidence/__init__.py": "",
+        "wfctl/session/__init__.py": "", "wfctl/session/_restart.py": "", **bad,
+    })
+    printed = _trunk_output(trunk_check)
+
+    code, out = _pre_open()
+
+    assert code == 1, out
+    assert out.startswith("".join(f"{line}\n" for line in [
+        "✗ to fix",
+        "  import check: an import breaks the Context Map",
+        *(f"    {line}" if line else "  " for line in printed),
+    ])), out
+    result = load_result(_state(trunk_check))
+    assert result is not None
+    [problem] = result["problems"]
+    assert (problem["check"], problem["kind"], problem["subject"]) == (
+        "import-rules", "fix", "import-rules",
+    )
+
+    git(trunk_check.feature, "rm", "-q", "wfctl/evidence/_bad.py")
+    git(trunk_check.feature, "commit", "-q", "-m", "drop it")
+    assert _pre_open() == (0, f"✓ pre-open: nothing found at {_head(trunk_check)[:7]}, recorded\n")
+
+
+def test_a_branch_that_edits_its_own_import_check_is_still_judged_by_the_trunks(
+    trunk_check: Repos,
+) -> None:
+    """FR-002, the record's first driver. An agent that edits the script on its
+    branch to let an import through still gets the import reported, and the
+    edit itself listed for a person, since pre-open runs the trunk's copy."""
+    script = (ROOT / _SCRIPT).read_text().replace(
+        "    failures += [f for f in broken if f.pair not in excused]\n", "",
+    )
+    _commit(trunk_check, {
+        _SCRIPT: script,
+        "wfctl/__init__.py": "", "wfctl/evidence/__init__.py": "",
+        "wfctl/session/__init__.py": "", "wfctl/session/_restart.py": "",
+        "wfctl/evidence/_bad.py": "from wfctl.session import _restart\n",
+    })
+
+    code, out = _pre_open()
+
+    assert code == 1, out
+    result = load_result(_state(trunk_check))
+    assert result is not None
+    assert [p["check"] for p in result["problems"]] == ["import-rules", "import-approval"]
+    assert f"    changed {_SCRIPT} " in out
+
+
+def test_an_unapproved_widening_needs_a_person(trunk_check: Repos) -> None:
+    """User Story 2. Nothing local found a widening before, so an unattended
+    run opened a PR whose `review` check failed with no earlier warning."""
+    _new_module(trunk_check)
+    sha = _head(trunk_check)[:7]
+
+    code, out = _pre_open()
+
+    assert (code, out) == (1, _widening_block([
+        "  ask the user about each one", "  ask the user before opening the PR",
+    ]) + f"1 problem at {sha}, recorded\n")
+    result = load_result(_state(trunk_check))
+    assert result is not None
+    [problem] = result["problems"]
+    assert (problem["check"], problem["kind"], problem["subject"]) == (
+        "import-approval", "person", "approve-imports",
+    )
+
+    grant_auto_approve(_state(trunk_check), True)
+    code, out = _pre_open()
+
+    assert (code, out) == (0, _widening_block([
+        "  auto-approve is on, so this goes in the PR body",
+    ]) + f"1 problem at {sha}, recorded\n")
+    assert assess(load_result(_state(trunk_check)), _head(trunk_check), False,
+                  (*SHIPPED, *_IMPORT_CHECKS), True) == ("done", None, "1 for the PR body")
+
+
+def test_a_widening_a_person_approved_at_head_is_not_reported(trunk_check: Repos) -> None:
+    """User Story 2. Once the user runs `approve-imports`, the trunk's script
+    reads the note and pre-open stops asking."""
+    from wfctl import _review_notes
+
+    _new_module(trunk_check)
+    listed = json.loads("\n".join(_trunk_output(
+        trunk_check, "--approvals", "--base", "origin/main", "--json",
+    )))
+    _review_notes.record(
+        trunk_check.feature, _head(trunk_check),
+        f"{_review_notes.IMPORTS_APPROVED_PREFIX}{listed['digest']}",
+    )
+
+    assert _pre_open() == (0, f"✓ pre-open: nothing found at {_head(trunk_check)[:7]}, recorded\n")
+
+
+def test_check_body_asks_the_pr_body_to_name_approve_imports(trunk_check: Repos) -> None:
+    """User Story 2. Under auto-approve the PR body is where the user meets the
+    widening, and `check-body` reads the subject the problem carries."""
+    _new_module(trunk_check)
+    grant_auto_approve(_state(trunk_check), True)
+    _pre_open()
+
+    assert _check_body(trunk_check.tmp, "## Summary\n\nA change.\n") == [
+        "⚠ pre-open: the body doesn't mention approve-imports, which needs a person",
+    ]
+    assert _check_body(trunk_check.tmp, "## Summary\n\nRun approve-imports.\n") == []
+
+
+def test_two_additions_are_counted_in_the_plural(branch: Repos) -> None:
+    stub_check(branch, "ADDITIONS = ['_a.py evidence', '_b.py evidence']\n" + _LISTS)
+
+    _, out = _pre_open()
+
+    assert (
+        "  approve-imports: this branch adds 2 lines the import check reads, "
+        "and nobody has approved them\n"
+        "    _a.py evidence\n"
+        "    _b.py evidence\n"
+        "  To keep them, the user runs `wfctl arch approve-imports` in their own terminal.\n"
+        "  To drop them, revert them and make the change another way.\n"
+    ) in out
+
+
+def test_an_addition_prints_its_control_characters_as_escapes(branch: Repos) -> None:
+    """FR-013. The branch writes the names an addition carries, and an escape
+    code printed raw could redraw the lines around it in the user's terminal,
+    which is why the script and `approve-imports` escape them too."""
+    stub_check(branch, "ADDITIONS = ['_a\\x1b[2J.py evidence']\n" + _LISTS)
+
+    _, out = _pre_open()
+
+    assert "    _a\\x1b[2J.py evidence\n" in out
+    assert "\x1b" not in out
+
+
+def test_a_json_pass_that_fails_is_an_error_not_a_request_to_approve(branch: Repos) -> None:
+    """User Story 3. The approval check exits 1 both for a git failure and for
+    a widening, so the `--json` pass is what tells them apart
+    (`810-import-check-existing-flags.md`)."""
+    stub_check(branch, "print('✗ boom')\nsys.exit(1 if '--json' in argv else 0)\n")
+
+    code, out = _pre_open()
+
+    assert (code, out) == (1, "✗ the pre-open checks couldn't finish: import-approval: ✗ boom\n")
+    result = load_result(_state(branch))
+    assert result is not None
+    assert result["problems"] == []
+
+
+@pytest.mark.parametrize(("source", "check"), [
+    ("sys.exit(0 if '--approvals' in argv else 2)\n", "import-rules"),
+    ("if '--approvals' not in argv:\n    raise FileNotFoundError('x')\nsys.exit(0)\n",
+     "import-rules"),
+    ("ADDITIONS = ['_a.py evidence']\n" + _LISTS.replace("1 if", "2 if"), "import-approval"),
+    ("ADDITIONS = ['_a.py evidence']\n" + _LISTS.replace(
+        "print('not approved')", "raise RuntimeError('x')",
+    ), "import-approval"),
+    ("print('not json')\nsys.exit(0)\n", "import-approval"),
+    ("ADDITIONS = 'not a list'\n" + _LISTS, "import-approval"),
+], ids=["rules-exit-2", "rules-crash", "approval-exit-2", "approval-crash", "json-unreadable", "additions-not-a-list"])
+def test_an_outcome_the_check_cant_read_is_an_error(
+    branch: Repos, source: str, check: str,
+) -> None:
+    """FR-007. Only 0 and 1 are the script's answers, and reading anything else
+    as one of them would turn a broken run into nothing found or a problem.
+    A crash exits 1 too, but prints nothing on stdout, and a rule failure
+    always says what broke there."""
+    stub_check(branch, source)
+
+    code, out = _pre_open()
+
+    assert code == 1
+    assert out.startswith(f"✗ the pre-open checks couldn't finish: {check}: "), out
+
+
+def test_the_trunk_script_runs_in_utf8_mode(branch: Repos) -> None:
+    """The script prints `✓` and `✗`. Under a locale that isn't UTF-8, such as
+    latin-1, the child's print would raise and the check would fail before it
+    reported anything, and `-I` ignores `PYTHONUTF8`, so the flag goes on the
+    command line."""
+    stub_check(branch, (
+        "if '--approvals' in argv:\n"
+        "    print(json.dumps({'merge_base': 'b' * 40, 'additions': [], 'digest': 'd' * 64}))\n"
+        "    sys.exit(0)\n"
+        "print('utf8 mode', sys.flags.utf8_mode)\n"
+        "sys.exit(1)\n"
+    ))
+
+    _pre_open()
+
+    result = load_result(_state(branch))
+    assert result is not None
+    [problem] = result["problems"]
+    assert "  utf8 mode 1" in problem["lines"]
+
+
+def test_a_run_past_the_timeout_is_an_error(
+    branch: Repos, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Clarification 2026-12-04. A hung script would hang `wfctl pre-open`
+    with no message."""
+    from wfctl.evidence import _import_check
+
+    monkeypatch.setattr(_import_check, "SCRIPT_TIMEOUT", 1)
+    stub_check(branch, "time.sleep(5)\n")
+
+    code, out = _pre_open()
+
+    assert code == 1
+    assert out.startswith("✗ the pre-open checks couldn't finish: import-rules: "), out
+    assert "timed out after 1s" in out
+
+
+def test_a_trunk_with_no_import_check_finds_nothing_and_records_both_checks(
+    branch: Repos,
+) -> None:
+    """User Story 4. Every repository but this one lacks the script, and
+    pre-open there prints what it printed before."""
+    assert _pre_open() == (0, f"✓ pre-open: nothing found at {_head(branch)[:7]}, recorded\n")
+    result = load_result(_state(branch))
+    assert result is not None
+    assert result["checks"][-2:] == list(_IMPORT_CHECKS)
+
+
+def test_a_record_and_a_widening_share_one_trailer(trunk_check: Repos) -> None:
+    """A record and an import widening both need a person, and the trailer has
+    to read true for both, so it can't say "accept or reject"."""
+    record(trunk_check.feature, "owns-a-thing", "proposed")
+    _new_module(trunk_check)
+
+    _, out = _pre_open()
+
+    assert out.count("⚠ needs a person\n") == 1
+    assert out.count("  ask the user about each one\n") == 1
+    assert "  owns-a-thing (proposed)\n" in out
+    assert "    _new.py evidence\n" in out

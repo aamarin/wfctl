@@ -8,9 +8,9 @@ own work (`docs/architecture/pre-open-is-pipeline-step.md`).
 
 The worktree guard imports `_record_gate` before every shell command an agent
 runs, and `_record_gate` imports `Problem` from here. That's why this module's
-top level loads only the standard library and `_record_gate`, whose own top
-level is standard library too. Everything heavier loads inside the function
-that needs it.
+top level loads only the standard library, `_record_gate`, and `_import_check`,
+whose own top levels are standard library too. Everything heavier loads inside
+the function that needs it.
 """
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Literal, NamedTuple
 
 from wfctl import _record_gate
+from wfctl.evidence import _import_check
 
 
 class Problem(NamedTuple):
@@ -54,6 +55,8 @@ Check = Callable[[_record_gate.GitSession, str, str, str], list[Problem]]
 CHECKS: tuple[tuple[str, Check], ...] = (
     (_record_gate.CONTRADICTION, _record_gate.contradictions),
     (_record_gate.UNACCEPTED, _record_gate.unaccepted),
+    ("import-rules", _import_check.import_rules),
+    ("import-approval", _import_check.import_approval),
 )
 
 RESULT_NAME = "pre-open.json"
