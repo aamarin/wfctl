@@ -2617,11 +2617,14 @@ def review(ev: Evidence) -> Assessment:
         return Assessment("pending")
     if coverage.error is not None:
         return Assessment("in_progress", coverage.error, remedy=coverage.remedy)
-    if coverage.capped and ev.auto_approve and coverage.cap and coverage.first not in coverage.capped:
+    if (
+        coverage.capped and ev.auto_approve and coverage.agent_may_sign and coverage.cap
+        and coverage.first not in coverage.capped
+    ):
         # The cap ends the review, not the run, so no reason holds an
-        # unattended run. A cap of 0 and a capped first group still need a
-        # person, since the agent's sign-off refuses both
-        # (`agent-signs-off-at-round-cap`).
+        # unattended run. A cap of 0, a capped first group, a mode with no
+        # grant, and a second agent sign-off still need a person, since the
+        # agent's sign-off refuses each (`agent-signs-off-at-round-cap`).
         return Assessment("in_progress", None, _capped_by_auto_approve(coverage))
     if coverage.capped:
         return Assessment("in_progress", _capped_reason(coverage), remedy=_capped_remedy(coverage))
@@ -2644,12 +2647,19 @@ def _capped_remedy(coverage: _review.HeadCoverage) -> str:
 
 
 def _capped_by_auto_approve(coverage: _review.HeadCoverage) -> str:
+    """The groups with rounds left come first, since the agent signs off only
+    once every group that owes commits has used its rounds.
+    """
     groups = ", ".join(coverage.capped)
     used = "has used its" if len(coverage.capped) == 1 else "have used their"
-    return (
+    capped = (
         f"{groups} {used} {coverage.cap} review rounds; auto-approve ends the review "
         "with wfctl review agent-sign-off"
     )
+    left = {g: c for g, c in coverage.pending.items() if g not in coverage.capped}
+    if not left:
+        return capped
+    return f"{_review_display(replace(coverage, pending=left))}; then {capped}"
 
 
 def _capped_reason(coverage: _review.HeadCoverage) -> str:

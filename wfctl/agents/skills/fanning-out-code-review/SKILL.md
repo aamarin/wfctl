@@ -126,7 +126,10 @@ at the cap, stop and follow `opening-a-change` Step 1, which asks the user for a
 sign-off.
 
 Under auto-approve, the refusal's second line says so, and the cap ends the
-review instead. Finish every group that still has rounds left first. If a
+review instead. In every round before that, don't defer a blocker or a
+security finding: fix it on this branch. If the fix doesn't belong on this
+branch, stop and ask the user, who decides whether to fix it first in a
+separate worktree. Finish every group that still has rounds left first. If a
 group's last round has a blocker, or a group reported a blocker or a security
 finding you didn't fix in any round since the user's last sign-off, stop and
 ask the user, without filing anything. An issue on a public tracker can

@@ -221,8 +221,9 @@ def _recount(
 
     The window opens after the newest older commit carrying a person's or an
     agent's sign-off line, since either one covers the commits before it. Only
-    a person's sign-off gives every group the cap's rounds again. The groups that owe commits at the candidate are worked out with no
-    agent sign-off counted, so a candidate can't excuse itself. Each owing
+    a person's sign-off gives every group the cap's rounds again. The groups
+    that owe commits at the candidate are worked out with no agent sign-off
+    counted, so a candidate can't excuse itself. Each owing
     group then needs `cap` commits in the window carrying its line, since each
     completed round notes its head.
     """

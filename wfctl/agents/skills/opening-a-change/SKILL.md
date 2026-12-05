@@ -113,7 +113,10 @@ sign-off, so the user runs it in their own terminal.
 
 **Under auto-approve, the round cap ends the review instead of the run.** When
 `review start` refuses at the cap and its second line says auto-approve is on,
-don't ask the user. Do these steps instead:
+don't ask the user. In every round before that, don't defer a blocker or a
+security finding: fix it on this branch. If the fix doesn't belong on this
+branch, stop and ask the user, who decides whether to fix it first in a
+separate worktree. At the cap, do these steps instead:
 
 1. Read each group's last round. If any report has a blocker, or the security
    group reported any finding, stop and ask the user to sign off with `wfctl
@@ -124,8 +127,8 @@ don't ask the user. Do these steps instead:
    one. An issue on a public tracker can describe an exploit before its fix
    ships, so a security finding is never filed on this path.
 2. File an issue for each other finding you didn't fix, outside the security
-   group, with `wfctl issue create`. Fill the body from the repository's issue template under
-   `.github/ISSUE_TEMPLATE/` when there is one.
+   group, with `wfctl issue create`. Fill the body from the repository's
+   issue template under `.github/ISSUE_TEMPLATE/` when there is one.
 3. Run `wfctl review agent-sign-off --head <sha>` with the branch's head
    commit.
 4. Name the sign-off's commit and the issues you filed in the PR body.

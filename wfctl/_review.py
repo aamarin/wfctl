@@ -1855,7 +1855,9 @@ class HeadCoverage:
     reads them and doesn't pay for them. `cap` is the trunk's round cap, read
     only when a group is pending, so the blocked line can name it. `first` is
     the trunk's first group, if any, so a remedy can name its own sign-off
-    rather than the ordinary one.
+    rather than the ordinary one. `agent_may_sign` says whether the agent's
+    sign-off would get past its grant check and its once-per-sign-off check,
+    so status points an unattended run at it only when it can succeed.
     """
 
     pending: dict[str, tuple[str, ...]]
@@ -1866,6 +1868,7 @@ class HeadCoverage:
     remedy: str | None
     cap: int | None = None
     first: str | None = None
+    agent_may_sign: bool = False
 
 
 def pending_at_head(
@@ -1923,7 +1926,21 @@ def pending_at_head(
     return HeadCoverage(
         pending=pending, since=since, capped=capped, trunk_ref=trunk_ref,
         error=None, remedy=None, cap=cap, first=first,
+        agent_may_sign=bool(capped) and _agent_may_sign(agent_dir),
     )
+
+
+def _agent_may_sign(agent_dir: Path) -> bool:
+    """A grant is behind the mode, and the agent hasn't signed off since the
+    user's last sign-off. These are the two refusals of the agent's sign-off
+    that status can't otherwise see. It's read only once a group is capped,
+    since no other row needs it.
+    """
+    from wfctl.evidence import newest_is_grant
+
+    earlier = agent_signed_off(agent_dir)
+    already = earlier is not None and earlier.after == signed_off(agent_dir)
+    return newest_is_grant(agent_dir) and not already
 
 
 def _capped(
