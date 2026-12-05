@@ -823,7 +823,7 @@ def test_failing_step_on_another_kind_changes_nothing(tmp_path: Path) -> None:
 
 # --- a label running past the edge (T025, T026) -------------------------------
 #
-# Every case below uses a 13px label, whose 12 characters estimate to 93.6
+# Every case below uses a 13px label, whose 12 characters estimate to 78
 # units wide, so a reader can check each boundary by hand.
 
 _TWELVE = "file missing"
@@ -833,12 +833,12 @@ _TWELVE = "file missing"
     ("anchor", "x", "past"),
     [
         ("start", 300, False),
-        ("start", 310, True),
+        ("start", 330, True),
         ("middle", 350, False),
-        ("middle", 360, True),
-        ("middle", 40, True),
+        ("middle", 370, True),
+        ("middle", 30, True),
         ("end", 400, False),
-        ("end", 90, True),
+        ("end", 70, True),
     ],
 )
 def test_the_estimated_extent_follows_the_text_anchor(
@@ -857,7 +857,7 @@ def test_a_text_anchor_set_by_a_class_is_read_like_one_set_by_attribute(tmp_path
     author couldn't clear it without moving the anchor into an attribute."""
     style = "<style>.c { text-anchor: middle; font-size: 13px }</style>"
     centered = _summary(tmp_path, f'{style}<text x="350" class="c" y="20">{_TWELVE}</text>')
-    too_far = _summary(tmp_path, f'{style}<text x="360" class="c" y="20">{_TWELVE}</text>')
+    too_far = _summary(tmp_path, f'{style}<text x="370" class="c" y="20">{_TWELVE}</text>')
 
     assert centered.past_edge == ()  # type: ignore[attr-defined]
     assert too_far.past_edge == (_TWELVE,)  # type: ignore[attr-defined]
@@ -874,7 +874,7 @@ def test_a_label_wrapped_onto_tspan_lines_is_measured_line_by_line(tmp_path: Pat
     )
     one_line_too_long = (
         f'<text x="300" y="20" font-size="13"><tspan x="300">{_TWELVE}</tspan>'
-        f'<tspan x="310" dy="16">{_TWELVE}</tspan></text>'
+        f'<tspan x="330" dy="16">{_TWELVE}</tspan></text>'
     )
 
     assert _summary(tmp_path, wrapped).past_edge == ()  # type: ignore[attr-defined]
@@ -940,7 +940,7 @@ def test_the_edge_comes_from_the_viewbox_then_the_width(
         ("@media (prefers-color-scheme: dark) { .big { font-size: 40px; } }", 'class="big"', 'font-size="13"', False),
         # A selector that isn't one class isn't read.
         ("text.big { font-size: 40px; }", 'class="big"', 'font-size="13"', False),
-        # With nothing set, the SVG default of 16 applies: 12 × 0.6 × 16 = 115.2.
+        # With nothing set, the SVG default of 16 applies: 12 × 0.5 × 16 = 96.
         ("", "", "", True),
     ],
 )
@@ -953,7 +953,7 @@ def test_the_font_size_lookup_order(
     browser never renders them at (#776)."""
     drawing = _summary(
         tmp_path,
-        f'<style>{style}</style><text x="300" y="20" {text_attrs}>{_TWELVE}</text>',
+        f'<style>{style}</style><text x="310" y="20" {text_attrs}>{_TWELVE}</text>',
         f'viewBox="0 0 400 100" {root_attrs}',
     )
 
@@ -1050,7 +1050,7 @@ def test_an_important_declaration_wins_on_its_own_element(
 @pytest.mark.parametrize(
     ("body", "past"),
     [
-        # 2em of a 10px group is 20px: 12 × 0.6 × 20 = 144, past the edge.
+        # 2em of a 10px group is 20px: 12 × 0.5 × 20 = 120, past the edge.
         (f'<g font-size="10"><text x="300" y="20" font-size="2em">{_TWELVE}</text></g>', True),
         (f'<g font-size="40"><text x="300" y="20" style="font-size: 0.2em">{_TWELVE}</text></g>', False),
         (f'<g font-size="40"><text x="300" y="20" font-size="20%">{_TWELVE}</text></g>', False),
@@ -1091,7 +1091,7 @@ def test_a_property_name_is_read_whatever_its_case(tmp_path: Path) -> None:
 def test_a_custom_property_is_not_the_font_size(tmp_path: Path) -> None:
     """`--font-size` is a custom property and sets no size, so the label is
     measured at the default of 16 and runs past the edge."""
-    drawing = _summary(tmp_path, f'<text x="300" y="20" style="--font-size: 8px">{_TWELVE}</text>')
+    drawing = _summary(tmp_path, f'<text x="310" y="20" style="--font-size: 8px">{_TWELVE}</text>')
 
     assert drawing.past_edge == (_TWELVE,)  # type: ignore[attr-defined]
 
@@ -1102,10 +1102,43 @@ def test_a_label_in_a_transformed_group_is_measured_as_written(tmp_path: Path) -
     the edge at its written `x`."""
     drawing = _summary(
         tmp_path,
-        f'<g transform="translate(-200 0)"><text x="310" y="20" font-size="13">{_TWELVE}</text></g>',
+        f'<g transform="translate(-200 0)"><text x="330" y="20" font-size="13">{_TWELVE}</text></g>',
     )
 
     assert drawing.past_edge == (_TWELVE,)  # type: ignore[attr-defined]
+
+
+# The caption from #945's `first-review-group-sign-off-data-flow.svg`: 118
+# characters at 13px, starting at x=20. In an 800px drawing it renders to
+# about x=670, which is 0.42 of the font size per character.
+_CAPTION = (
+    "The first group reviews once, and every other group reviews every commit. "
+    "A person can sign off the first group alone."
+)
+
+
+def test_a_long_caption_that_renders_inside_the_drawing_is_not_past_the_edge(
+    tmp_path: Path,
+) -> None:
+    """At 0.6 of the font size per character, this caption estimated to 920px
+    and warned in an 800px drawing it fits in. A warning on drawings that
+    render fine teaches the reader to ignore it (#954)."""
+    assert len(_CAPTION) == 118
+    drawing = _summary(
+        tmp_path, f'<text x="20" y="20" font-size="13">{_CAPTION}</text>', 'viewBox="0 0 800 100"'
+    )
+
+    assert drawing.past_edge == ()  # type: ignore[attr-defined]
+
+
+def test_a_long_caption_that_renders_past_the_edge_still_warns(tmp_path: Path) -> None:
+    """The same caption renders to about x=670, so in a 600px drawing it runs
+    off the edge. Lowering the estimate must not hide that."""
+    drawing = _summary(
+        tmp_path, f'<text x="20" y="20" font-size="13">{_CAPTION}</text>', 'viewBox="0 0 600 100"'
+    )
+
+    assert drawing.past_edge == (_CAPTION,)  # type: ignore[attr-defined]
 
 
 _WIDE = (
@@ -1119,7 +1152,7 @@ def test_doctor_warns_about_a_label_past_the_edge_on_a_proposed_record(tmp_path:
     record = _record(tmp_path, "![x](drawings/a-data-flow.svg)\n\n## Decision\n\nThe file goes missing.")
 
     assert [f.message for f in _arch.validate([record])] == [
-        "drawing label 'file missing' runs past the drawing's edge"
+        "drawing label 'file missing' may run past the drawing's edge. Open the drawing to check before you change it."
     ]
 
 
@@ -1147,6 +1180,6 @@ def test_a_multi_kind_record_gets_the_edge_check_on_each_kinds_svg(tmp_path: Pat
     )
 
     assert [f.message for f in _arch.validate([record])] == [
-        "drawing label 'file missing' runs past the drawing's edge",
-        "drawing label 'state missing' runs past the drawing's edge",
+        "drawing label 'file missing' may run past the drawing's edge. Open the drawing to check before you change it.",
+        "drawing label 'state missing' may run past the drawing's edge. Open the drawing to check before you change it.",
     ]

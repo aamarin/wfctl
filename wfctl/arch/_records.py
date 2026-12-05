@@ -434,7 +434,9 @@ def validate(
         # before accepting it.
         for label in (label for d in drawings for label in d.past_edge):
             findings.append(Finding(
-                "warning", record.slug, f"drawing label '{label}' runs past the drawing's edge"
+                "warning", record.slug,
+                f"drawing label '{label}' may run past the drawing's edge. "
+                "Open the drawing to check before you change it.",
             ))
 
     for record in records:

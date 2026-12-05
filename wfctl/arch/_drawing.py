@@ -115,9 +115,11 @@ def _broken(problem: str, fix: str, path: Path | None = None) -> Drawing:
 _DEFAULT_FONT_SIZE = 16.0
 
 # The average advance width of a character, as a share of the font size, for
-# the sans-serif stacks GitHub renders with. Slightly generous on purpose, so
-# the estimate errs toward a warning the author can check by eye.
-_CHAR_WIDTH = 0.6
+# the sans-serif stacks GitHub renders with. A 118-character caption at 13px
+# renders at about 0.42, and Helvetica's published widths put the long labels
+# in this repository's drawings at 0.43 - 0.47. So 0.5 still errs toward a
+# warning the author can check by eye. At 0.6, captions that fit warned (#954).
+_CHAR_WIDTH = 0.5
 
 _CSS_COMMENT = re.compile(r"/\*.*?\*/", re.S)
 _CSS_RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
