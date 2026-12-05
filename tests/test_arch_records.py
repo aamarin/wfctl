@@ -2178,7 +2178,11 @@ def test_an_accepted_policy_an_accepted_revision_supersedes_is_not_an_error() ->
         slug=new.slug, path=new.path, status="proposed",
         supersedes="testing-policy", body=new.body, diagram=new.diagram,
     )
-    assert [f.level for f in _arch.validate([old, draft]) if f.slug == "testing-policy"]
+    found = [f for f in _arch.validate([old, draft]) if f.slug == "testing-policy"]
+    assert [(f.level, f.message.split(" — ")[0]) for f in found] == [
+        ("error", "is a repo-wide testing policy with no '## Rules' section"),
+        ("error", "is a repo-wide testing policy with no '## Exemptions' section"),
+    ]
 
 
 def test_a_proposed_policy_an_accepted_record_supersedes_still_gets_its_warning() -> None:
@@ -2208,8 +2212,12 @@ def test_a_policy_that_supersedes_itself_still_reports_its_shape() -> None:
         slug=record.slug, path=record.path, status=record.status,
         supersedes=record.slug, body=record.body, diagram=record.diagram,
     )
-    messages = [f.message for f in _arch.validate([record])]
-    assert any("no '## Rules' section" in m for m in messages)
+    found = [(f.level, f.message.split(" — ")[0]) for f in _arch.validate([record])]
+    assert found == [
+        ("error", "supersedes itself"),
+        ("error", "is a repo-wide testing policy with no '## Rules' section"),
+        ("error", "is a repo-wide testing policy with no '## Exemptions' section"),
+    ]
 
 
 def test_frontmatter_that_never_closes_is_one_problem_not_one_per_body_line() -> None:
