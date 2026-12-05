@@ -492,11 +492,36 @@ def test_review_start_at_the_cap_asks_the_user_when_the_agent_cannot_sign(
 def test_review_start_at_the_cap_asks_the_user_after_a_last_round_blocker(
     tmp_path: Path, repo: Path,
 ) -> None:
+    """A capped group never reviews the fix, so the agent's sign-off refuses
+    the blocker until the user signs off. The line named the agent's sign-off
+    anyway, and the skills filed issues for a sign-off that never happened
+    (code review c2 on #905, run 003)."""
     grant(tmp_path)
     rounds(repo, 4, code={"c1": "BLOCKER x.py:L3 — broken"})
     fix(repo)
 
     result = run("review", "start", "security")
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[1] == (
+        "  Ask the user to sign off, and run `wfctl review sign-off` once they say to."
+    )
+
+
+def test_review_start_at_the_cap_asks_the_user_while_a_last_round_is_open(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """If a session restarts mid-panel at the cap, it runs `review start`
+    again. The agent's sign-off refuses a run that hasn't completed, but the
+    line named it, so the skills filed issues for a sign-off that refused
+    (code review c1 and c2 on #905, run 004)."""
+    grant(tmp_path)
+    rounds(repo, 3)
+    commit(repo, f"round-{next(_N)}")
+    round_of(repo, "security")
+    assert run("review", "start", "code").exit_code == 0
+
+    result = run("review", "start", "code")
 
     assert result.exit_code == 1
     assert result.output.splitlines()[1] == (

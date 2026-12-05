@@ -2932,6 +2932,46 @@ def test_coverage_for_status_lets_the_agent_sign_with_no_blocker_in_a_last_round
     assert not coverage.agent_may_sign
 
 
+def test_coverage_for_status_lets_the_agent_sign_only_once_the_last_round_completes(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """The agent's sign-off refuses a group whose last run hasn't completed,
+    which is where a session lands if it restarts mid-panel at the cap.
+    Status read the round before it and pointed at that sign-off (code review
+    c1 and c2 on #905, run 004)."""
+    from wfctl import evidence
+
+    push_to_main(tmp_path, repo, "wfctl.json", '{"review": {"rounds": 1}}\n')
+    git(repo, "merge", "-q", "--ff-only", "origin/main")
+    agent_dir = head_state(repo)
+    evidence.grant_auto_approve(agent_dir, True)
+    commit(repo, "a")
+    _review.start(repo, agent_dir, SECURITY, cap=1)
+
+    coverage = _review.pending_at_head(repo, "637-x", for_status=True)
+
+    assert coverage.capped == ("security",)
+    assert not coverage.agent_may_sign
+
+
+def test_coverage_for_status_answers_no_when_a_state_file_cant_be_read(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """If the user's sign-off file can't be read, wfctl can't tell whether the
+    agent already signed off since it, so it asks the user instead of pointing
+    at the agent's sign-off."""
+    from wfctl import evidence
+
+    agent_dir = head_state(repo)
+    evidence.grant_auto_approve(agent_dir, True)
+    commit(repo, "a")
+    complete(repo, agent_dir, SECURITY)
+    assert _review.agent_may_sign(agent_dir, [SECURITY])
+    _review.sign_off_path(agent_dir).write_text("{not json")
+
+    assert not _review.agent_may_sign(agent_dir, [SECURITY])
+
+
 def test_coverage_for_the_guard_reads_no_caps_and_creates_no_tally_folder(
     tmp_path: Path, repo: Path,
 ) -> None:
