@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: evidence-and-derivation, worktree-guard, consumer-repo, trackers
 supersedes: review-round-cap
@@ -268,3 +268,4 @@ lists, since it would be grading its own change.
 - 2026-12-05  proposed    — security review run 004 (s1, s2). Adds E16 under
   Accepts: a blocker or security finding deferred from an earlier round is
   stopped by the review skill, not by wfctl, which reads only the last round.
+- 2026-12-05  accepted    — approved at the permission prompt · drawing drawings/agent-signs-off-at-round-cap-data-flow.svg sha256:266e7ac55b24
