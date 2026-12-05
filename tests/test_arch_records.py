@@ -2191,7 +2191,12 @@ def test_a_proposed_policy_an_accepted_record_supersedes_still_gets_its_warning(
         slug=new.slug, path=new.path, status=new.status,
         supersedes="testing-policy", body=new.body, diagram=new.diagram,
     )
-    assert [f.level for f in _arch.validate([old, new]) if f.slug == "testing-policy"]
+    found = [f for f in _arch.validate([old, new]) if f.slug == "testing-policy"]
+    assert [f.level for f in found] == ["warning", "warning"]
+    assert [f.message.split(" — ")[0] for f in found] == [
+        "is a repo-wide testing policy with no '## Rules' section",
+        "is a repo-wide testing policy with no '## Exemptions' section",
+    ]
 
 
 def test_a_policy_that_supersedes_itself_still_reports_its_shape() -> None:
