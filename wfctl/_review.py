@@ -1861,7 +1861,9 @@ class HeadCoverage:
     each group that owes commits, and no blocker in the last completed round.
     Status points an unattended run at that sign-off only when those checks
     pass. It still reads `capped` beside it, since the sign-off also waits for
-    every group that owes commits to use its rounds.
+    every group that owes commits to use its rounds. `agent_sign_off_open`
+    holds only the first two checks, which no review round can change, so
+    status sends the run to a group with rounds left only while they pass.
     """
 
     pending: dict[str, tuple[str, ...]]
@@ -1873,6 +1875,7 @@ class HeadCoverage:
     cap: int | None = None
     first: str | None = None
     agent_may_sign: bool = False
+    agent_sign_off_open: bool = False
 
 
 def pending_at_head(
@@ -1920,6 +1923,7 @@ def pending_at_head(
             )
         cap, capped = _capped(repo_root, branch, agent_dir, pending, timeout)
         may_sign = bool(capped) and agent_may_sign(agent_dir, groups, pending)
+        sign_off_open = bool(capped) and agent_sign_off_open(agent_dir)
     except ReviewError as e:
         return HeadCoverage(
             pending={}, since={}, capped=(), trunk_ref=trunk_ref, error=str(e), remedy=None,
@@ -1931,7 +1935,7 @@ def pending_at_head(
     return HeadCoverage(
         pending=pending, since=since, capped=capped, trunk_ref=trunk_ref,
         error=None, remedy=None, cap=cap, first=first,
-        agent_may_sign=may_sign,
+        agent_may_sign=may_sign, agent_sign_off_open=sign_off_open,
     )
 
 
@@ -1956,17 +1960,36 @@ def agent_may_sign(
     sign-off and the command's don't. The two differ only after an agent
     sign-off since the user's last one, which this refuses first.
     """
-    from wfctl.evidence import newest_is_grant
-
+    if not agent_sign_off_open(agent_dir):
+        return False
     try:
-        earlier = agent_signed_off(agent_dir)
-        if earlier is not None and earlier.after == signed_off(agent_dir):
-            return False
         for name in owing:
             latest = latest_run(agent_dir, name)
             if latest is not None and not latest.record.get("completed_at"):
                 return False
         if any(last_run_blocker(agent_dir, g) is not None for g in groups):
+            return False
+    except ReviewError:
+        return False
+    return True
+
+
+def agent_sign_off_open(agent_dir: Path) -> bool:
+    """Whether a grant is behind the mode and the agent hasn't signed off
+    since the user's last sign-off.
+
+    These are the agent sign-off's refusals that no review round can change.
+    While either one fails, another group's round can't lead to the sign-off,
+    so status and the cap refusal ask the user rather than send the run to a
+    group with rounds left. The record checks the grant before it looks for
+    rounds left (`agent-signs-off-at-round-cap`). A state file that can't be
+    read answers False, which asks the user.
+    """
+    from wfctl.evidence import newest_is_grant
+
+    try:
+        earlier = agent_signed_off(agent_dir)
+        if earlier is not None and earlier.after == signed_off(agent_dir):
             return False
     except ReviewError:
         return False

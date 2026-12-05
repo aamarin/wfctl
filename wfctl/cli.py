@@ -8615,7 +8615,9 @@ def _cap_line_under_auto_approve(
     Under auto-approve the cap ends the review, and the agent's own command
     checks the rest (`agent-signs-off-at-round-cap`). A group that owes commits
     and has rounds left runs first, whatever its last round said, since its
-    next round can clear a blocker or an open run of its own. Once every such
+    next round can clear a blocker or an open run of its own. It runs only
+    while `agent_sign_off_open` holds, since no round can add a grant or undo
+    an earlier agent sign-off, and the line asks the user otherwise. Once every such
     group is capped, the line names the agent's sign-off only when
     `agent_may_sign` says it can succeed, since the skills file issues on that
     line before they sign off. It reads the coverage status reads, so the two
@@ -8630,7 +8632,7 @@ def _cap_line_under_auto_approve(
     if coverage.error is not None:
         return _ASK_FOR_SIGN_OFF
     left = [g for g in coverage.pending if g not in coverage.capped]
-    if left:
+    if left and coverage.agent_sign_off_open:
         return (
             f"  Auto-approve is on: run wfctl review start {left[0]} for its next round "
             "first, and file nothing yet. The agent signs off once every group that owes "

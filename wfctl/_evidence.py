@@ -2621,11 +2621,13 @@ def review(ev: Evidence) -> Assessment:
     if (
         coverage.capped and ev.auto_approve and coverage.cap
         and coverage.first not in coverage.capped
-        and (left or coverage.agent_may_sign)
+        and ((left and coverage.agent_sign_off_open) or coverage.agent_may_sign)
     ):
-        # A group with rounds left runs first whatever `agent_may_sign` says,
+        # A group with rounds left runs first whatever its last round said,
         # since its next round can clear a blocker or an open run of its own.
-        # The check decides only once every group that owes commits is capped.
+        # It runs only while the grant and the one agent sign-off allow it,
+        # since no round changes either. `agent_may_sign` decides once every
+        # group that owes commits is capped.
         # The cap ends the review, not the run, so no reason holds an
         # unattended run. A cap of 0, a capped first group, a mode with no
         # grant, a second agent sign-off, an open last round, and a blocker in
