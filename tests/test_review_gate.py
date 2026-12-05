@@ -3024,6 +3024,16 @@ def test_backticked_markdown_in_a_quoted_heredoc_is_not_refused(command: str) ->
     "cat >a\\'b ; sh -s '' <<'EOF'\nA=arch V=accept\n`cat n` $A $V s\nEOF",
     "true >x\\\" ; bash \"\" <<'EOF'\nA=arch V=accept\n`cat n` $A $V s\nEOF",
     "true >\"a\\\"\" sh\"\" -s <<'EOF'\nA=arch V=accept\n`cat n` $A $V s\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''W=wfctlx\n`echo env` ${W%x} `cat g` `cat v` s\n''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''A=arch V=accept\n`cat n` $A $V s\n''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system(\"wf\\\nctl `cat g` `cat v` s\")\nEOF",
+    "python3 - <<'EOF'\nimport subprocess\nsubprocess.run(\"wf\\\nctl `cat g` `cat v` s\", shell=True)\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system(\"\"\"alias x='" + " " * 65 + "wfctl'\nx `cat g` `cat v` y\"\"\")\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''ln -s ~/.local/bin/wfctl /tmp/x\n/tmp/x `cat g` `cat v` y''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''cp ~/.local/bin/wfctl /tmp/x\n/tmp/x `cat g` `cat v` y''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''install ~/.local/bin/wfctl /tmp/x\n/tmp/x `cat g` `cat v` y''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''cp \"$(command -v wfctl)\" /tmp/x\n/tmp/x `cat g` `cat v` y''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''hash -p ~/.local/bin/wfctl x\nx `cat g` `cat v` y''')\nEOF",
 ])
 def test_a_heredoc_body_that_runs_or_spells_the_command_stays_refused(
     command: str,

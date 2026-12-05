@@ -1276,7 +1276,8 @@ _SIGN_OFF = _PersonCommand.of("review", "sign-off", False, SIGN_OFF_REFUSAL)
 _APPROVE_IMPORTS = _PersonCommand.of("arch", "approve-imports", False, APPROVE_IMPORTS_REFUSAL)
 _PERSON_COMMANDS = (_ACCEPT, _SIGN_OFF, _APPROVE_IMPORTS)
 # Built from the list above, so a fourth person-only command is protected by
-# the two blankings below without a second list to update.
+# `_fixed_bodies_blanked` and `_line_spans_blanked` without a second list to
+# update.
 _PERSON_GROUPS = frozenset(p.group for p in _PERSON_COMMANDS)
 _PERSON_WORD = "|".join(sorted(
     {re.escape(w) for p in _PERSON_COMMANDS for w in (p.group, p.verb)},
@@ -1331,23 +1332,45 @@ _CODE_SPAN = re.compile(r"`([^`\n]*)`")
 _A_COMMAND_WORD = rf"(?<![\w-])(?:{_PERSON_WORD})(?![\w-])"
 _COMMAND_WORD = re.compile(rf"(?i){_A_COMMAND_WORD}")
 _BUILDS_WORD = re.compile(rf"(?i)wfctl|{_A_COMMAND_WORD}|[$*?\[{{\\]")
-# In a quoted body, a line that gives wfctl's name to a variable, an alias,
-# or the positional words, as `W=wfctl`, `alias x=wfctl` or `set -- wfctl`
-# do. A later line can then run it as `$W` with no `wfctl` in sight, so a
-# body that does this keeps every span. The gap is bounded so a long line of
-# `=` stays linear. Only the name as a whole word counts, so a file or folder
-# named after wfctl, as in `p = "~/.local/state/wfctl/s.md"`, binds nothing.
-# The caller reads the body a second time with quotes and backslash-newlines
-# removed, since `W="wf"ctl` binds the name too.
-_BINDS_NAME = re.compile(r"(?i)(?:=|\bset[ \t]+--)[^\n;&|]{0,64}?(?<![\w-])wfctl(?![\w./-])")
+# In a quoted body, a command that gives wfctl's name to a variable, an
+# alias, or the positional words, as `W=wfctl`, `alias x=wfctl` or `set --
+# wfctl` do, or wfctl's program to a new path, as `ln -s ~/.local/bin/wfctl
+# x` or `cp "$(command -v wfctl)" x` do. A later line can then run it as `$W`
+# or `x` with no `wfctl` in sight, so a body that does this keeps every
+# span. Only the name as a whole word counts, so a file or folder named after
+# wfctl, as in `p = "~/.local/state/wfctl/s.md"`, binds nothing. An
+# assignment's value is the one shell word right after the `=`, however
+# long, as in `alias x='<65 blanks>wfctl'`, so a Python line such as `s =
+# s.replace("… in-process wfctl …")` binds nothing.
+_ASSIGNED = re.compile(r"=((?:'[^'\n]*'|\"[^\"\n]*\"|[^\s;&|'\"])+)")
+_SET_POSITIONAL = re.compile(r"\bset[ \t]+--")
+_WHOLE_NAME = re.compile(r"(?i)(?<![\w-])wfctl(?![\w./-])")
+_NAMES_PROGRAM = re.compile(
+    r"(?i)(?:/|(?:\$\(|`)[ \t]*(?:command[ \t]+-v|which|type[ \t]+-p)[ \t]+)wfctl(?![\w./-])"
+)
+_COMMAND_BREAK = re.compile(r"[\n;&|]")
 
 
 def _binds_name(body: str) -> bool:
-    """Whether a quoted body gives wfctl's name to something a later line can
-    run, as `_BINDS_NAME` reads it, with the body read as written and again
-    with its quotes and backslash-newlines removed."""
+    """Whether a quoted body gives wfctl's name or program to something a
+    later line can run, read as written and again with its quotes and
+    backslash-newlines removed, since `W="wf"ctl` binds the name too.
+
+    The name counts in an assignment's whole value, or anywhere in a command
+    after `set --`, with no cap on its length: a cap of 64 characters let
+    `alias x='<65 blanks>wfctl'` through.
+    """
     joined = _QUOTING.sub("", body.replace("\\\n", ""))
-    return bool(_BINDS_NAME.search(body) or _BINDS_NAME.search(joined))
+    for text in (body, joined):
+        if _NAMES_PROGRAM.search(text) or any(
+            _WHOLE_NAME.search(m[1]) for m in _ASSIGNED.finditer(text)
+        ):
+            return True
+        for command in _COMMAND_BREAK.split(text):
+            s = _SET_POSITIONAL.search(command)
+            if s and _WHOLE_NAME.search(command, s.end()):
+                return True
+    return False
 
 
 def _logical_lines(body: str) -> list[str]:
@@ -1375,23 +1398,24 @@ def _line_spans_blanked(line: str) -> str:
 
     A span stays when what's inside could build a word, when it touches a
     word character, a quote, a backslash, or another backtick, any of which
-    the shell joins into one word, as `` `echo ar`ch `` does, when
-    wfctl's name or a `$` comes before it on the line, as in `wfctl arch
-    `cat v`` or `${W%x} `cat g``, and on any line holding a word of one of
-    the three, since a span there can stand in for the name. A `$` counts
-    because an expansion can trim or join a bound name into wfctl's, as
-    `W=wfctlx` and `A=wf B=ctl` do. What's left is a code span in prose,
-    such as `` `test_evidence` (10.5 s) and in-process wfctl ``.
+    the shell joins into one word, as `` `echo ar`ch `` does, and when
+    wfctl's name comes before it on the line, as in `wfctl arch `cat v``.
+    Every span stays on a line holding a word of one of the three, since a
+    span there can stand in for the name, and on a line holding a `$`,
+    since an expansion can hold a word, as `A=arch` then `` `cat n` $A ``
+    does, or trim a bound name into wfctl's, as `W=wfctlx` then `${W%x}`
+    does. What's left is a code span in prose, such as `` `test_evidence`
+    (10.5 s) and in-process wfctl ``.
     """
     lower = line.lower()
-    # `w''fctl` and `w\\fctl` run as wfctl, and where the name ends in the
-    # text as written is unclear, so a line hiding it keeps every span.
-    if _COMMAND_WORD.search(line) or (
-        _QUOTING.sub("", lower).count("wfctl") > lower.count("wfctl")
-    ):
+    # `w''fctl`, `w\\fctl` and `wf\\<newline>ctl` run as wfctl, and where
+    # the name ends in the text as written is unclear, so a line hiding it
+    # keeps every span.
+    hidden = _QUOTING.sub("", lower.replace("\\\n", "")).count("wfctl")
+    if "$" in line or _COMMAND_WORD.search(line) or hidden > lower.count("wfctl"):
         return line
     out, at = [], 0
-    name_at = min((i for i in (lower.find("wfctl"), line.find("$")) if i >= 0), default=-1)
+    name_at = lower.find("wfctl")
     for m in _CODE_SPAN.finditer(line):
         before = line[m.start() - 1] if m.start() else " "
         after = line[m.end()] if m.end() < len(line) else " "
@@ -1497,29 +1521,43 @@ def _quoted_backticks_blanked(text: str) -> str | None:
         return None
     out.append(text[at:])
     outside.append((at, len(text)))
-    pieces, at = [], 0
-    for start, end in comments:
-        pieces += [text[at:start], " " * (end - start)]
-        at = end
-    uncommented = "".join(pieces) + text[at:]
-    rest = "".join(uncommented[start:end] for start, end in outside)
-    if not blanked or _UNSCANNED.search(rest):
+    if not blanked or _may_run_bodies(text, outside, comments, redirects):
         return None
-    pieces, at = [], 0
+    return "".join(out)
+
+
+def _may_run_bodies(
+    text: str,
+    outside: list[tuple[int, int]],
+    comments: list[tuple[int, int]],
+    redirects: list[int],
+) -> bool:
+    """Whether the words outside the heredoc bodies may hand a body to a
+    shell, read with comments and redirect targets left out, since neither
+    names the program, or hold a form the scan doesn't follow."""
+    uncommented = _spaced(text, comments)
+    if _UNSCANNED.search("".join(uncommented[start:end] for start, end in outside)):
+        return True
+    targets: list[tuple[int, int]] = []
     for start in redirects:
-        if start < at:
-            continue
         m = _REDIRECT_AND_TARGET.match(uncommented, start)
-        if m:
-            pieces += [uncommented[at:start], " " * (m.end() - start)]
-            at = m.end()
-    unredirected = "".join(pieces) + uncommented[at:]
+        if m and (not targets or start >= targets[-1][1]):
+            targets.append((start, m.end()))
+    unredirected = _spaced(uncommented, targets)
     # The shell runs `s''h` and `s\h` as `sh`, so the words are read again
     # with their quotes and backslashes removed.
     words = "".join(unredirected[start:end] for start, end in outside)
-    if _RUNS_BODY.search(words) or _RUNS_BODY.search(_QUOTING.sub("", words)):
-        return None
-    return "".join(out)
+    return bool(_RUNS_BODY.search(words) or _RUNS_BODY.search(_QUOTING.sub("", words)))
+
+
+def _spaced(text: str, ranges: list[tuple[int, int]]) -> str:
+    """The text with each of the ordered, non-overlapping ranges replaced by
+    blanks, so every other position keeps its index."""
+    pieces, at = [], 0
+    for start, end in ranges:
+        pieces += [text[at:start], " " * (end - start)]
+        at = end
+    return "".join(pieces) + text[at:]
 
 
 def _in_order(plain: str, p: _PersonCommand = _ACCEPT) -> bool:
