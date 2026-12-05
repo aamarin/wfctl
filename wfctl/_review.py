@@ -1915,6 +1915,7 @@ def pending_at_head(
                 error=None, remedy=None, first=first,
             )
         cap, capped = _capped(repo_root, branch, agent_dir, pending, timeout)
+        may_sign = bool(capped) and agent_may_sign(agent_dir, groups)
     except ReviewError as e:
         return HeadCoverage(
             pending={}, since={}, capped=(), trunk_ref=trunk_ref, error=str(e), remedy=None,
@@ -1926,21 +1927,32 @@ def pending_at_head(
     return HeadCoverage(
         pending=pending, since=since, capped=capped, trunk_ref=trunk_ref,
         error=None, remedy=None, cap=cap, first=first,
-        agent_may_sign=bool(capped) and _agent_may_sign(agent_dir),
+        agent_may_sign=may_sign,
     )
 
 
-def _agent_may_sign(agent_dir: Path) -> bool:
-    """A grant is behind the mode, and the agent hasn't signed off since the
-    user's last sign-off. These are the two refusals of the agent's sign-off
-    that status can't otherwise see. It's read only once a group is capped,
-    since no other row needs it.
+def agent_may_sign(agent_dir: Path, groups: Sequence[Group]) -> bool:
+    """Whether the agent's sign-off would get past the refusals that read only
+    the state dir: a grant is behind the mode, the agent hasn't signed off
+    since the user's last sign-off, and no group's last run reports a blocker.
+
+    Status and the cap refusal in `review start` both read it, so neither
+    sends an unattended run toward a sign-off that refuses, and the skills
+    don't file issues for one. The command's other refusals need git or the
+    review notes, and it still runs every one of them itself. A state file
+    that can't be read answers False, which asks the user.
     """
     from wfctl.evidence import newest_is_grant
 
-    earlier = agent_signed_off(agent_dir)
-    already = earlier is not None and earlier.after == signed_off(agent_dir)
-    return newest_is_grant(agent_dir) and not already
+    try:
+        earlier = agent_signed_off(agent_dir)
+        if earlier is not None and earlier.after == signed_off(agent_dir):
+            return False
+        if any(last_run_blocker(agent_dir, g) is not None for g in groups):
+            return False
+    except ReviewError:
+        return False
+    return newest_is_grant(agent_dir)
 
 
 def _capped(

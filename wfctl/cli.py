@@ -7982,7 +7982,7 @@ def review_start_cmd(
     """
     from wfctl import _review, _review_config
     from wfctl import session as _session
-    from wfctl.evidence import auto_approve, newest_is_grant
+    from wfctl.evidence import auto_approve
 
     repo_root = _get_repo_root_or_exit()
     branch = resolve_branch(repo_root)
@@ -8048,9 +8048,11 @@ def review_start_cmd(
         # first group stuck at the cap has no reason to cost.
         if any(g.first and g.name == e.group for g in groups):
             _say(f"  {_review.first_sign_off_hint(e.group)}")
-        elif auto_approve(agent_dir) and newest_is_grant(agent_dir):
+        elif e.cap >= 1 and auto_approve(agent_dir) and _review.agent_may_sign(agent_dir, groups):
             # Under auto-approve the cap ends the review, and the agent's own
-            # command checks the rest (`agent-signs-off-at-round-cap`).
+            # command checks the rest (`agent-signs-off-at-round-cap`). The
+            # skills file issues on this line before they sign off, so it
+            # names the agent's path only when that sign-off can succeed.
             tip = _review.head_commit(repo_root)[:7]
             _say(
                 "  Auto-approve is on: on a blocker or any security finding, ask the user "

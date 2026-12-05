@@ -481,6 +481,12 @@ finding was applied hasn't exercised the reconciliation, and it has only
 relayed three reports. `clean` is a fourth value in that column but not a
 fourth disposition, since it disposes of no finding and carries no reason.
 
+Under auto-approve, a blocker or a security finding you verified is applied
+in the same round, never accepted and left for later. wfctl reads only each
+group's last round, so a finding left in an earlier round isn't caught by
+anything but you. If the fix doesn't belong on this branch, stop and ask the
+user, as Step 1 says.
+
 **A reviewer that found nothing gets a row, not a tick.** Its `#` cell holds
 `—`, not a number or an empty cell, since there is nothing to number and a
 blank cell in a pipe table looks like an omission. Its Finding cell holds what
