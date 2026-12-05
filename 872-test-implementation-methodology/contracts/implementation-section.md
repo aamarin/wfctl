@@ -6,7 +6,7 @@ This is the shape `plan-contract.md` gains as its eleventh section. wfctl's code
 
 - `Implementation` is the last `##` section, after `Open clarifications`, so the ten existing sections keep their order and positions.
 - `/plan-review` adds a missing `Assessment` section before `Open clarifications`, not at the end, so it never lands after `Implementation`.
-- Only the implementing agent writes it. The planning agent never writes or removes it, and the assessor never writes it.
+- The implementing agent fills it in. The planning agent writes only its pending line on a new plan and never removes it, and the assessor never writes it.
 - Until implement starts, it reads "Pending: implementation hasn't started."
 - A sub-feature from decompose writes only the rows for the cases it delivers, and stores the spec folder before the next wave starts.
 

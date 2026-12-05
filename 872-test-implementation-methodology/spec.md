@@ -93,7 +93,7 @@ Any agent writing or reviewing a test, in any repository, reads one place for th
 
 ### Functional Requirements
 
-- **FR-001**: The plan contract MUST add an eleventh section, `Implementation`, as the last section after `Open clarifications`, which only the implementing agent writes.
+- **FR-001**: The plan contract MUST add an eleventh section, `Implementation`, as the last section after `Open clarifications`. The planning agent writes only its pending line on a new plan, and the implementing agent fills it in.
 - **FR-002**: The `Implementation` section MUST link each case to its test as `path::name` (or the walkthrough performed), with its result at the commit the agent last ran it on.
 - **FR-003**: The plan's `Fails before` column MUST mean "expected to fail on the code before the change", which covers a regression and every new case for added or fixed behavior. For each such case, the section MUST name the commit where the test was committed failing and the failure line. The contract, `test-planning/SKILL.md`, and the implement wrapper MUST state the same meaning.
 - **FR-004**: A recorded failure MUST come from an assertion about the behavior. A failure on a missing name, an import, or a broken fixture MUST NOT count, and the guidance MUST say to add a stub and rerun.

@@ -5,7 +5,7 @@
 
 ## Summary
 
-The implementing agent gets one written method for turning a test plan's cases into tests, on both routes. The plan-bound workflow (test-first commits, failing for the right reason, reuse, gap analysis, evidence) goes into a new reference in the `test-planning` skill, and language-agnostic test craft goes into `clean-code/references/tests.md`. The plan contract gains an eleventh section, `Implementation`, which only the implementing agent writes. The implement wrapper and step 4 of the design passes point at the new reference. No Python under `wfctl/` changes.
+The implementing agent gets one written method for turning a test plan's cases into tests, on both routes. The plan-bound workflow (test-first commits, failing for the right reason, reuse, gap analysis, evidence) goes into a new reference in the `test-planning` skill, and language-agnostic test craft goes into `clean-code/references/tests.md`. The plan contract gains an eleventh section, `Implementation`, whose pending line the planning agent writes on a new plan and which the implementing agent fills in. The implement wrapper and step 4 of the design passes point at the new reference. No Python under `wfctl/` changes.
 
 ## Technical Context
 

@@ -7,19 +7,18 @@ Depth: full
 
 | Input | Identity |
 | --- | --- |
-| spec.md | 573cd6c6160c7082083007bc3d884dd6a1a59c14 |
+| spec.md | 828368842804c2898623931493c138cced6ff6cd |
 | design.md | a270b77b83b65f8cc68e4177f0f40397fee19692 |
-| plan.md | b1a52b81f7a6ca4b3745dc8118dc828b944c902c |
+| plan.md | f9c0b95044909493b638ae8ede051a0c2f96c838 |
 | research.md | 62dbc2c79b6f9d6cc6cb6a586d2dc7ee9e2ccc1d |
 | data-model.md | 37b1863fea3b27dd2e333bb53d121bba4582ff80 |
 | quickstart.md | 4a0a097d5f9920170da1ff0063a45f235478043a |
-| contracts/implementation-section.md | 4b8ee6d32d738e713ee779fafc96e923ab8c35d7 |
+| contracts/implementation-section.md | fc0cae440e1a75bf94cdc3e99ae45752a686938d |
 | issue #872 | ad71aedd601b53cc0e5d170bcc5dc81ed913c6de |
 | docs/architecture/testing-policy.md | 2bd8277a1e642a19b5527aa39453c201d38ba3f1 |
 | docs/architecture/test-plan-in-spec-folder.md | ed4ccfd53c16450939eeeac77878536606ef86cf |
-| docs/architecture/implementation-evidence-in-test-plan.md | 24ac0aab6be789e1a5f02687e76ee5e673b31c0f |
+| docs/architecture/implementation-evidence-in-test-plan.md | b74a415b6f957fdfd450f98b7aa252009ac2271e |
 | docs/architecture/design/872-test-guidance-split-by-reason-to-change.md | fb48d6aa69be406d819eb85acbef7208fba0702a |
-
 ## Policy
 
 `docs/architecture/testing-policy.md` applies. The change is under
@@ -31,7 +30,7 @@ that skills ship and cross-reference.
 
 | ID | Source | Expected outcome | Level | Disposition | Cases |
 | --- | --- | --- | --- | --- | --- |
-| O1 | FR-001 | The plan contract lists an eleventh section, `Implementation`, last, after `Open clarifications`, and says only the implementing agent writes it | unit | planned | C1 |
+| O1 | FR-001; implementation-evidence-in-test-plan, Consequences | The plan contract lists an eleventh section, `Implementation`, last, after `Open clarifications`, and says the planning agent writes only its pending line on a new plan and the implementing agent fills it in | unit | planned | C1 |
 | O2 | FR-002, FR-003, FR-007 | The `Implementation` section links each case to its test with the commit it last passed at, names the failing commit and failure line for each case expected to fail before, and lists each uncovered decision in the changed code with how it was handled, saying so when there is none | unit, walkthrough | planned | C2, C9 |
 | O3 | FR-009; implementation-evidence-in-test-plan, Decision | The agent never writes `accepted risk` or calls its tests adequate, and an uncovered decision no source states goes to `Escalations` | unit | planned | C3 |
 | O4 | FR-010 | `test-planning/references/implementing-the-plan.md` ships, and the implement wrapper and design passes step 4 both point at it | unit | planned | C4 |
@@ -71,7 +70,7 @@ that skills ship and cross-reference.
 | C9 | walkthrough: this branch's own implement writes its `Implementation` section; the tests were committed against the contract while the reference was a stub, and the gap analysis and the rest follow the installed reference | O2, O6 | |
 | C10 | new: the test-planning examples carry an `Implementation` section marked illustrative, with placeholder ids, for the localized bug and the cross-boundary feature, between them naming a reused, a changed, and a regression case and a gap of each disposition | O11, O21 | yes |
 | C11 | walkthrough: check each citation in the craft reference and its source map against the source, recorded in the PR body | O12 | |
-| C12 | walkthrough: the follow-up issue's number in the PR body | ran at 44e1403e: filed as #961, which the PR body names |
+| C12 | walkthrough: the follow-up issue's number in the PR body | O13 | |
 | C13 | new: the test-planning skill's rules say a rerun never writes or removes `Implementation` | O14 | yes |
 | C14 | new: the implement wrapper says to finish `Implementation` before `wfctl step complete implement` | O17 | yes |
 | C15 | new: the design passes say to finish the gap analysis and `Implementation` before step 6 hands off | O17 | yes |
@@ -115,9 +114,10 @@ None.
 
 gaps
 
-- PR-013: O5 doesn't carry the fixtures and test data FR-011 now requires, so C5's "each craft topic" doesn't say whether fixtures are among them.
+- PR-016: Nothing says what a commit after the completion record does to the `Implementation` section, and this branch's own section shows the gap: it names none of the five tests `897a2516` committed failing.
+- PR-017: The three rules the CodeRabbit fixes added to the shipped guidance aren't in the spec, the feature's contract, or the test plan, which has no obligation or case for any of them.
 
-Reviewed: plan.md b1a52b81f7a6ca4b3745dc8118dc828b944c902c on 2026-12-04T21:19Z
+Reviewed: plan.md f9c0b95044909493b638ae8ede051a0c2f96c838 on 2026-12-05T13:55Z
 
 ## Open clarifications
 
@@ -141,7 +141,7 @@ Coverage: none applies: the branch changes no Python under `wfctl/` (C8), so no 
 | C8 | walkthrough: `git diff --name-only` against the merge base | ran at 44e1403e: no `wfctl/*.py`, no new skill folder, no Spec Kit-derived `SKILL.md`. Changed from a test to a walkthrough, since a test reading the branch's diff depends on how much history the checkout has |
 | C9 | walkthrough: this branch's own Implementation section | ran at 44e1403e: the tests were written against the contract while the reference was a stub (19ba1e18), then the installed reference was followed for the gap analysis and this section |
 | C11 | walkthrough: check each citation | ran at 44e1403e: the four *Software Engineering at Google* chapters and the Gherkin reference were read online; the four books are marked not checked in `clean-code/references/source-map.md` |
-| C12 | walkthrough: the follow-up issue's number in the PR body | not run: `wfctl issue create` was refused with "Resource not accessible by personal access token" and recorded with `wfctl report-block issue-create`; the draft is `followup-issue.md` in the spec folder |
+| C12 | walkthrough: the follow-up issue's number in the PR body | ran at 44e1403e: filed as #961, which the PR body names |
 | C18 | walkthrough: check out a recorded failing commit | ran at 44e1403e: `git switch --detach 71b013c6` and C6's test failed with `assert 'before the code that makes it pass' in '# Implementing the test plan'`, the recorded line |
 | C10 | tests/test_test_planning_skill.py::test_an_example_marks_its_evidence_as_illustrative, ::test_the_examples_show_every_kind_of_evidence_between_them | failed at 71b013c6: `AssertionError: localized-bug.md has no Implementation section`; passes at 44e1403e |
 | C13 | tests/test_test_planning_skill.py::test_a_rerun_of_test_planning_keeps_the_implementation_section | failed at 71b013c6: `assert 'never writes or removes `Implementation`' in …`; passes at 44e1403e |
