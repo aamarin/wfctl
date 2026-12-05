@@ -363,6 +363,29 @@ def test_only_the_newest_of_three_accepted_revisions_is_in_force(tmp_path: Path)
     assert [r.slug for r in _arch.in_force(_arch.load_records(tmp_path))] == ["third"]
 
 
+@pytest.mark.parametrize("status", ["superseded", "retired"])
+def test_a_replacement_that_took_effect_keeps_its_predecessor_out(
+    tmp_path: Path, status: str
+) -> None:
+    """Review of #978. The legacy pair left `first` and `second` both accepted.
+    Accepting `third` the normal way marks only `second` superseded, so with
+    only an accepted successor counting, `first` came back into the contract.
+    A retired replacement took effect too, and retiring it doesn't revive the
+    record it replaced."""
+    _write(tmp_path, "first", RECORD.format(status="accepted"))
+    _write(tmp_path, "second", _revision("second", "first", status=status))
+
+    assert "first" not in {r.slug for r in _arch.in_force(_arch.load_records(tmp_path))}
+
+
+def test_a_rejected_replacement_leaves_its_predecessor_in_force(tmp_path: Path) -> None:
+    """A rejected record never took effect, so it replaced nothing."""
+    _write(tmp_path, "old", RECORD.format(status="accepted"))
+    _write(tmp_path, "draft", _revision("draft", "old", status="rejected"))
+
+    assert [r.slug for r in _arch.in_force(_arch.load_records(tmp_path))] == ["old"]
+
+
 def test_a_proposed_revision_leaves_the_record_it_supersedes_in_force(tmp_path: Path) -> None:
     """The accepted record binds until someone accepts its revision, so a
     draft naming it in `supersedes` can't take it out of the contract."""
