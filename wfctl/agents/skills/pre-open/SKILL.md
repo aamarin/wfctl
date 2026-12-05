@@ -31,7 +31,9 @@ them: `✗ to fix` first, then `⚠ needs a person`.
 Each problem under `✗ to fix` says what to do in its own lines, such as an `rm`
 that deletes a design exception a record now answers. Do what the lines say,
 commit any change to the repository, and run `wfctl pre-open` again. Repeat
-until nothing is left to fix.
+until nothing is left to fix. An exception lives in the spec folder, which the
+repository doesn't commit, so deleting one usually leaves nothing to commit. If
+`git status` shows the deletion, commit it.
 
 A problem headed `import check: an import breaks the Context Map` comes from
 the trunk's copy of the import check, and the lines under it are what that
@@ -41,11 +43,10 @@ the importing context or importing the name from the package, then commit.
 Don't edit the import check script, and don't add a baseline line to make the
 problem go away. The trunk's copy is what runs, so an edit to the branch's copy
 changes nothing here, and a new baseline line only turns the problem into one
-that needs a person. Deleting a baseline line is fine when the script says it
-matches nothing any more, since a fix that removes an import leaves its line
-behind, and a deletion needs nobody's approval. An exception lives in the spec folder, which
-the repository doesn't commit, so deleting one usually leaves nothing to
-commit. If `git status` shows the deletion, commit it.
+that needs a person. When the script says a baseline line is stale and asks you
+to delete it, delete it and commit the change. A fix that removes an import, or
+moves a module into its package, leaves its baseline line behind, and a
+deletion needs nobody's approval.
 
 A commit after the reviews makes them stale too, so the order after a fix that
 commits is `wfctl verify --light` (or `wfctl verify` if the repository
