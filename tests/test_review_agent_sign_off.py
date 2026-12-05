@@ -529,6 +529,36 @@ def test_review_start_at_the_cap_asks_the_user_while_a_last_round_is_open(
     )
 
 
+def test_review_start_at_the_cap_ignores_an_open_run_in_a_group_that_owes_nothing(
+    tmp_path: Path, repo: Path, terminal: None,
+) -> None:
+    """If the first group's run never completes, for example when CodeRabbit
+    hits its hourly limit, the user signs off on that group alone. The group
+    then owes nothing and never runs again, so its open run stays its latest.
+    The agent's sign-off reads open runs only in groups that owe commits, and
+    the line read every group, so it asked the user for good (code review c2
+    on #905, run 005)."""
+    grant(tmp_path)
+    push_to_main(tmp_path, repo, "wfctl.json", RABBIT_FIRST)
+    git(repo, "merge", "-q", "--ff-only", "origin/main")
+    first = commit(repo, f"round-{next(_N)}")
+    assert run("review", "start", "rabbit").exit_code == 0
+    signed = run("review", "sign-off", "--group", "rabbit", input=f"{first[:7]}\n")
+    assert signed.exit_code == 0, signed.output
+    rounds(repo, 4)
+    tip = fix(repo)
+
+    result = run("review", "start", "security")
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[1] == (
+        "  Auto-approve is on: on a blocker or any security finding, ask the user "
+        "and file nothing. Otherwise file the unfixed findings, then run "
+        f"wfctl review agent-sign-off --head {tip[:7]}."
+    )
+    assert sign(tip).exit_code == 0
+
+
 # --- the review check on GitHub ---------------------------------------------------
 
 

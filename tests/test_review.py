@@ -2932,7 +2932,7 @@ def test_coverage_for_status_lets_the_agent_sign_with_no_blocker_in_a_last_round
     assert not coverage.agent_may_sign
 
 
-def test_coverage_for_status_lets_the_agent_sign_only_once_the_last_round_completes(
+def test_coverage_for_status_keeps_the_agent_from_signing_while_the_last_round_is_open(
     tmp_path: Path, repo: Path,
 ) -> None:
     """The agent's sign-off refuses a group whose last run hasn't completed,
@@ -2966,10 +2966,10 @@ def test_coverage_for_status_answers_no_when_a_state_file_cant_be_read(
     evidence.grant_auto_approve(agent_dir, True)
     commit(repo, "a")
     complete(repo, agent_dir, SECURITY)
-    assert _review.agent_may_sign(agent_dir, [SECURITY])
+    _review.agent_sign_off(agent_dir, commit(repo, "b"), None)
     _review.sign_off_path(agent_dir).write_text("{not json")
 
-    assert not _review.agent_may_sign(agent_dir, [SECURITY])
+    assert not _review.agent_may_sign(agent_dir, [SECURITY], ())
 
 
 def test_coverage_for_the_guard_reads_no_caps_and_creates_no_tally_folder(
