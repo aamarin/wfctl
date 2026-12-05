@@ -277,10 +277,11 @@ def _coverage(
     cap: int | None = None,
     first: str | None = None,
     agent_may_sign: bool = False,
+    agent_sign_off_open: bool = True,
 ) -> HeadCoverage:
     return HeadCoverage(
         pending or {}, since or {}, capped, "refs/remotes/origin/main", error, remedy, cap,
-        first, agent_may_sign,
+        first, agent_may_sign, agent_sign_off_open,
     )
 
 
@@ -445,6 +446,26 @@ def test_review_at_the_cap_under_auto_approve_runs_a_group_with_rounds_left_what
 
     assert reading.reason is None
     assert reading.display.startswith(f"code: 2 commits unreviewed since {REVIEWED[:7]}; then ")
+
+
+def test_review_at_the_cap_under_auto_approve_needs_a_person_when_no_round_can_open_the_sign_off(
+    tmp_path: Path,
+) -> None:
+    """If the mode has no grant behind it, or the agent already signed off
+    since the user's last sign-off, the agent's sign-off refuses whatever
+    another round finds. The row sent the run to code's next round anyway, so
+    it spent rounds before it asked (code review c1 and c2 on #905, run
+    008)."""
+    ev = _implemented(tmp_path, _coverage(
+        pending={"security": (C1,), "code": (C1, C2)},
+        since={"security": REVIEWED, "code": REVIEWED},
+        capped=("security",), cap=4, agent_may_sign=False, agent_sign_off_open=False,
+    ))
+    ev = dataclasses.replace(ev, auto_approve=True)
+
+    assert _evidence.review(ev).reason == (
+        "security has used its 4 review rounds, so a person has to sign off"
+    )
 
 
 def test_review_at_a_cap_of_zero_under_auto_approve_still_needs_a_person(

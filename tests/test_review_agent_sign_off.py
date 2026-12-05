@@ -582,6 +582,29 @@ def test_review_start_at_the_cap_runs_a_group_with_rounds_left_first(
     )
 
 
+def test_review_start_at_the_cap_with_no_grant_asks_the_user_though_a_group_has_rounds_left(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """If the mode file has no grant behind it, no review round can add one,
+    and the record checks the grant before it looks for rounds left. The line
+    sent the run to code's next round instead, so an unattended run spent
+    rounds on a sign-off that refuses (code review c1 and c2 on #905, run
+    008)."""
+    state(tmp_path).mkdir(parents=True, exist_ok=True)
+    (state(tmp_path) / evidence.MODE_NAME).write_text('{"auto_approve": true}')
+    rounds(repo, 3)
+    commit(repo, f"round-{next(_N)}")
+    round_of(repo, "security")
+    fix(repo)
+
+    result = run("review", "start", "security")
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[1] == (
+        "  Ask the user to sign off, and run `wfctl review sign-off` once they say to."
+    )
+
+
 def test_review_start_at_the_cap_runs_a_group_with_rounds_left_after_its_blocker(
     tmp_path: Path, repo: Path,
 ) -> None:
