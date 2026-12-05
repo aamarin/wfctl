@@ -1084,3 +1084,22 @@ def test_opening_a_change_names_a_late_case_entry_in_the_body() -> None:
     but `opening-a-change` writes the body, often in a later session, and it
     never mentioned test-plan escalations (code panel run 001)."""
     assert "`Escalations` entry for a late case" in _flat(_OPENING)
+
+
+def test_opening_a_change_says_where_the_test_plan_is() -> None:
+    """The bullet said to read the plan's `Implementation` section without
+    saying where the plan is. This repo keeps its spec folder outside the
+    working tree, so an agent looking under `specs/` finds nothing, and
+    nothing checks the body for the entry (code panel run 002)."""
+    bullet = _flat(_OPENING).split("`Escalations` entry for a late case", 1)[1]
+    bullet = bullet.split("- **", 1)[0]
+    assert "`wfctl feature-paths`" in bullet
+    assert "`Case evidence`" in bullet
+
+
+@pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
+def test_both_late_case_situations_reach_the_pr_body(path: Path) -> None:
+    """Only the policy situation named its entry in the PR body, while
+    `opening-a-change` names every late case's entry, so the two disagreed
+    about a replay that failed on a missing name (code panel run 002)."""
+    assert "In either situation, name the entry in the PR body" in _flat(path)
