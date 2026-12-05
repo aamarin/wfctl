@@ -57,7 +57,17 @@ def test_the_coverage_recipe_stops_when_the_merge_base_is_missing() -> None:
     PR #969)."""
     agents = (Path(__file__).resolve().parents[1] / "AGENTS.md").read_text()
     assert 'git diff -U0 "$(git merge-base origin/main HEAD)" -- wfctl/' in agents
-    assert "git fetch origin main" in agents
+
+
+def test_the_coverage_recipe_fetches_main_into_its_tracking_ref() -> None:
+    """In a single-branch clone, `git fetch origin main` fetches only into
+    `FETCH_HEAD` and leaves `origin/main` missing, and in a shallow clone
+    `git merge-base` still finds no common commit, so the recipe's own remedy
+    failed the same way (CodeRabbit on PR #969, second pass)."""
+    agents = (Path(__file__).resolve().parents[1] / "AGENTS.md").read_text()
+    assert "git fetch origin +refs/heads/main:refs/remotes/origin/main" in agents
+    assert "--unshallow" in agents
+    assert "Run `git fetch origin main` and run the diff again." not in agents
 
 
 def test_the_coverage_section_counts_an_untaken_branch_of_a_reached_decision() -> None:
