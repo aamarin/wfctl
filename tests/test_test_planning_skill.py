@@ -987,5 +987,43 @@ def test_a_yes_case_added_after_its_code_has_a_row_form() -> None:
     (CodeRabbit on PR #969, third pass)."""
     assert _LATE_CASE in _flat(_REFERENCE)
     assert _LATE_CASE in _flat(_CONTRACT)
-    assert "naming the commit that holds the code" in _flat(_REFERENCE)
+    # "The commit that holds the code" named no commit when the code spans
+    # several, and the first commit of that code replaced it (#988).
+    assert "naming the commit that holds the code" not in _flat(_REFERENCE)
     assert "`failed before <commit>`" in _flat(_IMPLEMENT)
+
+
+# The three files an implementing agent may read for a late case. The contract
+# and the wrapper summarize the reference, and #988 found the policy sentence
+# in the reference alone, so each rule is checked in all three.
+_LATE_CASE_FILES = (_REFERENCE, _CONTRACT, _IMPLEMENT)
+
+
+@pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
+def test_a_late_case_the_policy_cant_take_reaches_the_maintainer(path: Path) -> None:
+    """A policy that asks for a separate failing commit grants no exemption
+    for a case that arrives after its code. The row recorded the miss, but
+    nothing put it in `Escalations` or the PR body, so the maintainer could
+    merge without seeing it (#988, gap 1)."""
+    text = _flat(path)
+    assert "separate failing commit" in text
+    assert "`Escalations` entry for the maintainer" in text
+    assert "the entry in the PR body" in text
+
+
+@pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
+def test_a_late_replay_that_fails_on_a_missing_name_is_escalated(path: Path) -> None:
+    """Replaying a late case at the commit before its code can fail on a
+    missing import or fixture, which the reference already says isn't
+    evidence. The agent had no row form for it, so it would either record the
+    error as a failure or leave the row empty (#988, gap 2)."""
+    assert "no failure about the behavior before <commit>" in _flat(path)
+
+
+@pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
+def test_a_late_case_names_the_first_commit_of_its_code(path: Path) -> None:
+    """When the code behind a late case spans several commits, "the commit
+    that holds the code" names none of them in particular. Only the first
+    commit's parent has none of the code, so it is the one replay that can
+    show the failure (#988, gap 3)."""
+    assert "the first commit of that code" in _flat(path)
