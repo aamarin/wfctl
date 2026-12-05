@@ -1383,6 +1383,8 @@ def _every_log_entry(lines: list[str]) -> Iterator[str]:
     one in a whole `## Log` section wrapped in a comment or in a second `## Log`
     section (#959). Each section runs to the next `## ` heading outside a
     comment, so a commented `## ` line inside a Log hides no entry below it.
+    A comment's own `<!--` and `-->` are taken off the line, so an entry
+    commented out on one line reads the same as one inside a longer comment.
     All of this errs toward the user.
     """
     in_log = False
@@ -1390,9 +1392,11 @@ def _every_log_entry(lines: list[str]) -> Iterator[str]:
         if line.fence or (line.inside and not line.comment):
             continue
         stripped = line.text.strip()
+        if line.comment:
+            stripped = stripped.removeprefix("<!--").removesuffix("-->").strip()
         if stripped.lower() == "## log":
             in_log = True
-        elif stripped.startswith("## ") and not line.comment:
+        elif _SECTION_HEADING.match(line.text) and not line.comment:
             in_log = False
         elif in_log:
             yield stripped
@@ -1434,6 +1438,11 @@ def _unfenced(lines: list[str]) -> Iterator[tuple[int, str]]:
             yield line.number - 1, line.text.strip()
 
 
+# A level-2 heading as markdown reads one: at most three spaces of indent,
+# since a line indented four is code and renders inside the section above it.
+_SECTION_HEADING = re.compile(r"^ {0,3}## ")
+
+
 def _section_bounds(lines: list[str], heading: str) -> tuple[int, int] | None:
     """`(heading index, end index)` for the first `## <heading>` section, or None.
 
@@ -1457,9 +1466,9 @@ def _section_bounds(lines: list[str], heading: str) -> tuple[int, int] | None:
     target = heading.lower()
     for i, stripped in _unfenced(lines):
         if heading_idx is None:
-            if stripped.lower() == target:
+            if stripped.lower() == target and _SECTION_HEADING.match(lines[i]):
                 heading_idx = i
-        elif stripped.startswith("## "):
+        elif _SECTION_HEADING.match(lines[i]):
             end = i
             break
     if heading_idx is None:
