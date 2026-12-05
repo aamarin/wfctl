@@ -576,8 +576,32 @@ def test_review_start_at_the_cap_runs_a_group_with_rounds_left_first(
 
     assert result.exit_code == 1
     assert result.output.splitlines()[1] == (
-        "  Auto-approve is on: run wfctl review start code for its next round first. "
-        "The agent signs off once every group that owes commits has used its rounds."
+        "  Auto-approve is on: run wfctl review start code for its next round first, "
+        "and file nothing yet. The agent signs off once every group that owes commits "
+        "has used its rounds."
+    )
+
+
+def test_review_start_at_the_cap_runs_a_group_with_rounds_left_after_its_blocker(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """Code's blocker in its third round stops the agent's sign-off until
+    code's next round, which reviews the fix and can clear it. The line asked
+    the user instead, and stopped the run a round early (code review c2 on
+    #905, run 007)."""
+    grant(tmp_path)
+    rounds(repo, 3, code={"c1": "BLOCKER x.py:L3 — broken"})
+    commit(repo, f"round-{next(_N)}")
+    round_of(repo, "security")
+    fix(repo)
+
+    result = run("review", "start", "security")
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[1] == (
+        "  Auto-approve is on: run wfctl review start code for its next round first, "
+        "and file nothing yet. The agent signs off once every group that owes commits "
+        "has used its rounds."
     )
 
 

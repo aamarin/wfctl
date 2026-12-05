@@ -427,6 +427,26 @@ def test_review_at_the_cap_under_auto_approve_runs_the_groups_with_rounds_left_f
     )
 
 
+def test_review_at_the_cap_under_auto_approve_runs_a_group_with_rounds_left_whatever_its_last_round_said(
+    tmp_path: Path,
+) -> None:
+    """A blocker or an open run in a group with rounds left makes the agent's
+    sign-off refuse today, but that group's next round can clear either one.
+    The row asked the user instead, which stopped an unattended run one round
+    early (code review c1 and c2 on #905, run 007)."""
+    ev = _implemented(tmp_path, _coverage(
+        pending={"security": (C1,), "code": (C1, C2)},
+        since={"security": REVIEWED, "code": REVIEWED},
+        capped=("security",), cap=4, agent_may_sign=False,
+    ))
+    ev = dataclasses.replace(ev, auto_approve=True)
+
+    reading = _evidence.review(ev)
+
+    assert reading.reason is None
+    assert reading.display.startswith(f"code: 2 commits unreviewed since {REVIEWED[:7]}; then ")
+
+
 def test_review_at_a_cap_of_zero_under_auto_approve_still_needs_a_person(
     tmp_path: Path,
 ) -> None:
