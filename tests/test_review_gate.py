@@ -2911,6 +2911,9 @@ def test_a_wfctl_substitution_with_a_fixed_subcommand_beside_a_variable_is_not_r
     "$(wfctl status && echo wfctl) $G $V s",
     "$(wfctl status & echo wfctl) $G $V s",
     "$(wfctl status\necho wfctl) $G $V s",
+    "$(wfctl status >/dev/null >(echo wfctl)) $G $V s",
+    "x=$(wfctl status > >(echo wfctl)); $x $G $V s",
+    "$(wfctl status <(echo wfctl)) $G $V s",
 ])
 def test_an_expansion_where_wfctl_takes_its_subcommand_stays_refused(
     command: str,
@@ -2922,7 +2925,8 @@ def test_an_expansion_where_wfctl_takes_its_subcommand_stays_refused(
     standing where the program name goes. The code panel on #937 found the
     first fix blanked a whole body that only began with such a command, so
     a second command after a `;`, `|`, `&` or newline could print wfctl's
-    name into the program's place."""
+    name into the program's place. Security run 010 found a process
+    substitution, `>(…)` or `<(…)`, does the same."""
     assert _review_gate.ACCEPT_REFUSAL in _person_refusals(command)
 
 
@@ -2939,6 +2943,14 @@ _MARKDOWN_HEREDOC = (
     'python3 - <<"EOF"\nnote = "`a` and `b (c` then wfctl $HOME"\nEOF',
     "python3 - <<\\EOF\nnote = '`a` `$(x)` `y'\nEOF\nwc -l s.md",
     "python3 - <<-'EOF'\n\tnote = '`a` wfctl `b'\n\tEOF",
+    pytest.param(
+        _MARKDOWN_HEREDOC.replace("\n", '\np = "wfctl-session-summary.md"\n', 1),
+        id="binding-a-file-named-after-wfctl",
+    ),
+    pytest.param(
+        _MARKDOWN_HEREDOC.replace("\n", '\np = "/home/u/.local/state/wfctl/wfctl/b/s.md"\n', 1),
+        id="binding-a-path-through-wfctls-state-dir",
+    ),
 ])
 def test_backticked_markdown_in_a_quoted_heredoc_is_not_refused(command: str) -> None:
     """#938: an agent editing `session-summary.md` through a `python3 -
@@ -2949,7 +2961,10 @@ def test_backticked_markdown_in_a_quoted_heredoc_is_not_refused(command: str) ->
     it refused turned on how they paired across the whole body, so removing
     one unrelated line cleared it. The first case is the refused command,
     verbatim. The next two set a variable named like a shell before it,
-    which the security panel on #937 found turned the fix off."""
+    which the security panel on #937 found turned the fix off. The last two
+    set a variable to a file name or a path holding `wfctl`, which security
+    run 010 found the check for a body binding wfctl's name read as the
+    binding and turned the fix off."""
     assert _person_refusals(command) == []
 
 
@@ -3000,6 +3015,10 @@ def test_backticked_markdown_in_a_quoted_heredoc_is_not_refused(command: str) ->
     "python3 - <<'EOF'\nimport os\nos.system('''alias x=wfctl\nx `cat g` `cat v` s\n''')\nEOF",
     "python3 - <<'EOF'\nimport os\nos.system('''set -- wfctl\n$1 `cat g` `cat v` s\n''')\nEOF",
     "python3 - <<'EOF'\nimport os\nos.system('''W=$(command -v wfctl)\n$W `cat g` `cat v` s\n''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''W=\"wf\"ctl\n$W `cat g` `cat v` s\n''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('''W=/usr/bin/wfctl\n$W `cat g` `cat v` s\n''')\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system(\"w''fctl `cat g` `cat v` s\")\nEOF",
+    "python3 - <<'EOF'\nimport os\nos.system('w\\\\fctl `cat g` `cat v` s')\nEOF",
 ])
 def test_a_heredoc_body_that_runs_or_spells_the_command_stays_refused(
     command: str,
@@ -3095,8 +3114,43 @@ def test_a_quoted_heredoc_read_by_a_shell_spelled_or_started_another_way_keeps_i
     assert _review_gate._quoted_backticks_blanked(command) is None
 
 
+@pytest.mark.parametrize("pipe", ["tee a\\ # | sh", "tee a\\;# | sh", "tee a\\\t# | $B"])
+def test_an_escaped_hash_before_a_shell_keeps_the_bodys_spans(pipe: str) -> None:
+    """Security run 010 on #937 found the guard read a `#` right after an
+    escaped blank or `;` as the start of a comment, though the shell reads
+    it as part of the word. The `sh` after it was left out with the
+    comment, so a body a shell reads had its spans blanked."""
+    command = f"cat <<'EOF' | {pipe}\nnote = ' `a` and `b` '\nEOF"
+
+    assert _review_gate._quoted_backticks_blanked(command) is None
+
+
+@pytest.mark.parametrize("prefix", [
+    'echo ">" ; sh -s "x"',
+    'echo ">" ; $P -s "x"',
+    "echo '<' ; sh -s 'x'",
+    'echo "a>b" | bash "-s"',
+])
+def test_a_quoted_redirect_character_before_a_shell_keeps_its_spans(
+    prefix: str,
+) -> None:
+    """Security run 010 on #937 found the guard removed a redirect and its
+    target from text it read with no quotes tracked, so a `>` inside a
+    quoted string took the next quoted string as its target, and the `sh`
+    between the two went with it. The body's spans were blanked, and
+    `` `cat n` $A $V `` ran wfctl's name from a file with no refusal, which
+    `main` refuses. Only a `<` or `>` outside quotes is a redirect."""
+    command = f"{prefix} <<'EOF'\nnote = ' `a` and `b` '\nEOF"
+
+    assert _review_gate._quoted_backticks_blanked(command) is None
+    assert _person_refusals(
+        f"{prefix} <<'EOF'\nA=arch V=accept\n`cat /tmp/n` $A $V x\nEOF"
+    ) != []
+
+
 @pytest.mark.parametrize("prefix", [
     "python3 -",
+    'echo ">"; python3 - > "$OUT"',
     'python3 - > "$OUT"',
     "X=$Y python3 -",
     'X="$Y" python3 -',

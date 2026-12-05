@@ -878,7 +878,9 @@ _FIXED_SUBCOMMAND = re.compile(r"\s*(?i:wfctl)[ \t]+([a-z][a-z0-9-]*)(?=[\s;&|)]
 # command: a `;`, a pipe, a newline, or an `&` that isn't part of a redirect
 # such as `2>&1` or `&>`.
 _BODY_STRINGS = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"|\\.", re.S)
-_SECOND_COMMAND = re.compile(r"[;|\n]|(?<![<>])&(?!>)")
+# A process substitution, `>(…)` or `<(…)`, runs a second command whose
+# output can land in the body's.
+_SECOND_COMMAND = re.compile(r"[;|\n]|[<>]\(|(?<![<>])&(?!>)")
 
 
 def _fixed_bodies_blanked(text: str) -> str:
@@ -896,7 +898,8 @@ def _fixed_bodies_blanked(text: str) -> str:
     arch $A` keeps its expansion in the name's place.
 
     A body with a second command stays, since that command's output joins
-    wfctl's, as `$(wfctl status; echo wfctl) $G $V` does.
+    wfctl's, as `$(wfctl status; echo wfctl) $G $V` and `$(wfctl status
+    >(echo wfctl)) $G $V` do.
     """
     for start, end in reversed(_substitution_spans(text)):
         m = _FIXED_SUBCOMMAND.match(text, start, end)
@@ -1330,8 +1333,19 @@ _BUILDS_WORD = re.compile(rf"(?i)wfctl|{_A_COMMAND_WORD}|[$*?\[{{\\]")
 # or the positional words, as `W=wfctl`, `alias x=wfctl` or `set -- wfctl`
 # do. A later line can then run it as `$W` with no `wfctl` in sight, so a
 # body that does this keeps every span. The gap is bounded so a long line of
-# `=` stays linear.
-_BINDS_NAME = re.compile(r"(?i)(?:=|\bset[ \t]+--)[^\n;&|]{0,64}?wfctl")
+# `=` stays linear. Only the name as a whole word counts, so a file or folder
+# named after wfctl, as in `p = "~/.local/state/wfctl/s.md"`, binds nothing.
+# The caller reads the body a second time with quotes and backslash-newlines
+# removed, since `W="wf"ctl` binds the name too.
+_BINDS_NAME = re.compile(r"(?i)(?:=|\bset[ \t]+--)[^\n;&|]{0,64}?(?<![\w-])wfctl(?![\w./-])")
+
+
+def _binds_name(body: str) -> bool:
+    """Whether a quoted body gives wfctl's name to something a later line can
+    run, as `_BINDS_NAME` reads it, with the body read as written and again
+    with its quotes and backslash-newlines removed."""
+    joined = _QUOTING.sub("", body.replace("\\\n", ""))
+    return bool(_BINDS_NAME.search(body) or _BINDS_NAME.search(joined))
 
 
 def _logical_lines(body: str) -> list[str]:
@@ -1365,10 +1379,15 @@ def _line_spans_blanked(line: str) -> str:
     can stand in for the name. What's left is a code span in prose, such
     as `` `test_evidence` (10.5 s) and in-process wfctl ``.
     """
-    if _COMMAND_WORD.search(line):
+    lower = line.lower()
+    # `w''fctl` and `w\\fctl` run as wfctl, and where the name ends in the
+    # text as written is unclear, so a line hiding it keeps every span.
+    if _COMMAND_WORD.search(line) or (
+        _QUOTING.sub("", lower).count("wfctl") > lower.count("wfctl")
+    ):
         return line
     out, at = [], 0
-    name_at = line.lower().find("wfctl")
+    name_at = lower.find("wfctl")
     for m in _CODE_SPAN.finditer(line):
         before = line[m.start() - 1] if m.start() else " "
         after = line[m.end()] if m.end() < len(line) else " "
@@ -1407,9 +1426,16 @@ def _quoted_backticks_blanked(text: str) -> str | None:
     # which name no program and are left out when reading for one.
     outside: list[tuple[int, int]] = []
     comments: list[tuple[int, int]] = []
+    # Where a redirect operator stands outside quotes. A `>` inside a quoted
+    # string is text, and reading it as an operator took the next quoted
+    # string as its target, with the `sh` between the two.
+    redirects: list[int] = []
     pending: list[tuple[str, bool, bool]] = []
     blanked = False
     k, quote, at = 0, "", 0
+    # Where the last backslash escape ends. A `#` right after `\ ` or `\;`
+    # is inside a word, and reading it as a comment hid the `sh` after it.
+    escaped = -1
     while k < len(text):
         c = text[k]
         if quote:
@@ -1421,10 +1447,11 @@ def _quoted_backticks_blanked(text: str) -> str | None:
             continue
         if c == "\\":
             k += 2
+            escaped = k
             continue
         if c in "'\"":
             quote = c
-        elif c == "#" and (k == 0 or text[k - 1] in " \t\n;&|("):
+        elif c == "#" and k != escaped and (k == 0 or text[k - 1] in " \t\n;&|("):
             newline = text.find("\n", k)
             comments.append((k, len(text) if newline < 0 else newline))
             k = comments[-1][1]
@@ -1437,6 +1464,8 @@ def _quoted_backticks_blanked(text: str) -> str | None:
             pending.append((bare, bool(m[1]), bare != m[2]))
             k = m.end()
             continue
+        elif c in "<>":
+            redirects.append(k)
         elif c == "\n" and pending:
             out.append(text[at:k + 1])
             outside.append((at, k + 1))
@@ -1450,7 +1479,7 @@ def _quoted_backticks_blanked(text: str) -> str | None:
                         break
                     end = len(text) if newline < 0 else newline + 1
                 body = text[k:end]
-                if quoted and not _BINDS_NAME.search(body):
+                if quoted and not _binds_name(body):
                     body = "".join(map(_line_spans_blanked, _logical_lines(body)))
                     blanked = blanked or body != text[k:end]
                 elif not quoted:
@@ -1472,9 +1501,18 @@ def _quoted_backticks_blanked(text: str) -> str | None:
     rest = "".join(uncommented[start:end] for start, end in outside)
     if not blanked or _UNSCANNED.search(rest):
         return None
+    pieces, at = [], 0
+    for start in redirects:
+        if start < at:
+            continue
+        m = _REDIRECT_AND_TARGET.match(uncommented, start)
+        if m:
+            pieces += [uncommented[at:start], " " * (m.end() - start)]
+            at = m.end()
+    unredirected = "".join(pieces) + uncommented[at:]
     # The shell runs `s''h` and `s\h` as `sh`, so the words are read again
     # with their quotes and backslashes removed.
-    words = _REDIRECT_AND_TARGET.sub(" ", rest)
+    words = "".join(unredirected[start:end] for start, end in outside)
     if _RUNS_BODY.search(words) or _RUNS_BODY.search(_QUOTING.sub("", words)):
         return None
     return "".join(out)
