@@ -76,13 +76,6 @@ under and the reference does not restate: accepted records outrank every
 heuristic, the priority order that settles a conflict between two goals, and
 writing in the target language's own idiom.
 
-Then run the gap analysis in `implementing-the-plan.md` over the changed
-lines, and finish the plan's `Implementation` section before running `wfctl
-step complete implement` at step 9b. The analysis comes after the pass because
-a refactor can add or move a decision in those lines. The completion record
-closes the step against the tree as it is, so evidence written after it
-reaches the reviewer incomplete. Then tick the last box and go on to step 9.
-
 Before the last tick, because the tick is what `wfctl` reads as the tasks being
 closed. Once every box is ticked, `implement` reads as finished wherever the
 repository declares no definition of done, and wherever the declared one has
@@ -92,6 +85,13 @@ never come back for the pass. With one box still open, a restart returns to
 point, because the completion record it writes is a second way of saying the
 same thing. Before 9c, so that step 9c's run judges the tree the pass left
 rather than the one it started from.
+
+After the pass, run the gap analysis in `implementing-the-plan.md` over the
+changed lines, and finish the plan's `Implementation` section before running `wfctl
+step complete implement` at step 9b. The analysis comes after the pass because
+a refactor can add or move a decision in those lines. The completion record
+closes the step against the tree as it is, so evidence written after it
+reaches the reviewer incomplete. Then tick the last box and go on to step 9.
 
 If step 9c fails and the fix changes production code, run the pass again over
 what the fix changed rather than the whole diff, then run step 9c again. The

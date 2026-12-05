@@ -114,9 +114,10 @@ measure and fix, not a reason to skip a step.
 ## Coverage is a diagnostic
 
 Coverage shows which code ran, not whether a test checked it. Use it after the
-tests pass to find decisions in the changed code that no test reached, and
-prefer branch coverage to line coverage where the tool has both, since a line
-that ran can still hide a branch that didn't. For each untested decision, add
+tests pass to find decisions in the changed code with a branch no test took,
+and prefer branch coverage to line coverage where the tool has both, since a
+line that ran can still hide a branch that didn't. A check tested only on its
+allowed path still has its denied path untested. For each untested decision, add
 a test when it carries risk, give the reason it needs none, or ask about it
 when nobody has said what it should do. *Software Engineering at Google*
 (ch. 11) puts it plainly: coverage "is not a substitute for thinking critically

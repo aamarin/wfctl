@@ -41,12 +41,12 @@ skills ship and cross-reference.
 | O6 | FR-006 | Every plan gives P1 to P11 a row | unit, walkthrough | planned | C3, C12 |
 | O7 | FR-007 | A gap no input states is listed under `Escalations` with who decides, and no obligation states it | walkthrough | planned | C12 |
 | O8 | FR-008 | An exemption claim names the rule and the checks that still run, and a change under `wfctl/agents/` claims none | walkthrough | planned | C10 |
-| O9 | FR-009 | Each input row holds the piped blob id, and the issue's id covers only its title and body | unit, walkthrough | planned | C13, C22, C23, C24 |
+| O9 | FR-009 | Each input row holds the piped blob id, and the issue's id covers only its title and body | unit, walkthrough | planned | C13, C22, C23 |
 | O10 | FR-010 | Brainstorm seeds the plan, and specify, clarify, and plan refine it | unit | planned | C5 |
 | O11 | FR-011 | Tasks tags each test task with its obligation IDs | unit | planned | C5 |
 | O12 | FR-012 | Analyze reports an uncovered obligation and a changed input, both HIGH | unit, walkthrough | planned | C5, C13, C18 |
 | O13 | FR-013 | Decompose assigns each `planned` obligation once, gives a spanning one to the joining sub-feature named in both bodies, and stops on an unassigned one | unit, walkthrough | planned | C5, C14 |
-| O14 | FR-014 | Implement recomputes the identities, stops on a mismatch, and hands each obligation on | unit | planned | C5, C6, C18 |
+| O14 | FR-014 | Implement recomputes the identities, stops on a mismatch, and hands each obligation on | unit, walkthrough | planned | C5, C6, C18, C24 |
 | O15 | FR-015 | The `/plan-review` command writes `Assessment`, and the review skill stays free of the test plan | unit, walkthrough | planned | C5, C7, C15 |
 | O16 | FR-016 | Step 4 of the design passes runs `/test-planning` before the failing test | unit | planned | C5 |
 | O17 | FR-017 | Each step that needs the plan and finds none runs `/test-planning` | walkthrough | planned | C16 |
@@ -82,7 +82,7 @@ skills ship and cross-reference.
 | C19 | walkthrough: `install-skills` twice, then `doctor` reports no drift | O1 | |
 | C22 | tests/test_tracker.py::test_the_github_content_verb_reads_only_the_title_and_body | O9 | yes |
 | C23 | tests/test_test_planning_skill.py::test_the_issue_identity_hashes_the_title_and_body_alone | O9 | yes |
-| C24 | new: the `content` verb prints the title for an issue whose body is empty, added by the gap analysis | O9 | |
+| C24 | walkthrough: add a planning file with no row in `Inputs`, run implement's identity recompute, and see it stop, added by the gap analysis | O14 | |
 
 ## Failure families
 
@@ -172,7 +172,7 @@ Coverage: branch, `uv run pytest --cov=wfctl --cov-branch tests/test_test_planni
 | C19 | walkthrough: `install-skills` twice, then `doctor` | ran at `<commit-9>`: no drift |
 | C22 | tests/test_tracker.py::test_the_github_content_verb_reads_only_the_title_and_body | failed at `<commit-3>`: `AssertionError` showing the labels in the output; passes at `<commit-9>` |
 | C23 | tests/test_test_planning_skill.py::test_the_issue_identity_hashes_the_title_and_body_alone | failed at `<commit-3>`: `assert 'wfctl issue content <n> \| git hash-object --stdin' in …`; passes at `<commit-9>` |
-| C24 | tests/test_tracker.py::test_the_github_content_verb_prints_the_title_when_the_body_is_empty | can't fail before: the gap analysis added it after the verb was committed; passes at `<commit-10>` |
+| C24 | walkthrough: a planning file with no row | can't fail before: the gap analysis added it after the wrapper was committed; ran at `<commit-10>`: stopped on the file with no row |
 
 ### Gaps
 
@@ -180,4 +180,4 @@ Coverage: branch, `uv run pytest --cov=wfctl --cov-branch tests/test_test_planni
 | --- | --- | --- |
 | G1 | `/plan-review`'s input check, for a `test-plan.md` row that no longer matches after `/test-planning` refines the plan | escalated as E1 |
 | G2 | the `content` verb's branch for a tracker that doesn't support it | no test: the tracker reports `unsupported` through the existing verb check, which `tests/test_tracker.py` already covers |
-| G3 | the `content` verb's `--jq` filter for an issue whose body is empty, read from the diff since coverage doesn't measure the tracker config | supplemental case C24 |
+| G3 | `speckit.implement.md`'s identity recompute, for a planning file with no row in `Inputs`, read from the diff since coverage doesn't measure a command wrapper | supplemental case C24 |

@@ -113,8 +113,8 @@ repository.
 1. `examples/non-behavioral-edit.md` is an exemption claim for a README and
    docs edit, with no obligations.
 2. `examples/localized-bug.md` is a light plan for a one-function fix, with
-   three obligations, a regression case, a case the gap analysis added, one
-   reused test, and one escalation.
+   three obligations, a regression case, one reused test, and one
+   escalation.
 3. `examples/cross-boundary-feature.md` is a full plan for a feature wired into
-   ten pipeline steps, where one case shows seven obligations and two gaps are
-   escalated.
+   ten pipeline steps, where one case shows seven obligations, a supplemental
+   case covers a gap, and two gaps are escalated.
