@@ -1565,9 +1565,10 @@ def first_signed_off(agent_dir: Path, groups: Sequence[Group]) -> str | None:
 # bracket, since reviewers drift from the rubric's example format, and a
 # blocker in a form these miss would pass the only gate that reads reports.
 _PREFIX = r"^[\s*_`#>|\-\[(.\d)]*"
-_BLOCKER = re.compile(_PREFIX + r"BLOCKER\b")
-# Case-blind for the same reason: a reviewer that writes `severity:` and still
-# approves has nothing else in its report that stops the run.
+# Both are case-blind for the same reason: a reviewer that writes `Blocker:` or
+# `severity:` and still approves has nothing else in its report that stops the
+# run. `BLOCKER\b` still leaves out `Blockers: none`.
+_BLOCKER = re.compile(_PREFIX + r"BLOCKER\b", re.IGNORECASE)
 _SEVERITY = re.compile(_PREFIX + r"Severity[\s*_`]*[:|]", re.IGNORECASE)
 
 

@@ -117,15 +117,14 @@ don't ask the user. Do these steps instead:
 
 1. Read each group's last round. If any report has a blocker, or the security
    group reported any finding, stop and ask the user to sign off with `wfctl
-   review sign-off --head <sha>`, without filing anything. Do the same if the
-   security group reported a finding you didn't fix in any round since the
-   user's last sign-off, since each round reviews only the commits since the
-   round before, and a deferred finding doesn't show up in the last one. An
-   issue on a public tracker can describe an exploit before its fix ships,
-   so a security finding is never filed on this path.
+   review sign-off --head <sha>`, without filing anything. Do the same if a
+   group reported a blocker or a security finding you didn't fix in any round
+   since the user's last sign-off, since each round reviews only the commits
+   since the round before, and a deferred finding doesn't show up in the last
+   one. An issue on a public tracker can describe an exploit before its fix
+   ships, so a security finding is never filed on this path.
 2. File an issue for each other finding you didn't fix, outside the security
-   group, with `wfctl issue
-   create`. Fill the body from the repository's issue template under
+   group, with `wfctl issue create`. Fill the body from the repository's issue template under
    `.github/ISSUE_TEMPLATE/` when there is one.
 3. Run `wfctl review agent-sign-off --head <sha>` with the branch's head
    commit.

@@ -2617,6 +2617,12 @@ def review(ev: Evidence) -> Assessment:
         return Assessment("pending")
     if coverage.error is not None:
         return Assessment("in_progress", coverage.error, remedy=coverage.remedy)
+    if coverage.capped and ev.auto_approve and coverage.cap and coverage.first not in coverage.capped:
+        # The cap ends the review, not the run, so no reason holds an
+        # unattended run. A cap of 0 and a capped first group still need a
+        # person, since the agent's sign-off refuses both
+        # (`agent-signs-off-at-round-cap`).
+        return Assessment("in_progress", None, _capped_by_auto_approve(coverage))
     if coverage.capped:
         return Assessment("in_progress", _capped_reason(coverage), remedy=_capped_remedy(coverage))
     if not coverage.pending:
@@ -2635,6 +2641,15 @@ def _capped_remedy(coverage: _review.HeadCoverage) -> str:
     if coverage.first is not None and coverage.capped == (coverage.first,):
         return f"  {_review.first_sign_off_hint(coverage.first)}"
     return REVIEW_CAPPED_REMEDY
+
+
+def _capped_by_auto_approve(coverage: _review.HeadCoverage) -> str:
+    groups = ", ".join(coverage.capped)
+    used = "has used its" if len(coverage.capped) == 1 else "have used their"
+    return (
+        f"{groups} {used} {coverage.cap} review rounds; auto-approve ends the review "
+        "with wfctl review agent-sign-off"
+    )
 
 
 def _capped_reason(coverage: _review.HeadCoverage) -> str:

@@ -8053,7 +8053,8 @@ def review_start_cmd(
             # command checks the rest (`agent-signs-off-at-round-cap`).
             tip = _review.head_commit(repo_root)[:7]
             _say(
-                "  Auto-approve is on: file the unfixed findings, then run "
+                "  Auto-approve is on: on a blocker or any security finding, ask the user "
+                "and file nothing. Otherwise file the unfixed findings, then run "
                 f"wfctl review agent-sign-off --head {tip}."
             )
         else:
