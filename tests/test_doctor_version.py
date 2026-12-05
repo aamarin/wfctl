@@ -369,6 +369,27 @@ def test_an_install_with_no_recorded_origin_upgrades_from_a_git_requirement(
     ) in _squashed(_report(capsys))
 
 
+@pytest.mark.parametrize("vcs", [None, 5])
+@pytest.mark.real_version_check
+def test_a_fork_record_with_no_usable_vcs_still_names_the_fork(
+    vcs, build, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """PEP 610 requires `vcs`, so this record is malformed, and reading it as
+    unreadable would send the remedy to upstream: a fork user told to install
+    someone else's lineage. Keeping the url as recorded costs only the prefix."""
+    from wfctl.cli import _check_wfctl_version
+
+    info: dict = {"commit_id": BUILT}
+    if vcs is not None:
+        info["vcs"] = vcs
+    build(json.dumps({"url": FORK, "vcs_info": info}))
+    monkeypatch.setattr(subprocess, "run", _ls_remote())
+    _check_wfctl_version()
+    out = _squashed(_report(capsys))
+    assert _squashed(f"reinstall: uv tool install --force {FORK}") in out
+    assert UPSTREAM not in out
+
+
 @pytest.mark.real_version_check
 def test_drift_report_states_no_commit_count(
     build, monkeypatch: pytest.MonkeyPatch, capsys

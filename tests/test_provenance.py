@@ -53,8 +53,6 @@ def test_every_shape_a_real_install_writes_parses_to_its_own_kind(
     '{"vcs_info":{"commit_id":"abc"}}',
     '{"url":"https://x/wfctl.git","vcs_info":{"vcs":"git"}}',
     '{"url":"https://x/wfctl.git"}',
-    '{"url":"https://x/wfctl.git","vcs_info":{"commit_id":"abc"}}',
-    '{"url":"https://x/wfctl.git","vcs_info":{"vcs":5,"commit_id":"abc"}}',
 ])
 def test_a_file_this_process_cannot_use_is_unreadable_and_never_raises(raw: str) -> None:
     """`doctor` runs this inside `/start-session` before it has reported
