@@ -19,11 +19,13 @@ from __future__ import annotations
 import shlex
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from wfctl import _evidence, _stall
 from wfctl.core import arch_location, arch_root
-from wfctl._evidence import DESIGN_BLOCK_REASON, EvidenceReader, Fact, State, build_evidence
+from wfctl._evidence import (
+    DESIGN_BLOCK_REASON, Continuation, EvidenceReader, Fact, State, build_evidence,
+)
 
 if TYPE_CHECKING:
     # Under the guard rather than at module scope, matching every other read
@@ -41,7 +43,6 @@ if TYPE_CHECKING:
 # tables, omitting the command was silent and severe — `next_step_content`
 # returned "", which `next_cmd` treats as a finished pipeline, so a step with no
 # command announced "story complete" with half the pipeline unrun.
-Continuation = Literal["automatic", "review_required"]
 _AUTOMATIC: Continuation = "automatic"
 _REVIEW_REQUIRED: Continuation = "review_required"
 
@@ -138,10 +139,12 @@ _STEPS: dict[str, Step] = {
     "clarify":    Step("/speckit.clarify",    _AUTOMATIC,       _evidence.clarify, spec_step=True),
     "plan": Step(
         "/speckit.plan", _AUTOMATIC, _evidence.plan,
-        # Review required, so that the revision after a review with an open
-        # BLOCKER runs only when a person or a grant says so (FR-003, FR-026).
+        # Automatic, because a review and a scan edit no plan. The revision
+        # after a review with an open BLOCKER is the one run that edits
+        # `plan.md`, so the reader holds that reading for a person or a grant
+        # (FR-003, FR-026, #946).
         sub_steps=(
-            SubStep("plan-review", "/plan-review", _REVIEW_REQUIRED, _evidence.plan_review),
+            SubStep("plan-review", "/plan-review", _AUTOMATIC, _evidence.plan_review),
         ),
         spec_step=True,
     ),
@@ -617,6 +620,7 @@ def _pass_states(
             cascade = True
         result.append(_read_pass(
             sub, reading.state, reading.renders(), reason=reading.reason, remedy=reading.remedy,
+            on_finish=reading.on_finish,
         ))
     return result
 
@@ -630,12 +634,16 @@ NEEDS_PERSON_REASON = "needs a person; auto-approve is on"
 def _read_pass(
     sub: SubStep, state: State, annotation: str | None = None, claimed: str | None = None,
     reason: str | None = None, remedy: str | None = None,
+    on_finish: Continuation | None = None,
 ) -> "_PipelineSubStep":
     """A pass's reading with its declared shape carried across. One place, so a
     field added to `SubStep` reaches every branch of `_pass_states` rather than
-    whichever ones the author remembered."""
+    whichever ones the author remembered.
+
+    `on_finish` is the reading's own value when its reader set one, and the
+    declared one otherwise (`Assessment.on_finish`)."""
     return _PipelineSubStep(
-        sub.name, state, annotation, sub.command, sub.on_finish,
+        sub.name, state, annotation, sub.command, on_finish or sub.on_finish,
         claimed=claimed, needs_person=sub.needs_person, reason=reason, remedy=remedy,
     )
 

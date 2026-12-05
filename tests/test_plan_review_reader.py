@@ -344,11 +344,16 @@ def test_an_open_blocker_holds_plan_and_counts_what_is_open(
     """Row 7 (FR-026): a review of the current plan with a BLOCKER open holds
     the pipeline before `tasks`. The text is display only, so the pass routes
     to `/plan-review`; carried as the step's reason, it would route to
-    `/speckit.plan`, which copies the template over `plan.md` (R3)."""
+    `/speckit.plan`, which copies the template over `plan.md` (R3).
+
+    It is the one reading that asks for a person, since the wrapper revises
+    `plan.md` on it (#946)."""
     feature = _reviewed_feature(spec_tree, "BLOCKER: 2\nMAJOR: 0\nMINOR: 0\n")
 
     reading = _evidence.plan_review(build_evidence(feature, repo_root))
-    assert reading == Assessment("in_progress", None, "2 BLOCKER findings open")
+    assert reading == Assessment(
+        "in_progress", None, "2 BLOCKER findings open", on_finish="review_required",
+    )
 
     plan = _plan_step(feature, repo_root)
     assert plan.state == "in_progress"
@@ -501,7 +506,10 @@ def test_a_stale_review_sends_a_finished_feature_back_to_the_review(
 
     The step's reason stays null. A reason would route to the step's own
     command, `/speckit.plan`, whose `setup-plan.sh` copies the template over
-    `plan.md` and destroys the edit that made the review stale (R3)."""
+    `plan.md` and destroys the edit that made the review stale (R3).
+
+    `auto` is true since #946, because the next run reviews the edit and
+    changes no plan."""
     storyctl_dir.make_spec_artifact("specify", content=CLEAN_SPEC)
     storyctl_dir.make_spec_artifact("plan", content=CLEAN_PLAN)
     write_plan_review(storyctl_dir.spec_dir)
@@ -514,7 +522,7 @@ def test_a_stale_review_sends_a_finished_feature_back_to_the_review(
         storyctl_dir.spec_dir, storyctl_dir.repo_root, storyctl_dir.agent_dir,
     )
 
-    assert (report.current, report.next_command, report.auto) == ("plan", "/plan-review", False)
+    assert (report.current, report.next_command, report.auto) == ("plan", "/plan-review", True)
     steps = {s["name"]: s for s in report.steps}
     assert all(steps[name]["state"] == "done" for name in ("tasks", "analyze", "implement"))
     plan = steps["plan"]
