@@ -103,3 +103,54 @@ def test_a_carriage_return_still_closes() -> None:
     """CRLF reaches `walk_lines` intact, because the caller kept its endings."""
     lines = "```\r\nb\r\n```\r\n".splitlines(keepends=True)
     assert [line.text for line in _md.walk_lines(lines) if line.inside] == ["b\r\n"]
+
+
+def _prose(text: str) -> list[str]:
+    return [line.text for line in _md.walk(text) if not line.inside and not line.fence]
+
+
+def test_a_multi_line_comment_is_not_prose() -> None:
+    """#959. GitHub hides a comment, so a `#` line inside one is no heading,
+    and a section reader that saw one there ended the section early. The
+    delimiter lines go too, since an HTML block takes its whole first and last
+    line."""
+    assert _prose("a\n<!--\n# draft note\n-->\nb\n") == ["a", "b"]
+
+
+def test_a_comment_opener_indented_three_spaces_opens_and_four_does_not() -> None:
+    """The same limit as a fence: at four spaces the line is indented code."""
+    assert _prose("   <!--\n# x\n-->\n") == []
+    assert _prose("    <!--\n# x\n") == ["    <!--", "# x"]
+
+
+def test_a_one_line_comment_closes_on_its_own_line() -> None:
+    """Otherwise a template's one-line instruction comment would hide the rest
+    of the document."""
+    assert _prose("<!-- note -->\n# heading\n") == ["# heading"]
+
+
+def test_an_unclosed_comment_takes_the_rest_of_the_document() -> None:
+    """CommonMark's reading, and the one an unclosed fence already gets."""
+    assert _prose("a\n<!--\n# x\n# y\n") == ["a"]
+
+
+def test_a_fence_inside_a_comment_opens_no_block() -> None:
+    """A renderer never sees the fence, so the heading after the comment is a
+    heading. Read as a fence, the ``` would hold the rest of the document open
+    and hide every heading below it."""
+    assert _prose("<!--\n```\n-->\n# after\n") == ["# after"]
+
+
+def test_a_comment_opener_inside_a_fence_is_fenced_text() -> None:
+    """A record quoting a comment in a code block still closes that block."""
+    assert _inside("```\n<!--\n```\n# after\n") == ["<!--"]
+    assert _prose("```\n<!--\n```\n# after\n") == ["# after"]
+
+
+def test_a_comment_is_not_a_fenced_block() -> None:
+    """`_shape` groups inside lines into fenced blocks, and a comment holding
+    an aligned table is not a drawing in the PR body."""
+    walked = list(_md.walk("<!--\nx\n-->\n```\ny\n```\n"))
+    assert [(line.text, line.comment) for line in walked if line.inside] == [
+        ("<!--", True), ("x", True), ("-->", True), ("y", False)
+    ]
