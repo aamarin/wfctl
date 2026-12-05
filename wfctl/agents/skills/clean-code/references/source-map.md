@@ -54,6 +54,28 @@ vocabulary rather than text.
 | Ch. 4 — Building Tests | `after-implementation.md`, `refactoring-workflow.md` | A recorded baseline before the first move, then the narrowest check that could tell the moved code apart from the original. |
 | Ch. 5–12 — the catalog | `refactoring-workflow.md` | Moves named by the problem they address, in the target language's idiom. Split phase, separating a query from a modifier, encapsulating a record or collection, and removing speculative parameters join the list. The per-move mechanics and the inheritance chapter are not carried. |
 
+## Testing sources, for one reference
+
+The sections of `tests.md` on choosing the level, assertions, fixtures, test
+doubles, isolation, running tests, and coverage draw on the sources below.
+Each was checked on 2026-12-04 by reading it, and the table says what was and
+wasn't confirmed, so a claim is never cited from memory.
+
+| Source | Checked | What `tests.md` takes from it |
+| --- | --- | --- |
+| Titus Winters, Tom Manshreck, and Hyrum Wright (eds.), *Software Engineering at Google*, ch. 11 "Testing Overview" (Adam Bender), abseil.io | Read online; the page shows no edition or year | Test size and scope are separate dimensions; coverage "is not a substitute for thinking critically about how well your system is tested" |
+| Same, ch. 12 "Unit Testing" (Erik Kuefler) | Read online | Test through the interface callers use; one test per behaviour, not per method; interaction tests are more brittle than state tests; repetition in tests can be worth it for clarity |
+| Same, ch. 13 "Test Doubles" (Andrew Trenk, Dillon Bly) | Read online | A real implementation is preferred if it's fast, deterministic, and has simple dependencies; a fake is preferred over other doubles. The rule that an interaction is asserted only when it is the behaviour is ours, not the chapter's |
+| Same, ch. 14 "Larger Testing" (Joseph Graves) | Read online | Larger tests exist for fidelity; unit tests alone can't verify compatibility |
+| Vladimir Khorikov, *Unit Testing Principles, Practices, and Patterns* (Manning, 2020) | Publisher and year confirmed; chapters not checked | Not quoted. Its observable-behaviour and mocking chapters agree with the sections above |
+| Glenford J. Myers, Corey Sandler, and Tom Badgett, *The Art of Software Testing*, 3rd ed. (Wiley) | Not checked: the publisher page refused the request | Not quoted. Its boundary-value and error-guessing techniques are used by `test-planning`, not here |
+| Kent Beck, *Test-Driven Development: By Example* | Not checked | Not quoted. The failing-test-first order is the testing policy's rule in wfctl |
+| Lisa Crispin and Janet Gregory, *Agile Testing* (2009) | Not checked | Not quoted |
+
+The maintainer inspected the relevant chapters of the four books while the
+methodology was accepted on #623. This reference cites none of them for a
+specific claim, since none of their passages was checked when it was written.
+
 ## Deliberate departures
 
 Each of these is intentional rather than an omission.

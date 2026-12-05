@@ -257,6 +257,18 @@ is not carrying its weight.
 Register a marker in `pyproject.toml` rather than reaching around a fixture; see
 `real_version_check` for the pattern.
 
+The gap analysis in `test-planning/references/implementing-the-plan.md` reads
+coverage of the lines a branch changes. In wfctl that is branch coverage over
+the tests the change touches, compared against the diff:
+
+```bash
+uv run pytest -q --cov=wfctl --cov-branch --cov-report=term-missing tests/<changed tests>
+git diff -U0 $(git merge-base origin/main HEAD) -- wfctl/
+```
+
+CI reports the whole package's figure with no threshold (`testing-policy.md`),
+so nothing here compares against a number.
+
 ## Code style
 
 The ruff rule set is deliberately narrow — `E4`, `E7`, `E9`, `F`. `I`, `UP`,

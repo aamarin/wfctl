@@ -41,6 +41,7 @@ _SECTIONS = (
     "Completion criteria",
     "Assessment",
     "Open clarifications",
+    "Implementation",
 )
 
 # A backticked path into the skill's own `references/` or `examples/` folder.
@@ -157,10 +158,12 @@ def test_the_skill_grants_no_git_show(path: Path) -> None:
     assert "Bash(git show" not in grants
 
 
-def test_the_contract_lists_the_ten_sections_in_order() -> None:
+def test_the_contract_lists_the_eleven_sections_in_order() -> None:
     """Every step reads the plan by its section names, such as `Inputs` for the
     identities and `Assessment` for the assessor's verdict. A contract that
-    renamed or dropped one would leave a step reading a section no plan has."""
+    renamed or dropped one would leave a step reading a section no plan has.
+    `Implementation` is last, so the ten sections before it keep their places
+    (#872)."""
     headings = re.findall(r"^### (.+)$", _section(_CONTRACT.read_text(), "## Sections"), re.MULTILINE)
     assert tuple(headings) == _SECTIONS
 
@@ -634,3 +637,195 @@ def test_tasks_says_only_an_incomplete_retagged_task_reopens_implement() -> None
     retag reopens the step (code panel run 009)."""
     text = " ".join((_AGENTS / "commands" / "speckit.tasks.md").read_text().split())
     assert "retagging a task that's still incomplete" in text
+
+
+# The reference implement and the design passes send the agent to, for turning
+# the plan's cases into tests (#872). It lives beside the contract because it
+# changes when the contract does (`872-test-guidance-split-by-reason-to-change`).
+_REFERENCE = _SKILL_DIR / "references" / "implementing-the-plan.md"
+_IMPLEMENT = _AGENTS / "commands" / "speckit.implement.md"
+_DESIGN_PASSES = _AGENTS / "skills" / "design-passes" / "SKILL.md"
+
+
+def _flat(path: Path) -> str:
+    """The file's text with every run of whitespace made one space, so an
+    assertion on a phrase doesn't depend on where a line was wrapped."""
+    return " ".join(path.read_text().split())
+
+
+def _contract_implementation() -> str:
+    text = _CONTRACT.read_text()
+    assert "### Implementation\n" in text, "the contract has no Implementation section"
+    return " ".join(_subsection(text, "### Implementation").split())
+
+
+def _example_implementation(example: str) -> str:
+    text = (_EXAMPLES / example).read_text()
+    assert "## Implementation\n" in text, f"{example} has no Implementation section"
+    return _section(text, "## Implementation")
+
+
+def test_the_contract_says_what_each_implementation_row_records() -> None:
+    """The post-code reviewer (#879) checks a case by rerunning its test at the
+    commits the row names. A row with no failing commit, no last-passed commit,
+    or no word on a changed reused test leaves the reviewer redoing the work
+    from the branch history, which is the gap #947's review hit."""
+    section = _contract_implementation()
+    for phrase in ("`Case evidence`", "`Gaps`", "failed at", "passes at", "changed for"):
+        assert phrase in section, phrase
+
+
+def test_the_contract_keeps_the_evidence_true_through_a_rewrite_and_a_split() -> None:
+    """A recorded commit id names nothing once the branch is rebased, and a
+    squash merge removes the branch's commits from the trunk. Two sub-features
+    in one wave write the same parent plan. Each case left the evidence
+    pointing at commits nobody can check out, or rows one session overwrote."""
+    section = _contract_implementation()
+    assert "rebase" in section
+    assert "refs/pull/" in section
+    assert "only the rows for the cases it delivers" in section
+
+
+@pytest.mark.parametrize("path", [_CONTRACT, _REFERENCE])
+def test_the_implementing_agent_never_grades_its_own_tests(path: Path) -> None:
+    """The implementing agent reports evidence and the testing reviewer and
+    the maintainer judge it (`implementation-evidence-in-test-plan`). An agent
+    that wrote `accepted risk` or called its tests adequate would be grading
+    its own work, and an outcome no source states has to go to a person."""
+    text = _flat(path)
+    assert "never writes `accepted risk`" in text
+    assert "adequate" in text
+    assert "`Escalations`" in text
+
+
+def test_the_reference_ships_and_both_routes_point_at_it() -> None:
+    """A reference no route names is never read, and the agent goes back to
+    writing whatever test is easiest (P7). The spec route reaches it through
+    the implement wrapper, and the no-spec route through the design passes."""
+    assert "references/implementing-the-plan.md" in _SKILL.read_text()
+    assert len(_REFERENCE.read_text().splitlines()) > 20, "the reference is still a stub"
+    assert "implementing-the-plan.md" in _IMPLEMENT.read_text()
+    assert "implementing-the-plan.md" in _subsection(_DESIGN_PASSES.read_text(), "### 4. Test first")
+
+
+def test_the_reference_asks_for_a_failure_about_the_behavior() -> None:
+    """In #947 a test and its code shared one commit, and splitting it would
+    only have shown the test failing on a missing module, which proves nothing
+    about the behavior. A test of behavior the change keeps can't fail first,
+    and saying so is truer than a contrived failure."""
+    text = _flat(_REFERENCE)
+    assert "before the code that makes it pass" in text
+    assert "a missing import, an undefined name, a missing file, or a broken fixture" in text
+    assert "stub" in text
+    assert "can't fail before" in text
+
+
+def test_the_reference_analyzes_gaps_without_a_percentage() -> None:
+    """A coverage percentage measures which lines ran, not what the tests
+    prove, and `testing-policy.md` sets none. The analysis reads the changed
+    lines, so an agent doesn't add tests to unrelated code to move a number."""
+    text = _flat(_REFERENCE)
+    assert not re.search(r"\d+ ?%", text), "the reference names a percentage"
+    assert "changed lines" in text
+    assert "branch coverage" in text
+    assert "repository's own instructions" in text
+
+
+def test_a_rerun_of_test_planning_keeps_the_implementation_section() -> None:
+    """The planning agent reruns after an input changes, sometimes after
+    implement has started. A rerun that rewrote the section would erase the
+    failing commits the implementing agent recorded."""
+    assert "never writes or removes `Implementation`" in _flat(_SKILL)
+
+
+def test_both_routes_finish_the_section_before_they_hand_on() -> None:
+    """The completion record closes `implement` against the tree as it is, and
+    the no-spec route has no completion record at all. A section finished
+    after either point reaches the reviewer incomplete."""
+    assert "finish the plan's `Implementation` section before running `wfctl step complete implement`" in _flat(_IMPLEMENT)
+    step = " ".join(_subsection(_DESIGN_PASSES.read_text(), "### 5. Refactor").split())
+    assert "`Implementation`" in step
+    assert "before step 6" in step
+
+
+@pytest.mark.parametrize("path", [_CONTRACT, _SKILL, _IMPLEMENT])
+def test_fails_before_means_expected_to_fail_before_the_change(path: Path) -> None:
+    """`Fails before` meant a regression only, while the testing policy asks
+    every behavior change for a failing test first. The planner and the
+    implementer then read different rules about which cases need evidence (P4).
+    """
+    text = _flat(path)
+    assert "expected to fail on the code before the change" in text
+    assert "`yes` for a regression case" not in text
+
+
+_ILLUSTRATIVE = ("localized-bug.md", "cross-boundary-feature.md")
+
+
+@pytest.mark.parametrize("example", _ILLUSTRATIVE)
+def test_an_example_marks_its_evidence_as_illustrative(example: str) -> None:
+    """Both examples record real wfctl changes whose history can't supply this
+    evidence. Real-looking commit ids under a real change's name would read as
+    a record, and a reader who checked one would find nothing there."""
+    section = _example_implementation(example)
+    assert "illustrative" in section
+    assert "<commit-" in section
+    assert not re.search(r"\b[0-9a-f]{7,40}\b", section), "a real-looking commit id"
+
+
+def test_the_examples_show_every_kind_of_evidence_between_them() -> None:
+    """The examples are how an agent learns the section's shape. Between them
+    they show each case and gap kind the contract names, so no kind is first
+    met in a real change."""
+    text = " ".join(_example_implementation(e) for e in _ILLUSTRATIVE)
+    for kind in ("failed at", "reused, unchanged", "changed for", "supplemental case", "no test:", "escalated as"):
+        assert kind in text, kind
+
+
+def test_plan_review_adds_a_missing_assessment_before_open_clarifications() -> None:
+    """`/plan-review` appended a missing `Assessment` at the end of the plan,
+    which now puts it after `Implementation` and out of the contract's order."""
+    text = _flat(_AGENTS / "commands" / "plan-review.md")
+    assert "add it at the end when the heading is missing" not in text
+    assert "before `## Open clarifications`" in text
+
+
+@pytest.mark.parametrize("example", ["non-behavioral-edit.md", *_ILLUSTRATIVE])
+def test_every_example_keeps_all_eleven_headings(example: str) -> None:
+    """The contract has a plan keep every heading, and the exemption-claim
+    example shipped with ten after `Implementation` was added, because no
+    step wrote the new section's pending line."""
+    headings = re.findall(r"^## (.+)$", (_EXAMPLES / example).read_text(), re.MULTILINE)
+    assert tuple(h for h in headings if h in _SECTIONS) == _SECTIONS
+
+
+def test_a_new_plan_gets_the_implementation_pending_line() -> None:
+    """Nothing wrote the new section's pending line, so new plans had ten
+    headings. The planning agent writes it once, as it does for
+    `Assessment`."""
+    step = " ".join(_SKILL.read_text().split("9. **Write the rest.**", 1)[1].split("## Rules", 1)[0].split())
+    assert "`Implementation`" in step
+    assert "pending" in step
+
+
+@pytest.mark.parametrize("path", [_CONTRACT, _REFERENCE])
+def test_a_supplemental_case_says_it_cant_fail_before(path: Path) -> None:
+    """The gap analysis runs after the code is committed, so a case it adds
+    can't have a failing commit first. An example once showed one failing
+    before the fix it was added after."""
+    paragraphs = [" ".join(p.split()) for p in path.read_text().split("\n\n")]
+    assert any("upplemental case" in p and "can't fail before" in p for p in paragraphs)
+
+
+def test_the_contract_says_how_a_walkthrough_row_records_evidence() -> None:
+    """A walkthrough has no test to pass, and the full example wrote `ran at`
+    rows the contract never defined."""
+    section = _contract_implementation()
+    assert "`ran at`" in section
+    assert "`read at`" in section
+
+
+def test_plan_review_places_assessment_when_open_clarifications_is_missing_too() -> None:
+    """Without this, a plan missing both headings gets `Assessment` wherever
+    the reviewer guesses, which can be after `Implementation`."""
+    assert "before `## Implementation`" in _flat(_AGENTS / "commands" / "plan-review.md")

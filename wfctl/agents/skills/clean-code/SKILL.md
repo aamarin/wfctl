@@ -19,7 +19,7 @@ you are holding right now, not on where the guidance came from.
 | the same knowledge expressed in more than one place | [references/classes-and-modules.md](references/classes-and-modules.md) |
 | failure, absence, cleanup, what a caller can act on | [references/errors.md](references/errors.md) |
 | a third-party library, a service, an OS call, a component that does not exist yet | [references/boundaries.md](references/boundaries.md) |
-| what a test proves, and which behaviour is worth a test | [references/tests.md](references/tests.md) |
+| what a test proves, which level it belongs at, what it asserts, test doubles and data, isolation, and coverage | [references/tests.md](references/tests.md) |
 | threads, tasks, async, shared state, cancellation, shutdown | [references/concurrency.md](references/concurrency.md) |
 | changing structure while preserving behaviour | [references/refactoring-workflow.md](references/refactoring-workflow.md) |
 | a finished implementation's diff, before review | [references/after-implementation.md](references/after-implementation.md) |

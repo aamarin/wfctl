@@ -55,11 +55,19 @@ added or changed after its task was ticked, since that task wrote the earlier
 cases. Do both before the completion record.
 
 Each test task names the obligations it carries, as `[O1, O4]`. Write each of
-those obligations' cases at the level its row gives, following the
-repository's test conventions. Run a case marked `yes` under `Fails before`
-once before the fix, and see it fail. Dedicated test-writing guidance is
-tracked in #872, and until it ships, the obligation's row and cases are the
-whole of what the task hands on.
+those obligations' cases by `.agents/skills/test-planning/references/implementing-the-plan.md`
+(or `../skills/test-planning/references/implementing-the-plan.md` relative to
+this file, if `.agents/skills` isn't present), at the level its row gives and
+following the repository's test conventions. A case marked `yes` under
+`Fails before` is one expected to fail on the code before the change. Commit
+its test failing on an assertion before the code that makes it pass, and
+record the commit in the plan's `Implementation` section as you go.
+
+Once the last task's tests pass, run the reference's gap analysis over the
+changed lines, then finish the plan's `Implementation` section before running
+`wfctl step complete implement` at step 9b. The completion record closes the
+step against the tree as it is, so evidence written after it reaches the
+reviewer incomplete.
 
 ## Refactor the finished diff, before it is verified
 
