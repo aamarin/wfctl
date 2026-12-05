@@ -2901,12 +2901,35 @@ def test_coverage_for_status_lets_the_agent_sign_only_with_a_grant_and_no_earlie
     def may_sign() -> bool:
         return _review.pending_at_head(repo, "637-x", for_status=True).agent_may_sign
 
+    assert _review.pending_at_head(repo, "637-x", for_status=True).capped == ("security",)
     assert not may_sign()
     evidence.grant_auto_approve(agent_dir, True)
     assert may_sign()
     _review.agent_sign_off(agent_dir, commit(repo, "c"), _review.signed_off(agent_dir))
     commit(repo, "d")
     assert not may_sign()
+
+
+def test_coverage_for_status_lets_the_agent_sign_with_no_blocker_in_a_last_round(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """The agent's sign-off also refuses a blocker in a group's last round, and
+    a capped group never reviews the fix, so status pointed at a command that
+    would refuse for good (code review c2 on #905, run 003)."""
+    from wfctl import evidence
+
+    push_to_main(tmp_path, repo, "wfctl.json", '{"review": {"rounds": 1}}\n')
+    git(repo, "merge", "-q", "--ff-only", "origin/main")
+    agent_dir = head_state(repo)
+    evidence.grant_auto_approve(agent_dir, True)
+    commit(repo, "a")
+    complete_with(repo, agent_dir, SECURITY, {"s1": "* Severity: Low"})
+    commit(repo, "b")
+
+    coverage = _review.pending_at_head(repo, "637-x", for_status=True)
+
+    assert coverage.capped == ("security",)
+    assert not coverage.agent_may_sign
 
 
 def test_coverage_for_the_guard_reads_no_caps_and_creates_no_tally_folder(

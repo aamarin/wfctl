@@ -468,6 +468,42 @@ def test_review_start_at_the_cap_names_the_agent_path_under_auto_approve(
     )
 
 
+def test_review_start_at_the_cap_asks_the_user_when_the_agent_cannot_sign(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """The skills file issues on this line before they run the agent's
+    sign-off. After an earlier agent sign-off, or with a blocker in the last
+    round, that command refuses, so the line sent the agent to file issues
+    for a sign-off that could never happen (code review c1 and c2 on #905,
+    run 003)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    assert sign(fix(repo)).exit_code == 0
+    fix(repo)
+
+    result = run("review", "start", "security")
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[1] == (
+        "  Ask the user to sign off, and run `wfctl review sign-off` once they say to."
+    )
+
+
+def test_review_start_at_the_cap_asks_the_user_after_a_last_round_blocker(
+    tmp_path: Path, repo: Path,
+) -> None:
+    grant(tmp_path)
+    rounds(repo, 4, code={"c1": "BLOCKER x.py:L3 — broken"})
+    fix(repo)
+
+    result = run("review", "start", "security")
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[1] == (
+        "  Ask the user to sign off, and run `wfctl review sign-off` once they say to."
+    )
+
+
 # --- the review check on GitHub ---------------------------------------------------
 
 

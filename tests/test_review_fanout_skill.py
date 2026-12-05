@@ -307,6 +307,17 @@ def test_the_skills_fold_a_blocker_or_security_fix_into_the_branch(skill: Path) 
 
     assert "fix it on this branch" in at_cap
     assert "separate worktree" in at_cap
+    assert at_cap.index("separate worktree") < at_cap.index("wfctl issue create")
+
+
+def test_the_panel_applies_a_blocker_or_security_finding_in_the_same_round() -> None:
+    """Step 5 is where the agent picks each finding's disposition, and Step 1
+    alone left it free to accept a blocker and leave it for a later round
+    (code review c2 on #905, run 003)."""
+    prose = " ".join(_SKILL.read_text().split())
+    step5 = prose[prose.index("A finding gets one of three dispositions"):]
+
+    assert "applied in the same round, never accepted and left for later" in step5
 
 
 @pytest.mark.parametrize("skill", [_SKILL, _OPENING])
