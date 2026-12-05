@@ -9796,7 +9796,13 @@ def _check_wfctl_version() -> bool:
         newer = [(pv, t) for t in upstream[2] if (pv := _parse_semver(t.lstrip("v")))]
         if newer and max(newer)[0] > cur:
             console.print(f"[cyan]⬆[/cyan] wfctl {installed} → {max(newer)[1].lstrip('v')} available")
-            console.print(f"    upgrade: uv tool install --upgrade {remedy}")
+            # Verbatim and unfolded: the vcs and url come from a file on disk,
+            # where a bracket is markup to rich, and /start-session reads this
+            # through a pipe, where rich folds at 80 columns and the pasted
+            # command breaks.
+            console.print(
+                f"    upgrade: uv tool install --upgrade {remedy}", markup=False, soft_wrap=True
+            )
             return True
 
     # The branch comes from wherever this build did. For the ordinary install
@@ -9844,7 +9850,10 @@ def _check_wfctl_version() -> bool:
             f"{comparable.commit[:7]} → {branch_state[1][:7]}"
         )
         console.print("    bundled skills are from this build too")
-        console.print(f"    reinstall: uv tool install --force {remedy}")
+        # Verbatim and unfolded, for the reasons the upgrade line gives.
+        console.print(
+            f"    reinstall: uv tool install --force {remedy}", markup=False, soft_wrap=True
+        )
         return True
 
     console.print(f"[green]✓[/green] wfctl {installed} — latest")

@@ -293,8 +293,9 @@ def test_drift_is_reported_with_both_commits_and_a_remedy(
 #
 # PEP 610 records a Git install's url bare and names the VCS in `vcs_info.vcs`.
 # uv refuses the bare url for a repository, so a remedy printed from it fails
-# as soon as someone copies it. rich wraps a long line at the console width, so
-# these compare with whitespace removed.
+# as soon as someone copies it. These compare with whitespace removed, so they
+# check the requirement and not the layout. The test that the line isn't folded
+# compares lines as printed.
 
 
 def _squashed(out: str) -> str:
@@ -812,7 +813,7 @@ def test_report_invariants_hold_for_every_combination(
 
     rc = _check_wfctl_version()
     out = _report(capsys)
-    # rich wraps at the console width, so a long url arrives split across lines.
+    # Compared without whitespace, so this checks the requirement, not the layout.
     squashed = "".join(out.split())
 
     # Never two competing remedies in one report.
