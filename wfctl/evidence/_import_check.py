@@ -43,7 +43,7 @@ _RULES_HEADER = "import check: an import breaks the Context Map"
 # it prints `merge base` before it reads the notes, so this line is the only
 # sign of an answer (`docs/architecture/design/974-approval-reads-unapproved-line.md`).
 # A test runs the real script, so rewording the line fails the suite.
-UNAPPROVED = "✗ This branch adds "
+_UNAPPROVED = "✗ This branch adds "
 
 
 def _shown(text: str) -> str:
@@ -76,6 +76,9 @@ def _export(check: str, session: GitSession, sha: str, into: Path) -> None:
     be one call, but it drops every path the commit's `.gitattributes` marks
     `export-ignore`, which would let the branch choose what the trunk's check
     reads. CI's checkout writes every file, and so does `checkout-index`.
+
+    The throwaway index goes beside `into`, so the caller puts `into` inside
+    a scratch directory of its own.
     """
     env = {**os.environ, "GIT_INDEX_FILE": str(into.parent / "index")}
     for args in (
@@ -160,7 +163,7 @@ def import_approval(session: GitSession, branch: str, sha: str, trunk: str) -> l
 
     The plain run prints `merge base` before it reads the notes, so a git
     failure or crash there exits 1 with output too. It reads as unapproved
-    only when it prints the `UNAPPROVED` line and nothing on stderr, and
+    only when it prints the `_UNAPPROVED` line and nothing on stderr, and
     every other exit 1 is an error.
 
     The approval mode reads every file through git, never the worktree, so
@@ -193,8 +196,8 @@ def import_approval(session: GitSession, branch: str, sha: str, trunk: str) -> l
 def _says_unapproved(done: subprocess.CompletedProcess[str]) -> bool:
     return (
         done.returncode == 1
-        and not done.stderr.strip()
-        and any(line.startswith(UNAPPROVED) for line in done.stdout.splitlines())
+        and done.stderr == ""
+        and any(line.startswith(_UNAPPROVED) for line in done.stdout.splitlines())
     )
 
 
