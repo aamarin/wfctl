@@ -986,3 +986,22 @@ def test_an_unapproved_line_with_a_traceback_is_an_error(branch: Repos) -> None:
     assert code == 1
     assert out.startswith("✗ the pre-open checks couldn't finish: import-approval: "), out
     assert "needs a person" not in out
+    # The error used to show stdout or stderr, never both, so the traceback
+    # under the unapproved line was the half it dropped.
+    assert "after the line" in out, out
+
+
+def test_an_unapproved_line_with_only_whitespace_on_stderr_is_an_error(branch: Repos) -> None:
+    """#974. The answer counts as unapproved only when the script prints
+    nothing on stderr. Stripping stderr first would read a run that wrote a
+    blank line there as a person's question rather than a failure."""
+    stub_check(branch, "ADDITIONS = ['_a.py evidence']\n" + _LISTS.replace(
+        f"    print({_UNAPPROVED!r})\n",
+        f"    print({_UNAPPROVED!r})\n    sys.stderr.write('\\n')\n",
+    ))
+
+    code, out = _pre_open()
+
+    assert code == 1
+    assert out.startswith("✗ the pre-open checks couldn't finish: import-approval: "), out
+    assert "needs a person" not in out
