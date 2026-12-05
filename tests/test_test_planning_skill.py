@@ -947,3 +947,30 @@ def test_the_routes_ask_for_the_separate_commit_only_under_a_policy() -> None:
     assert "where the plan's `Policy` section asks for it" in design
     checklist = design.split("## Verification", 1)[1]
     assert "committed before the fix" not in checklist
+
+
+def test_no_summary_of_the_reference_drops_the_policy_condition() -> None:
+    """The skill's summary of the reference still said to commit every case
+    expected to fail before its code, and the reference's evidence paragraph
+    and the design passes named only the commit a test "failed at", after the
+    fix made the separate commit depend on the policy (code panel run 006)."""
+    assert "commit a case expected to fail on the code before the change before the code" not in _flat(_SKILL)
+    assert "where the repository's testing policy asks for it" in _flat(_SKILL)
+    evidence = _section(_REFERENCE.read_text(), "## Record the evidence as you go")
+    assert "`failed before <commit>`" in " ".join(evidence.split())
+    design = _flat(_DESIGN_PASSES)
+    assert "`failed at <commit>` or `failed before <commit>`" in design
+
+
+_REPLAY = "checks out that commit's parent, restores the test from the commit, and runs it"
+
+
+def test_a_shared_commit_failure_is_replayed_with_the_test_restored() -> None:
+    """A test that shares a commit with its code doesn't exist at that
+    commit's parent, so "runs it against that commit's parent" couldn't be
+    done as written, and the contract's example showed no such row (code panel
+    run 006)."""
+    assert _REPLAY in _flat(_REFERENCE)
+    assert _REPLAY in _flat(_CONTRACT)
+    assert "runs it against that commit's parent" not in _flat(_CONTRACT)
+    assert "failed before 4e5f6a7" in _CONTRACT.read_text()
