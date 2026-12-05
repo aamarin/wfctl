@@ -494,6 +494,29 @@ def validate(
                     f"{shlex.quote(record.slug)}",
                 ))
 
+    # A revision accepted before `accept` marked its predecessor superseded
+    # leaves both accepted (testing-strategy skill, section 6). The fix the
+    # finding would print is already done, so the older record is skipped. A
+    # record naming itself replaces nothing, as the supersession check above
+    # already says, so it keeps its own shape findings.
+    replaced = {
+        r.supersedes for r in records
+        if r.status == IN_FORCE and r.supersedes and r.supersedes != r.slug
+    }
+    for record in records:
+        # Only an accepted record: accepting a revision leaves a proposed
+        # predecessor as it is, and a draft can still be fixed.
+        if record.status == IN_FORCE and record.slug in replaced:
+            continue
+        # A testing policy's shape (#890). A warning on a proposed record, for
+        # VR-007's reasons, since `accept_blockers` refuses the same problems
+        # before the draft takes effect. An error on an accepted one, because
+        # planning already reads it as policy and only a record superseding it
+        # fixes it.
+        level = "warning" if record.status == "proposed" else "error"
+        for shape in policy_shape_problems(record):
+            findings.append(Finding(level, record.slug, f"{shape.problem} — {shape.fix}"))
+
     if names is not None:
         for record in records:
             # An error, run on every status like VR-006: a misspelled name
@@ -1076,6 +1099,88 @@ def _kind_list(sep: str, last_sep: str) -> str:
     return sep.join(DIAGRAM_KINDS[:-1]) + last_sep + DIAGRAM_KINDS[-1]
 
 
+# The prefix `records-hold-testing-policy` reserves for policy records, and the
+# frontmatter keys a policy may carry. Both come from section 10 of the
+# `testing-strategy` skill, which a test holds against these values, so the
+# skill's verdict on a record and wfctl's can't drift apart.
+POLICY_PREFIX = "testing-policy"
+POLICY_KEYS = ("status", "diagram", "governs", "supersedes")
+
+# The sections each scope requires. An area policy holds only what it adds to
+# the repo-wide policy or relaxes from it, so the repo-wide sections are the
+# ones it must not carry.
+_REPO_WIDE_SECTIONS = ("Rules", "Exemptions")
+_AREA_SECTIONS = ("Adds", "Relaxes")
+
+
+def policy_shape_problems(record: Record) -> list[Refusal]:
+    """Each way a `testing-policy*` record differs from a policy's shape.
+
+    Empty for a record outside the prefix, and for any status but `proposed`
+    and `accepted`: section 10 of the skill leaves a superseded record alone,
+    since nobody can rename it, and a rejected or retired one is no policy
+    anyone follows.
+
+    `governs` decides the scope by its presence, not its value, because the
+    skill's own test reads it that way, and doctor has to agree with the skill
+    on every record. One fix per status rather than per problem: a record with
+    the prefix and the wrong shape may be a policy written wrong or a record
+    named wrong, and only its author knows which. An accepted record is never
+    edited or renamed (`records-hold-testing-policy`), so its fix is always a
+    record that supersedes it, as the skill's sections 6 and 12 say.
+
+    A frontmatter block that never closes is the one problem reported, since
+    every key and section read past it would be a guess.
+    """
+    if not record.slug.startswith(POLICY_PREFIX) or record.status not in ("proposed", IN_FORCE):
+        return []
+    fix = (
+        "give it a testing policy's shape, or rename it so its name doesn't "
+        "start with testing-policy"
+        if record.status == "proposed"
+        else "supersede it with a record that has a testing policy's shape, or "
+        "with one whose name doesn't start with testing-policy"
+    )
+    lines = record.body.splitlines()
+    # `_frontmatter_end` reads an unclosed block as running to the end of the
+    # file, which keeps a status readable. Here it would turn every body line
+    # holding a colon into a key the policy can't carry, and the scope read
+    # from `governs` would be a guess, so the missing line is the one problem.
+    # A `---` divider further down the body still reads as the closing line,
+    # since this check and the parser share `_frontmatter_end`.
+    end = _frontmatter_end(lines)
+    if end == len(lines):
+        return [Refusal("has frontmatter with no closing '---' line", fix)]
+    front = _frontmatter(record.body)
+    # Sections are read below the closing line, since a YAML comment such as
+    # `## Rules` in the frontmatter reads as a heading to the line scan.
+    body = lines if end is None else lines[end + 1:]
+
+    def has(section: str) -> bool:
+        return _section_bounds(body, f"## {section}") is not None
+
+    problems = [
+        f"has '{key}' in its frontmatter, which a testing policy doesn't carry"
+        for key in front
+        if key not in POLICY_KEYS
+    ]
+    if "governs" in front:
+        problems += [
+            f"is an area testing policy with no '## {s}' section"
+            for s in _AREA_SECTIONS if not has(s)
+        ]
+        problems += [
+            f"is an area testing policy, so it can't carry '## {s}'"
+            for s in _REPO_WIDE_SECTIONS if has(s)
+        ]
+    else:
+        problems += [
+            f"is a repo-wide testing policy with no '## {s}' section"
+            for s in _REPO_WIDE_SECTIONS if not has(s)
+        ]
+    return [Refusal(problem, fix) for problem in problems]
+
+
 def accept_blockers(record: Record) -> list[str]:
     """Every reason `accept` would refuse `record`, in reading order.
 
@@ -1139,6 +1244,11 @@ def accept_blockers(record: Record) -> list[str]:
         record.body, _all_drawings(record), proposed=record.status == "proposed"
     ):
         blockers.append(f"{problem.problem}: {problem.fix}")
+    # Last, and on every path that reaches here, a re-accept and a redraw
+    # included, for the threat codes' reason above: the person is agreeing to
+    # the record again, so they hear what's still wrong with it.
+    for shape in policy_shape_problems(record):
+        blockers.append(f"{shape.problem}: {shape.fix}")
     return blockers
 
 

@@ -3147,7 +3147,7 @@ def _accept_record(slug: str, agreed: str | None, dry_run: bool, *, agent: bool)
         successors = _successors(records)
         promotable = [
             r for r in promotable
-            if not r.slug.startswith("testing-policy")
+            if not r.slug.startswith(_arch.POLICY_PREFIX)
             and not _arch.has_threat_model(r.body, any_case=True)
             and not _arch.person_accepted(r)
             and r.slug not in successors
@@ -3733,7 +3733,9 @@ def _refuse_testing_policy(slug: str) -> None:
     """
     from rich.markup import escape
 
-    if slug.startswith("testing-policy"):
+    from wfctl import arch as _arch
+
+    if slug.startswith(_arch.POLICY_PREFIX):
         console.print(
             f"[red]✗[/red] {escape(slug)} is a testing policy, so the maintainer accepts it.\n"
             f"  Ask the user to run wfctl arch accept {escape(slug)}.",
@@ -10204,7 +10206,11 @@ def _check_arch_records(repo_root: Path) -> bool:
     (#109) is the exception: a foreign record that happens to carry a
     `diagram:` key outside `DIAGRAM_KINDS` gets an `error` with no dependency on
     `supersedes:` at all, because a misspelled kind is wfctl's own convention
-    being read back, not a convention the record has to have opted into.
+    being read back, not a convention the record has to have opted into. The
+    policy-shape check (#890) is the other: an accepted record whose name starts
+    with `testing-policy` and isn't shaped like one is an `error`. MADR and
+    adr-tools number their file names, so a foreign record reaches it only by
+    taking wfctl's own prefix.
 
     Validates the top-level tier only, because `load_records` globs one level.
     That is the tier boundary `design-levels` draws — `<arch-root>/design/` is
