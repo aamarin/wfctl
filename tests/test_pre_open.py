@@ -958,8 +958,10 @@ def test_an_approval_run_whose_notes_read_fails_is_an_error(trunk_check: Repos) 
     as unapproved asked the user to approve additions a person may already
     have approved, and hid the git error."""
     _new_module(trunk_check)
-    tree = git(trunk_check.feature, "rev-parse", "HEAD^{tree}")
-    git(trunk_check.feature, "update-ref", "refs/notes/wfctl-review", tree)
+    # A notes ref naming a blob: `for-each-ref` lists it, and `git log
+    # --notes` dies reading it, after the script printed `merge base`.
+    blob = git(trunk_check.feature, "rev-parse", f"HEAD:{_BASELINE}")
+    git(trunk_check.feature, "update-ref", "refs/notes/wfctl-review", blob)
 
     code, out = _pre_open()
 
