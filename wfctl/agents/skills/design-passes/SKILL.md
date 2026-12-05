@@ -175,11 +175,12 @@ is easy to write. Its `Assessment` reads as pending, since no assessor runs
 before code on this route yet (#878).
 
 Then write the plan's cases by
-`.agents/skills/test-planning/references/implementing-the-plan.md`, and commit
-a failing test before the code that fixes it. For a bug, the test reproduces
-the bug, and it's the plan's case marked `yes` under `Fails before`. The test
-has to fail on an assertion about the bug, not on a missing name, and its
-commit goes in the plan's `Implementation` section.
+`.agents/skills/test-planning/references/implementing-the-plan.md`, and see a
+failing test before the code that fixes it. Commit the test first where the
+plan's `Policy` section asks for it. For a bug, the test reproduces the bug,
+and it's the plan's case marked `yes` under `Fails before`. The test has to
+fail on an assertion about the bug, not on a missing name, and the commit it
+failed at or before goes in the plan's `Implementation` section.
 For a change the plan claims the exemption for, say so and move on. When no
 testing policy applies, there's no rule to claim an exemption under, so for a
 copy edit or another change with nothing to run, say so and move on.
@@ -197,7 +198,9 @@ Then run the gap analysis in `implementing-the-plan.md` over the changed
 lines, and finish the plan's `Implementation` section before step 6 hands the
 change off. The analysis comes after the refactor because a refactor can add
 or move a decision in those lines. This route has no completion record, so
-this is the last point before a reviewer reads the section.
+this is the last point before a reviewer reads the section. A later fix, such
+as one for a review finding, updates the section as `implementing-the-plan.md`
+says.
 
 ### 6. Hand off
 
@@ -218,8 +221,9 @@ leaves it empty, writes N/A, or gives a yes or no with no reason.
       anything.
 - [ ] A change inside an existing boundary wrote no file under the arch root.
 - [ ] `test-plan.md` was written before any code.
-- [ ] Each case marked `yes` under `Fails before` had its failing test
-      committed before the fix, and the plan's `Implementation` section names
-      that commit.
+- [ ] Each case marked `yes` under `Fails before` had its test seen failing
+      before the fix, committed first where the plan's `Policy` section asks
+      for it, and the plan's `Implementation` section names the commit it
+      failed at or before.
 - [ ] The plan's `Implementation` section was finished after the refactor and
-      before the hand-off.
+      before the hand-off, and updated after each later fix to production code.

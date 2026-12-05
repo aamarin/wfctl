@@ -41,18 +41,32 @@ For each case marked `yes` under `Fails before`:
    exist and gives a wrong result, such as a function that returns an empty
    list, and run the test again.
 4. Commit the test, with the stub if you needed one, before the code that makes
-   it pass. Record the commit and the failure line in the case's row.
+   it pass, when the plan's `Policy` section names a testing policy that requires it.
+   Otherwise the test can share a commit with its code.
 5. Write the code, run the test until it passes, and commit.
+6. Record the failure line in the case's row. A test committed failing is
+   `failed at <commit>`, naming its own commit. A test that shares a commit
+   with its code is `failed before <commit>`, naming that shared commit.
 
-When two or more `yes` cases share the code that makes them pass, write and
-commit all their failing tests before that code. Otherwise the code for the
-first case turns the second test green before it ever fails. Each case's row
-names the same failing commit with its own failure line.
+When two or more `yes` cases share the code that makes them pass, write and run
+all their failing tests before that code, and commit them together where the
+policy asks for a separate commit. Otherwise the code for the first case turns
+the second test green before it ever fails. Each case's row names the same
+commit with its own failure line.
 
-The testing policy requires this order for every change that alters behavior,
-and the recorded commit is how a reviewer checks it. In #947, a test and its
-code shared one commit, and splitting it later would only have shown the test
-failing on a missing module.
+Write the test and see it fail before the code on every repository, since a
+test written after the code can pass without ever having failed. Whether the
+failing test also gets its own commit is the repository's choice, and the
+plan's `Policy` section says which testing policy applies. wfctl's own policy
+requires the separate commit, and a repository with no testing policy doesn't.
+
+The separate commit is the stronger evidence, because a reviewer can check it
+out and see the failure. For `failed before <commit>`, the reviewer runs the
+test against that commit's parent instead. That shows the failure only when
+the code under test already existed there, so a failure seen against a stub
+that was never committed can't be replayed, and the row says so. In #947, a
+test and its code shared one commit in wfctl, and splitting it later would
+only have shown the test failing on a missing module.
 
 A new case for behavior the change keeps, such as a test added around code the
 change moves, can't fail before the change. Its row says "can't fail before"
@@ -127,6 +141,13 @@ and stores the spec folder before the next wave starts.
 Finish the section before handing the change on. On the spec route, that's
 before `wfctl step complete implement`. On the no-spec route, it's before step
 6 of the design passes opens the change.
+
+A later fix to production code, such as one after a failed verification or one
+for a review finding, can add a decision no test takes, and it leaves each
+`passes at` commit behind the code. After such a fix, rerun the gap analysis
+over the lines the fix changed, rerun the tests it affects, and update the rows
+it affects with the new commit. Leave every other row as it is, since the fix
+doesn't change what they show.
 
 Run tests the way the repository already does: the tests you're changing while
 you write them, the light verification list at the end of implement, and the

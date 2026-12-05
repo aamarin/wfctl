@@ -932,7 +932,7 @@ def test_a_separate_failing_commit_is_the_repository_policy_not_the_method() -> 
     assert "when the plan's `Policy` section names a testing policy that requires it" in reference
     assert "Write the test and see it fail before the code on every repository" in reference
     assert "`failed before <commit>`" in reference
-    assert "`failed before`" in _flat(_CONTRACT)
+    assert "`failed before <commit>`" in _flat(_CONTRACT)
 
 
 def test_the_routes_ask_for_the_separate_commit_only_under_a_policy() -> None:

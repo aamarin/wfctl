@@ -142,8 +142,8 @@ naming all of them. Case IDs follow the same rule as obligation IDs.
 
 `Fails before` is `yes` when the case is expected to fail on the code before
 the change, and blank otherwise. That covers a regression and every new case
-for behavior the change adds or fixes, and the testing policy asks each of
-them for a failing test committed first. A case for behavior the change keeps,
+for behavior the change adds or fixes, and each of them has its test seen
+failing before the code, committed first where the testing policy asks for it. A case for behavior the change keeps,
 an existing test reused as it is, or a supplemental case the gap analysis adds
 after the code, is blank.
 
@@ -235,9 +235,11 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
 
 1. Every case gets a row in `Case evidence`, by its id. A case that wasn't
    written says why, and its obligation goes to `Escalations`.
-2. A case marked `yes` under `Fails before` names the commit where its test
-   was committed failing (`failed at`) and the failure line, which is an
-   assertion about the behavior. A case for behavior the change keeps says
+2. A case marked `yes` under `Fails before` names the failure line, which is
+   an assertion about the behavior, and the commit it failed at. A test
+   committed failing is `failed at <commit>`, which a testing policy can
+   require. A test that shares a commit with its code is `failed before
+   <commit>`, and the reviewer runs it against that commit's parent. A case for behavior the change keeps says
    "can't fail before" and why.
 3. A reused test is `reused, unchanged` or `changed for <obligation>`, with the
    old and new expectation.
@@ -262,7 +264,10 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
 9. A sub-feature from decompose writes only the rows for the cases it delivers,
    and stores the spec folder before the next wave starts.
 10. The section is complete before `wfctl step complete implement` on the spec
-    route, and before step 6 of the design passes on the no-spec route.
+    route, and before step 6 of the design passes on the no-spec route. A later
+    fix to production code, such as one after a failed verification or one for
+    a review finding, reruns the gap analysis over the lines it changed and
+    updates the rows it affects.
 
 ## How each step uses the plan
 

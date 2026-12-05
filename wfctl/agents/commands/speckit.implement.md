@@ -59,9 +59,10 @@ those obligations' cases by `.agents/skills/test-planning/references/implementin
 (or `../skills/test-planning/references/implementing-the-plan.md` relative to
 this file, if `.agents/skills` isn't present), at the level its row gives and
 following the repository's test conventions. A case marked `yes` under
-`Fails before` is one expected to fail on the code before the change. Commit
-its test failing on an assertion before the code that makes it pass, and
-record the commit in the plan's `Implementation` section as you go.
+`Fails before` is one expected to fail on the code before the change. Write
+its test and see it fail on an assertion before the code that makes it pass,
+commit it first where the plan's `Policy` section asks for it, and record the
+evidence in the plan's `Implementation` section as you go.
 
 ## Refactor the finished diff, before it is verified
 
@@ -89,14 +90,16 @@ rather than the one it started from.
 After the pass, run the gap analysis in `implementing-the-plan.md` over the
 changed lines, and finish the plan's `Implementation` section before running `wfctl
 step complete implement` at step 9b. The analysis comes after the pass because
-a refactor can add or move a decision in those lines. The completion record
-closes the step against the tree as it is, so evidence written after it
-reaches the reviewer incomplete. Then tick the last box and go on to step 9.
+a refactor can add or move a decision in those lines. Finishing it first
+means the completion record closes the step with its evidence in place. Then
+tick the last box and go on to step 9.
 
 If step 9c fails and the fix changes production code, run the pass again over
-what the fix changed rather than the whole diff, then run step 9c again. The
-fix lands after the last tick, so without this second pass review receives
-code the pass never saw.
+what the fix changed rather than the whole diff. Then rerun the gap analysis
+over the lines the fix changed and update the rows it affects, as
+`implementing-the-plan.md` says, and run step 9c again. The fix lands after
+the last tick, so without these two steps review receives code the pass never
+saw and evidence that describes the code before the fix.
 
 The baseline is the last check the tasks ran on this tree, when that check is
 known and passed. Run step 9c's command as the baseline only where it is not
