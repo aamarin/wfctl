@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: proposed
 diagram: data-flow
 governs: evidence-and-derivation, worktree-guard, consumer-repo, trackers
 supersedes: review-round-cap
@@ -144,6 +144,7 @@ the user's standing approval for this sign-off and for filing the issues, and
 19. (E14) Commits after the last round that aren't fixes: `a commit after round 4 that adds a feature`
 20. (E15) A custom group whose rubric marks a blocker with other words: `a money-rules report with Severity: critical`
 21. (I2) An issue filed for a finding outside the security group on a public tracker: `an issue for a WARNING on a public repository`
+22. (E16) A blocker or security finding from an earlier round that the agent neither fixed nor stopped on: `a BLOCKER from round 1, rounds 2 - 4 clean`
 
 wfctl can't catch T2 or E13, since the agent writes the state dir and wfctl
 can't tell who ran a command. The review job recounts the rounds from the review
@@ -164,12 +165,21 @@ I2 is what the issue asks for. A finding outside the security group describes a
 weakness in the code, not a way to exploit it, and the user turned auto-approve
 on knowing the agent files them.
 
+E16 relies on the agent. Each round reviews only the commits since the round
+before, so a finding from round 1 doesn't appear in round 4's reports, and wfctl
+can't tell a finding the agent fixed from one it deferred. Under auto-approve,
+the review skill tells the agent to fold the fix for a blocker or security
+finding into the branch. If the fix doesn't fit the branch, the agent stops and
+waits for the user, who decides whether to start a prerequisite worktree. The
+agent files neither kind of finding. wfctl still reads the last round itself,
+so the cases above under Must keep catching don't depend on the skill.
+
 ### Must let through
 
-22. (L1) A person's sign-off, before or after the agent's, which gives every group its rounds again: `wfctl review sign-off --head H`
-23. (L2) An agent sign-off after every owing group used its rounds with no blocker: `security and code at 4 of 4, two WARNINGs filed`
-24. (L3) A repository that sets its own cap keeps it: `"rounds": 2 in the trunk wfctl.json`
-25. (L4) The agent's command, which no `ask` rule names and the guard leaves alone: `wfctl review agent-sign-off --head H`
+23. (L1) A person's sign-off, before or after the agent's, which gives every group its rounds again: `wfctl review sign-off --head H`
+24. (L2) An agent sign-off after every owing group used its rounds with no blocker: `security and code at 4 of 4, two WARNINGs filed`
+25. (L3) A repository that sets its own cap keeps it: `"rounds": 2 in the trunk wfctl.json`
+26. (L4) The agent's command, which no `ask` rule names and the guard leaves alone: `wfctl review agent-sign-off --head H`
 
 ## Direct baseline
 
@@ -255,3 +265,6 @@ lists, since it would be grading its own change.
   Under auto-approve, wfctl signs off once the round cap ends the review, and
   the agent files the findings it didn't fix.
 - 2026-12-04  accepted    — approved at the permission prompt · drawing drawings/agent-signs-off-at-round-cap-data-flow.svg sha256:dc267f405e5b
+- 2026-12-05  proposed    — security review run 004 (s1, s2). Adds E16 under
+  Accepts: a blocker or security finding deferred from an earlier round is
+  stopped by the review skill, not by wfctl, which reads only the last round.

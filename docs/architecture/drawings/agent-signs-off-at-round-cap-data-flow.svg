@@ -123,6 +123,8 @@
   <text x="500" y="318" text-anchor="middle" class="threat-code">T2</text>
   <circle cx="500" cy="338" r="11" class="threat-accepted"/>
   <text x="500" y="342" text-anchor="middle" class="threat-code">E15</text>
+  <circle cx="474" cy="338" r="11" class="threat-accepted"/>
+  <text x="474" y="342" text-anchor="middle" class="threat-code">E16</text>
 
   <line x1="610" y1="240" x2="610" y2="366" class="edge later" marker-end="url(#arrow)"/>
   <text x="618" y="290" class="label">saves the<tspan x="618" dy="1.3em">sign-off</tspan></text>
