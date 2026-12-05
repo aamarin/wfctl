@@ -2111,6 +2111,18 @@ def test_a_fenced_heading_is_not_the_section() -> None:
     ]
 
 
+def test_a_comment_in_the_frontmatter_is_not_a_section() -> None:
+    """A YAML comment such as `## Rules` inside the frontmatter reads like a
+    heading to a line scan. It made a well-shaped area policy carry a section
+    it can't, and let a repo-wide policy with no sections pass (PR #967)."""
+    comment = "## Rules\n## Exemptions\n"
+    assert _problems(_policy(governs="arch", extra=comment, sections=("Adds", "Relaxes"))) == []
+    assert _problems(_policy(extra=comment, sections=())) == [
+        "is a repo-wide testing policy with no '## Rules' section",
+        "is a repo-wide testing policy with no '## Exemptions' section",
+    ]
+
+
 def test_a_heading_in_another_case_still_counts() -> None:
     """Every other record section is matched without regard to case, and a
     policy check that disagreed would report a section wfctl reads elsewhere."""
