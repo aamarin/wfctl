@@ -378,7 +378,7 @@ def test_the_command_file_carries_the_warning_after_the_imperative(
 
     assert runner.invoke(app, [command]).exit_code == 0
     assert _next_step(storyctl_dir) == (
-        "Next step: /plan-review\nauto: false\nRun this command to continue.\n"
+        "Next step: /plan-review\nauto: true\nRun this command to continue.\n"
         "warning: specify.probe: a bad drawing\n    fix one\n    fix two\n"
     )
 
@@ -392,7 +392,7 @@ def test_the_command_file_is_unchanged_when_nothing_warns(
     runner.invoke(app, ["resume"])
 
     assert _next_step(storyctl_dir) == (
-        "Next step: /plan-review\nauto: false\nRun this command to continue.\n"
+        "Next step: /plan-review\nauto: true\nRun this command to continue.\n"
     )
 
 

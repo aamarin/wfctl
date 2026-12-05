@@ -66,6 +66,12 @@ _PROMISED: frozenset[Source] = frozenset({"repo-declared", "accepted-record"})
 # `in_progress` and `pending` both hold it, and differ in whether anything ran.
 State = Literal["done", "in_progress", "pending", "skipped"]
 
+# Whether speckit-orchestrate may go on past a step or pass without a person.
+# Defined here rather than in `_pipeline`, which declares each row's value,
+# because a pass reader can also ask for a person on one reading
+# (`Assessment.on_finish`), and `_pipeline` already imports from this module.
+Continuation = Literal["automatic", "review_required"]
+
 
 class Assessment(NamedTuple):
     """What one reader concluded: the state, why, and what to render.
@@ -98,12 +104,21 @@ class Assessment(NamedTuple):
     names, such as `run /speckit.clarify` under clarify's `scan never ran`.
     A reader that sets it also sets `reason`, since a fix with nothing to answer
     is not one.
+
+    `on_finish` lets a pass reader hold one reading for a person while its
+    other readings follow the pass's declared value. `None` means the
+    declared value. The plan review is the case: only an open BLOCKER sends
+    the `/plan-review` wrapper to edit `plan.md`, and that edit is what a
+    person or a grant has to allow, so only that reading sets
+    `review_required` (#946). A step reader's value is never read, since the
+    step's own row decides that.
     """
 
     state: State
     reason: str | None = None
     display: str | None = None
     remedy: str | None = None
+    on_finish: Continuation | None = None
 
     def renders(self) -> str | None:
         """What a view shows for this step."""
@@ -2335,7 +2350,10 @@ def plan_review(ev: Evidence) -> Assessment:
     if recorded.open_blockers is None:
         return Assessment("in_progress", None, "the review records no BLOCKER count")
     if recorded.open_blockers > 0:
-        return Assessment("in_progress", None, f"{recorded.open_blockers} BLOCKER findings open")
+        return Assessment(
+            "in_progress", None, f"{recorded.open_blockers} BLOCKER findings open",
+            on_finish="review_required",
+        )
     return _plan_review_scan(ev) or Assessment("done")
 
 
