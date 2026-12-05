@@ -43,8 +43,9 @@ the importing context or importing the name from the package, then commit.
 Don't edit the import check script, and don't add a baseline line to make the
 problem go away. The trunk's copy is what runs, so an edit to the branch's copy
 changes nothing here, and a new baseline line only turns the problem into one
-that needs a person. When the script says a baseline line is stale and asks you
-to delete it, delete it and commit the change. A fix that removes an import, or
+that needs a person. When the script says a baseline line matches no import or
+places nothing, and tells you to delete it, delete it and commit the change.
+A fix that removes an import, or
 moves a module into its package, leaves its baseline line behind, and a
 deletion needs nobody's approval.
 
