@@ -1856,8 +1856,10 @@ class HeadCoverage:
     only when a group is pending, so the blocked line can name it. `first` is
     the trunk's first group, if any, so a remedy can name its own sign-off
     rather than the ordinary one. `agent_may_sign` says whether the agent's
-    sign-off would get past its grant check and its once-per-sign-off check,
-    so status points an unattended run at it only when it can succeed.
+    sign-off would get past the checks that read only the state dir: the
+    grant, one agent sign-off per user sign-off, a completed latest run, and
+    no blocker in the last completed round. Status points an unattended run
+    at that sign-off only when those checks pass.
     """
 
     pending: dict[str, tuple[str, ...]]
@@ -1934,13 +1936,18 @@ def pending_at_head(
 def agent_may_sign(agent_dir: Path, groups: Sequence[Group]) -> bool:
     """Whether the agent's sign-off would get past the refusals that read only
     the state dir: a grant is behind the mode, the agent hasn't signed off
-    since the user's last sign-off, and no group's last run reports a blocker.
+    since the user's last sign-off, every group's latest run has completed,
+    and no group's last completed run reports a blocker.
 
     Status and the cap refusal in `review start` both read it, so neither
     sends an unattended run toward a sign-off that refuses, and the skills
     don't file issues for one. The command's other refusals need git or the
     review notes, and it still runs every one of them itself. A state file
     that can't be read answers False, which asks the user.
+
+    The command refuses an open run only in a group that owes commits, and
+    this reads every group. A group that owes nothing has no reason to have a
+    run open, and the stricter answer only asks the user.
     """
     from wfctl.evidence import newest_is_grant
 
@@ -1948,6 +1955,10 @@ def agent_may_sign(agent_dir: Path, groups: Sequence[Group]) -> bool:
         earlier = agent_signed_off(agent_dir)
         if earlier is not None and earlier.after == signed_off(agent_dir):
             return False
+        for g in groups:
+            latest = latest_run(agent_dir, g.name)
+            if latest is not None and not latest.record.get("completed_at"):
+                return False
         if any(last_run_blocker(agent_dir, g) is not None for g in groups):
             return False
     except ReviewError:

@@ -2623,8 +2623,9 @@ def review(ev: Evidence) -> Assessment:
     ):
         # The cap ends the review, not the run, so no reason holds an
         # unattended run. A cap of 0, a capped first group, a mode with no
-        # grant, and a second agent sign-off still need a person, since the
-        # agent's sign-off refuses each (`agent-signs-off-at-round-cap`).
+        # grant, a second agent sign-off, an open last round, and a blocker in
+        # the last completed round still need a person, since the agent's
+        # sign-off refuses each (`agent-signs-off-at-round-cap`).
         return Assessment("in_progress", None, _capped_by_auto_approve(coverage))
     if coverage.capped:
         return Assessment("in_progress", _capped_reason(coverage), remedy=_capped_remedy(coverage))
