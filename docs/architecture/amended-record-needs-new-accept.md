@@ -222,6 +222,12 @@ at the branch's merge base with the record at the commit the PR opens from.
   add one. `prompt-approves-person-commands.md` is left unedited for the same
   reason, though one Consequences bullet describes the older rule, where the
   accept took a record only when its last `Log` line was `amended`.
+- An amendment to an older record has to pass every check the accept makes
+  today. Some accepted records on the trunk were written before the drawing
+  rules, such as `install-modes.md`, which has no drawing and no `diagram`
+  field, so the accept refuses them until the amendment adds what's missing. Before this record, a small edit to one of
+  them merged with no accept. Now it needs the drawing as well, and the skill
+  tells the agent to run `wfctl arch check-accept` before asking the user.
 - `wfctl status` shows the "architecture accepted" fact as unmet for a record
   the branch amended and the user hasn't accepted since, and names it
   `(amended, not accepted since)`, the way the guard lists it. It makes the

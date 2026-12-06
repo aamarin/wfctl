@@ -497,7 +497,9 @@ response:
   1. It `edits <path>, an accepted record, with no amended line`. Append the
      `amended` line the refusal prints, saying what changed and why. If the
      decision itself changed, undo the edit and write a new record that
-     supersedes it instead, as `architecture-decisions` describes.
+     supersedes it instead, as `architecture-decisions` describes. Then run
+     `wfctl arch check-accept <slug>`, and fix what it lists, such as an older
+     record's missing drawing, before you ask the user to accept it.
   2. It `changes or deletes a Log line` the record had on the trunk. Restore
      the trunk's `Log` lines and append new lines after them.
   3. It `edits <path> and also marks it` superseded, retired, or rejected.

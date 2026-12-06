@@ -288,6 +288,12 @@ whether its decision still stands:
    the PR open, and lists the record as `(amended, not accepted since)`.
    `wfctl arch agent-accept` refuses a record that was on the trunk before the
    branch, so ask the user even under auto-approve.
+
+   The accept runs every check a new record gets. An older record can lack
+   something a newer rule asks for, such as a drawing and the `diagram`
+   field, and the accept refuses it until the amendment adds them. Run `wfctl
+   arch check-accept <slug>` before you ask the user, and fix what it lists
+   in the same amendment.
 2. If the decision itself changed, write a new record. **A changed decision is
    a new record**, and the old one becomes `superseded` with the new one naming
    it:
@@ -343,7 +349,9 @@ covers both cases.
 **An accepted record written before a section existed doesn't carry it, and
 isn't backfilled.** Adding a heading changes no decision, and doing it across
 every accepted record would ask the user to accept each one again for nothing.
-A missing section in an accepted record is a date, not a defect.
+A missing section in an accepted record is a date, not a defect. An amendment
+is the exception: the user accepts the record again, so it has to pass the
+checks the accept makes today.
 
 A `proposed` body isn't frozen, so a proposed record gains a section the format
 has since added like any other edit, and it has to before it can be accepted.
