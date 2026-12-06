@@ -126,7 +126,7 @@ Fill the file it printed. The commands below write that path out in full as
 to the next. Then, and only then, create the worktree:
 
 ```bash
-wm add <branch> --background --prompt-file <handoff file>
+wm add <branch> --background --prompt-file "<handoff file>"
 ```
 
 If that succeeded, resolve the branch's state dir in a command of its own:
@@ -136,10 +136,12 @@ wfctl state-dir --branch <branch>
 ```
 
 Then copy the handoff to the path it printed, written out in full as
-`<state dir>`:
+`<state dir>`. Keep the quotes around both paths, since either one can
+contain a space, and `cp` reads an unquoted path with a space as two
+arguments:
 
 ```bash
-cp <handoff file> <state dir>/session-summary.md
+cp "<handoff file>" "<state dir>/session-summary.md"
 ```
 
 Run each command only after the one before it succeeds. `wm add` can fail
@@ -194,7 +196,7 @@ heading.
 ## Step 4: Confirm it landed
 
 ```bash
-head -3 <state dir>/session-summary.md
+head -3 "<state dir>/session-summary.md"
 ```
 
 The acceptance test is not that the file exists. It is that the child session
