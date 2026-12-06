@@ -228,17 +228,17 @@ def test_a_bang_closer_does_not_end_a_comment_block() -> None:
     ids=["block-tag", "block-tag-attributes", "any-tag-alone", "closing-tag"],
 )
 @pytest.mark.parametrize(
-    "inner", ["<pre>", "<script>", "<?php", "<!DOCTYPE x", "```"],
-    ids=["pre", "script", "processing-instruction", "declaration", "fence"],
+    "inner", ["<pre>", "<script>", "<?php", "<!DOCTYPE x"],
+    ids=["pre", "script", "processing-instruction", "declaration"],
 )
-def test_nothing_opens_inside_an_html_block_that_ends_at_a_blank_line(
+def test_no_raw_html_block_opens_inside_an_html_block_that_ends_at_a_blank_line(
     opener: str, inner: str
 ) -> None:
     """Security run 005 on #975. CommonMark reads a `<div>` line, or any tag
     alone on its line, as the start of an HTML block that runs to the next
-    blank line, and every line in it is raw HTML. A `<pre>` or a fence there
-    opens no block of its own, so the heading after the blank line renders.
-    GitHub's markdown API renders `<div>`, `<pre>`, a blank line, `## x` with
+    blank line, and every line in it is raw HTML. A `<pre>` there opens no
+    block of its own, so the heading after the blank line renders. GitHub's
+    markdown API renders `<div>`, `<pre>`, a blank line, `## x` with
     `<h2>x</h2>`. The walk opened a `<pre>` block there and hid the heading,
     so the threat model check could miss a record's section."""
     assert _prose(f"a\n\n{opener}\n{inner}\n\n## x\n")[-1] == "## x"
@@ -257,3 +257,37 @@ def test_an_html_block_that_ends_at_a_blank_line_ends_there() -> None:
     CommonMark reads the comment's lines as part of that block."""
     assert _prose("<div>\n\n<pre>\n## x\n</pre>\n") == ["<div>", ""]
     assert _prose("<div>\n<!-- a\n\nb -->\n<pre>\n## x\n") == ["<div>"]
+
+
+def test_a_fence_opens_inside_an_html_block_that_ends_at_a_blank_line() -> None:
+    """Security run 006 on #975, s1, s2, and s3. The walk opens a `<div>`-style
+    block where GitHub opens none, such as on a lone tag that continues a
+    paragraph. When it also kept a fence from opening there, a `<!--` that
+    GitHub shows as code inside the fence opened a comment and hid every
+    heading below it. A fence there now opens as it does on `main`, so a
+    misread tag only ever leaves the walk reading as `main` did."""
+    walked = list(_md.walk("a\n<span>\n```\n<!--\n```\n## x\n"))
+    assert [line.text for line in walked if not line.inside and not line.fence] == [
+        "a", "<span>", "## x"
+    ]
+
+
+def test_a_raw_html_block_opens_only_at_the_margin() -> None:
+    """Security run 006 on #975, s1, s2, and s3. The walk doesn't track list
+    items, and an indented `<pre>` in one ends with the item on GitHub, which
+    then renders the heading at the margin. An indented opener now opens
+    nothing, which shows the lines of a top-level indented block GitHub
+    hides, never the reverse. A comment keeps `main`'s three spaces, since
+    the browser hides it past the end of the list item."""
+    assert _prose("- item\n  <pre>\n## x\n") == ["- item", "  <pre>", "## x"]
+    assert _prose(" <?x\n## x\n") == [" <?x", "## x"]
+    assert _prose("- item\n  <!--\n## x\n") == ["- item"]
+
+
+def test_a_declaration_opens_only_on_an_uppercase_letter() -> None:
+    """Security run 006 on #975, s2 and s3. GitHub's renderer follows
+    CommonMark 0.29, which opens a declaration block only on `<!` and an
+    uppercase letter, and renders `<!x` as paragraph text with the heading
+    below it."""
+    assert _prose("<!x\n## x\n>\n") == ["<!x", "## x", ">"]
+    assert _prose("<!X\n## x\n>\n") == []

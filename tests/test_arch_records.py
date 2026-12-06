@@ -1483,19 +1483,46 @@ def test_the_threat_model_check_reads_a_heading_after_a_reopened_comment_closes(
     assert _threat_codes.has_threat_model(body)
 
 
+_FENCED_COMMENT = "```text\n<!-- example\n```\n\n"
+
+
 @pytest.mark.parametrize(
     "before",
-    ["<div>\n<pre>\n", '<!-- a --> <img alt="<!--">\n'],
-    ids=["pre-inside-div", "opener-in-an-attribute"],
+    [
+        "<div>\n<pre>\n\n",
+        '<!-- a --> <img alt="<!--">\n\n',
+        'See the drawing.\n<img src="view.svg">\n' + _FENCED_COMMENT,
+        "a\n<search x\n" + _FENCED_COMMENT,
+        "- item\n  <div>\n" + _FENCED_COMMENT,
+        "a\n<span>\n```\n\n<!--\n```\n",
+        "<source src=x\n<pre>\n\n",
+        "<!x\n",
+        "- item\n  <pre>\n",
+        "- item\n\n  <pre>\n\n",
+    ],
+    ids=[
+        "pre-inside-div",
+        "opener-in-an-attribute",
+        "lone-tag-in-a-paragraph",
+        "incomplete-search-tag",
+        "indented-div-in-a-list-item",
+        "fence-across-a-blank-line",
+        "pre-after-source",
+        "lowercase-declaration",
+        "pre-in-a-list-item",
+        "pre-in-a-loose-list-item",
+    ],
 )
 def test_the_threat_model_check_reads_a_heading_github_shows_after_html(before: str) -> None:
-    """Security run 005 on #975, s3 and the run's own verification. GitHub's
-    markdown API renders the heading below both, and `main` read it, while
-    the walk hid it: it opened a `<pre>` block inside a `<div>` block, and it
-    read the `<!--` inside a quoted attribute as a reopened comment. The
-    strict check missed the heading, so the threat-baseline pass skipped a
-    security record."""
-    body = f"# A\n\n{before}\n## Threat model\n\nx\n"
+    """Security runs 005 and 006 on #975, every reviewer. GitHub's markdown
+    API renders the heading after each of these, and `main` read it, while
+    the walk hid it. Each shape made the walk open a block GitHub doesn't:
+    a `<pre>` inside a `<div>` block or after `<source`, a declaration on a
+    lowercase letter, a `<pre>` that outlives its list item, and a comment
+    inside a fence the walk didn't open because it misread a tag as a
+    `<div>`-style block. The strict check missed the heading, so the
+    threat-baseline pass skipped a security record."""
+    body = f"# A\n\n{before}## Threat model\n\nx\n"
 
     assert _arch.has_threat_model(body)
     assert _threat_codes.has_threat_model(body)
