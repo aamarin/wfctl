@@ -340,15 +340,18 @@ def test_no_git_call_carries_an_inherited_git_dir(
     """The first fix stripped the variables from the store's runner, but the
     spec store's `Git` constructor still read `core.sshCommand` with `GIT_DIR`
     set, so the push used the other repository's ssh command. Two code
-    reviewers on #982 found it. Every call is checked here, that read too."""
+    reviewers on #982 found it. Every call is checked here, that read too.
+    The run names a checkout so the commit message's branch read runs, since
+    that read has its own environment and a run with no checkout skips it."""
     other = git_repo(env.tmp / "other")
     _write(env.state, "wfctl/40-x/session-summary.md", "changed\n")
     monkeypatch.setenv("GIT_DIR", str(other / ".git"))
     calls = _record(monkeypatch)
 
-    _run()
+    _run(repo_root=other)
 
     assert any("core.sshCommand" in a for a, _ in calls)
+    assert any(str(other) in a and "symbolic-ref" in a for a, _ in calls)
     for args, kw in calls:
         assert "env" in kw, args
         assert "GIT_DIR" not in kw["env"], args
