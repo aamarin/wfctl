@@ -8,6 +8,7 @@ end with the handoff in the wrong directory rather than with an error —
 and the skill's prose drifting from the flag it names.
 """
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -178,3 +179,29 @@ def test_the_worktree_guard_lets_every_command_in_the_skill_through(branch: str)
         command = re.sub(r"<[^>\n]+>", "/home/u/.local/state/wfctl/repo/200-x", command)
         refused, _ = _review_gate.read(command)
         assert refused == [], f"guard refuses the skill's command:\n{command}"
+
+
+def test_a_path_with_a_space_stays_one_argument_in_every_command() -> None:
+    """`wfctl state-dir` prints whatever `XDG_STATE_HOME` or the home directory
+    holds, spaces included, and `mktemp` does the same with `TMPDIR`. With the
+    placeholders unquoted, `cp` read such a path as two arguments and exited 1,
+    so the handoff never reached the state dir. The inline form this skill
+    replaced quoted both paths, so splitting it into separate commands must
+    not lose that."""
+    paths = {
+        "<handoff file>": "/tmp/my dir/handoff.Ab12Cd",
+        "<state dir>": "/home/u/state files/wfctl/repo/200-x",
+    }
+    blocks = re.findall(r"```bash\n(.*?)```", _SKILL.read_text(), re.S)
+    lines = [ln for b in blocks for ln in b.splitlines() if any(p in ln for p in paths)]
+    assert lines, "skill no longer writes a path placeholder in its commands"
+    for line in lines:
+        command = line.replace("<branch>", "200-x")
+        for placeholder, path in paths.items():
+            command = command.replace(placeholder, path)
+        words = shlex.split(command)
+        for placeholder, path in paths.items():
+            if placeholder in line:
+                assert any(w.startswith(path) for w in words), (
+                    f"{placeholder} splits into several arguments in: {line}"
+                )
