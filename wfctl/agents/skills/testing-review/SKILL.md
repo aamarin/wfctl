@@ -62,6 +62,9 @@ on disk.
    cat test-plan.md | sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e '/^## Implementation$/,$d' | git hash-object --stdin
    ```
 
+   Where you can't `cd` into the spec folder, give `cat` the plan's full path
+   instead. The bytes are the same, so the id is too.
+
 2. **Every input the plan's own `Inputs` table lists**, such as `spec.md`,
    `plan.md`, the issue, and the records. Hash each one the way the plan's
    contract says, with `cat <path> | git hash-object --stdin`, and the issue
@@ -185,7 +188,10 @@ The two shipped examples show the two shapes the no-spec route meets most:
 
 ### What it doesn't do
 
-It doesn't read code, since there is none yet. It doesn't run the tests, and it
+It doesn't read the change's code, since there is none yet. The one exception
+is a test a `reused` case names: the reviewer opens that test to confirm it
+exists and shows the outcome, and reads nothing else in the file. It doesn't
+run the tests, and it
 doesn't mutate anything to see whether a test would catch it. #880 designs that
 for the post-code mode.
 
