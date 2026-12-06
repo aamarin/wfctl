@@ -126,7 +126,11 @@ def _section(body: str) -> list[core.MarkdownLine] | None:
         for line in core.walk_markdown(body)
         if not line.inside or (line.comment and (line.number == line.opened or "-->" in line.text))
     ]
-    start = next((i for i, line in enumerate(lines) if _SECTION.match(line.text)), None)
+    # A heading on a comment's closing line is still inside the comment.
+    start = next(
+        (i for i, line in enumerate(lines) if not line.inside and _SECTION.match(line.text)),
+        None,
+    )
     if start is None:
         return None
     return lines[start + 1 :]
@@ -165,7 +169,11 @@ def read_items(body: str) -> list[Item]:
             # `-->` through, so that text belongs to the item the comment sits
             # in, and it can't start an item or a heading.
             indent = len(text) - len(text.lstrip(" "))
-            if current is not None and text_column is not None and indent >= text_column:
+            if text_column is not None and indent < text_column:
+                # The comment's HTML block takes no lazy line, so a closing
+                # line left of the item's text ends the item and the list.
+                text_column = current = None
+            elif current is not None and text_column is not None:
                 has_text, in_comment = _has_text(text[text.find("-->") + 3 :], False)
                 if has_text:
                     items[current] = replace(items[current], named=True)

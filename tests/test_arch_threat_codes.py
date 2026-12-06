@@ -1300,3 +1300,27 @@ def test_text_after_a_comment_that_closes_outside_the_item_names_no_threat(
 
     assert no_threat_warnings(tmp_path) == [_NO_THREAT]
     assert len(no_threat_blockers(record)) == 1
+
+
+def test_a_paragraph_after_a_comment_that_closes_outside_the_item_names_no_threat(
+    tmp_path: Path,
+) -> None:
+    """Review of #999. A closing line indented less than the item's text ends
+    the item, but the reader kept treating the item as open, so an indented
+    paragraph further down, outside the list, named the empty item."""
+    lines = "-\n  <!-- a note\nmore --> Outside prose.\n\n  Another outside paragraph.\n"
+    record = write_record(tmp_path, _catch_only(lines), boundary=_FENCE)
+
+    assert no_threat_warnings(tmp_path) == [_NO_THREAT]
+    assert len(no_threat_blockers(record)) == 1
+
+
+def test_a_threat_model_heading_inside_a_comment_is_no_threat_model(tmp_path: Path) -> None:
+    """Review of #999. Keeping a comment's closing line let a `## Threat model`
+    on that line open the section, so a record with no threat model was warned
+    about and refused as naming no threat."""
+    record = write_record(tmp_path, "<!--\n## Threat model -->\n\n", boundary=_FENCE)
+
+    assert not _arch.has_threat_model(record.read_text())
+    assert no_threat_warnings(tmp_path) == []
+    assert no_threat_blockers(record) == []
