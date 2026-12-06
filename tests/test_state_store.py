@@ -705,6 +705,95 @@ def test_an_upstream_no_fetch_refspec_maps_is_rebased_onto_when_it_moved(
     assert "wfctl/40-x/notes.md" in tree and "wfctl/40-x/verify.json" in tree
 
 
+def test_an_upstream_no_fetch_refspec_maps_is_created_by_the_first_push(
+    env: types.SimpleNamespace,
+) -> None:
+    """When the remote has no such branch, the first push creates it. Nothing
+    tested that path, so misreading the remote's answer would have broken
+    every first push in this setup unseen. `ls-remote` also matches the end
+    of a ref name, so a remote branch `a/refs/heads/feature` answered for
+    `refs/heads/feature`, and the named fetch then failed on every run. Two
+    code reviewers on #982 found the gap, and one found the match."""
+    _git(env.there, "push", "-q", "origin", "main:a/refs/heads/feature")
+    _git(env.state, "checkout", "-q", "-b", "feature")
+    _git(env.state, "config", "branch.feature.remote", "origin")
+    _git(env.state, "config", "branch.feature.merge", "refs/heads/feature")
+    _unmapped(env)
+    _write(env.state, "wfctl/40-x/verify.json")
+
+    result = _run()
+
+    assert result.outcome == "stored", _lines(result)
+    assert _git(env.remote, "rev-parse", "feature") == _git(env.state, "rev-parse", "feature")
+    assert _run().outcome == "up_to_date"
+
+
+def test_an_upstream_no_fetch_refspec_maps_isnt_counted_as_unpushed_when_unreachable(
+    env: types.SimpleNamespace,
+) -> None:
+    """With no tracking ref, the store counted the branch's whole history as
+    unpushed, so an offline run with nothing new said `⚠ 1 unpushed commit`
+    though the remote held it. Two code reviewers on #982 found it."""
+    _unmapped(env)
+    _git(env.state, "remote", "set-url", "origin", str(env.tmp / "gone.git"))
+
+    result = _run()
+
+    assert result.outcome == "push_failed", _lines(result)
+    assert "unpushed" not in _lines(result)
+    assert _lines(result).startswith(f"⚠ the state dir's branch ({_short(env.state)}) but the push failed")
+
+
+def test_a_first_push_that_fails_counts_the_branch_it_would_create(
+    env: types.SimpleNamespace,
+) -> None:
+    """A branch whose upstream the remote lacks is sent even when nothing is
+    ahead of the remote's other refs, and a failed push then said `0 unpushed
+    commits`. A code reviewer on #982 found it."""
+    _git(env.state, "checkout", "-q", "-b", "feature")
+    _git(env.state, "config", "branch.feature.remote", "origin")
+    _git(env.state, "config", "branch.feature.merge", "refs/heads/feature")
+    _git(env.state, "remote", "set-url", "--push", "origin", str(env.tmp / "gone.git"))
+
+    result = _run()
+
+    assert result.outcome == "push_failed", _lines(result)
+    assert _lines(result).startswith(f"⚠ 1 unpushed commit ({_short(env.state)}) but the push failed")
+
+
+def test_a_fetch_from_another_remote_during_the_run_doesnt_change_the_upstream(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no tracking ref, the store read the upstream from `FETCH_HEAD`,
+    which another process's fetch from a different remote rewrites. The store
+    then rebased onto that remote's commit. A code reviewer on #982 found it."""
+    _unmapped(env)
+    other = init_git(env.tmp / "other")
+    _write(other, "unrelated.md")
+    _git(other, "add", "-A")
+    _git(other, "commit", "-m", "unrelated")
+    _git(env.state, "remote", "add", "other", str(other))
+    _write(env.there, "wfctl/40-x/notes.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push", "-q", "origin", "main")
+    _write(env.state, "wfctl/40-x/verify.json")
+    real = subprocess.run
+
+    def fetch_other_after_each_fetch(args: list[str], *a: Any, **kw: Any) -> Any:
+        out = real(args, *a, **kw)
+        if args[:1] == ["git"] and _verb(args) == "fetch" and "other" not in args:
+            real(["git", "-C", str(env.state), "fetch", "-q", "other"], check=True, capture_output=True)
+        return out
+
+    monkeypatch.setattr(subprocess, "run", fetch_other_after_each_fetch)
+    result = _run()
+
+    assert result.outcome == "stored", _lines(result)
+    tree = _git(env.remote, "ls-tree", "-r", "--name-only", "main")
+    assert "wfctl/40-x/notes.md" in tree and "unrelated.md" not in tree
+
+
 def test_a_rebase_leaves_other_branches_alone_with_update_refs_on(
     env: types.SimpleNamespace,
 ) -> None:
