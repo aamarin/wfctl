@@ -55,10 +55,16 @@ reviewer reads.
 
 `fanning-out-code-review` Step 5 gains one paragraph for a group whose skill
 is `testing-review`. It sends the coordinator to that skill's section on
-reconciling post-code findings, and says the section's rules apply on top of
-the three dispositions. The rules themselves live in `testing-review`, next to
-the statuses they refer to, so a change to the statuses and the rules happens
-in one file.
+reconciling post-code findings. It also names `escalated` as a fourth
+disposition, used only for testing findings, so the disposition table has a
+word for the one outcome the other three don't cover. The rules themselves
+live in `testing-review`, next to the statuses they refer to, so a change to
+the statuses and the rules happens in one file.
+
+Naming the fourth disposition in Step 5 doesn't split the rules across two
+files. Step 5 already owns the table's vocabulary, and `escalated` is a word
+in that table. When to use it, and what evidence a rejection needs, refer to
+the four statuses and stay in `testing-review`.
 
 ## Diagram
 
@@ -115,3 +121,4 @@ heading the panel skill names exists in the testing skill.
 ## Log
 
 - 2026-12-06  proposed  — #879 decides how the coordinator learns the testing findings' disposition rules
+- 2026-12-06  revised   — the plan review found the table had no word for an escalation, so Step 5 names `escalated`

@@ -66,14 +66,17 @@ The testing report keeps everything wfctl and the panel read from a
 `code-review` report, and adds three parts:
 
 1. Under the `Reviewed` line, a `Plan` line with the identity of
-   `test-plan.md` the reviewer read, and a `Policy` line naming the accepted
-   testing policy records it applied.
+   `test-plan.md` the reviewer read, a `Policy` line naming the accepted
+   testing policy records it applied, and a `Verification` line saying
+   whether a full pass, a light pass, or no verification is recorded at the
+   head.
 2. An obligation table with one row for every obligation in the plan. Each row
    holds the obligation's id, one of the four statuses, the evidence the
    status rests on (the test, and the commits it failed at and passes at),
    and the finding number when a finding concerns it. A withdrawn obligation
-   gets a row whose status is `withdrawn` with its reason, so the row count
-   matches the plan.
+   gets a row marked `withdrawn` with its reason, so the row count matches the
+   plan. The marker isn't a fifth status, and a withdrawal whose reason
+   doesn't hold reads unresolved.
 3. One section for each of the four dimensions from #623: requirements and
    risk coverage, plan fulfillment, structural coverage, and defect detection.
    Each section states what it checked, including when it found nothing.
@@ -150,3 +153,4 @@ every one is verified.
 ## Log
 
 - 2026-12-06  proposed  — #879 decides the post-code testing report's shape
+- 2026-12-06  revised   — the plan review found `withdrawn` read as a fifth status and no line for the verification result
