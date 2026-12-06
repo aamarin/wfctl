@@ -296,6 +296,22 @@ def test_the_checks_report_what_main_reports_when_the_walk_drifts(
     assert _threat_codes.names_no_threat(body) is not None
 
 
+def test_a_problem_two_items_share_is_reported_for_each_of_them(tmp_path: Path) -> None:
+    """Security run 011 on #975, s3. Merging the two readings' problems
+    dropped every repeat, so two uncoded items that each read as item 1 of
+    a `Must keep catching` list got one warning where `main` gave two."""
+    write_svg(tmp_path, "I1")
+    drawing = _drawing.read_svg("drawings/a-data-flow.svg", tmp_path)
+    body = (
+        "---\nstatus: proposed\n---\n\n# T\n\n## Threat model\n\n"
+        "### Must keep catching\n\n1. a\n\n### Must keep catching\n\n1. b\n\n"
+        "### Accepts\n\n1. (I1) c\n"
+    )
+
+    found = [p.problem for p in _threat_codes.problems(body, [drawing], proposed=True)]
+    assert found.count("threat model item 1 under 'Must keep catching' has no code") == 2
+
+
 def test_a_threat_model_comment_in_the_frontmatter_is_not_the_section() -> None:
     """#979. A YAML comment `## Threat model` inside the frontmatter reads as
     the heading to a line scan, so a record with no threat model was checked

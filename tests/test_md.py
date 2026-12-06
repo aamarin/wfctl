@@ -161,6 +161,19 @@ def test_an_html_block_is_not_a_fenced_block() -> None:
     ]
 
 
+def test_only_a_comments_lines_carry_the_comment_flag() -> None:
+    """Security run 011 on #975, s1 and s2. The threat model reader keeps a
+    comment's closing line, since the text after its `-->` renders, and no
+    other HTML block's (#960). It tells the two apart by this flag, which no
+    test pinned once `main`'s test moved to `html`."""
+    walked = list(_md.walk("<!--\nx\n-->\n<pre>\nz\n</pre>\n<!-- a -->\n```\ny\n```\n"))
+    assert [(line.text, line.comment) for line in walked] == [
+        ("<!--", True), ("x", True), ("-->", True),
+        ("<pre>", False), ("z", False), ("</pre>", False),
+        ("<!-- a -->", True), ("```", False), ("y", False), ("```", False),
+    ]
+
+
 @pytest.mark.parametrize("tag", ["script", "pre", "style", "textarea"])
 def test_a_heading_inside_a_raw_html_block_is_not_prose(tag: str) -> None:
     """#975. CommonMark reads every line from `<pre>` to its end tag as one
