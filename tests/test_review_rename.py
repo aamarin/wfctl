@@ -44,20 +44,20 @@ def start_rounds(n: int) -> None:
 
 
 def test_a_rename_keeps_the_round_count(repo: Path) -> None:
-    """The reproduction from #666: security is at 3 of 3, then the branch is renamed."""
-    start_rounds(3)
+    """The reproduction from #666: security is at 4 of 4, then the branch is renamed."""
+    start_rounds(4)
     git(repo, "branch", "-m", "626-round-cap")
 
     result = run("review", "start", "security")
 
     assert result.exit_code == 1, result.output
-    assert "security has run 3 of 3 rounds" in result.output
+    assert "security has run 4 of 4 rounds" in result.output
 
 
 def test_a_rename_keeps_the_count_of_runs_recorded_before_the_tally(repo: Path) -> None:
-    """A branch with two runs on disk and no tally starts a third. The tally has
-    to reach 3, not 1, or a rename lowers the count by the runs it never saw."""
-    start_rounds(2)
+    """A branch with three runs on disk and no tally starts a fourth. The tally
+    has to reach 4, not 1, or a rename lowers the count by the runs it never saw."""
+    start_rounds(3)
     shutil.rmtree(_paths.resolve_round_dir(repo, "626-review-round-cap") / "rounds")
     start_rounds(1)
     git(repo, "branch", "-m", "626-round-cap")
@@ -65,13 +65,13 @@ def test_a_rename_keeps_the_count_of_runs_recorded_before_the_tally(repo: Path) 
     result = run("review", "start", "security")
 
     assert result.exit_code == 1, result.output
-    assert "security has run 3 of 3 rounds" in result.output
+    assert "security has run 4 of 4 rounds" in result.output
 
 
 def test_a_second_branch_on_the_same_issue_shares_the_count(repo: Path) -> None:
     """A stacked PR for issue 626 with another slug is not a way past the cap.
     The cost is that it starts with the rounds the first branch used."""
-    start_rounds(3)
+    start_rounds(4)
     git(repo, "checkout", "-q", "-b", "626-hotfix-typo")
     commit(repo, "b")
 
@@ -81,21 +81,21 @@ def test_a_second_branch_on_the_same_issue_shares_the_count(repo: Path) -> None:
 
 
 def test_another_issue_starts_its_own_count(repo: Path) -> None:
-    start_rounds(3)
+    start_rounds(4)
     git(repo, "checkout", "-q", "-b", "627-unrelated")
     commit(repo, "b")
 
     result = run("review", "start", "security")
 
     assert result.exit_code == 0, result.output
-    assert "run 001 · round 1 of 3" in result.output
+    assert "run 001 · round 1 of 4" in result.output
 
 
 def test_a_rename_drops_the_branchs_sign_off_and_the_cap_still_holds(repo: Path) -> None:
     """A sign-off says which commits one branch had reviewed, and CI reads that
     from notes on the branch, so it stays in the branch's folder. A rename then
     loses it, which costs the user a second sign-off and opens no way past the cap."""
-    start_rounds(3)
+    start_rounds(4)
     head = git(repo, "rev-parse", "HEAD")
     _review.sign_off(_paths.resolve_agent_dir(repo, "626-review-round-cap"), head)
     git(repo, "branch", "-m", "626-round-cap")
@@ -103,7 +103,7 @@ def test_a_rename_drops_the_branchs_sign_off_and_the_cap_still_holds(repo: Path)
     result = run("review", "start", "security")
 
     assert result.exit_code == 1, result.output
-    assert "security has run 3 of 3 rounds" in result.output
+    assert "security has run 4 of 4 rounds" in result.output
 
 
 def test_a_review_finished_on_a_stacked_branch_does_not_cover_its_parent(repo: Path) -> None:

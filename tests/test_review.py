@@ -5,11 +5,12 @@ import json
 import os
 import re
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
 
-from wfctl import _review, _review_config
+from wfctl import _review, _review_config, _review_notes
 
 from wfctl.core import _paths
 from wfctl._review_config import Group, Reviewer
@@ -2078,6 +2079,50 @@ def test_coverage_from_state_reads_each_group_and_the_one_sign_off(
     assert _review.coverage_from_state(state, [SECURITY])[1] == (reviewed,)
 
 
+def test_coverage_from_state_counts_the_agents_sign_off_beside_a_persons(
+    repo: Path, state: Path
+) -> None:
+    """The guard, status, and the review step read coverage through this one
+    function, so the agent's sign-off has to cover commits here, beside the
+    person's, without being written to the person's file
+    (`905-agent-sign-off-own-file.md`)."""
+    person = commit(repo, "a")
+    _review.sign_off(state, person)
+    agent = commit(repo, "b")
+    _review.agent_sign_off(state, agent, person)
+
+    reviewed, signed, first = _review.coverage_from_state(state, [SECURITY])
+
+    assert set(signed) == {person, agent}
+    assert _review.unreviewed(repo, [SECURITY], agent, reviewed, signed, first) == {}
+    assert _review.signed_off(state) == person
+
+
+def test_coverage_without_the_agent_leaves_its_sign_off_out(repo: Path, state: Path) -> None:
+    """`review sign-off` asks for coverage without the agent's tip. Otherwise a
+    person signing off on the agent's commit finds nothing pending, and can't
+    write the note CI needs when it refuses the agent's line (plan review
+    PR-002)."""
+    agent = commit(repo, "a")
+    _review.agent_sign_off(state, agent, None)
+
+    assert _review.coverage_from_state(state, [SECURITY], agent=False)[1] == ()
+    assert _review.coverage_from_state(state, [SECURITY])[1] == (agent,)
+
+
+@pytest.mark.parametrize("text", ["not json", "[1]", '{"sha": 7}', '{"after": null}'])
+def test_a_malformed_agent_sign_off_reads_as_none(state: Path, text: str) -> None:
+    """The state directory is the agent's to write, and a broken file must not
+    read as a sign-off. Read as an error instead, it would fail every coverage
+    read, the guard's included, until someone deleted it."""
+    path = _review.agent_sign_off_path(state)
+    path.parent.mkdir(parents=True)
+    path.write_text(text)
+
+    assert _review.agent_signed_off(state) is None
+    assert _review.coverage_from_state(state, [SECURITY])[1] == ()
+
+
 def test_a_group_review_covers_every_commit_up_to_it(repo: Path) -> None:
     """`unreviewed` takes coverage as arguments, so CI can pass what it read
     from the notes and count with the same function the guard does
@@ -2240,9 +2285,9 @@ def test_the_branchs_wfctl_json_is_read_as_utf8_like_the_trunks(
 
 
 @pytest.mark.parametrize(("text", "cap"), [
-    (None, 3),
-    ("{}", 3),
-    ('{"review": {}}', 3),
+    (None, 4),
+    ("{}", 4),
+    ('{"review": {}}', 4),
     ('{"review": {"rounds": 5}}', 5),
     ('{"review": {"rounds": 0}}', 0),
 ])
@@ -2274,10 +2319,10 @@ def test_trunk_rounds_uses_the_default_and_warns_on_a_value_it_cannot_use(
 
     found = _review.trunk_rounds(repo, None, branch="637-x")
 
-    assert found.cap == 3
+    assert found.cap == 4
     assert found.warning == (
         "review.rounds on origin/main isn't a whole number of 0 or more; "
-        "wfctl uses the default of 3"
+        "wfctl uses the default of 4"
     )
 
 
@@ -2291,9 +2336,9 @@ def test_trunk_rounds_names_the_review_key_when_it_is_not_an_object(
 
     found = _review.trunk_rounds(repo, None, branch="637-x")
 
-    assert found.cap == 3
+    assert found.cap == 4
     assert found.warning == (
-        "review on origin/main isn't an object; wfctl uses the default of 3"
+        "review on origin/main isn't an object; wfctl uses the default of 4"
     )
 
 
@@ -2305,10 +2350,10 @@ def test_trunk_rounds_warns_when_the_trunks_file_is_not_a_json_object(
 
     found = _review.trunk_rounds(repo, None, branch="637-x")
 
-    assert found.cap == 3
+    assert found.cap == 4
     assert found.warning is not None
     assert found.warning.startswith("can't read wfctl.json on origin/main (")
-    assert found.warning.endswith("); wfctl uses the default of 3")
+    assert found.warning.endswith("); wfctl uses the default of 4")
 
 
 def test_trunk_rounds_reads_the_local_branch_when_there_is_no_remote(
@@ -2837,6 +2882,132 @@ def test_coverage_for_status_caps_nothing_a_person_approved(tmp_path: Path, repo
     assert _review.pending_at_head(repo, "637-x", for_status=True).capped == ()
 
 
+def test_coverage_for_status_lets_the_agent_sign_only_with_a_grant_and_no_earlier_sign_off(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """`review agent-sign-off` refuses with no grant behind the mode and after
+    an earlier agent sign-off since the user's last one. Status read neither,
+    so it pointed an unattended run at a command that refused (code review c1
+    and c2 on #905, run 002)."""
+    from wfctl import evidence
+
+    push_to_main(tmp_path, repo, "wfctl.json", '{"review": {"rounds": 1}}\n')
+    git(repo, "merge", "-q", "--ff-only", "origin/main")
+    agent_dir = head_state(repo)
+    commit(repo, "a")
+    complete(repo, agent_dir, SECURITY)
+    commit(repo, "b")
+
+    def may_sign() -> bool:
+        return _review.pending_at_head(repo, "637-x", for_status=True).agent_may_sign
+
+    assert _review.pending_at_head(repo, "637-x", for_status=True).capped == ("security",)
+    assert not may_sign()
+    evidence.grant_auto_approve(agent_dir, True)
+    assert may_sign()
+    _review.agent_sign_off(agent_dir, commit(repo, "c"), _review.signed_off(agent_dir))
+    commit(repo, "d")
+    assert not may_sign()
+
+
+def test_coverage_for_status_lets_the_agent_sign_with_no_blocker_in_a_last_round(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """The agent's sign-off also refuses a blocker in a group's last round, and
+    a capped group never reviews the fix, so status pointed at a command that
+    would refuse for good (code review c2 on #905, run 003)."""
+    from wfctl import evidence
+
+    push_to_main(tmp_path, repo, "wfctl.json", '{"review": {"rounds": 1}}\n')
+    git(repo, "merge", "-q", "--ff-only", "origin/main")
+    agent_dir = head_state(repo)
+    evidence.grant_auto_approve(agent_dir, True)
+    commit(repo, "a")
+    complete_with(repo, agent_dir, SECURITY, {"s1": "* Severity: Low"})
+    commit(repo, "b")
+
+    coverage = _review.pending_at_head(repo, "637-x", for_status=True)
+
+    assert coverage.capped == ("security",)
+    assert not coverage.agent_may_sign
+
+
+def test_coverage_for_status_keeps_the_agent_from_signing_while_the_last_round_is_open(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """The agent's sign-off refuses a group whose last run hasn't completed,
+    which is where a session lands if it restarts mid-panel at the cap.
+    Status read the round before it and pointed at that sign-off (code review
+    c1 and c2 on #905, run 004)."""
+    from wfctl import evidence
+
+    push_to_main(tmp_path, repo, "wfctl.json", '{"review": {"rounds": 1}}\n')
+    git(repo, "merge", "-q", "--ff-only", "origin/main")
+    agent_dir = head_state(repo)
+    evidence.grant_auto_approve(agent_dir, True)
+    commit(repo, "a")
+    _review.start(repo, agent_dir, SECURITY, cap=1)
+
+    coverage = _review.pending_at_head(repo, "637-x", for_status=True)
+
+    assert coverage.capped == ("security",)
+    assert not coverage.agent_may_sign
+
+
+def test_coverage_for_status_ignores_an_open_run_in_a_group_that_owes_nothing(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """If the first group's run never completes and the user signs off on that
+    group alone, its open run stays its latest for good. Status read open runs
+    in every group, so it asked the user on every later commit, while the
+    agent's sign-off would succeed (code review c2 on #905, run 005; the
+    status half, c1 and c2 in run 006)."""
+    from wfctl import evidence
+
+    push_to_main(tmp_path, repo, "wfctl.json", json.dumps({"review": {
+        "rounds": 1,
+        "groups": [{"group": "rabbit", "when": "first",
+                    "reviewers": [{"name": "claude", "count": 1}]}],
+    }}) + "\n")
+    git(repo, "merge", "-q", "--ff-only", "origin/main")
+    agent_dir = head_state(repo)
+    evidence.grant_auto_approve(agent_dir, True)
+    a = commit(repo, "a")
+    _review.start(repo, agent_dir, RABBIT, cap=1)
+    _review.first_sign_off(agent_dir, a, "rabbit")
+    b = commit(repo, "b")
+    complete(repo, agent_dir, SECURITY)
+    complete(repo, agent_dir, CODE)
+    # The commands write these notes, and status recounts the rounds from them.
+    _review_notes.record(repo, a, _review_notes.first_sign_off_line("rabbit"))
+    _review_notes.record(repo, b, _review_notes.group_line("security"))
+    _review_notes.record(repo, b, _review_notes.group_line("code"))
+    commit(repo, "c")
+
+    coverage = _review.pending_at_head(repo, "637-x", for_status=True)
+
+    assert coverage.capped == ("security", "code")
+    assert coverage.agent_may_sign
+
+
+def test_coverage_for_status_answers_no_when_a_state_file_cant_be_read(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """If the user's sign-off file can't be read, wfctl can't tell whether the
+    agent already signed off since it, so it asks the user instead of pointing
+    at the agent's sign-off."""
+    from wfctl import evidence
+
+    agent_dir = head_state(repo)
+    evidence.grant_auto_approve(agent_dir, True)
+    commit(repo, "a")
+    complete(repo, agent_dir, SECURITY)
+    _review.agent_sign_off(agent_dir, commit(repo, "b"), None)
+    _review.sign_off_path(agent_dir).write_text("{not json")
+
+    assert not _review.agent_may_sign(agent_dir, [SECURITY], ())
+
+
 def test_coverage_for_the_guard_reads_no_caps_and_creates_no_tally_folder(
     tmp_path: Path, repo: Path,
 ) -> None:
@@ -2887,6 +3058,49 @@ def test_since_is_an_approval_made_after_the_last_run(repo: Path) -> None:
     since = _review.pending_at_head(repo, "637-x", for_status=True).since
 
     assert since["security"] == signed
+
+
+def test_since_is_the_agent_sign_off_after_a_run_and_a_person_sign_off(repo: Path) -> None:
+    """With a completed run, a person's sign-off, and the agent's sign-off all
+    on the branch, the label compared only the first two and named the
+    person's commit, which counts the commits the agent's sign-off covers as
+    unreviewed (CodeRabbit on #996)."""
+    commit(repo, "a")
+    state = head_state(repo)
+    complete(repo, state, SECURITY)
+    person = commit(repo, "b")
+    _review.sign_off(state, person)
+    agent = commit(repo, "c")
+    _review.agent_sign_off(state, agent, person)
+    commit(repo, "d")
+
+    since = _review.pending_at_head(repo, "637-x", for_status=True).since
+
+    assert since["security"] == agent
+
+
+def test_since_is_a_merge_that_descends_from_two_diverging_commits(repo: Path) -> None:
+    """The last reviewed commit and the person's sign-off sit on two sides of a
+    merge, and the agent signed off on the merge. The walk met the diverging
+    pair first and answered `not reviewed yet`, though the merge descends
+    from both (security review s1 on #905, run 018)."""
+    branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    base = git(repo, "rev-parse", "HEAD").strip()
+    commit(repo, "a")
+    state = head_state(repo)
+    complete(repo, state, SECURITY)
+    git(repo, "checkout", "-q", "-b", "side", base)
+    person = commit(repo, "p")
+    _review.sign_off(state, person)
+    git(repo, "checkout", "-q", branch)
+    git(repo, "merge", "-q", "--no-edit", "side")
+    merge = git(repo, "rev-parse", "HEAD").strip()
+    _review.agent_sign_off(state, merge, person)
+    commit(repo, "d")
+
+    since = _review.pending_at_head(repo, "637-x", for_status=True).since
+
+    assert since["security"] == merge
 
 
 def test_since_stays_the_last_reviewed_commit_after_a_merge_from_main(
@@ -3204,3 +3418,326 @@ def test_a_first_group_review_at_a_clean_merge_of_main_counts_for_the_branch(
     found = owed(repo, b, {"rabbit": merge, "security": b, "code": b})
 
     assert found == {}
+
+
+# --- blockers in the last completed run (#905) ---------------------------------
+
+
+def complete_with(
+    repo: Path, state: Path, group: Group, findings: Mapping[str, str],
+    verdict: str | None = None,
+) -> _review.Started:
+    """`complete`, with `findings[rid]` written above that reviewer's verdict.
+    The verdict is `Request changes` for a reviewer with findings and
+    `Approve` for one without, unless `verdict` names one for every report."""
+    started = _review.start(repo, state, group, cap=9)
+    assert started.run is not None
+    for r in started.expected:
+        body = findings.get(r, "No findings.")
+        said = verdict or ("Request changes" if r in findings else "Approve")
+        (started.run.path / f"{r}.md").write_text(
+            f"Reviewed: {started.head[:7]}\n\n{body}\n\nVerdict: {said}\n"
+        )
+    assert _review.check(state, group.name).complete
+    return started
+
+
+CUSTOM_SECURITY = Group("sec-extra", "reviewing-security", SECURITY.reviewers)
+SECURITY_OWN_SKILL = Group("security", "our-security-rubric", SECURITY.reviewers)
+
+
+@pytest.mark.parametrize(("group", "line"), [
+    (CODE, "BLOCKER wfctl/x.py:L3 — the lock is never released"),
+    (CODE, "- **BLOCKER** wfctl/x.py:L3 — it isn't released"),
+    (CODE, "| BLOCKER | wfctl/x.py | it isn't released |"),
+    (SECURITY, "* Severity: Medium"),
+    (SECURITY_OWN_SKILL, "* Severity: Low"),
+    (CUSTOM_SECURITY, "**Severity:** High"),
+    (SECURITY, "- **Severity**: High"),
+    (SECURITY, "| Severity | High |"),
+    # Security review s1 and s2, run 003: a reviewer that writes the label
+    # in another case and still approves would otherwise pass the check.
+    (SECURITY, "severity: Low"),
+    (SECURITY, "* SEVERITY: High"),
+    # Code review c1 and c2, run 001: the same drift in the code rubric's word.
+    (CODE, "Blocker: x.py:L3 — broken"),
+    (CODE, "- **Blocker** x.py:L3 — broken"),
+    (CODE, "1. BLOCKER x.py:L3 — broken"),
+    (CODE, "[BLOCKER] x.py:L3 — broken"),
+    # Code review c1, c2 and c4, run 002: a label with nothing behind it
+    # still stops the run. Telling it apart from a real blocker would mean
+    # reading the reviewer's prose, and a wrong guess there signs off over a
+    # blocker, while this one only asks the user.
+    (CODE, "Blocker: none"),
+])
+def test_a_blocker_in_the_last_completed_run_is_found(
+    repo: Path, state: Path, group: Group, line: str,
+) -> None:
+    """The agent can't sign off past a finding the rubric marks as one to fix
+    before merging, and any security finding counts, since the record leaves
+    no security finding to the agent's judgment (`agent-signs-off-at-round-cap`).
+    The group named `security` counts by name, whatever its skill, so a
+    repository can't drop the rule by renaming the rubric (plan review PR-004)."""
+    commit(repo, "a")
+    started = complete_with(repo, state, group, {"s2" if group is not CODE else "c2": line})
+
+    found = _review.last_run_blocker(state, group)
+
+    assert found is not None
+    assert (found.run, found.reviewer, found.line) == (
+        started.run.number, "s2" if group is not CODE else "c2", line,
+    )
+
+
+@pytest.mark.parametrize(("group", "line"), [
+    (CODE, "No blocker here, and a BLOCKER would be named first."),
+    (CODE, "WARNING wfctl/x.py:L3 — rename this"),
+    (CODE, "* Severity: High"),
+    (SECURITY, "No findings."),
+])
+def test_prose_and_other_severities_are_not_blockers(
+    repo: Path, state: Path, group: Group, line: str,
+) -> None:
+    """The word in prose, a lower severity, and a `Severity:` line outside a
+    security group aren't blockers, or every review that mentions the word
+    would stop the run."""
+    commit(repo, "a")
+    complete_with(repo, state, group, {f"{group.name[0]}1": line}, verdict="Approve")
+
+    assert _review.last_run_blocker(state, group) is None
+
+
+def test_a_security_report_asking_for_changes_is_a_blocker(repo: Path, state: Path) -> None:
+    """Every counted report ends on a verdict, so a security reviewer's
+    `Request changes` can't be missing the way a `Severity` line in an
+    unexpected format can. Read alone, the line patterns let a finding in a
+    shape they miss through (security review s2 on #905)."""
+    commit(repo, "a")
+    started = complete_with(repo, state, SECURITY, {"s2": "A finding, in prose."})
+
+    found = _review.last_run_blocker(state, SECURITY)
+
+    assert found is not None
+    assert (found.run, found.reviewer, found.line) == (
+        started.run.number, "s2", "Verdict: Request changes",
+    )
+
+
+@pytest.mark.parametrize("ending", [
+    "## Verdict\n\nRequest changes",
+    "Verdict (security): Request changes",
+    "**Verdict:** _Request changes_",
+])
+def test_every_verdict_form_judge_counts_is_read_as_a_change_request(
+    repo: Path, state: Path, ending: str,
+) -> None:
+    """A report counts toward the run when `judge` finds its verdict, so the
+    blocker check has to read the verdict the same way. Otherwise a split or
+    labelled verdict counts and its change request is missed (security
+    review s1 and s2, round 2, on #905)."""
+    commit(repo, "a")
+    started = _review.start(repo, state, SECURITY, cap=9)
+    assert started.run is not None
+    for r in started.expected:
+        body = f"A finding, in prose.\n\n{ending}" if r == "s1" else "No findings.\n\nVerdict: Approve"
+        (started.run.path / f"{r}.md").write_text(f"Reviewed: {started.head[:7]}\n\n{body}\n")
+    assert _review.check(state, "security").complete
+
+    found = _review.last_run_blocker(state, SECURITY)
+
+    assert found is not None and found.reviewer == "s1"
+
+
+def test_a_code_report_asking_for_changes_is_not_a_blocker(repo: Path, state: Path) -> None:
+    """A code reviewer asks for changes over a WARNING too, and the agent may
+    file a warning, so only a BLOCKER line stops the run there."""
+    commit(repo, "a")
+    complete_with(repo, state, CODE, {"c1": "WARNING x.py:L1 — rename this"})
+
+    assert _review.last_run_blocker(state, CODE) is None
+
+
+def test_only_the_latest_completed_run_is_read(repo: Path, state: Path) -> None:
+    """A blocker fixed in a later round is gone from that round's reports, and
+    an incomplete later run hasn't said anything yet, so the latest completed
+    run is the one read."""
+    commit(repo, "a")
+    complete_with(repo, state, CODE, {"c1": "BLOCKER x.py:L1 — broken"})
+    commit(repo, "b")
+    complete_with(repo, state, CODE, {})
+    commit(repo, "c")
+    _review.start(repo, state, CODE, cap=9)
+
+    assert _review.last_run_blocker(state, CODE) is None
+
+
+def test_a_run_before_the_persons_sign_off_is_not_read(repo: Path, state: Path) -> None:
+    """The person decided about every finding before their sign-off, so only
+    runs in the window since it count."""
+    commit(repo, "a")
+    blocked = complete_with(repo, state, CODE, {"c1": "BLOCKER x.py:L1 — broken"})
+    _review.sign_off(state, blocked.head)
+
+    assert _review.last_run_blocker(state, CODE) is None
+
+
+# --- PR #996 review: the blocker scan -----------------------------------------------
+
+
+@pytest.mark.parametrize(("ending", "verdict"), [
+    ("Verdict (Approve / Request changes): Request changes", "request changes"),
+    ("Verdict (Approve / Request changes): Approve", "approve"),
+    ("Verdict (approve/request changes):\nRequest changes", "request changes"),
+    ("Verdict (Approve / Request changes):", None),
+    ("Verdict: Approve / Request changes", None),
+    ("Verdict: Request changes, then Approve once fixed", None),
+])
+def test_the_verdict_is_the_decision_not_the_first_option_named(
+    ending: str, verdict: str | None,
+) -> None:
+    """A reviewer that copies a prompt listing both options ends its line on
+    the decision. Read as the first word on the line, `Request changes` after
+    the prompt counted as `Approve`, and a security change request passed
+    the agent's sign-off. A line naming both outside the prompt is no verdict,
+    so the report doesn't count (PR #996 review)."""
+    assert _review.verdict_at_end(f"Reviewed: abcdef1\n\nA finding.\n\n{ending}\n") == verdict
+
+
+def test_a_completed_run_missing_a_report_stops_the_agents_sign_off(
+    repo: Path, state: Path,
+) -> None:
+    """A run stays complete after a report changes. Skipping a report that's
+    gone would hide whatever it found, so the scan stops the sign-off the way
+    a blocker does (PR #996 review)."""
+    commit(repo, "a")
+    started = complete_with(repo, state, SECURITY, {})
+    (started.run.path / "s2.md").unlink()
+
+    found = _review.last_run_blocker(state, SECURITY)
+
+    assert found is not None
+    assert (found.run, found.reviewer, found.line) == (
+        started.run.number, "s2", "no report that counts: no s2.md",
+    )
+
+
+def test_a_completed_run_with_a_report_that_no_longer_counts_stops_the_sign_off(
+    repo: Path, state: Path,
+) -> None:
+    """An emptied or rewritten report is judged again, since what it found
+    can't be read from it any more."""
+    commit(repo, "a")
+    started = complete_with(repo, state, CODE, {})
+    (started.run.path / "c1.md").write_text("")
+
+    found = _review.last_run_blocker(state, CODE)
+
+    assert found is not None
+    assert (found.reviewer, found.line) == ("c1", "no report that counts: no Reviewed: line")
+
+
+def test_an_unavailable_reviewer_needs_no_report(
+    repo: Path, state: Path,
+) -> None:
+    """A reviewer whose model couldn't run never writes a report, and the run
+    completed without it."""
+    group = Group("code", "code-review", (
+        Reviewer("c1", "claude", None), Reviewer("c2", "nonesuch", "nonesuch-cli"),
+    ))
+    commit(repo, "a")
+    started = _review.start(repo, state, group, cap=9)
+    assert started.run is not None
+    (started.run.path / "c1.md").write_text(
+        f"Reviewed: {started.head[:7]}\n\nNo findings.\n\nVerdict: Approve\n"
+    )
+    assert _review.check(state, "code").complete
+
+    assert _review.last_run_blocker(state, group) is None
+
+
+def test_a_sign_off_count_from_the_issue_doesnt_hide_this_branchs_runs(
+    repo: Path, state: Path, tmp_path: Path,
+) -> None:
+    """The sign-off records the issue's round count, which another branch can
+    raise. Read as a run number on this branch, a count equal to the newest
+    local run skipped every run since the sign-off, and a security finding in
+    the fourth passed (PR #996 review)."""
+    rounds_dir = tmp_path / "issue-rounds"
+    for n in range(1, 5):
+        (rounds_dir / "rounds" / "security" / f"{n:03d}").mkdir(parents=True)
+    _review.sign_off(state, commit(repo, "signed"), {"security": 4})
+    for name in "abc":
+        commit(repo, name)
+        complete_with(repo, state, SECURITY, {})
+        _review._tally_round(rounds_dir, "security", _review._rounds_used(state, rounds_dir, "security"))
+    commit(repo, "d")
+    started = complete_with(repo, state, SECURITY, {"s1": "A finding, in prose."})
+    _review._tally_round(rounds_dir, "security", _review._rounds_used(state, rounds_dir, "security"))
+
+    found = _review.last_run_blocker(state, SECURITY, rounds_dir)
+
+    assert found is not None and found.run == started.run.number == 4
+
+
+def test_a_window_wider_than_this_branchs_runs_reads_all_of_them(
+    repo: Path, state: Path, tmp_path: Path,
+) -> None:
+    """With no sign-off, the window is every round on the issue, which can be
+    more than this branch ran. It still reaches this branch's oldest run."""
+    rounds_dir = tmp_path / "issue-rounds"
+    for n in range(1, 6):
+        (rounds_dir / "rounds" / "code" / f"{n:03d}").mkdir(parents=True)
+    commit(repo, "a")
+    started = complete_with(repo, state, CODE, {"c1": "BLOCKER x.py:L1 — broken"})
+    commit(repo, "b")
+    _review.start(repo, state, CODE, cap=9)
+
+    found = _review.last_run_blocker(state, CODE, rounds_dir)
+
+    assert found is not None and found.run == started.run.number
+
+
+@pytest.mark.parametrize("ending", [
+    "Verdict: Do not approve",
+    "Verdict: Don't approve",
+    "Verdict: Don’t approve",
+    "Verdict: Doesn't approve",
+    "Verdict: Shouldn’t approve yet",
+    "Verdict: Dont approve",
+    "Verdict: Shouldnt approve",
+    "Verdict: Unable to approve",
+    "Verdict: Refuse to approve",
+    "Verdict: Reject; approve once fixed",
+    "Verdict: Donʼt approve",
+    "Verdict: Can′t approve",
+    "Verdict: No blockers, Approve",
+    "**Verdict:** _Not approved_",
+    "Verdict: Cannot approve until the blocker is fixed",
+    "## Verdict\n\nNever approve this as written",
+])
+def test_a_negated_approval_is_no_verdict(ending: str) -> None:
+    """The word `Approve` was read wherever it sat on the line, so `Do not
+    approve` counted as an approval. A security report that said so with its
+    finding in prose then counted toward the run and didn't stop the agent's
+    sign-off (PR #996 review). A list of negation words missed `Unable to`,
+    `Refuse to`, and look-alike apostrophes, so any word ahead of the
+    decision now leaves no verdict, and the reviewer is asked again (code
+    review c1 and c2, run 016)."""
+    text = f"Reviewed: {HEAD[:7]}\n\nA finding, in prose.\n\n{ending}\n"
+
+    assert _review.verdict_at_end(text) is None
+    assert _review.judge(text, HEAD) == "no verdict at the end"
+
+
+@pytest.mark.parametrize(("ending", "verdict"), [
+    ("Verdict: Approve (no blockers)", "approve"),
+    ("Verdict: Approve, nothing to fix", "approve"),
+    ("Verdict (recent commits): Approve", "approve"),
+    ("Verdict: Request changes, not approved yet", None),
+])
+def test_a_negation_after_the_decision_leaves_it_standing(
+    ending: str, verdict: str | None,
+) -> None:
+    """Only a negation ahead of the decision changes it. A note after an
+    approval, such as `(no blockers)`, is how reviewers explain one."""
+    assert _review.verdict_at_end(f"Reviewed: abcdef1\n\n{ending}\n") == verdict

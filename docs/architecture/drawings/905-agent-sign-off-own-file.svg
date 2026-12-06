@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 440" width="900" height="440" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
+    .new { fill: #ddf4ff; stroke: #0969da; stroke-width: 1.5; }
+    .name { fill: #1f2328; font-weight: 600; font-size: 14px; }
+    .label { fill: #1f2328; font-size: 12px; }
+    .heading { fill: #59636e; font-weight: 600; font-size: 13px; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .head { fill: #57606a; }
+    .divider { stroke: #8c959f; stroke-width: 1.5; stroke-dasharray: 8 4; }
+    .split { stroke: #d0d7de; stroke-width: 1; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .box { fill: #161b22; stroke: #8b949e; }
+      .new { fill: #0c2d6b; stroke: #4493f8; }
+      .name, .label { fill: #e6edf3; }
+      .heading { fill: #9198a1; }
+      .edge { stroke: #8b949e; }
+      .head { fill: #8b949e; }
+      .divider { stroke: #6e7681; }
+      .split { stroke: #30363d; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="900" height="440" rx="8" class="bg"/>
+
+  <text x="20" y="24" class="heading">baseline</text>
+  <text x="470" y="24" class="heading">decision</text>
+  <line x1="450" y1="10" x2="450" y2="420" class="split"/>
+
+  <line x1="10" y1="200" x2="890" y2="200" class="divider"/>
+  <text x="890" y="192" text-anchor="end" class="label">state directory</text>
+  <text x="890" y="216" text-anchor="end" class="label">readers and writers</text>
+
+  <!-- baseline -->
+  <rect x="120" y="70" width="210" height="50" rx="6" class="box"/>
+  <text x="225" y="92" text-anchor="middle" class="name">sign-off.json
+    <tspan x="225" dy="1.3em" class="label">person or agent, by field</tspan>
+  </text>
+
+  <rect x="20" y="300" width="130" height="44" rx="6" class="box"/>
+  <text x="85" y="327" text-anchor="middle" class="name">latest_sign_off</text>
+  <rect x="160" y="300" width="130" height="44" rx="6" class="box"/>
+  <text x="225" y="320" text-anchor="middle" class="name">coverage
+    <tspan x="225" dy="1.2em" class="name">_from_state</tspan>
+  </text>
+  <rect x="300" y="300" width="130" height="44" rx="6" class="box"/>
+  <text x="365" y="327" text-anchor="middle" class="name">agent-sign-off</text>
+
+  <line x1="85" y1="300" x2="170" y2="122" class="edge" marker-end="url(#arrow)"/>
+  <text x="70" y="240" class="label">reads counts</text>
+  <line x1="225" y1="300" x2="225" y2="122" class="edge" marker-end="url(#arrow)"/>
+  <text x="231" y="250" class="label">reads sha</text>
+  <line x1="365" y1="300" x2="290" y2="122" class="edge" marker-end="url(#arrow)"/>
+  <text x="340" y="240" class="label">overwrites</text>
+
+  <!-- decision -->
+  <rect x="470" y="70" width="190" height="50" rx="6" class="box"/>
+  <text x="565" y="92" text-anchor="middle" class="name">sign-off.json
+    <tspan x="565" dy="1.3em" class="label">person only</tspan>
+  </text>
+  <rect x="690" y="70" width="190" height="50" rx="6" class="new"/>
+  <text x="785" y="92" text-anchor="middle" class="name">agent-sign-off.json
+    <tspan x="785" dy="1.3em" class="label">(new)</tspan>
+  </text>
+
+  <rect x="470" y="300" width="130" height="44" rx="6" class="box"/>
+  <text x="535" y="327" text-anchor="middle" class="name">latest_sign_off</text>
+  <rect x="610" y="300" width="130" height="44" rx="6" class="box"/>
+  <text x="675" y="320" text-anchor="middle" class="name">coverage
+    <tspan x="675" dy="1.2em" class="name">_from_state</tspan>
+  </text>
+  <rect x="750" y="300" width="130" height="44" rx="6" class="new"/>
+  <text x="815" y="320" text-anchor="middle" class="name">agent-sign-off
+    <tspan x="815" dy="1.2em" class="label">(new)</tspan>
+  </text>
+
+  <line x1="535" y1="300" x2="535" y2="122" class="edge" marker-end="url(#arrow)"/>
+  <text x="480" y="240" class="label">reads counts</text>
+  <line x1="650" y1="300" x2="595" y2="122" class="edge" marker-end="url(#arrow)"/>
+  <text x="600" y="270" class="label">reads sha</text>
+  <line x1="700" y1="300" x2="760" y2="122" class="edge" marker-end="url(#arrow)"/>
+  <text x="700" y="215" class="label">reads sha (new)</text>
+  <line x1="815" y1="300" x2="815" y2="122" class="edge" marker-end="url(#arrow)"/>
+  <text x="822" y="250" class="label">writes</text>
+
+  <text x="20" y="400" class="label">An overwrite moves the person's commit and counts.</text>
+  <text x="470" y="400" class="label">The person's file and its window reader stay as they are.</text>
+</svg>
