@@ -327,9 +327,10 @@ def store_state(repo_root: Path | None, branch: str | None) -> StateStoreResult:
     merge = run.config(f"branch.{name}.merge")
     if remote == "." or not (remote and merge):
         remote = merge = ""
-    tracking = f"refs/remotes/{remote}/{merge.removeprefix('refs/heads/')}"
+    upstream_branch = merge.removeprefix("refs/heads/")
+    tracking = f"refs/remotes/{remote}/{upstream_branch}"
     if remote:
-        run.upstream = f"{remote}/{merge.removeprefix('refs/heads/')}"
+        run.upstream = f"{remote}/{upstream_branch}"
 
     if run.sha is None:
         ahead: int | subprocess.CompletedProcess[str] = 0
@@ -369,20 +370,29 @@ def _commit(run: _Run, repo_root: Path | None) -> StateStoreResult | None:
     return None
 
 
-def _send(run: _Run, remote: str, merge: str, tracking: str, ahead: int) -> StateStoreResult:
-    """Fetch, rebase if the upstream moved, and push. Every URL goes through
-    `check_remote` first, the push URL included, since a remote can push
-    somewhere other than where it fetches from."""
-    url = run("remote", "get-url", remote)
+def _reach(run: _Run, remote: str, *args: str) -> StateStoreResult | None:
+    """Run a fetch or a push, or return the outcome that stopped it.
+
+    The URL goes through `check_remote` first. A push looks up the push URL,
+    since a remote can push somewhere other than where it fetches from. A
+    timeout leaves the commit local, the same as an unreachable remote."""
+    push = ("--push",) if args[0] == "push" else ()
+    url = run("remote", "get-url", *push, remote)
     if url.returncode or not url.stdout.strip():
         return run.failure(url)
     _spec_store.check_remote(url.stdout.strip())
     try:
-        fetched = run("fetch", "-q", remote, timeout=NETWORK_TIMEOUT)
+        proc = run(*args, timeout=NETWORK_TIMEOUT)
     except subprocess.TimeoutExpired:
         return run.result("push_failed", reason=f"timed out after {NETWORK_TIMEOUT}s")
-    if fetched.returncode:
-        return run.failure(fetched)
+    return run.failure(proc) if proc.returncode else None
+
+
+def _send(run: _Run, remote: str, merge: str, tracking: str, ahead: int) -> StateStoreResult:
+    """Fetch, rebase if the upstream moved, and push."""
+    stopped = _reach(run, remote, "fetch", "-q", remote)
+    if stopped is not None:
+        return stopped
 
     carried: int | subprocess.CompletedProcess[str] = ahead
     if run.exists(tracking):
@@ -397,16 +407,9 @@ def _send(run: _Run, remote: str, merge: str, tracking: str, ahead: int) -> Stat
         if not isinstance(carried, int):
             return run.failure(carried)
 
-    push_url = run("remote", "get-url", "--push", remote)
-    if push_url.returncode or not push_url.stdout.strip():
-        return run.failure(push_url)
-    _spec_store.check_remote(push_url.stdout.strip())
-    try:
-        pushed = run("push", "-q", remote, f"HEAD:{merge}", timeout=NETWORK_TIMEOUT)
-    except subprocess.TimeoutExpired:
-        return run.result("push_failed", reason=f"timed out after {NETWORK_TIMEOUT}s")
-    if pushed.returncode:
-        return run.failure(pushed)
+    stopped = _reach(run, remote, "push", "-q", remote, f"HEAD:{merge}")
+    if stopped is not None:
+        return stopped
     if run.files:
         return run.result("stored", sha=run.short_head())
     return run.result("pushed", sha=run.short_head(), pushed=carried)
