@@ -129,8 +129,9 @@ Foundational phase because all three stories call it.
 ## Phase 6: Polish & Cross-Cutting Concerns
 
 - [x] T040 Write the release note with `uv run towncrier create 982.addition.md --content "..."` in `changes/982.addition.md`, saying what a wfctl user notices; verify with `uv run wfctl verify --light`
-- [ ] T041 Run the quickstart walkthrough in `/home/pfms/wfctl-specs/982-store-state/quickstart.md` with a temporary state repository and a bare remote, and record the result for the PR body's Test Details (C25) [O25]
-- [ ] T042 Validate the whole change with `uv run wfctl verify` (pytest, ruff, mypy, release note, import check) and `uv run wfctl doctor` (C24) [O23, O24] — merge gate
+- [x] T041 Run the quickstart walkthrough in `/home/pfms/wfctl-specs/982-store-state/quickstart.md` with a temporary state repository and a bare remote, and record the result for the PR body's Test Details (C25) [O25]
+  - Result (2026-12-06, run by the user with the branch's wfctl installed): `workmux remove 982-e2e-check` printed `✓ committed 2 files in the state dir and pushed them to origin/main (0bb78b5)`. The remote's HEAD is `store state from <host> (982-e2e-check)` with `events.jsonl` and `note.txt`. A second `wfctl store state` printed `✓ state is stored; origin/main has everything`. With the state dir at `<state>/sub`, it printed the "a repository wfctl doesn't own" line and exited 0.
+- [x] T042 Validate the whole change with `uv run wfctl verify` (pytest, ruff, mypy, release note, import check) and `uv run wfctl doctor` (C24) [O23, O24] — merge gate
 
 ## Dependencies & Execution Order
 
