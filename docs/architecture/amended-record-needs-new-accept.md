@@ -222,6 +222,11 @@ at the branch's merge base with the record at the commit the PR opens from.
   add one. `prompt-approves-person-commands.md` is left unedited for the same
   reason, though one Consequences bullet describes the older rule, where the
   accept took a record only when its last `Log` line was `amended`.
+- `wfctl status` shows the "architecture accepted" fact as unmet for a record
+  the branch amended and the user hasn't accepted since, and names it
+  `(amended, not accepted since)`, the way the guard lists it. It makes the
+  same comparison against the record's copy where the branch left the trunk,
+  so the two agree on which records wait for the user.
 - A `Log` entry can wrap onto indented lines under its dated line. The check
   reads those lines as part of the entry, so a wrapped entry isn't an edit to
   the record's text.
