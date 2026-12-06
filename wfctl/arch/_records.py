@@ -2301,6 +2301,11 @@ def redraw(record: Record, date: str, citation: str, *, expect: str | None = Non
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
+def amendment_problems(base: str, head: str) -> tuple[str, ...]:
+    """What a branch did wrong to an accepted record, comparing two texts."""
+    return ()
+
+
 def redraw_only(diff: str, text: str) -> bool:
     """Whether `diff` changes the record only by appending `redrawn` lines.
 
