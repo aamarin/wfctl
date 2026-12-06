@@ -1766,6 +1766,49 @@ def test_a_persons_accept_inside_a_pre_block_still_counts(tmp_path: Path) -> Non
     assert _arch.successors_named(record) == ["successor"]
 
 
+def test_a_persons_accept_after_a_fence_hidden_in_a_pre_block_still_counts(
+    tmp_path: Path,
+) -> None:
+    """Security run 001 on #975, s1. A fence line inside `<pre>` doesn't open
+    a code block, but the walk paired the fence after `</pre>` with the next
+    one and skipped the person's accept between them. GitHub renders that
+    accept as a Log line, so the agent's accept went through."""
+    record = _logged(
+        tmp_path,
+        "<pre>",
+        "```",
+        "</pre>",
+        "```",
+        "## Log",
+        "- 2026-01-01  accepted    — approved at the permission prompt",
+        "- 2026-12-01  superseded  — by successor",
+        "```",
+    )
+
+    assert _arch.person_accepted(record)
+    assert _arch.successors_named(record) == ["successor"]
+
+
+def test_a_persons_accept_counts_after_a_fence_line_in_the_frontmatter(
+    tmp_path: Path,
+) -> None:
+    """Security run 001 on #975, s2. The walk read an indented `~~~~` inside
+    a YAML block scalar as a fence running to the end of the file. As a
+    result, neither refusal saw the person's accept that `_append_log` had
+    just written."""
+    text = (
+        "---\nstatus: proposed\nnote: |\n  ~~~~\n---\n\n# A\n\n## Threat model\n\nx\n\n"
+        "## Log\n\n- 2026-01-01  proposed    — x\n"
+    )
+    lines = text.splitlines(keepends=True)
+    _arch._append_log(lines, "2026-02-01", "accepted", "approved")
+    _arch._append_log(lines, "2026-03-01", "superseded", "by successor")
+    record = _arch.parse_record(_write(tmp_path, "a-decision", "".join(lines)))
+
+    assert _arch.person_accepted(record)
+    assert _arch.successors_named(record) == ["successor"]
+
+
 def test_a_log_heading_in_the_frontmatter_takes_no_log_entry() -> None:
     """#979. `accept` found a YAML comment `## Log` inside the frontmatter
     first and wrote its Log line there, which broke the frontmatter."""
