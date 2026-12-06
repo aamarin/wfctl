@@ -206,11 +206,14 @@ def _spec_store_reaches_only_the_tests_own_remote(
     """Make any store refuse a remote that is not a local path under the test's
     `tmp_path`.
 
-    The store pushes. A test that forgets to set `WFCTL_SPEC_DIR` resolves the
+    Both stores push. A test that forgets to set `WFCTL_SPEC_DIR` resolves the
     spec root the way a session would, through the main checkout's manifest,
     and in this repository that is the developer's real spec store with
-    `origin/specs-trunk` behind it. Its fixture commits would land there, and
-    nothing in the test's own result would show it.
+    `origin/specs-trunk` behind it. A test that forgets `WFCTL_STATE_DIR`
+    reaches the developer's real state repository the same way. Its fixture
+    commits would land there, and nothing in the test's own result would show
+    it. The state store calls `check_remote` through `wfctl._spec_store`, so
+    this one patch covers both.
 
     The refusal is `pytest.fail`, which raises a `BaseException`, so a store
     that turns every `Exception` from git into a `git_failed` result cannot
@@ -218,7 +221,7 @@ def _spec_store_reaches_only_the_tests_own_remote(
 
     `tmp_path` is asked for only when a store calls in, so the many tests that
     never store do not each create a directory for this. Tests that exercise
-    `_check_remote` itself carry `real_remote`, the same way `real_version_check`
+    `check_remote` itself carry `real_remote`, the same way `real_version_check`
     steps aside from the version stub above.
     """
     if "real_remote" in request.keywords:
@@ -230,12 +233,12 @@ def _spec_store_reaches_only_the_tests_own_remote(
         if os.path.isabs(path) and os.path.realpath(path).startswith(tmp + os.sep):
             return
         pytest.fail(
-            f"a spec store in this test tried to reach {url}, which is not under "
-            f"the test's tmp_path ({tmp}). Point WFCTL_SPEC_DIR at a fixture store, "
-            "or mark the test real_remote."
+            f"a store in this test tried to reach {url}, which is not under "
+            f"the test's tmp_path ({tmp}). Point WFCTL_SPEC_DIR or WFCTL_STATE_DIR "
+            "at a fixture store, or mark the test real_remote."
         )
 
-    monkeypatch.setattr("wfctl._spec_store._check_remote", refuse_unless_local)
+    monkeypatch.setattr("wfctl._spec_store.check_remote", refuse_unless_local)
 
 
 @pytest.fixture(autouse=True)

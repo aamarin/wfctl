@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Literal, NamedTuple
 
 
-def _quiet_env(ssh_command: str | None = None) -> dict[str, str]:
+def quiet_env(ssh_command: str | None = None) -> dict[str, str]:
     """The environment every git call here runs with, so that none of them
     can wait on a person.
 
@@ -66,7 +66,7 @@ def _read(cwd: str, *args: str) -> str | None:
     try:
         out = subprocess.run(
             ["git", "-C", cwd, *args], capture_output=True, text=True, check=True,
-            env=_quiet_env(),
+            env=quiet_env(),
         )
     except (OSError, subprocess.CalledProcessError):
         return None
@@ -231,7 +231,7 @@ def _main_worktree(path: str) -> str | None:
     """The main checkout of the project `path` is in, resolved, or None.
 
     Git lists the main worktree first. It is read here rather than through
-    `core.main_checkout` because that one runs git without `_quiet_env`, and
+    `core.main_checkout` because that one runs git without `quiet_env`, and
     every git call in this module carries it so that none can prompt or take
     the index lock (`test_every_git_call_runs_without_a_prompt` pins it).
     """
@@ -250,7 +250,7 @@ def _checkout_top(path: str) -> str | None:
     """
     proc = subprocess.run(
         ["git", "-C", path, "rev-parse", "--show-toplevel"], capture_output=True, text=True,
-        env={**_quiet_env(), "LC_ALL": "C"},
+        env={**quiet_env(), "LC_ALL": "C"},
     )
     if proc.returncode == 0:
         return os.path.realpath(proc.stdout.strip())
@@ -308,7 +308,7 @@ def unstored(
     specs = [os.fspath(p) for p in paths]
     status = subprocess.run(
         ["git", "-C", top, "status", "--porcelain", "-z", "--untracked-files=all", "--", *specs],
-        capture_output=True, text=True, check=True, env=_quiet_env(),
+        capture_output=True, text=True, check=True, env=quiet_env(),
     ).stdout
     counts: dict[str, int] = {}
     fields = iter(status.split("\0"))
@@ -350,7 +350,7 @@ def describe(spec_dir: Unstored) -> str:
     return "committed, not pushed"
 
 
-def _check_remote(url: str) -> None:
+def check_remote(url: str) -> None:
     """Called with a remote's URL before the store fetches from it or pushes to
     it. It does nothing here.
 
@@ -450,7 +450,7 @@ class StoreResult(NamedTuple):
 # Fetch and push are the two calls that reach the network. A timeout reads the
 # same as an unreachable remote, since both leave the commit local and the next
 # store sends it (research R7).
-_NETWORK_TIMEOUT = 60
+NETWORK_TIMEOUT = 60
 
 # How long a store waits for another one to finish, and how often it asks
 # (FR-027, research R5).
@@ -476,7 +476,7 @@ _REFUSED_ACCESS = (
 )
 
 
-class _Git:
+class Git:
     """Git run in one spec store, with no prompt and with failures returned.
 
     `subprocess.run` is looked up on every call rather than bound once, so a
@@ -486,7 +486,7 @@ class _Git:
 
     def __init__(self, root: str) -> None:
         self.root = root
-        self.env = _quiet_env(_read(root, "config", "--get", "core.sshCommand"))
+        self.env = quiet_env(_read(root, "config", "--get", "core.sshCommand"))
 
     def __call__(
         self, *args: str, timeout: float | None = None,
@@ -639,7 +639,7 @@ def _acquire(fd: int, timeout: float) -> bool:
 
 def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
            found: Layout, inside: bool) -> StoreResult:
-    git = _Git(found.root)
+    git = Git(found.root)
     name = os.path.basename(os.path.normpath(path))
     # With no upstream the store commits and stops there, since choosing a
     # remote to push to is the person's decision and not the store's (FR-012).
@@ -702,9 +702,9 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     if not merge_ref:
         return result("git_failed", files, message="the spec store's branch names no upstream")
 
-    _check_remote(_remote_url(git, found.remote))
+    check_remote(_remote_url(git, found.remote))
     try:
-        fetched = git("fetch", found.remote, merge_ref, timeout=_NETWORK_TIMEOUT)
+        fetched = git("fetch", found.remote, merge_ref, timeout=NETWORK_TIMEOUT)
     except subprocess.TimeoutExpired:
         return result("not_pushed", files)
     if fetched.returncode:
@@ -719,9 +719,9 @@ def _store(path: str, branch: str, repo_root: str | os.PathLike[str],
     if merged.returncode:
         return _merge_failure(git, result, files, merged)
 
-    _check_remote(_remote_url(git, found.remote, "--push"))
+    check_remote(_remote_url(git, found.remote, "--push"))
     try:
-        pushed = git("push", found.remote, f"HEAD:{merge_ref}", timeout=_NETWORK_TIMEOUT)
+        pushed = git("push", found.remote, f"HEAD:{merge_ref}", timeout=NETWORK_TIMEOUT)
     except subprocess.TimeoutExpired:
         return result("not_pushed", files)
     if pushed.returncode:
@@ -756,7 +756,7 @@ def _in_folder(nul_separated: str) -> tuple[str, ...]:
     return tuple(p.split("/", 1)[1] for p in nul_separated.split("\0") if "/" in p)
 
 
-def _merging(git: _Git) -> bool:
+def _merging(git: Git) -> bool:
     return git("rev-parse", "-q", "--verify", "MERGE_HEAD").returncode == 0
 
 
@@ -774,7 +774,7 @@ _UNTRACKED_HEADER = "The following untracked working tree files would be"
 
 
 def _merge_failure(
-    git: _Git, result: Callable[..., StoreResult], files: tuple[str, ...],
+    git: Git, result: Callable[..., StoreResult], files: tuple[str, ...],
     merged: subprocess.CompletedProcess[str],
 ) -> StoreResult:
     """A merge that did not finish, told apart by kind in research R8's order.
@@ -857,8 +857,8 @@ def full_ref_name(root: str, name: str) -> str:
     return _read(root, "rev-parse", "--symbolic-full-name", name) or ""
 
 
-def _remote_url(git: _Git, remote: str, *push: str) -> str:
-    """The URL a fetch or a push will use, for `_check_remote` to see first.
+def _remote_url(git: Git, remote: str, *push: str) -> str:
+    """The URL a fetch or a push will use, for `check_remote` to see first.
 
     Raises rather than returning an empty string, because a check handed
     nothing would have nothing to refuse, and the call after it would still

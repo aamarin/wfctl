@@ -126,7 +126,7 @@ def test_a_store_in_a_test_refuses_a_remote_outside_the_tests_tmp_path(url: str)
     from wfctl import _spec_store
 
     with pytest.raises(pytest.fail.Exception, match="not under the test's tmp_path"):
-        _spec_store._check_remote(url)
+        _spec_store.check_remote(url)
 
 
 def test_a_store_in_a_test_reaches_a_remote_under_its_own_tmp_path(tmp_path: Path) -> None:
@@ -134,8 +134,8 @@ def test_a_store_in_a_test_reaches_a_remote_under_its_own_tmp_path(tmp_path: Pat
     would pass the test above and fail every store test for the wrong reason."""
     from wfctl import _spec_store
 
-    _spec_store._check_remote(str(tmp_path / "remote.git"))
-    _spec_store._check_remote(f"file://{tmp_path / 'remote.git'}")
+    _spec_store.check_remote(str(tmp_path / "remote.git"))
+    _spec_store.check_remote(f"file://{tmp_path / 'remote.git'}")
 
 
 @pytest.mark.real_remote
@@ -144,7 +144,7 @@ def test_the_real_remote_check_lets_every_url_through() -> None:
     points. A check left in the shipped code would refuse every real push."""
     from wfctl import _spec_store
 
-    assert _spec_store._check_remote("git@github.com:aamarin/wfctl-specs.git") is None
+    assert _spec_store.check_remote("git@github.com:aamarin/wfctl-specs.git") is None
 
 
 def _worktree(project: Path, path: Path, *options: str, start: str = "") -> Path:
@@ -876,7 +876,7 @@ def test_an_authentication_failure_reads_git_failed_with_gits_message(
     def only_the_stand_in(seen: str) -> None:
         assert seen == url
 
-    monkeypatch.setattr(_spec_store, "_check_remote", only_the_stand_in)
+    monkeypatch.setattr(_spec_store, "check_remote", only_the_stand_in)
     _write(env.spec_dir, "spec.md")
 
     result = _store(env)
