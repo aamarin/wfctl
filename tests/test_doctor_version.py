@@ -15,6 +15,7 @@ stubs `importlib.metadata` itself and conftest's release stub would bypass it.
 from __future__ import annotations
 
 import json
+import shlex
 import subprocess
 
 import pytest
@@ -36,7 +37,9 @@ def _plain(s: str) -> str:
     return re.sub(r"\x1b\[[0-9;]*m", "", s)
 
 
-def _direct_url(url: str = UPSTREAM, commit: str = BUILT, requested_revision: str = "") -> str:
+def _direct_url(
+    url: str = UPSTREAM, commit: str = BUILT, requested_revision: str = "", vcs: str = "git"
+) -> str:
     """A PEP 610 payload shaped like the ones uv and pip actually write.
 
     Recorded from real `pip` and `uv` installs rather than invented: `vcs_info`
@@ -45,10 +48,10 @@ def _direct_url(url: str = UPSTREAM, commit: str = BUILT, requested_revision: st
     The shapes with no `vcs_info` at all are spelled out at their use sites,
     since each is a different top-level shape rather than a variation on this one.
     """
-    vcs = {"vcs": "git", "commit_id": commit}
+    info = {"vcs": vcs, "commit_id": commit}
     if requested_revision:
-        vcs["requested_revision"] = requested_revision
-    return json.dumps({"url": url, "vcs_info": vcs})
+        info["requested_revision"] = requested_revision
+    return json.dumps({"url": url, "vcs_info": info})
 
 
 @pytest.fixture
@@ -114,7 +117,7 @@ def test_installed_build_reads_a_vcs_install(build) -> None:
     from wfctl.cli import _installed_build
 
     build(_direct_url())
-    assert _installed_build() == (UPSTREAM, BUILT, False)
+    assert _installed_build() == (UPSTREAM, BUILT, False, f"git+{UPSTREAM}")
 
 
 @pytest.mark.real_version_check
@@ -123,7 +126,7 @@ def test_installed_build_reads_a_fork(build) -> None:
     from wfctl.cli import _installed_build
 
     build(_direct_url(url=FORK))
-    assert _installed_build() == (FORK, BUILT, False)
+    assert _installed_build() == (FORK, BUILT, False, f"git+{FORK}")
 
 
 @pytest.mark.real_version_check
@@ -136,7 +139,7 @@ def test_a_pin_keeps_its_origin(build) -> None:
     from wfctl.cli import _installed_build
 
     build(_direct_url(url=FORK, requested_revision="v0.13.0"))
-    assert _installed_build() == (FORK, BUILT, True)
+    assert _installed_build() == (FORK, BUILT, True, f"git+{FORK}")
 
 
 # --- what the remote says right now -----------------------------------------
@@ -284,7 +287,174 @@ def test_drift_is_reported_with_both_commits_and_a_remedy(
     assert "latest release" in out
     assert "build behind master — d8688f6 → 271bb2c" in out
     assert "bundled skills are from this build too" in out
-    assert f"reinstall: uv tool install --force {UPSTREAM}" in out
+    assert f"reinstall: uv tool install --force git+{UPSTREAM}" in out
+
+
+# --- the remedy is a requirement uv can parse (#870) --------------------------
+#
+# PEP 610 records a Git install's url bare and names the VCS in `vcs_info.vcs`.
+# uv refuses the bare url for a repository, so a remedy printed from it fails
+# as soon as someone copies it. These compare with whitespace removed, so they
+# check the requirement and not the layout. The test that the line isn't folded
+# compares lines as printed.
+
+
+def _squashed(out: str) -> str:
+    return "".join(out.split())
+
+
+@pytest.mark.real_version_check
+def test_both_remedies_for_a_git_install_carry_the_git_prefix(
+    build, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """The line #870 found failing, and the upgrade line built the same way.
+
+    `uv tool install --force https://github.com/aamarin/wfctl` failed with
+    "references a Git repository, but is missing the `git+` prefix". These are
+    the two lines docs/reference.md shows.
+    """
+    from wfctl.cli import _check_wfctl_version
+
+    build(_direct_url())
+    monkeypatch.setattr(subprocess, "run", _ls_remote())
+    _check_wfctl_version()
+    assert _squashed(f"reinstall: uv tool install --force git+{UPSTREAM}") in _squashed(
+        _report(capsys)
+    )
+
+    build(_direct_url(), version="0.9.0")
+    monkeypatch.setattr(subprocess, "run", _ls_remote())
+    _check_wfctl_version()
+    assert _squashed(f"upgrade: uv tool install --upgrade git+{UPSTREAM}") in _squashed(
+        _report(capsys)
+    )
+
+
+@pytest.mark.parametrize(
+    ("vcs", "url"),
+    [
+        ("git", "https://github.com/someone/wfctl.git"),
+        ("git", "ssh://git@github.com/someone/wfctl.git"),
+        ("git", "file:///srv/mirrors/wfctl"),
+        ("hg", "https://hg.example.org/wfctl"),
+    ],
+)
+@pytest.mark.real_version_check
+def test_the_prefix_is_the_recorded_vcs_and_the_url_keeps_its_scheme(
+    vcs: str, url: str, build, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """A fixed `git+https://` is right for the common install and wrong for
+    every other one: an ssh or local-mirror install, or another VCS. uv
+    installs from Git only, so the hg row checks that the prefix comes from
+    the record, not that uv accepts the line. No uv command reinstalls a
+    Mercurial build."""
+    from wfctl.cli import _check_wfctl_version
+
+    build(_direct_url(url=url, vcs=vcs))
+    monkeypatch.setattr(subprocess, "run", _ls_remote())
+    _check_wfctl_version()
+    assert _squashed(f"reinstall: uv tool install --force {vcs}+{url}") in _squashed(
+        _report(capsys)
+    )
+
+
+@pytest.mark.real_version_check
+def test_an_install_with_no_recorded_origin_upgrades_from_a_git_requirement(
+    build, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """With no repository on record, the remedy falls back to upstream, and that
+    fallback has to be a requirement uv parses too, as docs/reference.md shows."""
+    from wfctl.cli import _check_wfctl_version
+
+    build(json.dumps({"url": "file:///w/wfctl", "dir_info": {"editable": True}}), version="0.9.0")
+    monkeypatch.setattr(subprocess, "run", _ls_remote())
+    _check_wfctl_version()
+    assert _squashed(
+        "upgrade: uv tool install --upgrade git+https://github.com/aamarin/wfctl.git"
+    ) in _squashed(_report(capsys))
+
+
+@pytest.mark.parametrize("vcs", [None, 5])
+@pytest.mark.real_version_check
+def test_a_fork_record_with_no_usable_vcs_still_names_the_fork(
+    vcs, build, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """PEP 610 requires `vcs`, so this record is malformed, and reading it as
+    unreadable would send the remedy to upstream: a fork user told to install
+    someone else's lineage. Keeping the url as recorded costs only the prefix."""
+    from wfctl.cli import _check_wfctl_version
+
+    info: dict = {"commit_id": BUILT}
+    if vcs is not None:
+        info["vcs"] = vcs
+    build(json.dumps({"url": FORK, "vcs_info": info}))
+    monkeypatch.setattr(subprocess, "run", _ls_remote())
+    _check_wfctl_version()
+    out = _squashed(_report(capsys))
+    assert _squashed(f"reinstall: uv tool install --force {FORK}") in out
+    assert UPSTREAM not in out
+
+
+LONG_SSH_FORK = "ssh://git@github.com/someone-with-a-long-name/wfctl.git"
+
+
+@pytest.mark.real_version_check
+def test_a_remedy_longer_than_the_console_stays_on_one_line(
+    build, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """/start-session reads doctor through a pipe, where rich folds at 80
+    columns. The `git+` prefix pushed an ssh or long-named fork's remedy past
+    that, and a folded command no longer runs when pasted. The squashed
+    comparisons above can't see a fold, so this one compares lines as printed."""
+    from wfctl.cli import _check_wfctl_version
+
+    build(_direct_url(url=LONG_SSH_FORK))
+    monkeypatch.setattr(subprocess, "run", _ls_remote())
+    _check_wfctl_version()
+    lines = _report(capsys).splitlines()
+    assert f"    reinstall: uv tool install --force git+{LONG_SSH_FORK}" in lines
+
+    build(_direct_url(url=LONG_SSH_FORK), version="0.9.0")
+    monkeypatch.setattr(subprocess, "run", _ls_remote())
+    _check_wfctl_version()
+    lines = _report(capsys).splitlines()
+    assert f"    upgrade: uv tool install --upgrade git+{LONG_SSH_FORK}" in lines
+
+
+@pytest.mark.parametrize(
+    ("vcs", "url"),
+    [("git[/]", UPSTREAM), ("git", "https://example.org/[/x]/wfctl.git")],
+)
+@pytest.mark.real_version_check
+def test_a_remedy_prints_brackets_in_the_record_verbatim(
+    vcs: str, url: str, build, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """The vcs and url come from a file on disk and went to rich as markup, so
+    a `[/x]` in either raised MarkupError and took doctor down with it."""
+    from wfctl.cli import _check_wfctl_version
+
+    build(_direct_url(url=url, vcs=vcs))
+    monkeypatch.setattr(subprocess, "run", _ls_remote())
+    _check_wfctl_version()
+    assert f"reinstall: uv tool install --force {shlex.quote(f'{vcs}+{url}')}" in _report(capsys)
+
+
+@pytest.mark.real_version_check
+def test_a_remedy_is_quoted_for_the_shell_it_is_pasted_into(
+    build, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """The remedy is copied into a shell, and its vcs and url come from a file
+    on disk. Unquoted, a space in either split the requirement into two
+    arguments. The `update:` line quotes its source for the same reason."""
+    from wfctl.cli import _check_wfctl_version
+
+    build(_direct_url(url="https://example.org/my repo/wfctl.git"))
+    monkeypatch.setattr(subprocess, "run", _ls_remote())
+    _check_wfctl_version()
+    assert (
+        "reinstall: uv tool install --force 'git+https://example.org/my repo/wfctl.git'"
+        in _report(capsys)
+    )
 
 
 @pytest.mark.real_version_check
@@ -446,13 +616,13 @@ def test_every_remedy_names_the_fork_not_upstream(
     build(_direct_url(url=FORK))
     monkeypatch.setattr(subprocess, "run", _ls_remote())
     _check_wfctl_version()
-    assert f"reinstall: uv tool install --force {FORK}" in _report(capsys)
+    assert f"reinstall: uv tool install --force git+{FORK}" in _report(capsys)
 
     build(_direct_url(url=FORK), version="0.9.0")
     monkeypatch.setattr(subprocess, "run", _ls_remote())
     _check_wfctl_version()
     out = _report(capsys)
-    assert f"upgrade: uv tool install --upgrade {FORK}" in out
+    assert f"upgrade: uv tool install --upgrade git+{FORK}" in out
     assert UPSTREAM not in out
 
 
@@ -477,7 +647,7 @@ def test_a_pinned_fork_is_told_to_upgrade_from_its_own_fork(
     assert _check_wfctl_version() is True
     out = _report(capsys)
 
-    assert f"upgrade: uv tool install --upgrade {FORK}" in out
+    assert f"upgrade: uv tool install --upgrade git+{FORK}" in out
     assert UPSTREAM not in out
 
 
@@ -665,7 +835,7 @@ def test_report_invariants_hold_for_every_combination(
 
     rc = _check_wfctl_version()
     out = _report(capsys)
-    # rich wraps at the console width, so a long url arrives split across lines.
+    # Compared without whitespace, so this checks the requirement, not the layout.
     squashed = "".join(out.split())
 
     # Never two competing remedies in one report.
@@ -680,7 +850,7 @@ def test_report_invariants_hold_for_every_combination(
         # Derived from the payload, not the case name: a name-based guess is a
         # second source of truth about the same fact, and gets them out of step.
         expected = FORK if payload and FORK in payload else UPSTREAM
-        assert "".join(expected.split()) in squashed, out
+        assert f"git+{expected}" in squashed, out
         if expected == FORK:
             assert "".join(UPSTREAM.split()) not in squashed, out
 
