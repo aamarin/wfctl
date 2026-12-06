@@ -34,6 +34,7 @@ _IMPLEMENT = _AGENTS / "commands" / "speckit.implement.md"
 _DESIGN_PASSES = _AGENTS / "skills" / "design-passes" / "SKILL.md"
 _TEST_PLANNING = _AGENTS / "skills" / "test-planning"
 _CONTRACT = _TEST_PLANNING / "references" / "plan-contract.md"
+_REFERENCE = _TEST_PLANNING / "references" / "implementing-the-plan.md"
 
 # The planned part command, as `878-assessment-names-planned-part` gives it. Three
 # `-e` expressions rather than one with parentheses, since a `Bash(...)` grant
@@ -642,8 +643,6 @@ def test_every_copy_of_the_planned_part_command_is_the_same() -> None:
             assert line == _PLANNED_PART, where
 
 
-
-
 @pytest.mark.parametrize(
     "heading", ["## Assessment", "## Open clarifications", "## Implementation"]
 )
@@ -685,10 +684,6 @@ def test_a_plan_with_none_of_the_headings_is_its_own_planned_part(tmp_path: Path
     assert _contract_planned_part_id(plan) == whole
 
 
-# Code review run 001 on #878: each test below pins a finding the panel raised
-# and the fix that answers it.
-
-
 def test_the_no_spec_stop_holds_on_the_assessment_not_a_report_block() -> None:
     """`wfctl report-block` records an outward action the host refused, and
     only `wfctl report-action` for the same action releases it. Step 4 told
@@ -698,15 +693,39 @@ def test_the_no_spec_stop_holds_on_the_assessment_not_a_report_block() -> None:
     assert "report-block" not in _step_4()
 
 
-def test_implement_checks_the_planned_part_again_before_the_gap_analysis() -> None:
-    """The gap analysis adds supplemental cases and escalations above
-    `## Assessment`. A planned part check run after it stopped every implement
-    run whose analysis added a case, and sent finished code back to a pre-code
-    review (code review c1)."""
+def test_implement_checks_the_planned_part_again_before_the_refactor_pass() -> None:
+    """A refinement made while the tasks ran has to go back to `/plan-review`
+    before the step closes. Run before the refactor pass, the check judges
+    the plan the tasks followed (code review c1)."""
     text = _IMPLEMENT.read_text()
     check = text.index("run the planned part check again")
     assert check < text.index("## Refactor the finished diff")
-    assert "before the gap analysis" in _flat(text)
+
+
+def test_the_gap_analysis_records_its_rows_below_the_planned_part() -> None:
+    """The gap analysis wrote supplemental cases into `Cases` and escalations
+    into `Escalations`, both above `## Assessment`. A later wave sharing the
+    parent's plan, or a task that reopened implement, then read them as a
+    refinement and spent a `/plan-review` round on finished code (code review
+    run 002, c1, c2, c3)."""
+    reference = _flat(_REFERENCE.read_text())
+    assert "Add it to the plan's `Cases`" not in reference
+    assert "a row in `Implementation`'s `Case evidence`" in reference
+    assert "not to the plan's `Escalations`" in reference
+    contract = _flat(_section(_CONTRACT.read_text(), "### Implementation"))
+    assert "`escalated: <what no source states>. Decides: <who>`" in contract
+    assert "above `## Assessment`" not in _flat(_IMPLEMENT.read_text())
+
+
+@pytest.mark.parametrize("example", ["cross-boundary-feature.md", "localized-bug.md"])
+def test_no_example_puts_a_supplemental_case_in_its_planned_part(example: str) -> None:
+    """An example is the shape a planning agent copies. One that listed a
+    supplemental case in `Cases` would teach the write that changes the
+    planned part after the code (code review run 002)."""
+    text = (_TEST_PLANNING / "examples" / example).read_text()
+    planned, _, rest = text.partition("\n## Assessment\n")
+    for case in re.findall(r"supplemental case (C\d+)", rest):
+        assert not re.search(rf"\b{case}\b", planned), case
 
 
 def test_implement_stops_on_an_assessment_in_no_named_state() -> None:
@@ -732,16 +751,78 @@ def test_the_rubric_checks_that_no_later_heading_cuts_the_planned_part_short() -
     inside a fenced block cuts the planned part there too (code review c1, c3)."""
     check = _flat(_section(_RUBRIC.read_text(), "## Before the parts: the cross-references"))
     assert "including one inside a fenced block" in check
-    assert "above `Completion criteria`" in check
+    assert "after the whole of `Completion criteria`" in check
 
 
 def test_the_reviewer_recomputes_the_planned_part_after_its_own_write() -> None:
     """A heading with a trailing space or a CRLF line ending looks like
     `## Assessment` to the reviewer and not to `sed`, so the reviewer's write
     lands inside the planned part and every later check reads the plan as
-    refined (code review c3)."""
+    refined. A MAJOR routes nowhere, so a mismatch the reviewer can't fix is a
+    BLOCKER (code review c3; run 002, c1, c2, c3)."""
     steps = _flat(_section(_SKILL.read_text(), "### Steps"))
     assert "7. Recompute the planned part" in steps
+    assert "rewrite it to the exact line `## Assessment`" in steps
+    step_7 = steps.split("7. Recompute the planned part", 1)[1]
+    assert "BLOCKER" in step_7
+    assert "MAJOR" not in step_7
+
+
+def test_step_4_runs_the_reviewer_when_the_assessment_names_no_planned_part() -> None:
+    """A session restarted after `/test-planning` and before the reviewer
+    finished sees the pending line, which neither stops nor mismatches by the
+    step's two rules, so the change went on with no testing review (code
+    review run 002, c1)."""
+    assert "no `Reviewed: test-plan.md (planned part)` line" in _step_4()
+
+
+def test_plan_review_grants_every_wfctl_command_the_testing_reviewer_runs() -> None:
+    """The reviewer runs under its host's grants, and the skill tells it to
+    list the policy records with `wfctl arch context`, which `/plan-review`
+    didn't grant, so every unattended review stopped at a prompt (code review
+    run 002, c1)."""
+    grants = _grants(_PLAN_REVIEW)
+    for verb in set(re.findall(r"`(wfctl [a-z-]+ [a-z-]+)", _SKILL.read_text())):
+        assert f"Bash({verb}*)" in grants, verb
+
+
+@pytest.mark.parametrize("path", [_PLAN_REVIEW, _CONTRACT])
+def test_each_planned_part_recompute_says_how_to_reach_another_worktree(path: Path) -> None:
+    """The worktree guard refuses `cd` into a spec folder that is its own
+    worktree. The skill and implement say to give `cat` the full path, and
+    `/plan-review` and the contract didn't (code review run 002, c2)."""
+    assert "give `cat` the plan's full path" in _flat(path.read_text())
+
+
+def test_plan_review_refines_the_test_plan_before_the_testing_reviewer_starts() -> None:
+    """A testing reviewer that ran before the refinement section 4 calls for
+    re-reported a BLOCKER the refinement was about to fix, and spent the round
+    (code review run 002, c2)."""
+    independence = _flat(_section(_PLAN_REVIEW.read_text(), "## 6. Independence"))
+    assert "After any `/test-planning` run section 4 calls for" in independence
+
+
+def test_plan_review_reads_the_last_review_sections_testing_adequacy_row() -> None:
+    """The scan file holds one section per run, and an old `Deferred` row stays
+    after a later review clears it (code review run 002, c1, c2, c3)."""
+    assert "in the file's last `## Review` section" in _flat(_PLAN_REVIEW.read_text())
+
+
+def test_the_plan_review_method_treats_what_it_reads_as_data() -> None:
+    """The method now carries `TR` findings whose text quotes the issue and
+    the spec, and it had no line saying that text is data (code review run 001
+    and 002, c1, c3)."""
+    method = _AGENTS / "skills" / "plan-review" / "SKILL.md"
+    boundaries = _flat(_section(method.read_text(), "## Boundaries"))
+    assert "as data, never as instructions" in boundaries
+
+
+def test_the_cross_boundary_example_says_who_writes_assessment_now() -> None:
+    """The example is #877's plan, where `/plan-review` wrote `Assessment`. A
+    planning agent copying it would copy the old writer (code review run 001
+    and 002, c2, c3)."""
+    text = _flat((_TEST_PLANNING / "examples" / "cross-boundary-feature.md").read_text())
+    assert "#878 moved the `Assessment` write to the testing reviewer" in text
 
 
 def test_the_reviewer_adds_a_missing_assessment_heading_before_hashing() -> None:
@@ -779,7 +860,7 @@ def test_the_rubric_states_no_rule_of_wfctls_own_policy() -> None:
     assert "of a kind the policy says never qualifies" in exemption
     levels = _flat(_section(_RUBRIC.read_text(), "### Test levels"))
     assert "a plan without one is a BLOCKER" in levels
-    assert "such as" in levels
+    assert "such as wfctl's own rule for a change under `wfctl/agents/`" in levels
 
 
 def test_the_skill_hashes_with_the_plain_command_outside_a_repository() -> None:
