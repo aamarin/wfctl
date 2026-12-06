@@ -1559,7 +1559,7 @@ def fact_architecture_accepted(repo_root: Path) -> Fact:
     # The status beside every slug, met and unmet alike. Dropped on the met side
     # it read `accepted` for a record a human had *rejected*, under a label
     # saying accepted — a ruling, so not waiting, and not the same thing.
-    amended = _amended_since_accept(repo_root, records)
+    amended = _amended_records(repo_root, records)
     named = ", ".join(
         f"{s} (amended, not accepted since)" if s in amended
         else f"{s} ({records[s].status or 'unreadable'})"
@@ -1569,7 +1569,7 @@ def fact_architecture_accepted(repo_root: Path) -> Fact:
     return Fact(name, "unmet" if waiting else "met", named)
 
 
-def _amended_since_accept(repo_root: Path, records: dict[str, Record]) -> set[str]:
+def _amended_records(repo_root: Path, records: dict[str, Record]) -> set[str]:
     """The records the worktree guard holds as amended and not accepted since.
 
     The same comparison the guard makes, against each record's copy where the
@@ -1581,6 +1581,10 @@ def _amended_since_accept(repo_root: Path, records: dict[str, Record]) -> set[st
     Empty when git can't name the trunk or the merge base. The fact above has
     already asked git what the branch changed, and an amendment it can't
     compare is one the guard refuses on its own run.
+
+    Only records whose status a person ruled on. The guard lists a proposed or
+    unreadable record by its status, and so does the fact, from the text
+    `parse_record` already read, which is empty for a file it couldn't decode.
     """
     from wfctl import arch as _arch
     from wfctl.core import trunk_branch, trunk_merge_base
@@ -1591,6 +1595,8 @@ def _amended_since_accept(repo_root: Path, records: dict[str, Record]) -> set[st
         return set()
     found: set[str] = set()
     for slug, record in records.items():
+        if record.status not in RULED_ON:
+            continue
         try:
             rel = record.path.resolve().relative_to(repo_root.resolve()).as_posix()
         except ValueError:
@@ -1601,8 +1607,7 @@ def _amended_since_accept(repo_root: Path, records: dict[str, Record]) -> set[st
         )
         if shown.returncode != 0:
             continue
-        head = record.path.read_text(encoding="utf-8")
-        if _arch.AWAITING in _arch.amendment_problems(shown.stdout, head):
+        if _arch.AWAITING in _arch.amendment_problems(shown.stdout, record.body):
             found.add(slug)
     return found
 

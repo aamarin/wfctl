@@ -315,8 +315,9 @@ def validate(
     data-model.md are a review convention — records are hand-edited markdown and
     wfctl does not mediate the edits, so a status moved along an illegal path is
     not detectable here. VR-001 needs no check: an illegal value never parses.
-    There is no VR-005 check here by design — it is the frozen-body rule,
-    enforced by convention, not code.
+    There is no VR-005 check here by design. An edit to an accepted record is
+    a change between two commits, so the worktree guard and the pre-open step
+    check it against the trunk's copy (#255), and the set alone can't show it.
 
     `names` is the domain page's list, passed in because reading it is
     `_contexts`' job and that module imports this one. `None` means the repo
