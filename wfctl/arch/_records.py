@@ -1892,8 +1892,8 @@ def superseded_by(record: Record) -> str:
     """The successor the record's last `superseded` Log line names, or "".
 
     A record names one predecessor in `supersedes`, and an accepted record
-    isn't edited, so a decision that replaced two records can claim only one
-    of them there (#833). The other carries a line such as `superseded — by
+    keeps its decision, so a decision that replaced two records can claim only
+    one of them there (#833). The other carries a line such as `superseded — by
     prompt-approves-person-commands (#833): …`, and that line answers which
     record replaced it. The successor is the first word after `by `, with
     trailing punctuation and any backticks removed. The caller still checks that a record with
@@ -2348,7 +2348,7 @@ def _is_continuation(line: str) -> bool:
     return line[:1] in (" ", "\t") and bool(line.strip())
 
 
-def agreed_text(text: str) -> list[str]:
+def _agreed_text(text: str) -> list[str]:
     """The lines of `text` the user agreed to when they accepted the record.
 
     Everything but the frontmatter `status` line and the `## Log` entries,
@@ -2441,7 +2441,7 @@ def amendment_problems(base: str, head: str) -> tuple[str, ...]:
     )
     if rewritten:
         found.append(LOG_REWRITTEN)
-    edited = agreed_text(base) != agreed_text(head)
+    edited = _agreed_text(base) != _agreed_text(head)
     if edited and parse_status(head) in _ENDED:
         found.append(EDITED_SUPERSEDED)
     if rewritten:

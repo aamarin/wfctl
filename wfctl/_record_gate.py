@@ -11,8 +11,8 @@ has a per-context form, for a repo whose domain page lists contexts:
    a record later passes the gate with a wrong answer. The record answers the
    question, so the refusal prints the command that removes the exception.
 2. The branch edits an accepted record's text with no `amended` line, rewrites
-   a `Log` line the trunk had, or edits a record it also supersedes or retires
-   (`amended-record-needs-new-accept`). Before #255 the gate read only the
+   a `Log` line the trunk had, or edits a record it also supersedes, retires,
+   or rejects (`amended-record-needs-new-accept`). Before #255 the gate read only the
    status, so changed accepted text merged with nobody asked.
 3. A level-2 record the branch changes has a status nobody ruled on, or an
    `amended` line with no `accepted` line after it. Before this, an unattended

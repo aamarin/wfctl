@@ -3090,9 +3090,10 @@ def arch_accept_cmd(
     Accepting a record also signs off its SVG drawings: the Log line ends with
     each SVG's fingerprint. When an accepted record's SVG has changed since,
     running this again reruns every check and appends a `redrawn` line in place
-    of a second `accepted` one (FR-022). When the record's last Log line is an
-    `amended` line, running this again appends a second `accepted` line, since
-    the user hasn't agreed to the amended text yet (#838).
+    of a second `accepted` one (FR-022). When the record has an `amended` Log
+    line with no `accepted` line after it, running this again appends another
+    `accepted` line, since the user hasn't agreed to the amended text yet
+    (#838, #255).
 
     A record with a threat model and an SVG drawing is refused while the codes
     that start its list items don't match the markers on its drawing, on the
