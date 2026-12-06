@@ -3704,6 +3704,13 @@ def test_a_window_wider_than_this_branchs_runs_reads_all_of_them(
     "Verdict: Doesn't approve",
     "Verdict: Shouldn’t approve yet",
     "Verdict: Dont approve",
+    "Verdict: Shouldnt approve",
+    "Verdict: Unable to approve",
+    "Verdict: Refuse to approve",
+    "Verdict: Reject; approve once fixed",
+    "Verdict: Donʼt approve",
+    "Verdict: Can′t approve",
+    "Verdict: No blockers, Approve",
     "**Verdict:** _Not approved_",
     "Verdict: Cannot approve until the blocker is fixed",
     "## Verdict\n\nNever approve this as written",
@@ -3712,7 +3719,10 @@ def test_a_negated_approval_is_no_verdict(ending: str) -> None:
     """The word `Approve` was read wherever it sat on the line, so `Do not
     approve` counted as an approval. A security report that said so with its
     finding in prose then counted toward the run and didn't stop the agent's
-    sign-off (PR #996 review)."""
+    sign-off (PR #996 review). A list of negation words missed `Unable to`,
+    `Refuse to`, and look-alike apostrophes, so any word ahead of the
+    decision now leaves no verdict, and the reviewer is asked again (code
+    review c1 and c2, run 016)."""
     text = f"Reviewed: {HEAD[:7]}\n\nA finding, in prose.\n\n{ending}\n"
 
     assert _review.verdict_at_end(text) is None

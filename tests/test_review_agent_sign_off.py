@@ -972,6 +972,7 @@ def test_check_body_wants_the_sign_off_named_not_only_the_feature(
         tmp_path, f"## Summary\n\nFixed an auto-approve regression introduced in {tip[:7]}.\n",
     ) != []
     assert sign_off_findings(tmp_path, f"## Summary\n\nAgent sign-off: {tip[:7]}\n") == []
+    assert sign_off_findings(tmp_path, f"## Summary\n\nAgent signoff at {tip[:7]}\n") == []
 
 
 def test_a_head_that_moved_while_the_checks_ran_is_not_signed(
@@ -1028,8 +1029,61 @@ def test_a_tip_that_cant_be_read_under_the_lock_refuses_without_a_traceback(
 
     assert result.exit_code == 1
     assert result.exception is None or isinstance(result.exception, SystemExit)
-    assert result.output.splitlines()[0] == "✗ git rev-parse HEAD failed"
+    assert result.output.splitlines() == [
+        "✗ git rev-parse HEAD failed. Nothing written.",
+        STOP.format(tip[:7]),
+    ]
     assert _review.agent_signed_off(state(tmp_path)) is None
+
+
+def test_a_persons_sign_off_made_while_the_checks_ran_refuses(
+    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The person's sign-off was read before the recount. A user who signed
+    off meanwhile opened a new window, and the agent's record still named the
+    old one, so the agent could sign off a second time in the new window
+    (code review c1 and c2, run 016)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+    earlier = git(repo, "rev-parse", "HEAD~1")
+    real = _review_notes.agent_sign_off_counts
+
+    def person_signs_then_count(*args: object, **kwargs: object) -> object:
+        _review.sign_off(state(tmp_path), earlier)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr("wfctl._review_notes.agent_sign_off_counts", person_signs_then_count)
+    result = sign(tip)
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[0] == (
+        "✗ The user signed off while wfctl review agent-sign-off ran. Nothing written."
+    )
+    assert _review.agent_signed_off(state(tmp_path)) is None
+
+
+def test_status_reads_a_blocker_it_cant_judge_as_asking_the_user(
+    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A run file that can't be read raised out of the blocker scan, and the
+    whole review row became an error. The other agent sign-off checks answer
+    False there, which asks the user (code review c1 and c2, run 016)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    fix(repo)
+    branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD")
+
+    def unreadable(*_: object, **__: object) -> object:
+        raise _review.ReviewError("can't read run.json")
+
+    monkeypatch.setattr("wfctl._review.last_run_blocker", unreadable)
+    coverage = _review.pending_at_head(repo, branch, for_status=True)
+
+    assert coverage.error is None
+    assert coverage.capped
+    assert not coverage.agent_sign_off_open
+    assert not coverage.agent_may_sign
 
 
 def test_a_sign_off_another_run_wrote_meanwhile_is_not_replaced(
