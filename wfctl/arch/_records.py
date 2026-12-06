@@ -1135,12 +1135,9 @@ def policy_shape_problems(record: Record) -> list[Refusal]:
     if end == len(lines):
         return [Refusal("has frontmatter with no closing '---' line", fix)]
     front = _frontmatter(record.body)
-    # Sections are read below the closing line, since a YAML comment such as
-    # `## Rules` in the frontmatter reads as a heading to the line scan.
-    body = lines if end is None else lines[end + 1:]
 
     def has(section: str) -> bool:
-        return _section_bounds(body, f"## {section}") is not None
+        return _section_bounds(lines, f"## {section}") is not None
 
     problems = [
         f"has '{key}' in its frontmatter, which a testing policy doesn't carry"

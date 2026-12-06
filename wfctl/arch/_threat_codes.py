@@ -109,10 +109,10 @@ def _section(body: str) -> list[core.MarkdownLine] | None:
     frontmatter block, the same place the section lookup in `_records` starts,
     so a YAML comment `## Threat model` there isn't the section (#979).
     """
-    text = body.splitlines()
+    record_lines = body.splitlines()
     lines = [
         line
-        for line in core.walk_markdown_lines(text[body_start(text) :])
+        for line in core.walk_markdown_lines(record_lines[body_start(record_lines) :])
         if not line.inside or (line.html and line.number == line.opened)
     ]
     start = next((i for i, line in enumerate(lines) if _SECTION.match(line.text)), None)
