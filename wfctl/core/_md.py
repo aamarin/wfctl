@@ -29,53 +29,61 @@ from typing import NamedTuple
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 
 
-# CommonMark's HTML blocks that end on a marker rather than at a blank line,
-# kinds 1 to 5, each as its opener and its end marker. Each opens within the
-# same three spaces as a fence. A `<pre>` block shows its lines verbatim and
-# the other kinds show nothing, so a `#` line inside any of them is no
-# heading. An opener partway through a line is inline HTML, which is
-# paragraph text to the walk; `_evidence` and `_sections` strip comments of
-# that kind themselves.
+# The walk opens a block only where GitHub opens one too. A block it opens
+# wrongly hides lines GitHub shows, and the threat model check then misses a
+# heading. Where the walk can't tell, it reads the line as `main` did, which
+# at worst shows lines GitHub hides.
 #
-# A comment closes on the first line holding `-->`. A `<!--` after it on
-# that line reaches the browser as raw HTML, and GitHub hides every line
-# below it. The walk doesn't follow it, so it shows lines GitHub hides, but
-# never the reverse, which is what the threat model check needs. Following
-# it is #1001.
+# Comments and fences open as they did on `main`. A comment closes on the
+# first line holding `-->`. A `<!--` after it on that line reaches the
+# browser as raw HTML, and GitHub hides every line below it. The walk doesn't
+# follow it, so it shows lines GitHub hides. Following it is #1001.
+#
+# The other HTML blocks that end on a marker rather than at a blank line are
+# CommonMark's kinds 1, 3, 4, and 5, each listed here as its opener and its
+# end marker. A `<pre>` block shows its lines verbatim and the other kinds
+# show nothing, so a `#` line inside any of them is no heading. Each opens
+# only at the margin. The walk doesn't track list items, and on GitHub an
+# indented `<pre>` in one ends with the item. The patterns follow GitHub's
+# renderer, cmark-gfm, which implements CommonMark 0.29, so a declaration
+# opens only on an uppercase letter. An opener partway through a line is
+# inline HTML, which is paragraph text to the walk; `_evidence` and
+# `_sections` strip comments of that kind themselves.
 _COMMENT_OPEN = re.compile(r"^ {0,3}<!--")
 _COMMENT_END = re.compile("-->")
 _HTML_BLOCKS: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = (
     (
-        re.compile(r"^ {0,3}<(?:script|pre|style|textarea)(?:[ \t\r>]|$)", re.IGNORECASE),
+        re.compile(r"^<(?:script|pre|style|textarea)(?:[ \t\r>]|$)", re.IGNORECASE),
         # Any of the four end tags closes the block, whichever one opened it.
         re.compile(r"</(?:script|pre|style|textarea)>", re.IGNORECASE),
     ),
     (_COMMENT_OPEN, _COMMENT_END),
-    (re.compile(r"^ {0,3}<\?"), re.compile(r"\?>")),
-    (re.compile(r"^ {0,3}<![A-Za-z]"), re.compile(r">")),
-    (re.compile(r"^ {0,3}<!\[CDATA\["), re.compile(r"\]\]>")),
+    (re.compile(r"^<\?"), re.compile(r"\?>")),
+    (re.compile(r"^<![A-Z]"), re.compile(r">")),
+    (re.compile(r"^<!\[CDATA\["), re.compile(r"\]\]>")),
 )
 
 # CommonMark's HTML blocks that end at a blank line, kinds 6 and 7. Kind 6
-# starts with one of these block-level tags, open or closing, whatever
-# follows it on the line. Kind 7 is any other complete tag alone on its line.
-# GitHub renders their lines as raw HTML, and the browser shows their text,
-# so the walk reads them as prose, since callers that collect text would
-# otherwise drop what GitHub shows. The walk tracks them only so that a
-# `<pre>` line or a fence inside one opens nothing: CommonMark ends the block
-# at the next blank line, and a heading after it renders.
+# starts with a block-level tag, open or closing, whatever follows it on the
+# line. Kind 7 is any other complete tag alone on its line. GitHub renders
+# their lines as raw HTML, and the browser shows their text, so the walk
+# reads them as prose. Callers that collect text would otherwise drop what
+# GitHub shows. The walk tracks them only so that no `<pre>`-style block
+# opens inside one: CommonMark ends the block at the next blank line, and a
+# heading after it renders.
 #
-# CommonMark doesn't let kind 7 interrupt a paragraph, and the walk doesn't
-# track paragraphs, so it opens kind 7 there too. A `<pre>` line on the next
-# line then opens nothing, and the walk shows lines GitHub hides, which is
-# the safe side for the threat model check.
+# Reading a line as one of these when GitHub doesn't only keeps a
+# `<pre>`-style block from opening, which leaves the walk reading as `main`
+# did. So the match errs wide. Kind 7 opens even where it would continue a
+# paragraph, which CommonMark doesn't allow, and the tag list holds both
+# cmark-gfm's `source` and CommonMark 0.31's `search`.
 _BLOCK_TAGS = (
     "address|article|aside|base|basefont|blockquote|body|caption|center|col|"
     "colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|"
     "footer|form|frame|frameset|h1|h2|h3|h4|h5|h6|head|header|hr|html|iframe|"
     "legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|"
-    "param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|"
-    "track|ul"
+    "param|search|section|source|summary|table|tbody|td|tfoot|th|thead|title|"
+    "tr|track|ul"
 )
 _BLOCK_TAG = re.compile(rf"^ {{0,3}}</?(?:{_BLOCK_TAGS})(?:\s|/?>|$)", re.IGNORECASE)
 # A quoted attribute value can hold `>`, so a tag is matched attribute by
@@ -91,8 +99,8 @@ _LONE_TAG = re.compile(
 def _html_block(line: str, in_blank_ended: bool) -> re.Pattern[str] | None:
     """The end marker of the HTML block this line opens, or None.
 
-    Inside a block that ends at a blank line, only a comment opens, since the
-    browser hides a comment wherever it sits in raw HTML.
+    Inside a block that ends at a blank line, only a comment opens, as on
+    `main`.
     """
     if in_blank_ended:
         return _COMMENT_END if _COMMENT_OPEN.match(line) else None
@@ -192,8 +200,8 @@ def walk_lines(lines: Iterable[str]) -> Iterator[Line]:
     fits on one, and an unclosed one takes the rest of the document, as an
     unclosed fence does.
 
-    A `<div>`-style block, which ends at a blank line, stays prose, but no
-    fence or HTML block other than a comment opens inside it.
+    A `<div>`-style block, which ends at a blank line, stays prose, and no
+    HTML block other than a comment opens inside it.
     """
     marker: str | None = None
     end: re.Pattern[str] | None = None
@@ -215,7 +223,7 @@ def walk_lines(lines: Iterable[str]) -> Iterator[Line]:
                 end = None if block.search(line) else block
                 yield Line(number, line, True, number, False, True)
                 continue
-            opener = None if blank_ended else opens_fence(line)
+            opener = opens_fence(line)
             blank_ended = blank_ended or _opens_blank_ended(line)
             yield Line(number, line, False, None, opener is not None, False)
             if opener is not None:
