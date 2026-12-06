@@ -28,9 +28,12 @@ own references, one row at a time:
 2. Each case's `Shows` cell names only obligations that exist in
    `Obligations`.
 3. Each case a `Failure families` row or a completion criterion names exists.
+4. Each obligation a case's `Shows` cell names lists that case in its own
+   `Cases` cell.
 
 A `planned` obligation whose case is missing is a BLOCKER, since nothing would
-show it. Any other dangling reference is a MAJOR. Check every row, not a
+show it. Any other dangling reference is a MAJOR. A one-way reference, where
+both ends exist and only one names the other, is a MINOR. Check every row, not a
 sample, since a full plan can have thirty obligations and one missing case
 reads the same as the rest.
 

@@ -96,7 +96,10 @@ Each finding is one gap in the plan, and it carries these fields:
      level, or a failure family marked `no` without a reason that holds.
    - MINOR: anything that would make the plan clearer without changing what
      its tests show.
-3. A status, `open` or `fixed`. A `fixed` finding says what fixed it.
+3. A status, `open` or `fixed`. A `fixed` finding says what fixed it. A
+   finding is `fixed` once its evidence no longer holds. When a refinement
+   closes the gap and leaves a narrower one, mark the earlier finding `fixed`
+   and report the narrower gap as a new finding, so each ID keeps one gap.
 4. `About`: the obligation, case, failure family, or plan section.
 5. `Evidence`: what the plan says and what the source says, quoted. Every
    finding's evidence names `test-plan.md` and the part of it the finding is
