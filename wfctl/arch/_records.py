@@ -1482,11 +1482,10 @@ def _every_log_entry(lines: list[str]) -> Iterator[str]:
        a lone fence line. The accept is still a person's, so the refusal
        reads it (#975).
 
-    The same
-    reading covers a Log wrapped in a comment, a second `## Log` section, and
-    a commented heading inside a Log (#959). A comment's own `<!--` and `-->`
-    are taken off each line, so an entry commented out on one line reads the
-    same as one inside a longer comment.
+    The same reading covers a Log wrapped in a comment, a second `## Log`
+    section, and a commented heading inside a Log (#959). A comment's own
+    `<!--` and `-->` are taken off each line, so an entry commented out on
+    one line reads the same as one inside a longer comment.
 
     This errs toward the user. A record that quotes a person's accept or a
     `superseded` line anywhere below its Log, such as in a code block or a
