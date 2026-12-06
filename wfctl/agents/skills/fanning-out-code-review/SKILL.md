@@ -141,9 +141,10 @@ describe an exploit before its fix ships, and a PR signed off over a blocker
 is one the user shouldn't merge. Each round reviews only the commits since
 the round before, so a finding you deferred in an early round doesn't show
 up in the last one. Otherwise file an issue for
-each finding you didn't fix, with `wfctl issue create`, and run `wfctl
-review agent-sign-off --head <sha>` with the branch's head commit, as
-`opening-a-change` Step 1 says.
+each finding you accepted and didn't fix, with `wfctl issue create`, and link
+each issue in its finding's row of the disposition table. A finding you
+rejected isn't filed. Then run `wfctl review agent-sign-off --head <sha>` with
+the branch's head commit, as `opening-a-change` Step 1 says.
 
 A line with `✗ unavailable` names a reviewer whose model's command isn't on
 `PATH`, or whose model has no command in the trunk's `wfctl.json`. wfctl leaves

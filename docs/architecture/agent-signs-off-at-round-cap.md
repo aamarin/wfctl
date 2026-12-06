@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: proposed
 diagram: data-flow
 governs: evidence-and-derivation, worktree-guard, consumer-repo, trackers
 supersedes: review-round-cap
@@ -55,7 +55,8 @@ The sign-off writes `signed off by auto-approve` to the review notes, a line
 apart from a person's `signed off by a person`. It gives no group more rounds,
 so a second one can't follow until a person signs off. The `review` job on
 GitHub counts the line only when the review notes show every owing group
-reviewed on as many commits as the cap since the latest sign-off.
+reviewed on as many commits as the cap since the person's latest sign-off,
+and no earlier agent sign-off since then.
 
 A repository sets the cap as `review.rounds` in `wfctl.json`. wfctl reads it
 from the copy on the trunk, not from the branch under review, since the agent
@@ -247,8 +248,10 @@ lists, since it would be grading its own change.
   template once the review ends, and links each issue in the disposition table.
   It runs the sign-off only after filing. A blocker, or any security finding,
   stops the run instead.
-- `wfctl check-body` reports a PR body that doesn't name the agent's sign-off,
-  the commit it covers, and the issues filed, as it does for an agent's accept.
+- `wfctl check-body` reports a PR body with no line naming the agent's
+  sign-off and the commit it covers, as it does for an agent's accept. It
+  can't tell which issues the agent filed, so the review skill names them in
+  the body.
 - The review job, `wfctl status`, and the worktree guard read the new line with
   the same function, so the three agree. The job runs the trunk's wfctl, so the
   line counts on GitHub only after this change merges. Until then, an older
@@ -269,3 +272,7 @@ lists, since it would be grading its own change.
   Accepts: a blocker or security finding deferred from an earlier round is
   stopped by the review skill, not by wfctl, which reads only the last round.
 - 2026-12-05  accepted    — approved at the permission prompt · drawing drawings/agent-signs-off-at-round-cap-data-flow.svg sha256:266e7ac55b24
+- 2026-12-06  proposed    — PR #996 review. `check-body` checks for the
+  sign-off and its commit, not the issues filed, and the review job counts
+  rounds from the person's latest sign-off and refuses a second agent
+  sign-off before a person signs off again.

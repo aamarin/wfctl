@@ -128,13 +128,17 @@ line names `wfctl review agent-sign-off`, do these steps instead:
    since the round before, and a deferred finding doesn't show up in the last
    one. An issue on a public tracker can describe an exploit before its fix
    ships, so a security finding is never filed on this path.
-2. File an issue for each other finding you didn't fix, outside the security
-   group, with `wfctl issue create`. Fill the body from the repository's
-   issue template under `.github/ISSUE_TEMPLATE/` when there is one.
+2. File an issue for each other finding you accepted and didn't fix, outside
+   the security group, with `wfctl issue create`. A finding you rejected isn't
+   filed. Fill the body from the repository's issue template under
+   `.github/ISSUE_TEMPLATE/` when there is one, and link each issue in its
+   finding's row of the disposition table.
 3. Run `wfctl review agent-sign-off --head <sha>` with the branch's head
    commit.
 4. Name the sign-off's commit and the issues you filed in the PR body.
-   `wfctl check-body` reports a body that leaves the commit out.
+   `wfctl check-body` reports a body with no line naming the sign-off and its
+   commit together. It can't tell which issues you filed, so listing them is
+   yours to check.
 
 The command refuses when a group still has rounds left, when a group's last
 run didn't complete, or when a group's last completed run reports a blocker
