@@ -1,0 +1,112 @@
+# Pre-code rubric
+
+The pre-code review reads a test plan against its sources and the testing
+policy. Each section below is one thing the review examines, with the question
+it answers and the gaps it reports. A gap is a finding with the fields
+`SKILL.md` lists.
+
+## Which parts run at each depth
+
+The plan's `Depth` header decides how much of the rubric runs:
+
+| Depth | Parts that run |
+| --- | --- |
+| `exemption claim` | Exemption claims, alone |
+| `light` | Requirement and risk coverage and Expected outcomes, over the obligations the sources state; Failure families, over P1, P2, P3, P4, and P7, which a light plan considers first; Completion criteria |
+| `full` | Every part below |
+
+A light plan that leaves out a family outside those five isn't a finding. A
+light plan whose change has a risk a full plan would cover, such as a new
+gate or a security control, is a finding about its depth.
+
+## The parts
+
+### Requirement and risk coverage
+
+Every requirement the sources state, and every risk they name, traces to an
+obligation. On the spec route, that means each `FR-` line in `spec.md`, each
+acceptance scenario, and each success criterion. On the no-spec route, the
+issue's scope and the review that found the bug are the sources.
+
+A requirement no obligation traces is a BLOCKER when code could ship without
+showing it, and a MAJOR when another obligation shows it in passing.
+
+### Invariants
+
+A rule that has to hold across every run, such as "the reviewer never edits the
+plan" or "an ID is never reused", has an obligation whose case tries to break
+it. An invariant the sources state and the plan never tests is a MAJOR.
+
+### Expected outcomes and their sources
+
+Each obligation's expected outcome comes from a source the row names. An
+outcome no source states is a BLOCKER, and the finding names who decides it.
+The reviewer doesn't supply the outcome, since that would be inventing a
+requirement. The plan's `Escalations` section is where such a gap belongs, so
+an escalation that names who decides and what the plan does until then is
+already the right answer.
+
+### Scenario selection and techniques
+
+The cases cover the boundaries and the error paths of what the obligation
+describes, not only the path where everything works. Look for the technique a
+case needs and doesn't use: a boundary value, an equivalence class, a state
+the code passes through, or a pair of inputs that interact. A case that shows
+only the happy path for an obligation about a failure is a MAJOR.
+
+### Test levels
+
+Each case sits at the level its obligation gives: unit, integration, contract,
+end to end, or walkthrough. A case one level too low to see the behavior, such
+as a unit test for a wiring change two modules have to agree on, is a MAJOR.
+A change under `wfctl/agents/` needs a walkthrough after `install-skills`, as
+the testing policy says, and a plan without one is a BLOCKER.
+
+### Reuse of existing tests
+
+A case marked `reused` names a test that exists and shows the outcome. A
+`reused` case naming a test that doesn't exist, or one that tests something
+else, is a BLOCKER, since nothing would then show the obligation. A new case
+that duplicates an existing test is a MINOR.
+
+### Failure families
+
+The plan gives every family a row, P1 to P11 from the test-planning skill's
+`references/techniques-and-families.md`, with the case that guards against it
+or `no` and a reason. A row marked `no` whose reason doesn't hold for this
+change is a MAJOR. A family that applies with no case at all is a BLOCKER when
+the change touches what the family describes, such as a new text check and P1.
+
+### Completion criteria
+
+The criteria name what has to be true before the change is done, in a form a
+reader can check: the cases that pass, the checks that run, and each
+escalation answered. A criterion nobody can check, such as "the tests are
+good", is a MINOR.
+
+### Exemption claims
+
+A plan at `exemption claim` depth claims the testing policy's exemption for a
+change with no runtime or agent-facing effect. Check the claim against the
+policy's conditions:
+
+1. The files the plan says the change edits are all of a kind the policy
+   names, such as `README.md`, `docs/`, an architecture record, a code
+   comment, or a release note.
+2. None of them is under `wfctl/agents/`, which the policy says never
+   qualifies.
+3. The plan says which checks still run.
+
+A claim that meets the conditions gets no finding. The code review group and
+the maintainer still confirm it at the PR, and the review doesn't replace
+them. A claim outside the conditions is a BLOCKER, and the finding ends with
+`Decides: maintainer`:
+
+```
+- TR-001 (BLOCKER) The plan claims the testing policy's exemption, and the
+  change edits wfctl/agents/, which the policy says never qualifies.
+  Decides: maintainer.
+```
+
+The reviewer doesn't refuse the claim or grant it. With no testing policy, a
+claim has no rule to rest on, and the finding says so.

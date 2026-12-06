@@ -1,0 +1,196 @@
+---
+name: testing-review
+description: "Review whether a change's testing is adequate, as a reviewer who didn't write it. The pre-code mode reads test-plan.md before any code: on the spec route `/plan-review` runs it first, and on the no-spec route step 4 of the design passes runs it after `/test-planning`. The post-code mode, which reads the tests and the implementation evidence after the code, is added by #879. Writes testing-review.md and the plan's Assessment section, and never edits the plan."
+---
+
+# Testing review
+
+An independent reviewer reads a change's test plan and reports what it lacks,
+measured against the change's sources and the testing policy. The planning
+agent wrote the plan, so it shouldn't judge it, since it would be grading its
+own work. This reviewer starts in a fresh context, reads the same files, and
+reports gaps. It doesn't fix them, and the existing gates decide what happens
+next (`pre-code-testing-review`).
+
+The skill has two modes:
+
+1. **Pre-code**, below, reads the test plan before any code is written.
+2. **Post-code** reads the tests and the plan's `Implementation` evidence after
+   the code. #879 adds it.
+
+Both modes share the inputs, the finding fields, the dispositions, and the
+limits on what the reviewer decides. Those are in `## Both modes`, and each
+mode's section adds only what differs.
+
+## Both modes
+
+### Boundaries
+
+The reviewer reports. A finding says what is missing and why it matters, and a
+person or another step decides what to do about it.
+
+1. The reviewer never edits the reviewed plan, its sources, or the code. It
+   writes two things, on both routes: `testing-review.md` in the spec folder,
+   and the plan's `Assessment` section. The planning agent and the
+   implementing agent never write `Assessment`.
+2. The reviewer never states an expected behavior no source states. When the
+   plan needs an outcome the sources don't give, that is a finding, and the
+   finding names who decides it.
+3. The reviewer never grants an exemption and never accepts risk. It checks a
+   claimed exemption against the policy's conditions, and a claim outside them
+   is a finding that names the maintainer, who is the only one who can
+   authorize an exception (`testing-policy.md`).
+4. A report's existence isn't a pass. `testing-review.md` says what the
+   reviewer found, and `adequate` doesn't mean the tests pass or that the plan
+   is complete. It means this reviewer found no gap in the part of the plan
+   its scope lists.
+
+### Inputs and their identities
+
+The reviewer reads the same files the plan was written from, plus the plan
+itself, and records each one's identity in the report's `## Reviewed inputs`
+table, so a later reader can tell whether the review still describes the files
+on disk.
+
+1. **The test plan's planned part.** This is the text of `test-plan.md` above
+   the first line reading `## Assessment`, `## Open clarifications`, or
+   `## Implementation`. The review's own write and the later `Implementation`
+   write don't change it. Its identity comes from this command, run in the
+   spec folder:
+
+   ```bash
+   cat test-plan.md | sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e '/^## Implementation$/,$d' | git hash-object --stdin
+   ```
+
+2. **Every input the plan's own `Inputs` table lists**, such as `spec.md`,
+   `plan.md`, the issue, and the records. Hash each one the way the plan's
+   contract says, with `cat <path> | git hash-object --stdin`, and the issue
+   with `wfctl issue content <n> | git hash-object --stdin`.
+3. **The testing policy**, `docs/architecture/testing-policy.md` or wherever
+   the repository's accepted records put it. With no testing policy, the row
+   reads `absent`, and an exemption claim is one no policy grants.
+4. **On the no-spec route, `exceptions/spec.md`**, the reason the change
+   skipped the spec. A file looked for and not found is `absent`.
+
+A plan whose `Inputs` table doesn't match the files on disk was written against
+something else. Report that as a finding rather than reviewing the plan against
+inputs it never read.
+
+### Findings
+
+Each finding is one gap in the plan, and it carries these fields:
+
+1. An ID, `TR-001` onwards. A reassessment carries every earlier finding
+   forward under its ID, marked `open` or `fixed`, so `plan-review.md` and the
+   PR body can cite it. A new finding takes the next number.
+2. A priority, BLOCKER, MAJOR, or MINOR:
+   - BLOCKER: code written from this plan could pass its tests while a
+     requirement, a stated risk, or a policy rule goes unshown, or the plan
+     needs an outcome only a person can give.
+   - MAJOR: the plan shows the requirement, but weakly, such as at the wrong
+     level, or a failure family marked `no` without a reason that holds.
+   - MINOR: anything that would make the plan clearer without changing what
+     its tests show.
+3. A status, `open` or `fixed`. A `fixed` finding says what fixed it.
+4. `About`: the obligation, case, failure family, or plan section.
+5. `Evidence`: what the plan says and what the source says, quoted. Every
+   finding's evidence names `test-plan.md` and the part of it the finding is
+   about, since every pre-code finding is about the test plan. `/plan-review`
+   routes a BLOCKER on that citation, so a finding without it would be
+   revised in `plan.md` and stall.
+6. `Why it matters`: what a test written from the plan would miss.
+7. `Response`: the smallest change to the plan that closes the gap.
+8. `Decides`: who answers it, given only for an outcome no source states or an
+   exemption outside the policy. `Decides: maintainer` is the usual value.
+
+The report's format, with a full example, is in
+`references/report-format.md`.
+
+### Dispositions and authority
+
+An obligation's disposition is the planning agent's, and the reviewer reads it:
+
+| Disposition | What the reviewer checks |
+| --- | --- |
+| `planned` | Each case shows the outcome, at the level the row gives |
+| `reused` | The named test exists and shows the outcome |
+| `escalated` | The plan says who decides and what it does until then |
+| `accepted risk` | A person is named, with where they accepted it |
+| `withdrawn` | The row keeps a reason |
+
+`accepted risk` without a named person is a BLOCKER, since only a person can
+accept a risk. The reviewer doesn't change a disposition, and it doesn't
+accept a risk the plan escalated.
+
+## Pre-code mode
+
+The pre-code review runs once the test plan exists and before any code is
+written. It reads `test-plan.md` and its inputs, and writes the report and the
+plan's `Assessment` section. It runs in a fresh context where the host can
+start one, such as a subagent. Where none can be started, it runs in the
+current session, and the report's scope reads `Context: same session (<why>)`.
+
+### Who runs it
+
+1. **Spec route.** `/plan-review` runs this review first, then the plan review
+   method. The method carries each open `TR` finding into `plan-review.md` at
+   the same priority, so the plan review's BLOCKER count, revise mode, review
+   cap, and walkthrough decide what happens next. Both run inside one
+   `/plan-review` round.
+2. **No-spec route.** Step 4 of `.agents/skills/design-passes` runs it after
+   `/test-planning` and before the failing test. An open BLOCKER goes back to
+   `/test-planning` once, the reviewer reassesses, and a BLOCKER still open
+   stops the change before code.
+
+### Depth
+
+The review follows the plan's `Depth` header. A deeper review than the plan
+calls for costs more than it finds, and a shallower one misses what the plan
+promised to show. `references/pre-code-rubric.md` lists what each depth runs:
+
+| Depth | What runs |
+| --- | --- |
+| `exemption claim` | The claim alone, against the policy's conditions |
+| `light` | The obligations the sources state, and the failure families a light plan considers first |
+| `full` | The whole rubric |
+
+A spec-route plan written at `light` depth with no exemption claimed is a
+finding about its depth.
+
+### Steps
+
+1. Read `test-plan.md`, then each input its `Inputs` table lists, the testing
+   policy, and, on the no-spec route, `exceptions/spec.md`. Recompute each
+   identity as `### Inputs and their identities` says.
+2. If `testing-review.md` exists, read it first. This run is a re-review: carry
+   each finding forward under its ID. The scope reads `Review type: re-review
+   of <the earlier planned part id>`.
+3. Run the rubric for the plan's depth, from `references/pre-code-rubric.md`.
+4. On the no-spec route, compare the plan with the reason in
+   `exceptions/spec.md`. A plan whose obligations contradict the reason, such
+   as a "no behavior change" reason beside an obligation that shows a new
+   behavior, is a finding. Whether the reason is right is #681's question, and
+   the reviewer doesn't answer it.
+5. Write `testing-review.md`, replacing it whole, as
+   `references/report-format.md` says.
+6. Replace the body under `## Assessment` in `test-plan.md`, and nothing else
+   in the file. The shape is in `references/report-format.md`: `Verdict:
+   adequate` with no open finding, `Verdict: gaps` with one bullet per open
+   `TR` finding otherwise, and the `Reviewed: test-plan.md (planned part) <id>
+   on <timestamp>` line last. Take the timestamp from `date -u
+   +%Y-%m-%dT%H:%MZ`.
+
+The two shipped examples show the two shapes the no-spec route meets most:
+`examples/light-plan-report.md` and `examples/exemption-claim-report.md`.
+
+### What it doesn't do
+
+It doesn't read code, since there is none yet. It doesn't run the tests, and it
+doesn't mutate anything to see whether a test would catch it. #880 designs that
+for the post-code mode.
+
+## Post-code mode
+
+#879 adds this mode after the pre-code mode ships. It reads the tests the
+change added and the plan's `Implementation` evidence, and it uses the shared
+section above. Until it lands, nothing runs this mode.

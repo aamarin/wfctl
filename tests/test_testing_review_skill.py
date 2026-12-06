@@ -256,7 +256,9 @@ def test_the_report_format_gives_the_assessment_shape_with_the_reviewed_line_las
     anywhere but last can be followed by text a later writer adds, and the
     first plan put a `Report` line after it (FR-008, plan review PR-001)."""
     text = _FORMAT.read_text()
-    section = _section(text, "## The plan's `Assessment`")
+    # The section's examples quote `## Assessment` headings, so it runs to the
+    # end of the file rather than to the next `##` line.
+    section = text[text.index("## The plan's `Assessment`\n") :]
     assert "Verdict: adequate" in section
     assert "Verdict: gaps" in section
     block = re.search(r"```markdown\n(## Assessment\n.*?)```", section, re.DOTALL)
