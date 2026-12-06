@@ -2098,11 +2098,13 @@ def _since(
     """The newest reviewed commit still on the branch, so a person knows where
     the unreviewed commits start.
 
-    It's the last reviewed commit or the signed-off commit, whichever descends
-    from the other, kept only while it's an ancestor of HEAD. None when neither
-    is on the branch or neither descends from the other, which reads `not
-    reviewed yet`. Every git read here is best-effort: a failure gives None,
-    since an unusual history mustn't block the review row over a label.
+    It's whichever of the last reviewed commit and the signed-off commits
+    descends from all the others, kept only while it's an ancestor of HEAD.
+    There can be three, since the agent's sign-off sits beside the person's.
+    None when none is on the branch or no one of them descends from the rest,
+    which reads `not reviewed yet`. Every git read here is best-effort: a
+    failure gives None, since an unusual history mustn't block the review row
+    over a label.
     """
     try:
         kept = [
@@ -2110,14 +2112,15 @@ def _since(
             if is_commit(repo_root, sha, timeout)
             and (sha == head or _is_ancestor(repo_root, sha, head, timeout))
         ]
-        if len(kept) <= 1:
-            return kept[0] if kept else None
-        first, second = kept[0], kept[1]
-        if _is_ancestor(repo_root, first, second, timeout):
-            return second
-        if _is_ancestor(repo_root, second, first, timeout):
-            return first
-        return None
+        if not kept:
+            return None
+        newest = kept[0]
+        for sha in kept[1:]:
+            if _is_ancestor(repo_root, newest, sha, timeout):
+                newest = sha
+            elif not _is_ancestor(repo_root, sha, newest, timeout):
+                return None
+        return newest
     except ReviewError:
         return None
 
