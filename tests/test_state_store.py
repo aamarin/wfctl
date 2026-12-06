@@ -157,7 +157,7 @@ _R = StateStoreResult
      "⚠ 1 unpushed commit (a1b2c3d), but the rebase stopped (cannot rebase). "
      "It was undone and nothing was pushed", 1),
     (_R("unfinished", path="/s"),
-     "⚠ the state dir has an unfinished rebase, so wfctl didn't touch it", 1),
+     "⚠ the state dir has an unfinished rebase, merge, or conflict, so wfctl didn't touch it", 1),
     (_R("detached", path="/s"),
      "⚠ the state dir isn't on a branch, so wfctl didn't touch it", 1),
     (_R("busy", path="/s", lock_file="/s/.git/index.lock"),
@@ -474,6 +474,70 @@ def test_a_commit_another_remote_holds_is_still_pushed_to_the_upstream(
 
     assert result.outcome == "pushed", _lines(result)
     assert _git(env.remote, "rev-parse", "main") == _git(env.state, "rev-parse", "HEAD")
+
+
+def test_a_commit_another_branch_of_the_upstream_remote_holds_is_still_pushed(
+    env: types.SimpleNamespace,
+) -> None:
+    """With no tracking ref for the upstream, the store counted only the
+    upstream remote's refs, so a commit another branch on that remote held
+    counted as pushed, and the upstream branch never got it. Two code
+    reviewers on #982 found it."""
+    _write(env.state, "wfctl/40-x/verify.json")
+    _git(env.state, "add", "-A")
+    _git(env.state, "commit", "-m", "earlier")
+    _git(env.state, "push", "-q", "origin", "HEAD:backup")
+    _git(env.state, "update-ref", "-d", "refs/remotes/origin/main")
+
+    result = _run()
+
+    assert result.outcome == "pushed", _lines(result)
+    assert _git(env.remote, "rev-parse", "main") == _git(env.state, "rev-parse", "HEAD")
+
+
+def test_a_file_the_upstream_added_then_changed_conflicts(env: types.SimpleNamespace) -> None:
+    """The rebase reapplies a local commit whose change matches an upstream
+    one, so a file the upstream added with the same text and later changed
+    conflicts, the same as any other change both machines made to one file.
+    A code reviewer on #982 pinned it, since a plain rebase skipped the
+    commit and kept the upstream's text."""
+    name = "wfctl/40-x/verify.json"
+    _write(env.there, name, "same\n")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "add")
+    _write(env.there, name, "later\n")
+    _git(env.there, "commit", "-qam", "change")
+    _git(env.there, "push")
+    _write(env.state, name, "same\n")
+
+    result = _run()
+
+    assert result.outcome == "conflict", _lines(result)
+    assert result.file == name
+
+
+def test_a_rebase_started_after_the_commit_isnt_read_as_no_upstream(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The store read the branch a second time after its commit. A rebase
+    another process started in between detached `HEAD`, so the store found
+    no branch, printed the no-upstream line, and exited 0. Two code reviewers
+    on #982 found it."""
+    _write(env.state, "wfctl/40-x/verify.json")
+    real = subprocess.run
+
+    def rebase_elsewhere_after_the_commit(args: list[str], *a: Any, **kw: Any) -> Any:
+        out = real(args, *a, **kw)
+        if args[:1] == ["git"] and _verb(args) == "commit":
+            real(["git", "-C", str(env.state), "checkout", "-q", "--detach", "HEAD"],
+                 check=True, capture_output=True)
+            (env.state / ".git" / "rebase-merge").mkdir()
+        return out
+
+    monkeypatch.setattr(subprocess, "run", rebase_elsewhere_after_the_commit)
+    result = _run()
+
+    assert result.outcome == "unfinished", _lines(result)
 
 
 def test_a_file_the_upstream_added_and_removed_is_still_stored(env: types.SimpleNamespace) -> None:
@@ -1021,14 +1085,18 @@ def test_a_failed_abort_tells_the_user_to_run_it(
     assert f"Run git rebase --abort in {os.path.realpath(env.state)}" in _lines(result)
 
 
-@pytest.mark.parametrize("marker", ["rebase-merge", "MERGE_HEAD"])
+@pytest.mark.parametrize(
+    "marker", ["rebase-merge", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "sequencer"],
+)
 def test_an_unfinished_rebase_or_merge_is_left_as_found(
     env: types.SimpleNamespace, marker: str,
 ) -> None:
-    """FR-004. A rebase or merge someone left open belongs to them, and
-    committing on top of it would bury their half-finished work."""
+    """FR-004. A rebase, merge, cherry-pick, or revert someone left open
+    belongs to them, and committing on top of it would bury their
+    half-finished work. The store checked only for a rebase or a merge until
+    a code reviewer on #982 named the other three."""
     path = env.state / ".git" / marker
-    if marker == "MERGE_HEAD":
+    if marker.endswith("_HEAD"):
         path.write_text(_git(env.state, "rev-parse", "HEAD"))
     else:
         path.mkdir()
@@ -1040,6 +1108,27 @@ def test_an_unfinished_rebase_or_merge_is_left_as_found(
     assert result.outcome == "unfinished"
     assert result.exit_code == 1
     assert _status(env.state) == before
+
+
+def test_a_conflict_with_no_marker_file_is_left_as_found(env: types.SimpleNamespace) -> None:
+    """A conflicting `git stash apply`, or `git pull --rebase --autostash`,
+    leaves conflicted files and none of git's marker files. The store staged
+    the conflict markers, committed them, and pushed them. A code reviewer on
+    #982 found it."""
+    name = "wfctl/40-x/session-summary.md"
+    (env.state / name).write_text("stashed\n")
+    _git(env.state, "stash", "-q")
+    (env.state / name).write_text("committed\n")
+    _git(env.state, "commit", "-qam", "edit")
+    subprocess.run(["git", "-C", str(env.state), "stash", "apply"], capture_output=True)
+    before = _status(env.state)
+    remote = _git(env.remote, "rev-parse", "main")
+
+    result = _run()
+
+    assert result.outcome == "unfinished", _lines(result)
+    assert _status(env.state) == before
+    assert _git(env.remote, "rev-parse", "main") == remote
 
 
 def test_a_detached_head_is_left_as_found(env: types.SimpleNamespace) -> None:
