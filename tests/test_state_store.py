@@ -454,6 +454,48 @@ def test_a_custom_fetch_refspec_still_rebases_onto_the_upstream(env: types.Simpl
     assert (env.state / "wfctl/41-y/a.md").exists()
 
 
+def test_a_commit_another_remote_holds_is_still_pushed_to_the_upstream(
+    env: types.SimpleNamespace,
+) -> None:
+    """With no tracking ref for the upstream, the store counted the commits
+    no remote-tracking ref held, so a commit a second remote held counted as
+    pushed. The store printed the up-to-date line, and the upstream never
+    got the commit. CodeRabbit found it on PR #1000."""
+    _write(env.state, "wfctl/40-x/verify.json")
+    _git(env.state, "add", "-A")
+    _git(env.state, "commit", "-m", "earlier")
+    mirror = env.tmp / "mirror.git"
+    subprocess.run(["git", "init", "--bare", "-b", "main", str(mirror)], check=True, capture_output=True)
+    _git(env.state, "remote", "add", "mirror", str(mirror))
+    _git(env.state, "push", "-q", "mirror", "main")
+    _git(env.state, "config", "remote.origin.fetch", "+refs/heads/*:refs/custom/origin/*")
+
+    result = _run()
+
+    assert result.outcome == "pushed", _lines(result)
+    assert _git(env.remote, "rev-parse", "main") == _git(env.state, "rev-parse", "HEAD")
+
+
+def test_a_file_the_upstream_added_and_removed_is_still_stored(env: types.SimpleNamespace) -> None:
+    """The rebase skips a local commit whose change matches one already
+    upstream, even when a later upstream commit removed it again. The branch
+    then lost the file, and the store still printed the stored line.
+    CodeRabbit found it on PR #1000."""
+    name = "wfctl/40-x/verify.json"
+    _write(env.there, name)
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "add")
+    _git(env.there, "rm", "-q", name)
+    _git(env.there, "commit", "-m", "remove")
+    _git(env.there, "push")
+    _write(env.state, name)
+
+    result = _run()
+
+    assert result.outcome == "stored", _lines(result)
+    assert name in _git(env.remote, "ls-tree", "-r", "--name-only", "main")
+
+
 def test_a_rebase_started_during_the_fetch_stops_the_push_when_nothing_is_behind(
     env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
