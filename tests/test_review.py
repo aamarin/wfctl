@@ -3056,6 +3056,25 @@ def test_since_is_an_approval_made_after_the_last_run(repo: Path) -> None:
     assert since["security"] == signed
 
 
+def test_since_is_the_agent_sign_off_after_a_run_and_a_person_sign_off(repo: Path) -> None:
+    """With a completed run, a person's sign-off, and the agent's sign-off all
+    on the branch, the label compared only the first two and named the
+    person's commit, which counts the commits the agent's sign-off covers as
+    unreviewed (CodeRabbit on #996)."""
+    commit(repo, "a")
+    state = head_state(repo)
+    complete(repo, state, SECURITY)
+    person = commit(repo, "b")
+    _review.sign_off(state, person)
+    agent = commit(repo, "c")
+    _review.agent_sign_off(state, agent, person)
+    commit(repo, "d")
+
+    since = _review.pending_at_head(repo, "637-x", for_status=True).since
+
+    assert since["security"] == agent
+
+
 def test_since_stays_the_last_reviewed_commit_after_a_merge_from_main(
     tmp_path: Path, repo: Path,
 ) -> None:
