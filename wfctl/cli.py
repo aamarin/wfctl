@@ -1762,9 +1762,9 @@ def state_dir_cmd(
     from wfctl.core import STATE_DIR_OVERRIDE
 
     # This command's whole contract is that stdout is a path — `cd "$(wfctl
-    # state-dir)"`, and the handoff writer's `cp … "$(wfctl state-dir --branch
-    # X)/session-summary.md"`. The module console is stdout-bound, so a refusal
-    # printed through it becomes the destination the caller substitutes in.
+    # state-dir)"`, and the handoff writer, which copies to the path `wfctl
+    # state-dir --branch X` prints. The module console is stdout-bound, so a
+    # refusal printed through it becomes the destination the caller copies to.
     err = Console(stderr=True, highlight=False)
 
     agent_dir, repo_root, active_branch, _ = _resolve_context()
