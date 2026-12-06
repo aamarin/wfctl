@@ -374,7 +374,7 @@ def test_review_at_the_cap_under_auto_approve_keeps_the_run_going(tmp_path: Path
     (`agent-signs-off-at-round-cap`; code review c2 on #905, run 001)."""
     ev = _implemented(tmp_path, _coverage(
         pending={"security": (C1,)}, since={"security": REVIEWED}, capped=("security",), cap=4,
-        agent_may_sign=True,
+        agent_may_sign=True, agent_sign_off_open=True,
     ))
     ev = dataclasses.replace(ev, auto_approve=True)
 
@@ -415,7 +415,7 @@ def test_review_at_the_cap_under_auto_approve_runs_the_groups_with_rounds_left_f
     ev = _implemented(tmp_path, _coverage(
         pending={"security": (C1,), "code": (C1, C2)},
         since={"security": REVIEWED, "code": REVIEWED},
-        capped=("security",), cap=4, agent_may_sign=True,
+        capped=("security",), cap=4, agent_may_sign=True, agent_sign_off_open=True,
     ))
     ev = dataclasses.replace(ev, auto_approve=True)
 
