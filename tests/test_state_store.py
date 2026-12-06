@@ -69,7 +69,8 @@ def _no_inherited_git_location(monkeypatch: pytest.MonkeyPatch) -> None:
     A test that sets one on purpose does so after this runs."""
     for name in (
         "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
-        "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX",
+        "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE",
+        "GIT_PREFIX",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -732,6 +733,24 @@ def test_a_branch_with_no_upstream_commits_and_warns(tmp_path: Path, monkeypatch
     assert result.outcome == "no_upstream"
     assert result.exit_code == 0
     assert _lines(result).startswith(f"⚠ committed 1 file ({_short(state)}), but")
+
+
+def test_an_upstream_outside_branches_is_never_pushed_to(env: types.SimpleNamespace) -> None:
+    """The push sent the branch to whatever ref `branch.<name>.merge` names.
+    The worktree guard refuses a push that names `refs/notes/`, and the
+    store runs inside wfctl where the guard can't see it, so an agent that
+    set the state repository's upstream to the review notes ref could push
+    a note by way of the store. A security reviewer on #982 found it."""
+    _git(env.state, "config", "branch.main.merge", "refs/notes/wfctl-review")
+    _write(env.state, "wfctl/40-x/verify.json")
+
+    result = _run()
+
+    assert result.outcome == "no_upstream", _lines(result)
+    assert subprocess.run(
+        ["git", "-C", str(env.remote), "rev-parse", "-q", "--verify", "refs/notes/wfctl-review"],
+        capture_output=True,
+    ).returncode != 0
 
 
 def test_a_clone_of_an_empty_remote_pushes_its_first_commit(
