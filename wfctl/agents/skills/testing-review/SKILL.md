@@ -63,7 +63,9 @@ on disk.
    ```
 
    Where you can't `cd` into the spec folder, give `cat` the plan's full path
-   instead. The bytes are the same, so the id is too.
+   instead. The bytes are the same, so the id is too. If your shell isn't
+   inside a git repository, run `git -C <repo root> hash-object --stdin` in
+   place of `git hash-object --stdin`.
 
 2. **Every input the plan's own `Inputs` table lists**, such as `spec.md`,
    `plan.md`, the issue, and the records. Hash each one the way the plan's
@@ -183,7 +185,9 @@ about.
    adequate` with no open finding, `Verdict: gaps` with one bullet per open
    `TR` finding otherwise, and the `Reviewed: test-plan.md (planned part) <id>
    on <timestamp>` line last. Take the timestamp from `date -u
-   +%Y-%m-%dT%H:%MZ`.
+   +%Y-%m-%dT%H:%MZ`. A plan reviewed before the testing review shipped can
+   hold plan review bullets and a `Reviewed: plan.md` line there. Replace
+   them too, since those findings stay in `plan-review.md`.
 
 The two shipped examples show the two shapes the no-spec route meets most:
 `examples/light-plan-report.md` and `examples/exemption-claim-report.md`.
