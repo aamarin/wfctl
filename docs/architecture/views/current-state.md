@@ -294,12 +294,11 @@ about wfctl's subject.
 
 ## Two things the drawing cannot show
 
-**`_pipeline`'s public entry point is `build_report`.** `cli` calls it for
-every view except `next_cmd`, which still calls the private `_infer_steps` and
-`_current_step_name` directly, as described in #168. The drawing shows those two
-calls as crossings, but not that a public function beside them already does the
-same work. `infer_pipeline`, an older public function with no production
-callers, was removed in #115.
+**`_pipeline`'s public entry point is `build_report`.** The drawing shows the
+private names `cli` reaches into `_pipeline`, but not the public function that
+composes them. "Ten private names cross a module boundary" above lists those
+names and says why `next` still calls them directly. `infer_pipeline`, an older
+public function with no production callers, was removed in #115.
 
 **`core._io` is not purely mechanism.** Two functions: `write_atomic` would
 be correct in any program; `append_event` knows the filename `events.jsonl`.
