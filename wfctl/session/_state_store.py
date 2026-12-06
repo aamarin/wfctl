@@ -422,6 +422,10 @@ def _send(run: _Run, remote: str, merge: str, tracking: str, ahead: int) -> Stat
             return run.failure(carried)
         if not run.files:
             run.unpushed = carried
+        # A remote-tracking branch left behind, such as by a push to the URL,
+        # counted commits the fetch then showed the upstream already has.
+        if not carried and not run.files:
+            return run.result("up_to_date")
 
     stopped = _reach(run, remote, "push", "-q", remote, f"HEAD:{merge}")
     if stopped is not None:
