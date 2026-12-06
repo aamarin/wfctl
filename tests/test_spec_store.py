@@ -138,6 +138,21 @@ def test_a_store_in_a_test_reaches_a_remote_under_its_own_tmp_path(tmp_path: Pat
     _spec_store.check_remote(f"file://{tmp_path / 'remote.git'}")
 
 
+def test_the_guards_reads_keep_an_inherited_git_dir(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The worktree guard decides whether a command reaches the spec root with
+    reads that run through `quiet_env`, and the agent's own git command obeys
+    an inherited `GIT_DIR`. #982 once dropped the variable in `quiet_env` to
+    fix the stores, and the guard then let `git -C <spec root> commit` through
+    while git committed in the repository `GIT_DIR` names. Both security
+    reviewers in round 2 found it. Only the stores drop it."""
+    from wfctl import _spec_store
+
+    monkeypatch.setenv("GIT_DIR", "/elsewhere/.git")
+
+    assert _spec_store.quiet_env().get("GIT_DIR") == "/elsewhere/.git"
+    assert "GIT_DIR" not in _spec_store.Git("/nowhere").env
+
+
 @pytest.mark.real_remote
 def test_the_real_remote_check_lets_every_url_through() -> None:
     """Outside the suite the store pushes wherever the spec store's upstream
