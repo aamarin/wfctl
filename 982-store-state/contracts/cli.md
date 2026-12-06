@@ -18,7 +18,9 @@ path, and `busy` prints `If no Git process is running, delete <lock file>`
 lines that start `committed N files (<short sha>)` start `N unpushed commits
 (<short sha>)` instead (FR-004). When `git rebase --abort` fails, the conflict
 and rebase-stopped lines end `Run git rebase --abort in <top folder>` (FR-005).
-With no upstream and nothing to push, `up_to_date` prints `✓ state is stored;
+When another process starts a rebase or merge after the commit, `unfinished`
+prints the another-process line from FR-004 instead of the line that says
+wfctl didn't touch the state dir (FR-005). With no upstream and nothing to push, `up_to_date` prints `✓ state is stored;
 nothing is waiting to be pushed` (research R3 step 8). The lines are FR-004's,
 with these values filled in:
 
