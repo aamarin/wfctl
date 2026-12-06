@@ -2635,7 +2635,10 @@ def review(ev: Evidence) -> Assessment:
         # sign-off refuses each (`agent-signs-off-at-round-cap`).
         return Assessment("in_progress", None, _capped_by_auto_approve(coverage))
     if coverage.capped:
-        return Assessment("in_progress", _capped_reason(coverage), remedy=_capped_remedy(coverage))
+        return Assessment(
+            "in_progress", _capped_reason(coverage, ev.auto_approve),
+            remedy=_capped_remedy(coverage),
+        )
     if not coverage.pending:
         return Assessment("done")
     return Assessment("in_progress", None, _review_display(coverage))
@@ -2670,7 +2673,7 @@ def _capped_by_auto_approve(coverage: _review.HeadCoverage) -> str:
     return f"{_review_display(replace(coverage, pending=left))}; then {capped}"
 
 
-def _capped_reason(coverage: _review.HeadCoverage) -> str:
+def _capped_reason(coverage: _review.HeadCoverage, auto_approve: bool) -> str:
     if coverage.cap == 0:
         return "review.rounds is 0, so a person has to sign off"
     groups = ", ".join(coverage.capped)
@@ -2679,8 +2682,13 @@ def _capped_reason(coverage: _review.HeadCoverage) -> str:
     else:
         reason = f"{groups} have used their {coverage.cap} review rounds, so a person has to sign off"
     # A person's sign-off doesn't rewrite the file, so without this the user
-    # signs off at every cap and never hears why the agent couldn't.
-    if coverage.agent_sign_off_unreadable:
+    # signs off at every cap and never hears why the agent couldn't. It holds
+    # only where `review start`'s cap line names it: with auto-approve off or
+    # the first group capped, the agent can't sign off whatever the file holds.
+    if (
+        coverage.agent_sign_off_unreadable and auto_approve
+        and coverage.first not in coverage.capped
+    ):
         reason += (
             ". The agent's sign-off file can't be read, so the agent can't sign off "
             "at the cap until the user deletes it"

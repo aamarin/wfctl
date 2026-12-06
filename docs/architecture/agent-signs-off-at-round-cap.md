@@ -190,7 +190,7 @@ both after the merge. Rounds noted on a sibling of the person's sign-off
 commit can also list after that commit, so the job counts them as rounds
 after the sign-off.
 
-A second agent sign-off takes two edits: the agent deletes
+A second agent sign-off takes two edits: the agent deletes or rewrites
 `agent-sign-off.json`, so its command allows another sign-off, and lowers the
 round count, so `review start` allows the second history's rounds. Counting
 a sibling's earlier rounds takes raising the round count, so the agent's
