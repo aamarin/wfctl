@@ -144,8 +144,9 @@ naming all of them. Case IDs follow the same rule as obligation IDs.
 the change, and blank otherwise. That covers a regression and every new case
 for behavior the change adds or fixes, and each of them has its test seen
 failing before the code, committed first where the testing policy asks for it.
-A case for behavior the change keeps, an existing test reused as it is, or a
-supplemental case the gap analysis adds after the code, is blank.
+A case for behavior the change keeps, or an existing test reused as it is, is
+blank. A supplemental case the gap analysis adds after the code isn't listed
+here. It's recorded under `Implementation`, as that section says.
 
 ### Failure families
 
@@ -202,8 +203,9 @@ spec folder with:
 cat test-plan.md | sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e '/^## Implementation$/,$d' | git hash-object --stdin
 ```
 
-and compares it with the `Reviewed` line. A different id means the plan was
-refined after its review. A plan reviewed before the testing review shipped
+and compares it with the `Reviewed` line. Where you can't `cd` into the spec
+folder, give `cat` the plan's full path instead. The bytes are the same, so
+the id is too. A different id means the plan was refined after its review. A plan reviewed before the testing review shipped
 reads `Reviewed: plan.md <id> on <timestamp>`, which names no planned part, so
 a reader treats it as not yet assessed by a testing review rather than as
 stale.
@@ -249,7 +251,7 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
 | --- | --- | --- |
 | G1 | wfctl/_plan.py:88, the branch where the issue lookup times out | supplemental case C9 |
 | G2 | wfctl/_plan.py:120, `else` after an exhaustive match | no test: unreachable, the caller validates the route first |
-| G3 | wfctl/_plan.py:140, an unknown family name in the policy | escalated as E3 |
+| G3 | wfctl/_plan.py:140, an unknown family name in the policy | escalated: no source says whether an unknown family is a finding or ignored. Decides: maintainer |
 ```
 
 1. Every case gets a row in `Case evidence`, by its id. A case that wasn't
@@ -272,21 +274,26 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
    that wasn't run says why and where a person was asked to decide, such as
    an `Escalations` entry or the PR body.
 5. A supplemental case the gap analysis adds tests code that's already
-   committed, so its row says "can't fail before" with that reason, and its
-   `Fails before` is blank.
+   committed. It has a row here and no row in `Cases`, so its row names the
+   obligation it shows and says "can't fail before" with that reason.
 6. `Gaps` lists every decision in the changed lines with a branch no test
    took, each with one choice: `supplemental case <id>`, `no test: <reason>`,
-   or `escalated as <E id>`. With
-   none, the table is replaced by "The analysis ran and found no uncovered
-   decision in the changed lines."
-7. The `Coverage` line says which coverage was read, branch or line, and the
+   `escalated as <E id>` when `Escalations` already holds the question, or
+   `escalated: <what no source states>. Decides: <who>` for one the analysis
+   found. With none, the table is replaced by "The analysis ran and found no
+   uncovered decision in the changed lines."
+7. Nothing the gap analysis finds is written above `## Assessment`. It runs
+   once the code exists, and the testing review recorded the part above that
+   heading, so a row added there would read as a refinement to every later
+   check.
+8. The `Coverage` line says which coverage was read, branch or line, and the
    command, or "none: no coverage tool; decisions read from the diff".
-8. After a rebase or an amend, the agent reruns each affected test at its new
+9. After a rebase or an amend, the agent reruns each affected test at its new
    commit and records the new ids. After a squash merge, the branch's commits
    are fetched through the PR, such as GitHub's `refs/pull/<n>/head`.
-9. A sub-feature from decompose writes only the rows for the cases it delivers,
-   and stores the spec folder before the next wave starts.
-10. The section is complete before `wfctl step complete implement` on the spec
+10. A sub-feature from decompose writes only the rows for the cases it delivers,
+    and stores the spec folder before the next wave starts.
+11. The section is complete before `wfctl step complete implement` on the spec
     route, and before step 6 of the design passes on the no-spec route. A later
     fix to production code, such as one after a failed verification or one for
     a review finding, reruns the gap analysis over the lines it changed and

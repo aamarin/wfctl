@@ -109,13 +109,21 @@ took. For each decision in the changed lines with a branch no test took, pick
 one:
 
 1. Add a supplemental case when the decision carries risk, such as a business
-   rule, a permission check, a state change, or failure and recovery. Add it to
-   the plan's `Cases` with a new id and `Fails before` blank. The code it tests
-   is already committed, so its row says "can't fail before" with that reason.
+   rule, a permission check, a state change, or failure and recovery. Give it
+   a new case id and record it as a row in `Implementation`'s `Case evidence`,
+   naming the obligation it shows. The code it tests is already committed, so
+   its row says "can't fail before" with that reason.
 2. Write `no test` with the reason, such as a branch no caller can reach.
-3. Escalate it when the expected outcome isn't stated anywhere, and add the
-   entry to `Escalations`. Don't write a test that confirms what the code does
-   today, since the test would then confirm a rule you made up.
+3. Escalate it when the expected outcome isn't stated anywhere. Write the
+   question and who decides it in the gap's own row, not to the plan's
+   `Escalations`. Don't write a test that confirms what the code does today,
+   since the test would then confirm a rule you made up.
+
+Everything the analysis writes goes under `Implementation`, below the part of
+the plan the testing review recorded. The analysis runs once the code exists,
+and a row it added above `## Assessment` would read as a refinement to every
+later check, including the next wave of a decomposed feature, which shares
+this plan.
 
 There is no coverage target. The analysis exists to find untested decisions in
 this change, and a number for the whole repository says nothing about them.

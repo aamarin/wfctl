@@ -39,14 +39,26 @@ agent and later by a wfctl check.
   the end (`testing-review/references/report-format.md`). So the three
   sections other writers change always sit after the part the planning agent
   wrote.
-- The implementing agent's gap analysis is a fourth writer, and it writes
-  above `Assessment`: supplemental cases and escalations, once the code exists
-  (`test-planning/references/implementing-the-plan.md`). When the check runs
-  is what keeps those rows out of it. Implement runs its last planned part
-  check before the gap analysis, and nothing checks the planned part after
-  `wfctl step complete implement`. A session restarted between the gap
-  analysis and that command would stop on a mismatch, and `/plan-review`
-  clears it.
+- The implementing agent's gap analysis writes its supplemental cases and the
+  escalations it finds under `Implementation`, never above `Assessment`
+  (`test-planning/references/plan-contract.md`, `Implementation` rule 7). The
+  analysis runs once the code exists, and implement checks the planned part
+  again whenever it's re-entered, after a task reopens the step or in the next
+  wave of a decomposed feature, which shares its parent's plan. Where the rows
+  sit keeps them out of every one of those checks. Before #878, the analysis
+  wrote into `Cases` and `Escalations`, and the code review's second run found
+  each later wave stopping on its own evidence.
+- While a task runs, the implementing agent can still write above `Assessment`:
+  an escalation for an outcome no source states, or the reason a case moved
+  level (`implementing-the-plan.md`). Each is a change to what the plan
+  commits to before the code that depends on it, so it counts as a
+  refinement, and implement's check sends it back to `/plan-review`.
+- `/plan-review` reads the `Testing adequacy` row of its scan file's last
+  `## Review` section when `testing-review.md` is missing. A `Deferred
+  (testing review did not run: …)` row there lets the plan's other inputs
+  choose the mode, so a testing reviewer that can't run doesn't keep revise
+  from fixing the plan's own findings (`commands/plan-review.md` section 1).
+  The row is the one FR-011 adds, and this is its second reader.
 - `/plan-review` leaves the `test-plan.md` row out of its input check, because
   the review changes the file after recording it, and names #912 as the gap
   (`commands/plan-review.md` section 1).

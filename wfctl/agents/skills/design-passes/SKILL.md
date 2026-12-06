@@ -207,7 +207,9 @@ contract's `Assessment` subsection says, and compare it with the `Reviewed`
 line. Don't go on while `Assessment` reads `gaps` with an open BLOCKER and its
 `Reviewed` line matches the planned part, so a restarted session meets the same
 stop. A planned part that doesn't match means the plan changed since its
-review, so the testing reviewer reassesses it first. A report's existence isn't
+review, so the testing reviewer reassesses it first. An `Assessment` with no
+`Reviewed: test-plan.md (planned part)` line, such as the pending line, means
+the review hasn't run, so run the testing reviewer first. A report's existence isn't
 a pass, and `adequate` doesn't mean the tests pass. Both say only what the
 reviewer found.
 

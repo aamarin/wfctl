@@ -1,6 +1,6 @@
 ---
 description: Review the feature's plan.md against its spec and design records before tasks, or revise plan.md against the BLOCKER findings the last review left open, and record each review in a scan file in the spec folder.
-allowed-tools: Read Glob Write Edit Bash(wfctl status*) Bash(wfctl feature-paths*) Bash(git hash-object*) Bash(git diff --no-index*) Bash(cp*) Bash(mkdir*) Bash(date -u*) Bash(cat *) Bash(wfctl issue view*) Bash(wfctl issue content*) Bash(sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e '/^## Implementation$/,$d')
+allowed-tools: Read Glob Write Edit Bash(wfctl status*) Bash(wfctl feature-paths*) Bash(git hash-object*) Bash(git diff --no-index*) Bash(cp*) Bash(mkdir*) Bash(date -u*) Bash(cat *) Bash(wfctl issue view*) Bash(wfctl issue content*) Bash(wfctl arch context*) Bash(sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e '/^## Implementation$/,$d')
 ---
 
 ## User Input
@@ -115,14 +115,18 @@ Recompute it in `FEATURE_DIR` with:
 cat test-plan.md | sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e '/^## Implementation$/,$d' | git hash-object --stdin
 ```
 
+Where you can't `cd` into `FEATURE_DIR`, give `cat` the plan's full path
+instead. The bytes are the same, so the id is too.
+
 A different id means the test plan was refined after the testing review read
 it, and that chooses review. When `testing-review.md` is missing, as for a
 feature reviewed before the testing review shipped, there is nothing to
 compare, and that also chooses review, so the first run after the upgrade gets
-a testing review. The exception is when the `Testing adequacy` row of
-`FEATURE_DIR/scans/plan-review.md` reads `Deferred (testing review did not run: …)`. The testing reviewer
-couldn't run last time and would fail again, so the other rows decide, and
-revise can still fix the plan's own findings. A match leaves the other rows to
+a testing review. The exception is a `FEATURE_DIR/scans/plan-review.md` whose
+`Testing adequacy` row in the file's last `## Review` section reads
+`Deferred (testing review did not run: …)`. The testing reviewer couldn't run
+last time and would fail again, so the other rows decide, and revise can still
+fix the plan's own findings. A match leaves the other rows to
 decide, so revise is still chosen when every row matches.
 
 One row that does not match means review. Carry the paths of the inputs that did
@@ -284,7 +288,8 @@ The method names no pipeline, so the review run supplies these to it:
 A review runs two reviewers in order, each in a fresh context where the host
 can start one, such as a subagent:
 
-1. Start the testing reviewer first. Give it
+1. Start the testing reviewer first. After any `/test-planning` run section 4
+   calls for has refined the plan, give it
    `.agents/skills/testing-review/SKILL.md` (or
    `../skills/testing-review/SKILL.md` relative to this file, if
    `.agents/skills` isn't present) and tell it to run the pre-code mode on

@@ -30,13 +30,14 @@ own references, one row at a time:
 3. Each case a `Failure families` row or a completion criterion names exists.
 4. Each obligation a case's `Shows` cell names lists that case in its own
    `Cases` cell.
-5. No line reading exactly `## Assessment`, `## Open clarifications`, or
-   `## Implementation`, including one inside a fenced block, sits above
-   `Completion criteria`. The planned part ends at the first such line, so
-   every section below it would fall outside the identity the review records.
+5. The first line reading exactly `## Assessment`, `## Open clarifications`,
+   or `## Implementation` is the plan's own section heading, after the whole
+   of `Completion criteria`. A line like that anywhere earlier, including one
+   inside a fenced block, ends the planned part there, so every line below it
+   falls outside the identity the review records.
 
 A `planned` obligation whose case is missing is a BLOCKER, since nothing would
-show it. A later heading above `Completion criteria` is a MAJOR. Any other
+show it. A cut heading that comes too early is a MAJOR. Any other
 dangling reference is a MAJOR. A one-way reference, where both ends exist and
 only one names the other, is a MINOR. Check every row, not a
 sample, since a full plan can have thirty obligations and one missing case

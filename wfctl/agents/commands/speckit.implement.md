@@ -92,10 +92,11 @@ Once the last task's work is done, and before the refactor pass below,
 recompute the rows once more and handle a mismatch or a missing row the same
 way. Then run the planned part check again, so a refinement made during this
 run goes back to `/plan-review` rather than closing the step against a plan
-nobody reviewed. Run both before the gap analysis, since the gap analysis
-adds supplemental cases and escalations above `## Assessment` once the code
-exists, and a check after it would read the plan as refined on every run that
-adds one. Both checks still come before `wfctl step complete implement` at
+nobody reviewed. The gap analysis that follows writes only under
+`Implementation`, so it doesn't change the planned part, and a later wave that
+shares this plan reads the same id. An escalation or a level change made while
+a task ran is written above the cut, and it counts as a refinement made during
+this run. Both checks still come before `wfctl step complete implement` at
 step 9b. An input that changed partway through the run would otherwise go
 unnoticed while the completion record closes the step against the old plan.
 

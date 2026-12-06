@@ -178,8 +178,11 @@ about.
    policy, and, on the no-spec route, `exceptions/spec.md`. If the plan has no
    `## Assessment` heading, add the heading first, where
    `references/report-format.md` places it, since adding it later changes the
-   bytes above it. Then recompute each identity as `### Inputs and their
-   identities` says.
+   bytes above it. If its heading is a near miss, such as `## Assessment `
+   with a trailing space or a line ending in a carriage return, rewrite it to
+   the exact line `## Assessment`. That heading belongs to the section you
+   write. Then recompute each identity as `### Inputs and their identities`
+   says.
 2. If `testing-review.md` exists, read it first. This run is a re-review: carry
    each finding forward under its ID. The scope reads `Review type: re-review
    of <the earlier planned part id>`.
@@ -200,11 +203,12 @@ about.
    hold plan review bullets and a `Reviewed: plan.md` line there. Replace
    them too, since those findings stay in `plan-review.md`.
 7. Recompute the planned part after the write and compare it with the id on
-   the `Reviewed` line. A different id means a heading the write went under
-   isn't the exact line the command cuts at, such as `## Assessment ` with a
-   trailing space or a line ending in a carriage return. Report it as a MAJOR
-   finding that names the heading, and add it to both files, since every
-   later check would otherwise read the plan as refined.
+   the `Reviewed` line. A different id means the section you wrote still
+   sits inside the planned part, such as in a plan whose every line ends in a
+   carriage return. Report it as a BLOCKER that cites `test-plan.md` and
+   names the line, and add it to both files. Every later check would
+   otherwise read the plan as refined, and a BLOCKER is what sends the plan
+   back to `/test-planning` on both routes.
 
 The two shipped examples show the two shapes the no-spec route meets most:
 `examples/light-plan-report.md` and `examples/exemption-claim-report.md`.
