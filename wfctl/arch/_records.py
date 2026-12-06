@@ -2310,7 +2310,10 @@ EDITED_SUPERSEDED = "edited-superseded"
 UNLOGGED = "unlogged"
 AWAITING = "awaiting"
 
-_ENDED = frozenset({"superseded", "retired"})
+# The statuses that end an accepted record. `rejected` isn't a transition the
+# accept makes from `accepted`, but a hand edit can make it, and the record
+# then can't be accepted again either.
+_ENDED = frozenset({"superseded", "retired", "rejected"})
 
 
 def _amended_since_accept(words: Iterable[str]) -> bool:
@@ -2414,12 +2417,14 @@ def amendment_problems(base: str, head: str) -> tuple[str, ...]:
        base's last entry. Every line counts here, comments included, since the
        `Log` only grows.
     2. `edited-superseded`: the agreed text changed and the head marks the
-       record superseded or retired, which an accept does without editing it.
+       record superseded, retired, or rejected, which an accept does without
+       editing it.
     3. `unlogged`: the agreed text changed and the branch added no `amended`
        line.
     4. `awaiting`: the branch added an `amended` line and no `accepted` line
        after it, read the way the accept reads them, so a commented one
-       doesn't count.
+       doesn't count. Not for a record the head ends, since the accept refuses
+       an ended record and nothing would clear it.
 
     A rewritten `Log` leaves no added lines to read, so 3 and 4 wait until the
     `Log` is restored.
@@ -2445,9 +2450,10 @@ def amendment_problems(base: str, head: str) -> tuple[str, ...]:
         m.group(1) for text, seen in added
         if seen and (m := _DATED_LOG_LINE.match(text.strip()))
     ]
-    if edited and parse_status(head) not in _ENDED and "amended" not in words:
+    ended = parse_status(head) in _ENDED
+    if edited and not ended and "amended" not in words:
         found.append(UNLOGGED)
-    if _amended_since_accept(words):
+    if not ended and _amended_since_accept(words):
         found.append(AWAITING)
     return tuple(found)
 
