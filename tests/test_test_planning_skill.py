@@ -116,6 +116,7 @@ def test_the_plan_review_method_stays_free_of_the_test_plan() -> None:
     would break both."""
     method = (_AGENTS / "skills" / "plan-review" / "SKILL.md").read_text()
     assert "test-plan" not in method
+    assert "testing-review" not in method
 
 
 # The brainstorm command names no plan step of its own, since its skill carries

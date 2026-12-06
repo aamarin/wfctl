@@ -596,7 +596,8 @@ def test_step_4_goes_on_only_with_no_blocker_open_after_the_reassessment() -> No
     which the C18 walkthrough read as counting only the BLOCKERs open before
     it. A BLOCKER the reassessment finds for the first time holds the change
     the same way."""
-    assert "including one it found for the first time" in _step_4()
+    assert "counting any it found for the first time" in _step_4()
+    assert "including one it found for the first time" not in _step_4()
 
 
 def test_both_hosts_start_the_testing_reviewer_in_a_fresh_context() -> None:
@@ -903,3 +904,72 @@ def test_each_rule_a_walkthrough_found_stays_in_the_text(path: Path, phrase: str
     left no test, so a later edit could drop one with nothing failing (code
     review c1, c3)."""
     assert phrase in _flat(path.read_text()), phrase
+
+
+# --- Code review run 003 ----------------------------------------------------
+
+
+_ARCH = Path(__file__).parents[1] / "docs" / "architecture"
+
+
+def test_a_new_case_id_comes_after_every_id_both_tables_hold() -> None:
+    """A supplemental case is only in `Case evidence`, so a planner that took
+    the next id from `Cases` alone gave a later case the same id, such as C24
+    in the cross-boundary example, and two tests shared one row (code review
+    run 003, c1)."""
+    rule = "after the highest id in both `Cases` and `Implementation`'s `Case evidence`"
+    assert rule in _flat((_TEST_PLANNING / "SKILL.md").read_text())
+    assert rule in _flat(_CONTRACT.read_text())
+
+
+def test_nothing_written_while_filling_in_implementation_goes_above_assessment() -> None:
+    """Rules 1 and 4 still sent an unwritten case or a walkthrough that didn't
+    run to `Escalations`, above the planned part and after implement's last
+    check. The next wave then stopped on its own evidence, the failure rule 7
+    fixed for the gap analysis (code review run 003, c3)."""
+    contract = _flat(_section(_CONTRACT.read_text(), "### Implementation"))
+    assert "its obligation goes to `Escalations`" not in contract
+    assert "such as an `Escalations` entry or the PR body" not in contract
+    assert "Nothing written while filling in this section goes above `## Assessment`" in contract
+
+
+def test_an_escalated_gap_row_stays_open_like_an_escalations_entry() -> None:
+    """Completion criteria count `Escalations` entries, so once a gap's
+    question moved to its own row, a plan read as complete while the question
+    was still open (code review run 003, c1)."""
+    contract = _flat(_section(_CONTRACT.read_text(), "### Implementation"))
+    assert "stays open until a person answers it or it's tracked as an issue" in contract
+    assert "the PR body's `Test Details` names it" in contract
+
+
+def test_the_contract_example_shows_the_supplemental_case_its_gap_names() -> None:
+    """The contract's `Gaps` example sent G1 to supplemental case C9, and its
+    `Case evidence` example had no C9 row, so an agent copying it got an id
+    pointing at nothing and no shape for the obligation (code review run 003,
+    c1)."""
+    contract = _section(_CONTRACT.read_text(), "### Implementation")
+    assert re.search(r"^\| C9 \| .*, for O\d+ \|", contract, re.MULTILINE)
+    assert "at the end of its `Test` cell" in _flat(contract)
+
+
+def test_the_no_spec_route_checks_the_planned_part_again_before_the_refactor() -> None:
+    """While a task runs, the implementing agent can still write above
+    `Assessment`. The spec route checks again after the last task, and the
+    no-spec route checked only before the failing test, so a refined plan
+    reached the PR with no review (code review run 003, c2)."""
+    step_5 = _flat(_section(_DESIGN_PASSES.read_text(), "### 5. Refactor"))
+    assert step_5.index("recompute the planned part again") < step_5.index(
+        "make one behavior-preserving pass"
+    )
+    assert "the testing reviewer reassesses it" in step_5
+
+
+def test_the_records_describe_the_branch_as_it_ships() -> None:
+    """Two lines in the design record described `/plan-review` as it was
+    before this branch, and one Context said "Currently" about a state the
+    record ends (code review run 003, c2, c3)."""
+    design = _flat((_ARCH / "design" / "878-assessment-names-planned-part.md").read_text())
+    assert "and names #912 as the gap" not in design
+    assert "`/plan-review` includes the row in its input check" not in design
+    record = _flat((_ARCH / "pre-code-testing-review.md").read_text())
+    assert "Currently, no-spec changes have no assessor" not in record
