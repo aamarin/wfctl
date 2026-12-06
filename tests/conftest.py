@@ -242,6 +242,41 @@ def _spec_store_reaches_only_the_tests_own_remote(
 
 
 @pytest.fixture(autouse=True)
+def _no_real_state_repo(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Make the state store fail a test whose state repository is not under
+    the test's `tmp_path`, before it stages anything there.
+
+    The remote guard above covers a fetch or push, and the state store commits
+    before either. A test that runs the removal hook without pinning
+    `WFCTL_STATE_DIR` finds the developer's real state repository through
+    `$XDG_STATE_HOME/wfctl`, and `git add -A` would commit the fixture's files
+    there. The guard only sees a repository the store would commit in, so a
+    state dir that isn't a repository, or sits inside one wfctl doesn't own,
+    never reaches it.
+
+    Like the remote guard, the refusal is `pytest.fail`, so the removal hook's
+    `except Exception` can't turn it into a warning. Tests that exercise
+    `check_repo` itself carry `real_state_repo`.
+    """
+    if "real_state_repo" in request.keywords:
+        return
+
+    def refuse_unless_under_tmp(top: str) -> None:
+        tmp = os.path.realpath(request.getfixturevalue("tmp_path"))
+        if os.path.realpath(top).startswith(tmp + os.sep):
+            return
+        pytest.fail(
+            f"the state store in this test tried to commit in {top}, which is not "
+            f"under the test's tmp_path ({tmp}). Point WFCTL_STATE_DIR at a fixture "
+            "repository, or mark the test real_state_repo."
+        )
+
+    monkeypatch.setattr("wfctl.session._state_store.check_repo", refuse_unless_under_tmp)
+
+
+@pytest.fixture(autouse=True)
 def _no_host_session_id(monkeypatch: pytest.MonkeyPatch) -> None:
     """Strip every agent host's session variable the developer's shell exported.
 

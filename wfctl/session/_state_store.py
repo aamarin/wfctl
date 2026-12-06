@@ -1,0 +1,432 @@
+"""Commit and push the state dir's repository, for `wfctl store state` and the
+worktree removal hook.
+
+The user can make the state dir a Git repository with an upstream, so each
+branch's session state reaches a remote. wfctl creates neither. It commits only
+when the repository's top folder is the state dir or `$XDG_STATE_HOME/wfctl`.
+If the state dir sits inside a dotfiles repository at `$HOME`, committing there
+would push every file in that repository to a remote chosen for something else
+(`state-commit-needs-own-repo`).
+
+The way git runs unattended comes from the spec store
+(`982-state-store-shares-git-basics`): no prompt, a timeout on every network
+call, and `check_remote` called before each one. This module calls
+`check_remote` through `_spec_store`, so the one patch in `tests/conftest.py`
+covers both stores. The policy differs, so it stays here. The spec store
+commits one folder and merges, while this store commits the whole repository
+and rebases, as the user's own `sync.sh` does, so both leave the same straight
+history.
+"""
+from __future__ import annotations
+
+import os
+import re
+import socket
+import subprocess
+from pathlib import Path
+from typing import Literal, NamedTuple
+
+from wfctl import _spec_store
+from wfctl._spec_store import NETWORK_TIMEOUT, Git
+
+Outcome = Literal[
+    "not_repo", "foreign_repo", "up_to_date", "pushed", "stored", "no_upstream",
+    "push_failed", "conflict", "rebase_stopped", "unfinished", "detached", "busy",
+    "commit_failed",
+]
+
+# The outcomes that exit 1. Each one leaves something the user has to look at:
+# a commit that didn't reach the remote, or a repository wfctl wouldn't touch
+# because someone else's work is open in it. The others stored the state, or
+# found nothing to store, and a removal treats them as fine.
+FAILED: frozenset[Outcome] = frozenset({
+    "push_failed", "conflict", "rebase_stopped", "unfinished", "detached", "busy",
+    "commit_failed",
+})
+
+
+class StateStoreResult(NamedTuple):
+    """The outcome one run reached, and the values its line prints."""
+
+    outcome: Outcome
+    path: str = ""
+    top: str | None = None
+    files: int = 0
+    pushed: int = 0
+    sha: str | None = None
+    upstream: str | None = None
+    file: str | None = None
+    reason: str | None = None
+    unpushed: int = 0
+    abort_failed: bool = False
+    lock_file: str | None = None
+
+    @property
+    def exit_code(self) -> int:
+        return 1 if self.outcome in FAILED else 0
+
+
+def check_repo(top: str) -> None:
+    """Called with the repository's top folder before the store stages
+    anything there. It does nothing here.
+
+    `check_remote` guards a fetch or push, which comes after the commit. If a
+    test runs the removal hook without pinning `WFCTL_STATE_DIR`, the store
+    would run `git add -A` and `git commit` in the developer's real state
+    repository before asking about any remote. `tests/conftest.py` replaces
+    this function in every test with one that fails the test for a folder
+    outside its `tmp_path`. The refusal lives in the test suite because
+    production code can't tell a test from a user.
+    """
+
+
+def _count(n: int, noun: str) -> str:
+    return f"{n} {noun}" if n == 1 else f"{n} {noun}s"
+
+
+def report_line(result: StateStoreResult) -> list[str]:
+    """The lines FR-004 gives each outcome. The removal hook and `wfctl store
+    state` both print them, so one outcome always reads the same.
+
+    If the run committed nothing but found earlier commits unpushed, the line
+    names those commits, since "committed 0 files" would be false."""
+    r = result
+    one = (r.files or r.unpushed) == 1
+    what = (
+        f"committed {_count(r.files, 'file')} ({r.sha})" if r.files
+        else f"{_count(r.unpushed, 'unpushed commit')} ({r.sha})"
+    )
+    remote = (r.upstream or "origin").split("/", 1)[0]
+    abort = f"Run git rebase --abort in {r.top}"
+    match r.outcome:
+        case "not_repo":
+            return ["ℹ state dir isn't a Git repository, so there's nothing to store",
+                    f"  {r.path}"]
+        case "foreign_repo":
+            return [f"⚠ state dir is inside {r.top}, a repository wfctl doesn't own, "
+                    "so nothing was committed"]
+        case "up_to_date":
+            if r.upstream:
+                return [f"✓ state is stored; {r.upstream} has everything"]
+            return ["✓ state is stored; nothing is waiting to be pushed"]
+        case "pushed":
+            return [f"✓ pushed {_count(r.pushed, 'commit')} to {r.upstream} ({r.sha})"]
+        case "stored":
+            them = "it" if r.files == 1 else "them"
+            return [f"✓ committed {_count(r.files, 'file')} in the state dir and pushed "
+                    f"{them} to {r.upstream} ({r.sha})"]
+        case "no_upstream":
+            backed = "it isn't" if one else "they aren't"
+            return [f"⚠ {what}, but the state dir's branch has no upstream, so "
+                    f"{backed} backed up"]
+        case "push_failed":
+            still = "It's" if one else "They're"
+            return [f"⚠ {what} but the push failed ({r.reason}). "
+                    f"{still} still in the state dir"]
+        case "conflict":
+            undone = abort if r.abort_failed else "The rebase was undone"
+            return [f"⚠ {what}, but {remote} changed {r.file} too. "
+                    f"{undone} and nothing was pushed"]
+        case "rebase_stopped":
+            undone = abort if r.abort_failed else "It was undone"
+            return [f"⚠ {what}, but the rebase stopped ({r.reason}). "
+                    f"{undone} and nothing was pushed"]
+        case "unfinished":
+            return ["⚠ the state dir has an unfinished rebase, so wfctl didn't touch it"]
+        case "detached":
+            return ["⚠ the state dir isn't on a branch, so wfctl didn't touch it"]
+        case "busy":
+            lines = ["⚠ another Git process is using the state dir, so nothing was "
+                     "stored. Run `wfctl store state` again in a moment"]
+            if r.lock_file:
+                lines.append(f"  If no Git process is running, delete {r.lock_file}")
+            return lines
+        case "commit_failed":
+            return [f"⚠ couldn't commit in the state dir: {r.reason}"]
+
+
+def _start_folder(repo_root: Path | None, branch: str | None) -> tuple[Path, list[Path]]:
+    """The folder git is asked about, and the top folders wfctl may commit in
+    (research R1).
+
+    If `WFCTL_STATE_DIR` is pinned, only that folder is wfctl's. A pin points
+    wfctl somewhere on purpose, and falling back to `$XDG_STATE_HOME/wfctl`
+    could commit in the repository the pin was set to avoid."""
+    from wfctl.core import STATE_DIR_OVERRIDE, resolve_agent_dir
+
+    pinned = os.environ.get(STATE_DIR_OVERRIDE)
+    if pinned:
+        return Path(pinned), [Path(pinned)]
+    base = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
+    xdg = Path(base) / "wfctl"
+    if repo_root is not None and branch:
+        own = resolve_agent_dir(repo_root, branch, create=False)
+        if own.is_dir():
+            return own, [own, xdg]
+    return xdg, [xdg]
+
+
+def _allowed(top: str, allowed: list[str] | list[Path]) -> bool:
+    """Whether `top` is one of the allowed folders. Both sides are compared as
+    resolved paths and for equality, so `wfctl-old` never passes for `wfctl`."""
+    real = os.path.realpath(top)
+    return any(real == os.path.realpath(a) for a in allowed)
+
+
+def _commit_branch(repo_root: Path | None) -> str:
+    """The checkout's branch, for the commit message (research R6).
+
+    This doesn't use `resolve_branch`, because that returns a short sha on a
+    detached `HEAD`, and the sha would end up in the message."""
+    if repo_root is None:
+        return "no branch"
+    proc = subprocess.run(
+        ["git", "-C", str(repo_root), "symbolic-ref", "-q", "--short", "HEAD"],
+        capture_output=True, text=True, env={**_spec_store.quiet_env(), "LC_ALL": "C"},
+    )
+    name = proc.stdout.strip()
+    return name if proc.returncode == 0 and name else "no branch"
+
+
+def _host() -> str:
+    try:
+        return socket.gethostname() or "unknown host"
+    except OSError:
+        return "unknown host"
+
+
+# Git prints both lines when another process holds the index lock. Either one
+# is enough, since a later git may drop one of them (research R4).
+_LOCK_MARKS = ("index.lock': File exists", "Another git process seems to be running")
+_LOCK_PATH = re.compile(r"Unable to create '([^']+)': File exists")
+
+
+def _said(proc: subprocess.CompletedProcess[str]) -> str:
+    return (proc.stderr or proc.stdout or "").strip()
+
+
+def _reason(proc: subprocess.CompletedProcess[str]) -> str:
+    """Git's first line about a failure, without its `fatal:` or `error:`
+    label or a closing period, since the line prints it in parentheses."""
+    for line in _said(proc).splitlines():
+        line = line.strip()
+        if line:
+            for label in ("fatal: ", "error: "):
+                line = line.removeprefix(label)
+            return line.rstrip(".")
+    return f"git exited {proc.returncode}"
+
+
+def _git_in(folder: str) -> Git:
+    """The spec store's git runner, with git's messages in English. The store
+    matches "not a git repository" and the lock message by their words, so a
+    translated git would read every plain folder as a failed commit. The
+    locale is set on this instance only, so the spec store's calls don't
+    change."""
+    git = Git(folder)
+    git.env = {**git.env, "LC_ALL": "C"}
+    return git
+
+
+class _Run:
+    """One store, collecting the values its line needs as the steps go."""
+
+    def __init__(self, git: Git, path: str, top: str) -> None:
+        self.git = git
+        self.path = path
+        self.top = top
+        self.files = 0
+        self.unpushed = 0
+        self.sha: str | None = None
+        self.upstream: str | None = None
+        self.sending = False
+
+    def __call__(self, *args: str, timeout: float | None = None) -> subprocess.CompletedProcess[str]:
+        return self.git(*args, timeout=timeout)
+
+    def result(self, outcome: Outcome, **values: object) -> StateStoreResult:
+        fields: dict[str, object] = {
+            "path": self.path, "top": self.top, "files": self.files, "sha": self.sha,
+            "upstream": self.upstream, "unpushed": self.unpushed,
+        }
+        fields.update(values)
+        return StateStoreResult(outcome, **fields)  # type: ignore[arg-type]
+
+    def failure(self, proc: subprocess.CompletedProcess[str]) -> StateStoreResult:
+        """A failed git call, read in research R3's order. Git's lock message
+        comes first. After that, a failure once a commit is waiting to be sent
+        is a failed push, since the commit is safe and only sending it failed."""
+        said = _said(proc)
+        if any(mark in said for mark in _LOCK_MARKS):
+            found = _LOCK_PATH.search(said)
+            lock = found.group(1) if found else self.git_path("index.lock")
+            return self.result("busy", lock_file=lock)
+        if self.sending:
+            return self.result("push_failed", reason=_reason(proc))
+        return self.result("commit_failed", reason=_reason(proc))
+
+    def git_path(self, name: str) -> str:
+        """Where `name` sits in the git directory. Git prints the path relative
+        to the folder it ran in, so it's joined onto the top folder. That keeps
+        a repository whose `.git` is a file working."""
+        proc = self("rev-parse", "--git-path", name)
+        return os.path.join(self.top, proc.stdout.strip())
+
+    def short_head(self) -> str | None:
+        proc = self("rev-parse", "-q", "--short", "--verify", "HEAD")
+        return (proc.stdout.strip() or None) if proc.returncode == 0 else None
+
+    def config(self, key: str) -> str:
+        proc = self("config", "--get", key)
+        return proc.stdout.strip() if proc.returncode == 0 else ""
+
+    def exists(self, ref: str) -> bool:
+        return self("rev-parse", "-q", "--verify", ref).returncode == 0
+
+    def count(self, *revs: str) -> int | subprocess.CompletedProcess[str]:
+        proc = self("rev-list", "--count", *revs)
+        return int(proc.stdout.strip()) if proc.returncode == 0 else proc
+
+
+def store_state(repo_root: Path | None, branch: str | None) -> StateStoreResult:
+    """Commit everything that changed in the state dir's repository, fetch,
+    rebase when both sides moved, and push (research R3).
+
+    The run stops at the first outcome it reaches, and no outcome leaves a
+    rebase in progress. `repo_root` and `branch` name the checkout the command
+    runs in, and either is None outside one.
+    """
+    start, allowed = _start_folder(repo_root, branch)
+    path = str(start)
+    if not start.is_dir():
+        return StateStoreResult("not_repo", path=path)
+
+    found = _git_in(path)("rev-parse", "--show-toplevel")
+    if found.returncode:
+        if "not a git repository" in _said(found):
+            return StateStoreResult("not_repo", path=path)
+        return StateStoreResult("commit_failed", path=path, reason=_reason(found))
+    top = found.stdout.strip()
+    if not _allowed(top, allowed):
+        return StateStoreResult("foreign_repo", path=path, top=top)
+
+    run = _Run(_git_in(top), path, os.path.realpath(top))
+    for marker in ("rebase-merge", "rebase-apply", "MERGE_HEAD"):
+        if os.path.exists(run.git_path(marker)):
+            return run.result("unfinished")
+    if run("symbolic-ref", "-q", "HEAD").returncode:
+        return run.result("detached")
+    check_repo(top)
+
+    stopped = _commit(run, repo_root)
+    if stopped is not None:
+        return stopped
+
+    name = run("symbolic-ref", "--short", "HEAD").stdout.strip()
+    remote = run.config(f"branch.{name}.remote")
+    merge = run.config(f"branch.{name}.merge")
+    if remote == "." or not (remote and merge):
+        remote = merge = ""
+    tracking = f"refs/remotes/{remote}/{merge.removeprefix('refs/heads/')}"
+    if remote:
+        run.upstream = f"{remote}/{merge.removeprefix('refs/heads/')}"
+
+    if run.sha is None:
+        ahead: int | subprocess.CompletedProcess[str] = 0
+    elif remote and run.exists(tracking):
+        ahead = run.count(f"{tracking}..HEAD")
+    else:
+        ahead = run.count("HEAD", "--not", "--remotes")
+    if not isinstance(ahead, int):
+        return run.failure(ahead)
+    if not run.files:
+        run.unpushed = ahead
+    run.sending = bool(run.files or ahead)
+
+    if not remote:
+        return run.result("no_upstream" if run.sending else "up_to_date")
+    if not run.sending:
+        return run.result("up_to_date")
+    return _send(run, remote, merge, tracking, ahead)
+
+
+def _commit(run: _Run, repo_root: Path | None) -> StateStoreResult | None:
+    """Stage every change in the repository and commit it, or return the
+    outcome that stopped the commit."""
+    added = run("add", "-A")
+    if added.returncode:
+        return run.failure(added)
+    staged = run("diff", "--cached", "--name-only", "-z")
+    if staged.returncode:
+        return run.failure(staged)
+    run.files = len([name for name in staged.stdout.split("\0") if name])
+    if run.files:
+        message = f"store state from {_host()} ({_commit_branch(repo_root)})"
+        committed = run("commit", "-q", "-m", message)
+        if committed.returncode:
+            return run.failure(committed)
+    run.sha = run.short_head()
+    return None
+
+
+def _send(run: _Run, remote: str, merge: str, tracking: str, ahead: int) -> StateStoreResult:
+    """Fetch, rebase if the upstream moved, and push. Every URL goes through
+    `check_remote` first, the push URL included, since a remote can push
+    somewhere other than where it fetches from."""
+    url = run("remote", "get-url", remote)
+    if url.returncode or not url.stdout.strip():
+        return run.failure(url)
+    _spec_store.check_remote(url.stdout.strip())
+    try:
+        fetched = run("fetch", "-q", remote, timeout=NETWORK_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return run.result("push_failed", reason=f"timed out after {NETWORK_TIMEOUT}s")
+    if fetched.returncode:
+        return run.failure(fetched)
+
+    carried: int | subprocess.CompletedProcess[str] = ahead
+    if run.exists(tracking):
+        behind = run.count(f"HEAD..{tracking}")
+        if not isinstance(behind, int):
+            return run.failure(behind)
+        if behind:
+            stopped = _rebase(run, tracking)
+            if stopped is not None:
+                return stopped
+        carried = run.count(f"{tracking}..HEAD")
+        if not isinstance(carried, int):
+            return run.failure(carried)
+
+    push_url = run("remote", "get-url", "--push", remote)
+    if push_url.returncode or not push_url.stdout.strip():
+        return run.failure(push_url)
+    _spec_store.check_remote(push_url.stdout.strip())
+    try:
+        pushed = run("push", "-q", remote, f"HEAD:{merge}", timeout=NETWORK_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return run.result("push_failed", reason=f"timed out after {NETWORK_TIMEOUT}s")
+    if pushed.returncode:
+        return run.failure(pushed)
+    if run.files:
+        return run.result("stored", sha=run.short_head())
+    return run.result("pushed", sha=run.short_head(), pushed=carried)
+
+
+def _rebase(run: _Run, onto: str) -> StateStoreResult | None:
+    """Rebase onto the upstream, or undo a rebase that stopped (FR-005).
+
+    The local commit stays either way. If git refused the rebase before
+    starting, such as over a file another session wrote during the fetch, it
+    leaves no rebase folder, so there's nothing to abort."""
+    rebased = run("rebase", "-q", onto)
+    if rebased.returncode == 0:
+        return None
+    if any(mark in _said(rebased) for mark in _LOCK_MARKS):
+        return run.failure(rebased)
+    conflicted = run("diff", "--name-only", "--diff-filter=U").stdout.split()
+    abort_failed = False
+    if any(os.path.exists(run.git_path(m)) for m in ("rebase-merge", "rebase-apply")):
+        abort_failed = run("rebase", "--abort").returncode != 0
+    if conflicted:
+        return run.result("conflict", file=conflicted[0], abort_failed=abort_failed)
+    return run.result("rebase_stopped", reason=_reason(rebased), abort_failed=abort_failed)
