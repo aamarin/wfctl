@@ -94,8 +94,8 @@ from the same departure in another.
 
 - **A skill per language, such as `typescript-pattern-selection` beside the
   Python one.** This extends what #370 built for Python, and it works. We
-  didn't choose it because each new skill copies the Authority section, the departure route, and
-  the 11 neutral constraints, and the copies drift. Each one also adds a
+  didn't choose it because each new skill copies the Authority section, the
+  departure route, and the 11 neutral constraints, and the copies drift. Each one also adds a
   paragraph to `design-levels` §4, which every level-4 pass reads whatever its
   language. A language with no skill still gets no departure route.
 - **A neutral skill for other languages, keeping `python-pattern-selection`.**

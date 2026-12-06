@@ -23,8 +23,8 @@ says so in its PR. A later change that names that decision removes this note.
    with only `find` compiles without an interface or an `as` cast. Typed as the
    whole class, the parameter needs every public member. A class with
    `private`, `protected`, or `#private` members also only accepts an object
-   whose private members come from that same class, so `Pick` is the only way
-   to pass it a fake.
+   whose private members come from that same class, so type the parameter with
+   `Pick` or make the fake a subclass.
 4. **A closed set of cases.** A union with a `kind` field and a `switch` that
    assigns the leftover case to `never` makes a missed case a compile error.
    Whether to use it or a class hierarchy with a Visitor is a level-3 choice
@@ -42,9 +42,9 @@ says so in its PR. A later change that names that decision removes this note.
 7. **An explicit call before an event bus.** In a Vue app, props and emits are
    explicit calls between a parent and a child, and a global event bus such as
    `mitt` is not. Reach for the bus when the sender can't know who listens.
-8. **An explicit call before a dependency injection container or a
-   decorator.** A container earns its place when the framework already requires
-   one, as NestJS does. A decorator that adds retry or caching hides the failure
+8. **Direct construction and an explicit call before a dependency injection
+   container or a decorator.** A container earns its place when the
+   framework already requires one, as NestJS does. A decorator that adds retry or caching hides the failure
    and ordering behavior the core asks to make explicit.
 
 ## TypeScript red flags

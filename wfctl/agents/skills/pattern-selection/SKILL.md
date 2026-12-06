@@ -15,7 +15,7 @@ the constraints here, and Authority below says what it can't add.
 |---|---|
 | Python | [references/python.md](references/python.md) |
 | TypeScript, including the `<script lang="ts">` block of a Vue single-file component | [references/typescript.md](references/typescript.md) |
-| C++17 or later. C++11 and C++14 read it too, and skip the notes it marks as needing C++17 | [references/cpp.md](references/cpp.md) |
+| C++17 or later. C++11 and C++14 read it too, and skip the notes it marks as needing C++17. C++03 reads the core alone | [references/cpp.md](references/cpp.md) |
 | Any other language | No reference yet. The rest of this file applies as written |
 
 Pick the row by the file, not by the repository. A repository with Vue

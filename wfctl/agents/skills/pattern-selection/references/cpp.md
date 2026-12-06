@@ -8,8 +8,7 @@ says so in its PR. A later change that names that decision removes this note.
 
 This reference assumes C++17 or later. Notes that need C++17 say so, and C++11
 or C++14 code skips them and keeps the rest. C++03 code reads the core alone,
-as the route table's last row says, since it has no lambdas or
-`std::unique_ptr`.
+since it has no lambdas or `std::unique_ptr`.
 
 ## What C++ changes
 
@@ -27,10 +26,11 @@ as the route table's last row says, since it has no lambdas or
    function. Whether to use it or a Visitor class hierarchy is a level-3 choice
    about structure, not a level-4 default. If you compare the two, the loser
    goes in a level-3 record, as `SKILL.md` says.
-4. **Unique ownership before shared ownership.** `std::unique_ptr` is the
-   default owner, and `std::shared_ptr` is for a lifetime that is shared. This is
-   the core's "explicit construction and lifetime owner" in C++ terms, and a
-   `shared_ptr` nobody shares hides who owns the object.
+4. **A value before a heap owner.** A local or member object is the default
+   owner. `std::unique_ptr` is for an object that has to live on the heap, and
+   `std::shared_ptr` is for a lifetime that is shared. This is the core's
+   "explicit construction and lifetime owner" in C++ terms, and a `shared_ptr`
+   nobody shares hides who owns the object.
 5. **Hidden Singleton access.** A function-local static is initialized safely
    since C++11, and it is still global access hidden behind a function call.
    Construct the dependency in `main` or its owner and pass it by reference.

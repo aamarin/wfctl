@@ -167,7 +167,7 @@ A small change, such as a bug fix or a copy edit, takes a shorter route. Run `/s
 5. wfctl gates one outward action, opening or merging a PR. Your agent's permission layer decides everything else, and wfctl records those actions without blocking them.
 6. The guard refuses `wfctl review sign-off` and `wfctl arch approve-imports` when an agent runs them. It doesn't refuse `wfctl arch accept`, so accepting a record relies on the agent leaving it to you (#756).
 7. The ten steps are fixed. A repository can add its own passes under any step except review and pre-open.
-8. The method is language-agnostic, and wfctl has been used on C++, firmware, and full-stack web apps. The only language-specific pattern catalog is Python's (#416).
+8. The method is language-agnostic, and wfctl has been used on C++, firmware, and full-stack web apps. The pattern-selection skill has a reference for Python, TypeScript, and C++, and no repository has used the TypeScript or C++ one on a real change yet.
 
 ## Reference
 
