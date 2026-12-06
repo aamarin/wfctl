@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 governs: evidence-and-derivation
 ---
 
@@ -142,3 +142,4 @@ error until pre-open follows, which still blocks the PR.
 - 2026-12-05  proposed  — #974: a failure after the `merge base` line read as
   unapproved, and the option the 810 record rejected fixes it without changing
   the trusted script
+- 2026-12-06  accepted  — the maintainer approved it in the #974 session
