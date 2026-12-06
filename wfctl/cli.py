@@ -9604,7 +9604,7 @@ def _agent_sign_off_findings(body: str) -> list[str]:
         branch = resolve_branch(repo_root)
     except SystemExit:
         return []
-    signed = _review.agent_signed_off(resolve_agent_dir(repo_root, branch))
+    signed = _review.agent_signed_off(resolve_agent_dir(repo_root, branch, create=False))
     if signed is None:
         return []
     on_branch = _review.git(
