@@ -140,8 +140,12 @@ def report_line(result: StateStoreResult) -> list[str]:
         case "detached":
             return ["⚠ the state dir isn't on a branch, so wfctl didn't touch it"]
         case "busy":
-            lines = ["⚠ another Git process is using the state dir, so nothing was "
-                     "stored. Run `wfctl store state` again in a moment"]
+            if r.files or r.unpushed:
+                lines = [f"⚠ {what}, but another Git process is using the state dir, so "
+                         "nothing was pushed. Run `wfctl store state` again in a moment"]
+            else:
+                lines = ["⚠ another Git process is using the state dir, so nothing was "
+                         "stored. Run `wfctl store state` again in a moment"]
             if r.lock_file:
                 lines.append(f"  If no Git process is running, delete {r.lock_file}")
             return lines
@@ -412,7 +416,18 @@ def _commit(run: _Run, repo_root: Path | None) -> StateStoreResult | None:
 
 
 def _reach(run: _Run, remote: str, *args: str) -> StateStoreResult | None:
-    """Run a fetch or a push, or return the outcome that stopped it.
+    """Run a fetch or a push, or return the outcome that stopped it."""
+    proc = _call_remote(run, remote, *args)
+    if isinstance(proc, StateStoreResult):
+        return proc
+    return run.failure(proc) if proc.returncode else None
+
+
+def _call_remote(
+    run: _Run, remote: str, *args: str,
+) -> StateStoreResult | subprocess.CompletedProcess[str]:
+    """Run a git call that reaches the remote and return it, or the outcome
+    that stopped it before git answered.
 
     The URL goes through `check_remote` first. A push looks up every push
     URL, since a remote can push somewhere other than where it fetches from,
@@ -429,7 +444,32 @@ def _reach(run: _Run, remote: str, *args: str) -> StateStoreResult | None:
         proc = run(*args, timeout=NETWORK_TIMEOUT)
     except subprocess.TimeoutExpired:
         return run.result("push_failed", reason=f"timed out after {NETWORK_TIMEOUT}s")
-    return run.failure(proc) if proc.returncode else None
+    return proc
+
+
+def _fetch_unmapped(run: _Run, remote: str, merge: str) -> StateStoreResult | str:
+    """Fetch an upstream branch that no fetch refspec maps, and return its
+    commit, or "" when the remote has no such branch yet.
+
+    With no tracking ref, nothing local shows the upstream, so the store asks
+    the remote. `ls-remote --exit-code` exits 2 when no ref matches, which
+    tells a branch the first push creates from a failure without reading
+    git's text (FR-007). The commit is read once from `FETCH_HEAD`, since
+    another fetch in the state dir rewrites that file."""
+    listed = _call_remote(run, remote, "ls-remote", "--exit-code", remote, merge)
+    if isinstance(listed, StateStoreResult):
+        return listed
+    if listed.returncode == 2:
+        return ""
+    if listed.returncode:
+        return run.failure(listed)
+    stopped = _reach(run, remote, "fetch", "-q", remote, merge)
+    if stopped is not None:
+        return stopped
+    fetched = run("rev-parse", "-q", "--verify", "FETCH_HEAD^{commit}")
+    if fetched.returncode:
+        return run.failure(fetched)
+    return fetched.stdout.strip()
 
 
 def _send(
@@ -449,9 +489,19 @@ def _send(
     if _in_progress(run, _UNFINISHED):
         return run.result("unfinished")
 
+    # A tracking ref that is configured but missing means the fetch found no
+    # upstream branch. With none configured, no fetch refspec maps the
+    # upstream, and only the remote can say what it holds.
+    upstream = tracking if tracking and run.exists(tracking) else ""
+    if not tracking:
+        found = _fetch_unmapped(run, remote, merge)
+        if isinstance(found, StateStoreResult):
+            return found
+        upstream = found
+
     carried: int | subprocess.CompletedProcess[str] = ahead
-    if tracking and run.exists(tracking):
-        behind = run.count(f"{branch}..{tracking}")
+    if upstream:
+        behind = run.count(f"{branch}..{upstream}")
         if not isinstance(behind, int):
             return run.failure(behind)
         if behind:
@@ -460,11 +510,11 @@ def _send(
             # rewritten while this one stays behind and its push is rejected.
             if run("symbolic-ref", "-q", "HEAD").stdout.strip() != branch:
                 return run.result("busy")
-            stopped = _rebase(run, tracking)
+            stopped = _rebase(run, upstream)
             if stopped is not None:
                 return stopped
             run.sha = run.short_head()
-        carried = run.count(f"{tracking}..{branch}")
+        carried = run.count(f"{upstream}..{branch}")
         if not isinstance(carried, int):
             return run.failure(carried)
         if not run.files:
