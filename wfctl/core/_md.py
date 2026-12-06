@@ -29,27 +29,14 @@ from typing import NamedTuple
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 
 
-# The test an open HTML block applies to each line. It returns the test for
-# the next line, or None once the block has closed. A test returns another
-# test, rather than a yes or no, so a comment can move into a second state
-# after it reopens, where its lines are markdown again.
-_Still = Callable[[str], "_Still | None"]
-
-_COMMENT_OPENER = re.compile(r"^ {0,3}<!--")
-
-
-def _until(end: str) -> _Still:
+def _until(end: str) -> Callable[[str], bool]:
     """A block that stays open until a line holds `end`."""
     pattern = re.compile(end, re.IGNORECASE)
-
-    def still_open(line: str) -> _Still | None:
-        return None if pattern.search(line) else still_open
-
-    return still_open
+    return lambda line: pattern.search(line) is None
 
 
-def _in_comment(line: str) -> _Still | None:
-    """The test after `line`, a line of a comment block.
+def _comment_stays_open(line: str) -> bool:
+    """Whether a comment is still open after `line`.
 
     CommonMark ends the block on the first line holding `-->`, but the rest of
     that line reaches the browser as raw HTML. A `<!--` after the last `-->`
@@ -58,22 +45,7 @@ def _in_comment(line: str) -> _Still | None:
     comment, which the comparison reads as closed.
     """
     reopened, closed = line.rfind("<!--"), line.rfind("-->")
-    if closed < 0:
-        return _in_comment
-    return _reopened if reopened > closed else None
-
-
-def _reopened(line: str) -> _Still | None:
-    """The test after `line`, while a comment that reopened is still open.
-
-    The HTML block has ended, so `line` is markdown, and CommonMark escapes a
-    `-->` in a paragraph or a code block before it reaches the browser. Only
-    a line that opens a new comment block passes raw, so only its `-->` can
-    close the comment. Another kind of HTML block holding `-->` would close
-    it too, and the walk keeps it open there, which hides more lines than
-    GitHub does rather than fewer.
-    """
-    return _in_comment(line) if _COMMENT_OPENER.match(line) else _reopened
+    return reopened > closed or closed < 0
 
 
 # CommonMark's HTML blocks that end on a marker rather than at a blank line,
@@ -89,20 +61,20 @@ def _reopened(line: str) -> _Still | None:
 # An opener partway through a line is inline HTML, which is paragraph
 # text to the walk; `_evidence` and `_sections` strip comments of that kind
 # themselves.
-_HTML_BLOCKS: tuple[tuple[re.Pattern[str], _Still], ...] = (
+_HTML_BLOCKS: tuple[tuple[re.Pattern[str], Callable[[str], bool]], ...] = (
     (
         re.compile(r"^ {0,3}<(?:script|pre|style|textarea)(?:[ \t\r>]|$)", re.IGNORECASE),
         # Any of the four end tags closes the block, whichever one opened it.
         _until(r"</(?:script|pre|style|textarea)>"),
     ),
-    (_COMMENT_OPENER, _in_comment),
+    (re.compile(r"^ {0,3}<!--"), _comment_stays_open),
     (re.compile(r"^ {0,3}<\?"), _until(r"\?>")),
     (re.compile(r"^ {0,3}<![A-Za-z]"), _until(r">")),
     (re.compile(r"^ {0,3}<!\[CDATA\["), _until(r"\]\]>")),
 )
 
 
-def _html_block(line: str) -> _Still | None:
+def _html_block(line: str) -> Callable[[str], bool] | None:
     """The still-open test of the HTML block this line opens, or None."""
     return next((stays_open for opener, stays_open in _HTML_BLOCKS if opener.match(line)), None)
 
@@ -193,23 +165,22 @@ def walk_lines(lines: Iterable[str]) -> Iterator[Line]:
     no fence, and a `<!--` inside a fence opens no comment. A block closes on
     the first line holding its end marker, which is its opening line when it
     fits on one, and an unclosed one takes the rest of the document, as an
-    unclosed fence does. A comment that reopens on its closing line closes
-    only at a later comment block's `-->`, since a `-->` in markdown text
-    never reaches the browser.
+    unclosed fence does.
     """
     marker: str | None = None
-    stays_open: _Still | None = None
+    stays_open: Callable[[str], bool] | None = None
     opened = 0
     for number, line in enumerate(lines, 1):
         if stays_open is not None:
-            stays_open = stays_open(line)
+            if not stays_open(line):
+                stays_open = None
             yield Line(number, line, True, opened, False, True)
             continue
         if marker is None:
             block = _html_block(line)
             if block is not None:
                 opened = number
-                stays_open = block(line)
+                stays_open = block if block(line) else None
                 yield Line(number, line, True, number, False, True)
                 continue
             opener = opens_fence(line)

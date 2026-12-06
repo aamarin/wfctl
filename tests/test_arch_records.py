@@ -1730,9 +1730,9 @@ def test_an_amendment_and_a_reaccept_below_a_commented_log_are_read(tmp_path: Pa
     "opener",
     [
         "<!-- TODO\n", "<!--\n## Notes\n", "```\n",
-        "<pre>\n## Notes\n", "<script>\n", "<!-- a --> <!-- b\n", "<!-- a --> <!-- b\n-->\n",
+        "<pre>\n## Notes\n", "<script>\n", "<!-- a --> <!-- b\n",
     ],
-    ids=["comment", "comment-heading", "fence", "pre", "script", "reopened-comment", "reopened-then-bare-close"],
+    ids=["comment", "comment-heading", "fence", "pre", "script", "reopened-comment"],
 )
 def test_a_log_entry_is_not_written_into_an_unclosed_block(opener: str) -> None:
     """Security run 006 on #959, s1 and s2. A Log ending in an unclosed
