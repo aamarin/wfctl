@@ -944,18 +944,20 @@ def test_an_upstream_deleted_on_the_remote_isnt_recreated_from_the_stale_trackin
     assert gone not in pushed
 
 
-@pytest.mark.parametrize("setting", [
-    ("--add", "remote.origin.fetch", "+refs/tags/*:refs/tags/*"),
-    ("fetch.pruneTags", "true"),
+@pytest.mark.parametrize("settings", [
+    [("fetch.prune", "true"), ("--add", "remote.origin.fetch", "+refs/tags/*:refs/tags/*")],
+    [("fetch.prune", "true"), ("fetch.pruneTags", "true")],
 ])
 def test_a_store_keeps_tags_the_remote_doesnt_have(
-    env: types.SimpleNamespace, setting: tuple[str, ...],
+    env: types.SimpleNamespace, settings: list[tuple[str, ...]],
 ) -> None:
     """The fetch pruned every ref the remote's refspecs map, so a tag
     refspec or `fetch.pruneTags` made the store delete a local tag the
     remote never had, with no reflog to get it back. Two code reviewers on
-    #982 found it."""
-    _git(env.state, "config", *setting)
+    #982 found it. Git reads `fetch.pruneTags` only when it prunes, so each
+    case also sets the user's own `fetch.prune`."""
+    for setting in settings:
+        _git(env.state, "config", *setting)
     _git(env.state, "tag", "-a", "-m", "tag", "local-only")
     _write(env.there, "wfctl/40-x/notes.md")
     _git(env.there, "add", "-A")
@@ -1259,6 +1261,38 @@ def test_a_reset_after_the_branch_check_is_caught_before_the_push(
     result = _run()
 
     assert len(checks) == 2, _lines(result)
+    assert result.outcome == "busy", _lines(result)
+
+
+def test_a_reset_between_the_reads_after_the_rebase_isnt_reported_as_stored(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """After the rebase, the store read `ORIG_HEAD` and then the branch. A
+    reset between the two reads passed the check, and the store pushed the
+    reset commit and reported a file the remote never got. Three code
+    reviewers on #982 found it."""
+    _write(env.there, "wfctl/40-x/notes.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push", "-q", "origin", "main")
+    _write(env.state, "wfctl/40-x/verify.json")
+    real = subprocess.run
+    rebased: list[bool] = []
+
+    def reset_after_the_first_read(args: list[str], *a: Any, **kw: Any) -> Any:
+        out = real(args, *a, **kw)
+        if args[:1] == ["git"] and _verb(args) == "rebase":
+            rebased.append(True)
+        elif rebased == [True] and args[:1] == ["git"] and _verb(args) == "rev-parse":
+            rebased.append(True)
+            real(["git", "-C", str(env.state), "reset", "-q", "--hard", "HEAD~1"],
+                 check=True, capture_output=True)
+        return out
+
+    monkeypatch.setattr(subprocess, "run", reset_after_the_first_read)
+    result = _run()
+
+    assert len(rebased) == 2, _lines(result)
     assert result.outcome == "busy", _lines(result)
 
 
