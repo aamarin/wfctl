@@ -1263,7 +1263,7 @@ def test_a_record_naming_no_predecessor_has_no_outcome(tmp_path: Path) -> None:
         (
             _old("accepted", log="- 2026-03-14  accepted    — because\n\n<!-- TODO\n"),
             "old",
-            "supersedes 'old', whose ## Log ends in an unclosed comment or code block",
+            "supersedes 'old', whose ## Log ends in an unclosed comment, HTML block, or code block",
         ),
     ],
     ids=["itself", "missing", "no-status", "no-log", "unclosed-log"],
@@ -1733,7 +1733,7 @@ def test_check_accept_names_a_log_that_ends_in_an_unclosed_block(tmp_path: Path)
     record = _arch.load_records(tmp_path)[0]
 
     assert (
-        "the '## Log' section ends in an unclosed comment or code block, "
+        "the '## Log' section ends in an unclosed comment, HTML block, or code block, "
         "so a new entry would be hidden inside it"
     ) in _arch.accept_problems(record)
 

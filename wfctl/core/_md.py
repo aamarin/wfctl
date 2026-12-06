@@ -20,18 +20,60 @@ them would have the other two building it back from a lossy view.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from typing import NamedTuple
 
 # Up to three leading spaces, which is markdown's own limit: at four the line is
 # an indented code block and opens nothing. The info string is captured because
 # it is what separates an opening fence from a closing one.
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
-# CommonMark's HTML block of type 2: a comment that starts its line, within the
-# same three spaces. One that opens partway through a line is inline HTML, which
-# is paragraph text to the walk; `_evidence` and `_sections` strip those
+
+
+def _until(end: str) -> Callable[[str], bool]:
+    """A block that stays open until a line holds `end`."""
+    pattern = re.compile(end, re.IGNORECASE)
+    return lambda line: pattern.search(line) is None
+
+
+def _comment_stays_open(line: str) -> bool:
+    """Whether a comment is still open after `line`.
+
+    CommonMark ends the block on the first line holding `-->`, but the rest of
+    that line reaches the browser as raw HTML. A `<!--` after the last `-->`
+    opens a comment there, and GitHub renders nothing below it (#975). So the
+    line's last `<!--` against its last `-->` decides it. `<!-->` is a whole
+    comment, which the comparison reads as closed.
+    """
+    reopened, closed = line.rfind("<!--"), line.rfind("-->")
+    return reopened > closed or closed < 0
+
+
+# CommonMark's HTML blocks that end on a marker rather than at a blank line,
+# kinds 1 to 5, each as its opener and the test for whether it is still open
+# after a line. Each opens within the same three spaces as a fence. A `<pre>`
+# block shows its lines verbatim and the other kinds show nothing, so a `#`
+# line inside any of them is no heading. Kinds 6 and 7, such as `<div>` and
+# `<details>`, end at a blank line and render their content, so their lines
+# stay prose. Callers that collect text would otherwise drop what GitHub
+# shows. An opener partway through a line is inline HTML, which is paragraph
+# text to the walk; `_evidence` and `_sections` strip comments of that kind
 # themselves.
-_COMMENT_OPEN = re.compile(r"^ {0,3}<!--")
+_HTML_BLOCKS: tuple[tuple[re.Pattern[str], Callable[[str], bool]], ...] = (
+    (
+        re.compile(r"^ {0,3}<(?:script|pre|style|textarea)(?:[ \t\r>]|$)", re.IGNORECASE),
+        # Any of the four end tags closes the block, whichever one opened it.
+        _until(r"</(?:script|pre|style|textarea)>"),
+    ),
+    (re.compile(r"^ {0,3}<!--"), _comment_stays_open),
+    (re.compile(r"^ {0,3}<\?"), _until(r"\?>")),
+    (re.compile(r"^ {0,3}<![A-Za-z]"), _until(r">")),
+    (re.compile(r"^ {0,3}<!\[CDATA\["), _until(r"\]\]>")),
+)
+
+
+def _html_block(line: str) -> Callable[[str], bool] | None:
+    """The still-open test of the HTML block this line opens, or None."""
+    return next((stays_open for opener, stays_open in _HTML_BLOCKS if opener.match(line)), None)
 
 
 def opens_fence(line: str) -> str | None:
@@ -75,10 +117,10 @@ class Line(NamedTuple):
     """Verbatim. Callers that want it stripped do their own stripping."""
 
     inside: bool
-    """Inside a fenced block or an HTML comment, so not prose. The fence
+    """Inside a fenced block or an HTML block, so not prose. The fence
     delimiters themselves are not inside — they are the boundary, and `_arch`
-    prints one as output. A comment's first and last lines are inside, since
-    GitHub renders neither."""
+    prints one as output. An HTML block's first and last lines are inside,
+    since CommonMark reads both as part of the block."""
 
     opened: int | None
     """For a line inside a block, the line number of the line that opened it.
@@ -91,11 +133,13 @@ class Line(NamedTuple):
     reported rather than left to a caller's own regex because a caller matching
     its own would be deciding again what this walk already decided."""
 
-    comment: bool
-    """This line is part of an HTML comment, delimiters included. A comment
-    line is `inside` too, so a caller asking only whether a line is prose
-    needs nothing more. `_shape` groups fenced blocks, and a comment is not
-    one, so it reads this."""
+    html: bool
+    """This line is part of an HTML block, such as a comment or a `<pre>`
+    block, its first and last lines included. An HTML line is `inside` too,
+    so a caller asking only whether a line is prose needs nothing more.
+    `_shape` groups fenced blocks, and an HTML block is not one, so it reads
+    this. So do the Log readers that refuse an agent's accept, which read an
+    HTML line as an entry to err toward the user."""
 
 
 def walk_lines(lines: Iterable[str]) -> Iterator[Line]:
@@ -110,25 +154,30 @@ def walk_lines(lines: Iterable[str]) -> Iterator[Line]:
     Trailing newlines are harmless to the fence match: `.` does not cross one and
     `$` sits before it, so ``` and ```` compare the same either way.
 
-    A comment is opaque the way a fence is (#959). GitHub hides it, so a `#`
-    line inside one is no heading, and a section reader that saw one there
-    ended the section early. Whichever of the two opens first holds until it
-    closes: a ``` inside a comment opens no fence, and a `<!--` inside a fence
-    opens no comment. The comment closes on the first line holding `-->`,
-    which is its opening line when it fits on one, and an unclosed one takes
-    the rest of the document, as an unclosed fence does.
+    An HTML block is opaque the way a fence is: a comment since #959, and the
+    other kinds `_HTML_BLOCKS` lists since #975. GitHub renders no line of one
+    as markdown, so a `#` line inside it is no heading, and a section reader
+    that saw one there ended the section early. Whichever of a fence or an
+    HTML block opens first holds until it closes: a ``` inside a comment opens
+    no fence, and a `<!--` inside a fence opens no comment. A block closes on
+    the first line holding its end marker, which is its opening line when it
+    fits on one, and an unclosed one takes the rest of the document, as an
+    unclosed fence does.
     """
     marker: str | None = None
-    commented = False
+    stays_open: Callable[[str], bool] | None = None
     opened = 0
     for number, line in enumerate(lines, 1):
-        if commented:
-            commented = "-->" not in line
+        if stays_open is not None:
+            if not stays_open(line):
+                stays_open = None
             yield Line(number, line, True, opened, False, True)
             continue
         if marker is None:
-            if _COMMENT_OPEN.match(line):
-                commented, opened = "-->" not in line, number
+            block = _html_block(line)
+            if block is not None:
+                opened = number
+                stays_open = block if block(line) else None
                 yield Line(number, line, True, number, False, True)
                 continue
             opener = opens_fence(line)

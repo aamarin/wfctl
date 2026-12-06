@@ -23,6 +23,7 @@ from wfctl.core import write_atomic
 
 from . import _threat_codes
 from ._drawing import NO_DRAWING, Drawing, Problem, fingerprint, read_fence, read_svg
+from ._frontmatter import body_start, frontmatter_end
 
 
 IN_FORCE = "accepted"
@@ -146,24 +147,6 @@ class Finding:
     message: str
 
 
-def _frontmatter_end(lines: list[str]) -> int | None:
-    """Index just past the frontmatter's key lines; None when there is no block.
-
-    The single place that knows how far frontmatter extends, so the parser and
-    `supersede` cannot disagree about which lines are settings and which are
-    body prose.
-
-    An unterminated block ends at the last line rather than counting as absent:
-    the keys above a missing final `---` are still the ones the author wrote,
-    and dropping them would silently blank a record's status.
-    """
-    if not lines or lines[0].strip() != "---":
-        return None
-    return next(
-        (i for i, line in enumerate(lines[1:], 1) if line.strip() == "---"), len(lines)
-    )
-
-
 def _key_value(line: str) -> tuple[str, str] | None:
     """One frontmatter line as `(key, value)`, or None when it declares no key.
 
@@ -219,7 +202,7 @@ def _frontmatter(text: str) -> dict[str, str]:
     A repeated key takes the last value, as a YAML parser would.
     """
     lines = text.splitlines()
-    end = _frontmatter_end(lines)
+    end = frontmatter_end(lines)
     if end is None:
         return {}
     found: dict[str, str] = {}
@@ -1142,13 +1125,13 @@ def policy_shape_problems(record: Record) -> list[Refusal]:
         "with one whose name doesn't start with testing-policy"
     )
     lines = record.body.splitlines()
-    # `_frontmatter_end` reads an unclosed block as running to the end of the
+    # `frontmatter_end` reads an unclosed block as running to the end of the
     # file, which keeps a status readable. Here it would turn every body line
     # holding a colon into a key the policy can't carry, and the scope read
     # from `governs` would be a guess, so the missing line is the one problem.
     # A `---` divider further down the body still reads as the closing line,
-    # since this check and the parser share `_frontmatter_end`.
-    end = _frontmatter_end(lines)
+    # since this check and the parser share `frontmatter_end`.
+    end = frontmatter_end(lines)
     if end == len(lines):
         return [Refusal("has frontmatter with no closing '---' line", fix)]
     front = _frontmatter(record.body)
@@ -1497,26 +1480,32 @@ def _every_log_entry(lines: list[str]) -> Iterator[str]:
     comment, so a commented `## ` line inside a Log hides no entry below it.
     A comment's own `<!--` and `-->` are taken off the line, so an entry
     commented out on one line reads the same as one inside a longer comment.
-    All of this errs toward the user.
+    Every other HTML block the walk hides, such as `<pre>`, is read the same
+    way as a comment (#975). All of this errs toward the user.
     """
     in_log = False
     for line in core.walk_markdown_lines(lines):
-        if line.fence or (line.inside and not line.comment):
+        if line.fence or (line.inside and not line.html):
             continue
         stripped = line.text.strip()
-        if line.comment:
+        if line.html:
             stripped = stripped.removeprefix("<!--").removesuffix("-->").strip()
         if stripped.lower() == "## log":
             in_log = True
-        elif _SECTION_HEADING.match(line.text) and not line.comment:
+        elif _SECTION_HEADING.match(line.text) and not line.html:
             in_log = False
         elif in_log:
             yield stripped
 
 
 def _unfenced(lines: list[str]) -> Iterator[tuple[int, str]]:
-    """`(index, stripped line)` for every line outside a fenced code block
-    and outside an HTML comment (#959).
+    """`(index, stripped line)` for every body line outside a fenced code
+    block and outside an HTML block (#959, #975).
+
+    The body starts below a closed frontmatter block, since a YAML comment such
+    as `## Log` there reads as a heading, and `accept` wrote its Log line under
+    one (#979). Every section lookup goes through here, so skipping it once
+    covers them all.
 
     Shared by the two heading scans so they cannot disagree about what a fence
     is. A record that documents the record format carries fenced `## Log` and
@@ -1545,9 +1534,10 @@ def _unfenced(lines: list[str]) -> Iterator[tuple[int, str]]:
     shape that changes meaning now, and `supersede` refuses it rather than
     editing the wrong section.
     """
-    for line in core.walk_markdown_lines(lines):
+    start = body_start(lines)
+    for line in core.walk_markdown_lines(lines[start:]):
         if not line.inside and not line.fence:
-            yield line.number - 1, line.text.strip()
+            yield start + line.number - 1, line.text.strip()
 
 
 # A level-2 heading as markdown reads one: at most three spaces of indent,
@@ -1667,23 +1657,25 @@ def _fits_one_log_line(note: str) -> bool:
 
 
 _LOG_ENDS_OPEN = (
-    "the '## Log' section ends in an unclosed comment or code block, "
+    "the '## Log' section ends in an unclosed comment, HTML block, or code block, "
     "so a new entry would be hidden inside it"
 )
 
 
 def _log_ends_open(lines: list[str], insert_at: int) -> bool:
-    """Whether a comment or fence is still open where a Log entry would go.
+    """Whether an HTML block or fence is still open where a Log entry would go.
 
-    A Log ending in an unclosed comment or fence runs to the end of the file,
-    so the entry would land inside it, where the Log readers skip it and
-    GitHub hides it (#959). A probe line after the insertion point shows
-    whether the block is still open there. `_append_log` refuses on it, and
-    the two checks that run before a write, `accept_blockers` and
-    `_predecessor`, ask the same question so neither passes a record the
-    write then refuses.
+    A Log ending in an unclosed comment, `<pre>` block, or fence runs to the
+    end of the file, so the entry would land inside it, where the Log readers
+    skip it and GitHub doesn't render it (#959, #975). A probe line after the
+    insertion point shows whether the block is still open there. The probe
+    walks from where `_unfenced` starts, so the frontmatter can't open a block
+    the section lookup never saw. `_append_log` refuses on it, and the two
+    checks that run before a write, `accept_blockers` and `_predecessor`, ask
+    the same question so neither passes a record the write then refuses.
     """
-    probe = list(core.walk_markdown_lines([*lines[:insert_at], "probe\n"]))[-1]
+    body = lines[body_start(lines) : insert_at]
+    probe = list(core.walk_markdown_lines([*body, "probe\n"]))[-1]
     return probe.inside
 
 
@@ -1692,7 +1684,7 @@ def _append_log(lines: list[str], date: str, word: str, note: str) -> str:
 
     The one place a Log line is formatted, so a status change and a redraw
     can't write it two ways. Raises, leaving `lines` unchanged, when the file
-    has no `## Log` section, the section ends in an unclosed comment or fence,
+    has no `## Log` section, the section ends in an unclosed HTML block or fence,
     or `note` carries a line break.
 
     A line break in `note` is the sharpest of the two, because it does not look
@@ -1735,7 +1727,7 @@ def _set_status(
     the two are the same decision — `supersede` and `accept` differ in who may
     call them and on what — but because the *file* is the same file, and four of
     the things that go wrong here are properties of the format rather than of the
-    transition. `_frontmatter_end` and `_key_value` each say in their own
+    transition. `frontmatter_end` and `_key_value` each say in their own
     docstring that they exist so the parser and `supersede` cannot disagree; a
     second hand-written copy of this body is where that agreement would be lost,
     silently, one hazard at a time.
@@ -1763,7 +1755,7 @@ def _set_status(
     lines = _read_lines(record)
     _refuse_if_changed(record, lines, expect)
 
-    end = _frontmatter_end(lines)
+    end = frontmatter_end(lines)
     if end is None:
         raise ValueError(f"{record.path}: no status line to change")
     # Backwards, because `_frontmatter` takes the last of a repeated key. Editing
@@ -1892,7 +1884,7 @@ def predecessor_outcome(
     leaves it alone. The accept refuses when the mark can't be written: the
     name is the revision's own or no record's, the older record's status
     didn't parse, an accepted older record has no `## Log` section or one
-    ending in an unclosed comment or fence, or the revision's name carries a
+    ending in an unclosed HTML block or fence, or the revision's name carries a
     line break. The check runs before either write, because the revision's `accepted` line
     can't be taken back once it's written.
 
@@ -1930,7 +1922,7 @@ def predecessor_outcome(
         if _log_ends_open(old_lines, old_log[1]):
             return Predecessor(
                 slug, old, "refuse",
-                f"supersedes '{slug}', whose ## Log ends in an unclosed comment or code block",
+                f"supersedes '{slug}', whose ## Log ends in an unclosed comment, HTML block, or code block",
             )
         # The Log line names this record, and `_append_log` refuses a note
         # that can't sit on one line. A file name can carry U+2028, so the same

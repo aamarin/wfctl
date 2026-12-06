@@ -149,12 +149,15 @@ def test_a_comment_opener_inside_a_fence_is_fenced_text() -> None:
     assert _prose("```\n<!--\n```\n# after\n") == ["# after"]
 
 
-def test_a_comment_is_not_a_fenced_block() -> None:
-    """`_shape` groups inside lines into fenced blocks, and a comment holding
-    an aligned table is not a drawing in the PR body."""
-    walked = list(_md.walk("<!--\nx\n-->\n```\ny\n```\n"))
-    assert [(line.text, line.comment) for line in walked if line.inside] == [
-        ("<!--", True), ("x", True), ("-->", True), ("y", False)
+def test_an_html_block_is_not_a_fenced_block() -> None:
+    """`_shape` groups inside lines into fenced blocks, and a comment or a
+    `<pre>` block holding an aligned table is not a drawing in the PR body.
+    `_shape` read a `<pre>` block as prose before #975, so this keeps its
+    reading."""
+    walked = list(_md.walk("<!--\nx\n-->\n<pre>\nz\n</pre>\n```\ny\n```\n"))
+    assert [(line.text, line.html) for line in walked if line.inside] == [
+        ("<!--", True), ("x", True), ("-->", True),
+        ("<pre>", True), ("z", True), ("</pre>", True), ("y", False),
     ]
 
 

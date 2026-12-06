@@ -21,6 +21,7 @@ from dataclasses import dataclass, replace
 from wfctl import core
 
 from ._drawing import Drawing, Problem
+from ._frontmatter import body_start
 
 # One STRIDE letter for a threat, or `L` for ordinary work the control lets
 # through, then a counter with no leading zero. Digits are spelled `[0-9]` in
@@ -102,14 +103,17 @@ def _section(body: str) -> list[core.MarkdownLine] | None:
     The lines run to the end of the record, since only `read_items` can tell
     a heading that ends the section from one nested in an item. The fence
     lines themselves stay in, because a fence at the margin ends a list. So
-    does a comment's opening line, since a comment at the margin ends a list
-    too. The rest of the comment stays out, so a `#` line inside it is no
-    heading (#959).
+    does an HTML block's opening line, such as `<!--` or `<pre>`, since one at
+    the margin ends a list too. The rest of the block stays out, so a `#` line
+    inside it is no heading (#959, #975). The scan starts below a closed
+    frontmatter block, the same place the section lookup in `_records` starts,
+    so a YAML comment `## Threat model` there isn't the section (#979).
     """
+    text = body.splitlines()
     lines = [
         line
-        for line in core.walk_markdown(body)
-        if not line.inside or (line.comment and line.number == line.opened)
+        for line in core.walk_markdown_lines(text[body_start(text) :])
+        if not line.inside or (line.html and line.number == line.opened)
     ]
     start = next((i for i, line in enumerate(lines) if _SECTION.match(line.text)), None)
     if start is None:
