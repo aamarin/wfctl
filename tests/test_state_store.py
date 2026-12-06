@@ -905,6 +905,118 @@ def test_a_rebase_leaves_other_branches_alone_with_update_refs_on(
     assert _git(env.state, "rev-parse", "keep") == keep
 
 
+def test_a_push_with_follow_tags_on_sends_only_the_branch(env: types.SimpleNamespace) -> None:
+    """With `push.followTags` set, git also pushes an annotated tag on a
+    pushed commit, so the store sent a `refs/tags/` ref when it should push
+    only to `refs/heads/`. CodeRabbit found it on PR #1000."""
+    _git(env.state, "config", "push.followTags", "true")
+    _write(env.state, "wfctl/40-x/earlier.md")
+    _git(env.state, "add", "-A")
+    _git(env.state, "commit", "-m", "earlier")
+    _git(env.state, "tag", "-a", "-m", "tag", "local-only")
+    _write(env.state, "wfctl/40-x/verify.json")
+
+    result = _run()
+
+    assert result.outcome == "stored", _lines(result)
+    assert _git(env.remote, "tag", "--list").strip() == ""
+
+
+def test_an_upstream_deleted_on_the_remote_isnt_recreated_from_the_stale_tracking_ref(
+    env: types.SimpleNamespace,
+) -> None:
+    """A fetch keeps a remote-tracking ref after its branch is deleted, so
+    the store rebased onto the deleted branch's old tip and pushed commits
+    the state dir never had. CodeRabbit found it on PR #1000."""
+    _write(env.there, "wfctl/40-x/notes.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push", "-q", "origin", "main")
+    gone = _git(env.there, "rev-parse", "HEAD").strip()
+    _git(env.state, "fetch", "-q", "origin")
+    _git(env.remote, "update-ref", "-d", "refs/heads/main")
+    _write(env.state, "wfctl/40-x/verify.json")
+
+    result = _run()
+
+    assert result.outcome == "stored", _lines(result)
+    pushed = _git(env.remote, "rev-list", "main").split()
+    assert gone not in pushed
+
+
+def test_an_upstream_a_negative_refspec_excludes_is_rebased_onto(
+    env: types.SimpleNamespace,
+) -> None:
+    """With `^refs/heads/main` beside the branch wildcard, git still maps the
+    upstream to `refs/remotes/origin/main`, but a fetch never fills it. The
+    store took the upstream as absent, skipped the rebase, and every push was
+    rejected. CodeRabbit found it on PR #1000."""
+    _git(env.state, "config", "--add", "remote.origin.fetch", "^refs/heads/main")
+    _git(env.state, "update-ref", "-d", "refs/remotes/origin/main")
+    _write(env.there, "wfctl/40-x/notes.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push", "-q", "origin", "main")
+    _write(env.state, "wfctl/40-x/verify.json")
+
+    result = _run()
+
+    assert result.outcome == "stored", _lines(result)
+    assert (env.state / "wfctl/40-x/notes.md").exists()
+
+
+def test_a_reset_during_the_fetch_isnt_reported_as_stored(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The push names the branch, so a reset during the fetch pushed the
+    branch's older commit, and the store reported this run's commit as
+    stored when the remote never got it. CodeRabbit found it on PR #1000."""
+    _write(env.state, "wfctl/40-x/verify.json")
+    real = subprocess.run
+
+    def reset_during_fetch(args: list[str], *a: Any, **kw: Any) -> Any:
+        out = real(args, *a, **kw)
+        if args[:1] == ["git"] and _verb(args) == "fetch":
+            real(["git", "-C", str(env.state), "reset", "-q", "--soft", "HEAD~1"],
+                 check=True, capture_output=True)
+        return out
+
+    monkeypatch.setattr(subprocess, "run", reset_during_fetch)
+    result = _run()
+
+    assert result.outcome == "busy", _lines(result)
+
+
+def test_a_rebase_with_auto_stash_on_leaves_another_sessions_edit_alone(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With `rebase.autoStash` set, git stashed a file another session edited
+    during the fetch, rebased, and reapplied it. When the remote changed that
+    file too, the reapply conflicted and git still exited 0, so the store
+    pushed and reported `stored` over conflict markers. CodeRabbit found it
+    on PR #1000."""
+    _git(env.state, "config", "rebase.autoStash", "true")
+    _write(env.there, "wfctl/40-x/session-summary.md", "there\n")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push", "-q", "origin", "main")
+    _write(env.state, "wfctl/40-x/verify.json")
+    real = subprocess.run
+
+    def edit_during_fetch(args: list[str], *a: Any, **kw: Any) -> Any:
+        out = real(args, *a, **kw)
+        if args[:1] == ["git"] and _verb(args) == "fetch":
+            _write(env.state, "wfctl/40-x/session-summary.md", "other session\n")
+        return out
+
+    monkeypatch.setattr(subprocess, "run", edit_during_fetch)
+    result = _run()
+
+    assert result.outcome == "rebase_stopped", _lines(result)
+    assert (env.state / "wfctl/40-x/session-summary.md").read_text() == "other session\n"
+    assert _git(env.state, "stash", "list").strip() == ""
+
+
 def test_a_tag_named_like_the_checkouts_branch_leaves_the_commit_message_plain(
     env: types.SimpleNamespace,
 ) -> None:
