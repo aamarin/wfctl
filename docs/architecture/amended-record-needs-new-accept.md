@@ -124,8 +124,9 @@ These let a branch change an accepted record's text without the user agreeing to
 3. (T9) A trunk record that reaches the branch without moving the merge base, such as a cherry-pick, which the check also reads as a new record: `git cherry-pick <trunk commit>`
 4. (T10) A second edit on the same branch after the user accepted the first amendment, since the check compares only the merge base with the commit the PR opens from: `sed -i 's/four modes/five modes/' docs/architecture/install-modes.md`
 5. (T12) An accepted record deleted on the branch, which no record check reads, since a deleted record has nothing left to accept: `git rm docs/architecture/install-modes.md`
+6. (T14) An accepted record's `status` changed by hand to `retired`, `rejected`, or `superseded`, with only a `Log` line added, which ends the decision without the user's accept. Retiring a record has no command, so the skill's path for ending a decision is this edit, and the guard let it through before this change too: `sed -i 's/^status: accepted$/status: retired/' docs/architecture/install-modes.md`
 
-The PR diff shows the hand-written line in item 1, an added file in items 2 and 3, the final text in item 4, and the deleted file in item 5. `wfctl check-body` reports a record the agent accepted only when its `Log` line has the agent's wording, so all five depend on the user reading the diff. The skill's path for ending a decision with no successor is to retire the record, which keeps its file.
+The PR diff shows the hand-written line in item 1, an added file in items 2 and 3, the final text in item 4, the deleted file in item 5, and the changed `status` line in item 6. `wfctl check-body` reports a record the agent accepted only when its `Log` line has the agent's wording, so all six depend on the user reading the diff. The skill's path for ending a decision with no successor is to retire the record, which keeps its file.
 
 ### Must let through
 

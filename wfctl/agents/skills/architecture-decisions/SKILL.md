@@ -317,8 +317,8 @@ Git holds the earlier text, so the `amended` line only says what changed and
 why, and `git log` on the file shows the rest. That's why a clarification
 amends the record instead of adding a superseding record for each one.
 
-The guard compares each accepted record the branch changes with the copy on
-the trunk, and refuses three more changes:
+The guard compares each accepted record the branch changes with its copy at
+the commit where the branch left the trunk, and refuses three more changes:
 
 1. An edit to the text with no `amended` line after it. Append the line and
    ask the user to accept the record again.

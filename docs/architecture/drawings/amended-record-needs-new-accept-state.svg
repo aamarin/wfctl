@@ -149,11 +149,13 @@
   <rect x="761" y="406" width="18" height="18" class="threat-let-through"/>
   <text x="770" y="419" text-anchor="middle" class="threat-code">L4</text>
 
-  <!-- A -> F: deletes the record, which no record check reads -->
+  <!-- A -> F: deletes the record, or ends it by hand, which no record check reads -->
   <path d="M20,120 H8 V475 H840 V304" class="edge" marker-end="url(#arrow)"/>
-  <text x="440" y="467" text-anchor="middle" class="label">deletes the record</text>
+  <text x="520" y="467" text-anchor="middle" class="label">deletes the record, or ends it by hand</text>
   <circle cx="300" cy="475" r="11" class="threat-accepted"/>
   <text x="300" y="479" text-anchor="middle" class="threat-code">T12</text>
+  <circle cx="335" cy="475" r="11" class="threat-accepted"/>
+  <text x="335" y="479" text-anchor="middle" class="threat-code">T14</text>
 
   <text x="20" y="515" class="caption">The worktree guard opens the PR only after the user accepts an amended record again</text>
 </svg>

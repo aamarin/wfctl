@@ -508,7 +508,7 @@ response:
   `(amended, not accepted since)`. Under auto-approve, first run `wfctl arch
   agent-accept <slug>` on each record this branch adds, and name each one it
   accepts in the body. `agent-accept` refuses a record that was on the trunk
-  before the branch, so it never accepts an amendment. Then stop and ask the
+  before the branch, so it never accepts an amendment to one. Then stop and ask the
   person to accept each amended record, and to accept or reject each record
   still `proposed`, including every one the command refused. If they say to
   accept one, run `wfctl arch accept <slug>`, and Claude Code asks them to

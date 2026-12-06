@@ -623,8 +623,9 @@ every amended record that was on the trunk. Any other proposed or amended
 record waits on a person: ask them to accept it, or reject a proposed one, and
 run `wfctl arch accept` only when they say to accept it.
 
-The guard compares each accepted record on the trunk with the branch's copy,
-and refuses three more changes the agent fixes itself (#255):
+The guard compares each accepted record the branch changes with its copy at the
+commit where the branch left the trunk, and refuses three more changes the
+agent fixes itself (#255):
 
 1. An edit to the record's text with no `amended` line in its `Log`.
 2. A changed or deleted `Log` line the record had on the trunk.
