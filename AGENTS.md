@@ -615,12 +615,22 @@ plain `git fetch`. That refusal comes from wfctl, not the host, so don't report 
 Once the reviews are done, the guard checks the level-2 records the branch
 changes. It refuses when the branch's own spec folder still says no boundary
 moved, and prints the `rm` that deletes that answer, since the record replaces
-it. It also refuses while any of those records is still `proposed`. Under
-auto-approve, the agent accepts a record its own branch adds with `wfctl arch
-agent-accept <slug>`, unless that command refuses it. Any other proposed record
-waits on a person: ask them to accept or reject it, and run `wfctl arch
-accept` only when they say to accept it. `opening-a-change` says what to do for
-each.
+it. It also refuses while any of those records is still `proposed`, or while
+the branch has amended an accepted record and the user hasn't accepted it
+since. Under auto-approve, the agent accepts a record its own branch adds with
+`wfctl arch agent-accept <slug>`, unless that command refuses it. It refuses
+every amended record that was on the trunk. Any other proposed or amended
+record waits on a person: ask them to accept it, or reject a proposed one, and
+run `wfctl arch accept` only when they say to accept it.
+
+The guard compares each accepted record on the trunk with the branch's copy,
+and refuses three more changes the agent fixes itself (#255):
+
+1. An edit to the record's text with no `amended` line in its `Log`.
+2. A changed or deleted `Log` line the record had on the trunk.
+3. An edit to the text beside a change of status to `superseded` or `retired`.
+
+`opening-a-change` says what to do for each.
 
 If the check refuses with an error instead, it couldn't reach an answer, for
 example because a `gh` call timed out. Stop and tell the person. Running the
