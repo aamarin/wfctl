@@ -302,6 +302,11 @@ def _input_check() -> str:
     return _flat(text[start : text.index("\n## ", start)])
 
 
+def _what_the_pipeline_names() -> str:
+    """Section 4, whose list says what the method reads beside the plan."""
+    return _flat(_section(_plan_review(), "## 4. What this pipeline names that the method does not"))
+
+
 def test_plan_review_compares_the_planned_part_with_the_last_testing_review() -> None:
     """The input check left `test-plan.md` out and named #912 as the gap, so a
     test plan refined after its review went on to tasks unreviewed (FR-012)."""
@@ -329,7 +334,7 @@ def test_plan_review_runs_the_testing_reviewer_first_and_carries_its_findings() 
     independence = _flat(_section(_plan_review(), "## 6. Independence"))
     assert "skills/testing-review/SKILL.md" in flat
     assert "Start the testing reviewer first" in independence
-    section4 = flat[flat.index("## 4. What this pipeline names") : flat.index("## 5. Where the review writes")]
+    section4 = _what_the_pipeline_names()
     assert "at the same priority" in section4
     assert "`TR` ID" in section4
 
@@ -338,9 +343,7 @@ def test_a_carried_testing_finding_cites_the_test_plan_for_routing() -> None:
     """Section 1 routes an open BLOCKER citing only `test-plan.md` to review.
     A carried `TR` finding has to keep that citation, or it routes to revise and
     stalls (PR-003)."""
-    section4 = _flat(_plan_review())
-    section4 = section4[section4.index("## 4. What this pipeline names") : section4.index("## 5. Where the review writes")]
-    assert "the `test-plan.md` evidence" in section4
+    assert "the `test-plan.md` evidence" in _what_the_pipeline_names()
 
 
 def test_the_scan_file_lists_a_testing_adequacy_row_with_its_statuses() -> None:
