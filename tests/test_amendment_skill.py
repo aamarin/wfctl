@@ -35,6 +35,31 @@ def test_architecture_decisions_says_when_an_accepted_record_is_amended() -> Non
     assert "since an accepted record isn't edited" not in text
 
 
+def test_architecture_decisions_names_the_guards_base_and_every_ending_status() -> None:
+    """Security review rounds 1 and 2 had the skill say the guard compares
+    against the trunk, where it compares against the commit the branch left
+    from, and leave out `rejected`, which the code reads as ending a record.
+    Code review round 3 (c1) found no test held either phrase."""
+    text = _read("architecture-decisions", "SKILL.md")
+
+    assert "its copy at the commit where the branch left the trunk" in text
+    assert "`superseded`, `retired`, or `rejected`" in text
+
+
+def test_both_skills_say_to_check_an_amendment_before_asking_for_the_accept() -> None:
+    """An older record with no drawing or `diagram` field fails the accept, so
+    an amendment to one held the PR on an accept that couldn't succeed (code
+    review round 2, c2). The fix is these two sentences, and code review
+    round 3 (c1, c2) found no test held them."""
+    decisions = _read("architecture-decisions", "SKILL.md")
+    opening = _read("opening-a-change", "SKILL.md")
+
+    assert "Run `wfctl arch check-accept <slug>` before you ask the user" in decisions
+    assert "An amendment is the exception" in decisions
+    assert "run `wfctl arch check-accept <slug>`, and fix what it lists" in opening
+    assert "superseded, retired, or rejected" in opening
+
+
 def test_opening_a_change_says_what_to_do_for_each_new_refusal() -> None:
     """FR-018. The agent meets the refusals when it opens the PR, and the
     unaccepted entry used to send it to `agent-accept`, which refuses every
