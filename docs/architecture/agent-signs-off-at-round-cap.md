@@ -182,7 +182,10 @@ R2 relies on the review skill. `check-body` can't tell which issues the agent
 filed, so the review skill names them in the PR body, and the user reads the
 disposition table at the PR.
 
-E17 needs the agent to edit the state dir, which is T2. The review job orders
+E17 has two routes. Branches for different issues each have their own state
+dir and round count, so each can use its rounds and sign off with no edit.
+Merging one into the other then carries both sign-offs into one PR. On branches
+for one issue, E17 needs the agent to edit the state dir, which is T2. The review job orders
 the notes by history, not by time, so a merged sibling history reads in the
 wrong window. The job recounts each agent sign-off only from its own
 history, so it doesn't see an agent sign-off on a sibling history and counts
@@ -190,7 +193,7 @@ both after the merge. Rounds noted on a sibling of the person's sign-off
 commit can also list after that commit, so the job counts them as rounds
 after the sign-off.
 
-A second agent sign-off takes two edits: the agent deletes or rewrites
+On branches for one issue, a second agent sign-off takes two edits: the agent deletes or rewrites
 `agent-sign-off.json`, so its command allows another sign-off, and lowers the
 round count, so `review start` allows the second history's rounds. Counting
 a sibling's earlier rounds takes raising the round count, so the agent's
@@ -301,4 +304,6 @@ lists, since it would be grading its own change.
   narrows R1 to the sign-off and its commit and adds R2 and E17 under
   Accepts: the filed issues in the PR body, and two agent sign-offs on
   sibling histories. Code review run 012 (c1) widens E17 to rounds on a
-  sibling of the person's sign-off commit.
+  sibling of the person's sign-off commit. A later PR #996 review adds
+  E17's second route: branches for different issues each sign off with no
+  edit, and a merge carries both sign-offs into one PR.
