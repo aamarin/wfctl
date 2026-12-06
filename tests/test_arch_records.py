@@ -1483,6 +1483,24 @@ def test_the_threat_model_check_reads_a_heading_after_a_reopened_comment_closes(
     assert _threat_codes.has_threat_model(body)
 
 
+@pytest.mark.parametrize(
+    "before",
+    ["<div>\n<pre>\n", '<!-- a --> <img alt="<!--">\n'],
+    ids=["pre-inside-div", "opener-in-an-attribute"],
+)
+def test_the_threat_model_check_reads_a_heading_github_shows_after_html(before: str) -> None:
+    """Security run 005 on #975, s3 and the run's own verification. GitHub's
+    markdown API renders the heading below both, and `main` read it, while
+    the walk hid it: it opened a `<pre>` block inside a `<div>` block, and it
+    read the `<!--` inside a quoted attribute as a reopened comment. The
+    strict check missed the heading, so the threat-baseline pass skipped a
+    security record."""
+    body = f"# A\n\n{before}\n## Threat model\n\nx\n"
+
+    assert _arch.has_threat_model(body)
+    assert _threat_codes.has_threat_model(body)
+
+
 def test_a_capitalised_threat_model_heading_counts_only_when_asked() -> None:
     """The default matches `reviewing-security`'s case-sensitive grep. The
     agent's accept asks for any case, so a capital M is not how a security

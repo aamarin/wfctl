@@ -202,35 +202,58 @@ def test_the_other_end_marker_html_blocks_hide_a_heading(opener: str, closer: st
     assert _prose(f"a\n{opener}\n## x\n{closer}\n## after\n") == ["a", "## after"]
 
 
-def test_a_comment_that_reopens_on_its_closing_line_stays_open() -> None:
-    """#975. CommonMark closes the comment on the line holding `-->`, but the
-    `<!--` after it reaches the browser as raw HTML and hides what follows.
-    GitHub's markdown API renders `## A`, `<!-- a`, `--> <!-- b`,
-    `## Heading`, `text` as `<h2>A</h2>` alone."""
-    assert _prose("## A\n\n<!-- a\n--> <!-- b\n## Heading\n\ntext\n") == ["## A", ""]
+def test_a_comment_block_closes_at_its_first_closing_line_even_when_it_reopens() -> None:
+    """#975. A `<!--` after the closing `-->` on the same line reaches the
+    browser as raw HTML, and GitHub hides every line below it. The walk still
+    closes the comment on the first line holding `-->`, as it did before #975.
+    Tracking the reopened comment hid headings GitHub shows in each of three
+    security rounds, and the threat model check must never hide one. Reading
+    a reopened comment the way GitHub does is #1001."""
+    assert _prose("<!-- a --> <!-- b\n## x\n") == ["## x"]
+    assert _prose("<!-- a\n--> <!-- b\n## x\n") == ["## x"]
 
 
-def test_a_one_line_comment_stays_open_only_when_a_later_opener_is_unclosed() -> None:
-    """The line's last `<!--` against its last `-->` decides it, and `<!-->`
-    is a whole comment in both CommonMark and HTML."""
-    assert _prose("<!-- a --> <!-- b\n## x\n") == []
-    assert _prose("<!-- a --> <!-- b -->\n## x\n") == ["## x"]
-    assert _prose("<!-->\n## x\n") == ["## x"]
-
-
-def test_a_bang_closer_ends_a_reopened_comment_but_not_a_comment_block() -> None:
-    """Security run 004 on #975, s1. The browser ends a comment at `--!>` as
-    well as `-->`, so once the comment block has ended and a comment reopens,
-    `--!>` closes it. Inside the block, CommonMark keeps every line raw until
-    `-->`, and GitHub shows a `#` line there as text, not a heading. GitHub's
-    markdown API renders `<!-- a`, `b --!>`, `## x`, `-->`, `## y` as the
-    text `## x` and `-->`, then `<h2>y</h2>`.
-
-    A `--!>` in a paragraph is escaped before it reaches the browser, so
-    GitHub keeps the comment open past `c --!>`. The walk closes it there
-    anyway, as it does at a `-->` in a paragraph, so it never hides a heading
-    GitHub shows. Telling the two apart is #1001."""
-    assert _prose("<!-- a --> <!-- b --!>\n\n## x\n") == ["", "## x"]
-    assert _prose("<!-- a --> <!-- b\nc --!>\n## x\n") == ["## x"]
-    assert _prose("<!-- a --> <!-- b\nc --!> <!-- d\n## x\n") == []
+def test_a_bang_closer_does_not_end_a_comment_block() -> None:
+    """Security run 004 on #975, s1. CommonMark keeps every line of a comment
+    block raw until `-->`, so a `--!>` there ends nothing, and GitHub shows a
+    `#` line below it as text. GitHub's markdown API renders `<!-- a`,
+    `b --!>`, `## x`, `-->`, `## y` as the text `## x` and `-->`, then
+    `<h2>y</h2>`."""
     assert _prose("<!-- a\nb --!>\n## x\n-->\n## y\n") == ["## y"]
+
+
+@pytest.mark.parametrize(
+    "opener",
+    ["<div>", '<DIV class="x">', '<span title="a>b">', "</details>"],
+    ids=["block-tag", "block-tag-attributes", "any-tag-alone", "closing-tag"],
+)
+@pytest.mark.parametrize(
+    "inner", ["<pre>", "<script>", "<?php", "<!DOCTYPE x", "```"],
+    ids=["pre", "script", "processing-instruction", "declaration", "fence"],
+)
+def test_nothing_opens_inside_an_html_block_that_ends_at_a_blank_line(
+    opener: str, inner: str
+) -> None:
+    """Security run 005 on #975. CommonMark reads a `<div>` line, or any tag
+    alone on its line, as the start of an HTML block that runs to the next
+    blank line, and every line in it is raw HTML. A `<pre>` or a fence there
+    opens no block of its own, so the heading after the blank line renders.
+    GitHub's markdown API renders `<div>`, `<pre>`, a blank line, `## x` with
+    `<h2>x</h2>`. The walk opened a `<pre>` block there and hid the heading,
+    so the threat model check could miss a record's section."""
+    assert _prose(f"a\n\n{opener}\n{inner}\n\n## x\n")[-1] == "## x"
+
+
+def test_a_comment_still_opens_inside_an_html_block_that_ends_at_a_blank_line() -> None:
+    """The browser hides a comment wherever it sits in raw HTML, and GitHub's
+    markdown API renders `<div>`, `<!--`, a blank line, `## x` with no
+    heading. A comment is the one block the walk still opens there."""
+    assert _prose("<div>\n<!--\n\n## x\n") == ["<div>"]
+
+
+def test_an_html_block_that_ends_at_a_blank_line_ends_there() -> None:
+    """A `<pre>` after the blank line is a block of its own again, and one
+    blank line inside a comment still ends the `<div>` block around it, since
+    CommonMark reads the comment's lines as part of that block."""
+    assert _prose("<div>\n\n<pre>\n## x\n</pre>\n") == ["<div>", ""]
+    assert _prose("<div>\n<!-- a\n\nb -->\n<pre>\n## x\n") == ["<div>"]
