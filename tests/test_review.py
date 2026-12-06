@@ -985,8 +985,8 @@ def test_start_under_the_cap_writes_the_run_and_reports_the_rounds_before_it(
     first = _review.start(repo, state, SECURITY, cap=3)
     second = _review.start(repo, state, SECURITY, cap=3)
 
-    assert first.run is not None and first.rounds == 0 and first.sign_off is None
-    assert second.run is not None and second.rounds == 1 and second.sign_off is None
+    assert first.run is not None and first.rounds == 0 and first.sign_off == ()
+    assert second.run is not None and second.rounds == 1 and second.sign_off == ()
 
 
 def test_start_with_nothing_to_review_is_up_to_date_even_at_the_cap(
@@ -1000,7 +1000,7 @@ def test_start_with_nothing_to_review_is_up_to_date_even_at_the_cap(
 
     started = _review.start(repo, state, SECURITY, cap=1)
 
-    assert started.run is None and started.sign_off is None
+    assert started.run is None and started.sign_off == ()
     assert started.commits == () and started.rounds == 1
     assert run_folders(state) == ["001"]
 
@@ -1012,7 +1012,7 @@ def test_start_with_nothing_to_review_is_up_to_date_under_a_cap_of_zero(
     to refuse, so a branch with no work doesn't need a sign-off."""
     started = _review.start(repo, state, SECURITY, cap=0)
 
-    assert started.run is None and started.sign_off is None and started.commits == ()
+    assert started.run is None and started.sign_off == () and started.commits == ()
 
 
 def test_start_at_the_cap_with_a_sign_off_over_every_commit_writes_nothing(
@@ -1030,7 +1030,7 @@ def test_start_at_the_cap_with_a_sign_off_over_every_commit_writes_nothing(
     started = _review.start(repo, state, SECURITY, cap=1)
 
     assert started.run is None
-    assert started.sign_off == head
+    assert started.sign_off == (head,)
     assert started.rounds == 1
     assert run_folders(state) == ["001", "002"]
 
@@ -1084,8 +1084,33 @@ def test_start_at_the_cap_allows_a_clean_merge_of_main_after_the_sign_off(
     started = _review.start(repo, state, SECURITY, cap=1)
 
     assert started.run is None
-    assert started.sign_off == signed
+    assert started.sign_off == (signed,)
     assert started.commits == ()
+
+
+def test_start_at_the_cap_names_every_sign_off_when_two_cover_the_range_together(
+    repo: Path, state: Path,
+) -> None:
+    """The person's sign-off and the agent's can sit on two lines that a clean
+    merge joins. The cap lets the range through since each commit is under one
+    of them, but `start` named only the last tip, so `review start` said one
+    sign-off covered every commit when neither did (CodeRabbit on PR #996)."""
+    base = git(repo, "rev-parse", "HEAD")
+    branch = git(repo, "branch", "--show-current")
+    person = commit(repo, "a")
+    _review.start(repo, state, SECURITY, cap=1)
+    _review.sign_off(state, person)
+    _review.start(repo, state, SECURITY, cap=1)
+    git(repo, "checkout", "-q", "-b", "side", base)
+    agent = commit(repo, "b")
+    _review.agent_sign_off(state, agent, person)
+    git(repo, "checkout", "-q", branch)
+    git(repo, "merge", "-q", "--no-ff", "-m", "merge side", "side")
+
+    started = _review.start(repo, state, SECURITY, cap=1)
+
+    assert started.run is None
+    assert started.sign_off == (person, agent)
 
 
 def test_start_holds_the_group_lock_from_the_count_until_the_run_is_written(
@@ -1164,7 +1189,7 @@ def test_start_under_a_cap_of_zero_allows_a_signed_off_range(
 
     started = _review.start(repo, state, SECURITY, cap=0)
 
-    assert started.run is None and started.sign_off == head and started.rounds == 0
+    assert started.run is None and started.sign_off == (head,) and started.rounds == 0
 
 
 # --- the window a sign-off opens -------------------------------------------------

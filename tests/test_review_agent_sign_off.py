@@ -1151,3 +1151,95 @@ def test_status_wont_name_the_agents_sign_off_the_notes_wouldnt_count(
 
     assert coverage.capped
     assert not coverage.agent_may_sign
+
+
+def _mode_lock_free(agent_dir: Path) -> bool:
+    """Whether another descriptor can take `mode.lock` right now. `flock`
+    locks belong to the open file, so a second open in this process is
+    refused while the command under test holds it."""
+    import fcntl
+    import os
+
+    fd = os.open(agent_dir / "mode.lock", os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return False
+    finally:
+        os.close(fd)
+    return True
+
+
+def test_a_persons_sign_off_is_written_under_the_lock_the_agent_takes(
+    tmp_path: Path, repo: Path, terminal: None, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The agent's command reads the person's sign-off again and writes its
+    own under the mode lock, but the person's command wrote without it. A
+    sign-off landing between that read and that write left the agent's record
+    naming the old window (CodeRabbit on PR #996, code review c2, run 017)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+    real = _review.sign_off
+    held: list[bool] = []
+
+    def record_lock(agent_dir: Path, *args: object, **kwargs: object) -> None:
+        held.append(not _mode_lock_free(agent_dir))
+        real(agent_dir, *args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr("wfctl._review.sign_off", record_lock)
+    result = run("review", "sign-off", input=f"{tip[:7]}\n")
+
+    assert result.exit_code == 0, result.output
+    assert held == [True]
+
+
+def test_an_agent_sign_off_that_breaks_while_the_checks_run_is_not_replaced(
+    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The file is checked for being unreadable before the recount, and the
+    read under the lock turns a broken file into None, so the write replaced
+    a record nobody could read (code review c2, run 017)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+    real = _review_notes.agent_sign_off_counts
+    path = _review.agent_sign_off_path(state(tmp_path))
+
+    def break_file_then_count(*args: object, **kwargs: object) -> object:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{not json")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr("wfctl._review_notes.agent_sign_off_counts", break_file_then_count)
+    result = sign(tip)
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[0].startswith("✗ wfctl can't read ")
+    assert result.output.splitlines()[0].endswith("Nothing written.")
+    assert path.read_text() == "{not json"
+
+
+def test_the_cap_line_names_only_the_head_its_coverage_check_read(
+    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The tip was read after the coverage check, so a commit made in between
+    put a sha the check never judged into the line, and the agent filed
+    issues for a sign-off that then refused (CodeRabbit on PR #996)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    fix(repo)
+    real = _review.pending_at_head
+
+    def check_then_commit(*args: object, **kwargs: object) -> object:
+        coverage = real(*args, **kwargs)
+        commit(repo, f"meanwhile-{next(_N)}")
+        return coverage
+
+    monkeypatch.setattr("wfctl._review.pending_at_head", check_then_commit)
+    result = run("review", "start", "security")
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[1] == (
+        "  Ask the user to sign off, and run `wfctl review sign-off` once they say to."
+    )
