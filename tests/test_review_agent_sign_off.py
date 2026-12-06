@@ -996,6 +996,8 @@ def test_check_body_reads_every_verb_form_of_sign_off(
 @pytest.mark.parametrize("line", [
     "The design offsets {} by one.",
     "Consigned off to {}.",
+    "Fix the sign offset in {}.",
+    "{} signs offline.",
 ])
 def test_check_body_wont_read_sign_off_inside_another_word(
     tmp_path: Path, repo: Path, line: str,
