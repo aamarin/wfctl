@@ -292,7 +292,7 @@ def test_the_checks_report_what_main_reports_when_the_walk_drifts(
         "### Must keep catching\n\n" + _HIDDEN_PRE + tail
     )
 
-    assert warning in [p.problem for p in _threat_codes.problems(body, [drawing], proposed=True)]
+    assert warning in [p.problem for p in _threat_codes.problems(body, lambda _: [drawing], proposed=True)]
     assert _threat_codes.names_no_threat(body) is not None
 
 
@@ -419,7 +419,7 @@ def test_a_problem_two_items_share_is_reported_for_each_of_them(tmp_path: Path) 
         "### Accepts\n\n1. (I1) c\n"
     )
 
-    found = [p.problem for p in _threat_codes.problems(body, [drawing], proposed=True)]
+    found = [p.problem for p in _threat_codes.problems(body, lambda _: [drawing], proposed=True)]
     assert found.count("threat model item 1 under 'Must keep catching' has no code") == 2
 
 

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 
 from wfctl import core
@@ -112,9 +112,11 @@ class Item:
     named: bool
 
 
-def _sections(body: str) -> list[list[core.MarkdownLine]]:
+def _sections(body: str) -> list[tuple[bool, list[core.MarkdownLine]]]:
     """The lines after the `## Threat model` heading outside fences, once per
-    reading that finds the heading, so empty without one.
+    reading that finds the heading, so empty without one. Each comes with the
+    `comments_only` it was read with, so a caller can read the drawing the
+    same way.
 
     The lines run to the end of the record, since only `_items` can tell
     a heading that ends the section from one nested in an item. The fence
@@ -148,7 +150,7 @@ def _sections(body: str) -> list[list[core.MarkdownLine]]:
             None,
         )
         if start is not None:
-            sections.append(lines[start + 1 :])
+            sections.append((comments_only, lines[start + 1 :]))
     return sections
 
 
@@ -164,10 +166,15 @@ def readings(body: str) -> list[list[Item]]:
     an item one reading misread clear a problem the other reported (#975).
     `main`'s reading is one of the two, so the checks report at least what
     `main` reports below the frontmatter, its false warning for the
-    `<script>` case included. That holds only when the drawing is read both
-    ways too, which `_records` does and `problems_for_drawings` merges.
+    `<script>` case included. That holds only when each reading's items are
+    checked against the drawing read the same way, as `problems` does.
     """
-    return [_items(section) for section in _sections(body)]
+    return [items for _, items in _readings(body)]
+
+
+def _readings(body: str) -> list[tuple[bool, list[Item]]]:
+    """`readings`, each with the `comments_only` it was read with."""
+    return [(comments_only, _items(section)) for comments_only, section in _sections(body)]
 
 
 def _items(section: list[core.MarkdownLine]) -> list[Item]:
@@ -358,7 +365,7 @@ def names_no_threat(body: str) -> Problem | None:
     (`design/960-threat-model-names-a-threat.md`). Unlike
     `problems`, this reads no drawing, so a record drawn as a fence or not
     drawn at all is checked too. It reports when either reading lists no
-    threat, as `readings` says why.
+    threat, and `readings` says why.
     """
     found = readings(body)
     if all(
@@ -402,11 +409,15 @@ def marked_drawings(body: str, drawings: Sequence[Drawing]) -> list[Drawing]:
     return _readable_svgs(drawings)
 
 
-def problems(body: str, drawings: Sequence[Drawing], *, proposed: bool) -> list[Problem]:
-    """Where the record's codes and markers disagree, in `data-model.md`'s order.
+def problems(
+    body: str, drawings: Callable[[bool], Sequence[Drawing]], *, proposed: bool
+) -> list[Problem]:
+    """Where the record's codes and markers disagree, in `data-model.md`'s
+    order within each reading.
 
-    `drawings` is every drawing the record links, broken ones included. The
-    check is quiet for a record with no threat model, one that links no SVG,
+    `drawings` gives every drawing the record links, broken ones included,
+    read with the `comments_only` it is passed. `_records` reads them, since
+    this module can't import it. The check is quiet for a record with no threat model, one that links no SVG,
     and one that isn't proposed and has neither codes nor markers, which is a
     record accepted before the convention and can't be edited.
 
@@ -416,27 +427,20 @@ def problems(body: str, drawings: Sequence[Drawing], *, proposed: bool) -> list[
     marker that is already there. The existing drawing warning reports the
     broken file. The list rules read only the lists, so they still run.
 
-    Each reading is checked on its own, as `readings` says why, and a problem
-    is reported as many times as the reading that finds it most often does.
-    Two items can share a message, such as two uncoded items that are each
-    item 1 of a list, so a repeat within one reading is a second problem.
+    Each reading's items are checked against the drawing read the same way,
+    and `readings` says why. Checking one reading's items against the other's
+    drawing reported problems neither reading has, such as a marker with no
+    item beside the same item with no marker. A problem is reported as many
+    times as the reading that finds it most often does. Two items can share a
+    message, such as two uncoded items that are each item 1 of a list, so a
+    repeat within one reading is a second problem.
     """
-    if not any(d.format == "svg" for d in drawings):
-        return []
-    return _merge(_problems(items, drawings, proposed=proposed) for items in readings(body))
-
-
-def problems_for_drawings(
-    body: str, drawings: Sequence[Sequence[Drawing]], *, proposed: bool
-) -> list[Problem]:
-    """`problems` against each reading of the record's drawings, merged the
-    way `problems` merges its readings of the lists.
-
-    `_records` reads the drawings, since this module can't import it, and
-    passes one list per reading of the record. A reading that finds no SVG
-    adds nothing, as `problems` says.
-    """
-    return _merge(problems(body, found, proposed=proposed) for found in drawings)
+    found = []
+    for comments_only, items in _readings(body):
+        linked = drawings(comments_only)
+        if any(d.format == "svg" for d in linked):
+            found.append(_problems(items, linked, proposed=proposed))
+    return _merge(found)
 
 
 def _merge(found: Iterable[list[Problem]]) -> list[Problem]:

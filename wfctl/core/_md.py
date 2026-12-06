@@ -98,12 +98,13 @@ _LONE_TAG = re.compile(
 )
 
 
-def _html_block(line: str, in_blank_ended: bool) -> re.Pattern[str] | None:
+def _html_block(line: str, comments_only: bool) -> re.Pattern[str] | None:
     """The end marker of the HTML block this line opens, or None.
 
-    Inside a block that ends at a blank line, only a comment opens.
+    With `comments_only`, only a comment opens. The walk passes it inside a
+    block that ends at a blank line too, since only a comment opens there.
     """
-    if in_blank_ended:
+    if comments_only:
         return _COMMENT_END if _COMMENT_OPEN.match(line) else None
     return next((end for opener, end in _HTML_BLOCKS if opener.match(line)), None)
 

@@ -615,8 +615,11 @@ def _is_url(target: str) -> bool:
 def _definitions(record: Record, *, comments_only: bool = False) -> dict[str, str]:
     """Each reference definition GitHub renders in `record`, by label.
 
-    A definition can sit anywhere in the file, so the whole body is read, not
-    one section. One inside a fence, a comment, or a code span is text on
+    A definition can sit anywhere below the frontmatter, so the whole body is
+    read from there, not one section. It starts where the section lookups
+    start, since a YAML block scalar can hold a `~~~~` that opens a fence
+    hiding every definition below it, or a `[d]:` line that wins over the
+    real definition (#979). One inside a fence, a comment, or a code span is text on
     GitHub and defines nothing. Neither is a line that continues a paragraph,
     since in CommonMark a definition can't interrupt one. The first definition
     of a label wins, as in CommonMark.
@@ -631,7 +634,9 @@ def _definitions(record: Record, *, comments_only: bool = False) -> dict[str, st
     lines = record.body.splitlines()
     text = "\n".join(
         "" if line.inside or line.fence else line.text
-        for line in core.walk_markdown_lines(lines, comments_only=comments_only)
+        for line in core.walk_markdown_lines(
+            lines[body_start(lines) :], comments_only=comments_only
+        )
     )
     masked = _UNRENDERED.sub(_masked, text).split("\n")
     found: dict[str, str] = {}
@@ -919,18 +924,19 @@ def _all_drawings(record: Record, *, comments_only: bool = False) -> list[Drawin
 
 
 def _threat_problems(record: Record, *, proposed: bool) -> list[Problem]:
-    """`_threat_codes.problems`, against the drawing each reading of the record finds.
+    """`_threat_codes.problems`, with the drawing read the way each reading
+    of the lists was.
 
     The threat model checks read the lists both ways, and the drawing they
-    compare the markers against has to be read both ways too. Where the walk
-    drifts, it can skip the `## Boundary` GitHub shows and find a second one
-    GitHub shows as code, whose markers then stand in for the real ones
-    (#975). Checking against both drawings reports at least what `main`
-    reported, since `main` read the lists and the drawing the second way.
+    compare the markers against has to be read the same way as the lists.
+    Where the walk drifts, it can skip the `## Boundary` GitHub shows and find
+    a second one GitHub shows as code, whose markers then stand in for the
+    real ones (#975). `main` read the lists and the drawing the second way,
+    so checking that pair reports at least what `main` reported.
     """
-    return _threat_codes.problems_for_drawings(
+    return _threat_codes.problems(
         record.body,
-        [_all_drawings(record), _all_drawings(record, comments_only=True)],
+        lambda comments_only: _all_drawings(record, comments_only=comments_only),
         proposed=proposed,
     )
 

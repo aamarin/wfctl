@@ -8,7 +8,7 @@ from __future__ import annotations
 
 
 def frontmatter_end(lines: list[str]) -> int | None:
-    """Index of the frontmatter's closing `---`; None when there is no block.
+    """Index just past the frontmatter's key lines; None when there is no block.
 
     The single place that knows how far frontmatter extends, so the parser and
     `supersede` cannot disagree about which lines are settings and which are
