@@ -93,8 +93,8 @@ from the same departure in another.
 ## Considered
 
 - **A skill per language, such as `typescript-pattern-selection` beside the
-  Python one.** This extends what #370 built for Python, and it works. We didn't choose it
-  because each new skill copies the Authority section, the departure route, and
+  Python one.** This extends what #370 built for Python, and it works. We
+  didn't choose it because each new skill copies the Authority section, the departure route, and
   the 11 neutral constraints, and the copies drift. Each one also adds a
   paragraph to `design-levels` §4, which every level-4 pass reads whatever its
   language. A language with no skill still gets no departure route.
@@ -128,7 +128,8 @@ draws, "local pattern selection".
 `python-pattern-selection` is renamed to `pattern-selection`. A consuming
 repository loses the old name the next time it runs `install-skills --prune`
 with the same `--agent` it installed, or the `Remove the recorded one(s)` line
-`wfctl doctor` prints, and its `/python-pattern-selection` command becomes `/pattern-selection`.
+`wfctl doctor` prints, and its `/python-pattern-selection` command becomes
+`/pattern-selection`.
 The renamed skill stays wfctl's own, for the reason `vendor-upstream-skills`
 gives for the old name, and the TypeScript and C++ references were written here
 with no upstream source, so neither needs a row in `NOTICES.md`.

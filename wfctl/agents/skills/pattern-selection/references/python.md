@@ -1,8 +1,9 @@
 # Python
 
-This reference has been used on real changes, because wfctl is written in Python
-and its own changes use this reference. The constraints in `SKILL.md` were first written
-for Python, and this file keeps what is Python's own about them.
+This reference has been used on real changes, because wfctl is written in
+Python and its own changes use this reference. The constraints in `SKILL.md`
+were first written for Python, and this file keeps what is Python's own about
+them.
 
 ## What Python changes
 
@@ -12,7 +13,7 @@ for Python, and this file keeps what is Python's own about them.
    calls or several methods that vary together.
 2. **Direct construction before a Factory or Builder.** Named parameters with
    defaults, and a `dataclass` where the object is mostly data, remove the
-   telescoping constructor problem a Builder solves in other languages. A
+   telescopic constructor problem a Builder solves in other languages. A
    Builder still earns its place when construction has ordered steps that can
    fail partway.
 3. **An ORM session transaction before Repository or Unit of Work.** A

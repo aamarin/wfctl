@@ -18,12 +18,13 @@ says so in its PR. A later change that names that decision removes this note.
    A Builder earns its place when construction has ordered steps that can fail
    partway.
 3. **Interfaces added only for a test.** TypeScript checks most types by shape,
-   so a test can pass any object with the members a function uses. An interface
-   declared only so a mock can implement it adds a name and no safety, since
-   the real class's type already describes the shape. A class with `private`,
-   `protected`, or `#private` members is the exception, since TypeScript only
-   accepts an object whose private members come from that same class. There, type the parameter as `Pick<Repo, "find">` with
-   the members the function uses, rather than casting the fake with `as`.
+   so a test's fake only has to match the parameter's type. Type the parameter
+   as the members the function uses, such as `Pick<Repo, "find">`, and a fake
+   with only `find` compiles without an interface or an `as` cast. Typed as the
+   whole class, the parameter needs every public member. A class with
+   `private`, `protected`, or `#private` members also only accepts an object
+   whose private members come from that same class, so `Pick` is the only way
+   to pass it a fake.
 4. **A closed set of cases.** A union with a `kind` field and a `switch` that
    assigns the leftover case to `never` makes a missed case a compile error.
    Whether to use it or a class hierarchy with a Visitor is a level-3 choice
@@ -42,8 +43,8 @@ says so in its PR. A later change that names that decision removes this note.
    explicit calls between a parent and a child, and a global event bus such as
    `mitt` is not. Reach for the bus when the sender can't know who listens.
 8. **An explicit call before a dependency injection container or a
-   decorator.** A container (NestJS, InversifyJS) earns its place when the framework
-   already requires it. A decorator that adds retry or caching hides the failure
+   decorator.** A container earns its place when the framework already requires
+   one, as NestJS does. A decorator that adds retry or caching hides the failure
    and ordering behavior the core asks to make explicit.
 
 ## TypeScript red flags

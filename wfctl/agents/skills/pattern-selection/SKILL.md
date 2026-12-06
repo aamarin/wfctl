@@ -9,8 +9,7 @@ description: 'Choose the mechanism an implementation reaches for once its bounda
 
 Read the reference for the language of the file you're editing, beside
 everything below this table. A reference says what its language changes about
-the constraints here. It adds no gate, no verdict, and no second place to write
-a departure.
+the constraints here, and Authority below says what it can't add.
 
 | The file you're editing is | Read |
 |---|---|
