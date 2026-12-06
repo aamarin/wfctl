@@ -424,6 +424,28 @@ def test_review_at_the_cap_names_an_unreadable_agent_sign_off_file(tmp_path: Pat
     )
 
 
+@pytest.mark.parametrize(
+    ("auto_approve", "capped"),
+    [(False, ("security",)), (True, ("rabbit",))],
+    ids=["auto-approve off", "first group capped"],
+)
+def test_review_at_the_cap_leaves_the_unreadable_file_out_when_the_agent_cant_sign_off(
+    tmp_path: Path, auto_approve: bool, capped: tuple[str, ...],
+) -> None:
+    """With auto-approve off, or with the first group capped, the agent can't
+    sign off whatever the file holds. The row still said deleting the file
+    would let it, where `review start` says nothing (code review c1 and c2 on
+    #905, run 014)."""
+    group = capped[0]
+    ev = _implemented(tmp_path, _coverage(
+        pending={group: (C1,)}, since={group: REVIEWED}, capped=capped, cap=4,
+        first="rabbit", agent_sign_off_unreadable=True,
+    ))
+    ev = dataclasses.replace(ev, auto_approve=auto_approve)
+
+    assert "sign-off file" not in (_evidence.review(ev).reason or "")
+
+
 def test_review_at_the_cap_under_auto_approve_runs_the_groups_with_rounds_left_first(
     tmp_path: Path,
 ) -> None:
