@@ -894,6 +894,15 @@ def test_a_state_repo_outside_tmp_path_fails_the_test_before_any_commit(
         subprocess.run(["rm", "-rf", str(outside)], check=False)
 
 
+@pytest.mark.real_state_repo
+def test_the_real_repo_check_lets_every_folder_through() -> None:
+    """Outside the suite the store commits in the user's own state
+    repository. A check left in the shipped code would refuse every real
+    store. The code reviewers on #982 noted that the marker was registered
+    and no test used it."""
+    assert _state_store.check_repo(str(Path.home() / ".local" / "state" / "wfctl")) is None
+
+
 def test_a_remote_outside_tmp_path_fails_through_the_remote_guard(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
