@@ -10263,7 +10263,9 @@ def _check_arch_records(repo_root: Path) -> bool:
     ]
     for finding in findings:
         marker = "[red]✗[/red]" if finding.level == "error" else "[yellow]⚠[/yellow]"
-        console.print(f"{marker} {escape(finding.slug)}: {escape(finding.message)}")
+        # soft_wrap: a finding can end in a line to paste into a record's Log,
+        # and a line rich folded at the terminal width pastes as two.
+        console.print(f"{marker} {escape(finding.slug)}: {escape(finding.message)}", soft_wrap=True)
     if findings:
         # The one repair is editing the records, so the reader needs the path
         # rather than a command — and the root is configurable, so it cannot be

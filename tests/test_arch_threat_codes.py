@@ -1055,3 +1055,272 @@ def test_the_reader_finds_the_items_in_every_existing_threat_model() -> None:
     assert records
     for record in records:
         assert _threat_codes.read_items(record.body), record.slug
+
+
+# --- a threat model that names no threat (#960) -----------------------------------
+
+
+_NO_THREAT = "the threat model lists nothing under 'Must keep catching' or 'Accepts'"
+_FENCE = "```mermaid\nflowchart LR\n  A --> B\n```\n"
+
+
+def no_threat_warnings(root: Path) -> list[str]:
+    return [
+        f.message for f in _arch.validate(_arch.load_records(root))
+        if f.message.startswith(_NO_THREAT)
+    ]
+
+
+def no_threat_blockers(path: Path) -> list[str]:
+    return [
+        b for b in _arch.accept_blockers(_arch.parse_record(path)) if b.startswith(_NO_THREAT)
+    ]
+
+
+@pytest.mark.parametrize("drawn", ["svg", "fence"])
+def test_a_proposed_threat_model_that_names_no_threat_warns_and_is_refused(
+    tmp_path: Path, drawn: str
+) -> None:
+    """#960. With no items, the code check has nothing to compare, so a threat
+    model naming no threat reached the user with no warning from doctor or
+    accept. The rule reads the lists, not the drawing, so a fenced drawing
+    doesn't turn it off the way it turns off the marker check."""
+    if drawn == "svg":
+        write_svg(tmp_path, "L1")
+    record = write_record(
+        tmp_path,
+        threat_model(let=(item("L1"),)),
+        boundary=_LINK if drawn == "svg" else _FENCE,
+    )
+
+    assert no_threat_warnings(tmp_path) == [_NO_THREAT]
+    assert no_threat_blockers(record) == [
+        f"{_NO_THREAT}: list at least one form the control must keep catching, or, "
+        "for a change that removes the control, the forms it gives up under 'Accepts'"
+    ]
+
+
+def test_a_threat_model_with_no_list_headings_names_no_threat(tmp_path: Path) -> None:
+    """A section holding only prose has no list to hold an item, which is the
+    same gap as three empty lists."""
+    record = write_record(
+        tmp_path, "## Threat model\n\nWho the control defends against.\n\n", boundary=_FENCE
+    )
+
+    assert no_threat_warnings(tmp_path) == [_NO_THREAT]
+    assert len(no_threat_blockers(record)) == 1
+
+
+@pytest.mark.parametrize(
+    "tm",
+    [
+        threat_model(accepts=(item(""),)),
+        threat_model(catch=(item(""),), bullet=True),
+    ],
+    ids=["accepts-only", "catch-only-bulleted"],
+)
+def test_a_threat_model_naming_one_threat_in_either_list_passes(tmp_path: Path, tm: str) -> None:
+    """A record that removes a control catches nothing afterwards and lists
+    what it gave up under `Accepts`, which the threat model guide allows
+    (`design/960-threat-model-names-a-threat.md`). A bulleted item is an item."""
+    record = write_record(tmp_path, tm, boundary=_FENCE)
+
+    assert no_threat_warnings(tmp_path) == []
+    assert no_threat_blockers(record) == []
+
+
+def test_an_accepted_threat_model_that_names_no_threat_is_not_reported(tmp_path: Path) -> None:
+    """#960's Shape. An accepted record's text can't be edited, so a warning
+    would fail every doctor run with only a superseding record to clear it.
+    The refusal stays off on a re-accept for the same reason."""
+    record = write_record(
+        tmp_path,
+        threat_model(),
+        status="accepted",
+        boundary=_FENCE,
+        log=f"{_PROPOSED_LOG}\n- 2026-03-15  accepted    — x",
+    )
+
+    assert no_threat_warnings(tmp_path) == []
+    assert no_threat_blockers(record) == []
+
+
+def test_no_record_in_this_repository_names_no_threat() -> None:
+    """Every threat model here lists at least five forms under `Must keep
+    catching`, so the rule fails no record already on `main`."""
+    for record in _arch.load_records(_ARCH_ROOT):
+        assert [f for f in _arch.validate([record]) if f.message.startswith(_NO_THREAT)] == []
+        assert [b for b in _arch.accept_blockers(record) if b.startswith(_NO_THREAT)] == []
+
+
+def test_check_accept_refuses_a_threat_model_that_names_no_threat(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#960, through the command a person runs before an accept, so the
+    refusal reaches the console and the exit code."""
+    root = agent_dir.parent / "docs" / "architecture"
+    monkeypatch.setenv("WFCTL_ARCH_DIR", str(root))
+    monkeypatch.setenv("NO_COLOR", "1")
+    write_record(root, threat_model(let=(item("L1"),)), boundary=_FENCE)
+
+    result = runner.invoke(app, ["arch", "check-accept", "a"])
+
+    assert result.exit_code == 1, result.output
+    assert _NO_THREAT in " ".join(result.output.split())
+
+
+def _catch_only(lines: str) -> str:
+    return (
+        "## Threat model\n\n### Defends against\n\nAn agent that runs the form by mistake.\n\n"
+        f"### Must keep catching\n\n{lines}\n### Accepts\n\n### Must let through\n\n"
+    )
+
+
+@pytest.mark.parametrize("marker", ["1.", "1. ", "-"], ids=["numbered", "trailing-space", "bulleted"])
+def test_a_list_marker_with_no_text_names_no_threat(tmp_path: Path, marker: str) -> None:
+    """Review of #960. An item with nothing after its marker named no form,
+    and it still counted, so a record listing only `1.` passed both doctor and
+    accept."""
+    record = write_record(tmp_path, _catch_only(f"{marker}\n"), boundary=_FENCE)
+
+    assert no_threat_warnings(tmp_path) == [_NO_THREAT]
+    assert len(no_threat_blockers(record)) == 1
+
+
+def test_an_item_whose_text_starts_on_the_line_under_its_marker_names_a_threat(
+    tmp_path: Path,
+) -> None:
+    """Markdown lets an empty marker's text start on the next line, indented to
+    the text column, so that item names a form like any other."""
+    record = write_record(
+        tmp_path, _catch_only("1.\n   A form the control reads: `form x`\n"), boundary=_FENCE
+    )
+
+    assert no_threat_warnings(tmp_path) == []
+    assert no_threat_blockers(record) == []
+
+
+def test_a_record_with_no_drawing_is_still_refused_for_naming_no_threat(tmp_path: Path) -> None:
+    """The rule reads no drawing, unlike the marker check, so a record with
+    nothing under `## Boundary` hears it beside the missing drawing."""
+    record = write_record(tmp_path, threat_model(let=(item("L1"),)), boundary="")
+
+    assert no_threat_warnings(tmp_path) == [_NO_THREAT]
+    assert len(no_threat_blockers(record)) == 1
+
+
+@pytest.mark.parametrize(
+    "lines",
+    ["1.\n   <!-- placeholder -->\n", "- <!-- placeholder -->\n", "1. <!--\n   placeholder\n   -->\n"],
+    ids=["under-marker", "same-line", "multi-line"],
+)
+def test_an_item_holding_only_a_comment_names_no_threat(tmp_path: Path, lines: str) -> None:
+    """Security review of #960. An HTML comment doesn't render, so an item
+    holding only one names no form, and it passed doctor and the accept check
+    the way a lone marker did."""
+    record = write_record(tmp_path, _catch_only(lines), boundary=_FENCE)
+
+    assert no_threat_warnings(tmp_path) == [_NO_THREAT]
+    assert len(no_threat_blockers(record)) == 1
+
+
+def test_an_empty_marker_whose_text_is_a_nested_list_names_a_threat(tmp_path: Path) -> None:
+    """Security review of #960. The nested item is the outer item's text, so
+    the record names a form. Counting only a plain line under the marker
+    refused it."""
+    record = write_record(
+        tmp_path, _catch_only("-\n  - A form the control reads: `form x`\n"), boundary=_FENCE
+    )
+
+    assert no_threat_warnings(tmp_path) == []
+    assert no_threat_blockers(record) == []
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        "-\n  -\n",
+        "1.\n   1.\n",
+        "- -\n",
+        "1. -\n",
+        "- 1.\n",
+        "-\n  - <!-- x -->\n",
+        "- - <!-- x -->\n",
+    ],
+    ids=["nested-bullet", "nested-number", "same-line", "number-bullet", "bullet-number",
+         "nested-comment", "same-line-comment"],
+)
+def test_a_nested_marker_with_no_text_names_no_threat(tmp_path: Path, lines: str) -> None:
+    """Code review of #960. Once a nested item counted as the outer item's
+    text, a nested marker with nothing after it counted too, so empty bullets
+    one level down passed doctor and the accept check."""
+    record = write_record(tmp_path, _catch_only(lines), boundary=_FENCE)
+
+    assert no_threat_warnings(tmp_path) == [_NO_THREAT]
+    assert len(no_threat_blockers(record)) == 1
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        "-\n  <!-- a note\n  more -->\n  A form the control reads: `form x`\n",
+        "-\n  <!-- a note\n  more --> A form the control reads: `form x`\n",
+        "- <!--> A form the control reads: `form x`\n",
+        "- <!---> A form the control reads: `form x`\n",
+    ],
+    ids=[
+        "comment-the-walker-hides",
+        "text-on-the-closing-line",
+        "short-comment",
+        "short-comment-dash",
+    ],
+)
+def test_text_after_a_closed_comment_names_a_threat(tmp_path: Path, lines: str) -> None:
+    """Code review of #960. `core.walk_markdown` hides the rest of a comment
+    that starts within 3 spaces of the margin, closing line included, so the
+    reader never saw it close and read the form after it as comment. A form on
+    the closing line itself, after the `-->`, was dropped with that line, though
+    GitHub renders it. `<!-->` and `<!--->` are whole comments in CommonMark,
+    and were read as never closing."""
+    record = write_record(tmp_path, _catch_only(lines), boundary=_FENCE)
+
+    assert no_threat_warnings(tmp_path) == []
+    assert no_threat_blockers(record) == []
+
+
+def test_text_after_a_comment_that_closes_outside_the_item_names_no_threat(
+    tmp_path: Path,
+) -> None:
+    """Code review of #960. A comment's HTML block takes no lazy line, so a
+    closing line indented less than the item's text ends the item, and the
+    text after its `-->` renders outside the list. Crediting the item with it
+    passed a record whose only item is empty."""
+    lines = "-\n  <!-- a note\nmore --> A form the control reads: `form x`\n"
+    record = write_record(tmp_path, _catch_only(lines), boundary=_FENCE)
+
+    assert no_threat_warnings(tmp_path) == [_NO_THREAT]
+    assert len(no_threat_blockers(record)) == 1
+
+
+def test_a_paragraph_after_a_comment_that_closes_outside_the_item_names_no_threat(
+    tmp_path: Path,
+) -> None:
+    """Review of #999. A closing line indented less than the item's text ends
+    the item, but the reader kept treating the item as open, so an indented
+    paragraph further down, outside the list, named the empty item."""
+    lines = "-\n  <!-- a note\nmore --> Outside prose.\n\n  Another outside paragraph.\n"
+    record = write_record(tmp_path, _catch_only(lines), boundary=_FENCE)
+
+    assert no_threat_warnings(tmp_path) == [_NO_THREAT]
+    assert len(no_threat_blockers(record)) == 1
+
+
+def test_a_threat_model_heading_inside_a_comment_is_no_threat_model(tmp_path: Path) -> None:
+    """Review of #999. Keeping a comment's closing line let a `## Threat model`
+    on that line open the section, so a record with no threat model was warned
+    about and refused as naming no threat."""
+    record = write_record(tmp_path, "<!--\n## Threat model -->\n\n", boundary=_FENCE)
+
+    assert not _arch.has_threat_model(record.read_text())
+    assert no_threat_warnings(tmp_path) == []
+    assert no_threat_blockers(record) == []
