@@ -119,9 +119,12 @@ state dir, run `wfctl store state`, and check that the outer repository's
 
 ### Edge Cases
 
-- If the state dir has a rebase or merge in progress, wfctl changes nothing,
-  prints `⚠ the state dir has an unfinished rebase, so wfctl didn't touch it`,
-  and exits 1.
+- If the state dir has a rebase, merge, cherry-pick, or revert in progress,
+  or files with unresolved conflicts, wfctl changes nothing, prints `⚠ the
+  state dir has an unfinished rebase, merge, or conflict, so wfctl didn't
+  touch it`, and exits 1. A conflicting `git stash apply` leaves conflicted
+  files with no rebase or merge in progress, and committing them would push
+  the conflict markers.
 - If two machines appended to the same `*.jsonl` event log, the state
   repository's `merge=union` rule keeps both lines during the rebase, so there
   is no conflict.
@@ -149,7 +152,14 @@ state dir, run `wfctl store state`, and check that the outer repository's
   repository, including untracked files and other branches' folders, commit it
   with the message `store state from <hostname> (<branch>)`, fetch the
   upstream, rebase onto it when it has moved, and push. FR-006 says when the
-  fetch is skipped.
+  fetch is skipped. wfctl MUST push only to a branch: an upstream whose
+  `branch.<name>.merge` doesn't start with `refs/heads/`, or that
+  `git check-ref-format` refuses, counts as no upstream. The push runs inside
+  wfctl, where the worktree guard can't see it, and an upstream naming the
+  review notes ref would otherwise let an agent push a note through the store.
+  Before rebasing, wfctl MUST check that the checkout is still the branch it
+  read, and report another Git process if not. The rebase MUST NOT move any
+  other local branch, whatever `rebase.updateRefs` is set to.
 - **FR-004**: wfctl MUST print exactly one of these lines and exit with its
   code:
 
@@ -164,17 +174,20 @@ state dir, run `wfctl store state`, and check that the outer repository's
   | Fetch or push failed | `⚠ committed N files (<short sha>) but the push failed (<git's reason>). They're still in the state dir` | 1 |
   | Rebase conflict | `⚠ committed N files (<short sha>), but origin changed <file> too. The rebase was undone and nothing was pushed` | 1 |
   | Rebase stopped for another reason | `⚠ committed N files (<short sha>), but the rebase stopped (<git's reason>). It was undone and nothing was pushed` | 1 |
-  | Rebase or merge in progress | `⚠ the state dir has an unfinished rebase, so wfctl didn't touch it` | 1 |
+  | Rebase, merge, or conflict in progress | `⚠ the state dir has an unfinished rebase, merge, or conflict, so wfctl didn't touch it` | 1 |
   | Another process started a rebase or merge after the commit | `⚠ committed N files (<short sha>), but another process started a rebase or merge in the state dir, so wfctl left it alone and nothing was pushed` | 1 |
   | The repository isn't on a branch (detached `HEAD`) | `⚠ the state dir isn't on a branch, so wfctl didn't touch it` | 1 |
-  | Another Git process holds the repository | `⚠ another Git process is using the state dir, so nothing was stored. Run `wfctl store state` again in a moment` | 1 |
+  | Another Git process holds the repository, or switched its checkout during the fetch | `⚠ another Git process is using the state dir, so nothing was stored. Run `wfctl store state` again in a moment`, or `⚠ committed N files (<short sha>), but another Git process is using the state dir, so nothing was pushed. Run `wfctl store state` again in a moment` when the run committed first | 1 |
   | Commit failed | `⚠ couldn't commit in the state dir: <git's message>` | 1 |
 
-  When the run committed nothing but earlier commits are unpushed, the five
+  When the run committed nothing but earlier commits are unpushed, the six
   lines that start `committed N files (<short sha>)` start `N unpushed
   commits (<short sha>)` instead, such as `⚠ 2 unpushed commits (a1b2c3d), but
-  the state dir's branch has no upstream, so they aren't backed up`. The other
-  lines don't change.
+  the state dir's branch has no upstream, so they aren't backed up`. When the
+  run stopped before it could tell what the upstream holds, such as an
+  unreachable remote with no tracking ref, they start `the state dir's branch
+  (<short sha>)` instead, since a count would be a guess. The other lines
+  don't change.
 - **FR-005**: When a rebase stops, whether on a conflict or for any other
   reason, such as a file another session changed during the fetch, wfctl MUST
   abort the rebase, keep the local commit, and push nothing, and the repository
@@ -189,7 +202,10 @@ state dir, run `wfctl store state`, and check that the outer repository's
   upstream, wfctl MUST push the earlier commits. When the branch is not ahead of
   its upstream as git last fetched it, wfctl MUST print the nothing-new line
   without fetching, so an offline removal with nothing to send prints no
-  warning.
+  warning. When no fetch refspec maps the upstream, no tracking ref shows what
+  git last fetched, so wfctl MUST ask the remote whether the branch exists,
+  fetch it by name, and compare against that commit. Such a run reaches the
+  remote every time, and an offline one warns.
 - **FR-007**: Every failed fetch or push, whether the remote is unreachable or
   refuses the credentials, MUST print the one push-failed line from FR-004 with
   git's own reason, exit 1, and keep the commit. wfctl MUST NOT sort the failure

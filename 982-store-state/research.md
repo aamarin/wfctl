@@ -96,38 +96,52 @@ Decision: one run does this, stopping at the first outcome it reaches:
    repository git won't open never reads as no repository.
 2. Compare the top folder with the allowed ones (R1). If neither matches, the
    outcome is `foreign_repo`.
-3. If `rebase-merge`, `rebase-apply`, or `MERGE_HEAD` exists in the git
-   directory, the outcome is `unfinished`. The paths come from `git rev-parse
+3. If `rebase-merge`, `rebase-apply`, `MERGE_HEAD`, `CHERRY_PICK_HEAD`,
+   `REVERT_HEAD`, or `sequencer` exists in the git directory, or `git diff
+   --name-only --diff-filter=U` lists a conflicted file, the outcome is
+   `unfinished`. A conflicting `git stash apply` leaves conflicted files and
+   none of those marker files. The paths come from `git rev-parse
    --git-path <name>`, run with `-C <top>` and joined onto `<top>`, since git
    prints them relative to the folder it ran in. That way a repository whose
    `.git` is a file still works.
-4. If `git symbolic-ref -q HEAD` fails, the outcome is `detached`.
+4. If `git symbolic-ref -q HEAD` fails, the outcome is `detached`. This is
+   the only read of the branch. A rebase another process starts after the
+   commit detaches `HEAD`, and a second read would find no branch.
 5. Ask the test guard (R7) about the top folder.
 6. `git add -A`, then count `git diff --cached --name-only -z`. If the count is
    above zero, `git commit -m "store state from <host> (<branch>)"`.
 7. Read the upstream from config, not from `@{u}`: `branch.<name>.remote` and
-   `branch.<name>.merge`, where `<name>` comes from `git symbolic-ref --short
-   HEAD`. `@{u}` doesn't resolve in a clone of an empty remote even though
+   `branch.<name>.merge`, where `<name>` is `git symbolic-ref -q HEAD` with
+   `refs/heads/` removed. `--short` isn't used, since it prints `heads/<name>`
+   when a tag has the same name. `@{u}` doesn't resolve in a clone of an empty remote even though
    both keys are set, and that clone has to push its first commit. A remote of
    `.`, a local upstream, counts as none. The upstream is printed as
    `<remote>/<branch>`, where `<branch>` is the merge ref with `refs/heads/`
    removed, so a branch name holding a slash prints whole.
 8. Count the unpushed commits locally, before anything reads the count. With
    an upstream whose remote-tracking ref exists, the count is `git rev-list
-   --count refs/remotes/<remote>/<branch>..HEAD`. Otherwise it's `git rev-list
-   --count HEAD --not --remotes`, the commits no remote-tracking ref holds. An
-   unborn `HEAD`, a repository with no commit yet, counts 0. Then:
+   --count <tracking>..refs/heads/<name>`. `<tracking>` comes from `git
+   for-each-ref --format=%(upstream)` on the branch, so the remote's fetch
+   refspec decides it. Otherwise it's `git rev-list --count refs/heads/<name>
+   --not --remotes=<remote>`, or `--remotes` with no upstream. An unborn
+   `HEAD`, a repository with no commit yet, counts 0. Then:
    1. No upstream, and step 6 committed or the count is above 0: `no_upstream`.
    2. No upstream and nothing to push: `up_to_date`, printed as `✓ state is
       stored; nothing is waiting to be pushed`, since there's no upstream to
       name.
    3. An upstream, a count of 0, and nothing committed: `up_to_date`, with no
-      network call (FR-006).
+      network call (FR-006). This needs the tracking ref. Without it, nothing
+      shows what the upstream branch holds, and a commit another ref on the
+      remote holds isn't on that branch. So the store fetches and pushes. If
+      the upstream branch still doesn't exist after the fetch, the push
+      creates it, and the line counts every commit on the branch.
 9. Look up the fetch URL with `git remote get-url <remote>`, check it with
    `_spec_store.check_remote`, then `git fetch <remote>` under
    `NETWORK_TIMEOUT`.
-10. If the upstream has commits `HEAD` lacks, `git rebase
-    refs/remotes/<remote>/<branch>`. If the rebase exits nonzero for any
+10. If the upstream has commits the branch lacks, `git rebase
+    --reapply-cherry-picks <tracking>`. A plain rebase skips a local commit
+    whose change matches an upstream commit, even when a later upstream
+    commit removed that change again, and the file is lost. If the rebase exits nonzero for any
     reason, read the first conflicted file from `git diff --name-only
     --diff-filter=U`, then run `git rebase --abort` when `rebase-merge` or
     `rebase-apply` exists. The outcome is `conflict` with the file when there is
@@ -137,7 +151,11 @@ Decision: one run does this, stopping at the first outcome it reaches:
     `Run git rebase --abort in <top folder>` in place of "The rebase was
     undone" or "It was undone" (FR-005).
 11. Look up the push URL with `git remote get-url --push <remote>`, check it,
-    then `git push <remote> HEAD:refs/heads/<branch>` under `NETWORK_TIMEOUT`.
+    then `git push <remote> refs/heads/<name>:<merge>` under `NETWORK_TIMEOUT`.
+    The push and the counts after the fetch name the branch rather than `HEAD`.
+    If another process starts a rebase, git detaches `HEAD` and moves the
+    branch only when that rebase finishes, so the store never pushes a
+    half-finished rebase.
     The outcome is `stored` when step 6 committed, and `pushed` when it didn't.
 
 `<short sha>` is `git rev-parse --short HEAD`, read after the commit and again
@@ -236,8 +254,8 @@ Alternatives considered:
 ## R6. The commit message parts
 
 Decision: `<host>` is `socket.gethostname()`, or `unknown host` when it raises
-or returns an empty string. `<branch>` is `git symbolic-ref --short HEAD` run
-in the checkout, and `no branch` when that fails or there's no checkout
+or returns an empty string. `<branch>` is `git symbolic-ref -q HEAD` run in
+the checkout with `refs/heads/` removed, and `no branch` when that fails or there's no checkout
 (FR-013). `resolve_branch` isn't used, since it returns a short sha on a
 detached `HEAD`, which would put the sha in the message.
 

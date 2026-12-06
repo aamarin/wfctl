@@ -36,7 +36,7 @@ The command prints one line for each outcome:
 | The branch has no upstream | `⚠ committed 3 files (a1b2c3d), but the state dir's branch has no upstream, so they aren't backed up` | 0 |
 | The push failed | `⚠ committed 3 files (a1b2c3d) but couldn't reach origin (Could not resolve host). They're still in the state dir; `wfctl store state` sends them later` | 1 |
 | The rebase hit a conflict | `⚠ committed 3 files (a1b2c3d), but origin changed pfms/42-x/session-summary.md too. The rebase was undone and nothing was pushed` | 1 |
-| A rebase or merge was already in progress | `⚠ the state dir has an unfinished rebase, so wfctl didn't touch it` | 1 |
+| A rebase, merge, or conflict was already in progress | `⚠ the state dir has an unfinished rebase, merge, or conflict, so wfctl didn't touch it` | 1 |
 | The commit failed | `⚠ couldn't commit in the state dir: <git's message>` | 1 |
 
 On a rebase conflict, wfctl runs `git rebase --abort` and keeps the local
