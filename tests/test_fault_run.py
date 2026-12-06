@@ -231,6 +231,29 @@ class TestUs1FaultOutcomes:
         ]
         assert not (env.faults / "F1.log").exists()
 
+    @pytest.mark.parametrize(
+        ("marker", "reason"),
+        [
+            ("SYNTAX(", "the selected tests reported no result without the fault (exit 4)"),
+            ("NOCASES", "the selected tests' JUnit report couldn't be read without the fault "
+                        "(the report has no testcase element)"),
+        ],
+        ids=["no-report", "unreadable-report"],
+    )
+    def test_a_baseline_with_no_usable_report_makes_the_batch_inconclusive(
+        self, env: Env, marker: str, reason: str,
+    ) -> None:
+        """C8. Without a baseline result there is nothing to judge the fault
+        against, and treating that as a pass would let every fault survive."""
+        (env.repo / "src" / "mod.py").write_text(MOD + f"# {marker}\n")
+        git(env.repo, "commit", "-qam", "break the baseline")
+        p = env.patch("a", "src/other.py", "'other'", "'Other'")
+        code, out = fault_cmd("run", str(p))
+        assert code == 0, out
+        assert out[0] == f"? F1 inconclusive: {reason}"
+        assert env.record("F1")["outcome"] == "inconclusive"
+        assert not (env.faults / "F1.log").exists()
+
     def test_uncommitted_tracked_changes_refuse_and_an_untracked_file_doesnt(self, env: Env) -> None:
         """C13 and C28: a run tests a commit, and the patch file itself is
         often untracked in the worktree."""
