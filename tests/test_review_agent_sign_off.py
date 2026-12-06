@@ -993,6 +993,24 @@ def test_check_body_reads_every_verb_form_of_sign_off(
     assert sign_off_findings(tmp_path, f"## Summary\n\n{line.format(tip[:7])}\n") == []
 
 
+@pytest.mark.parametrize("line", [
+    "The design offsets {} by one.",
+    "Consigned off to {}.",
+])
+def test_check_body_wont_read_sign_off_inside_another_word(
+    tmp_path: Path, repo: Path, line: str,
+) -> None:
+    """The pattern had no boundary before `sign`, so "design offsets" on a
+    line with the sha counted as naming the agent's sign-off (code review c1
+    and c3, run 019)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+    assert sign(tip).exit_code == 0
+
+    assert sign_off_findings(tmp_path, f"## Summary\n\n{line.format(tip[:7])}\n") != []
+
+
 def test_status_reads_notes_it_cant_recount_as_asking_the_user(
     tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
