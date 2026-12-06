@@ -1,6 +1,6 @@
 ---
 description: Execute the implementation plan by processing and executing all tasks defined in tasks.md
-allowed-tools: Read Glob Write Edit Bash(.specify/scripts/bash/check-prerequisites.sh*) Bash(git rev-parse*) Bash(git diff*) Bash(git status*) Bash(git merge-base*) Bash(git log*) Bash(wfctl feature-paths*) Bash(wfctl arch context*) Bash(wfctl arch-root*) Bash(wfctl verify*) Bash(wfctl step complete*) Bash(wfctl report-block*) Bash(cat *) Bash(git hash-object*) Bash(wfctl issue view*) Bash(wfctl issue content*)
+allowed-tools: Read Glob Write Edit Bash(.specify/scripts/bash/check-prerequisites.sh*) Bash(git rev-parse*) Bash(git diff*) Bash(git status*) Bash(git merge-base*) Bash(git log*) Bash(wfctl feature-paths*) Bash(wfctl arch context*) Bash(wfctl arch-root*) Bash(wfctl verify*) Bash(wfctl step complete*) Bash(wfctl report-block*) Bash(cat *) Bash(git hash-object*) Bash(wfctl issue view*) Bash(wfctl issue content*) Bash(sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e '/^## Implementation$/,$d')
 ---
 
 ## User Input
@@ -42,8 +42,36 @@ each row of its `Inputs` table as its contract says.
 2. If there's no `test-plan.md`, stop and run `/test-planning` the same way. A
    missing plan isn't a plan with nothing to test.
 
+Once every row matches, read the plan's `Assessment` section. The testing
+reviewer wrote it during `/plan-review`, and it says whether the plan the code
+is about to follow is the plan that was reviewed. It is in one of three states:
+
+1. `Pending: plan review hasn't assessed this plan yet.` Go on only when a
+   person recorded that the plan review doesn't apply, which shows as the file
+   `FEATURE_DIR/exceptions/plan.plan-review.md`. Read it with `cat`, and say
+   in your report that the plan has no testing review. Without that file,
+   stop and name `/plan-review`.
+2. A `Reviewed: plan.md …` line that names no planned part, from a plan
+   reviewed before the testing review shipped. Go on, and say in your report
+   that the plan has no testing review, since the plan review already
+   accepted it.
+3. A `Reviewed: test-plan.md (planned part) <id> on <timestamp>` line.
+   Recompute the planned part in `FEATURE_DIR`, as the plan contract's
+   `Assessment` subsection says:
+
+   ```bash
+   cat test-plan.md | sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e '/^## Implementation$/,$d' | git hash-object --stdin
+   ```
+
+   A different id means the plan was refined after its review, so code would
+   follow obligations nobody reviewed. Stop, print both ids, and name
+   `/plan-review`. A match goes on.
+
 Recompute the rows once more before running `wfctl step complete implement`
-at step 9b, and handle a mismatch or a missing row the same way. An input that changed partway
+at step 9b, and handle a mismatch or a missing row the same way. Then run the
+planned part check again before `wfctl step complete implement`, so a
+refinement made during this run goes back to `/plan-review` rather than
+closing the step against a plan nobody reviewed. An input that changed partway
 through the run would otherwise go unnoticed while the completion record
 closes the step against the old plan.
 
