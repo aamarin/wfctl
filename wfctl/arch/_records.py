@@ -1465,32 +1465,32 @@ def _log_entries(lines: list[str]) -> Iterator[str]:
 
 
 def _every_log_entry(lines: list[str]) -> Iterator[str]:
-    """Every stripped line under any `## Log` heading in the record, outside
-    fenced code blocks, with HTML comments read as plain text.
+    """Every stripped line from the record's first `## Log` line to the end
+    of the file, with fences, HTML blocks, and the frontmatter read as plain
+    text.
 
     The two readers that refuse the agent's accept, `person_accepted` and
     `successors_named`, read this, because either refuses on any matching
-    line. So a person's accept on its own line inside `<!--` and `-->` still
-    counts, and so does
-    one in a whole `## Log` section wrapped in a comment or in a second `## Log`
-    section (#959). Each section runs to the next `## ` heading outside a
-    comment, so a commented `## ` line inside a Log hides no entry below it.
-    A comment's own `<!--` and `-->` are taken off the line, so an entry
-    commented out on one line reads the same as one inside a longer comment.
-    Every other HTML block the walk hides, such as `<pre>`, is read the same
-    way as a comment (#975). All of this errs toward the user.
+    line. They don't use the markdown walk, because the walk can open a code
+    block or an HTML block where GitHub opens none. A fence line inside
+    `<pre>` paired the fence after `</pre>` with a later one, and an indented
+    `~~~~` in the frontmatter ran to the end of the file, and both hid a
+    person's accept that GitHub renders as a Log line (#975). The same
+    reading covers a Log wrapped in a comment, a second `## Log` section, and
+    a commented heading inside a Log (#959). A comment's own `<!--` and `-->`
+    are taken off each line, so an entry commented out on one line reads the
+    same as one inside a longer comment.
+
+    This errs toward the user. A record that quotes a person's accept or a
+    `superseded` line anywhere below its Log, such as in a code block or a
+    `## Notes` section, goes to the user's accept, the same trade
+    `has_threat_model(any_case=True)` makes for the heading.
     """
     in_log = False
-    for line in core.walk_markdown_lines(lines):
-        if line.fence or (line.inside and not line.html):
-            continue
-        stripped = line.text.strip()
-        if line.html:
-            stripped = stripped.removeprefix("<!--").removesuffix("-->").strip()
+    for line in lines:
+        stripped = line.strip().removeprefix("<!--").removesuffix("-->").strip()
         if stripped.lower() == "## log":
             in_log = True
-        elif _SECTION_HEADING.match(line.text) and not line.html:
-            in_log = False
         elif in_log:
             yield stripped
 
@@ -1856,7 +1856,9 @@ def successors_named(record: Record) -> list[str]:
 
     The agent's accept needs every one, since a record superseded more than
     once names an earlier successor on an earlier line. It refuses on any
-    match, so it reads `_every_log_entry`, comments included.
+    match, so it reads `_every_log_entry`, which reads every line after the
+    first `## Log`, including lines in fences, comments, and other HTML
+    blocks.
     """
     return _successors(_every_log_entry(record.body.splitlines(keepends=True)))
 
