@@ -2112,15 +2112,16 @@ def _since(
             if is_commit(repo_root, sha, timeout)
             and (sha == head or _is_ancestor(repo_root, sha, head, timeout))
         ]
-        if not kept:
-            return None
-        newest = kept[0]
-        for sha in kept[1:]:
-            if _is_ancestor(repo_root, newest, sha, timeout):
-                newest = sha
-            elif not _is_ancestor(repo_root, sha, newest, timeout):
-                return None
-        return newest
+        # Every candidate is tried, not a walk that stops at the first
+        # diverging pair, since a merge can descend from two commits that
+        # don't descend from each other.
+        for candidate in kept:
+            if all(
+                sha == candidate or _is_ancestor(repo_root, sha, candidate, timeout)
+                for sha in kept
+            ):
+                return candidate
+        return None
     except ReviewError:
         return None
 
