@@ -1167,3 +1167,43 @@ def test_check_accept_refuses_a_threat_model_that_names_no_threat(
 
     assert result.exit_code == 1, result.output
     assert _NO_THREAT in " ".join(result.output.split())
+
+
+def _catch_only(lines: str) -> str:
+    return (
+        "## Threat model\n\n### Defends against\n\nAn agent that runs the form by mistake.\n\n"
+        f"### Must keep catching\n\n{lines}\n### Accepts\n\n### Must let through\n\n"
+    )
+
+
+@pytest.mark.parametrize("marker", ["1.", "1. ", "-"], ids=["numbered", "trailing-space", "bulleted"])
+def test_a_list_marker_with_no_text_names_no_threat(tmp_path: Path, marker: str) -> None:
+    """Review of #960. An item with nothing after its marker named no form,
+    and it still counted, so a record listing only `1.` passed both doctor and
+    accept."""
+    record = write_record(tmp_path, _catch_only(f"{marker}\n"), boundary=_FENCE)
+
+    assert no_threat_warnings(tmp_path) == [_NO_THREAT]
+    assert len(no_threat_blockers(record)) == 1
+
+
+def test_an_item_whose_text_starts_on_the_line_under_its_marker_names_a_threat(
+    tmp_path: Path,
+) -> None:
+    """Markdown lets an empty marker's text start on the next line, indented to
+    the text column, so that item names a form like any other."""
+    record = write_record(
+        tmp_path, _catch_only("1.\n   A form the control reads: `form x`\n"), boundary=_FENCE
+    )
+
+    assert no_threat_warnings(tmp_path) == []
+    assert no_threat_blockers(record) == []
+
+
+def test_a_record_with_no_drawing_is_still_refused_for_naming_no_threat(tmp_path: Path) -> None:
+    """The rule reads no drawing, unlike the marker check, so a record with
+    nothing under `## Boundary` hears it beside the missing drawing."""
+    record = write_record(tmp_path, threat_model(let=(item("L1"),)), boundary="")
+
+    assert no_threat_warnings(tmp_path) == [_NO_THREAT]
+    assert len(no_threat_blockers(record)) == 1

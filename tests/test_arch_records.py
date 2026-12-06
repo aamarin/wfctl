@@ -218,6 +218,82 @@ def test_two_records_superseding_the_same_target_is_an_error(tmp_path: Path) -> 
     assert "branch-a" in findings[0].message and "branch-b" in findings[0].message
 
 
+def _successor(supersedes: str, status: str = "accepted") -> str:
+    return f"---\nstatus: {status}\nsupersedes: {supersedes}\n---\n\n# X\n"
+
+
+def _still_accepted(findings: list[_arch.Finding]) -> list[tuple[str, str]]:
+    return [
+        (f.slug, f.message) for f in findings
+        if "set its status to superseded" in f.message
+    ]
+
+
+def test_an_accepted_record_an_accepted_record_supersedes_is_a_warning(tmp_path: Path) -> None:
+    """#978. A revision accepted before `accept` marked its predecessor
+    superseded, or a status edited by hand, leaves both records accepted.
+    `arch context` then prints both as binding, and nothing said so. The
+    warning prints the edit `accept` would have made, so a person can paste it."""
+    _write(tmp_path, "old", RECORD.format(status="accepted"))
+    _write(tmp_path, "new", _successor("old"))
+
+    findings = _arch.validate(_arch.load_records(tmp_path))
+
+    assert _still_accepted(findings) == [(
+        "old",
+        "is accepted, but the accepted record new supersedes it — set its status to "
+        "superseded and add this line to its Log: "
+        "- YYYY-MM-DD  superseded  — by new",
+    )]
+    assert [f for f in findings if f.level == "warning" and f.slug == "old"] != []
+
+
+def test_each_link_of_an_accepted_chain_gets_its_own_warning(tmp_path: Path) -> None:
+    """#978. Each record names one predecessor, so each pair is one edit. A
+    record two steps back is named only by the middle one, and gets the warning
+    naming the middle one, not the newest."""
+    _write(tmp_path, "first", RECORD.format(status="accepted"))
+    _write(tmp_path, "second", _successor("first"))
+    _write(tmp_path, "third", _successor("second"))
+
+    pairs = dict(_still_accepted(_arch.validate(_arch.load_records(tmp_path))))
+
+    assert sorted(pairs) == ["first", "second"]
+    assert "the accepted record second supersedes it" in pairs["first"]
+    assert "the accepted record third supersedes it" in pairs["second"]
+
+
+@pytest.mark.parametrize("status", ["proposed", "rejected", "superseded", "retired"])
+def test_a_successor_that_is_not_accepted_raises_no_pair_warning(
+    tmp_path: Path, status: str
+) -> None:
+    """Only an accepted record replaces one in force. A draft hasn't taken
+    effect, and a superseded or retired successor is a link of its own that
+    its own successor's warning covers."""
+    _write(tmp_path, "old", RECORD.format(status="accepted"))
+    _write(tmp_path, "new", _successor("old", status=status))
+
+    assert _still_accepted(_arch.validate(_arch.load_records(tmp_path))) == []
+
+
+def test_a_record_that_supersedes_itself_raises_no_pair_warning(tmp_path: Path) -> None:
+    """The `supersedes itself` error already reports the typo, and telling the
+    record to mark itself superseded would retire the only copy of the decision."""
+    _write(tmp_path, "loop", _successor("loop"))
+
+    assert _still_accepted(_arch.validate(_arch.load_records(tmp_path))) == []
+
+
+def test_arch_context_keeps_both_records_of_an_accepted_pair(tmp_path: Path) -> None:
+    """#978 kept the listing as it is. Hiding the older record while its file
+    says `accepted` is the option `accept-supersedes-predecessor.md` turned
+    down, since every other reader of the file would still see two decisions."""
+    _write(tmp_path, "old", RECORD.format(status="accepted"))
+    _write(tmp_path, "new", _successor("old"))
+
+    assert [r.slug for r in _arch.in_force(_arch.load_records(tmp_path))] == ["new", "old"]
+
+
 # --- supersession (T008) ----------------------------------------------------
 
 
@@ -2437,15 +2513,19 @@ def test_an_accepted_policy_an_accepted_revision_supersedes_is_not_an_error() ->
     """A revision accepted before wfctl marked its predecessor superseded leaves
     both records accepted, and section 6 of the skill says that's a state a
     reader resolves through `supersedes`. The printed fix was to supersede the
-    old record, which is already done, so an error there would fail doctor on
-    every run with nothing left to run."""
+    old record, which is already done. Only the status edit is left, and the
+    pair warning prints it (#978), so the shape errors would ask for a second
+    revision nobody needs."""
     old = _policy(status="accepted", sections=())
     new = _policy(status="accepted", slug="testing-policy-v2")
     new = _arch.Record(
         slug=new.slug, path=new.path, status=new.status,
         supersedes="testing-policy", body=new.body, diagram=new.diagram,
     )
-    assert [f for f in _arch.validate([old, new]) if f.slug == "testing-policy"] == []
+    found = [f for f in _arch.validate([old, new]) if f.slug == "testing-policy"]
+    assert [(f.level, f.message.split(" — ")[0]) for f in found] == [
+        ("warning", "is accepted, but the accepted record testing-policy-v2 supersedes it"),
+    ]
     # A proposed revision doesn't count, since the old record is still the
     # policy in force until someone accepts it.
     draft = _arch.Record(
