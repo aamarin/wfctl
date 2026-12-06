@@ -278,10 +278,11 @@ def _coverage(
     first: str | None = None,
     agent_may_sign: bool = False,
     agent_sign_off_open: bool = False,
+    agent_sign_off_unreadable: bool = False,
 ) -> HeadCoverage:
     return HeadCoverage(
         pending or {}, since or {}, capped, "refs/remotes/origin/main", error, remedy, cap,
-        first, agent_may_sign, agent_sign_off_open,
+        first, agent_may_sign, agent_sign_off_open, agent_sign_off_unreadable,
     )
 
 
@@ -403,6 +404,23 @@ def test_review_at_the_cap_under_auto_approve_keeps_the_reason_when_the_agent_ca
 
     assert _evidence.review(ev).reason == (
         "security has used its 4 review rounds, so a person has to sign off"
+    )
+
+
+def test_review_at_the_cap_names_an_unreadable_agent_sign_off_file(tmp_path: Path) -> None:
+    """A person's sign-off doesn't rewrite an unreadable agent sign-off file,
+    so the row asked the user at every cap and never said why the agent
+    couldn't sign off (code review c1 on #905, run 013)."""
+    ev = _implemented(tmp_path, _coverage(
+        pending={"security": (C1,)}, since={"security": REVIEWED}, capped=("security",), cap=4,
+        agent_sign_off_unreadable=True,
+    ))
+    ev = dataclasses.replace(ev, auto_approve=True)
+
+    assert _evidence.review(ev).reason == (
+        "security has used its 4 review rounds, so a person has to sign off. The agent's "
+        "sign-off file can't be read, so the agent can't sign off at the cap until the "
+        "user deletes it"
     )
 
 

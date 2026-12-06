@@ -509,6 +509,30 @@ def test_review_start_at_the_cap_asks_the_user_when_the_agent_cannot_sign(
     )
 
 
+def test_review_start_at_the_cap_names_an_unreadable_agent_sign_off_file(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """An unreadable agent sign-off file keeps the agent's sign-off refused,
+    so the cap line asks the user. Only the agent's own command said why, and
+    the agent never runs it once the line asks, so the user signed off at
+    every cap and never heard of the file (code review c1 on #905, run 013)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    path = state(tmp_path) / "reviews" / "agent-sign-off.json"
+    path.write_text("{not json")
+    fix(repo)
+
+    result = run("review", "start", "security")
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[1:3] == [
+        "  Ask the user to sign off, and run `wfctl review sign-off` once they say to.",
+        f"  wfctl can't read {path}, and a person's sign-off doesn't rewrite it, so "
+        "the agent can't sign off at the cap until the user deletes it.",
+    ]
+    assert _review.pending_at_head(repo, "637-x", for_status=True).agent_sign_off_unreadable
+
+
 def test_review_start_at_the_cap_asks_the_user_after_a_last_round_blocker(
     tmp_path: Path, repo: Path,
 ) -> None:
