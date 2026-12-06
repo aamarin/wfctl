@@ -141,8 +141,8 @@ rules. A `failed` probe is a candidate finding.
 - The direct baseline, guidance alone. We didn't choose it because the outcome
   would stay the agent's reading of a red run, and the probe above shows that a
   broken import and a caught fault both exit nonzero.
-- Running the fault in the production worktree and reverting it afterward, the
-  way mutmut 2 and cosmic-ray work by default. We didn't choose it because an
+- Running the fault in the production worktree and reverting it afterward.
+  We didn't choose it because an
   interrupted run leaves the defect in the shared worktree, and the dirty tree
   invalidates the review and verify evidence that names the commit.
 - Letting the testing reviewer classify each run from the runner's output,
