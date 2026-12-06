@@ -326,6 +326,30 @@ def test_the_threat_checks_read_the_drawing_main_reads_past_a_decoy_boundary(
     assert any(b.startswith("drawing marker 'S2' has no item") for b in marker_blockers(path))
 
 
+def test_the_threat_checks_read_the_drawing_main_reads_past_a_decoy_definition(
+    tmp_path: Path,
+) -> None:
+    """Security run 013 on #975, s2. Reading the `## Boundary` section both
+    ways didn't reach a drawing linked by reference, since its definition was
+    still looked up with the walk alone. Where the walk drifts, it hides the
+    first `[d]:` definition, which GitHub uses, and takes a later one GitHub
+    ignores, so both readings checked a decoy drawing. `main` read the real
+    one and refused the accept for its `S2` marker."""
+    write_svg(tmp_path, "S1", "S2")
+    write_svg(tmp_path, "S1", name="b-data-flow.svg")
+    path = tmp_path / "a.md"
+    path.write_text(
+        "---\nstatus: proposed\ndiagram: data-flow\n---\n\n# a\n\n"
+        f"## Log\n\n{_PROPOSED_LOG}\n\n## Decision\n\nThe tool reads the form.\n\n"
+        "## Threat model\n\n### Defends against\n\nx\n\n### Must keep catching\n\n1. (S1) foo\n\n"
+        "## Boundary\n\n![the flow][d]\n\n## Notes\n\n" + _HIDDEN_PRE
+        + "[d]: drawings/a-data-flow.svg\n\n</pre>\n\n[d]: drawings/b-data-flow.svg\n"
+    )
+
+    assert "drawing marker 'S2' has no item in the threat model" in marker_warnings(tmp_path)
+    assert any(b.startswith("drawing marker 'S2' has no item") for b in marker_blockers(path))
+
+
 def test_a_problem_two_items_share_is_reported_for_each_of_them(tmp_path: Path) -> None:
     """Security run 011 on #975, s3. Merging the two readings' problems
     dropped every repeat, so two uncoded items that each read as item 1 of
