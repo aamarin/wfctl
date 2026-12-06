@@ -296,6 +296,36 @@ def test_the_checks_report_what_main_reports_when_the_walk_drifts(
     assert _threat_codes.names_no_threat(body) is not None
 
 
+_DRIFTED_LISTS = (
+    "## Threat model\n\n### Defends against\n\nx\n\n### Must keep catching\n\n1. (S1) foo\n\n"
+    + _HIDDEN_PRE + "```\n</pre>\n```\n\n"
+)
+
+
+def test_the_threat_checks_read_the_drawing_main_reads_past_a_decoy_boundary(
+    tmp_path: Path,
+) -> None:
+    """Security run 012 on #975, s1. The threat model checks read the lists
+    both ways but took the drawing from the walk alone. Where the walk
+    drifts, it skips the `## Boundary` GitHub shows and finds a second one
+    GitHub shows as code, so the head checked a decoy drawing whose markers
+    all match. `main` read the real drawing and refused the accept for its
+    `S2` marker, which no item names."""
+    write_svg(tmp_path, "S1", "S2")
+    write_svg(tmp_path, "S1", name="b-data-flow.svg")
+    path = tmp_path / "a.md"
+    path.write_text(
+        "---\nstatus: proposed\ndiagram: data-flow\n---\n\n# a\n\n"
+        f"## Log\n\n{_PROPOSED_LOG}\n\n## Decision\n\nThe tool reads the form.\n\n"
+        + _DRIFTED_LISTS
+        + f"## Boundary\n\n{_LINK}\n## Notes\n\nn\n\n"
+        "```\n\n## Boundary\n\n![b](drawings/b-data-flow.svg)\n\n```\n"
+    )
+
+    assert "drawing marker 'S2' has no item in the threat model" in marker_warnings(tmp_path)
+    assert any(b.startswith("drawing marker 'S2' has no item") for b in marker_blockers(path))
+
+
 def test_a_problem_two_items_share_is_reported_for_each_of_them(tmp_path: Path) -> None:
     """Security run 011 on #975, s3. Merging the two readings' problems
     dropped every repeat, so two uncoded items that each read as item 1 of
