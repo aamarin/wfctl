@@ -355,8 +355,12 @@ def store_state(repo_root: Path | None, branch: str | None) -> StateStoreResult:
     merge = run.config(f"branch.{name}.merge")
     # The push runs inside wfctl, where the worktree guard can't see it, so an
     # upstream set to a ref outside `refs/heads/`, such as the review notes
-    # ref, would let an agent push there by way of the store.
-    if remote == "." or not (remote and merge.startswith("refs/heads/")):
+    # ref, would let an agent push there by way of the store. The prefix alone
+    # isn't enough: git splits the push refspec at its last colon, so
+    # `refs/heads/x:refs/notes/…` still names the notes ref, and
+    # `check-ref-format` refuses any colon.
+    branch_ref = merge.startswith("refs/heads/") and run("check-ref-format", merge).returncode == 0
+    if remote == "." or not (remote and branch_ref):
         remote = merge = ""
     tracking = ""
     if remote:
