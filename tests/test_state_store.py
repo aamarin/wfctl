@@ -735,13 +735,22 @@ def test_a_branch_with_no_upstream_commits_and_warns(tmp_path: Path, monkeypatch
     assert _lines(result).startswith(f"⚠ committed 1 file ({_short(state)}), but")
 
 
-def test_an_upstream_outside_branches_is_never_pushed_to(env: types.SimpleNamespace) -> None:
+@pytest.mark.parametrize("merge", [
+    "refs/notes/wfctl-review",
+    "refs/heads/x:refs/notes/wfctl-review",
+])
+def test_an_upstream_outside_branches_is_never_pushed_to(env: types.SimpleNamespace, merge: str) -> None:
     """The push sent the branch to whatever ref `branch.<name>.merge` names.
     The worktree guard refuses a push that names `refs/notes/`, and the
     store runs inside wfctl where the guard can't see it, so an agent that
     set the state repository's upstream to the review notes ref could push
-    a note by way of the store. A security reviewer on #982 found it."""
-    _git(env.state, "config", "branch.main.merge", "refs/notes/wfctl-review")
+    a note by way of the store. A security reviewer on #982 found it.
+
+    The first fix checked only the `refs/heads/` prefix. Git splits a push
+    refspec at its last colon, so a value with a colon in it still named the
+    notes ref, and its source became a path in the branch, which can hold a
+    commit the agent built. All three security reviewers of that fix found it."""
+    _git(env.state, "config", "branch.main.merge", merge)
     _write(env.state, "wfctl/40-x/verify.json")
 
     result = _run()
