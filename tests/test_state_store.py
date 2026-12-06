@@ -1181,6 +1181,110 @@ def test_a_tracking_ref_left_behind_is_brought_level_so_an_offline_run_is_quiet(
     assert result.outcome == "up_to_date", _lines(result)
 
 
+def _failed_fetch(monkeypatch: pytest.MonkeyPatch) -> None:
+    real = subprocess.run
+
+    def fail_fetch(args: list[str], *a: Any, **kw: Any) -> Any:
+        if args[:1] == ["git"] and _verb(args) == "fetch":
+            return subprocess.CompletedProcess(args, 128, "", "fatal: the remote hung up unexpectedly\n")
+        return real(args, *a, **kw)
+
+    monkeypatch.setattr(subprocess, "run", fail_fetch)
+
+
+def test_a_failed_fetch_of_a_commit_already_here_is_a_failed_push(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FR-007. When the upstream's commit was already local, the store let a
+    failed fetch through and reported the file stored, which FR-007 doesn't
+    allow, and the tracking ref stayed behind. Three code reviewers on #982
+    found the case untested."""
+    _write(env.state, "wfctl/40-x/verify.json")
+    _git(env.state, "add", "-A")
+    _git(env.state, "commit", "-m", "earlier")
+    _git(env.state, "push", str(env.remote), "HEAD:main")
+    _write(env.state, "wfctl/40-x/notes.md")
+    _failed_fetch(monkeypatch)
+
+    result = _run()
+
+    assert result.outcome == "push_failed", _lines(result)
+    assert "the remote hung up unexpectedly" in _lines(result)
+
+
+def test_a_failed_fetch_of_a_commit_not_here_is_a_failed_push(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FR-007. No test made the named fetch fail, so its failure line ran in
+    no test. Three code reviewers on #982 found it."""
+    _write(env.there, "wfctl/40-x/notes.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push", "-q", "origin", "main")
+    _write(env.state, "wfctl/40-x/verify.json")
+    _failed_fetch(monkeypatch)
+
+    result = _run()
+
+    assert result.outcome == "push_failed", _lines(result)
+    assert "the remote hung up unexpectedly" in _lines(result)
+
+
+def test_a_reset_after_the_branch_check_is_caught_before_the_push(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The store checked that the branch held this run's commit before the
+    rebase, and after it compared the rebased tip with itself. A reset
+    between the check and the rebase dropped the commit, the rebase
+    fast-forwarded onto the upstream, and the line reported a file the
+    remote never got. A code reviewer on #982 found it."""
+    _write(env.there, "wfctl/40-x/notes.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push", "-q", "origin", "main")
+    _write(env.state, "wfctl/40-x/verify.json")
+    real = subprocess.run
+    checks = []
+
+    def reset_after_check(args: list[str], *a: Any, **kw: Any) -> Any:
+        out = real(args, *a, **kw)
+        if args[:1] == ["git"] and _verb(args) == "symbolic-ref":
+            checks.append(args)
+            if len(checks) == 2:
+                real(["git", "-C", str(env.state), "reset", "-q", "--hard", "HEAD~1"],
+                     check=True, capture_output=True)
+        return out
+
+    monkeypatch.setattr(subprocess, "run", reset_after_check)
+    result = _run()
+
+    assert len(checks) == 2, _lines(result)
+    assert result.outcome == "busy", _lines(result)
+
+
+def test_an_earlier_commit_the_upstream_moved_past_is_up_to_date(
+    env: types.SimpleNamespace,
+) -> None:
+    """FR-006. The rebase only fast-forwards when the branch's commits are
+    already on the remote with more on top. The check after the rebase reads
+    where it started from, and this run has to read that as this store's own
+    rebase rather than another process's reset."""
+    _write(env.state, "wfctl/40-x/verify.json")
+    _git(env.state, "add", "-A")
+    _git(env.state, "commit", "-m", "earlier")
+    _git(env.state, "push", str(env.remote), "HEAD:main")
+    _git(env.there, "pull", "-q", "origin", "main")
+    _write(env.there, "wfctl/40-x/notes.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push", "-q", "origin", "main")
+
+    result = _run()
+
+    assert result.outcome == "up_to_date", _lines(result)
+    assert _git(env.state, "rev-parse", "main") == _git(env.remote, "rev-parse", "main")
+
+
 def test_a_branch_with_no_upstream_commits_and_warns(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """FR-004. A repository with no upstream still keeps a history on this
     machine, and the line says it isn't backed up."""
