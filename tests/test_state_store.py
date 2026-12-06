@@ -595,7 +595,7 @@ def test_a_rebase_started_during_the_fetch_stops_the_push_when_nothing_is_behind
 
     def rebase_elsewhere_during_fetch(args: list[str], *a: Any, **kw: Any) -> Any:
         out = real(args, *a, **kw)
-        if args[:1] == ["git"] and _verb(args) == "fetch":
+        if args[:1] == ["git"] and _verb(args) == "ls-remote":
             folder.mkdir()
         return out
 
@@ -619,7 +619,7 @@ def test_a_rebase_started_after_the_check_doesnt_change_what_is_pushed(
     fetched: list[bool] = []
 
     def rebase_elsewhere_after_the_check(args: list[str], *a: Any, **kw: Any) -> Any:
-        if args[:1] == ["git"] and _verb(args) == "fetch":
+        if args[:1] == ["git"] and _verb(args) == "ls-remote":
             fetched.append(True)
         elif fetched and args[:1] == ["git"] and _verb(args) == "rev-list" and len(fetched) == 1:
             fetched.append(True)

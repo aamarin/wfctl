@@ -295,7 +295,7 @@ class _Run:
         proc = self("rev-parse", "--git-path", name)
         return os.path.join(self.top, proc.stdout.strip())
 
-    def short_head(self, ref: str = "HEAD") -> str | None:
+    def short(self, ref: str) -> str | None:
         proc = self("rev-parse", "-q", "--short", "--verify", ref)
         return (proc.stdout.strip() or None) if proc.returncode == 0 else None
 
@@ -391,7 +391,7 @@ def store_state(repo_root: Path | None, branch: str | None) -> StateStoreResult:
         return run.result("no_upstream" if run.sending else "up_to_date")
     if not run.sending:
         return run.result("up_to_date")
-    return _send(run, full, remote, merge, tracking)
+    return _send(run, full, remote, merge)
 
 
 def _commit(run: _Run, repo_root: Path | None, branch: str) -> StateStoreResult | None:
@@ -409,7 +409,7 @@ def _commit(run: _Run, repo_root: Path | None, branch: str) -> StateStoreResult 
         committed = run("commit", "-q", "-m", message)
         if committed.returncode:
             return run.failure(committed)
-    run.sha = run.short_head(branch)
+    run.sha = run.short(branch)
     return None
 
 
@@ -445,16 +445,20 @@ def _call_remote(
     return proc
 
 
-def _fetch_unmapped(run: _Run, remote: str, merge: str) -> StateStoreResult | str:
-    """Fetch an upstream branch that no tracking ref shows, and return its
-    commit, or "" when the remote has no such branch yet.
+def _fetch_upstream(run: _Run, remote: str, merge: str) -> StateStoreResult | str:
+    """Ask the remote for the upstream branch's commit, fetch it if it isn't
+    here yet, and return it, or "" when the remote has no such branch.
 
-    With no tracking ref, nothing local shows the upstream, so the store asks
-    the remote. `ls-remote` matches the end of a ref name, so `refs/heads/x`
-    also lists a branch `a/refs/heads/x`, and only the line naming `merge`
-    exactly counts. The commit comes from that line rather than `FETCH_HEAD`,
-    which a fetch from another remote in the state dir rewrites. The named
-    fetch only brings the commit's objects in."""
+    A tracking ref can't answer this. A fetch leaves one in place after its
+    branch is deleted on the remote, never updates one a negative refspec
+    such as `^refs/heads/main` excludes, and doesn't exist when no fetch
+    refspec maps the upstream. Pruning would clear the first, but it prunes
+    every ref the remote's refspecs map, tags included under a tag refspec or
+    `fetch.pruneTags`. `ls-remote` matches the end of a ref name, so
+    `refs/heads/x` also lists a branch `a/refs/heads/x`, and only the line
+    naming `merge` exactly counts. The commit comes from that line rather
+    than `FETCH_HEAD`, which a fetch from another remote in the state dir
+    rewrites. The named fetch only brings the commit's objects in."""
     listed = _call_remote(run, remote, "ls-remote", remote, merge)
     if isinstance(listed, StateStoreResult):
         return listed
@@ -477,74 +481,14 @@ def _fetch_unmapped(run: _Run, remote: str, merge: str) -> StateStoreResult | st
     return fetched.stdout.strip()
 
 
-def _send(run: _Run, branch: str, remote: str, merge: str, tracking: str) -> StateStoreResult:
-    """Fetch, rebase if the upstream moved, and push.
+def _held(run: _Run, branch: str) -> StateStoreResult | str:
+    """The commit the branch points to, or `busy` if the branch no longer
+    holds this run's commit.
 
-    The counts and the push name the branch rather than `HEAD`. A rebase
-    another process starts after the check below detaches `HEAD` and moves it
-    as it replays, while git moves the branch only when that rebase ends."""
-    # A plain fetch keeps a tracking ref whose branch was deleted on the
-    # remote, and a rebase onto it would push the deleted commits back, so the
-    # fetch prunes. A tracking ref still missing after it doesn't mean the
-    # remote lacks the branch, since a negative refspec such as
-    # `^refs/heads/main` leaves the mapping in place and the ref unfilled.
-    # With no tracking ref, only the remote can say what it holds.
-    upstream = ""
-    if tracking:
-        stopped = _reach(run, remote, "fetch", "-q", "--prune", remote)
-        if stopped is not None:
-            return stopped
-        upstream = tracking if run.exists(tracking) else ""
-    if not upstream:
-        found = _fetch_unmapped(run, remote, merge)
-        if isinstance(found, StateStoreResult):
-            return found
-        upstream = found
-    # The check for another process's work ran before the commit, and another
-    # process using this state dir can start a rebase, merge, or stash apply
-    # while the store waits on the remote. That work isn't this store's to
-    # finish or abort.
-    stopped = _unfinished(run)
-    if stopped is not None:
-        return stopped
-
-    carried: int | subprocess.CompletedProcess[str]
-    if upstream:
-        behind = run.count(f"{branch}..{upstream}")
-        if not isinstance(behind, int):
-            return run.failure(behind)
-        if behind:
-            # `git rebase` rewrites whatever is checked out, and a process that
-            # switched the checkout during the fetch would have its own branch
-            # rewritten while this one stays behind and its push is rejected.
-            if run("symbolic-ref", "-q", "HEAD").stdout.strip() != branch:
-                return run.result("busy")
-            stopped = _rebase(run, upstream)
-            if stopped is not None:
-                return stopped
-            run.sha = run.short_head(branch)
-        carried = run.count(f"{upstream}..{branch}")
-        if not isinstance(carried, int):
-            return run.failure(carried)
-        if not run.files:
-            run.unpushed = carried
-        # A remote-tracking branch left behind, such as by a push to the URL,
-        # counted commits the fetch then showed the upstream already has.
-        if not carried and not run.files:
-            return run.result("up_to_date")
-    else:
-        # The push creates the upstream branch, holding every commit on this one.
-        carried = run.count(branch)
-        if not isinstance(carried, int):
-            return run.failure(carried)
-        if not run.files:
-            run.unpushed = carried
-
-    # Another process can reset the branch while the store waits on the
-    # remote, and pushing the branch by name would then send an older commit
-    # while the line names this run's. Pushing the checked commit closes the
-    # window between the check and the push. `push.followTags` would also
-    # send an annotated tag on that commit, outside `refs/heads/`.
+    Another process can reset the branch while the store waits on the
+    remote. A rebase would then fast-forward past the reset, and a push of
+    the branch would send an older commit, while the line names this run's
+    either way."""
     tip = run("rev-parse", "-q", "--verify", f"{branch}^{{commit}}")
     if tip.returncode:
         return run.failure(tip)
@@ -555,7 +499,64 @@ def _send(run: _Run, branch: str, remote: str, merge: str, tracking: str) -> Sta
             return run.result("busy")
         if kept.returncode:
             return run.failure(kept)
-    stopped = _reach(run, remote, "push", "-q", "--no-follow-tags", remote, f"{commit}:{merge}")
+    return commit
+
+
+def _send(run: _Run, branch: str, remote: str, merge: str) -> StateStoreResult:
+    """Fetch, rebase if the upstream moved, and push.
+
+    The counts and the push name the branch rather than `HEAD`. A rebase
+    another process starts after the check below detaches `HEAD` and moves it
+    as it replays, while git moves the branch only when that rebase ends."""
+    upstream = _fetch_upstream(run, remote, merge)
+    if isinstance(upstream, StateStoreResult):
+        return upstream
+    # The check for another process's work ran before the commit, and another
+    # process using this state dir can start a rebase, merge, or stash apply
+    # while the store waits on the remote. That work isn't this store's to
+    # finish or abort.
+    stopped = _unfinished(run)
+    if stopped is not None:
+        return stopped
+    held = _held(run, branch)
+    if isinstance(held, StateStoreResult):
+        return held
+
+    carried: int | subprocess.CompletedProcess[str]
+    if upstream:
+        behind = run.count(f"{branch}..{upstream}")
+        if not isinstance(behind, int):
+            return run.failure(behind)
+        if behind:
+            # A process that switched the checkout during the fetch is told
+            # the state dir is busy rather than having its checkout switched
+            # back by the rebase.
+            if run("symbolic-ref", "-q", "HEAD").stdout.strip() != branch:
+                return run.result("busy")
+            stopped = _rebase(run, upstream, branch.removeprefix("refs/heads/"))
+            if stopped is not None:
+                return stopped
+            run.sha = run.short(branch)
+        carried = run.count(f"{upstream}..{branch}")
+    else:
+        # The push creates the upstream branch, holding every commit on this one.
+        carried = run.count(branch)
+    if not isinstance(carried, int):
+        return run.failure(carried)
+    if not run.files:
+        run.unpushed = carried
+    # A remote-tracking branch left behind, such as by a push to the URL,
+    # counted commits the fetch then showed the upstream already has.
+    if upstream and not carried and not run.files:
+        return run.result("up_to_date")
+
+    # Pushing the checked commit rather than the branch closes the window
+    # between the check and the push. `push.followTags` would also send an
+    # annotated tag on that commit, outside `refs/heads/`.
+    held = _held(run, branch)
+    if isinstance(held, StateStoreResult):
+        return held
+    stopped = _reach(run, remote, "push", "-q", "--no-follow-tags", remote, f"{held}:{merge}")
     if stopped is not None:
         return stopped
     if run.files:
@@ -587,7 +588,7 @@ def _in_progress(run: _Run, markers: tuple[str, ...]) -> bool:
     return any(os.path.exists(run.git_path(m)) for m in markers)
 
 
-def _rebase(run: _Run, onto: str) -> StateStoreResult | None:
+def _rebase(run: _Run, onto: str, name: str) -> StateStoreResult | None:
     """Rebase onto the upstream, or undo a rebase that stopped (FR-005).
 
     The local commit stays either way. If git refused the rebase before
@@ -606,9 +607,11 @@ def _rebase(run: _Run, onto: str) -> StateStoreResult | None:
     # where `--no-update-refs` is an unknown option. `rebase.autoStash` would
     # stash a file another session wrote during the fetch and reapply it
     # after, and a reapply that conflicts still exits 0, so the rebase has to
-    # refuse instead.
+    # refuse instead. Naming the branch makes git switch to it before
+    # replaying, so a checkout another process switched after `_send`'s check
+    # doesn't get its own branch rewritten.
     rebased = run("-c", "rebase.updateRefs=false", "rebase", "-q", "--no-autostash",
-                  "--reapply-cherry-picks", onto)
+                  "--reapply-cherry-picks", onto, name)
     if rebased.returncode == 0:
         return None
     if "already a rebase-" in _said(rebased):
