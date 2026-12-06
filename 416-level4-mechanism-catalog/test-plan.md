@@ -43,6 +43,7 @@ failing test before the change that makes it pass.
 | O11 | FR-013; testing-policy | The branch commits `changes/416.change.md` | unit | reused | C11 |
 | O12 | FR-012 | The `pattern-selection` description contains "level 4" and "Not for drawing or moving a boundary", and contains none of "Python", "TypeScript", or "C++" (clarification 2, PR-001) | unit | planned | C12 |
 | O13 | FR-007; US3 scenario 1; SC-003 | Each of the old skill's 13 constraints, 14 red flags, sources, and Verification items appears in the core or `references/python.md` | review | planned | C13 |
+| O16 | code review round 2 (c3); FR-008 | `clean-code`'s description still names level 4 and no longer claims the mechanism, which `pattern-selection` covers in every language | unit | planned | C15 |
 | O14 | FR-004, FR-006; edge cases for several languages and a mixed file | Each reference holds only what its language changes, with no core section restated and no gate or verdict; the route table says it keys on the file being edited and covers a file embedding one language in another (PR-002, PR-003) | review | planned | C13 |
 
 ## Cases
@@ -63,6 +64,7 @@ failing test before the change that makes it pass.
 | C12 | new: tests/test_skill_cross_references.py, the description holds "level 4" and the boundary exclusion and no language name | O12 | yes |
 | C13 | review: compare the old `python-pattern-selection/SKILL.md` with the new core and `references/python.md` item by item, read each reference for restated core text, gates, or verdicts, and read the route table's note on mixed and embedded languages | O13, O14 | |
 | C14 | tests/test_skill_cross_references.py::test_the_level_4_gate_names_the_package_layout_skill | O15 | |
+| C15 | new: tests/test_skill_cross_references.py::test_clean_code_does_not_claim_the_level_4_mechanism, added in code review round 2 | O16 | yes |
 
 ## Failure families
 
@@ -82,7 +84,10 @@ failing test before the change that makes it pass.
 
 ## Escalations
 
-None.
+- E1, for the maintainer: C15 arrived in code review round 2, after
+  43e9edcf changed `clean-code`'s description, so it couldn't be committed
+  failing before that change as the policy asks. It was replayed against the
+  description at d3928877 instead, where it fails on its assertion.
 
 ## Assumptions
 
@@ -156,6 +161,7 @@ behavior, not on an import or a missing fixture.
 | C12 | failed before d3928877: `skills/pattern-selection/SKILL.md doesn't ship`. Passes at d3928877 |
 | C13 | compared against `main`'s `python-pattern-selection/SKILL.md`. All 13 constraints are in the core, with constraint 2 reworded to "direct construction, with whatever the language offers for named or defaulted arguments". Of the 14 red flags, 12 are in the core word for word, `pickle` moved to `python.md`, and "Pythonic" is generalized in the core and kept in its Python form in `python.md`. All 7 Verification items are in the core, plus a new one for reading the language reference. Both source paragraphs are in `python.md` word for word. No reference names a gate, verdict, or waiver, or restates a core section. The route table keys on the file being edited, and an embedded language reads the row for the language the mechanism is written in |
 | C14 | passes at d3928877, unchanged |
+| C15 | failed before 43e9edcf: at d3928877 the description reads "level 4 for mechanism in any language", which fails `assert "mechanism" not in description`. Escalated as E1. Passes at 8ba22980 |
 
 Full suite at d3928877: 6866 passed, 1 skipped, and 2 failed. Both failures are
 in `tests/test_pipeline_sections.py`, which reads the local spec corpus that CI

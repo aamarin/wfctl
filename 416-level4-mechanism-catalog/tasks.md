@@ -74,6 +74,7 @@ reaches a TypeScript or C++ reference.
 - [x] T027 [P] Update the two docstrings in `tests/test_skill_cross_references.py` that name `python-pattern-selection` (around lines 306 and 338) so they stay true (PR-006)
 - [x] T028 [P] Add one line to `docs/references/README.md` saying the skill it cites was renamed to `pattern-selection` in #416
 - [x] T029 [O10] Walkthrough: `uv run wfctl install-skills --prune --yes --agent claude`, then follow `.claude/skills/pattern-selection/SKILL.md` for a Python mechanism choice and check each path and command it names; record the result in `test-plan.md`
+- [x] T031 [O16] Add a test that `clean-code`'s description names level 4 and doesn't claim the mechanism, in `tests/test_skill_cross_references.py` (code review round 2)
 - [x] T030 Run `uv run pytest -q`, `uv run ruff check wfctl/ tests/`, `uv run mypy`, and `uv run wfctl doctor` (PR-009), then fill the gap analysis in `test-plan.md`'s `Implementation` section
 
 ## Dependencies
