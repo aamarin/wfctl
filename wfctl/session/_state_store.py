@@ -609,9 +609,11 @@ def _rebase(run: _Run, onto: str, name: str) -> StateStoreResult | None:
     # after, and a reapply that conflicts still exits 0, so the rebase has to
     # refuse instead. Naming the branch makes git switch to it before
     # replaying, so a checkout another process switched after `_send`'s check
-    # doesn't get its own branch rewritten.
+    # doesn't get its own branch rewritten. Git accepts a branch name that
+    # starts with `-`, and `--end-of-options` stops `-x<command>` from being
+    # read as `--exec`.
     rebased = run("-c", "rebase.updateRefs=false", "rebase", "-q", "--no-autostash",
-                  "--reapply-cherry-picks", onto, name)
+                  "--reapply-cherry-picks", "--end-of-options", onto, name)
     if rebased.returncode == 0:
         return None
     if "already a rebase-" in _said(rebased):
