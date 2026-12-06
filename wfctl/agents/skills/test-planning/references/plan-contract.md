@@ -138,7 +138,9 @@ checks that still run, such as the test suite and the linters.
 
 A case is one test, new or existing. `Test` is `new: <what it does>` or an
 existing test as `path::name`. A case that shows several obligations is one row
-naming all of them. Case IDs follow the same rule as obligation IDs.
+naming all of them. Case IDs follow the same rule as obligation IDs, and a new
+one comes after the highest id in both `Cases` and `Implementation`'s `Case
+evidence`, since a supplemental case has a row only in the second.
 
 `Fails before` is `yes` when the case is expected to fail on the code before
 the change, and blank otherwise. That covers a regression and every new case
@@ -246,6 +248,7 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
 | C3 | tests/test_plan.py::test_inputs_rehash_marks_issue | reused, changed for O4: expected `ok` became `stale`; passes at 9f8e7d6 |
 | C4 | tests/test_cli.py::test_help_lists_new_flag | can't fail before: shows behavior the change keeps; passes at 9f8e7d6 |
 | C5 | tests/test_status.py::test_missing_plan_stops_implement | failed before 4e5f6a7: `AssertionError: 'missing' not in '...'`; passes at 9f8e7d6 |
+| C9 | tests/test_plan.py::test_issue_lookup_timeout_is_reported, for O4 | can't fail before: the gap analysis added it after the code was committed; passes at 9f8e7d6 |
 
 | Gap | Where | Disposition |
 | --- | --- | --- |
@@ -255,7 +258,8 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
 ```
 
 1. Every case gets a row in `Case evidence`, by its id. A case that wasn't
-   written says why, and its obligation goes to `Escalations`.
+   written says why in its row: `escalated as <E id>` when `Escalations`
+   already holds its question, or `not written: <why>. Decides: <who>`.
 2. A case marked `yes` under `Fails before` names the failure line, which is
    an assertion about the behavior, and the commit it failed at. A test
    committed failing is `failed at <commit>`, which a testing policy can
@@ -271,21 +275,25 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
 4. Every test row names the commit the test last passed at (`passes at`). A
    walkthrough row names the commit it ran at and what it showed (`ran at`),
    and a review row the commit it read (`read at`). A walkthrough or review
-   that wasn't run says why and where a person was asked to decide, such as
-   an `Escalations` entry or the PR body.
+   that wasn't run says why in its row and who decides, and the PR body's
+   `Test Details` names it.
 5. A supplemental case the gap analysis adds tests code that's already
    committed. It has a row here and no row in `Cases`, so its row names the
-   obligation it shows and says "can't fail before" with that reason.
+   obligation it shows at the end of its `Test` cell, such as `, for O4`, and
+   says "can't fail before" with that reason.
 6. `Gaps` lists every decision in the changed lines with a branch no test
    took, each with one choice: `supplemental case <id>`, `no test: <reason>`,
    `escalated as <E id>` when `Escalations` already holds the question, or
    `escalated: <what no source states>. Decides: <who>` for one the analysis
-   found. With none, the table is replaced by "The analysis ran and found no
-   uncovered decision in the changed lines."
-7. Nothing the gap analysis finds is written above `## Assessment`. It runs
-   once the code exists, and the testing review recorded the part above that
-   heading, so a row added there would read as a refinement to every later
-   check.
+   found. An `escalated:` row stays open until a person answers it or it's
+   tracked as an issue, the same as an `Escalations` entry, and the PR body's
+   `Test Details` names it. With none, the table is replaced by "The analysis
+   ran and found no uncovered decision in the changed lines."
+7. Nothing written while filling in this section goes above `## Assessment`,
+   whether the gap analysis found it or a case or walkthrough didn't run. The
+   section is filled in once the code exists, and the testing review recorded
+   the part above that heading, so a row added there would read as a
+   refinement to every later check.
 8. The `Coverage` line says which coverage was read, branch or line, and the
    command, or "none: no coverage tool; decisions read from the diff".
 9. After a rebase or an amend, the agent reruns each affected test at its new

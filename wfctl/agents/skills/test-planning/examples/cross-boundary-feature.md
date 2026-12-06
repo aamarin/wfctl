@@ -145,7 +145,8 @@ neither was in #877, so the two examples together show every kind of row the
 contract names. C24 appears only here, since the gap analysis records what it
 adds below the part of the plan the testing review recorded. In #877,
 `/plan-review` wrote `Assessment`, as O15 and C15 say. #878 moved the
-`Assessment` write to the testing reviewer.
+`Assessment` write to the testing reviewer, and implement now stops on the
+pending line above unless the branch recorded that it needs no plan review.
 
 Coverage: branch, `uv run pytest --cov=wfctl --cov-branch tests/test_test_planning_skill.py tests/test_plan_review_reader.py tests/test_tracker.py`, read against the changed lines
 

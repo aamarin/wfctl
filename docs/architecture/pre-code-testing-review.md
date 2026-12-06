@@ -70,7 +70,7 @@ the test plan before any code, so that a missing case is found while it's
 cheap to add. Previously, #877 put the plan in the spec folder and gave
 `/plan-review` the job of writing its `Assessment`, judged with the plan
 review's verification lens alongside everything else the plan review checks.
-Currently, no-spec changes have no assessor at all, and their plan's
+Before #878, no-spec changes had no assessor at all, and their plan's
 `Assessment` reads "Pending: no assessor runs before code on this route
 (#878)" (`test-plan-in-spec-folder.md`).
 

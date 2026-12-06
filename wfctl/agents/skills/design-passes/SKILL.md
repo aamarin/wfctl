@@ -186,9 +186,8 @@ depends on its open BLOCKER findings:
    the person about any open finding that names who decides it before you
    write the failing test, since its answer can change what the test shows.
 2. With an open BLOCKER, run `/test-planning` once with the findings, then
-   have the testing reviewer reassess. A reassessment that leaves no BLOCKER
-   open, including one it found for the first time, goes on to the failing
-   test. A MAJOR it leaves open gets no second refinement here, since each
+   have the testing reviewer reassess. A reassessment with no BLOCKER open,
+   counting any it found for the first time, goes on to the failing test. A MAJOR it leaves open gets no second refinement here, since each
    refinement needs its own review, and the PR body names it.
 3. With a BLOCKER still open after that reassessment, stop before code. Tell
    the person each open finding and who decides it, as its `Decides` field
@@ -227,7 +226,14 @@ copy edit or another change with nothing to run, say so and move on.
 
 ### 5. Refactor
 
-Once the change works, make one behavior-preserving pass over the diff with
+Once the change works, recompute the planned part again and compare it with
+the `Reviewed` line. Writing the cases can change the plan above `Assessment`,
+such as an escalation for an outcome no source states, or the reason a case
+moved level. A planned part that doesn't match means the testing reviewer
+reassesses it, and step 4's list decides what happens next, before the
+refactor.
+
+Then make one behavior-preserving pass over the diff with
 `.agents/skills/clean-code`. Add `.agents/skills/python-pattern-selection` when a
 pattern name comes to mind, and `.agents/skills/python-package-layout` when the
 change creates a Python package, changes what one exports, or splits a module

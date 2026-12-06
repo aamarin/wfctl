@@ -52,7 +52,9 @@ agent and later by a wfctl check.
   an escalation for an outcome no source states, or the reason a case moved
   level (`implementing-the-plan.md`). Each is a change to what the plan
   commits to before the code that depends on it, so it counts as a
-  refinement, and implement's check sends it back to `/plan-review`.
+  refinement. Implement's check sends it back to `/plan-review`, and on the
+  no-spec route the check at the start of the design passes' step 5 has the
+  testing reviewer reassess it.
 - `/plan-review` reads the `Testing adequacy` row of its scan file's last
   `## Review` section when `testing-review.md` is missing. A `Deferred
   (testing review did not run: …)` row there lets the plan's other inputs
@@ -60,8 +62,8 @@ agent and later by a wfctl check.
   from fixing the plan's own findings (`commands/plan-review.md` section 1).
   The row is the one FR-011 adds, and this is its second reader.
 - `/plan-review` leaves the `test-plan.md` row out of its input check, because
-  the review changes the file after recording it, and names #912 as the gap
-  (`commands/plan-review.md` section 1).
+  the review changes the file after recording it (`commands/plan-review.md`
+  section 1). Before #878, the command named #912 as the gap there.
 - `sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e
   '/^## Implementation$/,$d'` prints its input up to the first of those three
   headings, and the output piped to `git hash-object --stdin` gives the same id
@@ -112,9 +114,9 @@ The testing reviewer records this identity in two places. The first is the
 `testing-review.md`. The second is the last line of `Assessment`, which reads
 `Reviewed: test-plan.md (planned part) <id> on <timestamp>`.
 
-Three steps recompute it and compare. `/plan-review` includes the row in its
-input check, so a plan refined after the review is reviewed again rather than
-revised. Implement stops on a mismatch on the spec route and says to run
+Three steps recompute it and compare. `/plan-review` compares it with the
+`testing-review.md` row after its input check, so a plan refined after the
+review is reviewed again rather than revised. Implement stops on a mismatch on the spec route and says to run
 `/plan-review`. Step 4 of the design passes reassesses on a mismatch on the
 no-spec route.
 
