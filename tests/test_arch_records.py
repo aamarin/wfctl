@@ -1463,6 +1463,26 @@ def test_the_threat_model_check_reads_the_frontmatter_as_the_section_reader_does
     assert _threat_codes.has_threat_model(body) is expected
 
 
+@pytest.mark.parametrize(
+    "closing",
+    ["<script> -->\n</script>\n", "<script>--!>\n</script>\n"],
+    ids=["arrow", "bang"],
+)
+def test_the_threat_model_check_reads_a_heading_after_a_reopened_comment_closes(
+    closing: str,
+) -> None:
+    """Security runs 003 and 004 on #975, all six reviewers between them. A
+    comment that reopens on its closing line hid every line until a later
+    comment block's `-->`, and then until a `-->` alone, while a raw
+    `<script>` line closes it in the browser with either `-->` or `--!>`.
+    GitHub's markdown API renders the heading below both. The strict check
+    missed it, so the threat-baseline pass skipped a security record."""
+    body = f"# A\n\n<!-- a --> <!-- b\n{closing}\n## Threat model\n\nx\n"
+
+    assert _arch.has_threat_model(body)
+    assert _threat_codes.has_threat_model(body)
+
+
 def test_a_capitalised_threat_model_heading_counts_only_when_asked() -> None:
     """The default matches `reviewing-security`'s case-sensitive grep. The
     agent's accept asks for any case, so a capital M is not how a security

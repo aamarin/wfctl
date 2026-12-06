@@ -29,23 +29,56 @@ from typing import NamedTuple
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 
 
-def _until(end: str) -> Callable[[str], bool]:
+# Each HTML block kind is a factory for its still-open test, called once per
+# block, since a comment's test keeps state from one line to the next.
+_StillOpen = Callable[[str], bool]
+
+
+def _until(end: str) -> Callable[[], _StillOpen]:
     """A block that stays open until a line holds `end`."""
     pattern = re.compile(end, re.IGNORECASE)
-    return lambda line: pattern.search(line) is None
+
+    def still_open(line: str) -> bool:
+        return pattern.search(line) is None
+
+    return lambda: still_open
 
 
-def _comment_stays_open(line: str) -> bool:
-    """Whether a comment is still open after `line`.
+def _last_closer(line: str) -> int:
+    """Where the line's last comment closer starts, or -1. The browser ends a
+    comment at `--!>` as well as `-->`."""
+    return max(line.rfind("-->"), line.rfind("--!>"))
 
-    CommonMark ends the block on the first line holding `-->`, but the rest of
-    that line reaches the browser as raw HTML. A `<!--` after the last `-->`
-    opens a comment there, and GitHub renders nothing below it (#975). So the
-    line's last `<!--` against its last `-->` decides it. `<!-->` is a whole
-    comment, which the comparison reads as closed.
+
+def _comment() -> _StillOpen:
+    """The still-open test for one comment block.
+
+    CommonMark ends the block on the first line holding `-->`, and every line
+    until then is raw, so a `--!>` inside the block doesn't end it. The rest
+    of that last line reaches the browser as raw HTML too. A `<!--` after the
+    line's last closer opens a comment there, and GitHub renders nothing below
+    it (#975). So the line's last `<!--` against its last `-->` or `--!>`
+    decides whether the comment reopens. `<!-->` is a whole comment, which
+    the comparison reads as closed.
+
+    Once a comment reopens, the walk closes it at the next line holding
+    either closer. GitHub closes it no earlier, since only a raw closer ends
+    it, so the walk doesn't hide a line GitHub shows. A closer in a paragraph
+    is escaped and closes nothing on GitHub, so there the walk shows lines
+    GitHub hides. The walk also tracks no fence while the comment is
+    reopened. Both gaps are #1001.
     """
-    reopened, closed = line.rfind("<!--"), line.rfind("-->")
-    return reopened > closed or closed < 0
+    reopened = False
+
+    def still_open(line: str) -> bool:
+        nonlocal reopened
+        ends = _last_closer(line) >= 0 if reopened else "-->" in line
+        if not ends:
+            return True
+        reopened = line.rfind("<!--") > _last_closer(line)
+        return reopened
+
+    return still_open
 
 
 # CommonMark's HTML blocks that end on a marker rather than at a blank line,
@@ -61,22 +94,22 @@ def _comment_stays_open(line: str) -> bool:
 # An opener partway through a line is inline HTML, which is paragraph
 # text to the walk; `_evidence` and `_sections` strip comments of that kind
 # themselves.
-_HTML_BLOCKS: tuple[tuple[re.Pattern[str], Callable[[str], bool]], ...] = (
+_HTML_BLOCKS: tuple[tuple[re.Pattern[str], Callable[[], _StillOpen]], ...] = (
     (
         re.compile(r"^ {0,3}<(?:script|pre|style|textarea)(?:[ \t\r>]|$)", re.IGNORECASE),
         # Any of the four end tags closes the block, whichever one opened it.
         _until(r"</(?:script|pre|style|textarea)>"),
     ),
-    (re.compile(r"^ {0,3}<!--"), _comment_stays_open),
+    (re.compile(r"^ {0,3}<!--"), _comment),
     (re.compile(r"^ {0,3}<\?"), _until(r"\?>")),
     (re.compile(r"^ {0,3}<![A-Za-z]"), _until(r">")),
     (re.compile(r"^ {0,3}<!\[CDATA\["), _until(r"\]\]>")),
 )
 
 
-def _html_block(line: str) -> Callable[[str], bool] | None:
-    """The still-open test of the HTML block this line opens, or None."""
-    return next((stays_open for opener, stays_open in _HTML_BLOCKS if opener.match(line)), None)
+def _html_block(line: str) -> _StillOpen | None:
+    """A new still-open test for the HTML block this line opens, or None."""
+    return next((test() for opener, test in _HTML_BLOCKS if opener.match(line)), None)
 
 
 def opens_fence(line: str) -> str | None:
@@ -168,7 +201,7 @@ def walk_lines(lines: Iterable[str]) -> Iterator[Line]:
     unclosed fence does.
     """
     marker: str | None = None
-    stays_open: Callable[[str], bool] | None = None
+    stays_open: _StillOpen | None = None
     opened = 0
     for number, line in enumerate(lines, 1):
         if stays_open is not None:

@@ -216,3 +216,21 @@ def test_a_one_line_comment_stays_open_only_when_a_later_opener_is_unclosed() ->
     assert _prose("<!-- a --> <!-- b\n## x\n") == []
     assert _prose("<!-- a --> <!-- b -->\n## x\n") == ["## x"]
     assert _prose("<!-->\n## x\n") == ["## x"]
+
+
+def test_a_bang_closer_ends_a_reopened_comment_but_not_a_comment_block() -> None:
+    """Security run 004 on #975, s1. The browser ends a comment at `--!>` as
+    well as `-->`, so once the comment block has ended and a comment reopens,
+    `--!>` closes it. Inside the block, CommonMark keeps every line raw until
+    `-->`, and GitHub shows a `#` line there as text, not a heading. GitHub's
+    markdown API renders `<!-- a`, `b --!>`, `## x`, `-->`, `## y` as the
+    text `## x` and `-->`, then `<h2>y</h2>`.
+
+    A `--!>` in a paragraph is escaped before it reaches the browser, so
+    GitHub keeps the comment open past `c --!>`. The walk closes it there
+    anyway, as it does at a `-->` in a paragraph, so it never hides a heading
+    GitHub shows. Telling the two apart is #1001."""
+    assert _prose("<!-- a --> <!-- b --!>\n\n## x\n") == ["", "## x"]
+    assert _prose("<!-- a --> <!-- b\nc --!>\n## x\n") == ["## x"]
+    assert _prose("<!-- a --> <!-- b\nc --!> <!-- d\n## x\n") == []
+    assert _prose("<!-- a\nb --!>\n## x\n-->\n## y\n") == ["## y"]
