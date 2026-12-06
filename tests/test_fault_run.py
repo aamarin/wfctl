@@ -8,11 +8,19 @@ subprocess, and a real report.
 """
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import hashlib
 import json
+import os
 import re
+import signal
 import subprocess
 import sys
+import threading
+import time
+from collections.abc import Callable
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -480,3 +488,334 @@ class TestUs4List:
         assert result.exit_code == 0, result.output
         options = set(re.findall(r"--[a-z][a-z-]*", result.output))
         assert options == {"--tests", "--help"}
+
+
+def alive(pid: int) -> bool:
+    """Whether `pid` runs. A zombie counts as gone, since it holds nothing
+    and waits only for its parent to reap it."""
+    if Path("/proc").is_dir():
+        try:
+            stat = Path(f"/proc/{pid}/stat").read_text()
+        except OSError:
+            return False
+        return stat.rsplit(")", 1)[1].split()[0] != "Z"
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        pass
+    return True
+
+
+def wait_until(check: Callable[[], bool], timeout: float = 15.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if check():
+            return True
+        time.sleep(0.05)
+    return check()
+
+
+def spawn_fault(*args: str, stdout: int | None = subprocess.DEVNULL) -> subprocess.Popen[str]:
+    """`wfctl fault …` in its own process, for the cases that signal or kill
+    it. It inherits the test's environment and working directory."""
+    return subprocess.Popen(
+        [sys.executable, "-c", "from wfctl._entry import main; main()", "fault", *args],
+        stdout=stdout, stderr=subprocess.PIPE, text=True,
+    )
+
+
+def read_pids(path: Path) -> tuple[int, int]:
+    assert wait_until(lambda: len(path.read_text().split()) == 2 if path.exists() else False)
+    leader, child = (int(x) for x in path.read_text().split())
+    return leader, child
+
+
+def kill_quietly(pgid: int) -> None:
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(pgid, signal.SIGKILL)
+
+
+def leftover(env: Env, **fields: Any) -> dict:
+    """Lock content as a killed run leaves it, with `fields` replacing any key."""
+    content = {
+        "pid": 1, "started": "2026-12-06T14:02:00Z", "run": "20261206T140200Z-1",
+        "commit": env.head(), "command": faults_key()["command"], "config_ref": "origin/main",
+        "pending": {}, "child_pgid": None, "child_started": None,
+    }
+    content.update(fields)
+    return content
+
+
+class TestUs2Interruption:
+    @pytest.fixture
+    def pids(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+        path = tmp_path / "pids"
+        monkeypatch.setenv("FAULT_FIXTURE_PIDS", str(path))
+        return path
+
+    # Timeouts (T024) --------------------------------------------------
+
+    def test_a_fault_past_its_limit_is_stopped_with_its_child(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, pids: Path,
+    ) -> None:
+        """C9."""
+        env = make_env(tmp_path, monkeypatch, faults=faults_key(timeout=1))
+        p = env.patch("s", "src/mod.py", "VALUE = 1", "VALUE = 1  # SLEEP")
+        code, out = fault_cmd("run", str(p))
+        leader, child = read_pids(pids)
+        try:
+            assert code == 0, out
+            assert out[0] == "? F1 inconclusive: the run passed its 1s limit and was stopped"
+            assert wait_until(lambda: not alive(leader) and not alive(child), 5)
+        finally:
+            kill_quietly(leader)
+
+    def test_a_baseline_past_its_limit_makes_the_batch_inconclusive(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, pids: Path,
+    ) -> None:
+        """C27: no fault command runs once the baseline can't finish."""
+        env = make_env(tmp_path, monkeypatch, faults=faults_key(timeout=1))
+        (env.repo / "src" / "other.py").write_text(OTHER + "# SLEEP\n")
+        git(env.repo, "commit", "-qam", "slow")
+        p1 = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        p2 = env.patch("b", "src/mod.py", "VALUE = 1", "VALUE = 2")
+        code, out = fault_cmd("run", str(p1), str(p2))
+        kill_quietly(read_pids(pids)[0])
+        assert code == 0, out
+        assert out[:3] == [
+            "? F1 inconclusive: the selected tests passed the 1s limit without the fault",
+            "? F2 inconclusive: the selected tests passed the 1s limit without the fault",
+            "  Fix the baseline first, since a fault can't be judged against failing tests.",
+        ]
+        assert not (env.faults / "F1.log").exists()
+
+    # Signals (T025) ---------------------------------------------------
+
+    def test_sigterm_stops_the_command_and_records_every_reserved_fault(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, pids: Path,
+    ) -> None:
+        """C31: a pane restart or Ctrl-C must leave a record for every ID the
+        batch reserved, and no reserved ID is handed out again."""
+        env = make_env(tmp_path, monkeypatch, faults=faults_key(timeout=30))
+        before = snapshot(env.repo)
+        p1 = env.patch("s", "src/mod.py", "VALUE = 1", "VALUE = 1  # SLEEP")
+        p2 = env.patch("b", "src/mod.py", "x * 2", "x * 3")
+        proc = spawn_fault("run", str(p1), str(p2))
+        leader, child = read_pids(pids)
+        try:
+            proc.send_signal(signal.SIGTERM)
+            assert proc.wait(15) == 143, proc.stderr.read() if proc.stderr else ""
+            assert wait_until(lambda: not alive(leader) and not alive(child), 5)
+        finally:
+            kill_quietly(leader)
+        assert env.record("F1")["reason"] == "wfctl was stopped by SIGTERM while this fault ran"
+        assert env.record("F2")["reason"] == "wfctl was stopped by SIGTERM before this fault ran"
+        code, out = fault_cmd("list")
+        assert [line.split()[:2] for line in out] == [["F1", "inconclusive"], ["F2", "inconclusive"]]
+        code, out = fault_cmd("run", str(p2))
+        assert out[0].startswith("✓ F3 killed")
+        assert snapshot(env.repo) == before
+
+    # A hard kill (T026) -----------------------------------------------
+
+    def test_after_a_hard_kill_the_next_run_stops_the_group_and_records_the_fault(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, pids: Path,
+    ) -> None:
+        """C10 and C32: SIGKILL skips every handler, so the lock's content is
+        all the next run has."""
+        env = make_env(tmp_path, monkeypatch, faults=faults_key(timeout=30))
+        before = snapshot(env.repo)
+        p1 = env.patch("s", "src/mod.py", "VALUE = 1", "VALUE = 1  # SLEEP")
+        proc = spawn_fault("run", str(p1))
+        leader, child = read_pids(pids)
+        try:
+            proc.kill()
+            proc.wait(15)
+            assert alive(leader) and alive(child)
+            code, out = fault_cmd("list")
+            assert len(out) == 1 and out[0].startswith(f"F1  inconclusive  {env.short()}  started ")
+            assert out[0].endswith("never finished, no outcome recorded")
+            assert snapshot(env.repo) == before
+            p2 = env.patch("b", "src/mod.py", "x * 2", "x * 3")
+            code, out = fault_cmd("run", str(p2))
+            assert wait_until(lambda: not alive(leader) and not alive(child), 5)
+        finally:
+            kill_quietly(leader)
+        assert (env.faults / "F1.json").exists()
+        rec = env.record("F1")
+        assert {k: rec[k] for k in ("outcome", "reason", "command", "exit", "seconds", "baseline")} == {
+            "outcome": "inconclusive",
+            "reason": "the run was stopped before this fault finished; a later run recorded it",
+            "command": ["python3", "run_tests.py", f"--junitxml={env.faults / 'F1.xml'}"],
+            "exit": None, "seconds": None, "baseline": None,
+        }
+        assert out[0].startswith("✓ F2 killed")
+        code, out = fault_cmd("list")
+        assert out[0].startswith("F1  inconclusive")
+        assert out[0].endswith("the run was stopped before this fault finished; a later run recorded it")
+        assert [p for p in (env.faults / "work").iterdir()] == []
+        assert snapshot(env.repo) == before
+
+    # The lock (T027) --------------------------------------------------
+
+    @pytest.mark.parametrize("readable", [True, False])
+    def test_a_held_lock_refuses_after_two_seconds_and_names_the_holder(
+        self, env: Env, readable: bool,
+    ) -> None:
+        """C16."""
+        env.faults.mkdir(parents=True)
+        lock = env.faults / "run.lock"
+        lock.write_text(json.dumps(leftover(env, pid=4242)) if readable else "{garbage")
+        fd = os.open(lock, os.O_RDWR)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            start = time.monotonic()
+            code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3")))
+            assert time.monotonic() - start >= 2
+        finally:
+            os.close(fd)
+        when = datetime(2026, 12, 6, 14, 2, tzinfo=timezone.utc).astimezone().strftime("%H:%M")
+        assert code == 1
+        assert out == [
+            f"✗ Another fault run is in progress for this branch (pid 4242, started {when})."
+            if readable else "✗ Another fault run is in progress for this branch."
+        ]
+
+    def test_a_run_starts_once_the_holder_exits_and_through_a_brief_list(self, env: Env) -> None:
+        """C16: the flock, not the content, says a run is live, and `fault
+        list` holding it for a moment doesn't turn a start into a refusal."""
+        env.faults.mkdir(parents=True)
+        lock = env.faults / "run.lock"
+        lock.write_text(json.dumps(leftover(env)))
+        p = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        code, out = fault_cmd("run", str(p))
+        assert out[0].startswith("✓ F1 killed"), out
+        fd = os.open(lock, os.O_RDONLY)
+        fcntl.flock(fd, fcntl.LOCK_SH)
+        threading.Timer(0.5, os.close, (fd,)).start()
+        code, out = fault_cmd("run", str(p))
+        assert out[0].startswith("✓ F2 killed"), out
+
+    # Leftover content (T028) ------------------------------------------
+
+    def test_a_group_whose_leader_started_at_another_time_is_left_alone(self, env: Env) -> None:
+        """C34: the group ID now belongs to a process wfctl didn't start."""
+        other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=True)
+        try:
+            env.faults.mkdir(parents=True)
+            (env.faults / "run.lock").write_text(json.dumps(leftover(
+                env, child_pgid=other.pid, child_started="Thu Jan  1 00:00:00 1970",
+            )))
+            code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3")))
+            assert code == 0, out
+            assert alive(other.pid)
+            assert not [line for line in out if line.startswith("⚠")]
+        finally:
+            other.kill()
+            other.wait()
+
+    def test_a_group_whose_leader_exited_is_kept_as_an_orphan_until_it_is_gone(self, env: Env) -> None:
+        """C34: wfctl can't confirm the group is its own, so it neither kills
+        it nor deletes the copy the group may still be using."""
+        sh = subprocess.Popen(
+            ["sh", "-c", "sleep 60 & echo $!; exit 0"], start_new_session=True,
+            stdout=subprocess.PIPE, text=True,
+        )
+        assert sh.stdout is not None
+        member = int(sh.stdout.readline())
+        sh.wait()
+        pgid = sh.pid
+        run = "20261206T140200Z-1"
+        copy = env.faults / "work" / run
+        try:
+            copy.mkdir(parents=True)
+            (copy / "keep").write_text("x")
+            (env.faults / "run.lock").write_text(json.dumps(leftover(
+                env, run=run, child_pgid=pgid, child_started="Thu Jan  1 00:00:00 1970",
+            )))
+            code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3")))
+            assert out[0] == (
+                f"⚠ Left process group {pgid} from an earlier fault run running: "
+                "its leader has exited, so wfctl can't confirm it started it."
+            )
+            assert (copy / "keep").exists()
+            assert json.loads((env.faults / "orphans.json").read_text()) == [{"run": run, "child_pgid": pgid}]
+            assert alive(member)
+        finally:
+            kill_quietly(pgid)
+        assert wait_until(lambda: not alive(member), 5)
+        code, out = fault_cmd("run", str(env.patch("b", "src/mod.py", "VALUE = 1", "VALUE = 2")))
+        assert not copy.exists()
+        assert not (env.faults / "orphans.json").exists()
+
+    def test_unreadable_content_spares_orphans_and_still_skips_kept_patches(self, env: Env) -> None:
+        """C34: wfctl can't tell which IDs the lost content reserved, so it
+        warns, and the kept patches still hold their numbers."""
+        live = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=True)
+        try:
+            work = env.faults / "work"
+            orphan_run, stale_run = "20261206T140200Z-1", "20261206T140300Z-2"
+            (work / orphan_run).mkdir(parents=True)
+            (work / stale_run).mkdir(parents=True)
+            (env.faults / "orphans.json").write_text(json.dumps([{"run": orphan_run, "child_pgid": live.pid}]))
+            (env.faults / "F5.patch").write_text("lost\n")
+            (env.faults / "run.lock").write_text("{garbage")
+            code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3")))
+            assert out[0] == "⚠ An earlier fault run's lock couldn't be read, so its reserved faults have no record."
+            assert out[1].startswith("✓ F6 killed")
+            assert (work / orphan_run).exists()
+            assert not (work / stale_run).exists()
+        finally:
+            live.kill()
+            live.wait()
+
+    # A closed terminal and a failed write (T029) ----------------------
+
+    def test_sighup_with_stdout_closed_still_records_every_reserved_fault(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, pids: Path,
+    ) -> None:
+        """C45: a closed pane sends SIGHUP and takes the terminal with it, so
+        printing fails, and that failure mustn't skip the records."""
+        env = make_env(tmp_path, monkeypatch, faults=faults_key(timeout=30))
+        p1 = env.patch("s", "src/mod.py", "VALUE = 1", "VALUE = 1  # SLEEP")
+        p2 = env.patch("b", "src/mod.py", "x * 2", "x * 3")
+        proc = spawn_fault("run", str(p1), str(p2), stdout=subprocess.PIPE)
+        leader, _ = read_pids(pids)
+        try:
+            assert proc.stdout is not None
+            proc.stdout.close()
+            proc.send_signal(signal.SIGHUP)
+            proc.wait(15)
+        finally:
+            kill_quietly(leader)
+        assert (env.faults / "F1.json").exists() and (env.faults / "F2.json").exists()
+        assert env.record("F1")["reason"] == "wfctl was stopped by SIGHUP while this fault ran"
+        assert env.record("F2")["outcome"] == "inconclusive"
+
+    def test_a_record_that_cant_be_written_is_left_for_the_next_run(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """C45: the lock's content is the only trace of an ID with no record,
+        so wfctl leaves it in place for the next run."""
+        from wfctl.evidence import _faults
+
+        real = _faults.write_atomic
+
+        def failing(path: Path, content: str, newline: str | None = None) -> None:
+            if path.name == "F1.json":
+                raise OSError(28, "No space left on device")
+            real(path, content, newline)
+
+        monkeypatch.setattr(_faults, "write_atomic", failing)
+        code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3")))
+        assert out[:1] == [
+            "✗ F1: wfctl couldn't write its record (No space left on device), "
+            "so the next run records it as inconclusive."
+        ]
+        assert "F1" in json.loads((env.faults / "run.lock").read_text())["pending"]
+        monkeypatch.setattr(_faults, "write_atomic", real)
+        code, out = fault_cmd("run", str(env.patch("b", "src/mod.py", "VALUE = 1", "VALUE = 2")))
+        assert out[0].startswith("✓ F2 killed"), out
+        assert env.record("F1")["outcome"] == "inconclusive"

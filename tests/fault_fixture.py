@@ -14,7 +14,8 @@ fault patch produces a broken build, a timeout, or a missing report:
 - `ERROR_SETUP` reports every selected case as an error.
 - `ERROR_OTHER` reports `test_other_is_defined` as an error.
 - `NOCASES` writes a report with no `testcase` element.
-- `SLEEP` starts a child that sleeps and sleeps itself, past any short limit.
+- `SLEEP` starts a child that sleeps and sleeps itself, past any short limit,
+  and writes both PIDs to the path in `FAULT_FIXTURE_PIDS`.
 - `DUMP_STATE` writes the copy's `git status --porcelain --ignored` to the
   path in `FAULT_FIXTURE_DUMP`, so a test can see the copy mid-batch.
 
@@ -54,7 +55,9 @@ if "DUMP_STATE" in src:
     Path(os.environ["FAULT_FIXTURE_DUMP"]).write_text(subprocess.run(
         ["git", "status", "--porcelain", "--ignored"], capture_output=True, text=True).stdout)
 if "SLEEP" in src:
-    subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    if os.environ.get("FAULT_FIXTURE_PIDS"):
+        Path(os.environ["FAULT_FIXTURE_PIDS"]).write_text("%d %d" % (os.getpid(), child.pid))
     time.sleep(60)
 if "SYNTAX(" in src:
     sys.exit(4)
