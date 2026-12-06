@@ -192,8 +192,9 @@ depends on its open BLOCKER findings:
    refinement needs its own review, and the PR body names it.
 3. With a BLOCKER still open after that reassessment, stop before code. Tell
    the person each open finding and who decides it, as its `Decides` field
-   gives, and report the stop with `wfctl report-block`. A finding one
-   refinement couldn't fix is usually a person's to decide.
+   gives. A finding one refinement couldn't fix is usually a person's to
+   decide. The plan's `Assessment` keeps the BLOCKER, so a restarted session
+   meets the same stop.
 
 A person lifts the stop by answering in a source the plan reads, such as the
 issue body. Then `/test-planning` refines the plan and the testing reviewer

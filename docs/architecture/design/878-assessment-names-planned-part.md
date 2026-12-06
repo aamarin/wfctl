@@ -34,10 +34,19 @@ agent and later by a wfctl check.
   criteria`, `Assessment`, `Open clarifications`, and `Implementation`
   (`test-planning/references/plan-contract.md`). The planning agent writes
   every section before `Assessment`.
-- `/plan-review` adds a missing `Assessment` before `Open clarifications`, or
-  before `Implementation` when that is missing too, or at the end
-  (`commands/plan-review.md` section 5.6). So the three sections other writers
-  change always sit after the part the planning agent wrote.
+- The testing reviewer adds a missing `Assessment` before `Open
+  clarifications`, or before `Implementation` when that is missing too, or at
+  the end (`testing-review/references/report-format.md`). So the three
+  sections other writers change always sit after the part the planning agent
+  wrote.
+- The implementing agent's gap analysis is a fourth writer, and it writes
+  above `Assessment`: supplemental cases and escalations, once the code exists
+  (`test-planning/references/implementing-the-plan.md`). When the check runs
+  is what keeps those rows out of it. Implement runs its last planned part
+  check before the gap analysis, and nothing checks the planned part after
+  `wfctl step complete implement`. A session restarted between the gap
+  analysis and that command would stop on a mismatch, and `/plan-review`
+  clears it.
 - `/plan-review` leaves the `test-plan.md` row out of its input check, because
   the review changes the file after recording it, and names #912 as the gap
   (`commands/plan-review.md` section 1).
@@ -62,7 +71,8 @@ agent and later by a wfctl check.
 - No plan places one of the three later headings above a section the planning
   agent writes. A plan that did would leave part of its obligations outside the
   identity. The contract fixes the order, and the reviewer reports a plan that
-  breaks it as a finding.
+  breaks it as a finding (`pre-code-rubric.md`, cross-reference 5), including
+  a heading quoted inside a fenced block.
 - An edit to `Open clarifications` alone doesn't change what the plan commits
   to. A question that changes an obligation reaches the plan when its answer is
   written into a source, and the refinement then changes the part above.

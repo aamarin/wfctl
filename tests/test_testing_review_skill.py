@@ -460,8 +460,15 @@ def test_the_old_no_spec_pending_line_is_gone_and_the_new_one_is_everywhere() ->
 # --- The planned part and implement ------------------------------------------
 
 
-def _planned_part_id(plan: Path) -> str:
-    command = _PLANNED_PART.replace("test-plan.md", str(plan))
+def _contract_planned_part_id(plan: Path) -> str:
+    """The planned part id as the contract's own copy of the command gives it,
+    so a test through it fails on a tree whose contract names no command."""
+    lines = [
+        line.strip() for line in _CONTRACT.read_text().splitlines()
+        if line.strip().startswith("cat test-plan.md | sed")
+    ]
+    assert lines, "the plan contract gives no planned part command"
+    command = lines[0].replace("test-plan.md", str(plan))
     out = subprocess.run(command, shell=True, check=True, capture_output=True, text=True)
     return out.stdout.strip()
 
@@ -489,7 +496,7 @@ def test_the_planned_part_ignores_the_sections_written_after_the_review(tmp_path
         + "## Assessment\n\nVerdict: gaps\n\n- TR-001\n\n## Open clarifications\n\nNone.\n"
         + "\n## Implementation\n\nCase evidence\n"
     )
-    assert _planned_part_id(a) == _planned_part_id(b)
+    assert _contract_planned_part_id(a) == _contract_planned_part_id(b)
 
 
 def test_the_planned_part_changes_when_an_obligation_changes(tmp_path: Path) -> None:
@@ -499,7 +506,7 @@ def test_the_planned_part_changes_when_an_obligation_changes(tmp_path: Path) -> 
     b = tmp_path / "b.md"
     a.write_text(_PLAN_HEAD + "## Assessment\n\nPending: x\n")
     b.write_text(_PLAN_HEAD.replace("it works", "it works twice") + "## Assessment\n\nPending: x\n")
-    assert _planned_part_id(a) != _planned_part_id(b)
+    assert _contract_planned_part_id(a) != _contract_planned_part_id(b)
 
 
 def test_the_contract_step_table_names_the_testing_review() -> None:
@@ -546,7 +553,7 @@ def test_implement_handles_each_assessment_state_and_checks_again_at_the_end() -
         "`Reviewed: test-plan.md (planned part)",
     ):
         assert state in text, state
-    assert "planned part check again before `wfctl step complete implement`" in text
+    assert "Then run the planned part check again" in text
 
 
 def test_implement_reads_a_skipped_plan_review_without_wfctl_status() -> None:
@@ -635,17 +642,6 @@ def test_every_copy_of_the_planned_part_command_is_the_same() -> None:
             assert line == _PLANNED_PART, where
 
 
-def _contract_planned_part_id(plan: Path) -> str:
-    """The planned part id as the contract's own copy of the command gives it,
-    so a test through it fails on a tree whose contract names no command."""
-    lines = [
-        line.strip() for line in _CONTRACT.read_text().splitlines()
-        if line.strip().startswith("cat test-plan.md | sed")
-    ]
-    assert lines, "the plan contract gives no planned part command"
-    command = lines[0].replace("test-plan.md", str(plan))
-    out = subprocess.run(command, shell=True, check=True, capture_output=True, text=True)
-    return out.stdout.strip()
 
 
 @pytest.mark.parametrize(

@@ -67,17 +67,18 @@ on disk.
    ```
 
    Where you can't `cd` into the spec folder, give `cat` the plan's full path
-   instead. The bytes are the same, so the id is too. If your shell isn't
-   inside a git repository, run `git -C <repo root> hash-object --stdin` in
-   place of `git hash-object --stdin`.
+   instead. The bytes are the same, so the id is too.
 
 2. **Every input the plan's own `Inputs` table lists**, such as `spec.md`,
    `plan.md`, the issue, and the records. Hash each one the way the plan's
    contract says, with `cat <path> | git hash-object --stdin`, and the issue
    with `wfctl issue content <n> | git hash-object --stdin`.
-3. **The testing policy**, `docs/architecture/testing-policy.md` or wherever
-   the repository's accepted records put it. With no testing policy, the row
-   reads `absent`, and an exemption claim is one no policy grants.
+3. **The testing policy**, which is every accepted record whose name starts
+   with `testing-policy`, as `wfctl arch context` lists them. Record one row
+   per policy record read. A revision supersedes the record it names, and an
+   area policy adds to the repo-wide one only for the context its `governs`
+   field names. With no testing policy, the row reads `absent`, and an
+   exemption claim is one no policy grants.
 4. **On the no-spec route, `exceptions/spec.md`**, the reason the change
    skipped the spec. A file looked for and not found is `absent`.
 
@@ -163,7 +164,7 @@ promised to show. `references/pre-code-rubric.md` lists what each depth runs:
 | Depth | What runs |
 | --- | --- |
 | `exemption claim` | The claim alone, against the policy's conditions |
-| `light` | The obligations the sources state, and the failure families a light plan considers first |
+| `light` | The cross-references, the obligations the sources state, the failure families a light plan considers first, and the completion criteria |
 | `full` | The whole rubric |
 
 A spec-route plan written at `light` depth with no exemption claimed is a
@@ -174,8 +175,11 @@ about.
 ### Steps
 
 1. Read `test-plan.md`, then each input its `Inputs` table lists, the testing
-   policy, and, on the no-spec route, `exceptions/spec.md`. Recompute each
-   identity as `### Inputs and their identities` says.
+   policy, and, on the no-spec route, `exceptions/spec.md`. If the plan has no
+   `## Assessment` heading, add the heading first, where
+   `references/report-format.md` places it, since adding it later changes the
+   bytes above it. Then recompute each identity as `### Inputs and their
+   identities` says.
 2. If `testing-review.md` exists, read it first. This run is a re-review: carry
    each finding forward under its ID. The scope reads `Review type: re-review
    of <the earlier planned part id>`.
@@ -195,6 +199,12 @@ about.
    +%Y-%m-%dT%H:%MZ`. A plan reviewed before the testing review shipped can
    hold plan review bullets and a `Reviewed: plan.md` line there. Replace
    them too, since those findings stay in `plan-review.md`.
+7. Recompute the planned part after the write and compare it with the id on
+   the `Reviewed` line. A different id means a heading the write went under
+   isn't the exact line the command cuts at, such as `## Assessment ` with a
+   trailing space or a line ending in a carriage return. Report it as a MAJOR
+   finding that names the heading, and add it to both files, since every
+   later check would otherwise read the plan as refined.
 
 The two shipped examples show the two shapes the no-spec route meets most:
 `examples/light-plan-report.md` and `examples/exemption-claim-report.md`.
@@ -204,8 +214,8 @@ The two shipped examples show the two shapes the no-spec route meets most:
 It doesn't read the change's code, since there is none yet. The one exception
 is a test a `reused` case names: the reviewer opens that test to confirm it
 exists and shows the outcome, and reads nothing else in the file. It doesn't
-run the tests, and it
-doesn't mutate anything to see whether a test would catch it. #880 designs that
+run the tests, and it doesn't mutate anything to see whether a test would
+catch it. #880 designs that
 for the post-code mode.
 
 ## Post-code mode

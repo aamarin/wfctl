@@ -57,8 +57,9 @@ None.
 
 ### Rules
 
-1. `## Reviewed inputs` lists every input with its identity. The planned part
-   row comes first and uses the command in `SKILL.md`. A file looked for and
+1. `## Reviewed inputs` lists every input with its identity, written as the
+   full 40-character id. The planned part row comes first and uses the command
+   in `SKILL.md`. A file looked for and
    not found is `absent`. The report has no row for itself.
 2. `## Review scope` gives the mode, route, depth, review type (`first`, or
    `re-review of <the earlier planned part id>`), context (`fresh`, or `same
@@ -112,7 +113,7 @@ Reviewed: test-plan.md (planned part) 21b3195db965b79829e12ee26c95a78cda215843 o
 2. One bullet per open `TR` finding, with its priority and a one-line summary.
    A plan review finding that cites `test-plan.md` stays in `plan-review.md`.
 3. The `Reviewed` line is the section's last line. It names the planned part's
-   identity and the time from `date -u +%Y-%m-%dT%H:%MZ`. The report is always
+   identity, as the full 40-character id, and the time from `date -u +%Y-%m-%dT%H:%MZ`. The report is always
    `testing-review.md` beside the plan, so the section doesn't name it.
 4. A reader recomputes the planned part and compares it with the `Reviewed`
    line. A mismatch means the plan changed after its review.

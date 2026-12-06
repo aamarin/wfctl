@@ -119,8 +119,11 @@ A different id means the test plan was refined after the testing review read
 it, and that chooses review. When `testing-review.md` is missing, as for a
 feature reviewed before the testing review shipped, there is nothing to
 compare, and that also chooses review, so the first run after the upgrade gets
-a testing review. A match leaves the other rows to decide, so revise is still
-chosen when every row matches.
+a testing review. The exception is when the `Testing adequacy` row of
+`FEATURE_DIR/scans/plan-review.md` reads `Deferred (testing review did not run: …)`. The testing reviewer
+couldn't run last time and would fail again, so the other rows decide, and
+revise can still fix the plan's own findings. A match leaves the other rows to
+decide, so revise is still chosen when every row matches.
 
 One row that does not match means review. Carry the paths of the inputs that did
 not match into the review, which names them in its review scope, re-reads each
@@ -137,8 +140,9 @@ section 4 says, and the review cap stops a run whose refinement leaves the gap
 in place.
 
 A check that misfires only ever chooses review, and a review costs one more run
-where a revision was due. The check needs no grant beyond `cat` and
-`git hash-object`, and runs the same way attended or not.
+where a revision was due. The check needs no grant beyond `cat`,
+`git hash-object`, and the planned part's `sed`, and runs the same way
+attended or not.
 
 The bytes go through `cat` because the spec folder can be another worktree,
 and the worktree guard refuses `git hash-object <path>` on a file there.

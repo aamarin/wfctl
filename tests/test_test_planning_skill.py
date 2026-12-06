@@ -784,7 +784,7 @@ def test_the_examples_show_every_kind_of_evidence_between_them() -> None:
         assert kind in text, kind
 
 
-def test_plan_review_adds_a_missing_assessment_before_open_clarifications() -> None:
+def test_the_testing_review_adds_a_missing_assessment_before_open_clarifications() -> None:
     """`/plan-review` appended a missing `Assessment` at the end of the plan,
     which now puts it after `Implementation` and out of the contract's order.
     The testing reviewer writes the section since #878, so its report format
@@ -829,7 +829,7 @@ def test_the_contract_says_how_a_walkthrough_row_records_evidence() -> None:
     assert "`read at`" in section
 
 
-def test_plan_review_places_assessment_when_open_clarifications_is_missing_too() -> None:
+def test_the_testing_review_places_assessment_when_open_clarifications_is_missing_too() -> None:
     """Without this, a plan missing both headings gets `Assessment` wherever
     the reviewer guesses, which can be after `Implementation`."""
     assert "before `## Implementation`" in _flat(_ASSESSMENT_WRITER)
@@ -844,7 +844,7 @@ def test_the_gap_analysis_runs_after_the_refactor_pass(path: Path, refactor: str
     ran the gap analysis before the refactor pass, so the evidence described a
     tree the reviewer never saw (CodeRabbit on PR #969)."""
     text = _flat(path)
-    assert text.index(refactor) < text.index("gap analysis")
+    assert text.index(refactor) < text.index("run the gap analysis in `implementing-the-plan.md`")
 
 
 def test_design_passes_asks_for_a_failing_commit_only_where_a_case_expects_one() -> None:

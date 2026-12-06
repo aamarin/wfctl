@@ -30,10 +30,15 @@ own references, one row at a time:
 3. Each case a `Failure families` row or a completion criterion names exists.
 4. Each obligation a case's `Shows` cell names lists that case in its own
    `Cases` cell.
+5. No line reading exactly `## Assessment`, `## Open clarifications`, or
+   `## Implementation`, including one inside a fenced block, sits above
+   `Completion criteria`. The planned part ends at the first such line, so
+   every section below it would fall outside the identity the review records.
 
 A `planned` obligation whose case is missing is a BLOCKER, since nothing would
-show it. Any other dangling reference is a MAJOR. A one-way reference, where
-both ends exist and only one names the other, is a MINOR. Check every row, not a
+show it. A later heading above `Completion criteria` is a MAJOR. Any other
+dangling reference is a MAJOR. A one-way reference, where both ends exist and
+only one names the other, is a MINOR. Check every row, not a
 sample, since a full plan can have thirty obligations and one missing case
 reads the same as the rest.
 
@@ -77,8 +82,9 @@ only the happy path for an obligation about a failure is a MAJOR.
 Each case sits at the level its obligation gives: unit, integration, contract,
 end to end, or walkthrough. A case one level too low to see the behavior, such
 as a unit test for a wiring change two modules have to agree on, is a MAJOR.
-A change under `wfctl/agents/` needs a walkthrough after `install-skills`, as
-the testing policy says, and a plan without one is a BLOCKER.
+A change the testing policy says needs a walkthrough, such as wfctl's own
+rule for a change under `wfctl/agents/`, needs one in the plan, and a plan
+without one is a BLOCKER.
 
 ### Reuse of existing tests
 
@@ -108,11 +114,11 @@ A plan at `exemption claim` depth claims the testing policy's exemption for a
 change with no runtime or agent-facing effect. Check the claim against the
 policy's conditions:
 
-1. The files the plan says the change edits are all of a kind the policy
-   names, such as `README.md`, `docs/`, an architecture record, a code
-   comment, or a release note.
-2. None of them is under `wfctl/agents/`, which the policy says never
-   qualifies.
+1. The files the plan says the change edits are all of a kind the policy's
+   exemption names, such as `README.md`, `docs/`, an architecture record, a
+   code comment, or a release note.
+2. None of them is of a kind the policy says never qualifies, such as a file
+   under `wfctl/agents/` in wfctl's own policy.
 3. The plan says which checks still run.
 
 A claim that meets the conditions gets no finding. The code review group and

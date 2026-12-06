@@ -52,8 +52,7 @@ is about to follow is the plan that was reviewed. It is in one of three states:
    `FEATURE_DIR/exceptions/plan.plan-review.md`. An agent can run that command
    as well as a person, so the file doesn't mean a person checked the skip.
    Read it with `cat`, and say in your report that the plan has no testing
-   review. Without that file,
-   stop and name `/plan-review`.
+   review. Without that file, stop and name `/plan-review`.
 2. A `Reviewed: plan.md …` line that names no planned part, from a plan
    reviewed before the testing review shipped. Go on, and say in your report
    that the plan has no testing review, since the plan review already
@@ -73,22 +72,32 @@ is about to follow is the plan that was reviewed. It is in one of three states:
    follow obligations nobody reviewed. Stop, print both ids, and name
    `/plan-review`. A match goes on.
 
-Recompute the rows once more before running `wfctl step complete implement`
-at step 9b, and handle a mismatch or a missing row the same way. Then run the
-planned part check again before `wfctl step complete implement`, so a
-refinement made during this run goes back to `/plan-review` rather than
-closing the step against a plan nobody reviewed. An input that changed partway
-through the run would otherwise go unnoticed while the completion record
-closes the step against the old plan.
+Anything else: stop, quote the section, and name `/plan-review`. That covers a
+missing `Assessment`, a no-spec pending line on a spec-route plan, and a
+verdict with no `Reviewed` line, since none of them says the plan was
+reviewed.
 
-After either refinement, compare the plan's `planned` obligations against the
-tags in `tasks.md`. Analyze has already run, so nothing else catches an
-obligation the refinement added. For each one no task carries, add a test task
-tagged with its ID. Do the same for an obligation whose cases the refinement
-added or changed after its task was ticked, since that task wrote the earlier
-cases. Do both before the completion record. A case marked `yes` that arrives
-after its code is committed records `failed before <commit>`, as
-`implementing-the-plan.md` says, rather than a failure made up to fill the row.
+On every run, once the `Assessment` check goes on, compare the plan's
+`planned` obligations against the tags in `tasks.md`. Analyze has already run,
+so nothing else catches an obligation a refinement added, and the run that
+comes back from `/plan-review` didn't make that refinement itself. For each
+obligation no task carries, add a test task tagged with its ID. Do the same
+for an obligation whose cases a refinement added or changed after its task
+was ticked, since that task wrote the earlier cases. Do both before the
+completion record. A case marked `yes` that arrives after its code is
+committed records `failed before <commit>`, as `implementing-the-plan.md`
+says, rather than a failure made up to fill the row.
+
+Once the last task's work is done, and before the refactor pass below,
+recompute the rows once more and handle a mismatch or a missing row the same
+way. Then run the planned part check again, so a refinement made during this
+run goes back to `/plan-review` rather than closing the step against a plan
+nobody reviewed. Run both before the gap analysis, since the gap analysis
+adds supplemental cases and escalations above `## Assessment` once the code
+exists, and a check after it would read the plan as refined on every run that
+adds one. Both checks still come before `wfctl step complete implement` at
+step 9b. An input that changed partway through the run would otherwise go
+unnoticed while the completion record closes the step against the old plan.
 
 Each test task names the obligations it carries, as `[O1, O4]`. Write each of
 those obligations' cases by `.agents/skills/test-planning/references/implementing-the-plan.md`
