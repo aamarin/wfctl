@@ -97,8 +97,9 @@ class Item:
     code: str
 
 
-def _section(body: str) -> list[core.MarkdownLine] | None:
-    """The lines after the `## Threat model` heading outside fences, or None without one.
+def _sections(body: str) -> list[list[core.MarkdownLine]]:
+    """The lines after the `## Threat model` heading outside fences, once per
+    reading that finds the heading, so empty without one.
 
     The lines run to the end of the record, since only `read_items` can tell
     a heading that ends the section from one nested in an item. The fence
@@ -109,13 +110,14 @@ def _section(body: str) -> list[core.MarkdownLine] | None:
     frontmatter block, the same place the section lookup in `_records` starts,
     so a YAML comment `## Threat model` there isn't the section (#979).
 
-    When the walk finds no heading, the lines come from the walk with
-    comments as the only HTML blocks, as `main` read them before #975, so
-    the check can't go quiet on a record `main` checked. `has_threat_model`
-    in `_records` says why the walk alone can miss one.
+    The record is read twice: by the walk, then by the walk with comments as
+    the only HTML blocks, as `main` read it before #975. `has_threat_model`
+    in `_records` says why the walk alone can miss the heading, and the same
+    drift below the heading hides the lists.
     """
     record_lines = body.splitlines()
     below = record_lines[body_start(record_lines) :]
+    sections = []
     for comments_only in (False, True):
         lines = [
             line
@@ -124,13 +126,25 @@ def _section(body: str) -> list[core.MarkdownLine] | None:
         ]
         start = next((i for i, line in enumerate(lines) if _SECTION.match(line.text)), None)
         if start is not None:
-            return lines[start + 1 :]
-    return None
+            sections.append(lines[start + 1 :])
+    return sections
 
 
 def read_items(body: str) -> list[Item]:
-    """Every item in the threat model's three lists, in the order written."""
-    section = _section(body) or []
+    """Every item in the threat model's three lists, in the order written.
+
+    Each reading of the section loses items its own way. The walk loses the
+    lists below a `<pre>` it opens where GitHub opens none, and `main`'s
+    reading loses those below a `## ` line inside a `<script>` block, which
+    it reads as the end of the section. So the reading that finds more items
+    wins, and the walk's on a tie. Reading an item GitHub hides only makes
+    the check report more, never less.
+    """
+    return max((_items(section) for section in _sections(body)), key=len, default=[])
+
+
+def _items(section: list[core.MarkdownLine]) -> list[Item]:
+    """The items in one reading of the threat model section."""
     items: list[Item] = []
     heading = ""
     count = 0
@@ -224,7 +238,7 @@ def read_items(body: str) -> list[Item]:
 
 def has_threat_model(body: str) -> bool:
     """Whether the record has a `## Threat model` section, read as this check reads it."""
-    return _section(body) is not None
+    return bool(_sections(body))
 
 
 def _readable_svgs(drawings: Sequence[Drawing]) -> list[Drawing]:
@@ -252,7 +266,7 @@ def marked_drawings(body: str, drawings: Sequence[Drawing]) -> list[Drawing]:
     Empty otherwise. A label such as `S1` in a drawing with no threat model is
     a step's name, not a marker.
     """
-    if _section(body) is None or not markers(drawings):
+    if not _sections(body) or not markers(drawings):
         return []
     return _readable_svgs(drawings)
 
@@ -271,7 +285,7 @@ def problems(body: str, drawings: Sequence[Drawing], *, proposed: bool) -> list[
     marker that is already there. The existing drawing warning reports the
     broken file. The list rules read only the lists, so they still run.
     """
-    if _section(body) is None or not any(d.format == "svg" for d in drawings):
+    if not _sections(body) or not any(d.format == "svg" for d in drawings):
         return []
     items = read_items(body)
     coded = [i for i in items if i.code]

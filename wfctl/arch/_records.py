@@ -2124,7 +2124,10 @@ def has_threat_model(body: str, *, any_case: bool = False) -> bool:
     GitHub reads as code then opens a block for the walk and hides every
     heading below it. Each security round on #975 found another shape like
     this, so the check keeps the older reading and can't miss a heading
-    `main` found. The section reader in `_threat_codes` reads both ways too.
+    `main` found below the frontmatter. Above it, a fence line in a YAML
+    value could shift `main`'s fences for the body. GitHub doesn't read the
+    frontmatter as markdown, so neither reading does, and that's #979's
+    fix. The section reader in `_threat_codes` reads both ways too.
 
     `any_case` is for `wfctl arch agent-accept`, which refuses a record with a
     threat model. It reads a heading whose words are "threat model" however
