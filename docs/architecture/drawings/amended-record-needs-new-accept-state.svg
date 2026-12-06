@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 500" width="880" height="500" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
+    .name { fill: #1f2328; font-weight: 600; font-size: 14px; }
+    .label { fill: #1f2328; }
+    .caption { fill: #59636e; font-size: 13px; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .later { stroke-dasharray: 5 4; }
+    .head { fill: #57606a; }
+    .head-red { fill: #cf222e; }
+    .refused-edge { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .refused-label { fill: #cf222e; font-weight: 600; }
+    .failing-step, .wrong-way { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .group { fill: none; stroke: #8c959f; stroke-width: 1; stroke-dasharray: 3 3; }
+    .threat-caught { fill: #dafbe1; stroke: #1a7f37; stroke-width: 1.5; }
+    .threat-accepted { fill: #fff8c5; stroke: #9a6700; stroke-width: 1.5; stroke-dasharray: 3 2; }
+    .threat-let-through { fill: #ddf4ff; stroke: #0969da; stroke-width: 1.5; }
+    .threat-code { fill: #1f2328; font-weight: 600; font-size: 10px; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .box { fill: #161b22; stroke: #8b949e; }
+      .group { stroke: #6e7681; }
+      .name, .label { fill: #e6edf3; }
+      .caption { fill: #9198a1; }
+      .edge { stroke: #8b949e; }
+      .head { fill: #8b949e; }
+      .refused-edge, .failing-step, .wrong-way { stroke: #ff7b72; }
+      .refused-label, .head-red { fill: #ff7b72; }
+      .threat-caught { fill: #04260f; stroke: #3fb950; }
+      .threat-accepted { fill: #2e2205; stroke: #d29922; }
+      .threat-let-through { fill: #0c2d6b; stroke: #58a6ff; }
+      .threat-code { fill: #e6edf3; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head-red"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="880" height="500" rx="8" class="bg"/>
+
+  <!-- Row 1 -->
+  <rect x="20" y="80" width="180" height="50" rx="6" class="box"/>
+  <text x="110" y="110" text-anchor="middle" class="name">accepted on trunk</text>
+
+  <rect x="340" y="80" width="200" height="50" rx="6" class="box"/>
+  <text x="440" y="110" text-anchor="middle" class="name">amended, not accepted</text>
+
+  <rect x="680" y="80" width="180" height="50" rx="6" class="box"/>
+  <text x="770" y="110" text-anchor="middle" class="name">accepted again</text>
+
+  <!-- Row 2 -->
+  <rect x="20" y="250" width="180" height="50" rx="6" class="box"/>
+  <text x="110" y="270" text-anchor="middle" class="name"><tspan x="110" dy="0">text or Log edited,</tspan><tspan x="110" dy="1.3em">no amended line</tspan></text>
+
+  <rect x="340" y="250" width="200" height="50" rx="6" class="box"/>
+  <text x="440" y="280" text-anchor="middle" class="name">superseded or retired</text>
+
+  <rect x="680" y="250" width="180" height="50" rx="6" class="box"/>
+  <text x="770" y="280" text-anchor="middle" class="name">PR opens</text>
+
+  <!-- Row 3 -->
+  <rect x="340" y="390" width="200" height="50" rx="6" class="box"/>
+  <text x="440" y="420" text-anchor="middle" class="name">added on this branch</text>
+
+  <!-- A self-loop: appends a Log line -->
+  <path d="M60,80 V45 H160 V78" class="edge" marker-end="url(#arrow)"/>
+  <text x="110" y="27" text-anchor="middle" class="label">appends a Log line</text>
+  <rect x="61" y="54" width="18" height="18" class="threat-let-through"/>
+  <text x="70" y="67" text-anchor="middle" class="threat-code">L3</text>
+  <rect x="101" y="36" width="18" height="18" class="threat-let-through"/>
+  <text x="110" y="49" text-anchor="middle" class="threat-code">L5</text>
+  <rect x="141" y="54" width="18" height="18" class="threat-let-through"/>
+  <text x="150" y="67" text-anchor="middle" class="threat-code">L6</text>
+
+  <!-- A -> B: appends amended line -->
+  <line x1="200" y1="105" x2="338" y2="105" class="edge" marker-end="url(#arrow)"/>
+  <text x="269" y="96" text-anchor="middle" class="label">appends amended line</text>
+
+  <!-- B -> C: user accepts -->
+  <line x1="540" y1="105" x2="678" y2="105" class="edge" marker-end="url(#arrow)"/>
+  <text x="609" y="96" text-anchor="middle" class="label">user accepts</text>
+  <circle cx="575" cy="120" r="11" class="threat-accepted"/>
+  <text x="575" y="124" text-anchor="middle" class="threat-code">S1</text>
+  <rect x="626" y="111" width="18" height="18" class="threat-let-through"/>
+  <text x="635" y="124" text-anchor="middle" class="threat-code">L2</text>
+
+  <!-- C -> F: accepted line follows -->
+  <line x1="770" y1="130" x2="770" y2="248" class="edge" marker-end="url(#arrow)"/>
+  <text x="780" y="185" class="label"><tspan x="780" dy="0">accepted line</tspan><tspan x="780" dy="1.3em">follows</tspan></text>
+
+  <!-- A -> D: edits the text -->
+  <line x1="110" y1="130" x2="110" y2="248" class="edge" marker-end="url(#arrow)"/>
+  <text x="120" y="160" class="label">edits the text</text>
+  <circle cx="110" cy="180" r="11" class="threat-caught"/>
+  <text x="110" y="184" text-anchor="middle" class="threat-code">T1</text>
+  <circle cx="110" cy="205" r="11" class="threat-caught"/>
+  <text x="110" y="209" text-anchor="middle" class="threat-code">T2</text>
+  <circle cx="110" cy="230" r="11" class="threat-caught"/>
+  <text x="110" y="234" text-anchor="middle" class="threat-code">T3</text>
+
+  <!-- A -> E: successor accepted -->
+  <line x1="200" y1="125" x2="345" y2="250" class="edge" marker-end="url(#arrow)"/>
+  <text x="278" y="222" text-anchor="end" class="label">successor accepted</text>
+  <rect x="241" y="151" width="18" height="18" class="threat-let-through"/>
+  <text x="250" y="164" text-anchor="middle" class="threat-code">L1</text>
+
+  <!-- E -> F: status changed -->
+  <line x1="540" y1="275" x2="678" y2="275" class="edge" marker-end="url(#arrow)"/>
+  <text x="609" y="266" text-anchor="middle" class="label">status changed</text>
+
+  <!-- B -> F refused: opens the PR -->
+  <line x1="530" y1="130" x2="684" y2="246" class="refused-edge"/>
+  <text x="684" y="252" text-anchor="middle" class="refused-label">✗</text>
+  <text x="470" y="205" class="refused-label">opens the PR</text>
+  <circle cx="570" cy="160" r="11" class="threat-caught"/>
+  <text x="570" y="164" text-anchor="middle" class="threat-code">T4</text>
+  <circle cx="645" cy="217" r="11" class="threat-caught"/>
+  <text x="645" y="221" text-anchor="middle" class="threat-code">T5</text>
+
+  <!-- D -> F refused: opens the PR -->
+  <path d="M110,300 V350 H740 V304" class="refused-edge"/>
+  <text x="740" y="318" text-anchor="middle" class="refused-label">✗</text>
+  <text x="600" y="342" class="refused-label">opens the PR</text>
+  <circle cx="200" cy="350" r="11" class="threat-caught"/>
+  <text x="200" y="354" text-anchor="middle" class="threat-code">T6</text>
+  <circle cx="250" cy="350" r="11" class="threat-caught"/>
+  <text x="250" y="354" text-anchor="middle" class="threat-code">T7</text>
+
+  <!-- G -> F: agent accepts -->
+  <path d="M540,415 H800 V302" class="edge" marker-end="url(#arrow)"/>
+  <text x="640" y="406" text-anchor="middle" class="label">agent accepts</text>
+  <circle cx="700" cy="415" r="11" class="threat-accepted"/>
+  <text x="700" y="419" text-anchor="middle" class="threat-code">T8</text>
+  <circle cx="735" cy="415" r="11" class="threat-accepted"/>
+  <text x="735" y="419" text-anchor="middle" class="threat-code">T9</text>
+  <rect x="761" y="406" width="18" height="18" class="threat-let-through"/>
+  <text x="770" y="419" text-anchor="middle" class="threat-code">L4</text>
+
+  <text x="20" y="480" class="caption">The worktree guard opens the PR only after the user accepts an amended record again</text>
+</svg>
