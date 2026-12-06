@@ -381,6 +381,41 @@ class TestUs1FaultOutcomes:
         assert code == 1
         assert out == ["✗ can't find the trunk branch; set trunk in wfctl.json"]
 
+    def test_a_branch_that_names_itself_as_trunk_refuses(self, env: Env) -> None:
+        """Without `origin/HEAD` the working tree's `trunk` decides, so a
+        branch that names itself would run its own `faults` command. `review
+        start` refuses that case, and `fault` read the trunk without saying
+        which branch it was on, so it didn't."""
+        git(env.repo, "remote", "set-head", "origin", "-d")
+        (env.repo / "wfctl.json").write_text(json.dumps({"trunk": "880-x", "faults": faults_key()}))
+        git(env.repo, "commit", "-qam", "name this branch as trunk")
+        git(env.repo, "push", "-q", "origin", "880-x")
+        p = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        code, out = fault_cmd("run", str(p))
+        assert code == 1
+        assert out == ["✗ the trunk branch is 880-x, the branch under review; check trunk in wfctl.json"]
+        assert not (env.faults / "work").exists()
+
+    @pytest.mark.parametrize("var", ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"])
+    def test_an_inherited_git_location_refuses_before_any_copy(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch, var: str,
+    ) -> None:
+        """The copy's git calls and the test command inherit the environment.
+        With `GIT_WORK_TREE` naming the worktree, the copy's reset would run
+        `git clean -fd` there and delete its untracked files."""
+        p = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        (env.repo / "untracked.txt").write_text("keep me\n")
+        target = {"GIT_DIR": env.repo / ".git", "GIT_WORK_TREE": env.repo, "GIT_INDEX_FILE": env.repo / ".git" / "index"}
+        monkeypatch.setenv(var, str(target[var]))
+        code, out = fault_cmd("run", str(p))
+        assert code == 1
+        assert out == [
+            f"✗ {var} is set, so git could act on a repository other than the copy. "
+            "Unset it and run the command again."
+        ]
+        assert (env.repo / "untracked.txt").read_text() == "keep me\n"
+        assert not (env.faults / "work").exists()
+
     # Records (T015) ---------------------------------------------------
 
     def test_the_record_names_the_commit_the_patch_and_the_command(self, env: Env) -> None:
