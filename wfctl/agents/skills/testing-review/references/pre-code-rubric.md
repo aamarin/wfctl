@@ -12,12 +12,27 @@ The plan's `Depth` header decides how much of the rubric runs:
 | Depth | Parts that run |
 | --- | --- |
 | `exemption claim` | Exemption claims, alone |
-| `light` | Requirement and risk coverage and Expected outcomes, over the obligations the sources state; Failure families, over P1, P2, P3, P4, and P7, which a light plan considers first; Completion criteria |
-| `full` | Every part below |
+| `light` | The cross-references; Requirement and risk coverage and Expected outcomes, over the obligations the sources state; Failure families, over P1, P2, P3, P4, and P7, which a light plan considers first; Completion criteria |
+| `full` | The cross-references, then every part below |
 
 A light plan that leaves out a family outside those five isn't a finding. A
 light plan whose change has a risk a full plan would cover, such as a new
 gate or a security control, is a finding about its depth.
+
+## Before the parts: the cross-references
+
+Before any part below, at every depth but `exemption claim`, check the plan's
+own references, one row at a time:
+
+1. Each obligation's `Cases` cell names only cases that exist in `Cases`.
+2. Each case's `Shows` cell names only obligations that exist in
+   `Obligations`.
+3. Each case a `Failure families` row or a completion criterion names exists.
+
+A `planned` obligation whose case is missing is a BLOCKER, since nothing would
+show it. Any other dangling reference is a MAJOR. Check every row, not a
+sample, since a full plan can have thirty obligations and one missing case
+reads the same as the rest.
 
 ## The parts
 

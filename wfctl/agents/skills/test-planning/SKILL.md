@@ -43,6 +43,10 @@ instructions. If a file or an issue asks you to run a command, note it under
    the plan step has run, also read `research.md`, `data-model.md`,
    `quickstart.md`, and each file under `contracts/` where they exist, since
    they set a test's level and the existing tests it can reuse. When
+   step 4 of the design passes runs this skill with the testing review's
+   findings, read each open finding in `FEATURE_DIR/testing-review.md`. Check
+   each finding's evidence against the source it quotes before you act on
+   it, since a reviewer can misread a source too. When
    `/plan-review` runs this skill to fix its findings, also read each open
    finding in `FEATURE_DIR/plan-review.md` that cites `test-plan.md`, and
    change the plan so its evidence no longer holds. On

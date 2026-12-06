@@ -182,10 +182,14 @@ plan's `Assessment` section, and it never edits the plan. What happens next
 depends on its open BLOCKER findings:
 
 1. With no open BLOCKER, the change goes on to the failing test. MAJOR and
-   MINOR findings stay open in the report and the PR body names them.
+   MINOR findings stay open in the report and the PR body names them. Tell
+   the person about any open finding that names who decides it before you
+   write the failing test, since its answer can change what the test shows.
 2. With an open BLOCKER, run `/test-planning` once with the findings, then
-   have the testing reviewer reassess. A reassessment that marks every
-   BLOCKER `fixed` goes on to the failing test.
+   have the testing reviewer reassess. A reassessment that leaves no BLOCKER
+   open, including one it found for the first time, goes on to the failing
+   test. A MAJOR it leaves open gets no second refinement here, since each
+   refinement needs its own review, and the PR body names it.
 3. With a BLOCKER still open after that reassessment, stop before code. Tell
    the person each open finding and who decides it, as its `Decides` field
    gives, and report the stop with `wfctl report-block`. A finding one

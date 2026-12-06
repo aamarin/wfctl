@@ -545,3 +545,27 @@ def test_implement_reads_a_skipped_plan_review_without_wfctl_status() -> None:
     text = _flat(_IMPLEMENT.read_text())
     assert "`FEATURE_DIR/exceptions/plan.plan-review.md`" in text
     assert "Bash(wfctl status" not in _grants(_IMPLEMENT)
+
+
+def test_the_rubric_checks_every_cross_reference_before_judging_the_plan() -> None:
+    """The C34 walkthrough seeded a full plan with one obligation pointing at a
+    case that no longer existed, and the reviewer reported fifteen findings
+    without that one. A reviewer working by judgment samples rows on a large
+    plan, so the rubric runs the cross-reference check first, row by row, at
+    every depth that has obligations."""
+    text = _RUBRIC.read_text()
+    section = _flat(_section(text, "## Before the parts: the cross-references"))
+    assert "Each obligation's `Cases` cell names only cases that exist" in section
+    assert "is a BLOCKER" in section
+    assert "Check every row, not a sample" in section
+    table = _flat(_section(text, "## Which parts run at each depth"))
+    assert "| `light` | The cross-references;" in table
+    assert "| `full` | The cross-references, then every part below |" in table
+
+
+def test_step_4_goes_on_only_with_no_blocker_open_after_the_reassessment() -> None:
+    """Step 4 said a reassessment that marks every BLOCKER `fixed` goes on,
+    which the C18 walkthrough read as counting only the BLOCKERs open before
+    it. A BLOCKER the reassessment finds for the first time holds the change
+    the same way."""
+    assert "including one it found for the first time" in _step_4()
