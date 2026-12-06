@@ -944,15 +944,41 @@ def test_an_upstream_deleted_on_the_remote_isnt_recreated_from_the_stale_trackin
     assert gone not in pushed
 
 
+@pytest.mark.parametrize("setting", [
+    ("--add", "remote.origin.fetch", "+refs/tags/*:refs/tags/*"),
+    ("fetch.pruneTags", "true"),
+])
+def test_a_store_keeps_tags_the_remote_doesnt_have(
+    env: types.SimpleNamespace, setting: tuple[str, ...],
+) -> None:
+    """The fetch pruned every ref the remote's refspecs map, so a tag
+    refspec or `fetch.pruneTags` made the store delete a local tag the
+    remote never had, with no reflog to get it back. Two code reviewers on
+    #982 found it."""
+    _git(env.state, "config", *setting)
+    _git(env.state, "tag", "-a", "-m", "tag", "local-only")
+    _write(env.there, "wfctl/40-x/notes.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push", "-q", "origin", "main")
+    _write(env.state, "wfctl/40-x/verify.json")
+
+    result = _run()
+
+    assert result.outcome == "stored", _lines(result)
+    assert _git(env.state, "tag", "--list").split() == ["local-only"]
+
+
 def test_an_upstream_a_negative_refspec_excludes_is_rebased_onto(
     env: types.SimpleNamespace,
 ) -> None:
     """With `^refs/heads/main` beside the branch wildcard, git still maps the
-    upstream to `refs/remotes/origin/main`, but a fetch never fills it. The
-    store took the upstream as absent, skipped the rebase, and every push was
-    rejected. CodeRabbit found it on PR #1000."""
+    upstream to `refs/remotes/origin/main`, but a fetch never updates it, and
+    the clone's copy stays where it was. The store took that stale commit as
+    the upstream, skipped the rebase, and every push was rejected. CodeRabbit
+    found it with the tracking ref deleted, and a code reviewer on #982
+    found it with the clone's ref kept."""
     _git(env.state, "config", "--add", "remote.origin.fetch", "^refs/heads/main")
-    _git(env.state, "update-ref", "-d", "refs/remotes/origin/main")
     _write(env.there, "wfctl/40-x/notes.md")
     _git(env.there, "add", "-A")
     _git(env.there, "commit", "-m", "there")
@@ -976,7 +1002,7 @@ def test_a_reset_during_the_fetch_isnt_reported_as_stored(
 
     def reset_during_fetch(args: list[str], *a: Any, **kw: Any) -> Any:
         out = real(args, *a, **kw)
-        if args[:1] == ["git"] and _verb(args) == "fetch":
+        if args[:1] == ["git"] and _verb(args) == "ls-remote":
             real(["git", "-C", str(env.state), "reset", "-q", "--soft", "HEAD~1"],
                  check=True, capture_output=True)
         return out
@@ -985,6 +1011,66 @@ def test_a_reset_during_the_fetch_isnt_reported_as_stored(
     result = _run()
 
     assert result.outcome == "busy", _lines(result)
+
+
+def test_a_reset_during_the_fetch_is_caught_when_the_upstream_moved(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The check that the branch still holds this run's commit ran after the
+    rebase, which set the commit to the rebased tip, so it always passed.
+    A reset during the fetch then fast-forwarded onto the upstream and the
+    line reported a file the remote never got. A code reviewer on #982
+    found it."""
+    _write(env.there, "wfctl/40-x/notes.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push", "-q", "origin", "main")
+    _write(env.state, "wfctl/40-x/verify.json")
+    real = subprocess.run
+
+    def reset_during_fetch(args: list[str], *a: Any, **kw: Any) -> Any:
+        out = real(args, *a, **kw)
+        if args[:1] == ["git"] and _verb(args) == "ls-remote":
+            real(["git", "-C", str(env.state), "reset", "-q", "--hard", "HEAD~1"],
+                 check=True, capture_output=True)
+        return out
+
+    monkeypatch.setattr(subprocess, "run", reset_during_fetch)
+    result = _run()
+
+    assert result.outcome == "busy", _lines(result)
+
+
+def test_a_checkout_switched_after_the_branch_check_isnt_rebased(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The store checked the checkout was still its branch and then ran
+    `git rebase`, which rewrites whatever is checked out. A switch between
+    the two calls rebased the other branch. A code reviewer on #982 found
+    it."""
+    _git(env.state, "branch", "other")
+    _write(env.there, "wfctl/40-x/notes.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push", "-q", "origin", "main")
+    _write(env.state, "wfctl/40-x/verify.json")
+    other = _git(env.state, "rev-parse", "other")
+    real = subprocess.run
+    checks = []
+
+    def switch_after_check(args: list[str], *a: Any, **kw: Any) -> Any:
+        out = real(args, *a, **kw)
+        if args[:1] == ["git"] and _verb(args) == "symbolic-ref":
+            checks.append(args)
+            if len(checks) == 2:
+                real(["git", "-C", str(env.state), "checkout", "-q", "other"],
+                     check=True, capture_output=True)
+        return out
+
+    monkeypatch.setattr(subprocess, "run", switch_after_check)
+    _run()
+
+    assert _git(env.state, "rev-parse", "other") == other
 
 
 def test_a_rebase_with_auto_stash_on_leaves_another_sessions_edit_alone(
