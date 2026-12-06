@@ -89,3 +89,15 @@ def test_an_entity_declaration_is_refused_rather_than_expanded() -> None:
     )
     with pytest.raises(UnreadableReport):
         parse_report_text(text)
+
+
+def test_a_doctype_with_no_entity_is_refused_too() -> None:
+    """A DOCTYPE can point at an external DTD without declaring an entity, so
+    the refusal can't rest on `<!ENTITY` alone. A fault run on this branch
+    showed it did: dropping the DOCTYPE check left every test passing."""
+    text = (
+        '<?xml version="1.0"?><!DOCTYPE testsuite SYSTEM "file:///etc/passwd">'
+        '<testsuite><testcase classname="c" name="n"/></testsuite>'
+    )
+    with pytest.raises(UnreadableReport, match="DOCTYPE"):
+        parse_report_text(text)
