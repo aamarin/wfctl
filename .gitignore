@@ -96,10 +96,9 @@ node_modules/
 .bob/commands/speckit.plan.md
 .bob/skills/writing-a-scan-file
 .bob/skills/speckit-brainstorm
-.bob/skills/python-pattern-selection
+.bob/skills/pattern-selection
 .bob/skills/reading-design-records
 .bob/commands/using-superpowers.md
-.bob/commands/python-pattern-selection.md
 .bob/commands/architecture-design.md
 .bob/commands/software-design-decisions.md
 .bob/commands/architecture-decisions.md

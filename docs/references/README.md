@@ -320,6 +320,9 @@ against. Harry Percival and Bob Gregory, *Architecture Patterns with Python*
 (O'Reilly, 2020), cited by chapter and section, since the edition read carries
 no page numbers.
 
+The skill this section names as `python-pattern-selection` became
+`pattern-selection` in #416, with these sources cited in its Python reference.
+
 This book is the main source of `python-pattern-selection`. Each chapter builds
 one pattern and closes with a table of its trade-offs, and nearly every
 constraint in the skill is the cons column of one of those tables, stated as a

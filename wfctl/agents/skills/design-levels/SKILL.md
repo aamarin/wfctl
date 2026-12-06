@@ -97,7 +97,7 @@ gate's answer goes where *Where the levels land* below already sends it:
 | 1 behavior | the behavior sections of `design.md` |
 | 2 architecture | one record per ownership decision under `wfctl arch-root` — or the declared absence of one |
 | 3 design | `design.md`, plus a record under `<arch-root>/design/` when credible alternatives were weighed, or a `brainstorm.software-design` claim when the branch writes none |
-| 4 implementation | nothing written by the gate — in Python the mechanism is chosen with `.agents/skills/python-pattern-selection` and a package's layout with `.agents/skills/python-package-layout`, and only a departure from one of their rules is written down |
+| 4 implementation | nothing written by the gate. In every language the mechanism is chosen with `.agents/skills/pattern-selection`, and in Python a package's layout with `.agents/skills/python-package-layout`. Only a departure from one of their rules is written down |
 
 The rendered forms below are not optional under `auto_approve` — they are how
 the answer is written down, and a gate answered in loose prose because nobody was
@@ -314,18 +314,13 @@ instead, so a branch needs one or the other for every context it lists.
 
 ### 4. Implementation — the mechanism, how it reads, then the verification skills
 
-**When the implementation is Python**, use
-`.agents/skills/python-pattern-selection` while writing the code: it names the
-cheaper Python shape for each choice — a callable before a Strategy hierarchy, a
-session transaction before a Unit of Work — so the mechanism is picked against a
-stated pressure rather than by habit.
-
-The condition is the skill's own. Every constraint it carries is about a Python
-mechanism, and `design-levels` runs over features, screens, schemas and CLI
-surfaces in any language — so routing every level-4 pass there would hand a Go or
-TypeScript implementer guidance about ORM sessions and callables, which is worse
-than the verification-only route it replaced. There is no equivalent
-*pattern-selection* skill for another language yet.
+**In every language**, use `.agents/skills/pattern-selection` while writing the
+code. It names the cheaper shape for each choice, such as a callable before a
+Strategy hierarchy or a session transaction before a Unit of Work, so the
+mechanism is picked against a stated pressure rather than by habit. Its first
+table sends the file you're editing to the reference for its language, which
+says what that language changes about the constraints. A language with no
+reference reads the constraints as written.
 
 It is not a gate and mints no verdict. This gate asks nothing and writes nothing;
 what gets written is a *departure* from one of those constraints, and the skill
@@ -337,15 +332,14 @@ on whether a later reader would go looking for it.
 presents itself to callers: underscore modules, `__all__`, lazy re-exports in
 `__init__.py`, and when to split a module. Level 2 has already decided that the
 package exists and who may import it, so that skill takes the boundary as given,
-like `python-pattern-selection` does.
+like `pattern-selection` does.
 
 **In every language, Python included**, use `.agents/skills/clean-code` for the
-part of this level that no mechanism catalog covers — naming, a function's
+part of this level that the mechanism skill doesn't cover — naming, a function's
 responsibility and effects, what a comment has to earn. It writes nothing and
 mints no verdict either.
 
-Then `wfctl verify` and `code-review`, unchanged, in every language, Python
-included. Both run after the code exists, which is why the mechanism choice
+Then `wfctl verify` and `code-review`, unchanged, in every language. Both run after the code exists, which is why the mechanism choice
 needed something of its own in front of them.
 
 ## Rendering the gate's answer
@@ -498,16 +492,15 @@ claims the pass instead, with `wfctl step none brainstorm.software-design
 --reason "<why>"`, and the reason says which case it is. In a repo whose domain
 page lists contexts, the claim takes `--context <name>` and runs once for each
 listed context.
-- Level 4 → belongs to the plan and to `speckit.tasks`, not to the design. In a
-  Python implementation the mechanism itself is chosen with
-  `.agents/skills/python-pattern-selection`, and a package's layout with
+- Level 4 → belongs to the plan and to `speckit.tasks`, not to the design. In
+  every language the mechanism itself is chosen with
+  `.agents/skills/pattern-selection`, and in Python a package's layout with
   `.agents/skills/python-package-layout`. Both land nothing by default; a
   deliberate departure from one of their rules leaves a note under
   `<arch-root>/implementation/`, for level 3's reason and not a new one —
   `tasks.md` lives in the same gitignored `specs/` that a reviewer reading the PR
-  never opens. `.agents/skills/clean-code` runs at this level in every language,
-  Python included, and lands nothing at all; where there is no mechanism catalog
-  it is the whole of the level in front of the two verification skills.
+  never opens. `.agents/skills/clean-code` runs at this level in every language
+  too, and lands nothing at all.
 
 `plan-template.md`'s Constitution Check re-checks that ownership is stated. It
 **verifies** the answer; it does not derive it. Arriving at `speckit.plan`

@@ -303,9 +303,11 @@ def test_the_level_3_gate_names_the_structural_heuristics_skill() -> None:
 
 
 def test_the_level_4_gate_names_the_structural_heuristics_skill() -> None:
-    """`python-pattern-selection` is Python's alone and says so, which left an
-    implementer in any other language routed to the two verification skills and
-    nothing in front of them. This reference is the language-neutral half.
+    """#412 added the expression half of level 4 for every language, at a time
+    when the mechanism skill was Python's alone and an implementer in any other
+    language was routed to the two verification skills and nothing in front of
+    them. #416 made the mechanism half language-neutral too, and this test
+    still guards the expression half.
 
     The sentence it replaced — "there is no equivalent skill for another
     language yet" — sat in the file being false with nothing to catch it, since
@@ -335,7 +337,7 @@ def test_the_level_4_gate_names_the_package_layout_skill() -> None:
 
 def test_the_refactor_pass_names_the_package_layout_skill() -> None:
     """A change off the spec pipeline reaches level 4 only through
-    `design-passes`, which names `python-pattern-selection` in its refactor
+    `design-passes`, which names `pattern-selection` in its refactor
     pass. A package split during that pass makes layout choices too, so the
     same pass has to name this skill or the agent never sees it."""
     passes = (_AGENTS / "skills" / "design-passes" / "SKILL.md").read_text()
