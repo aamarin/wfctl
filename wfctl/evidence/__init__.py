@@ -52,7 +52,7 @@ if TYPE_CHECKING:
     )
     from ._pre_open import CHECKS, Problem, assess, load_result, run_checks, write_result
     from ._import_check import IMPORT_CHECK_SCRIPT
-    from ._faults import faults_config_problems, list_faults, run_faults
+    from ._faults import faults_config_problems, list_faults, run_faults, run_probe
 
 _LAZY = {
     "StandingBlock": "._events",
@@ -96,6 +96,7 @@ _LAZY = {
     "faults_config_problems": "._faults",
     "run_faults": "._faults",
     "list_faults": "._faults",
+    "run_probe": "._faults",
 }
 
 __all__ = [
@@ -140,6 +141,7 @@ __all__ = [
     "faults_config_problems",
     "run_faults",
     "list_faults",
+    "run_probe",
 ]
 
 

@@ -8730,8 +8730,15 @@ def fault_probe_cmd(
         [], "--tests", help="A test selection token appended to the declared command. Repeatable.",
     ),
 ) -> None:
-    """Run one patch that adds tests as a probe."""
-    raise typer.Exit(0)
+    """Run one patch that adds tests as a probe, with no baseline.
+
+    A failed probe is a candidate finding, not a confirmed defect. No option
+    sets an outcome: wfctl reads it from the test report.
+    """
+    from wfctl.evidence import run_probe
+
+    agent_dir, repo_root, _, _ = _resolve_context()
+    raise typer.Exit(run_probe(repo_root, agent_dir, patch, tests, _fault_emit))
 
 
 @fault_app.command("list")

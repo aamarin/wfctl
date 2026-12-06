@@ -39,7 +39,7 @@ from ._fault_copy import (
     save_orphans,
     sweep_orphans,
 )
-from ._fault_outcome import Outcome, RunResult, classify_fault, test_paths
+from ._fault_outcome import Outcome, RunResult, classify_fault, classify_probe, test_paths
 from ._junit import UnreadableReport, parse_report
 
 CONFIG_PATH = "wfctl.json"
@@ -653,6 +653,81 @@ def _run_one(
     batch.current = None
     no_report = result.cases is None and result.unreadable is None and outcome.outcome == "invalid"
     return outcome, no_report, written
+
+
+_CANDIDATE_LINES = (
+    "  This is a candidate finding, not a confirmed defect. Reproduce it with a committed",
+    "  test in the worktree, or ask the maintainer.",
+)
+
+
+def run_probe(repo_root: Path, state: Path, patch: Path, tests: list[str], emit: Emit) -> int:
+    """Run one patch that adds tests, with no baseline, and record what its
+    tests did. A probe may change only test paths, the inverse of a fault.
+    It shares `fault run`'s lock, time limit, signal handling, and cleanup."""
+    emit = _quiet(emit)
+    try:
+        config, ref, data = _prepare(repo_root, [patch], emit)
+        batch = _Batch(repo_root, state, config, ref, emit)
+        pending = _start(batch, "probe", "P", [patch], data, tests)
+    except Refused as refused:
+        emit(str(refused))
+        return 1
+    return _guarded(batch, pending, lambda: _run_probe(batch, pending[0], tests, emit))
+
+
+def _run_probe(batch: _Batch, entry: _Pending, tests: list[str], emit: Emit) -> None:
+    sha7 = batch.sha[:7]
+    copy = batch.make_copy()
+    paths = copy.patch_paths(entry.patch_file)
+    if paths is None:
+        outcome = Outcome("invalid", f"the patch doesn't apply to {sha7}")
+        if batch.record(entry, outcome):
+            emit(f"✗ {entry.id} invalid: {outcome.reason}")
+        return
+    names = [p for _, p in paths]
+    allowed = set(test_paths(names, batch.config.tests))
+    source = [n for n in names if n not in allowed]
+    if source:
+        outcome = Outcome(
+            "invalid", f"the patch changes {source[0]}, and a probe must leave the source unchanged",
+        )
+        if batch.record(entry, outcome):
+            emit(f"✗ {entry.id} invalid: {outcome.reason}")
+        return
+    started = _now()
+    batch.current = entry.id
+    if not copy.apply(entry.patch_file, names):
+        outcome = Outcome("invalid", f"the patch doesn't apply to {sha7}")
+        if batch.record(entry, outcome):
+            emit(f"✗ {entry.id} invalid: {outcome.reason}")
+        return
+    limit = batch.config.timeout
+    report = batch.faults / f"{entry.id}.xml"
+    report.unlink(missing_ok=True)
+    argv = _substitute(batch.config.command, report) + tests
+    ran = batch.run(argv, batch.faults / f"{entry.id}.log", limit)
+    outcome = classify_probe(_read_run(ran, report, limit))
+    written = batch.record(
+        entry, outcome, command=argv, started=started,
+        report_file=report.name if report.exists() else None,
+        exit=ran.exit, seconds=round(ran.seconds, 2),
+    )
+    batch.current = None
+    if not written:
+        return
+    if outcome.outcome == "passed":
+        emit(f"✓ {entry.id} passed at {sha7}: {outcome.reason}")
+    elif outcome.outcome == "failed":
+        emit(f"⚠ {entry.id} failed at {sha7}: {outcome.reason}")
+        for test in outcome.failed:
+            emit(f"  {test}")
+        for line in _CANDIDATE_LINES:
+            emit(line)
+    elif outcome.outcome == "invalid":
+        emit(f"✗ {entry.id} invalid: {outcome.reason}")
+    else:
+        emit(f"? {entry.id} inconclusive: {outcome.reason}")
 
 
 # Listing ----------------------------------------------------------------
