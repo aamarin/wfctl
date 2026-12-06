@@ -79,7 +79,10 @@ None.
 ## The plan's `Assessment`
 
 The reviewer replaces the body under `## Assessment` in `test-plan.md`, and
-nothing else in the file.
+nothing else in the file. When the heading is missing, add it before
+`## Open clarifications`, so it stays ahead of `Implementation`. If
+`Open clarifications` is missing too, add it before `## Implementation`, or at
+the end when the plan has neither.
 
 With no open finding:
 

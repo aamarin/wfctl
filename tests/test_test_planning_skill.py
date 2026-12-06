@@ -645,6 +645,7 @@ def test_tasks_says_only_an_incomplete_retagged_task_reopens_implement() -> None
 _REFERENCE = _SKILL_DIR / "references" / "implementing-the-plan.md"
 _IMPLEMENT = _AGENTS / "commands" / "speckit.implement.md"
 _DESIGN_PASSES = _AGENTS / "skills" / "design-passes" / "SKILL.md"
+_ASSESSMENT_WRITER = _AGENTS / "skills" / "testing-review" / "references" / "report-format.md"
 
 
 def _flat(path: Path) -> str:
@@ -784,8 +785,10 @@ def test_the_examples_show_every_kind_of_evidence_between_them() -> None:
 
 def test_plan_review_adds_a_missing_assessment_before_open_clarifications() -> None:
     """`/plan-review` appended a missing `Assessment` at the end of the plan,
-    which now puts it after `Implementation` and out of the contract's order."""
-    text = _flat(_AGENTS / "commands" / "plan-review.md")
+    which now puts it after `Implementation` and out of the contract's order.
+    The testing reviewer writes the section since #878, so its report format
+    carries the placement."""
+    text = _flat(_ASSESSMENT_WRITER)
     assert "add it at the end when the heading is missing" not in text
     assert "before `## Open clarifications`" in text
 
@@ -828,7 +831,7 @@ def test_the_contract_says_how_a_walkthrough_row_records_evidence() -> None:
 def test_plan_review_places_assessment_when_open_clarifications_is_missing_too() -> None:
     """Without this, a plan missing both headings gets `Assessment` wherever
     the reviewer guesses, which can be after `Implementation`."""
-    assert "before `## Implementation`" in _flat(_AGENTS / "commands" / "plan-review.md")
+    assert "before `## Implementation`" in _flat(_ASSESSMENT_WRITER)
 
 
 @pytest.mark.parametrize(

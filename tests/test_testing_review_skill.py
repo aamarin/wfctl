@@ -328,7 +328,7 @@ def test_plan_review_runs_the_testing_reviewer_first_and_carries_its_findings() 
     flat = _flat(_plan_review())
     independence = _flat(_section(_plan_review(), "## 6. Independence"))
     assert "skills/testing-review/SKILL.md" in flat
-    assert "start the testing reviewer first" in independence
+    assert "Start the testing reviewer first" in independence
     section4 = flat[flat.index("## 4. What this pipeline names") : flat.index("## 5. Where the review writes")]
     assert "at the same priority" in section4
     assert "`TR` ID" in section4
