@@ -612,7 +612,7 @@ def _is_url(target: str) -> bool:
     return "://" in lowered or lowered.startswith(("//", "data:"))
 
 
-def _definitions(record: Record) -> dict[str, str]:
+def _definitions(record: Record, *, comments_only: bool = False) -> dict[str, str]:
     """Each reference definition GitHub renders in `record`, by label.
 
     A definition can sit anywhere in the file, so the whole body is read, not
@@ -624,10 +624,14 @@ def _definitions(record: Record) -> dict[str, str]:
     A fence's lines are read as blank, not dropped, so a definition right
     after a fence doesn't read as continuing the paragraph above it. The
     masking keeps every line in place for the same reason, as `_masked` says.
+
+    `comments_only` is `_unfenced`'s, so a drawing read the old way for the
+    threat model checks resolves its reference the old way too.
     """
     lines = record.body.splitlines()
     text = "\n".join(
-        "" if line.inside or line.fence else line.text for line in core.walk_markdown_lines(lines)
+        "" if line.inside or line.fence else line.text
+        for line in core.walk_markdown_lines(lines, comments_only=comments_only)
     )
     masked = _UNRENDERED.sub(_masked, text).split("\n")
     found: dict[str, str] = {}
@@ -827,7 +831,7 @@ def _drawing(record: Record, *, comments_only: bool = False) -> Drawing:
     # SVG the whole section is read as before, so no fence-only record changes
     # result.
     without_legends = _without_legend_fences(walked)
-    definitions = _definitions(record)
+    definitions = _definitions(record, comments_only=comments_only)
     # The missing label waits for the full read, since a fence under a
     # non-kind `###` is left out here and would otherwise lose to it.
     svg = _read_heading(
@@ -888,7 +892,7 @@ def _drawings(record: Record, *, comments_only: bool = False) -> dict[str, Drawi
         elif subsections:
             subsections[-1][2].append(line)
     found: dict[str, Drawing] = {}
-    definitions = _definitions(record)
+    definitions = _definitions(record, comments_only=comments_only)
     for kind, written, walked in subsections:
         if kind in DIAGRAM_KINDS and kind not in found:
             found[kind] = _read_heading(walked, written, record.path.parent, definitions)
@@ -1600,7 +1604,7 @@ def _unfenced(lines: list[str], *, comments_only: bool = False) -> Iterator[tupl
     editing the wrong section.
 
     `comments_only` reads the body as `main` did before #975, for the threat
-    model checks, which read a record both ways (`_threat_drawings`).
+    model checks, which read a record both ways (`_threat_problems`).
     """
     start = body_start(lines)
     for line in core.walk_markdown_lines(lines[start:], comments_only=comments_only):
