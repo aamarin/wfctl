@@ -199,6 +199,21 @@ def test_a_heading_inside_a_script_block_does_not_end_the_threat_model(tmp_path:
     assert marker_warnings(tmp_path) == []
 
 
+def test_the_items_main_read_are_read_when_the_walk_hides_them_below_the_heading() -> None:
+    """Security run 008 on #975, s1 and s2. The walk found the heading, but a
+    fence inside a `<div>` block left a `<pre>` opening a block GitHub reads
+    as raw HTML, and every list below it went with it. `main` read three
+    items there and refused the accept for their missing markers, while the
+    head read none and let it through."""
+    body = (
+        "---\nstatus: proposed\n---\n\n# T\n\n## Threat model\n\n"
+        "<div>\n```\n\n<div>\n```\n<pre>\n\n"
+        "### Must keep catching\n\n1. (S1) a\n2. (S2) b\n\n### Accepts\n\n1. (I1) c\n"
+    )
+
+    assert [i.code for i in _threat_codes.read_items(body)] == ["S1", "S2", "I1"]
+
+
 def test_a_threat_model_comment_in_the_frontmatter_is_not_the_section() -> None:
     """#979. A YAML comment `## Threat model` inside the frontmatter reads as
     the heading to a line scan, so a record with no threat model was checked
