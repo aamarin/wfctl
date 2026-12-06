@@ -393,8 +393,7 @@ def validate(
             ))
 
     for record in records:
-        # VR-006: an error, and run on every status, accepted included — it
-        # reads the frontmatter, which VR-005 does not freeze, and a
+        # VR-006: an error, and run on every status, accepted included — a
         # misspelled kind is wrong whatever the record's status. "" is
         # excluded: absent means "not declared", which `accept_blockers`
         # covers at the transition that actually needs it, not here. Named per
@@ -423,8 +422,9 @@ def validate(
 
     for record in records:
         # VR-007: a warning, and `proposed` only (R-005). `superseded` and
-        # `retired` records were accepted once, so their bodies are frozen by
-        # the same rule VR-005 already applies to `accepted`; `rejected`
+        # `retired` records were accepted once and keep the text they ended
+        # with, and an accepted one changes only by an amendment the user
+        # accepts again (#255); `rejected`
         # records are never accepted, so a finding against one names work
         # nobody will do.
         if record.status != "proposed":
@@ -523,8 +523,8 @@ def validate(
             findings.append(Finding("warning", record.slug, problem.problem))
         # A link no Log line names gets no warning. That covers a record
         # accepted before fingerprints existed, and an SVG link added to an
-        # accepted record, which the frozen-body rule and the design gate
-        # already cover, since the link is in the record's body.
+        # accepted record, which the guard's amendment check and the design
+        # gate already cover, since the link is in the record's body.
         for drawing, signed, current in _sign_offs(record):
             if signed is not None and signed != current:
                 findings.append(Finding(
@@ -2346,7 +2346,10 @@ def _normalized(text: str) -> list[str]:
 
 
 def _is_continuation(line: str) -> bool:
-    return line[:1] in (" ", "\t") and bool(line.strip())
+    """An indented line wrapped under the entry above it. An indented dated
+    line is an entry of its own, since `_log_entries` reads it as one."""
+    stripped = line.strip()
+    return line[:1] in (" ", "\t") and bool(stripped) and not _DATED_LOG_LINE.match(stripped)
 
 
 def _agreed_text(text: str) -> list[str]:
@@ -2378,7 +2381,7 @@ def _agreed_text(text: str) -> list[str]:
             if not line.strip():
                 skip.add(i)
                 in_entry = False
-            elif _DATED_LOG_LINE.match(line):
+            elif _DATED_LOG_LINE.match(line.strip()):
                 skip.add(i)
                 in_entry = True
             elif in_entry and _is_continuation(line):

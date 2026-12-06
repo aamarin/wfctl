@@ -1531,7 +1531,8 @@ def fact_architecture_accepted(repo_root: Path) -> Fact:
     `branch_records` decides which records count, and the design gate asks it
     too, so every record the gate holds the branch on is one this fact lists.
 
-    Unmet is `proposed` or a status outside the closed set, not "anything but
+    Unmet is `proposed`, a status outside the closed set, or a record the
+    branch amended that the user hasn't accepted since, not "anything but
     accepted". A branch that supersedes a record leaves it `superseded`, which a
     person decided; holding that branch would mean holding it forever.
     """
