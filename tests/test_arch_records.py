@@ -1705,7 +1705,12 @@ def test_an_amendment_and_a_reaccept_below_a_commented_log_are_read(tmp_path: Pa
 
 
 @pytest.mark.parametrize(
-    "opener", ["<!-- TODO\n", "<!--\n## Notes\n", "```\n"], ids=["comment", "comment-heading", "fence"]
+    "opener",
+    [
+        "<!-- TODO\n", "<!--\n## Notes\n", "```\n",
+        "<pre>\n## Notes\n", "<script>\n", "<!-- a --> <!-- b\n",
+    ],
+    ids=["comment", "comment-heading", "fence", "pre", "script", "reopened-comment"],
 )
 def test_a_log_entry_is_not_written_into_an_unclosed_block(opener: str) -> None:
     """Security run 006 on #959, s1 and s2. A Log ending in an unclosed
@@ -1731,6 +1736,46 @@ def test_check_accept_names_a_log_that_ends_in_an_unclosed_block(tmp_path: Path)
         "the '## Log' section ends in an unclosed comment or code block, "
         "so a new entry would be hidden inside it"
     ) in _arch.accept_problems(record)
+
+
+def test_check_accept_names_a_log_that_ends_in_an_unclosed_pre_block(tmp_path: Path) -> None:
+    """#975. A `<pre>` block runs to its end tag, so one left open at the end
+    of the Log holds the rest of the file, as an unclosed comment does.
+    `check-accept` has to name it for the same reason it names the comment:
+    `accept` refuses the write that would land inside it."""
+    _write(tmp_path, "rec", RECORD.format(status="proposed") + "\n<pre>\n")
+    record = _arch.load_records(tmp_path)[0]
+
+    assert any("unclosed" in p for p in _arch.accept_problems(record))
+
+
+def test_a_persons_accept_inside_a_pre_block_still_counts(tmp_path: Path) -> None:
+    """#975. Once the walk hides a `<pre>` block's lines, a person's accept
+    wrapped in one must still refuse the agent's accept, as a person's accept
+    wrapped in a comment does (security run 001 on #959)."""
+    record = _logged(
+        tmp_path,
+        "<pre>",
+        "- 2026-01-01  accepted    — approved at the permission prompt",
+        "- 2026-12-01  superseded  — by successor",
+        "</pre>",
+        f"- 2026-01-03  accepted    — {_arch.AGENT_ACCEPT}",
+    )
+
+    assert _arch.person_accepted(record)
+    assert _arch.successors_named(record) == ["successor"]
+
+
+def test_a_log_heading_in_the_frontmatter_takes_no_log_entry() -> None:
+    """#979. `accept` found a YAML comment `## Log` inside the frontmatter
+    first and wrote its Log line there, which broke the frontmatter."""
+    text = "---\nstatus: proposed\n## Log\n---\n\n# A\n\n## Log\n\n- 2026-01-01  proposed    — x\n"
+    lines = text.splitlines(keepends=True)
+
+    _arch._append_log(lines, "2026-02-01", "accepted", "approved")
+
+    assert "".join(lines[:4]) == "---\nstatus: proposed\n## Log\n---\n"
+    assert lines[-1].startswith("- 2026-02-01  accepted")
 
 
 def test_a_persons_bare_accepted_line_clears_the_agents(tmp_path: Path) -> None:

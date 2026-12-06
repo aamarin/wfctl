@@ -10,6 +10,8 @@ that made three implementations disagree for a year without anyone noticing.
 """
 from __future__ import annotations
 
+import pytest
+
 from wfctl.core import _md
 
 
@@ -154,3 +156,60 @@ def test_a_comment_is_not_a_fenced_block() -> None:
     assert [(line.text, line.comment) for line in walked if line.inside] == [
         ("<!--", True), ("x", True), ("-->", True), ("y", False)
     ]
+
+
+@pytest.mark.parametrize("tag", ["script", "pre", "style", "textarea"])
+def test_a_heading_inside_a_raw_html_block_is_not_prose(tag: str) -> None:
+    """#975. CommonMark reads every line from `<pre>` to its end tag as one
+    HTML block, blank lines included, and GitHub never renders a `## ` line
+    there as a heading. Read as prose, it ended a record section early."""
+    text = f"a\n<{tag}>\n## inside\n\n## still inside\n</{tag}>\nb\n"
+    assert _prose(text) == ["a", "b"]
+
+
+def test_a_raw_html_opener_matches_any_case_and_attributes_but_not_a_longer_name() -> None:
+    """CommonMark matches the tag name without regard to case and lets
+    attributes follow it. `<preview>` is a different tag, whose block ends at
+    a blank line, so it is not this kind."""
+    assert _prose('<PRE class="x">\n## x\n</PRE>\nb\n') == ["b"]
+    assert _prose("<preview>\n## x\n") == ["<preview>", "## x"]
+
+
+def test_a_raw_html_block_closes_on_any_of_the_four_end_tags() -> None:
+    """CommonMark's end condition names all four tags and need not match the
+    opener, so `</script>` closes a `<pre>` block."""
+    assert _prose("<pre>\n## x\n</script>\n## after\n") == ["## after"]
+
+
+def test_a_raw_html_block_on_one_line_closes_there_and_four_spaces_open_nothing() -> None:
+    """A one-line `<pre>` would otherwise hide the rest of the document, and at
+    four spaces the line is indented code, as for a fence or a comment."""
+    assert _prose("<pre>x</pre>\n## after\n") == ["## after"]
+    assert _prose("    <pre>\n## x\n") == ["    <pre>", "## x"]
+
+
+@pytest.mark.parametrize(
+    "opener, closer",
+    [("<?php", "?>"), ("<!DOCTYPE x", ">"), ("<![CDATA[", "]]>")],
+    ids=["processing-instruction", "declaration", "cdata"],
+)
+def test_the_other_end_marker_html_blocks_hide_a_heading(opener: str, closer: str) -> None:
+    """CommonMark's HTML block kinds 3 to 5 end on a marker the way a comment
+    does, and GitHub renders none of their lines as markdown."""
+    assert _prose(f"a\n{opener}\n## x\n{closer}\n## after\n") == ["a", "## after"]
+
+
+def test_a_comment_that_reopens_on_its_closing_line_stays_open() -> None:
+    """#975. CommonMark closes the comment on the line holding `-->`, but the
+    `<!--` after it reaches the browser as raw HTML and hides what follows.
+    GitHub's markdown API renders `## A`, `<!-- a`, `--> <!-- b`,
+    `## Heading`, `text` as `<h2>A</h2>` alone."""
+    assert _prose("## A\n\n<!-- a\n--> <!-- b\n## Heading\n\ntext\n") == ["## A", ""]
+
+
+def test_a_one_line_comment_stays_open_only_when_a_later_opener_is_unclosed() -> None:
+    """The line's last `<!--` against its last `-->` decides it, and `<!-->`
+    is a whole comment in both CommonMark and HTML."""
+    assert _prose("<!-- a --> <!-- b\n## x\n") == []
+    assert _prose("<!-- a --> <!-- b -->\n## x\n") == ["## x"]
+    assert _prose("<!-->\n## x\n") == ["## x"]

@@ -186,6 +186,28 @@ def test_a_heading_inside_a_comment_does_not_end_the_threat_model(tmp_path: Path
     assert marker_warnings(tmp_path) == []
 
 
+def test_a_heading_inside_a_script_block_does_not_end_the_threat_model(tmp_path: Path) -> None:
+    """#975. GitHub strips a `<script>` block, so the reader sees one section
+    with one item. The check read `## draft` inside it as a heading, as it
+    read a commented one before #959, and warned that `I1` had no item."""
+    write_svg(tmp_path, "I1")
+    tm = threat_model(catch=(item("I1"),)).replace(
+        "### Must keep catching", "<script>\n## draft\n</script>\n### Must keep catching"
+    )
+    write_record(tmp_path, tm)
+
+    assert marker_warnings(tmp_path) == []
+
+
+def test_a_threat_model_comment_in_the_frontmatter_is_not_the_section() -> None:
+    """#979. A YAML comment `## Threat model` inside the frontmatter reads as
+    the heading to a line scan, so a record with no threat model was checked
+    as if it had one."""
+    body = "---\nstatus: proposed\n## Threat model\n---\n\n# A\n\n## Decision\n\nx\n"
+
+    assert not _threat_codes.has_threat_model(body)
+
+
 @pytest.mark.parametrize("code", ["S1", "T1", "R1", "I1", "D1", "E1", "I10"])
 def test_every_stride_letter_reads_as_a_code(tmp_path: Path, code: str) -> None:
     """C8. Each STRIDE letter is a code, and so is a two-digit counter."""
