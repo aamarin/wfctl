@@ -11,6 +11,8 @@ import hashlib
 import json
 import os
 import re
+import shutil
+import signal
 import subprocess
 from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
@@ -21,7 +23,22 @@ from typing import NamedTuple
 
 from wfctl.core import write_atomic
 
-from ._fault_copy import Busy, Copy, Ran, RunLock, peek, run_command
+from ._fault_copy import (
+    Busy,
+    Copy,
+    Ran,
+    RunLock,
+    Unreadable,
+    group_alive,
+    is_run_id,
+    kill_group,
+    leader_started,
+    load_orphans,
+    peek,
+    run_command,
+    save_orphans,
+    sweep_orphans,
+)
 from ._fault_outcome import Outcome, RunResult, classify_fault, test_paths
 from ._junit import UnreadableReport, parse_report
 
@@ -104,6 +121,31 @@ _ORDER = ("killed", "survived", "invalid", "inconclusive")
 
 class Refused(Exception):
     """A run that can't start. The message is the one `✗` line to print."""
+
+
+class _Stopped(Exception):
+    """Raised by the signal handler, so the batch unwinds through its
+    `finally` blocks, which stop the test command and remove the copy."""
+
+    def __init__(self, signum: int) -> None:
+        super().__init__(signum)
+        self.signum = signum
+
+
+_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+
+
+def _quiet(emit: Emit) -> Emit:
+    """`emit` that drops a line it can't print. After SIGHUP the terminal is
+    gone, and a print that raises would skip the records still to write."""
+
+    def say(line: str) -> None:
+        try:
+            emit(line)
+        except OSError:
+            pass
+
+    return say
 
 
 class _Pending(NamedTuple):
@@ -268,8 +310,12 @@ def outcome_lines(fid: str, outcome: Outcome, sha7: str, *, no_report: bool = Fa
 class _Batch:
     """One locked run: the lock's content, the reserved IDs, and the copy."""
 
-    def __init__(self, repo_root: Path, state: Path, config: FaultsConfig, ref: str) -> None:
+    def __init__(
+        self, repo_root: Path, state: Path, config: FaultsConfig, ref: str, emit: Emit,
+    ) -> None:
         self.repo_root = repo_root
+        self.emit = emit
+        self.current: str | None = None
         self.faults = state / "faults"
         self.work = self.faults / "work"
         self.config = config
@@ -282,6 +328,7 @@ class _Batch:
     def start(self, kind: str, prefix: str, patches: list[Path], data: list[bytes], tests: list[str]) -> list[_Pending]:
         self.faults.mkdir(parents=True, exist_ok=True)
         self.lock.acquire()
+        self._clean_leftover()
         sha = _git(self.repo_root, "rev-parse", "HEAD").strip()
         started = datetime.now(timezone.utc)
         self.run_id = f"{started:%Y%m%dT%H%M%SZ}-{os.getpid()}"
@@ -306,6 +353,88 @@ class _Batch:
         self.lock.write(self.content)
         return pending
 
+    def _clean_leftover(self) -> None:
+        """Clean up after a run that was killed before it could, in the order
+        research R6 gives: stop its test command, record its reserved IDs,
+        then delete its copy. Only the run holding the lock gets here, so two
+        runs can't both clean up after the same one."""
+        orphans_path = self.faults / "orphans.json"
+        orphans = sweep_orphans(orphans_path, self.work)
+        content = self.lock.read()
+        if content is None:
+            return
+        if isinstance(content, Unreadable):
+            self.emit(
+                "⚠ An earlier fault run's lock couldn't be read, so its reserved faults have no record."
+            )
+            keep = {str(o.get("run")) for o in orphans}
+            for path in self.work.iterdir() if self.work.is_dir() else ():
+                if path.name.split(".")[0] in keep:
+                    continue
+                if path.is_dir() and not path.is_symlink():
+                    shutil.rmtree(path, ignore_errors=True)
+                else:
+                    path.unlink(missing_ok=True)
+            return
+        run = content.get("run")
+        orphaned = False
+        pgid = content.get("child_pgid")
+        if isinstance(pgid, int) and pgid > 1 and pgid != os.getpgrp():
+            now = leader_started(pgid)
+            recorded = content.get("child_started")
+            if now is not None:
+                # A leader with another start time is a process wfctl didn't
+                # start, after a reboot or a reused PID, so it is left alone.
+                if recorded is not None and now == recorded:
+                    kill_group(pgid)
+            elif group_alive(pgid):
+                self.emit(
+                    f"⚠ Left process group {pgid} from an earlier fault run running: "
+                    "its leader has exited, so wfctl can't confirm it started it."
+                )
+                save_orphans(orphans_path, load_orphans(orphans_path) + [{"run": run, "child_pgid": pgid}])
+                orphaned = True
+        pending = content.get("pending")
+        for fid, entry in pending.items() if isinstance(pending, dict) else ():
+            if not isinstance(entry, dict) or not _ID.fullmatch(f"{fid}.json"):
+                continue
+            if (self.faults / f"{fid}.json").exists():
+                continue
+            try:
+                self._write(fid, self._leftover_record(fid, entry, content))
+            except OSError as exc:
+                raise Refused(
+                    f"✗ Couldn't record {fid} from an earlier fault run ({exc.strerror or exc}). "
+                    "Its reservation is kept for the next run."
+                ) from None
+        if not orphaned and isinstance(run, str) and is_run_id(run):
+            shutil.rmtree(self.work / run, ignore_errors=True)
+            for path in self.work.glob(f"{run}.*"):
+                path.unlink(missing_ok=True)
+
+    def _leftover_record(self, fid: str, entry: dict, content: dict) -> dict:
+        """The record for an ID a killed run reserved. Each field comes from
+        the place research R6 names: the pending entry, the run's content, or
+        this cleanup."""
+        report = str(self.faults / f"{fid}.xml")
+        command = content.get("command")
+        kind = entry.get("kind", "fault")
+        return {
+            "id": fid, "kind": kind, "outcome": "inconclusive",
+            "reason": f"the run was stopped before this {kind} finished; a later run recorded it",
+            "commit": content.get("commit"), "patch": entry.get("patch"),
+            "patch_file": entry.get("patch_file"), "patch_sha256": entry.get("patch_sha256"),
+            "tests": entry.get("tests", []),
+            "command": [str(t).replace(REPORT_TOKEN, report) for t in command]
+            if isinstance(command, list) else None,
+            "config_ref": content.get("config_ref"), "report_file": None, "failed": [],
+            "errored": [], "baseline": None, "exit": None, "seconds": None,
+            "started": content.get("started"), "finished": _now(), "wfctl": _wfctl_version(),
+        }
+
+    def _write(self, fid: str, record: dict) -> None:
+        write_atomic(self.faults / f"{fid}.json", json.dumps(record, indent=2) + "\n")
+
     @property
     def sha(self) -> str:
         return str(self.content["commit"])
@@ -327,7 +456,10 @@ class _Batch:
 
         return run_command(argv, self.copy.path, limit, log, started, ended)
 
-    def record(self, entry: _Pending, outcome: Outcome, **fields: object) -> None:
+    def record(self, entry: _Pending, outcome: Outcome, **fields: object) -> bool:
+        """Write the record and drop the ID from the lock's content. A write
+        that fails leaves the ID in the content, so the next run records it,
+        and prints why. Returns whether the record was written."""
         pending = self.content["pending"].get(entry.id, {})
         record = {
             "id": entry.id, "kind": pending.get("kind"), "outcome": outcome.outcome,
@@ -340,9 +472,30 @@ class _Batch:
             "wfctl": _wfctl_version(),
         }
         record.update(fields)
-        write_atomic(self.faults / f"{entry.id}.json", json.dumps(record, indent=2) + "\n")
+        try:
+            self._write(entry.id, record)
+        except OSError as exc:
+            self.emit(
+                f"✗ {entry.id}: wfctl couldn't write its record ({exc.strerror or exc}), "
+                "so the next run records it as inconclusive."
+            )
+            return False
         self.content["pending"].pop(entry.id, None)
         self.lock.write(self.content)
+        return True
+
+    def stopped(self, pending: list[_Pending], signum: int) -> None:
+        """Record every reserved ID that has no record as `inconclusive`,
+        after a signal stopped the batch."""
+        name = signal.Signals(signum).name
+        for entry in pending:
+            if entry.id not in self.content["pending"]:
+                continue
+            kind = self.content["pending"][entry.id].get("kind", "fault")
+            when = "while" if entry.id == self.current else "before"
+            reason = f"wfctl was stopped by {name} {when} this {kind} ran"
+            if self.record(entry, Outcome("inconclusive", reason)):
+                self.emit(f"? {entry.id} inconclusive: {reason}")
 
     def finish(self) -> None:
         if self.copy is not None:
@@ -372,28 +525,62 @@ def run_faults(
     """Run each patch as a fault against unchanged tests and record each
     outcome. Returns the exit code: 1 for a refusal, 0 otherwise, since an
     outcome isn't an error."""
+    emit = _quiet(emit)
     try:
         config, ref, data = _prepare(repo_root, patches, emit)
-        batch = _Batch(repo_root, state, config, ref)
-        try:
-            pending = batch.start("fault", "F", patches, data, tests)
-        except Busy as busy:
-            raise Refused(_busy_line(busy.content)) from None
+        batch = _Batch(repo_root, state, config, ref, emit)
+        pending = _start(batch, "fault", "F", patches, data, tests)
     except Refused as refused:
         emit(str(refused))
         return 1
+    return _guarded(batch, pending, lambda: _run_batch(batch, pending, tests, emit))
+
+
+def _start(
+    batch: _Batch, kind: str, prefix: str, patches: list[Path], data: list[bytes], tests: list[str],
+) -> list[_Pending]:
     try:
-        _run_batch(batch, pending, tests, emit)
+        return batch.start(kind, prefix, patches, data, tests)
+    except Busy as busy:
+        raise Refused(_busy_line(busy.content)) from None
+    except Refused:
+        batch.finish()
+        raise
+
+
+def _guarded(batch: _Batch, pending: list[_Pending], body: Callable[[], None]) -> int:
+    """Run `body` with SIGINT, SIGTERM, and SIGHUP turned into `_Stopped`.
+
+    A stopped batch records every reserved ID before it exits, so a pane
+    restart or Ctrl-C never leaves an ID without a record. It exits 130 for
+    SIGINT and 143 otherwise, as a shell reports a process stopped by
+    SIGTERM.
+    """
+
+    def stop(signum: int, _frame: object) -> None:
+        raise _Stopped(signum)
+
+    previous = {sig: signal.signal(sig, stop) for sig in _SIGNALS}
+    try:
+        body()
+        return 0
+    except _Stopped as stopped:
+        # A second signal while the records are written would cut them short.
+        for sig in _SIGNALS:
+            signal.signal(sig, signal.SIG_IGN)
+        batch.stopped(pending, stopped.signum)
+        return 130 if stopped.signum == signal.SIGINT else 143
     finally:
         batch.finish()
-    return 0
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
 
 
 def _run_batch(batch: _Batch, pending: list[_Pending], tests: list[str], emit: Emit) -> None:
     config = batch.config
     sha7 = batch.sha[:7]
     copy = batch.make_copy()
-    limit = None
+    limit = config.timeout
     report = batch.work / f"{batch.run_id}.baseline.xml"
     report.unlink(missing_ok=True)
     ran = batch.run(
@@ -404,15 +591,17 @@ def _run_batch(batch: _Batch, pending: list[_Pending], tests: list[str], emit: E
     counts = dict.fromkeys(_ORDER, 0)
     if problem is not None:
         for entry in pending:
-            outcome = Outcome("inconclusive", problem)
-            batch.record(entry, outcome)
             counts["inconclusive"] += 1
-            emit(f"? {entry.id} inconclusive: {problem}")
+            if batch.record(entry, Outcome("inconclusive", problem)):
+                emit(f"? {entry.id} inconclusive: {problem}")
         emit(_BASELINE_LINE)
     else:
         baseline = frozenset(c.id for c in base.cases or [] if c.status == "passed")
         for entry in pending:
-            outcome, no_report = _run_one(batch, copy, entry, baseline, tests, limit)
+            outcome, no_report, written = _run_one(batch, copy, entry, baseline, tests, limit)
+            if not written:
+                counts["inconclusive"] += 1
+                continue
             counts[outcome.outcome] += 1
             for line in outcome_lines(entry.id, outcome, sha7, no_report=no_report):
                 emit(line)
@@ -424,43 +613,46 @@ def _run_batch(batch: _Batch, pending: list[_Pending], tests: list[str], emit: E
 def _run_one(
     batch: _Batch, copy: Copy, entry: _Pending, baseline: frozenset[str], tests: list[str],
     limit: int | None,
-) -> tuple[Outcome, bool]:
-    """Run one fault and record it. Returns the outcome and whether the run
-    wrote no report, which adds a line to the output."""
+) -> tuple[Outcome, bool, bool]:
+    """Run one fault and record it. Returns the outcome, whether the run
+    wrote no report, which adds a line to the output, and whether the record
+    was written."""
     sha7 = batch.sha[:7]
     paths = copy.patch_paths(entry.patch_file)
     if paths is None:
         outcome = Outcome("invalid", f"the patch doesn't apply to {sha7}")
-        batch.record(entry, outcome)
-        return outcome, False
+        return outcome, False, batch.record(entry, outcome)
     names = [p for _, p in paths]
     touched_tests = test_paths(names, batch.config.tests)
     if touched_tests:
         outcome = Outcome(
             "invalid", f"the patch changes {touched_tests[0]}, and a fault must leave the tests unchanged",
         )
-        batch.record(entry, outcome)
-        return outcome, False
+        return outcome, False, batch.record(entry, outcome)
     started = _now()
-    if not copy.apply(entry.patch_file, names):
-        outcome = Outcome("invalid", f"the patch doesn't apply to {sha7}")
-        batch.record(entry, outcome)
-        return outcome, False
-    report = batch.faults / f"{entry.id}.xml"
-    report.unlink(missing_ok=True)
-    argv = _substitute(batch.config.command, report) + tests
+    batch.current = entry.id
     try:
+        if not copy.apply(entry.patch_file, names):
+            outcome = Outcome("invalid", f"the patch doesn't apply to {sha7}")
+            return outcome, False, batch.record(entry, outcome)
+        report = batch.faults / f"{entry.id}.xml"
+        report.unlink(missing_ok=True)
+        argv = _substitute(batch.config.command, report) + tests
         ran = batch.run(argv, batch.faults / f"{entry.id}.log", limit)
         result = _read_run(ran, report, limit)
         outcome = classify_fault(baseline, result)
-        batch.record(
+        written = batch.record(
             entry, outcome, command=argv, started=started,
             report_file=report.name if report.exists() else None,
             baseline=len(baseline), exit=ran.exit, seconds=round(ran.seconds, 2),
         )
     finally:
         copy.reset([p for s, p in paths if s == "A"], names)
-    return outcome, result.cases is None and result.unreadable is None and outcome.outcome == "invalid"
+    # Cleared only after a normal finish. A signal leaves it set, so the
+    # record says the fault was running when wfctl stopped.
+    batch.current = None
+    no_report = result.cases is None and result.unreadable is None and outcome.outcome == "invalid"
+    return outcome, no_report, written
 
 
 # Listing ----------------------------------------------------------------

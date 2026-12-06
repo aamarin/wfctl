@@ -8745,10 +8745,25 @@ def fault_list_cmd() -> None:
 
 
 def _fault_emit(line: str) -> None:
-    """Print one `fault` line as written. A patch path or a test ID can hold
-    `[`, which rich would read as markup, and the lines are matched by the
-    agent reading them, so they never wrap."""
-    console.print(line, markup=False, highlight=False, soft_wrap=True)
+    """Print one `fault` line as written, never wrapped, since the agent
+    reading it matches whole lines.
+
+    Plain `print` rather than the console: rich turns a broken pipe into
+    `SystemExit`, and after SIGHUP closes the terminal that would stop a
+    stopped batch before it records every reserved fault. Here the
+    `BrokenPipeError` reaches the batch, which drops the line and goes on.
+    stdout is pointed at /dev/null first, as rich does, so the flush at exit
+    doesn't fail again.
+    """
+    import os
+    import sys
+
+    try:
+        print(line, flush=True)
+    except BrokenPipeError:
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, sys.stdout.fileno())
+        raise
 
 
 def _print_plain(lines: Iterable[str]) -> None:
