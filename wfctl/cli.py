@@ -8697,6 +8697,31 @@ store_app = typer.Typer(
 app.add_typer(store_app, name="store")
 
 
+fault_app = typer.Typer(
+    no_args_is_help=True,
+    help="Run a patch against the tests in a copy of HEAD, and record what the tests did.",
+)
+app.add_typer(fault_app, name="fault")
+
+
+@fault_app.command("run")
+def fault_run_cmd(
+    patches: list[Path] = typer.Argument(..., help="Unified diffs, as `git diff` writes them."),
+    tests: list[str] = typer.Option(
+        [], "--tests", help="A test selection token appended to the declared command. Repeatable.",
+    ),
+) -> None:
+    """Run each patch as a fault against unchanged tests, in one copy of HEAD."""
+    agent_dir, _, _, _ = _resolve_context()
+    faults = agent_dir / "faults"
+    (faults / "work").mkdir(parents=True, exist_ok=True)
+    for i, patch in enumerate(patches, 1):
+        (faults / f"F{i}.json").write_text(json.dumps({"outcome": "inconclusive"}))
+        (faults / f"F{i}.patch").write_bytes(b"")
+        console.print(f"? F{i} inconclusive: not implemented yet")
+    raise typer.Exit(0)
+
+
 def _print_plain(lines: Iterable[str]) -> None:
     """Print the spec store's lines for `store specs`, `check specs` and removal.
 

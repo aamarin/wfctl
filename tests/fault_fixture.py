@@ -12,12 +12,17 @@ fault patch produces a broken build, a timeout, or a missing report:
 - `EXIT0_NOREPORT` exits 0 and writes no report.
 - `TRUNCATE` writes half a report.
 - `ERROR_SETUP` reports every selected case as an error.
+- `ERROR_OTHER` reports `test_other_is_defined` as an error.
+- `NOCASES` writes a report with no `testcase` element.
 - `SLEEP` starts a child that sleeps and sleeps itself, past any short limit.
+- `DUMP_STATE` writes the copy's `git status --porcelain --ignored` to the
+  path in `FAULT_FIXTURE_DUMP`, so a test can see the copy mid-batch.
 
 Two modes stand in for a build the copy keeps between faults. `import` loads
 `src/mod.py` as a module, so CPython writes `__pycache__`. `make` copies
-`src/mod.py` to `out/mod.txt` only when the source is newer, as `make` does, and
-the cases read the output. Both write into ignored directories, and so does
+`src/mod.py` to `out/mod.txt` only when the source is newer in whole seconds,
+as `make` does on a filesystem with one-second mtimes, and the cases read the
+output. Both write into ignored directories, and so does
 `env/`, which the command builds once like a virtualenv and counts.
 """
 from __future__ import annotations
@@ -42,7 +47,10 @@ if not env.exists():
     if str(builds) != "/dev/null":
         with builds.open("a") as f:
             f.write("built\n")
-src = Path("src/mod.py").read_text()
+src = Path("src/mod.py").read_text() + Path("src/other.py").read_text()
+if "DUMP_STATE" in src:
+    Path(os.environ["FAULT_FIXTURE_DUMP"]).write_text(subprocess.run(
+        ["git", "status", "--porcelain", "--ignored"], capture_output=True, text=True).stdout)
 if "SLEEP" in src:
     subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
     time.sleep(60)
@@ -60,7 +68,7 @@ def text_of(path):
     if MODE == "make" and path == "src/mod.py":
         out = Path("out/mod.txt")
         source = Path(path)
-        if not out.exists() or source.stat().st_mtime > out.stat().st_mtime:
+        if not out.exists() or int(source.stat().st_mtime) > int(out.stat().st_mtime):
             out.parent.mkdir(exist_ok=True)
             out.write_text(source.read_text())
         return out.read_text()
@@ -74,7 +82,7 @@ for file in sorted(Path("tests").glob("*.json")):
 rows, failures, errors = [], 0, 0
 for classname, case in cases:
     head = "<testcase classname=%s name=%s>" % (quoteattr(classname), quoteattr(case["name"]))
-    if "ERROR_SETUP" in src:
+    if "ERROR_SETUP" in src or ("ERROR_OTHER" in src and case["name"] == "test_other_is_defined"):
         errors += 1
         rows.append(head + '<error message="setup broke"/></testcase>')
     elif case["contains"] in text_of(case["file"]):
@@ -82,6 +90,8 @@ for classname, case in cases:
     else:
         failures += 1
         rows.append(head + '<failure message="assertion failed"/></testcase>')
+if "NOCASES" in src:
+    rows = []
 xml = '<?xml version="1.0"?><testsuites><testsuite name="fixture" tests="%d" failures="%d" errors="%d">%s</testsuite></testsuites>' % (
     len(rows), failures, errors, "".join(rows))
 if "TRUNCATE" in src:
@@ -121,13 +131,14 @@ def build(
     mode: str = "text",
     faults: dict | None = None,
     wfctl_json: dict | None = None,
+    wfctl_text: str | None = None,
     branch: str = "880-x",
 ) -> Path:
     """A clone on `branch` with a bare `origin` whose `main` holds the fixture
     and a `wfctl.json` carrying `faults`, which defaults to `faults_key()`.
 
     `wfctl_json` replaces the whole file, for a trunk with no `faults` key or a
-    malformed one. `origin/HEAD` is set by hand for the reason `review_repo` in
+    malformed one, and `wfctl_text` replaces it with text that may not be JSON. `origin/HEAD` is set by hand for the reason `review_repo` in
     `tests/test_review.py` gives.
     """
     origin = tmp_path / "origin.git"
@@ -145,7 +156,8 @@ def build(
     (repo / "run_tests.py").write_text(RUN_TESTS.replace("__MODE__", repr(mode)))
     (repo / ".gitignore").write_text("env/\nout/\n__pycache__/\n*.local\n")
     config = wfctl_json if wfctl_json is not None else {"faults": faults or faults_key()}
-    (repo / "wfctl.json").write_text(json.dumps(config, indent=2) + "\n")
+    text = wfctl_text if wfctl_text is not None else json.dumps(config, indent=2) + "\n"
+    (repo / "wfctl.json").write_text(text)
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "fixture")
     git(repo, "remote", "add", "origin", str(origin))
