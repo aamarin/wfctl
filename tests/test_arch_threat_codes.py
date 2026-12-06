@@ -1207,3 +1207,30 @@ def test_a_record_with_no_drawing_is_still_refused_for_naming_no_threat(tmp_path
 
     assert no_threat_warnings(tmp_path) == [_NO_THREAT]
     assert len(no_threat_blockers(record)) == 1
+
+
+@pytest.mark.parametrize(
+    "lines",
+    ["1.\n   <!-- placeholder -->\n", "- <!-- placeholder -->\n", "1. <!--\n   placeholder\n   -->\n"],
+    ids=["under-marker", "same-line", "multi-line"],
+)
+def test_an_item_holding_only_a_comment_names_no_threat(tmp_path: Path, lines: str) -> None:
+    """Security review of #960. An HTML comment doesn't render, so an item
+    holding only one names no form, and it passed doctor and the accept check
+    the way a lone marker did."""
+    record = write_record(tmp_path, _catch_only(lines), boundary=_FENCE)
+
+    assert no_threat_warnings(tmp_path) == [_NO_THREAT]
+    assert len(no_threat_blockers(record)) == 1
+
+
+def test_an_empty_marker_whose_text_is_a_nested_list_names_a_threat(tmp_path: Path) -> None:
+    """Security review of #960. The nested item is the outer item's text, so
+    the record names a form. Counting only a plain line under the marker
+    refused it."""
+    record = write_record(
+        tmp_path, _catch_only("-\n  - A form the control reads: `form x`\n"), boundary=_FENCE
+    )
+
+    assert no_threat_warnings(tmp_path) == []
+    assert no_threat_blockers(record) == []

@@ -233,7 +233,9 @@ def test_an_accepted_record_an_accepted_record_supersedes_is_a_warning(tmp_path:
     """#978. A revision accepted before `accept` marked its predecessor
     superseded, or a status edited by hand, leaves both records accepted.
     `arch context` then prints both as binding, and nothing said so. The
-    warning prints the edit `accept` would have made, so a person can paste it."""
+    warning prints the edit `accept` would have made, and names the maintainer,
+    since `accept-supersedes-predecessor.md` says an agent shouldn't change an
+    accepted record's status with nobody approving it."""
     _write(tmp_path, "old", RECORD.format(status="accepted"))
     _write(tmp_path, "new", _successor("old"))
 
@@ -241,8 +243,8 @@ def test_an_accepted_record_an_accepted_record_supersedes_is_a_warning(tmp_path:
 
     assert _still_accepted(findings) == [(
         "old",
-        "is accepted, but the accepted record new supersedes it — set its status to "
-        "superseded and add this line to its Log: "
+        "is accepted, but the accepted record new supersedes it — ask the maintainer "
+        "to set its status to superseded and add this line to its Log: "
         "- YYYY-MM-DD  superseded  — by new",
     )]
     assert [f for f in findings if f.level == "warning" and f.slug == "old"] != []
