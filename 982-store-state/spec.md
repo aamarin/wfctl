@@ -158,8 +158,15 @@ state dir, run `wfctl store state`, and check that the outer repository's
   wfctl, where the worktree guard can't see it, and an upstream naming the
   review notes ref would otherwise let an agent push a note through the store.
   Before rebasing, wfctl MUST check that the checkout is still the branch it
-  read, and report another Git process if not. The rebase MUST NOT move any
-  other local branch, whatever `rebase.updateRefs` is set to.
+  read, and report another Git process if not. The rebase MUST name the
+  branch, so it never rewrites another one, MUST NOT move any other local
+  branch, whatever `rebase.updateRefs` is set to, and MUST refuse a file
+  another session changed during the fetch rather than stash it, whatever
+  `rebase.autoStash` is set to. Both before rebasing and before pushing, wfctl
+  MUST check that the branch still holds the commit the line names, and report
+  another Git process if not. The push MUST send that checked commit and only
+  the branch, whatever `push.followTags` is set to. The store MUST NOT delete
+  any ref in the state dir.
 - **FR-004**: wfctl MUST print exactly one of these lines and exit with its
   code:
 
@@ -177,7 +184,7 @@ state dir, run `wfctl store state`, and check that the outer repository's
   | Rebase, merge, or conflict in progress | `⚠ the state dir has an unfinished rebase, merge, or conflict, so wfctl didn't touch it` | 1 |
   | Another process started a rebase or merge after the commit | `⚠ committed N files (<short sha>), but another process started a rebase or merge in the state dir, so wfctl left it alone and nothing was pushed` | 1 |
   | The repository isn't on a branch (detached `HEAD`) | `⚠ the state dir isn't on a branch, so wfctl didn't touch it` | 1 |
-  | Another Git process holds the repository, or switched its checkout during the fetch | `⚠ another Git process is using the state dir, so nothing was stored. Run `wfctl store state` again in a moment`, or `⚠ committed N files (<short sha>), but another Git process is using the state dir, so nothing was pushed. Run `wfctl store state` again in a moment` when the run committed first | 1 |
+  | Another Git process holds the repository, switched its checkout during the fetch, or moved the branch off this run's commit | `⚠ another Git process is using the state dir, so nothing was stored. Run `wfctl store state` again in a moment`, or `⚠ committed N files (<short sha>), but another Git process is using the state dir, so nothing was pushed. Run `wfctl store state` again in a moment` when the run committed first | 1 |
   | Commit failed | `⚠ couldn't commit in the state dir: <git's message>` | 1 |
 
   When the run committed nothing but earlier commits are unpushed, the six
@@ -195,17 +202,24 @@ state dir, run `wfctl store state`, and check that the outer repository's
   --abort` fails, the line MUST add `Run git rebase --abort in <top folder>`
   in place of "It was undone". A rebase or merge another process started
   during the run isn't wfctl's: wfctl MUST leave it in place, push nothing,
-  and print the another-process line from FR-004. The push names the branch
-  rather than `HEAD`, since another process's rebase moves `HEAD` before it
-  moves the branch.
+  and print the another-process line from FR-004. The push sends the commit
+  the branch points to rather than `HEAD`, since another process's rebase
+  moves `HEAD` before it moves the branch.
 - **FR-006**: When there is nothing new to commit but the branch is ahead of its
   upstream, wfctl MUST push the earlier commits. When the branch is not ahead of
   its upstream as git last fetched it, wfctl MUST print the nothing-new line
   without fetching, so an offline removal with nothing to send prints no
-  warning. When no fetch refspec maps the upstream, no tracking ref shows what
-  git last fetched, so wfctl MUST ask the remote whether the branch exists,
-  fetch it by name, and compare against that commit. Such a run reaches the
-  remote every time, and an offline one warns.
+  warning. When it does reach the remote, wfctl MUST ask the remote for the
+  upstream branch's commit, fetch it by name unless the tracking ref already
+  points at it, and compare against that commit, rather than read the
+  tracking ref. The fetch brings a tracking ref left behind level, so a later
+  offline run with nothing to send stays quiet. A tracking
+  ref can be stale: a fetch keeps it after its branch is deleted on the
+  remote, never updates one a negative refspec excludes, and doesn't exist
+  when no fetch refspec maps the upstream. A branch the remote doesn't list
+  is created by the push. With no tracking ref at all, nothing local shows
+  whether the branch is ahead, so such a run reaches the remote every time,
+  and an offline one warns.
 - **FR-007**: Every failed fetch or push, whether the remote is unreachable or
   refuses the credentials, MUST print the one push-failed line from FR-004 with
   git's own reason, exit 1, and keep the commit. wfctl MUST NOT sort the failure
