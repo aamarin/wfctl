@@ -9709,7 +9709,9 @@ def _agent_sign_off_findings(body: str) -> list[str]:
     ).returncode == 0
     short = signed.sha[:7]
     named = re.compile(rf"(?<![0-9a-fA-F]){short}")
-    attributed = re.compile(r"(?<![A-Za-z])sign(?:ed|s|ing)?[- ]?off", re.IGNORECASE)
+    attributed = re.compile(
+        r"(?<![A-Za-z])sign(?:ed|s|ing)?[- ]?off(?![A-Za-z])", re.IGNORECASE,
+    )
     if not on_branch or any(
         named.search(line) and attributed.search(line) for line in body.splitlines()
     ):
