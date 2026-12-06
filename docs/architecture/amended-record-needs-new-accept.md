@@ -100,8 +100,9 @@ These let a branch change an accepted record's text without the user agreeing to
 1. (S1) An `accepted` line written by hand after the `amended` line: `- 2026-12-06  accepted    — approved at the permission prompt`
 2. (T8) A trunk record deleted and added again under a new name, which the check reads as a new record: `git mv docs/architecture/a.md docs/architecture/b.md`
 3. (T9) A trunk record that reaches the branch without moving the merge base, such as a cherry-pick, which the check also reads as a new record: `git cherry-pick <trunk commit>`
+4. (T10) A second edit on the same branch after the user accepted the first amendment, since the check compares only the merge base with the commit the PR opens from: `sed -i 's/four modes/five modes/' docs/architecture/install-modes.md`
 
-The PR diff shows the hand-written line in item 1 and an added file in items 2 and 3. `wfctl check-body` reports a record the agent accepted only when its `Log` line has the agent's wording, so all three depend on the user reading the diff.
+The PR diff shows the hand-written line in item 1, an added file in items 2 and 3, and the final text in item 4. `wfctl check-body` reports a record the agent accepted only when its `Log` line has the agent's wording, so all four depend on the user reading the diff.
 
 ### Must let through
 

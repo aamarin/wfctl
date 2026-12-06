@@ -92,6 +92,8 @@
   <!-- C -> F: accepted line follows -->
   <line x1="770" y1="130" x2="770" y2="248" class="edge" marker-end="url(#arrow)"/>
   <text x="780" y="185" class="label"><tspan x="780" dy="0">accepted line</tspan><tspan x="780" dy="1.3em">follows</tspan></text>
+  <circle cx="770" cy="160" r="11" class="threat-accepted"/>
+  <text x="770" y="164" text-anchor="middle" class="threat-code">T10</text>
 
   <!-- A -> D: edits the text -->
   <line x1="110" y1="130" x2="110" y2="248" class="edge" marker-end="url(#arrow)"/>
