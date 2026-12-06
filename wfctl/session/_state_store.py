@@ -536,24 +536,10 @@ def _send(run: _Run, branch: str, remote: str, merge: str, tracking: str) -> Sta
         if not isinstance(behind, int):
             return run.failure(behind)
         if behind:
-            # A process that switched the checkout during the fetch is told
-            # the state dir is busy rather than having its checkout switched
-            # back by the rebase.
-            if run("symbolic-ref", "-q", "HEAD").stdout.strip() != branch:
-                return run.result("busy")
-            stopped = _rebase(run, upstream, branch.removeprefix("refs/heads/"))
-            if stopped is not None:
-                return stopped
-            # The rebase reads the branch again, so a reset after `_held`
-            # would be rebased and pushed without this run's commit. Git sets
-            # `ORIG_HEAD` to the tip the rebase started from.
-            started = run("rev-parse", "-q", "--verify", "ORIG_HEAD^{commit}").stdout.strip()
-            if started != held:
-                return run.result("busy")
-            tip = run("rev-parse", "-q", "--verify", f"{branch}^{{commit}}")
-            if tip.returncode:
-                return run.failure(tip)
-            held = tip.stdout.strip()
+            rebased = _rebased(run, upstream, branch, held)
+            if isinstance(rebased, StateStoreResult):
+                return rebased
+            held = rebased
             run.sha = run.short(held)
         carried = run.count(f"{upstream}..{held}")
     else:
@@ -577,6 +563,34 @@ def _send(run: _Run, branch: str, remote: str, merge: str, tracking: str) -> Sta
     if run.files:
         return run.result("stored")
     return run.result("pushed", pushed=carried)
+
+
+def _rebased(run: _Run, upstream: str, branch: str, held: str) -> StateStoreResult | str:
+    """Rebase the branch onto the upstream and return its new tip, or the
+    outcome that stopped the run.
+
+    The rebase reads the branch again, so a reset after `_held` would be
+    rebased and pushed without this run's commit. Git sets `ORIG_HEAD` to
+    the tip the rebase started from, and `git reset` sets it to the tip it
+    moved off. Reading the branch before `ORIG_HEAD` means a reset at any
+    point up to the second read shows as a changed `ORIG_HEAD`. A move that
+    doesn't write `ORIG_HEAD`, such as `git update-ref`, still goes
+    unseen."""
+    # A process that switched the checkout during the fetch is told the
+    # state dir is busy rather than having its checkout switched back by the
+    # rebase.
+    if run("symbolic-ref", "-q", "HEAD").stdout.strip() != branch:
+        return run.result("busy")
+    stopped = _rebase(run, upstream, branch.removeprefix("refs/heads/"))
+    if stopped is not None:
+        return stopped
+    tip = run("rev-parse", "-q", "--verify", f"{branch}^{{commit}}")
+    if tip.returncode:
+        return run.failure(tip)
+    started = run("rev-parse", "-q", "--verify", "ORIG_HEAD^{commit}").stdout.strip()
+    if started != held:
+        return run.result("busy")
+    return tip.stdout.strip()
 
 
 def _unfinished(run: _Run) -> StateStoreResult | None:
@@ -612,22 +626,26 @@ def _rebase(run: _Run, onto: str, name: str) -> StateStoreResult | None:
     # Another process can still start a rebase between `_send`'s check and
     # this call. Git then refuses this one with "already a rebase-merge
     # directory", and that folder is the other process's to finish.
+    #
+    # `rebase.updateRefs` would move any other local branch pointing at a
+    # replayed commit. The `-c` form works on a git that predates the
+    # setting, where `--no-update-refs` is an unknown option.
+    #
+    # `rebase.autoStash` would stash a file another session wrote during the
+    # fetch and reapply it after, and a reapply that conflicts still exits 0,
+    # so the rebase has to refuse instead.
+    #
     # A plain rebase skips a local commit whose change matches an upstream
     # one, even when a later upstream commit undid it, and the file is lost.
     # Reapplied, a change the upstream still holds comes out empty and git
     # drops it anyway. A file the upstream has changed since conflicts, the
     # same as any other change both machines made to one file.
-    # `rebase.updateRefs` would move any other local branch pointing at a
-    # replayed commit. The `-c` form works on a git that predates the setting,
-    # where `--no-update-refs` is an unknown option. `rebase.autoStash` would
-    # stash a file another session wrote during the fetch and reapply it
-    # after, and a reapply that conflicts still exits 0, so the rebase has to
-    # refuse instead. Naming the branch makes git switch to it before
-    # replaying. A checkout another process switches in the moment after
-    # `_send`'s check is switched back, rather than having its own branch
-    # rewritten. Git accepts a branch name that
-    # starts with `-`, and `--end-of-options` stops `-x<command>` from being
-    # read as `--exec`.
+    #
+    # Git accepts a branch name that starts with `-`, and `--end-of-options`
+    # stops `-x<command>` from being read as `--exec`. Naming the branch
+    # makes git switch to it before replaying. A checkout another process
+    # switches in the moment after `_rebased`'s check is switched back,
+    # rather than having its own branch rewritten.
     rebased = run("-c", "rebase.updateRefs=false", "rebase", "-q", "--no-autostash",
                   "--reapply-cherry-picks", "--end-of-options", onto, name)
     if rebased.returncode == 0:
