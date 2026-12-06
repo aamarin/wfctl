@@ -2073,6 +2073,36 @@ def _record_span(repo_root: Path | None, branch: str | None) -> None:
         )
 
 
+def _store_state_at_removal(repo_root: Path | None, branch: str | None) -> None:
+    """Commit and push the state dir, as the removal's last step, and never
+    change what the hook does (FR-009).
+
+    It runs after `_record_span`, the hook's last write to the state dir, so
+    the span event goes out with everything else. Claude's `SessionEnd` push
+    can't be relied on here, because `workmux remove` can end the session
+    before that hook runs.
+
+    It catches `Exception` and not `BaseException`. The store never calls
+    `sys.exit`, so `Exception` covers every failure it raises, and Ctrl-C still
+    stops the hook. The test suite's guard fails a test with a `BaseException`,
+    so a test that reaches a real state repository fails instead of printing a
+    warning (research R5).
+    """
+    from rich.markup import escape
+
+    from wfctl import session as _session
+
+    try:
+        result = _session.store_state(repo_root, branch)
+    except Exception as exc:  # noqa: BLE001
+        console.print(
+            f"[yellow]⚠[/yellow] couldn't store the state dir ({escape(str(exc))})",
+            soft_wrap=True,
+        )
+        return
+    _print_plain(_session.report_line(result))
+
+
 @app.command("archive-specs", hidden=True)
 @app.command(_FORMER_REMOVE_COMMAND, hidden=True)
 def worktree_remove_cmd(
@@ -2106,7 +2136,9 @@ def worktree_remove_cmd(
 
     Once the removal is allowed, it also writes one `worktree-span` event with the
     worktree's creation time from git and the removal time, for `wfctl timings`.
-    A refused removal writes none.
+    A refused removal writes none. Last, it commits and pushes the state dir
+    when you've made it a Git repository, as `wfctl store state` does, and no
+    outcome of that step changes the exit code.
     """
     repo_root: Path | None = None
     branch: str | None = None
@@ -2231,6 +2263,7 @@ def worktree_remove_cmd(
 
         _save_unsaved(repo_root, branch, found, extra)
         _record_span(repo_root, branch)
+        _store_state_at_removal(repo_root, branch)
     except typer.Exit:
         raise
     except (Exception, SystemExit) as e:  # noqa: BLE001 — see the docstring
@@ -2242,6 +2275,7 @@ def worktree_remove_cmd(
             soft_wrap=True,
         )
         _record_span(repo_root, branch)
+        _store_state_at_removal(repo_root, branch)
 
 
 def _parse_window(since: str) -> int | None:
@@ -8801,6 +8835,39 @@ def store_specs_cmd(
     # a person who runs it in their own shell needs nothing more (research R15).
     if result.outcome == "stored":
         record_outward_action(agent_dir, branch, "store-specs")
+    raise typer.Exit(result.exit_code)
+
+
+def _checkout() -> tuple[Path | None, str | None]:
+    """The checkout this command runs in and its branch, or None for both
+    outside one. `wfctl store state` runs anywhere, since the state dir isn't
+    tied to a checkout, so a missing one isn't an error here."""
+    try:
+        repo_root = get_repo_root()
+    except SystemExit:
+        return None, None
+    return repo_root, resolve_branch(repo_root)
+
+
+@store_app.command("state")
+def store_state_cmd() -> None:
+    """Commit everything that changed in the state dir's repository, rebase
+    onto its upstream, and push it.
+
+    Runs only if you've made the state dir a Git repository, and commits only
+    when the repository's top folder is the state dir or
+    `$XDG_STATE_HOME/wfctl`. A state dir inside another repository, such as a
+    dotfiles repository at `$HOME`, is left alone. The worktree removal hook
+    runs the same step, so this command is for a push that failed there.
+
+    Exits 1 when a commit couldn't be pushed, or when nothing could be
+    committed because of an error.
+    """
+    from wfctl import session as _session
+
+    repo_root, branch = _checkout()
+    result = _session.store_state(repo_root, branch)
+    _print_plain(_session.report_line(result))
     raise typer.Exit(result.exit_code)
 
 
