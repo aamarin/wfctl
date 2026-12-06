@@ -167,13 +167,26 @@ is `inconclusive`, never `passed`. A `failed` probe is a candidate finding.
 
 The `wfctl.json` file gains a `faults` key that declares the test command, its
 report format, and the run limits. wfctl reads it from the trunk, the same way
-it reads reviewer commands (`review-commands-from-trunk.md`), because the
-command is code the run executes and the agent can edit the branch.
+it reads reviewer commands (`review-commands-from-trunk.md`). As a result, every
+fault on a branch runs the same command, and each record names the ref that
+command came from.
+
+Reading the key from the trunk records which command ran. It doesn't protect
+the run from the agent, for three reasons:
+
+1. The command runs the branch's own code, including its test configuration
+   and lockfile, which the agent can edit.
+2. wfctl adds each `--tests` value to the command as written, so the agent can
+   pass extra runner options.
+3. The records are files in the state directory, which the agent can write.
+
+That's why no step or gate reads an outcome, as the last paragraph below says.
 
 The outcome records sit in the branch's state directory beside `verify.json`
 and `reviews/`, so `wfctl store specs` never commits them. Each one names the
 commit, the patch's hash, the test selection, the command, and the outcome. The
-post-code testing reviewer in #879 reads them.
+post-code testing reviewer in #879 reads them, and reruns a fault from its kept
+patch before relying on its outcome.
 
 No step, gate, or threshold reads a fault outcome. Whether active fault
 execution earns its cost is what the pilot in #881 measures, and a mutation

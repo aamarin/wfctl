@@ -2,8 +2,10 @@
 record what the tests did.
 
 The `faults` key in `wfctl.json` declares the test command and which paths are
-tests. wfctl reads it from the trunk, not the branch, since the branch is what
-the agent edits (`review-commands-from-trunk.md`).
+tests. wfctl reads it from the trunk, not the branch, so every fault on a branch
+runs one command and the record names its ref (`review-commands-from-trunk.md`).
+That records which command ran and doesn't protect the run: the command still
+runs the branch's own code (`fault-outcome-from-test-report.md`).
 """
 from __future__ import annotations
 
@@ -21,7 +23,7 @@ from importlib.metadata import version as pkg_version
 from pathlib import Path
 from typing import NamedTuple
 
-from wfctl.core import write_atomic
+from wfctl.core import inherited_git_location, resolve_branch, write_atomic
 
 from ._fault_copy import (
     Busy,
@@ -191,11 +193,14 @@ def _check_clean(repo_root: Path) -> None:
 
 
 def _trunk_faults(repo_root: Path) -> tuple[FaultsConfig, str, object]:
-    """The trunk's config, the ref it came from, and the key as written."""
+    """The trunk's config, the ref it came from, and the key as written.
+
+    The branch goes in so `trunk_config` refuses a trunk that is the branch
+    itself, which a clone with no `origin/HEAD` lets the working tree name."""
     from wfctl._review import ReviewError, trunk_config
 
     try:
-        ref, data, reason = trunk_config(repo_root)
+        ref, data, reason = trunk_config(repo_root, branch=resolve_branch(repo_root))
     except ReviewError as exc:
         raise Refused(f"✗ {exc}") from None
     if reason is not None:
@@ -511,7 +516,21 @@ class _Batch:
             self.lock.release()
 
 
+def _check_git_location() -> None:
+    # Every git call in the copy, and the test command, inherits the
+    # environment. A variable naming the worktree would point the copy's
+    # checkout and `clean -fd` at it, so the run refuses rather than strip the
+    # variable from some calls and leave it on the test command's.
+    inherited = inherited_git_location()
+    if inherited:
+        raise Refused(
+            f"✗ {inherited} is set, so git could act on a repository other than the copy. "
+            "Unset it and run the command again."
+        )
+
+
 def _prepare(repo_root: Path, patches: list[Path], emit: Emit) -> tuple[FaultsConfig, str, list[bytes]]:
+    _check_git_location()
     _check_clean(repo_root)
     config, ref, raw = _trunk_faults(repo_root)
     data = _read_patches(patches)

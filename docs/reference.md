@@ -425,9 +425,15 @@ tests. This repository's:
 3. `timeout` is the limit in seconds for each run, and defaults to 600.
 
 wfctl reads the key from `wfctl.json` on the trunk, not your branch, the same
-way it reads `review.commands`, because the agent can edit the branch. If your
-branch's key differs, `fault run` prints a `⚠` line naming both and runs the
-trunk's. `wfctl check config` reports a malformed key.
+way it reads `review.commands`, so every fault on a branch runs the same
+command. If your branch's key differs, `fault run` prints a `⚠` line naming
+both and runs the trunk's. `wfctl check config` reports a malformed key.
+
+This records which command ran, and it doesn't stop the agent from shaping the
+run. The command still runs the branch's test configuration, each `--tests`
+value is passed to it as written, and the records are files the agent can
+write. Before relying on an outcome, rerun the fault from its kept patch, as
+"Reading the results" below shows.
 
 ### Running a fault
 
