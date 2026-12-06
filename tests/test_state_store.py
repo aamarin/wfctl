@@ -182,6 +182,9 @@ _R = StateStoreResult
      "⚠ another Git process is using the state dir, so nothing was stored. "
      "Run `wfctl store state` again in a moment\n"
      "  If no Git process is running, delete /s/.git/index.lock", 1),
+    (_R("busy", path="/s", files=2, sha="a1b2c3d"),
+     "⚠ committed 2 files (a1b2c3d), but another Git process is using the state dir, "
+     "so nothing was pushed. Run `wfctl store state` again in a moment", 1),
     (_R("commit_failed", path="/s", reason="nope"),
      "⚠ couldn't commit in the state dir: nope", 1),
 ])
@@ -660,6 +663,46 @@ def test_a_branch_switched_during_the_fetch_isnt_rebased(
 
     assert result.outcome == "busy", _lines(result)
     assert _git(env.state, "rev-parse", "other") == other
+
+
+def _unmapped(env: types.SimpleNamespace) -> None:
+    """Leave `origin` fetching only tags, so no tracking ref ever
+    shows the upstream `main`."""
+    _git(env.state, "config", "remote.origin.fetch", "+refs/tags/*:refs/tags/*")
+    _git(env.state, "update-ref", "-d", "refs/remotes/origin/main")
+
+
+def test_an_upstream_no_fetch_refspec_maps_is_up_to_date_when_nothing_changed(
+    env: types.SimpleNamespace,
+) -> None:
+    """With no tracking ref, the store fetched and pushed on every run, and
+    counted the branch's whole history as pushed, so the removal hook said
+    `pushed 1 commit` on every removal. All three code reviewers on #982
+    found it."""
+    _unmapped(env)
+
+    result = _run()
+
+    assert result.outcome == "up_to_date", _lines(result)
+
+
+def test_an_upstream_no_fetch_refspec_maps_is_rebased_onto_when_it_moved(
+    env: types.SimpleNamespace,
+) -> None:
+    """With no tracking ref, the store never rebased, so once the upstream
+    moved every later push was rejected. A code reviewer on #982 found it."""
+    _unmapped(env)
+    _write(env.there, "wfctl/40-x/notes.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push", "-q", "origin", "main")
+    _write(env.state, "wfctl/40-x/verify.json")
+
+    result = _run()
+
+    assert result.outcome == "stored", _lines(result)
+    tree = _git(env.remote, "ls-tree", "-r", "--name-only", "main")
+    assert "wfctl/40-x/notes.md" in tree and "wfctl/40-x/verify.json" in tree
 
 
 def test_a_rebase_leaves_other_branches_alone_with_update_refs_on(
