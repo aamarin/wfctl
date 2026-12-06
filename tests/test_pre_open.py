@@ -593,13 +593,14 @@ def stub_check(repos: Repos, source: str) -> None:
 
 
 # A `--json` pass that lists `ADDITIONS`, and a plain approval run that exits 1
-# with a line on stdout, as the real script does.
+# with the real script's unapproved line on stdout.
+_UNAPPROVED = "✗ This branch adds 1 line the check reads, and nobody has approved it:"
 _LISTS = (
     "if '--json' in argv:\n"
     "    print(json.dumps({'merge_base': 'b' * 40, 'additions': ADDITIONS, 'digest': 'd' * 64}))\n"
     "    sys.exit(0)\n"
     "if '--approvals' in argv:\n"
-    "    print('not approved')\n"
+    f"    print({_UNAPPROVED!r})\n"
     "sys.exit(1 if '--approvals' in argv else 0)\n"
 )
 
@@ -806,7 +807,7 @@ def test_a_json_pass_that_fails_is_an_error_not_a_request_to_approve(branch: Rep
      "import-rules"),
     ("ADDITIONS = ['_a.py evidence']\n" + _LISTS.replace("1 if", "2 if"), "import-approval"),
     ("ADDITIONS = ['_a.py evidence']\n" + _LISTS.replace(
-        "print('not approved')", "raise RuntimeError('x')",
+        f"print({_UNAPPROVED!r})", "raise RuntimeError('x')",
     ), "import-approval"),
     ("print('not json')\nsys.exit(0)\n", "import-approval"),
     ("ADDITIONS = 'not a list'\n" + _LISTS, "import-approval"),
@@ -887,3 +888,121 @@ def test_a_record_and_a_widening_share_one_trailer(trunk_check: Repos) -> None:
     assert out.count("  ask the user about each one\n") == 1
     assert "  owns-a-thing (proposed)\n" in out
     assert "    _new.py evidence\n" in out
+
+
+# --- the checks read the recorded commit, and only its answer asks a person ---
+
+_CONTEXTS = {
+    "wfctl/__init__.py": "", "wfctl/evidence/__init__.py": "",
+    "wfctl/session/__init__.py": "", "wfctl/session/_restart.py": "",
+}
+_BAD = "wfctl/evidence/_bad.py"
+_BAD_IMPORT = "from wfctl.session import _restart\n"
+
+
+def _rule_problems(repos: Repos) -> list[Problem]:
+    """The rule check on the branch at HEAD, called directly, since a dirty tree
+    makes `wfctl pre-open` print its stale line over what the check found."""
+    from wfctl.evidence import _import_check
+    from wfctl.evidence._pre_open import _Git
+
+    return _import_check.import_rules(
+        _Git(repos.feature, 30), "604-x", _head(repos), "origin/main",
+    )
+
+
+def test_import_rules_reads_the_recorded_commit_not_the_worktree(trunk_check: Repos) -> None:
+    """#973. The result says commit X was checked, so the check has to read
+    commit X. When it read the worktree, an editor that removed a forbidden
+    import while the run was going left a result that passed a commit CI's
+    `lint` job fails."""
+    _commit(trunk_check, {**_CONTEXTS, _BAD: _BAD_IMPORT})
+    (trunk_check.feature / _BAD).write_text("")
+
+    _pre_open()
+
+    result = load_result(_state(trunk_check))
+    assert result is not None
+    assert result["sha"] == _head(trunk_check)
+    assert [p["check"] for p in result["problems"]] == ["import-rules"]
+
+
+def test_import_rules_leaves_out_a_module_only_the_worktree_has(trunk_check: Repos) -> None:
+    """#973, the other direction. A file the commit doesn't hold isn't part of
+    what the result claims passed or failed."""
+    _commit(trunk_check, _CONTEXTS)
+    (trunk_check.feature / _BAD).write_text(_BAD_IMPORT)
+
+    assert _rule_problems(trunk_check) == []
+
+
+def test_a_branch_cant_hide_a_module_from_import_rules_with_export_ignore(
+    trunk_check: Repos,
+) -> None:
+    """`git archive` leaves out every path the archived tree's `.gitattributes`
+    marks `export-ignore`, so an export built with it would let the branch
+    choose which of its files the trunk's check reads. CI checks out every
+    file, and so does pre-open."""
+    _commit(trunk_check, {
+        **_CONTEXTS, _BAD: _BAD_IMPORT, ".gitattributes": f"{_BAD} export-ignore\n",
+    })
+
+    [problem] = _rule_problems(trunk_check)
+
+    assert problem.check == "import-rules"
+
+
+def test_an_approval_run_whose_notes_read_fails_is_an_error(trunk_check: Repos) -> None:
+    """#974. The real script prints its `merge base` line before it reads the
+    approval notes, so a git failure there exits 1 with output. Reading that
+    as unapproved asked the user to approve additions a person may already
+    have approved, and hid the git error."""
+    _new_module(trunk_check)
+    # A notes ref naming a blob: `for-each-ref` lists it, and `git log
+    # --notes` dies reading it, after the script printed `merge base`.
+    blob = git(trunk_check.feature, "rev-parse", f"HEAD:{_BASELINE}")
+    git(trunk_check.feature, "update-ref", "refs/notes/wfctl-review", blob)
+
+    code, out = _pre_open()
+
+    assert code == 1
+    assert out.startswith("✗ the pre-open checks couldn't finish: import-approval: merge base "), out
+    assert "needs a person" not in out
+    result = load_result(_state(trunk_check))
+    assert result is not None
+    assert result["problems"] == []
+
+
+def test_an_unapproved_line_with_a_traceback_is_an_error(branch: Repos) -> None:
+    """#974. A crash after the unapproved line exits 1 too, and the traceback
+    on stderr says the answer above it can't be trusted."""
+    stub_check(branch, "ADDITIONS = ['_a.py evidence']\n" + _LISTS.replace(
+        f"    print({_UNAPPROVED!r})\n",
+        f"    print({_UNAPPROVED!r})\n    raise RuntimeError('after the line')\n",
+    ))
+
+    code, out = _pre_open()
+
+    assert code == 1
+    assert out.startswith("✗ the pre-open checks couldn't finish: import-approval: "), out
+    assert "needs a person" not in out
+    # The error used to show stdout or stderr, never both, so the traceback
+    # under the unapproved line was the half it dropped.
+    assert _UNAPPROVED in out, out
+    assert "after the line" in out, out
+
+
+def test_an_unapproved_line_with_only_whitespace_on_stderr_is_an_error(branch: Repos) -> None:
+    """#974. The answer counts as unapproved only when the script prints
+    nothing on stderr. Stripping stderr first would read a run that wrote a
+    blank line there as a person's question rather than a failure."""
+    stub_check(branch, "ADDITIONS = ['_a.py evidence']\n" + _LISTS.replace(
+        f"    print({_UNAPPROVED!r})\n",
+        f"    print({_UNAPPROVED!r})\n    sys.stderr.write('\\n')\n",
+    ))
+
+    code, out = _pre_open()
+
+    assert code == 1
+    assert out.startswith("✗ the pre-open checks couldn't finish: import-approval: "), out
+    assert "needs a person" not in out
