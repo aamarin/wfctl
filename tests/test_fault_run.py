@@ -819,3 +819,85 @@ class TestUs2Interruption:
         code, out = fault_cmd("run", str(env.patch("b", "src/mod.py", "VALUE = 1", "VALUE = 2")))
         assert out[0].startswith("✓ F2 killed"), out
         assert env.record("F1")["outcome"] == "inconclusive"
+
+
+def probe_patch(env: Env, name: str, cases: list[dict]) -> Path:
+    """A probe that adds `tests/probe.json` holding `cases`."""
+    return new_file("tests/probe.json", json.dumps(cases), env.tmp / f"{name}.patch")
+
+
+class TestUs3Probes:
+    def test_a_probe_whose_tests_pass_found_nothing(self, env: Env) -> None:
+        """C17."""
+        p = probe_patch(env, "pass", [
+            {"name": "test_probe_value", "file": "src/mod.py", "contains": "VALUE = 1"},
+            {"name": "test_probe_double", "file": "src/mod.py", "contains": "def double"},
+        ])
+        code, out = fault_cmd("probe", str(p), "--tests", "test_probe_value", "--tests", "test_probe_double")
+        assert code == 0, out
+        assert out == [f"✓ P1 passed at {env.short()}: the probe's 2 tests passed, so it found nothing"]
+        rec = env.record("P1")
+        assert (rec["kind"], rec["outcome"], rec["baseline"]) == ("probe", "passed", None)
+
+    def test_a_probe_whose_test_fails_is_a_candidate_finding(self, env: Env) -> None:
+        """C17: a failed probe is not a confirmed defect until a committed test
+        or a person confirms it."""
+        p = probe_patch(env, "fail", [
+            {"name": "test_probe_value", "file": "src/mod.py", "contains": "VALUE = 9"},
+        ])
+        code, out = fault_cmd("probe", str(p), "--tests", "test_probe_value")
+        assert code == 0, out
+        assert out == [
+            f"⚠ P1 failed at {env.short()}: 1 probe test failed",
+            "  tests.probe::test_probe_value",
+            "  This is a candidate finding, not a confirmed defect. Reproduce it with a committed",
+            "  test in the worktree, or ask the maintainer.",
+        ]
+
+    def test_a_probe_that_changes_source_is_invalid(self, env: Env) -> None:
+        """C18."""
+        p = env.patch("src", "src/mod.py", "x * 2", "x * 3")
+        code, out = fault_cmd("probe", str(p))
+        assert code == 0, out
+        assert out == ["✗ P1 invalid: the patch changes src/mod.py, and a probe must leave the source unchanged"]
+        assert not (env.faults / "P1.log").exists()
+
+    def test_a_probe_with_no_report_is_invalid(self, env: Env) -> None:
+        """C39."""
+        p = probe_patch(env, "broken", [{"name": "SYNTAX(", "file": "src/mod.py", "contains": "x"}])
+        code, out = fault_cmd("probe", str(p))
+        assert code == 0, out
+        assert out == ["✗ P1 invalid: the run reported no test result (exit 4, no JUnit report)"]
+
+    def test_a_probe_past_its_limit_is_inconclusive(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """C39."""
+        pids = tmp_path / "pids"
+        monkeypatch.setenv("FAULT_FIXTURE_PIDS", str(pids))
+        env = make_env(tmp_path, monkeypatch, faults=faults_key(timeout=1))
+        p = probe_patch(env, "slow", [{"name": "SLEEP", "file": "src/mod.py", "contains": "x"}])
+        code, out = fault_cmd("probe", str(p))
+        kill_quietly(read_pids(pids)[0])
+        assert code == 0, out
+        assert out == ["? P1 inconclusive: the run passed its 1s limit and was stopped"]
+
+    def test_a_probe_stopped_by_sigterm_is_inconclusive_and_cleaned_up(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """C46."""
+        pids = tmp_path / "pids"
+        monkeypatch.setenv("FAULT_FIXTURE_PIDS", str(pids))
+        env = make_env(tmp_path, monkeypatch, faults=faults_key(timeout=30))
+        p = probe_patch(env, "slow", [{"name": "SLEEP", "file": "src/mod.py", "contains": "x"}])
+        proc = spawn_fault("probe", str(p))
+        leader, child = read_pids(pids)
+        try:
+            proc.send_signal(signal.SIGTERM)
+            assert proc.wait(15) == 143
+            assert wait_until(lambda: not alive(leader) and not alive(child), 5)
+        finally:
+            kill_quietly(leader)
+        assert (env.faults / "P1.json").exists()
+        assert env.record("P1")["reason"] == "wfctl was stopped by SIGTERM while this probe ran"
+        assert list((env.faults / "work").iterdir()) == []

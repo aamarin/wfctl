@@ -4,9 +4,10 @@ well under a second.
 The command is `run_tests.py`, a Python script that reads its cases from
 `tests/*.json` and writes a JUnit report, so the integration cases exercise
 wfctl's copy, patching, and classification without running pytest inside the
-copy. Each case asserts that a source file contains a string. Markers in
-`src/mod.py` make the command misbehave the way a real one can, which is how a
-fault patch produces a broken build, a timeout, or a missing report:
+copy. Each case asserts that a source file contains a string. Markers in a
+source file or a test file make the command misbehave the way a real one can,
+which is how a fault or probe patch produces a broken build, a timeout, or a
+missing report:
 
 - `SYNTAX(` exits 4 and writes no report, as pytest does on an import error.
 - `EXIT0_NOREPORT` exits 0 and writes no report.
@@ -50,7 +51,8 @@ if not env.exists():
     if str(builds) != "/dev/null":
         with builds.open("a") as f:
             f.write("built\n")
-src = Path("src/mod.py").read_text() + Path("src/other.py").read_text()
+src = Path("src/mod.py").read_text() + Path("src/other.py").read_text() + "".join(
+    p.read_text() for p in sorted(Path("tests").glob("*.json")))
 if "DUMP_STATE" in src:
     Path(os.environ["FAULT_FIXTURE_DUMP"]).write_text(subprocess.run(
         ["git", "status", "--porcelain", "--ignored"], capture_output=True, text=True).stdout)
