@@ -355,7 +355,9 @@ def store_state(repo_root: Path | None, branch: str | None) -> StateStoreResult:
     elif tracking and run.exists(tracking):
         ahead = run.count(f"{tracking}..HEAD")
     else:
-        ahead = run.count("HEAD", "--not", "--remotes")
+        # Only the upstream remote's own refs count as pushed. A commit another
+        # remote holds would otherwise read as stored and skip the push.
+        ahead = run.count("HEAD", "--not", f"--remotes={remote}" if remote else "--remotes")
     if not isinstance(ahead, int):
         return run.failure(ahead)
     if not run.files:
@@ -468,7 +470,11 @@ def _rebase(run: _Run, onto: str) -> StateStoreResult | None:
     # Another process can still start a rebase between `_send`'s check and
     # this call. Git then refuses this one with "already a rebase-merge
     # directory", and that folder is the other process's to finish.
-    rebased = run("rebase", "-q", onto)
+    # A plain rebase skips a local commit whose change matches an upstream
+    # one, even when a later upstream commit undid it, and the file is lost.
+    # Reapplied, a change the upstream still holds comes out empty and git
+    # drops it anyway.
+    rebased = run("rebase", "-q", "--reapply-cherry-picks", onto)
     if rebased.returncode == 0:
         return None
     if "already a rebase-" in _said(rebased):
