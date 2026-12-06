@@ -423,8 +423,8 @@ def _send(run: _Run, remote: str, merge: str, tracking: str, ahead: int) -> Stat
     if stopped is not None:
         return stopped
     if run.files:
-        return run.result("stored", sha=run.short_head())
-    return run.result("pushed", sha=run.short_head(), pushed=carried)
+        return run.result("stored")
+    return run.result("pushed", pushed=carried)
 
 
 def _rebase(run: _Run, onto: str) -> StateStoreResult | None:
