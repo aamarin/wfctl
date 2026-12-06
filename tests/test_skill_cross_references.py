@@ -422,9 +422,9 @@ def test_an_unvalidated_reference_says_so_before_its_advice(name: str) -> None:
 
 
 def test_the_python_reference_is_not_marked_unvalidated() -> None:
-    """Python's reference is exercised on every change in wfctl itself, so an
-    unvalidated note there would tell its readers to discount advice that has
-    been checked."""
+    """wfctl is written in Python, so its own changes use the Python reference.
+    An unvalidated note there would tell its readers to discount advice that
+    real changes have already used."""
     path = _PATTERN_REFERENCES / "python.md"
     assert path.is_file(), "python.md doesn't ship"
     assert "unvalidated" not in path.read_text().split("\n## ")[0].lower()
@@ -474,6 +474,20 @@ def test_the_pattern_selection_description_names_no_language() -> None:
     assert "Not for drawing or moving a boundary" in description
     for language in ("Python", "TypeScript", "C++"):
         assert language not in description, language
+
+
+def test_clean_code_does_not_claim_the_level_4_mechanism() -> None:
+    """A host picks a skill by its description. Before #416, `clean-code`
+    claimed "level 4 for mechanism in any language", because no mechanism skill
+    covered any language but Python. Now `pattern-selection` does, and a
+    description on each side claiming the mechanism would leave the host to pick
+    between them on wording alone."""
+    frontmatter = (_AGENTS / "skills" / "clean-code" / "SKILL.md").read_text().split("---")[1]
+    description = next(
+        ln for ln in frontmatter.splitlines() if ln.startswith("description:")
+    )
+    assert "level 4" in description
+    assert "mechanism" not in description
 
 
 def test_the_package_layout_skill_is_model_invocable() -> None:

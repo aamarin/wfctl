@@ -6,8 +6,9 @@ against the code in front of you. It counts as used once a change in a
 repository that installs wfctl picks or departs from a mechanism with it and
 says so in its PR. A later change that names that decision removes this note.
 
-This reference assumes C++17 or later. Notes that need C++17 say so, and older
-code skips them and keeps the rest.
+This reference assumes C++17 or later. Notes that need C++17 say so, and C++11
+or C++14 code skips them and keeps the rest. C++03 has no lambdas or
+`std::unique_ptr`, so most of these notes don't apply there.
 
 ## What C++ changes
 

@@ -127,8 +127,11 @@ draws, "local pattern selection".
 
 `python-pattern-selection` is renamed to `pattern-selection`. A consuming
 repository loses the old name the next time it runs `install-skills --prune`
-with the same `--agent` it installed, or the update line `wfctl doctor` prints,
-and its `/python-pattern-selection` command becomes `/pattern-selection`.
+with the same `--agent` it installed, or the `Remove the recorded one(s)` line
+`wfctl doctor` prints, and its `/python-pattern-selection` command becomes `/pattern-selection`.
+The renamed skill stays wfctl's own, for the reason `vendor-upstream-skills`
+gives for the old name, and the TypeScript and C++ references were written here
+with no upstream source, so neither needs a row in `NOTICES.md`.
 
 `design-levels` §4 names one route in every language. A test reads the route
 rather than the prose, since the old "no equivalent skill yet" sentence became

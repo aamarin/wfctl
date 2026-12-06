@@ -21,8 +21,8 @@ says so in its PR. A later change that names that decision removes this note.
    so a test can pass any object with the members a function uses. An interface
    declared only so a mock can implement it adds a name and no safety, since
    the real class's type already describes the shape. A class with `private`,
-   `protected`, or `#private` members is the exception, since TypeScript
-   compares it by name. There, type the parameter as `Pick<Repo, "find">` with
+   `protected`, or `#private` members is the exception, since TypeScript only
+   accepts an object whose private members come from that same class. There, type the parameter as `Pick<Repo, "find">` with
    the members the function uses, rather than casting the fake with `as`.
 4. **A closed set of cases.** A union with a `kind` field and a `switch` that
    assigns the leftover case to `never` makes a missed case a compile error.

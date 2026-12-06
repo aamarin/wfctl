@@ -60,7 +60,7 @@
   <line x1="425" y1="127" x2="518" y2="127" class="edge later" marker-end="url(#arrow)"/>
   <text x="471" y="118" text-anchor="middle" class="label">reads one</text>
 
-  <path d="M400,150 V280 H518" class="edge" marker-end="url(#arrow)"/>
+  <path d="M400,150 V280 H518" class="edge later" marker-end="url(#arrow)"/>
   <text x="459" y="272" text-anchor="middle" class="label">no reference</text>
 
   <line x1="620" y1="181" x2="620" y2="248" class="edge later" marker-end="url(#arrow)"/>

@@ -1,7 +1,7 @@
 # Python
 
 This reference has been used on real changes, because wfctl is written in Python
-and uses it on its own. The constraints in `SKILL.md` were first written
+and its own changes use this reference. The constraints in `SKILL.md` were first written
 for Python, and this file keeps what is Python's own about them.
 
 ## What Python changes

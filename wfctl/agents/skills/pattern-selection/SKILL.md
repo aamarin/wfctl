@@ -16,7 +16,7 @@ a departure.
 |---|---|
 | Python | [references/python.md](references/python.md) |
 | TypeScript, including the `<script lang="ts">` block of a Vue single-file component | [references/typescript.md](references/typescript.md) |
-| C++17 or later. Older C++ reads it too, and skips the notes it marks as needing C++17 | [references/cpp.md](references/cpp.md) |
+| C++17 or later. C++11 and C++14 read it too, and skip the notes it marks as needing C++17 | [references/cpp.md](references/cpp.md) |
 | Any other language | No reference yet. The rest of this file applies as written |
 
 Pick the row by the file, not by the repository. A repository with Vue
@@ -29,9 +29,9 @@ written in.
 This skill fires at the moment an implementer picks a mechanism, which is the
 moment no other skill in this tree is awake for.
 
-`design-levels` runs `wfctl verify` and `code-review` at the end of level 4. Both run
-after the code exists, one when work is claimed complete and the other before a
-merge. A Strategy hierarchy that should have been a function is caught by
+`design-levels` runs `wfctl verify` and `code-review` at the end of level 4.
+Both run after the code exists, one when work is claimed complete and the other
+before a merge. A Strategy hierarchy that should have been a function is caught by
 `code-review`'s over-engineering lens, as rework, and only when a review
 actually runs.
 
@@ -94,8 +94,8 @@ and this is the wrong skill.
 ## Writing down a departure
 
 A constraint here, or a default a language reference names, gives the cheaper
-shape. Choosing the expensive one is a
-decision, and it is the reasoning nobody can reconstruct from the code later.
+shape. Choosing the expensive one is a decision, and it is the reasoning nobody
+can reconstruct from the code later.
 The wrapper is visible, and the invariant it exists to hold is not.
 
 Where it goes turns on whether anyone would go looking for it:
@@ -243,6 +243,6 @@ Before the change is done:
 - [ ] No performance-oriented structure was added without a measurement.
 - [ ] No verdict, gate, or waiver was produced by this skill.
 - [ ] Every departure from a constraint above, or from a language reference's
-      default, is written down, in the commit
-      message, or under `<arch-root>/implementation/` if the next reader of this
-      code would ask why.
+      default, is written down, in the commit message, or under
+      `<arch-root>/implementation/` if the next reader of this code would ask
+      why.
