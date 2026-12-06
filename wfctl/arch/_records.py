@@ -95,12 +95,6 @@ class Record:
 
     @property
     def in_force(self) -> bool:
-        """Whether `status` says accepted, read from this record alone.
-
-        A record an accepted revision replaced still reads True here, since
-        only the whole set can say it was replaced. `in_force(records)` is the
-        projection that leaves it out (#978).
-        """
         return self.status == IN_FORCE
 
     @property
@@ -506,13 +500,17 @@ def validate(
 
     # A revision accepted before `accept` marked its predecessor superseded
     # leaves both accepted (testing-strategy skill, section 6). The fix the
-    # finding would print is already done, so the older record is skipped, the
-    # same record `in_force` leaves out of `arch context`.
-    gone = replaced_slugs(records)
+    # finding would print is already done, so the older record is skipped. A
+    # record naming itself replaces nothing, as the supersession check above
+    # already says, so it keeps its own shape findings.
+    replaced = {
+        r.supersedes for r in records
+        if r.status == IN_FORCE and r.supersedes and r.supersedes != r.slug
+    }
     for record in records:
         # Only an accepted record: accepting a revision leaves a proposed
         # predecessor as it is, and a draft can still be fixed.
-        if record.status == IN_FORCE and record.slug in gone:
+        if record.status == IN_FORCE and record.slug in replaced:
             continue
         # A testing policy's shape (#890). A warning on a proposed record, for
         # VR-007's reasons, since `accept_blockers` refuses the same problems
@@ -1338,32 +1336,9 @@ def _content_words(text: str) -> set[str]:
     }
 
 
-# The statuses of a record that took effect at some point. A successor in one
-# of them replaced its predecessor, whatever happened to it afterwards.
-_TOOK_EFFECT = frozenset({IN_FORCE, "superseded", "retired"})
-
-
-def replaced_slugs(records: list[Record]) -> set[str]:
-    """The slugs named in `supersedes` by a record that took effect.
-
-    A revision accepted before `accept` marked its predecessor superseded, or a
-    `status` edited by hand, leaves both records accepted (#978). A successor
-    that is now superseded or retired still counts: accepting a third revision
-    over such a pair marks only the middle one superseded, and the first would
-    otherwise come back. A proposed or rejected successor never took effect, so
-    it replaces nothing. A record naming itself replaces nothing either, as
-    `validate`'s self-reference check already says.
-    """
-    return {
-        r.supersedes for r in records
-        if r.status in _TOOK_EFFECT and r.supersedes and r.supersedes != r.slug
-    }
-
-
 def in_force(records: list[Record]) -> list[Record]:
-    """The projection: `accepted` records nothing that took effect replaces, in the order given."""
-    gone = replaced_slugs(records)
-    return [r for r in records if r.in_force and r.slug not in gone]
+    """The projection: `accepted` records only, in the order given."""
+    return [r for r in records if r.in_force]
 
 
 def decision_text(record: Record) -> str:
@@ -1436,16 +1411,9 @@ def excluded_by_status(records: list[Record]) -> Counter[str]:
     """Counts of what the projection left out, keyed by status ("" = unreadable).
 
     Reported rather than dropped: a record silently missing from the contract
-    reads as a decision nobody made. An accepted record an accepted revision
-    replaced counts as `replaced`, kept apart from `superseded` so that count
-    still matches the records whose `status` says so.
+    reads as a decision nobody made.
     """
-    gone = replaced_slugs(records)
-    return Counter(
-        "replaced" if r.in_force else r.status
-        for r in records
-        if not r.in_force or r.slug in gone
-    )
+    return Counter(r.status for r in records if not r.in_force)
 
 
 def _pointed_at(lines: list[str]) -> list[str]:
