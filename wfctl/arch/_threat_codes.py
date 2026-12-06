@@ -90,11 +90,13 @@ _INTERRUPTS = re.compile(
 
 @dataclass(frozen=True)
 class Item:
-    """One list item: the list it sits in, its number there, and its code or ""."""
+    """One list item: the list it sits in, its number there, its code or "",
+    and the line it starts on below the frontmatter."""
 
     heading: str
     number: int
     code: str
+    line: int
 
 
 def _sections(body: str) -> list[list[core.MarkdownLine]]:
@@ -136,11 +138,17 @@ def read_items(body: str) -> list[Item]:
     Each reading of the section loses items its own way. The walk loses the
     lists below a `<pre>` it opens where GitHub opens none, and `main`'s
     reading loses those below a `## ` line inside a `<script>` block, which
-    it reads as the end of the section. So the reading that finds more items
-    wins, and the walk's on a tie. Reading an item GitHub hides only makes
-    the check report more, never less.
+    it reads as the end of the section. Neither reading's items contain the
+    other's, so picking one drops the items only the other found (#975). So
+    every item either reading finds is kept, one per line. Where both read
+    the same line, the walk's heading and number are kept. Reading an item
+    GitHub hides only makes the check report more, never less.
     """
-    return max((_items(section) for section in _sections(body)), key=len, default=[])
+    merged: dict[int, Item] = {}
+    for section in _sections(body):
+        for found in _items(section):
+            merged.setdefault(found.line, found)
+    return sorted(merged.values(), key=lambda i: i.line)
 
 
 def _items(section: list[core.MarkdownLine]) -> list[Item]:
@@ -231,7 +239,7 @@ def _items(section: list[core.MarkdownLine]) -> list[Item]:
             # the item's.
             coded = None if wide else _ITEM_CODE.match(text)
             code = coded.group(1) if coded and _CODE.fullmatch(coded.group(1)) else ""
-            items.append(Item(heading, count, code))
+            items.append(Item(heading, count, code, line.number))
             empty_item = len(items) - 1 if empty else None
     return items
 
