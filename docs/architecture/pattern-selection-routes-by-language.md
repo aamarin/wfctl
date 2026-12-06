@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: design-method
 supersedes: level-4-owns-pattern-selection
@@ -149,3 +149,4 @@ consuming repository has used it.
 - 2026-12-06  proposed    — #416. The user chose one skill with a reference per
   language over a skill per language, and chose Python, TypeScript, and C++17 and
   later for the first references.
+- 2026-12-06  accepted    — approved at the permission prompt · drawing drawings/pattern-selection-routes-by-language-data-flow.svg sha256:486bdd6a4c1f
