@@ -1073,6 +1073,29 @@ def test_a_checkout_switched_after_the_branch_check_isnt_rebased(
     assert _git(env.state, "rev-parse", "other") == other
 
 
+def test_a_branch_named_like_an_option_isnt_read_as_one_by_the_rebase(
+    env: types.SimpleNamespace,
+) -> None:
+    """The rebase names the branch, and git accepts a branch such as
+    `-xtrue>pwned` that `git rebase` reads as `--exec`, so the store ran the
+    command in it. Two security reviewers on #982 found it."""
+    name = "-xtrue>pwned"
+    _git(env.state, "update-ref", f"refs/heads/{name}", "HEAD")
+    _git(env.state, "symbolic-ref", "HEAD", f"refs/heads/{name}")
+    _git(env.state, "config", f"branch.{name}.remote", "origin")
+    _git(env.state, "config", f"branch.{name}.merge", "refs/heads/main")
+    _write(env.there, "wfctl/40-x/notes.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push", "-q", "origin", "main")
+    _write(env.state, "wfctl/40-x/verify.json")
+
+    result = _run()
+
+    assert result.outcome == "stored", _lines(result)
+    assert not (env.state / "pwned").exists()
+
+
 def test_a_rebase_with_auto_stash_on_leaves_another_sessions_edit_alone(
     env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
