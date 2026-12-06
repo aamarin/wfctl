@@ -294,10 +294,12 @@ about wfctl's subject.
 
 ## Two things the drawing cannot show
 
-**`_pipeline`'s public entry point is dead.** `infer_pipeline` (line 354) has
-zero production callers and one test assertion; `_infer_steps` (line 131) is
-what `cli` and every other test call. The underscore is answering "what is this
-module's surface?" backwards. #115 is blocked on the same question.
+**`_pipeline`'s public entry point is `build_report`.** The drawing counts the
+private crossings into `_pipeline`, but doesn't show the public function that
+composes them. **Ten private names cross a module boundary** above lists those
+names and says why `next` and `_declared` still reach them directly.
+`infer_pipeline`, an older public function with no production callers, was
+removed in #115.
 
 **`core._io` is not purely mechanism.** Two functions: `write_atomic` would
 be correct in any program; `append_event` knows the filename `events.jsonl`.
