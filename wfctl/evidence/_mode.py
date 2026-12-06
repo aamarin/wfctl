@@ -39,6 +39,11 @@ def _mode_lock(agent_dir: Path) -> Iterator[None]:
     its two writes lets an `off` finish in between, and the `on` then leaves
     the file on while the newest event says off.
 
+    `holding_mode` takes the same lock for the two review sign-offs: the
+    person's write, and the agent's last reads and its write. That way the
+    person's sign-off can't land between the agent's read of it and the
+    agent's record of which sign-off it followed.
+
     `fcntl.flock` for the reason `_spec_store._lock` gives: the OS drops the
     lock when the process exits, so a killed command leaves nothing to delete.
     """
@@ -53,6 +58,16 @@ def _mode_lock(agent_dir: Path) -> Iterator[None]:
     finally:
         # Closing the descriptor is what releases the lock.
         os.close(fd)
+
+
+@contextmanager
+def holding_mode(agent_dir: Path) -> Iterator[None]:
+    """Hold the lock every mode change takes, for a write that has to land
+    while the mode it read still stands, such as the agent's sign-off. Read
+    the mode again inside it, since it may have changed before the lock was
+    taken."""
+    with _mode_lock(agent_dir):
+        yield
 
 
 def auto_approve(agent_dir: Path) -> bool:

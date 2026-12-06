@@ -2635,8 +2635,28 @@ def review(ev: Evidence) -> Assessment:
         return Assessment("pending")
     if coverage.error is not None:
         return Assessment("in_progress", coverage.error, remedy=coverage.remedy)
+    left = [g for g in coverage.pending if g not in coverage.capped]
+    if (
+        coverage.capped and ev.auto_approve and coverage.cap
+        and coverage.first not in coverage.capped
+        and ((left and coverage.agent_sign_off_open) or coverage.agent_may_sign)
+    ):
+        # A group with rounds left runs first whatever its last round said,
+        # since its next round can clear a blocker or an open run of its own.
+        # It runs only while the grant and the one agent sign-off allow it,
+        # since no round changes either. `agent_may_sign` decides once every
+        # group that owes commits is capped.
+        # The cap ends the review, not the run, so no reason holds an
+        # unattended run. A cap of 0, a capped first group, a mode with no
+        # grant, a second agent sign-off, an open last round, and a blocker in
+        # the last completed round still need a person, since the agent's
+        # sign-off refuses each (`agent-signs-off-at-round-cap`).
+        return Assessment("in_progress", None, _capped_by_auto_approve(coverage))
     if coverage.capped:
-        return Assessment("in_progress", _capped_reason(coverage), remedy=_capped_remedy(coverage))
+        return Assessment(
+            "in_progress", _capped_reason(coverage, ev.auto_approve),
+            remedy=_capped_remedy(coverage),
+        )
     if not coverage.pending:
         return Assessment("done")
     return Assessment("in_progress", None, _review_display(coverage))
@@ -2655,13 +2675,43 @@ def _capped_remedy(coverage: _review.HeadCoverage) -> str:
     return REVIEW_CAPPED_REMEDY
 
 
-def _capped_reason(coverage: _review.HeadCoverage) -> str:
+def _capped_by_auto_approve(coverage: _review.HeadCoverage) -> str:
+    """The groups with rounds left come first, since the agent signs off only
+    once every group that owes commits has used its rounds.
+    """
+    groups = ", ".join(coverage.capped)
+    used = "has used its" if len(coverage.capped) == 1 else "have used their"
+    capped = (
+        f"{groups} {used} {coverage.cap} review rounds; auto-approve ends the review "
+        "with wfctl review agent-sign-off"
+    )
+    left = {g: c for g, c in coverage.pending.items() if g not in coverage.capped}
+    if not left:
+        return capped
+    return f"{_review_display(replace(coverage, pending=left))}; then {capped}"
+
+
+def _capped_reason(coverage: _review.HeadCoverage, auto_approve: bool) -> str:
     if coverage.cap == 0:
         return "review.rounds is 0, so a person has to sign off"
     groups = ", ".join(coverage.capped)
     if len(coverage.capped) == 1:
-        return f"{groups} has used its {coverage.cap} review rounds, so a person has to sign off"
-    return f"{groups} have used their {coverage.cap} review rounds, so a person has to sign off"
+        reason = f"{groups} has used its {coverage.cap} review rounds, so a person has to sign off"
+    else:
+        reason = f"{groups} have used their {coverage.cap} review rounds, so a person has to sign off"
+    # A person's sign-off doesn't rewrite the file, so without this the user
+    # signs off at every cap and never hears why the agent couldn't. It holds
+    # only where `review start`'s cap line names it: with auto-approve off or
+    # the first group capped, the agent can't sign off whatever the file holds.
+    if (
+        coverage.agent_sign_off_unreadable and auto_approve
+        and coverage.first not in coverage.capped
+    ):
+        reason += (
+            ". The agent's sign-off file can't be read, so the agent can't sign off "
+            "at the cap until the user deletes it"
+        )
+    return reason
 
 
 def _review_display(coverage: _review.HeadCoverage) -> str:

@@ -378,9 +378,16 @@ no command for it, `review start` leaves its reviewers out of the run and
 prints a `⚠` line naming them.
 
 `review.rounds` caps how many runs each group gets between sign-offs, and the
-default is 3. Past the cap, `review start` refuses until a person runs `wfctl
+default is 4. Past the cap, `review start` refuses until a person runs `wfctl
 review sign-off` in their own terminal. Each sign-off resets every group's
 rounds, except a sign-off of the first group alone, which resets none.
+
+Under auto-approve, the agent signs off itself once every group that owes
+commits has used its rounds (using `wfctl review agent-sign-off --head
+<sha>`). It refuses on a blocker or any security finding in a group's last
+completed run, and a second agent sign-off waits for a person's. The agent's
+sign-off resets no rounds, and the review check on GitHub counts it only
+after recounting the rounds from the review notes.
 
 While any group has commits it hasn't reviewed, the worktree guard refuses `gh
 pr create` and `gh pr merge` and lists those commits under each group. It also
