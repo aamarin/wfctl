@@ -310,6 +310,20 @@ def test_the_skills_fold_a_blocker_or_security_fix_into_the_branch(skill: Path) 
     assert at_cap.index("separate worktree") < at_cap.index("wfctl issue create")
 
 
+@pytest.mark.parametrize("skill", [_SKILL, _OPENING])
+def test_the_skills_file_only_accepted_findings_and_link_each_issue(skill: Path) -> None:
+    """The skills told the agent to file every finding it didn't fix, which
+    filed the ones it rejected too. Each filed issue is linked in its row of
+    the disposition table, so the user can match the issue to the finding at
+    the PR (PR #996 review; code review c1 on #905, run 012)."""
+    prose = " ".join(skill.read_text().split())
+    at_cap = prose[prose.index("auto-approve"):]
+
+    assert "finding you accepted and didn't fix" in at_cap
+    assert "A finding you rejected isn't filed" in at_cap
+    assert "link each issue in its finding's row of the disposition table" in at_cap
+
+
 def test_the_panel_applies_a_blocker_or_security_finding_in_the_same_round() -> None:
     """Step 5 is where the agent picks each finding's disposition, and Step 1
     alone left it free to accept a blocker and leave it for a later round

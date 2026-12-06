@@ -310,6 +310,25 @@ def test_a_blocker_in_the_last_round_stops_the_run(tmp_path: Path, repo: Path) -
     assert_nothing_written(tmp_path, repo, tip)
 
 
+def test_a_missing_report_is_named_as_missing_not_as_a_blocker(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """A report gone from a completed run stops the sign-off, but the refusal
+    read "c1 reports a blocker: no report that counts", which sends the user
+    looking for a finding nobody wrote (code review c1 on #905, run 012)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+    (state(tmp_path) / "reviews" / "code" / "runs" / "004" / "c1.md").unlink()
+
+    result = sign(tip)
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[0] == (
+        "✗ code run 004: c1 has no report that counts: no c1.md"
+    )
+
+
 def test_a_blocker_in_a_group_that_owes_nothing_still_stops_the_run(
     tmp_path: Path, repo: Path,
 ) -> None:
@@ -759,7 +778,9 @@ def test_a_broken_agent_sign_off_record_refuses_a_second_sign_off(
 ) -> None:
     """A broken record reads as no sign-off, so it covers nothing. Read the
     same way by the once-per-sign-off check, a hand edit would let the agent
-    sign off again without a person (PR #996 review)."""
+    sign off again without a person (PR #996 review). A person's sign-off
+    doesn't rewrite the file, so the refusal names the way out, or it would
+    stay refused at every cap (code review c2 on #905, run 012)."""
     grant(tmp_path)
     rounds(repo, 4)
     tip = fix(repo)
@@ -773,6 +794,8 @@ def test_a_broken_agent_sign_off_record_refuses_a_second_sign_off(
     assert result.output.splitlines() == [
         f"✗ wfctl can't read {path}, so it can't tell whether auto-approve already "
         "signed off since the user's last sign-off.",
+        "  A person's sign-off doesn't rewrite the file, so this refusal stays until "
+        "the user deletes it.",
         STOP.format(tip[:7]),
     ]
     assert path.read_text() == "{not json"

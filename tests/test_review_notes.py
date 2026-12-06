@@ -1133,6 +1133,24 @@ def test_a_round_noted_on_the_persons_commit_before_it_does_not_count(repo: Path
     assert found.shortfall == ("security", 3, person)
 
 
+def test_a_note_sorted_by_a_join_refuses_rather_than_counts(repo: Path) -> None:
+    """When two machines change one note, `_join` merges them with
+    `cat_sort_uniq`, which sorts the lines. A person who signed off on the
+    agent's commit then reads as signing before the agent, so the agent's next
+    sign-off is refused as a repeat. The order is lost, so the recount reads
+    it the way that refuses (code review c1 and c2 on #905, run 012)."""
+    reviewed_rounds(repo, 4, "security", "code")
+    first = commit(repo, f"fix-{next(_ROUND)}")
+    note(repo, first, *sorted([AGENT, "signed off by a person"]))
+    reviewed_rounds(repo, 4, "security", "code")
+    tip = commit(repo, f"fix-{next(_ROUND)}")
+    note(repo, tip, AGENT)
+
+    found = _review_notes.agent_sign_off_counts(repo, tip, [SECURITY, CODE], cap=4)
+
+    assert found.repeat == first
+
+
 def test_a_second_agent_sign_off_waits_for_a_person(repo: Path) -> None:
     """The agent signs off once between a person's sign-offs. Four more noted
     rounds after its first line mustn't let CI count a second one, since the
