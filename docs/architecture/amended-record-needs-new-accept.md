@@ -113,7 +113,7 @@ already an edit to the record's text.
 6. (T6) A `Log` line the trunk had, changed or deleted on the branch, such as removing an earlier `amended` line: `sed -i '/amended/d' docs/architecture/install-modes.md`
 7. (T7) A text edit to a record the branch also marks superseded or retired: `status: superseded`
 8. (T11) An `accepted` line inside an HTML comment after the `amended` line, which the accept and every other `Log` reader ignore: `<!-- - 2026-12-06  accepted    — approved at the permission prompt -->`
-9. (T13) Prose added under `## Log` that isn't a dated line, with no `amended` line: `This decision also covers Bob Shell.`
+9. (T13) Prose added under `## Log` that isn't a dated entry or indented under one, with no `amended` line: `This decision also covers Bob Shell.`
 
 ### Accepts
 
@@ -131,7 +131,7 @@ The PR diff shows the hand-written line in item 1, an added file in items 2 and 
 
 1. (L1) The accept of a record that supersedes this one, which changes its `status` and appends a `Log` line: `wfctl arch accept successor`
 2. (L2) An amendment the user accepted again: `wfctl arch accept install-modes`
-3. (L3) A `Log` line appended with no other change: `- 2026-12-06  implemented — #255`
+3. (L3) A `Log` entry appended with no other change, on one line or wrapped onto indented lines: `- 2026-12-06  implemented — #255`
 4. (L4) A record this branch adds, edited after the agent accepted it: `wfctl arch agent-accept s`
 5. (L5) A change to line endings or trailing spaces only: `git config core.autocrlf true`
 6. (L6) A redraw the user signed off on, which the check already leaves out: `- 2026-12-06  redrawn     — drawing drawings/r.svg sha256:0cd8de07be6e`
@@ -192,15 +192,27 @@ at the branch's merge base with the record at the commit the PR opens from.
 
 - The `architecture-decisions` skill says when an accepted record can be
   amended, how to tell an amendment from a changed decision, and what the
-  `amended` line says. Its threat model reference no longer says that adding
-  codes to an accepted record needs a superseding record.
+  `amended` line says. Its threat model reference keeps sending a changed
+  threat model, including codes added to its lists, to a superseding record.
+  The reason changes from "an accepted record is immutable" to the threat model
+  being the bar the security reviewers judge against.
 - The `opening-a-change` skill says what to do about each new refusal: append
   the `amended` line for an unlogged edit, restore the trunk's `Log` lines, undo
   an edit to a superseded record, and ask the user to accept an amended record.
 - A testing policy and a level-3 record under `design/` stay on the supersede
-  path. `records-hold-testing-policy.md` says a policy change is a new record,
-  and no check reads a level-3 record, so nothing would hold its amendment for
-  the user's accept.
+  path. A testing policy is the bar every change's tests are judged against,
+  the same way a threat model is for the security reviewers. No check reads a
+  level-3 record, so nothing would hold its amendment for the user's accept.
+- Three accepted records give "an accepted record isn't edited" as a reason:
+  `records-hold-testing-policy.md`, `branch-contexts-select-records.md`, and
+  `accept-supersedes-predecessor.md`. Their rules still stand, and this branch
+  leaves them unedited, since amending each one would need its own accept. The
+  one claim that no longer holds is in `branch-contexts-select-records.md`,
+  which says an older record can't gain a `governs` field. An amendment can now
+  add one.
+- A `Log` entry can wrap onto indented lines under its dated line. The check
+  reads those lines as part of the entry, so a wrapped entry isn't an edit to
+  the record's text.
 - Existing amended records are left as they are. The check reads only what a
   branch changes, so a record amended before this check doesn't hold any PR.
 - Every amendment to an accepted record now waits for the user's accept before
