@@ -2675,8 +2675,17 @@ def _capped_reason(coverage: _review.HeadCoverage) -> str:
         return "review.rounds is 0, so a person has to sign off"
     groups = ", ".join(coverage.capped)
     if len(coverage.capped) == 1:
-        return f"{groups} has used its {coverage.cap} review rounds, so a person has to sign off"
-    return f"{groups} have used their {coverage.cap} review rounds, so a person has to sign off"
+        reason = f"{groups} has used its {coverage.cap} review rounds, so a person has to sign off"
+    else:
+        reason = f"{groups} have used their {coverage.cap} review rounds, so a person has to sign off"
+    # A person's sign-off doesn't rewrite the file, so without this the user
+    # signs off at every cap and never hears why the agent couldn't.
+    if coverage.agent_sign_off_unreadable:
+        reason += (
+            ". The agent's sign-off file can't be read, so the agent can't sign off "
+            "at the cap until the user deletes it"
+        )
+    return reason
 
 
 def _review_display(coverage: _review.HeadCoverage) -> str:

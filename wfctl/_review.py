@@ -1913,6 +1913,8 @@ class HeadCoverage:
     every group that owes commits to use its rounds. `agent_sign_off_open`
     holds only the first two checks, which no review round can change, so
     status sends the run to a group with rounds left only while they pass.
+    `agent_sign_off_unreadable` says the agent's sign-off file can't be read,
+    which keeps both False until the user deletes it, so status can say why.
     """
 
     pending: dict[str, tuple[str, ...]]
@@ -1925,6 +1927,7 @@ class HeadCoverage:
     first: str | None = None
     agent_may_sign: bool = False
     agent_sign_off_open: bool = False
+    agent_sign_off_unreadable: bool = False
 
 
 def pending_at_head(
@@ -1976,6 +1979,7 @@ def pending_at_head(
             core.resolve_round_dir(repo_root, branch, create=False, timeout=timeout),
         )
         sign_off_open = bool(capped) and agent_sign_off_open(agent_dir)
+        unreadable = bool(capped) and agent_sign_off_unreadable(agent_dir)
     except ReviewError as e:
         return HeadCoverage(
             pending={}, since={}, capped=(), trunk_ref=trunk_ref, error=str(e), remedy=None,
@@ -1988,6 +1992,7 @@ def pending_at_head(
         pending=pending, since=since, capped=capped, trunk_ref=trunk_ref,
         error=None, remedy=None, cap=cap, first=first,
         agent_may_sign=may_sign, agent_sign_off_open=sign_off_open,
+        agent_sign_off_unreadable=unreadable,
     )
 
 

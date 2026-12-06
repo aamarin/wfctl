@@ -8654,6 +8654,14 @@ def _cap_line_under_auto_approve(
 
     if cap < 1 or not auto_approve(agent_dir):
         return _ASK_FOR_SIGN_OFF
+    # A person's sign-off doesn't rewrite the file, and the agent never runs
+    # its own command once this line asks, so this is where the user hears of it.
+    if _review.agent_sign_off_unreadable(agent_dir):
+        return (
+            f"{_ASK_FOR_SIGN_OFF}\n  wfctl can't read {_review.agent_sign_off_path(agent_dir)}, "
+            "and a person's sign-off doesn't rewrite it, so the agent can't sign off at "
+            "the cap until the user deletes it."
+        )
     coverage = _review.pending_at_head(repo_root, branch, for_status=True)
     if coverage.error is not None:
         return _ASK_FOR_SIGN_OFF
