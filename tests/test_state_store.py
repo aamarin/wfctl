@@ -420,6 +420,24 @@ def test_an_earlier_unpushed_commit_is_pushed_and_says_so(env: types.SimpleNames
     assert _git(env.remote, "rev-parse", "main") == _git(env.state, "rev-parse", "HEAD")
 
 
+def test_a_commit_the_fetch_shows_already_pushed_prints_the_up_to_date_line(
+    env: types.SimpleNamespace,
+) -> None:
+    """FR-004. A commit pushed by URL leaves the remote-tracking branch behind,
+    so the store counted one commit to send. After the fetch the upstream had
+    it, and the line said "✓ pushed 0 commits". A code reviewer on #982
+    found it."""
+    _write(env.state, "wfctl/40-x/verify.json")
+    _git(env.state, "add", "-A")
+    _git(env.state, "commit", "-m", "earlier")
+    _git(env.state, "push", str(env.remote), "HEAD:main")
+
+    result = _run()
+
+    assert result.outcome == "up_to_date", _lines(result)
+    assert _lines(result) == "✓ state is stored; origin/main has everything"
+
+
 def test_a_branch_with_no_upstream_commits_and_warns(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """FR-004. A repository with no upstream still keeps a history on this
     machine, and the line says it isn't backed up."""
