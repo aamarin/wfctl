@@ -130,7 +130,10 @@ These let a branch change an accepted record's text without the user agreeing to
 
 7. (T15) A record that wasn't accepted where the branch left the trunk, accepted by the user on the branch, then edited with no `amended` line. That covers a record the branch adds and one that was still proposed on the trunk. The check has no accepted copy to compare with, since the user's accept and the edit are both on the branch, and the PR diff shows the record's whole final text against the trunk: `sed -i 's/four modes/five modes/' docs/architecture/a-record-this-branch-adds.md`
 
-The PR diff shows the hand-written line in item 1, an added file in items 2 and 3, the final text in items 4 and 7, the deleted file in item 5, and the changed `status` line in item 6. `wfctl check-body` reports a record the agent accepted only when its `Log` line has the agent's wording, so all seven depend on the user reading the diff. The skill's path for ending a decision with no successor is to retire the record, which keeps its file.
+8. (T16) A trunk ref that's stale or rewound to a commit from before the record was accepted, so the record reads as not accepted where the branch left the trunk and nothing is compared. `agent-accepts-own-records.md` accepts the same rewind, for the same reason: `git update-ref refs/remotes/origin/main <older commit>`
+9. (T17) An edit to an accepted record's drawing alone, since the check reads only the record's `.md` file. `wfctl doctor` warns that the drawing no longer matches the fingerprint on the record's `accepted` line, and the user signs off on a layout fix with a `redrawn` line (L6): `sed -i 's/accepted on trunk/accepted/' docs/architecture/drawings/install-modes-state.svg`
+
+The PR diff shows the hand-written line in item 1, an added file in items 2 and 3, the final text in items 4 and 7, the deleted file in item 5, the changed `status` line in item 6, the record's whole diff against the real trunk in item 8, and the changed drawing in item 9. `wfctl check-body` reports a record the agent accepted only when its `Log` line has the agent's wording, so all nine depend on the user reading the diff. The skill's path for ending a decision with no successor is to retire the record, which keeps its file.
 
 ### Must let through
 

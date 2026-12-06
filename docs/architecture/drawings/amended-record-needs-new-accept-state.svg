@@ -141,7 +141,9 @@
 
   <!-- G -> F: accepted on the branch, by the agent or the user -->
   <path d="M540,415 H800 V302" class="edge" marker-end="url(#arrow)"/>
-  <text x="600" y="406" text-anchor="middle" class="label">accepted here</text>
+  <text x="580" y="406" text-anchor="middle" class="label">accepted</text>
+  <circle cx="630" cy="415" r="11" class="threat-accepted"/>
+  <text x="630" y="419" text-anchor="middle" class="threat-code">T16</text>
   <circle cx="665" cy="415" r="11" class="threat-accepted"/>
   <text x="665" y="419" text-anchor="middle" class="threat-code">T15</text>
   <circle cx="700" cy="415" r="11" class="threat-accepted"/>
@@ -153,7 +155,9 @@
 
   <!-- A -> F: deletes the record, or ends it by hand, which no record check reads -->
   <path d="M20,120 H8 V475 H840 V304" class="edge" marker-end="url(#arrow)"/>
-  <text x="520" y="467" text-anchor="middle" class="label">deletes the record, or ends it by hand</text>
+  <text x="580" y="467" text-anchor="middle" class="label">deletes the record, ends it by hand, or edits its drawing</text>
+  <circle cx="370" cy="475" r="11" class="threat-accepted"/>
+  <text x="370" y="479" text-anchor="middle" class="threat-code">T17</text>
   <circle cx="300" cy="475" r="11" class="threat-accepted"/>
   <text x="300" y="479" text-anchor="middle" class="threat-code">T12</text>
   <circle cx="335" cy="475" r="11" class="threat-accepted"/>
