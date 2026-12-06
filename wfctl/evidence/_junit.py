@@ -1,9 +1,19 @@
-"""Stub: replaced by the parser in the next commit."""
+"""Read a JUnit XML report into one result per test.
+
+`wfctl fault` reads a run's outcome from the report and never from the exit
+code, since an exit code can't tell a caught fault from a broken import. JUnit
+XML is the one format pytest, Jest, cargo-nextest, and Go (through
+`go-junit-report`) all write, so reading it keeps wfctl free of a table for
+each test runner.
+"""
 from __future__ import annotations
 
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Literal, NamedTuple
 
+# The report is written by code an agent patched, so wfctl checks its size
+# before reading it into memory.
 MAX_REPORT_BYTES = 50 * 1024 * 1024
 
 Status = Literal["passed", "failed", "errored", "skipped"]
@@ -15,12 +25,50 @@ class CaseResult(NamedTuple):
 
 
 class UnreadableReport(Exception):
-    pass
+    """A report that exists but can't be used. The message says why."""
 
 
 def parse_report(path: Path) -> list[CaseResult]:
-    return []
+    if path.stat().st_size > MAX_REPORT_BYTES:
+        raise UnreadableReport(
+            f"the report is larger than {MAX_REPORT_BYTES // (1024 * 1024)} MB"
+        )
+    return parse_report_text(path.read_text(errors="replace"))
 
 
 def parse_report_text(text: str) -> list[CaseResult]:
-    return []
+    """Every `testcase` in `text`, in report order.
+
+    A report with no `testcase` raises instead of returning an empty list. An
+    empty list reads as a run where nothing failed, and a half-written report
+    is the likeliest way to get one.
+    """
+    # ElementTree resolves no external entity, but it does expand an internal
+    # one, which can turn a few bytes into gigabytes. No test runner writes a
+    # DOCTYPE, so wfctl refuses one instead of parsing it.
+    if "<!DOCTYPE" in text or "<!ENTITY" in text:
+        raise UnreadableReport("the report declares a DOCTYPE or an entity")
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as exc:
+        raise UnreadableReport(f"the report isn't valid XML ({exc})") from None
+    cases = [_case(el) for el in root.iter("testcase")]
+    if not cases:
+        raise UnreadableReport("the report has no testcase element")
+    return cases
+
+
+def _case(el: ET.Element) -> CaseResult:
+    name = el.get("name", "")
+    # The ID is what the report gives. A path rebuilt from a class name would
+    # guess at each runner's layout, and a wrong guess names a test the
+    # reviewer can't find.
+    prefix = el.get("classname") or el.get("file")
+    test_id = f"{prefix}::{name}" if prefix else name
+    if el.find("failure") is not None:
+        return CaseResult(test_id, "failed")
+    if el.find("error") is not None:
+        return CaseResult(test_id, "errored")
+    if el.find("skipped") is not None:
+        return CaseResult(test_id, "skipped")
+    return CaseResult(test_id, "passed")
