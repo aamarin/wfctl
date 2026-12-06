@@ -115,13 +115,13 @@ def _section(body: str) -> list[core.MarkdownLine] | None:
     a heading that ends the section from one nested in an item. The fence
     lines themselves stay in, because a fence at the margin ends a list. So
     does a comment's opening line, since a comment at the margin ends a list
-    too. The rest of the comment stays out, so a `#` line inside it is no
-    heading (#959).
+    too, and its closing line, since text after the `-->` renders. The lines
+    between stay out, so a `#` line inside the comment is no heading (#959).
     """
     lines = [
         line
         for line in core.walk_markdown(body)
-        if not line.inside or (line.comment and line.number == line.opened)
+        if not line.inside or (line.comment and (line.number == line.opened or "-->" in line.text))
     ]
     start = next((i for i, line in enumerate(lines) if _SECTION.match(line.text)), None)
     if start is None:
@@ -149,13 +149,24 @@ def read_items(body: str) -> list[Item]:
     # None outside one, so a line indented under it can give it text.
     current: int | None = None
     # Whether an HTML comment opened in the current item's text and hasn't
-    # closed. `core.walk_markdown` hides the rest of a comment that starts
-    # within 3 spaces of the margin, closing line included, so this tracks
+    # closed. `core.walk_markdown` hides the lines between a comment's first
+    # and last when it starts within 3 spaces of the margin, so this tracks
     # only a comment that starts after a marker or deeper in.
     in_comment = False
     for line in section:
         # Markdown puts tab stops every 4 columns.
         text = line.text.rstrip("\r\n").expandtabs(4)
+        if line.comment and line.number != line.opened:
+            # The closing line of a comment the walker hides. CommonMark ends
+            # the comment's HTML block on this line and passes the text after
+            # `-->` through, so that text belongs to the item the comment sits
+            # in, and it can't start an item or a heading.
+            indent = len(text) - len(text.lstrip(" "))
+            if current is not None and text_column is not None and indent >= text_column:
+                has_text, in_comment = _has_text(text[text.find("-->") + 3 :], False)
+                if has_text:
+                    items[current] = replace(items[current], named=True)
+            continue
         blank = not text.strip()
         after_blank, after_paragraph = previous_blank, previous_paragraph
         previous_blank, previous_paragraph = blank, False
