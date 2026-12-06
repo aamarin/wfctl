@@ -1234,3 +1234,48 @@ def test_an_empty_marker_whose_text_is_a_nested_list_names_a_threat(tmp_path: Pa
 
     assert no_threat_warnings(tmp_path) == []
     assert no_threat_blockers(record) == []
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        "-\n  -\n",
+        "1.\n   1.\n",
+        "- -\n",
+        "1. -\n",
+        "- 1.\n",
+        "-\n  - <!-- x -->\n",
+        "- - <!-- x -->\n",
+    ],
+    ids=["nested-bullet", "nested-number", "same-line", "number-bullet", "bullet-number",
+         "nested-comment", "same-line-comment"],
+)
+def test_a_nested_marker_with_no_text_names_no_threat(tmp_path: Path, lines: str) -> None:
+    """Code review of #960. Once a nested item counted as the outer item's
+    text, a nested marker with nothing after it counted too, so empty bullets
+    one level down passed doctor and the accept check."""
+    record = write_record(tmp_path, _catch_only(lines), boundary=_FENCE)
+
+    assert no_threat_warnings(tmp_path) == [_NO_THREAT]
+    assert len(no_threat_blockers(record)) == 1
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        "-\n  <!-- a note\n  more -->\n  A form the control reads: `form x`\n",
+        "- <!--> A form the control reads: `form x`\n",
+        "- <!---> A form the control reads: `form x`\n",
+    ],
+    ids=["comment-the-walker-hides", "short-comment", "short-comment-dash"],
+)
+def test_text_after_a_closed_comment_names_a_threat(tmp_path: Path, lines: str) -> None:
+    """Code review of #960. `core.walk_markdown` hides the rest of a comment
+    that starts within 3 spaces of the margin, closing line included, so the
+    reader never saw it close and read the form after it as comment. `<!-->`
+    and `<!--->` are whole comments in CommonMark, and were read as never
+    closing."""
+    record = write_record(tmp_path, _catch_only(lines), boundary=_FENCE)
+
+    assert no_threat_warnings(tmp_path) == []
+    assert no_threat_blockers(record) == []

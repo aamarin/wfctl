@@ -269,9 +269,10 @@ def test_each_link_of_an_accepted_chain_gets_its_own_warning(tmp_path: Path) -> 
 def test_a_successor_that_is_not_accepted_raises_no_pair_warning(
     tmp_path: Path, status: str
 ) -> None:
-    """Only an accepted record replaces one in force. A draft hasn't taken
-    effect, and a superseded or retired successor is a link of its own that
-    its own successor's warning covers."""
+    """Only an accepted successor counts, and each pair is checked on its own,
+    as the user chose for #978. So with `first` accepted, `second` superseded,
+    and `third` accepted, nothing warns about `first`. The PR lists that case
+    for the maintainer."""
     _write(tmp_path, "old", RECORD.format(status="accepted"))
     _write(tmp_path, "new", _successor("old", status=status))
 
