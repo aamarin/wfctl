@@ -227,9 +227,9 @@ def _git_in(folder: str) -> Git:
     matches "not a git repository" and the lock message by their words, so a
     translated git would read every plain folder as a failed commit. The
     locale is set on this instance only, so the spec store's calls don't
-    change. `Git` already drops an inherited `GIT_DIR`, which would
+    change. `strip_location` drops an inherited `GIT_DIR`, which would
     otherwise pass the top-folder check and send the commit elsewhere."""
-    git = Git(folder)
+    git = Git(folder, strip_location=True)
     git.env = {**git.env, "LC_ALL": "C"}
     return git
 

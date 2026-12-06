@@ -55,7 +55,8 @@ def quiet_env(ssh_command: str | None = None) -> dict[str, str]:
     An inherited `GIT_DIR` stays. The worktree guard reads through here to
     decide whether an agent's git command reaches the spec root, and that
     command obeys `GIT_DIR`, so the guard has to see the same repository.
-    `Git` drops it for the stores, which name their repository by path.
+    The state store drops it with `Git(strip_location=True)`, since it names
+    its repository by path and decides with that runner alone.
     """
     base = os.environ.get("GIT_SSH_COMMAND") or ssh_command or "ssh"
     return {
@@ -488,21 +489,23 @@ class Git:
     test can stand in for one call, such as moving the remote just before
     the push, without the store knowing.
 
-    An inherited `GIT_DIR` and the variables like it are dropped, the
-    `core.sshCommand` read included. A store names its repository by path,
-    and with `GIT_DIR` set and `GIT_WORK_TREE` unset, git reports that path
-    as the top folder and then reads and writes the repository `GIT_DIR`
-    names. The state store's check that it owns the repository would pass,
-    and the commit and push would go to the other one.
+    `strip_location` drops an inherited `GIT_DIR` and the variables like it,
+    the `core.sshCommand` read included. The state store sets it, since every
+    one of its calls runs here. The spec store leaves it off, since it decides
+    with readers that keep the variable, as the worktree guard needs them to,
+    and a store that decided with one repository and wrote to another would
+    commit in the wrong place.
     """
 
-    def __init__(self, root: str) -> None:
+    def __init__(self, root: str, *, strip_location: bool = False) -> None:
         from wfctl.core import without_git_location
 
+        def env(ssh: str | None = None) -> dict[str, str]:
+            base = quiet_env(ssh)
+            return without_git_location(base) if strip_location else base
+
         self.root = root
-        ssh = _read(root, "config", "--get", "core.sshCommand",
-                    env=without_git_location(quiet_env()))
-        self.env = without_git_location(quiet_env(ssh))
+        self.env = env(_read(root, "config", "--get", "core.sshCommand", env=env()))
 
     def __call__(
         self, *args: str, timeout: float | None = None,
