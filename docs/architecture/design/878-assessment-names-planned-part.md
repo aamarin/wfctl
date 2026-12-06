@@ -41,17 +41,24 @@ agent and later by a wfctl check.
 - `/plan-review` leaves the `test-plan.md` row out of its input check, because
   the review changes the file after recording it, and names #912 as the gap
   (`commands/plan-review.md` section 1).
-- `sed '/^## \(Assessment\|Open clarifications\|Implementation\)$/,$d'` prints
-  its input up to the first of those three headings, and the output piped to
-  `git hash-object --stdin` gives the same id whatever the later sections hold.
-  Two sample plans that differed only below `## Assessment` hashed to the same
-  id.
+- `sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e
+  '/^## Implementation$/,$d'` prints its input up to the first of those three
+  headings, and the output piped to `git hash-object --stdin` gives the same id
+  whatever the later sections hold. Two sample plans that differed only below
+  `## Assessment` hashed to the same id, and #877's own plan hashed the same
+  under this form and a one-expression form.
 - The worktree guard refuses `sed` with a path in the spec folder, since the
   spec root here is its own worktree. It allows `cat <path>` piped into the
   same `sed`, which is how `/plan-review` already hashes its inputs.
 
 ## Assumed
 
+- Claude Code matches an `allowed-tools` grant that names this exact `sed`
+  command, with no wildcard, against the `sed` stage of the pipe, so the grant
+  can't run `sed -i` on a file. The three-expression form carries no
+  parentheses, which a `Bash(...)` grant would have to hold. If the matcher
+  doesn't split the pipe, an unattended run stops at the first recompute and
+  asks for the command, which is visible rather than silent.
 - No plan places one of the three later headings above a section the planning
   agent writes. A plan that did would leave part of its obligations outside the
   identity. The contract fixes the order, and the reviewer reports a plan that
@@ -75,7 +82,7 @@ The planned part of a test plan is everything before the first line that reads
 is the git blob id of those bytes:
 
 ```bash
-cat test-plan.md | sed '/^## \(Assessment\|Open clarifications\|Implementation\)$/,$d' | git hash-object --stdin
+cat test-plan.md | sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e '/^## Implementation$/,$d' | git hash-object --stdin
 ```
 
 The testing reviewer records this identity in two places. The first is the
