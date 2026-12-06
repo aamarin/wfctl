@@ -975,6 +975,46 @@ def test_check_body_wants_the_sign_off_named_not_only_the_feature(
     assert sign_off_findings(tmp_path, f"## Summary\n\nAgent signoff at {tip[:7]}\n") == []
 
 
+@pytest.mark.parametrize("line", [
+    "Auto-approve signs off at {}.",
+    "Auto-approve is signing off at {}.",
+])
+def test_check_body_reads_every_verb_form_of_sign_off(
+    tmp_path: Path, repo: Path, line: str,
+) -> None:
+    """`sign(?:ed)?[- ]?off` matched "signed off" but not "signs off" or
+    "signing off", so a body that named the sign-off in the present tense was
+    reported as naming none (code review c1, run 018)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+    assert sign(tip).exit_code == 0
+
+    assert sign_off_findings(tmp_path, f"## Summary\n\n{line.format(tip[:7])}\n") == []
+
+
+def test_status_reads_notes_it_cant_recount_as_asking_the_user(
+    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A notes recount that raises turned status's whole review row into an
+    error. Status answers no instead, and only the run-file half of that had
+    a test (code review c2, run 018)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    fix(repo)
+    branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD")
+
+    def unreadable(*_: object, **__: object) -> object:
+        raise _review.ReviewError("can't read the review notes")
+
+    monkeypatch.setattr("wfctl._review_notes.agent_sign_off_counts", unreadable)
+    coverage = _review.pending_at_head(repo, branch, for_status=True)
+
+    assert coverage.error is None
+    assert coverage.capped
+    assert not coverage.agent_may_sign
+
+
 def test_a_head_that_moved_while_the_checks_ran_is_not_signed(
     tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
