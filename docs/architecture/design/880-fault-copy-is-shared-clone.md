@@ -94,7 +94,11 @@ the source as newer than its output, so both rebuild.
 
 The copy is deleted when the batch ends. A run holds the run lock with
 `fcntl.flock`, which the OS releases if the run is killed, and the next run to
-take the lock deletes any copy the killed run left.
+take the lock deletes any copy the killed run left. The one exception is a copy
+whose test command's process group is still running and can't be confirmed as
+the one wfctl started. wfctl leaves that group and its copy alone, lists them
+in `faults/orphans.json`, and a later run deletes the copy once the group is
+gone.
 
 ## Diagram
 
@@ -154,7 +158,8 @@ rebuilt once per batch, not once per fault. The probe measured that at 25.6
 seconds on a warm `uv` cache for this repository.
 
 The failure mode is a copy left behind by a crash. It holds no state that any
-command reads, and the next run deletes it.
+command reads, and the next run deletes it, or a later one does if its process
+group is still running.
 
 ## Verification
 

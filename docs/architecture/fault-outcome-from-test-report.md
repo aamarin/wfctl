@@ -121,11 +121,12 @@ separate, and none of them is a judgment:
 2. `survived`: every selected test that passed without the fault still passed
    with it.
 3. `invalid`: the fault couldn't be tested. The patch didn't apply, it changed
-   a test file, or the run produced errors and no test failure, such as an
-   import or collection error.
+   a test file, the run exited nonzero and wrote no report, or the run produced
+   errors and no test failure, such as an import or collection error.
 4. `inconclusive`: the run couldn't decide. The tests failed without the fault,
-   the run timed out or hit a resource limit, the runner produced no report, or
-   the session was interrupted before wfctl wrote the record.
+   the run timed out or hit a resource limit, the runner exited 0 and wrote no
+   report or wrote one wfctl can't parse, or the session was interrupted before
+   wfctl wrote the record.
 
 `equivalent` isn't an execution outcome. It is a reviewer's judgment on a
 `survived` fault, meaning the fault doesn't change any behavior a user can
