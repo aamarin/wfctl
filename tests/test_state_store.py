@@ -748,6 +748,40 @@ def test_a_rebase_another_process_starts_during_the_fetch_is_left_alone(
     assert not aborted, _lines(result)
     assert folder.exists()
     assert result.outcome == "unfinished", _lines(result)
+    assert "another process started a rebase" in _lines(result)
+    assert "nothing was pushed" in _lines(result)
+
+
+def test_a_rebase_another_process_starts_just_before_the_stores_is_left_alone(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FR-005. The folder check before the rebase leaves a gap until git runs.
+    A rebase another process starts in that gap makes git refuse the store's
+    with "already a rebase-merge directory", and that folder isn't the
+    store's to abort."""
+    _write(env.there, "wfctl/41-y/a.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push")
+    _write(env.state, "wfctl/40-x/verify.json")
+    folder = env.state / ".git" / "rebase-merge"
+    real = subprocess.run
+    aborted: list[bool] = []
+
+    def rebase_elsewhere_first(args: list[str], *a: Any, **kw: Any) -> Any:
+        if args[:1] == ["git"] and _verb(args) == "rebase":
+            if "--abort" in args:
+                aborted.append(True)
+            else:
+                folder.mkdir()
+        return real(args, *a, **kw)
+
+    monkeypatch.setattr(subprocess, "run", rebase_elsewhere_first)
+    result = _run()
+
+    assert not aborted, _lines(result)
+    assert folder.exists()
+    assert result.outcome == "unfinished", _lines(result)
 
 
 def test_a_push_beaten_by_another_machine_names_gits_reason_and_the_rebased_commit(

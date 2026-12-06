@@ -132,6 +132,9 @@ def report_line(result: StateStoreResult) -> list[str]:
             return [f"⚠ {what}, but the rebase stopped ({r.reason}). "
                     f"{undone} and nothing was pushed"]
         case "unfinished":
+            if r.files or r.unpushed:
+                return [f"⚠ {what}, but another process started a rebase in the state "
+                        "dir, so wfctl left it alone and nothing was pushed"]
             return ["⚠ the state dir has an unfinished rebase, so wfctl didn't touch it"]
         case "detached":
             return ["⚠ the state dir isn't on a branch, so wfctl didn't touch it"]
@@ -198,6 +201,7 @@ def _host() -> str:
 
 # Git prints both lines when another process holds the index lock. Either one
 # is enough, since a later git may drop one of them (research R4).
+_REBASE_FOLDERS = ("rebase-merge", "rebase-apply")
 _LOCK_MARKS = ("index.lock': File exists", "Another git process seems to be running")
 _LOCK_PATH = re.compile(r"Unable to create '([^']+)': File exists")
 
@@ -317,7 +321,7 @@ def store_state(repo_root: Path | None, branch: str | None) -> StateStoreResult:
         return StateStoreResult("foreign_repo", path=path, top=top)
 
     run = _Run(_git_in(top), path, os.path.realpath(top))
-    for marker in ("rebase-merge", "rebase-apply", "MERGE_HEAD"):
+    for marker in (*_REBASE_FOLDERS, "MERGE_HEAD"):
         if os.path.exists(run.git_path(marker)):
             return run.result("unfinished")
     if run("symbolic-ref", "-q", "HEAD").returncode:
@@ -433,9 +437,19 @@ def _rebase(run: _Run, onto: str) -> StateStoreResult | None:
     The local commit stays either way. If git refused the rebase before
     starting, such as over a file another session wrote during the fetch, it
     leaves no rebase folder, so there's nothing to abort."""
+    # The check for an unfinished rebase ran before the fetch, and another
+    # process pushing this state dir can start one during it. Git refuses a
+    # second rebase with "already a rebase-merge directory", so the folder that
+    # message names is the other process's and must not be aborted. The check
+    # before the call covers a lock error, which can arrive in place of that
+    # message.
+    if any(os.path.exists(run.git_path(m)) for m in _REBASE_FOLDERS):
+        return run.result("unfinished")
     rebased = run("rebase", "-q", onto)
     if rebased.returncode == 0:
         return None
+    if "already a rebase-" in _said(rebased):
+        return run.result("unfinished")
     # A lock can stop a rebase that has already started, partway through a
     # second commit, so the abort comes before the busy line. Only a rebase
     # that's gone can be retried.
@@ -444,7 +458,7 @@ def _rebase(run: _Run, onto: str) -> StateStoreResult | None:
         name for name in run("diff", "--name-only", "-z", "--diff-filter=U").stdout.split("\0") if name
     ]
     abort_failed = False
-    if any(os.path.exists(run.git_path(m)) for m in ("rebase-merge", "rebase-apply")):
+    if any(os.path.exists(run.git_path(m)) for m in _REBASE_FOLDERS):
         abort_failed = run("rebase", "--abort").returncode != 0
     if locked and not abort_failed:
         return run.failure(rebased)
