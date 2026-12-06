@@ -955,3 +955,116 @@ def test_check_body_wants_the_sha_on_a_line_naming_the_sign_off(
     assert sign_off_findings(
         tmp_path, f"## Summary\n\nThe agent sign-off covers {tip}.\n",
     ) == []
+
+
+def test_check_body_wants_the_sign_off_named_not_only_the_feature(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """A line naming auto-approve and the sha passed, so `Fixed an
+    auto-approve regression introduced in <sha>` stood in for a disclosure
+    that never said auto-approve signed off (PR #996 review)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+    assert sign(tip).exit_code == 0
+
+    assert sign_off_findings(
+        tmp_path, f"## Summary\n\nFixed an auto-approve regression introduced in {tip[:7]}.\n",
+    ) != []
+    assert sign_off_findings(tmp_path, f"## Summary\n\nAgent sign-off: {tip[:7]}\n") == []
+
+
+def test_a_head_that_moved_while_the_checks_ran_is_not_signed(
+    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The tip is read again under the mode lock. A commit made while the
+    notes were recounted is one no group reviewed, and a sign-off saved for
+    the old tip would also use up the one agent sign-off in this window
+    (PR #996 review)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+    real = _review_notes.agent_sign_off_counts
+
+    def count_then_commit(*args: object, **kwargs: object) -> object:
+        counted = real(*args, **kwargs)
+        commit(repo, f"late-{next(_N)}")
+        return counted
+
+    monkeypatch.setattr("wfctl._review_notes.agent_sign_off_counts", count_then_commit)
+    result = sign(tip)
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[0] == (
+        f"✗ The branch tip moved off {tip[:7]} while wfctl review agent-sign-off ran. "
+        "Nothing written."
+    )
+    assert _review.agent_signed_off(state(tmp_path)) is None
+    assert _review_notes.AGENT_SIGN_OFF_LINE not in note(repo, tip)
+
+
+def test_a_sign_off_another_run_wrote_meanwhile_is_not_replaced(
+    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The earlier sign-off was read before the recount, and the write under
+    the lock didn't read it again. Two runs at once could each sign off in
+    one window, the second replacing the first's record (PR #996 review)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+    other = git(repo, "rev-parse", "HEAD~1")
+    real = _review_notes.agent_sign_off_counts
+
+    def sign_elsewhere_then_count(*args: object, **kwargs: object) -> object:
+        _review.agent_sign_off(state(tmp_path), other, None)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr("wfctl._review_notes.agent_sign_off_counts", sign_elsewhere_then_count)
+    result = sign(tip)
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[0] == (
+        f"✗ auto-approve already signed off at {other[:7]} since the user's last "
+        "sign-off, from another run. Nothing written."
+    )
+    signed = _review.agent_signed_off(state(tmp_path))
+    assert signed is not None and signed.sha == other
+
+
+def test_review_start_at_the_cap_asks_the_user_after_a_capped_groups_blocker(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """Code's blocker in its last round stops the agent's sign-off, and no
+    round of security can clear it. The line sent the run to security's last
+    round anyway, which spent a round before the run stopped for the user
+    (PR #996 review)."""
+    grant(tmp_path)
+    rounds(repo, 3)
+    commit(repo, f"round-{next(_N)}")
+    round_of(repo, "code", {"c1": "BLOCKER x.py:L3 — broken"})
+    fix(repo)
+
+    result = run("review", "start", "code")
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[1] == (
+        "  Ask the user to sign off, and run `wfctl review sign-off` once they say to."
+    )
+
+
+def test_status_wont_name_the_agents_sign_off_the_notes_wouldnt_count(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """Status read only the state directory, so with four rounds there and
+    three in the notes it pointed at the agent's sign-off, which refuses.
+    The cap line already asked the user in that state (PR #996 review)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    git(repo, "notes", f"--ref={NOTES}", "remove", git(repo, "rev-parse", "HEAD~2"))
+    fix(repo)
+    branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD")
+
+    coverage = _review.pending_at_head(repo, branch, for_status=True)
+
+    assert coverage.capped
+    assert not coverage.agent_may_sign

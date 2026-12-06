@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from wfctl import _review, _review_config
+from wfctl import _review, _review_config, _review_notes
 
 from wfctl.core import _paths
 from wfctl._review_config import Group, Reviewer
@@ -2975,9 +2975,13 @@ def test_coverage_for_status_ignores_an_open_run_in_a_group_that_owes_nothing(
     a = commit(repo, "a")
     _review.start(repo, agent_dir, RABBIT, cap=1)
     _review.first_sign_off(agent_dir, a, "rabbit")
-    commit(repo, "b")
+    b = commit(repo, "b")
     complete(repo, agent_dir, SECURITY)
     complete(repo, agent_dir, CODE)
+    # The commands write these notes, and status recounts the rounds from them.
+    _review_notes.record(repo, a, _review_notes.first_sign_off_line("rabbit"))
+    _review_notes.record(repo, b, _review_notes.group_line("security"))
+    _review_notes.record(repo, b, _review_notes.group_line("code"))
     commit(repo, "c")
 
     coverage = _review.pending_at_head(repo, "637-x", for_status=True)
@@ -3691,3 +3695,34 @@ def test_a_window_wider_than_this_branchs_runs_reads_all_of_them(
     found = _review.last_run_blocker(state, CODE, rounds_dir)
 
     assert found is not None and found.run == started.run.number
+
+
+@pytest.mark.parametrize("ending", [
+    "Verdict: Do not approve",
+    "Verdict: Don't approve",
+    "**Verdict:** _Not approved_",
+    "Verdict: Cannot approve until the blocker is fixed",
+    "## Verdict\n\nNever approve this as written",
+])
+def test_a_negated_approval_is_no_verdict(ending: str) -> None:
+    """The word `Approve` was read wherever it sat on the line, so `Do not
+    approve` counted as an approval. A security report that said so with its
+    finding in prose then counted toward the run and didn't stop the agent's
+    sign-off (PR #996 review)."""
+    text = f"Reviewed: {HEAD[:7]}\n\nA finding, in prose.\n\n{ending}\n"
+
+    assert _review.verdict_at_end(text) is None
+    assert _review.judge(text, HEAD) == "no verdict at the end"
+
+
+@pytest.mark.parametrize(("ending", "verdict"), [
+    ("Verdict: Approve (no blockers)", "approve"),
+    ("Verdict: Approve, nothing to fix", "approve"),
+    ("Verdict: Request changes, not approved yet", None),
+])
+def test_a_negation_after_the_decision_leaves_it_standing(
+    ending: str, verdict: str | None,
+) -> None:
+    """Only a negation ahead of the decision changes it. A note after an
+    approval, such as `(no blockers)`, is how reviewers explain one."""
+    assert _review.verdict_at_end(f"Reviewed: abcdef1\n\n{ending}\n") == verdict
