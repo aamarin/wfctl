@@ -70,7 +70,7 @@ None.
 
 ## Assessment
 
-Pending: no assessor runs before code on this route (#878).
+Pending: the testing review hasn't assessed this plan yet.
 
 ## Open clarifications
 

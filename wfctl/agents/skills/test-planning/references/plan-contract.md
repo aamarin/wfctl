@@ -184,17 +184,35 @@ What has to be true for the plan's obligations to count as met, such as every
 
 ### Assessment
 
-Only the assessor writes this section. The planning agent never does, since
-it would be judging its own plan.
+Only the testing reviewer writes this section, on both routes, as
+`.agents/skills/testing-review/SKILL.md` says. The planning agent never does,
+since it would be judging its own plan.
 
-1. On the spec route, the `/plan-review` command writes it from the review's
-   findings: `adequate`, or `gaps` with one bullet per finding about the test
-   plan, and a line naming the plan and time it reviewed. Until the first
-   review, it reads "Pending: plan review hasn't assessed this plan yet."
-2. On the no-spec route, it reads "Pending: no assessor runs before code on
-   this route (#878)."
+The section reads `Verdict: adequate`, or `Verdict: gaps` with one bullet per
+open `TR` finding, and its last line is `Reviewed: test-plan.md (planned part)
+<id> on <timestamp>`.
 
-A new plan starts with its route's pending line.
+The planned part is the plan's text above the first line reading
+`## Assessment`, `## Open clarifications`, or `## Implementation`. The review's
+own write and the later `Implementation` write don't change it, so its identity
+says whether the plan changed since the review. A step recomputes it in the
+spec folder with:
+
+```bash
+cat test-plan.md | sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e '/^## Implementation$/,$d' | git hash-object --stdin
+```
+
+and compares it with the `Reviewed` line. A different id means the plan was
+refined after its review. A plan reviewed before the testing review shipped
+reads `Reviewed: plan.md <id> on <timestamp>`, which names no planned part, so
+a reader treats it as not yet assessed by a testing review rather than as
+stale.
+
+A new plan starts with its route's pending line:
+
+1. On the spec route, "Pending: plan review hasn't assessed this plan yet."
+2. On the no-spec route, "Pending: the testing review hasn't assessed this
+   plan yet."
 
 ### Open clarifications
 
@@ -280,12 +298,12 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
 | --- | --- |
 | brainstorm | Seeds the plan once `design.md` is written |
 | specify, clarify, plan | Recompute the identities and refine the plan |
-| `/plan-review` | Recomputes the identities, refines the plan on a mismatch or a planning file with no row, then reads it as an input and writes `Assessment` |
+| `/plan-review` | Recomputes the identities, refines the plan on a mismatch or a planning file with no row, compares the planned part with the last testing review, then runs the testing review, whose reviewer fills in `Assessment`, and reads the plan as an input |
 | tasks | Recomputes the identities, refines the plan on a mismatch or a planning file with no row, then puts the obligation IDs each test task carries in its line, as `[O1, O4]` |
 | analyze | Reports, as HIGH, a `planned` obligation with no task, and an input whose identity doesn't match or that has no row |
 | decompose | Recomputes the identities, refines the plan on a mismatch or a planning file with no row, then assigns each `planned` obligation to one sub-feature, gives a spanning one to the sub-feature that joins them and names it in both issue bodies, and stops on one no sub-feature delivers |
-| implement | Recomputes the identities, stops on a mismatch or a planning file with no row, writes each obligation's cases by `implementing-the-plan.md`, and writes `Implementation` |
-| design passes, steps 4 and 5 | Runs `/test-planning` before the failing test on the no-spec route, writes the cases by `implementing-the-plan.md`, and finishes `Implementation` before step 6 |
+| implement | Recomputes the identities, stops on a mismatch or a planning file with no row, checks the planned part against `Assessment` and stops naming `/plan-review` when it changed, writes each obligation's cases by `implementing-the-plan.md`, and writes `Implementation` |
+| design passes, steps 4 and 5 | Runs `/test-planning` and then the testing review before the failing test on the no-spec route, holds while an open BLOCKER's `Reviewed` line matches the planned part, writes the cases by `implementing-the-plan.md`, and finishes `Implementation` before step 6 |
 
 A step that needs the plan and finds no `test-plan.md` stops and runs
 `/test-planning`. It doesn't read the missing file as nothing to test.

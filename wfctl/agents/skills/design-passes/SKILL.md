@@ -171,8 +171,40 @@ depth this change calls for: a light plan for a localized fix, or an exemption
 claim naming the testing policy rule for a change with nothing to run. The plan
 says which test to write and which existing tests already cover the rest, so
 the test below is chosen from what the change must show rather than from what
-is easy to write. Its `Assessment` reads as pending, since no assessor runs
-before code on this route yet (#878).
+is easy to write. A new plan's `Assessment` reads "Pending: the testing
+review hasn't assessed this plan yet."
+
+Then have an independent reviewer read the plan before any code. Start the
+testing reviewer in a fresh context where the host can start one, such as a
+subagent, with `.agents/skills/testing-review/SKILL.md`, and tell it to run
+the pre-code mode on the spec folder. It writes `testing-review.md` and the
+plan's `Assessment` section, and it never edits the plan. What happens next
+depends on its open BLOCKER findings:
+
+1. With no open BLOCKER, the change goes on to the failing test. MAJOR and
+   MINOR findings stay open in the report and the PR body names them.
+2. With an open BLOCKER, run `/test-planning` once with the findings, then
+   have the testing reviewer reassess. A reassessment that marks every
+   BLOCKER `fixed` goes on to the failing test.
+3. With a BLOCKER still open after that reassessment, stop before code. Tell
+   the person each open finding and who decides it, as its `Decides` field
+   gives, and report the stop with `wfctl report-block`. A finding one
+   refinement couldn't fix is usually a person's to decide.
+
+A person lifts the stop by answering in a source the plan reads, such as the
+issue body. Then `/test-planning` refines the plan and the testing reviewer
+reassesses. A restarted session tells that its one refinement is spent from
+the report: `Review type: re-review` in its scope means the reassessment
+already ran.
+
+Before writing the failing test, recompute the planned part, as the plan
+contract's `Assessment` subsection says, and compare it with the `Reviewed`
+line. Don't go on while `Assessment` reads `gaps` with an open BLOCKER and its
+`Reviewed` line matches the planned part, so a restarted session meets the same
+stop. A planned part that doesn't match means the plan changed since its
+review, so the testing reviewer reassesses it first. A report's existence isn't
+a pass, and `adequate` doesn't mean the tests pass. Both say only what the
+reviewer found.
 
 Then write the plan's cases by
 `.agents/skills/test-planning/references/implementing-the-plan.md`, and see a
@@ -222,6 +254,8 @@ leaves it empty, writes N/A, or gives a yes or no with no reason.
       anything.
 - [ ] A change inside an existing boundary wrote no file under the arch root.
 - [ ] `test-plan.md` was written before any code.
+- [ ] The testing reviewer assessed the plan before any code, and no BLOCKER
+      was open when the failing test was written.
 - [ ] Each case marked `yes` under `Fails before` had its test seen failing
       before the fix, committed first where the plan's `Policy` section asks
       for it, and the plan's `Implementation` section records its
