@@ -184,6 +184,50 @@ def test_an_amended_record_accepted_again_reads_met(
     assert fact["detail"] == "a-decision (accepted)"
 
 
+def test_a_trunk_record_set_back_to_proposed_and_amended_reads_proposed(
+    storyctl_dir: types.SimpleNamespace,
+) -> None:
+    """The guard lists this record as `(proposed)`, and the fact listed it as
+    `(amended, not accepted since)` (code review round 2, c1 and c2). Both
+    are unmet, so only the label differed."""
+    storyctl_dir.stage_upstream_of("tasks")
+    repo = storyctl_dir.repo_root
+    path = _record(repo, "a-decision", "accepted")
+    _commit(repo, "record")
+    subprocess.run(["git", "-C", str(repo), "checkout", "-q", "-b", "255-x"],
+                   check=True, capture_output=True)
+    path.write_text(
+        path.read_text().replace("status: accepted", "status: proposed")
+        + "- 2026-09-11  amended     — #255: clearer\n"
+    )
+    _commit(repo, "reopen and amend")
+
+    fact = _facts()["architecture accepted"]
+    assert fact["value"] == "unmet"
+    assert fact["detail"] == "a-decision (proposed)"
+
+
+def test_a_record_that_is_not_utf8_on_both_sides_reads_unreadable(
+    storyctl_dir: types.SimpleNamespace,
+) -> None:
+    """The fact read each record a second time to compare it, and a byte that
+    isn't UTF-8 raised out of `wfctl status`, where before it read as
+    `(unreadable)` and unmet (code review round 2, c1)."""
+    storyctl_dir.stage_upstream_of("tasks")
+    repo = storyctl_dir.repo_root
+    path = _record(repo, "a-decision", "accepted")
+    path.write_bytes(path.read_bytes() + b"\xff\n")
+    _commit(repo, "record")
+    subprocess.run(["git", "-C", str(repo), "checkout", "-q", "-b", "255-x"],
+                   check=True, capture_output=True)
+    path.write_bytes(path.read_bytes() + b"- 2026-09-11  amended     \xe2\x80\x94 x\n")
+    _commit(repo, "amend")
+
+    fact = _facts()["architecture accepted"]
+    assert fact["value"] == "unmet"
+    assert fact["detail"] == "a-decision (unreadable)"
+
+
 def test_an_unreadable_record_says_so_rather_than_reading_as_proposed(
     storyctl_dir: types.SimpleNamespace,
 ) -> None:
