@@ -462,3 +462,22 @@ def test_the_snapshot_is_not_stale_against_the_step_table() -> None:
     expected = json.loads(SNAPSHOT.read_text())
     for row, steps in expected.items():
         assert [s["name"] for s in steps] == _STEP_NAMES, f"{row!r} predates the step table"
+
+
+def test_fault_records_change_no_step(tmp_path: Path) -> None:
+    """C20: a fault or probe record is evidence for a reviewer, and #880 adds
+    no gate, so no step reads it. Every row that doesn't set its own state
+    directory runs here with records, a lock, and an orphan list in place."""
+    state = tmp_path / "state"
+    faults = state / "faults"
+    faults.mkdir(parents=True)
+    (faults / "F1.json").write_text(json.dumps({"id": "F1", "kind": "fault", "outcome": "survived"}))
+    (faults / "P1.json").write_text(json.dumps({"id": "P1", "kind": "probe", "outcome": "failed"}))
+    (faults / "F1.patch").write_text("--- a/x\n+++ b/x\n")
+    (faults / "run.lock").write_text(json.dumps({"pending": {"F2": {"kind": "fault"}}}))
+    (faults / "orphans.json").write_text(json.dumps([{"run": "r", "child_pgid": 1}]))
+    expected = json.loads(SNAPSHOT.read_text())
+    with _state_dir(state):
+        actual = build_payload(tmp_path / "payload")
+    for row in sorted(expected):
+        assert actual[row] == expected[row], f"payload changed for {row!r}"

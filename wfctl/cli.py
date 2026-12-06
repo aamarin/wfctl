@@ -8723,6 +8723,23 @@ def fault_run_cmd(
     raise typer.Exit(run_faults(repo_root, agent_dir, patches, tests, _fault_emit))
 
 
+@fault_app.command("probe")
+def fault_probe_cmd(
+    patch: Path = typer.Argument(..., help="A unified diff that adds tests."),
+    tests: list[str] = typer.Option(
+        [], "--tests", help="A test selection token appended to the declared command. Repeatable.",
+    ),
+) -> None:
+    """Run one patch that adds tests as a probe."""
+    raise typer.Exit(0)
+
+
+@fault_app.command("list")
+def fault_list_cmd() -> None:
+    """List this branch's fault and probe records."""
+    _fault_emit("No faults or probes recorded for this branch.")
+
+
 def _fault_emit(line: str) -> None:
     """Print one `fault` line as written. A patch path or a test ID can hold
     `[`, which rich would read as markup, and the lines are matched by the

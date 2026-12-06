@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -373,3 +374,109 @@ class TestUs1FaultOutcomes:
         assert code == 0, out
         assert env.record("F2")["outcome"] == env.record("F1")["outcome"] == "killed"
         assert env.record("F2")["patch_sha256"] == env.record("F1")["patch_sha256"]
+
+
+def write_record(faults: Path, fid: str, **fields: Any) -> None:
+    """A record as `fault run` writes one, with `fields` replacing any key."""
+    record = {
+        "id": fid, "kind": "fault", "outcome": "killed", "reason": "x", "commit": "0" * 40,
+        "patch": "p", "patch_file": f"{fid}.patch", "patch_sha256": "0" * 64, "tests": [],
+        "command": [], "config_ref": "origin/main", "report_file": None, "failed": ["t::a"],
+        "errored": [], "baseline": 3, "exit": 1, "seconds": 0.1,
+        "started": "2026-12-06T14:02:00Z", "finished": "2026-12-06T14:02:01Z", "wfctl": "0",
+    }
+    record.update(fields)
+    faults.mkdir(parents=True, exist_ok=True)
+    (faults / f"{fid}.json").write_text(json.dumps(record))
+
+
+class TestUs4List:
+    def test_a_branch_with_no_records_says_so(self, env: Env) -> None:
+        code, out = fault_cmd("list")
+        assert code == 0
+        assert out == ["No faults or probes recorded for this branch."]
+
+    def test_a_record_from_an_older_commit_names_its_commit_and_head(self, env: Env) -> None:
+        """C19: a reviewer must not read a result from an earlier commit as
+        one about HEAD."""
+        fault_cmd("run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3")))
+        old = env.short()
+        (env.repo / "src" / "other.py").write_text(OTHER + "# later\n")
+        git(env.repo, "commit", "-qam", "later")
+        fault_cmd("run", str(env.patch("b", "src/mod.py", "VALUE = 1", "VALUE = 1  # SYNTAX(")))
+        fault_cmd("run", str(env.patch("c", "src/other.py", "'other'", "'Other'")))
+        code, out = fault_cmd("list")
+        assert code == 0
+        new = env.short()
+        assert out == [
+            f"F1  killed        {old}  older commit, HEAD is now {new}",
+            f"F2  invalid       {new}  the run reported no test result (exit 4, no JUnit report)",
+            f"F3  survived      {new}  0 of 3 failed",
+        ]
+
+    def test_counts_and_probe_lines_follow_the_contract(self, env: Env) -> None:
+        head = env.head()
+        write_record(env.faults, "F1", commit=head, failed=["t::a", "t::b", "t::c", "t::d"])
+        write_record(env.faults, "P1", kind="probe", outcome="failed", reason="1 probe test failed",
+                     commit=head, baseline=None)
+        write_record(env.faults, "F10", commit=head, failed=["t::a"])
+        code, out = fault_cmd("list")
+        assert out == [
+            f"F1  killed        {head[:7]}  4 tests failed",
+            f"F10 killed        {head[:7]}  1 test failed",
+            f"P1  failed        {head[:7]}  candidate finding: 1 probe test failed",
+        ]
+
+    def test_an_interrupted_reservation_shows_as_never_finished(self, env: Env) -> None:
+        """Lock content left with no run holding the lock means a run was
+        killed, and its reserved IDs have no record yet."""
+        head = env.head()
+        env.faults.mkdir(parents=True)
+        (env.faults / "run.lock").write_text(json.dumps({
+            "pid": 1, "started": "2026-12-06T14:02:00Z", "run": "20261206T140200Z-1",
+            "commit": head, "command": [], "config_ref": "origin/main",
+            "pending": {"F8": {"kind": "fault", "patch": "p", "patch_file": "F8.patch",
+                               "patch_sha256": "0", "tests": []}},
+            "child_pgid": None, "child_started": None,
+        }))
+        code, out = fault_cmd("list")
+        assert code == 0
+        assert len(out) == 1
+        assert out[0].startswith(f"F8  inconclusive  {head[:7]}  started ")
+        assert out[0].endswith(", never finished, no outcome recorded")
+
+    @pytest.mark.parametrize(
+        ("fields", "why"),
+        [
+            ({"outcome": "equivalent"}, "outcome 'equivalent' isn't one wfctl records"),
+            ({"kind": "probe", "outcome": "killed"}, "outcome 'killed' isn't one wfctl records"),
+            ({"commit": None}, "it has no commit"),
+        ],
+        ids=["equivalent", "wrong-kind", "no-commit"],
+    )
+    def test_a_record_wfctl_doesnt_write_is_unreadable_not_shown(
+        self, env: Env, fields: dict, why: str,
+    ) -> None:
+        """C25: `equivalent` is a reviewer's judgment in #879's report, never a
+        wfctl record, so a record carrying it is never listed as an outcome."""
+        write_record(env.faults, "F9", **fields)
+        if fields.get("commit", "") is None:
+            rec = json.loads((env.faults / "F9.json").read_text())
+            del rec["commit"]
+            (env.faults / "F9.json").write_text(json.dumps(rec))
+        (env.faults / "F7.json").write_text("{not json")
+        code, out = fault_cmd("list")
+        assert code == 0
+        assert out == [
+            "✗ F7.json is unreadable: it isn't valid JSON",
+            f"✗ F9.json is unreadable: {why}",
+        ]
+
+    @pytest.mark.parametrize("command", ["run", "probe"])
+    def test_no_option_sets_an_outcome(self, command: str) -> None:
+        """C25: wfctl reads every outcome from the test report, so the caller
+        has no way to supply one."""
+        result = runner.invoke(app, ["fault", command, "--help"])
+        assert result.exit_code == 0, result.output
+        options = set(re.findall(r"--[a-z][a-z-]*", result.output))
+        assert options == {"--tests", "--help"}
