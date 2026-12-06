@@ -334,16 +334,9 @@ def store_state(repo_root: Path | None, branch: str | None) -> StateStoreResult:
         return StateStoreResult("foreign_repo", path=path, top=top)
 
     run = _Run(_git_in(top), path, os.path.realpath(top))
-    if _in_progress(run, _UNFINISHED):
-        return run.result("unfinished")
-    # A conflicting `git stash apply` or `git pull --rebase --autostash`
-    # leaves conflicted files and none of the marker files above, and
-    # `add -A` would commit the conflict markers.
-    unmerged = run("diff", "--name-only", "-z", "--diff-filter=U")
-    if unmerged.returncode:
-        return run.failure(unmerged)
-    if unmerged.stdout.strip("\0"):
-        return run.result("unfinished")
+    stopped = _unfinished(run)
+    if stopped is not None:
+        return stopped
     # The branch is read once, here. A rebase another process starts after
     # the commit detaches `HEAD`, and a second read would find no branch.
     # `--short` would print `heads/main` when a tag `main` exists, and the
@@ -354,7 +347,7 @@ def store_state(repo_root: Path | None, branch: str | None) -> StateStoreResult:
     full = head.stdout.strip()
     check_repo(top)
 
-    stopped = _commit(run, repo_root)
+    stopped = _commit(run, repo_root, full)
     if stopped is not None:
         return stopped
 
@@ -378,32 +371,30 @@ def store_state(repo_root: Path | None, branch: str | None) -> StateStoreResult:
         tracking = run("for-each-ref", "--format=%(upstream)", full).stdout.strip()
 
     known = bool(tracking) and run.exists(tracking)
-    if run.sha is None:
-        ahead: int | subprocess.CompletedProcess[str] = 0
-    elif known:
-        ahead = run.count(f"{tracking}..{full}")
+    if remote and not known:
+        # With no tracking ref, nothing local shows what the upstream branch
+        # holds, and another ref on the remote holding a commit doesn't put
+        # it there. So the store asks the remote, and `_send` sets the count
+        # once it knows.
+        run.sending = run.sha is not None
     else:
-        ahead = run.count(full, "--not", f"--remotes={remote}" if remote else "--remotes")
-    if not isinstance(ahead, int):
-        return run.failure(ahead)
-    # With an upstream but no tracking ref, `ahead` counts commits no ref of
-    # the remote holds, which says nothing about the upstream branch. `_send`
-    # sets the count once it knows what that branch holds.
-    if not run.files and (known or not remote):
-        run.unpushed = ahead
-    # With no tracking ref, nothing shows what the upstream branch holds, and
-    # another ref on the remote holding a commit doesn't put it on that
-    # branch. So the store fetches and pushes rather than report it stored.
-    run.sending = bool(run.files or ahead or (remote and run.sha is not None and not known))
+        ahead: int | subprocess.CompletedProcess[str] = 0
+        if run.sha is not None:
+            ahead = run.count(f"{tracking}..{full}") if known else run.count(full, "--not", "--remotes")
+        if not isinstance(ahead, int):
+            return run.failure(ahead)
+        if not run.files:
+            run.unpushed = ahead
+        run.sending = bool(run.files or ahead)
 
     if not remote:
         return run.result("no_upstream" if run.sending else "up_to_date")
     if not run.sending:
         return run.result("up_to_date")
-    return _send(run, full, remote, merge, tracking, ahead)
+    return _send(run, full, remote, merge, tracking)
 
 
-def _commit(run: _Run, repo_root: Path | None) -> StateStoreResult | None:
+def _commit(run: _Run, repo_root: Path | None, branch: str) -> StateStoreResult | None:
     """Stage every change in the repository and commit it, or return the
     outcome that stopped the commit."""
     added = run("add", "-A")
@@ -418,7 +409,7 @@ def _commit(run: _Run, repo_root: Path | None) -> StateStoreResult | None:
         committed = run("commit", "-q", "-m", message)
         if committed.returncode:
             return run.failure(committed)
-    run.sha = run.short_head()
+    run.sha = run.short_head(branch)
     return None
 
 
@@ -473,46 +464,48 @@ def _fetch_unmapped(run: _Run, remote: str, merge: str) -> StateStoreResult | st
                 if line.endswith(f"\t{merge}")), "")
     if not sha:
         return ""
-    stopped = _reach(run, remote, "fetch", "-q", remote, merge)
-    if stopped is not None:
-        return stopped
-    fetched = run("rev-parse", "-q", "--verify", f"{sha}^{{commit}}")
+    commit = f"{sha}^{{commit}}"
+    # A commit already here needs no fetch, which also leaves no window for a
+    # force-push between the two calls to remove it from the remote.
+    if run("cat-file", "-e", commit).returncode:
+        stopped = _reach(run, remote, "fetch", "-q", remote, merge)
+        if stopped is not None:
+            return stopped
+    fetched = run("rev-parse", "-q", "--verify", commit)
     if fetched.returncode:
         return run.failure(fetched)
     return fetched.stdout.strip()
 
 
-def _send(
-    run: _Run, branch: str, remote: str, merge: str, tracking: str, ahead: int,
-) -> StateStoreResult:
+def _send(run: _Run, branch: str, remote: str, merge: str, tracking: str) -> StateStoreResult:
     """Fetch, rebase if the upstream moved, and push.
 
     The counts and the push name the branch rather than `HEAD`. A rebase
     another process starts after the check below detaches `HEAD` and moves it
     as it replays, while git moves the branch only when that rebase ends."""
-    # With no tracking ref, nothing this fetch writes shows the upstream, and
-    # `_fetch_unmapped` below fetches it by name instead.
+    # A tracking ref that is configured but missing means the fetch found no
+    # upstream branch. With none configured, no fetch refspec maps the
+    # upstream, a plain fetch would show nothing, and only the remote can say
+    # what it holds.
     if tracking:
         stopped = _reach(run, remote, "fetch", "-q", remote)
         if stopped is not None:
             return stopped
-    # The check for an unfinished rebase or merge ran before the fetch, and
-    # another process pushing this state dir can start one during it. That
-    # process's rebase or merge isn't this store's to finish or abort.
-    if _in_progress(run, _UNFINISHED):
-        return run.result("unfinished")
-
-    # A tracking ref that is configured but missing means the fetch found no
-    # upstream branch. With none configured, no fetch refspec maps the
-    # upstream, and only the remote can say what it holds.
-    upstream = tracking if tracking and run.exists(tracking) else ""
-    if not tracking:
+        upstream = tracking if run.exists(tracking) else ""
+    else:
         found = _fetch_unmapped(run, remote, merge)
         if isinstance(found, StateStoreResult):
             return found
         upstream = found
+    # The check for another process's work ran before the commit, and another
+    # process using this state dir can start a rebase, merge, or stash apply
+    # while the store waits on the remote. That work isn't this store's to
+    # finish or abort.
+    stopped = _unfinished(run)
+    if stopped is not None:
+        return stopped
 
-    carried: int | subprocess.CompletedProcess[str] = ahead
+    carried: int | subprocess.CompletedProcess[str]
     if upstream:
         behind = run.count(f"{branch}..{upstream}")
         if not isinstance(behind, int):
@@ -550,6 +543,25 @@ def _send(
     if run.files:
         return run.result("stored")
     return run.result("pushed", pushed=carried)
+
+
+def _unfinished(run: _Run) -> StateStoreResult | None:
+    """The `unfinished` outcome if another process has work in progress in
+    the state dir, or None.
+
+    A conflicting `git stash apply` or `git pull --rebase --autostash` leaves
+    conflicted files and none of git's marker files, so both are checked.
+    Before the commit, `add -A` would commit the conflict markers. After the
+    fetch, git would refuse the rebase and the store would report the other
+    process's file as one the remote changed."""
+    if _in_progress(run, _UNFINISHED):
+        return run.result("unfinished")
+    unmerged = run("diff", "--name-only", "-z", "--diff-filter=U")
+    if unmerged.returncode:
+        return run.failure(unmerged)
+    if unmerged.stdout.strip("\0"):
+        return run.result("unfinished")
+    return None
 
 
 def _in_progress(run: _Run, markers: tuple[str, ...]) -> bool:
