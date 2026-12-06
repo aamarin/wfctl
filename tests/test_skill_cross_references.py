@@ -430,7 +430,7 @@ def test_the_python_reference_is_not_marked_unvalidated() -> None:
     assert "unvalidated" not in path.read_text().split("\n## ")[0].lower()
 
 
-def test_the_departure_route_is_stated_once_in_the_core() -> None:
+def test_only_the_core_names_where_a_departure_is_written() -> None:
     """A departure from a constraint is the only level-4 choice that gets
     written down, and before #416 only the Python skill said where. The core
     states the route once, so a departure lands in the same place in every

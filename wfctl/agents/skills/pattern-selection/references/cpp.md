@@ -50,7 +50,7 @@ since it has no lambdas or `std::unique_ptr`.
 - `new` and `delete` are written by hand outside a type whose job is to own
   that resource.
 - `std::shared_ptr` is used where nobody shares the lifetime.
-- A virtual base class has one production implementation and one mock.
+- An abstract base class has one production implementation and one mock.
 - Template machinery or CRTP is added for speed with no benchmark.
 
 ## Sources
