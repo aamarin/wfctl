@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: design-method
 ---
@@ -161,3 +161,4 @@ finding goes to a person. Under auto-approve, it goes in the PR body.
 ## Log
 
 - 2026-12-06  proposed    — #879 decides where the post-code testing review runs and who decides each result
+- 2026-12-06  accepted    — by the agent under auto-approve, with no person asked
