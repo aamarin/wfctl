@@ -348,10 +348,10 @@ def test_no_git_call_carries_an_inherited_git_dir(
 
     _run()
 
-    monkeypatch.delenv("GIT_DIR")
     assert any("core.sshCommand" in a for a, _ in calls)
     for args, kw in calls:
-        assert "GIT_DIR" not in (kw.get("env") or os.environ), args
+        assert "env" in kw, args
+        assert "GIT_DIR" not in kw["env"], args
 
 
 def test_changed_files_in_two_folders_and_an_untracked_file_are_committed_and_pushed(
@@ -630,6 +630,27 @@ def test_a_conflicting_remote_edit_aborts_the_rebase(env: types.SimpleNamespace)
     assert _git(env.remote, "rev-parse", "main") == remote_head
     assert not (env.state / ".git" / "rebase-merge").exists()
     assert (env.state / name).read_text() == "here\n"
+
+
+def test_a_conflicted_file_name_with_a_space_is_named_whole(env: types.SimpleNamespace) -> None:
+    """FR-005. The conflict line names the first conflicted file. The names
+    were split on whitespace, so a file called `my notes.md` was named as
+    `wfctl/40-x/my`. A code reviewer on #982 noted the read had no test."""
+    name = "wfctl/40-x/my notes.md"
+    _write(env.state, name, "base\n")
+    _git(env.state, "add", "-A")
+    _git(env.state, "commit", "-m", "base")
+    _git(env.state, "push")
+    _git(env.there, "pull", "-q")
+    (env.there / name).write_text("there\n")
+    _git(env.there, "commit", "-am", "there")
+    _git(env.there, "push")
+    (env.state / name).write_text("here\n")
+
+    result = _run()
+
+    assert result.outcome == "conflict", _lines(result)
+    assert f"origin changed {name} too" in _lines(result)
 
 
 def test_a_rebase_stopped_for_another_reason_is_aborted(
