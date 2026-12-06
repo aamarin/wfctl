@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: evidence-and-derivation, worktree-guard, consumer-repo, trackers
 supersedes: review-round-cap
@@ -312,3 +312,4 @@ lists, since it would be grading its own change.
   E17's second route: branches for different issues each sign off with no
   edit, and a merge carries both sign-offs into one PR, whose body names
   only this branch's.
+- 2026-12-06  accepted    — approved at the permission prompt · drawing drawings/agent-signs-off-at-round-cap-data-flow.svg sha256:b28aae957296
