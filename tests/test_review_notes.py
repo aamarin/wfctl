@@ -1099,3 +1099,88 @@ def test_unlisted_leaves_the_agents_sign_off_out(repo: Path, state: Path) -> Non
     )[1] == ()
     found = _review_notes.unlisted(repo, state, "security", tip, branch="637-x")
     assert tip in found.commits
+
+
+def test_a_round_noted_on_the_persons_sign_off_commit_after_it_counts(repo: Path) -> None:
+    """A person can sign off on an unreviewed tip, and the next round then
+    notes its head on that same commit. The note keeps its lines in the order
+    wfctl appended them, so a group line after the sign-off line is a round in
+    the new window. Left out, the notes show one round fewer than the agent's
+    state, and the agent can never sign off (PR #996 review)."""
+    person = commit(repo, "signed")
+    note(repo, person, "signed off by a person", "reviewed by security", "reviewed by code")
+    reviewed_rounds(repo, 3, "security", "code")
+    tip = commit(repo, f"fix-{next(_ROUND)}")
+    note(repo, tip, AGENT)
+
+    found = _review_notes.agent_sign_off_counts(repo, tip, [SECURITY, CODE], cap=4)
+
+    assert found.counted
+    assert set(notes_coverage(repo, tip, [SECURITY, CODE])[1]) == {tip, person}
+
+
+def test_a_round_noted_on_the_persons_commit_before_it_does_not_count(repo: Path) -> None:
+    """A group line written before the sign-off line is a round the person
+    already decided about."""
+    person = commit(repo, "signed")
+    note(repo, person, "reviewed by security", "reviewed by code", "signed off by a person")
+    reviewed_rounds(repo, 3, "security", "code")
+    tip = commit(repo, f"fix-{next(_ROUND)}")
+    note(repo, tip, AGENT)
+
+    found = _review_notes.agent_sign_off_counts(repo, tip, [SECURITY, CODE], cap=4)
+
+    assert found.shortfall == ("security", 3, person)
+
+
+def test_a_second_agent_sign_off_waits_for_a_person(repo: Path) -> None:
+    """The agent signs off once between a person's sign-offs. Four more noted
+    rounds after its first line mustn't let CI count a second one, since the
+    agent writes the state directory that would have refused it (PR #996
+    review)."""
+    reviewed_rounds(repo, 4, "security", "code")
+    first = commit(repo, f"fix-{next(_ROUND)}")
+    note(repo, first, AGENT)
+    reviewed_rounds(repo, 4, "security", "code")
+    tip = commit(repo, f"fix-{next(_ROUND)}")
+    note(repo, tip, AGENT)
+
+    found = _review_notes.agent_sign_off_counts(repo, tip, [SECURITY, CODE], cap=4)
+
+    assert found.repeat == first
+    assert not found.counted
+    assert _review_notes.counted_agent_sign_offs(repo, tip, [SECURITY, CODE]) == (first,)
+    assert notes_coverage(repo, tip, [SECURITY, CODE])[1] == (first,)
+
+
+def test_an_agent_sign_off_after_a_person_signs_again_counts(repo: Path) -> None:
+    """A person's sign-off after the agent's first one gives the agent its
+    next sign-off back."""
+    reviewed_rounds(repo, 4, "security", "code")
+    first = commit(repo, f"fix-{next(_ROUND)}")
+    note(repo, first, AGENT)
+    person = commit(repo, "signed")
+    note(repo, person, "signed off by a person")
+    reviewed_rounds(repo, 4, "security", "code")
+    tip = commit(repo, f"fix-{next(_ROUND)}")
+    note(repo, tip, AGENT)
+
+    assert _review_notes.agent_sign_off_counts(repo, tip, [SECURITY, CODE], cap=4).counted
+
+
+def test_a_merged_sibling_cant_borrow_the_other_sides_rounds(repo: Path) -> None:
+    """The notes are read in topological order, which can place a merged
+    sibling after the other side's rounds. Each agent line is recounted from
+    its own commit's history, as the agent's command recounts it, so the two
+    can't disagree (PR #996 review)."""
+    base = git(repo, "rev-parse", "HEAD")
+    git(repo, "checkout", "-q", "-b", "side", base)
+    sibling = commit(repo, f"sibling-{next(_ROUND)}")
+    note(repo, sibling, AGENT)
+    git(repo, "checkout", "-q", "637-x")
+    reviewed_rounds(repo, 4, "security", "code")
+    git(repo, "merge", "-q", "--no-ff", "--no-edit", "side")
+    tip = git(repo, "rev-parse", "HEAD")
+
+    assert not _review_notes.agent_sign_off_counts(repo, sibling, [SECURITY, CODE], cap=4).counted
+    assert sibling not in _review_notes.counted_agent_sign_offs(repo, tip, [SECURITY, CODE])

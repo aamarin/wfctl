@@ -138,19 +138,24 @@ class AgentRecount:
     """Why the notes don't count an agent sign-off. With every field unset,
     they count it.
 
-    `shortfall` is the first owing group short of the cap, how many commits in
-    the window carry its line, and the sign-off the window starts after, or
+    `shortfall` is the first owing group short of the cap, how many rounds the
+    window notes for it, and the person's sign-off the window starts at, or
     None for the start of the branch. `first_owed` names a first group that
-    never reviewed the branch, and `no_cap` is set when the cap is 0.
+    never reviewed the branch, `repeat` names an earlier agent sign-off since
+    the person's latest one, and `no_cap` is set when the cap is 0.
     """
 
     shortfall: tuple[str, int, str | None] | None = None
     first_owed: str | None = None
+    repeat: str | None = None
     no_cap: bool = False
 
     @property
     def counted(self) -> bool:
-        return self.shortfall is None and self.first_owed is None and not self.no_cap
+        return (
+            self.shortfall is None and self.first_owed is None
+            and self.repeat is None and not self.no_cap
+        )
 
 
 def agent_sign_off_counts(
@@ -198,11 +203,17 @@ def _counted(
     # The trunk's cap, not the branch's, since the agent can edit the
     # branch's `wfctl.json` (C9).
     cap = _review.trunk_rounds(repo_root, timeout, branch=branch, trunk=trunk).cap
+    # Each candidate is recounted from its own history rather than from a
+    # prefix of `notes`. The order is topological, so after a merge a prefix
+    # can hold the other side's rounds, which the candidate never had and
+    # `agent_sign_off_counts` wouldn't count for it.
     return tuple(
-        sha for i, (sha, lines) in enumerate(notes)
+        sha for sha, lines in notes
         if AGENT_SIGN_OFF_LINE in lines
         and _recount(
-            repo_root, notes[: i + 1], groups, cap, timeout, branch=branch, trunk=trunk,
+            repo_root,
+            _branch_notes(repo_root, sha, timeout, branch=branch, trunk=trunk),
+            groups, cap, timeout, branch=branch, trunk=trunk,
         ).counted
     )
 
@@ -219,22 +230,35 @@ def _recount(
 ) -> AgentRecount:
     """Recount the rounds for an agent sign-off on the last commit in `notes`.
 
-    The window opens after the newest older commit carrying a person's or an
-    agent's sign-off line, since either one covers the commits before it. Only
-    a person's sign-off gives every group the cap's rounds again. The groups
-    that owe commits at the candidate are worked out with no agent sign-off
-    counted, so a candidate can't excuse itself. Each owing
-    group then needs `cap` commits in the window carrying its line, since each
-    completed round notes its head.
+    The window opens at the newest older person's sign-off, since only a
+    person's sign-off gives every group the cap's rounds again. An agent's
+    sign-off in the window refuses the candidate, since the agent signs off
+    once between a person's sign-offs. The groups that owe commits at the
+    candidate are worked out with no agent sign-off counted, so a candidate
+    can't excuse itself. Each owing group then needs `cap` rounds in the
+    window, since each completed round notes its head.
+
+    A round can note the person's sign-off commit itself, when it runs before
+    another commit is added. `record` appends each line in order, so a group
+    line after the sign-off line on that commit is a round in the window, and
+    one before it isn't.
     """
     if cap < 1:
         return AgentRecount(no_cap=True)
     candidate = notes[-1][0]
     begins = 0
     start: str | None = None
+    after: list[str] = []
     for i, (sha, lines) in enumerate(notes[:-1]):
-        if SIGN_OFF_LINE in lines or AGENT_SIGN_OFF_LINE in lines:
+        if SIGN_OFF_LINE in lines:
             begins, start = i + 1, sha
+            after = lines[len(lines) - lines[::-1].index(SIGN_OFF_LINE):]
+    earlier = next(
+        (sha for sha, lines in notes[begins:-1] if AGENT_SIGN_OFF_LINE in lines),
+        start if AGENT_SIGN_OFF_LINE in after else None,
+    )
+    if earlier is not None:
+        return AgentRecount(repeat=earlier)
     last, signed, first_signed = _coverage(notes, groups)
     for group in groups:
         if group.first and not _review.reviewed_on_branch(
@@ -248,7 +272,8 @@ def _recount(
     )
     for group in groups:
         if group.name in owing:
-            noted = sum(1 for _, lines in notes[begins:] if group_line(group.name) in lines)
+            line = group_line(group.name)
+            noted = sum(1 for _, lines in notes[begins:] if line in lines) + (line in after)
             if noted < cap:
                 return AgentRecount(shortfall=(group.name, noted, start))
     return AgentRecount()
