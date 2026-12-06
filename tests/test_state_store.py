@@ -1,0 +1,815 @@
+"""Tests for the state store: `wfctl store state` and the code the removal hook runs.
+
+Every test builds real repositories under `tmp_path`, a bare remote and one or
+two clones of it, since what the store decides comes from what git reports.
+The state dir is pinned with `WFCTL_STATE_DIR` unless the test is about how the
+store finds it.
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import tempfile
+import types
+from pathlib import Path
+from typing import Any
+
+import pytest
+from typer.testing import CliRunner
+
+from tests.conftest import git_repo, init_git
+from wfctl.cli import app
+from wfctl.session import _state_store
+from wfctl.session._state_store import StateStoreResult, report_line, store_state
+
+runner = CliRunner()
+
+
+def _git(cwd: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True,
+    ).stdout
+
+
+def _identity(path: Path) -> Path:
+    for key, val in (("user.email", "test@test.com"), ("user.name", "Test")):
+        _git(path, "config", key, val)
+    return path
+
+
+def _clone(remote: Path, path: Path) -> Path:
+    subprocess.run(["git", "clone", str(remote), str(path)], check=True, capture_output=True)
+    return _identity(path)
+
+
+def _write(folder: Path, name: str, text: str = "x\n") -> None:
+    path = folder / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
+def _short(repo: Path) -> str:
+    return _git(repo, "rev-parse", "--short", "HEAD").strip()
+
+
+def _status(repo: Path) -> tuple[str, str]:
+    """`HEAD` and the porcelain status, which together say whether anything moved."""
+    head = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "-q", "--verify", "HEAD"],
+        capture_output=True, text=True,
+    ).stdout
+    return head, _git(repo, "status", "--porcelain", "--untracked-files=all")
+
+
+@pytest.fixture
+def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> types.SimpleNamespace:
+    """A bare remote on `main`, the state repository cloned from it, and a
+    second machine's clone. The state dir is pinned to the state repository."""
+    remote = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "--bare", "-b", "main", str(remote)], check=True, capture_output=True)
+    seed = init_git(tmp_path / "seed")
+    _write(seed, ".gitattributes", "*.jsonl merge=union\n")
+    _write(seed, "wfctl/40-x/session-summary.md", "summary\n")
+    _write(seed, "wfctl/40-x/events.jsonl", '{"e": 0}\n')
+    _git(seed, "add", "-A")
+    _git(seed, "commit", "-m", "init")
+    _git(seed, "remote", "add", "origin", str(remote))
+    _git(seed, "push", "-u", "origin", "main")
+    state = _clone(remote, tmp_path / "state")
+    there = _clone(remote, tmp_path / "there")
+    monkeypatch.setenv("WFCTL_STATE_DIR", str(state))
+    monkeypatch.setenv("NO_COLOR", "1")
+    return types.SimpleNamespace(remote=remote, state=state, there=there, tmp=tmp_path)
+
+
+def _run(**kw: Any) -> StateStoreResult:
+    return store_state(kw.get("repo_root"), kw.get("branch"))
+
+
+def _lines(result: StateStoreResult) -> str:
+    return "\n".join(report_line(result))
+
+
+def _record(monkeypatch: pytest.MonkeyPatch) -> list[tuple[list[str], dict[str, Any]]]:
+    real = subprocess.run
+    calls: list[tuple[list[str], dict[str, Any]]] = []
+
+    def record(args: list[str], *a: Any, **kw: Any) -> Any:
+        if args[:1] == ["git"]:
+            calls.append((list(args), kw))
+        return real(args, *a, **kw)
+
+    monkeypatch.setattr(subprocess, "run", record)
+    return calls
+
+
+def _verb(args: list[str]) -> str:
+    """The git verb in `git -C <root> <verb> …`."""
+    return args[3] if len(args) > 3 and args[1] == "-C" else args[1]
+
+
+def _store_calls(calls: list[tuple[list[str], dict[str, Any]]]) -> list[tuple[list[str], dict[str, Any]]]:
+    """The calls the state store makes, leaving out the `core.sshCommand` read
+    in the spec store's `Git` constructor. That read reaches no remote and its
+    output is never matched against git's text, so it needs neither the locale
+    nor the timeout."""
+    return [(a, kw) for a, kw in calls if _verb(a) != "config" or "core.sshCommand" not in a]
+
+
+# The lines -------------------------------------------------------------------
+
+_R = StateStoreResult
+
+
+@pytest.mark.parametrize(("result", "expected", "code"), [
+    (_R("not_repo", path="/s"),
+     "ℹ state dir isn't a Git repository, so there's nothing to store\n  /s", 0),
+    (_R("foreign_repo", path="/h/s", top="/h"),
+     "⚠ state dir is inside /h, a repository wfctl doesn't own, so nothing was committed", 0),
+    (_R("up_to_date", path="/s", upstream="origin/main"),
+     "✓ state is stored; origin/main has everything", 0),
+    (_R("up_to_date", path="/s"),
+     "✓ state is stored; nothing is waiting to be pushed", 0),
+    (_R("pushed", path="/s", pushed=2, sha="a1b2c3d", upstream="origin/main"),
+     "✓ pushed 2 commits to origin/main (a1b2c3d)", 0),
+    (_R("stored", path="/s", files=3, sha="a1b2c3d", upstream="origin/main"),
+     "✓ committed 3 files in the state dir and pushed them to origin/main (a1b2c3d)", 0),
+    (_R("stored", path="/s", files=1, sha="a1b2c3d", upstream="origin/main"),
+     "✓ committed 1 file in the state dir and pushed it to origin/main (a1b2c3d)", 0),
+    (_R("no_upstream", path="/s", files=3, sha="a1b2c3d"),
+     "⚠ committed 3 files (a1b2c3d), but the state dir's branch has no upstream, "
+     "so they aren't backed up", 0),
+    (_R("no_upstream", path="/s", unpushed=2, sha="a1b2c3d"),
+     "⚠ 2 unpushed commits (a1b2c3d), but the state dir's branch has no upstream, "
+     "so they aren't backed up", 0),
+    (_R("push_failed", path="/s", files=3, sha="a1b2c3d", reason="Could not resolve host"),
+     "⚠ committed 3 files (a1b2c3d) but the push failed (Could not resolve host). "
+     "They're still in the state dir", 1),
+    (_R("conflict", path="/s", top="/s", files=3, sha="a1b2c3d", upstream="origin/main",
+        file="pfms/42-x/session-summary.md"),
+     "⚠ committed 3 files (a1b2c3d), but origin changed pfms/42-x/session-summary.md too. "
+     "The rebase was undone and nothing was pushed", 1),
+    (_R("conflict", path="/s", top="/s", files=3, sha="a1b2c3d", upstream="origin/main",
+        file="f.md", abort_failed=True),
+     "⚠ committed 3 files (a1b2c3d), but origin changed f.md too. "
+     "Run git rebase --abort in /s and nothing was pushed", 1),
+    (_R("rebase_stopped", path="/s", top="/s", unpushed=1, sha="a1b2c3d", reason="cannot rebase"),
+     "⚠ 1 unpushed commit (a1b2c3d), but the rebase stopped (cannot rebase). "
+     "It was undone and nothing was pushed", 1),
+    (_R("unfinished", path="/s"),
+     "⚠ the state dir has an unfinished rebase, so wfctl didn't touch it", 1),
+    (_R("detached", path="/s"),
+     "⚠ the state dir isn't on a branch, so wfctl didn't touch it", 1),
+    (_R("busy", path="/s", lock_file="/s/.git/index.lock"),
+     "⚠ another Git process is using the state dir, so nothing was stored. "
+     "Run `wfctl store state` again in a moment\n"
+     "  If no Git process is running, delete /s/.git/index.lock", 1),
+    (_R("commit_failed", path="/s", reason="nope"),
+     "⚠ couldn't commit in the state dir: nope", 1),
+])
+def test_every_outcome_has_its_line_and_exit_code(
+    result: StateStoreResult, expected: str, code: int,
+) -> None:
+    """FR-004. The removal hook and `wfctl store state` print the same lines,
+    so the wording lives in one function, and a person reading either one sees
+    the same sentence for the same outcome."""
+    assert _lines(result) == expected
+    assert result.exit_code == code
+
+
+# Finding the repository and owning it ----------------------------------------
+
+
+@pytest.mark.parametrize("exists", [True, False])
+def test_a_plain_folder_prints_the_not_a_repository_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, exists: bool,
+) -> None:
+    """FR-004 and P10. Most users never make the state dir a repository, and
+    a mistyped `WFCTL_STATE_DIR` must read the same way rather than crash."""
+    folder = tmp_path / "plain"
+    if exists:
+        folder.mkdir()
+    monkeypatch.setenv("WFCTL_STATE_DIR", str(folder))
+
+    result = _run()
+
+    assert result.outcome == "not_repo"
+    assert result.exit_code == 0
+    assert str(folder) in _lines(result)
+
+
+def test_a_state_dir_inside_someone_elses_repository_is_left_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FR-002 and US3. A dotfiles repository at `$HOME` holding the state dir
+    would otherwise get every file in it committed and pushed to a remote
+    chosen for something else."""
+    home = git_repo(tmp_path / "home")
+    state = home / ".local" / "state" / "wfctl"
+    _write(state, "wfctl/40-x/session-summary.md")
+    monkeypatch.setenv("WFCTL_STATE_DIR", str(state))
+    before = _status(home)
+
+    result = _run()
+
+    assert result.outcome == "foreign_repo"
+    assert result.exit_code == 0
+    assert f"inside {home}," in _lines(result)
+    assert _status(home) == before
+
+
+def test_an_empty_dot_git_folder_inside_an_outer_repository_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """P3. A `.git` folder's presence isn't a repository: git skips an empty
+    one and finds the outer repository, which wfctl doesn't own."""
+    home = git_repo(tmp_path / "home")
+    state = home / "state"
+    (state / ".git").mkdir(parents=True)
+    _write(state, "note.md")
+    monkeypatch.setenv("WFCTL_STATE_DIR", str(state))
+    before = _status(home)
+
+    assert _run().outcome == "foreign_repo"
+    assert _status(home) == before
+
+
+def test_a_sibling_folder_starting_with_wfctl_is_refused() -> None:
+    """P1. A prefix comparison would let `wfctl-old` through as `wfctl`."""
+    assert not _state_store._allowed("/x/wfctl-old", ["/x/wfctl"])
+    assert _state_store._allowed("/x/wfctl", ["/x/wfctl"])
+
+
+def test_a_repository_rooted_at_the_state_dir_commits_even_through_a_symlink(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FR-002. The top folder is compared after resolving links, so a state
+    dir reached through a symlink is still the state dir."""
+    link = env.tmp / "link"
+    link.symlink_to(env.state)
+    monkeypatch.setenv("WFCTL_STATE_DIR", str(link))
+    _write(env.state, "wfctl/40-x/verify.json")
+
+    assert _run().outcome == "stored"
+
+
+@pytest.mark.parametrize("xdg_set", [True, False])
+def test_a_repository_rooted_at_xdg_wfctl_commits_with_xdg_set_and_unset(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch, xdg_set: bool,
+) -> None:
+    """FR-002 and P4. The store finds `$XDG_STATE_HOME/wfctl` the way
+    `wfctl state-dir` does, including the `~/.local/state` default."""
+    monkeypatch.delenv("WFCTL_STATE_DIR")
+    if xdg_set:
+        base = env.tmp / "xdg"
+        monkeypatch.setenv("XDG_STATE_HOME", str(base))
+    else:
+        monkeypatch.delenv("XDG_STATE_HOME", raising=False)
+        monkeypatch.setenv("HOME", str(env.tmp / "home"))
+        base = env.tmp / "home" / ".local" / "state"
+    base.mkdir(parents=True)
+    env.state.rename(base / "wfctl")
+    _write(base / "wfctl", "wfctl/40-x/verify.json")
+
+    assert _run().outcome == "stored"
+
+
+def test_a_pinned_state_dir_below_xdg_wfctl_is_refused(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FR-002 and P6. With `WFCTL_STATE_DIR` pinned, only that folder is
+    wfctl's, so the store doesn't fall back to `$XDG_STATE_HOME/wfctl`."""
+    base = env.tmp / "xdg"
+    base.mkdir()
+    env.state.rename(base / "wfctl")
+    monkeypatch.setenv("XDG_STATE_HOME", str(base))
+    monkeypatch.setenv("WFCTL_STATE_DIR", str(base / "wfctl" / "wfctl" / "40-x"))
+
+    assert _run().outcome == "foreign_repo"
+
+
+def test_a_repository_git_refuses_to_open_is_not_read_as_no_repository(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Research R3 step 1. Git's "dubious ownership" refusal is a repository
+    git won't open, and reading it as none would print "nothing to store"
+    on every removal while the state goes unbacked."""
+    real = subprocess.run
+
+    def refuse(args: list[str], *a: Any, **kw: Any) -> Any:
+        if "--show-toplevel" in args:
+            return subprocess.CompletedProcess(
+                args, 128, "", f"fatal: detected dubious ownership in repository at '{env.state}'\n",
+            )
+        return real(args, *a, **kw)
+
+    monkeypatch.setattr(subprocess, "run", refuse)
+    result = _run()
+
+    assert result.outcome == "commit_failed"
+    assert "dubious ownership" in _lines(result)
+
+
+# Committing and pushing -------------------------------------------------------
+
+
+def test_changed_files_in_two_folders_and_an_untracked_file_are_committed_and_pushed(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FR-003 and issue #982 Decision 1. The store commits the whole
+    repository, as the user's sync script does, so both paths produce the
+    same history."""
+    project = git_repo(env.tmp / "project")
+    _git(project, "checkout", "-q", "-b", "40-x")
+    monkeypatch.setattr(_state_store.socket, "gethostname", lambda: "box")
+    _write(env.state, "wfctl/40-x/session-summary.md", "changed\n")
+    _write(env.state, "wfctl/41-y/session-summary.md", "new\n")
+    _write(env.state, "wfctl/40-x/unsaved/notes.txt", "untracked\n")
+
+    result = _run(repo_root=project, branch="40-x")
+
+    sha = _short(env.state)
+    assert result.outcome == "stored", _lines(result)
+    assert _lines(result) == (
+        f"✓ committed 3 files in the state dir and pushed them to origin/main ({sha})"
+    )
+    assert _git(env.remote, "log", "-1", "--format=%s", "main").strip() == "store state from box (40-x)"
+    assert _git(env.remote, "rev-parse", "--short", "main").strip() == sha
+
+
+def test_nothing_changed_prints_the_up_to_date_line(env: types.SimpleNamespace) -> None:
+    """FR-004. Most removals come after a session's own sync, and one that
+    committed again would add an empty commit to the history every time."""
+    before = _git(env.remote, "rev-parse", "main")
+
+    result = _run()
+
+    assert _lines(result) == "✓ state is stored; origin/main has everything"
+    assert _git(env.remote, "rev-parse", "main") == before
+
+
+def test_nothing_unpushed_makes_no_network_call(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FR-006. An offline removal with nothing to send would otherwise warn
+    about a failed fetch every time."""
+    env.remote.rename(env.tmp / "gone.git")
+    calls = _record(monkeypatch)
+
+    result = _run()
+
+    assert result.outcome == "up_to_date"
+    assert result.exit_code == 0
+    assert not [a for a, _ in calls if _verb(a) in ("fetch", "push")]
+
+
+def test_an_earlier_unpushed_commit_is_pushed_and_says_so(env: types.SimpleNamespace) -> None:
+    """FR-006 and issue #982 Decision 2. A commit an earlier failed push left
+    behind is sent by the next run, and the line says something was pushed."""
+    _write(env.state, "wfctl/40-x/verify.json")
+    _git(env.state, "add", "-A")
+    _git(env.state, "commit", "-m", "earlier")
+
+    result = _run()
+
+    assert _lines(result) == f"✓ pushed 1 commit to origin/main ({_short(env.state)})"
+    assert _git(env.remote, "rev-parse", "main") == _git(env.state, "rev-parse", "HEAD")
+
+
+def test_a_branch_with_no_upstream_commits_and_warns(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """FR-004. A repository with no upstream still keeps a history on this
+    machine, and the line says it isn't backed up."""
+    state = git_repo(tmp_path / "state")
+    monkeypatch.setenv("WFCTL_STATE_DIR", str(state))
+    _write(state, "wfctl/40-x/verify.json")
+
+    result = _run()
+
+    assert result.outcome == "no_upstream"
+    assert result.exit_code == 0
+    assert _lines(result).startswith(f"⚠ committed 1 file ({_short(state)}), but")
+
+
+def test_a_clone_of_an_empty_remote_pushes_its_first_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Research R3 step 7. `@{u}` doesn't resolve in a clone of an empty
+    remote, though the upstream is configured, and that clone must push."""
+    remote = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "--bare", "-b", "main", str(remote)], check=True, capture_output=True)
+    state = _clone(remote, tmp_path / "state")
+    monkeypatch.setenv("WFCTL_STATE_DIR", str(state))
+    _write(state, "wfctl/40-x/verify.json")
+
+    result = _run()
+
+    assert result.outcome == "stored", _lines(result)
+    assert "wfctl/40-x/verify.json" in _git(remote, "ls-tree", "-r", "--name-only", "main")
+
+
+def test_no_upstream_and_nothing_to_push_says_nothing_is_waiting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Research R3 step 8. With no upstream to name, the up-to-date line
+    can't name one, and a repository with no commit yet counts nothing."""
+    state = init_git(tmp_path / "state")
+    monkeypatch.setenv("WFCTL_STATE_DIR", str(state))
+
+    assert _lines(_run()) == "✓ state is stored; nothing is waiting to be pushed"
+
+    _write(state, "a.md")
+    _git(state, "add", "-A")
+    _git(state, "commit", "-m", "local")
+    assert _lines(_run()).startswith(f"⚠ 1 unpushed commit ({_short(state)}), but the state dir's branch")
+
+
+def test_an_unreachable_remote_prints_the_push_failed_line(env: types.SimpleNamespace) -> None:
+    """FR-007. The commit stays in the state dir, and git's own reason says
+    what went wrong."""
+    env.remote.rename(env.tmp / "gone.git")
+    _write(env.state, "wfctl/40-x/verify.json")
+
+    result = _run()
+
+    assert result.outcome == "push_failed"
+    assert result.exit_code == 1
+    line = _lines(result)
+    assert line.startswith(f"⚠ committed 1 file ({_short(env.state)}) but the push failed (")
+    assert line.endswith("It's still in the state dir")
+    assert "store state from" in _git(env.state, "log", "-1", "--format=%s")
+
+
+def test_every_git_call_runs_without_a_prompt_and_network_calls_time_out(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FR-008 and SC-004. The store runs from a removal hook where nobody is
+    at the terminal, and a credential or host-key prompt there hangs with no
+    output. A dead network hangs the same way without a timeout."""
+    _write(env.there, "wfctl/41-y/a.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push")
+    _write(env.state, "wfctl/40-x/verify.json")
+    calls = _record(monkeypatch)
+
+    assert _run().outcome == "stored"
+
+    verbs = {_verb(a) for a, _ in calls}
+    assert {"add", "commit", "fetch", "rebase", "push"} <= verbs
+    for args, kw in _store_calls(calls):
+        env_ = kw.get("env")
+        assert isinstance(env_, dict), args
+        assert env_.get("GIT_TERMINAL_PROMPT") == "0", args
+        assert env_.get("GIT_SSH_COMMAND", "").endswith("-o BatchMode=yes"), args
+        assert env_.get("LC_ALL") == "C", args
+        if _verb(args) in ("fetch", "push"):
+            assert kw.get("timeout") == _state_store.NETWORK_TIMEOUT, args
+
+
+def test_a_remote_that_refuses_access_prints_the_push_failed_line(env: types.SimpleNamespace) -> None:
+    """FR-007. Refused access gets the same line as an unreachable remote,
+    carrying git's reason, which says which it was."""
+    env.remote.chmod(0)
+    try:
+        _write(env.state, "wfctl/40-x/verify.json")
+        result = _run()
+    finally:
+        env.remote.chmod(0o755)
+
+    assert result.outcome == "push_failed"
+    assert "the push failed (" in _lines(result)
+
+
+def test_a_push_that_times_out_is_a_failed_push(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Research R3. A timeout leaves the commit local, the same as an
+    unreachable remote."""
+    real = subprocess.run
+
+    def hang(args: list[str], *a: Any, **kw: Any) -> Any:
+        if args[:1] == ["git"] and _verb(args) == "push":
+            raise subprocess.TimeoutExpired(args, kw.get("timeout") or 0)
+        return real(args, *a, **kw)
+
+    _write(env.state, "wfctl/40-x/verify.json")
+    monkeypatch.setattr(subprocess, "run", hang)
+    result = _run()
+
+    assert result.outcome == "push_failed"
+    assert "(timed out after 60s)" in _lines(result)
+
+
+def test_a_translated_git_still_reads_as_no_repository(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Research R3. The store matches git's English text, so it runs git in
+    the C locale whatever the user's locale says."""
+    folder = tmp_path / "plain"
+    folder.mkdir()
+    monkeypatch.setenv("WFCTL_STATE_DIR", str(folder))
+    monkeypatch.setenv("LANG", "de_DE.UTF-8")
+    monkeypatch.setenv("LC_ALL", "de_DE.UTF-8")
+    calls = _record(monkeypatch)
+
+    assert _run().outcome == "not_repo"
+    store_calls = _store_calls(calls)
+    assert store_calls and all(kw["env"]["LC_ALL"] == "C" for _, kw in store_calls)
+
+
+def test_a_failure_after_the_commit_is_a_failed_push(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Research R3 failure order. Once the commit exists only the sending
+    failed, so "couldn't commit" would send the user looking at the wrong
+    step."""
+    real = subprocess.run
+
+    def no_url(args: list[str], *a: Any, **kw: Any) -> Any:
+        if args[:1] == ["git"] and "get-url" in args:
+            return subprocess.CompletedProcess(args, 2, "", "error: No such remote 'origin'\n")
+        return real(args, *a, **kw)
+
+    _write(env.state, "wfctl/40-x/verify.json")
+    monkeypatch.setattr(subprocess, "run", no_url)
+    result = _run()
+
+    assert result.outcome == "push_failed"
+    assert "No such remote" in _lines(result)
+
+
+def test_a_remote_change_to_another_file_is_rebased_and_pushed(env: types.SimpleNamespace) -> None:
+    """State-commit-needs-own-repo Consequence 1. The Mac and each codespace
+    push to one branch, so the store takes in the other machine's commit and
+    keeps the history a straight line."""
+    _write(env.there, "wfctl/41-y/a.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push")
+    _write(env.state, "wfctl/40-x/verify.json")
+
+    assert _run().outcome == "stored"
+
+    assert _git(env.remote, "rev-list", "--merges", "main").strip() == ""
+    files = _git(env.remote, "ls-tree", "-r", "--name-only", "main")
+    assert "wfctl/41-y/a.md" in files and "wfctl/40-x/verify.json" in files
+
+
+def test_two_clones_appending_one_jsonl_keep_both_lines(env: types.SimpleNamespace) -> None:
+    """Design.md Key Assumptions. Two machines append to the same event log,
+    and `merge=union` has to hold during a rebase or the store conflicts on
+    every busy day."""
+    log = "wfctl/40-x/events.jsonl"
+    (env.there / log).write_text('{"e": 0}\n{"e": "there"}\n')
+    _git(env.there, "commit", "-am", "there")
+    _git(env.there, "push")
+    (env.state / log).write_text('{"e": 0}\n{"e": "here"}\n')
+
+    assert _run().outcome == "stored"
+
+    text = _git(env.remote, "show", f"main:{log}")
+    assert '"there"' in text and '"here"' in text
+
+
+def test_a_conflicting_remote_edit_aborts_the_rebase(env: types.SimpleNamespace) -> None:
+    """FR-005. A conflict is undone, the local commit is kept, and the
+    repository is left with no rebase in progress for the next run."""
+    name = "wfctl/40-x/session-summary.md"
+    (env.there / name).write_text("there\n")
+    _git(env.there, "commit", "-am", "there")
+    _git(env.there, "push")
+    remote_head = _git(env.remote, "rev-parse", "main")
+    (env.state / name).write_text("here\n")
+
+    result = _run()
+
+    assert result.outcome == "conflict"
+    assert result.exit_code == 1
+    assert f"origin changed {name} too. The rebase was undone" in _lines(result)
+    assert _git(env.remote, "rev-parse", "main") == remote_head
+    assert not (env.state / ".git" / "rebase-merge").exists()
+    assert (env.state / name).read_text() == "here\n"
+
+
+def test_a_rebase_stopped_for_another_reason_is_aborted(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FR-005 and plan review PR-002. Another session writing a tracked file
+    during the fetch makes git refuse the rebase, which isn't a failed
+    commit, since the commit worked."""
+    _write(env.there, "wfctl/41-y/a.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push")
+    _write(env.state, "wfctl/40-x/verify.json")
+    real = subprocess.run
+
+    def write_during_fetch(args: list[str], *a: Any, **kw: Any) -> Any:
+        out = real(args, *a, **kw)
+        if args[:1] == ["git"] and _verb(args) == "fetch":
+            (env.state / "wfctl/40-x/session-summary.md").write_text("mid-write\n")
+        return out
+
+    monkeypatch.setattr(subprocess, "run", write_during_fetch)
+    result = _run()
+
+    assert result.outcome == "rebase_stopped", _lines(result)
+    assert "but the rebase stopped (" in _lines(result)
+    assert not (env.state / ".git" / "rebase-merge").exists()
+
+
+def test_a_failed_abort_tells_the_user_to_run_it(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FR-005. If the abort itself fails, the line says how to finish it
+    rather than claiming the rebase was undone."""
+    name = "wfctl/40-x/session-summary.md"
+    (env.there / name).write_text("there\n")
+    _git(env.there, "commit", "-am", "there")
+    _git(env.there, "push")
+    (env.state / name).write_text("here\n")
+    real = subprocess.run
+
+    def fail_abort(args: list[str], *a: Any, **kw: Any) -> Any:
+        if args[:1] == ["git"] and "--abort" in args:
+            return subprocess.CompletedProcess(args, 1, "", "error: could not abort\n")
+        return real(args, *a, **kw)
+
+    monkeypatch.setattr(subprocess, "run", fail_abort)
+    result = _run()
+
+    assert result.outcome == "conflict"
+    assert f"Run git rebase --abort in {os.path.realpath(env.state)}" in _lines(result)
+
+
+@pytest.mark.parametrize("marker", ["rebase-merge", "MERGE_HEAD"])
+def test_an_unfinished_rebase_or_merge_is_left_as_found(
+    env: types.SimpleNamespace, marker: str,
+) -> None:
+    """FR-004. A rebase or merge someone left open belongs to them, and
+    committing on top of it would bury their half-finished work."""
+    path = env.state / ".git" / marker
+    if marker == "MERGE_HEAD":
+        path.write_text(_git(env.state, "rev-parse", "HEAD"))
+    else:
+        path.mkdir()
+    _write(env.state, "wfctl/40-x/verify.json")
+    before = _status(env.state)
+
+    result = _run()
+
+    assert result.outcome == "unfinished"
+    assert result.exit_code == 1
+    assert _status(env.state) == before
+
+
+def test_a_detached_head_is_left_as_found(env: types.SimpleNamespace) -> None:
+    """FR-004 and clarify Q4. A commit on a detached `HEAD` belongs to no
+    branch and has nowhere to push."""
+    _git(env.state, "checkout", "-q", "--detach", "HEAD")
+    _write(env.state, "wfctl/40-x/verify.json")
+    before = _status(env.state)
+
+    result = _run()
+
+    assert result.outcome == "detached"
+    assert _status(env.state) == before
+
+
+def test_a_rejected_commit_prints_gits_message(env: types.SimpleNamespace) -> None:
+    """FR-004. A `pre-commit` hook in the state repository can refuse the
+    commit, and its message is the only useful thing to show."""
+    hook = env.state / ".git" / "hooks" / "pre-commit"
+    hook.write_text("#!/bin/sh\necho 'state is frozen' >&2\nexit 1\n")
+    hook.chmod(0o755)
+    _write(env.state, "wfctl/40-x/verify.json")
+
+    result = _run()
+
+    assert result.outcome == "commit_failed"
+    assert "state is frozen" in _lines(result)
+
+
+def test_a_held_index_lock_prints_the_busy_line(
+    env: types.SimpleNamespace,
+) -> None:
+    """FR-012 and clarify Q1. `sync.sh push` can hold the repository at the
+    moment of removal, and git fails the same way on a lock a crashed git
+    left behind, so the line says how to clear it."""
+    lock = env.state / ".git" / "index.lock"
+    lock.write_text("")
+    _write(env.state, "wfctl/40-x/verify.json")
+
+    result = _run()
+
+    assert result.outcome == "busy"
+    assert result.exit_code == 1
+    assert f"If no Git process is running, delete {lock}" in _lines(result)
+    assert not (env.state / ".git" / "wfctl-store.lock").exists()
+
+
+@pytest.mark.parametrize("case", ["no_upstream", "push_failed", "conflict"])
+def test_each_failure_with_only_earlier_commits_uses_the_unpushed_form(
+    tmp_path: Path, env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch, case: str,
+) -> None:
+    """FR-004 and plan review PR-001. "committed 0 files" would be false when
+    the run committed nothing and an earlier commit is what's unpushed."""
+    name = "wfctl/40-x/session-summary.md"
+    if case == "no_upstream":
+        _git(env.state, "branch", "--unset-upstream")
+    if case == "conflict":
+        (env.there / name).write_text("there\n")
+        _git(env.there, "commit", "-am", "there")
+        _git(env.there, "push")
+    (env.state / name).write_text("here\n")
+    _git(env.state, "commit", "-am", "earlier")
+    if case == "push_failed":
+        env.remote.rename(tmp_path / "gone.git")
+
+    result = _run()
+
+    assert result.outcome == case
+    assert _lines(result).startswith(f"⚠ 1 unpushed commit ({_short(env.state)})")
+
+
+def test_no_branch_and_no_host_fall_back_in_the_commit_message(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FR-013. On a detached checkout `resolve_branch` would name a short sha,
+    and a hostname lookup can fail on a misconfigured machine."""
+    project = git_repo(env.tmp / "project")
+    _git(project, "checkout", "-q", "--detach", "HEAD")
+
+    def no_host() -> str:
+        raise OSError("no hostname")
+
+    monkeypatch.setattr(_state_store.socket, "gethostname", no_host)
+    _write(env.state, "wfctl/40-x/verify.json")
+
+    assert _run(repo_root=project, branch="40-x").outcome == "stored"
+    assert _git(env.state, "log", "-1", "--format=%s").strip() == "store state from unknown host (no branch)"
+
+
+# The test guards --------------------------------------------------------------
+
+
+def test_a_state_repo_outside_tmp_path_fails_the_test_before_any_commit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FR-011. A test that forgot to pin the state dir would run `git add -A`
+    in the developer's real state repository before any remote is asked."""
+    outside = Path(tempfile.mkdtemp())
+    try:
+        state = git_repo(outside / "state")
+        monkeypatch.setenv("WFCTL_STATE_DIR", str(state))
+        _write(state, "a.md")
+        with pytest.raises(pytest.fail.Exception):
+            _run()
+        assert _git(state, "log", "--oneline").count("\n") == 1
+    finally:
+        subprocess.run(["rm", "-rf", str(outside)], check=False)
+
+
+def test_a_remote_outside_tmp_path_fails_through_the_remote_guard(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FR-011. The state store asks `_spec_store.check_remote`, so conftest's
+    one patch covers both stores."""
+    outside = Path(tempfile.mkdtemp())
+    try:
+        remote = outside / "remote.git"
+        subprocess.run(["git", "init", "--bare", "-b", "main", str(remote)], check=True, capture_output=True)
+        state = _clone(remote, tmp_path / "state")
+        monkeypatch.setenv("WFCTL_STATE_DIR", str(state))
+        _write(state, "a.md")
+        with pytest.raises(pytest.fail.Exception):
+            _run()
+        assert _git(remote, "rev-list", "--all").strip() == ""
+    finally:
+        subprocess.run(["rm", "-rf", str(outside)], check=False)
+
+
+# The command -------------------------------------------------------------------
+
+
+def test_store_is_listed_under_store_help() -> None:
+    """FR-001. The command sits beside `store specs` and `store reviews`,
+    where the removal hook's warning sends the user."""
+    listed = runner.invoke(app, ["store", "--help"])
+    assert listed.exit_code == 0
+    assert "state" in listed.output
+    assert runner.invoke(app, ["store", "state", "--help"]).exit_code == 0
+
+
+def test_store_state_prints_the_line_and_exits_with_its_code(
+    env: types.SimpleNamespace,
+) -> None:
+    """FR-004. The command prints the same line the hook would, and a failed
+    push exits 1 so a script can tell."""
+    env.remote.rename(env.tmp / "gone.git")
+    _write(env.state, "wfctl/40-x/verify.json")
+
+    result = runner.invoke(app, ["store", "state"])
+
+    assert result.exit_code == 1
+    assert "but the push failed (" in result.output
