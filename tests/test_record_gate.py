@@ -847,6 +847,28 @@ def test_a_trunk_record_already_ending_in_amended_passes_an_appended_line(
     assert guard("gh pr create --fill", repos.feature) == (0, "")
 
 
+def test_a_trunk_amendment_after_the_branch_point_is_not_the_branchs_edit(
+    repos: Repos, guard: Guard, specs: Path,
+) -> None:
+    """The gate compares against the merge base, not the trunk's tip. Every
+    other gate test merges `main` into the branch, so the two were the same
+    commit, and a gate reading the tip passed them all (code review round 1,
+    c2). Read from the tip, the trunk's later amendment would look like the
+    branch rewrote the record and its `Log`."""
+    on_trunk(repos)
+    later = repos.main / "docs" / "architecture" / f"{SLUG}.md"
+    later.write_text(
+        edited() + AMENDED + "- 2026-02-02  accepted    — approved by the user\n"
+    )
+    git(repos.main, "commit", "-q", "-am", "amend on main")
+    git(repos.main, "push", "-q", "origin", "HEAD")
+    git(repos.feature, "fetch", "-q", "origin")
+    on_branch(repos, TRUNK_RECORD + IMPLEMENTED)
+    repos.complete(repos.feature, "604-x")
+
+    assert guard("gh pr create --fill", repos.feature) == (0, "")
+
+
 def test_a_record_the_branch_adds_and_edits_after_the_agents_accept_passes(
     repos: Repos, guard: Guard, specs: Path,
 ) -> None:
