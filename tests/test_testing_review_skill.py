@@ -615,6 +615,19 @@ def test_every_copy_of_the_planned_part_command_is_the_same() -> None:
             assert line == _PLANNED_PART, where
 
 
+def _contract_planned_part_id(plan: Path) -> str:
+    """The planned part id as the contract's own copy of the command gives it,
+    so a test through it fails on a tree whose contract names no command."""
+    lines = [
+        line.strip() for line in _CONTRACT.read_text().splitlines()
+        if line.strip().startswith("cat test-plan.md | sed")
+    ]
+    assert lines, "the plan contract gives no planned part command"
+    command = lines[0].replace("test-plan.md", str(plan))
+    out = subprocess.run(command, shell=True, check=True, capture_output=True, text=True)
+    return out.stdout.strip()
+
+
 @pytest.mark.parametrize(
     "heading", ["## Assessment", "## Open clarifications", "## Implementation"]
 )
@@ -626,7 +639,7 @@ def test_the_planned_part_ends_at_each_of_its_three_headings(tmp_path: Path, hea
     b = tmp_path / "b.md"
     a.write_text(_PLAN_HEAD + f"{heading}\n\nfirst\n")
     b.write_text(_PLAN_HEAD + f"{heading}\n\nsecond\n")
-    assert _planned_part_id(a) == _planned_part_id(b)
+    assert _contract_planned_part_id(a) == _contract_planned_part_id(b)
 
 
 @pytest.mark.parametrize(
@@ -641,7 +654,7 @@ def test_the_planned_part_ends_only_at_the_exact_heading(tmp_path: Path, near_mi
     b = tmp_path / "b.md"
     a.write_text(_PLAN_HEAD + f"{near_miss}\n\nfirst\n")
     b.write_text(_PLAN_HEAD + f"{near_miss}\n\nsecond\n")
-    assert _planned_part_id(a) != _planned_part_id(b)
+    assert _contract_planned_part_id(a) != _contract_planned_part_id(b)
 
 
 def test_a_plan_with_none_of_the_headings_is_its_own_planned_part(tmp_path: Path) -> None:
@@ -653,4 +666,4 @@ def test_a_plan_with_none_of_the_headings_is_its_own_planned_part(tmp_path: Path
         ["git", "hash-object", "--stdin"], input=_PLAN_HEAD, check=True,
         capture_output=True, text=True,
     ).stdout.strip()
-    assert _planned_part_id(plan) == whole
+    assert _contract_planned_part_id(plan) == whole
