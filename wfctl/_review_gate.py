@@ -503,7 +503,9 @@ def _runs_person_command(text: str, p: _PersonCommand, nested: str = "") -> bool
     # would only add false refusals.
     if not nested and _reads_text_only(text):
         return False
-    if not _may_name(plain, p):
+    if p.group not in plain and p.verb not in plain and not (
+        "wfctl" in plain.lower() and _expands(plain)
+    ):
         return False
     # The shell runs a substitution's body as a script of its own, so a
     # runner or a separator inside it, as in `"$(cd /tmp && wfctl …)"`,
@@ -515,11 +517,6 @@ def _runs_person_command(text: str, p: _PersonCommand, nested: str = "") -> bool
         for body, how in map(_body_reading, _substitution_bodies(text))
     ):
         return True
-    if nested != "prose":
-        text = _fixed_bodies_blanked(text)
-        plain = _QUOTING.sub("", text)
-        if not _may_name(plain, p):
-            return False
     # A comment runs nothing, but a quoting form the guard misreads can make
     # a command look like one, so a comment naming the accept is refused.
     if p.loose.search(_QUOTING.sub("", _uncommented(text)[1])):
@@ -542,15 +539,6 @@ def _runs_person_command(text: str, p: _PersonCommand, nested: str = "") -> bool
         "tmux" in programs and bool(_TMUX_CHAIN.search(text))
     )
     return any(_runs_in(words, p, substituted, nested, piped) for words in commands)
-
-
-def _may_name(plain: str, p: _PersonCommand) -> bool:
-    """Whether the text, with quotes removed, holds a word of the command or
-    wfctl's name beside an expansion that could supply one. Text with
-    neither can't run the command, so the readings after this are skipped."""
-    return p.group in plain or p.verb in plain or (
-        "wfctl" in plain.lower() and _expands(plain)
-    )
 
 
 def _spells_out(plain: str, text: str, p: _PersonCommand) -> bool:
@@ -826,17 +814,12 @@ def _past_words(words: list[str], j: int, p: _PersonCommand) -> int | None:
 
 def _substitution_bodies(text: str) -> list[str]:
     """The text inside each outermost `$(…)` the shell would run, or running
-    to the end of the text when it never closes."""
-    return [text[start:end] for start, end in _substitution_spans(text)]
-
-
-def _substitution_spans(text: str) -> list[tuple[int, int]]:
-    """Where each outermost `$(…)` body starts and ends in the text.
+    to the end of the text when it never closes.
 
     A `$(` inside single quotes is text, so it opens nothing. Inside double
     quotes the shell still runs it, so it opens a body there.
     """
-    spans = []
+    bodies = []
     k, double = 0, False
     while k < len(text):
         c = text[k]
@@ -848,57 +831,11 @@ def _substitution_spans(text: str) -> list[tuple[int, int]]:
             double, k = not double, k + 1
         elif text.startswith("$(", k):
             end = _body_end(text, k + 2)
-            spans.append((k + 2, end))
+            bodies.append(text[k + 2:end])
             k = end + 1
         else:
             k += 1
-    return spans
-
-
-# The one `$(…)` body the outer reading skips: `wfctl state-dir`, with at
-# most a `--branch` naming one plain word or one variable, matched against the
-# whole body as written. A comment, a backtick, a quote, a backslash or a
-# second word in the body fails the match, since each can hide where the body
-# ends or start a second command there. `state-dir` only prints a path, where
-# `spec-root` also sets one and `arch-root` prints whatever path a setting
-# chooses.
-_STATE_DIR_BODY = re.compile(
-    r"[ \t]*wfctl[ \t]+state-dir"
-    r"(?:[ \t]+--branch(?:[ \t]+|=)(?:[\w./-]+|\$(?:\w+|\{\w+\})|\"\$(?:\w+|\{\w+\})\"))?[ \t]*"
-)
-# A command that hands text back to a shell can read a branch name such as
-# `x;wfctl` in the path as a second command, as `bash -c`, `eval` and `| sh`
-# do, so a text holding one keeps the outer reading. Other ways to re-read
-# text, such as an interpreter or a script written to a file, are "Accepts"
-# items 2, 5 and 7 of `prompt-approves-person-commands.md`.
-_REREADS = re.compile(
-    r"(?<![\w./-])(?:eval|source|exec|xargs|(?:ba|da|z|k|mk|c|tc|fi|y)?sh)(?![\w-])"
-    r"|(?<![\w./-])\.(?=[ \t])|\|"
-)
-
-
-def _fixed_bodies_blanked(text: str) -> str:
-    """The text with each `$(…)` body that `_STATE_DIR_BODY` matches
-    replaced by `:`, unless the text hands text back to a shell.
-
-    The caller has already read every body as a script, which is where an
-    accept inside one is found, including a second command such as `$(wfctl
-    status; wfctl arch $A)`. What the outer reading adds is the body's
-    output standing in for wfctl's name, as in `$(command -v wfctl) $C`.
-    Only that body is blanked, so `cp a "$(wfctl state-dir --branch
-    $b)/s.md"` no longer reads the `$b` as building the accept (#937). A
-    command that spells a word of the accept after it, as `"$(wfctl
-    state-dir)" arch $A` does, is still refused for that word. Every other
-    body stays: a subcommand that prints tracker text, such as `issue
-    content`, can print wfctl's name, and a second command in the body can
-    print it too.
-    """
-    if _REREADS.search(text):
-        return text
-    for start, end in reversed(_substitution_spans(text)):
-        if _STATE_DIR_BODY.fullmatch(text, start, end):
-            text = text[:start] + ":" + text[end:]
-    return text
+    return bodies
 
 
 def _body_end(text: str, start: int) -> int:
