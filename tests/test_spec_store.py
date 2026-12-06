@@ -138,19 +138,21 @@ def test_a_store_in_a_test_reaches_a_remote_under_its_own_tmp_path(tmp_path: Pat
     _spec_store.check_remote(f"file://{tmp_path / 'remote.git'}")
 
 
-def test_the_guards_reads_keep_an_inherited_git_dir(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_spec_store_and_the_guard_keep_an_inherited_git_dir(monkeypatch: pytest.MonkeyPatch) -> None:
     """The worktree guard decides whether a command reaches the spec root with
     reads that run through `quiet_env`, and the agent's own git command obeys
-    an inherited `GIT_DIR`. #982 once dropped the variable in `quiet_env` to
-    fix the stores, and the guard then let `git -C <spec root> commit` through
-    while git committed in the repository `GIT_DIR` names. Both security
-    reviewers in round 2 found it. Only the stores drop it."""
+    an inherited `GIT_DIR`. #982 once dropped the variable in `quiet_env`, and
+    the guard then judged one repository while git wrote to another. It then
+    dropped it in `Git` alone, and the spec store decided with the variable
+    and committed without it. The security reviewers found both, so only the
+    state store drops it, and the spec store reads and writes as one."""
     from wfctl import _spec_store
 
     monkeypatch.setenv("GIT_DIR", "/elsewhere/.git")
 
     assert _spec_store.quiet_env().get("GIT_DIR") == "/elsewhere/.git"
-    assert "GIT_DIR" not in _spec_store.Git("/nowhere").env
+    assert _spec_store.Git("/nowhere").env.get("GIT_DIR") == "/elsewhere/.git"
+    assert "GIT_DIR" not in _spec_store.Git("/nowhere", strip_location=True).env
 
 
 @pytest.mark.real_remote
