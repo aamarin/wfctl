@@ -1,0 +1,350 @@
+"""The pieces `wfctl fault` runs a patch with: a copy of the commit, a lock,
+and a test command started so wfctl can stop it.
+
+The copy is a shared clone under the state directory, not a worktree, so the
+worktree guard, workmux, and `doctor` never see it
+(`880-fault-copy-is-shared-clone.md`). Everything here is a mechanism. Which
+outcome a run gets, and which record it writes, is `_faults`'s business.
+"""
+from __future__ import annotations
+
+import fcntl
+import json
+import math
+import os
+import re
+import shutil
+import signal
+import subprocess
+import time
+from collections.abc import Callable, Iterable
+from pathlib import Path
+from typing import NamedTuple
+
+from wfctl.core import write_atomic
+
+from ._fault_outcome import parse_name_status
+
+LOCK_WAIT_SECONDS = 2.0
+_LOCK_POLL_SECONDS = 0.1
+_RUN_ID = re.compile(r"\d{8}T\d{6}Z-\d+")
+
+
+def is_run_id(name: str) -> bool:
+    """Whether `name` has the shape of a run's ID, `20261206T192200Z-41822`."""
+    return _RUN_ID.fullmatch(name) is not None
+
+
+# The copy ---------------------------------------------------------------
+
+
+def _git(cwd: Path, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, env=env)
+
+
+class Copy:
+    """A clone of the repository at one commit, which wfctl patches, tests,
+    and resets between faults.
+
+    `last_mtime` is the mtime clock research R10 describes. Every file wfctl
+    writes in the copy gets an mtime later than the current time and than any
+    mtime it set before. As a result, a cache keyed on the source's mtime,
+    such as CPython's `__pycache__` or `make`'s output, never serves a build
+    of an earlier fault.
+    """
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.last_mtime = 0
+
+    @classmethod
+    def make(cls, repo_root: Path, path: Path, sha: str) -> Copy:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        cloned = _git(repo_root, "clone", "-q", "--shared", "--no-checkout", str(repo_root), str(path))
+        if cloned.returncode != 0:
+            raise OSError(f"git clone failed: {cloned.stderr.decode(errors='replace').strip()}")
+        checked = _git(path, "checkout", "-q", "--detach", sha)
+        if checked.returncode != 0:
+            raise OSError(f"git checkout failed: {checked.stderr.decode(errors='replace').strip()}")
+        return cls(path)
+
+    def patch_paths(self, patch: Path) -> list[tuple[str, str]] | None:
+        """Every path the patch changes, with git's status letter, or None
+        when the patch doesn't apply to the commit.
+
+        The patch is applied to a temporary index and never to the copy's
+        files, so the check needs no reset. `--no-renames` reports both sides
+        of a rename.
+        """
+        index = self.path.parent / f"{self.path.name}.index"
+        env = {**os.environ, "GIT_INDEX_FILE": str(index)}
+        try:
+            if _git(self.path, "read-tree", "HEAD", env=env).returncode != 0:
+                return None
+            if _git(self.path, "apply", "--cached", str(patch), env=env).returncode != 0:
+                return None
+            diff = _git(self.path, "diff", "--cached", "--name-status", "-z", "--no-renames", "HEAD", env=env)
+            if diff.returncode != 0:
+                return None
+            return parse_name_status(diff.stdout)
+        finally:
+            index.unlink(missing_ok=True)
+
+    def apply(self, patch: Path, paths: Iterable[str]) -> bool:
+        if _git(self.path, "apply", str(patch)).returncode != 0:
+            return False
+        self.stamp(paths)
+        return True
+
+    def reset(self, created: Iterable[str], touched: Iterable[str]) -> None:
+        """Put the copy back at its commit and keep its ignored files.
+
+        `git clean -fd` without `-x` keeps the environment the baseline built,
+        such as `.venv` or `node_modules`, but it also skips a file the patch
+        created that `.gitignore` matches. So wfctl deletes the created paths
+        by name first.
+        """
+        for rel in created:
+            target = self.path / rel
+            if target.is_dir() and not target.is_symlink():
+                shutil.rmtree(target, ignore_errors=True)
+            else:
+                target.unlink(missing_ok=True)
+        for args in (("checkout", "-q", "--", "."), ("clean", "-q", "-fd")):
+            done = _git(self.path, *args)
+            if done.returncode != 0:
+                raise OSError(f"git {args[0]} failed: {done.stderr.decode(errors='replace').strip()}")
+        self.stamp(touched)
+
+    def stamp(self, paths: Iterable[str]) -> None:
+        t = max(math.ceil(time.time()), self.last_mtime + 1)
+        for rel in paths:
+            target = self.path / rel
+            if target.exists() and not target.is_symlink():
+                os.utime(target, (t, t))
+        self.last_mtime = t
+
+    def remove(self) -> None:
+        shutil.rmtree(self.path, ignore_errors=True)
+
+
+# The test command -------------------------------------------------------
+
+
+class Ran(NamedTuple):
+    exit: int | None
+    timed_out: bool
+    seconds: float
+
+
+def leader_started(pid: int) -> str | None:
+    """The start time `ps` reports for `pid`, or None when there's no such
+    process. `LC_ALL=C` and `TZ=UTC` keep the text the same whoever runs
+    wfctl, since the value is compared against one written by another run."""
+    env = {**os.environ, "LC_ALL": "C", "TZ": "UTC"}
+    try:
+        done = subprocess.run(
+            ["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, env=env,
+        )
+    except OSError:
+        return None
+    text = done.stdout.strip()
+    return text if done.returncode == 0 and text else None
+
+
+def group_alive(pgid: int) -> bool:
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def kill_group(pgid: int) -> None:
+    try:
+        os.killpg(pgid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def run_command(
+    argv: list[str],
+    cwd: Path,
+    timeout: int,
+    log: Path,
+    on_start: Callable[[int, str | None], None],
+    on_end: Callable[[], None],
+) -> Ran:
+    """Run `argv` in its own session and wait up to `timeout` seconds.
+
+    A new session puts the command and its children in one process group,
+    which is the only portable way to stop all of them. `on_start` gets the
+    group's ID and its leader's start time, for the lock. The group is killed
+    however the wait ends, including an exception a signal handler raises, so
+    a leftover child never outlives the run.
+    """
+    start = time.monotonic()
+    with log.open("wb") as out:
+        try:
+            proc = subprocess.Popen(
+                argv, cwd=cwd, stdout=out, stderr=subprocess.STDOUT,
+                stdin=subprocess.DEVNULL, start_new_session=True,
+            )
+        except OSError as exc:
+            out.write(f"wfctl couldn't start the command: {exc}\n".encode())
+            return Ran(127, False, time.monotonic() - start)
+        pgid = proc.pid
+        try:
+            on_start(pgid, leader_started(pgid))
+            try:
+                code: int | None = proc.wait(timeout=timeout)
+                timed_out = False
+            except subprocess.TimeoutExpired:
+                kill_group(pgid)
+                proc.wait()
+                code, timed_out = None, True
+        finally:
+            kill_group(pgid)
+            if proc.poll() is None:
+                proc.wait()
+            on_end()
+    return Ran(code, timed_out, time.monotonic() - start)
+
+
+# The lock ---------------------------------------------------------------
+
+
+class Busy(Exception):
+    """Another live run holds the lock. `content` is what it wrote, or None
+    when that can't be read."""
+
+    def __init__(self, content: dict | None) -> None:
+        super().__init__("another fault run holds the lock")
+        self.content = content
+
+
+class Unreadable:
+    """Leftover lock content that doesn't parse."""
+
+
+def parse_content(raw: bytes) -> dict | Unreadable | None:
+    """None for an empty file, the content as a dict, or `Unreadable`."""
+    if not raw.strip():
+        return None
+    try:
+        value = json.loads(raw)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return Unreadable()
+    return value if isinstance(value, dict) else Unreadable()
+
+
+class RunLock:
+    """`faults/run.lock`, held with `flock` for as long as a run lasts.
+
+    The OS drops a flock when its process exits, so a run is live exactly
+    while it holds the lock, with no PID to compare. The file's content
+    describes the run holding it. wfctl rewrites the content through the
+    locked descriptor, since replacing the file would leave the flock on a
+    file with no name. It writes from offset 0 and then truncates, so a kill
+    partway leaves the old content or content that doesn't parse, never a
+    shorter valid one. The file is never deleted.
+    """
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.fd: int | None = None
+
+    def acquire(self, wait: float = LOCK_WAIT_SECONDS) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o644)
+        deadline = time.monotonic() + wait
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                self.fd = fd
+                return
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    os.close(fd)
+                    content = parse_content(self.path.read_bytes())
+                    raise Busy(content if isinstance(content, dict) else None) from None
+                time.sleep(_LOCK_POLL_SECONDS)
+
+    def read(self) -> dict | Unreadable | None:
+        assert self.fd is not None
+        os.lseek(self.fd, 0, os.SEEK_SET)
+        chunks = []
+        while chunk := os.read(self.fd, 65536):
+            chunks.append(chunk)
+        return parse_content(b"".join(chunks))
+
+    def write(self, content: dict | None) -> None:
+        assert self.fd is not None
+        data = b"" if content is None else json.dumps(content, indent=2).encode()
+        os.pwrite(self.fd, data, 0)
+        os.ftruncate(self.fd, len(data))
+
+    def release(self) -> None:
+        if self.fd is not None:
+            os.close(self.fd)
+            self.fd = None
+
+
+def peek(path: Path) -> tuple[bool, dict | Unreadable | None]:
+    """Whether no run holds the lock, and its content, for `fault list`.
+
+    It takes a shared lock and releases it at once, so it never makes a
+    starting run wait longer than the read takes.
+    """
+    if not path.exists():
+        return True, None
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False, parse_content(path.read_bytes())
+        try:
+            return True, parse_content(path.read_bytes())
+        finally:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+    finally:
+        os.close(fd)
+
+
+# Orphans ----------------------------------------------------------------
+
+
+def load_orphans(path: Path) -> list[dict]:
+    try:
+        value = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return []
+    return [o for o in value if isinstance(o, dict)] if isinstance(value, list) else []
+
+
+def save_orphans(path: Path, orphans: list[dict]) -> None:
+    if orphans:
+        write_atomic(path, json.dumps(orphans, indent=2) + "\n")
+    else:
+        path.unlink(missing_ok=True)
+
+
+def sweep_orphans(path: Path, work: Path) -> list[dict]:
+    """Drop each orphan whose group is gone, deleting its copy, and return
+    the ones still running. Called only while holding the lock."""
+    still = []
+    for orphan in load_orphans(path):
+        pgid = orphan.get("child_pgid")
+        if isinstance(pgid, int) and group_alive(pgid):
+            still.append(orphan)
+            continue
+        run = orphan.get("run")
+        # The name comes from a file, so it is checked before it becomes a
+        # path. An empty name would delete `work/` itself.
+        if isinstance(run, str) and is_run_id(run):
+            shutil.rmtree(work / run, ignore_errors=True)
+    save_orphans(path, still)
+    return still
