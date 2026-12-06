@@ -233,3 +233,21 @@ def test_appending_a_log_entry_to_any_record_here_has_no_problem(
     at = bounds[1]
     head = "\n".join([*lines[:at], *entry, *lines[at:]])
     assert amendment_problems(text, head) == ()
+
+
+def test_a_branch_that_deletes_the_log_heading_rewrote_the_log() -> None:
+    """With no `## Log` heading, every trunk entry reads as body text, so the
+    comparison has to report the lost entries rather than an unlogged edit
+    the agent would answer by appending an `amended` line under no heading."""
+    head = BASE.replace("## Log\n\n", "")
+
+    assert amendment_problems(BASE, head) == (_arch.LOG_REWRITTEN,)
+
+
+def test_a_branch_that_deletes_the_frontmatter_edits_the_agreed_text() -> None:
+    """The status line is the only frontmatter line left out of the agreed
+    text, so dropping the block drops `governs` too, which is an edit. The
+    gate also lists the record as unreadable, since its status is gone."""
+    head = BASE.split("---\n", 2)[2].lstrip("\n")
+
+    assert amendment_problems(BASE, head) == (_arch.UNLOGGED,)
