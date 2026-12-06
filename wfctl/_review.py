@@ -508,7 +508,10 @@ def _trunk_config(
 def trunk_config(
     repo_root: Path, timeout: float | None = None, *, branch: str | None = None,
 ) -> tuple[str, dict[str, object] | None, str | None]:
-    return "", None, None
+    """`_trunk_config` for a caller outside this module. `wfctl fault` reads
+    its key from the same trunk the review reads, so both resolve it one way.
+    """
+    return _trunk_config(repo_root, timeout, branch)
 
 
 @dataclass(frozen=True)

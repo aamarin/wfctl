@@ -39,7 +39,7 @@ MALFORMED = [
     ("command-empty-token", {**GOOD, "command": ["pytest", "", "--junitxml={report}"]},
      "faults.command isn't a list of non-empty strings"),
     ("no-report", {**GOOD, "command": ["pytest"]},
-     "faults.command has no token carrying {report}, so wfctl can't tell the command where to write its report"),
+     "faults.command has no token carrying {report}, where the report goes"),
     ("two-reports", {**GOOD, "command": ["pytest", "--junitxml={report}", "--x={report}"]},
      "faults.command has 2 tokens carrying {report}; it needs exactly one"),
     ("no-tests", {"command": GOOD["command"]}, "faults.tests is missing or empty"),
