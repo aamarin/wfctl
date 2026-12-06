@@ -236,7 +236,8 @@ def _unlogged_lines(branch: str, path: Path, outcome: str, status: str) -> tuple
 def unlogged_edits(session: GitSession, branch: str, head: str, trunk: str) -> list[Problem]:
     """A `fix` problem for each way the branch changed an accepted record that
     the agent can put right itself: text edited with no `amended` line, a trunk
-    `Log` line changed or deleted, or text edited beside a supersede or retire.
+    `Log` line changed or deleted, or text edited beside a supersede, retire,
+    or reject.
 
     Kept apart from `contradictions`, whose name means the branch contradicts
     its own "no boundary moved" answer, since `check-body` and readers of the
