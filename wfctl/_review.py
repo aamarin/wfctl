@@ -61,13 +61,11 @@ _VERDICT_WORD = re.compile(r"(?<![A-Za-z])(?:Approve|Request changes)", re.I)
 # A prompt listing both options, which a reviewer copies ahead of its decision.
 _VERDICT_CHOICES = re.compile(r"\(\s*Approve\s*/\s*Request changes\s*\)", re.I)
 _FENCE = re.compile(r"`{3,}|~{3,}")
-# `n't` needs its apostrophe, straight or curly, since a bare `nt` ends
-# ordinary words such as `recent`. The common contractions are listed
-# without one too, as reviewers type them.
-_NEGATION = re.compile(
-    r"(?<![A-Za-z])(?:not|never|no|cannot|dont|doesnt|wont|cant)(?![A-Za-z])|n['’]t(?![A-Za-z])",
-    re.I,
-)
+# What may come before the decision word: decoration alone, when the word
+# sits on its own line under the anchor, or the anchor with an optional
+# label such as `(security)`. Any other word there, such as `not` or
+# `Unable to`, can change the decision, and no list of such words is whole.
+_DECISION_PREFIX = re.compile(r"[^A-Za-z]*(?:Verdict(?:\s*\([^)]*\))?[^A-Za-z]*)?", re.I)
 
 _RELAYED = "Relayed: "
 
@@ -1329,10 +1327,10 @@ def verdict_at_end(text: str) -> str | None:
     # an approval.
     decision = _VERDICT_CHOICES.sub("", last)
     found = list(_VERDICT_WORD.finditer(decision))
-    # A negation ahead of the word reverses it, and `Do not approve` read as
-    # an approval let a security change request pass the agent's sign-off.
-    # One after it, as in `Approve (no blockers)`, explains the decision.
-    if not found or _NEGATION.search(decision[: found[0].start()]):
+    # `Do not approve` read as an approval let a security change request
+    # pass the agent's sign-off. Words after the decision, as in `Approve (no
+    # blockers)`, explain it and stay allowed.
+    if not found or not _DECISION_PREFIX.fullmatch(decision[: found[0].start()]):
         return None
     words = {m.group(0).lower() for m in found}
     return words.pop() if len(words) == 1 else None
@@ -1922,11 +1920,14 @@ class HeadCoverage:
     sign-off would get past the checks that read only the state dir: the
     grant, one agent sign-off per user sign-off, a completed latest run in
     each group that owes commits, and no blocker in the last completed round.
-    Status points an unattended run at that sign-off only when those checks
-    pass. It still reads `capped` beside it, since the sign-off also waits for
-    every group that owes commits to use its rounds. `agent_sign_off_open`
-    holds only the first two checks, which no review round can change, so
-    status sends the run to a group with rounds left only while they pass.
+    Once every group that owes commits is capped, it also holds the notes
+    recount the command runs. Status points an unattended run at that
+    sign-off only when those checks pass. It still reads `capped` beside it,
+    since the sign-off also waits for every group that owes commits to use
+    its rounds. `agent_sign_off_open` holds the first two checks and no
+    blocker in a capped group, none of which a round of another group can
+    change, so status sends the run to a group with rounds left only while
+    they pass.
     `agent_sign_off_unreadable` says the agent's sign-off file can't be read,
     which keeps both False until the user deletes it, so status can say why.
     """
@@ -1993,17 +1994,21 @@ def pending_at_head(
         # A capped group never runs again, so another group's round can't
         # clear its blocker, and that round would be spent before the run
         # stops for the user anyway.
-        sign_off_open = bool(capped) and agent_sign_off_open(agent_dir) and not any(
-            last_run_blocker(agent_dir, g, rounds_dir) for g in groups if g.name in capped
+        sign_off_open = bool(capped) and agent_sign_off_open(agent_dir) and not _capped_blocker(
+            agent_dir, groups, capped, rounds_dir,
         )
         if may_sign and cap is not None and set(pending) <= set(capped):
             # The command recounts from the review notes too, and status
-            # mustn't point at a sign-off that recount refuses.
+            # mustn't point at a sign-off that recount refuses. Notes it
+            # can't read answer no, as the state checks do.
             from wfctl import _review_notes
 
-            may_sign = _review_notes.agent_sign_off_counts(
-                repo_root, head, groups, cap, timeout, branch=branch,
-            ).counted
+            try:
+                may_sign = _review_notes.agent_sign_off_counts(
+                    repo_root, head, groups, cap, timeout, branch=branch,
+                ).counted
+            except ReviewError:
+                may_sign = False
         unreadable = bool(capped) and agent_sign_off_unreadable(agent_dir)
     except ReviewError as e:
         return HeadCoverage(
@@ -2019,6 +2024,18 @@ def pending_at_head(
         agent_may_sign=may_sign, agent_sign_off_open=sign_off_open,
         agent_sign_off_unreadable=unreadable,
     )
+
+
+def _capped_blocker(
+    agent_dir: Path, groups: Sequence[Group], capped: Collection[str], rounds_dir: Path,
+) -> bool:
+    """Whether a capped group's last run stops the agent's sign-off. A run
+    that can't be read answers yes, as the other sign-off checks do, so
+    status asks the user instead of reporting an error."""
+    try:
+        return any(last_run_blocker(agent_dir, g, rounds_dir) for g in groups if g.name in capped)
+    except ReviewError:
+        return True
 
 
 def agent_may_sign(

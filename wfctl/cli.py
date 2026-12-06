@@ -8619,8 +8619,14 @@ def review_agent_sign_off_cmd(
             )
         try:
             moved = _review.head_commit(repo_root) != head
+            person_now = _review.signed_off(agent_dir)
         except _review.ReviewError as e:
-            refuse(f"✗ {e}")
+            refuse(f"✗ {e}. Nothing written.", stop)
+        if person_now != person:
+            refuse(
+                "✗ The user signed off while wfctl review agent-sign-off ran. Nothing written.",
+                stop,
+            )
         if moved:
             refuse(
                 f"✗ The branch tip moved off {short} while wfctl review agent-sign-off ran. "
@@ -8664,11 +8670,11 @@ def _cap_line_under_auto_approve(
     while `agent_sign_off_open` holds, since no round can add a grant or undo
     an earlier agent sign-off, and the line asks the user otherwise. Once
     every such group is capped, the line names the agent's sign-off only when
-    `agent_may_sign` and the notes recount both say it can succeed, since the
+    `agent_may_sign` says it can succeed, notes recount included, since the
     skills file issues on that line before they sign off. It reads the
     coverage status reads, so the two can't disagree.
     """
-    from wfctl import _review, _review_config, _review_notes
+    from wfctl import _review
     from wfctl.evidence import auto_approve
 
     if cap < 1 or not auto_approve(agent_dir):
@@ -8693,20 +8699,10 @@ def _cap_line_under_auto_approve(
         )
     if not coverage.agent_may_sign:
         return _ASK_FOR_SIGN_OFF
-    # The command recounts from the review notes after the skills have filed,
-    # so the line names it only when that recount would pass too.
-    head = _review.head_commit(repo_root)
     try:
-        if coverage.trunk_ref is None:
-            return _ASK_FOR_SIGN_OFF
-        groups, problems = _review_config.required_at(repo_root, head, coverage.trunk_ref)
-        if problems or not _review_notes.agent_sign_off_counts(
-            repo_root, head, groups, cap, branch=branch,
-        ).counted:
-            return _ASK_FOR_SIGN_OFF
+        tip = _review.head_commit(repo_root)[:7]
     except _review.ReviewError:
         return _ASK_FOR_SIGN_OFF
-    tip = head[:7]
     return (
         "  Auto-approve is on: on a blocker or any security finding, ask the user and "
         "file nothing. Otherwise file the unfixed findings, then run "
@@ -9688,7 +9684,7 @@ def _agent_sign_off_findings(body: str) -> list[str]:
     ).returncode == 0
     short = signed.sha[:7]
     named = re.compile(rf"(?<![0-9a-fA-F]){short}")
-    attributed = re.compile(r"sign(?:ed)?[- ]off", re.IGNORECASE)
+    attributed = re.compile(r"sign(?:ed)?[- ]?off", re.IGNORECASE)
     if not on_branch or any(
         named.search(line) and attributed.search(line) for line in body.splitlines()
     ):
