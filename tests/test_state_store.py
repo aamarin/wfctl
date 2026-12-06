@@ -1068,8 +1068,9 @@ def test_a_checkout_switched_after_the_branch_check_isnt_rebased(
         return out
 
     monkeypatch.setattr(subprocess, "run", switch_after_check)
-    _run()
+    result = _run()
 
+    assert result.outcome == "stored", _lines(result)
     assert _git(env.state, "rev-parse", "other") == other
 
 
@@ -1158,6 +1159,26 @@ def test_a_commit_the_fetch_shows_already_pushed_prints_the_up_to_date_line(
 
     assert result.outcome == "up_to_date", _lines(result)
     assert _lines(result) == "✓ state is stored; origin/main has everything"
+
+
+def test_a_tracking_ref_left_behind_is_brought_level_so_an_offline_run_is_quiet(
+    env: types.SimpleNamespace,
+) -> None:
+    """FR-006. The store fetched by name only when the upstream's commit
+    wasn't local, and that fetch was the only thing that moved a stale
+    tracking ref. After a push by URL every later run reached the remote,
+    and an offline one warned that a commit the remote had was unpushed.
+    Two code reviewers on #982 found it."""
+    _write(env.state, "wfctl/40-x/verify.json")
+    _git(env.state, "add", "-A")
+    _git(env.state, "commit", "-m", "earlier")
+    _git(env.state, "push", str(env.remote), "HEAD:main")
+    _run()
+    env.remote.rename(env.tmp / "gone.git")
+
+    result = _run()
+
+    assert result.outcome == "up_to_date", _lines(result)
 
 
 def test_a_branch_with_no_upstream_commits_and_warns(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
