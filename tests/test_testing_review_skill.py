@@ -1,0 +1,542 @@
+"""The parts of the `testing-review` skill and its two hosts that a test can read.
+
+The skill reviews a change's test plan before its code. `/plan-review` runs it on
+the spec route, and step 4 of the design passes runs it on the no-spec route
+(`pre-code-testing-review`). Whether a reviewer following it finds a gap is
+checked by walkthroughs on the installed skill, as `AGENTS.md` asks for a change
+under `wfctl/agents/`. What these tests check is the wiring: the skill ships with
+what it names, its boundaries keep the reviewer from deciding what a person
+decides, each host runs it at the point the record names, and the planned part
+command hashes what the record says it hashes.
+"""
+from __future__ import annotations
+
+import re
+import subprocess
+from importlib.resources import files
+from pathlib import Path
+
+import pytest
+
+from wfctl.arch import _records as _arch
+
+# Resolved through `files("wfctl")` rather than the working tree, as in
+# `test_test_planning_skill`: conftest's autouse `bundle` fixture repoints the
+# install bundle at a fake tree, and this file reads the real one.
+_AGENTS = Path(str(files("wfctl"))) / "agents"
+_SKILL_DIR = _AGENTS / "skills" / "testing-review"
+_SKILL = _SKILL_DIR / "SKILL.md"
+_RUBRIC = _SKILL_DIR / "references" / "pre-code-rubric.md"
+_FORMAT = _SKILL_DIR / "references" / "report-format.md"
+_EXAMPLES = _SKILL_DIR / "examples"
+_PLAN_REVIEW = _AGENTS / "commands" / "plan-review.md"
+_IMPLEMENT = _AGENTS / "commands" / "speckit.implement.md"
+_DESIGN_PASSES = _AGENTS / "skills" / "design-passes" / "SKILL.md"
+_TEST_PLANNING = _AGENTS / "skills" / "test-planning"
+_CONTRACT = _TEST_PLANNING / "references" / "plan-contract.md"
+
+# The planned part command, as `878-assessment-names-planned-part` gives it. Three
+# `-e` expressions rather than one with parentheses, since a `Bash(...)` grant
+# can't hold a parenthesis.
+_PLANNED_PART = (
+    "cat test-plan.md | sed -e '/^## Assessment$/,$d' "
+    "-e '/^## Open clarifications$/,$d' -e '/^## Implementation$/,$d' "
+    "| git hash-object --stdin"
+)
+_SED_GRANT = (
+    "Bash(sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' "
+    "-e '/^## Implementation$/,$d')"
+)
+_OLD_NO_SPEC_PENDING = "no assessor runs before code"
+_NEW_NO_SPEC_PENDING = "Pending: the testing review hasn't assessed this plan yet."
+
+_OWN_PATH = re.compile(r"`((?:references|examples)/[\w./-]+\.md)`")
+
+
+def _flat(text: str) -> str:
+    """The text with every run of whitespace made one space, so an assertion on
+    a phrase doesn't depend on where a line was wrapped."""
+    return " ".join(text.split())
+
+
+def _section(text: str, heading: str) -> str:
+    """The body under `heading`, up to the next heading of the same level."""
+    level = heading.split(" ", 1)[0]
+    start = text.index(heading + "\n")
+    rest = text[start + len(heading) :]
+    end = re.search(rf"\n{level} ", rest)
+    return text[start:] if end is None else text[start : start + len(heading) + end.start()]
+
+
+def _grants(path: Path) -> str:
+    return _arch._frontmatter(path.read_text()).get("allowed-tools", "")
+
+
+def _step_4() -> str:
+    return _flat(_section(_DESIGN_PASSES.read_text(), "### 4. Test first"))
+
+
+# --- The skill ------------------------------------------------------------
+
+
+def test_the_skill_ships_with_a_name_and_a_description_naming_both_modes() -> None:
+    """A skill missing its `name` or `description` is never matched by the agent
+    host, and a description that names only one mode sends #879's post-code run
+    looking elsewhere (FR-001)."""
+    front = _arch._frontmatter(_SKILL.read_text())
+    assert front.get("name") == "testing-review"
+    description = front.get("description", "")
+    assert "pre-code" in description
+    assert "post-code" in description
+
+
+def test_the_skill_declares_no_grants_of_its_own() -> None:
+    """Both hosts read the skill by path inside their own session or a
+    subagent, so the grants that apply are the host's. A grant written here
+    would read as if it applied and wouldn't (plan review PR-004)."""
+    assert "allowed-tools" not in _arch._frontmatter(_SKILL.read_text())
+
+
+def test_every_reference_and_example_the_skill_names_ships() -> None:
+    """A read of a missing file stops nothing, so a reviewer told to read the
+    rubric or an example that never shipped reviews without it and reports no
+    error (FR-018, P7)."""
+    named = set(_OWN_PATH.findall(_SKILL.read_text()))
+    assert {
+        "references/pre-code-rubric.md",
+        "references/report-format.md",
+        "examples/light-plan-report.md",
+        "examples/exemption-claim-report.md",
+    } <= named
+    missing = sorted(name for name in named if not (_SKILL_DIR / name).is_file())
+    assert not missing, f"named by SKILL.md but not shipped: {missing}"
+
+
+def test_the_skill_has_a_shared_section_and_one_section_per_mode() -> None:
+    """#879 adds the post-code mode to this file after the branch merges. The
+    shared section is what both modes read, so a part missing from it is one
+    #879 would write a second time in its own section (FR-001, FR-002)."""
+    text = _SKILL.read_text()
+    shared = _section(text, "## Both modes")
+    for part in (
+        "### Boundaries",
+        "### Inputs and their identities",
+        "### Findings",
+        "### Dispositions and authority",
+    ):
+        assert part + "\n" in shared, part
+    assert "## Pre-code mode\n" in text
+    post = _section(text, "## Post-code mode")
+    assert "#879" in post
+    assert "###" not in post, "the post-code section holds a rubric #879 hasn't written"
+    assert text.index("## Both modes") < text.index("## Pre-code mode") < text.index("## Post-code mode")
+
+
+def test_the_boundaries_keep_the_reviewer_from_deciding_what_a_person_decides() -> None:
+    """The reviewer reports and never edits the plan, states an outcome no
+    source gives, grants an exemption, or accepts risk. A reviewer that did any
+    of those would be making the planning agent's or the maintainer's decision
+    (FR-003). A finding about an unstated outcome names who decides it (FR-007)."""
+    boundaries = _flat(_section(_SKILL.read_text(), "### Boundaries"))
+    for phrase in (
+        "never edits",
+        "never states an expected behavior no source states",
+        "never grants an exemption",
+        "never accepts risk",
+    ):
+        assert phrase in boundaries, phrase
+    findings = _flat(_section(_SKILL.read_text(), "### Findings"))
+    assert "`Decides`" in findings
+
+
+def test_the_skill_writes_only_its_report_and_the_assessment_on_both_routes() -> None:
+    """The records name the testing reviewer as the one writer of `Assessment`
+    on both routes. The first plan had `/plan-review` write it on the spec
+    route, which departed from both records (plan review PR-001, PR-009)."""
+    boundaries = _flat(_section(_SKILL.read_text(), "### Boundaries"))
+    assert "`testing-review.md`" in boundaries
+    assert "`Assessment`" in boundaries
+    assert "on both routes" in boundaries
+
+
+def test_the_skill_says_a_report_is_not_a_pass() -> None:
+    """A `testing-review.md` that exists says nothing about whether the plan is
+    adequate, and `adequate` says nothing about whether the tests pass. A
+    reader taking either as a pass is family P2 or P3 (FR-019)."""
+    text = _flat(_SKILL.read_text())
+    assert "existence isn't a pass" in text
+    assert "`adequate` doesn't mean the tests pass" in text
+
+
+def test_the_skill_says_what_happens_with_no_policy_and_no_fresh_context() -> None:
+    """Two edge cases the spec names. With no testing policy, an exemption
+    claim has no rule to rest on. With no fresh context, the review runs in the
+    session that may have written the plan, and a reader has to know that."""
+    text = _flat(_SKILL.read_text())
+    assert "no testing policy" in text
+    assert "no policy grants" in text
+    assert "Context: same session" in text
+
+
+def test_every_finding_cites_the_test_plan_so_plan_review_routes_it() -> None:
+    """`/plan-review` sends a BLOCKER to review rather than revise only when it
+    cites `test-plan.md`. A carried finding whose evidence named only
+    `testing-review.md` would route to revise and stall (plan review PR-003)."""
+    findings = _flat(_section(_SKILL.read_text(), "### Findings"))
+    assert "evidence names `test-plan.md`" in findings
+
+
+def test_the_no_spec_review_reads_the_reason_and_leaves_the_spec_question_alone() -> None:
+    """On the no-spec route the reason the change skipped the spec is an input:
+    a plan that contradicts it is a finding. Whether the reason holds is #681's
+    question, so the reviewer doesn't answer it (FR-016)."""
+    pre = _flat(_section(_SKILL.read_text(), "## Pre-code mode"))
+    assert "`exceptions/spec.md`" in pre
+    assert "#681" in pre
+
+
+# --- The references and examples -------------------------------------------
+
+
+_DIMENSIONS = (
+    "Requirement and risk coverage",
+    "Invariants",
+    "Expected outcomes and their sources",
+    "Scenario selection and techniques",
+    "Test levels",
+    "Reuse of existing tests",
+    "Failure families",
+    "Completion criteria",
+    "Exemption claims",
+)
+
+
+def test_the_rubric_examines_each_dimension_the_spec_lists() -> None:
+    """FR-004 names nine things the pre-code review examines. A dimension the
+    rubric leaves out is one no review anywhere looks at."""
+    headings = re.findall(r"^### (.+)$", _RUBRIC.read_text(), re.MULTILINE)
+    missing = [d for d in _DIMENSIONS if d not in headings]
+    assert not missing, missing
+
+
+def test_the_rubric_runs_less_on_a_lighter_plan() -> None:
+    """A light plan gets the obligations its sources state and the five
+    families a light plan considers first, and an exemption claim gets the
+    claim alone. A full rubric run on a one-line fix costs more than the fix
+    (FR-005)."""
+    text = _flat(_RUBRIC.read_text())
+    for depth in ("`exemption claim`", "`light`", "`full`"):
+        assert depth in text, depth
+    assert "P1, P2, P3, P4, and P7" in text
+
+
+def test_the_exemption_check_names_the_maintainer() -> None:
+    """Only the maintainer authorizes an exception (`testing-policy`). A claim
+    outside the policy's conditions is a BLOCKER that names them, never a
+    refusal or a grant by the reviewer."""
+    section = _flat(_section(_RUBRIC.read_text(), "### Exemption claims"))
+    assert "`wfctl/agents/`" in section
+    assert "Decides: maintainer" in section
+
+
+def test_the_report_format_records_the_planned_part_and_every_finding_field() -> None:
+    """A later step compares the planned part against the report's row, and
+    #879's post-code mode reads the findings. A missing row or field leaves
+    each of them guessing (FR-006, FR-007)."""
+    text = _FORMAT.read_text()
+    assert "## Reviewed inputs" in text
+    assert "| test-plan.md (planned part) |" in text
+    for field in ("- About:", "- Evidence:", "- Why it matters:", "- Response:", "- Decides:"):
+        assert field in text, field
+    assert re.search(r"### TR-001 · BLOCKER · open", text)
+
+
+def test_the_report_format_gives_the_assessment_shape_with_the_reviewed_line_last() -> None:
+    """A reader compares the `Reviewed` line against the planned part. A line
+    anywhere but last can be followed by text a later writer adds, and the
+    first plan put a `Report` line after it (FR-008, plan review PR-001)."""
+    text = _FORMAT.read_text()
+    section = _section(text, "## The plan's `Assessment`")
+    assert "Verdict: adequate" in section
+    assert "Verdict: gaps" in section
+    block = re.search(r"```markdown\n(## Assessment\n.*?)```", section, re.DOTALL)
+    assert block, "no Assessment example"
+    last = block.group(1).strip().splitlines()[-1]
+    assert last.startswith("Reviewed: test-plan.md (planned part) "), last
+
+
+def test_the_report_never_calls_the_plan_approved_or_the_tests_adequate() -> None:
+    """The review reports gaps. A report that called the plan ready or the
+    tests adequate would be a verdict nobody gave it the authority to reach
+    (contracts/testing-review-report.md rule 5)."""
+    text = _flat(_FORMAT.read_text())
+    assert "never says the plan is approved, rejected, or ready" in text
+    assert "never says the tests are adequate" in text
+
+
+@pytest.mark.parametrize(
+    ("example", "depth"),
+    [("light-plan-report.md", "light"), ("exemption-claim-report.md", "exemption claim")],
+)
+def test_the_two_example_reports_ship_at_their_depth(example: str, depth: str) -> None:
+    """A reviewer sizes its report by the closest example, so the two shapes it
+    meets most on the no-spec route ship with the skill (FR-018, SC-004)."""
+    text = (_EXAMPLES / example).read_text()
+    assert f"- Depth: {depth}" in text
+    assert "## Reviewed inputs" in text
+    assert "illustrative" in text
+
+
+# --- /plan-review, the spec route host ---------------------------------------
+
+
+def _plan_review() -> str:
+    return _PLAN_REVIEW.read_text()
+
+
+def _input_check() -> str:
+    text = _plan_review()
+    start = text.index("### The input check, before revising\n")
+    return _flat(text[start : text.index("\n## ", start)])
+
+
+def test_plan_review_compares_the_planned_part_with_the_last_testing_review() -> None:
+    """The input check left `test-plan.md` out and named #912 as the gap, so a
+    test plan refined after its review went on to tasks unreviewed (FR-012)."""
+    check = _input_check()
+    assert "`test-plan.md (planned part)`" in check
+    assert "tracked in #912" not in check
+
+
+def test_plan_review_keeps_the_whole_file_row_skipped_and_reviews_on_a_missing_report() -> None:
+    """The review still writes the test plan, so the whole-file row never
+    matches afterwards. A feature reviewed before this shipped has no
+    `testing-review.md`, and its first run after the upgrade has to get a
+    testing review rather than read the missing file as a match (P2, PR-008)."""
+    check = _input_check()
+    assert "4. `test-plan.md`." in check
+    assert "`testing-review.md` is missing" in check
+    assert "chooses review" in check
+
+
+def test_plan_review_runs_the_testing_reviewer_first_and_carries_its_findings() -> None:
+    """The plan review's BLOCKER count is the spec route's one gate, so a
+    testing finding reaches it only if the method carries it at the priority
+    the testing reviewer gave it, with its ID (FR-010)."""
+    flat = _flat(_plan_review())
+    independence = _flat(_section(_plan_review(), "## 6. Independence"))
+    assert "skills/testing-review/SKILL.md" in flat
+    assert "start the testing reviewer first" in independence
+    section4 = flat[flat.index("## 4. What this pipeline names") : flat.index("## 5. Where the review writes")]
+    assert "at the same priority" in section4
+    assert "`TR` ID" in section4
+
+
+def test_a_carried_testing_finding_cites_the_test_plan_for_routing() -> None:
+    """Section 1 routes an open BLOCKER citing only `test-plan.md` to review.
+    A carried `TR` finding has to keep that citation, or it routes to revise and
+    stalls (PR-003)."""
+    section4 = _flat(_plan_review())
+    section4 = section4[section4.index("## 4. What this pipeline names") : section4.index("## 5. Where the review writes")]
+    assert "the `test-plan.md` evidence" in section4
+
+
+def test_the_scan_file_lists_a_testing_adequacy_row_with_its_statuses() -> None:
+    """FR-011. The verdict rule doesn't change, which the plan review skill's
+    priority test already pins. The row's status has to say which of four
+    things happened, including a testing review that didn't run (PR-011)."""
+    text = _plan_review()
+    rows = re.search(r"\*\*Coverage rows\*\*.*?```\n(.*?)```", text, re.DOTALL)
+    assert rows, "no coverage row list"
+    names = rows.group(1).strip().splitlines()
+    assert names[3:5] == ["Adversarial implementation and verification", "Testing adequacy"]
+    flat = _flat(text)
+    assert "Deferred (testing review did not run: <why>)" in flat
+
+
+def test_plan_review_lets_the_testing_reviewer_write_the_assessment() -> None:
+    """Section 5.6 wrote `Assessment` from the plan review's findings. The
+    testing reviewer writes it now, and a plan review finding about the test
+    plan reaches it through revise mode instead (FR-008)."""
+    section5 = _flat(_section(_plan_review(), "## 5. Where the review writes"))
+    assert "The testing reviewer writes the test plan's `Assessment`" in section5
+    assert "stays in `plan-review.md`" in section5
+    assert "Reviewed: plan.md <id> on <timestamp>" not in section5
+
+
+def test_plan_review_counts_the_testing_review_inside_its_round() -> None:
+    """A testing review that spent a round of its own would halve the cap on
+    the spec route without anyone deciding that (FR-023)."""
+    independence = _flat(_section(_plan_review(), "## 6. Independence"))
+    assert "one round under the review cap" in independence
+
+
+def test_plan_review_says_a_report_is_not_a_pass() -> None:
+    """FR-019, the spec route host's half."""
+    flat = _flat(_plan_review())
+    assert "existence isn't a pass" in flat
+    assert "`adequate` doesn't mean the tests pass" in flat
+
+
+def test_the_mode_list_says_a_review_runs_the_testing_reviewer() -> None:
+    """The mode list said a review writes the test plan's `Assessment`. The
+    testing reviewer writes it now, so the list would name the wrong writer."""
+    head = _flat(_plan_review().split("The method lives in")[0])
+    assert "testing review" in head
+
+
+# --- Design passes step 4, the no-spec route host ----------------------------
+
+
+def test_step_4_runs_the_testing_reviewer_once_more_and_stops_on_an_open_blocker() -> None:
+    """On the no-spec route nothing else reads the plan before code, so step 4
+    has to run the reviewer, send an open BLOCKER back once, go on when it's
+    fixed, and stop naming who decides when it isn't (FR-014, FR-015)."""
+    step = _step_4()
+    assert "skills/testing-review/SKILL.md" in step
+    assert "once" in step
+    assert "goes on to the failing test" in step
+    assert "who decides it" in step
+
+
+def test_step_4_says_what_lifts_the_stop_and_how_a_restart_sees_the_spent_round() -> None:
+    """A restarted session reads the files, not this conversation. It has to
+    tell from the report that the one refinement is spent, and from the stop
+    what lifts it (plan review PR-015)."""
+    step = _step_4()
+    assert "`Review type: re-review`" in step
+    assert "lifts the stop" in step
+
+
+def test_step_4_holds_while_a_matching_assessment_has_an_open_blocker() -> None:
+    """FR-022. A restarted session meets the same stop as long as the plan
+    hasn't changed since the review that found the BLOCKER."""
+    step = _step_4()
+    assert "matches the planned part" in step
+    assert "`gaps`" in step
+
+
+def test_step_4_says_a_report_is_not_a_pass() -> None:
+    """FR-019, the no-spec route host's half."""
+    step = _step_4()
+    assert "existence isn't a pass" in step
+    assert "`adequate` doesn't mean the tests pass" in step
+
+
+def test_the_old_no_spec_pending_line_is_gone_and_the_new_one_is_everywhere() -> None:
+    """The old line named #878 as the missing assessor, which is false once it
+    ships. A plan copying it from any one place would say no review runs
+    (FR-017)."""
+    stale = [
+        str(p.relative_to(_AGENTS))
+        for p in _AGENTS.rglob("*.md")
+        if _OLD_NO_SPEC_PENDING in _flat(p.read_text())
+    ]
+    assert not stale, stale
+    for path in (
+        _CONTRACT,
+        _TEST_PLANNING / "examples" / "localized-bug.md",
+        _TEST_PLANNING / "examples" / "non-behavioral-edit.md",
+    ):
+        assert _NEW_NO_SPEC_PENDING in _flat(path.read_text()), path.name
+    assert _NEW_NO_SPEC_PENDING in _step_4()
+
+
+# --- The planned part and implement ------------------------------------------
+
+
+def _planned_part_id(plan: Path) -> str:
+    command = _PLANNED_PART.replace("test-plan.md", str(plan))
+    out = subprocess.run(command, shell=True, check=True, capture_output=True, text=True)
+    return out.stdout.strip()
+
+
+_PLAN_HEAD = "# Test plan: x\n\n## Obligations\n\n| O1 | FR-001 | it works |\n\n"
+
+
+def test_the_contract_gives_the_planned_part_command_and_the_reviewed_line() -> None:
+    """Every reader recomputes the planned part the same way, so the contract
+    is where the command is written once (FR-009)."""
+    section = _flat(_section(_CONTRACT.read_text(), "### Assessment"))
+    assert _PLANNED_PART in section
+    assert "Reviewed: test-plan.md (planned part) <id> on <timestamp>" in section
+
+
+def test_the_planned_part_ignores_the_sections_written_after_the_review(tmp_path: Path) -> None:
+    """The review writes `Assessment` and implement writes `Implementation`
+    after the planned part is recorded. An id that changed with either would
+    read stale on every run (FR-009, SC-003)."""
+    a = tmp_path / "a.md"
+    b = tmp_path / "b.md"
+    a.write_text(_PLAN_HEAD + "## Assessment\n\nPending: x\n\n## Implementation\n\nPending: y\n")
+    b.write_text(
+        _PLAN_HEAD
+        + "## Assessment\n\nVerdict: gaps\n\n- TR-001\n\n## Open clarifications\n\nNone.\n"
+        + "\n## Implementation\n\nCase evidence\n"
+    )
+    assert _planned_part_id(a) == _planned_part_id(b)
+
+
+def test_the_planned_part_changes_when_an_obligation_changes(tmp_path: Path) -> None:
+    """A refinement above `## Assessment` is what the staleness check exists to
+    catch, so it has to change the id (User Story 3 scenario 1)."""
+    a = tmp_path / "a.md"
+    b = tmp_path / "b.md"
+    a.write_text(_PLAN_HEAD + "## Assessment\n\nPending: x\n")
+    b.write_text(_PLAN_HEAD.replace("it works", "it works twice") + "## Assessment\n\nPending: x\n")
+    assert _planned_part_id(a) != _planned_part_id(b)
+
+
+def test_the_contract_step_table_names_the_testing_review() -> None:
+    """The table is where a reader looks first. Its `/plan-review` row said
+    that command writes `Assessment`, which the testing reviewer now does
+    (plan review PR-012)."""
+    table = _section(_CONTRACT.read_text(), "## How each step uses the plan")
+    row = next(line for line in table.splitlines() if line.startswith("| `/plan-review` |"))
+    assert "testing review" in row
+    assert "writes `Assessment`" not in row
+    implement = next(line for line in table.splitlines() if line.startswith("| implement |"))
+    assert "planned part" in implement
+
+
+@pytest.mark.parametrize("path", [_PLAN_REVIEW, _IMPLEMENT])
+def test_each_host_that_recomputes_the_planned_part_grants_the_exact_sed(path: Path) -> None:
+    """An unattended run stops at a permission prompt nobody answers when the
+    `sed` stage has no grant. A wildcard grant on `sed` would also let through
+    `sed -i`, which edits a file in place (FR-020)."""
+    grants = _grants(path)
+    assert _SED_GRANT in grants
+    assert "Bash(sed*" not in grants
+    assert "Bash(sed *" not in grants
+
+
+def test_implement_checks_the_planned_part_after_the_inputs() -> None:
+    """On the spec route, a plan refined after its review reached code with an
+    `Assessment` about a plan that no longer exists (FR-013)."""
+    text = _flat(_IMPLEMENT.read_text())
+    section = text[text.index("## Check the test plan before the first task") :]
+    assert "planned part" in section
+    assert "/plan-review" in section
+    assert section.index("recompute each row of its `Inputs` table") < section.index("planned part")
+
+
+def test_implement_handles_each_assessment_state_and_checks_again_at_the_end() -> None:
+    """A pending `Assessment`, an older `Reviewed: plan.md` line, and a
+    planned part line each need a different answer, and a refinement made
+    during implement has to be caught before the completion record (PR-002)."""
+    text = _flat(_IMPLEMENT.read_text())
+    for state in (
+        "Pending: plan review hasn't assessed this plan yet.",
+        "`Reviewed: plan.md",
+        "`Reviewed: test-plan.md (planned part)",
+    ):
+        assert state in text, state
+    assert "planned part check again before `wfctl step complete implement`" in text
+
+
+def test_implement_reads_a_skipped_plan_review_without_wfctl_status() -> None:
+    """Implement's wrapper grants no `wfctl status`, so a check that read the
+    pass state through it would stop at a permission prompt (PR-013)."""
+    text = _flat(_IMPLEMENT.read_text())
+    assert "`FEATURE_DIR/exceptions/plan.plan-review.md`" in text
+    assert "Bash(wfctl status" not in _grants(_IMPLEMENT)
