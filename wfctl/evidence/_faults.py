@@ -21,7 +21,7 @@ from typing import NamedTuple
 
 from wfctl.core import write_atomic
 
-from ._fault_copy import Busy, Copy, Ran, RunLock, run_command
+from ._fault_copy import Busy, Copy, Ran, RunLock, peek, run_command
 from ._fault_outcome import Outcome, RunResult, classify_fault, test_paths
 from ._junit import UnreadableReport, parse_report
 
@@ -461,3 +461,92 @@ def _run_one(
     finally:
         copy.reset([p for s, p in paths if s == "A"], names)
     return outcome, result.cases is None and result.unreadable is None and outcome.outcome == "invalid"
+
+
+# Listing ----------------------------------------------------------------
+
+OUTCOMES = {
+    "fault": ("killed", "survived", "invalid", "inconclusive"),
+    "probe": ("passed", "failed", "invalid", "inconclusive"),
+}
+# Every field a record carries. A record missing one wasn't written by wfctl,
+# or was edited since, so `fault list` shows it as unreadable.
+RECORD_FIELDS = (
+    "id", "kind", "outcome", "reason", "commit", "patch", "patch_file", "patch_sha256",
+    "tests", "command", "config_ref", "report_file", "failed", "errored", "baseline",
+    "exit", "seconds", "started", "finished", "wfctl",
+)
+_RECORD = re.compile(r"([FP])(\d+)\.json")
+
+
+def _problem(record: object) -> str | None:
+    if not isinstance(record, dict):
+        return "it isn't a JSON object"
+    for name in RECORD_FIELDS:
+        if name not in record:
+            return f"it has no {name}"
+    outcomes = OUTCOMES.get(str(record["kind"]))
+    if outcomes is None:
+        return f"kind {record['kind']!r} isn't one wfctl records"
+    if record["outcome"] not in outcomes:
+        return f"outcome {record['outcome']!r} isn't one wfctl records"
+    if not isinstance(record["commit"], str) or not isinstance(record["failed"], list):
+        return "its commit or failed field has the wrong type"
+    return None
+
+
+def _detail(record: dict) -> str:
+    outcome = record["outcome"]
+    if outcome == "killed":
+        return f"{_plural(len(record['failed']), 'test')} failed"
+    if outcome == "survived":
+        return f"0 of {record['baseline']} failed"
+    if outcome == "failed":
+        return f"candidate finding: {record['reason']}"
+    return str(record["reason"])
+
+
+def _row(fid: str, outcome: str, commit: str, detail: str) -> str:
+    return f"{fid:<4}{outcome:<14}{commit[:7]}  {detail}"
+
+
+def list_faults(repo_root: Path, state: Path) -> list[str]:
+    """The lines `fault list` prints, faults first and then probes, each in
+    number order. It reads the records and the lock and writes nothing."""
+    faults = state / "faults"
+    head = _git(repo_root, "rev-parse", "HEAD").strip()
+    found: list[tuple[str, int, str]] = []
+    if faults.is_dir():
+        for path in faults.iterdir():
+            m = _RECORD.fullmatch(path.name)
+            if m:
+                found.append((m.group(1), int(m.group(2)), path.name))
+    rows: list[tuple[str, int, str]] = []
+    unreadable: list[tuple[str, int, str]] = []
+    recorded = set()
+    for prefix, n, name in found:
+        try:
+            record = json.loads((faults / name).read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            unreadable.append((prefix, n, f"✗ {name} is unreadable: it isn't valid JSON"))
+            continue
+        problem = _problem(record)
+        if problem is not None:
+            unreadable.append((prefix, n, f"✗ {name} is unreadable: {problem}"))
+            continue
+        recorded.add(f"{prefix}{n}")
+        commit = record["commit"]
+        detail = _detail(record) if commit == head else f"older commit, HEAD is now {head[:7]}"
+        rows.append((prefix, n, _row(f"{prefix}{n}", record["outcome"], commit, detail)))
+    free, content = peek(faults / "run.lock")
+    # A held lock means a live run, whose pending IDs are still running. Only
+    # content left with no run holding the lock is an interrupted run.
+    if free and isinstance(content, dict) and isinstance(content.get("pending"), dict):
+        for fid in content["pending"]:
+            if fid in recorded or not _ID.fullmatch(f"{fid}.json"):
+                continue
+            detail = f"started {_clock(content.get('started'))}, never finished, no outcome recorded"
+            rows.append((fid[0], int(fid[1:]), _row(fid, "inconclusive", str(content.get("commit", "")), detail)))
+    lines = [line for _, _, line in sorted(rows, key=lambda r: (r[0] != "F", r[1]))]
+    lines += [line for _, _, line in sorted(unreadable, key=lambda r: (r[0] != "F", r[1]))]
+    return lines or ["No faults or probes recorded for this branch."]

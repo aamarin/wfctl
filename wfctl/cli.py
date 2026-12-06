@@ -8736,8 +8736,12 @@ def fault_probe_cmd(
 
 @fault_app.command("list")
 def fault_list_cmd() -> None:
-    """List this branch's fault and probe records."""
-    _fault_emit("No faults or probes recorded for this branch.")
+    """List this branch's fault and probe records. It writes nothing."""
+    from wfctl.evidence import list_faults
+
+    agent_dir, repo_root, _, _ = _resolve_context()
+    for line in list_faults(repo_root, agent_dir):
+        _fault_emit(line)
 
 
 def _fault_emit(line: str) -> None:
