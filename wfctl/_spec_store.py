@@ -51,10 +51,20 @@ def quiet_env(ssh_command: str | None = None) -> dict[str, str]:
     does not help here, because it keeps two stores apart and not a store and
     a reader. The setting only drops locks git can do without, so the store's
     own writes still take theirs.
+
+    An inherited `GIT_DIR` or a variable like it is dropped, since every call
+    here names its repository with `-C`. With `GIT_DIR` set and
+    `GIT_WORK_TREE` unset, git reports the `-C` folder as the top folder and
+    then reads and writes the repository `GIT_DIR` names, and the state
+    store's check that it owns the repository passes. The `core.sshCommand`
+    read is one of these calls, so it doesn't pick up the other repository's
+    ssh command either.
     """
+    from wfctl.core import without_git_location
+
     base = os.environ.get("GIT_SSH_COMMAND") or ssh_command or "ssh"
     return {
-        **os.environ,
+        **without_git_location(os.environ),
         "GIT_TERMINAL_PROMPT": "0",
         "GIT_OPTIONAL_LOCKS": "0",
         "GIT_SSH_COMMAND": f"{base} -o BatchMode=yes",

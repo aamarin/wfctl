@@ -26,7 +26,7 @@ import subprocess
 from pathlib import Path
 from typing import Literal, NamedTuple
 
-from wfctl import _spec_store, core
+from wfctl import _spec_store
 from wfctl._spec_store import NETWORK_TIMEOUT, Git
 
 Outcome = Literal[
@@ -182,8 +182,7 @@ def _commit_branch(repo_root: Path | None) -> str:
         return "no branch"
     proc = subprocess.run(
         ["git", "-C", str(repo_root), "symbolic-ref", "-q", "--short", "HEAD"],
-        capture_output=True, text=True,
-        env={**core.without_git_location(_spec_store.quiet_env()), "LC_ALL": "C"},
+        capture_output=True, text=True, env={**_spec_store.quiet_env(), "LC_ALL": "C"},
     )
     name = proc.stdout.strip()
     return name if proc.returncode == 0 and name else "no branch"
@@ -208,10 +207,14 @@ def _said(proc: subprocess.CompletedProcess[str]) -> str:
 
 def _reason(proc: subprocess.CompletedProcess[str]) -> str:
     """Git's first line about a failure, without its `fatal:` or `error:`
-    label or a closing period, since the line prints it in parentheses."""
+    label or a closing period, since the line prints it in parentheses.
+
+    A rejected push opens with `To <url>`, which names where the push went
+    and not why it failed, so that line is skipped. The `[rejected]` line
+    under it pads its columns with spaces, and they're collapsed to one."""
     for line in _said(proc).splitlines():
-        line = line.strip()
-        if line:
+        line = " ".join(line.split())
+        if line and not line.startswith("To "):
             for label in ("fatal: ", "error: "):
                 line = line.removeprefix(label)
             return line.rstrip(".")
@@ -219,15 +222,14 @@ def _reason(proc: subprocess.CompletedProcess[str]) -> str:
 
 
 def _git_in(folder: str) -> Git:
-    """The spec store's git runner, with git's messages in English and no
-    inherited variable naming another repository. The store matches "not a
-    git repository" and the lock message by their words, so a translated git
-    would read every plain folder as a failed commit. An inherited `GIT_DIR`
-    would pass the top-folder check and send the commit and push to the
-    repository it names. Both are set on this instance only, so the spec
-    store's calls don't change."""
+    """The spec store's git runner, with git's messages in English. The store
+    matches "not a git repository" and the lock message by their words, so a
+    translated git would read every plain folder as a failed commit. The
+    locale is set on this instance only, so the spec store's calls don't
+    change. `quiet_env` already drops an inherited `GIT_DIR`, which would
+    otherwise pass the top-folder check and send the commit elsewhere."""
     git = Git(folder)
-    git.env = {**core.without_git_location(git.env), "LC_ALL": "C"}
+    git.env = {**git.env, "LC_ALL": "C"}
     return git
 
 
@@ -376,14 +378,17 @@ def _commit(run: _Run, repo_root: Path | None) -> StateStoreResult | None:
 def _reach(run: _Run, remote: str, *args: str) -> StateStoreResult | None:
     """Run a fetch or a push, or return the outcome that stopped it.
 
-    The URL goes through `check_remote` first. A push looks up the push URL,
-    since a remote can push somewhere other than where it fetches from. A
-    timeout leaves the commit local, the same as an unreachable remote."""
-    push = ("--push",) if args[0] == "push" else ()
+    The URL goes through `check_remote` first. A push looks up every push
+    URL, since a remote can push somewhere other than where it fetches from,
+    and `git push` sends to each `pushurl` the remote lists. A timeout leaves
+    the commit local, the same as an unreachable remote."""
+    push = ("--push", "--all") if args[0] == "push" else ()
     url = run("remote", "get-url", *push, remote)
-    if url.returncode or not url.stdout.strip():
+    urls = [line.strip() for line in url.stdout.splitlines() if line.strip()]
+    if url.returncode or not urls:
         return run.failure(url)
-    _spec_store.check_remote(url.stdout.strip())
+    for each in urls:
+        _spec_store.check_remote(each)
     try:
         proc = run(*args, timeout=NETWORK_TIMEOUT)
     except subprocess.TimeoutExpired:
@@ -406,9 +411,12 @@ def _send(run: _Run, remote: str, merge: str, tracking: str, ahead: int) -> Stat
             stopped = _rebase(run, tracking)
             if stopped is not None:
                 return stopped
+            run.sha = run.short_head()
         carried = run.count(f"{tracking}..HEAD")
         if not isinstance(carried, int):
             return run.failure(carried)
+        if not run.files:
+            run.unpushed = carried
 
     stopped = _reach(run, remote, "push", "-q", remote, f"HEAD:{merge}")
     if stopped is not None:
@@ -427,12 +435,18 @@ def _rebase(run: _Run, onto: str) -> StateStoreResult | None:
     rebased = run("rebase", "-q", onto)
     if rebased.returncode == 0:
         return None
-    if any(mark in _said(rebased) for mark in _LOCK_MARKS):
-        return run.failure(rebased)
-    conflicted = run("diff", "--name-only", "--diff-filter=U").stdout.split()
+    # A lock can stop a rebase that has already started, partway through a
+    # second commit, so the abort comes before the busy line. Only a rebase
+    # that's gone can be retried.
+    locked = any(mark in _said(rebased) for mark in _LOCK_MARKS)
+    conflicted = [] if locked else [
+        name for name in run("diff", "--name-only", "-z", "--diff-filter=U").stdout.split("\0") if name
+    ]
     abort_failed = False
     if any(os.path.exists(run.git_path(m)) for m in ("rebase-merge", "rebase-apply")):
         abort_failed = run("rebase", "--abort").returncode != 0
+    if locked and not abort_failed:
+        return run.failure(rebased)
     if conflicted:
         return run.result("conflict", file=conflicted[0], abort_failed=abort_failed)
     return run.result("rebase_stopped", reason=_reason(rebased), abort_failed=abort_failed)
