@@ -446,8 +446,9 @@ def _call_remote(
 
 
 def _fetch_upstream(run: _Run, remote: str, merge: str, tracking: str) -> StateStoreResult | str:
-    """Ask the remote for the upstream branch's commit, fetch it if it isn't
-    here yet, and return it, or "" when the remote has no such branch.
+    """Ask the remote for the upstream branch's commit, fetch it by name
+    unless the tracking ref already points at it, and return it, or "" when
+    the remote has no such branch.
 
     A tracking ref can't answer this. A fetch leaves one in place after its
     branch is deleted on the remote, never updates one a negative refspec
@@ -469,18 +470,19 @@ def _fetch_upstream(run: _Run, remote: str, merge: str, tracking: str) -> StateS
                 if line.endswith(f"\t{merge}")), "")
     if not sha:
         return ""
-    commit = f"{sha}^{{commit}}"
     # A tracking ref already at the listed commit needs no fetch. Any other,
     # such as one a push to the URL left behind, stays behind until a fetch
     # moves it, and every offline run would warn about a commit the remote
-    # has. A force-push between the two calls can't remove a commit that's
-    # already here, so the fetch failing then doesn't matter.
-    current = run("rev-parse", "-q", "--verify", f"{tracking}^{{commit}}").stdout.strip() if tracking else ""
+    # has. A failed fetch is a failed push (FR-007) even when the commit is
+    # already here, since the tracking ref is still behind.
+    current = ""
+    if tracking:
+        current = run("rev-parse", "-q", "--verify", f"{tracking}^{{commit}}").stdout.strip()
     if current != sha:
         stopped = _reach(run, remote, "fetch", "-q", remote, merge)
-        if stopped is not None and run("cat-file", "-e", commit).returncode:
+        if stopped is not None:
             return stopped
-    fetched = run("rev-parse", "-q", "--verify", commit)
+    fetched = run("rev-parse", "-q", "--verify", f"{sha}^{{commit}}")
     if fetched.returncode:
         return run.failure(fetched)
     return fetched.stdout.strip()
@@ -510,8 +512,8 @@ def _held(run: _Run, branch: str) -> StateStoreResult | str:
 def _send(run: _Run, branch: str, remote: str, merge: str, tracking: str) -> StateStoreResult:
     """Fetch, rebase if the upstream moved, and push.
 
-    The counts and the push use the commit `_held` read from the branch
-    rather than `HEAD`. A rebase another process starts after the check below
+    The counts and the push use a commit read from the branch rather than
+    `HEAD`. A rebase another process starts after the check below
     detaches `HEAD` and moves it as it replays, while git moves the branch
     only when that rebase ends."""
     upstream = _fetch_upstream(run, remote, merge, tracking)
@@ -542,10 +544,17 @@ def _send(run: _Run, branch: str, remote: str, merge: str, tracking: str) -> Sta
             stopped = _rebase(run, upstream, branch.removeprefix("refs/heads/"))
             if stopped is not None:
                 return stopped
-            run.sha = run.short(branch)
-            held = _held(run, branch)
-            if isinstance(held, StateStoreResult):
-                return held
+            # The rebase reads the branch again, so a reset after `_held`
+            # would be rebased and pushed without this run's commit. Git sets
+            # `ORIG_HEAD` to the tip the rebase started from.
+            started = run("rev-parse", "-q", "--verify", "ORIG_HEAD^{commit}").stdout.strip()
+            if started != held:
+                return run.result("busy")
+            tip = run("rev-parse", "-q", "--verify", f"{branch}^{{commit}}")
+            if tip.returncode:
+                return run.failure(tip)
+            held = tip.stdout.strip()
+            run.sha = run.short(held)
         carried = run.count(f"{upstream}..{held}")
     else:
         # The push creates the upstream branch, holding every commit on this one.
@@ -614,8 +623,9 @@ def _rebase(run: _Run, onto: str, name: str) -> StateStoreResult | None:
     # stash a file another session wrote during the fetch and reapply it
     # after, and a reapply that conflicts still exits 0, so the rebase has to
     # refuse instead. Naming the branch makes git switch to it before
-    # replaying, so a checkout another process switched after `_send`'s check
-    # doesn't get its own branch rewritten. Git accepts a branch name that
+    # replaying. A checkout another process switches in the moment after
+    # `_send`'s check is switched back, rather than having its own branch
+    # rewritten. Git accepts a branch name that
     # starts with `-`, and `--end-of-options` stops `-x<command>` from being
     # read as `--exec`.
     rebased = run("-c", "rebase.updateRefs=false", "rebase", "-q", "--no-autostash",

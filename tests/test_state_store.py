@@ -611,18 +611,18 @@ def test_a_rebase_started_after_the_check_doesnt_change_what_is_pushed(
     env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The store pushed `HEAD`, and a rebase another process started after
-    the post-fetch check moves `HEAD` before the push. The store then pushed
-    that rebase's partial state and reported its own commit stored. Two code
-    reviewers on #982 found it."""
+    the check that follows asking the remote moves `HEAD` before the push.
+    The store then pushed that rebase's partial state and reported its own
+    commit stored. Two code reviewers on #982 found it."""
     _write(env.state, "wfctl/40-x/verify.json")
     real = subprocess.run
-    fetched: list[bool] = []
+    listed: list[bool] = []
 
     def rebase_elsewhere_after_the_check(args: list[str], *a: Any, **kw: Any) -> Any:
         if args[:1] == ["git"] and _verb(args) == "ls-remote":
-            fetched.append(True)
-        elif fetched and args[:1] == ["git"] and _verb(args) == "rev-list" and len(fetched) == 1:
-            fetched.append(True)
+            listed.append(True)
+        elif listed and args[:1] == ["git"] and _verb(args) == "rev-list" and len(listed) == 1:
+            listed.append(True)
             real(["git", "-C", str(env.state), "checkout", "-q", "--detach", "HEAD~1"],
                  check=True, capture_output=True)
             (env.state / ".git" / "rebase-merge").mkdir()
@@ -631,7 +631,7 @@ def test_a_rebase_started_after_the_check_doesnt_change_what_is_pushed(
     monkeypatch.setattr(subprocess, "run", rebase_elsewhere_after_the_check)
     result = _run()
 
-    assert len(fetched) == 2, _lines(result)
+    assert len(listed) == 2, _lines(result)
     assert _git(env.remote, "rev-parse", "main") == _git(env.state, "rev-parse", "refs/heads/main")
 
 
