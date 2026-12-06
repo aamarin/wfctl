@@ -117,7 +117,9 @@
 
   <!-- E -> F: status changed -->
   <line x1="540" y1="275" x2="678" y2="275" class="edge" marker-end="url(#arrow)"/>
-  <text x="609" y="266" text-anchor="middle" class="label">status changed</text>
+  <text x="609" y="258" text-anchor="middle" class="label">status changed</text>
+  <circle cx="609" cy="275" r="11" class="threat-accepted"/>
+  <text x="609" y="279" text-anchor="middle" class="threat-code">T18</text>
 
   <!-- B -> F refused: opens the PR -->
   <line x1="530" y1="130" x2="684" y2="246" class="refused-edge"/>
