@@ -2331,9 +2331,14 @@ def _amended_since_accept(words: Iterable[str]) -> bool:
 
 
 def _normalized(text: str) -> list[str]:
-    """`text` split into lines with trailing whitespace and `\\r` removed, so
-    a CRLF checkout or an editor's trailing spaces read as no change."""
-    return [line.rstrip() for line in text.split("\n")]
+    """`text` split into lines with trailing whitespace removed, so a CRLF
+    checkout or an editor's trailing spaces read as no change.
+
+    Split the way `_frontmatter` splits, at every line boundary `splitlines`
+    knows. Split at `\\n` alone, a field written after a `\\u2028` on the
+    `status` line was skipped with the status, while `_frontmatter` read it.
+    """
+    return [line.rstrip() for line in text.splitlines()]
 
 
 def _is_continuation(line: str) -> bool:
