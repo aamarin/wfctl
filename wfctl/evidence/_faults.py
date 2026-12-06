@@ -7,9 +7,23 @@ the agent edits (`review-commands-from-trunk.md`).
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import re
+import subprocess
+from collections.abc import Callable, Iterable
+from datetime import datetime, timezone
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as pkg_version
 from pathlib import Path
 from typing import NamedTuple
+
+from wfctl.core import write_atomic
+
+from ._fault_copy import Busy, Copy, Ran, RunLock, run_command
+from ._fault_outcome import Outcome, RunResult, classify_fault, test_paths
+from ._junit import UnreadableReport, parse_report
 
 CONFIG_PATH = "wfctl.json"
 DEFAULT_TIMEOUT = 600
@@ -76,3 +90,374 @@ def faults_config_problems(repo_root: Path) -> list[str]:
     if not isinstance(data, dict) or "faults" not in data:
         return []
     return parse_faults(data["faults"])[1]
+
+
+# Running a batch --------------------------------------------------------
+
+Emit = Callable[[str], None]
+
+_REVIEWER_LINE = "  A testing reviewer decides whether this is a gap, an equivalent fault, or an escalation."
+_BROKE_LINE = "  The fault broke the build or an import, so it says nothing about the tests."
+_BASELINE_LINE = "  Fix the baseline first, since a fault can't be judged against failing tests."
+_ORDER = ("killed", "survived", "invalid", "inconclusive")
+
+
+class Refused(Exception):
+    """A run that can't start. The message is the one `✗` line to print."""
+
+
+class _Pending(NamedTuple):
+    id: str
+    patch: str
+    patch_file: Path
+    sha256: str
+
+
+def _git(repo_root: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", *args], cwd=repo_root, capture_output=True, text=True, check=True,
+    ).stdout
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _clock(stamp: object) -> str:
+    """`HH:MM` in local time, for a person reading a refusal."""
+    try:
+        return datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).astimezone().strftime("%H:%M")
+    except ValueError:
+        return str(stamp)
+
+
+def _wfctl_version() -> str:
+    try:
+        return pkg_version("wfctl")
+    except PackageNotFoundError:
+        return "unknown"
+
+
+def _check_clean(repo_root: Path) -> None:
+    if _git(repo_root, "status", "--porcelain", "--untracked-files=no").strip():
+        raise Refused(
+            "✗ The worktree has uncommitted changes. A fault run tests a commit, so commit them first."
+        )
+
+
+def _trunk_faults(repo_root: Path) -> tuple[FaultsConfig, str, object]:
+    """The trunk's config, the ref it came from, and the key as written."""
+    from wfctl._review import ReviewError, trunk_config
+
+    try:
+        ref, data, reason = trunk_config(repo_root)
+    except ReviewError as exc:
+        raise Refused(f"✗ {exc}") from None
+    if reason is not None:
+        raise Refused(f"✗ can't read {CONFIG_PATH} on {ref} ({reason})")
+    if data is None or "faults" not in data:
+        raise Refused(
+            f"✗ {CONFIG_PATH} on {ref} has no faults key. "
+            "Add one with the test command and its report flag."
+        )
+    config, problems = parse_faults(data["faults"])
+    if config is None:
+        raise Refused(f"✗ {CONFIG_PATH} on {ref}: {problems[0]}")
+    return config, ref, data["faults"]
+
+
+def _branch_differs(repo_root: Path, ref: str, trunk_value: object) -> list[str]:
+    """The warning for a branch whose own key differs from the trunk's. The
+    trunk's runs either way, since the branch is what the agent edits."""
+    try:
+        data = json.loads((repo_root / CONFIG_PATH).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return []
+    if not isinstance(data, dict) or "faults" not in data or data["faults"] == trunk_value:
+        return []
+    return [
+        f"⚠ This branch's faults key differs from {ref}'s, so wfctl runs {ref}'s.",
+        f"  this branch: {json.dumps(data['faults'])}",
+        f"  {ref}: {json.dumps(trunk_value)}",
+    ]
+
+
+def _read_patches(patches: list[Path]) -> list[bytes]:
+    out = []
+    for path in patches:
+        try:
+            out.append(path.read_bytes())
+        except OSError as exc:
+            raise Refused(f"✗ Can't read {path}: {exc.strerror}") from None
+    return out
+
+
+def _busy_line(content: dict | None) -> str:
+    if content and "pid" in content and "started" in content:
+        return (
+            "✗ Another fault run is in progress for this branch "
+            f"(pid {content['pid']}, started {_clock(content['started'])})."
+        )
+    return "✗ Another fault run is in progress for this branch."
+
+
+_ID = re.compile(r"([FP])(\d+)\.(?:json|patch)")
+
+
+def _next_number(faults: Path, prefix: str, reserved: Iterable[str]) -> int:
+    """One past the highest number any record, kept patch, or lock
+    reservation has used, so no ID is ever handed out twice."""
+    highest = 0
+    for path in faults.iterdir():
+        m = _ID.fullmatch(path.name)
+        if m and m.group(1) == prefix:
+            highest = max(highest, int(m.group(2)))
+    for fid in reserved:
+        if fid[:1] == prefix and fid[1:].isdigit():
+            highest = max(highest, int(fid[1:]))
+    return highest + 1
+
+
+def _substitute(command: tuple[str, ...], report: Path) -> list[str]:
+    return [t.replace(REPORT_TOKEN, str(report)) for t in command]
+
+
+def _read_run(ran: Ran, report: Path, limit: int | None) -> RunResult:
+    if not report.exists():
+        return RunResult(ran.exit, ran.timed_out, None, limit=limit)
+    try:
+        return RunResult(ran.exit, ran.timed_out, parse_report(report), limit=limit)
+    except UnreadableReport as exc:
+        return RunResult(ran.exit, ran.timed_out, None, unreadable=str(exc), limit=limit)
+
+
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
+def _baseline_problem(run: RunResult) -> str | None:
+    """Why the baseline can't judge a fault, or None when it can."""
+    if run.timed_out:
+        return f"the selected tests passed the {run.limit}s limit without the fault"
+    if run.unreadable is not None:
+        return f"the selected tests' JUnit report couldn't be read without the fault ({run.unreadable})"
+    if run.cases is None:
+        return f"the selected tests reported no result without the fault (exit {run.exit})"
+    bad = sum(1 for c in run.cases if c.status in ("failed", "errored"))
+    if bad:
+        return f"the selected tests failed without the fault ({_plural(bad, 'failure')})"
+    if not any(c.status == "passed" for c in run.cases):
+        return "no selected test passed without the fault"
+    return None
+
+
+def outcome_lines(fid: str, outcome: Outcome, sha7: str, *, no_report: bool = False) -> list[str]:
+    """The lines `fault run` and `fault probe` print for one outcome."""
+    kind, reason = outcome.outcome, outcome.reason
+    if kind == "killed":
+        failed = outcome.failed
+        more = f", and {len(failed) - 1} more" if len(failed) > 1 else ""
+        return [f"✓ {fid} killed at {sha7}: {reason}", f"  {failed[0]}{more}"]
+    if kind == "survived":
+        return [f"⚠ {fid} survived at {sha7}: {reason}", _REVIEWER_LINE]
+    if kind == "invalid":
+        return [f"✗ {fid} invalid: {reason}"] + ([_BROKE_LINE] if no_report else [])
+    return [f"? {fid} {kind}: {reason}"]
+
+
+class _Batch:
+    """One locked run: the lock's content, the reserved IDs, and the copy."""
+
+    def __init__(self, repo_root: Path, state: Path, config: FaultsConfig, ref: str) -> None:
+        self.repo_root = repo_root
+        self.faults = state / "faults"
+        self.work = self.faults / "work"
+        self.config = config
+        self.ref = ref
+        self.lock = RunLock(self.faults / "run.lock")
+        self.content: dict = {}
+        self.copy: Copy | None = None
+        self.run_id = ""
+
+    def start(self, kind: str, prefix: str, patches: list[Path], data: list[bytes], tests: list[str]) -> list[_Pending]:
+        self.faults.mkdir(parents=True, exist_ok=True)
+        self.lock.acquire()
+        sha = _git(self.repo_root, "rev-parse", "HEAD").strip()
+        started = datetime.now(timezone.utc)
+        self.run_id = f"{started:%Y%m%dT%H%M%SZ}-{os.getpid()}"
+        n = _next_number(self.faults, prefix, ())
+        pending = []
+        entries = {}
+        for i, (path, raw) in enumerate(zip(patches, data)):
+            fid = f"{prefix}{n + i}"
+            kept = self.faults / f"{fid}.patch"
+            kept.write_bytes(raw)
+            digest = hashlib.sha256(raw).hexdigest()
+            pending.append(_Pending(fid, str(path), kept, digest))
+            entries[fid] = {
+                "kind": kind, "patch": str(path), "patch_file": kept.name,
+                "patch_sha256": digest, "tests": list(tests),
+            }
+        self.content = {
+            "pid": os.getpid(), "started": _now(), "run": self.run_id, "commit": sha,
+            "command": list(self.config.command), "config_ref": self.ref,
+            "pending": entries, "child_pgid": None, "child_started": None,
+        }
+        self.lock.write(self.content)
+        return pending
+
+    @property
+    def sha(self) -> str:
+        return str(self.content["commit"])
+
+    def make_copy(self) -> Copy:
+        self.copy = Copy.make(self.repo_root, self.work / self.run_id, self.sha)
+        return self.copy
+
+    def run(self, argv: list[str], log: Path, limit: int | None) -> Ran:
+        assert self.copy is not None
+
+        def started(pgid: int, when: str | None) -> None:
+            self.content.update(child_pgid=pgid, child_started=when)
+            self.lock.write(self.content)
+
+        def ended() -> None:
+            self.content.update(child_pgid=None, child_started=None)
+            self.lock.write(self.content)
+
+        return run_command(argv, self.copy.path, limit, log, started, ended)
+
+    def record(self, entry: _Pending, outcome: Outcome, **fields: object) -> None:
+        pending = self.content["pending"].get(entry.id, {})
+        record = {
+            "id": entry.id, "kind": pending.get("kind"), "outcome": outcome.outcome,
+            "reason": outcome.reason, "commit": self.sha, "patch": entry.patch,
+            "patch_file": entry.patch_file.name, "patch_sha256": entry.sha256,
+            "tests": pending.get("tests", []), "command": None, "config_ref": self.ref,
+            "report_file": None, "failed": list(outcome.failed), "errored": list(outcome.errored),
+            "baseline": None, "exit": None, "seconds": None,
+            "started": fields.pop("started", self.content["started"]), "finished": _now(),
+            "wfctl": _wfctl_version(),
+        }
+        record.update(fields)
+        write_atomic(self.faults / f"{entry.id}.json", json.dumps(record, indent=2) + "\n")
+        self.content["pending"].pop(entry.id, None)
+        self.lock.write(self.content)
+
+    def finish(self) -> None:
+        if self.copy is not None:
+            self.copy.remove()
+        for leftover in self.work.glob(f"{self.run_id}.*") if self.run_id else ():
+            leftover.unlink(missing_ok=True)
+        if self.lock.fd is not None:
+            # Emptied only once every reserved ID has a record. Content left
+            # here is how the next run finds IDs this one never recorded.
+            if not self.content.get("pending"):
+                self.lock.write(None)
+            self.lock.release()
+
+
+def _prepare(repo_root: Path, patches: list[Path], emit: Emit) -> tuple[FaultsConfig, str, list[bytes]]:
+    _check_clean(repo_root)
+    config, ref, raw = _trunk_faults(repo_root)
+    data = _read_patches(patches)
+    for line in _branch_differs(repo_root, ref, raw):
+        emit(line)
+    return config, ref, data
+
+
+def run_faults(
+    repo_root: Path, state: Path, patches: list[Path], tests: list[str], emit: Emit,
+) -> int:
+    """Run each patch as a fault against unchanged tests and record each
+    outcome. Returns the exit code: 1 for a refusal, 0 otherwise, since an
+    outcome isn't an error."""
+    try:
+        config, ref, data = _prepare(repo_root, patches, emit)
+        batch = _Batch(repo_root, state, config, ref)
+        try:
+            pending = batch.start("fault", "F", patches, data, tests)
+        except Busy as busy:
+            raise Refused(_busy_line(busy.content)) from None
+    except Refused as refused:
+        emit(str(refused))
+        return 1
+    try:
+        _run_batch(batch, pending, tests, emit)
+    finally:
+        batch.finish()
+    return 0
+
+
+def _run_batch(batch: _Batch, pending: list[_Pending], tests: list[str], emit: Emit) -> None:
+    config = batch.config
+    sha7 = batch.sha[:7]
+    copy = batch.make_copy()
+    limit = None
+    report = batch.work / f"{batch.run_id}.baseline.xml"
+    report.unlink(missing_ok=True)
+    ran = batch.run(
+        _substitute(config.command, report) + tests, batch.work / f"{batch.run_id}.baseline.log", limit,
+    )
+    base = _read_run(ran, report, limit)
+    problem = _baseline_problem(base)
+    counts = dict.fromkeys(_ORDER, 0)
+    if problem is not None:
+        for entry in pending:
+            outcome = Outcome("inconclusive", problem)
+            batch.record(entry, outcome)
+            counts["inconclusive"] += 1
+            emit(f"? {entry.id} inconclusive: {problem}")
+        emit(_BASELINE_LINE)
+    else:
+        baseline = frozenset(c.id for c in base.cases or [] if c.status == "passed")
+        for entry in pending:
+            outcome, no_report = _run_one(batch, copy, entry, baseline, tests, limit)
+            counts[outcome.outcome] += 1
+            for line in outcome_lines(entry.id, outcome, sha7, no_report=no_report):
+                emit(line)
+    n = len(pending)
+    emit(f"{_plural(n, 'fault')} at {sha7}: " + ", ".join(f"{counts[k]} {k}" for k in _ORDER))
+    emit("No threshold applies. A reviewer reads each survivor.")
+
+
+def _run_one(
+    batch: _Batch, copy: Copy, entry: _Pending, baseline: frozenset[str], tests: list[str],
+    limit: int | None,
+) -> tuple[Outcome, bool]:
+    """Run one fault and record it. Returns the outcome and whether the run
+    wrote no report, which adds a line to the output."""
+    sha7 = batch.sha[:7]
+    paths = copy.patch_paths(entry.patch_file)
+    if paths is None:
+        outcome = Outcome("invalid", f"the patch doesn't apply to {sha7}")
+        batch.record(entry, outcome)
+        return outcome, False
+    names = [p for _, p in paths]
+    touched_tests = test_paths(names, batch.config.tests)
+    if touched_tests:
+        outcome = Outcome(
+            "invalid", f"the patch changes {touched_tests[0]}, and a fault must leave the tests unchanged",
+        )
+        batch.record(entry, outcome)
+        return outcome, False
+    started = _now()
+    if not copy.apply(entry.patch_file, names):
+        outcome = Outcome("invalid", f"the patch doesn't apply to {sha7}")
+        batch.record(entry, outcome)
+        return outcome, False
+    report = batch.faults / f"{entry.id}.xml"
+    report.unlink(missing_ok=True)
+    argv = _substitute(batch.config.command, report) + tests
+    try:
+        ran = batch.run(argv, batch.faults / f"{entry.id}.log", limit)
+        result = _read_run(ran, report, limit)
+        outcome = classify_fault(baseline, result)
+        batch.record(
+            entry, outcome, command=argv, started=started,
+            report_file=report.name if report.exists() else None,
+            baseline=len(baseline), exit=ran.exit, seconds=round(ran.seconds, 2),
+        )
+    finally:
+        copy.reset([p for s, p in paths if s == "A"], names)
+    return outcome, result.cases is None and result.unreadable is None and outcome.outcome == "invalid"

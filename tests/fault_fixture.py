@@ -43,6 +43,8 @@ selected = [a for a in args if not a.startswith("--junitxml=")]
 env = Path("env")
 if not env.exists():
     env.mkdir()
+    # git lists no empty directory, even with `--ignored`.
+    (env / "built").write_text("1")
     builds = Path(os.environ.get("FAULT_FIXTURE_BUILDS", "/dev/null"))
     if str(builds) != "/dev/null":
         with builds.open("a") as f:
@@ -64,7 +66,9 @@ def text_of(path):
         spec = importlib.util.spec_from_file_location("mod", "src/mod.py")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        return "VALUE = %r" % (module.VALUE,)
+        # Both values come from the module as imported, so a stale
+        # `__pycache__` shows in the result.
+        return "VALUE = %r\n%s" % (module.VALUE, "x * 2" if module.double(3) == 6 else "")
     if MODE == "make" and path == "src/mod.py":
         out = Path("out/mod.txt")
         source = Path(path)

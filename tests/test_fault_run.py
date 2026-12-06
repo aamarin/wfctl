@@ -186,7 +186,7 @@ class TestUs1FaultOutcomes:
     def test_a_patch_that_doesnt_apply_is_invalid(self, env: Env) -> None:
         """C7."""
         p = env.patch("stale", "src/mod.py", "x * 2", "x * 3")
-        (env.repo / "src" / "mod.py").write_text(MOD.replace("x * 2", "x + x"))
+        (env.repo / "src" / "mod.py").write_text(MOD.replace("\n\ndef double", "\n# moved\ndef double"))
         git(env.repo, "commit", "-qam", "move on")
         code, out = fault_cmd("run", str(p))
         assert code == 0, out

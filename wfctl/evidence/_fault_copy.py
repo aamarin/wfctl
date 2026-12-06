@@ -172,12 +172,13 @@ def kill_group(pgid: int) -> None:
 def run_command(
     argv: list[str],
     cwd: Path,
-    timeout: int,
+    timeout: int | None,
     log: Path,
     on_start: Callable[[int, str | None], None],
     on_end: Callable[[], None],
 ) -> Ran:
-    """Run `argv` in its own session and wait up to `timeout` seconds.
+    """Run `argv` in its own session and wait up to `timeout` seconds, or
+    without a limit when it is None.
 
     A new session puts the command and its children in one process group,
     which is the only portable way to stop all of them. `on_start` gets the

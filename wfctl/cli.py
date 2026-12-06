@@ -8711,15 +8711,23 @@ def fault_run_cmd(
         [], "--tests", help="A test selection token appended to the declared command. Repeatable.",
     ),
 ) -> None:
-    """Run each patch as a fault against unchanged tests, in one copy of HEAD."""
-    agent_dir, _, _, _ = _resolve_context()
-    faults = agent_dir / "faults"
-    (faults / "work").mkdir(parents=True, exist_ok=True)
-    for i, patch in enumerate(patches, 1):
-        (faults / f"F{i}.json").write_text(json.dumps({"outcome": "inconclusive"}))
-        (faults / f"F{i}.patch").write_bytes(b"")
-        console.print(f"? F{i} inconclusive: not implemented yet")
-    raise typer.Exit(0)
+    """Run each patch as a fault against unchanged tests, in one copy of HEAD.
+
+    It exits 0 whatever the outcomes are, since an outcome isn't an error, and
+    1 only when it refuses to start. No option sets an outcome: wfctl reads
+    each one from the test report.
+    """
+    from wfctl.evidence import run_faults
+
+    agent_dir, repo_root, _, _ = _resolve_context()
+    raise typer.Exit(run_faults(repo_root, agent_dir, patches, tests, _fault_emit))
+
+
+def _fault_emit(line: str) -> None:
+    """Print one `fault` line as written. A patch path or a test ID can hold
+    `[`, which rich would read as markup, and the lines are matched by the
+    agent reading them, so they never wrap."""
+    console.print(line, markup=False, highlight=False, soft_wrap=True)
 
 
 def _print_plain(lines: Iterable[str]) -> None:
