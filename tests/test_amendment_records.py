@@ -234,6 +234,23 @@ def test_a_line_added_under_the_trunks_last_entry_is_a_rewritten_log() -> None:
     assert amendment_problems(BASE, head) == ("log-rewritten",)
 
 
+@pytest.mark.parametrize("gap", ["", "\n"], ids=["no blank line", "after a blank line"])
+def test_an_indented_dated_entry_is_a_new_entry_not_a_wrapped_line(gap: str) -> None:
+    """`wfctl arch accept` reads an indented dated line as its own entry, and
+    the guard read it as a line wrapped under the trunk's last entry. It
+    refused with a fix telling the agent to append after the trunk's lines,
+    which it already had (code review rounds 2 and 3, c1 and c2)."""
+    head = logged(BASE + gap, "  " + IMPLEMENTED)
+    assert amendment_problems(BASE, head) == ()
+
+
+def test_an_indented_amended_entry_still_waits_for_the_accept() -> None:
+    """The other side of the case above: read as an entry, an indented
+    `amended` line counts the way the accept counts it."""
+    head = logged(edited(BASE), "  " + amended())
+    assert amendment_problems(BASE, head) == ("awaiting",)
+
+
 def records_under_the_arch_root() -> list[Path]:
     return sorted(ARCH_ROOT.glob("*.md"))
 
