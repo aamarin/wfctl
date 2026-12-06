@@ -569,3 +569,88 @@ def test_step_4_goes_on_only_with_no_blocker_open_after_the_reassessment() -> No
     it. A BLOCKER the reassessment finds for the first time holds the change
     the same way."""
     assert "including one it found for the first time" in _step_4()
+
+
+def test_both_hosts_start_the_testing_reviewer_in_a_fresh_context() -> None:
+    """A reviewer in the session that wrote the plan grades its own work. The
+    round-3 testing review of #878 found nothing checking that either host
+    asks for a fresh context, only that it names the skill (FR-010, FR-014)."""
+    independence = _flat(_section(_PLAN_REVIEW.read_text(), "## 6. Independence"))
+    assert "each in a fresh context where the host can start one" in independence
+    assert "Start the testing reviewer first" in independence
+    assert "Start the testing reviewer in a fresh context where the host can start one" in _step_4()
+
+
+def test_the_no_spec_review_reports_a_plan_that_contradicts_the_reason() -> None:
+    """The no-spec reason is the only scope a change without a spec has, so an
+    obligation outside it is a change nobody agreed to. The round-3 testing
+    review found the earlier test checked only that the skill names the file,
+    not that it reports the contradiction (FR-016, User Story 2 scenario 5)."""
+    pre = _flat(_section(_SKILL.read_text(), "## Pre-code mode"))
+    assert "compare the plan with the reason in `exceptions/spec.md`" in pre
+    assert "A plan whose obligations contradict the reason" in pre
+    assert "is a finding" in pre
+
+
+def _command_copies() -> list[tuple[str, str]]:
+    found = []
+    for path in sorted(_AGENTS.rglob("*.md")):
+        for line in path.read_text().splitlines():
+            if "sed -e '/^## Assessment$/" in line:
+                found.append((str(path.relative_to(_AGENTS)), line.strip()))
+    return found
+
+
+def test_every_copy_of_the_planned_part_command_is_the_same() -> None:
+    """Each reader recomputes the planned part from its own copy of the
+    command, and the grant has to match the copy the host runs. One copy that
+    drifted would give an id that never matches, and read as a refined plan on
+    every run (P4)."""
+    copies = _command_copies()
+    assert len(copies) >= 6, copies
+    for where, line in copies:
+        if line.startswith("allowed-tools:"):
+            assert _SED_GRANT in line, where
+        else:
+            assert line == _PLANNED_PART, where
+
+
+@pytest.mark.parametrize(
+    "heading", ["## Assessment", "## Open clarifications", "## Implementation"]
+)
+def test_the_planned_part_ends_at_each_of_its_three_headings(tmp_path: Path, heading: str) -> None:
+    """The review writes `Assessment`, and later steps write the other two.
+    Every one of them has to end the planned part, or an edit below it reads
+    as a refinement (P1)."""
+    a = tmp_path / "a.md"
+    b = tmp_path / "b.md"
+    a.write_text(_PLAN_HEAD + f"{heading}\n\nfirst\n")
+    b.write_text(_PLAN_HEAD + f"{heading}\n\nsecond\n")
+    assert _planned_part_id(a) == _planned_part_id(b)
+
+
+@pytest.mark.parametrize(
+    "near_miss",
+    ["## Assessment ", "### Assessment", "## Assessments", "## Assessment\r", "## assessment"],
+)
+def test_the_planned_part_ends_only_at_the_exact_heading(tmp_path: Path, near_miss: str) -> None:
+    """A heading that only looks like `## Assessment` doesn't end the planned
+    part, so text below it still counts. Cutting at a near miss would let an
+    obligation written under a misspelled heading go unreviewed (P1)."""
+    a = tmp_path / "a.md"
+    b = tmp_path / "b.md"
+    a.write_text(_PLAN_HEAD + f"{near_miss}\n\nfirst\n")
+    b.write_text(_PLAN_HEAD + f"{near_miss}\n\nsecond\n")
+    assert _planned_part_id(a) != _planned_part_id(b)
+
+
+def test_a_plan_with_none_of_the_headings_is_its_own_planned_part(tmp_path: Path) -> None:
+    """A plan written before the `Assessment` section existed has none of the
+    three headings, and the whole file is what the review read (P1)."""
+    plan = tmp_path / "test-plan.md"
+    plan.write_text(_PLAN_HEAD)
+    whole = subprocess.run(
+        ["git", "hash-object", "--stdin"], input=_PLAN_HEAD, check=True,
+        capture_output=True, text=True,
+    ).stdout.strip()
+    assert _planned_part_id(plan) == whole
