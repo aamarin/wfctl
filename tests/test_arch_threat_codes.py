@@ -214,6 +214,50 @@ def test_the_items_main_read_are_read_when_the_walk_hides_them_below_the_heading
     assert [i.code for i in _threat_codes.read_items(body)] == ["S1", "S2", "I1"]
 
 
+_HIDDEN_PRE = "<div>\n```\n\n<div>\n```\n<pre>\n\n"
+
+
+@pytest.mark.parametrize(
+    ("lists", "expected"),
+    [
+        (
+            _HIDDEN_PRE + "1. a\n\n<script>\n## x\n</script>\n\n### Accepts\n\n1. (I1) b\n",
+            [(_threat_codes.CATCH, ""), (_threat_codes.ACCEPTS, "I1")],
+        ),
+        (
+            _HIDDEN_PRE + "1. a\n\n<script>\n## x\n</script>\n\n"
+            "### Accepts\n\n1. (I1) b\n2. (I2) c\n",
+            [(_threat_codes.CATCH, ""), (_threat_codes.ACCEPTS, "I1"),
+             (_threat_codes.ACCEPTS, "I2")],
+        ),
+        (
+            "<script>\n1. (S1) a\n```\n</script>\n\n1. (I1) b\n",
+            [(_threat_codes.CATCH, "S1"), (_threat_codes.CATCH, "I1")],
+        ),
+        (
+            _HIDDEN_PRE + "1. (S2) a\n```\n</pre>\n\n1. (S1) b\n",
+            [(_threat_codes.CATCH, "S2"), (_threat_codes.CATCH, "S1")],
+        ),
+    ],
+    ids=["s1-tie", "walk-reads-more", "s4-script", "s3-pre"],
+)
+def test_the_items_either_reading_finds_are_all_read(
+    lists: str, expected: list[tuple[str, str]]
+) -> None:
+    """Security run 009 on #975, s1 to s4. `read_items` kept whichever
+    reading found more items, but the walk and `main`'s reading each lose
+    different lines, so one item from each made a tie the walk won. `main`
+    read the item the head dropped and refused the accept for it, while the
+    head let the record through. Each case here has one reading find items
+    the other misses, the second one with the walk finding more."""
+    body = (
+        "---\nstatus: proposed\n---\n\n# T\n\n## Threat model\n\n"
+        "### Must keep catching\n\n" + lists
+    )
+
+    assert [(i.heading, i.code) for i in _threat_codes.read_items(body)] == expected
+
+
 def test_a_threat_model_comment_in_the_frontmatter_is_not_the_section() -> None:
     """#979. A YAML comment `## Threat model` inside the frontmatter reads as
     the heading to a line scan, so a record with no threat model was checked
