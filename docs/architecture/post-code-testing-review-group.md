@@ -132,9 +132,13 @@ is allowed, as the testing policy already states. An agent shouldn't, because
   current. We didn't choose it here for two reasons:
   1. #873 is researching what makes earlier evidence stale, and it keeps
      today's freshness rules until a replacement is approved.
-  2. Every plan edit made after a review already reaches a person. The
-     maintainer confirms an exemption claim at the PR, an escalation waits on
-     a person, and only a person writes an accepted risk.
+  2. Most plan edits made after a review already reach a person. The
+     maintainer confirms an exemption claim and a withdrawal at the PR, an
+     escalation waits on a person, and only a person writes an accepted risk.
+     The `/test-planning` run that escalates a testing finding may change
+     nothing else. A refinement that rewrites an expected outcome after the
+     review reaches no person, and that gap stays open until #873's check
+     exists.
 
   The report names the plan's identity, so the check can be added later
   without changing the report.
