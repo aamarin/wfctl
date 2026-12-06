@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: design-method
 supersedes: implementation-evidence-in-test-plan
@@ -180,3 +180,4 @@ since the case has no row in `Cases`.
 ## Log
 
 - 2026-12-06  proposed    — #878 keeps the evidence written after the code below the planned part
+- 2026-12-06  accepted    — approved at the permission prompt
