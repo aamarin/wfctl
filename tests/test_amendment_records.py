@@ -146,7 +146,7 @@ def test_a_changed_log_line_is_a_rewritten_log() -> None:
     assert amendment_problems(BASE, head) == ("log-rewritten",)
 
 
-@pytest.mark.parametrize("status", ["superseded", "retired"])
+@pytest.mark.parametrize("status", ["superseded", "retired", "rejected"])
 def test_a_text_edit_beside_a_supersede_or_retire_is_refused(status: str) -> None:
     """T7. The accept that supersedes a record changes only its `status` and
     appends a line, so any other edit there rewrites the record as it ends."""
@@ -157,13 +157,23 @@ def test_a_text_edit_beside_a_supersede_or_retire_is_refused(status: str) -> Non
     assert amendment_problems(BASE, head) == ("edited-superseded",)
 
 
-@pytest.mark.parametrize("status", ["superseded", "retired"])
+@pytest.mark.parametrize("status", ["superseded", "retired", "rejected"])
 def test_a_supersede_alone_has_no_problem(status: str) -> None:
     """L1."""
     head = logged(
         BASE.replace("status: accepted", f"status: {status}"),
         f"- 2026-02-05  {status:<12}— by #300",
     )
+    assert amendment_problems(BASE, head) == ()
+
+
+@pytest.mark.parametrize("status", ["superseded", "retired", "rejected"])
+def test_an_amended_line_on_an_ended_record_waits_for_nobody(status: str) -> None:
+    """A record that ends can't be accepted again, so listing its `amended`
+    line as waiting for the user held the PR with no command that clears it
+    (security review round 2, s3). Ending the record is T14's case."""
+    head = logged(BASE.replace("status: accepted", f"status: {status}"), amended())
+
     assert amendment_problems(BASE, head) == ()
 
 
