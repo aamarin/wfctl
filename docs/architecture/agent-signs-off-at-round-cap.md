@@ -113,7 +113,7 @@ including its `wfctl.json`, and it writes the state dir.
 The check doesn't stop an agent that edits the state dir on purpose, such as a
 round's reports or the mode file. The review job recounts the rounds from the
 review notes, so a forged round count gets no further than the PR. The one
-exception is a second agent sign-off on a sibling history (E17 under Accepts).
+exception is a merged sibling history (E17 under Accepts).
 A forged report does get past the review job, and the PR is where the user reads what the agent did.
 
 It also doesn't stop an agent that grants auto-approve to itself. The grant is
@@ -148,7 +148,7 @@ the user's standing approval for this sign-off and for filing the issues, and
 21. (I2) An issue filed for a finding outside the security group on a public tracker: `an issue for a WARNING on a public repository`
 22. (E16) A blocker or security finding from an earlier round that the agent neither fixed nor stopped on: `a BLOCKER from round 1, rounds 2 - 4 clean`
 23. (R2) A PR body that leaves out the issues the agent filed: `a PR body naming the agent sign-off at H and no filed issue`
-24. (E17) Two agent sign-offs on sibling histories after one person's sign-off, later merged: `P → a4 with an agent sign-off, P → b4 with an agent sign-off, both merged`
+24. (E17) A merged sibling history that the review job reads in the wrong window, either a second agent sign-off or rounds noted before the person's sign-off: `P → a4 and P → b4, each with an agent sign-off, both merged`, or `rounds on a sibling of P, merged after P`
 
 wfctl can't catch T2 or E13, since the agent writes the state dir and wfctl
 can't tell who ran a command. The review job recounts the rounds from the review
@@ -182,12 +182,17 @@ R2 relies on the review skill. `check-body` can't tell which issues the agent
 filed, so the review skill names them in the PR body, and the user reads the
 disposition table at the PR.
 
-E17 needs the agent to edit the state dir, which is T2. The review job recounts
-each agent sign-off only from its own history, so it doesn't see an agent
-sign-off on a sibling history and counts both after the merge. To reach this,
-the agent deletes `agent-sign-off.json` and lowers the round count so `review
-start` allows the second history's rounds. Both sign-offs still appear in the
-PR, where the user reads them.
+E17 needs the agent to edit the state dir, which is T2. The review job orders
+the notes by history, not by time, so a merged sibling history reads in the
+wrong window. The job recounts each agent sign-off only from its own
+history, so it doesn't see an agent sign-off on a sibling history and counts
+both after the merge. Rounds noted on a sibling of the person's sign-off
+commit can also list after that commit, so the job counts them as rounds
+after the sign-off.
+
+To reach either one, the agent deletes `agent-sign-off.json` or lowers the
+round count so the agent's command allows it. The merge and the sign-offs
+still appear in the PR, where the user reads them.
 
 ### Must let through
 
@@ -292,4 +297,5 @@ lists, since it would be grading its own change.
   sign-off before a person signs off again. Security review run 015 (s1, s2)
   narrows R1 to the sign-off and its commit and adds R2 and E17 under
   Accepts: the filed issues in the PR body, and two agent sign-offs on
-  sibling histories.
+  sibling histories. Code review run 012 (c1) widens E17 to rounds on a
+  sibling of the person's sign-off commit.
