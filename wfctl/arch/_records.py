@@ -2004,7 +2004,8 @@ def predecessor_outcome(
         if _log_ends_open(old_lines, old_log[1]):
             return Predecessor(
                 slug, old, "refuse",
-                f"supersedes '{slug}', whose ## Log ends in an unclosed comment, HTML block, or code block",
+                f"supersedes '{slug}', whose ## Log ends in an unclosed comment, "
+                "HTML block, or code block",
             )
         # The Log line names this record, and `_append_log` refuses a note
         # that can't sit on one line. A file name can carry U+2028, so the same
@@ -2053,8 +2054,8 @@ def accepted_on(record: Record) -> str:
     `_log_bounds` exists at all: a record is free to *show* a log entry above its
     own log — a format being documented, a predecessor being quoted — and outside
     a fence that line is indistinguishable from the real thing. `_log_entries`
-    reads only the Log a write appends to, and skips fenced and commented
-    lines in it.
+    reads only the Log a write appends to, and skips the lines in it that
+    sit inside a fence, a comment, or another HTML block.
     """
     lines = record.body.splitlines(keepends=True)
     found = ""
@@ -2088,8 +2089,8 @@ def _accept_lines(body: str) -> list[tuple[str, str, str]]:
     """Each `accepted` or `redrawn` line in `body`'s `## Log`, oldest first,
     as `(word, note, stripped line)`.
 
-    Scoped to the `## Log` section and outside fences and comments, for
-    `accepted_on`'s reasons. The note is optional, so a person's bare line still counts.
+    Scoped to the `## Log` section and outside fences, comments, and other
+    HTML blocks, for `accepted_on`'s reasons. The note is optional, so a person's bare line still counts.
     """
     lines = body.splitlines(keepends=True)
     found = []
@@ -2187,7 +2188,9 @@ def has_threat_model(body: str, *, any_case: bool = False) -> bool:
     Outside fences and HTML blocks, so a record quoting the heading as an
     example, or parking it in a comment GitHub hides, doesn't count. Below
     the frontmatter, from the same line the section reader in `_threat_codes`
-    starts on, so the two agree on which records have one. Before, an
+    starts on, so the frontmatter can't make the two disagree about which
+    records have one. They still differ on how the heading is written, such
+    as indented or in lowercase. Before, an
     indented `~~~~` in a YAML block scalar opened a code block that hid the
     real heading, and the threat-baseline pass skipped the record (#975).
     `reviewing-security`'s grep can't make any of these exclusions, so a

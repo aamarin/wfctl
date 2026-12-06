@@ -154,26 +154,23 @@ def _sections(body: str) -> list[tuple[bool, list[core.MarkdownLine]]]:
     return sections
 
 
-def readings(body: str) -> list[list[Item]]:
+def readings(body: str) -> list[tuple[bool, list[Item]]]:
     """The items in the threat model's three lists, in the order written,
-    once per reading that finds the section.
+    once per reading that finds the section, each with the `comments_only`
+    it was read with.
 
     Each reading loses items its own way. The walk loses the lists below a
     `<pre>` it opens where GitHub opens none, and `main`'s reading loses
-    those below a `## ` line inside a `<script>` block, which it reads as the
-    end of the section. So the checks run on each reading and report what
-    either one finds. Merging the readings' items into one list instead let
-    an item one reading misread clear a problem the other reported (#975).
-    `main`'s reading is one of the two, so the checks report at least what
-    `main` reports below the frontmatter, its false warning for the
-    `<script>` case included. That holds only when each reading's items are
-    checked against the drawing read the same way, as `problems` does.
+    those below a `## ` line inside any block the walk now hides, such as a
+    `<pre>` or `<script>` block, which it reads as the end of the section.
+    So the checks run on each reading and report what either one finds.
+    Merging the readings' items into one list instead let an item one
+    reading misread clear a problem the other reported (#975). `main`'s
+    reading is one of the two, so the checks report at least what `main`
+    reports below the frontmatter, its false warnings for those blocks
+    included. That holds only when each reading's items are checked against
+    the drawing read the same way, as `problems` does.
     """
-    return [items for _, items in _readings(body)]
-
-
-def _readings(body: str) -> list[tuple[bool, list[Item]]]:
-    """`readings`, each with the `comments_only` it was read with."""
     return [(comments_only, _items(section)) for comments_only, section in _sections(body)]
 
 
@@ -369,7 +366,7 @@ def names_no_threat(body: str) -> Problem | None:
     """
     found = readings(body)
     if all(
-        any(i.named and i.heading in (CATCH, ACCEPTS) for i in items) for items in found
+        any(i.named and i.heading in (CATCH, ACCEPTS) for i in items) for _, items in found
     ):
         return None
     return Problem(
@@ -410,16 +407,17 @@ def marked_drawings(body: str, drawings: Sequence[Drawing]) -> list[Drawing]:
 
 
 def problems(
-    body: str, drawings: Callable[[bool], Sequence[Drawing]], *, proposed: bool
+    body: str, read_drawings: Callable[[bool], Sequence[Drawing]], *, proposed: bool
 ) -> list[Problem]:
     """Where the record's codes and markers disagree, in `data-model.md`'s
     order within each reading.
 
-    `drawings` gives every drawing the record links, broken ones included,
-    read with the `comments_only` it is passed. `_records` reads them, since
-    this module can't import it. The check is quiet for a record with no threat model, one that links no SVG,
-    and one that isn't proposed and has neither codes nor markers, which is a
-    record accepted before the convention and can't be edited.
+    `read_drawings` reads every drawing the record links, broken ones
+    included, with the `comments_only` it is passed. `_records` reads them,
+    since this module can't import it. The check is quiet for a record with
+    no threat model, one that links no SVG, and one that isn't proposed and
+    has neither codes nor markers, which is a record accepted before the
+    convention and can't be edited.
 
     If any SVG drawing is broken, the markers aren't compared with the items.
     The broken drawing's markers can't be read, so an item drawn only there
@@ -436,8 +434,8 @@ def problems(
     repeat within one reading is a second problem.
     """
     found = []
-    for comments_only, items in _readings(body):
-        linked = drawings(comments_only)
+    for comments_only, items in readings(body):
+        linked = read_drawings(comments_only)
         if any(d.format == "svg" for d in linked):
             found.append(_problems(items, linked, proposed=proposed))
     return _merge(found)

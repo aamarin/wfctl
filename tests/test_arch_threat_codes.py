@@ -214,7 +214,9 @@ def test_the_items_main_read_are_read_when_the_walk_hides_them_below_the_heading
         "### Must keep catching\n\n1. (S1) a\n2. (S2) b\n\n### Accepts\n\n1. (I1) c\n"
     )
 
-    assert ["S1", "S2", "I1"] in [[i.code for i in r] for r in _threat_codes.readings(body)]
+    assert ["S1", "S2", "I1"] in [
+        [i.code for i in r] for _, r in _threat_codes.readings(body)
+    ]
 
 
 _HIDDEN_PRE = "<div>\n```\n\n<div>\n```\n<pre>\n\n"
@@ -258,7 +260,7 @@ def test_the_items_either_reading_finds_are_all_read(
         "### Must keep catching\n\n" + lists
     )
 
-    read = {(i.heading, i.code) for r in _threat_codes.readings(body) for i in r}
+    read = {(i.heading, i.code) for _, r in _threat_codes.readings(body) for i in r}
     assert set(expected) <= read
 
 
@@ -292,7 +294,7 @@ def test_the_checks_report_what_main_reports_when_the_walk_drifts(
         "### Must keep catching\n\n" + _HIDDEN_PRE + tail
     )
 
-    assert warning in [p.problem for p in _threat_codes.problems(body, lambda _: [drawing], proposed=True)]
+    assert warning in [p.problem for p in _threat_codes.problems(body, lambda comments_only: [drawing], proposed=True)]
     assert _threat_codes.names_no_threat(body) is not None
 
 
@@ -419,7 +421,7 @@ def test_a_problem_two_items_share_is_reported_for_each_of_them(tmp_path: Path) 
         "### Accepts\n\n1. (I1) c\n"
     )
 
-    found = [p.problem for p in _threat_codes.problems(body, lambda _: [drawing], proposed=True)]
+    found = [p.problem for p in _threat_codes.problems(body, lambda comments_only: [drawing], proposed=True)]
     assert found.count("threat model item 1 under 'Must keep catching' has no code") == 2
 
 
@@ -1300,7 +1302,7 @@ def test_the_reader_finds_the_items_in_every_existing_threat_model() -> None:
 
     assert records
     for record in records:
-        found = _threat_codes.readings(record.body)
+        found = [items for _, items in _threat_codes.readings(record.body)]
         assert found and all(found), record.slug
 
 

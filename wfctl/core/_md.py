@@ -232,6 +232,7 @@ def walk_lines(lines: Iterable[str], *, comments_only: bool = False) -> Iterator
             yield Line(number, line, True, opened, False, True, comment)
             continue
         if marker is None:
+            # Only a comment opens inside a block that ends at a blank line.
             block = _html_block(line, blank_ended or comments_only)
             if block is not None:
                 opened = number
@@ -252,7 +253,8 @@ def walk_lines(lines: Iterable[str], *, comments_only: bool = False) -> Iterator
 
 
 def walk(text: str) -> Iterator[Line]:
-    """Every line of `text`, tagged with whether it sits inside a fence.
+    """Every line of `text`, tagged with whether it sits inside a fence or an
+    HTML block.
 
     A fence closes only on the same character, at least as long as the opener,
     and carrying no info string — CommonMark's rule. An unclosed fence takes the

@@ -161,6 +161,21 @@ def test_an_html_block_is_not_a_fenced_block() -> None:
     ]
 
 
+def test_reading_comments_only_hides_a_comment_and_no_other_html_block() -> None:
+    """Code run 004 on #975, c1. The threat model checks read a record a
+    second time with `comments_only`, to report what `main` reported, and
+    only those checks exercised the flag. It has to read every other HTML
+    block as markdown, as `main` did, or the second reading stops matching
+    `main`'s."""
+    lines = ["<pre>", "## a", "</pre>", "<!--", "## b", "-->", "<div>", "```", "", "<pre>", "c"]
+    walked = list(_md.walk_lines(lines, comments_only=True))
+    # The fence after `<div>` opens, and runs to the end, as it did for `main`.
+    assert [line.text for line in walked if line.inside] == [
+        "<!--", "## b", "-->", "", "<pre>", "c",
+    ]
+    assert all(line.comment for line in walked if line.html)
+
+
 def test_only_a_comments_lines_carry_the_comment_flag() -> None:
     """Security run 011 on #975, s1 and s2. The threat model reader keeps a
     comment's closing line, since the text after its `-->` renders, and no
