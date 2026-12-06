@@ -997,21 +997,21 @@ def needs_redraw(record: Record) -> bool:
 def needs_reaccept(record: Record) -> bool:
     """Whether this accepted record was amended after the user last agreed to it.
 
-    True when the last line in the record's `## Log` is an `amended` line. An
-    amendment changes the decision the user agreed to, so accepting the
-    record again writes a new `accepted` line for the amended text (#838). An
-    accepted record whose last Log line is anything else has nothing new to
+    True when the record's `## Log` has an `amended` line with no `accepted`
+    line after it, whatever comes last. An amendment changes the text the user
+    agreed to, so accepting the record again writes a new `accepted` line for
+    the amended text (#838). The record gate lists the same records as waiting
+    for the user, by the same rule, so every record it lists is one this
+    accepts (#255). An accepted record with no such line has nothing new to
     agree to, and accepting it again refuses as before.
     """
     if record.status != IN_FORCE:
         return False
     lines = record.body.splitlines(keepends=True)
-    last = ""
-    for stripped in _log_entries(lines):
-        m = re.match(r"-\s+\d{4}-\d{2}-\d{2}\s+(\w+)", stripped)
-        if m:
-            last = m.group(1)
-    return last == "amended"
+    return _amended_since_accept(
+        m.group(1) for stripped in _log_entries(lines)
+        if (m := _DATED_LOG_LINE.match(stripped))
+    )
 
 
 def _distinct_kinds(record: Record) -> tuple[str, ...]:
@@ -2301,9 +2301,150 @@ def redraw(record: Record, date: str, citation: str, *, expect: str | None = Non
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
+_DATED_LOG_LINE = re.compile(r"-\s+\d{4}-\d{2}-\d{2}\s+(\w+)")
+
+# The outcomes `amendment_problems` reports, in the order it reports them. The
+# first three are the agent's to fix, and the last waits on the user's accept.
+LOG_REWRITTEN = "log-rewritten"
+EDITED_SUPERSEDED = "edited-superseded"
+UNLOGGED = "unlogged"
+AWAITING = "awaiting"
+
+_ENDED = frozenset({"superseded", "retired"})
+
+
+def _amended_since_accept(words: Iterable[str]) -> bool:
+    """Whether `words` holds an `amended` with no `accepted` after the last one.
+
+    The one rule for "amended since the user last agreed", read by both
+    `needs_reaccept` and `amendment_problems`. When the two read it separately,
+    the guard listed a record whose `Log` ended `amended`, `implemented` as
+    waiting for the user, and the accept refused it as already accepted (#255).
+    """
+    waiting = False
+    for word in words:
+        if word == "amended":
+            waiting = True
+        elif word == IN_FORCE:
+            waiting = False
+    return waiting
+
+
+def _normalized(text: str) -> list[str]:
+    """`text` split into lines with trailing whitespace and `\\r` removed, so
+    a CRLF checkout or an editor's trailing spaces read as no change."""
+    return [line.rstrip() for line in text.split("\n")]
+
+
+def _is_continuation(line: str) -> bool:
+    return line[:1] in (" ", "\t") and bool(line.strip())
+
+
+def agreed_text(text: str) -> list[str]:
+    """The lines of `text` the user agreed to when they accepted the record.
+
+    Everything but the frontmatter `status` line and the `## Log` entries,
+    which change on every accept and supersede without changing the decision.
+    An entry is a dated line and the indented lines wrapped under it, since
+    hand-written entries wrap. Prose under `## Log` that isn't part of an entry
+    stays, so it can't be slipped in as a log (T13). Blank lines in the `Log`
+    and at the end of the file are dropped.
+
+    Not `decision_text`, which is the lead paragraph `wfctl arch context`
+    prints and would miss an edit to Consequences.
+    """
+    lines = _normalized(text)
+    end = _frontmatter_end(lines)
+    skip: set[int] = set()
+    if end is not None:
+        skip.update(
+            i for i in range(1, end)
+            if (pair := _key_value(lines[i])) is not None and pair[0] == "status"
+        )
+    bounds = _section_bounds(lines, "## log")
+    if bounds is not None:
+        in_entry = False
+        for i in range(bounds[0] + 1, bounds[1]):
+            line = lines[i]
+            if not line.strip():
+                skip.add(i)
+                in_entry = False
+            elif _DATED_LOG_LINE.match(line):
+                skip.add(i)
+                in_entry = True
+            elif in_entry and _is_continuation(line):
+                skip.add(i)
+            else:
+                in_entry = False
+    kept = [line for i, line in enumerate(lines) if i not in skip]
+    while kept and not kept[-1]:
+        kept.pop()
+    return kept
+
+
+def _log_lines(lines: list[str]) -> list[tuple[str, bool]]:
+    """Each non-blank line of the `## Log` section, with whether a `Log`
+    reader sees it: outside a fenced block and an HTML comment, as
+    `_log_entries` reads them."""
+    bounds = _section_bounds(lines, "## log")
+    if bounds is None:
+        return []
+    heading, end = bounds
+    return [
+        (line.text, not (line.fence or line.inside))
+        for line in core.walk_markdown_lines(lines[heading + 1 : end])
+        if line.text.strip()
+    ]
+
+
 def amendment_problems(base: str, head: str) -> tuple[str, ...]:
-    """What a branch did wrong to an accepted record, comparing two texts."""
-    return ()
+    """What a branch did to an accepted record that the PR can't open with.
+
+    `base` is the record at the branch's merge base, and `head` the record at
+    the commit the PR opens from. Empty unless the record was accepted at the
+    base, since a proposed record's text isn't frozen. Otherwise, in order:
+
+    1. `log-rewritten`: the base's `Log` lines aren't the first lines of the
+       head's, unchanged, or the first line after them is wrapped under the
+       base's last entry. Every line counts here, comments included, since the
+       `Log` only grows.
+    2. `edited-superseded`: the agreed text changed and the head marks the
+       record superseded or retired, which an accept does without editing it.
+    3. `unlogged`: the agreed text changed and the branch added no `amended`
+       line.
+    4. `awaiting`: the branch added an `amended` line and no `accepted` line
+       after it, read the way the accept reads them, so a commented one
+       doesn't count.
+
+    A rewritten `Log` leaves no added lines to read, so 3 and 4 wait until the
+    `Log` is restored.
+    """
+    if parse_status(base) != IN_FORCE:
+        return ()
+    found: list[str] = []
+    base_log = _log_lines(_normalized(base))
+    head_log = _log_lines(_normalized(head))
+    prefix = [text for text, _ in base_log]
+    added = head_log[len(prefix):]
+    rewritten = [text for text, _ in head_log[: len(prefix)]] != prefix or bool(
+        prefix and added and _is_continuation(added[0][0])
+    )
+    if rewritten:
+        found.append(LOG_REWRITTEN)
+    edited = agreed_text(base) != agreed_text(head)
+    if edited and parse_status(head) in _ENDED:
+        found.append(EDITED_SUPERSEDED)
+    if rewritten:
+        return tuple(found)
+    words = [
+        m.group(1) for text, seen in added
+        if seen and (m := _DATED_LOG_LINE.match(text.strip()))
+    ]
+    if edited and parse_status(head) not in _ENDED and "amended" not in words:
+        found.append(UNLOGGED)
+    if _amended_since_accept(words):
+        found.append(AWAITING)
+    return tuple(found)
 
 
 def redraw_only(diff: str, text: str) -> bool:
