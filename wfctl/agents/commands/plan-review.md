@@ -227,10 +227,17 @@ The method names no pipeline, so the review run supplies these to it:
 7. The testing review's report, `FEATURE_DIR/testing-review.md`, with the role
    `testing review`. The testing reviewer writes it before the method starts
    (section 6). The method reviewer carries each open `TR` finding into
-   `plan-review.md` as a finding at the same priority, with the `TR` ID in its
-   summary and the `test-plan.md` evidence in its evidence, and doesn't regrade
-   it. A `fixed` one is not carried. A gap the testing review already reports
-   isn't reported a second time under the method's own ID.
+   `plan-review.md` as a finding with its own `PR` ID, the `TR` ID in its
+   summary, the category `Verification Gap`, and the `test-plan.md` evidence
+   in its evidence. It's carried at the same priority the testing review gave
+   it, which overrides the method's own grading, since the testing reviewer read
+   the plan against the rubric that sets it. A `fixed` one is not carried as
+   a new finding. On a re-review, an earlier carried finding whose `TR`
+   finding is now `fixed` is marked `fixed` like any other earlier finding. A
+   gap the testing review already reports isn't reported a second time under
+   the method's own ID. The `testing-review.md` row changes on every review,
+   since the testing reviewer rewrites the file first, so a changed row there
+   is expected and isn't a finding.
 
 ## 5. Where the review writes
 
