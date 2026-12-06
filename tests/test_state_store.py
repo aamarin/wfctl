@@ -1275,6 +1275,32 @@ def test_a_reset_after_the_branch_check_is_caught_before_the_push(
     assert result.outcome == "busy", _lines(result)
 
 
+def test_a_reset_right_after_the_commit_isnt_reported_as_stored(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The store read the commit it had made from the branch after `git
+    commit`. A reset between the two dropped the commit, the store read the
+    older commit as its own, and the line reported a file the remote never
+    got. A code reviewer on #982 found it."""
+    _write(env.state, "wfctl/40-x/verify.json")
+    real = subprocess.run
+    committed: list[bool] = []
+
+    def reset_after_commit(args: list[str], *a: Any, **kw: Any) -> Any:
+        out = real(args, *a, **kw)
+        if args[:1] == ["git"] and _verb(args) == "commit" and not committed:
+            committed.append(True)
+            real(["git", "-C", str(env.state), "reset", "-q", "--hard", "HEAD~1"],
+                 check=True, capture_output=True)
+        return out
+
+    monkeypatch.setattr(subprocess, "run", reset_after_commit)
+    result = _run()
+
+    assert committed, _lines(result)
+    assert result.outcome == "busy", _lines(result)
+
+
 def test_a_reset_between_the_reads_after_the_rebase_isnt_reported_as_stored(
     env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
