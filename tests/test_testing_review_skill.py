@@ -687,3 +687,142 @@ def test_a_plan_with_none_of_the_headings_is_its_own_planned_part(tmp_path: Path
         capture_output=True, text=True,
     ).stdout.strip()
     assert _contract_planned_part_id(plan) == whole
+
+
+# Code review run 001 on #878: each test below pins a finding the panel raised
+# and the fix that answers it.
+
+
+def test_the_no_spec_stop_holds_on_the_assessment_not_a_report_block() -> None:
+    """`wfctl report-block` records an outward action the host refused, and
+    only `wfctl report-action` for the same action releases it. Step 4 told
+    the agent to run it for a plan finding, which clarify Q2 and research R6
+    had rejected, and the hold outlived the answer that lifted the stop
+    (code review c1, c2)."""
+    assert "report-block" not in _step_4()
+
+
+def test_implement_checks_the_planned_part_again_before_the_gap_analysis() -> None:
+    """The gap analysis adds supplemental cases and escalations above
+    `## Assessment`. A planned part check run after it stopped every implement
+    run whose analysis added a case, and sent finished code back to a pre-code
+    review (code review c1)."""
+    text = _IMPLEMENT.read_text()
+    check = text.index("run the planned part check again")
+    assert check < text.index("## Refactor the finished diff")
+    assert "before the gap analysis" in _flat(text)
+
+
+def test_implement_stops_on_an_assessment_in_no_named_state() -> None:
+    """A missing section, the old no-spec pending line, or a verdict with no
+    `Reviewed` line left the agent to guess, and a check that doesn't fire
+    reads as a pass (P2; code review c2, c3)."""
+    text = _flat(_IMPLEMENT.read_text())
+    assert "Anything else: stop, quote the section, and name `/plan-review`." in text
+
+
+def test_implement_compares_obligations_with_task_tags_on_every_run() -> None:
+    """A refinement during implement sends the run to `/plan-review`, and the
+    run that comes back made no refinement. Comparing tags only after a
+    refinement left an obligation it added with no task (code review c3)."""
+    text = _flat(_IMPLEMENT.read_text())
+    assert "After either refinement, compare" not in text
+    assert "On every run, once the `Assessment` check goes on, compare" in text
+
+
+def test_the_rubric_checks_that_no_later_heading_cuts_the_planned_part_short() -> None:
+    """The design record assumes the reviewer reports a later heading placed
+    above a planned section, and nothing told it to. A `## Assessment` line
+    inside a fenced block cuts the planned part there too (code review c1, c3)."""
+    check = _flat(_section(_RUBRIC.read_text(), "## Before the parts: the cross-references"))
+    assert "including one inside a fenced block" in check
+    assert "above `Completion criteria`" in check
+
+
+def test_the_reviewer_recomputes_the_planned_part_after_its_own_write() -> None:
+    """A heading with a trailing space or a CRLF line ending looks like
+    `## Assessment` to the reviewer and not to `sed`, so the reviewer's write
+    lands inside the planned part and every later check reads the plan as
+    refined (code review c3)."""
+    steps = _flat(_section(_SKILL.read_text(), "### Steps"))
+    assert "7. Recompute the planned part" in steps
+
+
+def test_the_reviewer_adds_a_missing_assessment_heading_before_hashing() -> None:
+    """Appending `## Assessment` at the end of a plan with none changes the
+    bytes above it, so an id taken before the append never matches the file
+    (code review c2)."""
+    steps = _flat(_section(_SKILL.read_text(), "### Steps"))
+    assert "add the heading first" in steps
+
+
+def test_a_testing_review_that_could_not_run_lets_the_other_rows_decide() -> None:
+    """When the testing reviewer can't run, nothing writes `testing-review.md`,
+    and a missing report always chose review. Revise was then never chosen
+    again, so the plan's own BLOCKERs were never fixed (code review c1)."""
+    text = _flat(_PLAN_REVIEW.read_text())
+    assert "`Deferred (testing review did not run:" in text
+    assert "the other rows decide" in text
+
+
+def test_the_reviewer_reads_every_testing_policy_record() -> None:
+    """The planner reads every accepted record whose name starts with
+    `testing-policy`, and a revised or area policy is such a record. A reviewer
+    reading one file judged an exemption against a superseded rule (code
+    review c3)."""
+    inputs = _flat(_section(_SKILL.read_text(), "### Inputs and their identities"))
+    assert "every accepted record whose name starts with `testing-policy`" in inputs
+    assert "`docs/architecture/testing-policy.md` or wherever" not in inputs
+
+
+def test_the_rubric_states_no_rule_of_wfctls_own_policy() -> None:
+    """The rubric ships to every project. Stating that `wfctl/agents/` never
+    qualifies, as a rule, told a reviewer elsewhere to check a condition its
+    own policy doesn't state (code review c3)."""
+    exemption = _flat(_section(_RUBRIC.read_text(), "### Exemption claims"))
+    assert "of a kind the policy says never qualifies" in exemption
+    levels = _flat(_section(_RUBRIC.read_text(), "### Test levels"))
+    assert "a plan without one is a BLOCKER" in levels
+    assert "such as" in levels
+
+
+def test_the_skill_hashes_with_the_plain_command_outside_a_repository() -> None:
+    """`git hash-object --stdin` runs outside any repository, and the `-C`
+    form doesn't match the hosts' `Bash(git hash-object*)` grant, so following
+    it stopped an unattended run at a prompt (code review c1, c2, c3)."""
+    assert "git -C" not in _SKILL.read_text()
+
+
+def test_the_report_records_the_full_planned_part_id() -> None:
+    """An example that shortened the id taught a reviewer to write one no
+    recompute ever matches (code review c2)."""
+    assert "the full 40-character id" in _flat(_FORMAT.read_text())
+    for example in _EXAMPLES.glob("*.md"):
+        assert "…" not in example.read_text(), example.name
+
+
+def test_plan_review_names_the_sed_grant_its_check_needs() -> None:
+    """The planned part check runs `sed` as well as `cat` and `git
+    hash-object`, and the text said it needed nothing beyond those two
+    (code review c2)."""
+    text = _flat(_PLAN_REVIEW.read_text())
+    assert "beyond `cat`, `git hash-object`, and the planned part's `sed`" in text
+
+
+@pytest.mark.parametrize(
+    ("path", "phrase"),
+    [
+        (_SKILL, "is a MAJOR finding about its depth"),
+        (_SKILL, "Review it at `full` depth anyway"),
+        (_SKILL, "report the narrower gap as a new finding"),
+        (_PLAN_REVIEW, "the category `Verification Gap`"),
+        (_PLAN_REVIEW, "overrides the method's own grading"),
+        (_RUBRIC, "A one-way reference, where both ends exist and only one names the other, is a MINOR"),
+        (_SKILL, "Replace them too"),
+    ],
+)
+def test_each_rule_a_walkthrough_found_stays_in_the_text(path: Path, phrase: str) -> None:
+    """Walkthroughs found each of these rules and the commits that added them
+    left no test, so a later edit could drop one with nothing failing (code
+    review c1, c3)."""
+    assert phrase in _flat(path.read_text()), phrase
