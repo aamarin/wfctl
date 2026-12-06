@@ -717,6 +717,39 @@ def test_a_lock_taken_partway_through_a_rebase_still_aborts_it(
     assert result.outcome == "busy", _lines(result)
 
 
+def test_a_rebase_another_process_starts_during_the_fetch_is_left_alone(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FR-004 and FR-005. The check for an unfinished rebase runs before the
+    fetch, so another process, such as a sync script pushing the same state
+    dir, can start a rebase while the fetch runs. Git then refuses the store's
+    rebase, and the store aborted the other process's rebase as if it were its
+    own. A code reviewer on #982 found it."""
+    _write(env.there, "wfctl/41-y/a.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push")
+    _write(env.state, "wfctl/40-x/verify.json")
+    folder = env.state / ".git" / "rebase-merge"
+    real = subprocess.run
+    aborted: list[bool] = []
+
+    def rebase_elsewhere_during_fetch(args: list[str], *a: Any, **kw: Any) -> Any:
+        if args[:1] == ["git"] and "--abort" in args:
+            aborted.append(True)
+        out = real(args, *a, **kw)
+        if args[:1] == ["git"] and _verb(args) == "fetch":
+            folder.mkdir()
+        return out
+
+    monkeypatch.setattr(subprocess, "run", rebase_elsewhere_during_fetch)
+    result = _run()
+
+    assert not aborted, _lines(result)
+    assert folder.exists()
+    assert result.outcome == "unfinished", _lines(result)
+
+
 def test_a_push_beaten_by_another_machine_names_gits_reason_and_the_rebased_commit(
     env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
