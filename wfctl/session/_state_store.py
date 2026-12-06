@@ -353,7 +353,10 @@ def store_state(repo_root: Path | None, branch: str | None) -> StateStoreResult:
     name = full.removeprefix("refs/heads/")
     remote = run.config(f"branch.{name}.remote")
     merge = run.config(f"branch.{name}.merge")
-    if remote == "." or not (remote and merge):
+    # The push runs inside wfctl, where the worktree guard can't see it, so an
+    # upstream set to a ref outside `refs/heads/`, such as the review notes
+    # ref, would let an agent push there by way of the store.
+    if remote == "." or not (remote and merge.startswith("refs/heads/")):
         remote = merge = ""
     tracking = ""
     if remote:
