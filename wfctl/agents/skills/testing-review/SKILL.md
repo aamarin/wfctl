@@ -158,7 +158,9 @@ promised to show. `references/pre-code-rubric.md` lists what each depth runs:
 | `full` | The whole rubric |
 
 A spec-route plan written at `light` depth with no exemption claimed is a
-finding about its depth.
+MAJOR finding about its depth. Review it at `full` depth anyway, since a light
+review of a plan that should be full would miss what the depth finding is
+about.
 
 ### Steps
 
