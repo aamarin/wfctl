@@ -401,7 +401,7 @@ def marked_drawings(body: str, drawings: Sequence[Drawing]) -> list[Drawing]:
     Empty otherwise. A label such as `S1` in a drawing with no threat model is
     a step's name, not a marker.
     """
-    if not _sections(body) or not markers(drawings):
+    if not has_threat_model(body) or not markers(drawings):
         return []
     return _readable_svgs(drawings)
 

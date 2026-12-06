@@ -619,10 +619,11 @@ def _definitions(record: Record, *, comments_only: bool = False) -> dict[str, st
     read from there, not one section. It starts where the section lookups
     start, since a YAML block scalar can hold a `~~~~` that opens a fence
     hiding every definition below it, or a `[d]:` line that wins over the
-    real definition (#979). One inside a fence, a comment, or a code span is text on
-    GitHub and defines nothing. Neither is a line that continues a paragraph,
-    since in CommonMark a definition can't interrupt one. The first definition
-    of a label wins, as in CommonMark.
+    real definition (#979). One inside a fence, an HTML block such as a
+    comment or `<pre>`, or a code span is text on GitHub and defines nothing.
+    Neither is a line that continues a paragraph, since in CommonMark a
+    definition can't interrupt one. The first definition of a label wins, as
+    in CommonMark.
 
     A fence's lines are read as blank, not dropped, so a definition right
     after a fence doesn't read as continuing the paragraph above it. The
@@ -2090,7 +2091,8 @@ def _accept_lines(body: str) -> list[tuple[str, str, str]]:
     as `(word, note, stripped line)`.
 
     Scoped to the `## Log` section and outside fences, comments, and other
-    HTML blocks, for `accepted_on`'s reasons. The note is optional, so a person's bare line still counts.
+    HTML blocks, for `accepted_on`'s reasons. The note is optional, so a
+    person's bare line still counts.
     """
     lines = body.splitlines(keepends=True)
     found = []
@@ -2190,9 +2192,9 @@ def has_threat_model(body: str, *, any_case: bool = False) -> bool:
     the frontmatter, from the same line the section reader in `_threat_codes`
     starts on, so the frontmatter can't make the two disagree about which
     records have one. They still differ on how the heading is written, such
-    as indented or in lowercase. Before, an
-    indented `~~~~` in a YAML block scalar opened a code block that hid the
-    real heading, and the threat-baseline pass skipped the record (#975).
+    as indented or in lowercase. Before, an indented `~~~~` in a YAML block
+    scalar opened a code block that hid the real heading, and the
+    threat-baseline pass skipped the record (#975).
     `reviewing-security`'s grep can't make any of these exclusions, so a
     record whose only match is fenced, commented, or a YAML comment is where
     the two readers differ, and the reviewers then read one extra record.
@@ -2202,9 +2204,9 @@ def has_threat_model(body: str, *, any_case: bool = False) -> bool:
     before #975. The walk's fence and comment state can drift from GitHub's,
     such as at a fence inside a `<div>` block or a list item. A `<pre>` that
     GitHub reads as code then opens a block for the walk and hides every
-    heading below it. Each security round on #975 found another shape like
-    this, so the check keeps the older reading and can't miss a heading
-    `main` found below the frontmatter. Above it, a fence line in a YAML
+    heading below it. No rule here lists every shape where the walk drifts,
+    so the check keeps the older reading and can't miss a heading `main`
+    found below the frontmatter. Above it, a fence line in a YAML
     value could shift `main`'s fences for the body. GitHub doesn't read the
     frontmatter as markdown, so neither reading does, and that's #979's
     fix. The section reader in `_threat_codes` reads both ways too.

@@ -35,7 +35,7 @@ _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 # such block, which at worst shows lines GitHub hides.
 #
 # Comments and fences open wherever they start a line, within three spaces,
-# whatever HTML block surrounds them. That hides a heading after a fence
+# whatever `<div>`-style block surrounds them. That hides a heading after a fence
 # inside a `<div>` block, which GitHub reads as raw HTML. A comment closes on
 # the first line holding `-->`. A `<!--` after it on that line reaches the
 # browser as raw HTML, and GitHub hides every line below it. The walk doesn't
@@ -155,10 +155,12 @@ class Line(NamedTuple):
     """Verbatim. Callers that want it stripped do their own stripping."""
 
     inside: bool
-    """Inside a fenced block or an HTML block, so not prose. The fence
-    delimiters themselves are not inside — they are the boundary, and `_arch`
-    prints one as output. An HTML block's first and last lines are inside,
-    since CommonMark reads both as part of the block."""
+    """Inside a fenced block or an HTML block that ends on a marker, such as a
+    comment or a `<pre>` block, so not prose. The fence delimiters themselves
+    are not inside — they are the boundary, and `_arch` prints one as output.
+    An HTML block's first and last lines are inside, since CommonMark reads
+    both as part of the block. A `<div>`-style block, which ends at a blank
+    line, stays prose, as `walk_lines` says."""
 
     opened: int | None
     """For a line inside a block, the line number of the line that opened it.
@@ -172,8 +174,8 @@ class Line(NamedTuple):
     its own would be deciding again what this walk already decided."""
 
     html: bool
-    """This line is part of an HTML block, such as a comment or a `<pre>`
-    block, its first and last lines included. An HTML line is `inside` too,
+    """This line is part of an HTML block that ends on a marker, such as a
+    comment or a `<pre>` block, its first and last lines included. An HTML line is `inside` too,
     so a caller asking only whether a line is prose needs nothing more.
     `_shape` groups fenced blocks, and an HTML block is not one, so it reads
     this. The threat model section reader in `_threat_codes` reads it too,
