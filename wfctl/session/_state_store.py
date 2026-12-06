@@ -391,7 +391,7 @@ def store_state(repo_root: Path | None, branch: str | None) -> StateStoreResult:
         return run.result("no_upstream" if run.sending else "up_to_date")
     if not run.sending:
         return run.result("up_to_date")
-    return _send(run, full, remote, merge)
+    return _send(run, full, remote, merge, tracking)
 
 
 def _commit(run: _Run, repo_root: Path | None, branch: str) -> StateStoreResult | None:
@@ -445,7 +445,7 @@ def _call_remote(
     return proc
 
 
-def _fetch_upstream(run: _Run, remote: str, merge: str) -> StateStoreResult | str:
+def _fetch_upstream(run: _Run, remote: str, merge: str, tracking: str) -> StateStoreResult | str:
     """Ask the remote for the upstream branch's commit, fetch it if it isn't
     here yet, and return it, or "" when the remote has no such branch.
 
@@ -458,7 +458,8 @@ def _fetch_upstream(run: _Run, remote: str, merge: str) -> StateStoreResult | st
     `refs/heads/x` also lists a branch `a/refs/heads/x`, and only the line
     naming `merge` exactly counts. The commit comes from that line rather
     than `FETCH_HEAD`, which a fetch from another remote in the state dir
-    rewrites. The named fetch only brings the commit's objects in."""
+    rewrites. The named fetch brings the commit's objects in and moves the
+    tracking ref, which the offline check in `store_state` reads."""
     listed = _call_remote(run, remote, "ls-remote", remote, merge)
     if isinstance(listed, StateStoreResult):
         return listed
@@ -469,11 +470,15 @@ def _fetch_upstream(run: _Run, remote: str, merge: str) -> StateStoreResult | st
     if not sha:
         return ""
     commit = f"{sha}^{{commit}}"
-    # A commit already here needs no fetch, which also leaves no window for a
-    # force-push between the two calls to remove it from the remote.
-    if run("cat-file", "-e", commit).returncode:
+    # A tracking ref already at the listed commit needs no fetch. Any other,
+    # such as one a push to the URL left behind, stays behind until a fetch
+    # moves it, and every offline run would warn about a commit the remote
+    # has. A force-push between the two calls can't remove a commit that's
+    # already here, so the fetch failing then doesn't matter.
+    current = run("rev-parse", "-q", "--verify", f"{tracking}^{{commit}}").stdout.strip() if tracking else ""
+    if current != sha:
         stopped = _reach(run, remote, "fetch", "-q", remote, merge)
-        if stopped is not None:
+        if stopped is not None and run("cat-file", "-e", commit).returncode:
             return stopped
     fetched = run("rev-parse", "-q", "--verify", commit)
     if fetched.returncode:
@@ -502,13 +507,14 @@ def _held(run: _Run, branch: str) -> StateStoreResult | str:
     return commit
 
 
-def _send(run: _Run, branch: str, remote: str, merge: str) -> StateStoreResult:
+def _send(run: _Run, branch: str, remote: str, merge: str, tracking: str) -> StateStoreResult:
     """Fetch, rebase if the upstream moved, and push.
 
-    The counts and the push name the branch rather than `HEAD`. A rebase
-    another process starts after the check below detaches `HEAD` and moves it
-    as it replays, while git moves the branch only when that rebase ends."""
-    upstream = _fetch_upstream(run, remote, merge)
+    The counts and the push use the commit `_held` read from the branch
+    rather than `HEAD`. A rebase another process starts after the check below
+    detaches `HEAD` and moves it as it replays, while git moves the branch
+    only when that rebase ends."""
+    upstream = _fetch_upstream(run, remote, merge, tracking)
     if isinstance(upstream, StateStoreResult):
         return upstream
     # The check for another process's work ran before the commit, and another
@@ -524,7 +530,7 @@ def _send(run: _Run, branch: str, remote: str, merge: str) -> StateStoreResult:
 
     carried: int | subprocess.CompletedProcess[str]
     if upstream:
-        behind = run.count(f"{branch}..{upstream}")
+        behind = run.count(f"{held}..{upstream}")
         if not isinstance(behind, int):
             return run.failure(behind)
         if behind:
@@ -537,25 +543,25 @@ def _send(run: _Run, branch: str, remote: str, merge: str) -> StateStoreResult:
             if stopped is not None:
                 return stopped
             run.sha = run.short(branch)
-        carried = run.count(f"{upstream}..{branch}")
+            held = _held(run, branch)
+            if isinstance(held, StateStoreResult):
+                return held
+        carried = run.count(f"{upstream}..{held}")
     else:
         # The push creates the upstream branch, holding every commit on this one.
-        carried = run.count(branch)
+        carried = run.count(held)
     if not isinstance(carried, int):
         return run.failure(carried)
     if not run.files:
         run.unpushed = carried
     # A remote-tracking branch left behind, such as by a push to the URL,
-    # counted commits the fetch then showed the upstream already has.
+    # counted commits the remote then showed the upstream already has.
     if upstream and not carried and not run.files:
         return run.result("up_to_date")
 
     # Pushing the checked commit rather than the branch closes the window
     # between the check and the push. `push.followTags` would also send an
     # annotated tag on that commit, outside `refs/heads/`.
-    held = _held(run, branch)
-    if isinstance(held, StateStoreResult):
-        return held
     stopped = _reach(run, remote, "push", "-q", "--no-follow-tags", remote, f"{held}:{merge}")
     if stopped is not None:
         return stopped
@@ -623,7 +629,7 @@ def _rebase(run: _Run, onto: str, name: str) -> StateStoreResult | None:
     # that's gone can be retried.
     locked = any(mark in _said(rebased) for mark in _LOCK_MARKS)
     conflicted = [] if locked else [
-        name for name in run("diff", "--name-only", "-z", "--diff-filter=U").stdout.split("\0") if name
+        path for path in run("diff", "--name-only", "-z", "--diff-filter=U").stdout.split("\0") if path
     ]
     abort_failed = False
     if _in_progress(run, _REBASE_FOLDERS):
