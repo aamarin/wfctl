@@ -133,8 +133,10 @@ observe. The reviewer records it in the testing review report, naming the fault
 and the commit, never in wfctl's record. A fault the maintainer accepts as a
 risk is recorded as accepted risk and never as equivalent.
 
-A probe records `passed`, `failed`, `invalid`, or `inconclusive` by the same
-rules. A `failed` probe is a candidate finding.
+A probe records `passed`, `failed`, `invalid`, or `inconclusive`. It has no
+baseline, since its tests don't exist without the patch, so wfctl reads its
+report on its own: any failed test is `failed`, and a run where no test passed
+is `inconclusive`, never `passed`. A `failed` probe is a candidate finding.
 
 ## Considered
 
@@ -153,8 +155,8 @@ rules. A `failed` probe is a candidate finding.
 - Adopting a mutation tool, such as mutmut 3.10.0, as the whole mechanism. We
   didn't choose it because it is Python only, and wfctl serves repositories in
   any language. A tool still fits under this decision: its mutants are patches,
-  and `mutmut show <name>` prints one as a diff that wfctl can run like any
-  other fault.
+  and `mutmut apply <name>` followed by `git diff` in a scratch copy turns one
+  into a patch that wfctl can run like any other fault.
 - Relaxing the read-only sandbox so Codex reviewers can run faults themselves.
   We didn't choose it because the methodology requires a separately approved
   design for that, and nothing here needs it. A read-only reviewer names the

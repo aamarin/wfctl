@@ -84,8 +84,17 @@ and records the outcome. Then it resets the copy by deleting the files the patch
 created and running `git checkout -- .` and `git clean -fd`. The reset leaves
 ignored files alone, so the environment the baseline built, such as `.venv` or
 `node_modules`, serves every fault in the batch without wfctl knowing its
-name. The copy is deleted when the batch ends, and a later run deletes any copy
-whose run lock names a process that no longer exists.
+name.
+
+Because ignored files stay, a build cached from one fault could be reused by
+the next. To prevent that, wfctl sets the mtime of every file a patch touches,
+on apply and on reset, to a whole second later than both the current time and
+the last mtime it set. CPython then rejects the old `.pyc`, and `make` sees
+the source as newer than its output, so both rebuild.
+
+The copy is deleted when the batch ends. A run holds the run lock with
+`fcntl.flock`, which the OS releases if the run is killed, and the next run to
+take the lock deletes any copy the killed run left.
 
 ## Diagram
 
