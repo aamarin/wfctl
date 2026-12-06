@@ -352,7 +352,9 @@ def validate(
         # context` prints both as binding (#978). The listing doesn't hide the
         # older one, since its file would still say accepted to every other
         # reader (`accept-supersedes-predecessor.md`, Considered). So the warning
-        # prints the edit `accept` would have made. Each pair is checked on its
+        # prints the edit `accept` would have made, and asks the maintainer for
+        # it, since the same record says an agent shouldn't change an accepted
+        # record's status with nobody approving it. Each pair is checked on its
         # own: a successor that isn't accepted replaced nothing in force yet, and
         # a record two steps back is named only by the middle one.
         if record.status != IN_FORCE or not record.supersedes or record.supersedes == record.slug:
@@ -363,7 +365,8 @@ def validate(
             findings.append(Finding(
                 "warning", older.slug,
                 f"is accepted, but the accepted record {record.slug} supersedes it — "
-                f"set its status to superseded and add this line to its Log: {line}",
+                f"ask the maintainer to set its status to superseded and add this line "
+                f"to its Log: {line}",
             ))
 
     for target, successors in sorted(claimed.items()):

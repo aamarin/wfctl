@@ -54,8 +54,9 @@ The check refuses a proposed threat model only when `Must keep catching` and
 `Accepts` are both empty, since that record names no threat at all. A record
 that removes a control lists the forms it no longer catches under `Accepts`,
 and the threat model guide says so. `Must let through` doesn't count, since its
-items are ordinary work, not threats. A marker with no text, such as a lone
-`1.`, doesn't count either, since it names no form.
+items are ordinary work, not threats. An item whose only text is a marker or an
+HTML comment, such as a lone `1.`, doesn't count either, since it names no
+form. A nested list under the marker counts as the item's text.
 
 The check is its own function in `_threat_codes.py`, beside `read_items`, and
 runs whether or not the record has a drawing. `validate` reports it as a

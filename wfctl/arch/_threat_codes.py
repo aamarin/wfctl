@@ -92,8 +92,9 @@ class Item:
     """One list item: the list it sits in, its number there, its code or "", and
     whether it has any text.
 
-    `named` is False for a marker with nothing after it and nothing under it,
-    such as a lone `1.`, which names no form (#960).
+    `named` is False until the item has text that renders, on its own line or
+    on a line indented under it, a nested item's included. A lone `1.`, or one
+    holding only an HTML comment, names no form (#960).
     """
 
     heading: str
@@ -139,6 +140,13 @@ def read_items(body: str) -> list[Item]:
     # The index in `items` of an empty threat item on the line above, whose
     # text, and so its code, can start on this line.
     empty_item: int | None = None
+    # The index in `items` of the threat item whose lines are being read, or
+    # None outside one, so a line indented under it can give it text.
+    current: int | None = None
+    # Whether an HTML comment opened in the current item's text and hasn't
+    # closed. `core.walk_markdown` skips only a comment that starts at the
+    # margin, so one opened after a marker is tracked here.
+    in_comment = False
     for line in section:
         # Markdown puts tab stops every 4 columns.
         text = line.text.rstrip("\r\n").expandtabs(4)
@@ -156,6 +164,10 @@ def read_items(body: str) -> list[Item]:
             text_column = None
         in_item = text_column is not None and not blank and indent >= text_column
         nested = text.lstrip(" ")
+        if in_item and current is not None:
+            rendered, in_comment = _rendered(nested, in_comment)
+            if rendered.strip():
+                items[current] = replace(items[current], named=True)
         if in_item and (_LEVEL_3.match(nested) or _SECTION_END.match(nested)):
             # A heading indented to the item's text belongs to the item.
             continue
@@ -166,6 +178,8 @@ def read_items(body: str) -> list[Item]:
             heading = _LIST_NAME[found.group(1).lower()] if found else ""
             count = 0
             text_column = None
+            current = None
+            in_comment = False
             continue
         # Every list is tracked, since a heading nested in any list's item ends
         # nothing. Only the three named lists add items.
@@ -186,10 +200,8 @@ def read_items(body: str) -> list[Item]:
         # code block.
         if start is None and above_was_empty is not None and text_column is not None and in_item:
             coded = None if indent - text_column >= 4 else _TEXT_CODE.match(text.lstrip(" "))
-            code = coded.group(1) if coded and _CODE.fullmatch(coded.group(1)) else ""
-            items[above_was_empty] = replace(
-                items[above_was_empty], code=code or items[above_was_empty].code, named=True
-            )
+            if coded and _CODE.fullmatch(coded.group(1)):
+                items[above_was_empty] = replace(items[above_was_empty], code=coded.group(1))
         if start is None:
             # A line indented less than the item's text ends the list, so the
             # next item starts a new one, if a blank line comes before it or it
@@ -207,6 +219,8 @@ def read_items(body: str) -> list[Item]:
             wide = len(start.group(2)) >= 5
             text_column = start.start(2) + 1 if empty or wide else start.end()
             empty_above = empty
+            current = None
+            in_comment = False
             if not heading:
                 continue
             count += 1
@@ -214,9 +228,33 @@ def read_items(body: str) -> list[Item]:
             # the item's.
             coded = None if wide else _ITEM_CODE.match(text)
             code = coded.group(1) if coded and _CODE.fullmatch(coded.group(1)) else ""
-            items.append(Item(heading, count, code, named=not empty))
-            empty_item = len(items) - 1 if empty else None
+            rendered, in_comment = _rendered(text[start.end():], False)
+            items.append(Item(heading, count, code, named=bool(rendered.strip())))
+            current = len(items) - 1
+            empty_item = current if empty else None
     return items
+
+
+def _rendered(text: str, in_comment: bool) -> tuple[str, bool]:
+    """`text` with its HTML comments removed, and whether a comment is still open.
+
+    `in_comment` says whether the line starts inside a comment an earlier line
+    opened. A comment doesn't render, so text inside one names nothing.
+    """
+    kept: list[str] = []
+    i = 0
+    while True:
+        if in_comment:
+            close = text.find("-->", i)
+            if close < 0:
+                return "".join(kept), True
+            i, in_comment = close + 3, False
+        opening = text.find("<!--", i)
+        if opening < 0:
+            kept.append(text[i:])
+            return "".join(kept), False
+        kept.append(text[i:opening])
+        i, in_comment = opening + 4, True
 
 
 def has_threat_model(body: str) -> bool:
@@ -229,7 +267,8 @@ def names_no_threat(body: str) -> Problem | None:
 
     None without a threat model, or with an item in either list (#960). Items
     under `Must let through` don't count, since they're ordinary work and not
-    threats, and neither does a marker with no text, since it names no form. `Must keep catching` alone can be empty, because a record that
+    threats, and neither does an item whose only text is a marker or an HTML
+    comment, since it names no form. `Must keep catching` alone can be empty, because a record that
     removes a control catches nothing afterwards and lists what it gave up
     under `Accepts` (`design/960-threat-model-names-a-threat.md`). Unlike
     `problems`, this reads no drawing, so a record drawn as a fence or not
