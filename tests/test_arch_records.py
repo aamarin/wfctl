@@ -14,6 +14,7 @@ from tests.test_arch_threat_codes import (
     write_svg,
 )
 from wfctl.arch import _records as _arch
+from wfctl.arch import _threat_codes
 
 
 RECORD = """\
@@ -1439,6 +1440,27 @@ def test_a_threat_model_heading_in_a_fence_does_not_count() -> None:
 
     assert not _arch.has_threat_model(body)
     assert _arch.has_threat_model("# A\n\n## Threat model\n\nx\n")
+
+
+@pytest.mark.parametrize(
+    ("frontmatter", "expected"),
+    [("note: |\n  ~~~~\n", True), ("# ## Threat model\n## Threat model\n", False)],
+    ids=["fence-line", "yaml-comment"],
+)
+def test_the_threat_model_check_reads_the_frontmatter_as_the_section_reader_does(
+    frontmatter: str, expected: bool
+) -> None:
+    """Code run 001 on #975, c1 and c2. The section reader in `_threat_codes`
+    started below the frontmatter, but this check still walked it. An
+    indented `~~~~` in a YAML block scalar then hid the real heading, so the
+    threat-baseline pass skipped a security record, and a YAML comment read
+    as a threat model the section reader didn't find."""
+    body = f"---\nstatus: proposed\n{frontmatter}---\n\n# A\n\n" + (
+        "## Threat model\n\nx\n" if expected else "## Boundary\n\nx\n"
+    )
+
+    assert _arch.has_threat_model(body) is expected
+    assert _threat_codes.has_threat_model(body) is expected
 
 
 def test_a_capitalised_threat_model_heading_counts_only_when_asked() -> None:
