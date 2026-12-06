@@ -3700,6 +3700,10 @@ def test_a_window_wider_than_this_branchs_runs_reads_all_of_them(
 @pytest.mark.parametrize("ending", [
     "Verdict: Do not approve",
     "Verdict: Don't approve",
+    "Verdict: Don’t approve",
+    "Verdict: Doesn't approve",
+    "Verdict: Shouldn’t approve yet",
+    "Verdict: Dont approve",
     "**Verdict:** _Not approved_",
     "Verdict: Cannot approve until the blocker is fixed",
     "## Verdict\n\nNever approve this as written",
@@ -3718,6 +3722,7 @@ def test_a_negated_approval_is_no_verdict(ending: str) -> None:
 @pytest.mark.parametrize(("ending", "verdict"), [
     ("Verdict: Approve (no blockers)", "approve"),
     ("Verdict: Approve, nothing to fix", "approve"),
+    ("Verdict (recent commits): Approve", "approve"),
     ("Verdict: Request changes, not approved yet", None),
 ])
 def test_a_negation_after_the_decision_leaves_it_standing(

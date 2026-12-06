@@ -1003,6 +1003,35 @@ def test_a_head_that_moved_while_the_checks_ran_is_not_signed(
     assert _review_notes.AGENT_SIGN_OFF_LINE not in note(repo, tip)
 
 
+def test_a_tip_that_cant_be_read_under_the_lock_refuses_without_a_traceback(
+    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The tip read under the lock sat outside the command's error handling,
+    so a git failure there ended in a traceback (security review s1 and s2,
+    run 019, on #905)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+    real = _review_notes.agent_sign_off_counts
+
+    def count_then_break_git(*args: object, **kwargs: object) -> object:
+        counted = real(*args, **kwargs)
+
+        def broken(*_: object, **__: object) -> str:
+            raise _review.ReviewError("git rev-parse HEAD failed")
+
+        monkeypatch.setattr("wfctl._review.head_commit", broken)
+        return counted
+
+    monkeypatch.setattr("wfctl._review_notes.agent_sign_off_counts", count_then_break_git)
+    result = sign(tip)
+
+    assert result.exit_code == 1
+    assert result.exception is None or isinstance(result.exception, SystemExit)
+    assert result.output.splitlines()[0] == "✗ git rev-parse HEAD failed"
+    assert _review.agent_signed_off(state(tmp_path)) is None
+
+
 def test_a_sign_off_another_run_wrote_meanwhile_is_not_replaced(
     tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
