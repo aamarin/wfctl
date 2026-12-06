@@ -265,8 +265,9 @@ against. Kamon Ayeva and Sakis Kasampalis, *Mastering Python Design Patterns*
 
 The book is a catalog. Each chapter names a pattern, its use cases, and a Python
 implementation, and it says when a pattern applies far more often than when a
-cheaper shape is enough. So it supports `python-pattern-selection` (now `pattern-selection`) in four rows
-and argues against it in two, and the two are kept as they are.
+cheaper shape is enough. So it supports `python-pattern-selection` (now
+`pattern-selection`) in four rows and argues against it in two, and the two are
+kept as they are.
 
 | Source | Claim taken | What would refute it here |
 |---|---|---|
@@ -294,8 +295,9 @@ decorator first.
 The book shows that Python moves several Gang of Four patterns down into the
 language. A first-class function is a Strategy, a named argument replaces a
 Builder, and a function can be a Command. That is the reading
-`pattern-selection-routes-by-language` relies on, as `level-4-owns-pattern-selection` did before it, since the pattern is still chosen at
-level 3 and only its Python mechanism changes. Where the book gives a use case
+`pattern-selection-routes-by-language` relies on, as
+`level-4-owns-pattern-selection` did before it, since the pattern is still
+chosen at level 3 and only its Python mechanism changes. Where the book gives a use case
 as an observable pressure, the skill agrees with it; where it gives one as a
 property most applications have (global state, several clients, a database), the
 skill does not.

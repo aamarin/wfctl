@@ -18,9 +18,11 @@ since it has no lambdas or `std::unique_ptr`.
    several related operations vary together and the set of variants is open.
 2. **Direct construction before a Factory or Builder.** C++17 has no named
    arguments and no designated initializers, which arrive in C++20. An options
-   struct with default member initializers, passed by value, gives named and
-   defaulted settings, so it's the baseline before a Builder. A Builder earns
-   its place when construction has ordered steps that can fail partway.
+   struct with default member initializers, passed by value, is the baseline
+   before a Builder. The caller names each setting it changes by assigning that
+   member before the call, as in `Options o; o.retries = 5; connect(o);`.
+   Brace-initializing such a struct needs C++14. A Builder earns its place when
+   construction has ordered steps that can fail partway.
 3. **A closed set of types** (needs C++17). `std::variant` with `std::visit`
    keeps the types as values, and adding an operation is a new visitor
    function. Whether to use it or a Visitor class hierarchy is a level-3 choice

@@ -97,6 +97,8 @@ node_modules/
 .bob/skills/writing-a-scan-file
 .bob/skills/speckit-brainstorm
 .bob/skills/pattern-selection
+.bob/skills/python-pattern-selection
+.bob/commands/python-pattern-selection.md
 .bob/skills/reading-design-records
 .bob/commands/using-superpowers.md
 .bob/commands/architecture-design.md

@@ -30,11 +30,13 @@ says so in its PR. A later change that names that decision removes this note.
    Whether to use it or a class hierarchy with a Visitor is a level-3 choice
    about structure, not a level-4 default. If you compare the two, the loser
    goes in a level-3 record, as `SKILL.md` says.
-5. **Hidden Singleton access.** An ES module is evaluated once per bundle, so
-   module-level state is a Singleton whether or not anyone named it one, and a
-   bundler can still produce two copies of it. Construct the dependency in one
-   place and pass it in. A framework's own store, such as a Pinia store, already
-   has a lifetime owner, which is the framework.
+5. **Hidden Singleton access.** An ES module is evaluated once per module
+   instance, so module-level state is a Singleton whether or not anyone named
+   it one. A bundle can still hold two instances of the same module, such as
+   when two versions of a package are installed, or when both its ES module and
+   CommonJS builds load, and then the state exists twice. Construct the
+   dependency in one place and pass it in. A framework's own store, such as a
+   Pinia store, already has a lifetime owner, which is the framework.
 6. **An ORM transaction before Repository or Unit of Work.** Prisma's
    `$transaction` and TypeORM's `DataSource.transaction` already group writes
    into one unit. TypeORM also ships its own `Repository`, so a second
@@ -44,8 +46,9 @@ says so in its PR. A later change that names that decision removes this note.
    `mitt` is not. Reach for the bus when the sender can't know who listens.
 8. **Direct construction and an explicit call before a dependency injection
    container or a decorator.** A container earns its place when the
-   framework already requires one, as NestJS does. A decorator that adds retry or caching hides the failure
-   and ordering behavior the core asks to make explicit.
+   framework already requires one, as NestJS does. A decorator that adds retry
+   or caching hides the failure and ordering behavior the core asks to make
+   explicit.
 
 ## TypeScript red flags
 

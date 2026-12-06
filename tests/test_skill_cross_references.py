@@ -370,7 +370,7 @@ def test_every_level_4_route_names_the_pattern_selection_skill() -> None:
     section = gate.split("### 4. Implementation")[1].split("## Rendering")[0]
     row = next(ln for ln in gate.splitlines() if ln.startswith("| 4 implementation"))
     landing = gate.split("## Where the levels land")[1].split("## Common Rationalizations")[0]
-    bullet = landing.split("- Level 4")[1]
+    bullet = landing.split("- Level 4")[1].split("\n\n")[0]
     for name, part in (("§4", section), ("gate row", row), ("landing bullet", bullet)):
         assert "pattern-selection" in set(_REFERENCE.findall(part)), name
 
