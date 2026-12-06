@@ -343,6 +343,137 @@ def test_the_refactor_pass_names_the_package_layout_skill() -> None:
     assert "python-package-layout" in set(_REFERENCE.findall(refactor))
 
 
+# The level-4 mechanism skill, one for every language since #416. Its core holds
+# the method and the departure route, and `references/` holds what each language
+# changes about them (`pattern-selection-routes-by-language`).
+_PATTERN_SKILL = _AGENTS / "skills" / "pattern-selection"
+_PATTERN_REFERENCES = _PATTERN_SKILL / "references"
+_UNVALIDATED_REFERENCES = ("typescript.md", "cpp.md")
+
+
+def _pattern_core() -> str:
+    core = _PATTERN_SKILL / "SKILL.md"
+    assert core.is_file(), f"{core.relative_to(_AGENTS)} doesn't ship"
+    return core.read_text()
+
+
+def test_every_level_4_route_names_the_pattern_selection_skill() -> None:
+    """`design-levels` names the level-4 mechanism skill in three places: §4,
+    the gate table's level-4 row, and the level-4 bullet of "Where the levels
+    land". Before #416 all three sent only Python there, and §4 said no other
+    language had a skill, a sentence that went false twice without a test
+    noticing. Each place is read on its own, because an edit that fixes §4 and
+    leaves the table row on the old name still passes a whole-file match."""
+    gate = (_AGENTS / "skills" / "design-levels" / "SKILL.md").read_text()
+    section = gate.split("### 4. Implementation")[1].split("## Rendering")[0]
+    row = next(ln for ln in gate.splitlines() if ln.startswith("| 4 implementation"))
+    landing = gate.split("## Where the levels land")[1].split("## Common Rationalizations")[0]
+    bullet = landing.split("- Level 4")[1]
+    for name, part in (("§4", section), ("gate row", row), ("landing bullet", bullet)):
+        assert "pattern-selection" in set(_REFERENCE.findall(part)), name
+
+
+def test_no_shipped_file_names_the_python_only_skill() -> None:
+    """The Python-only skill was renamed in #416, and a pointer left on the old
+    name reads as a skill that went missing. `test_every_referenced_skill_ships`
+    catches a `.agents/skills/<name>` path, but not a bare mention in prose or a
+    command wrapper's file name, so this matches the bare name anywhere."""
+    hits = sorted(
+        str(p.relative_to(_AGENTS))
+        for p in _AGENTS.rglob("*")
+        if "python-pattern-selection" in p.name
+        or (p.is_file() and "python-pattern-selection" in p.read_text(errors="ignore"))
+    )
+    assert not hits, f"still names python-pattern-selection: {hits}"
+
+
+def test_the_route_table_reaches_every_language_reference() -> None:
+    """The route table is the only thing that picks a language reference, since
+    a description can't know which language the agent is editing. A reference
+    with no row is never read, a row whose link doesn't resolve sends the agent
+    nowhere, and a table with no row for other languages leaves a Go or Rust
+    implementer unsure whether the core applies to them."""
+    core = _pattern_core()
+    table = core.split("## Route to the language reference")[1].split("\n## ")[0]
+    rows = [ln for ln in table.splitlines() if ln.startswith("| ") and "---" not in ln][1:]
+    links = re.findall(r"\]\((references/[^)]+)\)", table)
+    shipped = {f"references/{p.name}" for p in _PATTERN_REFERENCES.glob("*.md")}
+    assert shipped, "no language reference ships"
+    assert set(links) == shipped
+    assert rows and "references/" not in rows[-1], "no row for a language with no reference"
+
+
+@pytest.mark.parametrize("name", _UNVALIDATED_REFERENCES)
+def test_an_unvalidated_reference_says_so_before_its_advice(name: str) -> None:
+    """No repository that installs wfctl had used the TypeScript or C++
+    reference on a real decision when #416 shipped them, so each one says so
+    before any advice. The note names what counts as use and how it comes off,
+    or it would stay forever or be dropped on a whim."""
+    path = _PATTERN_REFERENCES / name
+    assert path.is_file(), f"{name} doesn't ship"
+    head = path.read_text().split("\n## ")[0]
+    assert "unvalidated" in head.lower()
+    assert "consuming repository" in head
+    assert "removes this note" in head
+    if name == "cpp.md":
+        assert "C++17" in head
+
+
+def test_the_python_reference_is_not_marked_unvalidated() -> None:
+    """Python's reference is exercised on every change in wfctl itself, so an
+    unvalidated note there would tell its readers to discount advice that has
+    been checked."""
+    path = _PATTERN_REFERENCES / "python.md"
+    assert path.is_file(), "python.md doesn't ship"
+    assert "unvalidated" not in path.read_text().split("\n## ")[0].lower()
+
+
+def test_the_departure_route_is_stated_once_in_the_core() -> None:
+    """A departure from a constraint is the only level-4 choice that gets
+    written down, and before #416 only the Python skill said where. The core
+    states the route once, so a departure lands in the same place in every
+    language. A reference that named the shelf itself would be a second route
+    that could drift from the first."""
+    core = _pattern_core()
+    sections = (
+        "Overview", "When to Use", "Authority", "Writing down a departure",
+        "Pattern selection constraints", "Red flags", "Common rationalizations",
+        "Verification",
+    )
+    headings = re.findall(r"^## (.+)$", core, re.M)
+    assert [h for h in headings if h in sections] == list(sections)
+    assert "<arch-root>/implementation/" in core.split("## Verification")[1]
+    for ref in sorted(_PATTERN_REFERENCES.glob("*.md")):
+        text = ref.read_text()
+        assert "implementation/" not in text, ref.name
+        assert not re.search(r"^#+ .*departure", text, re.M | re.I), ref.name
+
+
+def test_the_refactor_pass_names_the_pattern_selection_skill() -> None:
+    """`design-passes` step 5 is how a change off the spec pipeline reaches
+    level 4, so the mechanism skill has to be named there for every language,
+    not only for Python."""
+    passes = (_AGENTS / "skills" / "design-passes" / "SKILL.md").read_text()
+    refactor = passes.split("### 5. Refactor")[1].split("### 6.")[0]
+    assert "pattern-selection" in set(_REFERENCE.findall(refactor))
+
+
+def test_the_pattern_selection_description_names_no_language() -> None:
+    """The description is what a host matches, and it can't know which language
+    the agent is in. Naming the three languages with references would read as
+    excluding the rest, which still get the core. It also has to stay inside the
+    "local pattern selection" work `architecture-design` excludes, which is
+    level 4 on a boundary already drawn."""
+    frontmatter = _pattern_core().split("---")[1]
+    description = next(
+        ln for ln in frontmatter.splitlines() if ln.startswith("description:")
+    )
+    assert "level 4" in description
+    assert "Not for drawing or moving a boundary" in description
+    for language in ("Python", "TypeScript", "C++"):
+        assert language not in description, language
+
+
 def test_the_package_layout_skill_is_model_invocable() -> None:
     """The skill fires mid-implementation, when an agent creates a package, and
     no agent types a command at that moment. Without a place in
