@@ -180,15 +180,17 @@ def _commit_branch(repo_root: Path | None) -> str:
     """The checkout's branch, for the commit message (research R6).
 
     This doesn't use `resolve_branch`, because that returns a short sha on a
-    detached `HEAD`, and the sha would end up in the message."""
+    detached `HEAD`, and the sha would end up in the message. It reads the
+    full ref rather than `--short`, which prints `heads/main` when a tag
+    `main` exists."""
     if repo_root is None:
         return "no branch"
     proc = subprocess.run(
-        ["git", "-C", str(repo_root), "symbolic-ref", "-q", "--short", "HEAD"],
+        ["git", "-C", str(repo_root), "symbolic-ref", "-q", "HEAD"],
         capture_output=True, text=True,
         env={**core.without_git_location(_spec_store.quiet_env()), "LC_ALL": "C"},
     )
-    name = proc.stdout.strip()
+    name = proc.stdout.strip().removeprefix("refs/heads/")
     return name if proc.returncode == 0 and name else "no branch"
 
 
@@ -204,7 +206,7 @@ _UNFINISHED = (*_REBASE_FOLDERS, "MERGE_HEAD")
 
 # Git prints both lines when another process holds the index lock. Either one
 # is enough, since a later git may drop one of them (research R4).
-_LOCK_MARKS =("index.lock': File exists", "Another git process seems to be running")
+_LOCK_MARKS = ("index.lock': File exists", "Another git process seems to be running")
 _LOCK_PATH = re.compile(r"Unable to create '([^']+)': File exists")
 
 
@@ -364,7 +366,7 @@ def store_state(repo_root: Path | None, branch: str | None) -> StateStoreResult:
         return run.result("no_upstream" if run.sending else "up_to_date")
     if not run.sending:
         return run.result("up_to_date")
-    return _send(run, remote, merge, tracking, ahead)
+    return _send(run, full, remote, merge, tracking, ahead)
 
 
 def _commit(run: _Run, repo_root: Path | None) -> StateStoreResult | None:
@@ -407,20 +409,26 @@ def _reach(run: _Run, remote: str, *args: str) -> StateStoreResult | None:
     return run.failure(proc) if proc.returncode else None
 
 
-def _send(run: _Run, remote: str, merge: str, tracking: str, ahead: int) -> StateStoreResult:
-    """Fetch, rebase if the upstream moved, and push."""
+def _send(
+    run: _Run, branch: str, remote: str, merge: str, tracking: str, ahead: int,
+) -> StateStoreResult:
+    """Fetch, rebase if the upstream moved, and push.
+
+    The counts and the push name the branch rather than `HEAD`. A rebase
+    another process starts after the check below detaches `HEAD` and moves it
+    as it replays, while git moves the branch only when that rebase ends."""
     stopped = _reach(run, remote, "fetch", "-q", remote)
     if stopped is not None:
         return stopped
     # The check for an unfinished rebase or merge ran before the fetch, and
-    # another process pushing this state dir can start one during it. Its
-    # `HEAD` is then mid-rebase, so neither a rebase nor a push may follow.
+    # another process pushing this state dir can start one during it. That
+    # process's rebase or merge isn't this store's to finish or abort.
     if _in_progress(run, _UNFINISHED):
         return run.result("unfinished")
 
     carried: int | subprocess.CompletedProcess[str] = ahead
     if tracking and run.exists(tracking):
-        behind = run.count(f"HEAD..{tracking}")
+        behind = run.count(f"{branch}..{tracking}")
         if not isinstance(behind, int):
             return run.failure(behind)
         if behind:
@@ -428,7 +436,7 @@ def _send(run: _Run, remote: str, merge: str, tracking: str, ahead: int) -> Stat
             if stopped is not None:
                 return stopped
             run.sha = run.short_head()
-        carried = run.count(f"{tracking}..HEAD")
+        carried = run.count(f"{tracking}..{branch}")
         if not isinstance(carried, int):
             return run.failure(carried)
         if not run.files:
@@ -438,7 +446,7 @@ def _send(run: _Run, remote: str, merge: str, tracking: str, ahead: int) -> Stat
         if not carried and not run.files:
             return run.result("up_to_date")
 
-    stopped = _reach(run, remote, "push", "-q", remote, f"HEAD:{merge}")
+    stopped = _reach(run, remote, "push", "-q", remote, f"{branch}:{merge}")
     if stopped is not None:
         return stopped
     if run.files:
