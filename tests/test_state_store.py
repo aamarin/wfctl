@@ -794,6 +794,92 @@ def test_a_fetch_from_another_remote_during_the_run_doesnt_change_the_upstream(
     assert "wfctl/40-x/notes.md" in tree and "unrelated.md" not in tree
 
 
+def test_a_rebase_started_while_asking_about_an_unmapped_upstream_stops_the_push(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no tracking ref, the store asked the remote after its check for
+    another process's rebase, so a rebase started during that call went
+    unseen and the store pushed. All three code reviewers on #982 found it."""
+    _unmapped(env)
+    _write(env.state, "wfctl/40-x/verify.json")
+    before = _git(env.remote, "rev-parse", "main")
+    folder = env.state / ".git" / "rebase-merge"
+    real = subprocess.run
+
+    def rebase_elsewhere_during_ls_remote(args: list[str], *a: Any, **kw: Any) -> Any:
+        out = real(args, *a, **kw)
+        if args[:1] == ["git"] and _verb(args) == "ls-remote":
+            folder.mkdir(exist_ok=True)
+        return out
+
+    monkeypatch.setattr(subprocess, "run", rebase_elsewhere_during_ls_remote)
+    result = _run()
+
+    assert result.outcome == "unfinished", _lines(result)
+    assert _git(env.remote, "rev-parse", "main") == before
+    assert folder.exists()
+
+
+def test_a_conflicting_stash_applied_during_the_fetch_isnt_read_as_the_remotes_change(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A `git stash apply` that conflicts leaves unmerged files and no marker
+    file. The store checked for those only before its commit, so one applied
+    during the fetch made git refuse the rebase, and the store reported that
+    origin changed a file origin never touched. A code reviewer on #982
+    found it."""
+    _write(env.state, "a.md", "1\n")
+    _git(env.state, "add", "-A")
+    _git(env.state, "commit", "-q", "-m", "a")
+    _git(env.state, "push", "-q", "origin", "main")
+    _write(env.state, "a.md", "2\n")
+    _git(env.state, "stash", "push", "-q")
+    _write(env.state, "a.md", "3\n")
+    _write(env.there, "wfctl/40-x/notes.md")
+    _git(env.there, "pull", "-q", "--rebase", "origin", "main")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push", "-q", "origin", "main")
+    real = subprocess.run
+
+    def stash_apply_during_fetch(args: list[str], *a: Any, **kw: Any) -> Any:
+        out = real(args, *a, **kw)
+        if args[:1] == ["git"] and _verb(args) == "fetch":
+            real(["git", "-C", str(env.state), "stash", "apply", "-q"], capture_output=True)
+        return out
+
+    monkeypatch.setattr(subprocess, "run", stash_apply_during_fetch)
+    result = _run()
+
+    assert result.outcome == "unfinished", _lines(result)
+
+
+def test_the_sha_after_a_rebase_is_the_branchs_not_heads(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The line named the commit `HEAD` pointed at after the rebase, and a
+    rebase another process started in that moment moves `HEAD` but not the
+    branch. A code reviewer on #982 noted c7378a6 changed this without a test."""
+    _write(env.there, "wfctl/40-x/notes.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push", "-q", "origin", "main")
+    _write(env.state, "wfctl/40-x/verify.json")
+    real = subprocess.run
+
+    def detach_after_the_rebase(args: list[str], *a: Any, **kw: Any) -> Any:
+        out = real(args, *a, **kw)
+        if args[:1] == ["git"] and _verb(args) == "rebase" and out.returncode == 0:
+            real(["git", "-C", str(env.state), "checkout", "-q", "--detach", "HEAD~1"],
+                 check=True, capture_output=True)
+        return out
+
+    monkeypatch.setattr(subprocess, "run", detach_after_the_rebase)
+    result = _run()
+
+    assert result.sha == _git(env.state, "rev-parse", "--short", "refs/heads/main").strip(), _lines(result)
+
+
 def test_a_rebase_leaves_other_branches_alone_with_update_refs_on(
     env: types.SimpleNamespace,
 ) -> None:
