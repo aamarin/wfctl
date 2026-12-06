@@ -8617,7 +8617,11 @@ def review_agent_sign_off_cmd(
                 "Nothing written.",
                 stop,
             )
-        if _review.head_commit(repo_root) != head:
+        try:
+            moved = _review.head_commit(repo_root) != head
+        except _review.ReviewError as e:
+            refuse(f"✗ {e}")
+        if moved:
             refuse(
                 f"✗ The branch tip moved off {short} while wfctl review agent-sign-off ran. "
                 "Nothing written.",

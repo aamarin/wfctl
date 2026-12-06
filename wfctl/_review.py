@@ -61,7 +61,13 @@ _VERDICT_WORD = re.compile(r"(?<![A-Za-z])(?:Approve|Request changes)", re.I)
 # A prompt listing both options, which a reviewer copies ahead of its decision.
 _VERDICT_CHOICES = re.compile(r"\(\s*Approve\s*/\s*Request changes\s*\)", re.I)
 _FENCE = re.compile(r"`{3,}|~{3,}")
-_NEGATION = re.compile(r"(?<![A-Za-z])(?:not|never|no|don'?t|won'?t|can'?t|cannot)(?![A-Za-z])", re.I)
+# `n't` needs its apostrophe, straight or curly, since a bare `nt` ends
+# ordinary words such as `recent`. The common contractions are listed
+# without one too, as reviewers type them.
+_NEGATION = re.compile(
+    r"(?<![A-Za-z])(?:not|never|no|cannot|dont|doesnt|wont|cant)(?![A-Za-z])|n['’]t(?![A-Za-z])",
+    re.I,
+)
 
 _RELAYED = "Relayed: "
 
