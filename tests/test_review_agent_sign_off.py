@@ -14,7 +14,7 @@ import pytest
 
 from tests.test_review import commit, git, push_to_main, review_repo
 from tests.test_review_cli import RABBIT_FIRST, run
-from wfctl import _review, evidence
+from wfctl import _review, _review_notes, evidence
 
 pytestmark = pytest.mark.usefixtures("ask_rules_installed")
 
@@ -227,6 +227,7 @@ def test_a_head_that_isnt_the_tip_is_refused(tmp_path: Path, repo: Path) -> None
         f"  Run it again with --head {tip[:7]}.",
     ]
     assert_nothing_written(tmp_path, repo, tip)
+    assert "signed off by auto-approve" not in note(repo, older)
 
 
 def test_a_cap_of_zero_leaves_every_sign_off_to_the_user(tmp_path: Path, repo: Path) -> None:
@@ -748,3 +749,162 @@ def test_check_body_says_nothing_without_an_agent_sign_off(tmp_path: Path, repo:
     fix(repo)
 
     assert sign_off_findings(tmp_path, "## Summary\n\nA change.\n") == []
+
+
+# --- PR #996 review -------------------------------------------------------------------
+
+
+def test_a_broken_agent_sign_off_record_refuses_a_second_sign_off(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """A broken record reads as no sign-off, so it covers nothing. Read the
+    same way by the once-per-sign-off check, a hand edit would let the agent
+    sign off again without a person (PR #996 review)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+    path = state(tmp_path) / "reviews" / "agent-sign-off.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{not json")
+
+    result = sign(tip)
+
+    assert result.exit_code == 1
+    assert result.output.splitlines() == [
+        f"✗ wfctl can't read {path}, so it can't tell whether auto-approve already "
+        "signed off since the user's last sign-off.",
+        STOP.format(tip[:7]),
+    ]
+    assert path.read_text() == "{not json"
+    assert "signed off by auto-approve" not in note(repo, tip)
+    assert not _review.agent_sign_off_open(state(tmp_path))
+
+
+def test_a_failed_note_write_exits_one(
+    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The local sign-off is written first, and CI sees nothing until the note
+    is. Exiting 0 would read as done, so the failure exits 1 like the retry's
+    does, and the retry still repairs it (PR #996 review)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+
+    def fail(*args: object, **kwargs: object) -> bool:
+        raise _review.ReviewError("no notes today")
+
+    monkeypatch.setattr("wfctl._review_notes.record", fail)
+    result = sign(tip)
+
+    assert result.exit_code == 1
+    assert f"  Run `wfctl review agent-sign-off --head {tip[:7]}` again to record it." in (
+        result.output.splitlines()
+    )
+    recorded = json.loads((state(tmp_path) / "reviews" / "agent-sign-off.json").read_text())
+    assert recorded["sha"] == tip
+
+
+def test_auto_approve_turned_off_before_the_write_refuses(
+    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The grant is checked again under the mode lock, right before the
+    write, so a user who turns auto-approve off while the checks run isn't
+    overruled (PR #996 review)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+    real = _review_notes.agent_sign_off_counts
+
+    def revoke_then_count(*args: object, **kwargs: object) -> object:
+        evidence.grant_auto_approve(state(tmp_path), False)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr("wfctl._review_notes.agent_sign_off_counts", revoke_then_count)
+    result = sign(tip)
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[0] == (
+        "✗ auto-approve was turned off while wfctl review agent-sign-off ran. Nothing written."
+    )
+    assert_nothing_written(tmp_path, repo, tip)
+
+
+def test_review_start_at_the_agents_signed_tip_says_the_sign_off_covers_it(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """The guard counts the agent's sign-off as coverage, so `review start`
+    at the same tip says so rather than asking the user for a sign-off. It
+    gives no round back, so a newer commit still meets the cap (PR #996
+    review)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+    assert sign(tip).exit_code == 0
+
+    covered = run("review", "start", "code")
+
+    assert covered.exit_code == 0, covered.output
+    assert covered.output.splitlines()[-1] == (
+        f"code has run 4 of 4 rounds; the sign-off at {tip[:7]} covers every commit "
+        "left to review"
+    )
+    fix(repo)
+    capped = run("review", "start", "code")
+    assert capped.exit_code == 1
+    assert capped.output.startswith("✗ ")
+
+
+def test_the_cap_line_asks_the_user_when_the_notes_wouldnt_count_the_sign_off(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """The skills file issues on the line that names the agent's sign-off. If
+    the notes show fewer rounds than the state directory, the command would
+    refuse after the filing, so the line asks the user instead (PR #996
+    review)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    git(repo, "notes", f"--ref={NOTES}", "remove", git(repo, "rev-parse", "HEAD~2"))
+    fix(repo)
+
+    result = run("review", "start", "security")
+
+    assert result.exit_code == 1
+    assert result.output.splitlines()[1] == (
+        "  Ask the user to sign off, and run `wfctl review sign-off` once they say to."
+    )
+
+
+def test_ci_names_no_agent_only_coverage_once_a_person_signs_the_same_commit(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """A person can sign off on the agent's commit when CI refuses the agent's
+    line. Their note covers the commit, so the check doesn't tell a reviewer
+    nobody signed off (PR #996 review)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+    assert sign(tip).exit_code == 0
+    _review_notes.record(repo, tip, _review_notes.SIGN_OFF_LINE)
+
+    result = ci_check(repo)
+
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines() == ["✓ Every commit on this PR has been reviewed."]
+
+
+def test_check_body_wants_the_sha_on_a_line_naming_the_sign_off(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """The sha mentioned for another reason, such as a regression it caused,
+    doesn't tell a reviewer that auto-approve signed off (PR #996 review)."""
+    grant(tmp_path)
+    rounds(repo, 4)
+    tip = fix(repo)
+    assert sign(tip).exit_code == 0
+
+    assert sign_off_findings(
+        tmp_path, f"## Summary\n\nFixes a regression from {tip[:7]}.\n",
+    ) != []
+    assert sign_off_findings(
+        tmp_path, f"## Summary\n\nThe agent sign-off covers {tip}.\n",
+    ) == []

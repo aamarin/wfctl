@@ -58,6 +58,8 @@ _VERDICT_ANCHOR = re.compile(r"^[^A-Za-z]*Verdict")
 # No letter before the word, so `Disapprove` isn't read as `Approve`. Nothing
 # is required after it, so `Approved` and `_Approve_` still count.
 _VERDICT_WORD = re.compile(r"(?<![A-Za-z])(?:Approve|Request changes)", re.I)
+# A prompt listing both options, which a reviewer copies ahead of its decision.
+_VERDICT_CHOICES = re.compile(r"\(\s*Approve\s*/\s*Request changes\s*\)", re.I)
 _FENCE = re.compile(r"`{3,}|~{3,}")
 
 _RELAYED = "Relayed: "
@@ -1215,12 +1217,24 @@ def start(
                 rounds, None, since,
             )
         if rounds >= cap:
-            present = present_tips(repo_root, () if signed is None else (signed,), timeout)
+            # The agent's sign-off covers commits here as it does for the
+            # guard, so a capped group at its tip isn't sent to the user. It
+            # gives no round back, so a commit after it still meets the cap.
+            by_agent = agent_signed_off(agent_dir)
+            tips = tuple(t for t in (signed, by_agent.sha if by_agent else None) if t)
+            present = present_tips(repo_root, tips, timeout)
             if not present or not all(is_under(repo_root, c, present, timeout) for c in found.commits):
                 raise RoundCapReached(group.name, rounds, cap, since)
+            covering = next(
+                (
+                    t for t in present
+                    if all(is_under(repo_root, c, (t,), timeout) for c in found.commits)
+                ),
+                present[-1],
+            )
             return Started(
                 group.name, found.base, head, (), None, tuple(reviewers), unavailable,
-                rounds, signed, since,
+                rounds, covering, since,
             )
 
         # Before the run folder, so a start that fails partway still costs the
@@ -1300,10 +1314,14 @@ def verdict_at_end(text: str) -> str | None:
     ]
     last = lines[-1] if lines else ""
     before = lines[-2] if len(lines) > 1 else ""
-    word = _VERDICT_WORD.search(last)
-    if word is None or not (_VERDICT_ANCHOR.match(last) or _VERDICT_ANCHOR.match(before)):
+    if not (_VERDICT_ANCHOR.match(last) or _VERDICT_ANCHOR.match(before)):
         return None
-    return word.group(0).lower()
+    # The decision is the one verdict word left once a prompt listing both is
+    # set aside. Two different words name no decision, and the first of them
+    # read alone made `Verdict (Approve / Request changes): Request changes`
+    # an approval.
+    words = {m.group(0).lower() for m in _VERDICT_WORD.finditer(_VERDICT_CHOICES.sub("", last))}
+    return words.pop() if len(words) == 1 else None
 
 
 def _relay_reason(text: str) -> str | None:
@@ -1588,7 +1606,9 @@ def _is_security(group: Group) -> bool:
     return group.name == "security" or group.skill == "reviewing-security"
 
 
-def last_run_blocker(agent_dir: Path, group: Group) -> Blocker | None:
+def last_run_blocker(
+    agent_dir: Path, group: Group, rounds_dir: Path | None = None,
+) -> Blocker | None:
     """The first blocker in the latest completed run of `group` since the
     person's latest sign-off, or None.
 
@@ -1599,26 +1619,40 @@ def last_run_blocker(agent_dir: Path, group: Group) -> Blocker | None:
     Only the latest completed run is read, because a finding fixed in a later
     round is gone from that round's reports, and runs before the person's
     sign-off are left out, because the person decided about those.
+
+    A run stays complete when a report changes afterwards, so each report is
+    judged again. One that's gone or no longer counts stops the sign-off the
+    way a blocker does, since what it found can't be read from it. A reviewer
+    whose model couldn't run wrote none and needs none.
+
+    The sign-off records the issue's round count, which other branches raise,
+    so it isn't a run number on this branch. The window holds the rounds
+    started since the sign-off, counted the way `start` counts them in
+    `rounds_dir`, and those are this branch's newest runs. A round another
+    branch started in the meantime makes the window reach one run further
+    back, which can only find a blocker the person already saw.
     """
     numbers = _run_numbers(agent_dir, group.name)
-    start = (signed_off_rounds(agent_dir) or {}).get(group.name, 0)
-    if numbers and start > numbers[-1]:
-        # A count recorded on another branch of the issue. `_in_window` reads
-        # the whole branch in this case, and so does this.
-        start = 0
+    window = rounds_in_window(agent_dir, group.name, rounds_dir)
     runs = group_dir(agent_dir, group.name) / "runs"
     security = _is_security(group)
-    for number in reversed([n for n in numbers if n > start]):
+    for number in reversed(numbers[max(0, len(numbers) - window):] if window else []):
         path = runs / f"{number:03d}"
         record = _read_json(path / "run.json")
         if not record.get("completed_at"):
             continue
-        for reviewer in Run(number, path, record).reviewers:
+        run = Run(number, path, record)
+        for reviewer in run.reviewers:
+            if reviewer.get("state") == "unavailable":
+                continue
             rid = str(reviewer.get("id", ""))
             report = path / f"{rid}.md"
             if not REVIEWER_ID.fullmatch(rid) or not report.is_file():
-                continue
+                return Blocker(number, rid, f"no report that counts: no {rid}.md")
             text = report.read_text(errors="replace")
+            reason = judge(text, run.head)
+            if reason is not None:
+                return Blocker(number, rid, f"no report that counts: {reason}")
             for line in text.splitlines():
                 if _BLOCKER.match(line) or (security and _SEVERITY.match(line)):
                     return Blocker(number, rid, line)
@@ -1679,6 +1713,18 @@ def agent_signed_off(agent_dir: Path) -> AgentSignOff | None:
     if not isinstance(sha, str) or not sha or not (after is None or isinstance(after, str)):
         return None
     return AgentSignOff(sha, after)
+
+
+def agent_sign_off_unreadable(agent_dir: Path) -> bool:
+    """Whether the agent's sign-off file exists and `agent_signed_off` can't
+    read it.
+
+    Coverage reads such a file as no sign-off, which only leaves commits
+    unreviewed. The once-per-sign-off check reads it as a sign-off it can't
+    rule out, since reading it as none would let a hand edit clear the
+    refusal and the agent sign off again without a person.
+    """
+    return agent_sign_off_path(agent_dir).exists() and agent_signed_off(agent_dir) is None
 
 
 def coverage_from_state(
@@ -1922,7 +1968,10 @@ def pending_at_head(
                 error=None, remedy=None, first=first,
             )
         cap, capped = _capped(repo_root, branch, agent_dir, pending, timeout)
-        may_sign = bool(capped) and agent_may_sign(agent_dir, groups, pending)
+        may_sign = bool(capped) and agent_may_sign(
+            agent_dir, groups, pending,
+            core.resolve_round_dir(repo_root, branch, create=False, timeout=timeout),
+        )
         sign_off_open = bool(capped) and agent_sign_off_open(agent_dir)
     except ReviewError as e:
         return HeadCoverage(
@@ -1941,6 +1990,7 @@ def pending_at_head(
 
 def agent_may_sign(
     agent_dir: Path, groups: Sequence[Group], owing: Collection[str],
+    rounds_dir: Path | None = None,
 ) -> bool:
     """Whether the agent's sign-off would get past the refusals that read only
     the state dir: a grant is behind the mode, the agent hasn't signed off
@@ -1967,7 +2017,7 @@ def agent_may_sign(
             latest = latest_run(agent_dir, name)
             if latest is not None and not latest.record.get("completed_at"):
                 return False
-        if any(last_run_blocker(agent_dir, g) is not None for g in groups):
+        if any(last_run_blocker(agent_dir, g, rounds_dir) is not None for g in groups):
             return False
     except ReviewError:
         return False
@@ -1988,6 +2038,8 @@ def agent_sign_off_open(agent_dir: Path) -> bool:
     from wfctl.evidence import newest_is_grant
 
     try:
+        if agent_sign_off_unreadable(agent_dir):
+            return False
         earlier = agent_signed_off(agent_dir)
         if earlier is not None and earlier.after == signed_off(agent_dir):
             return False

@@ -55,6 +55,16 @@ def _mode_lock(agent_dir: Path) -> Iterator[None]:
         os.close(fd)
 
 
+@contextmanager
+def holding_mode(agent_dir: Path) -> Iterator[None]:
+    """Hold the lock every mode change takes, for a write that has to land
+    while the mode it read still stands, such as the agent's sign-off. Read
+    the mode again inside it, since it may have changed before the lock was
+    taken."""
+    with _mode_lock(agent_dir):
+        yield
+
+
 def auto_approve(agent_dir: Path) -> bool:
     """Whether this feature's design gates and review stops may be answered
     without a human. A review stop is a `review_required` pass or step, which

@@ -3532,3 +3532,119 @@ def test_a_run_before_the_persons_sign_off_is_not_read(repo: Path, state: Path) 
     _review.sign_off(state, blocked.head)
 
     assert _review.last_run_blocker(state, CODE) is None
+
+
+# --- PR #996 review: the blocker scan -----------------------------------------------
+
+
+@pytest.mark.parametrize(("ending", "verdict"), [
+    ("Verdict (Approve / Request changes): Request changes", "request changes"),
+    ("Verdict (Approve / Request changes): Approve", "approve"),
+    ("Verdict (approve/request changes):\nRequest changes", "request changes"),
+    ("Verdict (Approve / Request changes):", None),
+    ("Verdict: Approve / Request changes", None),
+    ("Verdict: Request changes, then Approve once fixed", None),
+])
+def test_the_verdict_is_the_decision_not_the_first_option_named(
+    ending: str, verdict: str | None,
+) -> None:
+    """A reviewer that copies a prompt listing both options ends its line on
+    the decision. Read as the first word on the line, `Request changes` after
+    the prompt counted as `Approve`, and a security change request passed
+    the agent's sign-off. A line naming both outside the prompt is no verdict,
+    so the report doesn't count (PR #996 review)."""
+    assert _review.verdict_at_end(f"Reviewed: abcdef1\n\nA finding.\n\n{ending}\n") == verdict
+
+
+def test_a_completed_run_missing_a_report_stops_the_agents_sign_off(
+    repo: Path, state: Path,
+) -> None:
+    """A run stays complete after a report changes. Skipping a report that's
+    gone would hide whatever it found, so the scan stops the sign-off the way
+    a blocker does (PR #996 review)."""
+    commit(repo, "a")
+    started = complete_with(repo, state, SECURITY, {})
+    (started.run.path / "s2.md").unlink()
+
+    found = _review.last_run_blocker(state, SECURITY)
+
+    assert found is not None
+    assert (found.run, found.reviewer, found.line) == (
+        started.run.number, "s2", "no report that counts: no s2.md",
+    )
+
+
+def test_a_completed_run_with_a_report_that_no_longer_counts_stops_the_sign_off(
+    repo: Path, state: Path,
+) -> None:
+    """An emptied or rewritten report is judged again, since what it found
+    can't be read from it any more."""
+    commit(repo, "a")
+    started = complete_with(repo, state, CODE, {})
+    (started.run.path / "c1.md").write_text("")
+
+    found = _review.last_run_blocker(state, CODE)
+
+    assert found is not None
+    assert (found.reviewer, found.line) == ("c1", "no report that counts: no Reviewed: line")
+
+
+def test_an_unavailable_reviewer_needs_no_report(
+    repo: Path, state: Path,
+) -> None:
+    """A reviewer whose model couldn't run never writes a report, and the run
+    completed without it."""
+    group = Group("code", "code-review", (
+        Reviewer("c1", "claude", None), Reviewer("c2", "nonesuch", "nonesuch-cli"),
+    ))
+    commit(repo, "a")
+    started = _review.start(repo, state, group, cap=9)
+    assert started.run is not None
+    (started.run.path / "c1.md").write_text(
+        f"Reviewed: {started.head[:7]}\n\nNo findings.\n\nVerdict: Approve\n"
+    )
+    assert _review.check(state, "code").complete
+
+    assert _review.last_run_blocker(state, group) is None
+
+
+def test_a_sign_off_count_from_the_issue_doesnt_hide_this_branchs_runs(
+    repo: Path, state: Path, tmp_path: Path,
+) -> None:
+    """The sign-off records the issue's round count, which another branch can
+    raise. Read as a run number on this branch, a count equal to the newest
+    local run skipped every run since the sign-off, and a security finding in
+    the fourth passed (PR #996 review)."""
+    rounds_dir = tmp_path / "issue-rounds"
+    for n in range(1, 5):
+        (rounds_dir / "rounds" / "security" / f"{n:03d}").mkdir(parents=True)
+    _review.sign_off(state, commit(repo, "signed"), {"security": 4})
+    for name in "abc":
+        commit(repo, name)
+        complete_with(repo, state, SECURITY, {})
+        _review._tally_round(rounds_dir, "security", _review._rounds_used(state, rounds_dir, "security"))
+    commit(repo, "d")
+    started = complete_with(repo, state, SECURITY, {"s1": "A finding, in prose."})
+    _review._tally_round(rounds_dir, "security", _review._rounds_used(state, rounds_dir, "security"))
+
+    found = _review.last_run_blocker(state, SECURITY, rounds_dir)
+
+    assert found is not None and found.run == started.run.number == 4
+
+
+def test_a_window_wider_than_this_branchs_runs_reads_all_of_them(
+    repo: Path, state: Path, tmp_path: Path,
+) -> None:
+    """With no sign-off, the window is every round on the issue, which can be
+    more than this branch ran. It still reaches this branch's oldest run."""
+    rounds_dir = tmp_path / "issue-rounds"
+    for n in range(1, 6):
+        (rounds_dir / "rounds" / "code" / f"{n:03d}").mkdir(parents=True)
+    commit(repo, "a")
+    started = complete_with(repo, state, CODE, {"c1": "BLOCKER x.py:L1 — broken"})
+    commit(repo, "b")
+    _review.start(repo, state, CODE, cap=9)
+
+    found = _review.last_run_blocker(state, CODE, rounds_dir)
+
+    assert found is not None and found.run == started.run.number
