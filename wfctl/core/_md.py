@@ -179,7 +179,7 @@ class Line(NamedTuple):
     since it keeps an HTML block's opening line."""
 
 
-def walk_lines(lines: Iterable[str]) -> Iterator[Line]:
+def walk_lines(lines: Iterable[str], *, comments_only: bool = False) -> Iterator[Line]:
     """`walk`, over lines that are already split.
 
     The primitive, because a caller holding `splitlines(keepends=True)` has line
@@ -203,6 +203,10 @@ def walk_lines(lines: Iterable[str]) -> Iterator[Line]:
 
     A `<div>`-style block, which ends at a blank line, stays prose, and no
     HTML block other than a comment opens inside it.
+
+    `comments_only` opens no HTML block but a comment, which is how the walk
+    read a record before #975. The threat model checks read a record both
+    ways, and `has_threat_model` in `_records` says why.
     """
     marker: str | None = None
     end: re.Pattern[str] | None = None
@@ -220,7 +224,7 @@ def walk_lines(lines: Iterable[str]) -> Iterator[Line]:
             yield Line(number, line, True, opened, False, True)
             continue
         if marker is None:
-            block = _html_block(line, blank_ended)
+            block = _html_block(line, blank_ended or comments_only)
             if block is not None:
                 opened = number
                 end = None if block.search(line) else block

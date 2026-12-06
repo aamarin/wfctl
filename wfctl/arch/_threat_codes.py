@@ -108,17 +108,24 @@ def _section(body: str) -> list[core.MarkdownLine] | None:
     inside it is no heading (#959, #975). The scan starts below a closed
     frontmatter block, the same place the section lookup in `_records` starts,
     so a YAML comment `## Threat model` there isn't the section (#979).
+
+    When the walk finds no heading, the lines come from the walk with
+    comments as the only HTML blocks, as `main` read them before #975, so
+    the check can't go quiet on a record `main` checked. `has_threat_model`
+    in `_records` says why the walk alone can miss one.
     """
     record_lines = body.splitlines()
-    lines = [
-        line
-        for line in core.walk_markdown_lines(record_lines[body_start(record_lines) :])
-        if not line.inside or (line.html and line.number == line.opened)
-    ]
-    start = next((i for i, line in enumerate(lines) if _SECTION.match(line.text)), None)
-    if start is None:
-        return None
-    return lines[start + 1 :]
+    below = record_lines[body_start(record_lines) :]
+    for comments_only in (False, True):
+        lines = [
+            line
+            for line in core.walk_markdown_lines(below, comments_only=comments_only)
+            if not line.inside or (line.html and line.number == line.opened)
+        ]
+        start = next((i for i, line in enumerate(lines) if _SECTION.match(line.text)), None)
+        if start is not None:
+            return lines[start + 1 :]
+    return None
 
 
 def read_items(body: str) -> list[Item]:

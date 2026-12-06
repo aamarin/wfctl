@@ -2117,6 +2117,15 @@ def has_threat_model(body: str, *, any_case: bool = False) -> bool:
     record whose only match is fenced, commented, or a YAML comment is where
     the two readers differ, and the reviewers then read one extra record.
 
+    The heading counts if either of two readings finds it: the walk, or the
+    walk with comments as the only HTML blocks, which is how `main` read it
+    before #975. The walk's fence and comment state can drift from GitHub's,
+    such as at a fence inside a `<div>` block or a list item. A `<pre>` that
+    GitHub reads as code then opens a block for the walk and hides every
+    heading below it. Each security round on #975 found another shape like
+    this, so the check keeps the older reading and can't miss a heading
+    `main` found. The section reader in `_threat_codes` reads both ways too.
+
     `any_case` is for `wfctl arch agent-accept`, which refuses a record with a
     threat model. It reads a heading whose words are "threat model" however
     the heading is formatted, so a slip in formatting isn't how a security
@@ -2124,9 +2133,11 @@ def has_threat_model(body: str, *, any_case: bool = False) -> bool:
     case-sensitive grep the security reviewers and two tests pin.
     """
     lines = body.splitlines(keepends=True)
+    below = lines[body_start(lines) :]
     strict = any(
         not line.inside and not line.fence and _THREAT_MODEL_HEADING.match(line.text)
-        for line in core.walk_markdown_lines(lines[body_start(lines) :])
+        for comments_only in (False, True)
+        for line in core.walk_markdown_lines(below, comments_only=comments_only)
     )
     if strict or not any_case:
         return strict
