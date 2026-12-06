@@ -97,7 +97,7 @@ since that one also skips security and code.
 
 **wfctl stops a group after the repository's round cap.** `wfctl review start`
 counts each group's runs since the latest sign-off and refuses one past
-`review.rounds`, which is 3 by default. When it refuses, stop and show the user
+`review.rounds`, which is 4 by default. When it refuses, stop and show the user
 the refusal it printed, and ask whether they want to sign off or proceed some
 other way. If they say to sign off, run `wfctl review sign-off --head <sha>`
 with the branch's head commit, and Claude Code asks them to approve the command
@@ -109,8 +109,43 @@ group `review.rounds` more rounds, and the first of them reviews the commits
 the sign-off covered. A sign-off of the first group alone, with `--group`,
 gives no group more rounds. The agent shouldn't start another round, or sign off
 unless the user asks. In a host that can't ask first, the guard refuses the
-sign-off, so the user runs it in their own terminal. While auto-approve is on,
-Claude Code still asks, so the sign-off waits at the prompt for the user.
+sign-off, so the user runs it in their own terminal.
+
+**Under auto-approve, the round cap ends the review instead of the run.** When
+`review start` refuses at the cap and its second line says auto-approve is on,
+don't ask the user. If that line names `wfctl review start <group>`, another
+group still has rounds left: run that group's next round and file nothing yet.
+In every round before the cap, don't defer a blocker or a security finding:
+fix it on this branch. If the fix doesn't belong on this branch, stop and ask
+the user, who decides whether to fix it first in a separate worktree. Once the
+line names `wfctl review agent-sign-off`, do these steps instead:
+
+1. Read each group's last round. If any report has a blocker, or the security
+   group reported any finding, stop and ask the user to sign off with `wfctl
+   review sign-off --head <sha>`, without filing anything. Do the same if a
+   group reported a blocker or a security finding you didn't fix in any round
+   since the user's last sign-off, since each round reviews only the commits
+   since the round before, and a deferred finding doesn't show up in the last
+   one. An issue on a public tracker can describe an exploit before its fix
+   ships, so a security finding is never filed on this path.
+2. File an issue for each other finding you accepted and didn't fix, outside
+   the security group, with `wfctl issue create`. A finding you rejected isn't
+   filed. Fill the body from the repository's issue template under
+   `.github/ISSUE_TEMPLATE/` when there is one, and link each issue in its
+   finding's row of the disposition table.
+3. Run `wfctl review agent-sign-off --head <sha>` with the branch's head
+   commit.
+4. Name the sign-off's commit and the issues you filed in the PR body.
+   `wfctl check-body` reports a body with no line naming the sign-off and its
+   commit together. It can't tell which issues you filed, so listing them is
+   yours to check.
+
+The command refuses when a group still has rounds left, when a group's last
+run didn't complete, or when a group's last completed run reports a blocker
+or any security finding. Each refusal says what to do next. A blocker or a
+security finding stops the run even after you fix it, and so does a second
+agent sign-off. The guard leaves the agent's command alone, so it runs in auto
+mode too.
 
 **None of the panel's output goes in the description.** That covers every
 finding, whether you applied it, accepted it, or rejected it, and it covers the
@@ -307,6 +342,15 @@ block on it.
   file, which a reviewer can't see, so the body is where a person reads why.
   The command prints each reason when it runs, and `check-body` names any
   reason the body is missing, word for word.
+- **Name each test-plan `Escalations` entry for a late case in the body.** A
+  case the test plan adds after its code is committed can't always show the
+  evidence its row needs, and `implementing-the-plan.md` in the test-planning
+  skill sends it to the maintainer as an entry in `test-plan.md`, which a
+  reviewer can't see. Run `wfctl feature-paths` and read `test-plan.md` in the
+  `FEATURE_DIR` it prints. For each row of its `Case evidence` table that says
+  `escalated as <E id>`, name the entry and say what it asks. Put them in the
+  section the template offers for decisions left to the reviewer, or under
+  Additional Context when it has none.
 - **Copy each problem that needs a person into the body.** `wfctl pre-open`
   lists them under `needs a person`, such as a record nobody has accepted.
   Under auto-approve the run doesn't stop for them, so the body is where the
@@ -432,7 +476,7 @@ response:
 - **Commits no review covered.** The guard lists them under each group. Go back
   to Step 1 and run the groups it names, then open the PR again. If
   `review start` refuses a group at the round cap, ask the user for a
-  sign-off, as Step 1 says.
+  sign-off, or under auto-approve sign off yourself, as Step 1 says.
 - **The review check failed.** Something stopped the check from reaching an
   answer, such as a `gh` call that timed out or a record it couldn't read. Stop
   and tell the person, naming the error the refusal printed. Don't retry the

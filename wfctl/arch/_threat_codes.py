@@ -68,6 +68,10 @@ _ITEM = re.compile(r"( {0,3})(?:[0-9]{1,9}[.)]|[-*+])(?= |$)( *)")
 # this one no arrow to.
 _RULE = re.compile(r" {0,3}([-*_])(?: *\1){2,} *")
 _ITEM_CODE = re.compile(r" {0,3}(?:[0-9]{1,9}[.)]|[-*+])\s+\(([^)\s]*)\)(?:\s|$)")
+# List markers at the start of an item's text, each with the spaces after it,
+# such as the `- ` of a nested item. A marker alone names nothing, so
+# `_has_text` drops them before looking for text.
+_LEADING_MARKERS = re.compile(r"(?:(?:[0-9]{1,9}[.)]|[-*+])(?: +|$))*")
 # The code at the start of an item's text when the text starts on the line
 # under an empty marker.
 _TEXT_CODE = re.compile(r"\(([^)\s]*)\)(?:\s|$)")
@@ -91,11 +95,21 @@ _INTERRUPTS = re.compile(
 @dataclass(frozen=True)
 class Item:
     """One list item: the list it sits in, its number there, its code or "",
-    and the line it starts on below the frontmatter."""
+    whether it has any text, and the line it starts on below the frontmatter.
+
+    `named` is False until the item has text left once list markers and HTML
+    comments are removed, on its own line or on a line indented under it, a
+    nested item's text included. So a lone `1.`, a nested marker with nothing
+    after it, or an HTML comment names no form (#960). Other Markdown that
+    renders no text, such as a rule or an empty heading, still counts, since the
+    check catches a list left empty by mistake and leaves the rest to the
+    person reading the record.
+    """
 
     heading: str
     number: int
     code: str
+    named: bool
     line: int
 
 
@@ -107,7 +121,8 @@ def _sections(body: str) -> list[list[core.MarkdownLine]]:
     a heading that ends the section from one nested in an item. The fence
     lines themselves stay in, because a fence at the margin ends a list. So
     does an HTML block's opening line, such as `<!--` or `<pre>`, since one at
-    the margin ends a list too. The rest of the block stays out, so a `#` line
+    the margin ends a list too, and a comment's closing line, since text after
+    the `-->` renders (#960). The rest of the block stays out, so a `#` line
     inside it is no heading (#959, #975). The scan starts below a closed
     frontmatter block, the same place the section lookup in `_records` starts,
     so a YAML comment `## Threat model` there isn't the section (#979).
@@ -124,9 +139,15 @@ def _sections(body: str) -> list[list[core.MarkdownLine]]:
         lines = [
             line
             for line in core.walk_markdown_lines(below, comments_only=comments_only)
-            if not line.inside or (line.html and line.number == line.opened)
+            if not line.inside
+            or (line.html and line.number == line.opened)
+            or (line.comment and "-->" in line.text)
         ]
-        start = next((i for i, line in enumerate(lines) if _SECTION.match(line.text)), None)
+        # A heading on a comment's closing line is still inside the comment.
+        start = next(
+            (i for i, line in enumerate(lines) if not line.inside and _SECTION.match(line.text)),
+            None,
+        )
         if start is not None:
             sections.append(lines[start + 1 :])
     return sections
@@ -141,13 +162,16 @@ def read_items(body: str) -> list[Item]:
     it reads as the end of the section. Neither reading's items contain the
     other's, so picking one drops the items only the other found (#975). So
     every item either reading finds is kept, one per line. Where both read
-    the same line, the walk's heading and number are kept. Reading an item
-    GitHub hides only makes the check report more, never less.
+    the same line, the walk's heading and number are kept, and the item has
+    text if either reading found some. Reading an item GitHub hides only
+    makes the check report more, never less.
     """
     merged: dict[int, Item] = {}
     for section in _sections(body):
         for found in _items(section):
-            merged.setdefault(found.line, found)
+            kept = merged.setdefault(found.line, found)
+            if found.named and not kept.named:
+                merged[found.line] = replace(kept, named=True)
     return sorted(merged.values(), key=lambda i: i.line)
 
 
@@ -166,9 +190,32 @@ def _items(section: list[core.MarkdownLine]) -> list[Item]:
     # The index in `items` of an empty threat item on the line above, whose
     # text, and so its code, can start on this line.
     empty_item: int | None = None
+    # The index in `items` of the threat item whose lines are being read, or
+    # None outside one, so a line indented under it can give it text.
+    current: int | None = None
+    # Whether an HTML comment opened in the current item's text and hasn't
+    # closed. `core.walk_markdown` hides the lines between a comment's first
+    # and last when it starts within 3 spaces of the margin, so this tracks
+    # only a comment that starts after a marker or deeper in.
+    in_comment = False
     for line in section:
         # Markdown puts tab stops every 4 columns.
         text = line.text.rstrip("\r\n").expandtabs(4)
+        if line.comment and line.number != line.opened:
+            # The closing line of a comment the walker hides. CommonMark ends
+            # the comment's HTML block on this line and passes the text after
+            # `-->` through, so that text belongs to the item the comment sits
+            # in, and it can't start an item or a heading.
+            indent = len(text) - len(text.lstrip(" "))
+            if text_column is not None and indent < text_column:
+                # The comment's HTML block takes no lazy line, so a closing
+                # line left of the item's text ends the item and the list.
+                text_column = current = None
+            elif current is not None and text_column is not None:
+                has_text, in_comment = _has_text(text[text.find("-->") + 3 :], False)
+                if has_text:
+                    items[current] = replace(items[current], named=True)
+            continue
         blank = not text.strip()
         after_blank, after_paragraph = previous_blank, previous_paragraph
         previous_blank, previous_paragraph = blank, False
@@ -183,6 +230,13 @@ def _items(section: list[core.MarkdownLine]) -> list[Item]:
             text_column = None
         in_item = text_column is not None and not blank and indent >= text_column
         nested = text.lstrip(" ")
+        if in_item and current is not None:
+            has_text, still_open = _has_text(nested, in_comment)
+            # The walker hides the rest of a comment that opens on this line,
+            # so the reader would never see it close.
+            in_comment = still_open and not line.comment
+            if has_text:
+                items[current] = replace(items[current], named=True)
         if in_item and (_LEVEL_3.match(nested) or _SECTION_END.match(nested)):
             # A heading indented to the item's text belongs to the item.
             continue
@@ -193,6 +247,8 @@ def _items(section: list[core.MarkdownLine]) -> list[Item]:
             heading = _LIST_NAME[found.group(1).lower()] if found else ""
             count = 0
             text_column = None
+            current = None
+            in_comment = False
             continue
         # Every list is tracked, since a heading nested in any list's item ends
         # nothing. Only the three named lists add items.
@@ -232,6 +288,8 @@ def _items(section: list[core.MarkdownLine]) -> list[Item]:
             wide = len(start.group(2)) >= 5
             text_column = start.start(2) + 1 if empty or wide else start.end()
             empty_above = empty
+            current = None
+            in_comment = False
             if not heading:
                 continue
             count += 1
@@ -239,14 +297,82 @@ def _items(section: list[core.MarkdownLine]) -> list[Item]:
             # the item's.
             coded = None if wide else _ITEM_CODE.match(text)
             code = coded.group(1) if coded and _CODE.fullmatch(coded.group(1)) else ""
-            items.append(Item(heading, count, code, line.number))
-            empty_item = len(items) - 1 if empty else None
+            has_text, in_comment = _has_text(text[start.end():], False)
+            items.append(Item(heading, count, code, named=has_text, line=line.number))
+            current = len(items) - 1
+            empty_item = current if empty else None
     return items
+
+
+def _has_text(text: str, in_comment: bool) -> tuple[bool, bool]:
+    """Whether `text` names anything, and whether a comment is still open after it.
+
+    `text` names something when it holds text once HTML comments and leading
+    list markers are removed. `in_comment` says whether the line starts inside
+    a comment an earlier line opened.
+    """
+    rendered, still_open = _rendered(text, in_comment)
+    # The pattern can match nothing, so its first match is always at the start.
+    rendered = _LEADING_MARKERS.sub("", rendered.lstrip(" "), count=1)
+    return bool(rendered.strip()), still_open
+
+
+def _rendered(text: str, in_comment: bool) -> tuple[str, bool]:
+    """`text` with its HTML comments removed, and whether a comment is still open.
+
+    `in_comment` says whether the line starts inside a comment an earlier line
+    opened. A comment doesn't render, so text inside one names nothing.
+    CommonMark reads `<!-->` and `<!--->` as whole comments.
+    """
+    kept: list[str] = []
+    i = 0
+    while True:
+        if in_comment:
+            close = text.find("-->", i)
+            if close < 0:
+                return "".join(kept), True
+            i, in_comment = close + 3, False
+        opening = text.find("<!--", i)
+        if opening < 0:
+            kept.append(text[i:])
+            return "".join(kept), False
+        kept.append(text[i:opening])
+        rest = text[opening + 4 :]
+        if rest.startswith(">"):
+            i = opening + 5
+        elif rest.startswith("->"):
+            i = opening + 6
+        else:
+            i, in_comment = opening + 4, True
 
 
 def has_threat_model(body: str) -> bool:
     """Whether the record has a `## Threat model` section, read as this check reads it."""
     return bool(_sections(body))
+
+
+def names_no_threat(body: str) -> Problem | None:
+    """The problem when the threat model has no item under `Must keep catching` or `Accepts`.
+
+    None without a threat model, or with an item in either list (#960). Items
+    under `Must let through` don't count, since they're ordinary work and not
+    threats, and neither does an item whose only text is markers or an HTML
+    comment, since it names no form. `Must keep catching` alone can be empty,
+    because a record that removes a control catches nothing afterwards and
+    lists what it gave up under `Accepts`
+    (`design/960-threat-model-names-a-threat.md`). Unlike
+    `problems`, this reads no drawing, so a record drawn as a fence or not
+    drawn at all is checked too.
+    """
+    if not _sections(body):
+        return None
+    if any(i.named and i.heading in (CATCH, ACCEPTS) for i in read_items(body)):
+        return None
+    return Problem(
+        f"the threat model lists nothing under '{CATCH}' or '{ACCEPTS}'",
+        "list at least one form the control must keep catching, or, for a change that "
+        f"removes the control, the forms it gives up under '{ACCEPTS}'",
+    )
 
 
 def _readable_svgs(drawings: Sequence[Drawing]) -> list[Drawing]:

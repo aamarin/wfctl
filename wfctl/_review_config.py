@@ -29,7 +29,7 @@ CLAUDE = "claude"
 
 # How many times each group may run on one branch when no `wfctl.json` on the
 # trunk says otherwise (`review-round-cap`).
-DEFAULT_ROUNDS = 3
+DEFAULT_ROUNDS = 4
 
 _BUILT_IN = ("security", "code")
 _DEFAULT_SKILL = {"security": "reviewing-security"}

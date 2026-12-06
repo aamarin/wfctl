@@ -178,6 +178,12 @@ class Line(NamedTuple):
     this. The threat model section reader in `_threat_codes` reads it too,
     since it keeps an HTML block's opening line."""
 
+    comment: bool
+    """This line is part of an HTML comment, its first and last lines
+    included, so `html` is true too. The threat model section reader in
+    `_threat_codes` keeps a comment's closing line, since the text after its
+    `-->` renders, and no other HTML block's (#960)."""
+
 
 def walk_lines(lines: Iterable[str], *, comments_only: bool = False) -> Iterator[Line]:
     """`walk`, over lines that are already split.
@@ -219,28 +225,29 @@ def walk_lines(lines: Iterable[str], *, comments_only: bool = False) -> Iterator
     for number, line in enumerate(lines, 1):
         blank_ended = blank_ended and bool(line.strip(" \t\r\n"))
         if end is not None:
+            comment = end is _COMMENT_END
             if end.search(line):
                 end = None
-            yield Line(number, line, True, opened, False, True)
+            yield Line(number, line, True, opened, False, True, comment)
             continue
         if marker is None:
             block = _html_block(line, blank_ended or comments_only)
             if block is not None:
                 opened = number
                 end = None if block.search(line) else block
-                yield Line(number, line, True, number, False, True)
+                yield Line(number, line, True, number, False, True, block is _COMMENT_END)
                 continue
             opener = opens_fence(line)
             blank_ended = blank_ended or _opens_blank_ended(line)
-            yield Line(number, line, False, None, opener is not None, False)
+            yield Line(number, line, False, None, opener is not None, False, False)
             if opener is not None:
                 marker, opened = opener, number
             continue
         if closes_fence(line, marker):
             marker = None
-            yield Line(number, line, False, None, True, False)
+            yield Line(number, line, False, None, True, False, False)
             continue
-        yield Line(number, line, True, opened, False, False)
+        yield Line(number, line, True, opened, False, False, False)
 
 
 def walk(text: str) -> Iterator[Line]:

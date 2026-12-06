@@ -49,11 +49,39 @@ For each case marked `yes` under `Fails before`:
    with its code is `failed before <commit>`, naming that shared commit.
 
 A case marked `yes` can also arrive late: a case a refinement adds after its
-code is committed. Its test can't come first, so check out the commit before
-that code, restore the test from the branch, run it, and record the failure you
-see there as `failed before <commit>`, naming the commit that holds the code.
-If the plan's policy asks for a separate failing commit, this case can't meet
-it, so its row also says the case came after the code and why.
+code is committed. Its test can't come first, so replay it instead:
+
+1. Find the first commit of that code. When the code spans several commits,
+   that commit's parent is the last one that holds none of it, so a later
+   commit's parent can pass the test or fail it on half the code.
+2. Check out that parent, restore the test from the branch, and run it.
+3. Record the failure you see there as `failed before <commit>`, naming the
+   first commit of that code.
+
+If the replay fails on a missing import, an undefined name, a missing file, or
+a broken fixture instead of an assertion, it isn't evidence, for the same
+reason as when you write a failing test first. A stub can't help here, because
+it would have to be committed before the code. Record the error you saw as
+`no failure about the behavior before <commit>: <error>`, and add an
+`Escalations` entry for the maintainer saying the case has no failure to show.
+
+If the plan's policy asks for a separate failing commit and grants no
+exemption for a late case, the case can't meet it. Its row says the case came
+after the code and why. Add an `Escalations` entry for the maintainer, who
+decides whether the evidence is enough. Don't claim an exemption the policy
+doesn't grant.
+
+In either situation, name the entry in the PR body so the maintainer sees it
+before the merge. The row's evidence names the entry as `escalated as <E id>`,
+before `passes at`, so a reviewer reading the row finds it. A case in both
+situations gets one entry that says both. For example, an entry for a case the
+policy can't take:
+
+```markdown
+- E4  C6 came after its code when a refinement added it, so it has no failing
+      commit, which the testing policy asks for. Decides: maintainer. Held:
+      the row stands as recorded until the maintainer answers at the PR.
+```
 
 When two or more `yes` cases share the code that makes them pass, write and run
 all their failing tests before that code, and commit them together where the

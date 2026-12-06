@@ -48,6 +48,19 @@ class Origin:
     commit: str = ""
     pinned: bool = False
     """The user asked for a fixed revision, so drift against a branch is not news."""
+    vcs: str = ""
+    """`vcs_info.vcs`, such as `git`. PEP 610 keeps it out of `url`."""
+
+    @property
+    def requirement(self) -> str:
+        """`url` as uv and pip accept it on a command line.
+
+        PEP 610 records a repository's url bare, `https://…`, and names the VCS
+        in a separate key, while a requirement needs the two joined as
+        `git+https://…` (#870). `url` stays bare because `git ls-remote` reads
+        it, and git rejects the prefixed form.
+        """
+        return f"{self.vcs}+{self.url}" if self.vcs else self.url
 
 
 def parse(raw: str | None) -> Origin:
@@ -77,7 +90,17 @@ def parse(raw: str | None) -> Origin:
         commit = vcs.get("commit_id")
         if not isinstance(commit, str) or not commit:
             return Origin(Kind.UNREADABLE)
-        return Origin(Kind.VCS, url, commit, pinned="requested_revision" in vcs)
+        # A missing `vcs` keeps the origin rather than voiding it: an
+        # unreadable origin sends doctor's remedy to upstream, which for a fork
+        # is a swap of lineage, and a bare url only costs uv's refusal.
+        name = vcs.get("vcs")
+        return Origin(
+            Kind.VCS,
+            url,
+            commit,
+            pinned="requested_revision" in vcs,
+            vcs=name if isinstance(name, str) else "",
+        )
     if isinstance(payload.get("dir_info"), dict):
         return Origin(Kind.DIRECTORY, url)
     if isinstance(payload.get("archive_info"), dict):
