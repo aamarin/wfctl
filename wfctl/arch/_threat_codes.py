@@ -415,14 +415,22 @@ def problems(body: str, drawings: Sequence[Drawing], *, proposed: bool) -> list[
     marker that is already there. The existing drawing warning reports the
     broken file. The list rules read only the lists, so they still run.
 
-    Each reading is checked on its own, and a problem either one finds is
-    reported once, as `readings` says why.
+    Each reading is checked on its own, as `readings` says why, and a problem
+    is reported as many times as the reading that finds it most often does.
+    Two items can share a message, such as two uncoded items that are each
+    item 1 of a list, so a repeat within one reading is a second problem.
     """
     if not any(d.format == "svg" for d in drawings):
         return []
     found: list[Problem] = []
     for items in readings(body):
-        found.extend(p for p in _problems(items, drawings, proposed=proposed) if p not in found)
+        # The problems found so far that this reading can match, one each.
+        unmatched = list(found)
+        for problem in _problems(items, drawings, proposed=proposed):
+            if problem in unmatched:
+                unmatched.remove(problem)
+            else:
+                found.append(problem)
     return found
 
 
