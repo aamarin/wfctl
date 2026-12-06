@@ -297,10 +297,10 @@ language. A first-class function is a Strategy, a named argument replaces a
 Builder, and a function can be a Command. That is the reading
 `pattern-selection-routes-by-language` relies on, as
 `level-4-owns-pattern-selection` did before it, since the pattern is still
-chosen at level 3 and only its Python mechanism changes. Where the book gives a use case
-as an observable pressure, the skill agrees with it; where it gives one as a
-property most applications have (global state, several clients, a database), the
-skill does not.
+chosen at level 3 and only its Python mechanism changes. Where the book gives a
+use case as an observable pressure, the skill agrees with it; where it gives one
+as a property most applications have (global state, several clients, a
+database), the skill does not.
 
 ### The strongest argument against
 

@@ -22,9 +22,10 @@ them.
    earns its place when the domain has an invariant the session can't hold,
    and the note names that invariant.
 4. **Hidden Singleton access.** A module is imported once per process, so a
-   module-level object is a Singleton whether or not anyone named it one. Give
-   it an explicit construction point and pass it in, rather than importing it
-   from where it lives.
+   module-level object is a Singleton whether or not anyone named it one. A
+   module run with `python -m` and also imported by name is loaded twice, and
+   then the object exists twice. Give it an explicit construction point and
+   pass it in, rather than importing it from where it lives.
 
 ## Python red flags
 

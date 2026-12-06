@@ -21,7 +21,8 @@ since it has no lambdas or `std::unique_ptr`.
    struct with default member initializers, passed by value, is the baseline
    before a Builder. The caller names each setting it changes by assigning that
    member before the call, as in `Options o; o.retries = 5; connect(o);`.
-   Brace-initializing such a struct needs C++14. A Builder earns its place when
+   Brace-initializing it with values, as in `Options{5}`, needs C++14 and sets
+   members by position, not by name. A Builder earns its place when
    construction has ordered steps that can fail partway.
 3. **A closed set of types** (needs C++17). `std::variant` with `std::visit`
    keeps the types as values, and adding an operation is a new visitor
