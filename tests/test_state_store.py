@@ -420,6 +420,66 @@ def test_an_earlier_unpushed_commit_is_pushed_and_says_so(env: types.SimpleNames
     assert _git(env.remote, "rev-parse", "main") == _git(env.state, "rev-parse", "HEAD")
 
 
+def test_a_tag_named_like_the_branch_still_finds_the_upstream(env: types.SimpleNamespace) -> None:
+    """With a tag `main` beside the branch, `symbolic-ref --short` printed
+    `heads/main`, so the store read `branch.heads/main.remote`, found no
+    upstream, and never pushed. CodeRabbit found it on PR #1000."""
+    _git(env.state, "tag", "main")
+    _write(env.state, "wfctl/40-x/verify.json")
+
+    result = _run()
+
+    assert result.outcome == "stored", _lines(result)
+    assert _git(env.remote, "rev-parse", "main") == _git(env.state, "rev-parse", "HEAD")
+
+
+def test_a_custom_fetch_refspec_still_rebases_onto_the_upstream(env: types.SimpleNamespace) -> None:
+    """The store built the tracking ref as `refs/remotes/<remote>/<branch>`.
+    A fetch refspec that maps branches elsewhere leaves that ref missing, so
+    the store skipped the rebase and every push was rejected. Codex and
+    CodeRabbit found it on PR #1000."""
+    _git(env.state, "config", "remote.origin.fetch", "+refs/heads/*:refs/custom/origin/*")
+    _git(env.state, "update-ref", "-d", "refs/remotes/origin/main")
+    _git(env.state, "fetch", "-q")
+    _write(env.there, "wfctl/41-y/a.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push")
+    _write(env.state, "wfctl/40-x/verify.json")
+
+    result = _run()
+
+    assert result.outcome == "stored", _lines(result)
+    assert _git(env.remote, "rev-parse", "main") == _git(env.state, "rev-parse", "HEAD")
+    assert (env.state / "wfctl/41-y/a.md").exists()
+
+
+def test_a_rebase_started_during_the_fetch_stops_the_push_when_nothing_is_behind(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The store looked for another process's rebase only when the upstream
+    had moved. When it hadn't, the store pushed `HEAD` while that rebase was
+    in progress, which could send the other process's half-finished work.
+    CodeRabbit found it on PR #1000."""
+    _write(env.state, "wfctl/40-x/verify.json")
+    before = _git(env.remote, "rev-parse", "main")
+    folder = env.state / ".git" / "rebase-merge"
+    real = subprocess.run
+
+    def rebase_elsewhere_during_fetch(args: list[str], *a: Any, **kw: Any) -> Any:
+        out = real(args, *a, **kw)
+        if args[:1] == ["git"] and _verb(args) == "fetch":
+            folder.mkdir()
+        return out
+
+    monkeypatch.setattr(subprocess, "run", rebase_elsewhere_during_fetch)
+    result = _run()
+
+    assert result.outcome == "unfinished", _lines(result)
+    assert _git(env.remote, "rev-parse", "main") == before
+    assert folder.exists()
+
+
 def test_a_commit_the_fetch_shows_already_pushed_prints_the_up_to_date_line(
     env: types.SimpleNamespace,
 ) -> None:
