@@ -78,11 +78,14 @@ then checks out the commit detached. The clone borrows the production objects
 through git's alternates file and writes its own objects locally. It is never
 registered as a worktree.
 
-One copy serves a batch of faults. wfctl runs the baseline once, then for each
-fault applies the patch, runs the selected tests, records the outcome, and
-resets the copy with `git checkout -- .` and `git clean -fdx -e <venv>`. The
-copy is deleted when the batch ends, and a later run deletes any copy whose run
-lock names a process that no longer exists.
+One copy serves a batch of faults, in its own directory per run. wfctl runs the
+baseline once, then for each fault applies the patch, runs the selected tests,
+and records the outcome. Then it resets the copy by deleting the files the patch
+created and running `git checkout -- .` and `git clean -fd`. The reset leaves
+ignored files alone, so the environment the baseline built, such as `.venv` or
+`node_modules`, serves every fault in the batch without wfctl knowing its
+name. The copy is deleted when the batch ends, and a later run deletes any copy
+whose run lock names a process that no longer exists.
 
 ## Diagram
 
@@ -138,8 +141,8 @@ skip.
 
 A fault run never shows up as a worktree, so the guard, workmux, and
 `wfctl doctor` behave as if no run is happening. The cost is that the venv is
-rebuilt for each batch. The probe measured that at 25.6 seconds on a warm `uv`
-cache for this repository.
+rebuilt once per batch, not once per fault. The probe measured that at 25.6
+seconds on a warm `uv` cache for this repository.
 
 The failure mode is a copy left behind by a crash. It holds no state that any
 command reads, and the next run deletes it.
