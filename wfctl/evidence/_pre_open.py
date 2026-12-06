@@ -33,7 +33,7 @@ class Problem(NamedTuple):
     under auto-approve.
 
     `subject` is what `check-body` looks for in the PR body, a record's slug for
-    both record checks. `lines` holds only this problem's own text, with no
+    every record check. `lines` holds only this problem's own text, with no
     group header or trailer, so the guard and the step can each lay the same
     problems out their own way.
     """
@@ -50,7 +50,7 @@ class Problem(NamedTuple):
 Check = Callable[[_record_gate.GitSession, str, str, str], list[Problem]]
 
 # Every check the step runs, by the name its result records. Adding a check is
-# one function and one entry here. The guard calls the two record checks
+# one function and one entry here. The guard calls the three record checks
 # itself, so an entry added here never reaches the guard.
 CHECKS: tuple[tuple[str, Check], ...] = (
     (_record_gate.CONTRADICTION, _record_gate.contradictions),

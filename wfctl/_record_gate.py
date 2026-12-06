@@ -1,7 +1,7 @@
 """The guard's record checks: a pull request doesn't open or merge while the
 branch's level-2 records contradict its own answer, or wait on a person.
 
-Two rules, run by `_review_gate._judge` once every review group has reviewed
+Three rules, run by `_review_gate._judge` once every review group has reviewed
 the commit the command acts on (`design-exceptions-live-with-specs`). The first
 has a per-context form, for a repo whose domain page lists contexts:
 
@@ -10,15 +10,20 @@ has a per-context form, for a repo whose domain page lists contexts:
    git about records, so an agent that wrote "no new boundary" early and added
    a record later passes the gate with a wrong answer. The record answers the
    question, so the refusal prints the command that removes the exception.
-2. A level-2 record the branch changes has a status nobody ruled on. Before this,
-   an unattended run could open and merge a PR whose boundary nobody approved,
-   and `wfctl status` showing an unmet fact was the only sign.
+2. The branch edits an accepted record's text with no `amended` line, rewrites
+   a `Log` line the trunk had, or edits a record it also supersedes or retires
+   (`amended-record-needs-new-accept`). Before #255 the gate read only the
+   status, so changed accepted text merged with nobody asked.
+3. A level-2 record the branch changes has a status nobody ruled on, or an
+   `amended` line with no `accepted` line after it. Before this, an unattended
+   run could open and merge a PR whose boundary nobody approved, and
+   `wfctl status` showing an unmet fact was the only sign.
 
 Each rule is a function returning every problem it finds, and `refusal` joins
-them for the guard. The pre-open step runs the same two functions, so the guard
-and the step can't disagree about a branch
-(`docs/architecture/design/809-check-returns-every-result.md`). Both read the
-changed records, so a refusal runs that diff twice.
+them for the guard. The pre-open step runs the same three functions, so the
+guard and the step can't disagree about a branch
+(`docs/architecture/design/809-check-returns-every-result.md`). Each reads the
+changed records, so a refusal runs that diff three times.
 
 The records are read at the commit the command acts on, through git, never from
 the working tree: `gh pr merge` from the `main` checkout judges a branch that
@@ -101,12 +106,6 @@ def touched(session: GitSession, trunk: str, head: str) -> list[Path]:
             session.run("git", "show", "--no-textconv", f"{head}:{path}", keep_cr=True),
         )
     ]
-
-
-def _status(session: GitSession, head: str, path: Path) -> str:
-    from wfctl.arch import parse_status
-
-    return parse_status(session.run("git", "show", f"{head}:{path}"))
 
 
 def _context_contradictions(
