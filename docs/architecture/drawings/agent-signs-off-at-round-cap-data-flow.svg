@@ -146,6 +146,8 @@
   <text x="825" y="318" text-anchor="middle" class="threat-code">E12</text>
   <circle cx="825" cy="338" r="11" class="threat-caught"/>
   <text x="825" y="342" text-anchor="middle" class="threat-code">S1</text>
+  <circle cx="801" cy="338" r="11" class="threat-accepted"/>
+  <text x="801" y="342" text-anchor="middle" class="threat-code">E17</text>
 
   <line x1="825" y1="420" x2="825" y2="556" class="edge later" marker-end="url(#arrow)"/>
   <text x="837" y="490" class="label">shows on the PR</text>
@@ -163,6 +165,8 @@
   <text x="470" y="637" text-anchor="middle" class="label">reads at the PR</text>
   <circle cx="300" cy="645" r="11" class="threat-caught"/>
   <text x="300" y="649" text-anchor="middle" class="threat-code">R1</text>
+  <circle cx="330" cy="645" r="11" class="threat-accepted"/>
+  <text x="330" y="649" text-anchor="middle" class="threat-code">R2</text>
   <circle cx="360" cy="645" r="11" class="threat-accepted"/>
   <text x="360" y="649" text-anchor="middle" class="threat-code">E14</text>
   <rect x="589" y="634" width="22" height="22" class="threat-let-through"/>

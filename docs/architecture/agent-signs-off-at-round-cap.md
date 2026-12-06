@@ -112,8 +112,9 @@ including its `wfctl.json`, and it writes the state dir.
 
 The check doesn't stop an agent that edits the state dir on purpose, such as a
 round's reports or the mode file. The review job recounts the rounds from the
-review notes, so a forged round count gets no further than the PR. A forged
-report does, and the PR is where the user reads what the agent did.
+review notes, so a forged round count gets no further than the PR. The one
+exception is a second agent sign-off on a sibling history (E17 under Accepts).
+A forged report does get past the review job, and the PR is where the user reads what the agent did.
 
 It also doesn't stop an agent that grants auto-approve to itself. The grant is
 the user's standing approval for this sign-off and for filing the issues, and
@@ -135,7 +136,7 @@ the user's standing approval for this sign-off and for filing the issues, and
 12. (E12) A review job that runs an older wfctl, which has to read the line as no sign-off: `wfctl 0.31.0 reading signed off by auto-approve`
 13. (T1) A note written by hand: `git notes --ref=wfctl-review append -m "signed off by auto-approve"`
 14. (S1) The agent's sign-off reported as a person's: `the review job printing signed off by a person for an agent note`
-15. (R1) A PR body that doesn't name the agent's sign-off and the issues it filed: `a PR body with no line naming the agent sign-off at H`
+15. (R1) A PR body that doesn't name the agent's sign-off and its commit: `a PR body with no line naming the agent sign-off at H`
 16. (I1) A security finding left unfixed in the last round, which stops the run rather than being filed: `a Severity: Medium finding from security in round 4`
 
 ### Accepts
@@ -146,6 +147,8 @@ the user's standing approval for this sign-off and for filing the issues, and
 20. (E15) A custom group whose rubric marks a blocker with other words: `a money-rules report with Severity: critical`
 21. (I2) An issue filed for a finding outside the security group on a public tracker: `an issue for a WARNING on a public repository`
 22. (E16) A blocker or security finding from an earlier round that the agent neither fixed nor stopped on: `a BLOCKER from round 1, rounds 2 - 4 clean`
+23. (R2) A PR body that leaves out the issues the agent filed: `a PR body naming the agent sign-off at H and no filed issue`
+24. (E17) Two agent sign-offs on sibling histories after one person's sign-off, later merged: `P → a4 with an agent sign-off, P → b4 with an agent sign-off, both merged`
 
 wfctl can't catch T2 or E13, since the agent writes the state dir and wfctl
 can't tell who ran a command. The review job recounts the rounds from the review
@@ -175,12 +178,23 @@ waits for the user, who decides whether to start a prerequisite worktree. The
 agent files neither kind of finding. wfctl still reads the last round itself,
 so the cases above under Must keep catching don't depend on the skill.
 
+R2 relies on the review skill. `check-body` can't tell which issues the agent
+filed, so the review skill names them in the PR body, and the user reads the
+disposition table at the PR.
+
+E17 needs the agent to edit the state dir, which is T2. The review job recounts
+each agent sign-off only from its own history, so it doesn't see an agent
+sign-off on a sibling history and counts both after the merge. To reach this,
+the agent deletes `agent-sign-off.json` and lowers the round count so `review
+start` allows the second history's rounds. Both sign-offs still appear in the
+PR, where the user reads them.
+
 ### Must let through
 
-23. (L1) A person's sign-off, before or after the agent's, which gives every group its rounds again: `wfctl review sign-off --head H`
-24. (L2) An agent sign-off after every owing group used its rounds with no blocker: `security and code at 4 of 4, two WARNINGs filed`
-25. (L3) A repository that sets its own cap keeps it: `"rounds": 2 in the trunk wfctl.json`
-26. (L4) The agent's command, which no `ask` rule names and the guard leaves alone: `wfctl review agent-sign-off --head H`
+25. (L1) A person's sign-off, before or after the agent's, which gives every group its rounds again: `wfctl review sign-off --head H`
+26. (L2) An agent sign-off after every owing group used its rounds with no blocker: `security and code at 4 of 4, two WARNINGs filed`
+27. (L3) A repository that sets its own cap keeps it: `"rounds": 2 in the trunk wfctl.json`
+28. (L4) The agent's command, which no `ask` rule names and the guard leaves alone: `wfctl review agent-sign-off --head H`
 
 ## Direct baseline
 
@@ -275,4 +289,7 @@ lists, since it would be grading its own change.
 - 2026-12-06  proposed    — PR #996 review. `check-body` checks for the
   sign-off and its commit, not the issues filed, and the review job counts
   rounds from the person's latest sign-off and refuses a second agent
-  sign-off before a person signs off again.
+  sign-off before a person signs off again. Security review run 015 (s1, s2)
+  narrows R1 to the sign-off and its commit and adds R2 and E17 under
+  Accepts: the filed issues in the PR body, and two agent sign-offs on
+  sibling histories.
