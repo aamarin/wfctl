@@ -324,8 +324,8 @@ the commit where the branch left the trunk, and refuses three more changes:
    ask the user to accept the record again.
 2. A changed or deleted `Log` line that the record had on the trunk. Restore
    the trunk's lines and append new ones after them.
-3. An edit to the text beside a change of status to `superseded` or
-   `retired`. A record that ends keeps the text it had, so undo the edit.
+3. An edit to the text beside a change of status to `superseded`, `retired`,
+   or `rejected`. A record that ends keeps the text it had, so undo the edit.
 
 A change to the `status` field alone and a new `Log` line, including indented
 lines wrapped under it, aren't edits to the text.

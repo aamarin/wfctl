@@ -139,9 +139,11 @@
   <circle cx="250" cy="350" r="11" class="threat-caught"/>
   <text x="250" y="354" text-anchor="middle" class="threat-code">T7</text>
 
-  <!-- G -> F: agent accepts -->
+  <!-- G -> F: accepted on the branch, by the agent or the user -->
   <path d="M540,415 H800 V302" class="edge" marker-end="url(#arrow)"/>
-  <text x="640" y="406" text-anchor="middle" class="label">agent accepts</text>
+  <text x="600" y="406" text-anchor="middle" class="label">accepted here</text>
+  <circle cx="665" cy="415" r="11" class="threat-accepted"/>
+  <text x="665" y="419" text-anchor="middle" class="threat-code">T15</text>
   <circle cx="700" cy="415" r="11" class="threat-accepted"/>
   <text x="700" y="419" text-anchor="middle" class="threat-code">T8</text>
   <circle cx="735" cy="415" r="11" class="threat-accepted"/>

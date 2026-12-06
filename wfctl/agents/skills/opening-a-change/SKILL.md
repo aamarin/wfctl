@@ -500,9 +500,9 @@ response:
      supersedes it instead, as `architecture-decisions` describes.
   2. It `changes or deletes a Log line` the record had on the trunk. Restore
      the trunk's `Log` lines and append new lines after them.
-  3. It `edits <path> and also marks it` superseded or retired. Undo the edits
-     outside the `status` field and the `Log`, since a record that ends keeps
-     the text it had.
+  3. It `edits <path> and also marks it` superseded, retired, or rejected.
+     Undo the edits outside the `status` field and the `Log`, since a record
+     that ends keeps the text it had.
 - **A record nobody has accepted.** The branch changes a level-2 record that is
   still `proposed`, or amends an accepted one, listed as
   `(amended, not accepted since)`. Under auto-approve, first run `wfctl arch

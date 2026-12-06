@@ -629,7 +629,8 @@ agent fixes itself (#255):
 
 1. An edit to the record's text with no `amended` line in its `Log`.
 2. A changed or deleted `Log` line the record had on the trunk.
-3. An edit to the text beside a change of status to `superseded` or `retired`.
+3. An edit to the text beside a change of status to `superseded`, `retired`, or
+   `rejected`.
 
 `opening-a-change` says what to do for each.
 
