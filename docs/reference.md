@@ -390,6 +390,133 @@ would pass a PR nobody reviewed. `wfctl check reviews --base <branch>` lists
 the unreviewed commits from the git notes and exits 1 while any remain, so a CI
 job can fail the PR on it. wfctl's own `review` CI job does that.
 
+## Challenging the tests with a fault (`faults`, `wfctl fault`)
+
+A fault is a small, deliberate bug in the source, such as `<` changed to `<=`
+or a mode argument dropped. Running one shows whether the tests catch the kind
+of bug the plan worried about. wfctl runs each fault in a copy of `HEAD` under
+the state directory, never in your worktree, and reads the outcome from the
+test runner's JUnit report. Nothing in the pipeline reads the results, and no
+threshold applies. A reviewer reads them.
+
+Faults are chosen after the code exists, from the risks the plan named, not
+generated in bulk. A tool such as mutmut can suggest one, and wfctl runs it the
+same way as one you wrote by hand.
+
+### The `faults` key
+
+The key in `wfctl.json` names the test command and the paths that count as
+tests. This repository's:
+
+```json
+"faults": {
+  "command": ["uv", "run", "--frozen", "--extra", "dev", "pytest", "-q", "-p", "no:cacheprovider",
+              "--junitxml={report}"],
+  "tests": ["tests/*", "tests/**/*", "conftest.py", "pyproject.toml"]
+}
+```
+
+1. `command` is the argv to run, never a shell string. Exactly one token holds
+   `{report}`, which wfctl replaces with the path the report goes to.
+2. `tests` lists glob patterns over repository paths. A fault that changes a
+   matching path is `invalid`, since a fault must leave the tests unchanged.
+   List your test configuration files here too, such as `pyproject.toml` or
+   `jest.config.js`, because changing them changes how the tests run.
+3. `timeout` is the limit in seconds for each run, and defaults to 600.
+
+wfctl reads the key from `wfctl.json` on the trunk, not your branch, the same
+way it reads `review.commands`, because the agent can edit the branch. If your
+branch's key differs, `fault run` prints a `⚠` line naming both and runs the
+trunk's. `wfctl check config` reports a malformed key.
+
+### Running a fault
+
+Commit your work first. A fault run tests `HEAD`, and it refuses a worktree
+with uncommitted changes to tracked files.
+
+Write the fault as a patch without editing the worktree. Copy the source file
+somewhere else, break the copy, and diff the two with the repository paths as
+labels:
+
+```bash
+cp wfctl/core/_io.py /tmp/_io.py      # then edit /tmp/_io.py
+diff -u --label a/wfctl/core/_io.py --label b/wfctl/core/_io.py \
+  wfctl/core/_io.py /tmp/_io.py > /tmp/F-mode.patch
+wfctl fault run /tmp/F-mode.patch --tests tests/test_io.py
+```
+
+Editing the worktree and reverting it is what this command exists to avoid,
+since an interruption between the two leaves the fault behind.
+
+`fault run` takes one or more patches. It runs the selected tests once without
+any fault, as the baseline, and then each patch in turn, resetting the copy
+between them. Each `--tests` value is appended to the command as one argument.
+Each fault gets one of four outcomes:
+
+1. `killed` means a test that passed in the baseline failed with the fault.
+2. `survived` means every test that passed in the baseline still passed. A
+   testing reviewer decides whether that is a gap in the tests, a fault that
+   changes no behavior, or a question for the maintainer.
+3. `invalid` means the fault says nothing about the tests: it changed a test
+   path, didn't apply, or broke the build so no test result came back.
+4. `inconclusive` means wfctl couldn't tell. For example, the run passed its
+   time limit, the report couldn't be read, or wfctl was stopped before the
+   fault finished.
+
+A failing baseline makes every fault in the batch `inconclusive`, because a
+fault can't be judged against tests that already fail. `fault run` exits 0
+whatever the outcomes are, and 1 only when it refuses to start.
+
+### Running a probe
+
+A probe is a patch that adds tests and changes no source. Use one to try a test
+before adding it to the worktree. Select only the tests the probe adds, because
+a probe runs no baseline:
+
+```bash
+wfctl fault probe /tmp/P-readonly.patch \
+  --tests tests/test_io.py::test_write_atomic_on_a_read_only_directory
+```
+
+A probe is `passed`, `failed`, `invalid`, or `inconclusive`. A failed probe is a
+candidate finding until a committed test reproduces it, and a probe where no
+test ran is `inconclusive`, never `passed`.
+
+### Reading the results
+
+`wfctl fault list` prints every fault and probe recorded on the branch. A
+record from an earlier commit names that commit and `HEAD`, so you don't read
+it as a result about `HEAD`. Each record is a JSON file under `faults/` in the
+state directory (`wfctl state-dir` prints it), beside the patch's bytes, the
+JUnit report, and the run's output. A fault reruns from the kept patch alone:
+
+```bash
+wfctl fault run "$(wfctl state-dir)/faults/F1.patch"
+```
+
+### Replaying a mutmut mutant
+
+`mutmut show` prints a diff whose paths and line numbers `git apply` rejects.
+Instead, run mutmut in a scratch copy of the repository, apply the mutant you
+want there, and diff it:
+
+```bash
+mutmut apply wfctl.core._io.x_write_atomic__mutmut_7
+git diff -- wfctl/core/_io.py > /tmp/F-m7.patch
+git checkout -- wfctl/core/_io.py
+```
+
+Then run `/tmp/F-m7.patch` with `wfctl fault run` in your worktree.
+
+### Interruptions
+
+Only one fault run or probe runs at a time on a branch, and a second waits up
+to 2 seconds before it refuses. If wfctl is stopped by Ctrl-C, SIGTERM, or
+SIGHUP, it stops the test command and its children, records every fault it
+reserved as `inconclusive`, and exits 130 or 143. If it is killed outright, the
+next run stops the leftover test command, records the faults, and deletes the
+leftover copy before it starts.
+
 ## What lands in your repo
 
 After `install-skills` (and optionally `install-config`):
@@ -442,6 +569,9 @@ it and only the implementation ships.
 | `review check` | Check the latest run's reports, and complete the run once every expected reviewer has reported |
 | `review groups` | List the review groups in the order they run, with each one's skill and reviewers |
 | `review sign-off` | Sign off on the commits no review covered, as a person at a terminal; the guard refuses it from an agent. `--group <name>` signs off on the first review group alone |
+| `fault run` | Run one or more patches as faults against unchanged tests in a copy of `HEAD`, and record whether the tests caught each one (see above) |
+| `fault probe` | Run one patch that adds tests, with no baseline, and record what its tests did |
+| `fault list` | List the branch's fault and probe records, marking any from an older commit |
 | `issue` | Run the active issue tracker for a verb (`list`/`view`/`close`/`comment`/`create`/`label`/`edit`/`start`/`stop`) |
 | `report-action` | Record an outward action wfctl didn't perform itself (a `git push`); lifts a matching hold |
 | `report-block` | Record that your agent's own host refused an outward action before wfctl ran; holds the step |
