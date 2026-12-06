@@ -2097,14 +2097,18 @@ def _spells_threat_model(text: str) -> bool:
 
 
 def has_threat_model(body: str, *, any_case: bool = False) -> bool:
-    """Whether `body` has a `## Threat model` heading outside fenced code and
-    HTML comments.
+    """Whether `body` has a `## Threat model` heading below its frontmatter,
+    outside fenced code and HTML blocks.
 
-    Outside fences and HTML comments, so a record quoting the heading as an
-    example, or parking it in a comment GitHub hides, doesn't count.
-    `reviewing-security`'s grep can't make either exclusion, so a record whose
-    only match is fenced or commented is where the two readers differ, and the
-    reviewers then read one extra record.
+    Outside fences and HTML blocks, so a record quoting the heading as an
+    example, or parking it in a comment GitHub hides, doesn't count. Below
+    the frontmatter, from the same line the section reader in `_threat_codes`
+    starts on, so the two agree on which records have one. Before, an
+    indented `~~~~` in a YAML block scalar opened a code block that hid the
+    real heading, and the threat-baseline pass skipped the record (#975).
+    `reviewing-security`'s grep can't make any of these exclusions, so a
+    record whose only match is fenced, commented, or a YAML comment is where
+    the two readers differ, and the reviewers then read one extra record.
 
     `any_case` is for `wfctl arch agent-accept`, which refuses a record with a
     threat model. It reads a heading whose words are "threat model" however
@@ -2112,9 +2116,10 @@ def has_threat_model(body: str, *, any_case: bool = False) -> bool:
     record gets past it, while the default keeps agreeing with the
     case-sensitive grep the security reviewers and two tests pin.
     """
+    lines = body.splitlines(keepends=True)
     strict = any(
         not line.inside and not line.fence and _THREAT_MODEL_HEADING.match(line.text)
-        for line in core.walk_markdown(body)
+        for line in core.walk_markdown_lines(lines[body_start(lines) :])
     )
     if strict or not any_case:
         return strict
