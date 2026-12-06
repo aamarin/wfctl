@@ -404,13 +404,28 @@ def _commit(run: _Run, repo_root: Path | None, branch: str) -> StateStoreResult 
     if staged.returncode:
         return run.failure(staged)
     run.files = len([name for name in staged.stdout.split("\0") if name])
-    if run.files:
-        message = f"store state from {_host()} ({_commit_branch(repo_root)})"
-        committed = run("commit", "-q", "-m", message)
-        if committed.returncode:
-            return run.failure(committed)
+    if not run.files:
+        run.sha = run.short(branch)
+        return None
+    # The commit's id is read from the branch, and another process can reset
+    # the branch in between, so the store would take the older commit for its
+    # own. A reset writes `ORIG_HEAD`, and `git commit` doesn't, so a change
+    # between the read before the commit and the one after the branch read
+    # shows the reset. Reading the branch first matters for the same reason
+    # as in `_rebased`.
+    before = _orig_head(run)
+    message = f"store state from {_host()} ({_commit_branch(repo_root)})"
+    committed = run("commit", "-q", "-m", message)
+    if committed.returncode:
+        return run.failure(committed)
     run.sha = run.short(branch)
+    if _orig_head(run) != before:
+        return run.result("busy")
     return None
+
+
+def _orig_head(run: _Run) -> str:
+    return run("rev-parse", "-q", "--verify", "ORIG_HEAD^{commit}").stdout.strip()
 
 
 def _reach(run: _Run, remote: str, *args: str) -> StateStoreResult | None:
@@ -587,7 +602,7 @@ def _rebased(run: _Run, upstream: str, branch: str, held: str) -> StateStoreResu
     tip = run("rev-parse", "-q", "--verify", f"{branch}^{{commit}}")
     if tip.returncode:
         return run.failure(tip)
-    started = run("rev-parse", "-q", "--verify", "ORIG_HEAD^{commit}").stdout.strip()
+    started = _orig_head(run)
     if started != held:
         return run.result("busy")
     return tip.stdout.strip()
