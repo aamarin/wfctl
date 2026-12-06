@@ -139,6 +139,51 @@ def test_a_superseded_record_does_not_hold_the_branch_forever(
     assert _facts()["architecture accepted"]["value"] == "met"
 
 
+def test_an_amended_record_not_accepted_since_holds_the_branch(
+    storyctl_dir: types.SimpleNamespace,
+) -> None:
+    """#255. The guard holds a PR whose branch amended an accepted record until
+    the user accepts it again, and this fact read only `status`, so `wfctl
+    status` said "met" while the PR was refused (code review round 1, c1).
+    The record is accepted on the trunk, and the branch appends an `amended`
+    line with no `accepted` line after it."""
+    storyctl_dir.stage_upstream_of("tasks")
+    repo = storyctl_dir.repo_root
+    path = _record(repo, "a-decision", "accepted")
+    _commit(repo, "record")
+    subprocess.run(["git", "-C", str(repo), "checkout", "-q", "-b", "255-x"],
+                   check=True, capture_output=True)
+    path.write_text(path.read_text() + "- 2026-09-11  amended     — #255: clearer\n")
+    _commit(repo, "amend")
+
+    fact = _facts()["architecture accepted"]
+    assert fact["value"] == "unmet"
+    assert fact["detail"] == "a-decision (amended, not accepted since)"
+
+
+def test_an_amended_record_accepted_again_reads_met(
+    storyctl_dir: types.SimpleNamespace,
+) -> None:
+    """The other half of the case above: an `accepted` line after the
+    `amended` one is what the guard lets through, so the fact agrees."""
+    storyctl_dir.stage_upstream_of("tasks")
+    repo = storyctl_dir.repo_root
+    path = _record(repo, "a-decision", "accepted")
+    _commit(repo, "record")
+    subprocess.run(["git", "-C", str(repo), "checkout", "-q", "-b", "255-x"],
+                   check=True, capture_output=True)
+    path.write_text(
+        path.read_text()
+        + "- 2026-09-11  amended     — #255: clearer\n"
+        + "- 2026-09-12  accepted    — approved by the user\n"
+    )
+    _commit(repo, "amend and accept")
+
+    fact = _facts()["architecture accepted"]
+    assert fact["value"] == "met"
+    assert fact["detail"] == "a-decision (accepted)"
+
+
 def test_an_unreadable_record_says_so_rather_than_reading_as_proposed(
     storyctl_dir: types.SimpleNamespace,
 ) -> None:
