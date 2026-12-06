@@ -241,7 +241,11 @@ def _recount(
     A round can note the person's sign-off commit itself, when it runs before
     another commit is added. `record` appends each line in order, so a group
     line after the sign-off line on that commit is a round in the window, and
-    one before it isn't.
+    one before it isn't. A note both machines changed is merged by `_join`
+    with `cat_sort_uniq`, which sorts its lines and loses that order. Sorted,
+    the group lines come before the person's line and the agent's line after
+    it, so the recount finds a round fewer or a repeat. Both refuse, and a
+    person's sign-off clears them.
     """
     if cap < 1:
         return AgentRecount(no_cap=True)

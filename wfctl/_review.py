@@ -1593,11 +1593,14 @@ _SEVERITY = re.compile(_PREFIX + r"Severity[\s*_`]*[:|]", re.IGNORECASE)
 @dataclass(frozen=True)
 class Blocker:
     """A report line that stops the agent's sign-off: the run, the reviewer,
-    and the line as written."""
+    and the line as written. `counted` is False when the stop is a report
+    that doesn't count rather than a line in one, so the refusal doesn't call
+    a missing report a blocker."""
 
     run: int
     reviewer: str
     line: str
+    counted: bool = True
 
 
 def _is_security(group: Group) -> bool:
@@ -1648,11 +1651,11 @@ def last_run_blocker(
             rid = str(reviewer.get("id", ""))
             report = path / f"{rid}.md"
             if not REVIEWER_ID.fullmatch(rid) or not report.is_file():
-                return Blocker(number, rid, f"no report that counts: no {rid}.md")
+                return Blocker(number, rid, f"no report that counts: no {rid}.md", counted=False)
             text = report.read_text(errors="replace")
             reason = judge(text, run.head)
             if reason is not None:
-                return Blocker(number, rid, f"no report that counts: {reason}")
+                return Blocker(number, rid, f"no report that counts: {reason}", counted=False)
             for line in text.splitlines():
                 if _BLOCKER.match(line) or (security and _SEVERITY.match(line)):
                     return Blocker(number, rid, line)

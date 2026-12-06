@@ -8518,6 +8518,8 @@ def review_agent_sign_off_cmd(
             refuse(
                 f"✗ wfctl can't read {_review.agent_sign_off_path(agent_dir)}, so it can't "
                 "tell whether auto-approve already signed off since the user's last sign-off.",
+                "  A person's sign-off doesn't rewrite the file, so this refusal stays until "
+                "the user deletes it.",
                 stop,
             )
         earlier = _review.agent_signed_off(agent_dir)
@@ -8575,8 +8577,9 @@ def review_agent_sign_off_cmd(
         for g in groups:
             found = _review.last_run_blocker(agent_dir, g, rounds_dir)
             if found is not None:
+                said = "reports a blocker:" if found.counted else "has"
                 refuse(
-                    f"✗ {g.name} run {found.run:03d}: {found.reviewer} reports a blocker: "
+                    f"✗ {g.name} run {found.run:03d}: {found.reviewer} {said} "
                     f"{found.line.strip()}",
                     stop,
                 )
