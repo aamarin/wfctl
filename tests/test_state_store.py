@@ -614,6 +614,61 @@ def test_a_rebase_started_after_the_check_doesnt_change_what_is_pushed(
     assert _git(env.remote, "rev-parse", "main") == _git(env.state, "rev-parse", "refs/heads/main")
 
 
+def test_a_branch_switched_during_the_fetch_isnt_rebased(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The count and the push name the branch the store read, but `git
+    rebase` rebases whatever is checked out. A process that switched the
+    checkout during the fetch had its branch rewritten, and the push of the
+    store's branch was then rejected. CodeRabbit found it on PR #1000."""
+    _git(env.state, "branch", "other")
+    _write(env.there, "wfctl/40-x/notes.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push", "-q", "origin", "main")
+    _write(env.state, "wfctl/40-x/verify.json")
+    other = _git(env.state, "rev-parse", "other")
+    real = subprocess.run
+
+    def switch_during_fetch(args: list[str], *a: Any, **kw: Any) -> Any:
+        out = real(args, *a, **kw)
+        if args[:1] == ["git"] and _verb(args) == "fetch":
+            real(["git", "-C", str(env.state), "checkout", "-q", "other"],
+                 check=True, capture_output=True)
+        return out
+
+    monkeypatch.setattr(subprocess, "run", switch_during_fetch)
+    result = _run()
+
+    assert result.outcome == "busy", _lines(result)
+    assert _git(env.state, "rev-parse", "other") == other
+
+
+def test_a_rebase_leaves_other_branches_alone_with_update_refs_on(
+    env: types.SimpleNamespace,
+) -> None:
+    """With `rebase.updateRefs` set, git moves any local branch that points
+    at a commit the rebase replays. The store rebases only to send its own
+    branch, so it moved a branch the user kept on an earlier unpushed
+    commit. CodeRabbit found it on PR #1000."""
+    _git(env.state, "config", "rebase.updateRefs", "true")
+    _write(env.state, "wfctl/40-x/earlier.md")
+    _git(env.state, "add", "-A")
+    _git(env.state, "commit", "-m", "earlier")
+    _git(env.state, "branch", "keep")
+    keep = _git(env.state, "rev-parse", "keep")
+    _write(env.there, "wfctl/40-x/notes.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push", "-q", "origin", "main")
+    _write(env.state, "wfctl/40-x/verify.json")
+
+    result = _run()
+
+    assert result.outcome == "stored", _lines(result)
+    assert _git(env.state, "rev-parse", "keep") == keep
+
+
 def test_a_tag_named_like_the_checkouts_branch_leaves_the_commit_message_plain(
     env: types.SimpleNamespace,
 ) -> None:
