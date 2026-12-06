@@ -9,7 +9,8 @@ description: 'Choose the mechanism an implementation reaches for once its bounda
 
 Read the reference for the language of the file you're editing, beside
 everything below this table. A reference says what its language changes about
-the constraints here, and adds no rule of its own.
+the constraints here. It adds no gate, no verdict, and no second place to write
+a departure.
 
 | The file you're editing is | Read |
 |---|---|
@@ -28,7 +29,7 @@ written in.
 This skill fires at the moment an implementer picks a mechanism, which is the
 moment no other skill in this tree is awake for.
 
-`design-levels` runs `wfctl verify` and `code-review` after level 4. Both run
+`design-levels` runs `wfctl verify` and `code-review` at the end of level 4. Both run
 after the code exists, one when work is claimed complete and the other before a
 merge. A Strategy hierarchy that should have been a function is caught by
 `code-review`'s over-engineering lens, as rework, and only when a review
@@ -92,7 +93,8 @@ and this is the wrong skill.
 
 ## Writing down a departure
 
-A constraint here names the cheaper shape. Choosing the expensive one is a
+A constraint here, or a default a language reference names, gives the cheaper
+shape. Choosing the expensive one is a
 decision, and it is the reasoning nobody can reconstruct from the code later.
 The wrapper is visible, and the invariant it exists to hold is not.
 
@@ -240,6 +242,7 @@ Before the change is done:
       owner.
 - [ ] No performance-oriented structure was added without a measurement.
 - [ ] No verdict, gate, or waiver was produced by this skill.
-- [ ] Every departure from a constraint above is written down, in the commit
+- [ ] Every departure from a constraint above, or from a language reference's
+      default, is written down, in the commit
       message, or under `<arch-root>/implementation/` if the next reader of this
       code would ask why.

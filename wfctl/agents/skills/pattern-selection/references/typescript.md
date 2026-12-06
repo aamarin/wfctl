@@ -17,14 +17,18 @@ says so in its PR. A later change that names that decision removes this note.
    `function connect({ retries = 3, timeoutMs = 5000 }: ConnectOptions = {})`.
    A Builder earns its place when construction has ordered steps that can fail
    partway.
-3. **Interfaces added only for a test.** TypeScript checks types by shape, so a
-   test can pass any object with the members a function uses. An interface
+3. **Interfaces added only for a test.** TypeScript checks most types by shape,
+   so a test can pass any object with the members a function uses. An interface
    declared only so a mock can implement it adds a name and no safety, since
-   the real class's type already describes the shape.
-4. **A discriminated union before a class hierarchy or a Visitor.** When the set
-   of cases is closed, a union with a `kind` field and a `switch` that assigns
-   the leftover case to `never` makes a missed case a compile error. A
-   hierarchy earns its place when code you don't own adds cases.
+   the real class's type already describes the shape. A class with `private`,
+   `protected`, or `#private` members is the exception, since TypeScript
+   compares it by name. There, type the parameter as `Pick<Repo, "find">` with
+   the members the function uses, rather than casting the fake with `as`.
+4. **A closed set of cases.** A union with a `kind` field and a `switch` that
+   assigns the leftover case to `never` makes a missed case a compile error.
+   Whether to use it or a class hierarchy with a Visitor is a level-3 choice
+   about structure, not a level-4 default. If you compare the two, the loser
+   goes in a level-3 record, as `SKILL.md` says.
 5. **Hidden Singleton access.** An ES module is evaluated once per bundle, so
    module-level state is a Singleton whether or not anyone named it one, and a
    bundler can still produce two copies of it. Construct the dependency in one
@@ -37,8 +41,8 @@ says so in its PR. A later change that names that decision removes this note.
 7. **An explicit call before an event bus.** In a Vue app, props and emits are
    explicit calls between a parent and a child, and a global event bus such as
    `mitt` is not. Reach for the bus when the sender can't know who listens.
-8. **A dependency injection container or a decorator before an explicit
-   call.** A container (NestJS, InversifyJS) earns its place when the framework
+8. **An explicit call before a dependency injection container or a
+   decorator.** A container (NestJS, InversifyJS) earns its place when the framework
    already requires it. A decorator that adds retry or caching hides the failure
    and ordering behavior the core asks to make explicit.
 

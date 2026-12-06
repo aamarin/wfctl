@@ -339,8 +339,9 @@ part of this level that the mechanism skill doesn't cover — naming, a function
 responsibility and effects, what a comment has to earn. It writes nothing and
 mints no verdict either.
 
-Then `wfctl verify` and `code-review`, unchanged, in every language. Both run after the code exists, which is why the mechanism choice
-needed something of its own in front of them.
+Then `wfctl verify` and `code-review`, unchanged, in every language. Both run
+after the code exists, which is why the mechanism choice needed something of its
+own in front of them.
 
 ## Rendering the gate's answer
 

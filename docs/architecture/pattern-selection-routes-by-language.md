@@ -93,7 +93,7 @@ from the same departure in another.
 ## Considered
 
 - **A skill per language, such as `typescript-pattern-selection` beside the
-  Python one.** This is what #370 built, and it works. We didn't choose it
+  Python one.** This extends what #370 built for Python, and it works. We didn't choose it
   because each new skill copies the Authority section, the departure route, and
   the 11 neutral constraints, and the copies drift. Each one also adds a
   paragraph to `design-levels` §4, which every level-4 pass reads whatever its
@@ -126,7 +126,8 @@ Its description still sits inside the exclusion `architecture-design` already
 draws, "local pattern selection".
 
 `python-pattern-selection` is renamed to `pattern-selection`. A consuming
-repository loses the old name the next time it runs `install-skills --prune`,
+repository loses the old name the next time it runs `install-skills --prune`
+with the same `--agent` it installed, or the update line `wfctl doctor` prints,
 and its `/python-pattern-selection` command becomes `/pattern-selection`.
 
 `design-levels` §4 names one route in every language. A test reads the route

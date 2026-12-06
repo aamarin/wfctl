@@ -20,10 +20,11 @@ code skips them and keeps the rest.
    struct with default member initializers, passed by value, gives named and
    defaulted settings, so it's the baseline before a Builder. A Builder earns
    its place when construction has ordered steps that can fail partway.
-3. **`std::variant` and `std::visit` before a Visitor hierarchy** (needs C++17).
-   When the set of types is closed, a variant keeps the types as values and
-   makes adding an operation a new visitor function. A Visitor hierarchy earns
-   its place when code you don't own adds types.
+3. **A closed set of types** (needs C++17). `std::variant` with `std::visit`
+   keeps the types as values, and adding an operation is a new visitor
+   function. Whether to use it or a Visitor class hierarchy is a level-3 choice
+   about structure, not a level-4 default. If you compare the two, the loser
+   goes in a level-3 record, as `SKILL.md` says.
 4. **Unique ownership before shared ownership.** `std::unique_ptr` is the
    default owner, and `std::shared_ptr` is for a lifetime that is shared. This is
    the core's "explicit construction and lifetime owner" in C++ terms, and a

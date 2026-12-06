@@ -1,14 +1,14 @@
 # Python
 
-wfctl is written in Python, so this reference is exercised on every change made
-to wfctl itself. The constraints in `SKILL.md` were first written for Python,
-and this file keeps what is Python's own about them.
+This reference has been used on real changes, because wfctl is written in Python
+and uses it on its own. The constraints in `SKILL.md` were first written
+for Python, and this file keeps what is Python's own about them.
 
 ## What Python changes
 
-1. **A callable before a Strategy or Template Method hierarchy.** Functions are
-   first-class values, so a Strategy can be a callable and a Command can be a
-   function. A class earns its place when the strategy carries state across
+1. **A callable before a Strategy or Template Method hierarchy.** A function, a
+   lambda, or a `functools.partial` can stand in for a Strategy or a Command. A
+   class earns its place when the strategy carries state across
    calls or several methods that vary together.
 2. **Direct construction before a Factory or Builder.** Named parameters with
    defaults, and a `dataclass` where the object is mostly data, remove the
@@ -18,8 +18,8 @@ and this file keeps what is Python's own about them.
 3. **An ORM session transaction before Repository or Unit of Work.** A
    SQLAlchemy `Session` already tracks changes and commits them as one unit, so
    a Unit of Work wrapper over it repeats what the session does. A Repository
-   earns its place when the domain has to be tested without the database, and
-   the note says which invariant the session couldn't hold.
+   earns its place when the domain has an invariant the session can't hold,
+   and the note names that invariant.
 4. **Hidden Singleton access.** A module is imported once per process, so a
    module-level object is a Singleton whether or not anyone named it one. Give
    it an explicit construction point and pass it in, rather than importing it
@@ -30,10 +30,7 @@ and this file keeps what is Python's own about them.
 - `pickle` is used for untrusted or durable external data. Unpickling runs code,
   and a pickled object breaks when the class it came from changes.
 - "Pythonic" is used as a substitute for a trade-off. It's the Python form of
-  the idiom red flag in `SKILL.md`, and the one that survives review most often
-  here, because it sounds like a reason. If a choice is defended as Pythonic and
-  the sentence can't be rewritten to say what it buys, the pressure was never
-  found.
+  the idiom red flag in `SKILL.md`.
 
 ## Sources
 
