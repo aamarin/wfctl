@@ -67,6 +67,10 @@ _ITEM = re.compile(r"( {0,3})(?:[0-9]{1,9}[.)]|[-*+])(?= |$)( *)")
 # this one no arrow to.
 _RULE = re.compile(r" {0,3}([-*_])(?: *\1){2,} *")
 _ITEM_CODE = re.compile(r" {0,3}(?:[0-9]{1,9}[.)]|[-*+])\s+\(([^)\s]*)\)(?:\s|$)")
+# List markers at the start of an item's text, each with the spaces after it,
+# such as the `- ` of a nested item. A marker alone names nothing, so
+# `_has_text` drops them before looking for text.
+_LEADING_MARKERS = re.compile(r"(?:(?:[0-9]{1,9}[.)]|[-*+])(?: +|$))*")
 # The code at the start of an item's text when the text starts on the line
 # under an empty marker.
 _TEXT_CODE = re.compile(r"\(([^)\s]*)\)(?:\s|$)")
@@ -93,14 +97,15 @@ class Item:
     whether it has any text.
 
     `named` is False until the item has text that renders, on its own line or
-    on a line indented under it, a nested item's included. A lone `1.`, or one
-    holding only an HTML comment, names no form (#960).
+    on a line indented under it, a nested item's text included. A lone `1.`, a
+    nested marker with nothing after it, or an HTML comment names no form
+    (#960).
     """
 
     heading: str
     number: int
     code: str
-    named: bool = True
+    named: bool
 
 
 def _section(body: str) -> list[core.MarkdownLine] | None:
@@ -144,8 +149,9 @@ def read_items(body: str) -> list[Item]:
     # None outside one, so a line indented under it can give it text.
     current: int | None = None
     # Whether an HTML comment opened in the current item's text and hasn't
-    # closed. `core.walk_markdown` skips only a comment that starts at the
-    # margin, so one opened after a marker is tracked here.
+    # closed. `core.walk_markdown` hides the rest of a comment that starts
+    # within 3 spaces of the margin, closing line included, so this tracks
+    # only a comment that starts after a marker or deeper in.
     in_comment = False
     for line in section:
         # Markdown puts tab stops every 4 columns.
@@ -165,8 +171,11 @@ def read_items(body: str) -> list[Item]:
         in_item = text_column is not None and not blank and indent >= text_column
         nested = text.lstrip(" ")
         if in_item and current is not None:
-            rendered, in_comment = _rendered(nested, in_comment)
-            if rendered.strip():
+            has_text, still_open = _has_text(nested, in_comment)
+            # The walker hides the rest of a comment that opens on this line,
+            # so the reader would never see it close.
+            in_comment = still_open and not line.comment
+            if has_text:
                 items[current] = replace(items[current], named=True)
         if in_item and (_LEVEL_3.match(nested) or _SECTION_END.match(nested)):
             # A heading indented to the item's text belongs to the item.
@@ -228,11 +237,24 @@ def read_items(body: str) -> list[Item]:
             # the item's.
             coded = None if wide else _ITEM_CODE.match(text)
             code = coded.group(1) if coded and _CODE.fullmatch(coded.group(1)) else ""
-            rendered, in_comment = _rendered(text[start.end():], False)
-            items.append(Item(heading, count, code, named=bool(rendered.strip())))
+            has_text, in_comment = _has_text(text[start.end():], False)
+            items.append(Item(heading, count, code, named=has_text))
             current = len(items) - 1
             empty_item = current if empty else None
     return items
+
+
+def _has_text(text: str, in_comment: bool) -> tuple[bool, bool]:
+    """Whether `text` names anything, and whether a comment is still open after it.
+
+    `text` names something when it holds text once HTML comments and leading
+    list markers are removed. `in_comment` says whether the line starts inside
+    a comment an earlier line opened.
+    """
+    rendered, still_open = _rendered(text, in_comment)
+    # The pattern can match nothing, so its first match is always at the start.
+    rendered = _LEADING_MARKERS.sub("", rendered.lstrip(" "), count=1)
+    return bool(rendered.strip()), still_open
 
 
 def _rendered(text: str, in_comment: bool) -> tuple[str, bool]:
@@ -240,6 +262,7 @@ def _rendered(text: str, in_comment: bool) -> tuple[str, bool]:
 
     `in_comment` says whether the line starts inside a comment an earlier line
     opened. A comment doesn't render, so text inside one names nothing.
+    CommonMark reads `<!-->` and `<!--->` as whole comments.
     """
     kept: list[str] = []
     i = 0
@@ -254,7 +277,13 @@ def _rendered(text: str, in_comment: bool) -> tuple[str, bool]:
             kept.append(text[i:])
             return "".join(kept), False
         kept.append(text[i:opening])
-        i, in_comment = opening + 4, True
+        rest = text[opening + 4 :]
+        if rest.startswith(">"):
+            i = opening + 5
+        elif rest.startswith("->"):
+            i = opening + 6
+        else:
+            i, in_comment = opening + 4, True
 
 
 def has_threat_model(body: str) -> bool:
@@ -267,10 +296,11 @@ def names_no_threat(body: str) -> Problem | None:
 
     None without a threat model, or with an item in either list (#960). Items
     under `Must let through` don't count, since they're ordinary work and not
-    threats, and neither does an item whose only text is a marker or an HTML
-    comment, since it names no form. `Must keep catching` alone can be empty, because a record that
-    removes a control catches nothing afterwards and lists what it gave up
-    under `Accepts` (`design/960-threat-model-names-a-threat.md`). Unlike
+    threats, and neither does an item whose only text is markers or an HTML
+    comment, since it names no form. `Must keep catching` alone can be empty,
+    because a record that removes a control catches nothing afterwards and
+    lists what it gave up under `Accepts`
+    (`design/960-threat-model-names-a-threat.md`). Unlike
     `problems`, this reads no drawing, so a record drawn as a fence or not
     drawn at all is checked too.
     """

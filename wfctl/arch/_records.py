@@ -285,6 +285,25 @@ def load_records(root: Path) -> list[Record]:
     return [parse_record(p) for p in sorted(root.glob("*.md"), key=lambda p: p.stem)]
 
 
+def _accepted_pairs(records: list[Record]) -> list[tuple[Record, Record]]:
+    """Each accepted record and the accepted record whose `supersedes` names it.
+
+    Each pair is checked on its own, as the user chose for #978: a record two
+    steps back is named only by the middle one, and a successor that isn't
+    accepted makes no pair, so a superseded middle record leaves its own
+    predecessor unreported. A record naming itself makes no pair either.
+    """
+    by_slug = {r.slug: r for r in records}
+    pairs = []
+    for successor in records:
+        if successor.status != IN_FORCE or successor.supersedes in ("", successor.slug):
+            continue
+        older = by_slug.get(successor.supersedes)
+        if older is not None and older.status == IN_FORCE:
+            pairs.append((older, successor))
+    return pairs
+
+
 def validate(
     records: list[Record], names: frozenset[str] | None = None
 ) -> list[Finding]:
@@ -345,8 +364,8 @@ def validate(
                 "is superseded, but no record supersedes it",
             ))
 
-    by_slug = {r.slug: r for r in records}
-    for record in records:
+    pairs = _accepted_pairs(records)
+    for older, successor in pairs:
         # A revision accepted before `accept` marked its predecessor superseded,
         # or a status edited by hand, leaves both records accepted, and `arch
         # context` prints both as binding (#978). The listing doesn't hide the
@@ -354,20 +373,14 @@ def validate(
         # reader (`accept-supersedes-predecessor.md`, Considered). So the warning
         # prints the edit `accept` would have made, and asks the maintainer for
         # it, since the same record says an agent shouldn't change an accepted
-        # record's status with nobody approving it. Each pair is checked on its
-        # own: a successor that isn't accepted replaced nothing in force yet, and
-        # a record two steps back is named only by the middle one.
-        if record.status != IN_FORCE or not record.supersedes or record.supersedes == record.slug:
-            continue
-        older = by_slug.get(record.supersedes)
-        if older is not None and older.status == IN_FORCE:
-            line = format_log_line("YYYY-MM-DD", "superseded", f"by {record.slug}")
-            findings.append(Finding(
-                "warning", older.slug,
-                f"is accepted, but the accepted record {record.slug} supersedes it — "
-                f"ask the maintainer to set its status to superseded and add this line "
-                f"to its Log: {line}",
-            ))
+        # record's status with nobody approving it.
+        line = format_log_line("YYYY-MM-DD", "superseded", f"by {successor.slug}")
+        findings.append(Finding(
+            "warning", older.slug,
+            f"is accepted, but the accepted record {successor.slug} supersedes it — "
+            f"ask the maintainer to set its status to superseded and add this line "
+            f"to its Log: {line}",
+        ))
 
     for target, successors in sorted(claimed.items()):
         if len(successors) > 1:
@@ -527,15 +540,12 @@ def validate(
     # shape finding would print, a superseding record, already exists, and the
     # warning above prints the one edit left, so the older record is skipped. A
     # record naming itself replaces nothing, as the supersession check above
-    # already says, so it keeps its own shape findings.
-    replaced = {
-        r.supersedes for r in records
-        if r.status == IN_FORCE and r.supersedes and r.supersedes != r.slug
-    }
+    # already says, so it keeps its own shape findings. Only an accepted
+    # record is skipped: accepting a revision leaves a proposed predecessor as
+    # it is, and a draft can still be fixed.
+    replaced = {older.slug for older, _ in pairs}
     for record in records:
-        # Only an accepted record: accepting a revision leaves a proposed
-        # predecessor as it is, and a draft can still be fixed.
-        if record.status == IN_FORCE and record.slug in replaced:
+        if record.slug in replaced:
             continue
         # A testing policy's shape (#890). A warning on a proposed record, for
         # VR-007's reasons, since `accept_blockers` refuses the same problems
