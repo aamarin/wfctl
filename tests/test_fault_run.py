@@ -189,6 +189,21 @@ class TestUs1FaultOutcomes:
         code, out = fault_cmd("run", str(p))
         assert code == 0, out
         assert out[0] == f"✗ F1 invalid: the patch changes {path}, and a fault must leave the tests unchanged"
+
+    def test_a_fault_that_moves_a_test_out_of_the_test_paths_is_invalid(self, env: Env) -> None:
+        """C5. `git apply --numstat` lists only a rename's new path, which no
+        pattern matches, so a patch moving a test out of `tests/` passed the
+        check that way. The copy reads both sides from a temporary index."""
+        p = env.tmp / "move.patch"
+        p.write_text(
+            "diff --git a/tests/cases.json b/moved/cases.json\n"
+            "similarity index 100%\n"
+            "rename from tests/cases.json\n"
+            "rename to moved/cases.json\n"
+        )
+        code, out = fault_cmd("run", str(p))
+        assert code == 0, out
+        assert out[0] == "✗ F1 invalid: the patch changes tests/cases.json, and a fault must leave the tests unchanged"
         assert env.record("F1")["exit"] is None
         assert not (env.faults / "F1.log").exists()
 
