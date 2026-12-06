@@ -111,8 +111,9 @@ def test_each_step_that_uses_the_plan_names_the_skill(pointer: str) -> None:
 def test_the_plan_review_method_stays_free_of_the_test_plan() -> None:
     """`plan-review-boundaries` keeps the review method free of anything
     specific to wfctl, and the method's boundaries make it read-only. The
-    `Assessment` write belongs to the `/plan-review` command, so a pointer
-    that drifted into the skill would break both."""
+    test plan reaches the review through the `/plan-review` command and the
+    testing reviewer it starts, so a pointer that drifted into the skill
+    would break both."""
     method = (_AGENTS / "skills" / "plan-review" / "SKILL.md").read_text()
     assert "test-plan" not in method
 
