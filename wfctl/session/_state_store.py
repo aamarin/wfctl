@@ -448,6 +448,11 @@ def _send(
         if not isinstance(behind, int):
             return run.failure(behind)
         if behind:
+            # `git rebase` rewrites whatever is checked out, and a process that
+            # switched the checkout during the fetch would have its own branch
+            # rewritten while this one stays behind and its push is rejected.
+            if run("symbolic-ref", "-q", "HEAD").stdout.strip() != branch:
+                return run.result("busy")
             stopped = _rebase(run, tracking)
             if stopped is not None:
                 return stopped
@@ -494,7 +499,10 @@ def _rebase(run: _Run, onto: str) -> StateStoreResult | None:
     # Reapplied, a change the upstream still holds comes out empty and git
     # drops it anyway. A file the upstream has changed since conflicts, the
     # same as any other change both machines made to one file.
-    rebased = run("rebase", "-q", "--reapply-cherry-picks", onto)
+    # `rebase.updateRefs` would move any other local branch pointing at a
+    # replayed commit. The `-c` form works on a git that predates the setting,
+    # where `--no-update-refs` is an unknown option.
+    rebased = run("-c", "rebase.updateRefs=false", "rebase", "-q", "--reapply-cherry-picks", onto)
     if rebased.returncode == 0:
         return None
     if "already a rebase-" in _said(rebased):

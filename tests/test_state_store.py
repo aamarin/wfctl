@@ -61,6 +61,19 @@ def _status(repo: Path) -> tuple[str, str]:
     return head, _git(repo, "status", "--porcelain", "--untracked-files=all")
 
 
+@pytest.fixture(autouse=True)
+def _no_inherited_git_location(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A suite started from a git hook inherits `GIT_DIR`, and the `env`
+    fixture's own git calls would then configure and commit in that
+    repository. The store strips these variables, but the fixture doesn't.
+    A test that sets one on purpose does so after this runs."""
+    for name in (
+        "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+        "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+
 @pytest.fixture
 def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> types.SimpleNamespace:
     """A bare remote on `main`, the state repository cloned from it, and a
@@ -104,8 +117,12 @@ def _record(monkeypatch: pytest.MonkeyPatch) -> list[tuple[list[str], dict[str, 
 
 
 def _verb(args: list[str]) -> str:
-    """The git verb in `git -C <root> <verb> …`."""
-    return args[3] if len(args) > 3 and args[1] == "-C" else args[1]
+    """The git verb in `git -C <root> -c <key>=<value> <verb> …`, where both
+    options are optional."""
+    rest = args[3:] if len(args) > 3 and args[1] == "-C" else args[1:]
+    while len(rest) > 2 and rest[0] == "-c":
+        rest = rest[2:]
+    return rest[0]
 
 
 def _store_calls(calls: list[tuple[list[str], dict[str, Any]]]) -> list[tuple[list[str], dict[str, Any]]]:
