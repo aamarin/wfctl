@@ -1275,6 +1275,36 @@ def test_a_reset_after_the_branch_check_is_caught_before_the_push(
     assert result.outcome == "busy", _lines(result)
 
 
+def test_a_reset_to_the_upstream_tip_before_the_rebase_isnt_reported_as_stored(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A reset to the upstream's tip writes this run's commit to `ORIG_HEAD`,
+    and the rebase then finds nothing to do and leaves `ORIG_HEAD` alone. The
+    check after the rebase passed, the store pushed the upstream's own tip,
+    and the line reported a file the remote never got. CodeRabbit found it
+    on #982."""
+    _write(env.there, "wfctl/40-x/notes.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push", "-q", "origin", "main")
+    _write(env.state, "wfctl/40-x/verify.json")
+    real = subprocess.run
+    reset: list[bool] = []
+
+    def reset_to_upstream(args: list[str], *a: Any, **kw: Any) -> Any:
+        if args[:1] == ["git"] and _verb(args) == "rebase" and not reset:
+            reset.append(True)
+            real(["git", "-C", str(env.state), "reset", "-q", "--hard", "origin/main"],
+                 check=True, capture_output=True)
+        return real(args, *a, **kw)
+
+    monkeypatch.setattr(subprocess, "run", reset_to_upstream)
+    result = _run()
+
+    assert reset, _lines(result)
+    assert result.outcome == "busy", _lines(result)
+
+
 def test_a_reset_right_after_the_commit_isnt_reported_as_stored(
     env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
