@@ -1,0 +1,91 @@
+"""The JUnit report parser `wfctl fault` reads each run's outcome from.
+
+The report is the only evidence wfctl takes from a run, since an exit code
+can't tell a caught fault from a broken import (research R2). These tests pin
+what the parser reads and what it refuses to read.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from wfctl.evidence._junit import MAX_REPORT_BYTES, CaseResult, UnreadableReport, parse_report, parse_report_text
+
+REPORT = """<?xml version="1.0"?>
+<testsuites><testsuite name="s" tests="4" failures="1" errors="1" skipped="1">
+<testcase classname="tests.test_io" name="test_passes"/>
+<testcase classname="tests.test_io" name="test_fails"><failure message="no"/></testcase>
+<testcase classname="tests.test_io" name="test_errors"><error message="setup"/></testcase>
+<testcase classname="tests.test_io" name="test_skips"><skipped/></testcase>
+</testsuite></testsuites>
+"""
+
+
+def test_each_testcase_is_read_as_passed_failed_errored_or_skipped() -> None:
+    """The classification rules need all four, since an error is not a catch
+    and a skip is not a pass (research R3)."""
+    assert parse_report_text(REPORT) == [
+        CaseResult("tests.test_io::test_passes", "passed"),
+        CaseResult("tests.test_io::test_fails", "failed"),
+        CaseResult("tests.test_io::test_errors", "errored"),
+        CaseResult("tests.test_io::test_skips", "skipped"),
+    ]
+
+
+def test_a_report_with_a_bare_testsuite_root_is_read_too() -> None:
+    """pytest writes `<testsuites>`, and older runners write one `<testsuite>`
+    as the root. Both are JUnit, and a runner wfctl can't read records every
+    fault inconclusive."""
+    text = '<testsuite><testcase classname="c" name="n"/></testsuite>'
+    assert parse_report_text(text) == [CaseResult("c::n", "passed")]
+
+
+def test_a_test_id_falls_back_to_file_and_then_to_name_alone() -> None:
+    """C40: the ID is what the report gives, never a path wfctl rebuilt from a
+    class name, so a runner without `classname` still gets stable IDs."""
+    text = (
+        "<testsuite>"
+        '<testcase file="spec/a.test.js" name="adds"/>'
+        '<testcase name="bare"/>'
+        "</testsuite>"
+    )
+    assert [c.id for c in parse_report_text(text)] == ["spec/a.test.js::adds", "bare"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        REPORT[: len(REPORT) // 2],
+        "<testsuites><testsuite name='s' tests='0'></testsuite></testsuites>",
+        "",
+        "not xml at all",
+    ],
+    ids=["truncated", "no-testcase", "empty", "not-xml"],
+)
+def test_a_report_wfctl_cant_use_raises_rather_than_reading_as_no_failures(text: str) -> None:
+    """C23: a half-written or empty report has no failures in it, and reading
+    it as a run with no failures would record a fault as survived."""
+    with pytest.raises(UnreadableReport):
+        parse_report_text(text)
+
+
+def test_a_report_over_the_size_limit_is_unreadable(tmp_path: Path) -> None:
+    """A run writes its report from code under test, so its size is bounded
+    before wfctl reads it into memory."""
+    path = tmp_path / "big.xml"
+    with path.open("wb") as f:
+        f.truncate(MAX_REPORT_BYTES + 1)
+    with pytest.raises(UnreadableReport, match="larger than"):
+        parse_report(path)
+
+
+def test_an_entity_declaration_is_refused_rather_than_expanded() -> None:
+    """The report comes from code the agent patched, so it can't be allowed to
+    expand entities into a huge document or read a local file."""
+    text = (
+        '<?xml version="1.0"?><!DOCTYPE t [<!ENTITY x "xxxxxxxx">]>'
+        '<testsuite><testcase classname="c" name="&x;"/></testsuite>'
+    )
+    with pytest.raises(UnreadableReport):
+        parse_report_text(text)

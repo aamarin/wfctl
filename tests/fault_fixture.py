@@ -1,0 +1,183 @@
+"""A repository for `wfctl fault` tests, with a test command that runs in
+well under a second.
+
+The command is `run_tests.py`, a Python script that reads its cases from
+`tests/*.json` and writes a JUnit report, so the integration cases exercise
+wfctl's copy, patching, and classification without running pytest inside the
+copy. Each case asserts that a source file contains a string. Markers in
+`src/mod.py` make the command misbehave the way a real one can, which is how a
+fault patch produces a broken build, a timeout, or a missing report:
+
+- `SYNTAX(` exits 4 and writes no report, as pytest does on an import error.
+- `EXIT0_NOREPORT` exits 0 and writes no report.
+- `TRUNCATE` writes half a report.
+- `ERROR_SETUP` reports every selected case as an error.
+- `SLEEP` starts a child that sleeps and sleeps itself, past any short limit.
+
+Two modes stand in for a build the copy keeps between faults. `import` loads
+`src/mod.py` as a module, so CPython writes `__pycache__`. `make` copies
+`src/mod.py` to `out/mod.txt` only when the source is newer, as `make` does, and
+the cases read the output. Both write into ignored directories, and so does
+`env/`, which the command builds once like a virtualenv and counts.
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+
+RUN_TESTS = r'''
+import importlib.util, json, os, subprocess, sys, time
+from pathlib import Path
+from xml.sax.saxutils import quoteattr
+
+MODE = __MODE__
+args = sys.argv[1:]
+report = next(a.split("=", 1)[1] for a in args if a.startswith("--junitxml="))
+selected = [a for a in args if not a.startswith("--junitxml=")]
+env = Path("env")
+if not env.exists():
+    env.mkdir()
+    builds = Path(os.environ.get("FAULT_FIXTURE_BUILDS", "/dev/null"))
+    if str(builds) != "/dev/null":
+        with builds.open("a") as f:
+            f.write("built\n")
+src = Path("src/mod.py").read_text()
+if "SLEEP" in src:
+    subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    time.sleep(60)
+if "SYNTAX(" in src:
+    sys.exit(4)
+if "EXIT0_NOREPORT" in src:
+    sys.exit(0)
+
+def text_of(path):
+    if MODE == "import" and path == "src/mod.py":
+        spec = importlib.util.spec_from_file_location("mod", "src/mod.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return "VALUE = %r" % (module.VALUE,)
+    if MODE == "make" and path == "src/mod.py":
+        out = Path("out/mod.txt")
+        source = Path(path)
+        if not out.exists() or source.stat().st_mtime > out.stat().st_mtime:
+            out.parent.mkdir(exist_ok=True)
+            out.write_text(source.read_text())
+        return out.read_text()
+    return Path(path).read_text()
+
+cases = []
+for file in sorted(Path("tests").glob("*.json")):
+    for case in json.loads(file.read_text()):
+        if not selected or case["name"] in selected:
+            cases.append(("tests." + file.stem, case))
+rows, failures, errors = [], 0, 0
+for classname, case in cases:
+    head = "<testcase classname=%s name=%s>" % (quoteattr(classname), quoteattr(case["name"]))
+    if "ERROR_SETUP" in src:
+        errors += 1
+        rows.append(head + '<error message="setup broke"/></testcase>')
+    elif case["contains"] in text_of(case["file"]):
+        rows.append(head + "</testcase>")
+    else:
+        failures += 1
+        rows.append(head + '<failure message="assertion failed"/></testcase>')
+xml = '<?xml version="1.0"?><testsuites><testsuite name="fixture" tests="%d" failures="%d" errors="%d">%s</testsuite></testsuites>' % (
+    len(rows), failures, errors, "".join(rows))
+if "TRUNCATE" in src:
+    xml = xml[: len(xml) // 2]
+Path(report).write_text(xml)
+sys.exit(1 if failures or errors else 0)
+'''
+
+MOD = "VALUE = 1\n\n\ndef double(x):\n    return x * 2\n"
+OTHER = "def other():\n    return 'other'\n"
+CASES = [
+    {"name": "test_value_is_one", "file": "src/mod.py", "contains": "VALUE = 1"},
+    {"name": "test_double_multiplies", "file": "src/mod.py", "contains": "x * 2"},
+]
+OTHER_CASES = [
+    {"name": "test_other_is_defined", "file": "src/other.py", "contains": "def other"},
+]
+
+
+def faults_key(timeout: int = 10) -> dict:
+    return {
+        "command": ["python3", "run_tests.py", "--junitxml={report}"],
+        "tests": ["tests/*", "run_tests.py"],
+        "timeout": timeout,
+    }
+
+
+def git(cwd: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", *args], cwd=cwd, check=True, capture_output=True, text=True,
+    ).stdout.strip()
+
+
+def build(
+    tmp_path: Path,
+    *,
+    mode: str = "text",
+    faults: dict | None = None,
+    wfctl_json: dict | None = None,
+    branch: str = "880-x",
+) -> Path:
+    """A clone on `branch` with a bare `origin` whose `main` holds the fixture
+    and a `wfctl.json` carrying `faults`, which defaults to `faults_key()`.
+
+    `wfctl_json` replaces the whole file, for a trunk with no `faults` key or a
+    malformed one. `origin/HEAD` is set by hand for the reason `review_repo` in
+    `tests/test_review.py` gives.
+    """
+    origin = tmp_path / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    repo = tmp_path / "work"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
+    for key, val in (("user.email", "test@test.com"), ("user.name", "Test")):
+        git(repo, "config", key, val)
+    (repo / "src").mkdir()
+    (repo / "tests").mkdir()
+    (repo / "src" / "mod.py").write_text(MOD)
+    (repo / "src" / "other.py").write_text(OTHER)
+    (repo / "tests" / "cases.json").write_text(json.dumps(CASES, indent=2) + "\n")
+    (repo / "tests" / "other.json").write_text(json.dumps(OTHER_CASES, indent=2) + "\n")
+    (repo / "run_tests.py").write_text(RUN_TESTS.replace("__MODE__", repr(mode)))
+    (repo / ".gitignore").write_text("env/\nout/\n__pycache__/\n*.local\n")
+    config = wfctl_json if wfctl_json is not None else {"faults": faults or faults_key()}
+    (repo / "wfctl.json").write_text(json.dumps(config, indent=2) + "\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "fixture")
+    git(repo, "remote", "add", "origin", str(origin))
+    git(repo, "push", "-q", "-u", "origin", "main")
+    git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+    git(repo, "checkout", "-q", "-b", branch)
+    return repo
+
+
+def fault(repo: Path, path: str, old: str, new: str, out: Path) -> Path:
+    """A patch that replaces `old` with `new` in `path`, written to `out`
+    without touching the worktree, the way `quickstart.md` says to."""
+    text = (repo / path).read_text()
+    assert old in text, f"{old!r} not in {path}"
+    changed = out.parent / (out.name + ".src")
+    changed.write_text(text.replace(old, new, 1))
+    diff = subprocess.run(
+        ["diff", "-u", "--label", f"a/{path}", "--label", f"b/{path}",
+         str(repo / path), str(changed)],
+        capture_output=True, text=True,
+    ).stdout
+    out.write_text(diff)
+    changed.unlink()
+    return out
+
+
+def new_file(path: str, text: str, out: Path) -> Path:
+    """A patch that creates `path` holding `text`."""
+    lines = text.splitlines()
+    body = "".join(f"+{line}\n" for line in lines)
+    out.write_text(
+        f"diff --git a/{path} b/{path}\nnew file mode 100644\n--- /dev/null\n"
+        f"+++ b/{path}\n@@ -0,0 +1,{len(lines)} @@\n{body}"
+    )
+    return out

@@ -505,6 +505,12 @@ def _trunk_config(
     return short, data, reason
 
 
+def trunk_config(
+    repo_root: Path, timeout: float | None = None, *, branch: str | None = None,
+) -> tuple[str, dict[str, object] | None, str | None]:
+    return "", None, None
+
+
 @dataclass(frozen=True)
 class TrunkRounds:
     """The cap read from the trunk, the short name of the ref it was read from,
