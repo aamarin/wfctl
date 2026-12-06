@@ -247,7 +247,7 @@ def test_an_accepted_record_an_accepted_record_supersedes_is_a_warning(tmp_path:
         "to set its status to superseded and add this line to its Log: "
         "- YYYY-MM-DD  superseded  — by new",
     )]
-    assert [f for f in findings if f.level == "warning" and f.slug == "old"] != []
+    assert [f.level for f in findings if "set its status to superseded" in f.message] == ["warning"]
 
 
 def test_each_link_of_an_accepted_chain_gets_its_own_warning(tmp_path: Path) -> None:
@@ -270,9 +270,9 @@ def test_a_successor_that_is_not_accepted_raises_no_pair_warning(
     tmp_path: Path, status: str
 ) -> None:
     """Only an accepted successor counts, and each pair is checked on its own,
-    as the user chose for #978. So with `first` accepted, `second` superseded,
-    and `third` accepted, nothing warns about `first`. The PR lists that case
-    for the maintainer."""
+    as the user chose for #978. The `superseded` case means a chain whose middle
+    record was marked superseded leaves the first record unreported. The PR
+    lists that case for the maintainer."""
     _write(tmp_path, "old", RECORD.format(status="accepted"))
     _write(tmp_path, "new", _successor("old", status=status))
 

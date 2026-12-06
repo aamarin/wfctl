@@ -96,10 +96,13 @@ class Item:
     """One list item: the list it sits in, its number there, its code or "", and
     whether it has any text.
 
-    `named` is False until the item has text that renders, on its own line or
-    on a line indented under it, a nested item's text included. A lone `1.`, a
-    nested marker with nothing after it, or an HTML comment names no form
-    (#960).
+    `named` is False until the item has text left once list markers and HTML
+    comments are removed, on its own line or on a line indented under it, a
+    nested item's text included. So a lone `1.`, a nested marker with nothing
+    after it, or an HTML comment names no form (#960). Other Markdown that
+    renders no text, such as a rule or an empty heading, still counts, since the
+    check catches a list left empty by mistake and leaves the rest to the
+    person reading the record.
     """
 
     heading: str
