@@ -55,7 +55,10 @@ def _comment_stays_open(line: str) -> bool:
 # line inside any of them is no heading. Kinds 6 and 7, such as `<div>` and
 # `<details>`, end at a blank line and render their content, so their lines
 # stay prose. Callers that collect text would otherwise drop what GitHub
-# shows. An opener partway through a line is inline HTML, which is paragraph
+# shows. Since the walk doesn't track kinds 6 and 7, it reads a `<pre>` line
+# inside a `<div>` block as an opener. CommonMark ends the `<div>` block at
+# the next blank line, so a heading after it renders while the walk hides it.
+# An opener partway through a line is inline HTML, which is paragraph
 # text to the walk; `_evidence` and `_sections` strip comments of that kind
 # themselves.
 _HTML_BLOCKS: tuple[tuple[re.Pattern[str], Callable[[str], bool]], ...] = (
@@ -138,8 +141,8 @@ class Line(NamedTuple):
     block, its first and last lines included. An HTML line is `inside` too,
     so a caller asking only whether a line is prose needs nothing more.
     `_shape` groups fenced blocks, and an HTML block is not one, so it reads
-    this. So do the Log readers that refuse an agent's accept, which read an
-    HTML line as an entry to err toward the user."""
+    this. The threat model section reader in `_threat_codes` reads it too,
+    since it keeps an HTML block's opening line."""
 
 
 def walk_lines(lines: Iterable[str]) -> Iterator[Line]:

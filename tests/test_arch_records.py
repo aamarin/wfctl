@@ -1792,9 +1792,11 @@ def test_a_persons_accept_after_a_fence_hidden_in_a_pre_block_still_counts(
     tmp_path: Path,
 ) -> None:
     """Security run 001 on #975, s1. A fence line inside `<pre>` doesn't open
-    a code block, but the walk paired the fence after `</pre>` with the next
-    one and skipped the person's accept between them. GitHub renders that
-    accept as a Log line, so the agent's accept went through."""
+    a code block, so the fence after `</pre>` opens one that holds the
+    person's accept. The walk skipped that accept as code, so the agent's
+    accept went through. GitHub shows it as code too, but it's still a
+    person's accept, and an edit to the record shouldn't be able to bury
+    it."""
     record = _logged(
         tmp_path,
         "<pre>",

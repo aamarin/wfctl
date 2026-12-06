@@ -1447,13 +1447,14 @@ def _pointed_at(lines: list[str]) -> list[str]:
 
 def _log_entries(lines: list[str]) -> Iterator[str]:
     """Every stripped line of the record's `## Log`, the one `_log_bounds`
-    appends to, outside fenced code blocks and HTML comments.
+    appends to, outside fenced code blocks and HTML blocks.
 
     The readers that take the last matching line, such as `needs_reaccept`
     and `accepted_on`, read exactly the lines a write can land on. So a
     comment anywhere in the record, a commented Log included, can't change
-    their answer, and a commented heading inside the Log doesn't end it,
-    since `_section_bounds` skips comments the same way (#959).
+    their answer, and a heading inside a comment or a `<pre>` block within
+    the Log doesn't end it, since `_section_bounds` skips HTML blocks the
+    same way (#959, #975).
     """
     bounds = _section_bounds(lines, "## log")
     if bounds is None:
@@ -1471,11 +1472,17 @@ def _every_log_entry(lines: list[str]) -> Iterator[str]:
 
     The two readers that refuse the agent's accept, `person_accepted` and
     `successors_named`, read this, because either refuses on any matching
-    line. They don't use the markdown walk, because the walk can open a code
-    block or an HTML block where GitHub opens none. A fence line inside
-    `<pre>` paired the fence after `</pre>` with a later one, and an indented
-    `~~~~` in the frontmatter ran to the end of the file, and both hid a
-    person's accept that GitHub renders as a Log line (#975). The same
+    line. They don't use the markdown walk, for two reasons:
+
+    1. The walk can open a code block where GitHub opens none. An indented
+       `~~~~` in the frontmatter ran to the end of the file and hid a
+       person's accept that GitHub renders as a Log line (#975).
+    2. An edit to the record can move a person's accept into a block GitHub
+       does render as code, such as a fence after a `<pre>` block that holds
+       a lone fence line. The accept is still a person's, so the refusal
+       reads it (#975).
+
+    The same
     reading covers a Log wrapped in a comment, a second `## Log` section, and
     a commented heading inside a Log (#959). A comment's own `<!--` and `-->`
     are taken off each line, so an entry commented out on one line reads the
@@ -2047,7 +2054,8 @@ def last_agent_line(body: str) -> str | None:
 
 
 def person_accepted(record: Record) -> bool:
-    """Whether any `accepted` line in the record's `## Log` came from a person.
+    """Whether any `accepted` line below the record's first `## Log` line
+    came from a person.
 
     `wfctl arch agent-accept` refuses such a record. Once the user accepted a
     version, amending it changes a decision they agreed to, and a branch
