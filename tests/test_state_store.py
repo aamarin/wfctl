@@ -334,6 +334,26 @@ def test_an_inherited_git_dir_commits_to_the_state_repo_and_leaves_the_other_alo
     assert _git(env.remote, "rev-parse", "main").strip() == _git(env.state, "rev-parse", "HEAD").strip()
 
 
+def test_no_git_call_carries_an_inherited_git_dir(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The first fix stripped the variables from the store's runner, but the
+    spec store's `Git` constructor still read `core.sshCommand` with `GIT_DIR`
+    set, so the push used the other repository's ssh command. Two code
+    reviewers on #982 found it. Every call is checked here, that read too."""
+    other = git_repo(env.tmp / "other")
+    _write(env.state, "wfctl/40-x/session-summary.md", "changed\n")
+    monkeypatch.setenv("GIT_DIR", str(other / ".git"))
+    calls = _record(monkeypatch)
+
+    _run()
+
+    monkeypatch.delenv("GIT_DIR")
+    assert any("core.sshCommand" in a for a, _ in calls)
+    for args, kw in calls:
+        assert "GIT_DIR" not in (kw.get("env") or os.environ), args
+
+
 def test_changed_files_in_two_folders_and_an_untracked_file_are_committed_and_pushed(
     env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -637,6 +657,89 @@ def test_a_rebase_stopped_for_another_reason_is_aborted(
     assert result.outcome == "rebase_stopped", _lines(result)
     assert "but the rebase stopped (" in _lines(result)
     assert not (env.state / ".git" / "rebase-merge").exists()
+
+
+def test_a_lock_taken_partway_through_a_rebase_still_aborts_it(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FR-005. A rebase replaying two commits can start, then meet another
+    process's index lock. The store returned `busy` before it looked for a
+    rebase in progress, so the rebase stayed, and every later run stopped at
+    `unfinished` while the line said to run it again."""
+    _write(env.there, "wfctl/41-y/a.md")
+    _git(env.there, "add", "-A")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push")
+    _write(env.state, "wfctl/40-x/verify.json")
+    folder = env.state / ".git" / "rebase-merge"
+    real = subprocess.run
+    aborted: list[bool] = []
+
+    def lock_mid_rebase(args: list[str], *a: Any, **kw: Any) -> Any:
+        if args[:1] == ["git"] and _verb(args) == "rebase":
+            if "--abort" in args:
+                aborted.append(True)
+                folder.rmdir()
+                return subprocess.CompletedProcess(args, 0, "", "")
+            folder.mkdir()
+            lock = env.state / ".git" / "index.lock"
+            return subprocess.CompletedProcess(
+                args, 1, "", f"fatal: Unable to create '{lock}': File exists.\n",
+            )
+        return real(args, *a, **kw)
+
+    monkeypatch.setattr(subprocess, "run", lock_mid_rebase)
+    result = _run()
+
+    assert aborted, _lines(result)
+    assert not folder.exists()
+    assert result.outcome == "busy", _lines(result)
+
+
+def test_a_push_beaten_by_another_machine_names_gits_reason_and_the_rebased_commit(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FR-007. When another machine pushes between the store's fetch and its
+    push, git's first line with `push -q` is `To <url>`, so the line said
+    "push failed (To /path)" and not why. The sha was read before the rebase,
+    so the line also named a commit no longer on the branch. Both were found
+    by the code reviewers on #982."""
+    for name in ("wfctl/41-y/a.md", "wfctl/41-y/b.md"):
+        _write(env.there, name)
+    _git(env.there, "add", "wfctl/41-y/a.md")
+    _git(env.there, "commit", "-m", "there")
+    _git(env.there, "push")
+    _write(env.state, "wfctl/40-x/verify.json")
+    real = subprocess.run
+
+    def push_from_there_first(args: list[str], *a: Any, **kw: Any) -> Any:
+        if args[:3] == ["git", "-C", str(os.path.realpath(env.state))] and _verb(args) == "push":
+            _git(env.there, "add", "-A")
+            _git(env.there, "commit", "-m", "there again")
+            _git(env.there, "push")
+        return real(args, *a, **kw)
+
+    monkeypatch.setattr(subprocess, "run", push_from_there_first)
+    result = _run()
+
+    assert result.outcome == "push_failed", _lines(result)
+    assert "[rejected]" in _lines(result)
+    assert "(To " not in _lines(result)
+    assert f"({_short(env.state)})" in _lines(result)
+
+
+def test_every_push_url_goes_through_the_remote_guard(
+    env: types.SimpleNamespace,
+) -> None:
+    """FR-011. `git push` sends to every `pushurl` a remote lists, and the
+    store checked only the first. A test whose remote also pushed outside
+    `tmp_path` would have reached it. The code reviewers on #982 found it."""
+    _git(env.state, "remote", "set-url", "--add", "--push", "origin", str(env.remote))
+    _git(env.state, "remote", "set-url", "--add", "--push", "origin", "/outside/remote.git")
+    _write(env.state, "wfctl/40-x/verify.json")
+
+    with pytest.raises(pytest.fail.Exception):
+        _run()
 
 
 def test_a_failed_abort_tells_the_user_to_run_it(
