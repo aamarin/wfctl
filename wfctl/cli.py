@@ -8703,13 +8703,14 @@ def _cap_line_under_auto_approve(
             "and a person's sign-off doesn't rewrite it, so the agent can't sign off at "
             "the cap until the user deletes it."
         )
-    # Read on both sides of the coverage check, so the line never names a
-    # commit the check didn't judge.
+    # The coverage check judges this commit, so the line names the commit it
+    # judged. The read after it asks the user when a commit landed meanwhile,
+    # since the agent's command would refuse a `--head` that isn't the tip.
     try:
         head = _review.head_commit(repo_root)
     except _review.ReviewError:
         return _ASK_FOR_SIGN_OFF
-    coverage = _review.pending_at_head(repo_root, branch, for_status=True)
+    coverage = _review.pending_at_head(repo_root, branch, head=head, for_status=True)
     if coverage.error is not None:
         return _ASK_FOR_SIGN_OFF
     left = [g for g in coverage.pending if g not in coverage.capped]
@@ -9686,11 +9687,11 @@ def _agent_sign_off_findings(body: str) -> list[str]:
 
     The reviewer reads the body first, and nobody approved the agent's
     sign-off in the session (`agent-signs-off-at-round-cap`). The sha, short
-    or full and standing alone, has to share a line with "sign-off", "sign
-    off", "signoff", or "signed off", so a sha mentioned for another reason,
-    such as an auto-approve regression it caused, doesn't pass. A sign-off on
-    a commit the branch no longer has, such as after a rebase, covers
-    nothing, so it needs no line.
+    or full and standing alone, has to share a line with "sign-off" in any of
+    its forms, such as "signoff", "signed off", or "signs off", so a sha
+    mentioned for another reason, such as an auto-approve regression it
+    caused, doesn't pass. A sign-off on a commit the branch no longer has,
+    such as after a rebase, covers nothing, so it needs no line.
     """
     from wfctl import _review
 
@@ -9708,7 +9709,7 @@ def _agent_sign_off_findings(body: str) -> list[str]:
     ).returncode == 0
     short = signed.sha[:7]
     named = re.compile(rf"(?<![0-9a-fA-F]){short}")
-    attributed = re.compile(r"sign(?:ed)?[- ]?off", re.IGNORECASE)
+    attributed = re.compile(r"sign(?:ed|s|ing)?[- ]?off", re.IGNORECASE)
     if not on_branch or any(
         named.search(line) and attributed.search(line) for line in body.splitlines()
     ):

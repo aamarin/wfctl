@@ -39,6 +39,11 @@ def _mode_lock(agent_dir: Path) -> Iterator[None]:
     its two writes lets an `off` finish in between, and the `on` then leaves
     the file on while the newest event says off.
 
+    `holding_mode` takes the same lock for the two review sign-offs: the
+    person's write, and the agent's last reads and its write. That way the
+    person's sign-off can't land between the agent's read of it and the
+    agent's record of which sign-off it followed.
+
     `fcntl.flock` for the reason `_spec_store._lock` gives: the OS drops the
     lock when the process exits, so a killed command leaves nothing to delete.
     """
