@@ -26,7 +26,7 @@ import subprocess
 from pathlib import Path
 from typing import Literal, NamedTuple
 
-from wfctl import _spec_store
+from wfctl import _spec_store, core
 from wfctl._spec_store import NETWORK_TIMEOUT, Git
 
 Outcome = Literal[
@@ -182,7 +182,8 @@ def _commit_branch(repo_root: Path | None) -> str:
         return "no branch"
     proc = subprocess.run(
         ["git", "-C", str(repo_root), "symbolic-ref", "-q", "--short", "HEAD"],
-        capture_output=True, text=True, env={**_spec_store.quiet_env(), "LC_ALL": "C"},
+        capture_output=True, text=True,
+        env={**core.without_git_location(_spec_store.quiet_env()), "LC_ALL": "C"},
     )
     name = proc.stdout.strip()
     return name if proc.returncode == 0 and name else "no branch"
@@ -226,7 +227,7 @@ def _git_in(folder: str) -> Git:
     matches "not a git repository" and the lock message by their words, so a
     translated git would read every plain folder as a failed commit. The
     locale is set on this instance only, so the spec store's calls don't
-    change. `quiet_env` already drops an inherited `GIT_DIR`, which would
+    change. `Git` already drops an inherited `GIT_DIR`, which would
     otherwise pass the top-folder check and send the commit elsewhere."""
     git = Git(folder)
     git.env = {**git.env, "LC_ALL": "C"}

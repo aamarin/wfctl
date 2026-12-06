@@ -52,31 +52,26 @@ def quiet_env(ssh_command: str | None = None) -> dict[str, str]:
     a reader. The setting only drops locks git can do without, so the store's
     own writes still take theirs.
 
-    An inherited `GIT_DIR` or a variable like it is dropped, since every call
-    here names its repository with `-C`. With `GIT_DIR` set and
-    `GIT_WORK_TREE` unset, git reports the `-C` folder as the top folder and
-    then reads and writes the repository `GIT_DIR` names, and the state
-    store's check that it owns the repository passes. The `core.sshCommand`
-    read is one of these calls, so it doesn't pick up the other repository's
-    ssh command either.
+    An inherited `GIT_DIR` stays. The worktree guard reads through here to
+    decide whether an agent's git command reaches the spec root, and that
+    command obeys `GIT_DIR`, so the guard has to see the same repository.
+    `Git` drops it for the stores, which name their repository by path.
     """
-    from wfctl.core import without_git_location
-
     base = os.environ.get("GIT_SSH_COMMAND") or ssh_command or "ssh"
     return {
-        **without_git_location(os.environ),
+        **os.environ,
         "GIT_TERMINAL_PROMPT": "0",
         "GIT_OPTIONAL_LOCKS": "0",
         "GIT_SSH_COMMAND": f"{base} -o BatchMode=yes",
     }
 
 
-def _read(cwd: str, *args: str) -> str | None:
+def _read(cwd: str, *args: str, env: dict[str, str] | None = None) -> str | None:
     """What `git -C cwd <args>` prints, stripped, or None when git cannot answer."""
     try:
         out = subprocess.run(
             ["git", "-C", cwd, *args], capture_output=True, text=True, check=True,
-            env=quiet_env(),
+            env=quiet_env() if env is None else env,
         )
     except (OSError, subprocess.CalledProcessError):
         return None
@@ -492,11 +487,22 @@ class Git:
     `subprocess.run` is looked up on every call rather than bound once, so a
     test can stand in for one call, such as moving the remote just before
     the push, without the store knowing.
+
+    An inherited `GIT_DIR` and the variables like it are dropped, the
+    `core.sshCommand` read included. A store names its repository by path,
+    and with `GIT_DIR` set and `GIT_WORK_TREE` unset, git reports that path
+    as the top folder and then reads and writes the repository `GIT_DIR`
+    names. The state store's check that it owns the repository would pass,
+    and the commit and push would go to the other one.
     """
 
     def __init__(self, root: str) -> None:
+        from wfctl.core import without_git_location
+
         self.root = root
-        self.env = quiet_env(_read(root, "config", "--get", "core.sshCommand"))
+        ssh = _read(root, "config", "--get", "core.sshCommand",
+                    env=without_git_location(quiet_env()))
+        self.env = without_git_location(quiet_env(ssh))
 
     def __call__(
         self, *args: str, timeout: float | None = None,
