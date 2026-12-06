@@ -112,9 +112,9 @@ def test_a_name_git_allows_but_an_argv_parser_would_not_is_refused(
 
 def test_a_refusal_never_reaches_stdout(xdg_repo: Path, monkeypatch) -> None:
     """stdout is this command's entire contract — `cd "$(wfctl state-dir)"`, and
-    the handoff writer's `cp … "$(wfctl state-dir --branch X)/…"`. A refusal
-    printed to stdout becomes the path the caller substitutes in, so the error
-    text turns into a destination instead of stopping the write."""
+    the handoff writer, which copies to the path `wfctl state-dir --branch X`
+    prints. A refusal printed to stdout becomes that path, so the error text
+    turns into a destination instead of stopping the write."""
     wfctl = _wfctl_binary()
     if wfctl is None:
         pytest.skip("wfctl is not installed in this environment")

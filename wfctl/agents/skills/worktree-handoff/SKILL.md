@@ -118,7 +118,7 @@ the cold start this skill exists to prevent, and Step 4 will not catch it becaus
 it reads back the same empty file.
 
 ```bash
-mktemp -t handoff
+mktemp -t handoff.XXXXXX
 ```
 
 Fill the file it printed. The commands below write that path out in full as
@@ -135,7 +135,8 @@ If that succeeded, resolve the branch's state dir in a command of its own:
 wfctl state-dir --branch <branch>
 ```
 
-Then copy the handoff to the path it printed, written out in full:
+Then copy the handoff to the path it printed, written out in full as
+`<state dir>`:
 
 ```bash
 cp <handoff file> <state dir>/session-summary.md
@@ -147,8 +148,8 @@ Resolving the state dir creates it, so running it after a failed `wm add`
 leaves a state dir for a branch that doesn't exist.
 
 Keep `wfctl state-dir` out of a `$(…)` substitution. The worktree guard
-refuses a wfctl substitution next to a variable as a person-only command. As
-a result, a copy that resolves the path inline fails as soon as the branch
+refuses a wfctl substitution that holds a variable as a person-only command.
+As a result, a copy that resolves the path inline fails as soon as the branch
 comes from a variable, as it does in a loop over several branches (#937).
 
 Name the branch for an open issue. Nothing refuses a bad name at `wm add`, since
