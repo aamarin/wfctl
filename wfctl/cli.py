@@ -8055,7 +8055,7 @@ def review_start_cmd(
         raise typer.Exit(1)
 
     since = f" since the sign-off at {started.since[:7]}" if started.since else ""
-    if started.sign_off is not None:
+    if started.sign_off:
         if cap == 0:
             said = f"review.rounds is 0, so {group} doesn't run"
         elif started.rounds > cap:
@@ -8065,7 +8065,12 @@ def review_start_cmd(
             )
         else:
             said = f"{group} has run {started.rounds} of {cap} rounds{since}"
-        _say(f"{said}; the sign-off at {started.sign_off[:7]} covers every commit left to review")
+        if len(started.sign_off) == 1:
+            covers = f"the sign-off at {started.sign_off[0][:7]} covers"
+        else:
+            tips = " and ".join(t[:7] for t in started.sign_off)
+            covers = f"the sign-offs at {tips} together cover"
+        _say(f"{said}; {covers} every commit left to review")
         return
     if started.run is None:
         _say(f"{group} is up to date at {started.head[:7]}")
@@ -8339,7 +8344,7 @@ def review_sign_off_cmd(
     commit they're approving.
     """
     from wfctl import _review, _review_notes
-    from wfctl.evidence import prompted_host
+    from wfctl.evidence import holding_mode, prompted_host
 
     # A second obstacle behind the guard, not enforcement: a pseudo-terminal
     # satisfies it, and so does `CLAUDECODE` set by hand (research.md R9).
@@ -8447,7 +8452,11 @@ def review_sign_off_cmd(
     )
     if not prompted:
         _typed_head_or_exit(head)
-    _review.sign_off(agent_dir, head, rounds)
+    # Under the lock the agent's sign-off takes for its last reads and its
+    # write, so this one lands before those reads or after that write, never
+    # between them. The prompt stays outside, since a person can take minutes.
+    with holding_mode(agent_dir):
+        _review.sign_off(agent_dir, head, rounds)
     _say(f"✓ signed off through {head[:7]}")
     if _record_review_note(repo_root, head, _review_notes.SIGN_OFF_LINE, again) is not None:
         _send_review_notes(repo_root, agent_dir, branch)
@@ -8607,9 +8616,11 @@ def review_agent_sign_off_cmd(
         )
     # The grant is read again under the lock `auto-approve off` takes, so a
     # user who turns the mode off while the checks above run isn't overruled
-    # by a write that lands after. The tip and the earlier sign-off are read
-    # again for the same reason: a commit made meanwhile is one no group
-    # reviewed, and a second run signing off meanwhile would be replaced.
+    # by a write that lands after. The person's sign-off and the earlier agent
+    # sign-off are read again under it too, and both of their writers take
+    # it, so neither can land between these reads and the write. A commit
+    # takes no lock, so the tip read only narrows that window: a commit made
+    # after it isn't covered, since the sign-off names `head`.
     with holding_mode(agent_dir):
         if not (auto_approve(agent_dir) and newest_is_grant(agent_dir)):
             refuse(
@@ -8631,6 +8642,11 @@ def review_agent_sign_off_cmd(
             refuse(
                 f"✗ The branch tip moved off {short} while wfctl review agent-sign-off ran. "
                 "Nothing written.",
+                stop,
+            )
+        if _review.agent_sign_off_unreadable(agent_dir):
+            refuse(
+                f"✗ wfctl can't read {_review.agent_sign_off_path(agent_dir)}. Nothing written.",
                 stop,
             )
         current = _review.agent_signed_off(agent_dir)
@@ -8687,6 +8703,12 @@ def _cap_line_under_auto_approve(
             "and a person's sign-off doesn't rewrite it, so the agent can't sign off at "
             "the cap until the user deletes it."
         )
+    # Read on both sides of the coverage check, so the line never names a
+    # commit the check didn't judge.
+    try:
+        head = _review.head_commit(repo_root)
+    except _review.ReviewError:
+        return _ASK_FOR_SIGN_OFF
     coverage = _review.pending_at_head(repo_root, branch, for_status=True)
     if coverage.error is not None:
         return _ASK_FOR_SIGN_OFF
@@ -8700,13 +8722,14 @@ def _cap_line_under_auto_approve(
     if not coverage.agent_may_sign:
         return _ASK_FOR_SIGN_OFF
     try:
-        tip = _review.head_commit(repo_root)[:7]
+        if _review.head_commit(repo_root) != head:
+            return _ASK_FOR_SIGN_OFF
     except _review.ReviewError:
         return _ASK_FOR_SIGN_OFF
     return (
         "  Auto-approve is on: on a blocker or any security finding, ask the user and "
         "file nothing. Otherwise file the unfixed findings, then run "
-        f"wfctl review agent-sign-off --head {tip}."
+        f"wfctl review agent-sign-off --head {head[:7]}."
     )
 
 
@@ -9663,10 +9686,11 @@ def _agent_sign_off_findings(body: str) -> list[str]:
 
     The reviewer reads the body first, and nobody approved the agent's
     sign-off in the session (`agent-signs-off-at-round-cap`). The sha, short
-    or full and standing alone, has to share a line with "sign-off" or
-    "signed off", so a sha mentioned for another reason, such as an
-    auto-approve regression it caused, doesn't pass. A sign-off on a commit the branch no longer has,
-    such as after a rebase, covers nothing, so it needs no line.
+    or full and standing alone, has to share a line with "sign-off", "sign
+    off", "signoff", or "signed off", so a sha mentioned for another reason,
+    such as an auto-approve regression it caused, doesn't pass. A sign-off on
+    a commit the branch no longer has, such as after a rebase, covers
+    nothing, so it needs no line.
     """
     from wfctl import _review
 

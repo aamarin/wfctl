@@ -1064,9 +1064,10 @@ class Started:
     # Rounds the group had started in its window before this call, so a header
     # reads `rounds + 1`. The window starts at the latest sign-off.
     rounds: int
-    # The commit a sign-off covered the range through when the group was at its
-    # cap and no run was written, otherwise None.
-    sign_off: str | None
+    # The sign-offs that cover the range when the group was at its cap and no
+    # run was written, otherwise empty. One when a single sign-off covers every
+    # commit, and every tip it took when only a merge of their lines does.
+    sign_off: tuple[str, ...]
     # The sign-off the window starts at, or None when the window is the whole
     # branch: no sign-off, or one an older wfctl wrote with no round counts.
     since: str | None = None
@@ -1177,8 +1178,8 @@ def start(
 
     A group that has started `cap` rounds since the latest sign-off gets
     another only through the next sign-off, which gives it `cap` rounds again.
-    When the sign-off on record covers every commit left, nothing is written
-    and `Started.sign_off` names it. Otherwise this raises `RoundCapReached`.
+    When the sign-offs on record cover every commit left, nothing is written
+    and `Started.sign_off` names them. Otherwise this raises `RoundCapReached`.
     The range comes first, so a group with nothing left to review is up to
     date rather than refused.
 
@@ -1219,7 +1220,7 @@ def start(
         if not found.commits:
             return Started(
                 group.name, found.base, head, (), None, tuple(reviewers), unavailable,
-                rounds, None, since,
+                rounds, (), since,
             )
         if rounds >= cap:
             # The agent's sign-off covers commits here as it does for the
@@ -1230,13 +1231,14 @@ def start(
             present = present_tips(repo_root, tips, timeout)
             if not present or not all(is_under(repo_root, c, present, timeout) for c in found.commits):
                 raise RoundCapReached(group.name, rounds, cap, since)
-            covering = next(
+            alone = next(
                 (
                     t for t in present
                     if all(is_under(repo_root, c, (t,), timeout) for c in found.commits)
                 ),
-                present[-1],
+                None,
             )
+            covering = (alone,) if alone else tuple(present)
             return Started(
                 group.name, found.base, head, (), None, tuple(reviewers), unavailable,
                 rounds, covering, since,
@@ -1271,7 +1273,7 @@ def start(
         write_atomic(path / "run.json", json.dumps(record, indent=2) + "\n")
     started = Started(
         group.name, found.base, head, found.commits, Run(number, path, record),
-        tuple(reviewers), unavailable, rounds, None, since,
+        tuple(reviewers), unavailable, rounds, (), since,
     )
     append_event(
         agent_dir, "review-start", group=group.name, run=number, head=head,
