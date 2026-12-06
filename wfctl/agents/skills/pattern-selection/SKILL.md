@@ -230,8 +230,8 @@ Each language reference adds the red flags that belong to its language alone.
 
 Before the change is done:
 
-- [ ] The reference for the file's language was read, or the route table's last
-      row applied.
+- [ ] The reference for the file's language was read, or the route table sent
+      that language to the core alone.
 - [ ] Every pattern in the change has a stated pressure, and the pressure was
       checked rather than assumed.
 - [ ] The cheaper shape named in the constraint above was considered and the

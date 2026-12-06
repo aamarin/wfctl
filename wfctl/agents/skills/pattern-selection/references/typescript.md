@@ -56,8 +56,8 @@ says so in its PR. A later change that names that decision removes this note.
   mechanism created.
 - A class with only static members is used as a namespace, where a module
   would do.
-- A promise is left floating: an async call inside an event handler, a retry, or
-  a constructor whose result nobody awaits or catches, so a failure disappears.
+- A promise that nobody awaits or catches is left floating, such as one started
+  in an event handler, a retry, or a constructor, so a failure disappears.
 - A global event bus carries calls that a prop, an emit, or a direct call would
   make explicit.
 
