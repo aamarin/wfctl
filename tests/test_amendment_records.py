@@ -185,6 +185,20 @@ def test_line_endings_and_trailing_spaces_are_not_an_edit() -> None:
     assert amendment_problems(BASE, head) == ()
 
 
+@pytest.mark.parametrize("separator", [" ", " ", "\x0b", "\x0c", "\x1c", "\x85"])
+def test_a_field_hidden_on_the_status_line_is_an_edit(separator: str) -> None:
+    """T3. The frontmatter reader splits lines the way `str.splitlines` does,
+    so a `governs` field written after a line separator on the `status` line
+    is a field wfctl reads. A comparison that split on `\\n` alone skipped the
+    whole line as the status, and the new field passed unseen (security
+    review, s3)."""
+    head = BASE.replace(
+        "status: accepted\n", f"status: accepted{separator}governs: worktree-guard\n",
+    )
+
+    assert amendment_problems(BASE, head) == (_arch.UNLOGGED,)
+
+
 WRAPPED = (
     "- 2026-02-03  implemented — #255: the guard checks amended records,",
     "  and the pre-open step reads the same check.",
