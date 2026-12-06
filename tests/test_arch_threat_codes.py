@@ -350,6 +350,63 @@ def test_the_threat_checks_read_the_drawing_main_reads_past_a_decoy_definition(
     assert any(b.startswith("drawing marker 'S2' has no item") for b in marker_blockers(path))
 
 
+def test_each_reading_of_the_lists_is_checked_against_its_own_drawing(tmp_path: Path) -> None:
+    """Code run 003 on #975, c1 to c3. The checks compared both readings of
+    the lists with both readings of the drawing. Here `main`'s reading ends
+    the threat model at the `## x` inside the second `<script>` block and
+    takes the decoy `## Boundary` inside the first one. Each reading agrees
+    with its own drawing, and `main` reported nothing, but the walk's items
+    against `main`'s drawing said `S2` had no marker, and `main`'s items
+    against the walk's drawing said marker `S2` had no item."""
+    write_svg(tmp_path, "S1", "S2")
+    write_svg(tmp_path, "S1", name="b-data-flow.svg")
+    path = tmp_path / "a.md"
+    path.write_text(
+        "---\nstatus: proposed\ndiagram: data-flow\n---\n\n# a\n\n"
+        f"## Log\n\n{_PROPOSED_LOG}\n\n## Decision\n\nThe tool reads the form.\n\n"
+        "<script>\n## Boundary\n\n![decoy](drawings/b-data-flow.svg)\n</script>\n\n"
+        "## Threat model\n\n### Defends against\n\nx\n\n### Must keep catching\n\n1. (S1) foo\n\n"
+        "<script>\n## x\n</script>\n\n### Accepts\n\n1. (S2) bar\n\n"
+        f"## Boundary\n\n{_LINK}"
+    )
+
+    assert marker_warnings(tmp_path) == []
+    assert marker_blockers(path) == []
+
+
+@pytest.mark.parametrize(
+    ("note", "definitions"),
+    [
+        ("  ~~~~\n", "[d]: drawings/a-data-flow.svg\n"),
+        ("\n  [d]: drawings/b-data-flow.svg\n", "[d]: drawings/a-data-flow.svg\n"),
+    ],
+    ids=["fence-hides-the-definition", "decoy-definition"],
+)
+def test_a_reference_definition_is_read_below_the_frontmatter(
+    tmp_path: Path, note: str, definitions: str
+) -> None:
+    """Code run 003 on #975, c1 to c3. The section lookups start below the
+    frontmatter since #979, but the reference definitions were still read
+    from the first line. A `~~~~` in a YAML block scalar opened a fence that
+    hid the real `[d]:` definition, so `accept` refused for a definition the
+    record has. A `[d]:` line in the YAML won over the real one, so the check
+    compared the markers with a decoy drawing and passed a marker no item
+    names."""
+    write_svg(tmp_path, "S1", "S2")
+    write_svg(tmp_path, "S1", name="b-data-flow.svg")
+    path = tmp_path / "a.md"
+    path.write_text(
+        f"---\nstatus: proposed\ndiagram: data-flow\nnote: |\n{note}---\n\n# a\n\n"
+        f"## Log\n\n{_PROPOSED_LOG}\n\n## Decision\n\nThe tool reads the form.\n\n"
+        "## Threat model\n\n### Defends against\n\nx\n\n### Must keep catching\n\n1. (S1) foo\n\n"
+        "## Boundary\n\n![the flow][d]\n\n" + definitions
+    )
+    blockers = _arch.accept_blockers(_arch.parse_record(path))
+
+    assert not any("never defines" in b for b in blockers)
+    assert any(b.startswith("drawing marker 'S2' has no item") for b in blockers)
+
+
 def test_a_problem_two_items_share_is_reported_for_each_of_them(tmp_path: Path) -> None:
     """Security run 011 on #975, s3. Merging the two readings' problems
     dropped every repeat, so two uncoded items that each read as item 1 of
