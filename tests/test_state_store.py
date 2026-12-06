@@ -480,6 +480,50 @@ def test_a_rebase_started_during_the_fetch_stops_the_push_when_nothing_is_behind
     assert folder.exists()
 
 
+def test_a_rebase_started_after_the_check_doesnt_change_what_is_pushed(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The store pushed `HEAD`, and a rebase another process started after
+    the post-fetch check moves `HEAD` before the push. The store then pushed
+    that rebase's partial state and reported its own commit stored. Two code
+    reviewers on #982 found it."""
+    _write(env.state, "wfctl/40-x/verify.json")
+    real = subprocess.run
+    fetched: list[bool] = []
+
+    def rebase_elsewhere_after_the_check(args: list[str], *a: Any, **kw: Any) -> Any:
+        if args[:1] == ["git"] and _verb(args) == "fetch":
+            fetched.append(True)
+        elif fetched and args[:1] == ["git"] and _verb(args) == "rev-list" and len(fetched) == 1:
+            fetched.append(True)
+            real(["git", "-C", str(env.state), "checkout", "-q", "--detach", "HEAD~1"],
+                 check=True, capture_output=True)
+            (env.state / ".git" / "rebase-merge").mkdir()
+        return real(args, *a, **kw)
+
+    monkeypatch.setattr(subprocess, "run", rebase_elsewhere_after_the_check)
+    result = _run()
+
+    assert len(fetched) == 2, _lines(result)
+    assert _git(env.remote, "rev-parse", "main") == _git(env.state, "rev-parse", "refs/heads/main")
+
+
+def test_a_tag_named_like_the_checkouts_branch_leaves_the_commit_message_plain(
+    env: types.SimpleNamespace,
+) -> None:
+    """The commit message's branch came from `symbolic-ref --short`, which
+    prints `heads/main` when a tag `main` exists. Two code reviewers on #982
+    found it."""
+    checkout = git_repo(env.tmp / "checkout")
+    _git(checkout, "tag", _git(checkout, "symbolic-ref", "--short", "HEAD").strip())
+    branch = _git(checkout, "symbolic-ref", "-q", "HEAD").strip().removeprefix("refs/heads/")
+    _write(env.state, "wfctl/40-x/verify.json")
+
+    _run(repo_root=checkout)
+
+    assert _git(env.state, "log", "-1", "--format=%s").strip().endswith(f"({branch})")
+
+
 def test_a_commit_the_fetch_shows_already_pushed_prints_the_up_to_date_line(
     env: types.SimpleNamespace,
 ) -> None:
