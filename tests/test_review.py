@@ -3075,6 +3075,30 @@ def test_since_is_the_agent_sign_off_after_a_run_and_a_person_sign_off(repo: Pat
     assert since["security"] == agent
 
 
+def test_since_is_a_merge_that_descends_from_two_diverging_commits(repo: Path) -> None:
+    """The last reviewed commit and the person's sign-off sit on two sides of a
+    merge, and the agent signed off on the merge. The walk met the diverging
+    pair first and answered `not reviewed yet`, though the merge descends
+    from both (security review s1 on #905, run 018)."""
+    branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    base = git(repo, "rev-parse", "HEAD").strip()
+    commit(repo, "a")
+    state = head_state(repo)
+    complete(repo, state, SECURITY)
+    git(repo, "checkout", "-q", "-b", "side", base)
+    person = commit(repo, "p")
+    _review.sign_off(state, person)
+    git(repo, "checkout", "-q", branch)
+    git(repo, "merge", "-q", "--no-edit", "side")
+    merge = git(repo, "rev-parse", "HEAD").strip()
+    _review.agent_sign_off(state, merge, person)
+    commit(repo, "d")
+
+    since = _review.pending_at_head(repo, "637-x", for_status=True).since
+
+    assert since["security"] == merge
+
+
 def test_since_stays_the_last_reviewed_commit_after_a_merge_from_main(
     tmp_path: Path, repo: Path,
 ) -> None:
