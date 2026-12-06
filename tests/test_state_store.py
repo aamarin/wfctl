@@ -1145,6 +1145,17 @@ def test_a_tag_named_like_the_checkouts_branch_leaves_the_commit_message_plain(
     assert _git(env.state, "log", "-1", "--format=%s").strip().endswith(f"({branch})")
 
 
+def _push_by_url(env: types.SimpleNamespace) -> None:
+    """Push the state repository's branch to the remote's URL, leaving
+    `origin/main` where it was. Git 2.43 leaves the tracking ref behind after
+    a push to a URL, and git 2.56 moves it when the URL matches `origin`'s,
+    so these tests passed locally and failed in CI until the ref was put
+    back by hand."""
+    before = _git(env.state, "rev-parse", "refs/remotes/origin/main").strip()
+    _git(env.state, "push", str(env.remote), "HEAD:main")
+    _git(env.state, "update-ref", "refs/remotes/origin/main", before)
+
+
 def test_a_commit_the_fetch_shows_already_pushed_prints_the_up_to_date_line(
     env: types.SimpleNamespace,
 ) -> None:
@@ -1155,7 +1166,7 @@ def test_a_commit_the_fetch_shows_already_pushed_prints_the_up_to_date_line(
     _write(env.state, "wfctl/40-x/verify.json")
     _git(env.state, "add", "-A")
     _git(env.state, "commit", "-m", "earlier")
-    _git(env.state, "push", str(env.remote), "HEAD:main")
+    _push_by_url(env)
 
     result = _run()
 
@@ -1174,7 +1185,7 @@ def test_a_tracking_ref_left_behind_is_brought_level_so_an_offline_run_is_quiet(
     _write(env.state, "wfctl/40-x/verify.json")
     _git(env.state, "add", "-A")
     _git(env.state, "commit", "-m", "earlier")
-    _git(env.state, "push", str(env.remote), "HEAD:main")
+    _push_by_url(env)
     _run()
     env.remote.rename(env.tmp / "gone.git")
 
@@ -1204,7 +1215,7 @@ def test_a_failed_fetch_of_a_commit_already_here_is_a_failed_push(
     _write(env.state, "wfctl/40-x/verify.json")
     _git(env.state, "add", "-A")
     _git(env.state, "commit", "-m", "earlier")
-    _git(env.state, "push", str(env.remote), "HEAD:main")
+    _push_by_url(env)
     _write(env.state, "wfctl/40-x/notes.md")
     _failed_fetch(monkeypatch)
 
@@ -1306,7 +1317,7 @@ def test_an_earlier_commit_the_upstream_moved_past_is_up_to_date(
     _write(env.state, "wfctl/40-x/verify.json")
     _git(env.state, "add", "-A")
     _git(env.state, "commit", "-m", "earlier")
-    _git(env.state, "push", str(env.remote), "HEAD:main")
+    _push_by_url(env)
     _git(env.there, "pull", "-q", "origin", "main")
     _write(env.there, "wfctl/40-x/notes.md")
     _git(env.there, "add", "-A")
