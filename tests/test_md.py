@@ -216,3 +216,26 @@ def test_a_one_line_comment_stays_open_only_when_a_later_opener_is_unclosed() ->
     assert _prose("<!-- a --> <!-- b\n## x\n") == []
     assert _prose("<!-- a --> <!-- b -->\n## x\n") == ["## x"]
     assert _prose("<!-->\n## x\n") == ["## x"]
+
+
+@pytest.mark.parametrize(
+    "closer",
+    ["-->", "text -->", "--> <!-- c", "```\n-->\n```"],
+    ids=["bare", "in-a-paragraph", "reopened-again", "in-a-fence"],
+)
+def test_a_reopened_comment_ignores_a_closing_marker_in_markdown(closer: str) -> None:
+    """Code run 001 on #975, c2. Once a comment reopens on its closing line,
+    the HTML block has ended and the lines below it are markdown again.
+    CommonMark escapes a `-->` in a paragraph or a code block, so it never
+    reaches the browser, and the comment hides the rest of the file. The walk
+    closed it at that `-->` and read `## Hidden` as a heading."""
+    assert _prose(f"<!-- old --> <!-- new\nmore\n{closer}\n## Hidden\n") == []
+
+
+@pytest.mark.parametrize(
+    "closer", ["<!-- c -->", "<!-- c\nx\n-->"], ids=["one-line", "multi-line"],
+)
+def test_a_reopened_comment_closes_at_a_new_comment_block(closer: str) -> None:
+    """A line that opens a comment block passes to the browser as raw HTML,
+    so its `-->` closes the comment that reopened above it."""
+    assert _prose(f"<!-- old --> <!-- new\nmore\n{closer}\n## Shown\n") == ["## Shown"]
