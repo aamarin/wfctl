@@ -498,7 +498,7 @@ def test_stale_a_result_from_a_dirty_tree_since_cleaned_asks_for_a_run() -> None
 def test_stale_a_check_that_shipped_after_the_run() -> None:
     """A result written before a check shipped never ran it, so it can't
     stand for the branch the new check would read."""
-    result = _result(checks=["record-contradiction"])
+    result = _result(checks=["record-contradiction", "record-unlogged-edit"])
 
     assert assess(result, SHA, False, SHIPPED, True) == (
         "in_progress", None, "stale — record-unaccepted didn't run",

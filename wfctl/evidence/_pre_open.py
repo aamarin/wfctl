@@ -54,6 +54,7 @@ Check = Callable[[_record_gate.GitSession, str, str, str], list[Problem]]
 # itself, so an entry added here never reaches the guard.
 CHECKS: tuple[tuple[str, Check], ...] = (
     (_record_gate.CONTRADICTION, _record_gate.contradictions),
+    (_record_gate.UNLOGGED_EDIT, _record_gate.unlogged_edits),
     (_record_gate.UNACCEPTED, _record_gate.unaccepted),
     ("import-rules", _import_check.import_rules),
     ("import-approval", _import_check.import_approval),
