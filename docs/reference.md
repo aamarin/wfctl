@@ -428,6 +428,7 @@ it and only the implementation ships.
 | `check specs` | List every spec dir in the spec store that is not stored; exits 1 when one has no worktree left |
 | `check reviews` | List each commit on this branch a review group hasn't reviewed, from the review notes, and exit 1 while there is one. The groups are the trunk's committed `wfctl.json` plus any the head's adds. `--base <branch>` names the branch the PR merges into, as the `review` job on GitHub passes it |
 | `store reviews` | Send the review notes to `origin`, joining them with `origin`'s when the push is rejected, then rerun the PR's failed `review` check. wfctl sends them itself when a review completes; this is for a send that failed |
+| `store state` | Commit everything that changed in the state dir, rebase onto its upstream, and push. It runs only if you've made the state dir a Git repository whose top folder is the state dir or `$XDG_STATE_HOME/wfctl`, and leaves a state dir inside another repository alone. The worktree removal hook runs the same step, so this is for a push that failed there |
 | `log` | Print color-coded event timeline for the current session |
 | `state-dir` | Print the active XDG state directory path (`--branch` for another's) |
 | `feature-paths` | Print the active feature's `spec.md`/`plan.md`/`tasks.md` paths (used by the installed speckit scripts) |
@@ -450,7 +451,7 @@ it and only the implementation ships.
 | `uninstall-skills` | Remove what `install-skills` installed for `--agent`, restoring anything it overwrote |
 | `install-config` | Seed a standardized repo config wfctl ships into the project (`workmux`, `github`) |
 | `tracker-check` | Validate a `.agents/trackers/<name>.json` tracker config |
-| `hook` | Run a hook from an agent's `settings.json` or workmux's `.workmux.yaml` (`worktree-guard`, `user-prompt`, `session-restart`, `worktree-remove`); not for interactive use. `worktree-remove` is what `pre_remove` calls: it runs the checks, `store specs` and `archive unsaved`, and stops the removal when work would be lost |
+| `hook` | Run a hook from an agent's `settings.json` or workmux's `.workmux.yaml` (`worktree-guard`, `user-prompt`, `session-restart`, `worktree-remove`); not for interactive use. `worktree-remove` is what `pre_remove` calls: it runs the checks, `store specs` and `archive unsaved`, and stops the removal when work would be lost. It runs `store state` last, and a failed push there warns without stopping the removal |
 | `check-body` | Check a PR description's drawings, the sections `change_sections` lists, and whether the definition of done has passed |
 | `doctor` | Check the installed skills against the ones this wfctl ships |
 

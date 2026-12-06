@@ -135,7 +135,8 @@ def report_line(result: StateStoreResult) -> list[str]:
             if r.files or r.unpushed:
                 return [f"⚠ {what}, but another process started a rebase or merge in the state "
                         "dir, so wfctl left it alone and nothing was pushed"]
-            return ["⚠ the state dir has an unfinished rebase, so wfctl didn't touch it"]
+            return ["⚠ the state dir has an unfinished rebase, merge, or conflict, so wfctl "
+                    "didn't touch it"]
         case "detached":
             return ["⚠ the state dir isn't on a branch, so wfctl didn't touch it"]
         case "busy":
@@ -202,7 +203,7 @@ def _host() -> str:
 
 
 _REBASE_FOLDERS = ("rebase-merge", "rebase-apply")
-_UNFINISHED = (*_REBASE_FOLDERS, "MERGE_HEAD")
+_UNFINISHED = (*_REBASE_FOLDERS, "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "sequencer")
 
 # Git prints both lines when another process holds the index lock. Either one
 # is enough, since a later git may drop one of them (research R4).
@@ -327,17 +328,28 @@ def store_state(repo_root: Path | None, branch: str | None) -> StateStoreResult:
     run = _Run(_git_in(top), path, os.path.realpath(top))
     if _in_progress(run, _UNFINISHED):
         return run.result("unfinished")
-    if run("symbolic-ref", "-q", "HEAD").returncode:
+    # A conflicting `git stash apply` or `git pull --rebase --autostash`
+    # leaves conflicted files and none of the marker files above, and
+    # `add -A` would commit the conflict markers.
+    unmerged = run("diff", "--name-only", "-z", "--diff-filter=U")
+    if unmerged.returncode:
+        return run.failure(unmerged)
+    if unmerged.stdout.strip("\0"):
+        return run.result("unfinished")
+    # The branch is read once, here. A rebase another process starts after
+    # the commit detaches `HEAD`, and a second read would find no branch.
+    # `--short` would print `heads/main` when a tag `main` exists, and the
+    # config keys below take the bare branch name.
+    head = run("symbolic-ref", "-q", "HEAD")
+    if head.returncode:
         return run.result("detached")
+    full = head.stdout.strip()
     check_repo(top)
 
     stopped = _commit(run, repo_root)
     if stopped is not None:
         return stopped
 
-    # `--short` would print `heads/main` when a tag `main` exists, and the
-    # config keys below take the bare branch name.
-    full = run("symbolic-ref", "-q", "HEAD").stdout.strip()
     name = full.removeprefix("refs/heads/")
     remote = run.config(f"branch.{name}.remote")
     merge = run.config(f"branch.{name}.merge")
@@ -350,19 +362,21 @@ def store_state(repo_root: Path | None, branch: str | None) -> StateStoreResult:
         # can put it somewhere other than refs/remotes/<remote>/<branch>.
         tracking = run("for-each-ref", "--format=%(upstream)", full).stdout.strip()
 
+    known = bool(tracking) and run.exists(tracking)
     if run.sha is None:
         ahead: int | subprocess.CompletedProcess[str] = 0
-    elif tracking and run.exists(tracking):
-        ahead = run.count(f"{tracking}..HEAD")
+    elif known:
+        ahead = run.count(f"{tracking}..{full}")
     else:
-        # Only the upstream remote's own refs count as pushed. A commit another
-        # remote holds would otherwise read as stored and skip the push.
-        ahead = run.count("HEAD", "--not", f"--remotes={remote}" if remote else "--remotes")
+        ahead = run.count(full, "--not", f"--remotes={remote}" if remote else "--remotes")
     if not isinstance(ahead, int):
         return run.failure(ahead)
     if not run.files:
         run.unpushed = ahead
-    run.sending = bool(run.files or ahead)
+    # With no tracking ref, nothing shows what the upstream branch holds, and
+    # another ref on the remote holding a commit doesn't put it on that
+    # branch. So the store fetches and pushes rather than report it stored.
+    run.sending = bool(run.files or ahead or (remote and run.sha is not None and not known))
 
     if not remote:
         return run.result("no_upstream" if run.sending else "up_to_date")
@@ -447,6 +461,11 @@ def _send(
         # counted commits the fetch then showed the upstream already has.
         if not carried and not run.files:
             return run.result("up_to_date")
+    else:
+        # The push creates the upstream branch, holding every commit on this one.
+        carried = run.count(branch)
+        if not isinstance(carried, int):
+            return run.failure(carried)
 
     stopped = _reach(run, remote, "push", "-q", remote, f"{branch}:{merge}")
     if stopped is not None:
@@ -473,7 +492,8 @@ def _rebase(run: _Run, onto: str) -> StateStoreResult | None:
     # A plain rebase skips a local commit whose change matches an upstream
     # one, even when a later upstream commit undid it, and the file is lost.
     # Reapplied, a change the upstream still holds comes out empty and git
-    # drops it anyway.
+    # drops it anyway. A file the upstream has changed since conflicts, the
+    # same as any other change both machines made to one file.
     rebased = run("rebase", "-q", "--reapply-cherry-picks", onto)
     if rebased.returncode == 0:
         return None
