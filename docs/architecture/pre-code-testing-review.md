@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: design-method
 ---
@@ -162,3 +162,4 @@ removes none.
 ## Log
 
 - 2026-12-06  proposed    — #878 decides who assesses a test plan before code and how its findings reach the existing gates
+- 2026-12-06  accepted    — by the agent under auto-approve, with no person asked
