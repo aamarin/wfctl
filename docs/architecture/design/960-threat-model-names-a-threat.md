@@ -54,7 +54,8 @@ The check refuses a proposed threat model only when `Must keep catching` and
 `Accepts` are both empty, since that record names no threat at all. A record
 that removes a control lists the forms it no longer catches under `Accepts`,
 and the threat model guide says so. `Must let through` doesn't count, since its
-items are ordinary work, not threats.
+items are ordinary work, not threats. A marker with no text, such as a lone
+`1.`, doesn't count either, since it names no form.
 
 The check is its own function in `_threat_codes.py`, beside `read_items`, and
 runs whether or not the record has a drawing. `validate` reports it as a
@@ -74,7 +75,7 @@ records only.
              │                            │        │         │
              ▼                            └───┐    ▼    ┌────┘
         read_items                            ▼ read_items ▼
-                                         no_threats (new)
+                                       names_no_threat (new)
 ```
 
 The decision adds one function and two calls. In the baseline, the empty-list
@@ -103,10 +104,12 @@ reading the record before accepting it remains the check for that.
 
 ## Verification
 
-Tests in `tests/test_arch_threat_codes.py` and the accept tests cover a
-proposed record with both lists empty (warned and refused), one with only
-`Accepts` items (passes), one with no drawing (still refused), and an accepted
-record with both lists empty (not reported).
+Tests in `tests/test_arch_threat_codes.py` cover a proposed record with both
+lists empty (warned and refused), one whose only items are markers with no text
+(warned and refused), one with only `Accepts` items (passes), one with no
+drawing (still refused), and an accepted record with both lists empty (not
+reported). A test there also runs `wfctl arch check-accept` on a record that
+names no threat and checks that it exits 1.
 
 ## Log
 

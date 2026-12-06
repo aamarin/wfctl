@@ -89,11 +89,17 @@ _INTERRUPTS = re.compile(
 
 @dataclass(frozen=True)
 class Item:
-    """One list item: the list it sits in, its number there, and its code or ""."""
+    """One list item: the list it sits in, its number there, its code or "", and
+    whether it has any text.
+
+    `named` is False for a marker with nothing after it and nothing under it,
+    such as a lone `1.`, which names no form (#960).
+    """
 
     heading: str
     number: int
     code: str
+    named: bool = True
 
 
 def _section(body: str) -> list[core.MarkdownLine] | None:
@@ -180,8 +186,10 @@ def read_items(body: str) -> list[Item]:
         # code block.
         if start is None and above_was_empty is not None and text_column is not None and in_item:
             coded = None if indent - text_column >= 4 else _TEXT_CODE.match(text.lstrip(" "))
-            if coded and _CODE.fullmatch(coded.group(1)):
-                items[above_was_empty] = replace(items[above_was_empty], code=coded.group(1))
+            code = coded.group(1) if coded and _CODE.fullmatch(coded.group(1)) else ""
+            items[above_was_empty] = replace(
+                items[above_was_empty], code=code or items[above_was_empty].code, named=True
+            )
         if start is None:
             # A line indented less than the item's text ends the list, so the
             # next item starts a new one, if a blank line comes before it or it
@@ -206,7 +214,7 @@ def read_items(body: str) -> list[Item]:
             # the item's.
             coded = None if wide else _ITEM_CODE.match(text)
             code = coded.group(1) if coded and _CODE.fullmatch(coded.group(1)) else ""
-            items.append(Item(heading, count, code))
+            items.append(Item(heading, count, code, named=not empty))
             empty_item = len(items) - 1 if empty else None
     return items
 
@@ -221,7 +229,7 @@ def names_no_threat(body: str) -> Problem | None:
 
     None without a threat model, or with an item in either list (#960). Items
     under `Must let through` don't count, since they're ordinary work and not
-    threats. `Must keep catching` alone can be empty, because a record that
+    threats, and neither does a marker with no text, since it names no form. `Must keep catching` alone can be empty, because a record that
     removes a control catches nothing afterwards and lists what it gave up
     under `Accepts` (`design/960-threat-model-names-a-threat.md`). Unlike
     `problems`, this reads no drawing, so a record drawn as a fence or not
@@ -229,7 +237,7 @@ def names_no_threat(body: str) -> Problem | None:
     """
     if _section(body) is None:
         return None
-    if any(i.heading in (CATCH, ACCEPTS) for i in read_items(body)):
+    if any(i.named and i.heading in (CATCH, ACCEPTS) for i in read_items(body)):
         return None
     return Problem(
         f"the threat model lists nothing under '{CATCH}' or '{ACCEPTS}'",
