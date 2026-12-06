@@ -297,8 +297,9 @@ about wfctl's subject.
 **`_pipeline`'s public entry point is `build_report`.** The drawing counts the
 private crossings into `_pipeline`, but doesn't show the public function that
 composes them. **Ten private names cross a module boundary** above lists those
-names and says why `next` still calls them directly. `infer_pipeline`, an older
-public function with no production callers, was removed in #115.
+names and says why `next` and `_declared` still reach them directly.
+`infer_pipeline`, an older public function with no production callers, was
+removed in #115.
 
 **`core._io` is not purely mechanism.** Two functions: `write_atomic` would
 be correct in any program; `append_event` knows the filename `events.jsonl`.
