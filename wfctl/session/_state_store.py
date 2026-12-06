@@ -588,9 +588,12 @@ def _rebased(run: _Run, upstream: str, branch: str, held: str) -> StateStoreResu
     rebased and pushed without this run's commit. Git sets `ORIG_HEAD` to
     the tip the rebase started from, and `git reset` sets it to the tip it
     moved off. Reading the branch before `ORIG_HEAD` means a reset at any
-    point up to the second read shows as a changed `ORIG_HEAD`. A move that
-    doesn't write `ORIG_HEAD`, such as `git update-ref`, still goes
-    unseen."""
+    point up to the second read shows as a changed `ORIG_HEAD`, with one
+    exception. A reset to the upstream's tip writes this run's commit to
+    `ORIG_HEAD`, and the rebase then has nothing to do and leaves it there.
+    So a branch left at the upstream's tip counts as a reset unless the
+    upstream already held this run's commit. A move that doesn't write
+    `ORIG_HEAD`, such as `git update-ref`, still goes unseen (#1014)."""
     # A process that switched the checkout during the fetch is told the
     # state dir is busy rather than having its checkout switched back by the
     # rebase.
@@ -605,7 +608,17 @@ def _rebased(run: _Run, upstream: str, branch: str, held: str) -> StateStoreResu
     started = _orig_head(run)
     if started != held:
         return run.result("busy")
-    return tip.stdout.strip()
+    rebased = tip.stdout.strip()
+    if rebased == upstream:
+        # A rebase that drops a commit the upstream already holds as another
+        # commit with the same change also ends here, and reads as busy. The
+        # next run finds nothing to send.
+        kept = run("merge-base", "--is-ancestor", held, upstream)
+        if kept.returncode == 1:
+            return run.result("busy")
+        if kept.returncode:
+            return run.failure(kept)
+    return rebased
 
 
 def _unfinished(run: _Run) -> StateStoreResult | None:
