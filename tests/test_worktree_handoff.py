@@ -146,6 +146,23 @@ def test_the_skill_runs_the_command_it_tells_the_agent_to_run(
         assert Path(out.stdout.strip()).name == "200-derived-from-the-skill"
 
 
+@pytest.mark.skipif(shutil.which("mktemp") is None, reason="mktemp is not installed")
+def test_the_skill_creates_its_handoff_file_with_a_template_gnu_accepts(
+    tmp_path: Path,
+) -> None:
+    """GNU `mktemp -t` takes a template, not a prefix, and exits 1 with no file
+    on a name without X's, so an agent on Linux following Step 3 had no file to
+    fill. BSD and macOS accept the same template, so one line serves both."""
+    lines = re.findall(r"^mktemp .*$", _SKILL.read_text(), re.M)
+    assert lines, "skill no longer creates the handoff file with mktemp"
+    for line in lines:
+        out = subprocess.run(
+            line.split(), capture_output=True, text=True, env={"TMPDIR": str(tmp_path)}
+        )
+        assert out.returncode == 0, out.stderr
+        assert Path(out.stdout.strip()).is_file()
+
+
 @pytest.mark.parametrize("branch", ["200-literal", "$B", '"$branch"'])
 def test_the_worktree_guard_lets_every_command_in_the_skill_through(branch: str) -> None:
     """An agent creating several worktrees in a loop puts the branch in a
