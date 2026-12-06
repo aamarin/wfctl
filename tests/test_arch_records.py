@@ -1538,6 +1538,45 @@ def test_the_threat_model_check_reads_a_heading_github_shows_after_html(before: 
     assert _threat_codes.has_threat_model(body)
 
 
+@pytest.mark.parametrize(
+    "before",
+    [
+        "<div>\n```\n\n<div>\n```\n<pre>\n\n",
+        "<div>\n<!--\n\n<div>\n-->\n<pre>\n\n",
+        "- item\n  ```\n<div>\n```\n<pre>\n\n",
+        "- item\n  <!--\n<div>\n-->\n<pre>\n\n",
+        "<div>\n```\n\n```\n<pre>\n```\n<div>\n```\n\n",
+        "```x`\n```\n<pre>\n```\n<div>\n```\n\n",
+        "```x`\n```\n<pre>\n```\n````\n```x`\n````\n\n",
+        "foo <pre>\n\n",
+        "<div>\n\f\n<pre>\n\n",
+    ],
+    ids=[
+        "fence-in-a-div-across-a-blank-line",
+        "comment-in-a-div-across-a-blank-line",
+        "fence-in-a-list-item",
+        "comment-in-a-list-item",
+        "fence-in-a-div-closed-after-it",
+        "backtick-in-a-fence-info-string",
+        "backtick-in-a-fence-info-string-nested",
+        "line-separator-before-pre",
+        "form-feed-in-a-div",
+    ],
+)
+def test_the_threat_model_check_reads_every_heading_main_read(before: str) -> None:
+    """Security run 007 on #975, s1 and s2. Each round found new shapes where
+    the walk's fence or comment state drifts from GitHub's, so a `<pre>` that
+    GitHub reads as code or raw HTML opens a block for the walk and hides the
+    heading below it. GitHub's markdown API renders the heading after each of
+    these, and `main` read it. The threat model check now counts a heading
+    that either the walk or `main`'s reading, where comments are the only
+    HTML blocks, finds, so no shape can make it miss one `main` caught."""
+    body = f"# A\n\n{before}## Threat model\n\nx\n"
+
+    assert _arch.has_threat_model(body)
+    assert _threat_codes.has_threat_model(body)
+
+
 def test_a_capitalised_threat_model_heading_counts_only_when_asked() -> None:
     """The default matches `reviewing-security`'s case-sensitive grep. The
     agent's accept asks for any case, so a capital M is not how a security
