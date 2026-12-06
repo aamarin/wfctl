@@ -46,10 +46,13 @@ Once every row matches, read the plan's `Assessment` section. The testing
 reviewer wrote it during `/plan-review`, and it says whether the plan the code
 is about to follow is the plan that was reviewed. It is in one of three states:
 
-1. `Pending: plan review hasn't assessed this plan yet.` Go on only when a
-   person recorded that the plan review doesn't apply, which shows as the file
-   `FEATURE_DIR/exceptions/plan.plan-review.md`. Read it with `cat`, and say
-   in your report that the plan has no testing review. Without that file,
+1. `Pending: plan review hasn't assessed this plan yet.` Go on only when
+   someone recorded that the plan review doesn't apply (using `wfctl step none
+   plan.plan-review`), which writes the file
+   `FEATURE_DIR/exceptions/plan.plan-review.md`. An agent can run that command
+   as well as a person, so the file doesn't mean a person checked the skip.
+   Read it with `cat`, and say in your report that the plan has no testing
+   review. Without that file,
    stop and name `/plan-review`.
 2. A `Reviewed: plan.md …` line that names no planned part, from a plan
    reviewed before the testing review shipped. Go on, and say in your report
