@@ -18,6 +18,7 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.conftest import git_repo
+from wfctl import _review_gate
 from wfctl.cli import app
 
 runner = CliRunner()
@@ -143,3 +144,20 @@ def test_the_skill_runs_the_command_it_tells_the_agent_to_run(
         out = subprocess.run(cmd, capture_output=True, text=True, cwd=xdg_repo)
         assert out.returncode == 0, out.stderr
         assert Path(out.stdout.strip()).name == "200-derived-from-the-skill"
+
+
+@pytest.mark.parametrize("branch", ["200-literal", "$B", '"$branch"'])
+def test_the_worktree_guard_lets_every_command_in_the_skill_through(branch: str) -> None:
+    """An agent creating several worktrees in a loop puts the branch in a
+    variable. With `wfctl state-dir --branch $B` inside a `$(…)`, the guard
+    refused the skill's copy as all three person-only commands, and the
+    handoff never reached the state dir (#937). The skill now resolves the
+    path in its own command and copies to the path it printed, so each block
+    has to pass the guard whatever the branch is spelled as."""
+    blocks = re.findall(r"```bash\n(.*?)```", _SKILL.read_text(), re.S)
+    assert blocks, "skill no longer shows the commands it tells the agent to run"
+    for block in blocks:
+        command = block.replace("<branch>", branch)
+        command = re.sub(r"<[^>\n]+>", "/home/u/.local/state/wfctl/repo/200-x", command)
+        refused, _ = _review_gate.read(command)
+        assert refused == [], f"guard refuses the skill's command:\n{command}"
