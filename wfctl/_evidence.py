@@ -1559,9 +1559,52 @@ def fact_architecture_accepted(repo_root: Path) -> Fact:
     # The status beside every slug, met and unmet alike. Dropped on the met side
     # it read `accepted` for a record a human had *rejected*, under a label
     # saying accepted — a ruling, so not waiting, and not the same thing.
-    named = ", ".join(f"{s} ({records[s].status or 'unreadable'})" for s in sorted(records))
-    waiting = [s for s, r in records.items() if r.status not in RULED_ON]
+    amended = _amended_since_accept(repo_root, records)
+    named = ", ".join(
+        f"{s} (amended, not accepted since)" if s in amended
+        else f"{s} ({records[s].status or 'unreadable'})"
+        for s in sorted(records)
+    )
+    waiting = [s for s, r in records.items() if r.status not in RULED_ON or s in amended]
     return Fact(name, "unmet" if waiting else "met", named)
+
+
+def _amended_since_accept(repo_root: Path, records: dict[str, Record]) -> set[str]:
+    """The records the worktree guard holds as amended and not accepted since.
+
+    The same comparison the guard makes, against each record's copy where the
+    branch left the trunk, so the fact and the guard agree on which records
+    wait for the user. Not `needs_reaccept`, which reads the whole `Log`: the
+    trunk already holds accepted records whose last line is `amended`, and
+    those would read unmet on every branch that touched them.
+
+    Empty when git can't name the trunk or the merge base. The fact above has
+    already asked git what the branch changed, and an amendment it can't
+    compare is one the guard refuses on its own run.
+    """
+    from wfctl import arch as _arch
+    from wfctl.core import trunk_branch, trunk_merge_base
+
+    trunk = trunk_branch(repo_root)
+    base = trunk_merge_base(repo_root, trunk) if trunk else None
+    if base is None:
+        return set()
+    found: set[str] = set()
+    for slug, record in records.items():
+        try:
+            rel = record.path.resolve().relative_to(repo_root.resolve()).as_posix()
+        except ValueError:
+            continue
+        shown = subprocess.run(
+            ["git", "-C", str(repo_root), "show", f"{base}:{rel}"],
+            capture_output=True, text=True, encoding="utf-8", errors="surrogateescape",
+        )
+        if shown.returncode != 0:
+            continue
+        head = record.path.read_text(encoding="utf-8")
+        if _arch.AWAITING in _arch.amendment_problems(shown.stdout, head):
+            found.add(slug)
+    return found
 
 
 def fact_records_committed(repo_root: Path) -> Fact:
