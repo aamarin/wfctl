@@ -14,7 +14,7 @@ import re
 import shutil
 import signal
 import subprocess
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from datetime import datetime, timezone
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as pkg_version
@@ -116,7 +116,10 @@ Emit = Callable[[str], None]
 _REVIEWER_LINE = "  A testing reviewer decides whether this is a gap, an equivalent fault, or an escalation."
 _BROKE_LINE = "  The fault broke the build or an import, so it says nothing about the tests."
 _BASELINE_LINE = "  Fix the baseline first, since a fault can't be judged against failing tests."
-_ORDER = ("killed", "survived", "invalid", "inconclusive")
+_OUTCOMES = {
+    "fault": ("killed", "survived", "invalid", "inconclusive"),
+    "probe": ("passed", "failed", "invalid", "inconclusive"),
+}
 
 
 class Refused(Exception):
@@ -246,17 +249,15 @@ def _busy_line(content: dict | None) -> str:
 _ID = re.compile(r"([FP])(\d+)\.(?:json|patch)")
 
 
-def _next_number(faults: Path, prefix: str, reserved: Iterable[str]) -> int:
-    """One past the highest number any record, kept patch, or lock
-    reservation has used, so no ID is ever handed out twice."""
+def _next_number(faults: Path, prefix: str) -> int:
+    """One past the highest number any record or kept patch has used, so no
+    ID is handed out twice. A reservation always has its kept patch on disk,
+    since a run writes the patch before the lock's content."""
     highest = 0
     for path in faults.iterdir():
         m = _ID.fullmatch(path.name)
         if m and m.group(1) == prefix:
             highest = max(highest, int(m.group(2)))
-    for fid in reserved:
-        if fid[:1] == prefix and fid[1:].isdigit():
-            highest = max(highest, int(fid[1:]))
     return highest + 1
 
 
@@ -293,8 +294,8 @@ def _baseline_problem(run: RunResult) -> str | None:
     return None
 
 
-def outcome_lines(fid: str, outcome: Outcome, sha7: str, *, no_report: bool = False) -> list[str]:
-    """The lines `fault run` and `fault probe` print for one outcome."""
+def _outcome_lines(fid: str, outcome: Outcome, sha7: str, *, no_report: bool = False) -> list[str]:
+    """The lines `fault run` prints for one fault's outcome."""
     kind, reason = outcome.outcome, outcome.reason
     if kind == "killed":
         failed = outcome.failed
@@ -332,7 +333,7 @@ class _Batch:
         sha = _git(self.repo_root, "rev-parse", "HEAD").strip()
         started = datetime.now(timezone.utc)
         self.run_id = f"{started:%Y%m%dT%H%M%SZ}-{os.getpid()}"
-        n = _next_number(self.faults, prefix, ())
+        n = _next_number(self.faults, prefix)
         pending = []
         entries = {}
         for i, (path, raw) in enumerate(zip(patches, data)):
@@ -588,7 +589,7 @@ def _run_batch(batch: _Batch, pending: list[_Pending], tests: list[str], emit: E
     )
     base = _read_run(ran, report, limit)
     problem = _baseline_problem(base)
-    counts = dict.fromkeys(_ORDER, 0)
+    counts = dict.fromkeys(_OUTCOMES["fault"], 0)
     if problem is not None:
         for entry in pending:
             counts["inconclusive"] += 1
@@ -603,10 +604,10 @@ def _run_batch(batch: _Batch, pending: list[_Pending], tests: list[str], emit: E
                 counts["inconclusive"] += 1
                 continue
             counts[outcome.outcome] += 1
-            for line in outcome_lines(entry.id, outcome, sha7, no_report=no_report):
+            for line in _outcome_lines(entry.id, outcome, sha7, no_report=no_report):
                 emit(line)
     n = len(pending)
-    emit(f"{_plural(n, 'fault')} at {sha7}: " + ", ".join(f"{counts[k]} {k}" for k in _ORDER))
+    emit(f"{_plural(n, 'fault')} at {sha7}: " + ", ".join(f"{counts[k]} {k}" for k in counts))
     emit("No threshold applies. A reviewer reads each survivor.")
 
 
@@ -678,67 +679,62 @@ def run_probe(repo_root: Path, state: Path, patch: Path, tests: list[str], emit:
 
 def _run_probe(batch: _Batch, entry: _Pending, tests: list[str], emit: Emit) -> None:
     sha7 = batch.sha[:7]
-    copy = batch.make_copy()
+    outcome, fields = _probe(batch, batch.make_copy(), entry, tests, sha7)
+    written = batch.record(entry, outcome, **fields)
+    # Cleared only after the record, as in `_run_one`.
+    batch.current = None
+    if written:
+        for line in _probe_lines(entry.id, outcome, sha7):
+            emit(line)
+
+
+def _probe(
+    batch: _Batch, copy: Copy, entry: _Pending, tests: list[str], sha7: str,
+) -> tuple[Outcome, dict[str, object]]:
+    """The probe's outcome, and the record fields its run adds."""
     paths = copy.patch_paths(entry.patch_file)
     if paths is None:
-        outcome = Outcome("invalid", f"the patch doesn't apply to {sha7}")
-        if batch.record(entry, outcome):
-            emit(f"✗ {entry.id} invalid: {outcome.reason}")
-        return
+        return Outcome("invalid", f"the patch doesn't apply to {sha7}"), {}
     names = [p for _, p in paths]
     allowed = set(test_paths(names, batch.config.tests))
     source = [n for n in names if n not in allowed]
     if source:
-        outcome = Outcome(
+        return Outcome(
             "invalid", f"the patch changes {source[0]}, and a probe must leave the source unchanged",
-        )
-        if batch.record(entry, outcome):
-            emit(f"✗ {entry.id} invalid: {outcome.reason}")
-        return
+        ), {}
     started = _now()
     batch.current = entry.id
     if not copy.apply(entry.patch_file, names):
-        outcome = Outcome("invalid", f"the patch doesn't apply to {sha7}")
-        if batch.record(entry, outcome):
-            emit(f"✗ {entry.id} invalid: {outcome.reason}")
-        return
+        return Outcome("invalid", f"the patch doesn't apply to {sha7}"), {}
     limit = batch.config.timeout
     report = batch.faults / f"{entry.id}.xml"
     report.unlink(missing_ok=True)
     argv = _substitute(batch.config.command, report) + tests
     ran = batch.run(argv, batch.faults / f"{entry.id}.log", limit)
-    outcome = classify_probe(_read_run(ran, report, limit))
-    written = batch.record(
-        entry, outcome, command=argv, started=started,
-        report_file=report.name if report.exists() else None,
-        exit=ran.exit, seconds=round(ran.seconds, 2),
-    )
-    batch.current = None
-    if not written:
-        return
+    return classify_probe(_read_run(ran, report, limit)), {
+        "command": argv, "started": started,
+        "report_file": report.name if report.exists() else None,
+        "exit": ran.exit, "seconds": round(ran.seconds, 2),
+    }
+
+
+def _probe_lines(fid: str, outcome: Outcome, sha7: str) -> list[str]:
+    """The lines `fault probe` prints for its outcome."""
+    reason = outcome.reason
     if outcome.outcome == "passed":
-        emit(f"✓ {entry.id} passed at {sha7}: {outcome.reason}")
-    elif outcome.outcome == "failed":
-        emit(f"⚠ {entry.id} failed at {sha7}: {outcome.reason}")
-        for test in outcome.failed:
-            emit(f"  {test}")
-        for line in _CANDIDATE_LINES:
-            emit(line)
-    elif outcome.outcome == "invalid":
-        emit(f"✗ {entry.id} invalid: {outcome.reason}")
-    else:
-        emit(f"? {entry.id} inconclusive: {outcome.reason}")
+        return [f"✓ {fid} passed at {sha7}: {reason}"]
+    if outcome.outcome == "failed":
+        return [f"⚠ {fid} failed at {sha7}: {reason}", *(f"  {t}" for t in outcome.failed), *_CANDIDATE_LINES]
+    if outcome.outcome == "invalid":
+        return [f"✗ {fid} invalid: {reason}"]
+    return [f"? {fid} inconclusive: {reason}"]
 
 
 # Listing ----------------------------------------------------------------
 
-OUTCOMES = {
-    "fault": ("killed", "survived", "invalid", "inconclusive"),
-    "probe": ("passed", "failed", "invalid", "inconclusive"),
-}
 # Every field a record carries. A record missing one wasn't written by wfctl,
 # or was edited since, so `fault list` shows it as unreadable.
-RECORD_FIELDS = (
+_RECORD_FIELDS = (
     "id", "kind", "outcome", "reason", "commit", "patch", "patch_file", "patch_sha256",
     "tests", "command", "config_ref", "report_file", "failed", "errored", "baseline",
     "exit", "seconds", "started", "finished", "wfctl",
@@ -749,10 +745,10 @@ _RECORD = re.compile(r"([FP])(\d+)\.json")
 def _problem(record: object) -> str | None:
     if not isinstance(record, dict):
         return "it isn't a JSON object"
-    for name in RECORD_FIELDS:
+    for name in _RECORD_FIELDS:
         if name not in record:
             return f"it has no {name}"
-    outcomes = OUTCOMES.get(str(record["kind"]))
+    outcomes = _OUTCOMES.get(str(record["kind"]))
     if outcomes is None:
         return f"kind {record['kind']!r} isn't one wfctl records"
     if record["outcome"] not in outcomes:
