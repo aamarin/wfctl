@@ -294,9 +294,9 @@ about wfctl's subject.
 
 ## Two things the drawing cannot show
 
-**`_pipeline`'s public entry point is `build_report`.** The drawing shows the
-private names `cli` reaches into `_pipeline`, but not the public function that
-composes them. "Ten private names cross a module boundary" above lists those
+**`_pipeline`'s public entry point is `build_report`.** The drawing counts the
+private crossings into `_pipeline`, but doesn't show the public function that
+composes them. **Ten private names cross a module boundary** above lists those
 names and says why `next` still calls them directly. `infer_pipeline`, an older
 public function with no production callers, was removed in #115.
 
