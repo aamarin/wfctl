@@ -29,13 +29,15 @@ from typing import NamedTuple
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 
 
-# The walk opens a block only where GitHub opens one too. A block it opens
-# wrongly hides lines GitHub shows, and the threat model check then misses a
-# heading. Where the walk can't tell, it reads the line as `main` did, which
-# at worst shows lines GitHub hides.
+# The walk opens an HTML block other than a comment only where GitHub opens
+# one too. A block it opens wrongly hides lines GitHub shows, and the threat
+# model check then misses a heading. Where the walk can't tell, it opens no
+# such block, which at worst shows lines GitHub hides.
 #
-# Comments and fences open as they did on `main`. A comment closes on the
-# first line holding `-->`. A `<!--` after it on that line reaches the
+# Comments and fences open wherever they start a line, within three spaces,
+# whatever HTML block surrounds them. That hides a heading after a fence
+# inside a `<div>` block, which GitHub reads as raw HTML. A comment closes on
+# the first line holding `-->`. A `<!--` after it on that line reaches the
 # browser as raw HTML, and GitHub hides every line below it. The walk doesn't
 # follow it, so it shows lines GitHub hides. Following it is #1001.
 #
@@ -73,10 +75,11 @@ _HTML_BLOCKS: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = (
 # heading after it renders.
 #
 # Reading a line as one of these when GitHub doesn't only keeps a
-# `<pre>`-style block from opening, which leaves the walk reading as `main`
-# did. So the match errs wide. Kind 7 opens even where it would continue a
-# paragraph, which CommonMark doesn't allow, and the tag list holds both
-# cmark-gfm's `source` and CommonMark 0.31's `search`.
+# `<pre>`-style block from opening, which at worst shows lines GitHub hides.
+# So the match errs wide. Kind 7 opens even where it would continue a
+# paragraph, which CommonMark doesn't allow, and on any lone tag, `</pre>`
+# and `<pre/>` included, since neither opens a `<pre>` block. The tag list
+# holds both cmark-gfm's `source` and CommonMark 0.31's `search`.
 _BLOCK_TAGS = (
     "address|article|aside|base|basefont|blockquote|body|caption|center|col|"
     "colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|"
@@ -90,8 +93,7 @@ _BLOCK_TAG = re.compile(rf"^ {{0,3}}</?(?:{_BLOCK_TAGS})(?:\s|/?>|$)", re.IGNORE
 # attribute rather than up to the first `>`.
 _ATTRIBUTE = r"""\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?"""
 _LONE_TAG = re.compile(
-    r"^ {0,3}(?!</?(?:script|style|pre|textarea)(?![\w-]))"
-    rf"(?:<[A-Za-z][\w-]*(?:{_ATTRIBUTE})*\s*/?>|</[A-Za-z][\w-]*\s*>)\s*$",
+    rf"^ {{0,3}}(?:<[A-Za-z][\w-]*(?:{_ATTRIBUTE})*\s*/?>|</[A-Za-z][\w-]*\s*>)\s*$",
     re.IGNORECASE,
 )
 
@@ -99,8 +101,7 @@ _LONE_TAG = re.compile(
 def _html_block(line: str, in_blank_ended: bool) -> re.Pattern[str] | None:
     """The end marker of the HTML block this line opens, or None.
 
-    Inside a block that ends at a blank line, only a comment opens, as on
-    `main`.
+    Inside a block that ends at a blank line, only a comment opens.
     """
     if in_blank_ended:
         return _COMMENT_END if _COMMENT_OPEN.match(line) else None
@@ -207,10 +208,12 @@ def walk_lines(lines: Iterable[str]) -> Iterator[Line]:
     end: re.Pattern[str] | None = None
     # A blank line ends a `<div>`-style block even inside a comment opened in
     # it, since CommonMark reads the comment's lines as part of that block.
+    # Blank means spaces and tabs only, as CommonMark counts it, so a line
+    # holding a no-break space doesn't end the block.
     blank_ended = False
     opened = 0
     for number, line in enumerate(lines, 1):
-        blank_ended = blank_ended and bool(line.strip())
+        blank_ended = blank_ended and bool(line.strip(" \t\r\n"))
         if end is not None:
             if end.search(line):
                 end = None
