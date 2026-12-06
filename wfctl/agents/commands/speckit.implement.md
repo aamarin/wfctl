@@ -63,6 +63,9 @@ is about to follow is the plan that was reviewed. It is in one of three states:
    cat test-plan.md | sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e '/^## Implementation$/,$d' | git hash-object --stdin
    ```
 
+   Where you can't `cd` into `FEATURE_DIR`, give `cat` the plan's full path
+   instead. The bytes are the same, so the id is too.
+
    A different id means the plan was refined after its review, so code would
    follow obligations nobody reviewed. Stop, print both ids, and name
    `/plan-review`. A match goes on.
