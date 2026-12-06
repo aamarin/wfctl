@@ -186,17 +186,20 @@ def test_a_heading_inside_a_comment_does_not_end_the_threat_model(tmp_path: Path
     assert marker_warnings(tmp_path) == []
 
 
-def test_a_heading_inside_a_script_block_does_not_end_the_threat_model(tmp_path: Path) -> None:
-    """#975. GitHub strips a `<script>` block, so the reader sees one section
-    with one item. The check read `## draft` inside it as a heading, as it
-    read a commented one before #959, and warned that `I1` had no item."""
+def test_a_heading_inside_a_script_block_still_warns_as_main_does(tmp_path: Path) -> None:
+    """#975, then security run 010. GitHub strips a `<script>` block, so the
+    reader sees one section with one item, and the walk reads it that way.
+    `main`'s reading takes `## draft` inside it as the end of the section and
+    warns that `I1` has no item. The checks report what either reading finds,
+    so that warning stays: hiding it means trusting the walk over `main`, and
+    run 010 found records where the walk drifts and `main` is right."""
     write_svg(tmp_path, "I1")
     tm = threat_model(catch=(item("I1"),)).replace(
         "### Must keep catching", "<script>\n## draft\n</script>\n### Must keep catching"
     )
     write_record(tmp_path, tm)
 
-    assert marker_warnings(tmp_path) == []
+    assert marker_warnings(tmp_path) == ["drawing marker 'I1' has no item in the threat model"]
 
 
 def test_the_items_main_read_are_read_when_the_walk_hides_them_below_the_heading() -> None:
@@ -256,6 +259,37 @@ def test_the_items_either_reading_finds_are_all_read(
     )
 
     assert [(i.heading, i.code) for i in _threat_codes.read_items(body)] == expected
+
+
+@pytest.mark.parametrize(
+    ("tail", "warning"),
+    [
+        (
+            "### Must let through\n\n</pre>\n\n1. (S1) foo\n",
+            "threat model item 'S1' is under 'Must let through', which takes L codes only",
+        ),
+        (
+            "```\n</pre>\n1. (S1) foo\n```\n",
+            "drawing marker 'S1' has no item in the threat model",
+        ),
+    ],
+    ids=["heading-the-walk-hides", "item-in-a-code-block"],
+)
+def test_the_checks_report_what_main_reports_when_the_walk_drifts(
+    tmp_path: Path, tail: str, warning: str
+) -> None:
+    """Security run 010 on #975, s1 to s3. Merging the two readings' items
+    let the walk's extra item, or its heading for a shared item, clear a
+    problem `main` reports. Below a `<pre>` the walk opens where GitHub opens
+    none, the walk files `S1` under the wrong list, or reads it out of a code
+    block. `main` refused both records for naming no threat and for the
+    warning here, and the head let both through."""
+    write_svg(tmp_path, "S1")
+    tm = "## Threat model\n\n### Must keep catching\n\n" + _HIDDEN_PRE + tail + "\n"
+    path = write_record(tmp_path, tm)
+
+    assert warning in marker_warnings(tmp_path)
+    assert _threat_codes.names_no_threat(path.read_text()) is not None
 
 
 def test_a_threat_model_comment_in_the_frontmatter_is_not_the_section() -> None:
