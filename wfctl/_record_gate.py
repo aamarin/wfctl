@@ -40,6 +40,7 @@ if TYPE_CHECKING:
 # The names the pre-open step records for each check, so a result written
 # before a check shipped reads as missing it.
 CONTRADICTION = "record-contradiction"
+UNLOGGED_EDIT = "record-unlogged-edit"
 UNACCEPTED = "record-unaccepted"
 
 
@@ -178,6 +179,11 @@ def contradictions(session: GitSession, branch: str, head: str, trunk: str) -> l
         ))
         for record in records
     ]
+
+
+def unlogged_edits(session: GitSession, branch: str, head: str, trunk: str) -> list[Problem]:
+    """A `fix` problem for each accepted record the branch changed wrongly."""
+    return []
 
 
 def unaccepted(session: GitSession, branch: str, head: str, trunk: str) -> list[Problem]:

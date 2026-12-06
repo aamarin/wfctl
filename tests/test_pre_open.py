@@ -102,7 +102,7 @@ def test_a_result_with_a_field_of_the_wrong_type_reads_as_none(
 # --- assess(): the step's state from the result ------------------------------
 
 SHA = "e4f5a6b" + "0" * 33
-SHIPPED = ("record-contradiction", "record-unaccepted")
+SHIPPED = ("record-contradiction", "record-unlogged-edit", "record-unaccepted")
 
 
 def _result(*problems: Problem, **fields: object) -> dict:
@@ -202,10 +202,37 @@ def test_a_proposed_record_under_auto_approve_goes_in_the_pr_body(branch: Repos)
     result = load_result(_state(branch))
     assert result is not None
     assert result["checks"] == [
-        "record-contradiction", "record-unaccepted", "import-rules", "import-approval",
+        "record-contradiction", "record-unlogged-edit", "record-unaccepted",
+        "import-rules", "import-approval",
     ]
     assert result["sha"] == _head(branch)
     assert [p["subject"] for p in result["problems"]] == ["owns-a-thing"]
+
+
+def test_an_unlogged_edit_is_recorded_as_the_guard_prints_it(branch: Repos) -> None:
+    """C14, SC-003. The step and the guard run the same check, so a branch the
+    guard refuses for an unlogged edit records the same problem, under its own
+    name, with the record's slug as the subject `check-body` looks for."""
+    from tests.test_record_gate import edited, on_branch, on_trunk
+    from wfctl import _record_gate, _review_gate
+
+    on_trunk(branch)
+    on_branch(branch, edited())
+
+    code, out = _pre_open()
+
+    assert code == 1, out
+    result = load_result(_state(branch))
+    assert result is not None
+    assert [(p["check"], p["kind"], p["subject"]) for p in result["problems"]] == [
+        ("record-unlogged-edit", "fix", "install-modes"),
+    ]
+    session = _review_gate._Session.open(str(branch.feature))
+    refusal = _record_gate.refusal(
+        session, "604-x", _head(branch), "refs/remotes/origin/main",
+    )
+    assert refusal is not None
+    assert refusal.splitlines()[0] == "✗ " + result["problems"][0]["lines"][0]
 
 
 def test_a_clean_branch_records_that_nothing_was_found(branch: Repos) -> None:
