@@ -224,8 +224,11 @@ def test_a_bang_closer_does_not_end_a_comment_block() -> None:
 
 @pytest.mark.parametrize(
     "opener",
-    ["<div>", '<DIV class="x">', '<span title="a>b">', "</details>"],
-    ids=["block-tag", "block-tag-attributes", "any-tag-alone", "closing-tag"],
+    ["<div>", '<DIV class="x">', '<span title="a>b">', "</details>", "</pre>", "<pre/>"],
+    ids=[
+        "block-tag", "block-tag-attributes", "any-tag-alone", "closing-tag",
+        "raw-end-tag", "self-closing-raw-tag",
+    ],
 )
 @pytest.mark.parametrize(
     "inner", ["<pre>", "<script>", "<?php", "<!DOCTYPE x"],

@@ -1499,6 +1499,10 @@ _FENCED_COMMENT = "```text\n<!-- example\n```\n\n"
         "<!x\n",
         "- item\n  <pre>\n",
         "- item\n\n  <pre>\n\n",
+        "</pre>\n<pre>\n\n",
+        "</script>\n<pre>\n\n",
+        "<pre/>\n<pre>\n\n",
+        "<div>\n\u00a0\n<pre>\n\n",
     ],
     ids=[
         "pre-inside-div",
@@ -1511,14 +1515,20 @@ _FENCED_COMMENT = "```text\n<!-- example\n```\n\n"
         "lowercase-declaration",
         "pre-in-a-list-item",
         "pre-in-a-loose-list-item",
+        "pre-after-a-lone-end-tag",
+        "pre-after-a-lone-script-end-tag",
+        "pre-after-a-self-closing-pre",
+        "pre-after-a-no-break-space-line",
     ],
 )
 def test_the_threat_model_check_reads_a_heading_github_shows_after_html(before: str) -> None:
-    """Security runs 005 and 006 on #975, every reviewer. GitHub's markdown
-    API renders the heading after each of these, and `main` read it, while
-    the walk hid it. Each shape made the walk open a block GitHub doesn't:
-    a `<pre>` inside a `<div>` block or after `<source`, a declaration on a
-    lowercase letter, a `<pre>` that outlives its list item, and a comment
+    """Security runs 005 and 006 and code run 002 on #975, every reviewer.
+    GitHub's markdown API renders the heading after each of these, and
+    `main` read it, while the walk hid it. Each shape made the walk open a
+    block GitHub doesn't: a `<pre>` inside a `<div>` block or after
+    `<source`, a lone `</pre>` or `<pre/>`, or a line holding only a
+    no-break space, which CommonMark doesn't count as blank; a declaration on
+    a lowercase letter; a `<pre>` that outlives its list item; and a comment
     inside a fence the walk didn't open because it misread a tag as a
     `<div>`-style block. The strict check missed the heading, so the
     threat-baseline pass skipped a security record."""
