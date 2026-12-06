@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 
 from wfctl import core
@@ -164,7 +164,8 @@ def readings(body: str) -> list[list[Item]]:
     an item one reading misread clear a problem the other reported (#975).
     `main`'s reading is one of the two, so the checks report at least what
     `main` reports below the frontmatter, its false warning for the
-    `<script>` case included.
+    `<script>` case included. That holds only when the drawing is read both
+    ways too, which `_records` does and `problems_for_drawings` merges.
     """
     return [_items(section) for section in _sections(body)]
 
@@ -422,16 +423,34 @@ def problems(body: str, drawings: Sequence[Drawing], *, proposed: bool) -> list[
     """
     if not any(d.format == "svg" for d in drawings):
         return []
-    found: list[Problem] = []
-    for items in readings(body):
-        # The problems found so far that this reading can match, one each.
-        unmatched = list(found)
-        for problem in _problems(items, drawings, proposed=proposed):
+    return _merge(_problems(items, drawings, proposed=proposed) for items in readings(body))
+
+
+def problems_for_drawings(
+    body: str, drawings: Sequence[Sequence[Drawing]], *, proposed: bool
+) -> list[Problem]:
+    """`problems` against each reading of the record's drawings, merged the
+    way `problems` merges its readings of the lists.
+
+    `_records` reads the drawings, since this module can't import it, and
+    passes one list per reading of the record. A reading that finds no SVG
+    adds nothing, as `problems` says.
+    """
+    return _merge(problems(body, found, proposed=proposed) for found in drawings)
+
+
+def _merge(found: Iterable[list[Problem]]) -> list[Problem]:
+    """Every problem in `found`, as many times as the list that holds it most."""
+    merged: list[Problem] = []
+    for problems_found in found:
+        # The problems merged so far that this list can match, one each.
+        unmatched = list(merged)
+        for problem in problems_found:
             if problem in unmatched:
                 unmatched.remove(problem)
             else:
-                found.append(problem)
-    return found
+                merged.append(problem)
+    return merged
 
 
 def _problems(items: list[Item], drawings: Sequence[Drawing], *, proposed: bool) -> list[Problem]:

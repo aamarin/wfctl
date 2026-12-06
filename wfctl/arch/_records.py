@@ -470,7 +470,7 @@ def validate(
         # the code checks below have nothing to say about it (#960).
         if empty := _threat_codes.names_no_threat(record.body):
             findings.append(Finding("warning", record.slug, empty.problem))
-        for problem in _threat_codes.problems(record.body, _all_drawings(record), proposed=True):
+        for problem in _threat_problems(record, proposed=True):
             findings.append(Finding("warning", record.slug, problem.problem))
 
     for record in records:
@@ -799,7 +799,7 @@ def _read_heading(
     return fence
 
 
-def _drawing(record: Record) -> Drawing:
+def _drawing(record: Record, *, comments_only: bool = False) -> Drawing:
     """The summary of the drawing under `## Boundary`, read by `_read_heading`.
 
     Content is never inspected (clarification Q2): a fenced block holding
@@ -811,14 +811,14 @@ def _drawing(record: Record) -> Drawing:
 
     Reads `core.walk_markdown_lines` directly rather than `_unfenced`, which yields only
     the lines outside a fence, since a fence's interior is half of what this
-    reads.
+    reads. `comments_only` is `_unfenced`'s.
     """
     lines = record.body.splitlines()
-    bounds = _section_bounds(lines, "## boundary")
+    bounds = _section_bounds(lines, "## boundary", comments_only=comments_only)
     if bounds is None:
         return NO_DRAWING
     heading, end = bounds
-    walked = list(core.walk_markdown_lines(lines[heading + 1 : end]))
+    walked = list(core.walk_markdown_lines(lines[heading + 1 : end], comments_only=comments_only))
     written = lines[heading].strip()
     # An SVG drawing is read with the fences under any non-kind `###` heading
     # left out, so a legend fenced under `### Key`, which the record template
@@ -852,7 +852,7 @@ def _without_legend_fences(walked: list[core.MarkdownLine]) -> list[core.Markdow
     return kept
 
 
-def _drawings(record: Record) -> dict[str, Drawing]:
+def _drawings(record: Record, *, comments_only: bool = False) -> dict[str, Drawing]:
     """Each `### <kind>` heading under `## Boundary`, mapped to its drawing.
 
     A heading counts when its text is one of `DIAGRAM_KINDS`, ignoring case, so
@@ -873,15 +873,15 @@ def _drawings(record: Record) -> dict[str, Drawing]:
     record keeps passing with its drawing directly under `## Boundary`.
 
     The section is walked once and split afterwards, so a `###` line inside a
-    fence is never taken for a heading.
+    fence is never taken for a heading. `comments_only` is `_unfenced`'s.
     """
     lines = record.body.splitlines()
-    bounds = _section_bounds(lines, "## boundary")
+    bounds = _section_bounds(lines, "## boundary", comments_only=comments_only)
     if bounds is None:
         return {}
     heading, end = bounds
     subsections: list[tuple[str, str, list[core.MarkdownLine]]] = []
-    for line in core.walk_markdown_lines(lines[heading + 1 : end]):
+    for line in core.walk_markdown_lines(lines[heading + 1 : end], comments_only=comments_only):
         if not line.inside and not line.fence and line.text.strip().startswith("### "):
             written = line.text.strip()
             subsections.append((written[4:].strip().lower(), written, []))
@@ -904,11 +904,31 @@ def _svg_drawings(record: Record) -> list[Drawing]:
     return [d for d in _all_drawings(record) if d.format == "svg" and d and d.path is not None]
 
 
-def _all_drawings(record: Record) -> list[Drawing]:
-    """Every drawing the record links, problems included, in heading order."""
+def _all_drawings(record: Record, *, comments_only: bool = False) -> list[Drawing]:
+    """Every drawing the record links, problems included, in heading order.
+
+    `comments_only` is `_unfenced`'s.
+    """
     if len(_distinct_kinds(record)) > 1:
-        return list(_drawings(record).values())
-    return [_drawing(record)]
+        return list(_drawings(record, comments_only=comments_only).values())
+    return [_drawing(record, comments_only=comments_only)]
+
+
+def _threat_problems(record: Record, *, proposed: bool) -> list[Problem]:
+    """`_threat_codes.problems`, against the drawing each reading of the record finds.
+
+    The threat model checks read the lists both ways, and the drawing they
+    compare the markers against has to be read both ways too. Where the walk
+    drifts, it can skip the `## Boundary` GitHub shows and find a second one
+    GitHub shows as code, whose markers then stand in for the real ones
+    (#975). Checking against both drawings reports at least what `main`
+    reported, since `main` read the lists and the drawing the second way.
+    """
+    return _threat_codes.problems_for_drawings(
+        record.body,
+        [_all_drawings(record), _all_drawings(record, comments_only=True)],
+        proposed=proposed,
+    )
 
 
 # One SVG's sign-off at the end of an `accepted` or `redrawn` Log line. The
@@ -1264,9 +1284,7 @@ def accept_blockers(record: Record) -> list[str]:
     # sign-off or a re-accept, and the user is agreeing to the record again.
     # The check stays quiet on an accepted record with no codes and no
     # markers, which predates the convention and can't be edited.
-    for problem in _threat_codes.problems(
-        record.body, _all_drawings(record), proposed=record.status == "proposed"
-    ):
+    for problem in _threat_problems(record, proposed=record.status == "proposed"):
         blockers.append(f"{problem.problem}: {problem.fix}")
     # Last, and on every path that reaches here, a re-accept and a redraw
     # included, for the threat codes' reason above: the person is agreeing to
@@ -1545,7 +1563,7 @@ def _every_log_entry(lines: list[str]) -> Iterator[str]:
             yield stripped
 
 
-def _unfenced(lines: list[str]) -> Iterator[tuple[int, str]]:
+def _unfenced(lines: list[str], *, comments_only: bool = False) -> Iterator[tuple[int, str]]:
     """`(index, stripped line)` for every body line outside a fenced code
     block and outside an HTML block (#959, #975).
 
@@ -1580,9 +1598,12 @@ def _unfenced(lines: list[str]) -> Iterator[tuple[int, str]]:
     was read wrong before; a record closing a ````-fence with a bare ``` is the
     shape that changes meaning now, and `supersede` refuses it rather than
     editing the wrong section.
+
+    `comments_only` reads the body as `main` did before #975, for the threat
+    model checks, which read a record both ways (`_threat_drawings`).
     """
     start = body_start(lines)
-    for line in core.walk_markdown_lines(lines[start:]):
+    for line in core.walk_markdown_lines(lines[start:], comments_only=comments_only):
         if not line.inside and not line.fence:
             yield start + line.number - 1, line.text.strip()
 
@@ -1592,7 +1613,9 @@ def _unfenced(lines: list[str]) -> Iterator[tuple[int, str]]:
 _SECTION_HEADING = re.compile(r"^ {0,3}## ")
 
 
-def _section_bounds(lines: list[str], heading: str) -> tuple[int, int] | None:
+def _section_bounds(
+    lines: list[str], heading: str, *, comments_only: bool = False
+) -> tuple[int, int] | None:
     """`(heading index, end index)` for the first `## <heading>` section, or None.
 
     Generalised out of `_log_bounds`, once `_drawing` needed the identical rule
@@ -1613,7 +1636,7 @@ def _section_bounds(lines: list[str], heading: str) -> tuple[int, int] | None:
     heading_idx: int | None = None
     end = len(lines)
     target = heading.lower()
-    for i, stripped in _unfenced(lines):
+    for i, stripped in _unfenced(lines, comments_only=comments_only):
         if heading_idx is None:
             if stripped.lower() == target and _SECTION_HEADING.match(lines[i]):
                 heading_idx = i
