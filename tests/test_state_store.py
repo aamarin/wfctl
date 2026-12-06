@@ -313,6 +313,27 @@ def test_a_repository_git_refuses_to_open_is_not_read_as_no_repository(
 # Committing and pushing -------------------------------------------------------
 
 
+def test_an_inherited_git_dir_commits_to_the_state_repo_and_leaves_the_other_alone(
+    env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With `GIT_DIR` naming another repository and `GIT_WORK_TREE` unset,
+    git reports the state dir as the top folder, so the ownership check
+    passed and every later step ran in the other repository: `add -A` staged
+    the state dir's files there, and the store committed and pushed to that
+    repository's upstream. The two security reviewers on #982 each found it."""
+    other = git_repo(env.tmp / "other")
+    before = _status(other)
+    _write(env.state, "wfctl/40-x/session-summary.md", "changed\n")
+    monkeypatch.setenv("GIT_DIR", str(other / ".git"))
+
+    result = _run()
+
+    monkeypatch.delenv("GIT_DIR")
+    assert result.outcome == "stored", _lines(result)
+    assert _status(other) == before
+    assert _git(env.remote, "rev-parse", "main").strip() == _git(env.state, "rev-parse", "HEAD").strip()
+
+
 def test_changed_files_in_two_folders_and_an_untracked_file_are_committed_and_pushed(
     env: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
