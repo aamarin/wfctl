@@ -446,7 +446,7 @@ def _call_remote(
 
 
 def _fetch_unmapped(run: _Run, remote: str, merge: str) -> StateStoreResult | str:
-    """Fetch an upstream branch that no fetch refspec maps, and return its
+    """Fetch an upstream branch that no tracking ref shows, and return its
     commit, or "" when the remote has no such branch yet.
 
     With no tracking ref, nothing local shows the upstream, so the store asks
@@ -483,16 +483,19 @@ def _send(run: _Run, branch: str, remote: str, merge: str, tracking: str) -> Sta
     The counts and the push name the branch rather than `HEAD`. A rebase
     another process starts after the check below detaches `HEAD` and moves it
     as it replays, while git moves the branch only when that rebase ends."""
-    # A tracking ref that is configured but missing means the fetch found no
-    # upstream branch. With none configured, no fetch refspec maps the
-    # upstream, a plain fetch would show nothing, and only the remote can say
-    # what it holds.
+    # A plain fetch keeps a tracking ref whose branch was deleted on the
+    # remote, and a rebase onto it would push the deleted commits back, so the
+    # fetch prunes. A tracking ref still missing after it doesn't mean the
+    # remote lacks the branch, since a negative refspec such as
+    # `^refs/heads/main` leaves the mapping in place and the ref unfilled.
+    # With no tracking ref, only the remote can say what it holds.
+    upstream = ""
     if tracking:
-        stopped = _reach(run, remote, "fetch", "-q", remote)
+        stopped = _reach(run, remote, "fetch", "-q", "--prune", remote)
         if stopped is not None:
             return stopped
         upstream = tracking if run.exists(tracking) else ""
-    else:
+    if not upstream:
         found = _fetch_unmapped(run, remote, merge)
         if isinstance(found, StateStoreResult):
             return found
@@ -537,7 +540,22 @@ def _send(run: _Run, branch: str, remote: str, merge: str, tracking: str) -> Sta
         if not run.files:
             run.unpushed = carried
 
-    stopped = _reach(run, remote, "push", "-q", remote, f"{branch}:{merge}")
+    # Another process can reset the branch while the store waits on the
+    # remote, and pushing the branch by name would then send an older commit
+    # while the line names this run's. Pushing the checked commit closes the
+    # window between the check and the push. `push.followTags` would also
+    # send an annotated tag on that commit, outside `refs/heads/`.
+    tip = run("rev-parse", "-q", "--verify", f"{branch}^{{commit}}")
+    if tip.returncode:
+        return run.failure(tip)
+    commit = tip.stdout.strip()
+    if run.sha:
+        kept = run("merge-base", "--is-ancestor", run.sha, commit)
+        if kept.returncode == 1:
+            return run.result("busy")
+        if kept.returncode:
+            return run.failure(kept)
+    stopped = _reach(run, remote, "push", "-q", "--no-follow-tags", remote, f"{commit}:{merge}")
     if stopped is not None:
         return stopped
     if run.files:
@@ -585,8 +603,12 @@ def _rebase(run: _Run, onto: str) -> StateStoreResult | None:
     # same as any other change both machines made to one file.
     # `rebase.updateRefs` would move any other local branch pointing at a
     # replayed commit. The `-c` form works on a git that predates the setting,
-    # where `--no-update-refs` is an unknown option.
-    rebased = run("-c", "rebase.updateRefs=false", "rebase", "-q", "--reapply-cherry-picks", onto)
+    # where `--no-update-refs` is an unknown option. `rebase.autoStash` would
+    # stash a file another session wrote during the fetch and reapply it
+    # after, and a reapply that conflicts still exits 0, so the rebase has to
+    # refuse instead.
+    rebased = run("-c", "rebase.updateRefs=false", "rebase", "-q", "--no-autostash",
+                  "--reapply-cherry-picks", onto)
     if rebased.returncode == 0:
         return None
     if "already a rebase-" in _said(rebased):
