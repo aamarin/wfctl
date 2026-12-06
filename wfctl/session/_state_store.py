@@ -89,13 +89,17 @@ def report_line(result: StateStoreResult) -> list[str]:
     state` both print them, so one outcome always reads the same.
 
     If the run committed nothing but found earlier commits unpushed, the line
-    names those commits, since "committed 0 files" would be false."""
+    names those commits, since "committed 0 files" would be false. If it
+    stopped before it could tell what the upstream holds, the line names the
+    branch, since a count would be a guess."""
     r = result
-    one = (r.files or r.unpushed) == 1
-    what = (
-        f"committed {_count(r.files, 'file')} ({r.sha})" if r.files
-        else f"{_count(r.unpushed, 'unpushed commit')} ({r.sha})"
-    )
+    one = (r.files or r.unpushed or 1) == 1
+    if r.files:
+        what = f"committed {_count(r.files, 'file')} ({r.sha})"
+    elif r.unpushed:
+        what = f"{_count(r.unpushed, 'unpushed commit')} ({r.sha})"
+    else:
+        what = f"the state dir's branch ({r.sha})"
     remote = (r.upstream or "origin").split("/", 1)[0]
     abort = f"Run git rebase --abort in {r.top}"
     match r.outcome:
@@ -291,8 +295,8 @@ class _Run:
         proc = self("rev-parse", "--git-path", name)
         return os.path.join(self.top, proc.stdout.strip())
 
-    def short_head(self) -> str | None:
-        proc = self("rev-parse", "-q", "--short", "--verify", "HEAD")
+    def short_head(self, ref: str = "HEAD") -> str | None:
+        proc = self("rev-parse", "-q", "--short", "--verify", ref)
         return (proc.stdout.strip() or None) if proc.returncode == 0 else None
 
     def config(self, key: str) -> str:
@@ -382,7 +386,10 @@ def store_state(repo_root: Path | None, branch: str | None) -> StateStoreResult:
         ahead = run.count(full, "--not", f"--remotes={remote}" if remote else "--remotes")
     if not isinstance(ahead, int):
         return run.failure(ahead)
-    if not run.files:
+    # With an upstream but no tracking ref, `ahead` counts commits no ref of
+    # the remote holds, which says nothing about the upstream branch. `_send`
+    # sets the count once it knows what that branch holds.
+    if not run.files and (known or not remote):
         run.unpushed = ahead
     # With no tracking ref, nothing shows what the upstream branch holds, and
     # another ref on the remote holding a commit doesn't put it on that
@@ -452,21 +459,24 @@ def _fetch_unmapped(run: _Run, remote: str, merge: str) -> StateStoreResult | st
     commit, or "" when the remote has no such branch yet.
 
     With no tracking ref, nothing local shows the upstream, so the store asks
-    the remote. `ls-remote --exit-code` exits 2 when no ref matches, which
-    tells a branch the first push creates from a failure without reading
-    git's text (FR-007). The commit is read once from `FETCH_HEAD`, since
-    another fetch in the state dir rewrites that file."""
-    listed = _call_remote(run, remote, "ls-remote", "--exit-code", remote, merge)
+    the remote. `ls-remote` matches the end of a ref name, so `refs/heads/x`
+    also lists a branch `a/refs/heads/x`, and only the line naming `merge`
+    exactly counts. The commit comes from that line rather than `FETCH_HEAD`,
+    which a fetch from another remote in the state dir rewrites. The named
+    fetch only brings the commit's objects in."""
+    listed = _call_remote(run, remote, "ls-remote", remote, merge)
     if isinstance(listed, StateStoreResult):
         return listed
-    if listed.returncode == 2:
-        return ""
     if listed.returncode:
         return run.failure(listed)
+    sha = next((line.split("\t", 1)[0] for line in listed.stdout.splitlines()
+                if line.endswith(f"\t{merge}")), "")
+    if not sha:
+        return ""
     stopped = _reach(run, remote, "fetch", "-q", remote, merge)
     if stopped is not None:
         return stopped
-    fetched = run("rev-parse", "-q", "--verify", "FETCH_HEAD^{commit}")
+    fetched = run("rev-parse", "-q", "--verify", f"{sha}^{{commit}}")
     if fetched.returncode:
         return run.failure(fetched)
     return fetched.stdout.strip()
@@ -480,9 +490,12 @@ def _send(
     The counts and the push name the branch rather than `HEAD`. A rebase
     another process starts after the check below detaches `HEAD` and moves it
     as it replays, while git moves the branch only when that rebase ends."""
-    stopped = _reach(run, remote, "fetch", "-q", remote)
-    if stopped is not None:
-        return stopped
+    # With no tracking ref, nothing this fetch writes shows the upstream, and
+    # `_fetch_unmapped` below fetches it by name instead.
+    if tracking:
+        stopped = _reach(run, remote, "fetch", "-q", remote)
+        if stopped is not None:
+            return stopped
     # The check for an unfinished rebase or merge ran before the fetch, and
     # another process pushing this state dir can start one during it. That
     # process's rebase or merge isn't this store's to finish or abort.
@@ -513,7 +526,7 @@ def _send(
             stopped = _rebase(run, upstream)
             if stopped is not None:
                 return stopped
-            run.sha = run.short_head()
+            run.sha = run.short_head(branch)
         carried = run.count(f"{upstream}..{branch}")
         if not isinstance(carried, int):
             return run.failure(carried)
@@ -528,6 +541,8 @@ def _send(
         carried = run.count(branch)
         if not isinstance(carried, int):
             return run.failure(carried)
+        if not run.files:
+            run.unpushed = carried
 
     stopped = _reach(run, remote, "push", "-q", remote, f"{branch}:{merge}")
     if stopped is not None:
