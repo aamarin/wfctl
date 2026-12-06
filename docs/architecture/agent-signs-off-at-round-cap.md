@@ -113,7 +113,8 @@ including its `wfctl.json`, and it writes the state dir.
 The check doesn't stop an agent that edits the state dir on purpose, such as a
 round's reports or the mode file. The review job recounts the rounds from the
 review notes, so a forged round count gets no further than the PR. The one
-exception is a merged sibling history (E17 under Accepts).
+exception is a merged sibling history (E17 under Accepts), which merging a
+branch for another issue reaches with no edit at all.
 A forged report does get past the review job, and the PR is where the user reads what the agent did.
 
 It also doesn't stop an agent that grants auto-approve to itself. The grant is
@@ -184,18 +185,21 @@ disposition table at the PR.
 
 E17 has two routes. Branches for different issues each have their own state
 dir and round count, so each can use its rounds and sign off with no edit.
-Merging one into the other then carries both sign-offs into one PR. On branches
-for one issue, E17 needs the agent to edit the state dir, which is T2. The review job orders
-the notes by history, not by time, so a merged sibling history reads in the
-wrong window. The job recounts each agent sign-off only from its own
-history, so it doesn't see an agent sign-off on a sibling history and counts
-both after the merge. Rounds noted on a sibling of the person's sign-off
+Merging one into the other then carries both sign-offs into one PR.
+`check-body` asks the body to name only this branch's agent sign-off, so the
+merged one shows in the PR's commits and notes but not in its body. On
+branches for one issue, E17 needs the agent to edit the state dir, which is
+T2. The review job orders the notes by history, not by time, so a merged
+sibling history reads in the wrong window. The job recounts each agent
+sign-off only from its own history, so it doesn't see an agent sign-off on a
+sibling history and counts both after the merge. Rounds noted on a sibling of the person's sign-off
 commit can also list after that commit, so the job counts them as rounds
 after the sign-off.
 
-On branches for one issue, a second agent sign-off takes two edits: the agent deletes or rewrites
-`agent-sign-off.json`, so its command allows another sign-off, and lowers the
-round count, so `review start` allows the second history's rounds. Counting
+On branches for one issue, a second agent sign-off takes two edits: the agent
+deletes or rewrites `agent-sign-off.json`, so its command allows another
+sign-off, and lowers the round count, so `review start` allows the second
+history's rounds. Counting
 a sibling's earlier rounds takes raising the round count, so the agent's
 command sees the cap used. The merge and the sign-offs still appear in the
 PR, where the user reads them.
@@ -306,4 +310,5 @@ lists, since it would be grading its own change.
   sibling histories. Code review run 012 (c1) widens E17 to rounds on a
   sibling of the person's sign-off commit. A later PR #996 review adds
   E17's second route: branches for different issues each sign off with no
-  edit, and a merge carries both sign-offs into one PR.
+  edit, and a merge carries both sign-offs into one PR, whose body names
+  only this branch's.
