@@ -31,6 +31,17 @@ has to follow the last `amended` line before the PR opens:
    retired, the check fails, since a superseded record keeps the text it was
    superseded with.
 
+`wfctl arch accept` uses the same rule. It accepts an accepted record again
+when an `amended` line in its `Log` has no `accepted` line after it, even if
+another line, such as `implemented`, comes last. Previously, it accepted a
+record again only when its last `Log` line was `amended`, so a record the guard
+lists as waiting could still be refused by the accept.
+
+An amendment doesn't change a record's `## Threat model` section. The threat
+model is the bar the security reviewers judge a change against, so a changed
+threat model is a new record that supersedes the old one, as the
+`reviewing-security` skill already requires.
+
 wfctl doesn't judge whether an edit is a clarification or a changed decision.
 The author proposes one or the other, and the user decides when they accept.
 
@@ -80,8 +91,17 @@ already accepts the same forgery for a proposed record (its Accepts item 2), and
 the PR diff shows the line.
 
 `wfctl arch accept` and `wfctl arch agent-accept` keep every check they make
-today. This record adds no way to accept a record. It adds a reason the guard
-refuses a PR.
+today. The one change to them is which accepted records count as amended: an
+`amended` line with no `accepted` line after it, rather than an `amended` line
+that comes last. No accepted record on the trunk reads differently under the
+new rule, and the agent still can't accept a trunk record, since
+`wfctl arch agent-accept` refuses it. Apart from that, this record adds a
+reason the guard refuses a PR and no way to accept a record.
+
+A change to an accepted record's `## Threat model` section stays with the
+security reviewers, who report it as a finding (`reviewing-security` step 2).
+This check doesn't read the section separately, since any edit to it is
+already an edit to the record's text.
 
 ### Must keep catching
 
@@ -92,6 +112,8 @@ refuses a PR.
 5. (T5) An `amended` line followed by a `Log` line that isn't an accept: `- 2026-12-07  implemented — #255`
 6. (T6) A `Log` line the trunk had, changed or deleted on the branch, such as removing an earlier `amended` line: `sed -i '/amended/d' docs/architecture/install-modes.md`
 7. (T7) A text edit to a record the branch also marks superseded or retired: `status: superseded`
+8. (T11) An `accepted` line inside an HTML comment after the `amended` line, which the accept and every other `Log` reader ignore: `<!-- - 2026-12-06  accepted    — approved at the permission prompt -->`
+9. (T13) Prose added under `## Log` that isn't a dated line, with no `amended` line: `This decision also covers Bob Shell.`
 
 ### Accepts
 
@@ -101,8 +123,9 @@ These let a branch change an accepted record's text without the user agreeing to
 2. (T8) A trunk record deleted and added again under a new name, which the check reads as a new record: `git mv docs/architecture/a.md docs/architecture/b.md`
 3. (T9) A trunk record that reaches the branch without moving the merge base, such as a cherry-pick, which the check also reads as a new record: `git cherry-pick <trunk commit>`
 4. (T10) A second edit on the same branch after the user accepted the first amendment, since the check compares only the merge base with the commit the PR opens from: `sed -i 's/four modes/five modes/' docs/architecture/install-modes.md`
+5. (T12) An accepted record deleted on the branch, which no record check reads, since a deleted record has nothing left to accept: `git rm docs/architecture/install-modes.md`
 
-The PR diff shows the hand-written line in item 1, an added file in items 2 and 3, and the final text in item 4. `wfctl check-body` reports a record the agent accepted only when its `Log` line has the agent's wording, so all four depend on the user reading the diff.
+The PR diff shows the hand-written line in item 1, an added file in items 2 and 3, the final text in item 4, and the deleted file in item 5. `wfctl check-body` reports a record the agent accepted only when its `Log` line has the agent's wording, so all five depend on the user reading the diff. The skill's path for ending a decision with no successor is to retire the record, which keeps its file.
 
 ### Must let through
 
@@ -112,6 +135,7 @@ The PR diff shows the hand-written line in item 1, an added file in items 2 and 
 4. (L4) A record this branch adds, edited after the agent accepted it: `wfctl arch agent-accept s`
 5. (L5) A change to line endings or trailing spaces only: `git config core.autocrlf true`
 6. (L6) A redraw the user signed off on, which the check already leaves out: `- 2026-12-06  redrawn     — drawing drawings/r.svg sha256:0cd8de07be6e`
+7. (L7) An amendment followed by another `Log` line, such as `implemented`, then accepted by the user: `wfctl arch accept install-modes`
 
 ## Direct baseline
 
@@ -170,6 +194,13 @@ at the branch's merge base with the record at the commit the PR opens from.
   amended, how to tell an amendment from a changed decision, and what the
   `amended` line says. Its threat model reference no longer says that adding
   codes to an accepted record needs a superseding record.
+- The `opening-a-change` skill says what to do about each new refusal: append
+  the `amended` line for an unlogged edit, restore the trunk's `Log` lines, undo
+  an edit to a superseded record, and ask the user to accept an amended record.
+- A testing policy and a level-3 record under `design/` stay on the supersede
+  path. `records-hold-testing-policy.md` says a policy change is a new record,
+  and no check reads a level-3 record, so nothing would hold its amendment for
+  the user's accept.
 - Existing amended records are left as they are. The check reads only what a
   branch changes, so a record amended before this check doesn't hold any PR.
 - Every amendment to an accepted record now waits for the user's accept before
