@@ -8607,12 +8607,27 @@ def review_agent_sign_off_cmd(
         )
     # The grant is read again under the lock `auto-approve off` takes, so a
     # user who turns the mode off while the checks above run isn't overruled
-    # by a write that lands after.
+    # by a write that lands after. The tip and the earlier sign-off are read
+    # again for the same reason: a commit made meanwhile is one no group
+    # reviewed, and a second run signing off meanwhile would be replaced.
     with holding_mode(agent_dir):
         if not (auto_approve(agent_dir) and newest_is_grant(agent_dir)):
             refuse(
                 "✗ auto-approve was turned off while wfctl review agent-sign-off ran. "
                 "Nothing written.",
+                stop,
+            )
+        if _review.head_commit(repo_root) != head:
+            refuse(
+                f"✗ The branch tip moved off {short} while wfctl review agent-sign-off ran. "
+                "Nothing written.",
+                stop,
+            )
+        current = _review.agent_signed_off(agent_dir)
+        if current is not None and current.after == person and current.sha != head:
+            refuse(
+                f"✗ auto-approve already signed off at {current.sha[:7]} since the user's "
+                "last sign-off, from another run. Nothing written.",
                 stop,
             )
         _review.agent_sign_off(agent_dir, head, person)
@@ -9648,9 +9663,9 @@ def _agent_sign_off_findings(body: str) -> list[str]:
 
     The reviewer reads the body first, and nobody approved the agent's
     sign-off in the session (`agent-signs-off-at-round-cap`). The sha, short
-    or full and standing alone, has to share a line with "auto-approve" or
-    "sign-off", so a sha mentioned for another reason, such as a regression it
-    caused, doesn't pass. A sign-off on a commit the branch no longer has,
+    or full and standing alone, has to share a line with "sign-off" or
+    "signed off", so a sha mentioned for another reason, such as an
+    auto-approve regression it caused, doesn't pass. A sign-off on a commit the branch no longer has,
     such as after a rebase, covers nothing, so it needs no line.
     """
     from wfctl import _review
@@ -9669,7 +9684,7 @@ def _agent_sign_off_findings(body: str) -> list[str]:
     ).returncode == 0
     short = signed.sha[:7]
     named = re.compile(rf"(?<![0-9a-fA-F]){short}")
-    attributed = re.compile(r"auto-approve|sign(?:ed)?[- ]off", re.IGNORECASE)
+    attributed = re.compile(r"sign(?:ed)?[- ]off", re.IGNORECASE)
     if not on_branch or any(
         named.search(line) and attributed.search(line) for line in body.splitlines()
     ):

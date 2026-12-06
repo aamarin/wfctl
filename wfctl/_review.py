@@ -61,6 +61,7 @@ _VERDICT_WORD = re.compile(r"(?<![A-Za-z])(?:Approve|Request changes)", re.I)
 # A prompt listing both options, which a reviewer copies ahead of its decision.
 _VERDICT_CHOICES = re.compile(r"\(\s*Approve\s*/\s*Request changes\s*\)", re.I)
 _FENCE = re.compile(r"`{3,}|~{3,}")
+_NEGATION = re.compile(r"(?<![A-Za-z])(?:not|never|no|don'?t|won'?t|can'?t|cannot)(?![A-Za-z])", re.I)
 
 _RELAYED = "Relayed: "
 
@@ -1320,7 +1321,14 @@ def verdict_at_end(text: str) -> str | None:
     # set aside. Two different words name no decision, and the first of them
     # read alone made `Verdict (Approve / Request changes): Request changes`
     # an approval.
-    words = {m.group(0).lower() for m in _VERDICT_WORD.finditer(_VERDICT_CHOICES.sub("", last))}
+    decision = _VERDICT_CHOICES.sub("", last)
+    found = list(_VERDICT_WORD.finditer(decision))
+    # A negation ahead of the word reverses it, and `Do not approve` read as
+    # an approval let a security change request pass the agent's sign-off.
+    # One after it, as in `Approve (no blockers)`, explains the decision.
+    if not found or _NEGATION.search(decision[: found[0].start()]):
+        return None
+    words = {m.group(0).lower() for m in found}
     return words.pop() if len(words) == 1 else None
 
 
@@ -1974,11 +1982,22 @@ def pending_at_head(
                 error=None, remedy=None, first=first,
             )
         cap, capped = _capped(repo_root, branch, agent_dir, pending, timeout)
-        may_sign = bool(capped) and agent_may_sign(
-            agent_dir, groups, pending,
-            core.resolve_round_dir(repo_root, branch, create=False, timeout=timeout),
+        rounds_dir = core.resolve_round_dir(repo_root, branch, create=False, timeout=timeout)
+        may_sign = bool(capped) and agent_may_sign(agent_dir, groups, pending, rounds_dir)
+        # A capped group never runs again, so another group's round can't
+        # clear its blocker, and that round would be spent before the run
+        # stops for the user anyway.
+        sign_off_open = bool(capped) and agent_sign_off_open(agent_dir) and not any(
+            last_run_blocker(agent_dir, g, rounds_dir) for g in groups if g.name in capped
         )
-        sign_off_open = bool(capped) and agent_sign_off_open(agent_dir)
+        if may_sign and cap is not None and set(pending) <= set(capped):
+            # The command recounts from the review notes too, and status
+            # mustn't point at a sign-off that recount refuses.
+            from wfctl import _review_notes
+
+            may_sign = _review_notes.agent_sign_off_counts(
+                repo_root, head, groups, cap, timeout, branch=branch,
+            ).counted
         unreadable = bool(capped) and agent_sign_off_unreadable(agent_dir)
     except ReviewError as e:
         return HeadCoverage(
