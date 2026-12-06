@@ -133,7 +133,7 @@ def report_line(result: StateStoreResult) -> list[str]:
                     f"{undone} and nothing was pushed"]
         case "unfinished":
             if r.files or r.unpushed:
-                return [f"⚠ {what}, but another process started a rebase in the state "
+                return [f"⚠ {what}, but another process started a rebase or merge in the state "
                         "dir, so wfctl left it alone and nothing was pushed"]
             return ["⚠ the state dir has an unfinished rebase, so wfctl didn't touch it"]
         case "detached":
@@ -199,10 +199,12 @@ def _host() -> str:
         return "unknown host"
 
 
+_REBASE_FOLDERS = ("rebase-merge", "rebase-apply")
+_UNFINISHED = (*_REBASE_FOLDERS, "MERGE_HEAD")
+
 # Git prints both lines when another process holds the index lock. Either one
 # is enough, since a later git may drop one of them (research R4).
-_REBASE_FOLDERS = ("rebase-merge", "rebase-apply")
-_LOCK_MARKS = ("index.lock': File exists", "Another git process seems to be running")
+_LOCK_MARKS =("index.lock': File exists", "Another git process seems to be running")
 _LOCK_PATH = re.compile(r"Unable to create '([^']+)': File exists")
 
 
@@ -321,9 +323,8 @@ def store_state(repo_root: Path | None, branch: str | None) -> StateStoreResult:
         return StateStoreResult("foreign_repo", path=path, top=top)
 
     run = _Run(_git_in(top), path, os.path.realpath(top))
-    for marker in (*_REBASE_FOLDERS, "MERGE_HEAD"):
-        if os.path.exists(run.git_path(marker)):
-            return run.result("unfinished")
+    if _in_progress(run, _UNFINISHED):
+        return run.result("unfinished")
     if run("symbolic-ref", "-q", "HEAD").returncode:
         return run.result("detached")
     check_repo(top)
@@ -332,19 +333,24 @@ def store_state(repo_root: Path | None, branch: str | None) -> StateStoreResult:
     if stopped is not None:
         return stopped
 
-    name = run("symbolic-ref", "--short", "HEAD").stdout.strip()
+    # `--short` would print `heads/main` when a tag `main` exists, and the
+    # config keys below take the bare branch name.
+    full = run("symbolic-ref", "-q", "HEAD").stdout.strip()
+    name = full.removeprefix("refs/heads/")
     remote = run.config(f"branch.{name}.remote")
     merge = run.config(f"branch.{name}.merge")
     if remote == "." or not (remote and merge):
         remote = merge = ""
-    upstream_branch = merge.removeprefix("refs/heads/")
-    tracking = f"refs/remotes/{remote}/{upstream_branch}"
+    tracking = ""
     if remote:
-        run.upstream = f"{remote}/{upstream_branch}"
+        run.upstream = f"{remote}/{merge.removeprefix('refs/heads/')}"
+        # Git maps the upstream through the remote's fetch refspecs, which
+        # can put it somewhere other than refs/remotes/<remote>/<branch>.
+        tracking = run("for-each-ref", "--format=%(upstream)", full).stdout.strip()
 
     if run.sha is None:
         ahead: int | subprocess.CompletedProcess[str] = 0
-    elif remote and run.exists(tracking):
+    elif tracking and run.exists(tracking):
         ahead = run.count(f"{tracking}..HEAD")
     else:
         ahead = run.count("HEAD", "--not", "--remotes")
@@ -406,9 +412,14 @@ def _send(run: _Run, remote: str, merge: str, tracking: str, ahead: int) -> Stat
     stopped = _reach(run, remote, "fetch", "-q", remote)
     if stopped is not None:
         return stopped
+    # The check for an unfinished rebase or merge ran before the fetch, and
+    # another process pushing this state dir can start one during it. Its
+    # `HEAD` is then mid-rebase, so neither a rebase nor a push may follow.
+    if _in_progress(run, _UNFINISHED):
+        return run.result("unfinished")
 
     carried: int | subprocess.CompletedProcess[str] = ahead
-    if run.exists(tracking):
+    if tracking and run.exists(tracking):
         behind = run.count(f"HEAD..{tracking}")
         if not isinstance(behind, int):
             return run.failure(behind)
@@ -435,20 +446,20 @@ def _send(run: _Run, remote: str, merge: str, tracking: str, ahead: int) -> Stat
     return run.result("pushed", pushed=carried)
 
 
+def _in_progress(run: _Run, markers: tuple[str, ...]) -> bool:
+    """Whether any of git's rebase or merge markers exists in the repository."""
+    return any(os.path.exists(run.git_path(m)) for m in markers)
+
+
 def _rebase(run: _Run, onto: str) -> StateStoreResult | None:
     """Rebase onto the upstream, or undo a rebase that stopped (FR-005).
 
     The local commit stays either way. If git refused the rebase before
     starting, such as over a file another session wrote during the fetch, it
     leaves no rebase folder, so there's nothing to abort."""
-    # The check for an unfinished rebase ran before the fetch, and another
-    # process pushing this state dir can start one during it. Git refuses a
-    # second rebase with "already a rebase-merge directory", so the folder that
-    # message names is the other process's and must not be aborted. The check
-    # before the call covers a lock error, which can arrive in place of that
-    # message.
-    if any(os.path.exists(run.git_path(m)) for m in _REBASE_FOLDERS):
-        return run.result("unfinished")
+    # Another process can still start a rebase between `_send`'s check and
+    # this call. Git then refuses this one with "already a rebase-merge
+    # directory", and that folder is the other process's to finish.
     rebased = run("rebase", "-q", onto)
     if rebased.returncode == 0:
         return None
@@ -462,7 +473,7 @@ def _rebase(run: _Run, onto: str) -> StateStoreResult | None:
         name for name in run("diff", "--name-only", "-z", "--diff-filter=U").stdout.split("\0") if name
     ]
     abort_failed = False
-    if any(os.path.exists(run.git_path(m)) for m in _REBASE_FOLDERS):
+    if _in_progress(run, _REBASE_FOLDERS):
         abort_failed = run("rebase", "--abort").returncode != 0
     if locked and not abort_failed:
         return run.failure(rebased)
