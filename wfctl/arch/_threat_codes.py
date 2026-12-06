@@ -42,10 +42,10 @@ _LISTS = (CATCH, ACCEPTS, LET_THROUGH)
 _SECTION = re.compile(r" {0,3}##[ \t]+threat model", re.I)
 # A level-1 or level-2 heading ends the section, in any form Markdown reads,
 # since the lists of a later section such as an appendix aren't the threat
-# model's. `read_items` applies it, since a heading indented to an item's text
+# model's. `_items` applies it, since a heading indented to an item's text
 # belongs to the item and ends nothing.
 _SECTION_END = re.compile(r" {0,3}#{1,2}(?:[ \t]|$)")
-# The level-3 headings that name the lists. `read_items` matches these against
+# The level-3 headings that name the lists. `_items` matches these against
 # lines with tabs expanded, so a space stands for a tab too.
 _LEVEL_3 = re.compile(r" {0,3}###(?: |$)")
 _LIST_HEADING = re.compile(
@@ -56,7 +56,7 @@ _LIST_HEADING = re.compile(
 _LIST_NAME = {name.lower(): name for name in _LISTS}
 
 # A list item, numbered with 1 - 9 digits or bulleted, indented 0 - 3 spaces as
-# Markdown allows, with the spaces after its marker. `read_items` works out from
+# Markdown allows, with the spaces after its marker. `_items` works out from
 # them the column where the item's text starts, and counts a line as a new item
 # when it's indented less than that column of the item above it, so a step
 # nested inside an item isn't a second item. Lines are read with tabs expanded,
@@ -94,8 +94,8 @@ _INTERRUPTS = re.compile(
 
 @dataclass(frozen=True)
 class Item:
-    """One list item: the list it sits in, its number there, its code or "",
-    whether it has any text, and the line it starts on below the frontmatter.
+    """One list item: the list it sits in, its number there, its code or "", and
+    whether it has any text.
 
     `named` is False until the item has text left once list markers and HTML
     comments are removed, on its own line or on a line indented under it, a
@@ -110,14 +110,13 @@ class Item:
     number: int
     code: str
     named: bool
-    line: int
 
 
 def _sections(body: str) -> list[list[core.MarkdownLine]]:
     """The lines after the `## Threat model` heading outside fences, once per
     reading that finds the heading, so empty without one.
 
-    The lines run to the end of the record, since only `read_items` can tell
+    The lines run to the end of the record, since only `_items` can tell
     a heading that ends the section from one nested in an item. The fence
     lines themselves stay in, because a fence at the margin ends a list. So
     does an HTML block's opening line, such as `<!--` or `<pre>`, since one at
@@ -153,26 +152,21 @@ def _sections(body: str) -> list[list[core.MarkdownLine]]:
     return sections
 
 
-def read_items(body: str) -> list[Item]:
-    """Every item in the threat model's three lists, in the order written.
+def readings(body: str) -> list[list[Item]]:
+    """The items in the threat model's three lists, in the order written,
+    once per reading that finds the section.
 
-    Each reading of the section loses items its own way. The walk loses the
-    lists below a `<pre>` it opens where GitHub opens none, and `main`'s
-    reading loses those below a `## ` line inside a `<script>` block, which
-    it reads as the end of the section. Neither reading's items contain the
-    other's, so picking one drops the items only the other found (#975). So
-    every item either reading finds is kept, one per line. Where both read
-    the same line, the walk's heading and number are kept, and the item has
-    text if either reading found some. Reading an item GitHub hides only
-    makes the check report more, never less.
+    Each reading loses items its own way. The walk loses the lists below a
+    `<pre>` it opens where GitHub opens none, and `main`'s reading loses
+    those below a `## ` line inside a `<script>` block, which it reads as the
+    end of the section. So the checks run on each reading and report what
+    either one finds. Merging the readings' items into one list instead let
+    an item one reading misread clear a problem the other reported (#975).
+    `main`'s reading is one of the two, so the checks report at least what
+    `main` reports below the frontmatter, its false warning for the
+    `<script>` case included.
     """
-    merged: dict[int, Item] = {}
-    for section in _sections(body):
-        for found in _items(section):
-            kept = merged.setdefault(found.line, found)
-            if found.named and not kept.named:
-                merged[found.line] = replace(kept, named=True)
-    return sorted(merged.values(), key=lambda i: i.line)
+    return [_items(section) for section in _sections(body)]
 
 
 def _items(section: list[core.MarkdownLine]) -> list[Item]:
@@ -298,7 +292,7 @@ def _items(section: list[core.MarkdownLine]) -> list[Item]:
             coded = None if wide else _ITEM_CODE.match(text)
             code = coded.group(1) if coded and _CODE.fullmatch(coded.group(1)) else ""
             has_text, in_comment = _has_text(text[start.end():], False)
-            items.append(Item(heading, count, code, named=has_text, line=line.number))
+            items.append(Item(heading, count, code, named=has_text))
             current = len(items) - 1
             empty_item = current if empty else None
     return items
@@ -362,11 +356,13 @@ def names_no_threat(body: str) -> Problem | None:
     lists what it gave up under `Accepts`
     (`design/960-threat-model-names-a-threat.md`). Unlike
     `problems`, this reads no drawing, so a record drawn as a fence or not
-    drawn at all is checked too.
+    drawn at all is checked too. It reports when either reading lists no
+    threat, as `readings` says why.
     """
-    if not _sections(body):
-        return None
-    if any(i.named and i.heading in (CATCH, ACCEPTS) for i in read_items(body)):
+    found = readings(body)
+    if all(
+        any(i.named and i.heading in (CATCH, ACCEPTS) for i in items) for items in found
+    ):
         return None
     return Problem(
         f"the threat model lists nothing under '{CATCH}' or '{ACCEPTS}'",
@@ -418,10 +414,20 @@ def problems(body: str, drawings: Sequence[Drawing], *, proposed: bool) -> list[
     would be reported as unmarked, and the author would be sent to draw a
     marker that is already there. The existing drawing warning reports the
     broken file. The list rules read only the lists, so they still run.
+
+    Each reading is checked on its own, and a problem either one finds is
+    reported once, as `readings` says why.
     """
-    if not _sections(body) or not any(d.format == "svg" for d in drawings):
+    if not any(d.format == "svg" for d in drawings):
         return []
-    items = read_items(body)
+    found: list[Problem] = []
+    for items in readings(body):
+        found.extend(p for p in _problems(items, drawings, proposed=proposed) if p not in found)
+    return found
+
+
+def _problems(items: list[Item], drawings: Sequence[Drawing], *, proposed: bool) -> list[Problem]:
+    """`problems`, for the items of one reading."""
     coded = [i for i in items if i.code]
     drawn = markers(drawings)
     if not proposed and not coded and not drawn:

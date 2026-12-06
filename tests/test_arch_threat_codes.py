@@ -214,7 +214,7 @@ def test_the_items_main_read_are_read_when_the_walk_hides_them_below_the_heading
         "### Must keep catching\n\n1. (S1) a\n2. (S2) b\n\n### Accepts\n\n1. (I1) c\n"
     )
 
-    assert [i.code for i in _threat_codes.read_items(body)] == ["S1", "S2", "I1"]
+    assert ["S1", "S2", "I1"] in [[i.code for i in r] for r in _threat_codes.readings(body)]
 
 
 _HIDDEN_PRE = "<div>\n```\n\n<div>\n```\n<pre>\n\n"
@@ -247,7 +247,7 @@ _HIDDEN_PRE = "<div>\n```\n\n<div>\n```\n<pre>\n\n"
 def test_the_items_either_reading_finds_are_all_read(
     lists: str, expected: list[tuple[str, str]]
 ) -> None:
-    """Security run 009 on #975, s1 to s4. `read_items` kept whichever
+    """Security run 009 on #975, s1 to s4. The item reader kept whichever
     reading found more items, but the walk and `main`'s reading each lose
     different lines, so one item from each made a tie the walk won. `main`
     read the item the head dropped and refused the accept for it, while the
@@ -258,7 +258,8 @@ def test_the_items_either_reading_finds_are_all_read(
         "### Must keep catching\n\n" + lists
     )
 
-    assert [(i.heading, i.code) for i in _threat_codes.read_items(body)] == expected
+    read = {(i.heading, i.code) for r in _threat_codes.readings(body) for i in r}
+    assert set(expected) <= read
 
 
 @pytest.mark.parametrize(
@@ -285,11 +286,14 @@ def test_the_checks_report_what_main_reports_when_the_walk_drifts(
     block. `main` refused both records for naming no threat and for the
     warning here, and the head let both through."""
     write_svg(tmp_path, "S1")
-    tm = "## Threat model\n\n### Must keep catching\n\n" + _HIDDEN_PRE + tail + "\n"
-    path = write_record(tmp_path, tm)
+    drawing = _drawing.read_svg("drawings/a-data-flow.svg", tmp_path)
+    body = (
+        "---\nstatus: proposed\n---\n\n# T\n\n## Threat model\n\n"
+        "### Must keep catching\n\n" + _HIDDEN_PRE + tail
+    )
 
-    assert warning in marker_warnings(tmp_path)
-    assert _threat_codes.names_no_threat(path.read_text()) is not None
+    assert warning in [p.problem for p in _threat_codes.problems(body, [drawing], proposed=True)]
+    assert _threat_codes.names_no_threat(body) is not None
 
 
 def test_a_threat_model_comment_in_the_frontmatter_is_not_the_section() -> None:
@@ -1169,7 +1173,8 @@ def test_the_reader_finds_the_items_in_every_existing_threat_model() -> None:
 
     assert records
     for record in records:
-        assert _threat_codes.read_items(record.body), record.slug
+        found = _threat_codes.readings(record.body)
+        assert found and all(found), record.slug
 
 
 # --- a threat model that names no threat (#960) -----------------------------------
