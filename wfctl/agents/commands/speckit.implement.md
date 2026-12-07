@@ -109,11 +109,12 @@ way. Then run the planned part check again, so a refinement made during this
 run goes back to `/plan-review` rather than closing the step against a plan
 nobody reviewed. The gap analysis that follows writes only under
 `Implementation`, so it doesn't change the planned part, and a later wave that
-shares this plan reads the same id. An escalation or a level change made while
-a task ran is written above the cut, and it counts as a refinement made during
-this run. Both checks still come before `wfctl step complete implement` at
-step 9b. An input that changed partway through the run would otherwise go
-unnoticed while the completion record closes the step against the old plan.
+shares this plan reads the same id. An `Escalations` entry for an outcome no
+source states, or a level change, made while a task ran is written above the
+cut, and it counts as a refinement made during this run. Both checks still
+come before `wfctl step complete implement` at step 9b. An input that changed
+partway through the run would otherwise go unnoticed while the completion
+record closes the step against the old plan.
 
 Each test task names the obligations it carries, as `[O1, O4]`. Write each of
 those obligations' cases by `.agents/skills/test-planning/references/implementing-the-plan.md`

@@ -23,10 +23,12 @@ behavior the change adds or fixes.
 
 Write each case at the level its obligation gives. If you find that level
 can't show the behavior, such as a unit test for something that only happens
-across a subprocess, write it at the level that can and say why in its row. If
-a case turns out to need an outcome no source states, don't pick one. Add an
-entry to the plan's `Escalations` with who decides it, and leave the case
-unwritten until they do.
+across a subprocess, write it at the level that can, change its `Level` in
+`Cases`, and say why there. If a case turns out to need an outcome no source
+states, don't pick one. Add an entry to the plan's `Escalations` with who
+decides it, and leave the case unwritten until they do. Both edits sit above
+the plan's `Assessment`, so implement treats each one as a refinement and
+sends the plan back to `/plan-review`.
 
 ## Write each failing test before its code
 
