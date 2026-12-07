@@ -84,9 +84,24 @@ comes back from `/plan-review` didn't make that refinement itself. For each
 obligation no task carries, add a test task tagged with its ID. Do the same
 for an obligation whose cases a refinement added or changed after its task
 was ticked, since that task wrote the earlier cases. Do both before the
-completion record. A case marked `yes` that arrives after its code is
-committed records `failed before <commit>`, as `implementing-the-plan.md`
-says, rather than a failure made up to fill the row.
+completion record.
+
+A case marked `yes` that arrives after its code is committed is replayed at
+the parent of the first commit of that code, as `implementing-the-plan.md`
+says. Its row records `failed before <commit>`, naming that first commit,
+rather than a failure made up to fill the row. Two situations also send the
+case to the maintainer, written in the row's evidence as
+`escalated: <why>. Decides: maintainer`, before `passes at`, and never as an
+`Escalations` entry, which would change the planned part:
+
+1. If the replay fails on a missing import, name, file, or fixture instead of
+   an assertion, the row records
+   `no failure about the behavior before <commit>: <error>` instead.
+2. If the plan's policy asks for a separate failing commit and grants no
+   exemption for a late case, the case can't meet it.
+
+In either situation, name the case in the PR body so the maintainer sees it
+before the merge. A case in both situations gets one escalation that says both.
 
 Once the last task's work is done, and before the refactor pass below,
 recompute the rows once more and handle a mismatch or a missing row the same

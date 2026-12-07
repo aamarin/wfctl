@@ -276,10 +276,13 @@ def _coverage(
     remedy: str | None = None,
     cap: int | None = None,
     first: str | None = None,
+    agent_may_sign: bool = False,
+    agent_sign_off_open: bool = False,
+    agent_sign_off_unreadable: bool = False,
 ) -> HeadCoverage:
     return HeadCoverage(
         pending or {}, since or {}, capped, "refs/remotes/origin/main", error, remedy, cap,
-        first,
+        first, agent_may_sign, agent_sign_off_open, agent_sign_off_unreadable,
     )
 
 
@@ -363,6 +366,159 @@ def test_review_at_a_cap_of_zero_with_only_the_first_group_owed_asks_for_its_own
         "  If rabbit can't run, ask the user to sign off on rabbit alone: "
         "wfctl review sign-off --group rabbit --head <sha>"
     )
+
+
+def test_review_at_the_cap_under_auto_approve_keeps_the_run_going(tmp_path: Path) -> None:
+    """Under auto-approve the cap ends the review, not the run. A reason here
+    would stop an unattended run that reads `resume` after a restart, when
+    `review start` would have sent it to the agent's sign-off instead
+    (`agent-signs-off-at-round-cap`; code review c2 on #905, run 001)."""
+    ev = _implemented(tmp_path, _coverage(
+        pending={"security": (C1,)}, since={"security": REVIEWED}, capped=("security",), cap=4,
+        agent_may_sign=True, agent_sign_off_open=True,
+    ))
+    ev = dataclasses.replace(ev, auto_approve=True)
+
+    reading = _evidence.review(ev)
+
+    assert reading.state == "in_progress"
+    assert reading.reason is None
+    assert reading.display == (
+        "security has used its 4 review rounds; auto-approve ends the review with "
+        "wfctl review agent-sign-off"
+    )
+
+
+def test_review_at_the_cap_under_auto_approve_keeps_the_reason_when_the_agent_cannot_sign(
+    tmp_path: Path,
+) -> None:
+    """The agent's sign-off refuses with no grant behind the mode, and refuses a
+    second sign-off since the user's last. Status pointed at it in both cases,
+    so an unattended run met two refusals before it stopped (code review c1
+    and c2 on #905, run 002)."""
+    ev = _implemented(tmp_path, _coverage(
+        pending={"security": (C1,)}, since={"security": REVIEWED}, capped=("security",), cap=4,
+        agent_may_sign=False,
+    ))
+    ev = dataclasses.replace(ev, auto_approve=True)
+
+    assert _evidence.review(ev).reason == (
+        "security has used its 4 review rounds, so a person has to sign off"
+    )
+
+
+def test_review_at_the_cap_names_an_unreadable_agent_sign_off_file(tmp_path: Path) -> None:
+    """A person's sign-off doesn't rewrite an unreadable agent sign-off file,
+    so the row asked the user at every cap and never said why the agent
+    couldn't sign off (code review c1 on #905, run 013)."""
+    ev = _implemented(tmp_path, _coverage(
+        pending={"security": (C1,)}, since={"security": REVIEWED}, capped=("security",), cap=4,
+        agent_sign_off_unreadable=True,
+    ))
+    ev = dataclasses.replace(ev, auto_approve=True)
+
+    assert _evidence.review(ev).reason == (
+        "security has used its 4 review rounds, so a person has to sign off. The agent's "
+        "sign-off file can't be read, so the agent can't sign off at the cap until the "
+        "user deletes it"
+    )
+
+
+@pytest.mark.parametrize(
+    ("auto_approve", "capped"),
+    [(False, ("security",)), (True, ("rabbit",))],
+    ids=["auto-approve off", "first group capped"],
+)
+def test_review_at_the_cap_leaves_the_unreadable_file_out_when_the_agent_cant_sign_off(
+    tmp_path: Path, auto_approve: bool, capped: tuple[str, ...],
+) -> None:
+    """With auto-approve off, or with the first group capped, the agent can't
+    sign off whatever the file holds. The row still said deleting the file
+    would let it, where `review start` says nothing (code review c1 and c2 on
+    #905, run 014)."""
+    group = capped[0]
+    ev = _implemented(tmp_path, _coverage(
+        pending={group: (C1,)}, since={group: REVIEWED}, capped=capped, cap=4,
+        first="rabbit", agent_sign_off_unreadable=True,
+    ))
+    ev = dataclasses.replace(ev, auto_approve=auto_approve)
+
+    assert "sign-off file" not in (_evidence.review(ev).reason or "")
+
+
+def test_review_at_the_cap_under_auto_approve_runs_the_groups_with_rounds_left_first(
+    tmp_path: Path,
+) -> None:
+    """The skill finishes every group with rounds left before the agent signs
+    off. The row named only the capped group and pointed at the sign-off, which
+    hid code's unreviewed commits (code review c4 on #905, run 002)."""
+    ev = _implemented(tmp_path, _coverage(
+        pending={"security": (C1,), "code": (C1, C2)},
+        since={"security": REVIEWED, "code": REVIEWED},
+        capped=("security",), cap=4, agent_may_sign=True, agent_sign_off_open=True,
+    ))
+    ev = dataclasses.replace(ev, auto_approve=True)
+
+    reading = _evidence.review(ev)
+
+    assert reading.reason is None
+    assert reading.display == (
+        f"code: 2 commits unreviewed since {REVIEWED[:7]}; then security has used its "
+        "4 review rounds; auto-approve ends the review with wfctl review agent-sign-off"
+    )
+
+
+def test_review_at_the_cap_under_auto_approve_runs_a_group_with_rounds_left_whatever_its_last_round_said(
+    tmp_path: Path,
+) -> None:
+    """A blocker or an open run in a group with rounds left makes the agent's
+    sign-off refuse today, but that group's next round can clear either one.
+    The row asked the user instead, which stopped an unattended run one round
+    early (code review c1 and c2 on #905, run 007)."""
+    ev = _implemented(tmp_path, _coverage(
+        pending={"security": (C1,), "code": (C1, C2)},
+        since={"security": REVIEWED, "code": REVIEWED},
+        capped=("security",), cap=4, agent_may_sign=False, agent_sign_off_open=True,
+    ))
+    ev = dataclasses.replace(ev, auto_approve=True)
+
+    reading = _evidence.review(ev)
+
+    assert reading.reason is None
+    assert reading.display.startswith(f"code: 2 commits unreviewed since {REVIEWED[:7]}; then ")
+
+
+def test_review_at_the_cap_under_auto_approve_needs_a_person_when_no_round_can_open_the_sign_off(
+    tmp_path: Path,
+) -> None:
+    """If the mode has no grant behind it, or the agent already signed off
+    since the user's last sign-off, the agent's sign-off refuses whatever
+    another round finds. The row sent the run to code's next round anyway, so
+    it spent rounds before it asked (code review c1 and c2 on #905, run
+    008)."""
+    ev = _implemented(tmp_path, _coverage(
+        pending={"security": (C1,), "code": (C1, C2)},
+        since={"security": REVIEWED, "code": REVIEWED},
+        capped=("security",), cap=4, agent_may_sign=False, agent_sign_off_open=False,
+    ))
+    ev = dataclasses.replace(ev, auto_approve=True)
+
+    assert _evidence.review(ev).reason == (
+        "security has used its 4 review rounds, so a person has to sign off"
+    )
+
+
+def test_review_at_a_cap_of_zero_under_auto_approve_still_needs_a_person(
+    tmp_path: Path,
+) -> None:
+    """The agent's sign-off refuses a cap of 0, so the row keeps the person's
+    remedy there (record E4)."""
+    ev = _implemented(tmp_path, _coverage(
+        pending={"security": (C1,)}, since={"security": None}, capped=("security",), cap=0,
+    ))
+    ev = dataclasses.replace(ev, auto_approve=True)
+
+    assert _evidence.review(ev).reason == "review.rounds is 0, so a person has to sign off"
 
 
 def test_review_names_every_capped_group_together(tmp_path: Path) -> None:

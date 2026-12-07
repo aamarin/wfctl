@@ -992,5 +992,137 @@ def test_a_yes_case_added_after_its_code_has_a_row_form() -> None:
     (CodeRabbit on PR #969, third pass)."""
     assert _LATE_CASE in _flat(_REFERENCE)
     assert _LATE_CASE in _flat(_CONTRACT)
-    assert "naming the commit that holds the code" in _flat(_REFERENCE)
+    # "The commit that holds the code" named no commit when the code spans
+    # several, and the first commit of that code replaced it (#988).
+    assert "naming the commit that holds the code" not in _flat(_REFERENCE)
     assert "`failed before <commit>`" in _flat(_IMPLEMENT)
+
+
+# The three files an implementing agent may read for a late case. The contract
+# and the wrapper summarize the reference, and #988 found the policy sentence
+# in the reference alone, so each rule is checked in all three.
+_LATE_CASE_FILES = (_REFERENCE, _CONTRACT, _IMPLEMENT)
+_MISSING_NAME_ESCALATES = {
+    _REFERENCE: "escalate the case to the maintainer in its row, saying it has no failure to show",
+    _CONTRACT: "A late case goes to the maintainer in two situations",
+    _IMPLEMENT: "Two situations also send the case to the maintainer",
+}
+_OPENING = _AGENTS / "skills" / "opening-a-change" / "SKILL.md"
+
+
+@pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
+def test_a_late_case_the_policy_cant_take_reaches_the_maintainer(path: Path) -> None:
+    """A policy that asks for a separate failing commit grants no exemption
+    for a case that arrives after its code. The row recorded the miss, but
+    nothing put it in front of the maintainer or in the PR body, so the
+    maintainer could merge without seeing it (#988, gap 1)."""
+    text = _flat(path)
+    assert "separate failing commit" in text
+    assert "`escalated: <why>. Decides: maintainer`" in text
+    assert "the case in the PR body" in text
+
+
+@pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
+def test_a_late_replay_that_fails_on_a_missing_name_is_escalated(path: Path) -> None:
+    """Replaying a late case at the commit before its code can fail on a
+    missing import or fixture, which the reference already says isn't
+    evidence. The agent had no row form for it, so it would either record the
+    error as a failure or leave the row empty (#988, gap 2)."""
+    text = _flat(path)
+    assert "no failure about the behavior before <commit>" in text
+    # The row form alone passed with the escalation sentence deleted (code
+    # panel run 001), so each file's own escalation wording is checked too.
+    assert _MISSING_NAME_ESCALATES[path] in text
+
+
+@pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
+def test_a_late_case_names_the_first_commit_of_its_code(path: Path) -> None:
+    """When the code behind a late case spans several commits, "the commit
+    that holds the code" names none of them in particular. Only the first
+    commit's parent has none of the code, so it is the one replay that can
+    show the failure (#988, gap 3)."""
+    assert "the first commit of that code" in _flat(path)
+
+
+@pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
+def test_a_late_case_in_both_situations_gets_one_escalation(path: Path) -> None:
+    """A late case can fail its replay on a missing name under a policy that
+    also asks for a separate failing commit. Without a rule, an agent could
+    write two escalations for one case, and the maintainer would answer the
+    same case twice (walkthrough of #988's installed skill)."""
+    assert "one escalation that says both" in _flat(path)
+
+
+def test_the_wrapper_says_the_missing_name_row_replaces_failed_before() -> None:
+    """The wrapper first says a late case records `failed before <commit>`,
+    then gives the missing-name row form. Read in that order, an agent could
+    record both (walkthrough of #988's installed skill)."""
+    assert "`no failure about the behavior before <commit>: <error>` instead" in _flat(_IMPLEMENT)
+
+
+@pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
+def test_a_late_case_row_carries_its_escalation_before_passes_at(path: Path) -> None:
+    """The contract said the row "ends with" its escalation while its own
+    example put `passes at` last, which every test row needs, and the wrapper
+    never named the marker at all (code panel run 001)."""
+    assert "`escalated: <why>. Decides: maintainer`, before `passes at`" in _flat(path)
+
+
+@pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
+def test_a_late_case_adds_no_escalations_entry(path: Path) -> None:
+    """#988 sent a late case's question to the plan's `Escalations`, which sits
+    above `## Assessment`. The question comes after the code, so the entry
+    changed the planned part, and implement's next check sent finished code
+    back to `/plan-review`, the loop `implementation-evidence-below-planned-part`
+    closed for the gap analysis's rows (merge of #988 into #878)."""
+    text = _flat(path)
+    assert "`Escalations` entry for the maintainer" not in text
+    assert "`escalated as <E id>`, before `passes at`" not in text
+
+
+@pytest.mark.parametrize("path", [_CONTRACT, _IMPLEMENT], ids=lambda p: p.name)
+def test_a_summary_lists_every_replay_error_that_isnt_evidence(path: Path) -> None:
+    """The wrapper said only "a missing name", while the reference lists an
+    import, a name, a file, and a fixture. An agent reading the wrapper alone
+    would record a missing fixture as a failure (code panel run 001)."""
+    assert "a missing import, name, file, or fixture" in _flat(path)
+
+
+def test_the_contract_sends_a_late_case_away_from_escalations() -> None:
+    """The planning and implementing agents both read the contract's
+    `Escalations` definition, so it says where a late case's question goes
+    instead. Without the line, an agent that finds no rule for it there
+    writes an entry above `## Assessment` (code panel run 001; merge of #988
+    into #878)."""
+    section = " ".join(_subsection(_CONTRACT.read_text(), "### Escalations").split())
+    assert "late case" in section
+    assert "doesn't get an entry here" in section
+
+
+def test_opening_a_change_names_a_late_case_escalation_in_the_body() -> None:
+    """The implement step said to name a late case's escalation in the PR
+    body, but `opening-a-change` writes the body, often in a later session,
+    and it never mentioned test-plan escalations (code panel run 001)."""
+    assert "Name each late case the test plan escalates in the body" in _flat(_OPENING)
+
+
+def test_opening_a_change_says_where_the_test_plan_is() -> None:
+    """The bullet said to read the plan's `Implementation` section without
+    saying where the plan is. This repo keeps its spec folder outside the
+    working tree, so an agent looking under `specs/` finds nothing, and
+    nothing checks the body for the entry (code panel run 002)."""
+    bullet = _flat(_OPENING).split("Name each late case the test plan escalates", 1)[1]
+    bullet = bullet.split("- **", 1)[0]
+    assert "`wfctl feature-paths`" in bullet
+    assert "`Case evidence`" in bullet
+
+
+@pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
+def test_both_late_case_situations_reach_the_pr_body(path: Path) -> None:
+    """Only the policy situation named its escalation in the PR body, while
+    `opening-a-change` names every late case's escalation, so the two
+    disagreed about a replay that failed on a missing name (code panel run
+    002)."""
+    text = _flat(path)
+    assert "In either situation" in text
+    assert "the case in the PR body" in text

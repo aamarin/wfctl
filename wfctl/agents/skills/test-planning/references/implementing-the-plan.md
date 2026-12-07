@@ -49,11 +49,39 @@ For each case marked `yes` under `Fails before`:
    with its code is `failed before <commit>`, naming that shared commit.
 
 A case marked `yes` can also arrive late: a case a refinement adds after its
-code is committed. Its test can't come first, so check out the commit before
-that code, restore the test from the branch, run it, and record the failure you
-see there as `failed before <commit>`, naming the commit that holds the code.
-If the plan's policy asks for a separate failing commit, this case can't meet
-it, so its row also says the case came after the code and why.
+code is committed. Its test can't come first, so replay it instead:
+
+1. Find the first commit of that code. When the code spans several commits,
+   that commit's parent is the last one that holds none of it, so a later
+   commit's parent can pass the test or fail it on half the code.
+2. Check out that parent, restore the test from the branch, and run it.
+3. Record the failure you see there as `failed before <commit>`, naming the
+   first commit of that code.
+
+If the replay fails on a missing import, an undefined name, a missing file, or
+a broken fixture instead of an assertion, it isn't evidence, for the same
+reason as when you write a failing test first. A stub can't help here, because
+it would have to be committed before the code. Record the error you saw as
+`no failure about the behavior before <commit>: <error>`, and escalate the
+case to the maintainer in its row, saying it has no failure to show.
+
+If the plan's policy asks for a separate failing commit and grants no
+exemption for a late case, the case can't meet it. Its row says the case came
+after the code and why, and escalates the case to the maintainer, who decides
+whether the evidence is enough. Don't claim an exemption the policy doesn't
+grant.
+
+In either situation, write the escalation in the row's evidence as
+`escalated: <why>. Decides: maintainer`, before `passes at`, and name the case
+in the PR body so the maintainer sees it before the merge. Don't add an
+`Escalations` entry. The question comes after the code, and an entry above
+the plan's `Assessment` would read as a refinement nobody reviewed, the same
+as the gap analysis's rows. A case in both situations gets one escalation that says
+both. For example, the row for a case the policy can't take:
+
+```markdown
+| C6 | tests/test_status.py::test_stale_tasks_stop_implement | failed before 2b3c4d5: `AssertionError: 'stale' not in '...'`; came after its code when a refinement added it; escalated: the testing policy asks for a failing commit and grants no exemption for a late case. Decides: maintainer; passes at 9f8e7d6 |
+```
 
 When two or more `yes` cases share the code that makes them pass, write and run
 all their failing tests before that code, and commit them together where the

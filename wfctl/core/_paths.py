@@ -7,7 +7,7 @@ import os
 import re
 import subprocess
 from pathlib import Path
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import NamedTuple
 
 from ._manifest import load_manifest
@@ -943,10 +943,18 @@ def inherited_git_location() -> str | None:
     return next((k for k in _GIT_LOCATION_VARS if k in os.environ), None)
 
 
+def without_git_location(env: Mapping[str, str]) -> dict[str, str]:
+    """`env` without the variables that point git at a repository other than
+    the folder it runs in. With `GIT_DIR` set and `GIT_WORK_TREE` unset,
+    `rev-parse --show-toplevel` still names the folder, so a check on the top
+    folder passes while every later call reads and writes the other one."""
+    return {k: v for k, v in env.items() if k not in _GIT_LOCATION_VARS}
+
+
 def _trusted_env() -> dict[str, str]:
     """The environment for `_git_trusted`, `_tree_paths`, and `blob_text`:
     grafts off, and no inherited variable pointing git at another repository."""
-    env = {k: v for k, v in os.environ.items() if k not in _GIT_LOCATION_VARS}
+    env = without_git_location(os.environ)
     env["GIT_GRAFT_FILE"] = _NO_GRAFTS
     return env
 

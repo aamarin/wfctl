@@ -294,10 +294,12 @@ about wfctl's subject.
 
 ## Two things the drawing cannot show
 
-**`_pipeline`'s public entry point is dead.** `infer_pipeline` (line 354) has
-zero production callers and one test assertion; `_infer_steps` (line 131) is
-what `cli` and every other test call. The underscore is answering "what is this
-module's surface?" backwards. #115 is blocked on the same question.
+**`_pipeline`'s public entry point is `build_report`.** The drawing counts the
+private crossings into `_pipeline`, but doesn't show the public function that
+composes them. **Ten private names cross a module boundary** above lists those
+names and says why `next` and `_declared` still reach them directly.
+`infer_pipeline`, an older public function with no production callers, was
+removed in #115.
 
 **`core._io` is not purely mechanism.** Two functions: `write_atomic` would
 be correct in any program; `append_event` knows the filename `events.jsonl`.
@@ -344,7 +346,7 @@ red rather than stale.
 
 ```layers
 surface     cli _entry guard guard._hook session session._restart_send
-domain      _pipeline _evidence arch arch._records arch._drawing arch._threat_codes arch._contexts arch._views session._archive _spec_store session._spec_copy guard._guard _verify tracker tracker._tracker session._issue_check _shape session._session session._session_report _change _sections _stall session._restart _declared _contract _plan_review _completion _review_config _review _review_gate _review_notes _design_exceptions _record_gate evidence evidence._events evidence._mode evidence._import_check evidence._pre_open evidence._prompted evidence._timings install install._bundle install._settings install._workmux install._bob_settings
+domain      _pipeline _evidence arch arch._records arch._drawing arch._threat_codes arch._contexts arch._views session._archive _spec_store session._state_store session._spec_copy guard._guard _verify tracker tracker._tracker session._issue_check _shape session._session session._session_report _change _sections _stall session._restart _declared _contract _plan_review _completion _review_config _review _review_gate _review_notes _design_exceptions _record_gate evidence evidence._events evidence._mode evidence._import_check evidence._pre_open evidence._prompted evidence._timings install install._bundle install._settings install._workmux install._bob_settings
 resolution  core core._paths core._manifest install._provenance
 mechanism   core._io core._md session._copy_out
 ```

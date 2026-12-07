@@ -68,7 +68,7 @@ def test_the_skill_shows_the_round_in_the_start_header_and_the_cap_outcomes() ->
     prose = _prose()
 
     assert (
-        "security run 003 · round 3 of 3 · 2 commits since a1b2c3d · head 9f8e7d6"
+        "security run 003 · round 3 of 4 · 2 commits since a1b2c3d · head 9f8e7d6"
     ) in prose
     assert (
         "After a sign-off, `review start` runs the group again, up to "
@@ -248,3 +248,98 @@ def test_the_panel_sends_its_reviewers_to_the_rubric_by_path(start: str, end: st
 
     assert "code-review" in _REFERENCE.findall(section)
     assert "Skill named `code-review`" in section
+
+
+_OPENING = _AGENTS / "skills" / "opening-a-change" / "SKILL.md"
+
+
+@pytest.mark.parametrize("skill", [_SKILL, _OPENING])
+def test_the_skills_end_an_auto_approved_review_at_the_cap(skill: Path) -> None:
+    """C19, FR-015. Under auto-approve the cap ends the review rather than the
+    run. The agent files what it didn't fix before it signs off, and stops
+    for the user on a blocker or any security finding, since the command
+    refuses both (`agent-signs-off-at-round-cap`, #905)."""
+    prose = " ".join(skill.read_text().split())
+
+    assert "wfctl review agent-sign-off --head <sha>" in prose
+    assert "wfctl issue create" in prose
+    assert "blocker" in prose and "security finding" in prose
+    assert "3 by default" not in prose
+
+
+@pytest.mark.parametrize("skill", [_SKILL, _OPENING])
+def test_the_skills_stop_on_a_security_finding_before_filing_anything(skill: Path) -> None:
+    """A filed issue on a public tracker can describe an exploit before its
+    fix ships, so the agent checks for a blocker or security finding first
+    and files nothing when it finds one (record I1; security review s1 and
+    s2 on #905)."""
+    prose = " ".join(skill.read_text().split())
+    at_cap = prose[prose.index("auto-approve"):]
+
+    assert "without filing anything" in at_cap
+    assert at_cap.index("without filing anything") < at_cap.index("wfctl issue create")
+
+
+@pytest.mark.parametrize("skill", [_SKILL, _OPENING])
+def test_the_skills_file_no_security_finding_from_any_round(skill: Path) -> None:
+    """Each round reviews only the commits since the one before, so a security
+    finding the agent deferred in round 1 never reappears in the last round.
+    Checking the last round alone let the filing step send it to a public
+    tracker (record I2 accepts filing only findings outside the security
+    group; security review s2 on #905, run 003)."""
+    prose = " ".join(skill.read_text().split())
+    at_cap = prose[prose.index("auto-approve"):]
+
+    assert "any round since the user's last sign-off" in at_cap
+    assert at_cap.index("any round since the user's last sign-off") < at_cap.index(
+        "wfctl issue create"
+    )
+
+
+@pytest.mark.parametrize("skill", [_SKILL, _OPENING])
+def test_the_skills_fold_a_blocker_or_security_fix_into_the_branch(skill: Path) -> None:
+    """Record E16 says the skill tells the agent to fix a blocker or security
+    finding on the branch, and to stop when the fix doesn't belong there, so
+    the user decides whether a separate worktree goes first. The skills only
+    said to stop (code review c1 and c2 on #905, run 002)."""
+    prose = " ".join(skill.read_text().split())
+    at_cap = prose[prose.index("auto-approve"):]
+
+    assert "fix it on this branch" in at_cap
+    assert "separate worktree" in at_cap
+    assert at_cap.index("separate worktree") < at_cap.index("wfctl issue create")
+
+
+@pytest.mark.parametrize("skill", [_SKILL, _OPENING])
+def test_the_skills_file_only_accepted_findings_and_link_each_issue(skill: Path) -> None:
+    """The skills told the agent to file every finding it didn't fix, which
+    filed the ones it rejected too. Each filed issue is linked in its row of
+    the disposition table, so the user can match the issue to the finding at
+    the PR (PR #996 review; code review c1 on #905, run 012)."""
+    prose = " ".join(skill.read_text().split())
+    at_cap = prose[prose.index("auto-approve"):]
+
+    assert "finding you accepted and didn't fix" in at_cap
+    assert "A finding you rejected isn't filed" in at_cap
+    assert "link each issue in its finding's row of the disposition table" in at_cap
+
+
+def test_the_panel_applies_a_blocker_or_security_finding_in_the_same_round() -> None:
+    """Step 5 is where the agent picks each finding's disposition, and Step 1
+    alone left it free to accept a blocker and leave it for a later round
+    (code review c2 on #905, run 003)."""
+    prose = " ".join(_SKILL.read_text().split())
+    step5 = prose[prose.index("A finding gets one of three dispositions"):]
+
+    assert "applied in the same round, never accepted and left for later" in step5
+
+
+@pytest.mark.parametrize("skill", [_SKILL, _OPENING])
+def test_the_skills_file_no_blocker_deferred_from_an_earlier_round(skill: Path) -> None:
+    """A blocker deferred in round 1 never reappears in the last round either,
+    and filing it while signing off opens a PR the user shouldn't merge (code
+    review c1 and c2 on #905, run 001)."""
+    prose = " ".join(skill.read_text().split())
+    at_cap = prose[prose.index("auto-approve"):]
+
+    assert "a blocker or a security finding you didn't fix in any round" in at_cap

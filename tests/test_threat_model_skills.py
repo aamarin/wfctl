@@ -167,3 +167,14 @@ def test_design_levels_sends_one_control_to_the_record_and_the_system_to_the_bas
     assert "`/threat-baseline`" in text
     assert "THREAT_MODEL.md" in text
     assert "Don't load `threat-model`" in text
+
+
+def test_the_reference_sends_a_removed_controls_forms_to_accepts() -> None:
+    """`wfctl doctor` warns about, and accept refuses, a proposed threat model
+    with nothing under `Must keep catching` or `Accepts` (#960). The page told
+    a record that removes a control to leave the first list empty, and said
+    nothing about the second, so it has to say where the forms go instead."""
+    reference = " ".join(_REFERENCE.read_text().split())
+
+    assert "A change that removes a control leaves this list empty and says so." not in reference
+    assert "lists the forms it no longer catches under `Accepts`" in reference

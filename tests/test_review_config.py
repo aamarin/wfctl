@@ -462,10 +462,11 @@ def test_an_unreadable_commands_key_is_one_finding_not_one_per_model(tmp_path: P
 _ROUNDS_PROBLEM = "review.rounds must be a whole number of 0 or more"
 
 
-def test_the_default_cap_is_three_rounds() -> None:
-    """The default is the number the skill used to ask the agent to count to,
-    so a repository that never sets the key sees no change in the limit."""
-    assert DEFAULT_ROUNDS == 3
+def test_the_default_cap_is_four_rounds() -> None:
+    """The user rarely lets a branch go past four rounds before signing off,
+    and under auto-approve the cap now ends the review rather than the run
+    (`agent-signs-off-at-round-cap`), so four is the default (#905)."""
+    assert DEFAULT_ROUNDS == 4
 
 
 @pytest.mark.parametrize("value", [0, 1, 3, 12])

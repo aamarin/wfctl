@@ -118,19 +118,41 @@ the cold start this skill exists to prevent, and Step 4 will not catch it becaus
 it reads back the same empty file.
 
 ```bash
-HANDOFF=$(mktemp -t handoff)
+mktemp -t handoff.XXXXXX
 ```
 
-Fill `$HANDOFF`. Then, and only then:
+Fill the file it printed. The commands below write that path out in full as
+`<handoff file>`, since a shell variable doesn't carry from one agent command
+to the next. Then, and only then, create the worktree:
 
 ```bash
-wm add <branch> --background --prompt-file "$HANDOFF" &&
-  cp "$HANDOFF" "$(wfctl state-dir --branch <branch>)/session-summary.md"
+wm add <branch> --background --prompt-file "<handoff file>"
 ```
 
-Chained on purpose. `wm add` can fail before it creates anything, on a handle
-already in use or a name git rejects, and an unchained `cp` runs anyway,
-creating a state dir for a branch that does not exist.
+If that succeeded, resolve the branch's state dir in a command of its own:
+
+```bash
+wfctl state-dir --branch <branch>
+```
+
+Then copy the handoff to the path it printed, written out in full as
+`<state dir>`. Keep the quotes around both paths, since either one can
+contain a space, and `cp` reads an unquoted path with a space as two
+arguments:
+
+```bash
+cp "<handoff file>" "<state dir>/session-summary.md"
+```
+
+Run each command only after the one before it succeeds. `wm add` can fail
+before it creates anything, on a handle already in use or a name git rejects.
+Resolving the state dir creates it, so running it after a failed `wm add`
+leaves a state dir for a branch that doesn't exist.
+
+Keep `wfctl state-dir` out of a `$(…)` substitution. The worktree guard
+refuses a wfctl substitution that holds a variable as a person-only command.
+As a result, a copy that resolves the path inline fails as soon as the branch
+comes from a variable, as it does in a loop over several branches (#937).
 
 Name the branch for an open issue. Nothing refuses a bad name at `wm add`, since
 workmux has no hook that runs before creation; `wfctl start` refuses it instead,
@@ -158,9 +180,6 @@ existed rather than by a session that ran on it. Not for the routing —
 be — but for the report: step 7 prints this file under "last session's focus",
 and a handoff filed under that heading invents a session that never happened.
 
-Order matters: `wm add` first. Resolving the state dir creates it, and a branch
-`wm add` never created should not leave one behind.
-
 `start-session` step 8 reads this file to decide whether to ask the reader what
 to work on. It takes the first action from a **sentence it can quote**, and on an
 issue branch with no such sentence it works one out from the branch's progress
@@ -177,7 +196,7 @@ heading.
 ## Step 4: Confirm it landed
 
 ```bash
-head -3 "$(wfctl state-dir --branch <branch>)/session-summary.md"
+head -3 "<state dir>/session-summary.md"
 ```
 
 The acceptance test is not that the file exists. It is that the child session
