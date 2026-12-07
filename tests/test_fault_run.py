@@ -308,6 +308,21 @@ class TestUs1FaultOutcomes:
         assert out[0].startswith("✓ F1 killed")
         assert dump.read_text().splitlines() == [" M src/other.py", "!! env/"]
 
+    def test_a_patch_that_doesnt_apply_leaves_the_baselines_build_alone(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The index check can't see ignored files, so a patch that creates a
+        path the baseline built passes it and then fails to apply. The reset
+        deleted that path anyway, taking the build from every later fault."""
+        dump = env.tmp / "dump.txt"
+        monkeypatch.setenv("FAULT_FIXTURE_DUMP", str(dump))
+        clash = new_file("env/built", "clash", env.tmp / "clash.patch")
+        second = env.patch("b", "src/other.py", "'other'", "'Other'  # DUMP_STATE")
+        code, out = fault_cmd("run", str(clash), str(second))
+        assert code == 0, out
+        assert out[0] == f"✗ F1 invalid: the patch doesn't apply to {env.short()}"
+        assert dump.read_text().splitlines() == [" M src/other.py", "!! env/"]
+
     @pytest.mark.parametrize("mode", ["import", "make"])
     def test_a_build_from_one_fault_isnt_reused_by_the_next(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str,
