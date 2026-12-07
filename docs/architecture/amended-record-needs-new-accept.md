@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: state
 governs: architecture-records, evidence-and-derivation, worktree-guard
 ---
@@ -248,3 +248,4 @@ at the branch's merge base with the record at the commit the PR opens from.
 ## Log
 
 - 2026-12-06  proposed    — #255: allow an amendment that keeps the decision, and hold the PR until the user accepts it
+- 2026-12-07  accepted    — approved at the permission prompt · drawing drawings/amended-record-needs-new-accept-state.svg sha256:3697555bafce
