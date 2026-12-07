@@ -651,10 +651,16 @@ def _run_one(
         return outcome, False, batch.record(entry, outcome)
     started = _now()
     batch.current = entry.id
+    # `git apply` writes nothing when it fails, so a path the patch would have
+    # created is still the baseline's, such as an ignored build output the
+    # index check couldn't see. Deleting it would take the build from every
+    # later fault in the batch.
+    created: list[str] = []
     try:
         if not copy.apply(entry.patch_file, names):
             outcome = Outcome("invalid", f"the patch doesn't apply to {sha7}")
             return outcome, False, batch.record(entry, outcome)
+        created = [p for s, p in paths if s == "A"]
         report = batch.faults / f"{entry.id}.xml"
         report.unlink(missing_ok=True)
         argv = _substitute(batch.config.command, report) + tests
@@ -667,7 +673,7 @@ def _run_one(
             baseline=len(baseline), exit=ran.exit, seconds=round(ran.seconds, 2),
         )
     finally:
-        copy.reset([p for s, p in paths if s == "A"], names)
+        copy.reset(created, names)
     # Cleared only after a normal finish. A signal leaves it set, so the
     # record says the fault was running when wfctl stopped.
     batch.current = None
