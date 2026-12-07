@@ -26,7 +26,9 @@ can't show the behavior, such as a unit test for something that only happens
 across a subprocess, write it at the level that can, change its obligation's
 `Level` in `Obligations`, and give the reason in the case's `Case evidence`
 row. The new level applies to every case the obligation names, so check that
-each of them can be written at it. If a case turns out to need an outcome no
+each of them can be written at it. If one of them can't, give it its own
+obligation at the level it needs, which is part of the same refinement. If a
+case turns out to need an outcome no
 source states, don't pick one. Add an entry to the plan's `Escalations` with
 who decides it, and leave the case unwritten until they do. Both edits sit
 above the plan's `Assessment`, so each one is a refinement. On the spec route

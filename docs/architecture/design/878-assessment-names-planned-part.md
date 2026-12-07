@@ -49,8 +49,8 @@ agent and later by a wfctl check.
   wrote into `Cases` and `Escalations`, and the code review's second run found
   each later wave stopping on its own evidence.
 - While a task runs, the implementing agent can still write above `Assessment`:
-  an escalation for an outcome no source states, or the reason a case moved
-  level (`implementing-the-plan.md`). Each is a change to what the plan
+  an escalation for an outcome no source states, or a change to an
+  obligation's `Level` (`implementing-the-plan.md`). Each is a change to what the plan
   commits to before the code that depends on it, so it counts as a
   refinement. Implement's check sends it back to `/plan-review`, and on the
   no-spec route the check at the start of the design passes' step 5 has the

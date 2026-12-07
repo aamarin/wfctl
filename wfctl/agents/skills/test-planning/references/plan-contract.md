@@ -265,7 +265,9 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
 
 1. Every case gets a row in `Case evidence`, by its id. A case that wasn't
    written says why in its row: `escalated as <E id>` when `Escalations`
-   already holds its question, or `not written: <why>. Decides: <who>`.
+   already holds its question, or `not written: <why>. Decides: <who>`. A
+   row also gives the reason its obligation's `Level` changed, when writing
+   the case changed it.
 2. A case marked `yes` under `Fails before` names the failure line, which is
    an assertion about the behavior, and the commit it failed at. A test
    committed failing is `failed at <commit>`, which a testing policy can
@@ -312,8 +314,8 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
    case or walkthrough didn't run. The section is filled in once the code
    exists, and the testing review recorded the part above that heading, so a
    row added there would read as a refinement to every later check. The rule
-   holds for everything except two edits made while writing a case before its
-   code: an `Escalations` entry for an outcome no source states, and a change to
+   holds for everything except two edits made while writing a case: an
+   `Escalations` entry for an outcome no source states, and a change to
    an obligation's `Level`. Each is a refinement, as `implementing-the-plan.md`
    says. On the spec route implement sends the plan back to `/plan-review`, and
    on the no-spec route the testing reviewer reassesses it.

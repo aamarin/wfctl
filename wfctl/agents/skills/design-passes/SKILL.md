@@ -228,8 +228,8 @@ copy edit or another change with nothing to run, say so and move on.
 
 Once the change works, recompute the planned part again and compare it with
 the `Reviewed` line. Writing the cases can change the plan above `Assessment`,
-such as an escalation for an outcome no source states, or the reason a case
-moved level. A planned part that doesn't match means the testing reviewer
+such as an escalation for an outcome no source states, or a change to an
+obligation's `Level`. A planned part that doesn't match means the testing reviewer
 reassesses it, and step 4's list decides what happens next, before the
 refactor.
 
