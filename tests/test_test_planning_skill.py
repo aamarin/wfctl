@@ -1103,7 +1103,7 @@ def test_opening_a_change_names_a_late_case_escalation_in_the_body() -> None:
     """The implement step said to name a late case's escalation in the PR
     body, but `opening-a-change` writes the body, often in a later session,
     and it never mentioned test-plan escalations (code panel run 001)."""
-    assert "Name each open question in the test plan's `Implementation` section" in _flat(_OPENING)
+    assert "Name each open question the test plan and its testing review leave" in _flat(_OPENING)
 
 
 def test_opening_a_change_says_where_the_test_plan_is() -> None:
@@ -1112,8 +1112,8 @@ def test_opening_a_change_says_where_the_test_plan_is() -> None:
     working tree, so an agent looking under `specs/` finds nothing, and
     nothing checks the body for the entry (code panel run 002)."""
     text = _flat(_OPENING)
-    assert "Name each open question in the test plan's `Implementation` section" in text
-    bullet = text.split("Name each open question in the test plan's `Implementation` section", 1)[1]
+    assert "Name each open question the test plan and its testing review leave" in text
+    bullet = text.split("Name each open question the test plan and its testing review leave", 1)[1]
     bullet = bullet.split("- **", 1)[0]
     assert "`wfctl feature-paths`" in bullet
     assert "`Case evidence`" in bullet
@@ -1126,8 +1126,8 @@ def test_opening_a_change_names_every_open_question_the_plan_holds_after_code() 
     only a late case's `escalated:` row. A body written in a later session
     then left those questions out (code panel run 004 on #878)."""
     text = _flat(_OPENING)
-    assert "Name each open question in the test plan's `Implementation` section" in text
-    bullet = text.split("Name each open question in the test plan's `Implementation` section", 1)[1]
+    assert "Name each open question the test plan and its testing review leave" in text
+    bullet = text.split("Name each open question the test plan and its testing review leave", 1)[1]
     bullet = bullet.split("- **", 1)[0]
     for form in ("`Gaps` row that says `escalated:`", "`not written:`", "walkthrough or review that wasn't run", "`escalated as <E id>`", "`Test Details`"):
         assert form in bullet, form
@@ -1138,12 +1138,14 @@ def test_opening_a_change_names_open_testing_review_findings() -> None:
     finding left open, but `opening-a-change` writes the body and never read
     `testing-review.md`, so the promise had no writer (code panel run 006 on
     #878)."""
-    marker = "Name each open question in the test plan's `Implementation` section"
+    marker = "Name each open question the test plan and its testing review leave"
     text = _flat(_OPENING)
     assert marker in text
     bullet = text.split(marker, 1)[1].split("- **", 1)[0]
     assert "`testing-review.md`" in bullet
     assert "unless a person has already answered it" not in bullet
+    # Most findings carry no `Decides` field (report-format.md rule 3).
+    assert "where its `Decides` field names one" in bullet
 
 
 def test_the_contract_lets_an_unstated_outcome_go_above_the_cut() -> None:
@@ -1166,12 +1168,12 @@ def test_a_refinement_before_code_names_both_routes(path: Path) -> None:
     assert "on the no-spec route the testing reviewer reassesses it" in _flat(path)
 
 
-def test_a_level_change_is_written_in_the_cases_row() -> None:
+def test_a_level_change_edits_the_obligation_and_explains_in_case_evidence() -> None:
     """The reference said to give the reason for a level change "in its row"
-    without naming the row. The implement wrapper and the design passes treat
-    the change as a refinement above the cut, so a reason written only in the
-    evidence row left the reviewed `Level` cell stale (code panel run 005 on
-    #878)."""
+    without naming the row, and the first fix pointed at a `Level` cell
+    `Cases` doesn't have. `Level` is the obligation's, so the change is made
+    in `Obligations`, above the cut, and the reason goes in the case's
+    `Case evidence` row (code panel runs 005 and 006 on #878)."""
     text = _flat(_REFERENCE)
     # `Level` is a column of `Obligations`, not `Cases` (code panel run 006).
     assert "change its obligation's `Level` in `Obligations`" in text
@@ -1184,6 +1186,40 @@ def test_the_wrapper_names_which_entry_goes_above_the_cut() -> None:
     `Escalations` entry, so the sentence read as covering both (code panel
     run 004 on #878)."""
     assert "An `Escalations` entry for an outcome no source states, or a level change" in _flat(_IMPLEMENT)
+
+
+def test_design_passes_names_the_level_edit_above_the_cut() -> None:
+    """Step 5 still called "the reason a case moved level" an edit above
+    `Assessment` after the reference moved that reason into `Case evidence`,
+    below the cut. The edit above it is the obligation's `Level` (code panel
+    run 007 on #878)."""
+    step = " ".join(_subsection(_DESIGN_PASSES.read_text(), "### 5. Refactor").split())
+    assert "a change to an obligation's `Level`" in step
+    assert "the reason a case moved level" not in step
+
+
+def test_the_contract_allows_the_level_edit_for_a_late_case_too() -> None:
+    """The contract allowed the two edits above the cut only "before its
+    code", while the reference applies the level rule to every case. A late
+    case whose obligation's level couldn't show the behavior had no allowed
+    move (code panel run 007 on #878)."""
+    contract = _flat(_CONTRACT)
+    assert "two edits made while writing a case:" in contract
+    assert "two edits made while writing a case before its code" not in contract
+
+
+def test_a_case_evidence_row_can_carry_the_level_reason() -> None:
+    """The post-code reviewer reads the contract's `Case evidence` rules, which
+    never said a row can hold the reason its obligation's `Level` changed, so
+    it wouldn't look for one (code panel run 007 on #878)."""
+    assert "gives the reason its obligation's `Level` changed" in _flat(_CONTRACT)
+
+
+def test_the_reference_says_what_to_do_with_a_case_the_new_level_cant_show() -> None:
+    """The reference told the agent to check that every case under the
+    obligation can be written at the new level, and stopped there (code panel
+    run 007 on #878)."""
+    assert "give it its own obligation at the level it needs" in _flat(_REFERENCE)
 
 
 @pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
