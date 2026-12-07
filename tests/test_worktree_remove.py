@@ -979,3 +979,105 @@ def test_a_detached_worktree_writes_its_span_beside_its_other_saves(
     assert code == 0, out
     assert len(_spans(folder)) == 1
     assert (folder / "unsaved" / "notes.md").exists()
+
+
+# --- storing the state dir (#982) ---------------------------------------------
+
+
+def _state_repo(tmp_path: Path, state_dir: Path) -> Path:
+    """Make the pinned state dir a Git repository with a bare remote, the way a
+    user who syncs their state sets it up."""
+    remote = tmp_path / "state-remote.git"
+    _git(tmp_path, "init", "--bare", "-b", "main", str(remote))
+    _git(state_dir, "init", "-b", "main")
+    for key, val in (("user.email", "test@test.com"), ("user.name", "Test")):
+        _git(state_dir, "config", key, val)
+    _write(state_dir, "session-summary.md")
+    _git(state_dir, "add", "-A")
+    _git(state_dir, "commit", "-m", "init")
+    _git(state_dir, "remote", "add", "origin", str(remote))
+    _git(state_dir, "push", "-u", "origin", "main")
+    return remote
+
+
+def test_removal_stores_the_state_after_the_span_event(tmp_path: Path, state_dir: Path) -> None:
+    """User Story 1 and FR-009. `workmux remove` can end the session before
+    Claude's `SessionEnd` push runs, so the hook pushes the state itself, after
+    its last write, so the span event reaches the remote too."""
+    repo = make_repo(tmp_path)
+    remote = _state_repo(tmp_path, state_dir)
+
+    code, out = _remove(repo)
+
+    assert code == 0, out
+    assert "✓ committed 1 file in the state dir and pushed it to origin/main" in out
+    log = _git(remote, "show", "main:events.jsonl")
+    assert '"worktree-span"' in log
+    assert out.rstrip().splitlines()[-1].startswith("✓ committed")
+
+
+@pytest.mark.parametrize("outcome", sorted(
+    ["not_repo", "foreign_repo", "up_to_date", "pushed", "stored", "no_upstream",
+     "push_failed", "conflict", "rebase_stopped", "unfinished", "detached", "busy",
+     "commit_failed"]
+))
+def test_no_store_outcome_changes_the_removals_exit_code(
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, outcome: str,
+) -> None:
+    """FR-009 and SC-003. A failed push exits 1 from `wfctl store state`, and
+    the hook printing that line must not pass the 1 on, since a failing
+    `pre_remove` hook stops the removal."""
+    from wfctl.session import StateStoreResult, report_line
+
+    repo = make_repo(tmp_path)
+    result = StateStoreResult(outcome, path=str(state_dir), top=str(state_dir), sha="a1b2c3d",  # type: ignore[arg-type]
+                              upstream="origin/main", files=1, reason="r", file="f")
+    monkeypatch.setattr("wfctl.session.store_state", lambda *_a: result)
+
+    code, out = _remove(repo)
+
+    assert code == 0, out
+    assert report_line(result)[0] in out
+
+
+def test_a_store_that_raises_warns_and_the_removal_goes_on(
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Research R5. The store runs git, and an error it doesn't expect must not
+    be the reason a worktree is stranded or the unsaved files are lost."""
+    repo = make_repo(tmp_path)
+    (repo.worktree / "notes.md").write_text("notes\n")
+
+    def boom(*_a: object) -> None:
+        raise RuntimeError("git vanished")
+
+    monkeypatch.setattr("wfctl.session.store_state", boom)
+
+    code, out = _remove(repo)
+
+    assert code == 0, out
+    assert "⚠ couldn't store the state dir (git vanished)" in out
+    assert (state_dir / "unsaved" / "notes.md").read_text() == "notes\n"
+    assert "worktree-remove failed" not in out
+
+
+def test_the_catch_all_still_stores_the_state(
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Research R5. A hook that failed for another reason still lets the
+    removal go ahead, so it still backs up what it wrote."""
+    import wfctl.cli as cli
+
+    repo = make_repo(tmp_path)
+    remote = _state_repo(tmp_path, state_dir)
+
+    def boom(*_a: object, **_k: object) -> None:
+        raise RuntimeError("disk on fire")
+
+    monkeypatch.setattr(cli, "_save_unsaved", boom)
+
+    code, out = _remove(repo)
+
+    assert code == 0
+    assert "worktree-remove failed (disk on fire)" in out
+    assert '"worktree-span"' in _git(remote, "show", "main:events.jsonl")

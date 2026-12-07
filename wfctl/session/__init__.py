@@ -2,9 +2,9 @@
 
 This context holds the handoff a session leaves for the next one, the restart
 hook, the check that a session's issue is open, the session-start report, and
-saving the spec dir and unsaved work before a worktree is removed. Where the
-pipeline stands and the event log belong to evidence, and this context reads
-both from `wfctl.evidence`.
+saving the spec dir, unsaved work, and the state dir before a worktree is
+removed. Where the pipeline stands and the event log belong to evidence, and
+this context reads both from `wfctl.evidence`.
 
 Other contexts and the wiring import from this package, never from a module
 inside it (`docs/architecture/contexts-are-packages.md`). Each re-export loads
@@ -42,6 +42,7 @@ if TYPE_CHECKING:
         trunk_label,
     )
     from ._spec_copy import CopyResult, copy_out, difference_rows
+    from ._state_store import StateStoreResult, report_line, store_state
 
 # Each public name, and the module and attribute it comes from.
 _LAZY = {
@@ -67,6 +68,9 @@ _LAZY = {
     "CopyResult": ("._spec_copy", "CopyResult"),
     "copy_out": ("._spec_copy", "copy_out"),
     "difference_rows": ("._spec_copy", "difference_rows"),
+    "StateStoreResult": ("._state_store", "StateStoreResult"),
+    "report_line": ("._state_store", "report_line"),
+    "store_state": ("._state_store", "store_state"),
 }
 
 __all__ = [
@@ -92,6 +96,9 @@ __all__ = [
     "CopyResult",
     "copy_out",
     "difference_rows",
+    "StateStoreResult",
+    "report_line",
+    "store_state",
 ]
 
 
