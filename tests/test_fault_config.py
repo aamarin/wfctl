@@ -49,6 +49,15 @@ MALFORMED = [
     ("timeout-zero", {**GOOD, "timeout": 0}, "faults.timeout isn't a positive whole number of seconds"),
     ("timeout-float", {**GOOD, "timeout": 1.5}, "faults.timeout isn't a positive whole number of seconds"),
     ("timeout-bool", {**GOOD, "timeout": True}, "faults.timeout isn't a positive whole number of seconds"),
+    # A value `Popen.wait` can't take passed `check config` and then crashed
+    # `fault run` with an OverflowError.
+    ("timeout-huge", {**GOOD, "timeout": 10**400}, "faults.timeout is more than 86400 seconds (one day)"),
+    # Git never prints `./` or a leading `/`, so such a pattern matched
+    # nothing, and a fault that edited a test ran as if it hadn't.
+    ("pattern-dot-slash", {**GOOD, "tests": ["./tests/*"]},
+     "faults.tests pattern ./tests/* starts with ./ or /, so it matches no repository path"),
+    ("pattern-absolute", {**GOOD, "tests": ["/tests/*"]},
+     "faults.tests pattern /tests/* starts with ./ or /, so it matches no repository path"),
     ("unknown-field", {**GOOD, "retries": 2}, "faults has an unknown field: retries"),
 ]
 

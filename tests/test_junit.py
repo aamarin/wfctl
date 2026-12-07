@@ -101,3 +101,27 @@ def test_a_doctype_with_no_entity_is_refused_too() -> None:
     )
     with pytest.raises(UnreadableReport, match="DOCTYPE"):
         parse_report_text(text)
+
+
+@pytest.mark.parametrize(
+    "body",
+    ["<system-out><![CDATA[<!DOCTYPE html><html></html>]]></system-out>",
+     "<!-- <!DOCTYPE html> --><system-out>page</system-out>"],
+    ids=["cdata", "comment"],
+)
+def test_a_doctype_in_captured_output_is_read_as_text(body: str) -> None:
+    """A DOCTYPE can only come before the root element. go-junit-report and
+    Surefire write captured output as CDATA, so a test that logged an HTML
+    page made the baseline unreadable and every fault in the batch
+    inconclusive."""
+    text = f'<?xml version="1.0"?><testsuite><testcase classname="c" name="n">{body}</testcase></testsuite>'
+    assert parse_report_text(text) == [CaseResult("c::n", "passed")]
+
+
+def test_a_doctype_after_a_comment_in_the_prolog_is_still_refused() -> None:
+    text = (
+        '<?xml version="1.0"?>\n<!-- made by a runner -->\n'
+        '<!DOCTYPE t [<!ENTITY x "xxxxxxxx">]><testsuite><testcase name="&x;"/></testsuite>'
+    )
+    with pytest.raises(UnreadableReport, match="DOCTYPE"):
+        parse_report_text(text)

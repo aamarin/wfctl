@@ -908,6 +908,96 @@ class TestUs2Interruption:
         assert out[0].startswith("✓ F2 killed"), out
         assert env.record("F1")["outcome"] == "inconclusive"
 
+    def test_a_leftover_that_cant_be_recorded_keeps_its_reservation(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The refusal says the reservation is kept. The batch that refused
+        had reserved nothing yet, so it emptied the lock on its way out, and
+        the earlier run's ID never got a record."""
+        from wfctl.evidence import _faults
+
+        env.faults.mkdir(parents=True)
+        pending = {"F8": {"kind": "fault", "patch": "p", "patch_file": "F8.patch",
+                          "patch_sha256": "0", "tests": []}}
+        (env.faults / "run.lock").write_text(json.dumps(leftover(env, pending=pending)))
+        real = _faults.write_atomic
+
+        def failing(path: Path, content: str, newline: str | None = None) -> None:
+            if path.name == "F8.json":
+                raise OSError(28, "No space left on device")
+            real(path, content, newline)
+
+        monkeypatch.setattr(_faults, "write_atomic", failing)
+        code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3")))
+        assert code == 1
+        assert out == [
+            "✗ Couldn't record F8 from an earlier fault run (No space left on device). "
+            "Its reservation is kept for the next run."
+        ]
+        assert "F8" in json.loads((env.faults / "run.lock").read_text())["pending"]
+
+    @pytest.mark.parametrize("step", ["make", "reset"])
+    def test_a_git_failure_in_the_copy_records_each_fault_and_exits_1(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch, step: str,
+    ) -> None:
+        """A failed clone or reset raised past the run as a traceback, and
+        left every ID for the next run to record as stopped by a signal,
+        which names the wrong cause."""
+        from wfctl.evidence import _fault_copy
+
+        real_make = _fault_copy.Copy.make
+
+        def make(cls: type, repo_root: Path, path: Path, sha: str) -> Any:
+            if step == "make":
+                path.mkdir(parents=True)
+                raise OSError("git clone failed: fatal: boom")
+            return real_make(repo_root, path, sha)
+
+        def reset(self: Any, created: Any, touched: Any) -> None:
+            raise OSError("git checkout failed: fatal: boom")
+
+        monkeypatch.setattr(_fault_copy.Copy, "make", classmethod(make))
+        monkeypatch.setattr(_fault_copy.Copy, "reset", reset)
+        p1 = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        p2 = env.patch("b", "src/other.py", "'other'", "'Other'")
+        code, out = fault_cmd("run", str(p1), str(p2))
+        assert code == 1
+        what = "clone" if step == "make" else "checkout"
+        first = 1 if step == "make" else 2
+        assert out[-1] == f"? F2 inconclusive: git {what} failed: fatal: boom"
+        assert env.record("F2")["reason"] == f"git {what} failed: fatal: boom"
+        assert env.record("F1")["outcome"] == ("inconclusive" if first == 1 else "killed")
+        assert json.loads((env.faults / "run.lock").read_text() or "null") is None
+        assert list((env.faults / "work").iterdir()) == []
+
+    def test_a_failing_baselines_output_is_kept(self, env: Env) -> None:
+        """The baseline's log sat beside the copy and went with it, so a
+        mistyped `--tests` token failed the whole batch with nothing to show
+        which tests failed or why."""
+        (env.repo / "src" / "mod.py").write_text(MOD.replace("VALUE = 1", "VALUE = 2"))
+        git(env.repo, "commit", "-qam", "break a test")
+        code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3")))
+        assert code == 0, out
+        log = env.faults / "baseline.log"
+        assert out[2] == f"  The baseline's output is in {log}."
+        assert log.read_text()
+
+    @pytest.mark.parametrize("pgid", [-1, 0])
+    def test_an_orphan_with_an_impossible_group_is_dropped_with_its_files(self, env: Env, pgid: int) -> None:
+        """The lock's content gets the pgid check, and `orphans.json` didn't:
+        -1 made `killpg` raise EINVAL and crash every later run, and 0 probed
+        wfctl's own group and kept the copy forever."""
+        run = "20261206T140200Z-1"
+        work = env.faults / "work"
+        (work / run).mkdir(parents=True)
+        (work / f"{run}.baseline.xml").write_text("x")
+        (env.faults / "orphans.json").write_text(json.dumps([{"run": run, "child_pgid": pgid}]))
+        code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3")))
+        assert code == 0, out
+        assert out[0].startswith("✓ F1 killed")
+        assert not (work / run).exists()
+        assert not (work / f"{run}.baseline.xml").exists()
+
 
 def probe_patch(env: Env, name: str, cases: list[dict]) -> Path:
     """A probe that adds `tests/probe.json` holding `cases`."""
