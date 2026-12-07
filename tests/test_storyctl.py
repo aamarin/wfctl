@@ -8,7 +8,7 @@ from typer.testing import CliRunner
 
 from tests.conftest import ACCEPTABLE_RECORD, CLEAN_SPEC, structured, write_design_record, write_plan_review
 from wfctl import _completion
-from wfctl._pipeline import _current_step_name, infer_pipeline
+from wfctl._pipeline import _current_step_name
 from wfctl._pipeline import _infer_steps as _infer_pipeline
 from wfctl.cli import app
 
@@ -161,7 +161,6 @@ class TestInferPipeline:
         steps = _infer_pipeline(storyctl_dir.spec_dir, storyctl_dir.repo_root)
         assert steps[2].state == "skipped"
         assert _current_step_name(steps) != "clarify"
-        assert dict(infer_pipeline(storyctl_dir.spec_dir, storyctl_dir.repo_root))["clarify"]
 
     def test_clarify_not_bypassed_when_markers_survive(self, storyctl_dir: NS) -> None:
         # plan.md must not bypass markers: they are clarify's actual job, and ▶ is

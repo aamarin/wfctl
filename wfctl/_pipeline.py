@@ -196,7 +196,7 @@ _STEP_NAMES = list(_STEPS)
 # rather than about any one of them. `cascade` at the foot of the loop forces every
 # step after the first `pending` one to `pending` without calling its reader — so
 # a satisfied reader is necessary and never sufficient. And `skipped` advances the
-# pipeline exactly as `done` does (`infer_pipeline`), so a reader reaching it
+# pipeline exactly as `done` does (`_current_step_name`), so a reader reaching it
 # passes its step on none of the evidence it reads.
 #
 # What each reader actually proves is documented beside the readers, in
@@ -846,12 +846,6 @@ def _current_step_name(steps: list[_PipelineStep]) -> str:
             continue
         return s.name
     return "complete"
-
-
-def infer_pipeline(spec_dir: Path | None, repo_root: Path) -> list[tuple[str, bool]]:
-    """Return [(step_name, is_done)] ordered list."""
-    steps = _infer_steps(spec_dir, repo_root)
-    return [(s.name, s.state in ("done", "skipped")) for s in steps]
 
 
 def verify_command_for(ev: _evidence.Evidence | None) -> str:
