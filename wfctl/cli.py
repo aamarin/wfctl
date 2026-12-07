@@ -4907,7 +4907,7 @@ _MIRRORED_SKILLS = frozenset({
     # does not restore them.
     "architecture-design",
     "architecture-decisions",
-    # `python-pattern-selection`'s case at two levels rather than one:
+    # `pattern-selection`'s case at two levels rather than one:
     # `design-levels` names this skill by path at level 3 and again at level 4,
     # and an agent that read either pointer and reached for `Skill(clean-code)`
     # is refused without membership. The mirror does not make a refused route
@@ -4915,7 +4915,7 @@ _MIRRORED_SKILLS = frozenset({
     # the agent reached.
     #
     # Defended on reaching an agent mid-implementation, like
-    # `python-pattern-selection` below and unlike `architecture-design`'s, so
+    # `pattern-selection` below and unlike `architecture-design`'s, so
     # `speckit.implement`'s ceiling has to
     # grant what its Authority section names. It grants `Read`, `Glob` and
     # `Bash(wfctl arch context*)`, which is all of it; nothing widens here. The
@@ -4968,26 +4968,27 @@ _MIRRORED_SKILLS = frozenset({
     # which is the failure it was written for. Nothing else in the tree says the
     # skill has to be discoverable.
     "opening-a-change",
-    # `python-pattern-selection`'s case, below, for the package around the
+    # Fires *during* implementation, which is what makes the mirror necessary
+    # rather than convenient. `clean-code` above and `python-package-layout`
+    # below do too.
+    # `software-design-decisions` below is reachable by an agent reading
+    # `design-levels` as text; this one fires at the moment a mechanism is
+    # picked, and no agent is reading a skill at that moment. `design-levels` §4 names it by path so the pointer exists,
+    # and this entry is what makes the pointer resolvable — the pair is #150's
+    # fix applied one level down. One entry covers every language since #416,
+    # because the language references ride inside the skill's own directory.
+    #
+    # Unlike `architecture-design`, it *is* defended on reaching an agent
+    # mid-implementation, so `speckit.implement`'s ceiling has to grant the two
+    # commands its Authority section names. It does.
+    "pattern-selection",
+    # `pattern-selection`'s case, above, for the package around the
     # module: it fires when an implementer creates a package or changes its
     # exports, a moment nobody types a command, and `design-levels` §4 and
     # `design-passes` step 5 name it by path. Its Authority section names
     # `wfctl arch context` and `wfctl arch-root`, both already in
     # `speckit.implement`'s ceiling, so nothing widens.
     "python-package-layout",
-    # Fires *during* implementation, which is what makes the mirror necessary
-    # rather than convenient. `clean-code` and `python-package-layout` above do
-    # too.
-    # `software-design-decisions` below is reachable by an agent reading
-    # `design-levels` as text; this one fires at the moment a mechanism is
-    # picked, and no agent is reading a skill at that moment. `design-levels` §4 names it by path so the pointer exists,
-    # and this entry is what makes the pointer resolvable — the pair is #150's
-    # fix applied one level down.
-    #
-    # Unlike `architecture-design`, it *is* defended on reaching an agent
-    # mid-implementation, so `speckit.implement`'s ceiling has to grant the two
-    # commands its Authority section names. It does.
-    "python-pattern-selection",
     "receiving-code-review",
     # Its description triggers on a structural choice just settled in
     # conversation — a moment nobody types a command, the same reason

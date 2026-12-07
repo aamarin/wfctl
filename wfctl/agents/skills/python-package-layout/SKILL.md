@@ -12,10 +12,10 @@ imports it. That covers which names callers may use, where those names are
 listed, how they load, and when one internal module becomes two.
 
 It runs at level 4 of `.agents/skills/design-levels`, beside
-`.agents/skills/python-pattern-selection`. The two skills split level 4 by
+`.agents/skills/pattern-selection`. The two skills split level 4 by
 scope:
 
-1. `python-pattern-selection` picks the mechanism inside a module, such as a
+1. `pattern-selection` picks the mechanism inside a module, such as a
    function before a Strategy class.
 2. This skill picks the shape of the package around those modules, such as an
    `__init__.py` that re-exports lazily.
@@ -48,7 +48,7 @@ settled, it isn't, and this is the wrong skill.
 - Each rule below is a default. Departing from one is fine, and the departure
   is what gets written down, in the commit message for a one-off, or under
   `<arch-root>/implementation/` when the next reader will ask why.
-  `python-pattern-selection` describes that shelf, and `wfctl arch-root` prints
+  `pattern-selection` describes that shelf, and `wfctl arch-root` prints
   where it is.
 
 ## The layout
