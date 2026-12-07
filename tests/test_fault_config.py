@@ -55,9 +55,9 @@ MALFORMED = [
     # Git never prints `./` or a leading `/`, so such a pattern matched
     # nothing, and a fault that edited a test ran as if it hadn't.
     ("pattern-dot-slash", {**GOOD, "tests": ["./tests/*"]},
-     "faults.tests pattern ./tests/* starts with ./ or /, so it matches no repository path"),
+     "faults.tests pattern ./tests/* starts with ./ or /, which matches nothing"),
     ("pattern-absolute", {**GOOD, "tests": ["/tests/*"]},
-     "faults.tests pattern /tests/* starts with ./ or /, so it matches no repository path"),
+     "faults.tests pattern /tests/* starts with ./ or /, which matches nothing"),
     ("unknown-field", {**GOOD, "retries": 2}, "faults has an unknown field: retries"),
 ]
 

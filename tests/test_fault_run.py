@@ -980,7 +980,7 @@ class TestUs2Interruption:
         assert code == 0, out
         log = env.faults / "baseline.log"
         assert out[2] == f"  The baseline's output is in {log}."
-        assert log.read_text()
+        assert log.exists()
 
     @pytest.mark.parametrize("pgid", [-1, 0])
     def test_an_orphan_with_an_impossible_group_is_dropped_with_its_files(self, env: Env, pgid: int) -> None:

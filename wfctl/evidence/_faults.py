@@ -40,12 +40,14 @@ from ._fault_copy import (
     run_command,
     save_orphans,
     sweep_orphans,
+    usable_pgid,
 )
 from ._fault_outcome import Outcome, RunResult, classify_fault, classify_probe, test_paths
 from ._junit import UnreadableReport, parse_report
 
 CONFIG_PATH = "wfctl.json"
 DEFAULT_TIMEOUT = 600
+MAX_TIMEOUT = 86400
 REPORT_TOKEN = "{report}"
 _FIELDS = ("command", "tests", "timeout")
 
@@ -87,11 +89,21 @@ def parse_faults(value: object) -> tuple[FaultsConfig | None, list[str]]:
         return None, ["faults.tests is missing or empty"]
     if not all(isinstance(p, str) and p for p in tests):
         return None, ["faults.tests holds a pattern that isn't a non-empty string"]
+    # Patterns match the paths git prints, which never start with `./` or
+    # `/`. Such a pattern matches nothing, so a fault that edits a test would
+    # run as if it hadn't.
+    rooted = next((p for p in tests if p.startswith(("./", "/"))), None)
+    if rooted is not None:
+        return None, [f"faults.tests pattern {rooted} starts with ./ or /, which matches nothing"]
     timeout = value.get("timeout", DEFAULT_TIMEOUT)
     # `bool` is an `int` in Python, and `"timeout": true` is a typo, not one
     # second.
     if isinstance(timeout, bool) or not isinstance(timeout, int) or timeout < 1:
         return None, ["faults.timeout isn't a positive whole number of seconds"]
+    # `Popen.wait` raises OverflowError past a platform limit, and a run
+    # longer than a day is a typo rather than a test suite.
+    if timeout > MAX_TIMEOUT:
+        return None, [f"faults.timeout is more than {MAX_TIMEOUT} seconds (one day)"]
     return FaultsConfig(tuple(command), tuple(tests), timeout), []
 
 
@@ -385,7 +397,7 @@ class _Batch:
         run = content.get("run")
         orphaned = False
         pgid = content.get("child_pgid")
-        if isinstance(pgid, int) and pgid > 1 and pgid != os.getpgrp():
+        if usable_pgid(pgid):
             now = leader_started(pgid)
             recorded = content.get("child_started")
             if now is not None:
@@ -494,24 +506,42 @@ class _Batch:
         """Record every reserved ID that has no record as `inconclusive`,
         after a signal stopped the batch."""
         name = signal.Signals(signum).name
+
+        def reason(entry: _Pending, kind: str) -> str:
+            when = "while" if entry.id == self.current else "before"
+            return f"wfctl was stopped by {name} {when} this {kind} ran"
+
+        self._unfinished(pending, reason)
+
+    def failed(self, pending: list[_Pending], error: OSError) -> None:
+        """Record every reserved ID that has no record as `inconclusive`,
+        after git failed in the copy. The next run would otherwise record
+        them as stopped by a signal, which names the wrong cause."""
+        self._unfinished(pending, lambda _entry, _kind: str(error))
+
+    def _unfinished(self, pending: list[_Pending], reason: Callable[[_Pending, str], str]) -> None:
         for entry in pending:
             if entry.id not in self.content["pending"]:
                 continue
-            kind = self.content["pending"][entry.id].get("kind", "fault")
-            when = "while" if entry.id == self.current else "before"
-            reason = f"wfctl was stopped by {name} {when} this {kind} ran"
-            if self.record(entry, Outcome("inconclusive", reason)):
-                self.emit(f"? {entry.id} inconclusive: {reason}")
+            why = reason(entry, self.content["pending"][entry.id].get("kind", "fault"))
+            if self.record(entry, Outcome("inconclusive", why)):
+                self.emit(f"? {entry.id} inconclusive: {why}")
 
     def finish(self) -> None:
         if self.copy is not None:
             self.copy.remove()
-        for leftover in self.work.glob(f"{self.run_id}.*") if self.run_id else ():
-            leftover.unlink(missing_ok=True)
+        if self.run_id:
+            # A clone that failed partway leaves its folder with no `Copy`
+            # to remove it.
+            shutil.rmtree(self.work / self.run_id, ignore_errors=True)
+            for leftover in self.work.glob(f"{self.run_id}.*"):
+                leftover.unlink(missing_ok=True)
         if self.lock.fd is not None:
             # Emptied only once every reserved ID has a record. Content left
-            # here is how the next run finds IDs this one never recorded.
-            if not self.content.get("pending"):
+            # here is how the next run finds IDs this one never recorded. A
+            # batch with no run ID reserved nothing, so whatever the lock
+            # holds is an earlier run's, and only that run's records clear it.
+            if self.run_id and not self.content.get("pending"):
                 self.lock.write(None)
             self.lock.release()
 
@@ -590,6 +620,11 @@ def _guarded(batch: _Batch, pending: list[_Pending], body: Callable[[], None]) -
             signal.signal(sig, signal.SIG_IGN)
         batch.stopped(pending, stopped.signum)
         return 130 if stopped.signum == signal.SIGINT else 143
+    except OSError as error:
+        # `Copy.make` and `Copy.reset` raise it when git fails. The run can't
+        # go on without a clean copy, so what's left is recorded, not run.
+        batch.failed(pending, error)
+        return 1
     finally:
         batch.finish()
         for sig, handler in previous.items():
@@ -603,9 +638,8 @@ def _run_batch(batch: _Batch, pending: list[_Pending], tests: list[str], emit: E
     limit = config.timeout
     report = batch.work / f"{batch.run_id}.baseline.xml"
     report.unlink(missing_ok=True)
-    ran = batch.run(
-        _substitute(config.command, report) + tests, batch.work / f"{batch.run_id}.baseline.log", limit,
-    )
+    log = batch.work / f"{batch.run_id}.baseline.log"
+    ran = batch.run(_substitute(config.command, report) + tests, log, limit)
     base = _read_run(ran, report, limit)
     problem = _baseline_problem(base)
     counts = dict.fromkeys(_OUTCOMES["fault"], 0)
@@ -615,6 +649,12 @@ def _run_batch(batch: _Batch, pending: list[_Pending], tests: list[str], emit: E
             if batch.record(entry, Outcome("inconclusive", problem)):
                 emit(f"? {entry.id} inconclusive: {problem}")
         emit(_BASELINE_LINE)
+        # Everything under `work/` goes with the copy. The output is the only
+        # way to see which tests failed, such as after a mistyped `--tests`.
+        if log.exists():
+            kept = batch.faults / "baseline.log"
+            os.replace(log, kept)
+            emit(f"  The baseline's output is in {kept}.")
     else:
         baseline = frozenset(c.id for c in base.cases or [] if c.status == "passed")
         for entry in pending:

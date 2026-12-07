@@ -412,17 +412,25 @@ tests. This repository's:
 "faults": {
   "command": ["uv", "run", "--frozen", "--extra", "dev", "pytest", "-q", "-p", "no:cacheprovider",
               "--junitxml={report}"],
-  "tests": ["tests/*", "tests/**/*", "conftest.py", "pyproject.toml"]
+  "tests": ["tests/*", "tests/**/*", "conftest.py", "pyproject.toml"],
+  "timeout": 1500
 }
 ```
 
 1. `command` is the argv to run, never a shell string. Exactly one token holds
-   `{report}`, which wfctl replaces with the path the report goes to.
-2. `tests` lists glob patterns over repository paths. A fault that changes a
-   matching path is `invalid`, since a fault must leave the tests unchanged.
-   List your test configuration files here too, such as `pyproject.toml` or
+   `{report}`, which wfctl replaces with the path the report goes to. The
+   command runs in the copy, so it has to build or find the copy's code from
+   there. `uv run` does. A bare `pytest` from an activated virtualenv with an
+   editable install imports your worktree's code instead, and every fault
+   then reads `survived`.
+2. `tests` lists glob patterns over repository paths, written as git prints
+   them, with no leading `./` or `/`. A fault that changes a matching path is
+   `invalid`, since a fault must leave the tests unchanged. List your test
+   configuration files here too, such as `pyproject.toml` or
    `jest.config.js`, because changing them changes how the tests run.
-3. `timeout` is the limit in seconds for each run, and defaults to 600.
+3. `timeout` is the limit in seconds for each run, from 1 to 86400, and
+   defaults to 600. A batch with no `--tests` runs the whole suite as its
+   baseline, so set it above your suite's run time.
 
 wfctl reads the key from `wfctl.json` on the trunk, not your branch, the same
 way it reads `review.commands`, so every fault on a branch runs the same
@@ -472,8 +480,11 @@ Each fault gets one of four outcomes:
    fault finished.
 
 A failing baseline makes every fault in the batch `inconclusive`, because a
-fault can't be judged against tests that already fail. `fault run` exits 0
-whatever the outcomes are, and 1 only when it refuses to start.
+fault can't be judged against tests that already fail. Its output is kept as
+`baseline.log` under `faults/` in the state directory, so you can see which
+tests failed. `fault run` exits 0 whatever the outcomes are. It exits 1 when it
+refuses to start, or when git fails in the copy, which records every fault
+still waiting as `inconclusive` with git's message.
 
 ### Running a probe
 
@@ -496,10 +507,11 @@ test ran is `inconclusive`, never `passed`.
 record from an earlier commit names that commit and `HEAD`, so you don't read
 it as a result about `HEAD`. Each record is a JSON file under `faults/` in the
 state directory (`wfctl state-dir` prints it), beside the patch's bytes, the
-JUnit report, and the run's output. A fault reruns from the kept patch alone:
+JUnit report, and the run's output. A fault reruns from the kept patch, with
+the `--tests` values its record lists:
 
 ```bash
-wfctl fault run "$(wfctl state-dir)/faults/F1.patch"
+wfctl fault run "$(wfctl state-dir)/faults/F1.patch" --tests tests/test_io.py
 ```
 
 ### Replaying a mutmut mutant

@@ -8,6 +8,7 @@ each test runner.
 """
 from __future__ import annotations
 
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Literal, NamedTuple
@@ -15,6 +16,10 @@ from typing import Literal, NamedTuple
 # The report is written by code an agent patched, so wfctl checks its size
 # before reading it into memory.
 MAX_REPORT_BYTES = 50 * 1024 * 1024
+
+# A DOCTYPE in the prolog: after an optional byte order mark, XML
+# declaration, processing instructions, comments, and whitespace.
+_DOCTYPE = re.compile(r"﻿?(?:\s+|<\?.*?\?>|<!--.*?-->)*<!DOCTYPE", re.S)
 
 Status = Literal["passed", "failed", "errored", "skipped"]
 
@@ -45,8 +50,11 @@ def parse_report_text(text: str) -> list[CaseResult]:
     """
     # ElementTree resolves no external entity, but it does expand an internal
     # one, which can turn a few bytes into gigabytes. No test runner writes a
-    # DOCTYPE, so wfctl refuses one instead of parsing it.
-    if "<!DOCTYPE" in text or "<!ENTITY" in text:
+    # DOCTYPE, so wfctl refuses one instead of parsing it. Only the prolog is
+    # searched, since an entity can be declared only inside a DOCTYPE and a
+    # DOCTYPE only before the root element. Runners write captured output as
+    # CDATA, and a test that logs an HTML page puts `<!DOCTYPE` there.
+    if _DOCTYPE.match(text):
         raise UnreadableReport("the report declares a DOCTYPE or an entity")
     try:
         root = ET.fromstring(text)

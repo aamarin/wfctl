@@ -19,7 +19,7 @@ import subprocess
 import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, TypeGuard
 
 from wfctl.core import write_atomic
 
@@ -150,6 +150,13 @@ def leader_started(pid: int) -> str | None:
         return None
     text = done.stdout.strip()
     return text if done.returncode == 0 and text else None
+
+
+def usable_pgid(pgid: object) -> TypeGuard[int]:
+    """Whether a group number read from a state file can name a group wfctl
+    started. `killpg` reads 0 as wfctl's own group and rejects -1, and the
+    agent can write the file, so the number is checked before any signal."""
+    return isinstance(pgid, int) and pgid > 1 and pgid != os.getpgrp()
 
 
 def group_alive(pgid: int) -> bool:
@@ -339,7 +346,7 @@ def sweep_orphans(path: Path, work: Path) -> list[dict]:
     still = []
     for orphan in load_orphans(path):
         pgid = orphan.get("child_pgid")
-        if isinstance(pgid, int) and group_alive(pgid):
+        if usable_pgid(pgid) and group_alive(pgid):
             still.append(orphan)
             continue
         run = orphan.get("run")
@@ -347,5 +354,7 @@ def sweep_orphans(path: Path, work: Path) -> list[dict]:
         # path. An empty name would delete `work/` itself.
         if isinstance(run, str) and is_run_id(run):
             shutil.rmtree(work / run, ignore_errors=True)
+            for side in work.glob(f"{run}.*"):
+                side.unlink(missing_ok=True)
     save_orphans(path, still)
     return still
