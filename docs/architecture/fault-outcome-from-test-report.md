@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: evidence-and-derivation, consumer-repo
 ---
@@ -195,3 +195,4 @@ threshold or a required run is a separate decision.
 ## Log
 
 - 2026-12-06  proposed    — drafted by /speckit.brainstorm for #880
+- 2026-12-07  accepted    — approved at the permission prompt
