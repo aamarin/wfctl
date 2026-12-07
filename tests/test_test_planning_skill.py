@@ -1103,7 +1103,7 @@ def test_opening_a_change_names_a_late_case_escalation_in_the_body() -> None:
     """The implement step said to name a late case's escalation in the PR
     body, but `opening-a-change` writes the body, often in a later session,
     and it never mentioned test-plan escalations (code panel run 001)."""
-    assert "Name each late case the test plan escalates in the body" in _flat(_OPENING)
+    assert "Name each open question in the test plan's `Implementation` section" in _flat(_OPENING)
 
 
 def test_opening_a_change_says_where_the_test_plan_is() -> None:
@@ -1111,10 +1111,65 @@ def test_opening_a_change_says_where_the_test_plan_is() -> None:
     saying where the plan is. This repo keeps its spec folder outside the
     working tree, so an agent looking under `specs/` finds nothing, and
     nothing checks the body for the entry (code panel run 002)."""
-    bullet = _flat(_OPENING).split("Name each late case the test plan escalates", 1)[1]
+    text = _flat(_OPENING)
+    assert "Name each open question in the test plan's `Implementation` section" in text
+    bullet = text.split("Name each open question in the test plan's `Implementation` section", 1)[1]
     bullet = bullet.split("- **", 1)[0]
     assert "`wfctl feature-paths`" in bullet
     assert "`Case evidence`" in bullet
+
+
+def test_opening_a_change_names_every_open_question_the_plan_holds_after_code() -> None:
+    """After #878 moved the gap analysis's questions out of `Escalations`, the
+    plan contract sent gap questions, unwritten cases, and skipped
+    walkthroughs to the PR body's `Test Details`, but `opening-a-change` read
+    only a late case's `escalated:` row. A body written in a later session
+    then left those questions out (code panel run 004 on #878)."""
+    text = _flat(_OPENING)
+    assert "Name each open question in the test plan's `Implementation` section" in text
+    bullet = text.split("Name each open question in the test plan's `Implementation` section", 1)[1]
+    bullet = bullet.split("- **", 1)[0]
+    for form in ("`Gaps` row that says `escalated:`", "`not written:`", "walkthrough or review that wasn't run", "`escalated as <E id>`", "`Test Details`"):
+        assert form in bullet, form
+
+
+def test_opening_a_change_skips_an_escalation_a_person_already_answered() -> None:
+    """A row that says `escalated as <E id>` points at a plan entry, and a
+    person may have answered it during planning. Naming it again in the PR
+    body asks the maintainer a question that is already closed (code panel
+    run 005 on #878)."""
+    text = _flat(_OPENING)
+    assert "Name each open question in the test plan's `Implementation` section" in text
+    bullet = text.split("Name each open question in the test plan's `Implementation` section", 1)[1].split("- **", 1)[0]
+    assert "unless a person has already answered it" in bullet
+
+
+def test_the_contract_lets_an_unstated_outcome_go_above_the_cut() -> None:
+    """The contract's rule kept every row below `## Assessment`, while the
+    reference, the implement wrapper, and the design passes send a case that
+    needs an outcome no source states to `Escalations`, which counts as a
+    refinement. An agent following the contract carried on where one
+    following the reference went back to the testing review (code panel run
+    005 on #878)."""
+    contract = _flat(_CONTRACT)
+    assert "except an `Escalations` entry for an outcome no source states" in contract
+
+
+def test_a_level_change_is_written_in_the_cases_row() -> None:
+    """The reference said to give the reason for a level change "in its row"
+    without naming the row. The implement wrapper and the design passes treat
+    the change as a refinement above the cut, so a reason written only in the
+    evidence row left the reviewed `Level` cell stale (code panel run 005 on
+    #878)."""
+    assert "change its `Level` in `Cases`" in _flat(_REFERENCE)
+
+
+def test_the_wrapper_names_which_entry_goes_above_the_cut() -> None:
+    """The wrapper said "an escalation ... is written above the cut" eight
+    lines after saying a late case's escalation never becomes an
+    `Escalations` entry, so the sentence read as covering both (code panel
+    run 004 on #878)."""
+    assert "An `Escalations` entry for an outcome no source states, or a level change" in _flat(_IMPLEMENT)
 
 
 @pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
