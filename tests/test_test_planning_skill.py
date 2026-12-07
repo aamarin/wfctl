@@ -1133,15 +1133,17 @@ def test_opening_a_change_names_every_open_question_the_plan_holds_after_code() 
         assert form in bullet, form
 
 
-def test_opening_a_change_skips_an_escalation_a_person_already_answered() -> None:
-    """A row that says `escalated as <E id>` points at a plan entry, and a
-    person may have answered it during planning. Naming it again in the PR
-    body asks the maintainer a question that is already closed (code panel
-    run 005 on #878)."""
+def test_opening_a_change_names_open_testing_review_findings() -> None:
+    """Design-passes says the PR body names any MAJOR or MINOR testing-review
+    finding left open, but `opening-a-change` writes the body and never read
+    `testing-review.md`, so the promise had no writer (code panel run 006 on
+    #878)."""
+    marker = "Name each open question in the test plan's `Implementation` section"
     text = _flat(_OPENING)
-    assert "Name each open question in the test plan's `Implementation` section" in text
-    bullet = text.split("Name each open question in the test plan's `Implementation` section", 1)[1].split("- **", 1)[0]
-    assert "unless a person has already answered it" in bullet
+    assert marker in text
+    bullet = text.split(marker, 1)[1].split("- **", 1)[0]
+    assert "`testing-review.md`" in bullet
+    assert "unless a person has already answered it" not in bullet
 
 
 def test_the_contract_lets_an_unstated_outcome_go_above_the_cut() -> None:
@@ -1152,7 +1154,16 @@ def test_the_contract_lets_an_unstated_outcome_go_above_the_cut() -> None:
     following the reference went back to the testing review (code panel run
     005 on #878)."""
     contract = _flat(_CONTRACT)
-    assert "except an `Escalations` entry for an outcome no source states" in contract
+    assert "an `Escalations` entry for an outcome no source states, and a change to an obligation's `Level`" in contract
+
+
+@pytest.mark.parametrize("path", [_CONTRACT, _REFERENCE], ids=lambda p: p.name)
+def test_a_refinement_before_code_names_both_routes(path: Path) -> None:
+    """Both files serve the spec and no-spec routes, and they sent a
+    refinement found before code back to `/plan-review`, which the no-spec
+    route doesn't have. There, step 5 of the design passes has the testing
+    reviewer reassess (code panel run 006 on #878)."""
+    assert "on the no-spec route the testing reviewer reassesses it" in _flat(path)
 
 
 def test_a_level_change_is_written_in_the_cases_row() -> None:
@@ -1161,7 +1172,10 @@ def test_a_level_change_is_written_in_the_cases_row() -> None:
     the change as a refinement above the cut, so a reason written only in the
     evidence row left the reviewed `Level` cell stale (code panel run 005 on
     #878)."""
-    assert "change its `Level` in `Cases`" in _flat(_REFERENCE)
+    text = _flat(_REFERENCE)
+    # `Level` is a column of `Obligations`, not `Cases` (code panel run 006).
+    assert "change its obligation's `Level` in `Obligations`" in text
+    assert "change its `Level` in `Cases`" not in text
 
 
 def test_the_wrapper_names_which_entry_goes_above_the_cut() -> None:
