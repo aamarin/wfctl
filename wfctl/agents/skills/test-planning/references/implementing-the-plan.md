@@ -23,12 +23,15 @@ behavior the change adds or fixes.
 
 Write each case at the level its obligation gives. If you find that level
 can't show the behavior, such as a unit test for something that only happens
-across a subprocess, write it at the level that can, change its `Level` in
-`Cases`, and say why there. If a case turns out to need an outcome no source
-states, don't pick one. Add an entry to the plan's `Escalations` with who
-decides it, and leave the case unwritten until they do. Both edits sit above
-the plan's `Assessment`, so implement treats each one as a refinement and
-sends the plan back to `/plan-review`.
+across a subprocess, write it at the level that can, change its obligation's
+`Level` in `Obligations`, and give the reason in the case's `Case evidence`
+row. The new level applies to every case the obligation names, so check that
+each of them can be written at it. If a case turns out to need an outcome no
+source states, don't pick one. Add an entry to the plan's `Escalations` with
+who decides it, and leave the case unwritten until they do. Both edits sit
+above the plan's `Assessment`, so each one is a refinement. On the spec route
+implement sends the plan back to `/plan-review`, and on the no-spec route the
+testing reviewer reassesses it, as step 5 of the design passes says.
 
 ## Write each failing test before its code
 

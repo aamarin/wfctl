@@ -346,14 +346,16 @@ block on it.
   the body.** The implementing agent writes a question it raised after the
   code in that question's own row of `test-plan.md`, which a reviewer can't
   see. Run `wfctl feature-paths` and read `test-plan.md` in the `FEATURE_DIR`
-  it prints. Name each of these rows and say what it asks:
+  it prints. Name each of these and say what it asks:
   1. A `Case evidence` row that says `escalated:`, such as a late case the
      testing policy can't take.
   2. A `Case evidence` row that says `not written:`, or a walkthrough or
      review that wasn't run.
   3. A `Gaps` row that says `escalated:`.
   4. A row in either table that says `escalated as <E id>`, with the plan's
-     `Escalations` entry it points to, unless a person has already answered it.
+     `Escalations` entry it points to.
+  5. Each finding still open in `testing-review.md`, in the same folder, with
+     its ID and who decides it.
 
   Put them under the template's test details section, such as `Test
   Details`, since the test plan's contract names that section, or under
