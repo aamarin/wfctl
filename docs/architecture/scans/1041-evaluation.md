@@ -148,7 +148,7 @@ flowchart TD
 | Partial | A trace question narrowed to the missing step, naming where the answer stopped. | "You said it's refused. What does wfctl read to get to four, and what lets the group run again?" |
 | Asserted | A challenge question asking for the mechanism or where it's enforced. | "You said the cap stops it. Where is the count stored, and what could reset it?" |
 | Contradicted | A predict question pointed at the artifact that disagrees, then a look at it. The follow-up never says the answer is wrong. | "Before you open the function that prints the ✓, what do you expect it to check? Now open it." |
-| Unknown | A question about where to look, not about the answer. Then record the gap. | "Where would you look to find which commits a group has reviewed?" |
+| Unknown | A question about where to look, not about the answer. Then record the gap. | "Where would you look to find how many times a group has run on this branch?" |
 
 The skill's current rule is "ask one focused follow-up" for a partial or asserted answer, and it doesn't say which follow-up. The table replaces that with a choice by answer class, and keeps the two-push limit for partial, asserted, and contradicted answers. A transfer after a grounded answer and the question after an unknown one are single follow-ups and don't count toward it.
 
