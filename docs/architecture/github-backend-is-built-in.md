@@ -63,3 +63,4 @@ The board script warns when the issue is on a board that has no column with the 
 - 2026-12-08  proposed    — #266: a GitHub backend fix didn't reach repositories that already had a copy
 - 2026-12-08  accepted    — approved at the permission prompt · drawing drawings/github-backend-is-built-in-data-flow.svg sha256:2e82ed71bd40
 - 2026-12-08  amended     — #266 plan: the board script already prints an ℹ line when no column matches, so the consequence now says it separates a board missing the column from an issue on no board, rather than replacing silence
+- 2026-12-08  accepted    — approved at the permission prompt · drawing drawings/github-backend-is-built-in-data-flow.svg sha256:2e82ed71bd40
