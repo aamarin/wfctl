@@ -16,7 +16,7 @@
   "change_sections": ["Needs a spec?", "Moves a boundary?"],
   "faults": {
     "command": ["uv", "run", "--frozen", "--extra", "dev", "pytest", "-q", "-p", "no:cacheprovider", "--junitxml={report}"],
-    "tests": ["tests/*", "tests/**/*", "*conftest.py", "pyproject.toml", "pytest.ini", "tox.ini", "setup.cfg", "uv.lock"],
+    "tests": ["tests/*", "*conftest.py", "pyproject.toml", "pytest.ini", "tox.ini", "setup.cfg", "uv.lock"],
     "timeout": 1500
   },
   "review": {

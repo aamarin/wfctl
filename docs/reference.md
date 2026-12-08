@@ -423,7 +423,7 @@ tests. This repository's:
 "faults": {
   "command": ["uv", "run", "--frozen", "--extra", "dev", "pytest", "-q", "-p", "no:cacheprovider",
               "--junitxml={report}"],
-  "tests": ["tests/*", "tests/**/*", "conftest.py", "pyproject.toml", "uv.lock"],
+  "tests": ["tests/*", "*conftest.py", "pyproject.toml", "pytest.ini", "tox.ini", "setup.cfg", "uv.lock"],
   "timeout": 1500
 }
 ```
@@ -435,7 +435,8 @@ tests. This repository's:
    editable install imports your worktree's code instead, and every fault
    then reads `survived`.
 2. `tests` lists glob patterns over repository paths, written as git prints
-   them, with no leading `./` or `/`. A fault that changes a matching path is
+   them, with no leading `./` or `/` and no trailing `/`. A `*` matches across
+   `/`, so `tests/*` covers every depth. A fault that changes a matching path is
    `invalid`, since a fault must leave the tests unchanged. List your test
    configuration files here too, such as `pyproject.toml` or
    `jest.config.js`, because changing them changes how the tests run.

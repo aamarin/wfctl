@@ -16,6 +16,7 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 from collections.abc import Callable
 from datetime import datetime, timezone
 from importlib.metadata import PackageNotFoundError
@@ -37,6 +38,7 @@ from ._fault_copy import (
     leader_started,
     load_orphans,
     peek,
+    remove_leftover,
     run_command,
     save_orphans,
     sweep_orphans,
@@ -97,6 +99,10 @@ def parse_faults(value: object) -> tuple[FaultsConfig | None, list[str]]:
     rooted = next((p for p in tests if p.startswith(("./", "/"))), None)
     if rooted is not None:
         return None, [f"faults.tests pattern {rooted} starts with ./ or /, which matches nothing"]
+    # Git prints file paths, never a folder, so `tests/` matches nothing too.
+    folder = next((p for p in tests if p.endswith("/")), None)
+    if folder is not None:
+        return None, [f"faults.tests pattern {folder} ends with /, which matches nothing"]
     timeout = value.get("timeout", DEFAULT_TIMEOUT)
     # `bool` is an `int` in Python, and `"timeout": true` is a typo, not one
     # second.
@@ -393,10 +399,7 @@ class _Batch:
             for path in self.work.iterdir() if self.work.is_dir() else ():
                 if path.name.split(".")[0] in keep:
                     continue
-                if path.is_dir() and not path.is_symlink():
-                    shutil.rmtree(path, ignore_errors=True)
-                else:
-                    path.unlink(missing_ok=True)
+                remove_leftover(path)
             return
         run = content.get("run")
         orphaned = False
@@ -404,15 +407,19 @@ class _Batch:
         if usable_pgid(pgid):
             now = leader_started(pgid)
             recorded = content.get("child_started")
-            if now is not None:
+            if now is not None and recorded is not None:
                 # A leader with another start time is a process wfctl didn't
                 # start, after a reboot or a reused PID, so it is left alone.
-                if recorded is not None and now == recorded:
+                if now == recorded:
                     kill_group(pgid)
             elif group_alive(pgid):
+                # With either start time missing, wfctl can't tell its group
+                # from another one, so it neither kills the group nor deletes
+                # the copy the group may still be running in.
+                why = "its leader has exited, so " if now is None else ""
                 self.emit(
                     f"⚠ Left process group {pgid} from an earlier fault run running: "
-                    "its leader has exited, so wfctl can't confirm it started it."
+                    f"{why}wfctl can't confirm it started it."
                 )
                 save_orphans(orphans_path, load_orphans(orphans_path) + [{"run": run, "child_pgid": pgid}])
                 orphaned = True
@@ -432,7 +439,7 @@ class _Batch:
         if not orphaned and isinstance(run, str) and is_run_id(run):
             shutil.rmtree(self.work / run, ignore_errors=True)
             for path in self.work.glob(f"{run}.*"):
-                _remove(path)
+                remove_leftover(path)
 
     def _leftover_record(self, fid: str, entry: dict, content: dict) -> dict:
         """The record for an ID a killed run reserved. Each field comes from
@@ -525,7 +532,9 @@ class _Batch:
 
     def _unfinished(self, pending: list[_Pending], reason: Callable[[_Pending, str], str]) -> None:
         for entry in pending:
-            if entry.id not in self.content["pending"]:
+            # A signal between writing a record and clearing its reservation
+            # leaves both, and the record holds the real outcome.
+            if entry.id not in self.content["pending"] or (self.faults / f"{entry.id}.json").exists():
                 continue
             why = reason(entry, self.content["pending"][entry.id].get("kind", "fault"))
             if self.record(entry, Outcome("inconclusive", why)):
@@ -540,7 +549,7 @@ class _Batch:
                 # to remove it.
                 shutil.rmtree(self.work / self.run_id, ignore_errors=True)
                 for leftover in self.work.glob(f"{self.run_id}.*"):
-                    _remove(leftover)
+                    remove_leftover(leftover)
         finally:
             self._release()
 
@@ -555,15 +564,6 @@ class _Batch:
                     self.lock.write(None)
             finally:
                 self.lock.release()
-
-
-def _remove(path: Path) -> None:
-    """Delete a file the run left in `work/`. A runner can make a directory
-    at a report path, and a link is removed, never followed."""
-    if path.is_dir() and not path.is_symlink():
-        shutil.rmtree(path, ignore_errors=True)
-    else:
-        path.unlink(missing_ok=True)
 
 
 # C0 controls, DEL, and C1 controls. The fault commands print with plain
@@ -666,6 +666,10 @@ def _guarded(batch: _Batch, pending: list[_Pending], body: Callable[[], None]) -
         batch.failed(pending, error)
         return 1
     finally:
+        # Deleting the copy can take a while, and a signal raised inside
+        # `rmtree` would leave a half-deleted copy that no later run removes.
+        for sig in _SIGNALS:
+            signal.signal(sig, signal.SIG_IGN)
         batch.finish()
         for sig, handler in previous.items():
             signal.signal(sig, handler)
@@ -756,7 +760,16 @@ def _run_one(
             baseline=len(baseline), exit=ran.exit, seconds=round(ran.seconds, 2),
         )
     finally:
-        copy.reset(created, names)
+        if sys.exception() is None:
+            copy.reset(created, names)
+        else:
+            # A signal or an error is already on its way out, and git failing
+            # here would replace it with git's message. The batch stops
+            # either way, so the copy is never used again.
+            try:
+                copy.reset(created, names)
+            except OSError:
+                pass
     # Cleared only after a normal finish. A signal leaves it set, so the
     # record says the fault was running when wfctl stopped.
     batch.current = None

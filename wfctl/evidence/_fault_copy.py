@@ -163,9 +163,24 @@ class Ran(NamedTuple):
 
 
 def leader_started(pid: int) -> str | None:
-    """The start time `ps` reports for `pid`, or None when there's no such
-    process. `LC_ALL=C` and `TZ=UTC` keep the text the same whoever runs
-    wfctl, since the value is compared against one written by another run."""
+    """When `pid` started, as text another run can compare, or None when
+    there's no such process or no way to tell.
+
+    Linux's `/proc` comes first, since a slim container often has no `ps`.
+    Its start time counts clock ticks since boot, so the boot ID goes with
+    it, and a reboot never makes two processes look the same. Elsewhere,
+    `LC_ALL=C` and `TZ=UTC` keep `ps`'s text the same whoever runs wfctl."""
+    try:
+        stat_line = Path(f"/proc/{pid}/stat").read_text()
+        boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    except OSError:
+        pass
+    else:
+        # The command name sits in parentheses and can hold spaces, so the
+        # fields are counted from the last `)`. The start time is field 22.
+        fields = stat_line.rpartition(")")[2].split()
+        if len(fields) > 19:
+            return f"{boot} {fields[19]}"
     env = {**os.environ, "LC_ALL": "C", "TZ": "UTC"}
     try:
         done = subprocess.run(
@@ -395,6 +410,15 @@ def save_orphans(path: Path, orphans: list[dict]) -> None:
         path.unlink(missing_ok=True)
 
 
+def remove_leftover(path: Path) -> None:
+    """Delete a file a run left in `work/`. A runner can make a directory
+    at a report path, and a link is removed, never followed."""
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path, ignore_errors=True)
+    else:
+        path.unlink(missing_ok=True)
+
+
 def sweep_orphans(path: Path, work: Path) -> list[dict]:
     """Drop each orphan whose group is gone, deleting its copy, and return
     the ones still running. Called only while holding the lock."""
@@ -410,6 +434,6 @@ def sweep_orphans(path: Path, work: Path) -> list[dict]:
         if isinstance(run, str) and is_run_id(run):
             shutil.rmtree(work / run, ignore_errors=True)
             for side in work.glob(f"{run}.*"):
-                side.unlink(missing_ok=True)
+                remove_leftover(side)
     save_orphans(path, still)
     return still
