@@ -1031,6 +1031,42 @@ def test_a_restarted_session_tells_a_spent_refinement_by_an_explicit_marker() ->
     assert "`Review type: re-review of <the earlier planned part id> after the refinement`" in steps
 
 
+def test_every_reassessment_that_follows_a_refinement_is_told_so() -> None:
+    """Only item 2 told the reviewer a run followed the refinement. A session
+    restarted between `/test-planning` and the reassessment, and the
+    reassessment after a person lifts the stop, wrote no marker, so a
+    restarted session refined a second time (code run 009, c1, c2, c3)."""
+    step_4 = _step_4()
+    assert "When a person lifts the stop, tell the reviewer the run follows the refinement" in step_4
+    assert "Before any case is written, only a refinement changes the planned part, so tell the reviewer this run follows the refinement" in step_4
+    assert "With the planned part matching the `Reviewed` line, a restarted session tells" in step_4
+
+
+def test_step_5_says_what_a_blocker_after_the_cases_leads_to() -> None:
+    """Step 5 sent a changed planned part through step 4's list, whose outcomes
+    are going on to the failing test or stopping before code, and neither fits
+    once the code exists (code run 009, c2)."""
+    step_5 = _flat(_section(_DESIGN_PASSES.read_text(), "### 5. Refactor"))
+    assert "step 4's list decides what happens next" not in step_5
+    assert "stop before the refactor" in step_5
+
+
+def test_design_passes_grants_the_tools_its_siblings_grant() -> None:
+    """A host that reads `allowed-tools` as the whole list would leave the
+    design passes able to run four commands and nothing else (code run 009,
+    c3)."""
+    grants = _grants(_DESIGN_PASSES).split()
+    for tool in ("Read", "Glob", "Write", "Edit"):
+        assert tool in grants
+
+
+def test_the_reviewer_checks_every_disposition_the_contract_allows() -> None:
+    """The contract allows `exemption claimed`, and the reviewer's disposition
+    table had no row for it (code run 009, c2)."""
+    table = _section(_SKILL.read_text(), "### Dispositions and authority")
+    assert "| `exemption claimed` |" in table
+
+
 def test_the_example_reports_list_the_parts_each_depth_runs() -> None:
     """The depth table gained the walkthrough rule at `light` and check 5 at
     `exemption claim`, and the example reports a reviewer copies still listed
