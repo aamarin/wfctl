@@ -146,7 +146,9 @@ def adds_lines(patch: bytes) -> bool:
     same as a `+++ ` file header.
     """
     old = new = 0
-    for line in patch.splitlines():
+    # Split on LF only. `splitlines` also splits on a bare CR, which a line's
+    # text can hold, and that miscounts the hunk.
+    for line in patch.split(b"\n"):
         if old or new:
             if line.startswith(b"+"):
                 return True

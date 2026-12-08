@@ -20,7 +20,7 @@ import threading
 import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import NamedTuple, TypeGuard
+from typing import BinaryIO, NamedTuple, TypeGuard
 
 from wfctl.core import write_atomic
 
@@ -112,12 +112,9 @@ class Copy:
         created that `.gitignore` matches. So wfctl deletes the created paths
         by name first.
         """
-        inside = self.path.resolve()
         for rel in created:
             target = self.path / rel
-            # The test command can replace a folder with a link, so a created
-            # path is deleted only when its folder still resolves into the copy.
-            if not target.parent.resolve().is_relative_to(inside):
+            if not self._inside(target):
                 continue
             if target.is_dir() and not target.is_symlink():
                 shutil.rmtree(target, ignore_errors=True)
@@ -149,7 +146,7 @@ class Copy:
         git_dir = self.path / ".git"
         if git_dir.is_symlink() or not git_dir.is_dir():
             raise OSError(f"the copy's .git is no longer a folder: {git_dir}")
-        if (git_dir / "commondir").exists() or (git_dir / "commondir").is_symlink():
+        if os.path.lexists(git_dir / "commondir"):
             raise OSError(f"the copy's .git names another repository in commondir: {git_dir}")
         if (git_dir / "refs").is_symlink():
             raise OSError(f"the copy's .git/refs is a link: {git_dir}")
@@ -162,19 +159,22 @@ class Copy:
 
     def stamp(self, paths: Iterable[str]) -> None:
         t = max(math.ceil(time.time()), self.last_mtime + 1)
-        inside = self.path.resolve()
         for rel in paths:
             target = self.path / rel
-            # The same check `reset` makes: a folder the test command replaced
-            # with a link would otherwise have wfctl touch a file outside.
-            if not target.parent.resolve().is_relative_to(inside):
+            if not self._inside(target):
                 continue
             if target.exists() and not target.is_symlink():
                 os.utime(target, (t, t))
         self.last_mtime = t
 
+    def _inside(self, target: Path) -> bool:
+        """Whether `target`'s folder still resolves into the copy. The test
+        command can replace a folder with a link, and a delete or a touch
+        through it would land outside."""
+        return target.parent.resolve().is_relative_to(self.path.resolve())
+
     def remove(self) -> None:
-        shutil.rmtree(self.path, ignore_errors=True)
+        remove_leftover(self.path)
 
 
 # The test command -------------------------------------------------------
@@ -265,7 +265,7 @@ def run_command(
     start = time.monotonic()
     # Opened before the handlers below go in, so a log that can't be opened
     # leaves the caller's handlers as they were.
-    out = log.open("wb")
+    out = open_fresh(log)
     # A signal that raised between the fork and the `try` below would leave
     # the command running with nothing holding its group, so it is held until
     # then. Only the main thread can set handlers.
@@ -360,7 +360,11 @@ class RunLock:
 
     def acquire(self, wait: float = LOCK_WAIT_SECONDS) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o644)
+        # A link here isn't wfctl's, and writing the lock through it would
+        # overwrite the file it points to.
+        if self.path.is_symlink():
+            self.path.unlink()
+        fd = os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o644)
         deadline = time.monotonic() + wait
         while True:
             try:
@@ -432,6 +436,13 @@ def save_orphans(path: Path, orphans: list[dict]) -> None:
         write_atomic(path, json.dumps(orphans, indent=2) + "\n")
     else:
         path.unlink(missing_ok=True)
+
+
+def open_fresh(path: Path) -> BinaryIO:
+    """Open `path` for writing as a new file. A link an earlier test command
+    left there is removed first, so the write never lands in its target."""
+    path.unlink(missing_ok=True)
+    return os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644), "wb")
 
 
 def remove_leftover(path: Path) -> None:

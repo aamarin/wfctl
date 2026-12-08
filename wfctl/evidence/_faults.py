@@ -362,6 +362,10 @@ class _Batch:
         self.run_id = ""
 
     def start(self, kind: str, prefix: str, patches: list[Path], data: list[bytes], tests: list[str]) -> list[_Pending]:
+        # Every write and delete below runs under `faults/`, so a link there
+        # would send them to another folder.
+        if self.faults.is_symlink():
+            raise Refused(f"✗ {self.faults} is a link, and wfctl writes and deletes only in a real folder there.")
         self.faults.mkdir(parents=True, exist_ok=True)
         self.lock.acquire()
         self._clean_leftover()
