@@ -1478,3 +1478,78 @@ def test_opening_a_change_keeps_only_its_pr_rules_beside_the_link() -> None:
     assert _DRAWING_REF in section
     assert "N/A" in section
     assert "| The material is |" not in section
+
+
+_FILING_SITES = {
+    "commands/speckit.analyze.md": "agent-initiated",
+    "skills/end-session/SKILL.md": "agent-initiated",
+    "skills/fanning-out-code-review/SKILL.md": "agent-initiated",
+    "skills/opening-a-change/SKILL.md": "agent-initiated",
+    "skills/speckit-delivery-plan/SKILL.md": "user-requested",
+}
+
+
+@pytest.mark.parametrize(("site", "who"), sorted(_FILING_SITES.items()))
+def test_every_filing_site_files_through_the_issue_skill(site: str, who: str) -> None:
+    """One set of rules for every issue an agent files (#1057, US4). The skill
+    asks before an agent-initiated filing in an attended session, so each site
+    has to say which kind it is, or the skill can't tell."""
+    text = (_AGENTS / site).read_text()
+    assert "writing-an-issue" in text
+    assert who in text
+
+
+def test_decompose_says_what_it_writes_when_the_skill_files_nothing() -> None:
+    """Research R8. A reason in the `Issue` cell, such as "covered by #812",
+    would claim #812 for this feature, so each reason goes in `Closes With`.
+    A key another feature already claims breaks that feature's branch, so the
+    step checks before it writes one."""
+    skill = (_AGENTS / "skills" / "speckit-delivery-plan" / "SKILL.md").read_text()
+    step_7 = skill.split("**Step 7")[1].split("\n---\n")[0]
+    for phrase in (
+        "writing-an-issue", "user-requested", "parent", "(existing)",
+        "_(TBD)_ held", "_(TBD)_ declined", "`Closes With`", "`<key>-*`",
+        "None of these is a host refusal",
+    ):
+        assert phrase in step_7, phrase
+    patterns = (
+        _AGENTS / "skills" / "speckit-delivery-plan" / "references" / "issue-grouping-patterns.md"
+    ).read_text()
+    rules = patterns.split("## Issue Body Quality Rules")[1].split("\n## ")[0]
+    assert "writing-an-issue/references/issue-format.md" in rules
+    assert "Entry Points" in rules
+    assert "Estimate" in rules
+
+
+_GRANTS = {
+    "speckit.analyze.md": (
+        "Bash(wfctl issue search*)", "Bash(wfctl auto-approve)",
+        "Bash(wfctl issue comment*)", "Bash(wfctl issue edit*)",
+    ),
+    "speckit.decompose.md": (
+        "Bash(wfctl issue search*)", "Bash(wfctl auto-approve)",
+        "Bash(wfctl issue comment*)", "Bash(wfctl issue edit*)",
+    ),
+    "end-session.md": (
+        "Bash(wfctl issue search*)", "Bash(wfctl auto-approve)",
+        "Bash(wfctl issue edit*)", "Bash(wfctl issue create*)",
+    ),
+}
+
+
+@pytest.mark.parametrize(("command", "grants"), sorted(_GRANTS.items()))
+def test_each_filing_command_grants_what_the_issue_skill_runs(
+    command: str, grants: tuple[str, ...],
+) -> None:
+    """Research R9. Analyze and decompose often run with nobody at the prompt,
+    and a search the host stops to ask about stops them before they file
+    anything. `auto-approve` is granted without a wildcard, because
+    `Bash(wfctl auto-approve*)` would also grant `wfctl auto-approve on`."""
+    text = (_AGENTS / "commands" / command).read_text()
+    line = next(line for line in text.splitlines() if line.startswith("allowed-tools:"))
+    # A grant can hold a space, as `Bash(wfctl status*)` does, so the line
+    # isn't split on whitespace.
+    tools = re.findall(r"\w+\([^)]*\)|\w+", line.split(":", 1)[1])
+    for grant in grants:
+        assert grant in tools, grant
+    assert "Bash(wfctl auto-approve*)" not in tools
