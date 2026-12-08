@@ -1578,3 +1578,15 @@ def test_a_reviewed_plan_still_recomputes_its_inputs_in_step_4() -> None:
     test from a plan whose issue or records changed after its review (code
     run 018, c2)."""
     assert "unless a row of its `Inputs` table no longer matches" in _step_4()
+
+
+def test_an_answered_outcome_is_a_source_the_reviewer_and_record_name() -> None:
+    """3dded60 let an `answered:` line carry an expected outcome that the
+    refinement cites, but the rubric didn't count it as a source, so the
+    reviewer could report the answered outcome as one no source states, and
+    the record covered only answers that change nothing (security run 020,
+    s2, s3)."""
+    rubric = _flat((_SKILL.parent / "references" / "pre-code-rubric.md").read_text())
+    assert "An `answered:` line under the plan's `Open clarifications` from the person the question's `Decides` names, or the maintainer, is a source" in rubric
+    record = _flat((_ARCH / "pre-code-testing-review.md").read_text())
+    assert "An answer that gives an expected outcome is recorded the same way" in record
