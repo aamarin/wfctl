@@ -190,6 +190,27 @@ class TestUs1FaultOutcomes:
         assert code == 0, out
         assert out[0] == f"✗ F1 invalid: the patch changes {path}, and a fault must leave the tests unchanged"
 
+    def test_a_path_with_a_newline_prints_escaped_in_the_invalid_line_and_in_fault_list(self, env: Env) -> None:
+        """Escaping stopped at test IDs, but git applies a quoted file name
+        carrying a newline and `diff -z` hands it back raw, so the invalid
+        reason printed a forged result line on `run` and on every `list`."""
+        p = env.tmp / "nl.patch"
+        name = r'"b/tests/x\n\342\234\223 F2 killed"'
+        p.write_text(
+            f'diff --git "a/tests/x\\n\\342\\234\\223 F2 killed" {name}\n'
+            "new file mode 100644\n--- /dev/null\n"
+            f"+++ {name}\n@@ -0,0 +1 @@\n+hi\n"
+        )
+        code, out = fault_cmd("run", str(p))
+        assert code == 0, out
+        assert out[0] == (
+            "✗ F1 invalid: the patch changes tests/x\\n✓ F2 killed, and a fault must leave the tests unchanged"
+        )
+        code, listed = fault_cmd("list")
+        assert code == 0, listed
+        assert not any(line.startswith("✓") for line in out + listed), out + listed
+        assert any("tests/x\\n✓ F2 killed" in line for line in listed), listed
+
     def test_a_fault_that_moves_a_test_out_of_the_test_paths_is_invalid(self, env: Env) -> None:
         """C5. `git apply --numstat` lists only a rename's new path, which no
         pattern matches, so a patch moving a test out of `tests/` passed the
@@ -1064,6 +1085,22 @@ class TestUs3Probes:
         assert out == ["✗ P1 invalid: the patch changes src/mod.py, and a probe must leave the source unchanged"]
         assert not (env.faults / "P1.log").exists()
 
+    def test_a_probe_path_with_a_newline_prints_escaped_in_the_invalid_line(self, env: Env) -> None:
+        """The probe's invalid reason names the source path from `diff -z`,
+        which a quoted file name in the patch can fill with a newline."""
+        p = env.tmp / "nl.patch"
+        name = r'"b/src/x\n\342\234\223 P2 passed"'
+        p.write_text(
+            f'diff --git "a/src/x\\n\\342\\234\\223 P2 passed" {name}\n'
+            "new file mode 100644\n--- /dev/null\n"
+            f"+++ {name}\n@@ -0,0 +1 @@\n+hi\n"
+        )
+        code, out = fault_cmd("probe", str(p))
+        assert code == 0, out
+        assert out == [
+            "✗ P1 invalid: the patch changes src/x\\n✓ P2 passed, and a probe must leave the source unchanged"
+        ]
+
     def test_a_probe_with_no_report_is_invalid(self, env: Env) -> None:
         """C39."""
         p = probe_patch(env, "broken", [{"name": "SYNTAX(", "file": "src/mod.py", "contains": "x"}])
@@ -1225,6 +1262,40 @@ class TestCodeRabbitSecondRound:
         git(copy.path, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "x")
         copy.restore()
         assert git(copy.path, "rev-parse", "HEAD") == sha
+
+    def test_a_worktree_set_in_the_copys_config_doesnt_move_the_reset(self, tmp_path: Path) -> None:
+        """The test command runs in the copy and can set `core.worktree` in
+        its git config. The next reset and `clean -fd` then ran in that
+        folder, which can be the production worktree, and deleted its
+        untracked files."""
+        from wfctl.evidence._fault_copy import Copy
+
+        repo = build(tmp_path)
+        sha = git(repo, "rev-parse", "HEAD")
+        copy = Copy.make(repo, tmp_path / "copy", sha)
+        victim = tmp_path / "victim"
+        victim.mkdir()
+        (victim / "untracked.txt").write_text("keep")
+        git(copy.path, "config", "core.worktree", str(victim))
+        copy.reset([], [])
+        assert (victim / "untracked.txt").read_text() == "keep"
+
+    def test_a_created_path_under_a_symlinked_folder_isnt_deleted_outside_the_copy(self, tmp_path: Path) -> None:
+        """The reset deletes the patch's created paths by name and checked
+        only the last part for a link. A test command that replaced a folder
+        with a link to another folder turned that delete onto the other
+        folder's file of the same name."""
+        from wfctl.evidence._fault_copy import Copy
+
+        repo = build(tmp_path)
+        sha = git(repo, "rev-parse", "HEAD")
+        copy = Copy.make(repo, tmp_path / "copy", sha)
+        victim = tmp_path / "victim"
+        victim.mkdir()
+        (victim / "made.txt").write_text("keep")
+        (copy.path / "linked").symlink_to(victim)
+        copy.reset(["linked/made.txt"], [])
+        assert (victim / "made.txt").read_text() == "keep"
 
     def test_the_signal_handlers_come_back_when_the_log_cant_be_opened(self, tmp_path: Path) -> None:
         """The handlers that hold signals during the launch stayed installed

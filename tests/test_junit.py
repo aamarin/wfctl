@@ -201,6 +201,30 @@ def test_a_report_that_isnt_a_regular_file_is_unreadable_without_reading_it(
     subprocess.run([sys.executable, "-c", code], check=True, timeout=20)
 
 
+def test_a_report_swapped_for_a_fifo_after_the_check_is_never_opened(tmp_path: Path) -> None:
+    """The security review of run 004 found that the check and the read were
+    two lookups of the path. A child that left the process group outlives the
+    kill and can swap the report for a FIFO between them, and opening that
+    FIFO hangs wfctl. The reader opens the file once and checks what it
+    opened. The child swaps the file from inside the mode check."""
+    path = tmp_path / "report.xml"
+    path.write_text('<testsuite><testcase classname="c" name="t"/></testsuite>')
+    code = (
+        "import os, stat\n"
+        "from pathlib import Path\n"
+        "from wfctl.evidence import _junit\n"
+        f"path = Path({str(path)!r})\n"
+        "real = stat.S_ISREG\n"
+        "def swap(mode):\n"
+        "    path.unlink()\n"
+        "    os.mkfifo(path)\n"
+        "    return real(mode)\n"
+        "_junit.stat.S_ISREG = swap\n"
+        "assert [c.id for c in _junit.parse_report(path)] == ['c::t']\n"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True, timeout=20)
+
+
 def test_a_test_id_keeps_its_control_characters_so_two_names_never_merge() -> None:
     """CodeRabbit's second round found that escaping IDs in the parser made a
     name holding a newline and one holding a backslash and an `n` the same ID,
