@@ -138,10 +138,22 @@ without the hook dragging it back into the next step.
 
 `attention` gains the `approval` kind, ranked after `blocked` and before
 `manual`, so the status output's version goes up
-(`wfctl-owns-whether-a-worktree-wants-a-human.md`). Every step that holds on a
-person's approval reports it, starting with the review past its round cap and a
-proposed record the agent can't accept. The supervisory screen shows the new
-kind like the other three.
+(`wfctl-owns-whether-a-worktree-wants-a-human.md`). Three holds report it under
+auto-approve:
+
+1. A review group past its round cap whose sign-off the agent can't give.
+2. A proposed record on the branch that `wfctl arch agent-accept` would refuse,
+   such as one with a `## Threat model`. The run stops when the record is
+   written, rather than carrying it to the PR body at pre-open.
+3. A clarify question the repository can't answer, left `Outstanding` in the
+   clarify scan.
+
+A question the agent answers from the repository, and a record it accepts
+itself, stop nothing. The supervisory screen shows the new kind like the other
+three.
+
+A first review group that can't run, usually because of its own rate limit,
+isn't one of the three. #1049 decides it separately.
 
 The hook runs only in the `claude` layer, since installing hooks into a
 settings file is Claude-only (`install-modes.md`). It sits on Stop beside
@@ -156,3 +168,4 @@ worktree guard and Claude Code's `ask` rules (`prompt-approves-person-commands.m
 ## Log
 
 - 2026-12-08  proposed    — #1009 level 2: auto-approve runs stop between steps with nothing on the stop list holding
+- 2026-12-08  revised     — #1009 clarify: a record the agent can't accept and a clarify question the repository can't answer stop the run too, and a first review group that can't run moves to #1049. Still proposed

@@ -56,7 +56,9 @@ notifications, and checks whether it starts with a pipeline command.
 The `UserPromptSubmit` hook records each prompt's kind in the branch's event log
 as a `prompt` event, with the session id and either `pipeline` or `user`. A
 prompt is `pipeline` when its first word is a command the pipeline table names,
-for a step or a pass, or `/start-session`. The Stop hook reads the newest
+for a step or a pass, `/start-session`, or `/speckit.orchestrate`, which the
+user types to pick a run back up. A plain word such as "continue" is not a
+pipeline command. The Stop hook reads the newest
 `prompt` event for its session. With none, the turn counts as the user's, so
 the hook lets the agent stop.
 
@@ -88,13 +90,19 @@ graph and the one parsing arrow in the baseline.
 - **Treat every turn as the pipeline's once auto-approve is on.** This needs no
   record at all. We didn't choose it because the user asked to keep the ability
   to talk to the agent mid-run without being pushed into the next step.
+- **Count a plain "continue" as a pipeline prompt.** It's the word people type
+  to restart a stalled run. We didn't choose it because a text match has to
+  guess at messages such as "continue, but first explain X", and
+  `/speckit.orchestrate` already picks a run back up.
 
 ## Consequences
 
 The prompt hook writes one event per prompt, so the event log grows by one line
-for each message the user sends. A plain "continue" counts as the user's turn
-under this rule, so the agent stops after its reply. Clarify settles whether a
-short list of plain words, such as "continue", also count as pipeline prompts.
+for each message the user sends. A plain "continue" counts as the user's turn,
+so the agent stops after its reply. To pick a run back up, the user types
+`/speckit.orchestrate`. Clarify chose a command over a word because a text match
+has to guess at messages such as "don't continue yet". Renaming the skill to
+`/wfctl-continue` is left to #597, which has to update this list when it lands.
 
 ## Verification
 
@@ -105,3 +113,4 @@ whose newest `prompt` event is `user` and checks it lets the stop through.
 ## Log
 
 - 2026-12-08  proposed  — #1009 level 3: the Stop hook has to know who started the turn
+- 2026-12-08  revised   — #1009 clarify: `/speckit.orchestrate` counts as a pipeline command, and a plain "continue" doesn't. Still proposed

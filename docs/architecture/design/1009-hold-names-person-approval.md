@@ -23,7 +23,16 @@ should keep going.
   sign-off can't cover it, including a cap of 0 (`_capped_reason`).
 - Under auto-approve, `assess` in `wfctl/evidence/_pre_open.py` marks the step
   done and moves a `person` problem, such as a record the agent can't accept, to
-  the PR body. So that case reaches story complete and needs no `approval` kind.
+  the PR body. Clarify decided that such a record stops the run instead, so it
+  has to be reported before the run reaches pre-open.
+- `branch_records(repo_root, arch, added_only=True)` in `wfctl/_evidence.py`
+  lists the records the branch adds. The checks `wfctl arch agent-accept` runs
+  live in `cli.py` as `_refuse_*` functions that exit, and the pure ones read
+  `wfctl.arch`'s `has_threat_model`, `POLICY_PREFIX`, `person_accepted` and the
+  `supersedes` field. The Context Map lets evidence and derivation import
+  `wfctl.arch`.
+- `spec_scan` and `scan_reason` in `wfctl/_evidence.py` check the clarify scan's
+  shape only. Nothing reads an `Outstanding` row today.
 - `_derive_attention` in `wfctl/_pipeline.py` ranks `blocked`, `manual` and
   `stalled` from material `build_report` already read.
 - A reader's `on_finish` is overridden by the auto-approve grant, so it can't
@@ -31,9 +40,10 @@ should keep going.
 
 ## Assumed
 
-- The review cap is the only hold under auto-approve that only a person clears.
-  A later reader that adds one and forgets the field reads as a hold the agent
-  can clear, and the 3-send limit stops the run with a less helpful message.
+- Under auto-approve, three holds need a person: the review cap, a record the
+  agent can't accept, and a clarify question left `Outstanding`. A later reader
+  that adds a fourth and forgets to report it reads as a hold the agent can
+  clear, and the 3-send limit stops the run with a less helpful message.
 
 ## Direct baseline
 
@@ -48,6 +58,21 @@ clear the hold, such as `wfctl review sign-off`. The review reader sets it on
 every capped reading that carries a reason. `build_report` carries it onto the
 step, and `_derive_attention` returns `Attention("approval", step, approval)`
 after a block and before a manual pass.
+
+The other two holds aren't a step's reading, since a record can be written at
+any step and clarify is already done when its scan is read. Under auto-approve,
+`build_report` asks for them only when the current step sets no `approval`:
+
+1. `wfctl.arch` gains `agent_accept_blocker(record, records)`, which returns why
+   `agent-accept` would refuse a record, or None. It holds the checks that read
+   only the record set: a threat model, a testing policy, a supersede, and a
+   person's earlier accept. `cli.py`'s refusals call it, so the two can't
+   disagree. Applied to each proposed record from `branch_records(...,
+   added_only=True)`, the first refusal gives `Attention("approval", <current
+   step>, "wfctl arch accept <slug>")`.
+2. `_evidence.py` gains `scan_outstanding(spec_dir, "clarify")`, which returns
+   the `Outstanding` rows of the newest session in the scan. A non-empty result
+   gives `Attention("approval", "clarify", ...)`, naming the scan file.
 
 ## Diagram
 
@@ -95,3 +120,4 @@ and checks `attention` stays null.
 ## Log
 
 - 2026-12-08  proposed  — #1009 level 3: status has to tell a hold that needs a person from one the agent clears
+- 2026-12-08  revised   — #1009 clarify and plan: a record the agent can't accept and a clarify question left `Outstanding` report `approval` too, from one record check shared with `agent-accept`. Still proposed
