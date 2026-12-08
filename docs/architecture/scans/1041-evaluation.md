@@ -6,7 +6,8 @@ Nothing here changes a skill. The question moves, the follow-up rules, and the r
 
 ## Session 2026-12-08
 
-- Verdict: satisfied. The verdict covers the proposed standard and its examples, not validation, which row I defers to the pilot. Row A stays outstanding, and the provisional parts of finding 3 can change once the unread sources are read.
+- Verdict: satisfied
+- Verdict scope: the proposed standard and its examples, not validation, which row I defers to the pilot. Row A stays outstanding, and the provisional parts of finding 3 can change once the unread sources are read.
 - Scope: the `plan-walkthrough` skill and its five references, the `plan-review` skill and its rubric, the #871 failure-pattern families, #680's scenario lens, and the sources #1041 and #1037 cite.
 - Ran against: `plan-walkthrough` and `plan-review` as shipped on `main` at `c7a07390`; Tawfik et al. (2020) in full; Shen and Tamkin's paper behind the Anthropic study in part; one Foundation for Critical Thinking article; the Debugging Book's introduction; publisher pages for Bass et al. and for ATAM. Finding 1 lists what couldn't be read.
 - Detail: this branch ran no pipeline step, so everything the evaluation established is in this file.
@@ -66,13 +67,27 @@ Tawfik's 16 categories describe the reasoning a question asks for. The 11 lenses
 | Judgmental: what value does this idea have | 3 Rationale, 11 Scope | Explain (explain, don't reopen) |
 | Expectation: why didn't the expected event occur | none | Diagnose |
 
-Three findings follow from the table.
+The table shows three things.
 
 1. **Expectation is the gap.** No lens asks why something the person expected didn't happen, which is the shape of a bug report. Lens 1's "if this breaks in production, where would you start" and lens 7's "what would you inspect first during an incident" are the nearest probes, and both ask where to look, not why the expectation failed. That gap is where the diagnose move comes from.
 2. **The shallow and testing tiers are mostly redundant.** A verification, definition, or concept-completion question can be answered by reading the plan back, which `question-quality.md` already rules out as recitation. Two testing categories keep a role. Comparison sits under lens 3, since explaining a rejected alternative is a comparison. Quantification sits under lens 9, since a budget, a cap, or a count is often where the edge case is.
 3. **No category names ownership, state lifecycle, or scope as a subject.** The table places lenses 5, 6, and 11 by the reasoning a question about them asks for, such as enablement for ownership. The subjects themselves are engineering ones the taxonomy doesn't name, which is why the lenses stay as the subject axis rather than being replaced by the taxonomy.
 
 The issue's candidate table repeats this split from the other side. Of its eight patterns, five restate a lens: intent (lens 2), preconditions and assumptions (lens 4), alternatives and judgment (lens 3), evidence (lens 8), and relationships and ownership (lens 5). The other three, causal mechanism, consequences and counterexamples, and troubleshooting and transfer, ask for a kind of reasoning rather than a subject. Those three, split where they hold two moves, become the moves in finding 4.
+
+The Socratic questioning article organizes its questions around eight elements of thought rather than question types. Seven of them land on a lens:
+
+| Element of thought | Lenses | Move |
+| --- | --- | --- |
+| Purpose | 2 Intent | Explain |
+| Information | 8 Evidence | Challenge |
+| Inferences | 1 Comprehension, 8 Evidence | Challenge |
+| Concepts | 1 Comprehension | Explain |
+| Assumptions | 4 Assumptions | Challenge |
+| Implications and consequences | 7 Failure, 10 Change impact | Predict |
+| Point of view | 3 Rationale, 5 Boundaries | Explain |
+
+The eighth, the question itself, has no lens, and we don't adopt it. A question about the walkthrough's own question turns the conversation toward the method and away from the change. Concepts get a narrower role than the article gives them, since `question-quality.md` already rules out answers that only name a term, so a concept question is worth asking only when the term decides how the system behaves.
 
 #### 3. All five methods are adopted or adapted, and each rejects one part
 
@@ -168,7 +183,7 @@ flowchart TD
 Selection keeps the existing ranking in `plan-walkthrough` step 5 and adds two inputs:
 
 1. **Sensitivity points.** A decision where a small change alters a quality the plan depends on is worth a question even when it looks settled, following ATAM's term.
-2. **The #871 families that match the change.** The walkthrough reads the family table, not the catalog's 111 defects, and asks about a family only when the change's area or trigger matches it. Each family suggests a move:
+2. **The #871 families that match the change.** The walkthrough reads the family table, not the catalog's 111 defects, and asks about a family only when the change's area or trigger matches it. The families are #871's proposals, and #1037 lets a pattern become walkthrough guidance only after its cases are reviewed under #623, so this table waits on that review. Each family suggests a move:
 
 | Family | Move | Template filled for the family |
 | --- | --- | --- |
