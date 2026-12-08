@@ -19,8 +19,10 @@ no spec, and `spec` otherwise. The depth follows from the route and the
 repository's testing policy:
 
 1. `exemption claim` only when an accepted testing policy grants an exemption
-   and the change meets its conditions. A policy can rule out parts of the
-   code, and a change there never claims the exemption.
+   and the change meets its conditions, or the plan cites, under `Policy`, an
+   accepted record holding the maintainer's exception for this change. A
+   policy can rule out parts of the code, and a change there claims the
+   exemption only through such a record.
 2. Otherwise `full` on the spec route and `light` on the no-spec route.
 
 A plan may go deeper than its route calls for, and never shallower.

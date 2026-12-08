@@ -139,7 +139,7 @@ An obligation's disposition is the planning agent's, and the reviewer reads it:
 | --- | --- |
 | `planned` | Each case shows the outcome, at the level the row gives |
 | `reused` | The named test exists and shows the outcome |
-| `exemption claimed` | The claim meets the policy's conditions, as the rubric's Exemption claims part says |
+| `exemption claimed` | The claim meets the policy's conditions, or the plan cites the maintainer's exception record, as the rubric's Exemption claims part says |
 | `escalated` | The plan says who decides and what it does until then |
 | `accepted risk` | A person is named, with where they accepted it |
 | `withdrawn` | The row keeps a reason |
