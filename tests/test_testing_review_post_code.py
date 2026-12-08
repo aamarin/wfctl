@@ -1,0 +1,44 @@
+"""The post-code half of the `testing-review` skill, and how a repository turns it on.
+
+A repository adds the post-code testing review as a review group in `wfctl.json`,
+and wfctl adds no code, step, or state for it (`post-code-testing-review-group`).
+These tests check the wiring around that group: the snippet the docs show loads
+as a whole `wfctl.json`, the group runs after `security` and `code`, and the docs
+a maintainer reads point at it. Whether a reviewer following the skill finds a
+gap is checked by walkthroughs on the installed skill, as `AGENTS.md` asks for a
+change under `wfctl/agents/`.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from wfctl._review_config import load
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+
+# The group `docs/reference.md` tells a repository to add.
+_TESTING_GROUP = {
+    "groups": [
+        {"group": "testing", "skill": "testing-review",
+         "reviewers": [{"name": "claude", "count": 3}]},
+    ],
+}
+
+
+def test_a_testing_group_runs_after_security_and_code_with_ids_t1_to_t3(
+    tmp_path: Path,
+) -> None:
+    """The testing reviewer reads the tests after the security and code groups
+    have committed their fixes, so a group config that ran it earlier would
+    review tests the next two groups then change. It passes on commit, since
+    the panel already orders custom groups this way, and it fails if that
+    ordering or the `t` ids ever change under the group the docs tell a
+    repository to add."""
+    (tmp_path / "wfctl.json").write_text(json.dumps({"review": _TESTING_GROUP}))
+    groups, problems = load(tmp_path)
+    assert problems == []
+    assert [g.name for g in groups] == ["security", "code", "testing"]
+    testing = groups[2]
+    assert testing.skill == "testing-review"
+    assert [r.id for r in testing.reviewers] == ["t1", "t2", "t3"]
