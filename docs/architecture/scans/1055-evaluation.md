@@ -13,7 +13,7 @@ Nothing here changes a skill, an artifact, or who approves what. Every change na
 
 The verdict is `inconclusive` because the method is proposed and not yet validated, the #1051 routing can be shown only as far as it has happened, and the maintainer hasn't accepted anything. The reproduction itself is complete.
 
-**Current artifacts can answer what plan review found and when, but not why a run happened, which version of the method ran it, or what it cost.** #1053's counts all reproduce from the scan files once one unstated parsing choice is made, and that choice leaves out the findings of 2 features. Its main conclusion holds either way: about two thirds of the BLOCKER and MAJOR findings come in the first run. The history also shows something #1053 didn't report. 162 of the 185 runs were `satisfied`, and 119 runs came after the feature's first `satisfied` verdict, so most review rounds are started by a person or an agent after editing the plan, not by the review's own rules. The smallest useful additions are two lines per run: which version of the method ran, and what started the run. Neither needs a new step, file, or store.
+**Current artifacts can answer what plan review found and when, but not why a run happened, which version of the method ran it, or what it cost.** #1053's counts all reproduce from the scan files once one unstated parsing choice is made, and that choice leaves out the findings of 2 features. Its main conclusion holds either way: about two thirds of the BLOCKER and MAJOR findings come in the first run. The history also shows something #1053 didn't report. 162 of the 185 runs were `satisfied`, and 109 runs came directly after a `satisfied` run, when the review's own rules didn't call for another. In my judgment, most of those were started by a person or an agent after editing the plan, but no record says so. The smallest useful additions are two lines per run: which version of the method ran, and what started the run. Finding 9 adds two more, and none of the four needs a new step, file, or store.
 
 ### Coverage
 
@@ -39,7 +39,7 @@ The verdict is `inconclusive` because the method is proposed and not yet validat
 
 #### 1. #1053's counts reproduce, with one parsing choice it didn't state
 
-Each plan-review scan file holds one `## Review <timestamp>` section per run, and each section lists its findings as lines like `- **PR-004, MAJOR, open.**`. #1053 counted a finding once, in the run where its ID first appears as `open`. That definition leaves two things open: how to read a line that names several IDs, and how to read a run written in an older format. The reading that reproduces every one of #1053's numbers takes one ID per line, allows a suffix after the status such as `open, new` or `open (new)`, and skips grouped lines:
+Each plan-review scan file sits at `<feature>/scans/plan-review.md`, one folder below the branch's root, and holds one `## Review <timestamp>` section per run, and each section lists its findings as lines like `- **PR-004, MAJOR, open.**`. #1053 counted a finding once, in the run where its ID first appears as `open`. That definition leaves two things open: how to read a line that names several IDs, and how to read a run written in an older format. The reading that reproduces every one of #1053's numbers takes one ID per line, allows a suffix after the status such as `open, new` or `open (new)`, and skips grouped lines:
 
 ```
 ^- \*\*(PR-\d+), (BLOCKER|MAJOR|MINOR), (open|fixed)\b[^*]*\*\*
@@ -64,7 +64,7 @@ At `specs-trunk` commit `97d91f67`, with runs dated on or before 2026-12-07:
 
 Three differences matter for anyone reusing these numbers:
 
-1. **Two features' findings are left out.** #501's four runs use an older format with no status (`- **PR-001, MAJOR.**`), so its runs count but its 18 findings don't. #878 opens new findings in grouped lines such as `PR-018 to PR-025, MAJOR, open`, which drops 18 more. Reading both gives 970 distinct findings, 261 of them material, with 167 in run 1. That is 64% rather than 66%, so #1053's conclusion holds.
+1. **Two features' findings are left out.** #501's four runs use an older format with no status (`- **PR-001, MAJOR.**`), so its runs count but its 23 findings don't: 7 MAJOR, and 16 MINOR, some of them named only in prose lines such as "PR-013 to PR-016 were new MINOR findings". #878 opens new findings in grouped lines such as `PR-018 to PR-025, MAJOR, open`, which drops 18 more. Reading both gives 975 distinct findings, 261 of them material, with 167 in run 1. That is 64% rather than 66%, so #1053's conclusion holds.
 2. **The date range starts a month earlier.** #501's runs are dated 2026-09-27, and the last run in the window is 2026-12-06.
 3. **The reviewer figures describe one run per feature, not 185.** The `Reviewers` line is in each feature's report, `plan-review.md`, which the next run overwrites. So 18 of 50 reports state a separate context for their latest run only, and that statement is the agent's own. I counted 50 reports where #1053 counted 49 and couldn't find which one it left out.
 
@@ -75,12 +75,12 @@ The general lesson is that a count from these files depends on a parser, and a r
 | Question | Answerable today | Where from, or why not |
 | --- | --- | --- |
 | How many runs a review took, and what each found by severity and round | Yes | The scan file's run sections, with the format drift in finding 1 |
-| Which findings were fixed and which were left open | Yes, once the reading is stated | Each feature's last run lists its findings, singly or in grouped lines such as `PR-001 to PR-017, fixed`. Read that way, 31 MAJOR and 244 MINOR were still open at the end, and 49 of 53 features ended with at least one open MINOR (median 5 per feature). Ignoring the grouped lines gives 19 MAJOR and 190 MINOR, which is finding 1's lesson again |
+| Which findings were fixed and which were left open | Yes, once the reading is stated | Each feature's last run lists its findings, singly or in grouped lines such as `PR-001 to PR-017, fixed`. Read that way, about 31 MAJOR and 244 MINOR were still open at the end, and about 49 of 53 features ended with at least one open MINOR (median 5 per feature). A reviewer's parser of the same reading found 30, 247, and 50, so the figures are approximate. Ignoring the grouped lines gives 19 MAJOR and 190 MINOR, which is finding 1's lesson again |
 | What a person decided at a sign-off, and why | Yes | Each `## Sign-off` section carries the plan hash and a reason. There are 5, in 4 features |
 | Whether a later finding repeats an earlier family | Only by reading | No finding records a family. Finding 3 classified #622 by hand |
 | Whether the reviewer had a separate context | Partly, and only as the agent's own statement | The report's `Reviewers` line covers the latest run only |
 | Which version of the skill and command ran a review | No | The `Reviewed` line hashes every input but not the method. The skill or command changed on 2026-09-28, 10-06, 11-11, 12-01, 12-02, and 12-04, so the version can only be guessed from the date and the install |
-| Why a run happened, and who started it | No | By the command's rules, a `satisfied` run marks the pass done, so the 119 runs that followed a feature's first `satisfied` verdict were started after someone edited the plan. Nothing records who or why |
+| Why a run happened, and who started it | No | By the command's rules, a `satisfied` run marks the pass done. 109 runs came directly after a `satisfied` run, so in my judgment someone edited the plan and asked again, but nothing records who or why. Another 10 runs came after the feature's first `satisfied` verdict but directly after an `unsatisfied` run, which the review's own rules can explain |
 | What a run cost in time or tokens | No | Plan review records neither. Code review records start and end times in `run.json`, and the restart hook records context size only when it restarts a session |
 | Whether an open finding later became an escaped defect | No | The #871 catalog links a defect to the issue that introduced it, not to a review finding |
 | How much of a person's attention the review took | No | Nothing records it |
@@ -102,7 +102,7 @@ The first four rows are enough to describe what the method produced. The rest ar
 | 10 | 10-24 05:48 | 4 | 4 (PR-054 to PR-057) |
 | 11 - 12 | 10-24 12:41 - 12:47 | 0 | 0 |
 
-Run 11 opens with the reason the family stopped: it was "scored under" a maintainer decision of 2026-10-24 that the check stops adding rules, that a form already listed as a known limit isn't a finding, and that a new one is at most MINOR. The four run-10 MAJOR findings were then marked fixed by recording them as known limits. #622 shipped with those limits, and #900 now proposes routing PRs through wfctl rather than matching more text.
+Run 11 states the reason the family stopped: it was scored under a maintainer decision of 2026-10-24 that the check stops adding rules, that a form already listed as a known limit isn't a finding, and that a new one is at most MINOR. The four run-10 MAJOR findings were then marked fixed by recording them as known limits. #622 shipped with those limits, and #900 now proposes routing PRs through wfctl rather than matching more text.
 
 Classified with the rubric in finding 4:
 
@@ -201,7 +201,7 @@ Each row is a candidate addition, the question it answers, and what it costs. "W
 | Candidate | Question it answers | Existing source | Missing | Cost to collect | Owner | Who reports it | Privacy | Needed for |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Method identity: the hashes of the skill and command that ran | Did a change to the method change its results? | Run date plus git history, as a guess | Which version ran | Two hashes per run, beside the input hashes the skill already writes | #1039 | Tool (`git hash-object`) | None | Machine |
-| Run trigger: revise, stale after an edit, or requested | Why did 119 runs follow a feature's first `satisfied` verdict? | None | All of it | One line per run | #1039 | Agent, checkable against the plan diff | None | Both |
+| Run trigger: revise, stale after an edit, or requested | Why did 109 runs come directly after a `satisfied` run? | None | All of it | One line per run | #1039 | Agent, checkable against the plan diff | None | Both |
 | Reviewer context, per run | Do separate-context reviews find more? | The report's latest run only | Earlier runs | One line per run in the scan, not the report | #1039, already #1053's technique 2 | Agent | None | Both |
 | Run duration | What does a review round cost in time? | Each run section's heading carries one timestamp, which orders the runs but doesn't give a duration | A start and an end | One timestamp | #1039 | Agent, close to a tool if written by a command | None | Machine |
 | Token use | What does a review round cost in context? | The restart hook's context size, at restarts only | Per-run figures | Unknown, since the host doesn't expose them to the skill | #1038 | Must be a tool | None | Machine |
@@ -244,7 +244,7 @@ The criteria come from #1055: the business objectives, current milestones, non-g
 | Citation by link | Recovering context without rereading discussions | None | Yes | No change | Adopt, in the authoring guidance #1057 owns |
 | A rubric for retrospectives | Comparable, checkable retrospectives | Reading it once per cycle | Yes | No change | Adapt: a section in the evaluation conventions, not a skill, until a second cycle uses it |
 | Periodic review every 20 features | Lessons from normal work | One session per cycle | Yes | No change | Adapt: try two cycles, then decide |
-| One ID per finding line in scan files | Reproducible counts | None for writers | Yes | Changes a shared skill | Hold for the maintainer: the drift cost 36 findings in one count, but a parser can absorb it |
+| One ID per finding line in scan files | Reproducible counts | None for writers | Yes | Changes a shared skill | Hold for the maintainer: the drift cost 41 findings in one count, but a parser can absorb it |
 | A machine-readable scan format | Automated counting | A schema and a reader | Costly once readers exist | Changes a shared artifact contract | Reject for now: the periodic review is the only consumer, and a script serves it |
 | Agent-reported token counts | Cost per run | An instruction per run | Yes | No change | Reject: an estimate nobody can check |
 | A retrospective on every feature | Lessons per feature | A session per feature | Yes | New required step | Reject: #1055 rules it out, and periodic sampling reaches the same history |
