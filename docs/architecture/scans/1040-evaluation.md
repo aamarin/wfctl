@@ -1,13 +1,13 @@
 # Evaluation scan for #1040
 
-This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It compares wfctl's plan review with its original goals, with what its own history shows, and with the plan-review techniques in 13 upstream projects and 9 published sources. It marks each technique adopt, adapt, or reject, and proposes a method for the maintainer to accept, change, or reject under #1039. The coverage rows below come from the four research areas and the deliverables in #1040, and from the maintainer's comments on #1039 and #1040. They were written down before any source was read. Findings 5 and 8 name the alternatives they were chosen over, and findings 6, 7, 9, and 10 record none.
+This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It compares wfctl's plan review with its original goals, with what its own history shows, and with the plan-review techniques in 13 upstream projects and 10 published sources, one of which wasn't read. It marks each technique adopt, adapt, or reject, and proposes a method for the maintainer to accept, change, or reject under #1039. The coverage rows below come from the four research areas and the deliverables in #1040, and from the maintainer's comments on #1039 and #1040. They were written down before any source was read. Findings 5 and 8 name the alternatives they were chosen over, and findings 6, 7, 9, and 10 record none.
 
 Nothing here changes the skill. #1039 says skill changes wait until the maintainer accepts the method, so every change below is a proposal, and none of them adds a gate, a required second model, or waiver authority. Whether any proposal finds more defects than the current skill is unknown. That's #1038's question, and finding 13 hands it the variants and the cases.
 
 ## Session 2026-12-08
 
 - Verdict: satisfied
-- Scope: the `plan-review` skill, its rubric, report format, and source notes, and the `/plan-review` command, at `c7a07390`. All 53 plan-review scan files on `specs-trunk`, holding 185 review runs. The #871 defect catalog. 13 upstream repositories pinned to a commit, and 9 articles and papers pinned to a version or date.
+- Scope: the `plan-review` skill, its rubric, report format, and source notes, and the `/plan-review` command, at `c7a07390`. All 53 plan-review scan files on `specs-trunk`, holding 185 review runs. The #871 defect catalog. 13 upstream repositories pinned to a commit, and 10 articles and papers, cited by version, date, or journal issue, 9 of them read.
 - Ran against: every plan review run in wfctl from 2026-10-23 to 2026-12-07, and the upstream sources as of 2026-12-08.
 - Detail: this branch ran no pipeline step, so everything the evaluation established is in this file.
 
@@ -45,7 +45,7 @@ Nothing here changes the skill. #1039 says skill changes wait until the maintain
 3. A re-review diffs the plan copy against `plan.md`, re-reads every input whose identity changed, and carries each finding forward under its `PR-NNN` ID as `open` or `fixed`.
 4. Deterministic checks run before the lenses.
 5. Severity (BLOCKER, MAJOR, MINOR) is separate from the ten categories.
-6. Optional independent reviewers merge by evidence, keep minority findings, and never vote.
+6. Optional independent reviewers merge by evidence, keep minority findings, and never let a vote outrank evidence.
 7. The round cap and the sign-off belong to the command, not to the reviewer.
 
 Two departures were deliberate. QUESTION stopped being a grade, and a missing answer is now a `Missing Information` finding graded by what it blocks (`plan-review-severity`). The revision run lives in the command rather than the skill, so the skill stays read-only (`plan-review-boundaries`). The skill implements both, though both records are still `proposed`.
@@ -92,9 +92,9 @@ None of the three final reports mentions the mechanism behind the defect. D66 an
 
 This history describes what the method produced. It can't say what the method missed, apart from the three defects above, and it can't say whether a different method would have found the late findings in the first run.
 
-#### 3. No upstream source has measured whether its plan review finds defects
+#### 3. No upstream source has shown a measured gain from its plan review
 
-Each source was read at a pinned revision, at the level of its instructions rather than its README. "Evidence" is what the source publishes about its own effectiveness.
+Each repository was read at a pinned revision, at the level of its instructions rather than its README. "Evidence" is what the source publishes about its own effectiveness, wherever it publishes it, which for gstack is its README.
 
 | Source | Revision | Licence | What its plan review does | Evidence |
 | --- | --- | --- | --- | --- |
@@ -261,7 +261,7 @@ The maintainer's direction is to stop when the plan is sufficient and every bloc
 
 We propose three rules:
 
-1. **Stop on sufficiency.** A run where every BLOCKER is fixed or accepted by a person, and every MAJOR is either fixed or dispositioned, ends the review. MINOR findings get a disposition, `deferred #N` or `accepted risk`, rather than another run. In the history, 23 of 32 third runs found no new material finding.
+1. **Stop on sufficiency.** A run ends the review when its context is `complete`, every BLOCKER is fixed or accepted by a person, and every MAJOR is fixed or has a disposition. A `needs decision` finding counts only once its decision is recorded. MINOR findings get a disposition, `deferred #N` or `accepted risk`, rather than another run. In the history, 23 of 32 third runs found no new material finding.
 2. **Escalate the approach, not the instance.** When a run finds a new MAJOR or BLOCKER of the same kind as one an earlier run found fixed, such as #622's new ways of writing a `gh` command, the finding is marked `needs decision` and asks whether the approach holds. Another revision that patches one more instance isn't the response. The rule uses the #871 families where one fits, and the reviewer's judgment where none does.
 3. **At the cap, rule on everything still open.** Each open finding gets a disposition, and the ruling is recorded (technique 19). Reaching the cap means asking why the review didn't converge. It doesn't allow moving on with a BLOCKER no person has accepted.
 
@@ -287,7 +287,7 @@ The proposal costs one more lens question and five dispositions, and it saves no
 
 **A high-risk change, #622.** The plan adds a security review panel, and a check in the worktree guard that refuses to open or merge a PR until the panel has reviewed it. It ran 12 times: run 1 found 1 BLOCKER and 5 MAJOR, and new MAJOR findings about unmatched command forms kept appearing through run 10. Under the proposal:
 
-1. Triggers for authorization and an outward action set full depth, so the security lens runs. If `review.commands` names a second model, a second reviewer runs, and the findings merge by union.
+1. The plan touches authorization and an outward action, so the security lens runs, as it does today. If `review.commands` names a second model, a second reviewer runs, and the findings merge by union.
 2. Lens 8 asks for the simplest approach that stops an unreviewed PR. Matching command text is one answer, and routing the PR through wfctl is another, which is what #900 now proposes. The plan has to say why it chose the first.
 3. Run 2's new MAJOR, `gh pr new`, is another form the pattern missed, after run 1 found others. Rule 2 of finding 10 marks it `needs decision`, and the decision is whether text matching can cover every form. The maintainer either accepts the known limit with its scope, which #622 did in the end, or changes the approach.
 4. The cap of 3 holds for an unattended run, and everything open at run 3 gets a ruling.
@@ -299,7 +299,7 @@ The proposal costs a second reviewer, if one is configured, and one maintainer d
 1. The re-review works as it does today: diff the plan copy, re-read changed inputs, carry every ID.
 2. Each run-2 MINOR gets a disposition or a fix, and a dispositioned one isn't raised again unless its evidence changes.
 3. Run 3's MAJOR is about text the revision wrote, so it's a new finding, not a repeat, and rule 2 of finding 10 doesn't apply.
-4. The `Context` line records that `tasks.md` existed but wasn't an input, as run 5's report already said in prose.
+4. The reviewer lists `tasks.md` among what it set aside (rule 4 of finding 7), as run 5's report already said in prose. It isn't a required input, so the `Context` line stays `complete`.
 
 The proposal changes little here, and that is the point of this example. The re-review path already does most of what the issue asks for.
 
@@ -343,7 +343,7 @@ The measures are #1038's: validated material findings per run, findings on contr
 | Stop on sufficiency, escalate a repeated family, rule at the cap (finding 10) | Fewer: 23 of 32 third runs found nothing new | None | One decision per escalated family |
 | Question slot (finding 11) | Unknown until #1041 | Unknown until #1041 | None in unattended runs |
 
-The proposals that add context are findings 5 and 9, and both are optional or triggered. The ones that save runs are findings 7 and 10. Whether the savings are real is #1038's to measure.
+Findings 5 and 9 add a full read or a lens, and both are optional or triggered. Findings 6, 7, and 8 add a section, a field, or a table read on every run. The ones that save runs are findings 7 and 10. Whether the savings are real is #1038's to measure.
 
 #### 15. Testing adequacy is in the plan review command today, and #1039 puts it with #878
 
