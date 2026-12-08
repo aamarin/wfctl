@@ -659,6 +659,80 @@ class TestSecurityRun006:
         assert env.record("F2")["outcome"] in {"killed", "survived"}
 
 
+class TestSecurityRun007:
+    def test_the_bytes_checked_against_the_hash_are_the_bytes_applied(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The hash check read the kept patch, and `git apply` read it again
+        by path, so a test process that outlived its group could swap the
+        file between the two reads."""
+        from wfctl.evidence import _faults
+
+        swap = env.patch("s", "src/mod.py", "return x * 2", "return x * 2  # same").read_bytes()
+        p = env.patch("a", "src/mod.py", "return x * 2", "return x * 3")
+        original = p.read_bytes()
+        real = _faults.hashlib.sha256
+        seen: list[int] = []
+
+        def swapping(data: bytes = b"") -> Any:
+            digest = real(data)
+            if data == original:
+                seen.append(1)
+                if len(seen) == 2:
+                    (env.faults / "F1.patch").write_bytes(swap)
+            return digest
+
+        monkeypatch.setattr(_faults.hashlib, "sha256", swapping)
+        code, out = fault_cmd("run", str(p))
+        assert code == 0, out
+        assert len(seen) == 2
+        assert env.record("F1")["outcome"] == "killed", out
+
+    def test_a_copy_whose_git_folder_became_a_link_stops_the_batch(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """`--git-dir` pins the copy's `.git`, but git follows a gitfile
+        there, so a test that swapped the folder for one sent wfctl's
+        `reset --hard` to the production repository and moved its branch
+        back to the run's commit."""
+        from wfctl.evidence import _faults
+
+        real = _faults.run_command
+        calls: list[int] = []
+
+        def relinking(argv: list[str], cwd: Path, *rest: Any) -> Any:
+            ran = real(argv, cwd, *rest)
+            if not calls:
+                git(env.repo, "commit", "-q", "--allow-empty", "-m", "after the run started")
+                (cwd / ".git").rename(cwd.parent / "moved-git")
+                (cwd / ".git").write_text(f"gitdir: {env.repo / '.git'}\n")
+            calls.append(1)
+            return ran
+
+        monkeypatch.setattr(_faults, "run_command", relinking)
+        p = env.patch("a", "src/mod.py", "return x * 2", "return x * 3")
+        code, out = fault_cmd("run", str(p))
+        assert git(env.repo, "log", "-1", "--format=%s") == "after the run started", out
+        assert code == 1, out
+        assert any(".git is no longer a folder" in line for line in out), out
+
+    def test_stamp_leaves_a_file_behind_a_linked_folder_alone(self, tmp_path: Path) -> None:
+        """`stamp` refused a linked file but followed a linked folder, so a
+        test that replaced a tracked folder with a link had wfctl set an
+        mtime outside the copy."""
+        from wfctl.evidence._fault_copy import Copy
+
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        (outside / "mod.py").write_text("x\n")
+        os.utime(outside / "mod.py", (1_000_000, 1_000_000))
+        copy_dir = tmp_path / "copy"
+        copy_dir.mkdir()
+        (copy_dir / "src").symlink_to(outside)
+        Copy(copy_dir, "0" * 40).stamp(["src/mod.py"])
+        assert (outside / "mod.py").stat().st_mtime == 1_000_000
+
+
 def alive(pid: int) -> bool:
     """Whether `pid` runs. A zombie counts as gone, since it holds nothing
     and waits only for its parent to reap it."""
