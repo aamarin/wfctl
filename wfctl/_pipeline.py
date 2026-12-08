@@ -389,6 +389,10 @@ class _PipelineStep:
     # a step that moved from one that didn't without parsing `annotation`. Set
     # only on a step whose reader ran (`_evidence.step_progress`).
     progress: int | None = None
+    # The command a person runs to clear this step's hold, from the reader's
+    # `Assessment.approval`. Read by `_derive_attention`, never emitted on the
+    # step, since `attention` is where the payload says a person is needed.
+    approval: str | None = None
     # Always present, always complete — every pass this step has, including a
     # settled-away one (FR-020). Empty only for a step with no pass, built-in
     # or declared. A report built with no spec dir still lists every pass,
@@ -497,7 +501,7 @@ def _infer_steps(
         reading = step.reads(ev)
         step_state = _PipelineStep(
             name, reading.state, reading.renders(), reading.reason,
-            progress=_evidence.step_progress(name, ev),
+            progress=_evidence.step_progress(name, ev), approval=reading.approval,
         )
         step_state.sub_steps = _pass_states(
             name, passes_by_step.get(name, ()), ev, reading.state, claims,

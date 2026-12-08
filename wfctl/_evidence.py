@@ -112,6 +112,13 @@ class Assessment(NamedTuple):
     person or a grant has to allow, so only that reading sets
     `review_required` (#946). A step reader's value is never read, since the
     step's own row decides that.
+
+    `approval` is the command a person runs to clear a hold the agent can't,
+    such as the review group's sign-off past its round cap. Status reports it
+    as `attention` kind `approval`, which stops an unattended run
+    (`1009-hold-names-person-approval`). A reader that sets it also sets
+    `reason`. A hold the agent clears by itself, such as brainstorm waiting on
+    a record, leaves it None.
     """
 
     state: State
@@ -119,6 +126,7 @@ class Assessment(NamedTuple):
     display: str | None = None
     remedy: str | None = None
     on_finish: Continuation | None = None
+    approval: str | None = None
 
     def renders(self) -> str | None:
         """What a view shows for this step."""
