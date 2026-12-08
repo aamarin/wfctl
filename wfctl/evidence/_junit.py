@@ -9,6 +9,7 @@ each test runner.
 from __future__ import annotations
 
 import re
+import stat
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Literal, NamedTuple
@@ -37,7 +38,12 @@ class UnreadableReport(Exception):
 
 def parse_report(path: Path) -> list[CaseResult]:
     try:
-        if path.stat().st_size > MAX_REPORT_BYTES:
+        info = path.stat()
+        # A FIFO or a link to a device reports size 0 and never ends, and the
+        # command that could have been stopped has already exited.
+        if not stat.S_ISREG(info.st_mode):
+            raise UnreadableReport("the report isn't a regular file")
+        if info.st_size > MAX_REPORT_BYTES:
             raise UnreadableReport(
                 f"the report is larger than {MAX_REPORT_BYTES // (1024 * 1024)} MB"
             )
@@ -79,7 +85,7 @@ def _case(el: ET.Element) -> CaseResult:
     # guess at each runner's layout, and a wrong guess names a test the
     # reviewer can't find.
     prefix = el.get("classname") or el.get("file")
-    test_id = f"{prefix}::{name}" if prefix else name
+    test_id = _printable(f"{prefix}::{name}" if prefix else name)
     if el.find("failure") is not None:
         return CaseResult(test_id, "failed")
     if el.find("error") is not None:
@@ -87,3 +93,16 @@ def _case(el: ET.Element) -> CaseResult:
     if el.find("skipped") is not None:
         return CaseResult(test_id, "skipped")
     return CaseResult(test_id, "passed")
+
+
+# C0 controls, DEL, and C1 controls. The fault commands print IDs with plain
+# `print`, so a newline, a carriage return, or 0x9B, which starts an escape
+# sequence in some terminals, could print a line that looks like wfctl's own
+# result.
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+
+
+def _printable(test_id: str) -> str:
+    """The ID with each control character written as its escape, such as
+    `\\n`, so the reviewer still sees which test it was."""
+    return _CONTROL.sub(lambda m: m.group().encode("unicode_escape").decode("ascii"), test_id)
