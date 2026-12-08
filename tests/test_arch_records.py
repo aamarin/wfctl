@@ -1940,6 +1940,21 @@ def test_a_log_entry_is_not_written_into_an_unclosed_block(opener: str) -> None:
     assert lines == before
 
 
+def test_a_log_entry_is_not_written_where_the_log_reader_starts_a_block() -> None:
+    """CodeRabbit on PR #1034. The write's check walks the file from the top,
+    where a `<div>` above `## Log` keeps a `<pre>` in the Log as prose. The
+    Log readers walk the section on its own, where that `<pre>` opens a block
+    and hides the new line. `accept` then changed the status while
+    `accepted_on` and `agent_accepted` read nothing, so `check-body` didn't
+    ask the PR body to name the record."""
+    lines = "<div>\n## Log\n<pre>\n".splitlines(keepends=True)
+    before = list(lines)
+
+    with pytest.raises(ValueError, match="unclosed"):
+        _arch._append_log(lines, "2026-02-01", "accepted", _arch.AGENT_ACCEPT)
+    assert lines == before
+
+
 def test_check_accept_names_a_log_that_ends_in_an_unclosed_block(tmp_path: Path) -> None:
     """Security run 007 on #959, s1 and s2. `_append_log` refuses a Log that
     ends in an unclosed block, but `accept_problems` didn't report it. As a
