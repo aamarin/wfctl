@@ -1281,7 +1281,7 @@ def test_a_refined_plan_with_its_blocker_still_carried_goes_to_review() -> None:
     `/test-planning` again, since only a review clears it. On a host with no
     subagent each session then wrote the plan and none could review it (code
     run 013, c1)."""
-    item_6 = _flat(_PLAN_REVIEW.read_text())
+    item_6 = _flat(_section(_PLAN_REVIEW.read_text(), "## 4. What this pipeline names that the method does not"))
     assert "and the planned part still matches the `test-plan.md (planned part)` row" in item_6
 
 
@@ -1332,6 +1332,50 @@ def test_the_record_says_which_stops_rely_on_the_agent() -> None:
     assert "no field a check can read" not in record
     assert "`wfctl step none plan.plan-review`" in record
     assert "#1059" in record
+
+
+def test_the_plans_author_asks_for_a_new_session_instead_of_rerunning() -> None:
+    """"No reviewer could start" chose review in every session, so on a host
+    with no subagent the session that wrote the plan reran `/plan-review` with
+    the same result until the cap, and implement's refined-plan stop sent it
+    straight back. Nothing on that path asked the person for a new session
+    (code run 014, c1, c2)."""
+    section_1 = _flat(_PLAN_REVIEW.read_text())
+    assert "In a session that wrote or refined `test-plan.md`, that reason stops the run" in section_1
+    implement = _flat(_IMPLEMENT.read_text())
+    assert "If this session refined the plan and can't start a subagent" in implement
+    assert "unless a person started this session to run the testing review on a plan that exists" in _step_4()
+
+
+def test_start_session_and_a_handoff_arent_a_person_asking() -> None:
+    """The restart hook types `/start-session`, the same as a person, and the
+    handoff's first action runs without asking, so the hook's session ran the
+    review the record says it waits on (code run 014, c3)."""
+    independence = _flat(_section(_SKILL.read_text(), "### Independence"))
+    assert "`/start-session` and a handoff's first action aren't a person asking" in independence
+    assert "When no fresh context can start, the reviewer is unavailable" not in independence
+
+
+def test_the_body_copies_each_answer_whole() -> None:
+    """The body named only the issue an `answered:` line deferred to, so an
+    agent-written line read the same as an agent filing an issue (code run 014,
+    c2, c3)."""
+    body_list = _flat(_OPENING.read_text())
+    assert "copies each `answered:` line whole, with the person and where they said it" in body_list
+    contract = _flat(_section(_CONTRACT.read_text(), "### Open clarifications"))
+    assert "`Q1`, `Q2`" in contract
+    assert "An `answered:` line isn't itself an open item" in contract
+
+
+def test_the_record_covers_every_stop_and_the_code_it_changed() -> None:
+    """The record said wfctl's code doesn't change after c633a7b changed the cap
+    line, said two stops rely on the agent when three do, and left out the stop
+    on a testing policy departure, which the cap line also left out (code run
+    014, c1, c2, c3)."""
+    record = _flat((_ARCH / "pre-code-testing-review.md").read_text())
+    assert "wfctl's code doesn't change" not in record
+    assert "Three of these stops rely on the agent" in record
+    assert "departs from the testing policy" in record
 
 
 def test_the_escalation_record_says_a_filed_issue_doesnt_close_a_row() -> None:
