@@ -13,7 +13,6 @@ import fcntl
 import hashlib
 import json
 import os
-import re
 import signal
 import subprocess
 import sys
@@ -24,7 +23,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, NamedTuple
 
+import click
 import pytest
+import typer
 from typer.testing import CliRunner
 
 from tests.fault_fixture import MOD, OTHER, build, fault, faults_key, git, new_file
@@ -592,10 +593,17 @@ class TestUs4List:
     @pytest.mark.parametrize("command", ["run", "probe"])
     def test_no_option_sets_an_outcome(self, command: str) -> None:
         """C25: wfctl reads every outcome from the test report, so the caller
-        has no way to supply one."""
-        result = runner.invoke(app, ["fault", command, "--help"])
-        assert result.exit_code == 0, result.output
-        options = set(re.findall(r"--[a-z][a-z-]*", result.output))
+        has no way to supply one.
+
+        It reads the options off the command rather than its `--help` text.
+        Under `GITHUB_ACTIONS` typer forces a styled terminal, and the escape
+        codes it puts between `--` and the name hid every option from a regex.
+        """
+        group = typer.main.get_command(app)
+        ctx = click.Context(group)
+        fault = group.get_command(ctx, "fault")
+        cmd = fault.get_command(click.Context(fault, parent=ctx), command)
+        options = {o for p in cmd.get_params(ctx) for o in p.opts if o.startswith("--")}
         assert options == {"--tests", "--help"}
 
 
