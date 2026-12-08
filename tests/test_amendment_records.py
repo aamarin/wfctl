@@ -126,6 +126,39 @@ def test_an_accepted_line_inside_a_comment_does_not_clear_the_amendment() -> Non
     assert amendment_problems(BASE, head) == ("awaiting",)
 
 
+@pytest.mark.parametrize("hider", [
+    pytest.param(("<pre\u00a0", "<!--", "</pre>"), id="pre with a no-break space"),
+    pytest.param(("<div>", "\u00a0", "<pre>", "", "<!--", "</pre>"), id="no-break space line in a div"),
+])
+def test_an_accepted_line_hidden_by_a_no_break_space_does_not_clear_the_amendment(
+    hider: tuple[str, ...], tmp_path: Path,
+) -> None:
+    """T11, security run 017 on #975, s3. The gate stripped every trailing
+    Unicode space from a line before walking the `Log`, and the accept walks
+    the lines as written. A trailing U+00A0 turned `<pre\u00a0`, which GitHub
+    and the accept read as prose, into a `<pre>` opener for the gate alone, and
+    a lone U+00A0 line into a blank line that ends a `<div>`. The gate then
+    read the comment's `accepted` line as outside it, and cleared a record the
+    accept still reads as amended."""
+    head = logged(
+        edited(BASE), amended(), *hider,
+        "- 2026-02-02  accepted    — approved at the permission prompt", "-->",
+    )
+    assert amendment_problems(BASE, head) == ("awaiting",)
+    path = tmp_path / "r.md"
+    path.write_text(head)
+    assert _arch.needs_reaccept(_arch.parse_record(path))
+
+
+def test_a_real_accept_after_a_no_break_space_pre_line_clears_the_amendment() -> None:
+    """L2, security run 017 on #975, s3. `<pre\u00a0` is prose to GitHub and
+    to the accept, which writes its `accepted` line below it. The gate read it
+    as a `<pre>` opener and hid that line, so the user's accept never cleared
+    the record."""
+    head = logged(edited(BASE), amended(), "<pre\u00a0", ACCEPTED)
+    assert amendment_problems(BASE, head) == ()
+
+
 def test_prose_added_under_the_log_is_an_edit() -> None:
     """T13. Text under `## Log` that is neither a dated line nor wrapped under
     one is part of what the user agreed to, so it can't slip in as a log."""
