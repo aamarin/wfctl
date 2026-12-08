@@ -178,6 +178,48 @@ def test_an_amended_record_accepted_again_refuses_the_third_time(
     assert path.read_text() == after_second
 
 
+def test_an_amendment_followed_by_another_log_line_is_still_accepted(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#255, L7. The guard lists an `amended` line with no `accepted` line after
+    it as waiting for the user, whatever comes last. The accept read only the
+    last line, so a record ending `amended`, `implemented` was listed and then
+    refused as already accepted, and the user had no command to clear it."""
+    root = _arch_root(agent_dir, monkeypatch)
+    path = _record(
+        root, "a-decision", "accepted",
+        log=_AMENDED_LOG + "\n- 2026-03-17  implemented — #838",
+    )
+
+    result = runner.invoke(app, ["arch", "accept", "a-decision", "--agreed", "on #255"])
+
+    assert result.exit_code == 0, result.output
+    log = path.read_text().split("## Log\n", 1)[1].strip().splitlines()
+    assert "accepted    — on #255" in log[-1]
+    assert log[-2].startswith("- 2026-03-17  implemented")
+
+
+def test_an_amendment_accepted_before_a_later_log_line_refuses(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The other side of the same rule: an `accepted` line after the amendment
+    means the user agreed to it, and a later `implemented` line adds nothing new
+    to agree to."""
+    root = _arch_root(agent_dir, monkeypatch)
+    path = _record(
+        root, "a-decision", "accepted",
+        log=_AMENDED_LOG + "\n- 2026-03-17  accepted    — on #838\n"
+        "- 2026-03-18  implemented — #838",
+    )
+    before = path.read_text()
+
+    result = runner.invoke(app, ["arch", "accept", "a-decision", "--agreed", "again"])
+
+    assert result.exit_code == 1
+    assert "already accepted (" in result.output
+    assert path.read_text() == before
+
+
 def test_a_bare_accept_lists_an_amended_record_as_one_it_could_accept(
     agent_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

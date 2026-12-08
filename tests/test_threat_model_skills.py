@@ -143,6 +143,10 @@ def test_the_reference_gives_each_list_item_a_code_and_its_drawing_a_marker() ->
     assert "puts a marker with the item's code on the flow the item targets" in reference
     # FR-005: accepted records aren't backfilled.
     assert "needs a superseding record" in reference
+    # #255 FR-013: the reason is the reviewers' bar, not the rule #255 retired.
+    assert "the bar the security reviewers judge against" in reference
+    assert "edits accepted text" not in reference
+    assert "immutable" not in reference
 
 
 def test_the_reference_tells_the_author_to_show_the_drawing_before_an_accept() -> None:
