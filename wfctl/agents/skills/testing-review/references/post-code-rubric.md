@@ -29,10 +29,12 @@ This dimension asks whether the plan covers what the sources state.
    1. An open `BLOCKER` or `MAJOR` pre-code finding whose `About` names an
       obligation keeps that obligation `unresolved`, and its Evidence cell
       names the finding's ID.
-   2. List every other open pre-code finding here. It changes no status.
+   2. List every other open pre-code finding here, and not under
+      `### Findings`. It changes no status and adds no severity.
    3. An open pre-code finding with a `Decides` field stays with the person it
-      names, whatever its priority. Carry it as an open finding with the same
-      ` · Decides: <who>`. The coordinator doesn't settle it.
+      names, whatever its priority. Carry it as an open finding at `WARNING`
+      or above, with the same ` · Decides: <who>`. The coordinator doesn't
+      settle it.
 5. **No pre-code review recorded.** If `testing-review.md` is missing, or
    `Assessment` is pending or carries only `/plan-review`'s
    `Reviewed: plan.md <id>` line, report one `WARNING` saying no pre-code
@@ -49,7 +51,10 @@ This dimension asks whether the plan covers what the sources state.
 This dimension asks whether each obligation is met at the head.
 
 1. **Status.** Give each obligation one status, by the mapping in
-   `post-code-report.md`. A supplemental case has no row in `Cases`, so find
+   `post-code-report.md`. The status follows the plan's disposition: an
+   `exemption claimed` obligation reads `exempted` or `unresolved`, never
+   `verified`, even when a test happens to show it, since the plan asked
+   for an exemption and the reviewer judges that claim. A supplemental case has no row in `Cases`, so find
    it in its `Case evidence` row and judge it against the obligation that row
    names.
 2. **Assertions.** A test meets its obligation only when its assertion checks
@@ -102,6 +107,11 @@ about.
    3. `failed before <commit>` with a note that the case came after its code:
       the commit holds the code, the test comes from the branch, and the row
       says why the case came late.
+   If the testing policy asks for a separate failing commit and grants no
+   exemption for the case, a `failed before` claim of either form doesn't
+   meet it. The claim still supports `verified` when it holds, and the
+   departure from the policy is a `WARNING` naming the policy rule, ending
+   ` · Decides: maintainer`.
 2. **#961's recorded result.** Once #961's check has recorded a result for a
    failing-commit claim, use that result instead of `not replayed`.
 3. **Regression protection.** A regression case's failure line reproduces the

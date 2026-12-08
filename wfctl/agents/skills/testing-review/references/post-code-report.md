@@ -118,7 +118,10 @@ what the reviewer found at the head.
 10. A missing `test-plan.md` gives a table with no rows, one `BLOCKER` against
     `test-plan.md`, and `Request changes`.
 11. A plan whose `Implementation` section reads pending gives every row
-    `unresolved`, with one `BLOCKER` naming the section.
+    `unresolved`, a withdrawn obligation's row included, with one `BLOCKER`
+    naming the section. This rule wins over rule 3's `withdrawn` marker,
+    since with no evidence recorded the reviewer can't tell what the change
+    delivered in the withdrawn obligation's place.
 12. A plan input whose identity no longer matches its file is a `WARNING`
     against `test-plan.md`, naming the input.
 13. The `Structural coverage` section applies no percentage threshold unless an
@@ -132,9 +135,10 @@ what the reviewer found at the head.
 15. An obligation named in the `About` field of an open `BLOCKER` or `MAJOR`
     finding in `testing-review.md` reads `unresolved`, and its Evidence cell
     names that finding's ID. Every other open pre-code finding is listed under
-    `Requirements and risk coverage` and changes no status. An open pre-code
-    finding with a `Decides` field, whatever its priority, is also an open
-    finding here ending ` · Decides: <who>`, with the person it names.
+    `Requirements and risk coverage`, not under `Findings`, and changes no
+    status. An open pre-code finding with a `Decides` field, whatever its
+    priority, is also an open finding here, at `WARNING` or above, ending
+    ` · Decides: <who>`, with the person it names.
 16. A missing `testing-review.md`, or an `Assessment` that is pending or carries
     only `Reviewed: plan.md <id>`, is one `WARNING` against `test-plan.md`
     saying no pre-code testing review is recorded. An `Assessment` whose
@@ -149,7 +153,7 @@ what the reviewer found at the head.
     maintainer, not a finding, until #1046 decides whether it counts as a late
     case.
 19. A row in the plan's `Implementation` that names who decides is an open
-    finding ending ` · Decides: <who>`, with the person the row names. That
+    finding, at `WARNING` or above, ending ` · Decides: <who>`, with the person the row names. That
     covers a `Case evidence` row reading `not written: <why>. Decides: <who>`,
     a case or walkthrough that wasn't run, a late case's `escalated: <why>.
     Decides: maintainer`, and an `escalated:` `Gaps` row. A case that wasn't

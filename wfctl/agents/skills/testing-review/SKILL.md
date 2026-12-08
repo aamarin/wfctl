@@ -352,7 +352,9 @@ evidence on record and changes nothing:
    and risk coverage, plan fulfillment, structural coverage, and defect
    detection.
 3. Give every obligation in the plan one row, in the plan's order, with
-   exactly one status:
+   exactly one status. Read it from the obligation's disposition by the
+   mapping in `references/post-code-report.md`, so an `exemption claimed`
+   obligation reads `exempted` or `unresolved` and never `verified`:
    1. `verified`: a named test shows the expected outcome at the head, and a
       case marked `Fails before` has a failure claim that holds.
    2. `exempted`: an accepted testing policy grants the exemption, and the
@@ -364,7 +366,9 @@ evidence on record and changes nothing:
    An obligation the plan withdrew gets the marker `withdrawn` in its Status
    cell and its reason in Evidence. The marker isn't a fifth status. If the
    reason doesn't hold, such as an obligation merged into one the plan
-   doesn't have, the row reads `unresolved` with a finding.
+   doesn't have, the row reads `unresolved` with a finding. While the plan's
+   `Implementation` section reads pending, every row reads `unresolved`, a
+   withdrawn one included.
 4. Write the report to `<reports folder>/<id>.md`, in the form and by the
    rules in `references/post-code-report.md`. The verdict is
    `Request changes` while any row reads `unresolved`, or any `BLOCKER` or
@@ -411,6 +415,13 @@ and a testing finding has one more disposition than a code finding,
    reviewer reads an obligation `verified` and another reads it
    `unresolved`, don't pick the majority. Check the evidence yourself, and
    fix or escalate unless the evidence shows it verified.
+7. **A question that already names its person waits for that person.** A
+   finding ending ` · Decides: <who>` on an obligation that isn't
+   unresolved, such as a late case's escalation, an `escalated:` `Gaps` row,
+   or an open pre-code finding, already says who answers it. Give it
+   `escalated`, citing the row or finding, and don't run `/test-planning`
+   for it, since `implementing-the-plan.md` keeps those questions out of
+   `Escalations`. It stays open until that person answers.
 
 An agent sign-off at the round cap doesn't resolve a testing obligation.
 Under auto-approve, once the round cap is reached, don't run

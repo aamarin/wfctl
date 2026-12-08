@@ -17,7 +17,7 @@ Verification: full pass at 9f8e7d6c5b4a
 | O1 | unresolved | the plan names no case for it, and no test in the run's commits reads a header longer than the buffer | 1 |
 | O2 | unresolved | C2 tests/test_parse.py::test_bad_input_exits_nonzero asserts only the exit code, passes at 9f8e7d6 | 2 |
 | O3 | verified | C3 tests/test_parse.py::test_parse_reads_the_version, failed at 1a2b3c4 (`AssertionError: assert None == 'v1'`, not replayed), passes at 9f8e7d6 | |
-| O4 | verified | C4 tests/test_parse.py::test_parse_strips_a_bom, failed before 2b3c4d5 (`AssertionError: assert '﻿v1' == 'v1'`, not replayed), passes at 9f8e7d6; the supplemental case C8 tests/test_parse.py::test_a_bom_only_file_is_empty, found in `Case evidence`, shows it too | |
+| O4 | verified | C4 tests/test_parse.py::test_parse_strips_a_bom, failed before 2b3c4d5 (`AssertionError: assert '﻿v1' == 'v1'`, not replayed), passes at 9f8e7d6; the supplemental case C8 tests/test_parse.py::test_a_bom_only_file_is_empty, found in `Case evidence`, shows it too | 9 |
 | O5 | withdrawn | merged into O3, which is in the plan and verified | |
 | O6 | verified | C6 tests/test_parse.py::test_trailing_whitespace_is_kept, failed before 3c4d5e6 (`AssertionError: assert 'v1' == 'v1 '`, not replayed; the case came after its code), passes at 9f8e7d6 | 7 |
 | O7 | unresolved | C7 not written: the plan's fixture needs a file larger than the repository allows. Decides: maintainer | 3 |
@@ -61,7 +61,8 @@ percentage threshold applies, since the accepted policy sets none.
 
 C3's claim is `failed at 1a2b3c4`, and `git show` on that commit holds the
 test without the code. C4's claim is `failed before 2b3c4d5`, and the commit
-holds the test and the code together. C6 came after its code, and 3c4d5e6
+holds the test and the code together, which the policy's separate failing
+commit doesn't allow. C6 came after its code, and 3c4d5e6
 holds the code while the test is at the head. Each failure line is an
 assertion about the expected value, and each claim is not replayed.
 
@@ -77,5 +78,6 @@ WARNING  test-plan.md — the `Gaps` exclusion of the empty-input branch says "l
 WARNING  tests/test_cli.py:L30 — commit 7a8b9c0 skips test_help_lists_commands, and no obligation accounts for it → remove the skip or add the obligation that explains it
 WARNING  test-plan.md — O6's late case can't meet the policy's separate failing commit → ask the maintainer whether the late case stands · Decides: maintainer
 WARNING  test-plan.md — the `Gaps` row for an empty header is escalated and unanswered → ask the maintainer what an empty header returns · Decides: maintainer
+WARNING  tests/test_parse.py — C4's test shares commit 2b3c4d5 with its code, and the policy asks for a separate failing commit → ask the maintainer whether the shared commit stands · Decides: maintainer
 
 Verdict: Request changes (4 unresolved obligations)
