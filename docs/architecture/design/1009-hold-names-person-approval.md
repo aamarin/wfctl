@@ -87,15 +87,16 @@ any step and clarify is already done when its scan is read. Under auto-approve,
    `/speckit.clarify`, which a person answers in an attended session, and the
    scan file.
 
-If a host block outranks the approval, each source's condition stays readable
-in the payload or the file it comes from:
+If a host block outranks the approval, status re-derives `attention` on every
+read, so the approval comes back once the block clears. Meanwhile, two of the
+sources stay readable where they come from:
 
-1. The review's reason and remedy stay on its step in `steps[]`.
-2. A proposed record stays listed in the `architecture accepted` fact.
-3. A clarify question stays in the scan file.
+1. A proposed record stays listed in the `architecture accepted` fact.
+2. A clarify question stays in the scan file.
 
-Status re-derives `attention` on every read, so the approval comes back once
-the block clears.
+The review's sign-off doesn't. A block outranks it only when the block is on
+the review step, and the block replaces that step's reason and remedy with its
+own, so the sign-off is readable again once the block clears.
 
 ## Diagram
 
@@ -145,3 +146,4 @@ and checks `attention` stays null.
 - 2026-12-08  proposed  — #1009 level 3: status has to tell a hold that needs a person from one the agent clears
 - 2026-12-08  revised   — #1009 clarify and plan: a record the agent can't accept and a clarify question left `Outstanding` report `approval` too, from one record check shared with `agent-accept`. Still proposed
 - 2026-12-08  revised   — #1009 plan review: the record source reads proposed records the branch edits as well as adds, since `agent-accept` refuses every one that was on the trunk. The clarify detail names `/speckit.clarify`, and the Decision says where an outranked condition stays readable. Still proposed
+- 2026-12-08  revised   — #1009 implement: a block outranks the review's sign-off only on the review step, where it replaces the step's reason, so the sign-off is readable again once the block clears rather than on the step meanwhile. Still proposed
