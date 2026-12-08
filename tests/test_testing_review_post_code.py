@@ -215,3 +215,21 @@ def test_the_report_contract_and_examples_show_every_status_and_the_rules_around
     seeded = "\n".join(_findings(examples["post-code-seeded-defects.md"]))
     for defect in ("critical case", "asserts only", "exclusion"):
         assert defect in seeded, defect
+
+
+def test_the_rubric_judges_survivors_recorded_results_and_open_questions_by_source() -> None:
+    """Each of these rules is one a later issue owns the evidence for, so the
+    rubric is the only place the reviewer learns what to do once that evidence
+    exists. A rubric missing one would let an agent's equivalence claim close
+    a surviving mutant (FR-024), mark a claim #961 already checked as not
+    replayed (FR-027), restate test quality in a second place that drifts from
+    `clean-code/references/tests.md` (FR-028), turn a #1046 case into a
+    finding nobody can settle, or let a pre-code question meant for the
+    maintainer drop to a note (FR-022)."""
+    rubric = _skill_text("testing-review/references/post-code-rubric.md")
+    assert "survivor" in rubric
+    assert re.search(r"equivalen\w+ claim", rubric)
+    assert "#961" in rubric
+    assert "clean-code/references/tests.md" in rubric
+    assert "#1046" in rubric
+    assert re.search(r"`Decides`[^.]*whatever its priority", rubric)
