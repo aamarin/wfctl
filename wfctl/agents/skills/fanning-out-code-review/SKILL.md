@@ -141,8 +141,10 @@ describe an exploit before its fix ships, and a PR signed off over a blocker
 is one the user shouldn't merge. Each round reviews only the commits since
 the round before, so a finding you deferred in an early round doesn't show
 up in the last one. Otherwise file an issue for
-each finding you accepted and didn't fix, with `wfctl issue create`, and link
-each issue in its finding's row of the disposition table. A finding you
+each finding you accepted and didn't fix, through the `writing-an-issue` skill
+as agent-initiated, and link each issue in its finding's row of the disposition
+table. A security finding stops the run before anything is filed, so this path
+never passes `--security`. A finding you
 rejected isn't filed. Then run `wfctl review agent-sign-off --head <sha>` with
 the branch's head commit, as `opening-a-change` Step 1 says.
 

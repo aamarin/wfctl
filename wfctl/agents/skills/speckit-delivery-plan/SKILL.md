@@ -100,17 +100,52 @@ host's permission layer does, and it refuses before wfctl starts
 be asked; a run where nobody answers creates them rather than stopping on the
 question.
 
-**Step 7 — Create the issues and write their keys back.** Each created key
-replaces the placeholder in the Issue Grouping Map's `Issue` column.
+**Step 7 — Create the issues and write their keys back.** Run the
+`writing-an-issue` skill once for each issue the plan creates, as
+user-requested, since the user approved the plan that lists it. The skill
+drafts the body, decides whether it's a security finding, searches, and files
+with `wfctl issue create`. It doesn't ask again for each issue. Each created
+key replaces the placeholder in the Issue Grouping Map's `Issue` column.
 
-```bash
-wfctl issue create --title "<title>" --body "<context>"
-```
+Pass the skill the feature's parent issue and the plan's other issues. A
+search often returns them, since they share the slice's words, and none of
+them is a duplicate. The parent covers the whole feature, and the user
+approved the others beside this one.
 
-That verb and not `gh issue create`: `wfctl issue` records the write as
+`wfctl issue` and not `gh issue create`: `wfctl issue` records the write as
 `issue-create`, which is what lifts a hold filed against it, and reaching for
 the backend directly is also how a host refusal gets routed around rather than
 reported.
+
+**When the skill files nothing, the row says why.** Write one of these four
+forms, with the reason in the `Closes With` cell and never in the `Issue` cell,
+since wfctl reads any key in the `Issue` cell as this feature claiming it:
+
+1. The skill commented on an existing issue that covers the slice: the `Issue`
+   cell reads the key and `(existing)`, such as `#812 (existing)`, and `Closes
+   With` says the PR references that issue rather than closing it.
+2. The skill held a security finding: the `Issue` cell reads `_(TBD)_ held`,
+   and `Closes With` holds the reason wfctl gave.
+3. The user declined both the comment and a new issue: the `Issue` cell reads
+   `_(TBD)_ declined`, and `Closes With` holds the user's reason.
+4. The existing issue in form 1 is already claimed: the row is held as in form
+   2, and `Closes With` names the issue and the spec folder that claims it.
+
+Before writing an existing key, check that nothing else claims it. Run two
+reads under the spec root, the parent of the `FEATURE_DIR` that `wfctl
+feature-paths` prints:
+
+1. A folder named `<key>-*` or `<key>_*` means the issue has its own spec
+   folder.
+2. Another feature's `delivery.md` containing the key, such as `#812`, means
+   that feature may claim it.
+
+Either one makes the row form 4. A false match costs a held row the user
+resolves, while a missed one breaks the other feature's branch.
+
+None of these is a host refusal, so none is recorded with `wfctl
+report-block`. A held or declined row stays unkeyed, and `decompose` stays
+unfinished until a person resolves it.
 
 **If the host refuses the create**, report it rather than working around it:
 

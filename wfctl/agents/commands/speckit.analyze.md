@@ -1,6 +1,6 @@
 ---
 description: Perform a cross-artifact consistency and quality analysis across spec.md, plan.md, and tasks.md after task generation, then write a scan file into the spec folder recording what it covered.
-allowed-tools: Read Glob Write Edit Bash(.specify/scripts/bash/check-prerequisites.sh*) Bash(wfctl status*) Bash(wfctl feature-paths*) Bash(wfctl issue create*) Bash(wfctl report-block*) Bash(mkdir*) Bash(cat *) Bash(git hash-object*) Bash(wfctl issue view*) Bash(wfctl issue content*)
+allowed-tools: Read Glob Write Edit Bash(.specify/scripts/bash/check-prerequisites.sh*) Bash(wfctl status*) Bash(wfctl feature-paths*) Bash(wfctl issue create*) Bash(wfctl report-block*) Bash(mkdir*) Bash(cat *) Bash(git hash-object*) Bash(wfctl issue view*) Bash(wfctl issue content*) Bash(wfctl issue search*) Bash(wfctl auto-approve) Bash(wfctl issue comment*) Bash(wfctl issue edit*)
 ---
 
 ## User Input
@@ -269,7 +269,9 @@ and the finding gives its size as the reason.
 
 ### Filing, and the gate it meets
 
-**A filed finding is an issue, created with `wfctl issue create`.** wfctl does not
+**A filed finding is an issue, filed through the `writing-an-issue` skill as
+agent-initiated.** The skill searches for an issue that already covers the
+cause, drafts the body, and creates it with `wfctl issue create`. wfctl does not
 decide whether that may run — the host's permission layer does, and it refuses
 before wfctl starts (`wfctl-records-outward-actions-and-never-gates-them`). So
 attempt the create. Do not look for a way around a refusal — `gh` directly, or
@@ -280,7 +282,8 @@ constrains.
 as a line `- **<cause>** — Filed as #<n>.` at the end of the report. If the run
 stops before the report is rewritten, that line is the only record a rerun can
 read, and *When only the scan file is missing* above has the rerun cite it
-instead of filing the same cause twice.
+instead of filing the same cause twice. When the skill comments on an existing
+issue instead of creating one, the line reads `Filed as #<n> (existing).`
 
 **If the host refuses the create**, the finding is still `Accepted`, and its
 reason carries both halves — why it stands, and that nobody was told:

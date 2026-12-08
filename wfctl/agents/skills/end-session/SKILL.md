@@ -253,9 +253,13 @@ same close as the hook; nothing here can tell the two apart, and it does not try
    # and a repo running the workmux lifecycle has already called them.
    wfctl issue comment "$ISSUE" --body "Partial progress: <what remains>"
 
-   # Reconcile any secondary issues noted in step 2 the same way, and file new work:
-   wfctl issue create --title "<title>" --body "<context>"
+   # Reconcile any secondary issues noted in step 2 the same way.
    ```
+
+   **File new work through the `writing-an-issue` skill**, as agent-initiated
+   when you decided it needs an issue, and as user-requested when the user named
+   it. The skill searches for an issue that already covers the work before it
+   creates one, and drafts the body in the repository's format.
 
    **If your host refuses one of these commands**, file the block step 5
    describes, under the verb's own name — `issue-close`, `issue-comment`,

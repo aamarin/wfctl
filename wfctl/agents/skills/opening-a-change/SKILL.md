@@ -129,10 +129,10 @@ line names `wfctl review agent-sign-off`, do these steps instead:
    one. An issue on a public tracker can describe an exploit before its fix
    ships, so a security finding is never filed on this path.
 2. File an issue for each other finding you accepted and didn't fix, outside
-   the security group, with `wfctl issue create`. A finding you rejected isn't
-   filed. Fill the body from the repository's issue template under
-   `.github/ISSUE_TEMPLATE/` when there is one, and link each issue in its
-   finding's row of the disposition table.
+   the security group, through the `writing-an-issue` skill as
+   agent-initiated. A finding you rejected isn't filed. The skill drafts the
+   body from the repository's issue template or the shared format. Link each
+   issue in its finding's row of the disposition table.
 3. Run `wfctl review agent-sign-off --head <sha>` with the branch's head
    commit.
 4. Name the sign-off's commit and the issues you filed in the PR body.
