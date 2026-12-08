@@ -754,10 +754,31 @@ def _run_batch(batch: _Batch, pending: list[_Pending], tests: list[str], emit: E
     emit("No threshold applies. A reviewer reads each survivor.")
 
 
+_CHANGED = "the patch changed after wfctl checked it"
+
+
+def _kept(entry: _Pending) -> bytes | None:
+    """The kept patch's bytes, or None when they no longer match the hash its
+    record carries. A deleted file counts as changed, rather than stopping
+    the batch.
+
+    The test command runs as the user and can rewrite the kept file, so the
+    check and the apply each use bytes read here, never the file by path.
+    """
+    try:
+        raw = entry.patch_file.read_bytes()
+    except OSError:
+        return None
+    return raw if hashlib.sha256(raw).hexdigest() == entry.sha256 else None
+
+
 def _fault_paths(batch: _Batch, copy: Copy, entry: _Pending) -> list[tuple[str, str]] | Outcome:
     """The `(status, path)` pairs a fault's patch changes, or the invalid
     outcome it gets without running."""
-    paths = copy.patch_paths(entry.patch_file)
+    raw = _kept(entry)
+    if raw is None:
+        return Outcome("invalid", _CHANGED)
+    paths = copy.patch_paths(raw)
     if paths is None:
         return Outcome("invalid", f"the patch doesn't apply to {batch.sha[:7]}")
     touched_tests = test_paths([p for _, p in paths], batch.config.tests)
@@ -786,17 +807,11 @@ def _run_one(
     created: list[str] = []
     try:
         # `_fault_paths` checked this patch before the baseline ran, and the
-        # baseline's test code, or an earlier fault's, runs as the user and
-        # can rewrite the kept file in between. A patch that no longer matches
-        # its recorded hash would run unchecked under that hash. A deleted
-        # file counts as changed, rather than stopping the batch. The bytes
-        # hashed here are the bytes applied, so the file can't change between.
-        try:
-            raw: bytes | None = entry.patch_file.read_bytes()
-        except OSError:
-            raw = None
-        if raw is None or hashlib.sha256(raw).hexdigest() != entry.sha256:
-            outcome = Outcome("invalid", "the patch changed after wfctl checked it")
+        # baseline's test code, or an earlier fault's, can rewrite the kept
+        # file in between, so it is read and compared with the hash again.
+        raw = _kept(entry)
+        if raw is None:
+            outcome = Outcome("invalid", _CHANGED)
             return outcome, False, batch.record(entry, outcome)
         if not copy.apply(raw, names):
             outcome = Outcome("invalid", f"the patch doesn't apply to {sha7}")
@@ -867,7 +882,10 @@ def _probe(
     batch: _Batch, copy: Copy, entry: _Pending, tests: list[str], sha7: str,
 ) -> tuple[Outcome, dict[str, object]]:
     """The probe's outcome, and the record fields its run adds."""
-    paths = copy.patch_paths(entry.patch_file)
+    raw = _kept(entry)
+    if raw is None:
+        return Outcome("invalid", _CHANGED), {}
+    paths = copy.patch_paths(raw)
     if paths is None:
         return Outcome("invalid", f"the patch doesn't apply to {sha7}"), {}
     names = [p for _, p in paths]
@@ -877,7 +895,6 @@ def _probe(
         return Outcome(
             "invalid", f"the patch changes {source[0]}, and a probe must leave the source unchanged",
         ), {}
-    raw = entry.patch_file.read_bytes()
     if not adds_lines(raw):
         return Outcome("invalid", "the patch adds no line, so the probe has no test of its own to run"), {}
     started = _now()

@@ -74,7 +74,7 @@ class Copy:
             raise OSError(f"git checkout failed: {checked.stderr.decode(errors='replace').strip()}")
         return cls(path, sha)
 
-    def patch_paths(self, patch: Path) -> list[tuple[str, str]] | None:
+    def patch_paths(self, patch: bytes) -> list[tuple[str, str]] | None:
         """Every path the patch changes, with git's status letter, or None
         when the patch doesn't apply to the commit.
 
@@ -87,7 +87,7 @@ class Copy:
         try:
             if _git(self.path, "read-tree", self.sha, env=env).returncode != 0:
                 return None
-            if _git(self.path, "apply", "--cached", str(patch), env=env).returncode != 0:
+            if _git(self.path, "apply", "--cached", "-", env=env, stdin=patch).returncode != 0:
                 return None
             diff = _git(self.path, "diff", "--cached", "--name-status", "-z", "--no-renames", self.sha, env=env)
             if diff.returncode != 0:
@@ -136,12 +136,22 @@ class Copy:
         # The test command runs in the copy and can set `core.worktree` in its
         # git config, which would point the next apply, reset, and `clean -fd`
         # at another folder, such as the production worktree. Both options
-        # given on the command line override that config. `--git-dir` still
-        # follows a gitfile, though, so a `.git` that is no longer a folder
-        # could send `reset --hard` to the production repository's branch.
+        # given on the command line override that config.
+        #
+        # git still follows a gitfile at `.git`, a `commondir` file inside it,
+        # and a linked `refs` folder, and any of them sends `reset --hard` to
+        # another repository's branch. wfctl refuses those three, which a
+        # tool or a test fixture can leave behind by accident. It isn't a
+        # sandbox: test code that means to reach the production repository
+        # runs as the user and can do so directly, as the accepted record
+        # `fault-outcome-from-test-report` says.
         git_dir = self.path / ".git"
         if git_dir.is_symlink() or not git_dir.is_dir():
             raise OSError(f"the copy's .git is no longer a folder: {git_dir}")
+        if (git_dir / "commondir").exists() or (git_dir / "commondir").is_symlink():
+            raise OSError(f"the copy's .git names another repository in commondir: {git_dir}")
+        if (git_dir / "refs").is_symlink():
+            raise OSError(f"the copy's .git/refs is a link: {git_dir}")
         return ("--git-dir", str(git_dir), "--work-tree", str(self.path))
 
     def _git_or_raise(self, *args: str) -> None:
