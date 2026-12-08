@@ -202,14 +202,29 @@ def test_above_the_restart_threshold_the_restart_hook_acts_alone(
 
 @pytest.mark.parametrize(
     ("tasks", "blocks"),
-    [([{"id": "a1", "type": "agent"}], False), ([], True), (_DROP, True)],
+    [
+        ([{"id": "a1", "type": "agent"}], False),
+        (
+            [{
+                "id": "b085bz4hz", "type": "shell", "status": "running",
+                "description": "Run a 4-minute background sleep as the probe",
+                "command": "sleep 240; echo t001-probe-done",
+            }],
+            False,
+        ),
+        ([], True),
+        (_DROP, True),
+    ],
 )
 def test_running_subagents_let_the_stop_through(
     repo: types.SimpleNamespace, tasks: object, blocks: bool,
 ) -> None:
     """C6 [O6]. A subagent's report starts the next turn, so a stop while one
-    runs is the agent waiting, not drifting. A missing key falls back to the
-    transcript, which names no children here."""
+    runs is the agent waiting, not drifting. A command reviewer such as Codex
+    runs as a background shell instead, and its completion starts the next
+    turn the same way. The shell row is the entry Claude Code sent a live Stop
+    hook while one ran (T001), so a check that filters by `type` breaks it. A missing
+    key falls back to the transcript, which names no children here."""
     out = _run(repo.repo_root, _status(_payload()), _stdin(repo.repo_root, background_tasks=tasks))
 
     assert (out is not None and out.get("decision") == "block") is blocks
