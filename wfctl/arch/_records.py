@@ -2399,14 +2399,21 @@ def _amended_since_accept(words: Iterable[str]) -> bool:
 
 
 def _normalized(text: str) -> list[str]:
-    """`text` split into lines with trailing whitespace removed, so a CRLF
+    """`text` split into lines with trailing spaces and tabs removed, so a CRLF
     checkout or an editor's trailing spaces read as no change.
 
     Split the way `_frontmatter` splits, at every line boundary `splitlines`
     knows. Split at `\\n` alone, a field written after a `\\u2028` on the
     `status` line was skipped with the status, while `_frontmatter` read it.
+
+    Only spaces and tabs, because `_log_lines` walks these lines and the
+    accept's `_log_entries` walks the record as written, and the two must
+    agree on every line. A bare `rstrip` also removed a trailing U+00A0,
+    which turned `<pre` and a no-break space into a `<pre>` opener, and a line
+    holding only that space into a blank line that ends a `<div>`, for this
+    reader alone (#975). Neither change of reading moves a space or a tab.
     """
-    return [line.rstrip() for line in text.splitlines()]
+    return [line.rstrip(" \t") for line in text.splitlines()]
 
 
 def _is_continuation(line: str) -> bool:
