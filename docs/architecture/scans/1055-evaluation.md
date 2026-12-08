@@ -13,7 +13,7 @@ Nothing here changes a skill, an artifact, or who approves what. Every change na
 
 The verdict is `inconclusive` because the method is proposed and not yet validated, the #1051 routing can be shown only as far as it has happened, and the maintainer hasn't accepted anything. The reproduction itself is complete.
 
-**Current artifacts can answer what plan review found and when, but not why a run happened, which version of the method ran it, or what it cost.** #1053's counts all reproduce from the scan files once one unstated parsing choice is made, and that choice leaves out the findings of 2 features. Its main conclusion holds either way: about two thirds of the BLOCKER and MAJOR findings come in the first run. The history also shows something #1053 didn't report. 162 of the 185 runs were `satisfied`, and 119 runs came after the plan had already been judged `satisfied`, so most review rounds are started by a person or an agent after editing the plan, not by the review's own rules. The smallest useful additions are two lines per run: which version of the method ran, and what started the run. Neither needs a new step, file, or store.
+**Current artifacts can answer what plan review found and when, but not why a run happened, which version of the method ran it, or what it cost.** #1053's counts all reproduce from the scan files once one unstated parsing choice is made, and that choice leaves out the findings of 2 features. Its main conclusion holds either way: about two thirds of the BLOCKER and MAJOR findings come in the first run. The history also shows something #1053 didn't report. 162 of the 185 runs were `satisfied`, and 119 runs came after the feature's first `satisfied` verdict, so most review rounds are started by a person or an agent after editing the plan, not by the review's own rules. The smallest useful additions are two lines per run: which version of the method ran, and what started the run. Neither needs a new step, file, or store.
 
 ### Coverage
 
@@ -75,12 +75,12 @@ The general lesson is that a count from these files depends on a parser, and a r
 | Question | Answerable today | Where from, or why not |
 | --- | --- | --- |
 | How many runs a review took, and what each found by severity and round | Yes | The scan file's run sections, with the format drift in finding 1 |
-| Which findings were fixed and which were left open | Yes | Each finding's last status. 27 MAJOR and 244 MINOR were still open at the end, and 49 of 53 features ended with at least one open MINOR (median 4) |
+| Which findings were fixed and which were left open | Yes, once the reading is stated | Each feature's last run lists its findings, singly or in grouped lines such as `PR-001 to PR-017, fixed`. Read that way, 31 MAJOR and 244 MINOR were still open at the end, and 49 of 53 features ended with at least one open MINOR (median 5 per feature). Ignoring the grouped lines gives 19 MAJOR and 190 MINOR, which is finding 1's lesson again |
 | What a person decided at a sign-off, and why | Yes | Each `## Sign-off` section carries the plan hash and a reason. There are 5, in 4 features |
 | Whether a later finding repeats an earlier family | Only by reading | No finding records a family. Finding 3 classified #622 by hand |
 | Whether the reviewer had a separate context | Partly, and only as the agent's own statement | The report's `Reviewers` line covers the latest run only |
-| Which version of the skill and command ran a review | No | The `Reviewed` line hashes every input but not the method. The command changed on 2026-09-28, 10-06, 11-11, 12-01, and 12-04, so the version can only be guessed from the date and the install |
-| Why a run happened, and who started it | No | By the command's rules, a `satisfied` run marks the pass done, so the 119 runs after a `satisfied` verdict were started after someone edited the plan. Nothing records who or why |
+| Which version of the skill and command ran a review | No | The `Reviewed` line hashes every input but not the method. The skill or command changed on 2026-09-28, 10-06, 11-11, 12-01, 12-02, and 12-04, so the version can only be guessed from the date and the install |
+| Why a run happened, and who started it | No | By the command's rules, a `satisfied` run marks the pass done, so the 119 runs that followed a feature's first `satisfied` verdict were started after someone edited the plan. Nothing records who or why |
 | What a run cost in time or tokens | No | Plan review records neither. Code review records start and end times in `run.json`, and the restart hook records context size only when it restarts a session |
 | Whether an open finding later became an escaped defect | No | The #871 catalog links a defect to the issue that introduced it, not to a review finding |
 | How much of a person's attention the review took | No | Nothing records it |
@@ -107,12 +107,12 @@ Run 11 opens with the reason the family stopped: it was "scored under" a maintai
 Classified with the rubric in finding 4:
 
 1. **Defects in the work.** Every family finding was a real gap in the plan, and none was rejected.
-2. **Defects introduced by revision.** Pattern 8 was added to fix PR-033 in run 6. Run 10's PR-054 reports that pattern 8 reads a backtick wrongly, and the MINOR PR-043 reports that it refuses ordinary commands such as a `grep` for `gh pr create`. Each revision widened the pattern, and the runs after it record PR-043 as widened three times. The fix created the next instance.
+2. **Defects introduced by revision.** Pattern 8 was added to fix PR-033 in run 6. Run 10's PR-054 reports a command form that pattern 8 misreads, and the MINOR PR-043 reports that it refuses ordinary commands that only mention a PR command, such as a search for one. Each revision widened the pattern, and the runs after it record PR-043 as widened three times. The fix created the next instance.
 3. **A defect in the method.** Nothing in the review let it say "this approach can't converge". Each run reported instances, each revision patched them, and the verdict was `satisfied` from run 2 onward, since no BLOCKER was open.
 4. **Legitimate iteration.** PR-001, the only BLOCKER, was fixed in run 2 and stayed fixed.
-5. **Escalation.** It was needed and came late. The decision that ended the family came after 10 runs in about 19 hours.
+5. **Escalation.** It was needed and came late. Runs 1 to 10 took about 19.5 hours, and the decision that ended the family is first recorded in run 11, about 26 hours after run 1.
 
-This supports #1053's finding 10, which proposes marking a repeated family `needs decision` instead of revising again. Under that rule, run 2's PR-019 (`gh pr new`) would have asked the question the maintainer answered after run 10.
+This supports #1053's finding 10, which proposes marking a repeated family `needs decision` instead of revising again. Under that rule, run 2's PR-019, one more unrecognized form of the same command, would have asked the question the maintainer answered after run 10.
 
 #### 4. A retrospective rubric
 
@@ -138,13 +138,13 @@ The classification describes mechanisms, not agents or people. This follows the 
 
 #### 5. Worked examples
 
-**A productive iteration, #679.** The plan adds `review` as a pipeline step. Run 1 found 4 MAJOR and 11 MINOR. Run 2 recorded all 15 fixed. Run 3 found a new MAJOR, PR-022, in test fixtures that the revised plan now relied on, and runs 4 and 5 closed every finding, ending with nothing open. Under the rubric, runs 1 and 2 found defects in the work, and run 3 found a defect the revision introduced, which no earlier run could have found. Each round earned its place, and no change is suggested.
+**A productive iteration, #679.** The plan adds `review` as a pipeline step. Run 1 found 4 MAJOR and 11 MINOR. Run 2 recorded all 15 fixed, in one grouped line, `PR-001 to PR-015, fixed`. Run 3 found a new MAJOR, PR-022, in test fixtures that the revised plan now relied on, and runs 4 and 5 closed every finding, ending with nothing open. Under the rubric, runs 1 and 2 found defects in the work, and run 3 found a defect the revision introduced, which no earlier run could have found. Each round earned its place, and no change is suggested.
 
 **A recurring approach-level failure, #622.** Finding 3 covers it. The method's defect was the lack of a way to escalate a family, and #1053's finding 10 already proposes one.
 
 **An unnecessary escalation, #740.** #740's plan took a sign-off after each of its fourth and fifth reviews, two hours apart. The second reason reads "Wording-only edits applying fifth plan review findings PR-028 and PR-029; no change to scope, design, or tasks' structure." The sign-off was needed because any edit to `plan.md` makes the last review stale (`plan-edit-requires-new-review`), and the only ways forward are another full review or a person's sign-off. In my judgment, a person's attention added nothing here, since the edit applied the review's own suggestion. The counter-argument is strong, though. If an agent could declare its own edit "wording only", it would be grading its own work, and the sign-off costs the person one line. So we don't propose letting the agent decide. The cheaper fix is a re-review that reads only the changed lines, which the re-review path mostly does already. Whether that counts as the review the record asks for is the maintainer's call. Since the history has only 5 sign-offs, this is a small cost either way.
 
-**A change costing more than it returns: a disposition on every MINOR.** #1053's findings 7 and 10 propose a disposition for every finding, including MINOR. In the history, 244 MINOR findings were left open, across 49 features, with a median of 4 per feature. So the proposal would have asked for about 244 decisions. The value is that a left-open MINOR can't vanish silently. However, finding 2 shows we can't tell whether any open MINOR ever became a defect, because the defect catalog doesn't link to review findings. Until it does, the decisions buy a record nobody has a question for. We recommend keeping dispositions for BLOCKER and MAJOR, recording MINOR as a count left open, and revisiting once the #871 link in finding 9 exists. This is a recommendation to #1039, which owns the method.
+**A change costing more than it returns: a disposition on every MINOR.** #1053's findings 7 and 10 propose a disposition for every finding, including MINOR. In the history, 244 MINOR findings were left open, across 49 features, with a median of 5 per feature, read as finding 2 states. So the proposal would have asked for about 244 decisions. The value is that a left-open MINOR can't vanish silently. However, finding 2 shows we can't tell whether any open MINOR ever became a defect, because the defect catalog doesn't link to review findings. Until it does, the decisions buy a record nobody has a question for. We recommend keeping dispositions for BLOCKER and MAJOR, recording MINOR as a count left open, and revisiting once the #871 link in finding 9 exists. This is a recommendation to #1039, which owns the method.
 
 #### 6. Lifecycle feedback and artifact ownership
 
@@ -201,7 +201,7 @@ Each row is a candidate addition, the question it answers, and what it costs. "W
 | Candidate | Question it answers | Existing source | Missing | Cost to collect | Owner | Who reports it | Privacy | Needed for |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Method identity: the hashes of the skill and command that ran | Did a change to the method change its results? | Run date plus git history, as a guess | Which version ran | Two hashes per run, beside the input hashes the skill already writes | #1039 | Tool (`git hash-object`) | None | Machine |
-| Run trigger: revise, stale after an edit, or requested | Why did 119 runs follow a `satisfied` verdict? | None | All of it | One line per run | #1039 | Agent, checkable against the plan diff | None | Both |
+| Run trigger: revise, stale after an edit, or requested | Why did 119 runs follow a feature's first `satisfied` verdict? | None | All of it | One line per run | #1039 | Agent, checkable against the plan diff | None | Both |
 | Reviewer context, per run | Do separate-context reviews find more? | The report's latest run only | Earlier runs | One line per run in the scan, not the report | #1039, already #1053's technique 2 | Agent | None | Both |
 | Run duration | What does a review round cost in time? | Each run section's heading carries one timestamp, which orders the runs but doesn't give a duration | A start and an end | One timestamp | #1039 | Agent, close to a tool if written by a command | None | Machine |
 | Token use | What does a review round cost in context? | The restart hook's context size, at restarts only | Per-run figures | Unknown, since the host doesn't expose them to the skill | #1038 | Must be a tool | None | Machine |
@@ -236,7 +236,7 @@ This branch is the first cycle, run on plan review. It froze `specs-trunk` at `9
 
 The criteria come from #1055: the business objectives, current milestones, non-goals, justified complexity, reversibility, delegated authority, proportional rigor, maintainability, and cost. The same agent that wrote the proposals wrote this challenge, so it isn't independent. The PR review and the maintainer are the independent challenge.
 
-| Proposal | Serves | Cost | Reversible | Authority | Verdict |
+| Proposal | Serves | Cost | Reversible | Authority | Recommendation |
 | --- | --- | --- | --- | --- | --- |
 | Method identity per run | Comparing method versions, which #1038 needs | Two hashes per run | Yes, delete the line | No change | Adopt, under #1039 |
 | Run trigger per run | Explaining rounds after `satisfied` | One line | Yes | No change | Adopt, under #1039 |
