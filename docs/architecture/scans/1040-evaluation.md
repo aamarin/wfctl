@@ -1,6 +1,6 @@
 # Evaluation scan for #1040
 
-This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It compares wfctl's plan review with its original goals, with what its own history shows, and with the plan-review techniques in 13 upstream projects and 9 published sources. It marks each technique adopt, adapt, or reject, and proposes a method for the maintainer to accept, change, or reject under #1039. The coverage rows below come from the four research areas and the deliverables in #1040, and from the maintainer's comments on #1039 and #1040. They were written down before any source was read. Finding 5 names the two alternatives it was chosen over, and the other proposals, findings 6 to 10, record none.
+This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It compares wfctl's plan review with its original goals, with what its own history shows, and with the plan-review techniques in 13 upstream projects and 9 published sources. It marks each technique adopt, adapt, or reject, and proposes a method for the maintainer to accept, change, or reject under #1039. The coverage rows below come from the four research areas and the deliverables in #1040, and from the maintainer's comments on #1039 and #1040. They were written down before any source was read. Findings 5 and 8 name the alternatives they were chosen over, and findings 6, 7, 9, and 10 record none.
 
 Nothing here changes the skill. #1039 says skill changes wait until the maintainer accepts the method, so every change below is a proposal, and none of them adds a gate, a required second model, or waiver authority. Whether any proposal finds more defects than the current skill is unknown. That's #1038's question, and finding 13 hands it the variants and the cases.
 
@@ -86,7 +86,7 @@ The #871 catalog names the introducing issue for only 21 of its 66 escaped defec
 
 1. D60, S3, from #740. The SVG edge check resolved font size and links differently from browsers.
 2. D64, S3, from #799. The reviewer skill learned the trunk's name with `ls-remote` but never fetched it, so a single-branch clone had no trunk ref.
-3. D66, S1, from #407. An ask rule ending in `:*` was read literally by Claude Code, so it never asked before a command it was meant to stop.
+3. D66, S1, from #407. An ask rule ending in `:*` had its middle `*` read literally by Claude Code, so it never asked before a command it was meant to stop.
 
 None of the three final reports mentions the mechanism behind the defect. D66 and D64 both rest on how an external tool behaves, which is what the rubric's dependency lens asks about ("Does the plan depend on an API, command, … or library behavior that has been verified?"). Three cases are not a recall figure, and #1038 owns that measurement. They do show that a verification question in the rubric isn't the same as a verification the reviewer ran.
 
@@ -208,7 +208,7 @@ We propose three changes to the report:
 
 1. A `Context` line, `complete` or `incomplete`, after `Reviewed inputs`. `incomplete` names each unreadable input. The reviewer checks every required input is readable before starting (technique 13).
 2. A `## Claims not verified` section listing each claim the plan depends on and the reviewer couldn't check, with the check that would settle it (technique 11). A claim there isn't a finding and isn't a pass.
-3. When the context is `incomplete`, the verdict is `inconclusive`, never `satisfied` (technique 12). An open BLOCKER still makes the verdict `unsatisfied`, whatever the context. `inconclusive` is the third value the skill already uses (`plan-review-severity`, still `proposed`), so no new value is added. How an `inconclusive` plan review affects the gate is #100's decision, and until it decides, the command treats `inconclusive` as it does today for a missing spec or plan.
+3. When the context is `incomplete`, the verdict is `inconclusive`, never `satisfied` (technique 12). An open BLOCKER still makes the verdict `unsatisfied`, whatever the context. `inconclusive` is the third value the plan review command and `plan-review-severity` already define, though the record is still `proposed`, so no new value is added. How an `inconclusive` plan review affects the gate is #100's decision, and until it decides, the command treats `inconclusive` as it does today for a missing spec or plan.
 
 The reviewer retrieves what it can before reporting, within the bounds the skill already sets: the inputs the command names, the records `design.md` lists, and code only to verify a named claim (technique 15). It doesn't widen the read to look thorough. A claim it couldn't check isn't treated as proof of a defect or of a clean review.
 
@@ -281,9 +281,9 @@ These walk three real features through the proposed method. The counts come from
 
 1. One fresh reviewer runs, and the report says so. The reliability half of the security lens applies, since the change runs in the worktree removal hook. No trigger asks for more.
 2. Lens 8 asks whether a simpler approach records the same timings. The answer is in the plan, so there's no finding.
-3. The 5 open MINOR findings each get `deferred #N` or `accepted risk` with a reason. The second run then ends the review, and the sign-off isn't needed for them.
+3. The 5 open MINOR findings each get `deferred #N` or `accepted risk` with a reason, so the record says what happens to each one. The second run's verdict was already `satisfied`, since only an open BLOCKER fails it. The later sign-off covered a scope change to `plan.md` after run 2, and the proposal doesn't change that.
 
-The proposal costs one more lens question and five dispositions, and it saves a sign-off.
+The proposal costs one more lens question and five dispositions, and it saves no run or sign-off here. What it adds is a decision on each open MINOR finding.
 
 **A high-risk change, #622.** The plan adds a security review panel, and a check in the worktree guard that refuses to open or merge a PR until the panel has reviewed it. It ran 12 times: run 1 found 1 BLOCKER and 5 MAJOR, and new MAJOR findings about unmatched command forms kept appearing through run 10. Under the proposal:
 
