@@ -4148,16 +4148,21 @@ def _issue_worked_elsewhere(repo_root: Path, branch: str, issue: str) -> bool:
 @app.command("issue")
 def issue_cmd(
     verb: str = typer.Argument(
-        ..., help="list | view | content | close | comment | create | label | edit | start | stop"
+        ...,
+        help="list | view | content | close | comment | create | label | edit | start | stop"
+        " | search",
     ),
     issue_id: str = typer.Argument(
-        None, help="Issue ID (view / content / close / comment / label / edit / start / stop)"
+        None,
+        help="Issue ID (view / content / close / comment / label / edit / start / stop),"
+        " or the words to search for (search)",
     ),
     comment: str = typer.Option(None, "--comment", help="Comment text (close)"),
     body: str = typer.Option(None, "--body", help="Body text (comment / create / edit)"),
     title: str = typer.Option(None, "--title", help="Title (create / edit)"),
     label: str = typer.Option(None, "--label", help="Label name (label)"),
     action: str = typer.Option(None, "--action", help="add | remove (label)"),
+    limit: str = typer.Option(None, "--limit", help="Most matches to return (search), default 10"),
 ) -> None:
     """Run the active issue tracker's command for a standard verb.
 
@@ -4176,6 +4181,7 @@ def issue_cmd(
       start   [id]                                  work on it has begun
       stop    [id]                                  work on it has stopped
       state   <id>                                  open, closed, or missing
+      search  "<words>" [--limit N]                 find open and closed issues
 
     \b
     Examples:
@@ -4185,6 +4191,7 @@ def issue_cmd(
       wfctl issue label 71 --action add --label in-progress
       wfctl issue edit 71 --body "New body"
       wfctl issue start          # the branch's issue
+      wfctl issue search "budget cents" --limit 25
 
     `start` and `stop` report an event, not a value to write: a backend with a
     board moves a column, and one without simply does not declare the verb. They
@@ -4192,12 +4199,16 @@ def issue_cmd(
     fail loudly enough to matter — see the hooks in `.workmux.yaml`. Both take
     the branch's issue key when no id is given.
 
-    Degrades gracefully (exit 0) when no tracker is configured or the active
-    backend does not implement the verb.
+    `search` ends on one `search:` line naming how it ended, and exits 0 when
+    the search ran and 1 when it didn't, so "found nothing" never looks like
+    "couldn't search". Every other verb degrades gracefully (exit 0) when no
+    tracker is configured or the active backend does not implement the verb.
     """
     from wfctl import tracker
 
     agent_dir, repo_root, branch, issue = _resolve_context()
+    if verb == "search":
+        raise typer.Exit(_issue_search(repo_root, issue_id, limit))
     # `start`/`stop` are wired into worktree create and remove, where the issue
     # is always the branch's. Taking it from there rather than from the caller
     # keeps the hook out of the business of parsing a branch name: the key shape
@@ -4251,6 +4262,63 @@ def issue_cmd(
     raise typer.Exit(tracker.dispatch(
         agent_dir, repo_root, verb, params, wrote=_issue_write_recorder(agent_dir, branch),
     ))
+
+
+def _issue_search(repo_root: Path, words: str | None, limit: str | None) -> int:
+    """`wfctl issue search`: print each match, then one `search:` line.
+
+    An agent reads the last line, so the outcome sits in one fixed place
+    whatever the backend printed (research R4). The exit status says whether
+    the search ran: 0 for `matches`, `none`, and `incomplete`, since the
+    matches an incomplete search printed are real answers, 1 for the five
+    codes where it didn't, and 2 for a usage error, which runs nothing.
+
+    `print` rather than `console.print`, so rich neither wraps a long match
+    line nor reads a bracket in an issue title as markup.
+    """
+    from wfctl import tracker
+
+    if words is None or not words.strip():
+        console.print("[red]✗ 'search' needs the words to search for[/red]")
+        return 2
+    count = 10
+    if limit is not None:
+        # Parsed here rather than typed as an int, so every malformed value
+        # gets the contract's one message instead of click's usage block.
+        if not limit.isdigit() or int(limit) < 1:
+            console.print("[red]✗ --limit must be a whole number of 1 or more[/red]")
+            return 2
+        count = int(limit)
+
+    result = tracker.search(repo_root, words, count)
+    for line in result.lines:
+        print(line)
+    name = result.tracker
+    reasons = {
+        "no-tracker": "this repository has no tracker configured",
+        "unsupported": (
+            f"tracker '{name}' has no search verb; run wfctl install-skills --tracker {name}"
+        ),
+        "bad-config": (
+            f"{result.detail or f'tracker {name!r} config is missing or invalid'}; "
+            f"run wfctl tracker-check {name}"
+        ),
+        "failed": (
+            (result.detail or "").splitlines()[0] if result.detail
+            else "the backend exited non-zero with no message"
+        ),
+        "timeout": "the backend gave no answer in 15 seconds",
+    }
+    if result.code == "matches":
+        print(f'search: matches ({len(result.lines)}) for "{words}"')
+    elif result.code == "none":
+        print(f'search: none for "{words}"')
+    elif result.code == "incomplete":
+        print(f'search: incomplete ({len(result.lines)} shown) for "{words}"')
+    else:
+        print(f"search: {result.code} — {reasons[result.code]}")
+        return 1
+    return 0
 
 
 def _issue_write_recorder(agent_dir: Path, branch: str) -> Callable[[str], None]:

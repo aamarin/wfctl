@@ -76,18 +76,27 @@ ALLOWED = {
     # it (`tracker-reads-report-failure`), so a tracker with no parents leaves
     # the verb out and the report prints `unsupported`.
     "parent": {"id"},
+    # `search` finds issues whose text matches `{query}`, open and closed, so an
+    # agent can check for a duplicate before it files. `{limit}` is optional, and
+    # wfctl reads a full page as incomplete either way
+    # (`backend-tracker-searches-issues`).
+    "search": {"query", "limit"},
 }
 # The `changes` section (PRs / patchsets) supports a smaller verb set. `branch`
 # takes a branch name rather than a change id, because a session knows its
 # branch and not the number of the change opened from it.
 ALLOWED_CHANGES = {"list": set(), "view": {"id"}, "fields": {"id"}, "branch": {"branch"}}
 
-# Placeholders a verb's template must use, keyed by section and verb. Only `edit`
-# needs this. It's called once per field, so a template without `{field}`, such
-# as `["jira", "edit", "{id}", "--summary", "{value}"]`, writes the body over
-# the title on a two-field edit and reports both writes as successful. For
-# every other verb, leaving a placeholder out loses that value and nothing else.
-_REQUIRED = {("verbs", "edit"): {"id", "field", "value"}}
+# Placeholders a verb's template must use, keyed by section and verb. `edit` is
+# called once per field, so a template without `{field}`, such as
+# `["jira", "edit", "{id}", "--summary", "{value}"]`, writes the body over the
+# title on a two-field edit and reports both writes as successful. A `search`
+# without `{query}` returns issues unrelated to the words. For every other
+# verb, leaving a placeholder out loses that value and nothing else.
+_REQUIRED = {
+    ("verbs", "edit"): {"id", "field", "value"},
+    ("verbs", "search"): {"query"},
+}
 
 # What `read_text` reports beside its answer. `ok` carries the answer; each of
 # the others is a different reason there is none, and the session report prints
@@ -457,22 +466,30 @@ def edit(
     return 0
 
 
-def _run_verb(
-    repo_root: Path, section: str, verb: str, params: dict,
-) -> tuple[str, str | None, str | None]:
-    """Run one reading verb and say what happened: `(code, stdout, detail)`.
+# How long a reading verb may take. Bounded because its callers run unattended:
+# `fields` is invoked by a skill nobody watches, and unbounded it hangs forever.
+# A timeout gets the verdict an unreachable tracker gets.
+_READ_TIMEOUT = 15
 
-    The one place a reading verb runs, so `_read_verb` and `read_text` can't
-    disagree about which failure is which. `code` is one of `READ_CODES`, with
-    `ok` meaning the verb exited 0, whatever it printed; `read_text` is what
-    turns empty output into `none`. Never raises.
+
+def _resolve_read(
+    repo_root: Path, section: str, verb: str, params: dict,
+) -> tuple[str | None, list[str] | None, str, str | None]:
+    """Find the argv for one reading verb, or the code that stops it.
+
+    Returns `(tracker, argv, code, detail)`. With an argv, `code` is `ok` and
+    the caller runs it. Without one, `code` is `no-tracker`, `bad-config`, or
+    `unsupported`. Split out of `_run_verb` because `search` needs stdout on
+    exit 3, which `_run_verb` discards, and a second copy of this resolution
+    would drift from the one the session report uses (research R3). Never
+    raises.
     """
     name = load_manifest(repo_root).get("tracker")
     if not name:
-        return "no-tracker", None, None
+        return None, None, "no-tracker", None
     config = _load_tracker_config(repo_root, name)
     if config is None:
-        return "bad-config", None, None
+        return name, None, "bad-config", None
     # `.get(section, {})` returns the value when the key is present, so a config
     # carrying `"verbs": null` hands back None and the membership test below
     # raises. Nothing validates a hand-edited config at load, so the crash lands
@@ -480,7 +497,7 @@ def _run_verb(
     # shape this way; this reader had not.
     verbs = config.get(section)
     if not isinstance(verbs, dict) or verb not in verbs:
-        return "unsupported", None, None
+        return name, None, "unsupported", None
 
     # A config that parsed is a config that is JSON, not one that is well-formed.
     # `"labels": 3` reached the comprehension below and raised TypeError out of a
@@ -490,7 +507,17 @@ def _run_verb(
     # `not template` too: `subprocess.run([])` raises IndexError.
     if (not isinstance(template, list) or not template
             or not all(isinstance(t, str) for t in template)):
-        return "bad-config", None, f"'{verb}' must be a non-empty list of strings"
+        return name, None, "bad-config", f"'{verb}' must be a non-empty list of strings"
+    # A missing placeholder is otherwise silent here, since substitution only
+    # fails on one the template uses. A `search` without `{query}` would return
+    # issues unrelated to the words, and the agent would read them as matches.
+    used = {m for tok in template for m in _PLACEHOLDER.findall(tok)}
+    missing = _REQUIRED.get((section, verb), set()) - used
+    if missing:
+        return name, None, "bad-config", (
+            f"'{verb}' leaves out the {', '.join('{' + m + '}' for m in sorted(missing))} "
+            "placeholder"
+        )
 
     identity = config.get("identity")
     if identity is not None:
@@ -498,14 +525,26 @@ def _run_verb(
     try:
         argv = [_substitute(tok, params) for tok in template]
     except _MissingParam as e:
-        return "bad-config", None, f"'{verb}' requires --{e.key}"
+        return name, None, "bad-config", f"'{verb}' requires --{e.key}"
+    return name, argv, "ok", None
 
+
+def _run_verb(
+    repo_root: Path, section: str, verb: str, params: dict,
+) -> tuple[str, str | None, str | None]:
+    """Run one reading verb and say what happened: `(code, stdout, detail)`.
+
+    The one place a reading verb other than `search` runs, so `_read_verb` and
+    `read_text` can't disagree about which failure is which. `code` is one of
+    `READ_CODES`, with `ok` meaning the verb exited 0, whatever it printed;
+    `read_text` is what turns empty output into `none`. Never raises.
+    """
+    _name, argv, code, detail = _resolve_read(repo_root, section, verb, params)
+    if argv is None:
+        return code, None, detail
     try:
-        # Bounded because callers run unattended: `fields` is invoked by a skill
-        # that has nobody watching it. Unbounded, it hangs forever;
-        # refused-on-timeout is the same verdict an unreachable tracker gets.
         result = subprocess.run(
-            argv, capture_output=True, text=True, cwd=repo_root, timeout=15,
+            argv, capture_output=True, text=True, cwd=repo_root, timeout=_READ_TIMEOUT,
         )
     except subprocess.TimeoutExpired as e:
         return "timeout", None, str(e)
@@ -518,7 +557,13 @@ def _run_verb(
 
 @dataclass(frozen=True)
 class SearchResult:
-    """How one search ended."""
+    """How one search ended (data-model.md, Search outcome).
+
+    `code` is one of `SEARCH_CODES`. `lines` holds the match lines as the
+    backend printed them, blank ones dropped and at most the limit kept, and is
+    empty for every code but `matches` and `incomplete`. `detail` says what went
+    wrong, and `tracker` names the active tracker so a remedy can name it.
+    """
 
     code: str
     lines: tuple[str, ...] = ()
@@ -526,9 +571,48 @@ class SearchResult:
     tracker: str | None = None
 
 
+# The eight ways a search ends. The first three mean it ran, and the other five
+# mean it didn't, which is the distinction `backend-tracker-searches-issues`
+# exists for: none of the five may ever read as `none`.
+SEARCH_CODES = (
+    "matches", "none", "incomplete",
+    "no-tracker", "unsupported", "bad-config", "failed", "timeout",
+)
+
+
 def search(repo_root: Path, query: str, limit: int) -> SearchResult:
-    """Search the active tracker for issues matching query."""
-    return SearchResult("none")
+    """Run the active tracker's `search` verb for query, at most limit matches.
+
+    The backend finds matches and wfctl reports the outcome; whether a match is
+    a duplicate is the caller's judgment (`backend-tracker-searches-issues`).
+    The rules run in research R3's order. Exit 3 is the backend saying its
+    results are partial, and only this verb gives it that meaning. A full page
+    is `incomplete` too, because more matches may exist past it, and a backend
+    whose template leaves out `{limit}` can't say so itself. Never raises.
+    """
+    name, argv, code, detail = _resolve_read(
+        repo_root, "verbs", "search", {"query": query, "limit": str(limit)},
+    )
+    if argv is None:
+        return SearchResult(code, detail=detail, tracker=name)
+    try:
+        result = subprocess.run(
+            argv, capture_output=True, text=True, cwd=repo_root, timeout=_READ_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired as e:
+        return SearchResult("timeout", detail=str(e), tracker=name)
+    except OSError as e:
+        return SearchResult("failed", detail=str(e), tracker=name)
+    lines = tuple(line for line in (result.stdout or "").splitlines() if line.strip())
+    if result.returncode == 3:
+        return SearchResult("incomplete", lines[:limit], tracker=name)
+    if result.returncode != 0:
+        return SearchResult("failed", detail=(result.stderr or "").strip(), tracker=name)
+    if not lines:
+        return SearchResult("none", tracker=name)
+    if len(lines) >= limit:
+        return SearchResult("incomplete", lines[:limit], tracker=name)
+    return SearchResult("matches", lines, tracker=name)
 
 
 def read_text(
