@@ -1378,6 +1378,15 @@ def test_the_record_covers_every_stop_and_the_code_it_changed() -> None:
     assert "departs from the testing policy" in record
 
 
+def test_only_the_person_who_decides_can_answer_a_question() -> None:
+    """Any person's words closed a question, so under auto-approve the agent
+    could record a stranger's comment on a public issue as the answer and sign
+    off (security run 015, s2)."""
+    contract = _flat(_section(_CONTRACT.read_text(), "### Open clarifications"))
+    assert "the person the question's `Decides` names, or the maintainer when it names none" in contract
+    assert "anyone else's words don't answer it" in contract
+
+
 def test_the_escalation_record_says_a_filed_issue_doesnt_close_a_row() -> None:
     """The record the contract follows said a row stays open until it's tracked
     as an issue, so a later reader of the record would restore the old rule
