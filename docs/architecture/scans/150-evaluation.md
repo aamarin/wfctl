@@ -1,6 +1,6 @@
 # Evaluation scan for #150
 
-This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It records the acceptance trial for the `architecture-design` skill. The skill was run once, end to end, on a question nobody had answered: who keeps the knowledge of what each coding agent reads and can do (#159). The coverage rows below follow the skill's six steps, plus one row for problems with the method itself, and they were written down before step 1 ran. The trial's output is one record, `agent-facts-stay-per-context.md`, which the user accepted on 2026-12-08.
+This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It records the acceptance trial for the `architecture-design` skill. The skill was run once, end to end, on a question nobody had answered: who keeps the knowledge of what each coding agent reads and can do (#159). The coverage rows below follow the skill's inputs and its six steps, with two rows for step 3, plus one row for problems with the method itself, and they were written down before step 1 ran. The trial's output is one record, `agent-facts-stay-per-context.md`, which the user accepted on 2026-12-08.
 
 ## Session 2026-12-08
 
@@ -35,7 +35,7 @@ The user confirmed the agent question before the method ran. If the trial had ru
 
 #### 2. The views were out of date, so the affected boundary came from the code
 
-`wfctl arch context` reported the system context and container views as stale, and the component view for install and drift as missing. The skill allows for this case: it says to establish only the affected boundary from checked repository evidence. A survey of `wfctl/` found about 22 places in 8 files that behave differently by agent, with 18 of them in `cli.py`. Eight are tables, and ten are `if agent == ...` branches. Several entries were spot-checked against the code, including `_AGENT_TARGETS`, `_merge_hooks`, `_managed_permissions`, `_protection_gaps`, and `AGENT_SESSION_VARIABLES`.
+`wfctl arch context` reported the system context and container views as stale, and the component view for install and drift as missing. The skill allows for this case: it says to establish only the affected boundary from checked repository evidence. A survey of `wfctl/` found about 22 places in 8 files that behave differently by agent, with 18 of them in `cli.py`. They include eight tables and ten `if agent == ...` branches. Several entries were spot-checked against the code, including `_AGENT_TARGETS`, `_merge_hooks`, `_managed_permissions`, `_protection_gaps`, and `AGENT_SESSION_VARIABLES`.
 
 The survey also showed that the knowledge spans four contexts, not one: install and drift, session continuity, the worktree guard, and evidence and derivation. That shaped the decision.
 
@@ -89,6 +89,8 @@ Before deciding, the user questioned why the record rejected one profile per age
 3. About four change one context across several agents, which is the case per-context tables make cheaper.
 
 As a result, the single place to change that a central profile offers rarely mattered in practice, and the fixes the history shows would have been prevented by the four values and the completeness test, which both options share. The user accepted the record as written. The sample is small, and the search matched agent names written as string literals, so a change that named no agent was not counted.
+
+The code review then found four slips in the record: the Codex example named no issue and misstated what Codex sets, the agent list included `none`, the drawing left out evidence and derivation, and the Context paragraph read as if 8 tables and 10 branches made 22 places. The record was amended without changing its decision, and the user accepted the amendment the same day.
 
 The user didn't answer one question the trial asked: whether adding an agent should be a data-only change. The record leaves it open for #159 and states the consequence of the current decision, which is that adding an agent is a code change in each table.
 
