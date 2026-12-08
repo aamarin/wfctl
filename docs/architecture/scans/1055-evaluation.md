@@ -1,6 +1,6 @@
 # Evaluation scan for #1055
 
-This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It tests whether the artifacts wfctl already keeps are enough to judge and improve the engineering method, using plan review as the pilot. It reproduces the plan-review counts in #1053, works two cases (#622's repeated findings and the review comment on #1051), and proposes a retrospective rubric, two matrices, and a periodic review process. The coverage rows below come from the six deliverables and six research items in #1055, which were written before this branch existed.
+This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It tests whether the artifacts wfctl already keeps are enough to judge and improve the engineering method, using plan review as the pilot. It reproduces the plan-review counts in #1053, works two cases (#622's repeated findings and the review comment on #1051), and proposes a retrospective rubric, two matrices, and a periodic review process. The 15 coverage rows below split the six deliverables and six research items in #1055 into the questions they ask, which were written before this branch existed.
 
 Nothing here changes a skill, an artifact, or who approves what. Every change named below is a proposal for the maintainer to accept, change, or reject, and each one names the issue that owns it. Whether any proposal improves outcomes is unknown until it runs, and #1038 owns that measurement.
 
@@ -119,7 +119,7 @@ This supports #1053's finding 10, which proposes marking a repeated family `need
 We propose this rubric for any retrospective on the method, whether of one feature or of a whole step's history. Each part exists because this evaluation or #1053 needed it.
 
 1. **State the question and the objective it serves.** For example, "Does plan review find material defects early enough to be worth its rounds?" serves the goal of catching defects before code. A retrospective with no question tends to count whatever is easy to count.
-2. **Freeze the sources.** Name the commit of every branch read, the date window, and the parsing rule, as finding 1 does. Keep the extraction script with the evaluation's working notes so a reviewer can rerun it.
+2. **Freeze the sources.** Name the commit of every branch read, the date window, and the parsing rule, as finding 1 does. Keep the extraction script somewhere durable so a reviewer can rerun it. This pilot kept its scripts in a session scratch folder, and a session restart deleted them, so the next cycle rebuilds them from the rule in finding 1.
 3. **Reconstruct the sequence.** Lay out runs, revisions, sign-offs, and decisions in time order before judging any of them, as finding 3's table does.
 4. **Classify each outcome by its cause.** Use these six classes, and count the successes as well as the failures:
    1. A defect in the work, which the method found.
@@ -221,7 +221,7 @@ Collection uses the checkpoints the pipeline already has: each review step write
 The periodic review runs as an evaluation branch, like this one:
 
 1. **When.** After every 20 merged features with a spec folder, or monthly, whichever comes first. #1053's window held 53 features over about 10 weeks. Any stakeholder can also ask for one, as the SRE book allows for postmortems.
-2. **What it reads.** `specs-trunk` frozen at one commit, the scripts from the last cycle, and the #871 catalog.
+2. **What it reads.** `specs-trunk` frozen at one commit, the scripts from the last cycle (rebuilt from finding 1's rule the first time), and the #871 catalog.
 3. **Budget.** One session, about the size of this one. That means the counts from a script, no more than three case studies, and one evaluation scan. The cases are picked by rule rather than by interest: the feature with the most late material findings, one feature that converged cleanly, and one picked at random.
 4. **Output.** An evaluation scan with the rubric's parts, proposals routed to their owners, and nothing changed until the maintainer accepts.
 5. **Cohorts.** Results are compared by method identity once it exists, and by command revision date until then, with that limit stated.
@@ -253,7 +253,7 @@ The criteria come from #1055: the business objectives, current milestones, non-g
 
 #### 12. External practice
 
-Google's *Site Reliability Engineering*, chapter 15, "Postmortem Culture: Learning from Failure", by John Lunney and Sue Lueder (O'Reilly, 2017), read at https://sre.google/sre-book/postmortem-culture/ on 2026-12-08:
+Google's *Site Reliability Engineering*, chapter 15, "Postmortem Culture: Learning from Failure", by John Lunney and Sue Lueder (O'Reilly, 2017), read at https://sre.google/sre-book/postmortem-culture/ on 2026-12-08. The page has no revision to pin, so the read date stands in for one:
 
 | Practice | Where | What we do with it |
 | --- | --- | --- |
@@ -277,6 +277,9 @@ Basili, Caldiera, and Rombach, "The Goal Question Metric Approach" (1994), was t
 4. **#871** owns the defect catalog and the proposed link from a defect to a review finding.
 5. **#1042 and #932** own retention, including keeping code review's `run.json`.
 6. **#1041 and #1037** own the walkthrough fields and the routing finding 7 describes.
+7. **#1043** owns learning from human questions and agent interventions. Finding 3's #622 case is one such intervention, since a person changed the question in run 11 after ten runs of patches.
+8. **#881** pairs with #1038 on controlled evaluation, so any experiment on the additions in finding 9 reuses it rather than starting a new benchmark.
+9. **#874, #1044, and #873** own domain decisions, product direction, and proportional review. #1055 names them as owners, but no lesson from this pilot routes to them yet.
 
 ### Follow-ups
 
