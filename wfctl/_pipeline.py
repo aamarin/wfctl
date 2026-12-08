@@ -698,6 +698,7 @@ def _derive_attention(
     block: "StandingBlock | None",
     outstanding: _PipelineSubStep | None,
     stall: "_stall.Stall | None",
+    approval: tuple[str, str] | None = None,
 ) -> Attention | None:
     """The one condition meaning a person is wanted, ranked blocked → manual →
     stalled — cause before symptom (FR-005, FR-006, data-model.md § Rank).
