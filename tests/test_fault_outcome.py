@@ -245,7 +245,7 @@ class TestCodeRun008:
     def test_a_parametrized_test_in_one_file_is_still_the_probes(self) -> None:
         outcome = classify_probe(
             run(("tests.test_new::test_parse[1]", "passed"), ("tests.test_new::test_parse[2]", "passed"), exit=0),
-            ["def test_parse(n):"],
+            ["def test_parse(n):"], NONE,
         )
         assert outcome.outcome == "passed"
 
@@ -256,7 +256,10 @@ class TestCodeRun008:
             run(("t::test_old", "failed")), ["def test_old(tmp_path):"], lambda name: name == "test_old",
         )
         assert outcome.outcome == "inconclusive"
-        assert outcome.reason == "only tests the probe didn't add failed (1 test)"
+        assert outcome.reason == (
+            "test_old is already in the commit before the patch, so wfctl can't count it as a test "
+            "the probe adds. If the probe adds it, give it a name of its own"
+        )
 
     def test_a_test_an_added_line_only_mentions_isnt_the_probes(self) -> None:
         """Code run 009, c3: a docstring naming an existing test that already
@@ -289,8 +292,8 @@ class TestCodeRun008:
         )
         assert outcome.outcome == "inconclusive"
         assert outcome.reason == (
-            "test_parse is already in the commit before the patch, so wfctl can't tell the probe's "
-            "test from an existing one; give the probe's test a name of its own"
+            "test_parse is already in the commit before the patch, so wfctl can't count it as a test "
+            "the probe adds. If the probe adds it, give it a name of its own"
         )
 
     def test_a_failed_probe_names_only_its_own_tests_as_candidates(self) -> None:

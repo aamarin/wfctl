@@ -156,10 +156,15 @@ class Copy:
         target = self.path / rel
         if not self._inside(target):
             return
-        if target.is_dir() and not target.is_symlink():
-            shutil.rmtree(target, ignore_errors=True)
-        else:
-            target.unlink(missing_ok=True)
+        # A test or a build tool can make the folder holding the file
+        # read-only, as Go's module cache does, and the unlink would raise.
+        for parent in target.parents:
+            if parent == self.path or not parent.is_relative_to(self.path):
+                break
+            if not parent.is_symlink():
+                with contextlib.suppress(OSError):
+                    os.chmod(parent, 0o700)
+        remove_leftover(target)
 
     def restore(self) -> None:
         """Put the index and the tracked files back at the commit. A test can
@@ -535,11 +540,29 @@ def make_run_temp(work: Path, run_id: str) -> Path:
     The path is written down rather than searched for, since the next run
     can have another `TMPDIR`, such as one started from another shell."""
     path = Path(tempfile.mkdtemp(prefix=_TEMP_PREFIX))
-    write_atomic(work / f"{run_id}.tmpdir", str(path))
+    try:
+        write_atomic(work / f"{run_id}.tmpdir", str(path))
+    except BaseException:
+        path.rmdir()
+        raise
     return path
 
 
-def remove_run_temps(work: Path, run_id: str) -> None:
+def remove_own_temp(path: Path) -> None:
+    """Delete the temp folder this run made. A link a test put there is
+    unlinked, never followed."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return
+    if stat.S_ISDIR(st.st_mode) and st.st_uid == os.getuid():
+        _make_writable(path)
+        shutil.rmtree(path, ignore_errors=True)
+    elif not stat.S_ISDIR(st.st_mode):
+        path.unlink(missing_ok=True)
+
+
+def remove_run_temps(work: Path, run_id: str) -> Path | None:
     """Delete the temp folder `work/<run>.tmpdir` names.
 
     The tests can rewrite the file, and wfctl can't list the folders it may
@@ -547,28 +570,34 @@ def remove_run_temps(work: Path, run_id: str) -> None:
     only when it looks like a folder `mkdtemp` made: its name is the prefix
     and eight characters of `mkdtemp`'s alphabet, this user owns it, and
     nobody else can read it. A checkout such as `~/wfctl-specs` fails all
-    three. A link a test put there is unlinked, never followed."""
+    three. A link a test put there is unlinked, never followed.
+
+    Returns the path when only its mode kept it, since a test can widen the
+    folder's mode and the caller says so rather than lose the path."""
     try:
         recorded = (work / f"{run_id}.tmpdir").read_text(encoding="utf-8").strip()
     except (OSError, UnicodeDecodeError):
-        return
+        return None
     path = Path(recorded)
     if not path.is_absolute() or not _TEMP_NAME.fullmatch(path.name):
-        return
+        return None
     try:
         st = os.lstat(path)
     except OSError:
-        return
+        return None
     if st.st_uid != os.getuid():
-        return
+        return None
     if stat.S_ISDIR(st.st_mode):
-        # `mkdtemp` makes the folder 0o700, and a test can only narrow that.
+        # `mkdtemp` makes the folder 0o700. A test running as the user can
+        # widen that, and so can a checkout someone named in the file, so a
+        # wider folder is left and named.
         if st.st_mode & 0o077:
-            return
+            return path
         _make_writable(path)
         shutil.rmtree(path, ignore_errors=True)
     else:
         path.unlink(missing_ok=True)
+    return None
 
 
 def empty_folder(path: Path) -> None:

@@ -420,7 +420,9 @@ test command runs as you with your environment:
    socket path is capped at 107 bytes on Linux and 104 on macOS, and a test
    that opens one under `TMPDIR`, such as one using `multiprocessing`, would
    fail. If a run is killed, the next run removes the folder, even when it
-   starts with another `TMPDIR`. A test that writes a fixed name under `/tmp`
+   starts with another `TMPDIR`. If a test made the killed run's folder
+   readable by others, the next run leaves it and prints its path instead,
+   since it can't tell that folder from one wfctl didn't make. A test that writes a fixed name under `/tmp`
    without reading them still reaches the system folder.
 
 If your tests write test data to a shared service, point them at a throwaway
@@ -571,9 +573,10 @@ A probe is `passed`, `failed`, `invalid`, or `inconclusive`:
    the patch adds no line, such as one that only deletes a test.
 4. `inconclusive` means none of its own tests ran, only tests it didn't add
    failed or reported errors, or the run exited nonzero with every test
-   passing. An edit to an
-   existing test reads as `inconclusive`, never `passed`, since that test's
-   name isn't in an added line.
+   passing. An edit to an existing test reads as `inconclusive`, never
+   `passed`, since that test's name is already in the commit. So does a new
+   test named like one already in the commit, and the probe tells you to
+   give it a name of its own.
 
 ### Reading the results
 

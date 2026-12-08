@@ -2204,7 +2204,7 @@ class TestIndependentReview:
         assert code == 0, out
         assert out == [
             "? P1 inconclusive: test_double_multiplies is already in the commit before the patch, "
-            "so wfctl can't tell the probe's test from an existing one; give the probe's test a "
+            "so wfctl can't count it as a test the probe adds. If the probe adds it, give it a "
             "name of its own"
         ]
 

@@ -41,6 +41,7 @@ from ._fault_copy import (
     make_run_temp,
     peek,
     remove_leftover,
+    remove_own_temp,
     remove_run_temps,
     run_command,
     save_orphans,
@@ -242,11 +243,15 @@ def _in_commit(repo_root: Path, sha: str, name: str) -> bool:
     the probe's patch. A name a probe's added line mentions that is already
     there names an existing test, not one the probe adds. The search covers
     every path, since the `faults.tests` patterns use `fnmatch`, which git's
-    pathspecs don't match the same way."""
+    pathspecs don't match the same way.
+
+    Only exit 1 means the name isn't there. A `git grep` that fails counts
+    as found, so the probe says to rename its test rather than count a test
+    it may not have added."""
     done = subprocess.run(
         ["git", "grep", "-q", "-w", "-F", "-e", name, sha], cwd=repo_root, capture_output=True,
     )
-    return done.returncode == 0
+    return done.returncode != 1
 
 
 def _faults_at(repo_root: Path, commit: str) -> object:
@@ -532,7 +537,12 @@ class _Batch:
                     "Its reservation is kept for the next run."
                 ) from None
         if not orphaned and isinstance(run, str) and is_run_id(run):
-            remove_run_temps(self.work, run)
+            skipped = remove_run_temps(self.work, run)
+            if skipped is not None:
+                self.emit(
+                    f"⚠ Left {skipped}, an earlier fault run's temp folder, because others can read it. "
+                    "Remove it yourself if nothing else uses it."
+                )
             remove_leftover(self.work / run)
             for path in self.work.glob(f"{run}.*"):
                 remove_leftover(path)
@@ -662,6 +672,10 @@ class _Batch:
         try:
             if self.copy is not None:
                 self.copy.remove()
+            if self.tmp is not None:
+                # The path this run made, held in memory, so the checks on a
+                # path read back from a file don't apply.
+                remove_own_temp(self.tmp)
             if self.run_id:
                 remove_run_temps(self.work, self.run_id)
                 # A clone that failed partway leaves its folder with no `Copy`

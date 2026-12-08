@@ -123,9 +123,7 @@ def classify_fault(baseline: Iterable[str], run: RunResult) -> Outcome:
     )
 
 
-def classify_probe(
-    run: RunResult, added: Iterable[str], existed: Callable[[str], bool] = lambda _name: False,
-) -> Outcome:
+def classify_probe(run: RunResult, added: Iterable[str], existed: Callable[[str], bool]) -> Outcome:
     """The outcome of a probe, judged by the tests it adds.
 
     A probe has no baseline, so a test that ran beside the probe's own tests
@@ -135,7 +133,9 @@ def classify_probe(
     `existed` says wasn't in the commit before the patch. An added line can
     name an existing test without adding it, such as an edited `def` line or
     a docstring that mentions it. A probe with none of its own tests in the
-    report is `inconclusive`, never `passed`.
+    report is `inconclusive`, never `passed`. When a name the probe adds was
+    already in the commit, wfctl can't tell its test from the existing one,
+    so the probe says to rename it.
 
     A name only goes so far: `test_parse` can name a test in each of several
     files. wfctl doesn't rebuild a file path from a report's class name, since
@@ -150,6 +150,7 @@ def classify_probe(
     text = "\n".join(added)
     new = {name: not existed(name) for name in {_name(c.id) for c in cases if _named_in(c.id, text)}}
     named = [c.id for c in cases if new.get(_name(c.id), False)]
+    taken = sorted(name for name, fresh in new.items() if not fresh)
     prefixes: dict[str, set[str]] = {}
     for test_id in named:
         prefixes.setdefault(_name(test_id), set()).add(_prefix(test_id))
@@ -177,6 +178,14 @@ def classify_probe(
             failed, errored,
         )
     passed = len({c.id for c in cases if c.status == "passed" and c.id in own})
+    if not passed and taken and not own:
+        return Outcome(
+            "inconclusive",
+            f"{', '.join(taken)} {'is' if len(taken) == 1 else 'are'} already in the commit before "
+            "the patch, so wfctl can't count it as a test the probe adds. "
+            "If the probe adds it, give it a name of its own",
+            failed, errored,
+        )
     if not passed and shared:
         return Outcome(
             "inconclusive",
