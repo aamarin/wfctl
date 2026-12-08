@@ -105,8 +105,8 @@ def test_trunk_config_returns_what_the_private_reader_returns(tmp_path: Path) ->
     private name isn't imported from another module (research R7)."""
     repo = build(tmp_path)
     assert _review.trunk_config(repo) == _review._trunk_config(repo, None, None)
-    ref, data, reason = _review.trunk_config(repo)
-    assert (ref, reason) == ("origin/main", None)
+    ref, full, data, reason = _review.trunk_config(repo)
+    assert (ref, full, reason) == ("origin/main", "refs/remotes/origin/main", None)
     assert data == {"faults": faults_key()}
 
 

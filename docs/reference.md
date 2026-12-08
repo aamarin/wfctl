@@ -415,12 +415,13 @@ test command runs as you with your environment:
    external service, or a shared database the same way your normal test runs
    do. A fault can change what such a test sends.
 3. `TMPDIR`, `TMP`, and `TEMP` point at a new folder in the system temp
-   folder, named `wfctl-fault-<run>-…`, emptied before each run and removed
-   with the copy. It sits there rather than in the state dir because Linux
-   caps a Unix socket path at 107 bytes, and a test that opens one under
-   `TMPDIR`, such as one using `multiprocessing`, would fail. A test that
-   writes a fixed name under `/tmp` without reading them still reaches the
-   system folder.
+   folder, named `wfctl-<random>`, emptied before each run and removed with
+   the copy. It sits there rather than in the state dir because a Unix
+   socket path is capped at 107 bytes on Linux and 104 on macOS, and a test
+   that opens one under `TMPDIR`, such as one using `multiprocessing`, would
+   fail. If a run is killed, the next run removes the folder, even when it
+   starts with another `TMPDIR`. A test that writes a fixed name under `/tmp`
+   without reading them still reaches the system folder.
 
 If your tests write test data to a shared service, point them at a throwaway
 one before running faults, or wrap the command in a sandbox, such as
@@ -517,8 +518,9 @@ time limit doesn't count.
 Each fault gets one of four outcomes:
 
 1. `killed` means a test that passed in the baseline failed with the fault.
-2. `survived` means every test that passed in the baseline still passed, and
-   the run exited 0. A testing reviewer decides whether that is a gap in the
+2. `survived` means every test that passed in the baseline still passed. The
+   run exited 0, or its report holds a test failure, which explains a nonzero
+   exit. A testing reviewer decides whether that is a gap in the
    tests, a fault that changes no behavior, or a question for the maintainer.
 3. `invalid` means the fault says nothing about the tests: it changed a test
    path, didn't apply, or broke the build so no test result came back.
@@ -547,11 +549,12 @@ wfctl fault probe /tmp/P-readonly.patch \
 ```
 
 A probe's outcome counts only its own tests, the ones whose name appears as a
-whole word in a line the patch adds and in none it removes. For example, a
-probe adding `def test_read_only(tmp_path):` owns `test_read_only` and
-`test_read_only[1-2]`. A test the probe didn't add may have failed before the
-patch, or be an existing test the patch edited, so it says nothing about the
-probe. If the report gives the same name in more than one file, wfctl can't
+whole word in a line the patch adds and appears nowhere in the commit before
+the patch. For example, a probe adding `def test_read_only(tmp_path):` owns
+`test_read_only` and `test_read_only[1-2]`. A test the probe didn't add may
+have failed before the patch, or be an existing test the patch edited or an
+added comment mentions, so it says nothing about the probe. If the report
+gives the same name under more than one class or file, wfctl can't
 tell which test the patch adds, so none of them counts, and the probe tells
 you to give its test a name of its own. If your runner
 reports a name the patch doesn't contain, such as Jest's default of the

@@ -499,9 +499,9 @@ def trunk_refs(
 
 def _trunk_config(
     repo_root: Path, timeout: float | None, branch: str | None, trunk: str | None = None,
-) -> tuple[str, dict[str, object] | None, str | None]:
-    """The short name of the trunk ref `trunk_refs` returns first, and
-    `wfctl.json` as it is there, with why it couldn't be read.
+) -> tuple[str, str, dict[str, object] | None, str | None]:
+    """The short name of the trunk ref `trunk_refs` returns first, the full
+    ref, and `wfctl.json` as it is there, with why it couldn't be read.
 
     That is the ref `commit_range` measures from, so the cap, the commands, and
     the commit range all come from the same trunk.
@@ -509,14 +509,16 @@ def _trunk_config(
     ref = trunk_refs(repo_root, timeout, branch=branch, trunk=trunk)[0]
     short = ref.removeprefix("refs/remotes/").removeprefix("refs/heads/")
     data, reason = _read_config_at(repo_root, ref, timeout)
-    return short, data, reason
+    return short, ref, data, reason
 
 
 def trunk_config(
     repo_root: Path, timeout: float | None = None, *, branch: str | None = None,
-) -> tuple[str, dict[str, object] | None, str | None]:
+) -> tuple[str, str, dict[str, object] | None, str | None]:
     """`_trunk_config` for a caller outside this module. `wfctl fault` reads
     its key from the same trunk the review reads, so both resolve it one way.
+    The full ref goes with the short name, so a record names the commit the
+    key was read from without rebuilding the ref.
     """
     return _trunk_config(repo_root, timeout, branch)
 
@@ -546,7 +548,7 @@ def trunk_rounds(
     set one. A value that can't be used gets the default and a warning, since a
     refusal would stop every review in the repository until the trunk was fixed.
     """
-    short, data, reason = _trunk_config(repo_root, timeout, branch, trunk)
+    short, _, data, reason = _trunk_config(repo_root, timeout, branch, trunk)
     fallback = _review_config.DEFAULT_ROUNDS
     if reason is not None:
         return TrunkRounds(
@@ -596,7 +598,7 @@ def trunk_commands(
     commands and leaves every reviewer on another model out without saying
     why.
     """
-    short, data, reason = _trunk_config(repo_root, timeout, branch)
+    short, _, data, reason = _trunk_config(repo_root, timeout, branch)
     where = f"{_review_config.CONFIG_PATH} on {short}"
     if reason is not None:
         raise ReviewError(f"can't read {where} ({reason})")

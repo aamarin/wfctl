@@ -507,36 +507,59 @@ def remove_leftover(path: Path) -> None:
     make a directory at a report path, and a link is removed, never
     followed."""
     if path.is_dir() and not path.is_symlink():
+        # A test or a build tool can leave a read-only folder, in the copy
+        # or anywhere a run writes, and `rmtree` can't empty one.
+        _make_writable(path)
         shutil.rmtree(path, ignore_errors=True)
     else:
         path.unlink(missing_ok=True)
 
 
-def make_run_temp(run_id: str) -> Path:
+_TEMP_PREFIX = "wfctl-"
+
+
+def make_run_temp(work: Path, run_id: str) -> Path:
     """A new folder for the test command's `TMPDIR`, in the system temp
-    folder.
+    folder, with its path written to `work/<run>.tmpdir`.
 
     It isn't under `work/` with the run's other files, because the state dir
-    path is long. Linux caps a Unix socket path at 107 bytes, and a test that
-    opens one under `TMPDIR`, such as `multiprocessing`'s, failed the
-    baseline. `mkdtemp` makes the folder private to the user and adds a
+    path is long. Linux caps a Unix socket path at 107 bytes and macOS at
+    104, and a test that opens one under `TMPDIR`, such as
+    `multiprocessing`'s, failed the baseline. The prefix is short for the
+    same reason. `mkdtemp` makes the folder private to the user and adds a
     random suffix, since another user can write to the system temp folder
-    too. The prefix names the run, so `remove_run_temps` finds it after a
-    kill."""
-    return Path(tempfile.mkdtemp(prefix=f"wfctl-fault-{run_id}-"))
+    too.
+
+    The path is written down rather than searched for, since the next run
+    can have another `TMPDIR`, such as one started from another shell."""
+    path = Path(tempfile.mkdtemp(prefix=_TEMP_PREFIX))
+    write_atomic(work / f"{run_id}.tmpdir", str(path))
+    return path
 
 
-def remove_run_temps(run_id: str) -> None:
-    """Delete the run's temp folders. Only a real folder this user owns is
-    removed, since another user's could carry the same prefix."""
-    for path in Path(tempfile.gettempdir()).glob(f"wfctl-fault-{run_id}-*"):
-        try:
-            st = os.lstat(path)
-        except OSError:
-            continue
-        if stat.S_ISDIR(st.st_mode) and st.st_uid == os.getuid():
-            _make_writable(path)
-            shutil.rmtree(path, ignore_errors=True)
+def remove_run_temps(work: Path, run_id: str) -> None:
+    """Delete the temp folder `work/<run>.tmpdir` names. The file can be
+    rewritten by the tests, so only a path whose name has wfctl's prefix and
+    that this user owns is removed. A link a test put there is unlinked,
+    never followed."""
+    try:
+        recorded = (work / f"{run_id}.tmpdir").read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        return
+    path = Path(recorded)
+    if not path.is_absolute() or not path.name.startswith(_TEMP_PREFIX):
+        return
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return
+    if st.st_uid != os.getuid():
+        return
+    if stat.S_ISDIR(st.st_mode):
+        _make_writable(path)
+        shutil.rmtree(path, ignore_errors=True)
+    else:
+        path.unlink(missing_ok=True)
 
 
 def empty_folder(path: Path) -> None:
@@ -559,9 +582,12 @@ def empty_folder(path: Path) -> None:
 
 
 def _make_writable(path: Path) -> None:
-    """Give the user write access to every folder under `path`. A walk from
-    the top changes each folder before it lists it, so a folder with no
-    permissions at all is opened too. A link isn't followed."""
+    """Give the user write access to `path` and every folder under it. A
+    walk from the top changes each folder before it lists it, so a folder
+    with no permissions at all is opened too. A link isn't followed. The
+    caller has checked that `path` itself is a real folder."""
+    with contextlib.suppress(OSError):
+        os.chmod(path, 0o700)
     for root, dirs, _ in os.walk(path):
         for name in dirs:
             full = os.path.join(root, name)
@@ -583,9 +609,9 @@ def sweep_orphans(path: Path, work: Path) -> list[dict]:
         # The name comes from a file, so it is checked before it becomes a
         # path. An empty name would delete `work/` itself.
         if isinstance(run, str) and is_run_id(run):
+            remove_run_temps(work, run)
             remove_leftover(work / run)
             for side in work.glob(f"{run}.*"):
                 remove_leftover(side)
-            remove_run_temps(run)
     save_orphans(path, still)
     return still

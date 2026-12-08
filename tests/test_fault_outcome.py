@@ -233,7 +233,7 @@ class TestCodeRun008:
         )
         assert outcome.outcome == "inconclusive"
         assert outcome.reason == (
-            "test_parse names tests in more than one file, so wfctl can't tell which one the probe adds; "
+            "test_parse names tests in more than one class or file, so wfctl can't tell which one the probe adds; "
             "give the probe's test a name of its own"
         )
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from fnmatch import fnmatchcase
 from typing import NamedTuple
 
@@ -123,16 +123,19 @@ def classify_fault(baseline: Iterable[str], run: RunResult) -> Outcome:
     )
 
 
-def classify_probe(run: RunResult, added: Iterable[str], removed: Iterable[str] = ()) -> Outcome:
+def classify_probe(
+    run: RunResult, added: Iterable[str], existed: Callable[[str], bool] = lambda _name: False,
+) -> Outcome:
     """The outcome of a probe, judged by the tests it adds.
 
     A probe has no baseline, so a test that ran beside the probe's own tests
     says nothing about the probe: it may have failed before the patch, or it
     may be an existing test the patch edited. A probe's test is one whose name
-    appears as a whole word in a line the patch adds (`added_lines`) and in
-    none it removes, since an edited `def` line names an existing test. A
-    probe with none of its own tests in the report is `inconclusive`, never
-    `passed`.
+    appears as a whole word in a line the patch adds (`added_lines`) and that
+    `existed` says wasn't in the commit before the patch. An added line can
+    name an existing test without adding it, such as an edited `def` line or
+    a docstring that mentions it. A probe with none of its own tests in the
+    report is `inconclusive`, never `passed`.
 
     A name only goes so far: `test_parse` can name a test in each of several
     files. wfctl doesn't rebuild a file path from a report's class name, since
@@ -145,8 +148,8 @@ def classify_probe(run: RunResult, added: Iterable[str], removed: Iterable[str] 
         return early
     cases = run.cases or []
     text = "\n".join(added)
-    gone = "\n".join(removed)
-    named = [c.id for c in cases if _named_in(c.id, text) and not _named_in(c.id, gone)]
+    new = {name: not existed(name) for name in {_name(c.id) for c in cases if _named_in(c.id, text)}}
+    named = [c.id for c in cases if new.get(_name(c.id), False)]
     prefixes: dict[str, set[str]] = {}
     for test_id in named:
         prefixes.setdefault(_name(test_id), set()).add(_prefix(test_id))
@@ -177,7 +180,7 @@ def classify_probe(run: RunResult, added: Iterable[str], removed: Iterable[str] 
     if not passed and shared:
         return Outcome(
             "inconclusive",
-            f"{', '.join(shared)} names tests in more than one file, so wfctl can't tell which one "
+            f"{', '.join(shared)} names tests in more than one class or file, so wfctl can't tell which one "
             "the probe adds; give the probe's test a name of its own",
             failed, errored,
         )
@@ -203,12 +206,14 @@ _PARAMS = re.compile(r"\[.*\]$")
 def _name(test_id: str) -> str:
     """The ID after its last `::`, without pytest's parameter suffix such as
     `[1-2]`, since the patch adds `def test_x` and the report says
-    `test_x[1-2]`."""
-    return _PARAMS.sub("", test_id.rsplit("::", 1)[-1])
+    `test_x[1-2]`. The suffix comes off first, since a parameter can hold
+    `::` itself."""
+    return _PARAMS.sub("", test_id).rsplit("::", 1)[-1]
 
 
 def _prefix(test_id: str) -> str:
-    return test_id.rsplit("::", 1)[0] if "::" in test_id else ""
+    bare = _PARAMS.sub("", test_id)
+    return bare.rsplit("::", 1)[0] if "::" in bare else ""
 
 
 def _named_in(test_id: str, text: str) -> bool:
@@ -224,24 +229,13 @@ _HUNK = re.compile(rb"@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@")
 
 def added_lines(patch: bytes) -> list[str]:
     """The text of each line a unified diff adds, without its `+`. A probe
-    that adds none has no test of its own to run."""
-    return _hunk_lines(patch)[0]
-
-
-def removed_lines(patch: bytes) -> list[str]:
-    """The text of each line a unified diff removes, without its `-`."""
-    return _hunk_lines(patch)[1]
-
-
-def _hunk_lines(patch: bytes) -> tuple[list[str], list[str]]:
-    """The lines a unified diff adds, and the lines it removes.
+    that adds none has no test of its own to run.
 
     A line is read as part of a hunk only while the hunk header's counts say
     lines remain, since an added line whose text starts with `++ ` looks the
     same as a `+++ ` file header.
     """
     added: list[str] = []
-    removed: list[str] = []
     old = new = 0
     # Split on LF only. `splitlines` also splits on a bare CR, which a line's
     # text can hold, and that miscounts the hunk.
@@ -251,7 +245,6 @@ def _hunk_lines(patch: bytes) -> tuple[list[str], list[str]]:
                 added.append(line[1:].decode("utf-8", errors="replace"))
                 new -= 1
             elif line.startswith(b"-"):
-                removed.append(line[1:].decode("utf-8", errors="replace"))
                 old -= 1
             elif not line.startswith(b"\\"):
                 old, new = old - 1, new - 1
@@ -260,7 +253,7 @@ def _hunk_lines(patch: bytes) -> tuple[list[str], list[str]]:
         if hunk:
             old = int(hunk[1] or b"1")
             new = int(hunk[2] or b"1")
-    return added, removed
+    return added
 
 
 def parse_name_status(data: bytes) -> list[tuple[str, str]]:

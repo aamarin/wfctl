@@ -53,7 +53,6 @@ from ._fault_outcome import (
     added_lines,
     classify_fault,
     classify_probe,
-    removed_lines,
     test_paths,
 )
 from ._junit import UnreadableReport, parse_report
@@ -226,27 +225,28 @@ def _wfctl_version() -> str:
 
 
 def _resolve(repo_root: Path, ref: str) -> str | None:
-    """The commit the trunk's short name `ref` names now. A record keeps it
-    beside the ref, since a branch moves and a later reader needs the
-    `faults` key the run used.
+    """The commit the full trunk ref `ref` names now. A record keeps it
+    beside the ref's short name, since a branch moves and a later reader
+    needs the `faults` key the run used. The ref is the one `trunk_config`
+    read the key from, and a full name that exists is never taken for a
+    tag."""
+    done = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
+        cwd=repo_root, capture_output=True, text=True,
+    )
+    return done.stdout.strip() or None
 
-    The short name came from a remote-tracking ref or a branch, so each full
-    name is tried in that order. Git's own lookup of a name tries a tag
-    first, and that includes a full name that doesn't exist, so each one is
-    checked to exist as written first."""
-    for full in (f"refs/remotes/{ref}", f"refs/heads/{ref}"):
-        exists = subprocess.run(
-            ["git", "show-ref", "--verify", "--quiet", full], cwd=repo_root, capture_output=True,
-        )
-        if exists.returncode != 0:
-            continue
-        done = subprocess.run(
-            ["git", "rev-parse", "--verify", "--quiet", f"{full}^{{commit}}"],
-            cwd=repo_root, capture_output=True, text=True,
-        )
-        if done.stdout.strip():
-            return done.stdout.strip()
-    return None
+
+def _in_commit(repo_root: Path, sha: str, name: str) -> bool:
+    """Whether `name` is a whole word anywhere in the tree at `sha`, before
+    the probe's patch. A name a probe's added line mentions that is already
+    there names an existing test, not one the probe adds. The search covers
+    every path, since the `faults.tests` patterns use `fnmatch`, which git's
+    pathspecs don't match the same way."""
+    done = subprocess.run(
+        ["git", "grep", "-q", "-w", "-F", "-e", name, sha], cwd=repo_root, capture_output=True,
+    )
+    return done.returncode == 0
 
 
 def _faults_at(repo_root: Path, commit: str) -> object:
@@ -282,7 +282,7 @@ def _trunk_faults(repo_root: Path) -> tuple[FaultsConfig, str, str | None, objec
     from wfctl._review import ReviewError, trunk_config
 
     try:
-        ref, data, reason = trunk_config(repo_root, branch=resolve_branch(repo_root))
+        ref, full, data, reason = trunk_config(repo_root, branch=resolve_branch(repo_root))
     except ReviewError as exc:
         raise Refused(f"✗ {exc}") from None
     if reason is not None:
@@ -295,7 +295,7 @@ def _trunk_faults(repo_root: Path) -> tuple[FaultsConfig, str, str | None, objec
     config, problems = parse_faults(data["faults"])
     if config is None:
         raise Refused(f"✗ {CONFIG_PATH} on {ref}: {problems[0]}")
-    commit = _resolve(repo_root, ref)
+    commit = _resolve(repo_root, full)
     if commit is not None and _faults_at(repo_root, commit) != data["faults"]:
         raise Refused(f"✗ {ref} moved while wfctl read its faults key, so run the command again.")
     return config, ref, commit, data["faults"]
@@ -487,13 +487,14 @@ class _Batch:
                 "⚠ An earlier fault run's lock couldn't be read, so its reserved faults have no record."
             )
             keep = {str(o.get("run")) for o in orphans}
-            for path in self.work.iterdir() if self.work.is_dir() else ():
-                run_id = path.name.split(".")[0]
-                if run_id in keep:
-                    continue
-                remove_leftover(path)
+            paths = list(self.work.iterdir()) if self.work.is_dir() else []
+            runs = {p.name.split(".")[0] for p in paths} - keep
+            for run_id in runs:
                 if is_run_id(run_id):
-                    remove_run_temps(run_id)
+                    remove_run_temps(self.work, run_id)
+            for path in paths:
+                if path.name.split(".")[0] in runs:
+                    remove_leftover(path)
             return
         run = content.get("run")
         orphaned = False
@@ -531,10 +532,10 @@ class _Batch:
                     "Its reservation is kept for the next run."
                 ) from None
         if not orphaned and isinstance(run, str) and is_run_id(run):
+            remove_run_temps(self.work, run)
             remove_leftover(self.work / run)
             for path in self.work.glob(f"{run}.*"):
                 remove_leftover(path)
-            remove_run_temps(run)
 
     def _leftover_record(self, fid: str, entry: dict, content: dict) -> dict:
         """The record for an ID a killed run reserved. Each field comes from
@@ -583,14 +584,14 @@ class _Batch:
         # The command gets its own temp folder, emptied before each run, so a
         # test that writes a fixed name under `/tmp` reaches neither another
         # run's files nor the last fault's. `finish` removes it with the
-        # copy, and the next run's cleanup finds it by the run's ID.
+        # copy, and the next run's cleanup reads its path from `work/<run>.tmpdir`.
         if self.tmp is not None:
             try:
                 empty_folder(self.tmp)
             except FileNotFoundError:
                 self.tmp = None
         if self.tmp is None:
-            self.tmp = make_run_temp(self.run_id)
+            self.tmp = make_run_temp(self.work, self.run_id)
         tmp = self.tmp
         env = {**os.environ, "TMPDIR": str(tmp), "TMP": str(tmp), "TEMP": str(tmp)}
         return run_command(argv, self.copy.path, limit, log, started, ended, env=env)
@@ -662,12 +663,12 @@ class _Batch:
             if self.copy is not None:
                 self.copy.remove()
             if self.run_id:
+                remove_run_temps(self.work, self.run_id)
                 # A clone that failed partway leaves its folder with no `Copy`
                 # to remove it.
                 remove_leftover(self.work / self.run_id)
                 for leftover in self.work.glob(f"{self.run_id}.*"):
                     remove_leftover(leftover)
-                remove_run_temps(self.run_id)
         finally:
             self._release()
 
@@ -1024,7 +1025,9 @@ def _probe(
     remove_leftover(report)
     argv = _substitute(batch.config.command, report) + tests
     ran = batch.run(argv, batch.faults / f"{entry.id}.log", limit)
-    return classify_probe(_read_run(ran, report, limit), added, removed_lines(raw)), {
+    return classify_probe(
+        _read_run(ran, report, limit), added, lambda name: _in_commit(batch.repo_root, batch.sha, name),
+    ), {
         "command": argv, "started": started,
         "report_file": report.name if report.exists() else None,
         "exit": ran.exit, "seconds": round(ran.seconds, 2),
