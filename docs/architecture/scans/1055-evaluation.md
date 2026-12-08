@@ -81,7 +81,7 @@ The general lesson is that a count from these files depends on a parser, and a r
 | Whether the reviewer had a separate context | Partly, and only as the agent's own statement | The report's `Reviewers` line covers the latest run only |
 | Which version of the skill and command ran a review | No | The `Reviewed` line hashes every input but not the method. The skill or command changed on 2026-09-28, 10-06, 11-11, 12-01, 12-02, and 12-04, so the version can only be guessed from the date and the install |
 | Why a run happened, and who started it | Partly | By the command's rules, a `satisfied` run marks the pass done, and only an edit to `plan.md` afterward makes it stale and calls for another run. A person can ask for a re-review of a done pass, most often after `spec.md` changed. Each run's `Reviewed` line records the hash of every input it read. Of the 109 runs that came directly after a `satisfied` run, 99 read a changed plan, which the rules call for, 7 read the same plan with another input changed, which the command treats as a requested re-review, and 3 predate the hashes. The hashes show which input changed, but nothing records who started the run or why. Another 10 runs came after the feature's first `satisfied` verdict but directly after an `unsatisfied` run, which the review's own rules can explain |
-| What a run cost in time or tokens | No | Plan review records neither, beyond one timestamp per run. Code review records start and end times in `run.json` and as `review-start` and `review-complete` events in `events.jsonl`, and the restart hook records context size only when it restarts a session |
+| What a run cost in time or tokens | No | Plan review records neither, beyond one timestamp per run. Code review records start and end times in `run.json` and as `review-start` and `review-complete` events in `events.jsonl`. The same log's `start` and `next` events give coarse timing per pipeline step, not per run, and the restart hook records context size only when it restarts a session |
 | Whether an open finding later became an escaped defect | No | The #871 catalog links a defect to the issue that introduced it, not to a review finding |
 | How much of a person's attention the review took | No | Nothing records it |
 
@@ -160,14 +160,17 @@ Each stage already has a source of truth. What varies is whether the feedback ab
 | Test planning | `test-plan.md`, `testing-review.md` | The assessment | Maintainer, for an exemption | The spec folder | Yes, once stored |
 | Tasks, analyze, decompose | `tasks.md`, `scans/analyze.md`, `delivery.md`, filed issues | Analysis findings | Maintainer, for the issue split | The spec folder and the tracker | Yes |
 | Implement | Commits, `checklists/implement-complete.md`, `verify.json` | Test results, design deviations | The definition of done | Git history, `wfctl status` | Commits yes; `verify.json` no |
-| Code and security review | Reviewer reports and `run.json` in the state directory, review notes in git | Findings, fix commits, sign-offs | Maintainer signs off; agent at the round cap | Review notes, `wfctl review` | Notes yes; reports and `run.json` no |
+| Code and security review | Reviewer reports, `run.json`, and review events in the state directory, review notes in git | Findings, fix commits, sign-offs | Maintainer signs off; agent at the round cap | Review notes, `wfctl review` | Notes yes; reports, `run.json`, and events no |
 | Pre-open, PR, and integration | PR body, CI checks, the merge | External review comments, CI failures | Maintainer merges | The PR | Yes |
 | Completion and retrospective | An evaluation scan like this one | Proposals and their acceptance | Maintainer | `docs/architecture/scans/` | Yes |
 
 Three gaps stand out:
 
 1. **Plan review overwrites its report each run.** The scan file keeps every run's findings, but the report's reviewer line, its inputs table, and its scope notes survive only for the latest run.
-2. **Code review's records stay on one machine.** `run.json` and the `review-start` and `review-complete` events in `events.jsonl` hold the only start and end times any review step records. Both live in the state directory, which survives worktree removal but isn't stored anywhere else. #1042 should keep both. Most of `run.json` isn't sensitive, but for each reviewer that runs on another model it copies the configured command word for word, and a command can carry a token or a private path, so retention has to check or strip that field first.
+2. **Code review's records stay on one machine.** `run.json` and the `review-start` and `review-complete` events in `events.jsonl` hold the only per-run start and end times any review step records. Both live in the state directory, which survives worktree removal but isn't stored anywhere else. #1042 should keep both, with two privacy checks first:
+
+   1. For each reviewer that runs on another model, `run.json` copies the configured command word for word, and a command can carry a token or a private path, so retention has to check or strip that field.
+   2. `events.jsonl` is a shared log that also holds free-text lines, such as sign-off and relay reasons, so retention keeps only the two review events rather than the whole file.
 3. **Feedback that comes before a PR has no fixed home.** Finding 8 shows it working anyway, through issue comments that an evaluation cites. The citation should use the comment's link, not "the maintainer's comments", and how an issue carries a maintainer's direction belongs to #1057's guidance.
 
 We don't propose a filing rule per stage. The table shows that each stage already has an owner, so the change worth making is the two gaps a retrospective would trip over, not a new route.
@@ -228,7 +231,7 @@ The periodic review runs as an evaluation branch, like this one:
 
 Extraction has to handle what this cycle met. Each feature has its own folder, so concurrent worktrees don't collide. A finding is counted by feature and ID, so carried findings aren't counted twice. All 185 runs here had a `Verdict` line, so no run was interrupted, but a later cycle should count runs without one separately rather than drop them. Format drift needs a stated reading, as finding 1 shows.
 
-Retention is #1042's and #932's to decide, and this process needs two things from them. Code review's `run.json` files and review events should survive cleanup, since they hold the only start and end times, with each copied reviewer command checked or stripped first (gap 2 in finding 6). The walkthrough answers should stay local, and a retrospective that needs them asks the developer for counts, never for the answers.
+Retention is #1042's and #932's to decide, and this process needs two things from them. Code review's `run.json` files and its `review-start` and `review-complete` events should survive cleanup, since they hold the only per-run start and end times, with the two privacy checks in gap 2 of finding 6 done first. The walkthrough answers should stay local, and a retrospective that needs them asks the developer for counts, never for the answers.
 
 This branch is the first cycle, run on plan review. It froze `specs-trunk` at `97d91f67`, reproduced the counts, studied #622 and #679, and routed its proposals. I can't report its token use, since the session doesn't expose it to me, which is the gap finding 9 describes. The next cycle should extend to code review, which already records timing, before any other stage.
 
