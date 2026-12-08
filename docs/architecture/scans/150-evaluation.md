@@ -7,7 +7,7 @@ This is an `evaluation`, the kind of scan file written when a branch runs no pip
 - Verdict: satisfied
 - Scope: one iteration of `architecture-design` on #159, from gathering inputs to handing a proposed record to `architecture-decisions`, at `d4fa45ae`.
 - Ran against: the 56 accepted records, the domain page, the issue threads on #150, #159, #375, and #554, and a survey of every place in `wfctl/` that behaves differently by agent.
-- Detail: the record is `docs/architecture/agent-facts-stay-per-context.md`, with its drawing in `drawings/`. This branch has no other artifact.
+- Detail: the record is `docs/architecture/agent-facts-stay-per-context.md`, with its drawing in `drawings/`. The branch's only other artifact is its release note, `changes/150.none.md`.
 
 The verdict is satisfied because #150's definition of done asks for a record a person accepted, and the user accepted `agent-facts-stay-per-context` at the permission prompt on 2026-12-08. The method ran every step and produced a proposal that names the property it preserves.
 
@@ -90,7 +90,7 @@ Before deciding, the user questioned why the record rejected one profile per age
 
 As a result, the single place to change that a central profile offers rarely mattered in practice, and the fixes the history shows would have been prevented by the four values and the completeness test, which both options share. The user accepted the record as written. The sample is small, and the search matched agent names written as string literals, so a change that named no agent was not counted.
 
-The code review then found four slips in the record: the Codex example named no issue and misstated what Codex sets, the agent list included `none`, the drawing left out evidence and derivation, and the Context paragraph read as if 8 tables and 10 branches made 22 places. The record was amended without changing its decision, and the user accepted the amendment the same day.
+The code review then found four slips in the record: the Codex example named no issue and misstated what Codex sets, the agent list included `none`, the drawing left out evidence and derivation, and the Context paragraph read as if 8 tables and 10 branches made 22 places. The record was amended without changing its decision, and the user accepted the amendment the same day. A later review round found two more slips: the Owns truth section named three of the four contexts' tables, and the drawing's red edge started inside the evidence and derivation box, so it read as that one context's claim. A second amendment fixed both.
 
 The user didn't answer one question the trial asked: whether adding an agent should be a data-only change. The record leaves it open for #159 and states the consequence of the current decision, which is that adding an agent is a code change in each table.
 

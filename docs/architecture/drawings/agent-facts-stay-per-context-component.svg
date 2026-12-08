@@ -58,7 +58,7 @@
   <path d="M657.5,210 V325 H482" class="edge later" marker-end="url(#arrow)"/>
   <text x="488" y="262" class="label">reads every table</text>
 
-  <path d="M717.5,210 V374 H380 V356" class="refused-edge"/>
+  <path d="M480,55 H750 V374 H380 V356" class="refused-edge"/>
   <text x="380" y="366" text-anchor="middle" class="refused-label">✗</text>
   <text x="420" y="394" class="refused-label">missing entry means needs nothing</text>
 

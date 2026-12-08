@@ -52,7 +52,14 @@ That test would find a new agent nobody added to `_AGENT_TARGETS`, but it can't 
 
 Install and drift decides which agents wfctl knows, since installing an agent's files is what makes that agent exist for a repository. Another context shouldn't add an agent on its own, because an agent with a session variable and no install target can never be installed, and no test would catch the mismatch.
 
-Each context records what each agent needs from it and whether the agent can support it. The session continuity context records which variable holds the session ID, the worktree guard records whether the host can ask the user before a command, and install and drift records where files go and which settings file gets merged. A central module could hold these values, but it can't decide what "unsupported" means for a context. Only the code that falls back knows what falling back does, and that code changes with its context.
+Each context records what each agent needs from it and whether the agent can support it. Four contexts keep a table:
+
+1. Install and drift records where files go and which settings file gets merged.
+2. Session continuity records which variable holds the session ID.
+3. The worktree guard records whether the host can ask the user before a command.
+4. Evidence and derivation records which variables show that a shell is running under that agent.
+
+A central module could hold these values, but it can't decide what "unsupported" means for a context. Only the code that falls back knows what falling back does, and that code changes with its context.
 
 The agent host decides what it reads and honors, and wfctl can't compute that. Each entry is a measured fact about a version of the host, the way `session-identity-from-named-agent.md` measured `CLAUDE_CODE_SESSION_ID`, and #554 showed what happens when one is assumed.
 
@@ -80,3 +87,4 @@ A test can't find a table nobody registered with it. A second check fails on an 
 - 2026-12-08  accepted    — approved at the permission prompt · drawing drawings/agent-facts-stay-per-context-component.svg sha256:f22e3af958fc
 - 2026-12-08  amended     — after the code review: the Codex example names #159 and says what Codex 0.171.0 sets, the agent list leaves out `none`, the Boundary and drawing add evidence and derivation's table, and the Context count no longer reads as 8 + 10 = 22
 - 2026-12-08  accepted    — approved at the permission prompt · drawing drawings/agent-facts-stay-per-context-component.svg sha256:1439c04ca25e
+- 2026-12-08  amended     — after code review round 3: Owns truth lists all four contexts' tables, and the drawing's red edge starts at the agent list instead of inside evidence and derivation
