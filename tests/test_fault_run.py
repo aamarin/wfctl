@@ -2170,6 +2170,37 @@ class TestIndependentReview:
         assert code == 0, out
         assert list((env.faults / "work").iterdir()) == []
 
+    @pytest.mark.parametrize("name", ["wfctl-specs", "wfctl-abcdefghi", "wfctl-abc", "wfctl-abcd1234"])
+    def test_cleanup_removes_only_a_folder_named_the_way_mkdtemp_names_it(
+        self, tmp_path: Path, name: str,
+    ) -> None:
+        """Security run 013, s1 s2 s3: cleanup deleted any folder the path
+        file named, if its name started with `wfctl-` and the user owned it.
+        The tests can rewrite that file, and a checkout such as
+        `~/wfctl-specs` has that prefix."""
+        from wfctl.evidence._fault_copy import remove_run_temps
+
+        work = tmp_path / "work"
+        work.mkdir()
+        target = tmp_path / name
+        target.mkdir()
+        # A checkout others can read. `mkdtemp` makes its folder 0o700.
+        target.chmod(0o755)
+        (target / "keep").write_text("x")
+        run_id = "20261208T000000Z-1"
+        (work / f"{run_id}.tmpdir").write_text(str(target))
+        remove_run_temps(work, run_id)
+        assert (target / "keep").exists()
+
+    def test_cleanup_removes_a_folder_mkdtemp_made(self, tmp_path: Path) -> None:
+        from wfctl.evidence._fault_copy import make_run_temp, remove_run_temps
+
+        work = tmp_path / "work"
+        work.mkdir()
+        made = make_run_temp(work, "20261208T000000Z-1")
+        remove_run_temps(work, "20261208T000000Z-1")
+        assert not made.exists()
+
     def test_a_local_trunk_resolves_past_a_tag_named_like_its_remote_ref(self, env: Env) -> None:
         """Security run 011, s2: with a local trunk, `refs/remotes/main` is
         missing, and git's lookup goes on to a tag of that name."""
