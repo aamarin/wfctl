@@ -1345,8 +1345,13 @@ def test_a_record_naming_no_predecessor_has_no_outcome(tmp_path: Path) -> None:
             "old",
             "supersedes 'old', whose ## Log ends in an unclosed comment, HTML block, or code block",
         ),
+        (
+            "---\nstatus: accepted\n---\n\n# Old\n\n<div>\n## Log\n<pre>\n",
+            "old",
+            "supersedes 'old', whose ## Log ends in an unclosed comment, HTML block, or code block",
+        ),
     ],
-    ids=["itself", "missing", "no-status", "no-log", "unclosed-log"],
+    ids=["itself", "missing", "no-status", "no-log", "unclosed-log", "log-reader-block"],
 )
 def test_a_predecessor_the_mark_cannot_be_written_to_is_refused(
     tmp_path: Path, old: str | None, supersedes: str, message: str
@@ -1974,6 +1979,23 @@ def test_check_accept_names_a_log_that_ends_in_an_unclosed_pre_block(tmp_path: P
     `check-accept` has to name it for the same reason it names the comment:
     `accept` refuses the write that would land inside it."""
     _write(tmp_path, "rec", RECORD.format(status="proposed") + "\n<pre>\n")
+    record = _arch.load_records(tmp_path)[0]
+
+    assert any("unclosed" in p for p in _arch.accept_problems(record))
+
+
+def test_check_accept_names_a_log_the_log_reader_reads_as_an_unclosed_block(
+    tmp_path: Path,
+) -> None:
+    """Code run 006 on #975, c2. The fix for CodeRabbit's finding on PR #1034
+    changed three callers of `_log_ends_open`, and only `_append_log` had a
+    test. With a `<div>` above `## Log`, the top walk reads the `<pre>` as
+    prose, and the Log reader reads it as an open block. `check-accept` has to
+    name it, or it passes a record that `accept` then refuses."""
+    body = RECORD.format(status="proposed").replace(
+        "## Log\n\n- 2026-03-14  accepted    — because\n", "<div>\n## Log\n<pre>\n"
+    )
+    _write(tmp_path, "rec", body)
     record = _arch.load_records(tmp_path)[0]
 
     assert any("unclosed" in p for p in _arch.accept_problems(record))
