@@ -1947,3 +1947,38 @@ def test_a_parent_backend_that_exits_3_still_reads_as_failed(
     _configure_tracker(agent_dir.parent, "fake", {"verbs": {"parent": ["fake-parent", "{id}"]}})
     _search_backend(monkeypatch, stdout="#900 Epic\n", code=3)
     assert _tracker.read_text(agent_dir.parent, "verbs", "parent", {"id": "1"}) == (None, "failed")
+
+
+def test_the_shipped_github_search_runs_its_script_with_the_words_and_limit(
+    bundle: Path, agent_dir: Path,
+) -> None:
+    """The verb, the script it names, and the install that copies the script
+    have to land together. A config naming a script the install leaves out
+    passes `tracker-check` and fails every search on a missing file."""
+    trackers = Path(_tracker.__file__).parents[1] / "agents" / "trackers"
+    config = json.loads((trackers / "github.json").read_text())
+    assert config["verbs"].get("search") == [
+        "bash", ".agents/trackers/github-issue-search.sh", "{query}", "{limit}",
+    ]
+    named = {
+        Path(token).name for argv in [*config["verbs"].values(), *config["changes"].values()]
+        for token in argv if token.startswith(".agents/trackers/")
+    }
+    assert named <= set(_GITHUB_TRACKER_FILES)
+    _add_tracker_and_runtime(bundle)
+    assert runner.invoke(app, ["install-skills", "--tracker", "github"]).exit_code == 0
+    assert (agent_dir.parent / ".agents" / "trackers" / "github-issue-search.sh").exists()
+
+
+def test_scaffold_skill_gives_search_its_placeholders_and_the_exit_3_rule() -> None:
+    """A backend author copies the table row. A row without `{limit}` gives a
+    backend that can't say a page was cut off, and one without the exit 3 rule
+    gives one whose partial results read as complete."""
+    skill = (
+        Path(_tracker.__file__).parents[1]
+        / "agents" / "skills" / "scaffold-tracker" / "SKILL.md"
+    ).read_text()
+    row = next((line for line in skill.splitlines() if line.startswith("| `search`")), "")
+    assert "`{query}`" in row
+    assert "`{limit}`" in row
+    assert "exit 3" in row.lower()
