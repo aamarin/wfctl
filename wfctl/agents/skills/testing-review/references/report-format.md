@@ -63,8 +63,9 @@ None.
    not found is `absent`. The report has no row for itself.
 2. `## Review scope` gives the mode, route, depth, review type (`first`, or
    `re-review of <the earlier planned part id>`, with ` after the refinement`
-   when the caller says the run follows one), context (`fresh`, or `same
-   session (<why>)`), and the rubric parts that ran.
+   when the caller says the run follows one), context (`fresh`, since the
+   session that wrote the plan never runs the review), and the rubric parts
+   that ran.
 3. Each finding's heading is `### TR-NNN · <priority> · <status>`, followed by
    its fields. `Decides` appears only for an outcome no source states or an
    exemption outside the policy.

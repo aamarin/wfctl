@@ -613,7 +613,7 @@ def test_both_hosts_start_the_testing_reviewer_in_a_fresh_context() -> None:
     independence = _flat(_section(_PLAN_REVIEW.read_text(), "## 6. Independence"))
     assert "each in a fresh context where the host can start one" in independence
     assert "Start the testing reviewer first" in independence
-    assert "Start the testing reviewer in a fresh context where the host can start one" in _step_4()
+    assert "Start the testing reviewer in a fresh context, such as a subagent" in _step_4()
 
 
 def test_the_no_spec_review_reports_a_plan_that_contradicts_the_reason() -> None:

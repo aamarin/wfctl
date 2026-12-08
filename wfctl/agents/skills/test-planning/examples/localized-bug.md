@@ -68,7 +68,7 @@ exemption is claimed.
 
 - C1 fails on the code before the fix and passes after it.
 - C2 still passes.
-- E1 is answered or tracked as its own issue.
+- E1 is answered, or a person defers it to its own issue.
 
 ## Assessment
 

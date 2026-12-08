@@ -177,6 +177,10 @@ Each expected behavior that no input states, with who decides it and what the
 plan does until then. No obligation states an outcome for an escalated gap,
 since the agent would be inventing the rule its own tests then confirm.
 
+An entry stays open until a person answers it. Filing an issue tracks the
+question, but it doesn't answer it. A person can answer by deferring the
+question to an issue they name.
+
 A late case whose replay shows no failure about the behavior, or that the
 testing policy can't take, doesn't get an entry here. Its question comes after
 the code, so its own row under `Implementation` holds it, as
@@ -306,9 +310,9 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
    took, each with one choice: `supplemental case <id>`, `no test: <reason>`,
    `escalated as <E id>` when `Escalations` already holds the question, or
    `escalated: <what no source states>. Decides: <who>` for one the analysis
-   found. An `escalated:` row stays open until a person answers it or it's
-   tracked as an issue, the same as an `Escalations` entry, and the PR body's
-   `Test Details` names it. With none, the table is replaced by "The analysis
+   found. An `escalated:` row stays open until a person answers it, the same
+   as an `Escalations` entry, and the PR body's `Test Details` names it.
+   Filing an issue tracks the question, but it doesn't answer it. With none, the table is replaced by "The analysis
    ran and found no uncovered decision in the changed lines." A later
    analysis, such as one after a fix or in a later wave, keeps every row
    already there and adds its own. It writes the no-gap sentence only when

@@ -25,8 +25,8 @@ part of the plan the testing review recorded:
    comes after the highest id in both tables.
 2. An uncovered decision whose expected outcome no source states is written in
    its `Gaps` row with who decides it, not in the plan's `Escalations`. The row
-   stays open until a person answers it or it's tracked as an issue, the same
-   as an `Escalations` entry.
+   stays open until a person answers it, the same as an `Escalations` entry.
+   Filing an issue tracks the question, but it doesn't answer it.
 3. A case or walkthrough that wasn't run says why in its own row, and names
    who decides, rather than adding an `Escalations` entry.
 
@@ -181,3 +181,4 @@ since the case has no row in `Cases`.
 
 - 2026-12-06  proposed    — #878 keeps the evidence written after the code below the planned part
 - 2026-12-06  accepted    — approved at the permission prompt
+- 2026-12-08  amended     — a filed issue no longer answers an escalated row, only a person does (PR #1030 review)

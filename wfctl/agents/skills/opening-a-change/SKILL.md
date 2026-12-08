@@ -127,7 +127,13 @@ line names `wfctl review agent-sign-off`, do these steps instead:
    since the user's last sign-off, since each round reviews only the commits
    since the round before, and a deferred finding doesn't show up in the last
    one. An issue on a public tracker can describe an exploit before its fix
-   ships, so a security finding is never filed on this path.
+   ships, so a security finding is never filed on this path. Stop the same
+   way when `test-plan.md` holds a question only a person answers: an open
+   `Escalations` entry, an `escalated:` row under `Implementation`, an
+   `exemption claimed` the testing review reported as outside the policy, or
+   a review finding that the change departs from the testing policy, whatever
+   its priority. Filing an issue for one of these doesn't answer it, and the
+   agent's sign-off would let the change merge with the question still open.
 2. File an issue for each other finding you accepted and didn't fix, outside
    the security group, with `wfctl issue create`. A finding you rejected isn't
    filed. Fill the body from the repository's issue template under

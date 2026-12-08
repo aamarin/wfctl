@@ -230,8 +230,8 @@ The method names no pipeline, so the review run supplies these to it:
    would otherwise grade the test plan against the old one. Do the same when
    the last report has an open BLOCKER that cites `test-plan.md`, and pass
    those findings to `/test-planning` so it fixes them. Section 6 still starts
-   the review in a fresh context where the host allows one, so the session
-   that wrote the test plan doesn't judge it.
+   the testing reviewer in a fresh context, so the session that wrote the test
+   plan doesn't judge it.
 7. The testing review's report, `FEATURE_DIR/testing-review.md`, with the role
    `testing review`. The testing reviewer writes it before the method starts
    (section 6). The method reviewer carries each open `TR` finding into
@@ -310,7 +310,12 @@ adequacy` row says why.
 
 This matters most after a revise run, when the conversation now reviewing has
 just written the changes the review is about to judge. Where the host cannot
-start one, run the review here.
+start one, run the plan review here. A session that wrote or refined
+`test-plan.md` never runs the testing reviewer, as the testing review skill's
+`### Independence` says. If it can't start one, the testing review is
+unavailable: leave `Assessment` as it is, and the scan file's `Testing
+adequacy` row says no reviewer could start. Implement then stops on the
+unreviewed plan.
 
 ## 7. Write the scan file
 

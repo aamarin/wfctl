@@ -141,9 +141,25 @@ accept a risk the plan escalated.
 The pre-code review runs once the test plan exists and before any code is
 written. On the no-spec route, step 5 of the design passes runs it again once
 the code works, when writing the cases changed the plan. It reads `test-plan.md` and its inputs, and writes the report and the
-plan's `Assessment` section. It runs in a fresh context where the host can
-start one, such as a subagent. Where none can be started, it runs in the
-current session, and the report's scope reads `Context: same session (<why>)`.
+plan's `Assessment` section.
+
+### Independence
+
+The review counts only when it runs in a context that didn't write the plan.
+That's one of two places:
+
+1. A fresh context the current session starts, such as a subagent.
+2. A new session a person starts on the branch, which hasn't written or
+   refined `test-plan.md`.
+
+The session that wrote or refined the plan never runs the review itself, even
+when the host can't start a subagent. A review it ran would be a
+self-assessment, and once its verdict is written, nothing tells it apart from
+an independent one. When no fresh context can start, the reviewer is
+unavailable. Leave `Assessment` as it is, tell the person why no reviewer could
+start, and stop before code. The person lifts the stop by starting a new
+session that runs the review. Auto-approve doesn't lift it, since auto-approve
+lets the agent answer design questions, not grade its own plan.
 
 ### Who runs it
 
