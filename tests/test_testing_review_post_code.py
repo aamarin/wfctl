@@ -14,7 +14,7 @@ import json
 import re
 from pathlib import Path
 
-from wfctl._review import verdict_at_end
+from wfctl._review import judge, verdict_at_end
 from wfctl._review_config import load
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -280,3 +280,33 @@ def test_the_shared_rules_the_post_code_mode_replaces_name_the_pre_code_mode() -
     assert description
     assert "is added by #879" not in description.group(1)
     assert re.search(r"post-code[^.]*report", description.group(1), re.I)
+
+
+_NAMED_EXAMPLES = (
+    "post-code-seeded-defects.md",
+    "post-code-clean.md",
+    "post-code-missing-plan.md",
+    "post-code-warning-only.md",
+)
+
+
+def test_each_example_counts_at_its_own_head_and_not_at_another() -> None:
+    """A reviewer copies an example's shape, and `wfctl review check` drops a
+    report it can't count, so an example `judge` refuses teaches a report the
+    panel never sees. The warning-only example exists because a report with
+    no unresolved row looks finished, and one that approved with its
+    `WARNING` standing would let a missing verification pass (FR-008)."""
+    examples = _examples()
+    for name in _NAMED_EXAMPLES:
+        assert name in examples, name
+        text = examples[name]
+        head = re.search(r"^Reviewed: ([0-9a-f]{7,})$", text, re.M)
+        assert head, name
+        assert judge(text, head.group(1)) is None, name
+        assert judge(text, "0" * 40) is not None, name
+
+    warning_only = examples["post-code-warning-only.md"]
+    assert all(r["status"] != "unresolved" for r in _rows(warning_only))
+    findings = _findings(warning_only)
+    assert [f.split(" ", 1)[0] for f in findings] == ["WARNING"]
+    assert verdict_at_end(warning_only) == "request changes"
