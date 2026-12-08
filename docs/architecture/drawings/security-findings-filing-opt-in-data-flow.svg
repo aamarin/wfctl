@@ -78,6 +78,8 @@
 
   <line x1="655" y1="108" x2="833" y2="108" class="edge later" marker-end="url(#arrow)"/>
   <text x="760" y="99" text-anchor="middle" class="label">reads main</text>
+  <circle cx="700" cy="108" r="11" class="threat-accepted"/>
+  <text x="700" y="112" text-anchor="middle" class="threat-code">E3</text>
 
   <line x1="535" y1="136" x2="535" y2="198" class="edge" marker-end="url(#arrow)"/>
   <text x="525" y="172" text-anchor="end" class="label">off or missing</text>

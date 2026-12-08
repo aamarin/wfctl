@@ -10,7 +10,7 @@ governs: trackers, install-and-drift
 
 wfctl files a security finding only in a repository that has turned that on. The setting is `file_security_findings` in `wfctl.json`, and it's off unless a repository sets it to `true`.
 
-The `writing-an-issue` skill files every security finding with `wfctl issue create --security`. wfctl then reads the setting from `wfctl.json` on the trunk, the same way it reads the review round cap, and refuses unless the trunk turns it on. wfctl never reads the branch's copy for this, so an agent can't turn the setting on for itself.
+The `writing-an-issue` skill files every security finding with `wfctl issue create --security`. wfctl then reads the setting from `wfctl.json` on the trunk, the same way it reads the review round cap, and refuses unless the trunk turns it on. When the clone has no default branch on `origin` to read from, wfctl refuses too. wfctl never reads the branch's copy for this, so an agent can't turn the setting on for itself.
 
 `install-skills` sets the setting, either from a flag or by asking when it runs attended. The change takes effect once it merges into the trunk.
 
@@ -57,17 +57,20 @@ The control doesn't stop an agent that leaves `--security` off a security findin
 
 1. (I1) A security finding where the trunk sets the setting off or leaves it out: `wfctl issue create --security --title t`
 2. (I2) The trunk sets the setting to something other than `true`, such as a string: `"file_security_findings": "yes"`
-3. (I3) The trunk's `wfctl.json` can't be read or parsed, or wfctl can't find a trunk: `wfctl issue create --security --title t --body b`
+3. (I3) The trunk's `wfctl.json` can't be read or parsed, or the clone has no default branch on `origin`: `wfctl issue create --security --title t --body b`
 4. (E1) The branch turns the setting on in its own `wfctl.json` while the trunk doesn't: `"file_security_findings": true`
 
 ### Accepts
 
 1. (I4) A security finding filed without `--security`: `wfctl issue create --title t`
 2. (E2) A security finding filed with the tracker's own client: `gh issue create`
+3. (E3) The agent rewrites its local copy of the trunk to a commit that turns the setting on: `git update-ref refs/remotes/origin/main <commit>`
 
 wfctl can't catch I4, because telling a security finding from any other issue means judging what its text exposes. The skill tells the agent to mark every security finding, and to mark one when it isn't sure. wfctl logs every issue it files as `issue-create`, so the filing is recorded, and the user can delete the issue.
 
 wfctl can't catch E2 either, because the command never reaches wfctl. wfctl gates one outward action, opening or merging a PR, and the host's permission layer gates the rest (`wfctl-records-outward-actions-and-never-gates-them.md`). The tracker records who filed the issue and when.
+
+wfctl can't catch E3, because it reads the trunk from the clone's own copy of `origin`, and the agent can write to that copy. The review round cap and the reviewer commands read the trunk the same way and share this limit. The form takes deliberate construction rather than a mistake, and nothing records it, so it's a gap this control leaves open.
 
 ### Must let through
 
