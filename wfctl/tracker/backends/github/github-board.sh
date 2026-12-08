@@ -20,7 +20,11 @@
 #
 # Exit 0 when there was nothing to set: an issue on no board, a board with no
 # such column, an issue already closed, or a guard below that declined. Non-zero
-# is reserved for a call that should have worked and didn't.
+# is reserved for a call that should have worked and didn't. A board with no such
+# column still exits 0, but warns on stdout, because the column names are fixed
+# and a board that names its columns differently would otherwise see a card that
+# never moves. Stdout, since `wfctl issue` shows a verb's stderr only when it
+# fails.
 set -uo pipefail
 
 issue=${1:-}
@@ -76,6 +80,7 @@ ids=$(WFCTL_BOARD_STATUS="$status" gh api graphql \
             }
             project{
               id
+              title
               field(name:"Status"){
                 ... on ProjectV2SingleSelectField{ id options{ id name } }
               }
@@ -86,15 +91,40 @@ ids=$(WFCTL_BOARD_STATUS="$status" gh api graphql \
     }
   }' \
   --jq '.data.repository.issue as $issue
-        | $issue.projectItems.nodes[]
-        | . as $node
-        | select($node.project.field.options != null)
-        | $node.project.field.options[]
-        | select(.name == env.WFCTL_BOARD_STATUS)
-        | [$issue.state, ($node.fieldValueByName.name // ""),
-           $node.id, $node.project.id, $node.project.field.id, .id]
-        | join("\u001f")'
+        | [$issue.projectItems.nodes[] | select(.project.field.options != null)]
+          as $boards
+        | [$boards[] | . as $node
+           | $node.project.field.options[]
+           | select(.name == env.WFCTL_BOARD_STATUS)
+           | [$issue.state, ($node.fieldValueByName.name // ""),
+              $node.id, $node.project.id, $node.project.field.id, .id]
+           | join("\u001f")] as $hits
+        | if ($hits | length) > 0 then $hits[]
+          elif ($boards | length) > 0 then
+            ["NOCOL", $issue.state, ($boards[0].project.title // ""),
+             ($boards[0].fieldValueByName.name // "")] | join("\u001f")
+          else empty end'
 ) || exit 1
+
+# One filter, so the board write stays two calls and needs no `jq` of its own:
+# it prints the ids line when some board carries the column, a `NOCOL` line
+# naming the first board and the issue's column there when a board has a
+# `Status` field but none carries the column, and nothing when no board has a
+# `Status` field at all. The `NOCOL` line goes through the same closed-issue and
+# `--only-from` checks as a write, in the same order, so `stop` on a closed issue
+# or one past its column warns about nothing.
+if [[ "$ids" == NOCOL$'\x1f'* ]]; then
+  IFS=$'\x1f' read -r _ state title current <<<"$ids"
+  if [[ "$state" != "OPEN" ]]; then
+    echo "ℹ #$issue is closed — leaving its column alone"
+    exit 0
+  fi
+  if [[ -n "$guard_column" && "$current" != "$guard_column" ]]; then
+    exit 0
+  fi
+  echo "⚠ github board: no column \"$status\" on project '$title' — $issue left in ${current:-no column}."
+  exit 0
+fi
 
 if [[ -z "$ids" ]]; then
   echo "ℹ #$issue is on no board carrying a '$status' status — nothing set"
