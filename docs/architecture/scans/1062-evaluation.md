@@ -20,7 +20,7 @@ The verdict is `inconclusive` because no branch has recorded a note yet. This se
 | A | Where the note lives, and that writing it changes no input a review hashes | Resolved (finding 1) |
 | B | The convention is committed, and its commit marks the pilot start and method revision | Resolved (finding 2) |
 | C | The maintainer accepts the pilot scope and the cohort, recorded on #1062 | Resolved: approved in the `main` session on 2026-12-08, and recorded on #1062 in [this comment](https://github.com/aamarin/wfctl/issues/1062#issuecomment-7533563550), which an agent posted on the maintainer's instruction |
-| D | A current worktree and a new one each use the convention at their next review step, with no extra review run and no approval change | Outstanding: no note sent to the cohort yet |
+| D | A current worktree and a new one each use the convention at their next review step, with no extra review run and no approval change | Outstanding: #1057 and #1009 received the convention on 2026-12-08, and no note has come back yet |
 | E | At least one code-review entry exists in cycle 1 | Outstanding |
 | F | A sample shows method identity, trigger, reviewer context, and feedback links can be recovered from kept records, with each `unknown` and its reason stated | Outstanding |
 | G | `1055-extraction.py` reads the notes, with its input commit and expected output stated | Outstanding |
@@ -58,20 +58,40 @@ This session met the same gap from another direction. The branch was created fro
 
 The `wfctl.json` blob changes when any key changes, not only `review`, so it can report a configuration change that didn't touch review. We chose it over a hash of the `review` key alone because it takes one git command and no script. A retrospective that sees two blobs differ diffs them to check what changed.
 
+#### 4. Code review's end time and stand-in reviewers come from the events, not `run.json`
+
+The first revision read both from `run.json`, and the #1048 case study on #1062 showed neither holds there:
+
+1. **End time.** wfctl sets `completed_at` and writes the `review-complete` event together, and only when it finds every expected report. `completed_at` was empty in every run of #1048, so the case study took its times from event stamps.
+2. **Stand-ins.** When another agent stands in for an unavailable reviewer, `run.json` still names the configured model. Only the `review-relay` event in `events.jsonl` records the stand-in.
+
+The convention's second revision, `668bd37d13bf081bae36c0824e79c5db8cf50351`, takes the end time from the last `review-relay` event when `completed_at` is empty, and marks a stand-in as `relayed`. A note written before that commit can name the wrong model for a stand-in, so a retrospective checks it against the events. The claim that `completed_at` is empty rests on the #1048 case study, and this session didn't check it against other branches' state directories.
+
 ### Cohort
 
-The maintainer approved this cohort on 2026-12-08:
+The maintainer approved the scope and a first cohort on 2026-12-08, and the same day said any wfctl worktree can join. That replaces the rule in the [17:26 decision comment](https://github.com/aamarin/wfctl/issues/1062#issuecomment-7525194337) that only worktrees created after it join. A running worktree keeps the instructions it installed, and the Method field's `content_hash` shows which version each note ran under, so a retrospective can still separate the two.
 
-1. **Active, joining at their next normal review step only:** #1057, #1009, #879 (after #1030 merges), and #880. None reopens a finished step or reruns a review to produce a note.
-2. **New:** this branch, and the next two worktrees created with `workmux add`.
-3. **Left out:** #1041, which is waiting on a sign-off, so joining would mean another review; #150 and #266, with no review step coming soon; and PFMS, since a repository other than wfctl needs the maintainer's authorization.
+1. **Joining at their next normal review step:** #1057 and #1009, which received the convention on 2026-12-08, this branch, and any other wfctl worktree the maintainer picks. None reopens a finished step or reruns a review to produce a note.
+2. **Retrospective cases, not cohort:** #879 and #880. The maintainer cited their PRs, #1030 and #1048, on #1062 as PRs whose review ran far longer than it should have, which is the problem the pilot is meant to analyze. #1048 merged before any note, and #879 doesn't get the convention when #1030 merges.
+3. **Left out:** #1041, which is waiting on a sign-off, so joining would mean another review; and PFMS, since a repository other than wfctl needs the maintainer's authorization.
 
-The convention reaches a participating worktree as a link in a message or its handoff, not through an installed skill. Sending it waits on the maintainer's approval.
+The convention reaches a participating worktree as a link in a message or its handoff, not through an installed skill. Sending it to a worktree's agent waits on the maintainer's approval.
+
+### Retrospective inputs
+
+The comments on #1062 hold four inputs the retrospectives read. Each is linked here and not copied:
+
+1. **[The #1048 case study](https://github.com/aamarin/wfctl/issues/1062#issuecomment-7526765664).** 13 security runs and 11 code runs before the last sign-off, 7 sign-offs, and a finding ledger kept in the private state repository at `f1f32fe0`.
+2. **[The #1030 case study](https://github.com/aamarin/wfctl/issues/1062#issuecomment-7528129153).** 46 review runs, 137 reviewer reports, and 149 distinct code findings. Its token totals are measured from session records rather than estimated, so they're a candidate data point for cost.
+3. **[The design reassessment comment](https://github.com/aamarin/wfctl/issues/1062#issuecomment-7531874379).** In both case studies, more than half of the code findings trace to text earlier fixes wrote. The comment routes the controlled comparison to #1038, the earlier plan challenge to #1039, and testing effectiveness to #881.
+4. **[Three consuming-repository candidates](https://github.com/aamarin/wfctl/issues/1062#issuecomment-7532202974).** Cases A, B, and C come from a private repository, so a retrospective uses only the anonymized observations in that comment, and collecting anything more needs the maintainer's authorization.
+
+The 17:26 comment's third decision, one finding ID per line in new scan entries, is authoring guidance for scan files and isn't this pilot's to apply.
 
 ### Budget
 
-One session to set up, at most 5 minutes and about 10 lines per note, and one session per retrospective over two cycles. The pilot ends at 20 merged features with a spec folder or 4 weeks after the start, whichever comes first. A branch stops early when a note takes longer, or when more than two of its six counted fields come back `unknown`.
+One session to set up, at most 5 minutes and about 10 lines per note, and one session per retrospective. The retrospectives run monthly for two cycles, as the 17:26 comment decided, since at #1053's pace 20 merged features takes about a month anyway. A branch stops early when a note takes longer, or when more than two of its six counted fields come back `unknown`.
 
 ### Follow-ups
 
-The next step is the maintainer's approval to send the convention to the cohort. Rows C to J stay `Outstanding` until notes arrive, and retrospective 1 extends `1055-extraction.py` to read them.
+The approval comment on #1062 still lists #879 and #880 in the cohort and a budget of 20 merged features or 4 weeks, so it needs a correcting comment. Rows D to J stay `Outstanding` until notes arrive, and retrospective 1 extends `1055-extraction.py` to read them.
