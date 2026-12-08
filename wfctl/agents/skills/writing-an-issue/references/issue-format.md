@@ -27,8 +27,8 @@ it.
 
 ## Visualization
 
-A mermaid or ASCII drawing that adds information the prose doesn't, sized to
-the issue. Pick its form with
+A Markdown table, mermaid, or ASCII drawing that adds information the prose
+doesn't, sized to the issue. Pick its form with
 [`choosing-a-drawing.md`](../../design-levels/references/choosing-a-drawing.md).
 A one-line fix gets one small drawing or none. When there's none, write one
 line giving the reason:

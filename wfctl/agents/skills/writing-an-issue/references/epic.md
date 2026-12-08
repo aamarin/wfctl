@@ -11,7 +11,8 @@ delivers, in the order they land. Say which children can run in parallel and
 which wait on another.
 
 **Visualization shows how the children depend on each other**, usually as a
-flow or a tree. A list of children with no ordering needs no drawing.
+flow or a tree. A list of children with no ordering needs no drawing, and its
+`No drawing:` line says the children are independent.
 
 **Acceptance criteria are about the outcome, not the children.** "Every issue an
 agent files goes through the skill", not "all child issues closed", and each

@@ -27,7 +27,8 @@ When several templates exist, pick the one whose name or description matches
 the issue's type. When none matches, or none exists, use the shared format in
 [`references/issue-format.md`](references/issue-format.md). A tracker that
 keeps its templates outside the repository, such as Jira, uses the shared
-format too.
+format too. Inside a template, still mark premises and give a drawing or its
+reason, in the section that fits best.
 
 ## 2. Pick the type, and read only its file
 
@@ -52,13 +53,14 @@ removing it would change what the reader decides or does.
 
 **Drawings.** Pick the form with
 [`choosing-a-drawing.md`](../design-levels/references/choosing-a-drawing.md).
-An issue's drawing is mermaid or ASCII, never an SVG. An issue with no drawing
+An issue's drawing is a Markdown table, mermaid, or ASCII, never an SVG. An issue with no drawing
 carries one line saying why, such as `No drawing: a one-word copy fix, and a
 drawing would repeat the title.`
 
 **Premises.** Mark each premise the issue rests on as `Verified:`, with where
 you checked and when, or `Assumed:`, with what would show it's wrong. Check
-the ones you can check now rather than marking them assumed.
+the ones you can check now rather than marking them assumed. If a check shows
+the work is already done, don't file it.
 
 ## 4. Decide whether it's a security finding
 
@@ -77,12 +79,9 @@ the finding with another client.
 ## 5. Search for an existing issue
 
 Search before you file, with the draft's 3 - 4 most distinctive words rather
-than its whole title. A tracker's search matches every word, so a long phrase
-misses an original worded differently:
-
-```bash
-wfctl issue search "design approval attended unattended"
-```
+than its whole title, such as `wfctl issue search "design approval attended
+unattended"`. A tracker's search matches every word, so a long phrase misses an
+original worded differently.
 
 The last line says how the search ended, and the exit status says whether it
 ran:
@@ -101,9 +100,8 @@ set a match aside, say which one and why.
 
 **Search up to three times per draft.** When the first search is incomplete,
 or its matches are close but not the same, search again with narrower or
-different words. After three, go on with what you have.
-
-**List every search you ran in your report**, with its words and its outcome.
+different words. A search that failed or timed out counts as one. After three,
+go on with what you have.
 
 **`none` means only that nothing matched these words.** Say "no match for these
 words", never "no duplicate exists". Every other outcome reads as the search
@@ -128,8 +126,10 @@ user-requested.
 
 **When a match covers the work, don't file a new issue.** In an attended
 session, name the match and ask whether to add the new detail to it as a
-comment. Under auto-approve, add the comment yourself. Either way, the comment
-goes through `wfctl issue comment`, with `--security` for a security finding.
+comment. Under auto-approve, add the comment yourself. Either way, follow
+"Commenting on an existing issue" below. If your caller checks something before
+a comment, such as decompose checking that no other feature claims the issue,
+let it check first.
 
 A caller can name issues that aren't duplicates, such as decompose naming the
 feature's parent and the other issues in its plan. They share the draft's words
@@ -137,18 +137,19 @@ because they cover the same feature. Don't count a match to one of them.
 
 ## 7. Report what happened
 
-Tell the user what happened in one of these states, with the searches you ran
-under it:
+Tell the user what happened in one of these states, with every search you ran,
+its words, and its outcome:
 
 | State | Report |
 | --- | --- |
 | Filed | the link, and "no match for these words" or the matches you read and set aside |
-| Filed, search incomplete or not run | the link, and each search's last line with the fix it names |
+| Filed, search incomplete or not run | the link, and each search's last line, with its fix when it names one |
 | Duplicate | the existing issue and your question, or the comment's link |
 | Waiting | the draft and `File this? yes / change it / skip` |
 | Refused by the host | "Not filed: the permission prompt refused it", with the draft above it |
 | Held as a security finding | "Not filed" or "Not commented", the reason wfctl gave, and where to report it privately |
 | Unconfirmed | "wfctl returned no issue key, so I can't confirm it was filed" |
+| Already done | "Not filed: already done", with what you checked |
 
 For example:
 
@@ -183,10 +184,11 @@ it, the user named it, or another skill sent you here.
    keep the link it prints.
 3. **If the comment changes the issue's scope, a premise, its priority, or its
    dependencies, update the body in the same step.** Read the body with
-   `wfctl issue content <id>`, add a dated line that links the comment under
-   `## Changes since filing`, as `references/issue-format.md` shows, and write
-   it back with `wfctl issue edit <id> --body`. A reader who opens only
-   the body then sees the current direction. A progress note that changes none
+   `wfctl issue content <id>`, whose first line is the title, add a dated line
+   that links the comment under `## Changes since filing`, as
+   `references/issue-format.md` shows, and write the body without the title
+   back with `wfctl issue edit <id> --body`. A reader who opens only the body
+   then sees the current direction. A progress note that changes none
    of the four gets no entry.
 4. **Edit only that issue.** Don't change another issue's body unless the user
    asks.

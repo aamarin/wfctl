@@ -125,20 +125,21 @@ since wfctl reads any key in the `Issue` cell as this feature claiming it:
    cell reads the key and `(existing)`, such as `#812 (existing)`, and `Closes
    With` says the PR references that issue rather than closing it.
 2. The skill held a security finding: the `Issue` cell reads `_(TBD)_ held`,
-   and `Closes With` holds the reason wfctl gave.
+   and `Closes With` holds the first line of the reason wfctl gave.
 3. The user declined both the comment and a new issue: the `Issue` cell reads
    `_(TBD)_ declined`, and `Closes With` holds the user's reason.
 4. The existing issue in form 1 is already claimed: the row is held as in form
    2, and `Closes With` names the issue and the spec folder that claims it.
 
-Before writing an existing key, check that nothing else claims it. Run two
-reads under the spec root, the parent of the `FEATURE_DIR` that `wfctl
-feature-paths` prints:
+When the skill finds an existing issue that covers a slice, check that
+nothing else claims it before the skill comments, so a held row leaves no
+comment behind. Run two reads under the spec root, the parent of the
+`FEATURE_DIR` that `wfctl feature-paths` prints:
 
 1. A folder named `<key>-*` or `<key>_*` means the issue has its own spec
    folder.
 2. Another feature's `delivery.md` containing the key, such as `#812`, means
-   that feature may claim it.
+   that feature may claim it. This feature's own `delivery.md` doesn't count.
 
 Either one makes the row form 4. A false match costs a held row the user
 resolves, while a missed one breaks the other feature's branch.
