@@ -4783,7 +4783,7 @@ def _free_backup_path(backup: Path) -> Path:
 # broken.
 _GITHUB_TRACKER_FILES = (
     "github.json", "github-board.sh", "github-issue-create.sh", "github-issue-state.sh",
-    "github-issue-parent.sh", "github-change-branch.sh",
+    "github-issue-parent.sh", "github-change-branch.sh", "github-issue-search.sh",
 )
 
 

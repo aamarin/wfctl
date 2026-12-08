@@ -36,6 +36,7 @@ stale — which it did, one release after `start` and `stop` were added.
 | `start`   | work on an issue has begun  | `{id}`                                     |
 | `stop`    | work on an issue has stopped| `{id}`                                     |
 | `parent`  | one issue's parent, one line | `{id}`                                    |
+| `search`  | find open and closed issues matching some words, one line per match | `{query}` (required), `{limit}`; exit 3 for partial results |
 
 Each verb maps to an **argv list** (never a shell string). `{name}` placeholders
 are substituted per-token from the CLI options, so free text like a comment body
@@ -51,6 +52,20 @@ at a script shipped beside your config that maps the field name to your own
 flag: `["bash", ".agents/trackers/jira-issue-edit.sh", "{id}", "{field}",
 "{value}"]`. A template that writes `{value}` to one fixed flag would put the
 body over the title when both are given.
+
+`search` takes `{query}`, and `wfctl tracker-check` reports a `search` that
+leaves it out, since a search without the words returns issues unrelated to
+them. Pass `{limit}` through as well: wfctl always fills it with a whole number
+of 1 or more, and reads a page that reaches it as possibly incomplete. Search
+open and closed issues in the current repository or project only, and print
+one line per match with the issue's key first, then its state and title, such
+as `#127 closed Budget cents round down`. Print nothing when nothing matches,
+and exit 0. Exit 3 when your tracker reports partial results or more matches
+exist than you printed, and any other non-zero status when the search fails.
+wfctl reports exit 3 as `incomplete` and every other failure as `failed`, and
+it never reads either as "no match". An unverified Jira example is
+`["jira", "issue", "list", "--jql", "text ~ \"{query}\"", "--paginate",
+"0:{limit}", "--plain"]`.
 
 `labels` must print **one label per line and nothing else** — it is read by a
 program rather than by a person. Point it at whatever produces that (`--jq` for

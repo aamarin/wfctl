@@ -20,7 +20,8 @@
     "start": ["bash", ".agents/trackers/github-board.sh", "{id}", "In Progress"],
     "stop": ["bash", ".agents/trackers/github-board.sh", "{id}", "Todo",
              "--only-from", "In Progress"],
-    "parent": ["bash", ".agents/trackers/github-issue-parent.sh", "{id}"]
+    "parent": ["bash", ".agents/trackers/github-issue-parent.sh", "{id}"],
+    "search": ["bash", ".agents/trackers/github-issue-search.sh", "{query}", "{limit}"]
   },
   "changes": {
     "list": ["gh", "pr", "list", "--state", "open", "--author", "{me}"],
