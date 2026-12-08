@@ -376,3 +376,47 @@ The examples show the shapes a reviewer meets most:
 `examples/post-code-warning-only.md` for one whose only finding is a
 `WARNING`, and `examples/post-code-missing-plan.md` for a change with no
 test plan.
+
+### Reconciling post-code findings
+
+This section is for the agent running the panel, not the reviewer. It
+reconciles the testing group's findings at `fanning-out-code-review` Step 5,
+and a testing finding has one more disposition than a code finding,
+`escalated`, since some obligations only a person can close.
+
+1. **An unresolved obligation is fixed or escalated.** A fix is a commit
+   that adds or strengthens the test, and updates the plan's
+   `Implementation` row. The next run reviews that commit.
+2. **To escalate, run `/test-planning` with the finding.** That run sets the
+   obligation's disposition to `escalated` and adds its `Escalations` entry,
+   since the plan's contract gives those two sections to the planning skill.
+   It changes nothing else. It doesn't withdraw the obligation or change its
+   expected outcome, since either edit would remove the reason for the
+   finding with no reviewer reading the change. The finding's disposition in
+   the panel's table is `escalated`.
+3. **An obligation the plan already marks `escalated` stays escalated.** On a
+   later run it still reads `unresolved` with its `BLOCKER`, since only a
+   person closes it. Give that finding `escalated` again, citing the existing
+   `Escalations` entry, with no new `/test-planning` run and no fix commit.
+4. **Reject a testing finding only with evidence.** The disposition table
+   names the test and commits that verify the obligation, or the policy rule
+   that exempts it. An implementing agent's equivalence claim for a surviving
+   mutant doesn't support a rejection, since the reviewer has to confirm
+   equivalence from the code.
+5. **Only a person accepts a risk.** The coordinator never gives a testing
+   finding the disposition `accepted` on a person's behalf. When the plan
+   names the person and where they accepted it, the next run reads
+   `accepted risk`.
+6. **A disagreement between testing reviewers is a finding.** When one
+   reviewer reads an obligation `verified` and another reads it
+   `unresolved`, don't pick the majority. Check the evidence yourself, and
+   fix or escalate unless the evidence shows it verified.
+
+An agent sign-off at the round cap doesn't resolve a testing obligation.
+Under auto-approve, once the round cap is reached, don't run
+`wfctl review agent-sign-off` while any obligation reads `unresolved` or
+`escalated`, or any testing finding ends ` · Decides: <who>`. Stop and ask
+the user to sign off with `wfctl review sign-off --head <sha>`, the same
+stop `opening-a-change` makes for an open question in the test plan or its
+pre-code review. Filing an issue doesn't answer the question, and the
+agent's sign-off would let the change merge with the question still open.

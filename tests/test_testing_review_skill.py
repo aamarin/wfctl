@@ -789,9 +789,12 @@ def test_plan_review_grants_every_wfctl_command_the_testing_reviewer_runs() -> N
     """The reviewer runs under its host's grants, and the skill tells it to
     list the policy records with `wfctl arch context`, which `/plan-review`
     didn't grant, so every unattended review stopped at a prompt (code review
-    run 002, c1)."""
+    run 002, c1). `/plan-review` runs only the pre-code mode, so the post-code
+    section, whose commands the panel's coordinator runs, is left out."""
     grants = _grants(_PLAN_REVIEW)
-    for verb in set(re.findall(r"`(wfctl [a-z-]+ [a-z-]+)", _SKILL.read_text())):
+    text = _SKILL.read_text()
+    pre_code = text[:text.index("\n## Post-code mode\n")]
+    for verb in set(re.findall(r"`(wfctl [a-z-]+ [a-z-]+)", pre_code)):
         assert f"Bash({verb}*)" in grants, verb
 
 
