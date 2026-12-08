@@ -549,8 +549,9 @@ class _Batch:
 
     def failed(self, pending: list[_Pending], error: OSError) -> None:
         """Record every reserved ID that has no record as `inconclusive`,
-        after git failed in the copy. The next run would otherwise record
-        them as stopped by a signal, which names the wrong cause."""
+        after an error stopped the batch, such as git failing in the copy.
+        The next run would otherwise record them as stopped by a signal,
+        which names the wrong cause."""
         self._unfinished(pending, lambda _entry, _kind: str(error))
 
     def _unfinished(self, pending: list[_Pending], reason: Callable[[_Pending, str], str]) -> None:
@@ -735,7 +736,7 @@ def _run_batch(batch: _Batch, pending: list[_Pending], tests: list[str], emit: E
             runnable.append((entry, checked))
     if runnable:
         report = batch.work / f"{batch.run_id}.baseline.xml"
-        report.unlink(missing_ok=True)
+        remove_leftover(report)
         log = batch.work / f"{batch.run_id}.baseline.log"
         ran = batch.run(_substitute(config.command, report) + tests, log, limit)
         base = _read_run(ran, report, limit)
@@ -749,6 +750,7 @@ def _run_batch(batch: _Batch, pending: list[_Pending], tests: list[str], emit: E
             # way to see which tests failed, such as after a mistyped `--tests`.
             if log.exists():
                 kept = batch.faults / "baseline.log"
+                remove_leftover(kept)
                 os.replace(log, kept)
                 emit(f"  The baseline's output is in {kept}.")
         else:
@@ -828,7 +830,7 @@ def _run_one(
             return outcome, False, batch.record(entry, outcome)
         created = [p for s, p in paths if s == "A"]
         report = batch.faults / f"{entry.id}.xml"
-        report.unlink(missing_ok=True)
+        remove_leftover(report)
         argv = _substitute(batch.config.command, report) + tests
         ran = batch.run(argv, batch.faults / f"{entry.id}.log", limit)
         result = _read_run(ran, report, limit)
@@ -913,7 +915,7 @@ def _probe(
         return Outcome("invalid", f"the patch doesn't apply to {sha7}"), {}
     limit = batch.config.timeout
     report = batch.faults / f"{entry.id}.xml"
-    report.unlink(missing_ok=True)
+    remove_leftover(report)
     argv = _substitute(batch.config.command, report) + tests
     ran = batch.run(argv, batch.faults / f"{entry.id}.log", limit)
     return classify_probe(_read_run(ran, report, limit)), {

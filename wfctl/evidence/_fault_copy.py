@@ -359,26 +359,44 @@ class RunLock:
         self.path = path
         self.fd: int | None = None
 
-    def acquire(self, wait: float = LOCK_WAIT_SECONDS) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+    def _open(self) -> int:
         # A link here isn't wfctl's, and writing the lock through it would
-        # overwrite the file it points to. The open comes first and the link
-        # is removed only when it refuses, since removing whatever is at the
-        # path could delete the lock a run starting at the same moment holds.
+        # overwrite the file it points to, so it is removed and the open tried
+        # again.
         flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW
         try:
-            fd = os.open(self.path, flags, 0o644)
+            return os.open(self.path, flags, 0o644)
         except OSError as exc:
             if exc.errno != errno.ELOOP:
                 raise
-            self.path.unlink()
-            fd = os.open(self.path, flags, 0o644)
+            self.path.unlink(missing_ok=True)
+            return os.open(self.path, flags, 0o644)
+
+    def _still_at_path(self, fd: int) -> bool:
+        try:
+            here = os.stat(self.path, follow_symlinks=False)
+        except FileNotFoundError:
+            return False
+        held = os.fstat(fd)
+        return (here.st_dev, here.st_ino) == (held.st_dev, held.st_ino)
+
+    def acquire(self, wait: float = LOCK_WAIT_SECONDS) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fd = self._open()
         deadline = time.monotonic() + wait
         while True:
             try:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                self.fd = fd
-                return
+                # Two runs that both found a link here each remove what is at
+                # the path, so the second can delete the file the first just
+                # locked. A lock counts only while its file is still the one
+                # at the path, and otherwise the open starts again.
+                if self._still_at_path(fd):
+                    self.fd = fd
+                    return
+                os.close(fd)
+                fd = self._open()
+                continue
             except BlockingIOError:
                 if time.monotonic() >= deadline:
                     os.close(fd)
