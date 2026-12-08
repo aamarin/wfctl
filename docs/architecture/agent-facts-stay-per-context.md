@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: component
 governs: install-and-drift, session-continuity, worktree-guard, evidence-and-derivation, agent-host
 ---
@@ -77,3 +77,4 @@ A test can't find a table nobody registered with it. A second check fails on an 
 ## Log
 
 - 2026-12-08  proposed    — #150 acceptance trial on #159; the `architecture-design` skill's proposal for who keeps agent-specific knowledge
+- 2026-12-08  accepted    — approved at the permission prompt · drawing drawings/agent-facts-stay-per-context-component.svg sha256:f22e3af958fc

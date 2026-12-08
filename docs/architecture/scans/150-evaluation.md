@@ -4,12 +4,12 @@ This is an `evaluation`, the kind of scan file written when a branch runs no pip
 
 ## Session 2026-12-08
 
-- Verdict: inconclusive
+- Verdict: satisfied
 - Scope: one iteration of `architecture-design` on #159, from gathering inputs to handing a proposed record to `architecture-decisions`, at `d4fa45ae`.
 - Ran against: the 56 accepted records, the domain page, the issue threads on #150, #159, #375, and #554, and a survey of every place in `wfctl/` that behaves differently by agent.
 - Detail: the proposed record is `docs/architecture/agent-facts-stay-per-context.md`, with its drawing in `drawings/`. This branch has no other artifact.
 
-The verdict is inconclusive because #150's definition of done asks for a record a person accepted. The method ran every step and produced a proposal that names the property it preserves, so the verdict becomes satisfied if the user accepts the record. If the user rejects it, the reason for the rejection is the finding this scan is missing.
+The verdict is satisfied because #150's definition of done asks for a record a person accepted, and the user accepted `agent-facts-stay-per-context` at the permission prompt on 2026-12-08. The method ran every step and produced a proposal that names the property it preserves.
 
 ### Coverage
 
@@ -22,7 +22,7 @@ The verdict is inconclusive because #150's definition of done asks for a record 
 | E | Step 3: the claim that an interface inside one codebase doesn't need to be stable | Resolved (finding 6) |
 | F | Step 4: who owns what and what crosses, plus a dependency count for the named future change, adding an agent | Partial: the count was made and the cost curve wasn't drawn (finding 7) |
 | G | Step 5: drivers walked, checked claims separated from assumptions, and a fitness function named | Resolved (finding 8) |
-| H | Step 6: each alternative carries its true reason, and the record is handed off and stopped at proposed | Outstanding: the user's accept or reject (finding 9) |
+| H | Step 6: each alternative carries its true reason, and the record is handed off and stopped at proposed | Resolved (finding 9) |
 | I | Problems with the method: where the skill's text misled, cost more than it bought, or had no answer | Resolved (findings 3, 4, and 10) |
 
 ### Findings
@@ -78,9 +78,17 @@ The record names two checks:
 
 Neither check exists yet. That both can be built is an assumption until the implementation under #159 builds them.
 
-#### 9. The record stops at proposed, with one question left open
+#### 9. The user accepted the record after checking it against the commit history
 
-`wfctl arch check-accept agent-facts-stay-per-context` passes as a dry run, and `wfctl doctor` reports no warning for the record or its drawing. The skill never accepted the record, which follows #150's rule that the method proposes and a person decides.
+`wfctl arch check-accept agent-facts-stay-per-context` passed as a dry run, and `wfctl doctor` reported no warning for the record or its drawing. The skill stopped at proposed, which follows #150's rule that the method proposes and a person decides.
+
+Before deciding, the user questioned why the record rejected one profile per agent, since a shared module is a normal way to group related facts. The deciding question was whether agent facts change one agent at a time across several contexts, or one context at a time across several agents. We checked the 29 merged commits that changed an agent name in `wfctl/`; no open PR or unmerged branch changes one:
+
+1. Most change one agent in one context, almost always install and drift. Seven are Bob Shell fixes, most of them correcting an assumed fact about what Bob reads.
+2. Two or three change one agent across several contexts, which is the case a profile per agent makes cheaper.
+3. About four change one context across several agents, which is the case per-context tables make cheaper.
+
+As a result, the single place to change that a central profile offers rarely mattered in practice, and the fixes the history shows would have been prevented by the four values and the completeness test, which both options share. The user accepted the record as written. The sample is small, and the search matched agent names written as string literals, so a change that named no agent was not counted.
 
 The user didn't answer one question the trial asked: whether adding an agent should be a data-only change. The record leaves it open for #159 and states the consequence of the current decision, which is that adding an agent is a code change in each table.
 
