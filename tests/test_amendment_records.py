@@ -280,6 +280,25 @@ def test_a_trailing_no_break_space_on_agreed_text_is_not_an_edit(
     assert amendment_problems(base, head) == ()
 
 
+@pytest.mark.parametrize("lines", [
+    pytest.param(("<script ", "The installer never writes outside the project.",
+                  "</script>"), id="script opens a block"),
+    pytest.param(("## ",), id="hash marks become a heading"),
+])
+def test_a_trailing_no_break_space_that_changes_how_a_line_reads_is_an_edit(
+    lines: tuple[str, ...],
+) -> None:
+    """T1. `<script` followed by U+00A0 is text, and `<script` alone opens a
+    block that GitHub hides up to `</script>`. `##` followed by U+00A0 is text,
+    and `##` alone is a heading that ends the Decision. If the gate stripped
+    the space and compared text alone, removing it would hide or split text
+    the user agreed to with no `amended` line."""
+    base = BASE.replace("four modes.\n", "four modes.\n\n" + "\n".join(lines) + "\n")
+    head = base.replace(" ", "")
+
+    assert amendment_problems(base, head) == (_arch.UNLOGGED,)
+
+
 @pytest.mark.parametrize("separator", [" ", " ", "\x0b", "\x0c", "\x1c", "\x85"])
 def test_a_field_hidden_on_the_status_line_is_an_edit(separator: str) -> None:
     """T3. The frontmatter reader splits lines the way `str.splitlines` does,
