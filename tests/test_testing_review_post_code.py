@@ -64,3 +64,13 @@ def test_the_one_docs_block_naming_testing_review_loads_as_a_whole_wfctl_json(
     groups, problems = load(tmp_path)
     assert problems == []
     assert "testing-review" in [g.skill for g in groups]
+
+
+def test_agents_md_declaring_reviewers_names_the_testing_review() -> None:
+    """An agent working on wfctl reads `AGENTS.md`'s section on declaring
+    reviewers, not `docs/reference.md`. If the section doesn't name the testing
+    review, that agent has no way to learn a repository can add it."""
+    text = (_REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    start = text.index("\n## Declaring reviewers\n")
+    end = text.find("\n## ", start + 1)
+    assert "testing-review" in text[start:end]
