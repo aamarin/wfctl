@@ -54,7 +54,7 @@ The five unread sources stay an open part of row A. The user can supply the PDFs
 
 #### 2. The taxonomy maps onto the lenses, and only "expectation" has no home
 
-Tawfik's 16 categories describe the reasoning a question asks for. The 11 lenses describe the engineering subject the question is about. The two don't compete, since each deep category lands on one or more lenses:
+Tawfik's 16 categories describe the reasoning a question asks for. The 11 lenses describe the engineering subject the question is about. The two don't compete, since every deep category except expectation lands on one or more lenses:
 
 | Category | Lenses it already serves | Move (finding 4) |
 | --- | --- | --- |
