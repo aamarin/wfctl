@@ -809,6 +809,22 @@ class TestSecurityRun008:
         assert any("commondir" in line for line in out), out
 
 
+class TestSecurityRun009:
+    def test_a_work_folder_replaced_by_a_link_is_removed_not_followed(self, env: Env) -> None:
+        """With the lock unreadable, cleanup deleted everything in `work/`,
+        and a `work` that was a link sent that delete to another folder."""
+        outside = env.tmp / "outside"
+        outside.mkdir()
+        (outside / "keep.txt").write_text("mine\n")
+        env.faults.mkdir(parents=True, exist_ok=True)
+        (env.faults / "work").symlink_to(outside)
+        (env.faults / "run.lock").write_text("{garbage")
+        code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "return x * 2", "return x * 3")))
+        assert code == 0, out
+        assert (outside / "keep.txt").read_text() == "mine\n"
+        assert not (env.faults / "work").is_symlink()
+
+
 def alive(pid: int) -> bool:
     """Whether `pid` runs. A zombie counts as gone, since it holds nothing
     and waits only for its parent to reap it."""
