@@ -155,12 +155,13 @@ _SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 
 
 def _quiet(emit: Emit) -> Emit:
-    """`emit` that drops a line it can't print. After SIGHUP the terminal is
-    gone, and a print that raises would skip the records still to write."""
+    """`emit` that escapes each line's control characters and drops a line
+    it can't print. After SIGHUP the terminal is gone, and a print that
+    raises would skip the records still to write."""
 
     def say(line: str) -> None:
         try:
-            emit(line)
+            emit(_shown(line))
         except OSError:
             pass
 
@@ -568,14 +569,18 @@ def _remove(path: Path) -> None:
 # C0 controls, DEL, and C1 controls. The fault commands print with plain
 # `print`, so a newline, a carriage return, or 0x9B, which starts an escape
 # sequence in some terminals, could print a line that looks like wfctl's own
-# result. Records and comparisons keep the ID as the report gave it.
+# result. A test ID from the report and a file name from the patch can each
+# carry one, so every printed line is escaped where it is printed, rather than
+# each field where a line is built. Records and comparisons keep the text as
+# it came.
 _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 
 
-def _shown(test_id: str) -> str:
-    """A test ID as it is printed, with each control character written as
-    its escape, such as `\\n`."""
-    return _CONTROL.sub(lambda m: m.group().encode("unicode_escape").decode("ascii"), test_id)
+def _shown(text: str) -> str:
+    """`text` as it is printed, with each control character written as its
+    escape, such as `\\n`. Escaping twice changes nothing, since an escape
+    is printable."""
+    return _CONTROL.sub(lambda m: m.group().encode("unicode_escape").decode("ascii"), text)
 
 
 def _check_git_location() -> None:
@@ -915,6 +920,6 @@ def list_faults(repo_root: Path, state: Path) -> list[str]:
                 continue
             detail = f"started {_clock(content.get('started'))}, never finished, no outcome recorded"
             rows.append((fid[0], int(fid[1:]), _row(fid, "inconclusive", str(content.get("commit", "")), detail)))
-    lines = [line for _, _, line in sorted(rows, key=lambda r: (r[0] != "F", r[1]))]
-    lines += [line for _, _, line in sorted(unreadable, key=lambda r: (r[0] != "F", r[1]))]
+    lines = [_shown(line) for _, _, line in sorted(rows, key=lambda r: (r[0] != "F", r[1]))]
+    lines += [_shown(line) for _, _, line in sorted(unreadable, key=lambda r: (r[0] != "F", r[1]))]
     return lines or ["No faults or probes recorded for this branch."]

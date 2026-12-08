@@ -95,7 +95,7 @@ class Copy:
             index.unlink(missing_ok=True)
 
     def apply(self, patch: Path, paths: Iterable[str]) -> bool:
-        if _git(self.path, "apply", str(patch)).returncode != 0:
+        if _git(self.path, *self._pinned, "apply", str(patch)).returncode != 0:
             return False
         self.stamp(paths)
         return True
@@ -108,8 +108,13 @@ class Copy:
         created that `.gitignore` matches. So wfctl deletes the created paths
         by name first.
         """
+        inside = self.path.resolve()
         for rel in created:
             target = self.path / rel
+            # The test command can replace a folder with a link, so a created
+            # path is deleted only when its folder still resolves into the copy.
+            if not target.parent.resolve().is_relative_to(inside):
+                continue
             if target.is_dir() and not target.is_symlink():
                 shutil.rmtree(target, ignore_errors=True)
             else:
@@ -123,8 +128,16 @@ class Copy:
         stage a change, which `checkout -- .` would restore from."""
         self._git_or_raise("reset", "-q", "--hard", self.sha)
 
+    @property
+    def _pinned(self) -> tuple[str, ...]:
+        # The test command runs in the copy and can set `core.worktree` in its
+        # git config, which would point the next apply, reset, and `clean -fd`
+        # at another folder, such as the production worktree. Both options
+        # given on the command line override that config.
+        return ("--git-dir", str(self.path / ".git"), "--work-tree", str(self.path))
+
     def _git_or_raise(self, *args: str) -> None:
-        done = _git(self.path, *args)
+        done = _git(self.path, *self._pinned, *args)
         if done.returncode != 0:
             raise OSError(f"git {args[0]} failed: {done.stderr.decode(errors='replace').strip()}")
 

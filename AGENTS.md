@@ -697,6 +697,10 @@ The same applies to `review.commands` in a committed `wfctl.json`. `wfctl
 review start` prints each command beside its reviewers, and the review skill
 runs it. In an unfamiliar repo, read the key before running a review there.
 
+The same goes for `faults.command`. `wfctl fault run` and `wfctl fault probe`
+run it from the trunk's `wfctl.json`, so read it before running a fault in a
+repo you don't own.
+
 ## Conventions
 
 Conventional-ish subjects (`fix(scope):`, `feat:`, `docs:`, `chore:`, `test:`),

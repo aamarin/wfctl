@@ -8,6 +8,7 @@ each test runner.
 """
 from __future__ import annotations
 
+import os
 import re
 import stat
 import xml.etree.ElementTree as ET
@@ -37,19 +38,27 @@ class UnreadableReport(Exception):
 
 
 def parse_report(path: Path) -> list[CaseResult]:
+    too_large = f"the report is larger than {MAX_REPORT_BYTES // (1024 * 1024)} MB"
     try:
-        info = path.stat()
-        # A FIFO or a link to a device reports size 0 and never ends, and the
-        # command that could have been stopped has already exited.
-        if not stat.S_ISREG(info.st_mode):
-            raise UnreadableReport("the report isn't a regular file")
-        if info.st_size > MAX_REPORT_BYTES:
-            raise UnreadableReport(
-                f"the report is larger than {MAX_REPORT_BYTES // (1024 * 1024)} MB"
-            )
+        # Opened once, without blocking, and checked through the descriptor.
+        # A child that left the process group outlives the kill, so a check
+        # on the path and a second open could find two different files.
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as report:
+            info = os.fstat(report.fileno())
+            # A FIFO or a link to a device reports size 0 and never ends, and
+            # the command that could have been stopped has already exited.
+            if not stat.S_ISREG(info.st_mode):
+                raise UnreadableReport("the report isn't a regular file")
+            if info.st_size > MAX_REPORT_BYTES:
+                raise UnreadableReport(too_large)
+            # The same child can still append, so the read stops past the cap.
+            data = report.read(MAX_REPORT_BYTES + 1)
+        if len(data) > MAX_REPORT_BYTES:
+            raise UnreadableReport(too_large)
         # Never the locale's encoding, and never a replacement character,
         # since either can read two test names as one.
-        text = path.read_bytes().decode("utf-8")
+        text = data.decode("utf-8")
     except OSError as exc:
         raise UnreadableReport(f"the report can't be read ({exc.strerror or exc})") from None
     except UnicodeDecodeError:
