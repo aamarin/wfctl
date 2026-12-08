@@ -1387,6 +1387,52 @@ def test_only_the_person_who_decides_can_answer_a_question() -> None:
     assert "anyone else's words don't answer it" in contract
 
 
+_WHO_ANSWERS = "the person its `Decides` names, or the maintainer"
+
+
+def test_every_place_that_says_who_answers_names_the_person_who_decides() -> None:
+    """b8cfeb0 narrowed who answers only under `Open clarifications`, so an
+    `Escalations` entry, an `escalated:` row, an `accepted risk`, and the
+    step 4 stop still took any person's words, such as an outsider's edit to a
+    public issue body (code run 015, c1, c2)."""
+    contract = _flat(_CONTRACT.read_text())
+    assert _WHO_ANSWERS in _flat(_section(_CONTRACT.read_text(), "### Escalations"))
+    assert _WHO_ANSWERS in _flat(_section(_CONTRACT.read_text(), "### Implementation"))
+    assert "`accepted risk` names the person the escalation's `Decides` named, or the maintainer" in contract
+    assert "a person other than the one its escalation's `Decides` named is a BLOCKER" in _flat(_SKILL.read_text())
+    assert "only from the person its `Decides` names, or the maintainer" in _step_4()
+    for record in ("pre-code-testing-review.md", "implementation-evidence-below-planned-part.md"):
+        assert _WHO_ANSWERS in _flat((_ARCH / record).read_text())
+
+
+def test_the_authors_stop_comes_before_whichever_row_chose_review() -> None:
+    """The stop sat in the input check, which only the first two rows of the
+    mode table run, so a carried `TR` BLOCKER chose review directly and the
+    author's session deferred the testing review every round until the cap
+    (code run 015, c2). It also stopped a session that could start a subagent
+    now (c3)."""
+    section_6 = _flat(_section(_PLAN_REVIEW.read_text(), "## 6. Independence"))
+    assert "stop before the round, whichever row of the mode table chose it" in section_6
+    assert "and still can't start a fresh context" in section_6
+
+
+def test_a_rerun_keeps_every_question_id_and_answer() -> None:
+    """An `answered:` line closes a question by id, and nothing told a
+    `/test-planning` rerun to keep `E` and `Q` ids or the answers, so a
+    renumbered question could read as answered (code run 015, c2)."""
+    contract = _flat(_section(_CONTRACT.read_text(), "### Open clarifications"))
+    assert "A rerun keeps every `E` and `Q` id and every `answered:` line" in contract
+
+
+def test_the_record_doesnt_claim_every_question_has_a_marker() -> None:
+    """A walkthrough or review that wasn't run has no fixed marker, so a check
+    scoped from "each open question is a fixed marker" would miss it (code run
+    015, c3)."""
+    record = _flat((_ARCH / "pre-code-testing-review.md").read_text())
+    assert "Each open question on the stop list is a fixed marker" not in record
+    assert "a walkthrough or review that wasn't run has none" in record
+
+
 def test_the_escalation_record_says_a_filed_issue_doesnt_close_a_row() -> None:
     """The record the contract follows said a row stays open until it's tracked
     as an issue, so a later reader of the record would restore the old rule
