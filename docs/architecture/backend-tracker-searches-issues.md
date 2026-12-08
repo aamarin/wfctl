@@ -41,7 +41,7 @@ That's why the decision moves the search into a backend operation that runs the 
 
 ## Owns truth
 
-The backend finds which issues in its tracker match the words. wfctl can't do this, because matching takes the tracker's query syntax and API, and wfctl never reads a tracker's vocabulary (`tracker-reads-report-failure.md`). The skill can't either, since it has to work the same way on every tracker. A repository changes how its backend searches by editing its own tracker config or script, which `install-skills` doesn't overwrite.
+The backend finds which issues in its tracker match the words. wfctl can't do this, because matching takes the tracker's query syntax and API, and wfctl never reads a tracker's vocabulary (`tracker-reads-report-failure.md`). The skill can't either, since it has to work the same way on every tracker. A repository can point `search` at its own script in its tracker config. That config is gitignored today, so the change reaches only the checkout where it was made, and #1069 tracks giving it a committed home.
 
 wfctl reports how the search ended, using the same codes as the session report's tracker lines, plus `incomplete`:
 
@@ -67,7 +67,7 @@ The skill decides whether a match is a duplicate, and it picks new words when th
 
 ## Considered
 
-- **The skill tells the agent to run the tracker's client directly.** This is the direct baseline. We didn't choose it because the behavior that should be the same every time, such as which repository and which states are searched, how many results come back, and how a failure looks, would live in prose that the agent reinterprets on each run. A script behind the verb does those things the same way every time, and each repository can still replace the script with its own.
+- **The skill tells the agent to run the tracker's client directly.** This is the direct baseline. We didn't choose it because the behavior that should be the same every time, such as which repository and which states are searched, how many results come back, and how a failure looks, would live in prose that the agent reinterprets on each run. A script behind the verb does those things the same way every time, and each repository can still replace the script with its own, once #1069 gives that replacement a committed home.
 - **An optional query on `list`.** A backend that ignores the query would return the current user's open issues, and the agent would read them as search results. One verb with two meanings also makes every existing `list` entry ambiguous.
 - **wfctl fetches every issue and matches the words itself.** wfctl would have to parse each tracker's output, which `tracker-reads-report-failure.md` rules out. Fetching 740 or more issues for every draft is also slow.
 - **Search reports a missing verb the way the other `wfctl issue` verbs do, with a notice and exit 0.** This is simpler, but a skill reading the output can't tell a search that never ran from one that found nothing.
