@@ -789,15 +789,16 @@ def _run_one(
         # baseline's test code, or an earlier fault's, runs as the user and
         # can rewrite the kept file in between. A patch that no longer matches
         # its recorded hash would run unchecked under that hash. A deleted
-        # file counts as changed, rather than stopping the batch.
+        # file counts as changed, rather than stopping the batch. The bytes
+        # hashed here are the bytes applied, so the file can't change between.
         try:
-            kept = hashlib.sha256(entry.patch_file.read_bytes()).hexdigest()
+            raw: bytes | None = entry.patch_file.read_bytes()
         except OSError:
-            kept = None
-        if kept != entry.sha256:
+            raw = None
+        if raw is None or hashlib.sha256(raw).hexdigest() != entry.sha256:
             outcome = Outcome("invalid", "the patch changed after wfctl checked it")
             return outcome, False, batch.record(entry, outcome)
-        if not copy.apply(entry.patch_file, names):
+        if not copy.apply(raw, names):
             outcome = Outcome("invalid", f"the patch doesn't apply to {sha7}")
             return outcome, False, batch.record(entry, outcome)
         created = [p for s, p in paths if s == "A"]
@@ -876,11 +877,12 @@ def _probe(
         return Outcome(
             "invalid", f"the patch changes {source[0]}, and a probe must leave the source unchanged",
         ), {}
-    if not adds_lines(entry.patch_file.read_bytes()):
+    raw = entry.patch_file.read_bytes()
+    if not adds_lines(raw):
         return Outcome("invalid", "the patch adds no line, so the probe has no test of its own to run"), {}
     started = _now()
     batch.current = entry.id
-    if not copy.apply(entry.patch_file, names):
+    if not copy.apply(raw, names):
         return Outcome("invalid", f"the patch doesn't apply to {sha7}"), {}
     limit = batch.config.timeout
     report = batch.faults / f"{entry.id}.xml"

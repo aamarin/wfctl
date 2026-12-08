@@ -39,8 +39,10 @@ def is_run_id(name: str) -> bool:
 # The copy ---------------------------------------------------------------
 
 
-def _git(cwd: Path, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[bytes]:
-    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, env=env)
+def _git(
+    cwd: Path, *args: str, env: dict[str, str] | None = None, stdin: bytes | None = None,
+) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, env=env, input=stdin)
 
 
 class Copy:
@@ -94,8 +96,10 @@ class Copy:
         finally:
             index.unlink(missing_ok=True)
 
-    def apply(self, patch: Path, paths: Iterable[str]) -> bool:
-        if _git(self.path, *self._pinned, "apply", str(patch)).returncode != 0:
+    def apply(self, patch: bytes, paths: Iterable[str]) -> bool:
+        """Apply the patch's bytes on stdin. The caller checked those bytes,
+        and the file they came from stays writable by the test command."""
+        if _git(self.path, *self._pin(), "apply", "-", stdin=patch).returncode != 0:
             return False
         self.stamp(paths)
         return True
@@ -128,23 +132,32 @@ class Copy:
         stage a change, which `checkout -- .` would restore from."""
         self._git_or_raise("reset", "-q", "--hard", self.sha)
 
-    @property
-    def _pinned(self) -> tuple[str, ...]:
+    def _pin(self) -> tuple[str, ...]:
         # The test command runs in the copy and can set `core.worktree` in its
         # git config, which would point the next apply, reset, and `clean -fd`
         # at another folder, such as the production worktree. Both options
-        # given on the command line override that config.
-        return ("--git-dir", str(self.path / ".git"), "--work-tree", str(self.path))
+        # given on the command line override that config. `--git-dir` still
+        # follows a gitfile, though, so a `.git` that is no longer a folder
+        # could send `reset --hard` to the production repository's branch.
+        git_dir = self.path / ".git"
+        if git_dir.is_symlink() or not git_dir.is_dir():
+            raise OSError(f"the copy's .git is no longer a folder: {git_dir}")
+        return ("--git-dir", str(git_dir), "--work-tree", str(self.path))
 
     def _git_or_raise(self, *args: str) -> None:
-        done = _git(self.path, *self._pinned, *args)
+        done = _git(self.path, *self._pin(), *args)
         if done.returncode != 0:
             raise OSError(f"git {args[0]} failed: {done.stderr.decode(errors='replace').strip()}")
 
     def stamp(self, paths: Iterable[str]) -> None:
         t = max(math.ceil(time.time()), self.last_mtime + 1)
+        inside = self.path.resolve()
         for rel in paths:
             target = self.path / rel
+            # The same check `reset` makes: a folder the test command replaced
+            # with a link would otherwise have wfctl touch a file outside.
+            if not target.parent.resolve().is_relative_to(inside):
+                continue
             if target.exists() and not target.is_symlink():
                 os.utime(target, (t, t))
         self.last_mtime = t
