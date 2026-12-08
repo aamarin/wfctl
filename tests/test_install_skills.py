@@ -4543,3 +4543,143 @@ def test_install_ignores_the_threat_model_checkpoints(agent_dir: Path) -> None:
 
     lines = (repo_root / ".gitignore").read_text().splitlines()
     assert ".threat-model-state/" in lines
+
+
+# --- file_security_findings (#1057) ------------------------------------------------
+
+_HAND_FORMATTED = '{\n  "verify": [\n    ["pytest", "-q"]\n  ],\n  "trunk": "main"\n}\n'
+_SECURITY_QUESTION = "File security findings in this repository's tracker?"
+
+
+@pytest.fixture
+def answered_repo(agent_dir: Path) -> Path:
+    """A repository that already answered the tracker and spec-location
+    questions, so the only question an attended install can ask is the
+    security one."""
+    repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
+    (repo_root / ".wf-skills-manifest.json").write_text(
+        json.dumps({"tracker": None, "spec_root_asked": True})
+    )
+    return repo_root
+
+
+@pytest.mark.parametrize(("flag", "value"), [("on", "true"), ("off", "false")])
+def test_the_security_flag_adds_one_line_to_a_hand_formatted_file(
+    answered_repo: Path, flag: str, value: str,
+) -> None:
+    """C30 and C36. `json.dumps` would rewrite every line of a file someone
+    formatted by hand, and the diff would hide the one line that changed. The
+    line before the new key gains the comma JSON needs, and nothing else
+    moves."""
+    (answered_repo / "wfctl.json").write_text(_HAND_FORMATTED)
+
+    result = runner.invoke(app, ["install-skills", "--security-findings", flag])
+
+    assert result.exit_code == 0, result.output
+    assert (answered_repo / "wfctl.json").read_text() == _HAND_FORMATTED.replace(
+        '"trunk": "main"\n', f'"trunk": "main",\n  "file_security_findings": {value}\n',
+    )
+    assert (
+        f"file_security_findings is {value}. It takes effect once this change "
+        "merges into the trunk."
+    ) in " ".join(result.output.split())
+
+
+def test_the_security_flag_replaces_a_value_already_there(answered_repo: Path) -> None:
+    """C36. Turning the setting on where it was off changes that one value."""
+    text = _HAND_FORMATTED.replace(
+        '"trunk": "main"\n', '"trunk": "main",\n  "file_security_findings": false\n',
+    )
+    (answered_repo / "wfctl.json").write_text(text)
+
+    result = runner.invoke(app, ["install-skills", "--security-findings", "on"])
+
+    assert result.exit_code == 0, result.output
+    assert (answered_repo / "wfctl.json").read_text() == text.replace(
+        '"file_security_findings": false', '"file_security_findings": true',
+    )
+
+
+def test_the_security_flag_creates_wfctl_json_when_there_is_none(answered_repo: Path) -> None:
+    result = runner.invoke(app, ["install-skills", "--security-findings", "off"])
+
+    assert result.exit_code == 0, result.output
+    path = answered_repo / "wfctl.json"
+    assert path.exists()
+    assert path.read_text() == '{\n  "file_security_findings": false\n}\n'
+
+
+@pytest.mark.parametrize("text", ["{not json\n", '{\n  "file_security_findings": "yes"\n}\n'])
+def test_the_security_flag_leaves_a_file_it_cannot_edit_safely_alone(
+    answered_repo: Path, text: str,
+) -> None:
+    """C36. A file that won't parse, or a value that isn't a boolean, needs a
+    person to look at it. Overwriting it would lose what they meant, so the
+    install warns and carries on."""
+    (answered_repo / "wfctl.json").write_text(text)
+
+    result = runner.invoke(app, ["install-skills", "--security-findings", "on"])
+
+    assert result.exit_code == 0, result.output
+    assert (answered_repo / "wfctl.json").read_text() == text
+    assert "left wfctl.json alone" in result.output
+    assert (answered_repo / ".agents" / "skills").exists()
+
+
+def test_install_without_the_flag_leaves_wfctl_json_unchanged(answered_repo: Path) -> None:
+    """C30. The worktree hook and `/start-session` run install-skills with no
+    terminal, so a run nobody answered writes nothing."""
+    (answered_repo / "wfctl.json").write_text(_HAND_FORMATTED)
+
+    result = runner.invoke(app, ["install-skills"])
+
+    assert result.exit_code == 0, result.output
+    assert (answered_repo / "wfctl.json").read_text() == _HAND_FORMATTED
+    assert _SECURITY_QUESTION not in result.output
+
+
+@pytest.mark.parametrize(("answer", "value"), [("n\n", "false"), ("\n", "false"), ("y\n", "true")])
+def test_an_attended_install_asks_once_and_writes_the_answer(
+    answered_repo: Path, monkeypatch: pytest.MonkeyPatch, answer: str, value: str,
+) -> None:
+    """C30. The question defaults to no, and either answer is written, so the
+    same repository isn't asked again."""
+    from wfctl import cli
+    monkeypatch.setattr(cli, "_interactive", lambda: True)
+
+    result = runner.invoke(app, ["install-skills"], input=answer)
+
+    assert result.exit_code == 0, result.output
+    assert _SECURITY_QUESTION in result.output
+    assert (answered_repo / "wfctl.json").exists()
+    data = json.loads((answered_repo / "wfctl.json").read_text())
+    assert data == {"file_security_findings": value == "true"}
+    again = runner.invoke(app, ["install-skills"], input="y\n")
+    assert _SECURITY_QUESTION not in again.output
+
+
+@pytest.mark.parametrize("args", [["--yes"], []])
+def test_the_security_question_is_never_asked_under_yes_or_with_the_key_set(
+    answered_repo: Path, monkeypatch: pytest.MonkeyPatch, args: list[str],
+) -> None:
+    """C36. `--yes` is what an agent passes, and a key already set is a
+    question the repository already answered."""
+    from wfctl import cli
+    monkeypatch.setattr(cli, "_interactive", lambda: True)
+    if not args:
+        (answered_repo / "wfctl.json").write_text('{"file_security_findings": false}\n')
+
+    result = runner.invoke(app, ["install-skills", *args], input="y\n")
+
+    assert result.exit_code == 0, result.output
+    assert _SECURITY_QUESTION not in result.output
+
+
+def test_an_unknown_security_value_stops_before_anything_is_installed(
+    answered_repo: Path,
+) -> None:
+    result = runner.invoke(app, ["install-skills", "--security-findings", "maybe"])
+
+    assert result.exit_code == 2, result.output
+    assert not (answered_repo / ".agents").exists()
+    assert not (answered_repo / "wfctl.json").exists()

@@ -4163,6 +4163,7 @@ def issue_cmd(
     label: str = typer.Option(None, "--label", help="Label name (label)"),
     action: str = typer.Option(None, "--action", help="add | remove (label)"),
     limit: str = typer.Option(None, "--limit", help="Most matches to return (search), default 10"),
+    security: bool = typer.Option(False, "--security"),
 ) -> None:
     """Run the active issue tracker's command for a standard verb.
 
@@ -6513,6 +6514,7 @@ def install_skills_cmd(
         help="Install from this bundle root instead of the running wfctl. "
         "Accepts a checkout root or the package directory inside it.",
     ),
+    security_findings: str = typer.Option(None, "--security-findings"),
 ) -> None:
     """Install wf-skills (skills + commands) into the current project."""
     import datetime
