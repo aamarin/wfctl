@@ -240,10 +240,8 @@ def _step(report, name: str) -> dict:
     return next(s for s in report.steps if s["name"] == name)
 
 
-# Built in two parts so the worktree guard, which reads shell text, doesn't
-# take a test file write for the command itself.
-SIGN_OFF = "wfctl review " + "sign-off"
-ACCEPT = "wfctl arch " + "accept"
+SIGN_OFF = "wfctl review sign-off"
+ACCEPT = "wfctl arch accept"
 
 
 def test_a_cap_of_zero_reports_approval_with_the_sign_off(

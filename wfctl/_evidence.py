@@ -2790,20 +2790,27 @@ def _capped_remedy(coverage: _review.HeadCoverage) -> str:
     the only group owed, which is the case the guard names the same sign-off
     for.
     """
-    if coverage.first is not None and coverage.capped == (coverage.first,):
-        return f"  {_review.first_sign_off_hint(coverage.first)}"
+    if first := _first_capped_alone(coverage):
+        return f"  {_review.first_sign_off_hint(first)}"
     return REVIEW_CAPPED_REMEDY
+
+
+def _first_capped_alone(coverage: _review.HeadCoverage) -> str | None:
+    """The first group's name when it is the only capped group, else None."""
+    if coverage.first is not None and coverage.capped == (coverage.first,):
+        return coverage.first
+    return None
 
 
 def _capped_sign_off(coverage: _review.HeadCoverage) -> str:
     """The sign-off command `_capped_remedy` names, without its sentence.
 
-    It picks the first group's own sign-off on the same condition the remedy
-    does, so the approval and the remedy never name different commands.
+    Both ask `_first_capped_alone`, so the approval and the remedy never name
+    different commands.
     """
-    if coverage.first is not None and coverage.capped == (coverage.first,):
-        return _review.first_sign_off_command(coverage.first)
-    return "wfctl review " + "sign-off"
+    if first := _first_capped_alone(coverage):
+        return _review.first_sign_off_command(first)
+    return "wfctl review sign-off"
 
 
 def _capped_by_auto_approve(coverage: _review.HeadCoverage) -> str:

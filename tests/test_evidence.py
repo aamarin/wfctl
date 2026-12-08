@@ -338,9 +338,9 @@ def test_review_with_only_the_first_group_capped_asks_for_its_own_sign_off(
 @pytest.mark.parametrize(
     ("capped", "first", "approval"),
     [
-        (("security",), None, "wfctl review " + "sign-off"),
-        (("rabbit",), "rabbit", "wfctl review " + "sign-off --group rabbit --head <sha>"),
-        (("rabbit", "security"), "rabbit", "wfctl review " + "sign-off"),
+        (("security",), None, "wfctl review sign-off"),
+        (("rabbit",), "rabbit", "wfctl review sign-off --group rabbit --head <sha>"),
+        (("rabbit", "security"), "rabbit", "wfctl review sign-off"),
     ],
 )
 def test_a_capped_review_names_the_sign_off_its_remedy_names_as_its_approval(

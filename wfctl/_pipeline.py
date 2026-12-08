@@ -781,7 +781,7 @@ def _approval(
         return None
     slug = _evidence.refused_record(repo_root, agent_dir)
     if slug is not None:
-        return name, "wfctl arch " + f"accept {slug}"
+        return name, f"wfctl arch accept {slug}"
     if spec_dir is None:
         return None
     outstanding = _evidence.scan_outstanding(spec_dir, "clarify")

@@ -185,12 +185,10 @@ def run_hook(
     assert isinstance(payload, dict)
     session: str = payload["session_id"]
 
-    from wfctl.core import resolve_agent_dir, resolve_branch
-
     repo_root = _repo_root(payload["cwd"])
-    if repo_root is None:
+    state_dir = _state_dir(payload["cwd"])
+    if repo_root is None or state_dir is None:
         return None
-    state_dir = resolve_agent_dir(repo_root, resolve_branch(repo_root), create=False)
     if not state_dir.is_dir() or not auto_approve(state_dir):
         return None
     try:
