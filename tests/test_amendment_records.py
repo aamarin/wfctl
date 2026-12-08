@@ -280,6 +280,21 @@ def test_a_trailing_no_break_space_on_a_log_entry_is_not_a_rewritten_log(
     assert amendment_problems(base, head) == ()
 
 
+@pytest.mark.parametrize("line", ["  #1024", "  2026", "  ..."])
+def test_a_trailing_no_break_space_on_a_wrapped_line_of_digits_is_not_a_rewritten_log(
+    line: str,
+) -> None:
+    """L5, code run 008 on #975, c3. A line of `#`, digits, and dots isn't a
+    heading or a list item, so a trailing U+00A0 changes nothing GitHub
+    shows. The gate kept the U+00A0 on any line made of those characters,
+    and refused the change as a rewritten `Log`, which only restoring the
+    trunk's `Log` clears."""
+    base = logged(BASE, IMPLEMENTED, f"{line}\u00a0")
+    head = logged(BASE, IMPLEMENTED, line)
+
+    assert amendment_problems(base, head) == ()
+
+
 def test_removing_a_no_break_space_that_opens_a_block_in_the_log_rewrites_it() -> None:
     """T6. `<pre` followed by U+00A0 is text, and `<pre` alone opens a block
     that hides every entry below it. Each entry's text is unchanged, so the
@@ -311,6 +326,7 @@ def test_a_trailing_no_break_space_on_agreed_text_is_not_an_edit(
     pytest.param(("#\u00a0",), id="one hash mark becomes a heading"),
     pytest.param(("###\u00a0",), id="three hash marks become a heading"),
     pytest.param(("We do X.", "---\u00a0"), id="dashes underline a heading"),
+    pytest.param(("| Mode | Use |", "|---|---|\u00a0"), id="a delimiter row makes a table"),
 ])
 def test_a_trailing_no_break_space_that_changes_how_a_line_reads_is_an_edit(
     lines: tuple[str, ...],
