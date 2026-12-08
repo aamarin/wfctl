@@ -135,11 +135,13 @@ level 3 reads as settled, is not in force, and is not projected by `wfctl arch
 context` — so it binds nothing while looking like it does, which is worse than
 never having written it.
 
-## An approved record is not renamed, and its body is not edited
+## An approved record is not renamed or amended
 
-For `architecture-decisions`' reason and not a new one: the filename is the slug
-inbound `supersedes` fields name, and a body edited afterwards makes the record
-agree with the present. A changed decision is a new record naming the old one.
+The filename is the slug that inbound `supersedes` fields name, so renaming the
+record breaks them. A level-2 record can be amended because the worktree guard
+holds the PR until the user accepts the amendment, but no check holds a PR
+until the user accepts a change to one of these records. So a changed decision,
+or a clarification, is a new record naming the old one.
 
 The template's frontmatter carries the status values and who may move them.
 
