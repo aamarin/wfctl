@@ -785,6 +785,18 @@ def _run_one(
     # later fault in the batch.
     created: list[str] = []
     try:
+        # `_fault_paths` checked this patch before the baseline ran, and the
+        # baseline's test code, or an earlier fault's, runs as the user and
+        # can rewrite the kept file in between. A patch that no longer matches
+        # its recorded hash would run unchecked under that hash. A deleted
+        # file counts as changed, rather than stopping the batch.
+        try:
+            kept = hashlib.sha256(entry.patch_file.read_bytes()).hexdigest()
+        except OSError:
+            kept = None
+        if kept != entry.sha256:
+            outcome = Outcome("invalid", "the patch changed after wfctl checked it")
+            return outcome, False, batch.record(entry, outcome)
         if not copy.apply(entry.patch_file, names):
             outcome = Outcome("invalid", f"the patch doesn't apply to {sha7}")
             return outcome, False, batch.record(entry, outcome)
