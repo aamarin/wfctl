@@ -2066,3 +2066,18 @@ class TestIndependentReview:
         rec = env.record("F1")
         assert rec["config_commit"] == git(env.repo, "rev-parse", "origin/main")
         assert rec["platform"]
+
+    @pytest.mark.parametrize("kind", ["tag", "branch"])
+    def test_a_ref_named_like_the_trunk_refuses_the_run_before_any_record(
+        self, env: Env, kind: str,
+    ) -> None:
+        """`config_commit` resolves the short name `origin/main`, which git
+        tries as a tag or a local branch before the remote branch the key was
+        read from. A run that went ahead would record another commit, so this
+        pins that finding the trunk refuses first (security run 010, s3)."""
+        other = git(env.repo, "commit-tree", "HEAD^{tree}", "-m", "not the trunk")
+        git(env.repo, kind, "origin/main", other)
+        p = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        code, out = fault_cmd("run", str(p))
+        assert code == 1, out
+        assert not (env.faults / "F1.json").exists()

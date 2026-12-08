@@ -81,13 +81,18 @@ registered as a worktree.
 One copy serves a batch of faults, in its own directory per run. wfctl runs the
 baseline once, then for each fault applies the patch, runs the selected tests,
 and records the outcome. Then it resets the copy by deleting the files the patch
-created and running `git checkout -- .` and `git clean -fd`. The reset leaves
-ignored files alone, so the environment the baseline built, such as `.venv` or
-`node_modules`, serves every fault in the batch without wfctl knowing its
-name.
+created and running `git checkout -- .` and `git clean -fd`.
 
-Because ignored files stay, a build cached from one fault could be reused by
-the next. To prevent that, wfctl sets the mtime of every file a patch touches,
+The reset keeps the ignored files the baseline built, such as `.venv` or
+`node_modules`, so they serve every fault in the batch without wfctl knowing
+their names. After the baseline, wfctl lists the ignored files with their size
+and mtime. Each reset deletes any ignored file a fault's run added or changed
+since then, so the next fault rebuilds it instead of loading the last fault's
+build (#1058). This means a tool that reuses the baseline's own output still
+needs its command to force a rebuild.
+
+A build cached from one fault's source could still look current to the next.
+To prevent that, wfctl sets the mtime of every file a patch touches,
 on apply and on reset, to a whole second later than both the current time and
 the last mtime it set. CPython then rejects the old `.pyc`, and `make` sees
 the source as newer than its output, so both rebuild.
