@@ -159,8 +159,9 @@ accept a record with markers, render its drawing in light and dark mode as
 `drawing-style.md` describes, show both images to the user, and tell them that
 wfctl doesn't check which flow a marker sits on.
 
-Adding codes to an accepted record's lists edits accepted text, which needs a
-superseding record. So records accepted before this convention keep their
+Adding codes to an accepted record's lists changes its threat model, which
+needs a superseding record, since the threat model is the bar the security
+reviewers judge against. So records accepted before this convention keep their
 lists as they are, and a record that supersedes one adds the codes.
 
 ## How to write it
@@ -248,14 +249,15 @@ Look for one before writing a new one. Run `git grep -l '^## Threat model' --
 threat model names the control.
 
 1. If the record is still proposed, edit its threat model in place.
-2. If the record is accepted, don't edit it, since an accepted record is
-   immutable. Write a new record with the changed threat model and a
+2. If the record is accepted, don't change its threat model in place, even as
+   an amendment, since the threat model is the bar the security reviewers
+   judge against. Write a new record with the changed threat model and a
    `supersedes` field naming the old one, and the user accepts the new one.
    The security reviewers judge against the old record until the new one
    merges, and list each difference as a note for the user to confirm rather
-   than as a finding. An edit to the accepted record itself is a finding, and
-   so is a branch that deletes the record, moves it, or removes its
-   `## Threat model` heading.
+   than as a finding. An edit to the accepted record's threat model is a
+   finding, and so is a branch that deletes the record, moves it, or removes
+   its `## Threat model` heading.
 
 ## The record around it
 

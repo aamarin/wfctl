@@ -501,14 +501,31 @@ response:
   moved. The record is the answer now. Run the `rm` command the refusal prints,
   change the body's boundary answer to yes and name the record, then open the
   PR again.
+- **An accepted record edited without its `Log`.** The branch changes an
+  accepted record that's on the trunk, in one of three ways, and you fix each
+  one yourself:
+  1. It `edits <path>, an accepted record, with no amended line`. Append the
+     `amended` line the refusal prints, saying what changed and why. If the
+     decision itself changed, undo the edit and write a new record that
+     supersedes it instead, as `architecture-decisions` describes. Then run
+     `wfctl arch check-accept <slug>`, and fix what it lists, such as an older
+     record's missing drawing, before you ask the user to accept it.
+  2. It `changes or deletes a Log line` the record had on the trunk. Restore
+     the trunk's `Log` lines and append new lines after them.
+  3. It `edits <path> and also marks it` superseded, retired, or rejected.
+     Undo the edits outside the `status` field and the `Log`, since a record
+     that ends keeps the text it had.
 - **A record nobody has accepted.** The branch changes a level-2 record that is
-  still `proposed`. Under auto-approve, first run `wfctl arch agent-accept
-  <slug>` on each record this branch adds, and name each one it accepts in the
-  body. Then stop and ask the person to accept or reject each record still
-  `proposed`, including every one the command refused. If they say to accept
-  one, run `wfctl arch accept <slug>`, and Claude Code asks them to approve it
-  first. Don't run the person's accept on your own reading, since that ruling
-  is theirs.
+  still `proposed`, or amends an accepted one, listed as
+  `(amended, not accepted since)`. Under auto-approve, first run `wfctl arch
+  agent-accept <slug>` on each record this branch adds, and name each one it
+  accepts in the body. `agent-accept` refuses a record that was on the trunk
+  before the branch, so it never accepts an amendment to one. Then stop and ask the
+  person to accept each amended record, and to accept or reject each record
+  still `proposed`, including every one the command refused. If they say to
+  accept one, run `wfctl arch accept <slug>`, and Claude Code asks them to
+  approve it first. Don't run the person's accept on your own reading, since
+  that ruling is theirs.
 - **Any other refusal**, such as a chained command or an environment prefix,
   names the shape it refused. Run the command in the shape this step shows.
 

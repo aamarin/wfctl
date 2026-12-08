@@ -231,7 +231,7 @@ language-independent.
 | Source | Claim taken | What would refute it here |
 |---|---|---|
 | Guideline 1, "The Three Levels of Software Development" (Figure 1-1) | Software development has three levels: Software Architecture, Software Design, and Implementation Details. Architecture is *"the aspects of your software that are among the hardest things to change in the future"*, and the book quotes Ralph Johnson on it. Design *"primarily deals with the interaction of software entities"* and their *"physical and logical dependencies"*. Implementation details handle *"how a solution is implemented"*, including implementation patterns such as a factory function; Figure 1-1 places idioms at either of the two lower levels. The boundary between architecture and design *"appears to be fluid and is not clearly separated."* | A level in `design-levels` that does not map to one of the three. Levels 2, 3, and 4 are these three in order, and level 1 (behavior) is wfctl's addition in front of them. A fourth level added below implementation, or a split of design into two, would break the mapping |
-| Guideline 1, same section | Design patterns such as Visitor, Strategy, and Decorator belong to *"the level of design patterns ... that define a dependency structure among software entities"*, which is the Software Design level, not Implementation Details | `level-4-owns-pattern-selection` (accepted) puts Python pattern selection at level 4, and `python-pattern-selection` weighs *"a callable before a Strategy hierarchy"* there. By Iglberger's line, choosing Strategy is a level-3 decision. The record survives because what it governs at level 4 is the Python mechanism that expresses a pattern already chosen, not the choice of pattern. A skill at level 4 that decides *whether* to use Strategy, rather than how to write it, would refute it |
+| Guideline 1, same section | Design patterns such as Visitor, Strategy, and Decorator belong to *"the level of design patterns ... that define a dependency structure among software entities"*, which is the Software Design level, not Implementation Details | `pattern-selection-routes-by-language` (accepted, replacing `level-4-owns-pattern-selection` in #416) puts pattern selection at level 4 in every language, and `pattern-selection` weighs *"a callable before a Strategy hierarchy"* there. By Iglberger's line, choosing Strategy is a level-3 decision. The record survives because what it governs at level 4 is the mechanism that expresses a pattern already chosen, not the choice of pattern. A skill at level 4 that decides *whether* to use Strategy, rather than how to write it, would refute it |
 | Guideline 9, "Pay Attention to the Ownership of Abstractions" | *"Since abstractions represent requirements on the implementations, they should be part of the high level to steer all dependencies toward the high level."* Moving an abstraction to the other side *"is a reassignment of ownership."* | A published contract in wfctl whose shape is set by a consumer instead of by wfctl. `wfctl status --json` is the abstraction, and a consumer rendering it is an implementation that depends on it, so a field added to suit one renderer would reverse the direction |
 | Guideline 10, "Consider Creating an Architectural Document" | The document *"should contain the overall structure, the connections between key players, and the major technological decisions"* and should rarely change. The book calls it *"a bank deposit safe"*, invaluable when needed and not opened every day | A record under `docs/architecture/` edited as often as the code it constrains. `architecture-decisions` freezes an accepted body for this reason, and `views/current-state.md` is the only file there meant to track the code |
 
@@ -265,8 +265,9 @@ against. Kamon Ayeva and Sakis Kasampalis, *Mastering Python Design Patterns*
 
 The book is a catalog. Each chapter names a pattern, its use cases, and a Python
 implementation, and it says when a pattern applies far more often than when a
-cheaper shape is enough. So it supports `python-pattern-selection` in four rows
-and argues against it in two, and the two are kept as they are.
+cheaper shape is enough. So it supports `python-pattern-selection` (now
+`pattern-selection`) in four rows and argues against it in two, and the two are
+kept as they are.
 
 | Source | Claim taken | What would refute it here |
 |---|---|---|
@@ -294,11 +295,12 @@ decorator first.
 The book shows that Python moves several Gang of Four patterns down into the
 language. A first-class function is a Strategy, a named argument replaces a
 Builder, and a function can be a Command. That is the reading
-`level-4-owns-pattern-selection` relies on, since the pattern is still chosen at
-level 3 and only its Python mechanism changes. Where the book gives a use case
-as an observable pressure, the skill agrees with it; where it gives one as a
-property most applications have (global state, several clients, a database), the
-skill does not.
+`pattern-selection-routes-by-language` relies on, as
+`level-4-owns-pattern-selection` did before it, since the pattern is still
+chosen at level 3 and only its Python mechanism changes. Where the book gives a
+use case as an observable pressure, the skill agrees with it; where it gives one
+as a property most applications have (global state, several clients, a
+database), the skill does not.
 
 ### The strongest argument against
 
@@ -319,6 +321,9 @@ Added 2026-09-25, while reading the sources the design levels were written
 against. Harry Percival and Bob Gregory, *Architecture Patterns with Python*
 (O'Reilly, 2020), cited by chapter and section, since the edition read carries
 no page numbers.
+
+The skill this section names as `python-pattern-selection` became
+`pattern-selection` in #416, with these sources cited in its Python reference.
 
 This book is the main source of `python-pattern-selection`. Each chapter builds
 one pattern and closes with a table of its trade-offs, and nearly every

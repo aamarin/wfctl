@@ -1,6 +1,6 @@
 ---
 name: clean-code
-description: 'Express code well once its boundary is already settled — name an identifier honestly, keep a function at one level of abstraction, give a module one reason to change, make failure part of the API. Use during design-levels level 3 for structure and level 4 for mechanism in any language, while reviewing for readability, and while refactoring behaviour-preservingly. Not for drawing or moving a boundary, not for deciding who owns a piece of truth, and not a design loop.'
+description: 'Express code well once its boundary is already settled — name an identifier honestly, keep a function at one level of abstraction, give a module one reason to change, make failure part of the API. Use during design-levels level 3 for structure and level 4 for how the code reads in any language, while reviewing for readability, and while refactoring behaviour-preservingly. Not for drawing or moving a boundary, not for deciding who owns a piece of truth, and not a design loop.'
 ---
 
 # Clean code

@@ -238,11 +238,12 @@ reassesses it, and step 4's list decides what happens next, before the
 refactor.
 
 Then make one behavior-preserving pass over the diff with
-`.agents/skills/clean-code`. Add `.agents/skills/python-pattern-selection` when a
-pattern name comes to mind, and `.agents/skills/python-package-layout` when the
-change creates a Python package, changes what one exports, or splits a module
-inside one. Each refactor is its own commit, so a reviewer can
-see that behavior didn't change. If there is nothing to refactor, say that.
+`.agents/skills/clean-code`. Add `.agents/skills/pattern-selection` when a
+pattern name comes to mind, in any language, and
+`.agents/skills/python-package-layout` when the change creates a Python
+package, changes what one exports, or splits a module inside one. Each refactor
+is its own commit, so a reviewer can see that behavior didn't change. If there
+is nothing to refactor, say that.
 
 Then run the gap analysis in `implementing-the-plan.md` over the changed
 lines, and finish the plan's `Implementation` section before step 6 hands the
