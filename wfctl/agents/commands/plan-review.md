@@ -235,11 +235,12 @@ The method names no pipeline, so the review run supplies these to it:
    the planned part still matches the `test-plan.md (planned part)` row of
    `testing-review.md`. The method's own BLOCKER counts as it is, and a
    BLOCKER carried from a `TR` finding counts only while that finding is still
-   open in `testing-review.md`. Pass those findings to `/test-planning` so it
-   fixes them. A planned part that no longer matches means the refinement
-   already ran and only its review is owed, so don't refine it again. Section
-   6 still starts the testing reviewer in a fresh context, so the session that
-   wrote the test plan doesn't judge it.
+   open in `testing-review.md`. In either case, pass `/test-planning` the open
+   BLOCKERs that cite `test-plan.md`, so it fixes them. A planned part that no
+   longer matches means the refinement already ran and only its review is
+   owed, so don't refine it again. Section 6 still starts the testing reviewer
+   in a fresh context, so the session that wrote the test plan doesn't judge
+   it.
 7. The testing review's report, `FEATURE_DIR/testing-review.md`, with the role
    `testing review`. The testing reviewer writes it before the method starts
    (section 6). The method reviewer carries each open `TR` finding into
@@ -278,9 +279,9 @@ The method names no pipeline, so the review run supplies these to it:
 5. When `spec.md` or `plan.md` is missing, the review cannot run. The method
    still writes its report for a review that could not run, and this command
    makes no plan copy. Write the scan file section with the verdict
-   `inconclusive`, naming the missing input, and stop. This exit and
-   section 6's stop for a plan author with no reviewer are the two that
-   don't hand back.
+   `inconclusive`, naming the missing input, and stop. This exit and section
+   6's stop when this session wrote the test plan and no reviewer could start
+   are the two that don't hand back.
 6. The testing reviewer writes the test plan's `Assessment` section, as
    `.agents/skills/testing-review/SKILL.md` says, and this review doesn't. A
    plan review finding that cites `test-plan.md` and carries no `TR` ID stays
@@ -361,12 +362,11 @@ below.
 
 **The scan file is written on every exit path of the review mode, including a
 run that stops because `spec.md` or `plan.md` is missing,** except section 6's
-stop for a plan author with no reviewer, whose last section already says
-why. A review that could
-not run and a review nobody started must not look the same. wfctl holds the pass
-until the file is there, and a revise run writes no section, since it reviewed
-nothing. The scan mode writes one section from the last report, with the
-timestamp of this run.
+stop when this session wrote the test plan and no reviewer could start, whose
+last section already says why. A review that could not run and a review nobody
+started must not look the same. wfctl holds the pass until the file is there,
+and a revise run writes no section, since it reviewed nothing. The scan mode
+writes one section from the last report, with the timestamp of this run.
 
 **File**: `FEATURE_DIR/scans/plan-review.md`.
 **Detail**: `FEATURE_DIR/plan-review.md`.

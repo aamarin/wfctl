@@ -171,10 +171,12 @@ Run `/test-planning` first when the change has no test plan yet. A plan that
 already has a `Reviewed: test-plan.md (planned part)` line was planned
 already, so skip `/test-planning` unless a row of its `Inputs` table no longer
 matches, recomputed as the plan contract says. A changed input means the plan
-needs refining first. Otherwise follow the paragraphs on a restarted session
-and on recomputing the planned part below, which say whether the plan goes on,
-needs a review, or owes its one refinement. A session a person started to run
-the testing review on a plan goes straight to the reviewer below, since a
+needs refining first, and that refinement gets each open BLOCKER in
+`testing-review.md`, as item 2 below says, since it spends the plan's one
+refinement. Otherwise follow the paragraphs on a restarted session and on
+recomputing the planned part below, which say whether the plan goes on, needs
+a review, or owes its one refinement. A session a person started to run the
+testing review on a plan goes straight to the reviewer below, since a
 `/test-planning` run would make it the plan's author. `/test-planning` writes
 `test-plan.md` in the spec folder at the depth this change calls for: a light
 plan for a localized fix, or an exemption claim naming the testing policy rule
@@ -214,15 +216,16 @@ BLOCKER findings:
    `Assessment` keeps the BLOCKER, so a restarted session meets the same stop.
 
 A person lifts the stop by answering it: the person its `Decides` names, or
-the maintainer, in this session's conversation or in an issue comment they
-point you to. Record the answer under the plan's `Open clarifications` as an
-`answered:` line with the person, the answer, and where they said it, as the
-plan contract says, since the reviewer can't read the conversation. An edit to
-the issue body doesn't count on its own, since `wfctl issue view` doesn't show
-who edited the body, and anyone who filed a public issue can edit it. Then
-`/test-planning` refines the plan and the testing reviewer reassesses. When a
-person lifts the stop, tell the reviewer the run follows the refinement, since
-the answer is what that refinement used.
+the maintainer, in this session's conversation, or in an issue comment whose
+text and author the person at this session confirms, since `wfctl issue view`
+doesn't show comments. Record the answer under the plan's `Open
+clarifications` as an `answered:` line with the person, the answer, and where
+they said it, as the plan contract says, since the reviewer can't read the
+conversation. An edit to the issue body doesn't count on its own, since `wfctl
+issue view` doesn't show who edited the body, and anyone who filed a public
+issue can edit it. Then `/test-planning` refines the plan and the testing
+reviewer reassesses. When a person lifts the stop, tell the reviewer the run
+follows the refinement, since the answer is what that refinement used.
 
 With an open BLOCKER and the planned part matching the `Reviewed` line, a
 restarted session tells whether its one refinement is spent from the report's

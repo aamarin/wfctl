@@ -116,8 +116,13 @@ checks that still run, such as the test suite and the linters.
 
 1. **ID**: `O1`, `O2`, and so on. An ID is never reused, and a rerun never
    renumbers one.
-2. **Source**: the requirement, record, policy rule, or issue that states the
-   behavior.
+2. **Source**: the requirement, record, policy rule, issue, or `answered:` line
+   that states the behavior. An `answered:` line counts only when it's from
+   the person its question's `Decides` names, or the maintainer, as `Open
+   clarifications` says. A source that cites one names its id, the person, and
+   where they said it, such as `E1 answered (maintainer, issue #42 comment)`,
+   so the reviewed part keeps who answered even if the line below it is
+   edited later.
 3. **Expected outcome**: what a test observes. A source states it, never the
    agent.
 4. **Level**: `unit`, `integration`, `end-to-end`, or `walkthrough` for a skill
@@ -177,14 +182,17 @@ considers P1 to P4 and P7 first, and still gives the rest a row.
 ```
 
 Each expected behavior that no input states, with who decides it and what the
-plan does until then. No obligation states an outcome for an escalated gap,
-since the agent would be inventing the rule its own tests then confirm.
+plan does until then. No obligation states an outcome for an escalated gap
+while it's open, since the agent would be inventing the rule its own tests then
+confirm.
 
 An entry stays open until the person its `Decides` names, or the maintainer,
-answers it. Filing an issue tracks the
-question, but it doesn't answer it. A person can answer by deferring the
-question to an issue they name. Record that answer under `## Open clarifications`, as the section below says, and leave the entry as it
-is.
+answers it. Filing an issue tracks the question, but it doesn't answer it. A
+person can answer by deferring the question to an issue they name, or by
+giving the outcome. Record either answer under `## Open clarifications`, as
+the section below says, and leave the entry as it is. An answer that gives the
+outcome also gets an obligation, whose `Source` cites the `answered:` line, so
+the answered outcome has a test.
 
 A late case whose replay shows no failure about the behavior, or that the
 testing policy can't take, doesn't get an entry here. Its question comes after
@@ -222,10 +230,10 @@ cat test-plan.md | sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,
 
 and compares it with the `Reviewed` line. Where you can't `cd` into the spec
 folder, give `cat` the plan's full path instead. The bytes are the same, so
-the id is too. A different id means the plan was refined after its review. A plan reviewed before the testing review shipped
-reads `Reviewed: plan.md <id> on <timestamp>`, which names no planned part, so
-a reader treats it as not yet assessed by a testing review rather than as
-stale.
+the id is too. A different id means the plan was refined after its review. A
+plan reviewed before the testing review shipped reads `Reviewed: plan.md <id>
+on <timestamp>`, which names no planned part, so a reader treats it as not yet
+assessed by a testing review rather than as stale.
 
 A new plan starts with its route's pending line:
 
@@ -236,24 +244,26 @@ A new plan starts with its route's pending line:
 ### Open clarifications
 
 Questions raised while planning that a person still has to answer, each with
-where it was asked, numbered `Q1`, `Q2`, and so on, so an answer can name
-one. #874's capture mechanism writes here once it ships. A rerun keeps
-every `E` and `Q` id and every `answered:` line, and gives a new question the
-next id, since an `answered:` line closes a question by id.
+where it was asked and who decides it, as `Decides: <who>`, numbered `Q1`,
+`Q2`, and so on, so an answer can name one. An item with no `Decides` is the
+maintainer's to decide. #874's capture mechanism writes here once it ships. A
+rerun keeps every `E` and `Q` id and every `answered:` line, and gives a new
+question the next id, since an `answered:` line closes a question by id.
 
 A person's answer that changes nothing the plan shows, such as deferring the
 question to an issue, is recorded here too, one line per question: `- <id>
 answered: <person> deferred to #<n> (<where they said it>)`. The id is the
-`Escalations` entry, the `Implementation` row, or the item in this section
-that the answer closes. This section sits below the reviewed part, so
-recording an answer doesn't read as a refinement. An answer that changes what
-the plan must show, such as an expected outcome, is recorded the same way, as
-`- <id> answered: <person>: <the answer> (<where they said it>)`, and the
-refinement through `/test-planning` cites that line as the outcome's source. A
-question with an `answered:` line here counts as answered. An `answered:` line
-isn't itself an open item. The person who answers is the person the question's
-`Decides` names, or the maintainer, and anyone else's words don't answer it,
-such as a comment from someone else on a public issue.
+`Escalations` entry, the `Implementation` row, the item in this section, or
+the testing review finding (`TR`) that the answer closes. This section sits
+below the reviewed part, so recording an answer doesn't read as a refinement.
+An answer that changes what the plan must show, such as an expected outcome,
+is recorded the same way, as `- <id> answered: <person>: <the answer> (<where
+they said it>)`, and the refinement through `/test-planning` cites that line
+as the outcome's source. A question with an `answered:` line here counts as
+answered. An `answered:` line isn't itself an open item. The person who
+answers is the person the `Decides` of that entry, row, item, or finding
+names, or the maintainer, and anyone else's words don't answer it, such as a
+comment from someone else on a public issue.
 
 ### Implementation
 

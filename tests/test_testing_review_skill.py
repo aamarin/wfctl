@@ -1383,7 +1383,7 @@ def test_only_the_person_who_decides_can_answer_a_question() -> None:
     could record a stranger's comment on a public issue as the answer and sign
     off (security run 015, s2)."""
     contract = _flat(_section(_CONTRACT.read_text(), "### Open clarifications"))
-    assert "the person the question's `Decides` names, or the maintainer, and" in contract
+    assert "the person the `Decides` of that entry, row, item, or finding names, or the maintainer, and" in contract
     assert "anyone else's words don't answer it" in contract
 
 
