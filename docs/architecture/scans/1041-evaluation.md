@@ -144,7 +144,7 @@ flowchart TD
 
 | Answer | Follow-up | Example follow-up |
 | --- | --- | --- |
-| Grounded | On a consequential decision, one transfer question. Otherwise, move on. | "Now the branch is renamed between rounds. Does the count still hold?" |
+| Grounded | On a consequential decision, one transfer question. Its answer is classified like any other, and if it isn't grounded, the gap is recorded and the walkthrough moves on, with no second transfer. Otherwise, move on. | "Now the branch is renamed between rounds. Does the count still hold?" |
 | Partial | A trace question narrowed to the missing step, naming where the answer stopped. | "You covered the fix commit. Which commits does the code group still owe a review on?" |
 | Asserted | A challenge question asking for the mechanism or where it's enforced. | "You said the cap stops it. Where is the count stored, and what could reset it?" |
 | Contradicted | A predict question pointed at the artifact that disagrees, then a look at it. The follow-up never says the answer is wrong. | "Before you open the function that prints the ✓, what do you expect it to check? Now open it." |
@@ -169,16 +169,18 @@ flowchart TD
     R --> K
     K -->|No| A
     K -->|Yes| X["Record the gap and move on"]
-    T --> N
+    T --> TA{"Transfer answer grounded?"}
+    TA -->|Yes| N
+    TA -->|No| X
     D --> N
 ```
 
 #### 6. What artifacts establish removes questions that reopen a decision, not questions that test understanding
 
-`question-quality.md` says to skip a question when records, tests, or code already establish the answer. That rule is right for whether the decision holds, and wrong for whether the person can explain it, as #1041 points out. The proposal splits it by move:
+`question-quality.md` says to skip a question when records, tests, or code already establish the answer and nothing contradicts them. That rule is right for whether the decision holds, and wrong for whether the person can explain it, as #1041 points out. The proposal splits it by move:
 
 1. **Attended.** An established answer removes any question asking whether the decision is right, since that reopens an accepted decision. It doesn't remove questions that test the person's model of the decision, which covers every move. A challenge question still asks what has to be true for the decision to hold and what enforces it, and the accepted records stay the basis for the answer.
-2. **Unattended.** An answer established by reliable evidence removes the question entirely. The agent records that it checked and cites the evidence.
+2. **Unattended.** An answer that reliable evidence establishes, and that nothing contradicts, removes the question. Before it skips, the agent compares what the plan or record says against the code and tests, since a mismatch between them is the finding the predict-and-check step in finding 7 is there to catch. The agent records that it checked and cites the evidence.
 
 Selection keeps the existing ranking in `plan-walkthrough` step 5 and adds two inputs:
 
@@ -235,7 +237,7 @@ Claim in the plan: "Each review group runs at most `review.rounds` times on a br
 
 Question (lens 6, State; move Predict):
 
-> The security group finds two issues and commits a fix. Before you look at the plan again, which groups owe a review on the new HEAD, and what does `wfctl review start security` do on its fifth run?
+> The security group finds two issues and commits a fix. Before you look at the plan again, which groups owe a review on the new HEAD? And with `review.rounds` at its default of 4, what does `wfctl review start security` do on a fifth run, when the group still has unreviewed commits?
 
 **If the answer is grounded:** "Both groups owe one. Security owes its own fix commit, and code reviews security's fix. The cap defaults to 4, so the fifth run is refused until the user signs off, and the count comes from the notes." The follow-up is a transfer, since the cap is consequential:
 
