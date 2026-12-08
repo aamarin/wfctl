@@ -2381,6 +2381,38 @@ def redraw_only(diff: str, text: str) -> bool:
     return readded is None
 
 
+AGENT_BLOCKERS = ("testing-policy", "person-accepted", "supersedes", "threat-model")
+
+
+def successors(records: list[Record]) -> set[str]:
+    """The slugs any record names as a successor: each record with a
+    `supersedes` key, and each slug a `superseded — by` Log line names.
+
+    A record names one predecessor in `supersedes`, so a decision that
+    replaced two marks the second on that record's Log line instead (#833),
+    and `validate` counts either one.
+    """
+    named = {slug for r in records for slug in successors_named(r)} - {""}
+    return named | {r.slug for r in records if r.supersedes.strip()}
+
+
 def agent_accept_blocker(record: Record, records: list[Record]) -> str | None:
-    """Stub for #1009's failing test."""
+    """The first check in `AGENT_BLOCKERS` that keeps the agent from accepting
+    `record`, or None.
+
+    These are the `agent-accept` checks that read only the record set, so
+    `wfctl status` can ask the same question without git or the state dir and
+    report a person's approval for exactly the records `agent-accept` refuses
+    (#1009). The trunk and grant checks need both, so the command and status
+    each make their own. The order is the command's, so a record that fails
+    two checks names the one the command prints.
+    """
+    if record.slug.startswith(POLICY_PREFIX):
+        return "testing-policy"
+    if person_accepted(record):
+        return "person-accepted"
+    if record.slug in successors(records):
+        return "supersedes"
+    if has_threat_model(record.body, any_case=True):
+        return "threat-model"
     return None

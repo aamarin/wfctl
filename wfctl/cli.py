@@ -3276,11 +3276,14 @@ def _accept_record(slug: str, agreed: str | None, dry_run: bool, *, agent: bool)
         console.print(_not_promotable(record))
         raise typer.Exit(1)
     if agent:
-        _refuse_testing_policy(record.slug)
+        # The testing-policy check reads only the slug, so it comes before the
+        # trunk check that reads git, as it always has. The rest follow it.
+        blocker = _arch.agent_accept_blocker(record, records)
+        if blocker == "testing-policy":
+            _refuse_agent_blocker(record.slug, blocker)
         _refuse_trunk_record(repo_root, branch, record.slug, record.path)
-        _refuse_person_accepted(record)
-        _refuse_successor(record, records)
-        _refuse_threat_model(record.slug, record.body)
+        if blocker:
+            _refuse_agent_blocker(record.slug, blocker)
 
     # With no terminal under a host that asks first, the user's yes at the
     # prompt is the agreement, so the citation is optional there
@@ -3725,99 +3728,41 @@ def _refuse_trunk_record(repo_root: Path, branch: str, slug: str, path: Path) ->
 
 
 def _successors(records: "list[Record]") -> set[str]:
-    """The slugs any record names as a successor: each record with a
-    `supersedes` key, and each slug a `superseded — by` Log line names.
-
-    A record names one predecessor in `supersedes`, so a decision that
-    replaced two marks the second on that record's Log line instead (#833),
-    and `validate` counts either one.
-    """
     from wfctl import arch as _arch
 
-    named = {slug for r in records for slug in _arch.successors_named(r)} - {""}
-    return named | {r.slug for r in records if r.supersedes.strip()}
+    return _arch.successors(records)
 
 
-def _refuse_successor(record: "Record", records: "list[Record]") -> None:
-    """Exit 1 for a record that supersedes another.
+# The sentence for each `agent_accept_blocker` answer, saying who accepts the
+# record instead:
+# - A testing policy is the bar the agent's own work is judged against, and
+#   the `testing-strategy` skill drafts it for the maintainer, who accepts it.
+# - A person's agreement covers the text they read, and an amendment can be
+#   the one that removes the threat model the last check reads.
+# - A successor replaces a decision someone else accepted, so the agent
+#   accepting it would overrule that decision with nobody asked.
+# - The user accepts every threat model (`security-change-needs-threat-model`),
+#   so the check reads any heading whose letters spell "threat model", where
+#   `wfctl status` reads only `## Threat model`.
+_AGENT_BLOCKER_TEXT = {
+    "testing-policy": "{slug} is a testing policy, so the maintainer accepts it.",
+    "person-accepted": "{slug} was accepted by a person, so the user accepts its amendments.",
+    "supersedes": "{slug} supersedes another record, so the user accepts it.",
+    "threat-model": "{slug} has a threat model, so the user accepts it.",
+}
 
-    A successor replaces a decision someone else accepted, so the agent
-    accepting it would overrule that decision with nobody asked.
-    """
+
+def _refuse_agent_blocker(slug: str, blocker: str) -> NoReturn:
+    """Exit 1 with the sentence for the check `agent_accept_blocker` named."""
     from rich.markup import escape
 
-    if record.slug in _successors(records):
-        slug = escape(record.slug)
-        console.print(
-            f"[red]✗[/red] {slug} supersedes another record, so the user accepts it.\n"
-            f"  Ask the user to run wfctl arch accept {slug}.",
-            soft_wrap=True,
-        )
-        raise typer.Exit(1)
-
-
-def _refuse_testing_policy(slug: str) -> None:
-    """Exit 1 for a testing-policy record, which the maintainer accepts.
-
-    The `testing-strategy` skill drafts these for the maintainer and never
-    accepts one, and the policy is the bar the agent's own work is judged
-    against, so an agent accepting it would be grading that work. The
-    `testing-policy` prefix is reserved for policy records
-    (`records-hold-testing-policy`), so the slug is enough to tell.
-    """
-    from rich.markup import escape
-
-    from wfctl import arch as _arch
-
-    if slug.startswith(_arch.POLICY_PREFIX):
-        console.print(
-            f"[red]✗[/red] {escape(slug)} is a testing policy, so the maintainer accepts it.\n"
-            f"  Ask the user to run wfctl arch accept {escape(slug)}.",
-            soft_wrap=True,
-        )
-        raise typer.Exit(1)
-
-
-def _refuse_person_accepted(record: "Record") -> None:
-    """Exit 1 when a person accepted any version of the record.
-
-    Their agreement covers the text they read. An amendment changes it, and
-    for a branch record with a threat model, the amendment could be the one
-    that removes the section the next check reads.
-    """
-    from rich.markup import escape
-
-    from wfctl import arch as _arch
-
-    if _arch.person_accepted(record):
-        slug = escape(record.slug)
-        console.print(
-            f"[red]✗[/red] {slug} was accepted by a person, so the user accepts its amendments.\n"
-            f"  Ask the user to run wfctl arch accept {slug}.",
-            soft_wrap=True,
-        )
-        raise typer.Exit(1)
-
-
-def _refuse_threat_model(slug: str, body: str) -> None:
-    """Exit 1 when the record has a threat model, however its heading is written.
-
-    The user accepts every threat model (`security-change-needs-threat-model`),
-    and a heading written another way is a slip the agent's accept shouldn't
-    let through, so this reads any heading whose letters spell "threat model",
-    where `wfctl status` reads only `## Threat model`.
-    """
-    from rich.markup import escape
-
-    from wfctl import arch as _arch
-
-    if _arch.has_threat_model(body, any_case=True):
-        console.print(
-            f"[red]✗[/red] {escape(slug)} has a threat model, so the user accepts it.\n"
-            f"  Ask the user to run wfctl arch accept {escape(slug)}.",
-            soft_wrap=True,
-        )
-        raise typer.Exit(1)
+    shown = escape(slug)
+    console.print(
+        f"[red]✗[/red] {_AGENT_BLOCKER_TEXT[blocker].format(slug=shown)}\n"
+        f"  Ask the user to run wfctl arch accept {shown}.",
+        soft_wrap=True,
+    )
+    raise typer.Exit(1)
 
 
 def _not_promotable(record: "Record") -> str:
