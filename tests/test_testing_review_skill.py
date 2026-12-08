@@ -1811,16 +1811,39 @@ def test_a_recorded_plan_review_skip_lets_the_older_review_line_go_on() -> None:
     had skipped (code run 025, c1)."""
     text = _flat(_IMPLEMENT.read_text())
     state_2 = text[text.index("2. A `Reviewed: plan.md …` line") : text.index("3. A `Reviewed: test-plan.md")]
-    assert "`FEATURE_DIR/exceptions/plan.plan-review.md`" in state_2
+    assert (
+        "go on when `FEATURE_DIR/exceptions/plan.plan-review.md` records that "
+        "the plan review doesn't apply" in state_2
+    )
+
+
+def test_a_recorded_skip_doesnt_stand_in_for_a_reviewer_that_couldnt_start_in_either_state() -> None:
+    """b7b507b let the older `Reviewed: plan.md` line go on past a recorded
+    plan-review skip, but the rule that a reviewer that couldn't start isn't a
+    case for the skip sat inside state 1 alone. `/plan-review` leaves the
+    older line in place when no reviewer could start, so under auto-approve
+    the session that wrote the plan could record the skip and reach code with
+    no independent review (code run 026, c1, c2)."""
+    text = _flat(_IMPLEMENT.read_text())
+    after_list = text[text.index("3. A `Reviewed: test-plan.md") : text.index("On every run, once the `Assessment` check goes on")]
+    assert (
+        "In states 1 and 2, a plan whose testing reviewer couldn't start" in after_list
+    )
+    state_1 = text[text.index("1. `Pending: plan review hasn't assessed") : text.index("2. A `Reviewed: plan.md …` line")]
+    assert "isn't a case for" not in state_1
 
 
 def test_the_contracts_implement_row_names_every_stop_on_assessment() -> None:
     """The plan contract's table said implement stops naming `/plan-review`
     only when the planned part changed, after implement also stopped on a
     pending line and on the older `Reviewed: plan.md` line (code run 025,
-    c1)."""
+    c1). Its next wording read as if a recorded skip lifted every stop, and
+    it left out the stop on an `Assessment` in no named state (code run 026,
+    c1, c2, c3)."""
     contract = _flat(_CONTRACT.read_text())
     assert (
-        "stops naming `/plan-review` when it changed, when it reads a pending "
-        "line, or when it reads the older `Reviewed: plan.md` line" in contract
+        "stops naming `/plan-review` when the planned part changed, when "
+        "`Assessment` is in no named state, and when it reads a pending line "
+        "or the older `Reviewed: plan.md` line with no plan-review skip "
+        "recorded" in contract
     )
