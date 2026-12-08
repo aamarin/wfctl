@@ -104,9 +104,11 @@ step knows, for example, that the review is past its round cap and the agent's
 own sign-off was refused. The hook can't tell that apart from a hold the agent
 can clear without parsing a sentence written for a person.
 
-wfctl keeps the count of sends in its event log. A run long enough to loop is
-one whose conversation gets cleared partway, and a count held by the agent
-resets at that moment (`wfctl-counts-the-passes.md`).
+wfctl keeps the count of sends in its event log, per session. A run long
+enough to loop is one whose conversation gets compacted partway, which keeps
+the session but drops what the agent remembered, so a count held by the agent
+would reset at that moment (`wfctl-counts-the-passes.md`). A cleared
+conversation starts a new session, so its count starts at 0.
 
 The user decides when a turn is theirs by what they type. A pipeline command,
 such as `/speckit.plan` or `/start-session`, hands the turn to the pipeline. Any
@@ -169,3 +171,4 @@ worktree guard and Claude Code's `ask` rules (`prompt-approves-person-commands.m
 
 - 2026-12-08  proposed    — #1009 level 2: auto-approve runs stop between steps with nothing on the stop list holding
 - 2026-12-08  revised     — #1009 clarify: a record the agent can't accept and a clarify question the repository can't answer stop the run too, and a first review group that can't run moves to #1049. Still proposed
+- 2026-12-08  revised     — #1009 plan review: the event log keeps the count through a compacted conversation, and a cleared one starts a new session at 0. Still proposed

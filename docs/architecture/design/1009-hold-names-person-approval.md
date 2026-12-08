@@ -25,12 +25,16 @@ should keep going.
   done and moves a `person` problem, such as a record the agent can't accept, to
   the PR body. Clarify decided that such a record stops the run instead, so it
   has to be reported before the run reaches pre-open.
-- `branch_records(repo_root, arch, added_only=True)` in `wfctl/_evidence.py`
-  lists the records the branch adds. The checks `wfctl arch agent-accept` runs
-  live in `cli.py` as `_refuse_*` functions that exit, and the pure ones read
-  `wfctl.arch`'s `has_threat_model`, `POLICY_PREFIX`, `person_accepted` and the
-  `supersedes` field. The Context Map lets evidence and derivation import
-  `wfctl.arch`.
+- `branch_records(repo_root, arch)` in `wfctl/_evidence.py` lists the records
+  the branch adds or edits, and with `added_only=True` only the ones it adds.
+  The checks `wfctl arch agent-accept` runs live in `cli.py` as `_refuse_*`
+  functions that exit, and the pure ones read `wfctl.arch`'s
+  `has_threat_model`, `POLICY_PREFIX`, `person_accepted` and the `supersedes`
+  field. The Context Map lets evidence and derivation import `wfctl.arch`.
+- `_refuse_trunk_record` refuses every record that was on the trunk before the
+  branch, so `agent-accept` refuses every proposed record the branch edits.
+  `_refuse_without_grant` refuses every record when auto-approve is on with no
+  grant in the event log.
 - `spec_scan` and `scan_reason` in `wfctl/_evidence.py` check the clarify scan's
   shape only. Nothing reads an `Outstanding` row today.
 - `_derive_attention` in `wfctl/_pipeline.py` ranks `blocked`, `manual` and
@@ -67,12 +71,31 @@ any step and clarify is already done when its scan is read. Under auto-approve,
    `agent-accept` would refuse a record, or None. It holds the checks that read
    only the record set: a threat model, a testing policy, a supersede, and a
    person's earlier accept. `cli.py`'s refusals call it, so the two can't
-   disagree. Applied to each proposed record from `branch_records(...,
-   added_only=True)`, the first refusal gives `Attention("approval", <current
+   disagree. Status reads every proposed record from `branch_records(...)`,
+   including the ones the branch edits. It counts a record as refused in three
+   cases:
+   1. The added-only listing leaves it out, because the record was on the
+      trunk.
+   2. Auto-approve has no grant in the event log.
+   3. `agent_accept_blocker` returns a reason.
+
+   The first refused record by slug gives `Attention("approval", <current
    step>, "wfctl arch accept <slug>")`.
 2. `_evidence.py` gains `scan_outstanding(spec_dir, "clarify")`, which returns
    the `Outstanding` rows of the newest session in the scan. A non-empty result
-   gives `Attention("approval", "clarify", ...)`, naming the scan file.
+   gives `Attention("approval", "clarify", ...)`. Its detail names
+   `/speckit.clarify`, which a person answers in an attended session, and the
+   scan file.
+
+If a host block outranks the approval, each source's condition stays readable
+in the payload or the file it comes from:
+
+1. The review's reason and remedy stay on its step in `steps[]`.
+2. A proposed record stays listed in the `architecture accepted` fact.
+3. A clarify question stays in the scan file.
+
+Status re-derives `attention` on every read, so the approval comes back once
+the block clears.
 
 ## Diagram
 
@@ -121,3 +144,4 @@ and checks `attention` stays null.
 
 - 2026-12-08  proposed  — #1009 level 3: status has to tell a hold that needs a person from one the agent clears
 - 2026-12-08  revised   — #1009 clarify and plan: a record the agent can't accept and a clarify question left `Outstanding` report `approval` too, from one record check shared with `agent-accept`. Still proposed
+- 2026-12-08  revised   — #1009 plan review: the record source reads proposed records the branch edits as well as adds, since `agent-accept` refuses every one that was on the trunk. The clarify detail names `/speckit.clarify`, and the Decision says where an outranked condition stays readable. Still proposed
