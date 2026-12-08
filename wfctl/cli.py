@@ -4719,6 +4719,10 @@ _GITHUB_TRACKER_FILES = (
 )
 
 
+# Stub: filled in by the retirement step's commit.
+_GITHUB_SHIPPED_BLOBS: dict[str, frozenset[str]] = {}
+
+
 def _tracker_file_present(path: Path) -> bool:
     """Is something already at `path` that the installer must not write over?
 

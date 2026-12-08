@@ -1803,3 +1803,24 @@ def test_tracker_check_github_validates_the_built_in_copy(agent_dir: Path) -> No
 
     assert result.exit_code == 0, result.output
     assert "tracker/backends/github/github.json" in result.output.replace("\n", "")
+
+
+def test_a_board_warning_reaches_the_output_of_wfctl_issue_start(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch, stub_github_backend,
+) -> None:
+    """The board script warns on stdout because `wfctl issue` passes a verb's
+    stdout through and shows its stderr only when the verb fails. A warning on
+    stderr from a verb that exits 0 would reach nobody."""
+    repo_root = agent_dir.parent
+    folder = stub_github_backend(_BUILTIN_STUB)
+    warning = "⚠ github board: no column \"In Progress\" on project 'wfctl' — 71 left in Backlog."
+    (folder / "github-board.sh").write_text(
+        f"#!/usr/bin/env bash\ncat <<'EOF'\n{warning}\nEOF\n"
+    )
+    (repo_root / ".wf-skills-manifest.json").write_text(json.dumps({"tracker": "github"}))
+    monkeypatch.setattr("wfctl.cli.resolve_branch", lambda _: "71-slug")
+
+    result = runner.invoke(app, ["issue", "start"])
+
+    assert result.exit_code == 0, result.output
+    assert warning in result.output
