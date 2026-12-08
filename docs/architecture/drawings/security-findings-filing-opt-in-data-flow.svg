@@ -47,7 +47,7 @@
   <text x="832" y="62" class="name">main's wfctl.json</text>
 
   <rect x="25" y="80" width="240" height="56" rx="6" class="box"/>
-  <text x="145" y="103" text-anchor="middle" class="label">marks a security finding<tspan x="145" dy="1.3em">issue create --security</tspan></text>
+  <text x="145" y="103" text-anchor="middle" class="label">marks a security finding<tspan x="145" dy="1.3em">create, comment, edit --security</tspan></text>
 
   <rect x="25" y="200" width="240" height="50" rx="6" class="box"/>
   <text x="145" y="230" text-anchor="middle" class="label">edits wfctl.json on its branch</text>
@@ -83,12 +83,14 @@
 
   <line x1="535" y1="136" x2="535" y2="198" class="edge" marker-end="url(#arrow)"/>
   <text x="525" y="172" text-anchor="end" class="label">off or missing</text>
-  <circle cx="555" cy="167" r="11" class="threat-caught"/>
-  <text x="555" y="171" text-anchor="middle" class="threat-code">I1</text>
-  <circle cx="583" cy="167" r="11" class="threat-caught"/>
-  <text x="583" y="171" text-anchor="middle" class="threat-code">I2</text>
-  <circle cx="611" cy="167" r="11" class="threat-caught"/>
-  <text x="611" y="171" text-anchor="middle" class="threat-code">I3</text>
+  <circle cx="549" cy="167" r="11" class="threat-caught"/>
+  <text x="549" y="171" text-anchor="middle" class="threat-code">I1</text>
+  <circle cx="573" cy="167" r="11" class="threat-caught"/>
+  <text x="573" y="171" text-anchor="middle" class="threat-code">I2</text>
+  <circle cx="597" cy="167" r="11" class="threat-caught"/>
+  <text x="597" y="171" text-anchor="middle" class="threat-code">I3</text>
+  <circle cx="621" cy="167" r="11" class="threat-caught"/>
+  <text x="621" y="171" text-anchor="middle" class="threat-code">I5</text>
 
   <path d="M640,136 V160 H680 V305 H657" class="edge" marker-end="url(#arrow)"/>
   <text x="664" y="275" class="label">on</text>
@@ -113,5 +115,5 @@
   <circle cx="300" cy="395" r="11" class="threat-accepted"/>
   <text x="300" y="399" text-anchor="middle" class="threat-code">E2</text>
 
-  <text x="20" y="475" class="caption">wfctl files a security finding only when main's wfctl.json turns the setting on, and never reads the branch's copy for this.</text>
+  <text x="20" y="475" class="caption">wfctl publishes a security finding only when main's wfctl.json turns the setting on, and never reads the branch's copy for this.</text>
 </svg>

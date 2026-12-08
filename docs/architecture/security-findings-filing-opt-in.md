@@ -10,7 +10,7 @@ governs: trackers, install-and-drift
 
 wfctl files a security finding only in a repository that has turned that on. The setting is `file_security_findings` in `wfctl.json`, and it's off unless a repository sets it to `true`.
 
-The `writing-an-issue` skill files every security finding with `wfctl issue create --security`. wfctl then reads the setting from `wfctl.json` on the trunk, the same way it reads the review round cap, and refuses unless the trunk turns it on. When the clone has no default branch on `origin` to read from, wfctl refuses too. wfctl never reads the branch's copy for this, so an agent can't turn the setting on for itself.
+The `writing-an-issue` skill publishes every security finding with `--security`, whether it files a new issue (`wfctl issue create`), comments on an existing issue that a search found (`wfctl issue comment`), or edits that issue's body (`wfctl issue edit`). wfctl then reads the setting from `wfctl.json` on the trunk, the same way it reads the review round cap, and refuses unless the trunk turns it on. When the clone has no default branch on `origin` to read from, wfctl refuses too. wfctl never reads the branch's copy for this, so an agent can't turn the setting on for itself.
 
 `install-skills` sets the setting, either from a flag or by asking when it runs attended. The change takes effect once it merges into the trunk.
 
@@ -43,7 +43,7 @@ The repository's maintainer decides whether its tracker may receive security fin
 
 wfctl checks whether the trunk turns the setting on, each time it's asked to file with `--security`. The skill can't make this check reliably, because it reads only the working tree, and a skipped check publishes the finding.
 
-The skill decides whether a finding is a security finding and marks it with `--security`. wfctl can't make this call, since it would mean reading the issue's text and judging what it exposes. When the skill isn't sure, it treats the finding as a security finding.
+The skill decides whether a finding is a security finding and marks it with `--security`. wfctl can't make this call, since it would mean reading the issue's text and judging what it exposes. When the skill isn't sure, it treats the finding as a security finding. The skill makes this call before it reads the search results. If it made the call afterward, a search that found an existing issue would send the finding to the comment step, which skips the security check, so the finding would be published.
 
 ## Threat model
 
@@ -55,14 +55,15 @@ The control doesn't stop an agent that leaves `--security` off a security findin
 
 ### Must keep catching
 
-1. (I1) A security finding where the trunk sets the setting off or leaves it out: `wfctl issue create --security --title t`
-2. (I2) The trunk sets the setting to something other than `true`, such as a string: `"file_security_findings": "yes"`
-3. (I3) The trunk's `wfctl.json` can't be read or parsed, or the clone has no default branch on `origin`: `wfctl issue create --security --title t --body b`
-4. (E1) The branch turns the setting on in its own `wfctl.json` while the trunk doesn't: `"file_security_findings": true`
+1. (I1) A security finding where the setting is off or missing on the trunk: `wfctl issue create --security --title t`
+2. (I5) The same finding posted as a comment on an existing issue that a search found, or written into that issue's body, where the setting is off or missing on the trunk: `wfctl issue comment 12 --security --body b`
+3. (I2) The trunk sets the setting to something other than `true`, such as a string: `"file_security_findings": "yes"`
+4. (I3) The trunk's `wfctl.json` can't be read or parsed, or the clone has no default branch on `origin`: `wfctl issue create --security --title t --body b`
+5. (E1) The branch turns the setting on in its own `wfctl.json` while the trunk doesn't: `"file_security_findings": true`
 
 ### Accepts
 
-1. (I4) A security finding filed without `--security`: `wfctl issue create --title t`
+1. (I4) A security finding filed, commented, or edited without `--security`: `wfctl issue create --title t`
 2. (E2) A security finding filed with the tracker's own client: `gh issue create`
 3. (E3) The agent rewrites its local copy of the trunk to a commit that turns the setting on: `git update-ref refs/remotes/origin/main <commit>`
 
@@ -86,10 +87,10 @@ wfctl can't catch E3, because it reads the trunk from the clone's own copy of `o
 
 ## Consequences
 
-- `wfctl issue create` now has a `--security` flag. With it, wfctl reads `file_security_findings` from the trunk's `wfctl.json` and refuses unless it's `true`, naming the trunk it read and what it found there. A refusal files nothing and exits non-zero.
+- `wfctl issue create`, `comment`, and `edit` now have a `--security` flag. With it, wfctl reads `file_security_findings` from the trunk's `wfctl.json` and refuses unless it's `true`, naming the trunk it read and what it found there. A refusal files nothing and exits non-zero.
 - `install-skills` now has a flag that writes `"file_security_findings": true` into the working tree's `wfctl.json`, and it asks when it runs attended. It writes the setting only when the user chose it. The setting takes effect once that change merges into the trunk.
 - `wfctl check config` reports a `file_security_findings` that isn't `true` or `false`.
-- The `writing-an-issue` skill files every security finding with `--security`. When wfctl refuses, the skill reports the finding as held and asks the user where to report it.
+- The `writing-an-issue` skill decides whether a finding is a security finding before it reads the search results, and publishes every security finding with `--security`. When wfctl refuses, the skill reports the finding as held and asks the user where to report it.
 - The review round cap keeps its own rule and never files a security finding, whatever the setting says.
 
 ## Log
