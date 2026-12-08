@@ -285,6 +285,25 @@ def load_records(root: Path) -> list[Record]:
     return [parse_record(p) for p in sorted(root.glob("*.md"), key=lambda p: p.stem)]
 
 
+def _accepted_pairs(records: list[Record]) -> list[tuple[Record, Record]]:
+    """Each accepted record and the accepted record whose `supersedes` names it.
+
+    Each pair is checked on its own, as the user chose for #978: a record two
+    steps back is named only by the middle one, and a successor that isn't
+    accepted makes no pair, so a superseded middle record leaves its own
+    predecessor unreported. A record naming itself makes no pair either.
+    """
+    by_slug = {r.slug: r for r in records}
+    pairs = []
+    for successor in records:
+        if successor.status != IN_FORCE or successor.supersedes in ("", successor.slug):
+            continue
+        older = by_slug.get(successor.supersedes)
+        if older is not None and older.status == IN_FORCE:
+            pairs.append((older, successor))
+    return pairs
+
+
 def validate(
     records: list[Record], names: frozenset[str] | None = None
 ) -> list[Finding]:
@@ -296,8 +315,9 @@ def validate(
     data-model.md are a review convention — records are hand-edited markdown and
     wfctl does not mediate the edits, so a status moved along an illegal path is
     not detectable here. VR-001 needs no check: an illegal value never parses.
-    There is no VR-005 check here by design — it is the frozen-body rule,
-    enforced by convention, not code.
+    There is no VR-005 check here by design. An edit to an accepted record is
+    a change between two commits, so the worktree guard and the pre-open step
+    check it against the trunk's copy (#255), and the set alone can't show it.
 
     `names` is the domain page's list, passed in because reading it is
     `_contexts`' job and that module imports this one. `None` means the repo
@@ -345,6 +365,24 @@ def validate(
                 "is superseded, but no record supersedes it",
             ))
 
+    pairs = _accepted_pairs(records)
+    for older, successor in pairs:
+        # A revision accepted before `accept` marked its predecessor superseded,
+        # or a status edited by hand, leaves both records accepted, and `arch
+        # context` prints both as binding (#978). The listing doesn't hide the
+        # older one, since its file would still say accepted to every other
+        # reader (`accept-supersedes-predecessor.md`, Considered). So the warning
+        # prints the edit `accept` would have made, and asks the maintainer for
+        # it, since the same record says an agent shouldn't change an accepted
+        # record's status with nobody approving it.
+        line = format_log_line("YYYY-MM-DD", "superseded", f"by {successor.slug}")
+        findings.append(Finding(
+            "warning", older.slug,
+            f"is accepted, but the accepted record {successor.slug} supersedes it — "
+            f"ask the maintainer to set its status to superseded and add this line "
+            f"to its Log: {line}",
+        ))
+
     for target, successors in sorted(claimed.items()):
         if len(successors) > 1:
             # VR-004: split supersession. Two people replaced one decision
@@ -355,8 +393,7 @@ def validate(
             ))
 
     for record in records:
-        # VR-006: an error, and run on every status, accepted included — it
-        # reads the frontmatter, which VR-005 does not freeze, and a
+        # VR-006: an error, and run on every status, accepted included — a
         # misspelled kind is wrong whatever the record's status. "" is
         # excluded: absent means "not declared", which `accept_blockers`
         # covers at the transition that actually needs it, not here. Named per
@@ -385,8 +422,9 @@ def validate(
 
     for record in records:
         # VR-007: a warning, and `proposed` only (R-005). `superseded` and
-        # `retired` records were accepted once, so their bodies are frozen by
-        # the same rule VR-005 already applies to `accepted`; `rejected`
+        # `retired` records were accepted once and keep the text they ended
+        # with, and an accepted one changes only by an amendment the user
+        # accepts again (#255); `rejected`
         # records are never accepted, so a finding against one names work
         # nobody will do.
         if record.status != "proposed":
@@ -446,6 +484,10 @@ def validate(
         # reported again.
         if record.status != "proposed":
             continue
+        # A threat model that names no threat comes first, since with no items
+        # the code checks below have nothing to say about it (#960).
+        if empty := _threat_codes.names_no_threat(record.body):
+            findings.append(Finding("warning", record.slug, empty.problem))
         for problem in _threat_codes.problems(record.body, _all_drawings(record), proposed=True):
             findings.append(Finding("warning", record.slug, problem.problem))
 
@@ -481,8 +523,8 @@ def validate(
             findings.append(Finding("warning", record.slug, problem.problem))
         # A link no Log line names gets no warning. That covers a record
         # accepted before fingerprints existed, and an SVG link added to an
-        # accepted record, which the frozen-body rule and the design gate
-        # already cover, since the link is in the record's body.
+        # accepted record, which the guard's amendment check and the design
+        # gate already cover, since the link is in the record's body.
         for drawing, signed, current in _sign_offs(record):
             if signed is not None and signed != current:
                 findings.append(Finding(
@@ -496,17 +538,15 @@ def validate(
 
     # A revision accepted before `accept` marked its predecessor superseded
     # leaves both accepted (testing-strategy skill, section 6). The fix the
-    # finding would print is already done, so the older record is skipped. A
+    # shape finding would print, a superseding record, already exists, and the
+    # warning above prints the one edit left, so the older record is skipped. A
     # record naming itself replaces nothing, as the supersession check above
-    # already says, so it keeps its own shape findings.
-    replaced = {
-        r.supersedes for r in records
-        if r.status == IN_FORCE and r.supersedes and r.supersedes != r.slug
-    }
+    # already says, so it keeps its own shape findings. Only an accepted
+    # record is skipped: accepting a revision leaves a proposed predecessor as
+    # it is, and a draft can still be fixed.
+    replaced = {older.slug for older, _ in pairs}
     for record in records:
-        # Only an accepted record: accepting a revision leaves a proposed
-        # predecessor as it is, and a draft can still be fixed.
-        if record.status == IN_FORCE and record.slug in replaced:
+        if record.slug in replaced:
             continue
         # A testing policy's shape (#890). A warning on a proposed record, for
         # VR-007's reasons, since `accept_blockers` refuses the same problems
@@ -958,21 +998,21 @@ def needs_redraw(record: Record) -> bool:
 def needs_reaccept(record: Record) -> bool:
     """Whether this accepted record was amended after the user last agreed to it.
 
-    True when the last line in the record's `## Log` is an `amended` line. An
-    amendment changes the decision the user agreed to, so accepting the
-    record again writes a new `accepted` line for the amended text (#838). An
-    accepted record whose last Log line is anything else has nothing new to
+    True when the record's `## Log` has an `amended` line with no `accepted`
+    line after it, whatever comes last. An amendment changes the text the user
+    agreed to, so accepting the record again writes a new `accepted` line for
+    the amended text (#838). The record gate lists the same records as waiting
+    for the user, by the same rule, so every record it lists is one this
+    accepts (#255). An accepted record with no such line has nothing new to
     agree to, and accepting it again refuses as before.
     """
     if record.status != IN_FORCE:
         return False
     lines = record.body.splitlines(keepends=True)
-    last = ""
-    for stripped in _log_entries(lines):
-        m = re.match(r"-\s+\d{4}-\d{2}-\d{2}\s+(\w+)", stripped)
-        if m:
-            last = m.group(1)
-    return last == "amended"
+    return _amended_since_accept(
+        m.group(1) for stripped in _log_entries(lines)
+        if (m := _DATED_LOG_LINE.match(stripped))
+    )
 
 
 def _distinct_kinds(record: Record) -> tuple[str, ...]:
@@ -1236,6 +1276,11 @@ def accept_blockers(record: Record) -> list[str]:
         # drawn, "no drawing" already says the whole of it, and a second line
         # about a failure row in a drawing that does not exist fixes nothing.
         blockers.append(f"a sequence drawing with no step that fails: {sequence.failure_fix}")
+    # Proposed only, unlike the code checks below: an accepted record with
+    # empty lists can't be edited, and refusing its re-accept would leave only
+    # a superseding record to clear it (#960).
+    if record.status == "proposed" and (empty := _threat_codes.names_no_threat(record.body)):
+        blockers.append(f"{empty.problem}: {empty.fix}")
     # Whatever the status, since an accepted record reaches here on a redraw
     # sign-off or a re-accept, and the user is agreeing to the record again.
     # The check stays quiet on an accepted record with no codes and no
@@ -1848,8 +1893,8 @@ def superseded_by(record: Record) -> str:
     """The successor the record's last `superseded` Log line names, or "".
 
     A record names one predecessor in `supersedes`, and an accepted record
-    isn't edited, so a decision that replaced two records can claim only one
-    of them there (#833). The other carries a line such as `superseded — by
+    keeps its decision, so a decision that replaced two records can claim only
+    one of them there (#833). The other carries a line such as `superseded — by
     prompt-approves-person-commands (#833): …`, and that line answers which
     record replaced it. The successor is the first word after `by `, with
     trailing punctuation and any backticks removed. The caller still checks that a record with
@@ -2255,6 +2300,166 @@ def redraw(record: Record, date: str, citation: str, *, expect: str | None = Non
 
 
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+
+
+_DATED_LOG_LINE = re.compile(r"-\s+\d{4}-\d{2}-\d{2}\s+(\w+)")
+
+# The outcomes `amendment_problems` reports, in the order it reports them. The
+# first three are the agent's to fix, and the last waits on the user's accept.
+LOG_REWRITTEN = "log-rewritten"
+EDITED_SUPERSEDED = "edited-superseded"
+UNLOGGED = "unlogged"
+AWAITING = "awaiting"
+
+# The statuses that end an accepted record. `rejected` isn't a transition the
+# accept makes from `accepted`, but a hand edit can make it, and the record
+# then can't be accepted again either.
+_ENDED = frozenset({"superseded", "retired", "rejected"})
+
+
+def _amended_since_accept(words: Iterable[str]) -> bool:
+    """Whether `words` holds an `amended` with no `accepted` after the last one.
+
+    The one rule for "amended since the user last agreed", read by both
+    `needs_reaccept` and `amendment_problems`. When the two read it separately,
+    the guard listed a record whose `Log` ended `amended`, `implemented` as
+    waiting for the user, and the accept refused it as already accepted (#255).
+    """
+    waiting = False
+    for word in words:
+        if word == "amended":
+            waiting = True
+        elif word == IN_FORCE:
+            waiting = False
+    return waiting
+
+
+def _normalized(text: str) -> list[str]:
+    """`text` split into lines with trailing whitespace removed, so a CRLF
+    checkout or an editor's trailing spaces read as no change.
+
+    Split the way `_frontmatter` splits, at every line boundary `splitlines`
+    knows. Split at `\\n` alone, a field written after a `\\u2028` on the
+    `status` line was skipped with the status, while `_frontmatter` read it.
+    """
+    return [line.rstrip() for line in text.splitlines()]
+
+
+def _is_continuation(line: str) -> bool:
+    """An indented line wrapped under the entry above it. An indented dated
+    line is an entry of its own, since `_log_entries` reads it as one."""
+    stripped = line.strip()
+    return line[:1] in (" ", "\t") and bool(stripped) and not _DATED_LOG_LINE.match(stripped)
+
+
+def _agreed_text(text: str) -> list[str]:
+    """The lines of `text` the user agreed to when they accepted the record.
+
+    Everything but the frontmatter `status` line and the `## Log` entries,
+    which change on every accept and supersede without changing the decision.
+    An entry is a dated line and the indented lines wrapped under it, since
+    hand-written entries wrap. Prose under `## Log` that isn't part of an entry
+    stays, so it can't be slipped in as a log (T13). Blank lines in the `Log`
+    and at the end of the file are dropped.
+
+    Not `decision_text`, which is the lead paragraph `wfctl arch context`
+    prints and would miss an edit to Consequences.
+    """
+    lines = _normalized(text)
+    end = _frontmatter_end(lines)
+    skip: set[int] = set()
+    if end is not None:
+        skip.update(
+            i for i in range(1, end)
+            if (pair := _key_value(lines[i])) is not None and pair[0] == "status"
+        )
+    bounds = _section_bounds(lines, "## log")
+    if bounds is not None:
+        in_entry = False
+        for i in range(bounds[0] + 1, bounds[1]):
+            line = lines[i]
+            if not line.strip():
+                skip.add(i)
+                in_entry = False
+            elif _DATED_LOG_LINE.match(line.strip()):
+                skip.add(i)
+                in_entry = True
+            elif in_entry and _is_continuation(line):
+                skip.add(i)
+            else:
+                in_entry = False
+    kept = [line for i, line in enumerate(lines) if i not in skip]
+    while kept and not kept[-1]:
+        kept.pop()
+    return kept
+
+
+def _log_lines(lines: list[str]) -> list[tuple[str, bool]]:
+    """Each non-blank line of the `## Log` section, with whether a `Log`
+    reader sees it: outside a fenced block and an HTML comment, as
+    `_log_entries` reads them."""
+    bounds = _section_bounds(lines, "## log")
+    if bounds is None:
+        return []
+    heading, end = bounds
+    return [
+        (line.text, not (line.fence or line.inside))
+        for line in core.walk_markdown_lines(lines[heading + 1 : end])
+        if line.text.strip()
+    ]
+
+
+def amendment_problems(base: str, head: str) -> tuple[str, ...]:
+    """What a branch did to an accepted record that the PR can't open with.
+
+    `base` is the record at the branch's merge base, and `head` the record at
+    the commit the PR opens from. Empty unless the record was accepted at the
+    base, since a proposed record's text isn't frozen. Otherwise, in order:
+
+    1. `log-rewritten`: the base's `Log` lines aren't the first lines of the
+       head's, unchanged, or the first line after them is wrapped under the
+       base's last entry. Every line counts here, comments included, since the
+       `Log` only grows.
+    2. `edited-superseded`: the agreed text changed and the head marks the
+       record superseded, retired, or rejected, which an accept does without
+       editing it.
+    3. `unlogged`: the agreed text changed and the branch added no `amended`
+       line.
+    4. `awaiting`: the branch added an `amended` line and no `accepted` line
+       after it, read the way the accept reads them, so a commented one
+       doesn't count. Not for a record the head ends, since the accept refuses
+       an ended record and nothing would clear it.
+
+    A rewritten `Log` leaves no added lines to read, so 3 and 4 wait until the
+    `Log` is restored.
+    """
+    if parse_status(base) != IN_FORCE:
+        return ()
+    found: list[str] = []
+    base_log = _log_lines(_normalized(base))
+    head_log = _log_lines(_normalized(head))
+    prefix = [text for text, _ in base_log]
+    added = head_log[len(prefix):]
+    rewritten = [text for text, _ in head_log[: len(prefix)]] != prefix or bool(
+        prefix and added and _is_continuation(added[0][0])
+    )
+    if rewritten:
+        found.append(LOG_REWRITTEN)
+    edited = _agreed_text(base) != _agreed_text(head)
+    if edited and parse_status(head) in _ENDED:
+        found.append(EDITED_SUPERSEDED)
+    if rewritten:
+        return tuple(found)
+    words = [
+        m.group(1) for text, seen in added
+        if seen and (m := _DATED_LOG_LINE.match(text.strip()))
+    ]
+    ended = parse_status(head) in _ENDED
+    if edited and not ended and "amended" not in words:
+        found.append(UNLOGGED)
+    if not ended and _amended_since_accept(words):
+        found.append(AWAITING)
+    return tuple(found)
 
 
 def redraw_only(diff: str, text: str) -> bool:

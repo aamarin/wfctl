@@ -8,6 +8,7 @@ end with the handoff in the wrong directory rather than with an error —
 and the skill's prose drifting from the flag it names.
 """
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -18,6 +19,7 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.conftest import git_repo
+from wfctl import _review_gate
 from wfctl.cli import app
 
 runner = CliRunner()
@@ -111,9 +113,9 @@ def test_a_name_git_allows_but_an_argv_parser_would_not_is_refused(
 
 def test_a_refusal_never_reaches_stdout(xdg_repo: Path, monkeypatch) -> None:
     """stdout is this command's entire contract — `cd "$(wfctl state-dir)"`, and
-    the handoff writer's `cp … "$(wfctl state-dir --branch X)/…"`. A refusal
-    printed to stdout becomes the path the caller substitutes in, so the error
-    text turns into a destination instead of stopping the write."""
+    the handoff writer, which copies to the path `wfctl state-dir --branch X`
+    prints. A refusal printed to stdout becomes that path, so the error text
+    turns into a destination instead of stopping the write."""
     wfctl = _wfctl_binary()
     if wfctl is None:
         pytest.skip("wfctl is not installed in this environment")
@@ -143,3 +145,63 @@ def test_the_skill_runs_the_command_it_tells_the_agent_to_run(
         out = subprocess.run(cmd, capture_output=True, text=True, cwd=xdg_repo)
         assert out.returncode == 0, out.stderr
         assert Path(out.stdout.strip()).name == "200-derived-from-the-skill"
+
+
+@pytest.mark.skipif(shutil.which("mktemp") is None, reason="mktemp is not installed")
+def test_the_skill_creates_its_handoff_file_with_a_template_gnu_accepts(
+    tmp_path: Path,
+) -> None:
+    """GNU `mktemp -t` takes a template, not a prefix, and exits 1 with no file
+    on a name without X's, so an agent on Linux following Step 3 had no file to
+    fill. BSD and macOS accept the same template, so one line serves both."""
+    lines = re.findall(r"^mktemp .*$", _SKILL.read_text(), re.M)
+    assert lines, "skill no longer creates the handoff file with mktemp"
+    for line in lines:
+        out = subprocess.run(
+            line.split(), capture_output=True, text=True, env={"TMPDIR": str(tmp_path)}
+        )
+        assert out.returncode == 0, out.stderr
+        assert Path(out.stdout.strip()).is_file()
+
+
+@pytest.mark.parametrize("branch", ["200-literal", "$B", '"$branch"'])
+def test_the_worktree_guard_lets_every_command_in_the_skill_through(branch: str) -> None:
+    """An agent creating several worktrees in a loop puts the branch in a
+    variable. With `wfctl state-dir --branch $B` inside a `$(…)`, the guard
+    refused the skill's copy as all three person-only commands, and the
+    handoff never reached the state dir (#937). The skill now resolves the
+    path in its own command and copies to the path it printed, so each block
+    has to pass the guard whatever the branch is spelled as."""
+    blocks = re.findall(r"```bash\n(.*?)```", _SKILL.read_text(), re.S)
+    assert blocks, "skill no longer shows the commands it tells the agent to run"
+    for block in blocks:
+        command = block.replace("<branch>", branch)
+        command = re.sub(r"<[^>\n]+>", "/home/u/.local/state/wfctl/repo/200-x", command)
+        refused, _ = _review_gate.read(command)
+        assert refused == [], f"guard refuses the skill's command:\n{command}"
+
+
+def test_a_path_with_a_space_stays_one_argument_in_every_command() -> None:
+    """`wfctl state-dir` prints whatever `XDG_STATE_HOME` or the home directory
+    holds, spaces included, and `mktemp` does the same with `TMPDIR`. With the
+    placeholders unquoted, `cp` read such a path as two arguments and exited 1,
+    so the handoff never reached the state dir. The inline form this skill
+    replaced quoted both paths, so splitting it into separate commands must
+    not lose that."""
+    paths = {
+        "<handoff file>": "/tmp/my dir/handoff.Ab12Cd",
+        "<state dir>": "/home/u/state files/wfctl/repo/200-x",
+    }
+    blocks = re.findall(r"```bash\n(.*?)```", _SKILL.read_text(), re.S)
+    lines = [ln for b in blocks for ln in b.splitlines() if any(p in ln for p in paths)]
+    assert lines, "skill no longer writes a path placeholder in its commands"
+    for line in lines:
+        command = line.replace("<branch>", "200-x")
+        for placeholder, path in paths.items():
+            command = command.replace(placeholder, path)
+        words = shlex.split(command)
+        for placeholder, path in paths.items():
+            if placeholder in line:
+                assert any(w.startswith(path) for w in words), (
+                    f"{placeholder} splits into several arguments in: {line}"
+                )

@@ -97,7 +97,7 @@ since that one also skips security and code.
 
 **wfctl stops a group after the repository's round cap.** `wfctl review start`
 counts each group's runs since the latest sign-off and refuses one past
-`review.rounds`, which is 3 by default. When it refuses, stop and show the user
+`review.rounds`, which is 4 by default. When it refuses, stop and show the user
 the refusal it printed, and ask whether they want to sign off or proceed some
 other way. If they say to sign off, run `wfctl review sign-off --head <sha>`
 with the branch's head commit, and Claude Code asks them to approve the command
@@ -109,8 +109,43 @@ group `review.rounds` more rounds, and the first of them reviews the commits
 the sign-off covered. A sign-off of the first group alone, with `--group`,
 gives no group more rounds. The agent shouldn't start another round, or sign off
 unless the user asks. In a host that can't ask first, the guard refuses the
-sign-off, so the user runs it in their own terminal. While auto-approve is on,
-Claude Code still asks, so the sign-off waits at the prompt for the user.
+sign-off, so the user runs it in their own terminal.
+
+**Under auto-approve, the round cap ends the review instead of the run.** When
+`review start` refuses at the cap and its second line says auto-approve is on,
+don't ask the user. If that line names `wfctl review start <group>`, another
+group still has rounds left: run that group's next round and file nothing yet.
+In every round before the cap, don't defer a blocker or a security finding:
+fix it on this branch. If the fix doesn't belong on this branch, stop and ask
+the user, who decides whether to fix it first in a separate worktree. Once the
+line names `wfctl review agent-sign-off`, do these steps instead:
+
+1. Read each group's last round. If any report has a blocker, or the security
+   group reported any finding, stop and ask the user to sign off with `wfctl
+   review sign-off --head <sha>`, without filing anything. Do the same if a
+   group reported a blocker or a security finding you didn't fix in any round
+   since the user's last sign-off, since each round reviews only the commits
+   since the round before, and a deferred finding doesn't show up in the last
+   one. An issue on a public tracker can describe an exploit before its fix
+   ships, so a security finding is never filed on this path.
+2. File an issue for each other finding you accepted and didn't fix, outside
+   the security group, with `wfctl issue create`. A finding you rejected isn't
+   filed. Fill the body from the repository's issue template under
+   `.github/ISSUE_TEMPLATE/` when there is one, and link each issue in its
+   finding's row of the disposition table.
+3. Run `wfctl review agent-sign-off --head <sha>` with the branch's head
+   commit.
+4. Name the sign-off's commit and the issues you filed in the PR body.
+   `wfctl check-body` reports a body with no line naming the sign-off and its
+   commit together. It can't tell which issues you filed, so listing them is
+   yours to check.
+
+The command refuses when a group still has rounds left, when a group's last
+run didn't complete, or when a group's last completed run reports a blocker
+or any security finding. Each refusal says what to do next. A blocker or a
+security finding stops the run even after you fix it, and so does a second
+agent sign-off. The guard leaves the agent's command alone, so it runs in auto
+mode too.
 
 **None of the panel's output goes in the description.** That covers every
 finding, whether you applied it, accepted it, or rejected it, and it covers the
@@ -307,6 +342,15 @@ block on it.
   file, which a reviewer can't see, so the body is where a person reads why.
   The command prints each reason when it runs, and `check-body` names any
   reason the body is missing, word for word.
+- **Name each test-plan `Escalations` entry for a late case in the body.** A
+  case the test plan adds after its code is committed can't always show the
+  evidence its row needs, and `implementing-the-plan.md` in the test-planning
+  skill sends it to the maintainer as an entry in `test-plan.md`, which a
+  reviewer can't see. Run `wfctl feature-paths` and read `test-plan.md` in the
+  `FEATURE_DIR` it prints. For each row of its `Case evidence` table that says
+  `escalated as <E id>`, name the entry and say what it asks. Put them in the
+  section the template offers for decisions left to the reviewer, or under
+  Additional Context when it has none.
 - **Copy each problem that needs a person into the body.** `wfctl pre-open`
   lists them under `needs a person`, such as a record nobody has accepted.
   Under auto-approve the run doesn't stop for them, so the body is where the
@@ -432,7 +476,7 @@ response:
 - **Commits no review covered.** The guard lists them under each group. Go back
   to Step 1 and run the groups it names, then open the PR again. If
   `review start` refuses a group at the round cap, ask the user for a
-  sign-off, as Step 1 says.
+  sign-off, or under auto-approve sign off yourself, as Step 1 says.
 - **The review check failed.** Something stopped the check from reaching an
   answer, such as a `gh` call that timed out or a record it couldn't read. Stop
   and tell the person, naming the error the refusal printed. Don't retry the
@@ -447,14 +491,31 @@ response:
   moved. The record is the answer now. Run the `rm` command the refusal prints,
   change the body's boundary answer to yes and name the record, then open the
   PR again.
+- **An accepted record edited without its `Log`.** The branch changes an
+  accepted record that's on the trunk, in one of three ways, and you fix each
+  one yourself:
+  1. It `edits <path>, an accepted record, with no amended line`. Append the
+     `amended` line the refusal prints, saying what changed and why. If the
+     decision itself changed, undo the edit and write a new record that
+     supersedes it instead, as `architecture-decisions` describes. Then run
+     `wfctl arch check-accept <slug>`, and fix what it lists, such as an older
+     record's missing drawing, before you ask the user to accept it.
+  2. It `changes or deletes a Log line` the record had on the trunk. Restore
+     the trunk's `Log` lines and append new lines after them.
+  3. It `edits <path> and also marks it` superseded, retired, or rejected.
+     Undo the edits outside the `status` field and the `Log`, since a record
+     that ends keeps the text it had.
 - **A record nobody has accepted.** The branch changes a level-2 record that is
-  still `proposed`. Under auto-approve, first run `wfctl arch agent-accept
-  <slug>` on each record this branch adds, and name each one it accepts in the
-  body. Then stop and ask the person to accept or reject each record still
-  `proposed`, including every one the command refused. If they say to accept
-  one, run `wfctl arch accept <slug>`, and Claude Code asks them to approve it
-  first. Don't run the person's accept on your own reading, since that ruling
-  is theirs.
+  still `proposed`, or amends an accepted one, listed as
+  `(amended, not accepted since)`. Under auto-approve, first run `wfctl arch
+  agent-accept <slug>` on each record this branch adds, and name each one it
+  accepts in the body. `agent-accept` refuses a record that was on the trunk
+  before the branch, so it never accepts an amendment to one. Then stop and ask the
+  person to accept each amended record, and to accept or reject each record
+  still `proposed`, including every one the command refused. If they say to
+  accept one, run `wfctl arch accept <slug>`, and Claude Code asks them to
+  approve it first. Don't run the person's accept on your own reading, since
+  that ruling is theirs.
 - **Any other refusal**, such as a chained command or an environment prefix,
   names the shape it refused. Run the command in the shape this step shows.
 

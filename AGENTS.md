@@ -446,7 +446,7 @@ then `c1` to `c3`, then `m1` and `m2`. That's why no two groups may share a
 first letter.
 
 `review.rounds` caps how many times each group runs on one branch between
-sign-offs, and the default is 3. `wfctl review start` refuses a run past the
+sign-offs, and the default is 4. `wfctl review start` refuses a run past the
 cap until the user signs off, and each sign-off gives every group the cap's
 number of rounds again. A sign-off of the first group alone gives no group
 more rounds. A cap of 0 means no review runs, so every change needs
@@ -454,6 +454,17 @@ a sign-off. wfctl reads the value from the trunk's `wfctl.json`, not the
 branch's, since the agent can edit the branch. Raising the cap is a change
 merged to the trunk, and `review start` warns when a branch sets a different
 value.
+
+Under auto-approve, the cap ends the review instead of the run. Once every
+group that owes commits has used its rounds, the agent files an issue for each
+finding it didn't fix and signs off itself (using `wfctl review agent-sign-off
+--head <sha>`). The command refuses when a group's last run didn't complete,
+when a group's last completed run reports a blocker or any security finding,
+and when the agent already signed off since the user's last sign-off. It
+stores its sign-off in `reviews/agent-sign-off.json`, apart from the user's,
+so it gives no group more rounds. The review check on GitHub counts the
+agent's note only after it recounts the rounds from the notes, and `check-body`
+asks the PR body to name the commit (`agent-signs-off-at-round-cap`).
 
 For the same reason, reviews read `trunk` from `wfctl.json` on the default
 branch, the one `origin/HEAD` names, and not from the branch. If your trunk
@@ -604,12 +615,24 @@ plain `git fetch`. That refusal comes from wfctl, not the host, so don't report 
 Once the reviews are done, the guard checks the level-2 records the branch
 changes. It refuses when the branch's own spec folder still says no boundary
 moved, and prints the `rm` that deletes that answer, since the record replaces
-it. It also refuses while any of those records is still `proposed`. Under
-auto-approve, the agent accepts a record its own branch adds with `wfctl arch
-agent-accept <slug>`, unless that command refuses it. Any other proposed record
-waits on a person: ask them to accept or reject it, and run `wfctl arch
-accept` only when they say to accept it. `opening-a-change` says what to do for
-each.
+it. It also refuses while any of those records is still `proposed`, or while
+the branch has amended an accepted record and the user hasn't accepted it
+since. Under auto-approve, the agent accepts a record its own branch adds with
+`wfctl arch agent-accept <slug>`, unless that command refuses it. It refuses
+every amended record that was on the trunk. Any other proposed or amended
+record waits on a person: ask them to accept it, or reject a proposed one, and
+run `wfctl arch accept` only when they say to accept it.
+
+The guard compares each accepted record the branch changes with its copy at the
+commit where the branch left the trunk, and refuses three more changes the
+agent fixes itself (#255):
+
+1. An edit to the record's text with no `amended` line in its `Log`.
+2. A changed or deleted `Log` line the record had on the trunk.
+3. An edit to the text beside a change of status to `superseded`, `retired`, or
+   `rejected`.
+
+`opening-a-change` says what to do for each.
 
 If the check refuses with an error instead, it couldn't reach an answer, for
 example because a `gh` call timed out. Stop and tell the person. Running the

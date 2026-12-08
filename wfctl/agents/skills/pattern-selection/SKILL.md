@@ -1,20 +1,38 @@
 ---
-name: python-pattern-selection
-description: 'Choose the Python mechanism an implementation reaches for once its boundary is already settled — a callable before a Strategy hierarchy, a session transaction before a Unit of Work. Use during design-levels level 4, while writing Python and a pattern name arrives before the pressure that would justify it. Not for drawing or moving a boundary, not for deciding who owns a piece of truth, and not a design loop.'
+name: pattern-selection
+description: 'Choose the mechanism an implementation reaches for once its boundary is already settled, in any language: a callable before a Strategy hierarchy, a session transaction before a Unit of Work. Use during design-levels level 4, while writing code and a pattern name arrives before the pressure that would justify it. Not for drawing or moving a boundary, not for deciding who owns a piece of truth, and not a design loop.'
 ---
 
-# Python pattern selection
+# Pattern selection
+
+## Route to the language reference
+
+Read the reference for the language of the file you're editing, beside
+everything below this table. A reference says what its language changes about
+the constraints here, and Authority below says what it can't add.
+
+| The file you're editing is | Read |
+|---|---|
+| Python | [references/python.md](references/python.md) |
+| TypeScript, including the `<script lang="ts">` block of a Vue single-file component | [references/typescript.md](references/typescript.md) |
+| C++17 or later. C++11 and C++14 read it too, and skip the notes it marks as needing C++17. C++03 reads the core alone | [references/cpp.md](references/cpp.md) |
+| Any other language | No reference yet. The rest of this file applies as written |
+
+Pick the row by the file, not by the repository. A repository with Vue
+components and shell scripts reads a different row for each. A file that embeds
+one language in another reads the row for the language the mechanism is
+written in.
 
 ## Overview
 
 This skill fires at the moment an implementer picks a mechanism, which is the
 moment no other skill in this tree is awake for.
 
-`design-levels` sends level 4 to `wfctl verify` and `code-review`. Both run
-after the code exists, one when work is claimed complete and the other before a
-merge. A Strategy hierarchy that should have been a
-function is caught by `code-review`'s over-engineering lens, as rework, and only
-when a review actually runs.
+`design-levels` runs `wfctl verify` and `code-review` at the end of level 4.
+Both run after the code exists, one when work is claimed complete and the other
+before a merge. A Strategy hierarchy that should have been a function is caught by
+`code-review`'s over-engineering lens, as rework, and only when a review
+actually runs.
 
 ```
 boundary settled
@@ -31,20 +49,22 @@ boundary settled
   before merge   ──► code-review  (over-engineering lens)
 ```
 
-`level-4-owns-pattern-selection` is the accepted record behind that placement.
+The record behind that placement, and behind one skill for every language, is
+`pattern-selection-routes-by-language`. It replaces
+`level-4-owns-pattern-selection`, which gave the placement to one language.
 
 ## When to Use
 
-Use it while writing Python, when:
+Use it while writing code, in any language, when:
 
 - a pattern name arrives before the pressure that would justify it;
 - an interface is about to be added, and the only caller that needs it is a test;
-- a wrapper is about to be added around something that already works — a
-  Repository over a session, a Factory over a constructor;
+- a wrapper is about to be added around something that already works, such as
+  a Repository over a session or a Factory over a constructor;
 - a change introduces process-wide state, retries, caching, or a message bus.
 
 **Not for**: drawing or moving a boundary, deciding who owns a piece of truth, or
-work whose structure is still open. Those are level 2 and level 3 — use
+work whose structure is still open. Those are level 2 and level 3. Use
 `.agents/skills/design-levels` to find out which, and it will route you.
 
 This skill assumes the boundary is settled. If you are not sure it is, it is not,
@@ -64,14 +84,18 @@ and this is the wrong skill.
   and drew no boundary goes to `.agents/skills/software-design-decisions`.
   Neither routing is this skill's to make, and filing a level-4 note in either
   puts an implementation note where a reader is looking for a binding decision.
+- **A language reference adds no gate, no verdict, and no second place to write
+  a departure.** It explains why a shape is cheaper or costlier in its language.
+  A departure lands where the next section says, whatever the language.
 - A constraint below is a default, not a rule. Departing from one is fine, and
   **the departure is what gets written down.**
 
 ## Writing down a departure
 
-A constraint here names the cheaper shape. Choosing the expensive one is a
-decision, and it is the reasoning nobody can reconstruct from the code later —
-the wrapper is visible, the invariant it exists to hold is not.
+A constraint here, or a default a language reference names, gives the cheaper
+shape. Choosing the expensive one is a decision, and it is the reasoning nobody
+can reconstruct from the code later.
+The wrapper is visible, and the invariant it exists to hold is not.
 
 Where it goes turns on whether anyone would go looking for it:
 
@@ -87,25 +111,26 @@ departed from a constraint
                   what the expensive one costs
 ```
 
-The pressure that justified the expensive shape is usually a size; the number of
-backends, callers, or rules. When it is, the note says what that size is today
-and at what size the cheaper shape stops holding. Where the two are close, draw
-the cost of each shape over that size and mark where they cross; it is the one
-drawing an implementation note ever needs, and it is the argument the next
-reader will want when the size changes.
+The pressure that justified the expensive shape is usually a size, such as the
+number of backends, callers, or rules. When it is, the note says what that size
+is today and at what size the cheaper shape stops holding. Where the two are
+close, draw the cost of each shape over that size and mark where they cross.
+It is the one drawing an implementation note ever needs, and it is the argument
+the next reader will want when the size changes.
 
-`wfctl arch-root` prints the parent; a repo can declare it elsewhere, so ask
-rather than writing `docs/architecture` in. The file is prose, not a form — it
+`wfctl arch-root` prints the parent. A repo can declare it elsewhere, so ask
+rather than writing `docs/architecture` in. The file is prose, not a form. It
 carries the three things above and stops.
 
 **`implementation/` is a sibling of `design/`, and the two are told apart by
-whether an alternative was weighed** — not by what the thing is. A Repository
+whether an alternative was weighed**, not by what the thing is. A Repository
 wrapper over an ORM session is a structural choice and a mechanism choice at
 once, so naming the subject settles nothing. If two approaches were compared and
-one won on a stated criterion, there is a loser to write down and it is a level-3
-record under `design/`, written with `.agents/skills/software-design-decisions`.
-If a constraint above named the cheaper shape and a pressure overrode it, there
-is no loser — only a default you walked away from — and it lands here.
+one won on a stated criterion, there is a loser to write down, and it is a
+level-3 record under `design/`, written with
+`.agents/skills/software-design-decisions`. If a constraint below named the
+cheaper shape and a pressure overrode it, there is no loser, only a default you
+walked away from, and it lands here.
 
 That definition is stated here rather than only in a record because the record
 does not travel: `install-skills` mirrors the skills tree into a project and
@@ -121,7 +146,7 @@ existing, and writing one grants no waiver. `design-levels` still owns every
 gate.
 
 The reasoning behind the shelf is `level-4-reasoning-gets-its-own-shelf` in
-wfctl's own arch root, which is `proposed` and therefore not in force — so it is
+wfctl's own arch root, which is `proposed` and therefore not in force, so it is
 cited as an argument someone can read, never as authority. Nothing above depends
 on its status: the convention is stated here in full, and a repo that prefers a
 different destination is choosing between two shelves rather than disobeying a
@@ -134,8 +159,8 @@ pressure you can state, not by the name being familiar.
 
 - Prefer a function or callable before a Strategy or Template Method class
   hierarchy.
-- Prefer direct construction and named arguments before Factory or Builder
-  machinery.
+- Prefer direct construction, with whatever the language offers for named or
+  defaulted arguments, before Factory or Builder machinery.
 - Prefer an explicit call before an event, observer chain, or message bus.
 - Treat an ORM session transaction as a viable baseline before adding Repository
   or Unit of Work wrappers.
@@ -156,27 +181,16 @@ pressure you can state, not by the name being familiar.
   policies with explicit failure and observability costs, not as decorators to
   add by habit.
 
-The first two constraints follow from Python itself. Functions are first-class
-values, so a Strategy can be a callable and a Command can be a function, and
-named parameters remove the telescopic constructor problem a Builder solves in
-other languages (Ayeva and Kasampalis, *Mastering Python Design Patterns*, pp.
-27, 119, and 152). The Singleton and microservices constraints depart from the
-same book, which offers global state and several clients as reasons to reach
-for them.
-
-Most of these constraints are the costs Percival and Gregory list in
-*Architecture Patterns with Python*, at the end of the chapter that builds each
-pattern; the Repository and domain model in chapter 2, Unit of Work in chapter
-6, Aggregates in chapter 7, the message bus in chapters 8 - 10, event
-integration in chapter 11, CQRS in chapter 12, and dependency injection in
-chapter 13. The book adopts every one of those patterns, and it does so only
-after the simpler code in front of it has failed. That order is the one this
-skill asks for.
+These constraints were first written from two Python books, which
+`references/python.md` cites chapter by chapter. Most of them are costs the books
+state about the pattern rather than about Python, such as what a Repository
+duplicates or what a message bus hides, and that is why they hold in every
+language. The language references say where a language changes the price.
 
 ## Red flags
 
 Each of these is a sign the mechanism was chosen before the pressure was named.
-Finding one is not a verdict — it is a question to answer in the change itself.
+Finding one is not a verdict. It is a question to answer in the change itself.
 
 - The pattern name appears before the pressure.
 - Every application receives the same layered folder structure.
@@ -191,14 +205,16 @@ Finding one is not a verdict — it is a question to answer in the change itself
 - An external publish is treated as atomic with a database commit without a
   delivery design.
 - Events, retries, or decorators hide failure and ordering semantics.
-- `pickle` is used for untrusted or durable external data.
 - A process-wide dependency is reached through hidden global state.
-- "Pythonic" is used as a substitute for a trade-off.
+- The language's idiom ("Pythonic", "idiomatic TypeScript", "modern C++") is used
+  as a substitute for a trade-off.
 
 The last one is the one that survives review most often, because it sounds like a
-reason. It names a preference for a shape; a trade-off names what the shape costs
-and what it buys. If a choice is defended as Pythonic and the sentence cannot be
-rewritten to say what it buys, the pressure was never found.
+reason. It names a preference for a shape, and a trade-off names what the shape
+costs and what it buys. If a choice is defended as idiomatic and the sentence
+can't be rewritten to say what it buys, the pressure was never found.
+
+Each language reference adds the red flags that belong to its language alone.
 
 ## Common rationalizations
 
@@ -214,6 +230,8 @@ rewritten to say what it buys, the pressure was never found.
 
 Before the change is done:
 
+- [ ] The reference for the file's language was read, or the route table sent
+      that language to the core alone.
 - [ ] Every pattern in the change has a stated pressure, and the pressure was
       checked rather than assumed.
 - [ ] The cheaper shape named in the constraint above was considered and the
@@ -223,6 +241,7 @@ Before the change is done:
       owner.
 - [ ] No performance-oriented structure was added without a measurement.
 - [ ] No verdict, gate, or waiver was produced by this skill.
-- [ ] Every departure from a constraint above is written down — in the commit
-      message, or under `<arch-root>/implementation/` if the next reader of this
-      code would ask why.
+- [ ] Every departure from a constraint above, or from a language reference's
+      default, is written down, in the commit message, or under
+      `<arch-root>/implementation/` if the next reader of this code would ask
+      why.

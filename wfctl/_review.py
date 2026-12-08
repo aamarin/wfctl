@@ -58,7 +58,14 @@ _VERDICT_ANCHOR = re.compile(r"^[^A-Za-z]*Verdict")
 # No letter before the word, so `Disapprove` isn't read as `Approve`. Nothing
 # is required after it, so `Approved` and `_Approve_` still count.
 _VERDICT_WORD = re.compile(r"(?<![A-Za-z])(?:Approve|Request changes)", re.I)
+# A prompt listing both options, which a reviewer copies ahead of its decision.
+_VERDICT_CHOICES = re.compile(r"\(\s*Approve\s*/\s*Request changes\s*\)", re.I)
 _FENCE = re.compile(r"`{3,}|~{3,}")
+# What may come before the decision word: decoration alone, when the word
+# sits on its own line under the anchor, or the anchor with an optional
+# label such as `(security)`. Any other word there, such as `not` or
+# `Unable to`, can change the decision, and no list of such words is whole.
+_DECISION_PREFIX = re.compile(r"[^A-Za-z]*(?:Verdict(?:\s*\([^)]*\))?[^A-Za-z]*)?", re.I)
 
 _RELAYED = "Relayed: "
 
@@ -491,7 +498,7 @@ def trunk_refs(
 
 
 def _trunk_config(
-    repo_root: Path, timeout: float | None, branch: str | None,
+    repo_root: Path, timeout: float | None, branch: str | None, trunk: str | None = None,
 ) -> tuple[str, dict[str, object] | None, str | None]:
     """The short name of the trunk ref `trunk_refs` returns first, and
     `wfctl.json` as it is there, with why it couldn't be read.
@@ -499,7 +506,7 @@ def _trunk_config(
     That is the ref `commit_range` measures from, so the cap, the commands, and
     the commit range all come from the same trunk.
     """
-    ref = trunk_refs(repo_root, timeout, branch=branch)[0]
+    ref = trunk_refs(repo_root, timeout, branch=branch, trunk=trunk)[0]
     short = ref.removeprefix("refs/remotes/").removeprefix("refs/heads/")
     data, reason = _read_config_at(repo_root, ref, timeout)
     return short, data, reason
@@ -525,7 +532,11 @@ class TrunkRounds:
 
 
 def trunk_rounds(
-    repo_root: Path, timeout: float | None = None, *, branch: str | None = None,
+    repo_root: Path,
+    timeout: float | None = None,
+    *,
+    branch: str | None = None,
+    trunk: str | None = None,
 ) -> TrunkRounds:
     """The round cap from `wfctl.json` on the trunk `trunk_refs` returns first.
 
@@ -535,7 +546,7 @@ def trunk_rounds(
     set one. A value that can't be used gets the default and a warning, since a
     refusal would stop every review in the repository until the trunk was fixed.
     """
-    short, data, reason = _trunk_config(repo_root, timeout, branch)
+    short, data, reason = _trunk_config(repo_root, timeout, branch, trunk)
     fallback = _review_config.DEFAULT_ROUNDS
     if reason is not None:
         return TrunkRounds(
@@ -1062,9 +1073,10 @@ class Started:
     # Rounds the group had started in its window before this call, so a header
     # reads `rounds + 1`. The window starts at the latest sign-off.
     rounds: int
-    # The commit a sign-off covered the range through when the group was at its
-    # cap and no run was written, otherwise None.
-    sign_off: str | None
+    # The sign-offs that cover the range when the group was at its cap and no
+    # run was written, otherwise empty. One when a single sign-off covers every
+    # commit, and every tip it took when only a merge of their lines does.
+    sign_off: tuple[str, ...]
     # The sign-off the window starts at, or None when the window is the whole
     # branch: no sign-off, or one an older wfctl wrote with no round counts.
     since: str | None = None
@@ -1175,8 +1187,8 @@ def start(
 
     A group that has started `cap` rounds since the latest sign-off gets
     another only through the next sign-off, which gives it `cap` rounds again.
-    When the sign-off on record covers every commit left, nothing is written
-    and `Started.sign_off` names it. Otherwise this raises `RoundCapReached`.
+    When the sign-offs on record cover every commit left, nothing is written
+    and `Started.sign_off` names them. Otherwise this raises `RoundCapReached`.
     The range comes first, so a group with nothing left to review is up to
     date rather than refused.
 
@@ -1217,15 +1229,28 @@ def start(
         if not found.commits:
             return Started(
                 group.name, found.base, head, (), None, tuple(reviewers), unavailable,
-                rounds, None, since,
+                rounds, (), since,
             )
         if rounds >= cap:
-            present = present_tips(repo_root, () if signed is None else (signed,), timeout)
+            # The agent's sign-off covers commits here as it does for the
+            # guard, so a capped group at its tip isn't sent to the user. It
+            # gives no round back, so a commit after it still meets the cap.
+            by_agent = agent_signed_off(agent_dir)
+            tips = tuple(t for t in (signed, by_agent.sha if by_agent else None) if t)
+            present = present_tips(repo_root, tips, timeout)
             if not present or not all(is_under(repo_root, c, present, timeout) for c in found.commits):
                 raise RoundCapReached(group.name, rounds, cap, since)
+            alone = next(
+                (
+                    t for t in present
+                    if all(is_under(repo_root, c, (t,), timeout) for c in found.commits)
+                ),
+                None,
+            )
+            covering = (alone,) if alone else tuple(present)
             return Started(
                 group.name, found.base, head, (), None, tuple(reviewers), unavailable,
-                rounds, signed, since,
+                rounds, covering, since,
             )
 
         # Before the run folder, so a start that fails partway still costs the
@@ -1257,7 +1282,7 @@ def start(
         write_atomic(path / "run.json", json.dumps(record, indent=2) + "\n")
     started = Started(
         group.name, found.base, head, found.commits, Run(number, path, record),
-        tuple(reviewers), unavailable, rounds, None, since,
+        tuple(reviewers), unavailable, rounds, (), since,
     )
     append_event(
         agent_dir, "review-start", group=group.name, run=number, head=head,
@@ -1284,6 +1309,20 @@ def judge(text: str, head: str) -> str | None:
         return "no Reviewed: line"
     if not any(len(sha) >= _MIN_SHA and head.lower().startswith(sha) for sha in named):
         return f"names {named[-1][:_MIN_SHA]}, not {head[:_MIN_SHA]}"
+    if verdict_at_end(text) is None:
+        return "no verdict at the end"
+    return None
+
+
+def verdict_at_end(text: str) -> str | None:
+    """The report's verdict, `approve` or `request changes`, or None when it
+    doesn't end on one.
+
+    The verdict word sits on the last non-blank line, with the verdict anchor
+    on that line or the one before it. `judge` counts a report by this, and
+    the blocker check reads the same verdict, so no verdict form can count
+    toward a run and still be missed as a change request.
+    """
     # A reviewer that wraps its report in a code fence ends on the fence, and
     # the verdict is the line inside it.
     lines = [
@@ -1291,11 +1330,21 @@ def judge(text: str, head: str) -> str | None:
     ]
     last = lines[-1] if lines else ""
     before = lines[-2] if len(lines) > 1 else ""
-    if not _VERDICT_WORD.search(last) or not (
-        _VERDICT_ANCHOR.match(last) or _VERDICT_ANCHOR.match(before)
-    ):
-        return "no verdict at the end"
-    return None
+    if not (_VERDICT_ANCHOR.match(last) or _VERDICT_ANCHOR.match(before)):
+        return None
+    # The decision is the one verdict word left once a prompt listing both is
+    # set aside. Two different words name no decision, and the first of them
+    # read alone made `Verdict (Approve / Request changes): Request changes`
+    # an approval.
+    decision = _VERDICT_CHOICES.sub("", last)
+    found = list(_VERDICT_WORD.finditer(decision))
+    # `Do not approve` read as an approval let a security change request
+    # pass the agent's sign-off. Words after the decision, as in `Approve (no
+    # blockers)`, explain it and stay allowed.
+    if not found or not _DECISION_PREFIX.fullmatch(decision[: found[0].start()]):
+        return None
+    words = {m.group(0).lower() for m in found}
+    return words.pop() if len(words) == 1 else None
 
 
 def _relay_reason(text: str) -> str | None:
@@ -1553,21 +1602,181 @@ def first_signed_off(agent_dir: Path, groups: Sequence[Group]) -> str | None:
     return sha if any(g.first and g.name == group for g in groups) else None
 
 
+# The prefix admits markdown decoration, a table pipe, a list number, and a
+# bracket, since reviewers drift from the rubric's example format, and a
+# blocker in a form these miss would pass the only gate that reads reports.
+_PREFIX = r"^[\s*_`#>|\-\[(.\d)]*"
+# Both are case-blind for the same reason: a reviewer that writes `Blocker:` or
+# `severity:` and still approves has nothing else in its report that stops the
+# run. `BLOCKER\b` still leaves out `Blockers: none`.
+_BLOCKER = re.compile(_PREFIX + r"BLOCKER\b", re.IGNORECASE)
+_SEVERITY = re.compile(_PREFIX + r"Severity[\s*_`]*[:|]", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class Blocker:
+    """A report line that stops the agent's sign-off: the run, the reviewer,
+    and the line as written. `counted` is False when the stop is a report
+    that doesn't count rather than a line in one, so the refusal doesn't call
+    a missing report a blocker."""
+
+    run: int
+    reviewer: str
+    line: str
+    counted: bool = True
+
+
+def _is_security(group: Group) -> bool:
+    # By name as well as by skill, so renaming the rubric of the group named
+    # `security` doesn't drop the rule (plan review PR-004).
+    return group.name == "security" or group.skill == "reviewing-security"
+
+
+def last_run_blocker(
+    agent_dir: Path, group: Group, rounds_dir: Path | None = None,
+) -> Blocker | None:
+    """The first blocker in the latest completed run of `group` since the
+    person's latest sign-off, or None.
+
+    A blocker is a line opening on `BLOCKER`, the code rubric's top severity,
+    in any group. In a security group, any `Severity:` line counts, and so
+    does a `Request changes` verdict, since the record leaves no security
+    finding to the agent (`agent-signs-off-at-round-cap`).
+    Only the latest completed run is read, because a finding fixed in a later
+    round is gone from that round's reports, and runs before the person's
+    sign-off are left out, because the person decided about those.
+
+    A run stays complete when a report changes afterwards, so each report is
+    judged again. One that's gone or no longer counts stops the sign-off the
+    way a blocker does, since what it found can't be read from it. A reviewer
+    whose model couldn't run wrote none and needs none.
+
+    The sign-off records the issue's round count, which other branches raise,
+    so it isn't a run number on this branch. The window holds the rounds
+    started since the sign-off, counted the way `start` counts them in
+    `rounds_dir`, and those are this branch's newest runs. A round another
+    branch started in the meantime makes the window reach one run further
+    back, which can only find a blocker the person already saw.
+    """
+    numbers = _run_numbers(agent_dir, group.name)
+    window = rounds_in_window(agent_dir, group.name, rounds_dir)
+    runs = group_dir(agent_dir, group.name) / "runs"
+    security = _is_security(group)
+    for number in reversed(numbers[max(0, len(numbers) - window):] if window else []):
+        path = runs / f"{number:03d}"
+        record = _read_json(path / "run.json")
+        if not record.get("completed_at"):
+            continue
+        run = Run(number, path, record)
+        for reviewer in run.reviewers:
+            if reviewer.get("state") == "unavailable":
+                continue
+            rid = str(reviewer.get("id", ""))
+            report = path / f"{rid}.md"
+            if not REVIEWER_ID.fullmatch(rid) or not report.is_file():
+                return Blocker(number, rid, f"no report that counts: no {rid}.md", counted=False)
+            text = report.read_text(errors="replace")
+            reason = judge(text, run.head)
+            if reason is not None:
+                return Blocker(number, rid, f"no report that counts: {reason}", counted=False)
+            for line in text.splitlines():
+                if _BLOCKER.match(line) or (security and _SEVERITY.match(line)):
+                    return Blocker(number, rid, line)
+            # Every counted report ends on a verdict, read the way `judge`
+            # reads it, so a security reviewer asking for changes is a finding
+            # even when no line above matched.
+            if security and verdict_at_end(text) == "request changes":
+                return Blocker(number, rid, "Verdict: Request changes")
+        return None
+    return None
+
+
+def agent_sign_off_path(agent_dir: Path) -> Path:
+    return agent_dir / "reviews" / "agent-sign-off.json"
+
+
+@dataclass(frozen=True)
+class AgentSignOff:
+    """The agent's sign-off under auto-approve. `after` is the person's
+    sign-off commit it followed, or None when there was none."""
+
+    sha: str
+    after: str | None
+
+
+def agent_sign_off(agent_dir: Path, sha: str, after: str | None) -> None:
+    """Record auto-approve's sign-off through `sha`, replacing any earlier one.
+
+    A file of its own rather than a field of `sign-off.json`, since that file
+    opens each group's round window and the agent's sign-off must not
+    (`905-agent-sign-off-own-file.md`). `after` names the person's sign-off
+    it followed, so a second agent sign-off can be refused until a person
+    signs off again.
+    """
+    path = agent_sign_off_path(agent_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    record = {"sha": sha, "at": _now(), "after": after}
+    write_atomic(path, json.dumps(record, indent=2) + "\n")
+    append_event(agent_dir, "review-agent-sign-off", sha=sha, after=after)
+
+
+def agent_signed_off(agent_dir: Path) -> AgentSignOff | None:
+    """The agent's sign-off, or None when there is none or the file is broken.
+
+    Broken reads as none, unlike the person's file, since a hand-edited file
+    must not cover commits and an error here would fail every coverage read,
+    the guard's included, until someone deleted it. None only ever leaves
+    commits unreviewed.
+    """
+    path = agent_sign_off_path(agent_dir)
+    if not path.exists():
+        return None
+    try:
+        record = _read_json(path)
+    except ReviewError:
+        return None
+    sha, after = record.get("sha"), record.get("after")
+    if not isinstance(sha, str) or not sha or not (after is None or isinstance(after, str)):
+        return None
+    return AgentSignOff(sha, after)
+
+
+def agent_sign_off_unreadable(agent_dir: Path) -> bool:
+    """Whether the agent's sign-off file exists and `agent_signed_off` can't
+    read it.
+
+    Coverage reads such a file as no sign-off, which only leaves commits
+    unreviewed. The once-per-sign-off check reads it as a sign-off it can't
+    rule out, since reading it as none would let a hand edit clear the
+    refusal and the agent sign off again without a person.
+    """
+    return agent_sign_off_path(agent_dir).exists() and agent_signed_off(agent_dir) is None
+
+
 def coverage_from_state(
-    agent_dir: Path, groups: Sequence[Group],
+    agent_dir: Path, groups: Sequence[Group], *, agent: bool = True,
 ) -> tuple[dict[str, str | None], tuple[str, ...], tuple[str, ...]]:
     """What the state directory says was reviewed: each group's last reviewed
-    commit, the sign-off as zero or one commit, and the first group's own
-    sign-off the same way.
+    commit, the signed-off commits, and the first group's own sign-off as zero
+    or one commit.
+
+    The signed-off commits are the person's sign-off and, unless `agent` is
+    False, the agent's. `review sign-off` passes False, so a person signing
+    off on the agent's commit sees what it covers and writes their own note
+    there.
 
     The notes reader in `_review_notes` returns the same three values, so the
     guard and CI count with one function (`627-unreviewed-takes-coverage.md`).
     """
     signed = signed_off(agent_dir)
+    by_agent = agent_signed_off(agent_dir) if agent else None
     first = first_signed_off(agent_dir, groups)
+    tips = tuple(dict.fromkeys(
+        s for s in (signed, by_agent.sha if by_agent else None) if s is not None
+    ))
     return (
         {g.name: last_reviewed(agent_dir, g.name) for g in groups},
-        () if signed is None else (signed,),
+        tips,
         () if first is None else (first,),
     )
 
@@ -1718,7 +1927,20 @@ class HeadCoverage:
     reads them and doesn't pay for them. `cap` is the trunk's round cap, read
     only when a group is pending, so the blocked line can name it. `first` is
     the trunk's first group, if any, so a remedy can name its own sign-off
-    rather than the ordinary one.
+    rather than the ordinary one. `agent_may_sign` says whether the agent's
+    sign-off would get past the checks that read only the state dir: the
+    grant, one agent sign-off per user sign-off, a completed latest run in
+    each group that owes commits, and no blocker in the last completed round.
+    Once every group that owes commits is capped, it also holds the notes
+    recount the command runs. Status points an unattended run at that
+    sign-off only when those checks pass. It still reads `capped` beside it,
+    since the sign-off also waits for every group that owes commits to use
+    its rounds. `agent_sign_off_open` holds the first two checks and no
+    blocker in a capped group, none of which a round of another group can
+    change, so status sends the run to a group with rounds left only while
+    they pass.
+    `agent_sign_off_unreadable` says the agent's sign-off file can't be read,
+    which keeps both False until the user deletes it, so status can say why.
     """
 
     pending: dict[str, tuple[str, ...]]
@@ -1729,6 +1951,9 @@ class HeadCoverage:
     remedy: str | None
     cap: int | None = None
     first: str | None = None
+    agent_may_sign: bool = False
+    agent_sign_off_open: bool = False
+    agent_sign_off_unreadable: bool = False
 
 
 def pending_at_head(
@@ -1775,6 +2000,27 @@ def pending_at_head(
                 error=None, remedy=None, first=first,
             )
         cap, capped = _capped(repo_root, branch, agent_dir, pending, timeout)
+        rounds_dir = core.resolve_round_dir(repo_root, branch, create=False, timeout=timeout)
+        may_sign = bool(capped) and agent_may_sign(agent_dir, groups, pending, rounds_dir)
+        # A capped group never runs again, so another group's round can't
+        # clear its blocker, and that round would be spent before the run
+        # stops for the user anyway.
+        sign_off_open = bool(capped) and agent_sign_off_open(agent_dir) and not _capped_blocker(
+            agent_dir, groups, capped, rounds_dir,
+        )
+        if may_sign and cap is not None and set(pending) <= set(capped):
+            # The command recounts from the review notes too, and status
+            # mustn't point at a sign-off that recount refuses. Notes it
+            # can't read answer no, as the state checks do.
+            from wfctl import _review_notes
+
+            try:
+                may_sign = _review_notes.agent_sign_off_counts(
+                    repo_root, head, groups, cap, timeout, branch=branch,
+                ).counted
+            except ReviewError:
+                may_sign = False
+        unreadable = bool(capped) and agent_sign_off_unreadable(agent_dir)
     except ReviewError as e:
         return HeadCoverage(
             pending={}, since={}, capped=(), trunk_ref=trunk_ref, error=str(e), remedy=None,
@@ -1786,7 +2032,81 @@ def pending_at_head(
     return HeadCoverage(
         pending=pending, since=since, capped=capped, trunk_ref=trunk_ref,
         error=None, remedy=None, cap=cap, first=first,
+        agent_may_sign=may_sign, agent_sign_off_open=sign_off_open,
+        agent_sign_off_unreadable=unreadable,
     )
+
+
+def _capped_blocker(
+    agent_dir: Path, groups: Sequence[Group], capped: Collection[str], rounds_dir: Path,
+) -> bool:
+    """Whether a capped group's last run stops the agent's sign-off. A run
+    that can't be read answers yes, as the other sign-off checks do, so
+    status asks the user instead of reporting an error."""
+    try:
+        return any(last_run_blocker(agent_dir, g, rounds_dir) for g in groups if g.name in capped)
+    except ReviewError:
+        return True
+
+
+def agent_may_sign(
+    agent_dir: Path, groups: Sequence[Group], owing: Collection[str],
+    rounds_dir: Path | None = None,
+) -> bool:
+    """Whether the agent's sign-off would get past the refusals that read only
+    the state dir: a grant is behind the mode, the agent hasn't signed off
+    since the user's last sign-off, the latest run of every group in `owing`
+    has completed, and no group's last completed run reports a blocker.
+
+    Status and the cap refusal in `review start` both read it, so neither
+    sends an unattended run toward a sign-off that refuses, and the skills
+    don't file issues for one. The command's other refusals need git or the
+    review notes, and it still runs every one of them itself. A state file
+    that can't be read answers False, which asks the user.
+
+    An open run counts only in a group that owes commits, as in the command.
+    A first group the user signed off alone owes nothing and never runs again,
+    so a run it left open when its tool hit a limit stays its latest for good.
+    Callers pass `pending_at_head`'s groups, which count the agent's own
+    sign-off and the command's don't. The two differ only after an agent
+    sign-off since the user's last one, which this refuses first.
+    """
+    if not agent_sign_off_open(agent_dir):
+        return False
+    try:
+        for name in owing:
+            latest = latest_run(agent_dir, name)
+            if latest is not None and not latest.record.get("completed_at"):
+                return False
+        if any(last_run_blocker(agent_dir, g, rounds_dir) is not None for g in groups):
+            return False
+    except ReviewError:
+        return False
+    return True
+
+
+def agent_sign_off_open(agent_dir: Path) -> bool:
+    """Whether a grant is behind the mode and the agent hasn't signed off
+    since the user's last sign-off.
+
+    These are the agent sign-off's refusals that no review round can change.
+    While either one fails, another group's round can't lead to the sign-off,
+    so status and the cap refusal ask the user rather than send the run to a
+    group with rounds left. The record checks the grant before it looks for
+    rounds left (`agent-signs-off-at-round-cap`). A state file that can't be
+    read answers False, which asks the user.
+    """
+    from wfctl.evidence import newest_is_grant
+
+    try:
+        if agent_sign_off_unreadable(agent_dir):
+            return False
+        earlier = agent_signed_off(agent_dir)
+        if earlier is not None and earlier.after == signed_off(agent_dir):
+            return False
+    except ReviewError:
+        return False
+    return newest_is_grant(agent_dir)
 
 
 def _capped(
@@ -1831,11 +2151,13 @@ def _since(
     """The newest reviewed commit still on the branch, so a person knows where
     the unreviewed commits start.
 
-    It's the last reviewed commit or the signed-off commit, whichever descends
-    from the other, kept only while it's an ancestor of HEAD. None when neither
-    is on the branch or neither descends from the other, which reads `not
-    reviewed yet`. Every git read here is best-effort: a failure gives None,
-    since an unusual history mustn't block the review row over a label.
+    It's whichever of the last reviewed commit and the signed-off commits
+    descends from all the others, kept only while it's an ancestor of HEAD.
+    There can be three, since the agent's sign-off sits beside the person's.
+    None when none is on the branch or no one of them descends from the rest,
+    which reads `not reviewed yet`. Every git read here is best-effort: a
+    failure gives None, since an unusual history mustn't block the review row
+    over a label.
     """
     try:
         kept = [
@@ -1843,13 +2165,15 @@ def _since(
             if is_commit(repo_root, sha, timeout)
             and (sha == head or _is_ancestor(repo_root, sha, head, timeout))
         ]
-        if len(kept) <= 1:
-            return kept[0] if kept else None
-        first, second = kept[0], kept[1]
-        if _is_ancestor(repo_root, first, second, timeout):
-            return second
-        if _is_ancestor(repo_root, second, first, timeout):
-            return first
+        # Every candidate is tried, not a walk that stops at the first
+        # diverging pair, since a merge can descend from two commits that
+        # don't descend from each other.
+        for candidate in kept:
+            if all(
+                sha == candidate or _is_ancestor(repo_root, sha, candidate, timeout)
+                for sha in kept
+            ):
+                return candidate
         return None
     except ReviewError:
         return None

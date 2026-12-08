@@ -1,7 +1,7 @@
 """The guard's record checks: a pull request doesn't open or merge while the
 branch's level-2 records contradict its own answer, or wait on a person.
 
-Two rules, run by `_review_gate._judge` once every review group has reviewed
+Three rules, run by `_review_gate._judge` once every review group has reviewed
 the commit the command acts on (`design-exceptions-live-with-specs`). The first
 has a per-context form, for a repo whose domain page lists contexts:
 
@@ -10,15 +10,20 @@ has a per-context form, for a repo whose domain page lists contexts:
    git about records, so an agent that wrote "no new boundary" early and added
    a record later passes the gate with a wrong answer. The record answers the
    question, so the refusal prints the command that removes the exception.
-2. A level-2 record the branch changes has a status nobody ruled on. Before this,
-   an unattended run could open and merge a PR whose boundary nobody approved,
-   and `wfctl status` showing an unmet fact was the only sign.
+2. The branch edits an accepted record's text with no `amended` line, rewrites
+   a `Log` line the trunk had, or edits a record it also supersedes, retires,
+   or rejects (`amended-record-needs-new-accept`). Before #255 the gate read only the
+   status, so changed accepted text merged with nobody asked.
+3. A level-2 record the branch changes has a status nobody ruled on, or an
+   `amended` line with no `accepted` line after it. Before this, an unattended
+   run could open and merge a PR whose boundary nobody approved, and
+   `wfctl status` showing an unmet fact was the only sign.
 
 Each rule is a function returning every problem it finds, and `refusal` joins
-them for the guard. The pre-open step runs the same two functions, so the guard
-and the step can't disagree about a branch
-(`docs/architecture/design/809-check-returns-every-result.md`). Both read the
-changed records, so a refusal runs that diff twice.
+them for the guard. The pre-open step runs the same three functions, so the
+guard and the step can't disagree about a branch
+(`docs/architecture/design/809-check-returns-every-result.md`). Each reads the
+changed records, so a refusal runs that diff three times.
 
 The records are read at the commit the command acts on, through git, never from
 the working tree: `gh pr merge` from the `main` checkout judges a branch that
@@ -40,6 +45,7 @@ if TYPE_CHECKING:
 # The names the pre-open step records for each check, so a result written
 # before a check shipped reads as missing it.
 CONTRADICTION = "record-contradiction"
+UNLOGGED_EDIT = "record-unlogged-edit"
 UNACCEPTED = "record-unaccepted"
 
 
@@ -100,12 +106,6 @@ def touched(session: GitSession, trunk: str, head: str) -> list[Path]:
             session.run("git", "show", "--no-textconv", f"{head}:{path}", keep_cr=True),
         )
     ]
-
-
-def _status(session: GitSession, head: str, path: Path) -> str:
-    from wfctl.arch import parse_status
-
-    return parse_status(session.run("git", "show", f"{head}:{path}"))
 
 
 def _context_contradictions(
@@ -180,28 +180,117 @@ def contradictions(session: GitSession, branch: str, head: str, trunk: str) -> l
     ]
 
 
-def unaccepted(session: GitSession, branch: str, head: str, trunk: str) -> list[Problem]:
-    """A `person` problem for each record the branch changes whose status
-    nobody has ruled on."""
-    from wfctl.arch import RULED_ON
+def _record_changes(
+    session: GitSession, trunk: str, head: str
+) -> list[tuple[Path, str, tuple[str, ...]]]:
+    """Each record the branch changes, with its text at `head` and what
+    `amendment_problems` finds comparing it with the merge base.
+
+    The merge base, not the trunk's tip, so an edit the trunk made after the
+    branch left isn't read as the branch's, which is the base `touched` diffs
+    from. `git ls-tree` tells a record the branch added, which has no base to
+    compare, from a failed read, which refuses like every other git error here.
+    """
+    from wfctl.arch import amendment_problems
+
+    records = touched(session, trunk, head)
+    if not records:
+        return []
+    base = session.run("git", "merge-base", trunk, head).strip()
+    changes = []
+    for path in records:
+        text = session.run("git", "show", f"{head}:{path}")
+        found: tuple[str, ...] = ()
+        if session.run("git", "ls-tree", "--name-only", base, "--", str(path)).strip():
+            found = amendment_problems(session.run("git", "show", f"{base}:{path}"), text)
+        changes.append((path, text, found))
+    return changes
+
+
+def _unlogged_lines(branch: str, path: Path, outcome: str, status: str) -> tuple[str, ...]:
+    """The lines `contracts/guard-output.md` gives for one of the three
+    outcomes the agent can fix itself."""
+    from datetime import date
+
+    from wfctl.arch import EDITED_SUPERSEDED, LOG_REWRITTEN, format_log_line
+
+    if outcome == LOG_REWRITTEN:
+        return (
+            f"{branch} changes or deletes a Log line {path} had on the trunk.",
+            "Restore the Log lines from the trunk, and append new lines after them.",
+        )
+    if outcome == EDITED_SUPERSEDED:
+        return (
+            f"{branch} edits {path} and also marks it {status}.",
+            f"A {status} record keeps the text it had. Undo the edits outside its status"
+            " field and Log.",
+        )
+    return (
+        f"{branch} edits {path}, an accepted record, with no amended line.",
+        "Append a line saying what changed and why, then ask the user to accept it again:",
+        format_log_line(date.today().isoformat(), "amended", "<what changed and why>"),
+        "If the decision itself changed, write a new record that supersedes it instead.",
+    )
+
+
+def unlogged_edits(session: GitSession, branch: str, head: str, trunk: str) -> list[Problem]:
+    """A `fix` problem for each way the branch changed an accepted record that
+    the agent can put right itself: text edited with no `amended` line, a trunk
+    `Log` line changed or deleted, or text edited beside a supersede, retire,
+    or reject.
+
+    Kept apart from `contradictions`, whose name means the branch contradicts
+    its own "no boundary moved" answer, since `check-body` and readers of the
+    pre-open result read the check name.
+    """
+    from wfctl.arch import AWAITING, parse_status
     from wfctl.evidence import Problem
 
-    statuses = ((p.stem, _status(session, head, p)) for p in touched(session, trunk, head))
     return [
-        Problem(UNACCEPTED, "person", slug, (f"{slug} ({status or 'unreadable'})",))
-        for slug, status in statuses if status not in RULED_ON
+        Problem(UNLOGGED_EDIT, "fix", path.stem,
+                _unlogged_lines(branch, path, outcome, parse_status(text)))
+        for path, text, found in _record_changes(session, trunk, head)
+        for outcome in found if outcome != AWAITING
     ]
+
+
+def unaccepted(session: GitSession, branch: str, head: str, trunk: str) -> list[Problem]:
+    """A `person` problem for each record the branch changes whose status
+    nobody has ruled on, or that the branch amended with no `accepted` line
+    after it.
+
+    A record listed once: one whose status isn't ruled on keeps its status
+    line even when the branch also amended it, since accepting it covers both.
+    """
+    from wfctl.arch import AWAITING, RULED_ON, parse_status
+    from wfctl.evidence import Problem
+
+    found = []
+    for path, text, outcomes in _record_changes(session, trunk, head):
+        status = parse_status(text)
+        if status not in RULED_ON:
+            line = f"{path.stem} ({status or 'unreadable'})"
+        elif AWAITING in outcomes:
+            line = f"{path.stem} (amended, not accepted since)"
+        else:
+            continue
+        found.append(Problem(UNACCEPTED, "person", path.stem, (line,)))
+    return found
 
 
 def refusal(session: GitSession, branch: str, head: str, trunk: str) -> str | None:
     """The refusal for the branch's records at `head`, or None to allow it.
 
-    Every contradiction prints first, each as its own `✗` block, then every
-    unaccepted record under one header.
+    Every contradiction prints first, then every unlogged edit, each as its own
+    `✗` block, then every unaccepted record under one header. The agent fixes
+    the first two itself, so they come before what waits on a person.
     """
     blocks = [
         "\n".join([f"✗ {p.lines[0]}", *(f"  {line}" for line in p.lines[1:])])
-        for p in contradictions(session, branch, head, trunk)
+        for p in [
+            *contradictions(session, branch, head, trunk),
+            *unlogged_edits(session, branch, head, trunk),
+        ]
     ]
     waiting = unaccepted(session, branch, head, trunk)
     if waiting:
@@ -212,6 +301,7 @@ def refusal(session: GitSession, branch: str, head: str, trunk: str) -> str | No
             # the person's, so naming it here can't widen what it accepts.
             "  Under auto-approve, first run wfctl arch agent-accept <slug> on each record"
             " this branch adds.",
-            "  Ask a person to accept or reject each one still proposed before the PR opens.",
+            "  Ask a person to accept each amended record, and to accept or reject each"
+            " proposed one, before the PR opens.",
         ]))
     return "\n".join(blocks) or None

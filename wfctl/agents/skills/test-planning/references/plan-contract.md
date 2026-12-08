@@ -173,6 +173,10 @@ Each expected behavior that no input states, with who decides it and what the
 plan does until then. No obligation states an outcome for an escalated gap,
 since the agent would be inventing the rule its own tests then confirm.
 
+A late case whose replay shows no failure about the behavior, or that the
+testing policy can't take, gets an entry here too, as
+`implementing-the-plan.md` says.
+
 ### Assumptions
 
 What the plan relies on that it didn't check, one bullet each.
@@ -226,6 +230,7 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
 | C3 | tests/test_plan.py::test_inputs_rehash_marks_issue | reused, changed for O4: expected `ok` became `stale`; passes at 9f8e7d6 |
 | C4 | tests/test_cli.py::test_help_lists_new_flag | can't fail before: shows behavior the change keeps; passes at 9f8e7d6 |
 | C5 | tests/test_status.py::test_missing_plan_stops_implement | failed before 4e5f6a7: `AssertionError: 'missing' not in '...'`; passes at 9f8e7d6 |
+| C6 | tests/test_status.py::test_stale_tasks_stop_implement | failed before 2b3c4d5: `AssertionError: 'stale' not in '...'`; came after its code when a refinement added it; escalated as E4; passes at 9f8e7d6 |
 
 | Gap | Where | Disposition |
 | --- | --- | --- |
@@ -242,33 +247,44 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
    require. A test that shares a commit with its code is
    `failed before <commit>`, and the reviewer checks out that commit's
    parent, restores the test from the commit, and runs it. So is a case a
-   refinement adds after its code is committed, naming the commit that holds
-   the code, with the test taken from the branch and a note that the case came
-   after the code. A case for behavior the change keeps says "can't fail
+   refinement adds after its code is committed, naming the first commit of
+   that code, with the test taken from the branch and a note that the case
+   came after the code. A case for behavior the change keeps says "can't fail
    before" and why.
-3. A reused test is `reused, unchanged` or `changed for <obligation>`, with the
+3. A late case gets an `Escalations` entry for the maintainer in two
+   situations, and its row's evidence names it as `escalated as <E id>`,
+   before `passes at`. In either situation, name the entry in the PR body so
+   the maintainer sees it before the merge. A case in both gets one entry that
+   says both.
+   1. If the replay fails on a missing import, name, file, or fixture instead
+      of an assertion, the row records
+      `no failure about the behavior before <commit>: <error>`, since that
+      error isn't evidence.
+   2. If the plan's policy asks for a separate failing commit and grants no
+      exemption for a late case, the case can't meet it.
+4. A reused test is `reused, unchanged` or `changed for <obligation>`, with the
    old and new expectation.
-4. Every test row names the commit the test last passed at (`passes at`). A
+5. Every test row names the commit the test last passed at (`passes at`). A
    walkthrough row names the commit it ran at and what it showed (`ran at`),
    and a review row the commit it read (`read at`). A walkthrough or review
    that wasn't run says why and where a person was asked to decide, such as
    an `Escalations` entry or the PR body.
-5. A supplemental case the gap analysis adds tests code that's already
+6. A supplemental case the gap analysis adds tests code that's already
    committed, so its row says "can't fail before" with that reason, and its
    `Fails before` is blank.
-6. `Gaps` lists every decision in the changed lines with a branch no test
+7. `Gaps` lists every decision in the changed lines with a branch no test
    took, each with one choice: `supplemental case <id>`, `no test: <reason>`,
    or `escalated as <E id>`. With
    none, the table is replaced by "The analysis ran and found no uncovered
    decision in the changed lines."
-7. The `Coverage` line says which coverage was read, branch or line, and the
+8. The `Coverage` line says which coverage was read, branch or line, and the
    command, or "none: no coverage tool; decisions read from the diff".
-8. After a rebase or an amend, the agent reruns each affected test at its new
+9. After a rebase or an amend, the agent reruns each affected test at its new
    commit and records the new ids. After a squash merge, the branch's commits
    are fetched through the PR, such as GitHub's `refs/pull/<n>/head`.
-9. A sub-feature from decompose writes only the rows for the cases it delivers,
-   and stores the spec folder before the next wave starts.
-10. The section is complete before `wfctl step complete implement` on the spec
+10. A sub-feature from decompose writes only the rows for the cases it
+    delivers, and stores the spec folder before the next wave starts.
+11. The section is complete before `wfctl step complete implement` on the spec
     route, and before step 6 of the design passes on the no-spec route. A later
     fix to production code, such as one after a failed verification or one for
     a review finding, reruns the gap analysis over the lines it changed and

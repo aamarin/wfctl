@@ -71,9 +71,8 @@ sections are fixed, in this order: `Decision`, `Boundary`, `Context`, `Direct
 baseline`, `Owns truth`, `Considered`, `Consequences`, and `Log`. All are
 required except `Consequences`. The record opens with the decision and its
 drawing, so a reader sees what was decided before any supporting text. Records
-accepted before this order keep the old one, since an accepted record isn't
-edited, and wfctl finds every section by its heading, so the order doesn't
-change any check.
+accepted before this order keep the old one and aren't reordered, since wfctl
+finds every section by its heading, so the order doesn't change any check.
 `Boundary` is not required to *write* the record, but `wfctl arch accept`
 refuses one that reaches acceptance with nothing drawn there — see "The record
 leads with a drawing" below. Add `supersedes` to the frontmatter only when this
@@ -270,56 +269,94 @@ Either way, the worktree guard won't let the PR open until a person accepts the
 record. If the exception is the branch's own, the guard also asks you to delete
 it, since the record now answers the boundary question.
 
-## An accepted record is immutable
+## Amending an accepted record
 
-Once a record is `accepted`, exactly two things ever change:
+Once a record is `accepted`, you change it in one of two ways, depending on
+whether its decision still stands:
 
-```
-status:  accepted → superseded | retired
-Log:     one line appended
-```
+1. If the decision still stands, amend the record. An amendment clarifies the
+   scope, adds a consequence or a limit, or corrects a fact or the wording.
+   Edit the body, then append an `amended` line to the `Log` saying what
+   changed and why:
 
-The body is never edited. Not to fix the reasoning, not to add a consideration
-that came up later, not to soften a claim. **A changed decision is a new
-record**, and the old one becomes `superseded` with the new one naming it:
+   ```
+   - 2026-12-06  amended     — #255: names the fifth install mode, found in review
+   ```
 
-```
-old record:  status: superseded
-             Log: - 2026-08-11  superseded  — by wfctl-runs-the-check
+   Then the user accepts the record again with `wfctl arch accept`, which
+   appends a new `accepted` line. Until they do, the worktree guard won't let
+   the PR open, and lists the record as `(amended, not accepted since)`.
+   `wfctl arch agent-accept` refuses a record that was on the trunk before the
+   branch, so ask the user even under auto-approve.
 
-new record:  wfctl-runs-the-check
-             supersedes: agent-runs-the-check
-```
+   The accept runs every check a new record gets. An older record can lack
+   something a newer rule asks for, such as a drawing and the `diagram`
+   field, and the accept refuses it until the amendment adds them. Run `wfctl
+   arch check-accept <slug>` before you ask the user, and fix what it lists
+   in the same amendment.
+2. If the decision itself changed, write a new record. **A changed decision is
+   a new record**, and the old one becomes `superseded` with the new one naming
+   it:
 
-You don't make the old record's change yourself. When the user accepts the new
-record with `wfctl arch accept`, wfctl sets the old record's status to
-`superseded` and appends its `Log` line.
+   ```
+   old record:  status: superseded
+                Log: - 2026-08-11  superseded  — by wfctl-runs-the-check
 
-Git holds the edit history. The file holds only what git cannot answer — and a
-body edited after the fact makes the record agree with the present, which is
-exactly the thing it was written to prevent.
+   new record:  wfctl-runs-the-check
+                supersedes: agent-runs-the-check
+   ```
 
-An accepted record's SVG lives outside its body, in `drawings/`, and the same
-rule covers it with one allowance. A layout fix, such as moving a box or
-shortening a label, is allowed, and its commit message says why. `wfctl doctor`
-then warns that the SVG no longer matches the fingerprint on the record's
-`accepted` Log line. The user looks at the new drawing and runs `wfctl arch
-accept` on the record, which appends a `redrawn` Log line and leaves the status
-alone. Don't run it yourself, since the user's look is what it records. A change
-to what the drawing shows changes the decision, so it's a new record that
-supersedes this one. `drawing-style.md` covers both cases.
+   You don't make the old record's change yourself. When the user accepts the
+   new record with `wfctl arch accept`, wfctl sets the old record's status to
+   `superseded` and appends its `Log` line.
 
-That rule outranks the section list, so **an accepted record written before a
-section existed does not carry it, and is not backfilled.** Retrofitting a
-heading across every accepted record is the "agree with the present" failure at
-the only scale where it looks like tidying. A missing section in an accepted
-record is a date, not a defect.
+wfctl doesn't judge whether an edit is a clarification or a changed decision.
+You propose one or the other, and the user decides when they accept it. If an
+edit changes what the record decides or who owns what, it's a new record.
 
-The exemption stops there. A `proposed` body is not frozen, so a proposed record
-gains a section the format has since added like any other edit — and it has to
-before it can be accepted. Nothing in the list below is waived by a record
-having been written first; the exemption is for records already past the point
-where anything can be added.
+An amendment doesn't change the record's `## Threat model` section, including
+the codes in its lists. The threat model is the bar the security reviewers
+judge against, so a changed threat model is a new record that supersedes the
+old one, as `references/threat-model.md` describes.
+
+Git holds the earlier text, so the `amended` line only says what changed and
+why, and `git log` on the file shows the rest. That's why a clarification
+amends the record instead of adding a superseding record for each one.
+
+The guard compares each accepted record the branch changes with its copy at
+the commit where the branch left the trunk, and refuses three more changes:
+
+1. An edit to the text with no `amended` line after it. Append the line and
+   ask the user to accept the record again.
+2. A changed or deleted `Log` line that the record had on the trunk. Restore
+   the trunk's lines and append new ones after them.
+3. An edit to the text beside a change of status to `superseded`, `retired`,
+   or `rejected`. A record that ends keeps the text it had, so undo the edit.
+
+A change to the `status` field alone and a new `Log` line, including indented
+lines wrapped under it, aren't edits to the text.
+
+An accepted record's SVG lives outside its body, in `drawings/`. A layout fix,
+such as moving a box or shortening a label, is allowed, and its commit message
+says why. `wfctl doctor` then warns that the SVG no longer matches the
+fingerprint on the record's `accepted` Log line. The user looks at the new
+drawing and runs `wfctl arch accept` on the record, which appends a `redrawn`
+Log line and leaves the status alone. Don't run it yourself, since the user's
+look is what it records. A change to what the drawing shows changes the
+decision, so it's a new record that supersedes this one. `drawing-style.md`
+covers both cases.
+
+**An accepted record written before a section existed doesn't carry it, and
+isn't backfilled.** Adding a heading changes no decision, and doing it across
+every accepted record would ask the user to accept each one again for nothing.
+A missing section in an accepted record is a date, not a defect. An amendment
+is the exception: the user accepts the record again, so it has to pass the
+checks the accept makes today.
+
+A `proposed` body isn't frozen, so a proposed record gains a section the format
+has since added like any other edit, and it has to before it can be accepted.
+Nothing in the list below is waived by a record having been written first; the
+exemption is for records already accepted.
 
 ## Common Rationalizations
 
