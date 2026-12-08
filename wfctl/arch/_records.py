@@ -2406,14 +2406,27 @@ def _normalized(text: str) -> list[str]:
     knows. Split at `\\n` alone, a field written after a `\\u2028` on the
     `status` line was skipped with the status, while `_frontmatter` read it.
 
-    Only spaces and tabs, because `_log_lines` walks these lines and the
-    accept's `_log_entries` walks the record as written, and the two must
-    agree on every line. A bare `rstrip` also removed a trailing U+00A0,
-    which turned `<pre` and a no-break space into a `<pre>` opener, and a line
-    holding only that space into a blank line that ends a `<div>`, for this
-    reader alone (#975). Neither change of reading moves a space or a tab.
+    These lines are for comparing text only. Where the `Log` ends and which
+    of its lines a reader sees come from `_as_read`, since removing a trailing
+    character changes both (#975).
     """
     return [line.rstrip(" \t") for line in text.splitlines()]
+
+
+def _as_read(text: str) -> list[str]:
+    """`text` split the way the accept reads a record, line breaks kept.
+
+    `parse_record` reads with universal newlines, so `\\r\\n` and `\\r` arrive
+    as `\\n`, and `needs_reaccept` splits with `keepends=True`. A line ending
+    in a form feed or U+2028 keeps that character, and the walk reads it.
+    `<pre` followed by one is prose and `<pre` alone opens a block, and `## `
+    is an empty heading while `##` is text. So the gate finds the `Log` and
+    walks it on these lines, or it reads a block or a heading the accept
+    doesn't, and a commented `accepted` line clears the gate for a record the
+    accept still reads as amended (#975). Each line here is the same line of
+    `_normalized(text)`, since both split at the same boundaries.
+    """
+    return text.replace("\r\n", "\n").replace("\r", "\n").splitlines(keepends=True)
 
 
 def _is_continuation(line: str) -> bool:
@@ -2444,7 +2457,7 @@ def _agreed_text(text: str) -> list[str]:
             i for i in range(1, end)
             if (pair := _key_value(lines[i])) is not None and pair[0] == "status"
         )
-    bounds = _section_bounds(lines, "## log")
+    bounds = _section_bounds(_as_read(text), "## log")
     if bounds is not None:
         in_entry = False
         for i in range(bounds[0] + 1, bounds[1]):
@@ -2465,18 +2478,24 @@ def _agreed_text(text: str) -> list[str]:
     return kept
 
 
-def _log_lines(lines: list[str]) -> list[tuple[str, bool]]:
+def _log_lines(text: str) -> list[tuple[str, bool]]:
     """Each non-blank line of the `## Log` section, with whether a `Log`
     reader sees it: outside a fenced block and an HTML comment, as
-    `_log_entries` reads them."""
-    bounds = _section_bounds(lines, "## log")
+    `_log_entries` reads them.
+
+    The section and the walk run on `_as_read`, the lines the accept reads,
+    and each line's text comes from `_normalized`, so trailing spaces don't
+    count as a rewritten `Log`."""
+    read = _as_read(text)
+    bounds = _section_bounds(read, "## log")
     if bounds is None:
         return []
     heading, end = bounds
+    shown = _normalized(text)
     return [
-        (line.text, not (line.fence or line.inside))
-        for line in core.walk_markdown_lines(lines[heading + 1 : end])
-        if line.text.strip()
+        (shown[heading + line.number], not (line.fence or line.inside))
+        for line in core.walk_markdown_lines(read[heading + 1 : end])
+        if shown[heading + line.number].strip()
     ]
 
 
@@ -2507,8 +2526,8 @@ def amendment_problems(base: str, head: str) -> tuple[str, ...]:
     if parse_status(base) != IN_FORCE:
         return ()
     found: list[str] = []
-    base_log = _log_lines(_normalized(base))
-    head_log = _log_lines(_normalized(head))
+    base_log = _log_lines(base)
+    head_log = _log_lines(head)
     prefix = [text for text, _ in base_log]
     added = head_log[len(prefix):]
     rewritten = [text for text, _ in head_log[: len(prefix)]] != prefix or bool(
