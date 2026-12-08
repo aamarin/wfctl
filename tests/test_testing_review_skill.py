@@ -1801,3 +1801,26 @@ def test_implement_sends_a_plan_with_the_older_review_line_to_plan_review() -> N
     )
     assert "since the plan review already accepted it" not in text
     assert "if this run refined it" not in text
+
+
+def test_a_recorded_plan_review_skip_lets_the_older_review_line_go_on() -> None:
+    """Implement let a pending plan go on once a skip of the plan review was
+    recorded, but always stopped on the older `Reviewed: plan.md` line. A
+    person who skipped the plan review for a feature reviewed before the
+    upgrade still met the stop, and `/plan-review` then reviewed a pass they
+    had skipped (code run 025, c1)."""
+    text = _flat(_IMPLEMENT.read_text())
+    state_2 = text[text.index("2. A `Reviewed: plan.md …` line") : text.index("3. A `Reviewed: test-plan.md")]
+    assert "`FEATURE_DIR/exceptions/plan.plan-review.md`" in state_2
+
+
+def test_the_contracts_implement_row_names_every_stop_on_assessment() -> None:
+    """The plan contract's table said implement stops naming `/plan-review`
+    only when the planned part changed, after implement also stopped on a
+    pending line and on the older `Reviewed: plan.md` line (code run 025,
+    c1)."""
+    contract = _flat(_CONTRACT.read_text())
+    assert (
+        "stops naming `/plan-review` when it changed, when it reads a pending "
+        "line, or when it reads the older `Reviewed: plan.md` line" in contract
+    )
