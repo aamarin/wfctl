@@ -115,9 +115,10 @@ def test_every_reference_and_example_the_skill_names_ships() -> None:
 
 
 def test_the_skill_has_a_shared_section_and_one_section_per_mode() -> None:
-    """#879 adds the post-code mode to this file after the branch merges. The
-    shared section is what both modes read, so a part missing from it is one
-    #879 would write a second time in its own section (FR-001, FR-002)."""
+    """The shared section is what both modes read, so a part missing from it is
+    one the post-code section would write a second time (FR-001, FR-002). The
+    post-code section points at its own rubric and report references rather
+    than the pre-code ones, since the two modes grade different things."""
     text = _SKILL.read_text()
     shared = _section(text, "## Both modes")
     for part in (
@@ -129,8 +130,8 @@ def test_the_skill_has_a_shared_section_and_one_section_per_mode() -> None:
         assert part + "\n" in shared, part
     assert "## Pre-code mode\n" in text
     post = _section(text, "## Post-code mode")
-    assert "#879" in post
-    assert "###" not in post, "the post-code section holds a rubric #879 hasn't written"
+    assert "references/post-code-rubric.md" in post
+    assert "references/post-code-report.md" in post
     assert text.index("## Both modes") < text.index("## Pre-code mode") < text.index("## Post-code mode")
 
 
