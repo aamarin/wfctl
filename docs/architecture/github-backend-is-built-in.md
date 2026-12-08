@@ -48,7 +48,7 @@ The repository decides whether to use the GitHub backend or a custom one, and wr
 
 ## Consequences
 
-The `tracker` package holds the GitHub backend as package data, since it's the layer that translates wfctl's verbs into each tracker's commands. The files can't stay in the install bundle, because `tracker` is a shared package and can't import the `install` package to find them.
+The `tracker` package holds the GitHub backend as package data, since it's the layer that translates wfctl's verbs into each tracker's commands. The files leave the install bundle, because install copies that bundle into repositories and hashes it as one tree to decide drift. A file kept there that install never copies would mark every layer stale each time the GitHub backend changes.
 
 A verb's argv can name a script by a placeholder that wfctl fills with the backend's own folder, the same way it fills `{id}`. The GitHub backend uses it for its four scripts, and a custom backend can use it for scripts it keeps beside its config.
 
