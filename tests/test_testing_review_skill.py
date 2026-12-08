@@ -1797,7 +1797,7 @@ def test_implement_sends_a_plan_with_the_older_review_line_to_plan_review() -> N
     text = _flat(_IMPLEMENT.read_text())
     assert (
         "Stop and name `/plan-review`, which gives the plan its first testing "
-        "review, as its section 1 says." in text
+        "review." in text
     )
     assert "since the plan review already accepted it" not in text
     assert "if this run refined it" not in text

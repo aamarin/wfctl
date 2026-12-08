@@ -64,11 +64,14 @@ is about to follow is the plan that was reviewed. It is in one of three states:
    the `pre-code-testing-review` record says (#1059).
 2. A `Reviewed: plan.md …` line that names no planned part, from a plan
    reviewed before the testing review shipped. Stop and name `/plan-review`,
-   which gives the plan its first testing review, as its section 1 says. The
-   line can't show whether the plan was refined after that review, by this
-   session or an earlier one, so the stop doesn't depend on what this session
-   remembers. If this session refined the plan and can't start a subagent,
-   ask the person to start a new session that runs `/plan-review` instead.
+   which gives the plan its first testing review. The line can't show
+   whether the plan was refined after that review, by this session or an
+   earlier one, so the stop doesn't depend on what this session remembers.
+   If this session refined the plan and can't start a subagent, ask the
+   person to start a new session that runs `/plan-review` instead. As in
+   state 1, go on when `FEATURE_DIR/exceptions/plan.plan-review.md` records
+   that the plan review doesn't apply. Read it with `cat`, and say in your
+   report that the plan has no testing review.
 3. A `Reviewed: test-plan.md (planned part) <id> on <timestamp>` line.
    Recompute the planned part in `FEATURE_DIR`, as the plan contract's
    `Assessment` subsection says:
