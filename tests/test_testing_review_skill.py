@@ -611,7 +611,8 @@ def test_both_hosts_start_the_testing_reviewer_in_a_fresh_context() -> None:
     round-3 testing review of #878 found nothing checking that either host
     asks for a fresh context, only that it names the skill (FR-010, FR-014)."""
     independence = _flat(_section(_PLAN_REVIEW.read_text(), "## 6. Independence"))
-    assert "each in a fresh context where the host can start one" in independence
+    assert "each in a fresh context, such as a subagent" in independence
+    assert "the testing reviewer can't" in independence
     assert "Start the testing reviewer first" in independence
     assert "Start the testing reviewer in a fresh context, such as a subagent" in _step_4()
 
@@ -1202,7 +1203,8 @@ def test_an_agent_sign_off_stops_on_an_open_testing_question() -> None:
     step_1 = _flat(_OPENING.read_text())
     assert "an open `Escalations` entry" in step_1
     assert "an `escalated:` row" in step_1
-    assert "departs from the testing policy, whatever its priority" in step_1
+    assert "only a person answers, whatever its priority" in step_1
+    assert "departs from the testing policy stops it too" in step_1
 
 
 def test_a_session_that_didnt_write_the_plan_runs_the_review_in_place() -> None:

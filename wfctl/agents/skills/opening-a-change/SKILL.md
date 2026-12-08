@@ -128,12 +128,15 @@ line names `wfctl review agent-sign-off`, do these steps instead:
    since the round before, and a deferred finding doesn't show up in the last
    one. An issue on a public tracker can describe an exploit before its fix
    ships, so a security finding is never filed on this path. Stop the same
-   way when `test-plan.md` holds a question only a person answers: an open
-   `Escalations` entry, an `escalated:` row under `Implementation`, an
-   `exemption claimed` the testing review reported as outside the policy, or
-   a review finding that the change departs from the testing policy, whatever
-   its priority. Filing an issue for one of these doesn't answer it, and the
-   agent's sign-off would let the change merge with the question still open.
+   way when `test-plan.md` or `testing-review.md` holds a question only a
+   person answers, whatever its priority. That's each open question Step 4
+   asks the body to name: an open `Escalations` entry, an `escalated:` row or
+   a `not written:` row under `Implementation`, an item under `Open
+   clarifications`, or an open testing review finding whose `Decides` field
+   names who decides, such as an `exemption claimed` outside the policy. A
+   review finding that the change departs from the testing policy stops it
+   too. Filing an issue for one of these doesn't answer it, and the agent's
+   sign-off would let the change merge with the question still open.
 2. File an issue for each other finding you accepted and didn't fix, outside
    the security group, with `wfctl issue create`. A finding you rejected isn't
    filed. Fill the body from the repository's issue template under
@@ -363,7 +366,8 @@ block on it.
      `Escalations` entry it points to.
   5. An `Escalations` entry nobody has answered, even when no row points to
      it, such as one written at planning time, and each item under `Open
-     clarifications`.
+     clarifications`. An entry with an `Answered:` line is answered, and a
+     deferral it records goes in the body as the issue it names.
   6. Each finding still open in `testing-review.md`, with its ID and who
      decides it, where its `Decides` field names one.
 

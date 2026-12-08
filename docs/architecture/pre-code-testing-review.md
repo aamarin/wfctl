@@ -27,6 +27,20 @@ pipeline step and no approval of its own:
    assesses it once more. A BLOCKER still open after that stops the change
    before code, and the agent asks the person who decides it.
 
+The session that wrote or refined the plan never runs the review, since it
+would be grading its own plan. If no reviewer could start, such as on a host
+with no subagents, the plan stays unreviewed and the change stops before code
+until a session that didn't write the plan runs the review, such as a new
+session the user starts. Auto-approve doesn't lift this stop.
+
+A question in the plan that only a person answers stays open until a person
+answers it, and filing an issue doesn't answer it. Under auto-approve, the
+agent doesn't sign off at the review round cap while such a question is open,
+whatever its priority. `wfctl review agent-sign-off` doesn't check this, so
+the stop relies on the agent following `opening-a-change`. Whether an open
+question is a person's to answer is a judgment made by reading the plan, not a
+field a check can read, so it stays guidance (`a-rule-is-expressed-as-a-check`).
+
 The review's depth follows the plan's depth. An exemption claim gets a check of
 the claim against the testing policy's conditions, a light plan gets the
 obligations its issue states and the failure families a light plan considers
@@ -163,3 +177,4 @@ removes none.
 
 - 2026-12-06  proposed    — #878 decides who assesses a test plan before code and how its findings reach the existing gates
 - 2026-12-06  accepted    — by the agent under auto-approve, with no person asked
+- 2026-12-08  amended     — the plan's author never runs its review, and an open testing question stops the agent sign-off (PR #1030 review)

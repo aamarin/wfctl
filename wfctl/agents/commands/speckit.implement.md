@@ -52,7 +52,11 @@ is about to follow is the plan that was reviewed. It is in one of three states:
    `FEATURE_DIR/exceptions/plan.plan-review.md`. An agent can run that command
    as well as a person, so the file doesn't mean a person checked the skip.
    Read it with `cat`, and say in your report that the plan has no testing
-   review. Without that file, stop and name `/plan-review`.
+   review. Without that file, stop and name `/plan-review`. A plan whose
+   testing reviewer couldn't start isn't a case for `wfctl step none
+   plan.plan-review`, since the session that wrote the plan would then skip
+   its independent review, and auto-approve doesn't lift that stop. Ask the
+   person to start a new session that runs `/plan-review`.
 2. A `Reviewed: plan.md …` line that names no planned part, from a plan
    reviewed before the testing review shipped. Go on, and say in your report
    that the plan has no testing review, since the plan review already

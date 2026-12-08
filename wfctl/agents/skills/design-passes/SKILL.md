@@ -179,12 +179,16 @@ Then have an independent reviewer read the plan before any code. Start the
 testing reviewer in a fresh context, such as a subagent, with
 `.agents/skills/testing-review/SKILL.md`, and tell it to run the pre-code mode
 on the spec folder. It writes `testing-review.md` and the plan's `Assessment`
-section, and it never edits the plan. This session wrote the plan, so it never
-runs the review itself. If the host can't start a fresh context, stop before
-code, tell the person no reviewer could start and why, and ask them to start a
-new session that runs the testing review. Auto-approve doesn't lift this stop,
-and the same holds wherever this step or step 5 runs the reviewer again. What
-happens next depends on its open BLOCKER findings:
+section, and it never edits the plan. A session that wrote or refined the
+plan never runs the review itself. If the host can't start a fresh context,
+stop before code, tell the person no reviewer could start and why, and ask
+them to start a new session that runs the testing review. A session that
+didn't write or refine the plan runs the review in place, such as the new
+session a person started for this, as the testing review skill's
+`### Independence` says. Auto-approve doesn't lift this stop, and the same
+holds wherever this step or step 5 runs the reviewer again, where the stop
+comes before the refactor instead. What happens next depends on its open
+BLOCKER findings:
 
 1. With no open BLOCKER, the change goes on to the failing test. MAJOR and
    MINOR findings stay open in the report and the PR body names them. Tell

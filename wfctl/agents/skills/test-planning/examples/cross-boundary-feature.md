@@ -104,7 +104,8 @@ skills ship and cross-reference.
 - E1  No input says what happens to `Assessment` once `/test-planning` refines
       the plan after a review. Decides: maintainer. Held: `Assessment` keeps
       its `Reviewed` line, and the `/plan-review` input check skips
-      `test-plan.md`. Tracked in #912.
+      `test-plan.md`. Answered: maintainer deferred to #912 (comment on
+      the issue).
 - E2  FR-012 reports "an obligation with no task or reused test" without
       saying whether that includes one marked `escalated` or `accepted risk`,
       which by definition has neither. Decides: maintainer. Held: analyze

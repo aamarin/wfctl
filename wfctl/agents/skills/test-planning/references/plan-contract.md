@@ -179,7 +179,9 @@ since the agent would be inventing the rule its own tests then confirm.
 
 An entry stays open until a person answers it. Filing an issue tracks the
 question, but it doesn't answer it. A person can answer by deferring the
-question to an issue they name.
+question to an issue they name. The entry then ends with
+`Answered: <person> deferred to #<n> (<where they said it>)`, and an entry
+with that line counts as answered.
 
 A late case whose replay shows no failure about the behavior, or that the
 testing policy can't take, doesn't get an entry here. Its question comes after

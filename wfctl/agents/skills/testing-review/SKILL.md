@@ -148,9 +148,11 @@ plan's `Assessment` section.
 The review counts only when it runs in a context that didn't write the plan.
 That's one of two places:
 
-1. A fresh context the current session starts, such as a subagent.
-2. A new session a person starts on the branch, which hasn't written or
-   refined `test-plan.md`.
+1. A fresh context the current session starts, such as a subagent. The
+   report's scope reads `Context: fresh`.
+2. A session that hasn't written or refined `test-plan.md`, such as a new
+   session a person starts on the branch. It runs the review in place, and the
+   report's scope reads `Context: new session`.
 
 The session that wrote or refined the plan never runs the review itself, even
 when the host can't start a subagent. A review it ran would be a

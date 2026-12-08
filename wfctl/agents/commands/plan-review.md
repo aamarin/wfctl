@@ -124,9 +124,11 @@ feature reviewed before the testing review shipped, there is nothing to
 compare, and that also chooses review, so the first run after the upgrade gets
 a testing review. The exception is a `FEATURE_DIR/scans/plan-review.md` whose
 `Testing adequacy` row in the file's last `## Review` section reads
-`Deferred (testing review did not run: …)`. The testing reviewer couldn't run
-last time and would fail again, so the other rows decide, and revise can still
-fix the plan's own findings. A match leaves the other rows to
+`Deferred (testing review did not run: …)`, unless its reason is that no
+reviewer could start. The testing reviewer couldn't run last time and would
+fail again, so the other rows decide, and revise can still fix the plan's own
+findings. A reviewer that couldn't start may start in this session, such as the
+new session a person started for it, so that reason chooses review. A match leaves the other rows to
 decide, so revise is still chosen when every row matches.
 
 One row that does not match means review. Carry the paths of the inputs that did
@@ -285,8 +287,9 @@ The method names no pipeline, so the review run supplies these to it:
 
 ## 6. Independence
 
-A review runs two reviewers in order, each in a fresh context where the host
-can start one, such as a subagent:
+A review runs two reviewers in order, each in a fresh context, such as a
+subagent. The plan review reviewer can fall back to this session, and the
+testing reviewer can't, as the end of this section says:
 
 1. Start the testing reviewer first. After any `/test-planning` run section 4
    calls for has refined the plan, give it
@@ -315,7 +318,10 @@ start one, run the plan review here. A session that wrote or refined
 `### Independence` says. If it can't start one, the testing review is
 unavailable: leave `Assessment` as it is, and the scan file's `Testing
 adequacy` row says no reviewer could start. Implement then stops on the
-unreviewed plan.
+unreviewed plan. A session that didn't write or refine `test-plan.md` runs the
+testing reviewer in place, such as the new session a person started for this.
+A `/test-planning` run that section 4 calls for makes this session the plan's
+author, so the testing review is unavailable again.
 
 ## 7. Write the scan file
 
