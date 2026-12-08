@@ -1259,7 +1259,7 @@ def accept_blockers(record: Record) -> list[str]:
     log = _log_bounds(body_lines)
     if log is None:
         blockers.append("no '## Log' section to append to")
-    elif _log_ends_open(body_lines, log[1]):
+    elif _log_ends_open(body_lines, log):
         blockers.append(_LOG_ENDS_OPEN)
     # Only up to one kind. A record declaring more gets one `kind_refusals`
     # line per missing drawing, and this line would say the same thing again.
@@ -1743,21 +1743,30 @@ _LOG_ENDS_OPEN = (
 )
 
 
-def _log_ends_open(lines: list[str], insert_at: int) -> bool:
+def _log_ends_open(lines: list[str], bounds: tuple[int, int]) -> bool:
     """Whether an HTML block or fence is still open where a Log entry would go.
 
     A Log ending in an unclosed comment, `<pre>` block, or fence runs to the
     end of the file, so the entry would land inside it, where the Log readers
     skip it and GitHub doesn't render it (#959, #975). A probe line after the
-    insertion point shows whether the block is still open there. The probe
-    walks from where `_unfenced` starts, so the frontmatter can't open a block
-    the section lookup never saw. `_append_log` refuses on it, and the two
-    checks that run before a write, `accept_blockers` and `_predecessor`, ask
-    the same question so neither passes a record the write then refuses.
+    insertion point shows whether the block is still open there. `_append_log`
+    refuses on it, and the two checks that run before a write,
+    `accept_blockers` and `_predecessor`, ask the same question so neither
+    passes a record the write then refuses.
+
+    The probe walks twice, since the two readings can disagree. The first walk
+    starts where `_unfenced` starts, so the frontmatter can't open a block the
+    section lookup never saw. The second starts below the `## Log` heading,
+    where `_log_entries` starts. A `<div>` above the heading keeps a `<pre>` in
+    the Log as prose for the first walk, while the second opens a block there
+    and would skip the new entry.
     """
-    body = lines[body_start(lines) : insert_at]
-    probe = list(core.walk_markdown_lines([*body, "probe\n"]))[-1]
-    return probe.inside
+    heading, insert_at = bounds
+    for start in (body_start(lines), heading + 1):
+        walked = [*lines[start:insert_at], "probe\n"]
+        if list(core.walk_markdown_lines(walked))[-1].inside:
+            return True
+    return False
 
 
 def _append_log(lines: list[str], date: str, word: str, note: str) -> str:
@@ -1786,7 +1795,7 @@ def _append_log(lines: list[str], date: str, word: str, note: str) -> str:
     if bounds is None:
         raise ValueError("no '## Log' section to append to")
     _, insert_at = bounds
-    if _log_ends_open(lines, insert_at):
+    if _log_ends_open(lines, bounds):
         raise ValueError(_LOG_ENDS_OPEN)
     eol = "\r\n" if lines and lines[0].endswith("\r\n") else "\n"
     # A file need not end in a newline, and joining onto one that doesn't would
@@ -2002,7 +2011,7 @@ def predecessor_outcome(
                 slug, old, "refuse",
                 f"supersedes '{slug}', which has no ## Log section to record it in",
             )
-        if _log_ends_open(old_lines, old_log[1]):
+        if _log_ends_open(old_lines, old_log):
             return Predecessor(
                 slug, old, "refuse",
                 f"supersedes '{slug}', whose ## Log ends in an unclosed comment, "
