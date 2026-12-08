@@ -66,11 +66,9 @@ MALFORMED = [
     # one folder there. `tests/**/*.py` missed `tests/test_x.py`, and a fault
     # editing that file ran as if it left the tests alone.
     ("pattern-double-star", {**GOOD, "tests": ["tests/**/*.py"]},
-     "faults.tests pattern tests/**/*.py uses **/, which misses a file with no folder there. "
-     "A single * already matches /"),
+     "faults.tests pattern tests/**/*.py uses **/; write * instead"),
     ("pattern-leading-double-star", {**GOOD, "tests": ["**/conftest.py"]},
-     "faults.tests pattern **/conftest.py uses **/, which misses a file with no folder there. "
-     "A single * already matches /"),
+     "faults.tests pattern **/conftest.py uses **/; write * instead"),
     ("unknown-field", {**GOOD, "retries": 2}, "faults has an unknown field: retries"),
 ]
 

@@ -8,6 +8,7 @@ such as a run with a failure and an error, which is `killed`.
 """
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Iterable
 from fnmatch import fnmatchcase
@@ -133,13 +134,32 @@ def classify_probe(run: RunResult) -> Outcome:
     return Outcome("passed", f"the probe's {_tests(passed)} passed, so it found nothing")
 
 
+_HUNK = re.compile(rb"@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@")
+
+
 def adds_lines(patch: bytes) -> bool:
     """Whether a unified diff adds at least one line. A probe that only
-    deletes has nothing of its own to run."""
-    return any(
-        line.startswith(b"+") and not line.startswith(b"+++ ")
-        for line in patch.splitlines()
-    )
+    deletes has nothing of its own to run.
+
+    A line is read as part of a hunk only while the hunk header's counts say
+    lines remain, since an added line whose text starts with `++ ` looks the
+    same as a `+++ ` file header.
+    """
+    old = new = 0
+    for line in patch.splitlines():
+        if old or new:
+            if line.startswith(b"+"):
+                return True
+            if line.startswith(b"-"):
+                old -= 1
+            elif not line.startswith(b"\\"):
+                old, new = old - 1, new - 1
+            continue
+        hunk = _HUNK.match(line)
+        if hunk:
+            old = int(hunk[1] or b"1")
+            new = int(hunk[2] or b"1")
+    return False
 
 
 def parse_name_status(data: bytes) -> list[tuple[str, str]]:

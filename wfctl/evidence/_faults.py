@@ -103,6 +103,12 @@ def parse_faults(value: object) -> tuple[FaultsConfig | None, list[str]]:
     folder = next((p for p in tests if p.endswith("/")), None)
     if folder is not None:
         return None, [f"faults.tests pattern {folder} ends with /, which matches nothing"]
+    # `fnmatchcase` reads `**/` as two stars and a slash, so it needs a folder
+    # there, and `tests/**/*.py` misses `tests/test_x.py`. A fault editing that
+    # file would run as if it left the tests alone.
+    starred = next((p for p in tests if "**/" in p), None)
+    if starred is not None:
+        return None, [f"faults.tests pattern {starred} uses **/; write * instead"]
     timeout = value.get("timeout", DEFAULT_TIMEOUT)
     # `bool` is an `int` in Python, and `"timeout": true` is a typo, not one
     # second.
@@ -195,7 +201,9 @@ def _clock(stamp: object) -> str:
     """`HH:MM` in local time, for a person reading a refusal."""
     try:
         return datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).astimezone().strftime("%H:%M")
-    except ValueError:
+    # `started` comes from the agent-writable lock, and a date at the edge of
+    # the calendar parses but can't move to local time.
+    except (ValueError, OverflowError):
         return str(stamp)
 
 
@@ -510,7 +518,12 @@ class _Batch:
             )
             return False
         self.content["pending"].pop(entry.id, None)
-        self.lock.write(self.content)
+        try:
+            self.lock.write(self.content)
+        except OSError:
+            # The record is on disk, and the next run skips an ID that has
+            # one, so a lock still listing it changes nothing.
+            pass
         return True
 
     def stopped(self, pending: list[_Pending], signum: int) -> None:
@@ -579,8 +592,11 @@ _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 def _shown(text: str) -> str:
     """`text` as it is printed, with each control character written as its
     escape, such as `\\n`. Escaping twice changes nothing, since an escape
-    is printable."""
-    return _CONTROL.sub(lambda m: m.group().encode("unicode_escape").decode("ascii"), text)
+    is printable. A path git printed that isn't UTF-8 arrives with lone
+    surrogates, which `print` can't encode, so each is written as its escape
+    too."""
+    escaped = _CONTROL.sub(lambda m: m.group().encode("unicode_escape").decode("ascii"), text)
+    return escaped.encode("utf-8", "backslashreplace").decode("utf-8")
 
 
 def _check_git_location() -> None:
@@ -638,6 +654,13 @@ def _start(
         raise Refused(f"✗ Couldn't start the fault run ({exc.strerror or exc}).") from None
 
 
+def _ignore_signals() -> None:
+    """Ignore the stop signals while a stopped or failed batch writes its
+    records, since a second signal there would cut them short."""
+    for sig in _SIGNALS:
+        signal.signal(sig, signal.SIG_IGN)
+
+
 def _guarded(batch: _Batch, pending: list[_Pending], body: Callable[[], None]) -> int:
     """Run `body` with SIGINT, SIGTERM, and SIGHUP turned into `_Stopped`.
 
@@ -655,21 +678,19 @@ def _guarded(batch: _Batch, pending: list[_Pending], body: Callable[[], None]) -
         body()
         return 0
     except _Stopped as stopped:
-        # A second signal while the records are written would cut them short.
-        for sig in _SIGNALS:
-            signal.signal(sig, signal.SIG_IGN)
+        _ignore_signals()
         batch.stopped(pending, stopped.signum)
         return 130 if stopped.signum == signal.SIGINT else 143
     except OSError as error:
         # `Copy.make` and `Copy.reset` raise it when git fails. The run can't
         # go on without a clean copy, so what's left is recorded, not run.
+        _ignore_signals()
         batch.failed(pending, error)
         return 1
     finally:
         # Deleting the copy can take a while, and a signal raised inside
         # `rmtree` would leave a half-deleted copy that no later run removes.
-        for sig in _SIGNALS:
-            signal.signal(sig, signal.SIG_IGN)
+        _ignore_signals()
         batch.finish()
         for sig, handler in previous.items():
             signal.signal(sig, handler)
@@ -680,62 +701,82 @@ def _run_batch(batch: _Batch, pending: list[_Pending], tests: list[str], emit: E
     sha7 = batch.sha[:7]
     copy = batch.make_copy()
     limit = config.timeout
-    report = batch.work / f"{batch.run_id}.baseline.xml"
-    report.unlink(missing_ok=True)
-    log = batch.work / f"{batch.run_id}.baseline.log"
-    ran = batch.run(_substitute(config.command, report) + tests, log, limit)
-    base = _read_run(ran, report, limit)
-    problem = _baseline_problem(base)
     counts = dict.fromkeys(_OUTCOMES["fault"], 0)
-    if problem is not None:
-        for entry in pending:
+
+    def tally(entry: _Pending, outcome: Outcome, written: bool, no_report: bool = False) -> None:
+        # A record that couldn't be written is inconclusive, and `record`
+        # already printed why.
+        if not written:
             counts["inconclusive"] += 1
-            if batch.record(entry, Outcome("inconclusive", problem)):
-                emit(f"? {entry.id} inconclusive: {problem}")
-        emit(_BASELINE_LINE)
-        # Everything under `work/` goes with the copy. The output is the only
-        # way to see which tests failed, such as after a mistyped `--tests`.
-        if log.exists():
-            kept = batch.faults / "baseline.log"
-            os.replace(log, kept)
-            emit(f"  The baseline's output is in {kept}.")
-    else:
-        baseline = tuple(c.id for c in base.cases or [] if c.status == "passed")
-        # A test can rewrite a tracked file, and the first fault must not
-        # start from that. Untracked build output stays for it.
-        copy.restore()
-        for entry in pending:
-            outcome, no_report, written = _run_one(batch, copy, entry, baseline, tests, limit)
-            if not written:
-                counts["inconclusive"] += 1
-                continue
-            counts[outcome.outcome] += 1
-            for line in _outcome_lines(entry.id, outcome, sha7, no_report=no_report):
-                emit(line)
+            return
+        counts[outcome.outcome] += 1
+        for line in _outcome_lines(entry.id, outcome, sha7, no_report=no_report):
+            emit(line)
+
+    # A patch that doesn't apply or changes a test is invalid without running
+    # (FR-006), whatever the baseline does. Checking before the baseline also
+    # skips the baseline when no patch is left to run.
+    runnable: list[tuple[_Pending, list[tuple[str, str]]]] = []
+    for entry in pending:
+        checked = _fault_paths(batch, copy, entry)
+        if isinstance(checked, Outcome):
+            tally(entry, checked, batch.record(entry, checked))
+        else:
+            runnable.append((entry, checked))
+    if runnable:
+        report = batch.work / f"{batch.run_id}.baseline.xml"
+        report.unlink(missing_ok=True)
+        log = batch.work / f"{batch.run_id}.baseline.log"
+        ran = batch.run(_substitute(config.command, report) + tests, log, limit)
+        base = _read_run(ran, report, limit)
+        problem = _baseline_problem(base)
+        if problem is not None:
+            for entry, _ in runnable:
+                outcome = Outcome("inconclusive", problem)
+                tally(entry, outcome, batch.record(entry, outcome))
+            emit(_BASELINE_LINE)
+            # Everything under `work/` goes with the copy. The output is the only
+            # way to see which tests failed, such as after a mistyped `--tests`.
+            if log.exists():
+                kept = batch.faults / "baseline.log"
+                os.replace(log, kept)
+                emit(f"  The baseline's output is in {kept}.")
+        else:
+            baseline = tuple(c.id for c in base.cases or [] if c.status == "passed")
+            # A test can rewrite a tracked file, and the first fault must not
+            # start from that. Untracked build output stays for it.
+            copy.restore()
+            for entry, paths in runnable:
+                outcome, no_report, written = _run_one(batch, copy, entry, paths, baseline, tests, limit)
+                tally(entry, outcome, written, no_report)
     n = len(pending)
     emit(f"{_plural(n, 'fault')} at {sha7}: " + ", ".join(f"{counts[k]} {k}" for k in counts))
     emit("No threshold applies. A reviewer reads each survivor.")
 
 
-def _run_one(
-    batch: _Batch, copy: Copy, entry: _Pending, baseline: tuple[str, ...], tests: list[str],
-    limit: int | None,
-) -> tuple[Outcome, bool, bool]:
-    """Run one fault and record it. Returns the outcome, whether the run
-    wrote no report, which adds a line to the output, and whether the record
-    was written."""
-    sha7 = batch.sha[:7]
+def _fault_paths(batch: _Batch, copy: Copy, entry: _Pending) -> list[tuple[str, str]] | Outcome:
+    """The `(status, path)` pairs a fault's patch changes, or the invalid
+    outcome it gets without running."""
     paths = copy.patch_paths(entry.patch_file)
     if paths is None:
-        outcome = Outcome("invalid", f"the patch doesn't apply to {sha7}")
-        return outcome, False, batch.record(entry, outcome)
-    names = [p for _, p in paths]
-    touched_tests = test_paths(names, batch.config.tests)
+        return Outcome("invalid", f"the patch doesn't apply to {batch.sha[:7]}")
+    touched_tests = test_paths([p for _, p in paths], batch.config.tests)
     if touched_tests:
-        outcome = Outcome(
+        return Outcome(
             "invalid", f"the patch changes {touched_tests[0]}, and a fault must leave the tests unchanged",
         )
-        return outcome, False, batch.record(entry, outcome)
+    return paths
+
+
+def _run_one(
+    batch: _Batch, copy: Copy, entry: _Pending, paths: list[tuple[str, str]],
+    baseline: tuple[str, ...], tests: list[str], limit: int | None,
+) -> tuple[Outcome, bool, bool]:
+    """Run one fault `_fault_paths` passed and record it. Returns the
+    outcome, whether the run wrote no report, which adds a line to the
+    output, and whether the record was written."""
+    sha7 = batch.sha[:7]
+    names = [p for _, p in paths]
     started = _now()
     batch.current = entry.id
     # `git apply` writes nothing when it fails, so a path the patch would have
