@@ -1553,3 +1553,19 @@ def test_each_filing_command_grants_what_the_issue_skill_runs(
     for grant in grants:
         assert grant in tools, grant
     assert "Bash(wfctl auto-approve*)" not in tools
+
+
+def test_the_issue_skill_covers_commenting_on_an_existing_issue() -> None:
+    """FR-024 and C41. Later direction often lands in comments, and the body a
+    reader opens first falls out of date. The skill's description has to
+    trigger on such a comment, the core has to say what to do, and
+    end-session's comment step has to send the agent there."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    description = core.split("description:")[1].split("\n")[0]
+    assert "comment" in description and "existing issue" in description
+    assert "\n## Commenting on an existing issue\n" in core
+    section = core.split("\n## Commenting on an existing issue\n")[1].split("\n## ")[0]
+    for phrase in ("## Changes since filing", "--security", "report-block issue-comment"):
+        assert phrase in section, phrase
+    end_session = (_AGENTS / "skills" / "end-session" / "SKILL.md").read_text()
+    assert "Commenting on an existing issue" in end_session
