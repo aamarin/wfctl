@@ -1760,3 +1760,27 @@ def test_a_changed_input_refinement_spends_the_one_refinement_either_way() -> No
     c1)."""
     text = _flat(_DESIGN_PASSES.read_text())
     assert "since it spends the plan's one refinement, whether or not a BLOCKER is open" in text
+
+
+_DEPTH_WITH_RECORD = (
+    "or the plan cites, under `Policy`, an accepted record holding the "
+    "maintainer's exception for this change"
+)
+
+
+def test_the_depth_rule_lets_a_cited_exception_record_claim_the_exemption() -> None:
+    """fecd39a let the plan cite the maintainer's exception record and the
+    rubric accept it, but the depth rule in the contract and test-planning
+    step 3 still allowed `exemption claim` only inside the policy's
+    conditions. The refinement design-passes runs after the maintainer gives
+    the record dropped the claim (code run 022, c1, c2, c3)."""
+    contract = _flat(_CONTRACT.read_text())
+    assert _DEPTH_WITH_RECORD in contract
+    assert "a change there never claims the exemption" not in contract
+    assert _DEPTH_WITH_RECORD in _flat((_TEST_PLANNING / "SKILL.md").read_text())
+    skill = _flat(_SKILL.read_text())
+    assert (
+        "| `exemption claimed` | The claim meets the policy's conditions, or "
+        "the plan cites the maintainer's exception record, as the rubric's "
+        "Exemption claims part says |" in skill
+    )
