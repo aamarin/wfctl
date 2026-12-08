@@ -16,6 +16,7 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from collections.abc import Callable
@@ -1423,6 +1424,10 @@ class TestUs2Interruption:
         assert out[-1] == f"? F2 inconclusive: git {what} failed: fatal: boom"
         assert env.record("F2")["reason"] == f"git {what} failed: fatal: boom"
         assert env.record("F1")["outcome"] == ("inconclusive" if first == 1 else "killed")
+        if step == "reset":
+            # Code run 008, c3: a record written after the baseline ran named
+            # no baseline report, though the report sat beside it.
+            assert env.record("F2")["baseline_report"] == env.record("F1")["baseline_report"]
         assert json.loads((env.faults / "run.lock").read_text() or "null") is None
         assert list((env.faults / "work").iterdir()) == []
 
@@ -2055,8 +2060,56 @@ class TestIndependentReview:
         code, out = fault_cmd("run", str(p))
         assert code == 0, out
         tmp = Path(dump.read_text())
-        assert tmp.is_relative_to(env.faults.resolve() / "work")
+        assert tmp.is_relative_to(Path(tempfile.gettempdir()))
         assert not tmp.exists()
+
+    def test_the_temp_folder_is_short_enough_for_a_unix_socket(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Code run 008, c1 c2 c3: the folder sat under the state dir, about
+        105 bytes here, and Linux caps a socket path at 107, so a suite using
+        `multiprocessing` failed its baseline under wfctl alone. Python's own
+        socket names add about 35 bytes under the folder."""
+        dump = env.tmp / "tmpdir"
+        monkeypatch.setenv("FAULT_FIXTURE_DUMP", str(dump))
+        p = env.patch("a", "src/other.py", "'other'", "'other'  # DUMP_TMP")
+        code, out = fault_cmd("run", str(p))
+        assert code == 0, out
+        assert len(dump.read_text()) <= 70
+
+    def test_a_read_only_folder_a_test_leaves_doesnt_stop_the_batch(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Code run 008, c1: the folder couldn't be emptied, so the next run's
+        `mkdir` raised and every remaining fault was `inconclusive`."""
+        monkeypatch.setenv("FAULT_FIXTURE_LOCK_TMP", "1")
+        p1 = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        p2 = env.patch("b", "src/other.py", "'other'", "'Other'")
+        code, out = fault_cmd("run", str(p1), str(p2))
+        assert code == 0, out
+        assert [env.record(f)["outcome"] for f in ("F1", "F2")] == ["killed", "survived"]
+
+    def test_the_recorded_trunk_commit_is_the_one_the_key_was_read_from(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Code run 008, c1 c2 c3: the commit was resolved after the lock
+        wait, so a fetch in between put a commit on the record whose `faults`
+        key may not be the one that ran."""
+        from wfctl.evidence import _fault_copy
+
+        read_at = git(env.repo, "rev-parse", "refs/remotes/origin/main")
+        moved = git(env.repo, "commit-tree", "HEAD^{tree}", "-p", read_at, "-m", "fetched")
+        real = _fault_copy.RunLock.acquire
+
+        def acquire(self: Any, *args: Any, **kwargs: Any) -> Any:
+            git(env.repo, "update-ref", "refs/remotes/origin/main", moved)
+            return real(self, *args, **kwargs)
+
+        monkeypatch.setattr(_fault_copy.RunLock, "acquire", acquire)
+        p = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        code, out = fault_cmd("run", str(p))
+        assert code == 0, out
+        assert env.record("F1")["config_commit"] == read_at
 
     def test_the_record_names_the_trunk_commit_and_the_platform(self, env: Env) -> None:
         """Finding 6: `config_ref` names a branch, which moves, so a later

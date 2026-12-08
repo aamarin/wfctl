@@ -202,9 +202,71 @@ def test_a_repeated_id_that_lost_a_pass_to_a_failure_is_still_killed() -> None:
 def test_a_probe_must_add_a_line(patch: bytes, expected: bool) -> None:
     """A probe that only deletes tests passed whenever the caller selected an
     unchanged test that passes, though it added nothing to try."""
-    from wfctl.evidence._fault_outcome import adds_lines
+    assert bool(added_lines(patch)) is expected
 
-    assert adds_lines(patch) is expected
+
+def test_removed_lines_are_the_lines_a_hunk_removes() -> None:
+    from wfctl.evidence._fault_outcome import removed_lines
+
+    patch = b"--- a/t.py\n+++ b/t.py\n@@ -1,2 +1,2 @@\n x = 1\n-def test_b(): pass\n+def test_b(y): pass\n"
+    assert removed_lines(patch) == ["def test_b(): pass"]
+
+
+class TestCodeRun008:
+    """Findings from the code group's run 008 on #880, pinned before the fix."""
+
+    def test_an_error_in_a_test_the_probe_didnt_add_isnt_the_probes(self) -> None:
+        """c1, c3: one test erroring elsewhere, such as a fixture whose service
+        is down, made every probe `invalid` and blamed the probe."""
+        outcome = classify_probe(
+            run(("t::old", "errored"), ("t::test_new", "passed")), ["def test_new():"],
+        )
+        assert outcome.outcome == "inconclusive"
+        assert outcome.reason == "only tests the probe didn't add failed or reported errors (1 test)"
+
+    def test_an_error_in_the_probes_own_test_is_still_invalid(self) -> None:
+        outcome = classify_probe(
+            run(("t::old", "passed"), ("t::test_new", "errored")), ["def test_new():"],
+        )
+        assert outcome.outcome == "invalid"
+
+    def test_a_name_shared_with_a_test_in_another_file_isnt_the_probes(self) -> None:
+        """c1, c2, c3: a probe owned every test with a name it adds, so an
+        existing `test_parse` that already failed in another file read as the
+        probe's finding."""
+        outcome = classify_probe(
+            run(("tests.test_io::test_parse", "failed"), ("tests.test_new::test_parse", "passed")),
+            ["def test_parse():"],
+        )
+        assert outcome.outcome == "inconclusive"
+        assert outcome.reason == (
+            "test_parse names tests in more than one file, so wfctl can't tell which one the probe adds; "
+            "give the probe's test a name of its own"
+        )
+
+    def test_a_parametrized_test_in_one_file_is_still_the_probes(self) -> None:
+        outcome = classify_probe(
+            run(("tests.test_new::test_parse[1]", "passed"), ("tests.test_new::test_parse[2]", "passed"), exit=0),
+            ["def test_parse(n):"],
+        )
+        assert outcome.outcome == "passed"
+
+    def test_a_test_whose_def_line_the_patch_edits_isnt_the_probes(self) -> None:
+        """c3: an edit to an existing test's `def` line, such as adding a
+        fixture parameter, made that test the probe's own."""
+        outcome = classify_probe(
+            run(("t::test_old", "failed")), ["def test_old(tmp_path):"], ["def test_old():"],
+        )
+        assert outcome.outcome == "inconclusive"
+        assert outcome.reason == "only tests the probe didn't add failed (1 test)"
+
+    def test_a_failed_probe_names_only_its_own_tests_as_candidates(self) -> None:
+        """c1: `fault probe` printed a failure in a test it didn't add as a
+        candidate finding."""
+        outcome = classify_probe(
+            run(("t::old", "failed"), ("t::test_new", "failed")), ["def test_new():"],
+        )
+        assert outcome.candidates == ("t::test_new",)
 
 
 class TestIndependentReview:

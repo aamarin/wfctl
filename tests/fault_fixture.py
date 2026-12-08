@@ -20,6 +20,10 @@ missing report:
 - `DUMP_STATE` writes the copy's `git status --porcelain --ignored` to the
   path in `FAULT_FIXTURE_DUMP`, so a test can see the copy mid-batch.
 - `DUMP_TMP` writes the command's `TMPDIR` to the path in `FAULT_FIXTURE_DUMP`.
+
+`FAULT_FIXTURE_LOCK_TMP` set in the environment makes every run leave a
+read-only folder under its `TMPDIR`, as a test that drops its own write
+permission can. A run that finds the folder already there fails.
 - `EXIT_AFTER_REPORT` writes a full report and then exits 3, as a runner does
   when a coverage threshold or a session teardown fails after the tests pass.
 - `WRITE_EXTRA` leaves `out/extra.txt` behind and rewrites `env/built`, both
@@ -61,6 +65,13 @@ src = Path("src/mod.py").read_text() + Path("src/other.py").read_text() + "".joi
     p.read_text() for p in sorted(Path("tests").glob("*.json")))
 if "DUMP_TMP" in src:
     Path(os.environ["FAULT_FIXTURE_DUMP"]).write_text(os.environ.get("TMPDIR", ""))
+if os.environ.get("FAULT_FIXTURE_LOCK_TMP"):
+    locked = Path(os.environ["TMPDIR"]) / "locked"
+    locked.mkdir()
+    (locked / "inner").mkdir()
+    (locked / "inner" / "f").write_text("x")
+    (locked / "inner").chmod(0o500)
+    locked.chmod(0o500)
 stale = "WRITE_EXTRA" not in src and (
     Path("out/extra.txt").exists()
     or (Path("env/built").exists() and Path("env/built").read_text() != "1"))
