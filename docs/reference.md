@@ -551,8 +551,9 @@ wfctl fault probe /tmp/P-readonly.patch \
 ```
 
 A probe's outcome counts only its own tests, the ones whose name appears as a
-whole word in a line the patch adds and appears nowhere in the commit before
-the patch. For example, a probe adding `def test_read_only(tmp_path):` owns
+whole word in a line the patch adds and in no file `faults.tests` matches in
+the commit before the patch. A mention in the docs or a release note doesn't
+count. For example, a probe adding `def test_read_only(tmp_path):` owns
 `test_read_only` and `test_read_only[1-2]`. A test the probe didn't add may
 have failed before the patch, or be an existing test the patch edited or an
 added comment mentions, so it says nothing about the probe. If the report
@@ -574,8 +575,8 @@ A probe is `passed`, `failed`, `invalid`, or `inconclusive`:
 4. `inconclusive` means none of its own tests ran, only tests it didn't add
    failed or reported errors, or the run exited nonzero with every test
    passing. An edit to an existing test reads as `inconclusive`, never
-   `passed`, since that test's name is already in the commit. So does a new
-   test named like one already in the commit, and the probe tells you to
+   `passed`, since that test's name is already in a test file. So does a new
+   test named like one already in a test file, and the probe tells you to
    give it a name of its own.
 
 ### Reading the results

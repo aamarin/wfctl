@@ -148,7 +148,8 @@ risk is recorded as accepted risk and never as equivalent.
 A probe records `passed`, `failed`, `invalid`, or `inconclusive`. It has no
 baseline, since its tests don't exist without the patch. That's why wfctl
 counts only the probe's own tests, the ones whose name appears in a line the
-patch adds and nowhere in the commit before the patch. Any other test in the
+patch adds and in no test file of the commit before the patch. A mention in
+the docs or a release note doesn't count. Any other test in the
 report may have failed before the patch, or be an existing test the patch
 edited or an added comment mentions, so it says nothing about the probe. If
 the report gives a name under more than one class or file, wfctl can't
@@ -221,3 +222,4 @@ threshold or a required run is a separate decision.
 - 2026-12-08  amended     — from an independent source review: a run that exits nonzero with every test passing is `inconclusive`, not `survived` or `passed`; a probe's outcome counts only the tests whose names its patch adds; and the copy passes the user's environment to the tests
 - 2026-12-08  amended     — from the code group's run 008: `survived` allows a nonzero exit that a test failure in the report explains, a probe's test is one whose name its patch adds and doesn't remove and that names a test in one file only, an error in another test leaves a probe `inconclusive`, and the tests get their own temp folder
 - 2026-12-08  amended     — from the code group's run 009: a probe's test is one whose name appears nowhere in the commit before the patch, rather than one its patch doesn't remove, and a name shared across classes counts as shared
+- 2026-12-08  amended     — from the code group's run 011: a name counts as already in the commit only when a test file holds it, not a doc or a release note

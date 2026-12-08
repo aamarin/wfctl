@@ -178,14 +178,6 @@ def classify_probe(run: RunResult, added: Iterable[str], existed: Callable[[str]
             failed, errored,
         )
     passed = len({c.id for c in cases if c.status == "passed" and c.id in own})
-    if not passed and taken and not own:
-        return Outcome(
-            "inconclusive",
-            f"{', '.join(taken)} {'is' if len(taken) == 1 else 'are'} already in the commit before "
-            "the patch, so wfctl can't count it as a test the probe adds. "
-            "If the probe adds it, give it a name of its own",
-            failed, errored,
-        )
     if not passed and shared:
         return Outcome(
             "inconclusive",
@@ -193,11 +185,23 @@ def classify_probe(run: RunResult, added: Iterable[str], existed: Callable[[str]
             "the probe adds; give the probe's test a name of its own",
             failed, errored,
         )
-    if failed_other or errored_other:
+    # A failed test whose name is already in the commit may be the probe's
+    # own, so only a failure under another name blames the other tests.
+    if any(_name(c) not in taken for c in [*failed_other, *errored_other]):
         what = "failed or reported errors" if errored_other else "failed"
         return Outcome(
             "inconclusive",
             f"only tests the probe didn't add {what} ({_tests(len(failed_other) + len(errored_other))})",
+            failed, errored,
+        )
+    if not passed and taken and not own:
+        one = len(taken) == 1
+        return Outcome(
+            "inconclusive",
+            f"{', '.join(taken)} {'is' if one else 'are'} already in the commit before the patch, "
+            f"so wfctl can't count {'it as a test' if one else 'them as tests'} the probe adds. "
+            f"If the probe adds {'it, give it a name' if one else 'them, give them names'} of "
+            f"{'its' if one else 'their'} own",
             failed, errored,
         )
     if not passed:

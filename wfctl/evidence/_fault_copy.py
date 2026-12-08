@@ -127,8 +127,16 @@ class Copy:
             for rel, stamp in self._ignored_now().items():
                 if self.ignored.get(rel) != stamp:
                     self._delete(rel)
-        self.restore()
-        self._git_or_raise("clean", "-q", "-fd")
+        try:
+            self.restore()
+            self._git_or_raise("clean", "-q", "-fd")
+        except OSError:
+            # A test can leave a folder read-only, and git can't write in it
+            # or delete it. Opening every such folder costs a walk of the
+            # copy, so it runs only after git fails.
+            _open_folders(self.path)
+            self.restore()
+            self._git_or_raise("clean", "-q", "-fd")
         self.stamp(touched)
 
     def keep_ignored(self) -> None:
@@ -158,12 +166,13 @@ class Copy:
             return
         # A test or a build tool can make the folder holding the file
         # read-only, as Go's module cache does, and the unlink would raise.
+        # Only the owner's bits are added, so a folder the next fault's tests
+        # see keeps the mode it had at the baseline.
         for parent in target.parents:
             if parent == self.path or not parent.is_relative_to(self.path):
                 break
             if not parent.is_symlink():
-                with contextlib.suppress(OSError):
-                    os.chmod(parent, 0o700)
+                _open_folder(str(parent))
         remove_leftover(target)
 
     def restore(self) -> None:
@@ -548,6 +557,24 @@ def make_run_temp(work: Path, run_id: str) -> Path:
     return path
 
 
+def _open_folder(path: str) -> None:
+    """Give the owner read, write, and search access to a folder that lacks
+    any of them, keeping every other bit."""
+    with contextlib.suppress(OSError):
+        mode = os.lstat(path).st_mode
+        if stat.S_ISDIR(mode) and mode & stat.S_IRWXU != stat.S_IRWXU:
+            os.chmod(path, stat.S_IMODE(mode) | stat.S_IRWXU)
+
+
+def _open_folders(root: Path) -> None:
+    """Open every folder under `root`. Each folder is opened before the walk
+    reads it, and a link is never followed."""
+    _open_folder(str(root))
+    for parent, dirs, _files in os.walk(root):
+        for name in dirs:
+            _open_folder(os.path.join(parent, name))
+
+
 def remove_own_temp(path: Path) -> None:
     """Delete the temp folder this run made. A link a test put there is
     unlinked, never followed."""
@@ -593,10 +620,7 @@ def remove_run_temps(work: Path, run_id: str) -> Path | None:
         # wider folder is left and named.
         if st.st_mode & 0o077:
             return path
-        _make_writable(path)
-        shutil.rmtree(path, ignore_errors=True)
-    else:
-        path.unlink(missing_ok=True)
+    remove_own_temp(path)
     return None
 
 
@@ -634,10 +658,12 @@ def _make_writable(path: Path) -> None:
                     os.chmod(full, 0o700)
 
 
-def sweep_orphans(path: Path, work: Path) -> list[dict]:
-    """Drop each orphan whose group is gone, deleting its copy, and return
-    the ones still running. Called only while holding the lock."""
+def sweep_orphans(path: Path, work: Path) -> tuple[list[dict], list[Path]]:
+    """Drop each orphan whose group is gone, deleting its copy. Returns the
+    orphans still running, and each temp folder left because others can
+    read it, for the caller to name. Called only while holding the lock."""
     still = []
+    skipped = []
     for orphan in load_orphans(path):
         pgid = orphan.get("child_pgid")
         if usable_pgid(pgid) and group_alive(pgid):
@@ -647,9 +673,11 @@ def sweep_orphans(path: Path, work: Path) -> list[dict]:
         # The name comes from a file, so it is checked before it becomes a
         # path. An empty name would delete `work/` itself.
         if isinstance(run, str) and is_run_id(run):
-            remove_run_temps(work, run)
+            left = remove_run_temps(work, run)
+            if left is not None:
+                skipped.append(left)
             remove_leftover(work / run)
             for side in work.glob(f"{run}.*"):
                 remove_leftover(side)
     save_orphans(path, still)
-    return still
+    return still, skipped

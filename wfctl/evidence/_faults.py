@@ -17,7 +17,7 @@ import re
 import signal
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as pkg_version
@@ -238,20 +238,29 @@ def _resolve(repo_root: Path, ref: str) -> str | None:
     return done.stdout.strip() or None
 
 
-def _in_commit(repo_root: Path, sha: str, name: str) -> bool:
-    """Whether `name` is a whole word anywhere in the tree at `sha`, before
-    the probe's patch. A name a probe's added line mentions that is already
-    there names an existing test, not one the probe adds. The search covers
-    every path, since the `faults.tests` patterns use `fnmatch`, which git's
-    pathspecs don't match the same way.
+def _in_commit(repo_root: Path, sha: str, name: str, patterns: Iterable[str]) -> bool:
+    """Whether `name` is a whole word in a test path at `sha`, before the
+    probe's patch. A name a probe's added line mentions that is already in
+    a test names an existing test, not one the probe adds. A mention in the
+    docs or a release note doesn't count. git lists every file that holds
+    the name, and wfctl keeps the ones `faults.tests` matches, since those
+    patterns use `fnmatch`, which git's pathspecs don't match the same way.
 
     Only exit 1 means the name isn't there. A `git grep` that fails counts
     as found, so the probe says to rename its test rather than count a test
     it may not have added."""
     done = subprocess.run(
-        ["git", "grep", "-q", "-w", "-F", "-e", name, sha], cwd=repo_root, capture_output=True,
+        ["git", "grep", "-l", "-z", "-w", "-F", "-e", name, sha], cwd=repo_root, capture_output=True,
     )
-    return done.returncode != 1
+    if done.returncode == 1:
+        return False
+    if done.returncode != 0:
+        return True
+    prefix = f"{sha}:"
+    paths = [
+        os.fsdecode(raw).removeprefix(prefix) for raw in done.stdout.split(b"\0") if raw
+    ]
+    return bool(test_paths(paths, patterns))
 
 
 def _faults_at(repo_root: Path, commit: str) -> object:
@@ -483,7 +492,9 @@ class _Batch:
         # would send them to another folder. The link is removed, not followed.
         if self.work.is_symlink():
             self.work.unlink()
-        orphans = sweep_orphans(orphans_path, self.work)
+        orphans, skipped = sweep_orphans(orphans_path, self.work)
+        for left in skipped:
+            self._name_left(left)
         content = self.lock.read()
         if content is None:
             return
@@ -496,7 +507,9 @@ class _Batch:
             runs = {p.name.split(".")[0] for p in paths} - keep
             for run_id in runs:
                 if is_run_id(run_id):
-                    remove_run_temps(self.work, run_id)
+                    kept = remove_run_temps(self.work, run_id)
+                    if kept is not None:
+                        self._name_left(kept)
             for path in paths:
                 if path.name.split(".")[0] in runs:
                     remove_leftover(path)
@@ -537,15 +550,20 @@ class _Batch:
                     "Its reservation is kept for the next run."
                 ) from None
         if not orphaned and isinstance(run, str) and is_run_id(run):
-            skipped = remove_run_temps(self.work, run)
-            if skipped is not None:
-                self.emit(
-                    f"⚠ Left {skipped}, an earlier fault run's temp folder, because others can read it. "
-                    "Remove it yourself if nothing else uses it."
-                )
+            kept = remove_run_temps(self.work, run)
+            if kept is not None:
+                self._name_left(kept)
             remove_leftover(self.work / run)
             for path in self.work.glob(f"{run}.*"):
                 remove_leftover(path)
+
+    def _name_left(self, path: Path) -> None:
+        """Name a killed run's temp folder that cleanup left, since its path
+        file is deleted next and nothing else records where it is."""
+        self.emit(
+            f"⚠ Left {path}, an earlier fault run's temp folder, because others can read it. "
+            "Remove it yourself if nothing else uses it."
+        )
 
     def _leftover_record(self, fid: str, entry: dict, content: dict) -> dict:
         """The record for an ID a killed run reserved. Each field comes from
@@ -673,11 +691,11 @@ class _Batch:
             if self.copy is not None:
                 self.copy.remove()
             if self.tmp is not None:
-                # The path this run made, held in memory, so the checks on a
-                # path read back from a file don't apply.
+                # The path this run made, held in memory. The path file is
+                # only for the next run after a kill: a test can rewrite it,
+                # so reading it back here could name another run's folder.
                 remove_own_temp(self.tmp)
             if self.run_id:
-                remove_run_temps(self.work, self.run_id)
                 # A clone that failed partway leaves its folder with no `Copy`
                 # to remove it.
                 remove_leftover(self.work / self.run_id)
@@ -1040,7 +1058,7 @@ def _probe(
     argv = _substitute(batch.config.command, report) + tests
     ran = batch.run(argv, batch.faults / f"{entry.id}.log", limit)
     return classify_probe(
-        _read_run(ran, report, limit), added, lambda name: _in_commit(batch.repo_root, batch.sha, name),
+        _read_run(ran, report, limit), added, lambda name: _in_commit(batch.repo_root, batch.sha, name, batch.config.tests),
     ), {
         "command": argv, "started": started,
         "report_file": report.name if report.exists() else None,
