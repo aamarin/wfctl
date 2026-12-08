@@ -12,6 +12,7 @@ import json
 import re
 import subprocess
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from rich.console import Console
@@ -513,6 +514,21 @@ def _run_verb(
     if result.returncode != 0:
         return "failed", None, (result.stderr or result.stdout or "").strip()
     return "ok", result.stdout, None
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    """How one search ended."""
+
+    code: str
+    lines: tuple[str, ...] = ()
+    detail: str | None = None
+    tracker: str | None = None
+
+
+def search(repo_root: Path, query: str, limit: int) -> SearchResult:
+    """Search the active tracker for issues matching query."""
+    return SearchResult("none")
 
 
 def read_text(

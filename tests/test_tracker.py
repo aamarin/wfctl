@@ -1696,3 +1696,254 @@ def test_scaffold_skill_documents_every_change_verb_the_contract_allows() -> Non
     ).read_text()
     missing = [verb for verb in _tracker.ALLOWED_CHANGES if f"`{verb}`" not in skill]
     assert missing == [], f"scaffold-tracker documents no change verb {missing}"
+
+
+# --- search (#1057) ---
+
+_SEARCH = ["fake-search", "{query}", "--limit", "{limit}"]
+
+
+def _search_backend(
+    monkeypatch: pytest.MonkeyPatch, stdout: str = "", code: int = 0,
+    raises: Exception | None = None,
+) -> list:
+    """Stand in for the backend a `search` template runs, and record each argv.
+
+    A fake `subprocess.run` rather than a script, so a timeout is raised rather
+    than waited for: the real one is 15 seconds.
+    """
+    calls: list = []
+
+    def fake_run(argv, **kwargs):
+        calls.append(argv)
+        if raises is not None:
+            raise raises
+        return subprocess.CompletedProcess(argv, code, stdout=stdout, stderr="boom\n")
+
+    monkeypatch.setattr(_tracker.subprocess, "run", fake_run)
+    return calls
+
+
+def _search_config(**extra: object) -> dict:
+    return {"verbs": {**_GITHUB_VERBS["verbs"], "search": _SEARCH}, **extra}
+
+
+def test_tracker_check_accepts_a_search_with_its_query_and_limit() -> None:
+    assert _tracker.validate_config(_search_config()) == []
+    with_me = {"verbs": {"search": [*_SEARCH, "--author", "{me}"]}, "identity": "@me"}
+    assert _tracker.validate_config(with_me) == []
+
+
+def test_tracker_check_refuses_a_search_using_another_verbs_placeholder() -> None:
+    """`{id}` belongs to `view`. A search template using it can only be a
+    copy-paste slip, and the search would then run with no words at all."""
+    errs = _tracker.validate_config({"verbs": {"search": ["fake-search", "{id}", "{query}"]}})
+    assert any("'search'" in e and "'id'" in e for e in errs), errs
+
+
+def test_tracker_check_refuses_a_search_without_its_query() -> None:
+    """A template without `{query}` returns issues unrelated to the words, and
+    the agent would read them as matches (research R3)."""
+    errs = _tracker.validate_config({"verbs": {"search": ["fake-search", "--limit", "{limit}"]}})
+    assert any("'search'" in e and "query" in e and "missing" in e for e in errs), errs
+
+
+def test_search_hands_the_backend_the_words_and_a_limit_of_ten(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _configure_tracker(agent_dir.parent, "fake", _search_config())
+    calls = _search_backend(monkeypatch)
+    result = runner.invoke(app, ["issue", "search", "budget cents"])
+    assert result.exit_code == 0, result.output
+    assert calls == [["fake-search", "budget cents", "--limit", "10"]]
+
+
+def test_search_hands_the_backend_the_limit_it_was_given(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _configure_tracker(agent_dir.parent, "fake", _search_config())
+    calls = _search_backend(monkeypatch)
+    result = runner.invoke(app, ["issue", "search", "budget cents", "--limit", "25"])
+    assert result.exit_code == 0, result.output
+    assert calls == [["fake-search", "budget cents", "--limit", "25"]]
+
+
+@pytest.mark.parametrize("limit", ["0", "-1", "ten"])
+def test_search_refuses_a_limit_that_is_not_a_positive_whole_number(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch, limit: str,
+) -> None:
+    """FR-002: refused before anything runs, so a typo never reaches the
+    tracker as a search for zero results that then reads as `none`."""
+    _configure_tracker(agent_dir.parent, "fake", _search_config())
+    calls = _search_backend(monkeypatch)
+    result = runner.invoke(app, ["issue", "search", "budget cents", "--limit", limit])
+    assert result.exit_code == 2, result.output
+    assert "✗ --limit must be a whole number of 1 or more" in result.output
+    assert calls == []
+
+
+def test_search_returns_every_line_the_backend_printed_as_matches(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _configure_tracker(agent_dir.parent, "fake", _search_config())
+    _search_backend(monkeypatch, stdout="#127 closed Budget cents\n\n#131 open Rounding\n")
+    result = _tracker.search(agent_dir.parent, "budget cents", 10)
+    assert result.code == "matches"
+    assert result.lines == ("#127 closed Budget cents", "#131 open Rounding")
+
+
+@pytest.mark.parametrize("stdout", ["", "\n  \n"])
+def test_search_reports_none_only_when_the_backend_printed_nothing(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch, stdout: str,
+) -> None:
+    _configure_tracker(agent_dir.parent, "fake", _search_config())
+    _search_backend(monkeypatch, stdout=stdout)
+    result = _tracker.search(agent_dir.parent, "budget cents", 10)
+    assert result.code == "none"
+    assert result.lines == ()
+
+
+def test_search_whose_matches_fill_the_limit_is_incomplete(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A full page says more matches may exist, so it must not read as the
+    whole answer (failure family P3)."""
+    _configure_tracker(agent_dir.parent, "fake", _search_config())
+    _search_backend(monkeypatch, stdout="".join(f"#{n} open t{n}\n" for n in range(1, 4)))
+    result = _tracker.search(agent_dir.parent, "budget cents", 3)
+    assert result.code == "incomplete"
+    assert len(result.lines) == 3
+
+
+def test_search_keeps_only_the_limit_when_the_backend_ignores_it(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A template may leave `{limit}` out, and its backend then prints as many
+    as it likes. wfctl keeps the first `limit` lines (research R3, rule 5)."""
+    _configure_tracker(agent_dir.parent, "fake", {"verbs": {"search": ["fake-search", "{query}"]}})
+    _search_backend(monkeypatch, stdout="".join(f"#{n} open t{n}\n" for n in range(1, 6)))
+    result = _tracker.search(agent_dir.parent, "budget cents", 2)
+    assert result.code == "incomplete"
+    assert result.lines == ("#1 open t1", "#2 open t2")
+
+
+def test_search_whose_backend_exits_3_is_incomplete_with_what_it_printed(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _configure_tracker(agent_dir.parent, "fake", _search_config())
+    _search_backend(monkeypatch, stdout="#127 closed Budget cents\n", code=3)
+    result = _tracker.search(agent_dir.parent, "budget cents", 10)
+    assert result.code == "incomplete"
+    assert result.lines == ("#127 closed Budget cents",)
+
+
+_UNRUN = [
+    ("no-tracker", None, {}),
+    ("unsupported", _GITHUB_VERBS, {}),
+    ("bad-config", {"verbs": {"search": 3}}, {}),
+    ("bad-config", {"verbs": {"search": ["fake-search", "--limit", "{limit}"]}}, {}),
+    ("failed", _search_config(), {"code": 1}),
+    ("timeout", _search_config(), {"raises": subprocess.TimeoutExpired(["fake-search"], 15)}),
+]
+
+
+@pytest.mark.parametrize(("code", "config", "backend"), _UNRUN)
+def test_a_search_that_could_not_run_never_reads_as_no_match(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch,
+    code: str, config: dict | None, backend: dict,
+) -> None:
+    """Failure family P2: silence reads as success. A search that didn't run
+    reported as "found nothing" is the false proof of no duplicate that the
+    record `backend-tracker-searches-issues` exists to rule out."""
+    if config is not None:
+        _configure_tracker(agent_dir.parent, "fake", config)
+    _search_backend(monkeypatch, **backend)
+    assert _tracker.search(agent_dir.parent, "budget cents", 10).code == code
+    result = runner.invoke(app, ["issue", "search", "budget cents"])
+    assert "no match" not in result.output
+    assert "search: none" not in result.output
+    assert result.output.strip().splitlines()[-1].startswith(f"search: {code}")
+
+
+_LAST_LINES = [
+    ({"stdout": "#1 open a\n#2 open b\n"}, 'search: matches (2) for "budget cents"', 0),
+    ({"stdout": ""}, 'search: none for "budget cents"', 0),
+    ({"stdout": "#1 open a\n", "code": 3}, 'search: incomplete (1 shown) for "budget cents"', 0),
+    ({"code": 1}, "search: failed — boom", 1),
+    ({"raises": subprocess.TimeoutExpired(["x"], 15)},
+     "search: timeout — the backend gave no answer in 15 seconds", 1),
+]
+
+
+@pytest.mark.parametrize(("backend", "last", "exit_code"), _LAST_LINES)
+def test_the_search_command_ends_on_one_line_naming_its_outcome(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch,
+    backend: dict, last: str, exit_code: int,
+) -> None:
+    """An agent reads the last line, so the outcome sits in one fixed place
+    whatever the backend printed, and the exit status separates "searched"
+    from "couldn't search" (contracts/cli.md)."""
+    _configure_tracker(agent_dir.parent, "fake", _search_config())
+    _search_backend(monkeypatch, **backend)
+    result = runner.invoke(app, ["issue", "search", "budget cents"])
+    assert result.exit_code == exit_code, result.output
+    assert result.output.strip().splitlines()[-1] == last
+
+
+def test_a_search_with_no_tracker_ends_on_its_own_line(agent_dir: Path) -> None:
+    result = runner.invoke(app, ["issue", "search", "budget cents"])
+    assert result.exit_code == 1
+    assert result.output.strip().splitlines()[-1] == (
+        "search: no-tracker — this repository has no tracker configured"
+    )
+
+
+def test_an_unsupported_search_names_the_install_that_adds_the_verb(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A tracker config installed before `search` existed is the common case,
+    and a bare `install-skills` never refreshes it, so the line names the one
+    command that does."""
+    _configure_tracker(agent_dir.parent, "github", _GITHUB_VERBS)
+    calls = _search_backend(monkeypatch)
+    result = runner.invoke(app, ["issue", "search", "budget cents"])
+    assert result.exit_code == 1
+    assert result.output.strip().splitlines()[-1] == (
+        "search: unsupported — tracker 'github' has no search verb; "
+        "run wfctl install-skills --tracker github"
+    )
+    assert calls == []
+
+
+def test_a_bad_search_config_names_tracker_check(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _configure_tracker(agent_dir.parent, "jira", {"verbs": {"search": 3}})
+    _search_backend(monkeypatch)
+    result = runner.invoke(app, ["issue", "search", "budget cents"])
+    assert result.exit_code == 1
+    last = result.output.strip().splitlines()[-1]
+    assert last.startswith("search: bad-config — ")
+    assert last.endswith("; run wfctl tracker-check jira")
+
+
+def test_a_search_with_no_words_is_a_usage_error_that_runs_nothing(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _configure_tracker(agent_dir.parent, "fake", _search_config())
+    calls = _search_backend(monkeypatch)
+    result = runner.invoke(app, ["issue", "search"])
+    assert result.exit_code == 2
+    assert "✗ 'search' needs the words to search for" in result.output
+    assert calls == []
+
+
+def test_a_parent_backend_that_exits_3_still_reads_as_failed(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Exit 3 means partial results for `search` only. The session report's
+    tracker lines keep reading any non-zero exit as `failed`, so splitting
+    `_run_verb` for search changes nothing for them (research R3)."""
+    _configure_tracker(agent_dir.parent, "fake", {"verbs": {"parent": ["fake-parent", "{id}"]}})
+    _search_backend(monkeypatch, stdout="#900 Epic\n", code=3)
+    assert _tracker.read_text(agent_dir.parent, "verbs", "parent", {"id": "1"}) == (None, "failed")
