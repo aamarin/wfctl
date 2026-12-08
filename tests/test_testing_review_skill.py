@@ -1440,3 +1440,80 @@ def test_the_escalation_record_says_a_filed_issue_doesnt_close_a_row() -> None:
     record = _flat((_ARCH / "implementation-evidence-below-planned-part.md").read_text())
     assert "or it's tracked as an issue" not in record
     assert "Filing an issue tracks the question, but it doesn't answer it" in record
+
+
+# --- Walkthroughs of the installed skills at 1367c44 ---
+
+
+def test_the_sign_off_stop_reads_who_answered_a_question() -> None:
+    """opening-a-change counted any `answered:` line as closing a question,
+    so a line from someone the question doesn't name let the agent sign off
+    with it open, since the rule on who answers lived only in the plan
+    contract (walkthrough W4)."""
+    step_1 = _flat(_OPENING.read_text())
+    assert "An `answered:` line closes a question only when it names the person the question's `Decides` names, or the maintainer" in step_1
+    assert "ask the person who decides it for their answer" in step_1
+    assert "each item under `Open clarifications` that isn't itself an `answered:` line" in step_1
+
+
+def test_the_maintainer_can_answer_every_question() -> None:
+    """The contract let the maintainer answer only a question that named
+    nobody, while the reviewer accepted the maintainer's `accepted risk`
+    whatever `Decides` named (walkthrough W4)."""
+    contract = _flat(_CONTRACT.read_text())
+    record = _flat((_ARCH / "pre-code-testing-review.md").read_text())
+    for text in (contract, record):
+        assert "or the maintainer when it names none" not in text
+        assert "or the maintainer when it named none" not in text
+
+
+def test_a_blocker_on_a_risk_the_wrong_person_accepted_names_who_decides() -> None:
+    """`Decides` appeared only for an outcome no source states or an exemption,
+    so a BLOCKER on an `accepted risk` from the wrong person had none and
+    didn't stop the agent's sign-off, and step 4 couldn't say whom to ask about
+    a finding with no `Decides` (walkthroughs W1, W4)."""
+    report_format = _flat((_SKILL.parent / "references" / "report-format.md").read_text())
+    assert "a BLOCKER on an `accepted risk`, which takes the escalation's `Decides`" in report_format
+    assert "A finding with no `Decides` is the maintainer's to decide" in _step_4()
+
+
+def test_a_restarted_session_reads_the_restart_paragraph_before_planning() -> None:
+    """Step 4 opened with "Run `/test-planning` first", so a restarted session
+    with its one refinement spent refined the plan again before it reached
+    the paragraph saying not to (walkthrough W1)."""
+    step_4 = _step_4()
+    assert "A plan that already has a `Reviewed: test-plan.md (planned part)` line was planned already" in step_4
+
+
+def test_plan_review_tells_the_person_when_no_reviewer_could_start() -> None:
+    """The first deferral wrote the `Deferred` row and handed back without a
+    word to the person, the later stop had no exit that §5 and §7 allowed,
+    and a reviewer waiting on a person could read as one that couldn't run
+    (walkthrough W3)."""
+    text = _flat(_PLAN_REVIEW.read_text())
+    assert "tell the person no reviewer could start, and ask them to start a new session that runs `/plan-review`" in text
+    assert "That stop writes no scan file section and doesn't hand back" in text
+    assert "A testing reviewer waiting for a person's answer hasn't failed to run, so the whole round waits" in text
+
+
+def test_asking_for_plan_review_asks_for_its_testing_review() -> None:
+    """A person asking for `/plan-review` in a new session didn't read as
+    asking for its testing review, so the session asked again (walkthrough
+    W3)."""
+    independence = _flat(_section(_SKILL.read_text(), "### Independence"))
+    assert "A person asking for `/plan-review` or the design passes asks for its testing review" in independence
+
+
+def test_the_refinement_reads_the_finding_in_testing_review() -> None:
+    """"The last report" could mean either report, so a TR finding fixed in
+    `testing-review.md` but still open in `plan-review.md` sent the plan back
+    to `/test-planning` (walkthrough W2)."""
+    item_6 = _flat(_section(_PLAN_REVIEW.read_text(), "## 4. What this pipeline names that the method does not"))
+    assert "and that `TR` finding is still open in `testing-review.md`" in item_6
+
+
+def test_implements_new_session_ask_follows_the_stop_it_belongs_to() -> None:
+    """The ask for a new session came after "A match goes on", so it read as
+    applying on a match too (walkthrough W2)."""
+    implement = _flat(_IMPLEMENT.read_text())
+    assert "A match goes on. If this session refined the plan" not in implement
