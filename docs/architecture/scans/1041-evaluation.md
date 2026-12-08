@@ -14,7 +14,7 @@ Nothing here changes how a skill behaves. The question moves, the follow-up rule
 
 **The 11 lenses already say what to ask about. What the walkthrough lacks is a choice of what kind of reasoning a question asks for, and a rule for what to ask next given the answer.** Five of the eight question patterns the issue proposes restate a lens under another name, so adopting them as a second catalog would give the agent two lists to reconcile. The proposal keeps the lenses as the subject of a question and adds six question moves: explain, trace, predict, challenge, diagnose, and transfer. A question pairs one lens with one move, names a concrete decision or behavior, and gives a scenario when the move needs one. The answer classes the skill already uses then pick the follow-up.
 
-Three of the five methods the issue asks about are adopted or adapted with a source read here, and two rest partly on sources this session couldn't open. Finding 1 says which, and the verdicts that depend on an unread source are marked provisional in finding 3.
+All five methods the issue asks about are adopted or adapted. Three of them rest partly on sources this session couldn't read in full: self-explanation and transfer on Chi et al., and prediction's scenario frame on Bass et al. Finding 1 says which, and finding 3 marks those parts provisional.
 
 ### Coverage
 
@@ -52,7 +52,7 @@ Paul and Elder's *Thinker's Guide to the Art of Socratic Questioning* itself was
 
 #1037 quotes the post's 50% against 67%. Those figures match v1 of the paper, and v3 corrected the percentage, so #1037 now gives the point gap from v3.
 
-The five unread sources stay an open part of row A, under #1041, and so do the chapter texts of Bass et al. and ATAM, which were read only through publisher pages. A later session reads them from lawful copies or ones the maintainer provides. Chi et al. and Sillito et al. decide the provisional parts of finding 3, and Bass et al. decides the scenario frame in finding 4. Paul and Elder and *How Learning Works* back nothing provisional here. Until then, none of them is treated as verified, including from #1037's or #1041's description of it.
+The five unread sources stay an open part of row A, under #1041, and so do the chapter texts of Bass et al. and ATAM, which were read only through publisher pages. A later session reads them from lawful copies or ones the maintainer provides. Chi et al. and Sillito et al. decide the provisional parts of finding 3, and Bass et al. decides the scenario frame that finding 3's prediction row and finding 4 both use. Paul and Elder and *How Learning Works* back nothing provisional here. Until then, none of them is treated as verified, including from #1037's or #1041's description of it.
 
 #### 2. The taxonomy maps onto the lenses, and only "expectation" has no home
 
@@ -256,7 +256,7 @@ Question (lens 6, State; move Predict):
 
 > The security group has run four times on this branch and still has unreviewed commits. With `review.rounds` at its default of 4, what does `wfctl review start security` do on the fifth run? Answer before you look at the plan again.
 
-**If the answer is grounded:** "The fifth run is refused until the user signs off, and wfctl counts the four runs from the review notes." The follow-up is a transfer, since the cap is consequential:
+**If the answer is grounded:** "The fifth run is refused until the user signs off, and wfctl counts the four runs from the review notes." The answer doesn't yet cover where the count is kept, and the cap is only as good as that, so the follow-up is a transfer:
 
 > Now the branch is renamed between the third and fourth run. Does the count still hold?
 
@@ -377,7 +377,7 @@ The worked examples in finding 8 were picked knowing the defects, so the pilot n
 
 ### Follow-ups
 
-1. Read Chi et al. and Sillito et al. to confirm or correct the provisional parts of finding 3, and Bass et al. ch. 3 to confirm the scenario frame in finding 4. Read the other unread sources when copies are available. This is row A, under #1041.
+1. Read Chi et al. and Sillito et al. to confirm or correct the provisional parts of finding 3, and Bass et al. ch. 3 to confirm the scenario frame in findings 3 and 4. Read the other unread sources when copies are available. This is row A, under #1041.
 2. Make reference changes 1 - 5 in finding 9 on their own branch, if the maintainer accepts them.
 3. Hand the moves and the unattended column of finding 7 to #1040, which owns how plan review uses them within its budget.
 4. Pilot the standard under package D of #1037, with unseen cases and controls, and with yield and cost measured under #1038.

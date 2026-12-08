@@ -77,8 +77,8 @@ Relationship:
 
 ## Sources for the proposed question standard
 
-The four sources below back the question standard #1041 proposes
-(`docs/architecture/scans/1041-evaluation.md`). The skill doesn't use its
+The four sources below back the question standard proposed in wfctl issue
+#1041. The skill doesn't use its
 question moves yet. Each entry lists what the proposal would carry forward
 if it's adopted.
 
@@ -117,8 +117,8 @@ paper verbatim. The rest of the paper was read only as a summary.
 Ideas proposed:
 - Debugging is a question move of its own, since the post reports debugging
   questions showed the largest gap.
-- The agent doesn't diagnose for the person. Using AI to debug rather than
-  to understand was among the low-scoring patterns.
+- The agent doesn't diagnose for the person on the first attempt. Using AI
+  to debug rather than to understand was among the low-scoring patterns.
 
 Rejected:
 - Any claim that the walkthrough builds skill. The study doesn't test it.
