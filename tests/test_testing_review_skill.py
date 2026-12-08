@@ -1698,9 +1698,9 @@ def test_a_record_the_agent_accepted_doesnt_close_an_exemption_outside_the_polic
     """Under auto-approve, the agent can accept a new record whose name doesn't
     start with `testing-policy`, so it could write its own exception, accept
     it, and close the exemption finding the maintainer should decide
-    (security run 022, s2). The rule reads the last `accepted` line, as
-    `agent_accepted` does, since a maintainer who re-accepts the record after
-    the agent has agreed to the exception (code run 021, c1, c2, c3).
+    (security run 022, s2). The rule reads the last `accepted` line, since a
+    maintainer who re-accepts the record after the agent has agreed to the
+    exception closes the finding (code run 021, c1, c2, c3).
     design-passes and the rubric are where the person is asked and the claim
     is graded, so they carry it too (code run 021, c2, c3)."""
     text = _flat(path.read_text())
@@ -1786,21 +1786,18 @@ def test_the_depth_rule_lets_a_cited_exception_record_claim_the_exemption() -> N
     )
 
 
-def test_implement_sends_a_refined_plan_with_the_older_review_line_to_plan_review() -> None:
+def test_implement_sends_a_plan_with_the_older_review_line_to_plan_review() -> None:
     """A plan reviewed before the testing review shipped carries a
     `Reviewed: plan.md` line that names no planned part, and implement went
     on past it. When implement refined that plan for a changed input, or
-    while a task ran, the refined obligations reached code with no review,
-    at the first check and at the check after the last task (CodeRabbit on
-    PR #1030)."""
+    while a task ran, the refined obligations reached code with no review
+    (CodeRabbit on PR #1030). Stopping only when "this run refined the plan"
+    didn't hold across a restart, since nothing on disk records the
+    refinement (code run 024, c1, c2, c3), so the line always stops."""
     text = _flat(_IMPLEMENT.read_text())
     assert (
-        "If this run refined the plan, stop and name `/plan-review`, since the "
-        "line can't show that the refinement was reviewed." in text
+        "Stop and name `/plan-review`, which gives the plan its first testing "
+        "review, as its section 1 says." in text
     )
-    end_check = text[text.index("Once the last task's work is done") :]
-    assert (
-        "A plan with the older `Reviewed: plan.md` line has no planned part to "
-        "compare, so it goes back to `/plan-review` if this run refined it."
-        in end_check
-    )
+    assert "since the plan review already accepted it" not in text
+    assert "if this run refined it" not in text
