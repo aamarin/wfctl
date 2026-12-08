@@ -11,7 +11,8 @@ Inclusion rules
   root (path.count("/") == 2), so `759-move-old-scans/plan-review.md` and any
   deeper path are not scans.
 - A run is a `## Review <timestamp>` section; it counts when its timestamp's
-  date (first 10 chars) is <= --until. A `## Sign-off` section counts the same way.
+  date (first 10 chars) is <= --until. A `## Sign-off <timestamp>` section counts
+  the same way, and one with no date isn't counted.
 - A report is `<feature>/plan-review.md`. It records reviewers when it has a
   `- Reviewers:` item; the item runs to the next blank line. It states a
   separate context when that item says fresh, separate, "no part in",
@@ -106,7 +107,7 @@ def load(commit, until):
         text = git("show", f"{commit}:{f}")
         runs = []
         for s in re.split(r"^## ", text, flags=re.M)[1:]:
-            if s.startswith("Sign-off") and s[9:19] <= until:
+            if re.match(r"Sign-off \d{4}-\d{2}-\d{2}", s) and s[9:19] <= until:
                 signoffs[f.split("/")[0]] += 1
             if s.startswith("Review ") and s[7:17] <= until:
                 runs.append(s)
@@ -195,6 +196,10 @@ def main():
     a = ap.parse_args()
     if a.commit.startswith("-"):
         ap.error("--commit names a commit, not an option")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", a.until):
+        ap.error("--until takes a date as YYYY-MM-DD")
+    if subprocess.run(["git", "cat-file", "-e", f"{a.commit}^{{commit}}"], capture_output=True).returncode:
+        ap.error(f"no commit {a.commit} here; run `git fetch origin specs-trunk` first")
     feats, signoffs, reports = load(a.commit, a.until)
     counts = [len(r) for r in feats.values()]
     longest = max(feats, key=lambda f: len(feats[f]))
