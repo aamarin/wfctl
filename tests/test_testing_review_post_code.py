@@ -17,6 +17,14 @@ from pathlib import Path
 from wfctl._review_config import load
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
+_SKILLS = _REPO_ROOT / "wfctl" / "agents" / "skills"
+
+
+def _skill_text(relative: str) -> str:
+    """A shipped skill file's text, from its path under `wfctl/agents/skills/`.
+    The tests read the source tree rather than an installed copy, since an
+    install from another wfctl would hide the edit under test."""
+    return (_SKILLS / relative).read_text(encoding="utf-8")
 
 # The group `docs/reference.md` tells a repository to add.
 _TESTING_GROUP = {
@@ -74,3 +82,20 @@ def test_agents_md_declaring_reviewers_names_the_testing_review() -> None:
     start = text.index("\n## Declaring reviewers\n")
     end = text.find("\n## ", start + 1)
     assert "testing-review" in text[start:end]
+
+
+def test_the_test_planning_references_no_longer_send_the_reviewer_to_replay_a_commit() -> None:
+    """The post-code reviewer runs nothing in the shared tree, since another
+    session may be working there (FR-009). Both references used to tell it to
+    check out a commit's parent and run the test, so a reviewer following them
+    would move the tree under the implementing agent. #880's isolated
+    execution is where a replay belongs, and each reference has to say so, or
+    a reader is left with no account of how a `failed before` claim gets
+    checked."""
+    for relative in (
+        "test-planning/references/plan-contract.md",
+        "test-planning/references/implementing-the-plan.md",
+    ):
+        text = _skill_text(relative)
+        assert not re.search(r"reviewer[^.]*\bchecks? out\b", text), relative
+        assert "#880" in text, relative
