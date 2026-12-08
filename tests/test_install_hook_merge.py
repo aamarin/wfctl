@@ -1673,3 +1673,98 @@ def test_doctor_says_nothing_about_an_unshipped_rule_already_gone(agent_dir: Pat
     output = runner.invoke(app, ["doctor"]).output
 
     assert _OLD_PROJECT_ASK_RULE not in output
+
+
+# --- #1009: the auto-continue Stop entry ------------------------------------------
+
+# The installed command as `contracts/hook-auto-continue.md` gives it. Written
+# out rather than imported, because the text is the interface a consumer's
+# settings file holds.
+_AUTO_CONTINUE = "wfctl hook auto-continue 2>/dev/null || true"
+
+
+def _stop_commands(path: Path) -> list[str]:
+    settings = json.loads(path.read_text())
+    return [
+        h["command"] for group in settings["hooks"].get("Stop", []) for h in group["hooks"]
+    ]
+
+
+def test_claude_gets_auto_continue_as_its_own_stop_entry_once(agent_dir: Path) -> None:
+    """C17 [O16]. A tree an older wfctl installed has only the restart hook
+    under `Stop`. The new hook is its own entry beside it, owned by its
+    subcommand, and a second install leaves one of each."""
+    repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
+    path = _settings_path(repo_root)
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"hooks": {"Stop": [
+        {"hooks": [{"type": "command", "command": RESTART_HOOK_COMMAND}]},
+    ]}}))
+
+    for _ in range(2):
+        result = runner.invoke(app, ["install-skills", "--agent", "claude"])
+        assert result.exit_code == 0, result.output
+
+    assert sorted(_stop_commands(path)) == sorted([RESTART_HOOK_COMMAND, _AUTO_CONTINUE])
+
+
+def test_only_the_claude_layer_gets_the_auto_continue_hook(agent_dir: Path) -> None:
+    """C18 [O16]. The block it prints is Claude Code's format. Bob Shell reading
+    it differently could loop, so the bob layer gets no entry, and the base and
+    codex layers get no hooks at all (research R6)."""
+    repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
+    for agent in ("codex", "bob"):
+        result = runner.invoke(app, ["install-skills", "--agent", agent])
+        assert result.exit_code == 0, result.output
+
+    assert _AUTO_CONTINUE not in _stop_commands(repo_root / ".bob" / "settings.json")
+    assert RESTART_HOOK_COMMAND in _stop_commands(repo_root / ".bob" / "settings.json")
+    assert not _settings_path(repo_root).exists()
+
+
+def test_doctor_reports_a_claude_tree_missing_the_auto_continue_entry(
+    agent_dir: Path,
+) -> None:
+    """C18 [O16]. Without the entry an unattended run stops between steps again,
+    and nothing else would say why."""
+    repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
+    runner.invoke(app, ["install-skills", "--agent", "claude"])
+    path = _settings_path(repo_root)
+    settings = json.loads(path.read_text())
+    settings["hooks"]["Stop"] = [
+        g for g in settings["hooks"]["Stop"]
+        if all(h["command"] != _AUTO_CONTINUE for h in g["hooks"])
+    ]
+    path.write_text(json.dumps(settings, indent=2) + "\n")
+
+    result = runner.invoke(app, ["doctor"])
+
+    assert "auto-continue" in result.output
+    assert "stops between steps" in result.output
+
+
+def test_the_installed_stop_command_runs_and_exits_0(agent_dir: Path) -> None:
+    """C24 [O16, O9]. Run the entry the way Claude Code does, through a shell
+    with a Stop input on stdin. A command the installed wfctl can't dispatch
+    would print a usage banner, and the `|| true` is what keeps that from
+    blocking every stop."""
+    import subprocess
+
+    repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
+    stdin = json.dumps({
+        "session_id": "s", "cwd": str(repo_root), "transcript_path": "/dev/null",
+        "background_tasks": [],
+    })
+
+    done = subprocess.run(
+        ["sh", "-c", _AUTO_CONTINUE], input=stdin, capture_output=True, text=True,
+        cwd=repo_root, timeout=30,
+    )
+
+    assert done.returncode == 0
+    assert done.stdout == ""
+    direct = subprocess.run(
+        ["wfctl", "hook", "auto-continue"], input=stdin, capture_output=True, text=True,
+        cwd=repo_root, timeout=30,
+    )
+    assert direct.returncode == 0, direct.stderr
