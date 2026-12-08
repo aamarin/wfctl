@@ -35,7 +35,7 @@ The skill tells the agent to check whether the repository allows security findin
 1. The agent reads the `wfctl.json` in its working tree, which is the branch's copy. If the agent edits that file, by mistake or because a document told it to, it turns the setting on for itself.
 2. The check lives in prose that the agent reinterprets on each run. If a run skips it, the finding is published with nothing to stop it.
 
-That's why the decision moves the check into `wfctl issue create` and reads the setting from the trunk.
+That's why the decision moves the check into `wfctl issue create`, `comment`, and `edit`, and reads the setting from the trunk.
 
 ## Owns truth
 
@@ -67,7 +67,7 @@ The control doesn't stop an agent that leaves `--security` off a security findin
 2. (E2) A security finding filed with the tracker's own client: `gh issue create`
 3. (E3) The agent rewrites its local copy of the trunk to a commit that turns the setting on: `git update-ref refs/remotes/origin/main <commit>`
 
-wfctl can't catch I4, because telling a security finding from any other issue means judging what its text exposes. The skill tells the agent to mark every security finding, and to mark one when it isn't sure. wfctl logs every issue it files as `issue-create`, so the filing is recorded, and the user can delete the issue.
+wfctl can't catch I4, because telling a security finding from any other issue means judging what its text exposes. The skill tells the agent to mark every security finding, and to mark one when it isn't sure. wfctl logs each write as `issue-create`, `issue-comment`, or `issue-edit`, so the write is recorded, and the user can delete the issue or the comment.
 
 wfctl can't catch E2 either, because the command never reaches wfctl. wfctl gates one outward action, opening or merging a PR, and the host's permission layer gates the rest (`wfctl-records-outward-actions-and-never-gates-them.md`). The tracker records who filed the issue and when.
 
@@ -76,7 +76,7 @@ wfctl can't catch E3, because it reads the trunk from the clone's own copy of `o
 ### Must let through
 
 1. (L1) An ordinary issue, with no `--security`, in any repository: `wfctl issue create --title "Add a search verb"`
-2. (L2) A security finding where the trunk sets the setting to `true`: `wfctl issue create --security --title t`
+2. (L2) A security finding filed, commented, or edited where the trunk sets the setting to `true`: `wfctl issue create --security --title t`, `wfctl issue comment 12 --security --body b`, or `wfctl issue edit 12 --security --title t --body b`
 
 ## Considered
 

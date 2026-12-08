@@ -53,7 +53,7 @@
   <text x="145" y="230" text-anchor="middle" class="label">edits wfctl.json on its branch</text>
 
   <rect x="25" y="280" width="240" height="50" rx="6" class="box"/>
-  <text x="145" y="310" text-anchor="middle" class="label">issue create, no --security</text>
+  <text x="145" y="301" text-anchor="middle" class="label">create, comment, edit<tspan x="145" dy="1.3em">without --security</tspan></text>
 
   <rect x="25" y="370" width="240" height="50" rx="6" class="box"/>
   <text x="145" y="400" text-anchor="middle" class="label">files with gh directly</text>
