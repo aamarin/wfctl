@@ -2093,6 +2093,48 @@ class TestIndependentReview:
         assert code == 0, out
         assert [env.record(f)["outcome"] for f in ("F1", "F2")] == ["killed", "survived"]
 
+    def test_a_temp_folder_a_test_replaces_with_a_link_isnt_emptied(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Security run 011, s2 s3: the folder was emptied without checking it
+        was still the one `mkdtemp` made, so a link put there had its target
+        emptied."""
+        target = env.tmp / "elsewhere"
+        target.mkdir()
+        (target / "keep").write_text("x")
+        monkeypatch.setenv("FAULT_FIXTURE_LINK_TMP", str(target))
+        p1 = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        p2 = env.patch("b", "src/other.py", "'other'", "'Other'")
+        code, out = fault_cmd("run", str(p1), str(p2))
+        assert code == 1, out
+        assert (target / "keep").exists()
+        assert env.record("F2")["outcome"] == "inconclusive"
+
+    def test_a_temp_folder_a_test_deletes_is_made_again(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Security run 011, s2: a known name left free in the shared temp
+        folder could be taken by another user before the next run, so wfctl
+        makes a new private folder instead of reusing the name."""
+        dump = env.tmp / "tmpdir"
+        monkeypatch.setenv("FAULT_FIXTURE_RM_TMP", "1")
+        monkeypatch.setenv("FAULT_FIXTURE_DUMP", str(dump))
+        p1 = env.patch("a", "src/mod.py", "x * 2", "x * 3  # DUMP_TMP")
+        p2 = env.patch("b", "src/other.py", "'other'", "'Other'")
+        code, out = fault_cmd("run", str(p1), str(p2))
+        assert code == 0, out
+        assert [env.record(f)["outcome"] for f in ("F1", "F2")] == ["killed", "survived"]
+
+    def test_a_local_trunk_resolves_past_a_tag_named_like_its_remote_ref(self, env: Env) -> None:
+        """Security run 011, s2: with a local trunk, `refs/remotes/main` is
+        missing, and git's lookup goes on to a tag of that name."""
+        from wfctl.evidence._faults import _resolve
+
+        git(env.repo, "branch", "-f", "trunk", "HEAD")
+        other = git(env.repo, "commit-tree", "HEAD^{tree}", "-m", "not the trunk")
+        git(env.repo, "tag", "refs/remotes/trunk", other)
+        assert _resolve(env.repo, "trunk") == git(env.repo, "rev-parse", "refs/heads/trunk")
+
     def test_the_recorded_trunk_commit_is_the_one_the_key_was_read_from(
         self, env: Env, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
