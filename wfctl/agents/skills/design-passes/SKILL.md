@@ -210,9 +210,12 @@ BLOCKER findings:
    decide. The plan's `Assessment` keeps the BLOCKER, so a restarted session
    meets the same stop.
 
-A person lifts the stop by answering in a source the plan reads, such as the
-issue body. The answer counts only from the person its `Decides` names, or the maintainer, such as the maintainer's edit to the issue body or
-their comment, since anyone who filed a public issue can edit its body. Then `/test-planning` refines the plan and the testing reviewer
+A person lifts the stop by answering in a source the plan reads, such as a
+comment on the issue. The answer counts only from the person its `Decides`
+names, or the maintainer, in a place that shows who wrote it, such as their
+comment on the issue. An edit to the issue body doesn't count on its own,
+since `wfctl issue view` doesn't show who edited the body, and anyone who
+filed a public issue can edit it. Then `/test-planning` refines the plan and the testing reviewer
 reassesses. When a person lifts the stop, tell the reviewer the run follows the
 refinement, since the answer is what that refinement used.
 
