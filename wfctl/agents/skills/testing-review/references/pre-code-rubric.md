@@ -69,7 +69,10 @@ it. An invariant the sources state and the plan never tests is a MAJOR.
 ### Expected outcomes and their sources
 
 Each obligation's expected outcome comes from a source the row names. An
-outcome no source states is a BLOCKER, and the finding names who decides it.
+`answered:` line under the plan's `Open clarifications` from the person the
+question's `Decides` names, or the maintainer, is a source, as the test plan
+contract says, and a line from anyone else isn't. An outcome no source states
+is a BLOCKER, and the finding names who decides it.
 The reviewer doesn't supply the outcome, since that would be inventing a
 requirement. The plan's `Escalations` section is where such a gap belongs, so
 an escalation that names who decides and what the plan does until then is

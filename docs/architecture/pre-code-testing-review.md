@@ -40,8 +40,10 @@ answers it, and filing an issue doesn't answer it. Anyone else's words, such
 as a comment on a public issue, don't answer it. A person's answer that
 changes nothing the plan shows, such as a deferral to an issue, is recorded
 as an `answered:` line under the plan's `Open clarifications`, below the
-reviewed part, so recording it doesn't read as a refinement. Under
-auto-approve, the agent doesn't sign off at the review round cap while such a
+reviewed part, so recording it doesn't read as a refinement. An answer that
+gives an expected outcome is recorded the same way, and the refinement that
+follows cites the line as the outcome's source, which the testing reviewer
+accepts. Under auto-approve, the agent doesn't sign off at the review round cap while such a
 question is open, or while a review finding says the change departs from the
 testing policy, whatever its priority. wfctl's round-cap line tells the agent
 the same.
@@ -213,3 +215,4 @@ removes none.
 - 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
 - 2026-12-08  amended     — the maintainer can answer any question, not only one that names nobody (walkthrough of PR #1030)
 - 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
+- 2026-12-08  amended     — an answer that gives an expected outcome is recorded as an `answered:` line the refinement cites (PR #1030 review)
