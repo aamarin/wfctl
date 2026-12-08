@@ -949,7 +949,7 @@ def test_an_escalated_gap_row_stays_open_like_an_escalations_entry() -> None:
     #1030, item 4)."""
     contract = _flat(_section(_CONTRACT.read_text(), "### Implementation"))
     assert "or it's tracked as an issue" not in contract
-    assert "stays open until a person answers it" in contract
+    assert "answers it, the same as an `Escalations` entry" in contract
     assert "Filing an issue tracks the question, but it doesn't answer it" in contract
     assert "the PR body's `Test Details` names it" in contract
 
@@ -1341,7 +1341,7 @@ def test_the_plans_author_asks_for_a_new_session_instead_of_rerunning() -> None:
     straight back. Nothing on that path asked the person for a new session
     (code run 014, c1, c2)."""
     section_1 = _flat(_PLAN_REVIEW.read_text())
-    assert "In a session that wrote or refined `test-plan.md`, that reason stops the run" in section_1
+    assert "Section 6 says when the session that wrote the plan stops instead" in section_1
     implement = _flat(_IMPLEMENT.read_text())
     assert "If this session refined the plan and can't start a subagent" in implement
     assert "unless a person started this session to run the testing review on a plan that exists" in _step_4()
@@ -1413,7 +1413,7 @@ def test_the_authors_stop_comes_before_whichever_row_chose_review() -> None:
     now (c3)."""
     section_6 = _flat(_section(_PLAN_REVIEW.read_text(), "## 6. Independence"))
     assert "stop before the round, whichever row of the mode table chose it" in section_6
-    assert "and still can't start a fresh context" in section_6
+    assert "and this session still can't start a fresh context" in section_6
 
 
 def test_a_rerun_keeps_every_question_id_and_answer() -> None:

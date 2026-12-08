@@ -35,8 +35,9 @@ it asks, such as a new session the user starts. Auto-approve doesn't lift this
 stop, and neither does a session the restart hook started with nobody at its
 prompt.
 
-A question in the plan that only a person answers stays open until a person
-answers it, and filing an issue doesn't answer it. A person's answer that
+A question in the plan that only a person answers stays open until the person its `Decides` names, or the maintainer when it names none,
+answers it, and filing an issue doesn't answer it. Anyone else's words, such
+as a comment on a public issue, don't answer it. A person's answer that
 changes nothing the plan shows, such as a deferral to an issue, is recorded
 as an `answered:` line under the plan's `Open clarifications`, below the
 reviewed part, so recording it doesn't read as a refinement. Under
@@ -56,8 +57,10 @@ Three of these stops rely on the agent for now:
 3. `speckit.implement` goes on past an unreviewed plan when an agent recorded
    `wfctl step none plan.plan-review`.
 
-Each open question on the stop list is a fixed marker in a file, so
-`a-rule-is-expressed-as-a-check` asks for a check, and #1059 adds one. It
+Most open questions on the stop list are a fixed marker in a file, such as
+an `escalated:` row, and a walkthrough or review that wasn't run has none.
+For the ones with a marker, `a-rule-is-expressed-as-a-check` asks for a
+check, and #1059 adds one. It
 changes `agent-signs-off-at-round-cap`, which is accepted on `main`, so it
 waits for the maintainer. A policy departure is a review finding with no
 marker, so it stays guidance.
@@ -183,7 +186,8 @@ existence of `testing-review.md` as a pass.
 The `testing-review` skill, the `/plan-review` command, step 4 of the design
 passes, and the test plan contract carry the decision. wfctl's code changes in
 one place, the line `wfctl review start` prints at the round cap under
-auto-approve, which names the stop on an open test-plan question.
+auto-approve, which names the stop on an open test-plan question and on a
+testing policy departure.
 
 `testing-review.md` records the identity of every input the reviewer read. The
 plan's `Assessment` names the identity of the part of `test-plan.md` the
@@ -205,3 +209,4 @@ removes none.
 - 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
 - 2026-12-08  amended     — the plan author asks for a new session, and the record names all three stops that rely on the agent (#1059)
 - 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
+- 2026-12-08  amended     — only the person a question names, or the maintainer, answers it, and the author's stop applies whichever row chose review (PR #1030 review)

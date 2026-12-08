@@ -128,12 +128,9 @@ a testing review. The exception is a `FEATURE_DIR/scans/plan-review.md` whose
 reviewer could start. The testing reviewer couldn't run last time and would
 fail again, so the other rows decide, and revise can still fix the plan's own
 findings. A reviewer that couldn't start may start in this session, such as the
-new session a person started for it, so that reason chooses review. In a session that wrote or refined `test-plan.md`, that reason stops the run
-instead: tell the person no reviewer could start, ask them to start a new
-session that runs `/plan-review`, and don't run another round, since it would
-defer the testing review again and spend a round of the review cap. A match
-leaves the other rows to decide, so revise is still chosen when every row
-matches.
+new session a person started for it, so that reason chooses review. Section
+6 says when the session that wrote the plan stops instead. A match leaves the
+other rows to decide, so revise is still chosen when every row matches.
 
 One row that does not match means review. Carry the paths of the inputs that did
 not match into the review, which names them in its review scope, re-reads each
@@ -295,7 +292,18 @@ The method names no pipeline, so the review run supplies these to it:
 
 A review runs two reviewers in order, each in a fresh context, such as a
 subagent. The plan review reviewer can fall back to this session, and the
-testing reviewer can't, as the end of this section says:
+testing reviewer can't, as the end of this section says.
+
+If this session wrote or refined `test-plan.md`, the last `## Review`'s
+`Testing adequacy` row reads `Deferred (testing review did not run: no
+reviewer could start)`, and this session still can't start a fresh context,
+stop before the round, whichever row of the mode table chose it. Tell the
+person no reviewer could start, and ask them to start a new session that runs
+`/plan-review`. Another round would defer the testing review again and use up
+a round of the review cap. If this session can start a subagent now, it runs
+the round as usual.
+
+The two reviewers run in this order:
 
 1. Start the testing reviewer first. After any `/test-planning` run section 4
    calls for has refined the plan, give it

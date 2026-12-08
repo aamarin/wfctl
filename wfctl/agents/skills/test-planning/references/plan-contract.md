@@ -124,7 +124,8 @@ checks that still run, such as the test suite and the linters.
    `accepted risk (<person>, <where>)`, or `withdrawn (<reason>)`. A withdrawn
    obligation keeps its row with the reason. Only a person gives `accepted
    risk`, and the row names them and where they accepted it, such as an issue
-   comment.
+   comment. `accepted risk` names the person the escalation's `Decides` named, or the maintainer
+   when it named none.
 6. **Cases**: the case IDs that show it, or the reason it has none.
 
 ### Cases
@@ -177,7 +178,8 @@ Each expected behavior that no input states, with who decides it and what the
 plan does until then. No obligation states an outcome for an escalated gap,
 since the agent would be inventing the rule its own tests then confirm.
 
-An entry stays open until a person answers it. Filing an issue tracks the
+An entry stays open until the person its `Decides` names, or the maintainer
+when it names none, answers it. Filing an issue tracks the
 question, but it doesn't answer it. A person can answer by deferring the
 question to an issue they name. Record that answer under `## Open clarifications`, as the section below says, and leave the entry as it
 is.
@@ -233,7 +235,8 @@ A new plan starts with its route's pending line:
 
 Questions raised while planning that a person still has to answer, each with
 where it was asked, numbered `Q1`, `Q2`, and so on, so an answer can name
-one. #874's capture mechanism writes here once it ships.
+one. #874's capture mechanism writes here once it ships. A rerun keeps every `E` and `Q` id and every `answered:` line, and gives a new
+question the next id, since an `answered:` line closes a question by id.
 
 A person's answer that changes nothing the plan shows, such as deferring the
 question to an issue, is recorded here too, one line per question:
@@ -323,7 +326,7 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
    took, each with one choice: `supplemental case <id>`, `no test: <reason>`,
    `escalated as <E id>` when `Escalations` already holds the question, or
    `escalated: <what no source states>. Decides: <who>` for one the analysis
-   found. An `escalated:` row stays open until a person answers it, the same
+   found. An `escalated:` row stays open until the person its `Decides` names, or the maintainer, answers it, the same
    as an `Escalations` entry, and the PR body's `Test Details` names it.
    Filing an issue tracks the question, but it doesn't answer it. With none, the table is replaced by "The analysis
    ran and found no uncovered decision in the changed lines." A later

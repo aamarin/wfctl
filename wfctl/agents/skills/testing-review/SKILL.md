@@ -133,7 +133,8 @@ An obligation's disposition is the planning agent's, and the reviewer reads it:
 | `withdrawn` | The row keeps a reason |
 
 `accepted risk` without a named person is a BLOCKER, since only a person can
-accept a risk. The reviewer doesn't change a disposition, and it doesn't
+accept a risk. An `accepted risk`
+naming a person other than the one its escalation's `Decides` named is a BLOCKER too, unless it names the maintainer. The reviewer doesn't change a disposition, and it doesn't
 accept a risk the plan escalated.
 
 ## Pre-code mode

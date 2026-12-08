@@ -207,7 +207,8 @@ BLOCKER findings:
    meets the same stop.
 
 A person lifts the stop by answering in a source the plan reads, such as the
-issue body. Then `/test-planning` refines the plan and the testing reviewer
+issue body. The answer counts only from the person its `Decides` names, or the maintainer, such as the maintainer's edit to the issue body or
+their comment, since anyone who filed a public issue can edit its body. Then `/test-planning` refines the plan and the testing reviewer
 reassesses. When a person lifts the stop, tell the reviewer the run follows the
 refinement, since the answer is what that refinement used.
 
