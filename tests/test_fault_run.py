@@ -1352,3 +1352,115 @@ class TestCodeRabbitSecondRound:
         code, out = fault_cmd("list")
         assert code == 0, out
         assert not state.exists()
+
+
+class TestCodeRun002:
+    """Findings from the code review's run 002, each pinned before its fix."""
+
+    def test_an_orphan_with_a_directory_at_its_report_path_is_dropped(self, env: Env) -> None:
+        """The orphan sweep deleted side files with `unlink`, so a directory a
+        runner left at a report path raised before `orphans.json` was saved,
+        and every later run refused to start."""
+        run = "20261206T140200Z-1"
+        work = env.faults / "work"
+        (work / run).mkdir(parents=True)
+        (work / f"{run}.baseline.xml").mkdir()
+        (env.faults / "orphans.json").write_text(json.dumps([{"run": run, "child_pgid": 0}]))
+        code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3")))
+        assert code == 0, out
+        assert out[0].startswith("✓ F1 killed")
+        assert not (work / f"{run}.baseline.xml").exists()
+
+    def test_a_live_group_with_no_recorded_start_time_is_kept_as_an_orphan(self, env: Env) -> None:
+        """When `ps` gave no start time at launch, the next run neither killed
+        nor kept the group, and deleted the copy it was still running in."""
+        live = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=True)
+        run = "20261206T140200Z-1"
+        copy = env.faults / "work" / run
+        try:
+            copy.mkdir(parents=True)
+            (copy / "keep").write_text("x")
+            (env.faults / "run.lock").write_text(json.dumps(leftover(
+                env, run=run, child_pgid=live.pid, child_started=None,
+            )))
+            code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3")))
+            assert out[0] == (
+                f"⚠ Left process group {live.pid} from an earlier fault run running: "
+                "wfctl can't confirm it started it."
+            )
+            assert (copy / "keep").exists()
+            assert alive(live.pid)
+        finally:
+            live.kill()
+            live.wait()
+
+    @pytest.mark.skipif(not Path("/proc/self/stat").exists(), reason="needs /proc")
+    def test_a_start_time_is_read_without_ps(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """On a host with no `ps`, such as a slim container, every start time
+        was None, so a leftover group was never confirmed and never stopped."""
+        from wfctl.evidence._fault_copy import leader_started
+
+        monkeypatch.setenv("PATH", "")
+        assert leader_started(os.getpid()) is not None
+
+    def test_a_signal_while_the_copy_is_deleted_still_cleans_up(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The stop handler stayed installed while a finished batch deleted its
+        copy, so a Ctrl-C there left a half-deleted copy no later run removed."""
+        from wfctl.evidence import _fault_copy
+
+        real_remove = _fault_copy.Copy.remove
+
+        def remove(self: Any) -> None:
+            os.kill(os.getpid(), signal.SIGTERM)
+            real_remove(self)
+
+        monkeypatch.setattr(_fault_copy.Copy, "remove", remove)
+        code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3")))
+        assert code == 0, out
+        assert list((env.faults / "work").iterdir()) == []
+
+    def test_a_signal_after_a_record_is_written_keeps_its_outcome(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A signal between writing a record and clearing its reservation made
+        the stopped batch rewrite that killed fault as inconclusive."""
+        from wfctl.evidence import _faults
+
+        real_write = _faults._Batch._write
+        sent: list[bool] = []
+
+        def write(self: Any, fid: str, record: dict) -> None:
+            real_write(self, fid, record)
+            if not sent and record["outcome"] == "killed":
+                sent.append(True)
+                os.kill(os.getpid(), signal.SIGTERM)
+
+        monkeypatch.setattr(_faults._Batch, "_write", write)
+        code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3")))
+        assert code == 143, out
+        assert env.record("F1")["outcome"] == "killed"
+
+    def test_a_reset_that_fails_while_a_signal_unwinds_keeps_the_signal(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """git failing in the reset replaced the signal, so the batch exited 1
+        and recorded git's message instead of the signal that stopped it."""
+        from wfctl.evidence import _fault_copy
+
+        real_apply = _fault_copy.Copy.apply
+
+        def apply(self: Any, patch: Path, paths: Any) -> bool:
+            applied = real_apply(self, patch, paths)
+            os.kill(os.getpid(), signal.SIGTERM)
+            return applied
+
+        def reset(self: Any, created: Any, touched: Any) -> None:
+            raise OSError("git reset failed: boom")
+
+        monkeypatch.setattr(_fault_copy.Copy, "apply", apply)
+        monkeypatch.setattr(_fault_copy.Copy, "reset", reset)
+        code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3")))
+        assert code == 143, out
+        assert "SIGTERM" in env.record("F1")["reason"]

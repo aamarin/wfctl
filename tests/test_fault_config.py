@@ -58,6 +58,10 @@ MALFORMED = [
      "faults.tests pattern ./tests/* starts with ./ or /, which matches nothing"),
     ("pattern-absolute", {**GOOD, "tests": ["/tests/*"]},
      "faults.tests pattern /tests/* starts with ./ or /, which matches nothing"),
+    # Git prints file paths, never a folder with a trailing `/`, so `tests/`
+    # matched nothing for the same reason.
+    ("pattern-trailing-slash", {**GOOD, "tests": ["tests/"]},
+     "faults.tests pattern tests/ ends with /, which matches nothing"),
     ("unknown-field", {**GOOD, "retries": 2}, "faults has an unknown field: retries"),
 ]
 
