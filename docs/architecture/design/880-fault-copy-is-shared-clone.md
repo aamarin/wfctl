@@ -105,6 +105,14 @@ the one wfctl started. wfctl leaves that group and its copy alone, lists them
 in `faults/orphans.json`, and a later run deletes the copy once the group is
 gone.
 
+The test command's temp folder goes with the copy. It sits in the system
+temp folder rather than under `work/`, because a Unix socket path under the
+state dir would pass the 107-byte cap on Linux. wfctl writes its path to
+`work/<run>.tmpdir`, since the next run can have another `TMPDIR` and
+couldn't find it by searching. The tests can rewrite that file, so cleanup
+deletes the path only if its name has the exact shape `mkdtemp` gives, this
+user owns it, and nobody else can read it.
+
 ## Diagram
 
 ```mermaid

@@ -516,6 +516,8 @@ def remove_leftover(path: Path) -> None:
 
 
 _TEMP_PREFIX = "wfctl-"
+# The name `mkdtemp` gives: the prefix and eight characters from its alphabet.
+_TEMP_NAME = re.compile(r"wfctl-[a-z0-9_]{8}")
 
 
 def make_run_temp(work: Path, run_id: str) -> Path:
@@ -538,16 +540,20 @@ def make_run_temp(work: Path, run_id: str) -> Path:
 
 
 def remove_run_temps(work: Path, run_id: str) -> None:
-    """Delete the temp folder `work/<run>.tmpdir` names. The file can be
-    rewritten by the tests, so only a path whose name has wfctl's prefix and
-    that this user owns is removed. A link a test put there is unlinked,
-    never followed."""
+    """Delete the temp folder `work/<run>.tmpdir` names.
+
+    The tests can rewrite the file, and wfctl can't list the folders it may
+    name, since the next run can have another `TMPDIR`. So a path is removed
+    only when it looks like a folder `mkdtemp` made: its name is the prefix
+    and eight characters of `mkdtemp`'s alphabet, this user owns it, and
+    nobody else can read it. A checkout such as `~/wfctl-specs` fails all
+    three. A link a test put there is unlinked, never followed."""
     try:
         recorded = (work / f"{run_id}.tmpdir").read_text(encoding="utf-8").strip()
     except (OSError, UnicodeDecodeError):
         return
     path = Path(recorded)
-    if not path.is_absolute() or not path.name.startswith(_TEMP_PREFIX):
+    if not path.is_absolute() or not _TEMP_NAME.fullmatch(path.name):
         return
     try:
         st = os.lstat(path)
@@ -556,6 +562,9 @@ def remove_run_temps(work: Path, run_id: str) -> None:
     if st.st_uid != os.getuid():
         return
     if stat.S_ISDIR(st.st_mode):
+        # `mkdtemp` makes the folder 0o700, and a test can only narrow that.
+        if st.st_mode & 0o077:
+            return
         _make_writable(path)
         shutil.rmtree(path, ignore_errors=True)
     else:
