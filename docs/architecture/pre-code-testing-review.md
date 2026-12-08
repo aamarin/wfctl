@@ -216,3 +216,4 @@ removes none.
 - 2026-12-08  amended     — the maintainer can answer any question, not only one that names nobody (walkthrough of PR #1030)
 - 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
 - 2026-12-08  amended     — an answer that gives an expected outcome is recorded as an `answered:` line the refinement cites (PR #1030 review)
+- 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
