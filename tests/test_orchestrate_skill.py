@@ -94,3 +94,42 @@ def test_no_shipped_skill_cites_an_orchestrate_step_by_number() -> None:
         if "orchestrate" in line and re.search(r"\bstep \d", line, re.IGNORECASE)
     ]
     assert not offenders, "cite the step by name, not by number:\n" + "\n".join(offenders)
+
+
+def _branch(heading: str) -> str:
+    """One branch of step 5, from its bold heading to the next bold heading."""
+    text = _SKILL.read_text()
+    start = text.index(heading)
+    end = text.find("\n   **", start + len(heading))
+    return text[start:] if end == -1 else text[start:end]
+
+
+def test_auto_true_starts_the_next_command_in_the_same_turn() -> None:
+    """C19 [O17]. #1009: the agent printed `EXECUTE_COMMAND` and ended its
+    turn, and the run sat idle until someone asked whether it had paused.
+    The Stop hook catches that, but the skill is the first place to say it."""
+    branch = _branch("**`auto` is `true`**")
+
+    assert "EXECUTE_COMMAND:" in branch
+    assert "same turn" in branch
+    assert "Stop." not in branch
+
+
+def test_attention_is_read_and_has_its_own_branch_after_the_stall() -> None:
+    """C19 [O17]. A hold only a person clears has `auto: true` on some steps,
+    such as a refused record at implement, so the `auto` branch would send
+    the agent straight into it. The stall branch comes first for the reason
+    it gives, and this branch follows it."""
+    text = _SKILL.read_text()
+    read = text[text.index("4. Run `wfctl status --json`"):text.index("5. Branch on the result")]
+
+    assert "`attention`" in read
+    assert "**`attention` is not `null`**" in text
+    branch = _branch("**`attention` is not `null`**")
+    assert (
+        text.index("**`stall` is not `null`**")
+        < text.index("**`attention` is not `null`**")
+        < text.index("**`auto` is `true`**")
+    )
+    assert "Stopped: `{attention.kind}` at `{attention.step}`: `{attention.detail}`" in branch
+    assert "Do not emit `EXECUTE_COMMAND`" in branch
