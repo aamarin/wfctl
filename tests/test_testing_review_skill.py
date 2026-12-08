@@ -182,12 +182,15 @@ def test_the_skill_says_a_report_is_not_a_pass() -> None:
 
 def test_the_skill_says_what_happens_with_no_policy_and_no_fresh_context() -> None:
     """Two edge cases the spec names. With no testing policy, an exemption
-    claim has no rule to rest on. With no fresh context, the review runs in the
-    session that may have written the plan, and a reader has to know that."""
+    claim has no rule to rest on. With no fresh context, the review used to run
+    in the session that wrote the plan and say so in its scope, which let the
+    plan's author grade its own plan and still satisfy the independent review
+    (maintainer follow-up on PR #1030, item 1)."""
     text = _flat(_SKILL.read_text())
     assert "no testing policy" in text
     assert "no policy grants" in text
-    assert "Context: same session" in text
+    assert "Context: same session" not in text
+    assert "same session (<why>)" not in _flat(_FORMAT.read_text())
 
 
 def test_every_finding_cites_the_test_plan_so_plan_review_routes_it() -> None:
@@ -939,9 +942,14 @@ def test_nothing_written_while_filling_in_implementation_goes_above_assessment()
 def test_an_escalated_gap_row_stays_open_like_an_escalations_entry() -> None:
     """Completion criteria count `Escalations` entries, so once a gap's
     question moved to its own row, a plan read as complete while the question
-    was still open (code review run 003, c1)."""
+    was still open (code review run 003, c1). The row also closed once someone
+    filed an issue for it, which let an agent turn a question only the
+    maintainer answers into a ticket and go on (maintainer follow-up on PR
+    #1030, item 4)."""
     contract = _flat(_section(_CONTRACT.read_text(), "### Implementation"))
-    assert "stays open until a person answers it or it's tracked as an issue" in contract
+    assert "or it's tracked as an issue" not in contract
+    assert "stays open until a person answers it" in contract
+    assert "Filing an issue tracks the question, but it doesn't answer it" in contract
     assert "the PR body's `Test Details` names it" in contract
 
 
@@ -1143,3 +1151,64 @@ def test_the_cross_references_say_once_which_depths_run_them() -> None:
     contradicted itself (code run 008, c1, c2)."""
     check = _flat(_section(_RUBRIC.read_text(), "## Before the parts: the cross-references"))
     assert "at every depth but `exemption claim`" not in check
+
+
+# --- Maintainer follow-up on PR #1030 ----------------------------------------
+
+_OPENING = _AGENTS / "skills" / "opening-a-change" / "SKILL.md"
+
+
+def test_the_session_that_wrote_the_plan_never_runs_its_testing_review() -> None:
+    """The skill let the review run in the current session when no subagent
+    could start, so the agent that wrote the plan graded its own work and the
+    verdict read like an independent one. The review now runs only in a
+    context that didn't write the plan, and a host with no subagent gets a new
+    session instead (item 1)."""
+    independence = _flat(_section(_SKILL.read_text(), "### Independence"))
+    assert "never runs the review itself" in independence
+    assert "a new session" in independence
+    assert "Auto-approve doesn't lift" in independence
+
+
+def test_an_unavailable_testing_reviewer_stops_before_code_on_both_routes() -> None:
+    """With no reviewer able to start, the design passes went on with the
+    review run in the plan author's session, and `/plan-review` ran it there
+    too. Both hosts now leave the plan unreviewed and stop, so the gates that
+    read `Assessment` meet a pending plan rather than a self-assessment
+    (item 1)."""
+    step_4 = _step_4()
+    assert "where the host can start one" not in step_4
+    assert "no reviewer could start" in step_4
+    independence = _flat(_section(_PLAN_REVIEW.read_text(), "## 6. Independence"))
+    assert "never runs the testing reviewer" in independence
+
+
+def test_filing_an_issue_doesnt_answer_an_escalation() -> None:
+    """The plan contract and both full examples let an escalation close once it
+    was tracked as an issue, so a required decision became a ticket nobody had
+    answered (item 4)."""
+    escalations = _flat(_section(_CONTRACT.read_text(), "### Escalations"))
+    assert "Filing an issue tracks the question, but it doesn't answer it" in escalations
+    for example in ("localized-bug.md", "cross-boundary-feature.md"):
+        text = _flat((_TEST_PLANNING / "examples" / example).read_text())
+        assert "tracked as its own issue" not in text
+        assert "tracked as issues" not in text
+
+
+def test_an_agent_sign_off_stops_on_an_open_testing_question() -> None:
+    """Under auto-approve the agent filed every finding below a blocker and
+    signed off itself, so an open escalation or a testing policy exception
+    could merge with no person deciding it, whatever its priority (item 4)."""
+    step_1 = _flat(_OPENING.read_text())
+    assert "an open `Escalations` entry" in step_1
+    assert "an `escalated:` row" in step_1
+    assert "departs from the testing policy, whatever its priority" in step_1
+
+
+def test_the_escalation_record_says_a_filed_issue_doesnt_close_a_row() -> None:
+    """The record the contract follows said a row stays open until it's tracked
+    as an issue, so a later reader of the record would restore the old rule
+    (item 4)."""
+    record = _flat((_ARCH / "implementation-evidence-below-planned-part.md").read_text())
+    assert "or it's tracked as an issue" not in record
+    assert "Filing an issue tracks the question, but it doesn't answer it" in record
