@@ -82,7 +82,9 @@ whose id differs means that input changed after the plan was written, and the
 step sends the agent to `/test-planning` to refine it. The issue's id changes
 only when someone edits its title or body. A new comment, a label, a project
 board move, or a linked issue leaves the id the same. A decision made in a
-comment reaches the plan once it's written into the issue body or the spec.
+comment reaches the plan once it's written into the issue body or the spec,
+or recorded as an `answered:` line under `Open clarifications` with who made
+it and where.
 
 A planning file in the spec folder with no row counts as changed. The planning
 files are `design.md`, `spec.md`, `plan.md`, `research.md`, `data-model.md`,
@@ -235,20 +237,23 @@ A new plan starts with its route's pending line:
 
 Questions raised while planning that a person still has to answer, each with
 where it was asked, numbered `Q1`, `Q2`, and so on, so an answer can name
-one. #874's capture mechanism writes here once it ships. A rerun keeps every `E` and `Q` id and every `answered:` line, and gives a new
-question the next id, since an `answered:` line closes a question by id.
+one. #874's capture mechanism writes here once it ships. A rerun keeps
+every `E` and `Q` id and every `answered:` line, and gives a new question the
+next id, since an `answered:` line closes a question by id.
 
 A person's answer that changes nothing the plan shows, such as deferring the
-question to an issue, is recorded here too, one line per question:
-`- <id> answered: <person> deferred to #<n> (<where they said it>)`. The id
-is the `Escalations` entry, the `Implementation` row, or the item in this
-section that the answer closes. This section sits below the reviewed part,
-so recording an answer doesn't read as a refinement. An answer that changes
-what the plan must show, such as an expected outcome, is a refinement through
-`/test-planning` instead. A question with an `answered:` line here counts as
-answered. An `answered:` line isn't itself an open item. The person who answers is the person the question's `Decides`
-names, or the maintainer, and anyone else's words don't answer it, such as a
-comment from someone else on a public issue.
+question to an issue, is recorded here too, one line per question: `- <id>
+answered: <person> deferred to #<n> (<where they said it>)`. The id is the
+`Escalations` entry, the `Implementation` row, or the item in this section
+that the answer closes. This section sits below the reviewed part, so
+recording an answer doesn't read as a refinement. An answer that changes what
+the plan must show, such as an expected outcome, is recorded the same way, as
+`- <id> answered: <person>: <the answer> (<where they said it>)`, and the
+refinement through `/test-planning` cites that line as the outcome's source. A
+question with an `answered:` line here counts as answered. An `answered:` line
+isn't itself an open item. The person who answers is the person the question's
+`Decides` names, or the maintainer, and anyone else's words don't answer it,
+such as a comment from someone else on a public issue.
 
 ### Implementation
 

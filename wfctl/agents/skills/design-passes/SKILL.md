@@ -167,19 +167,22 @@ nothing.
 
 ### 4. Test first
 
-Run `/test-planning` first when the change has no test plan yet. A plan
-that already has a `Reviewed: test-plan.md (planned part)` line was planned
-already, so skip `/test-planning` and follow the paragraphs on a restarted
-session and on recomputing the planned part below, which say whether the plan
-goes on, needs a review, or owes its one refinement. A session a person started to run
+Run `/test-planning` first when the change has no test plan yet. A plan that
+already has a `Reviewed: test-plan.md (planned part)` line was planned
+already, so skip `/test-planning` unless a row of its `Inputs` table no longer
+matches, recomputed as the plan contract says. A changed input means the plan
+needs refining first. Otherwise follow the paragraphs on a restarted session
+and on recomputing the planned part below, which say whether the plan goes on,
+needs a review, or owes its one refinement. A session a person started to run
 the testing review on a plan goes straight to the reviewer below, since a
-`/test-planning` run would make it the plan's author. `/test-planning` writes `test-plan.md` in the spec folder at the
-depth this change calls for: a light plan for a localized fix, or an exemption
-claim naming the testing policy rule for a change with nothing to run. The plan
-says which test to write and which existing tests already cover the rest, so
-the test below is chosen from what the change must show rather than from what
-is easy to write. A new plan's `Assessment` reads "Pending: the testing
-review hasn't assessed this plan yet."
+`/test-planning` run would make it the plan's author. `/test-planning` writes
+`test-plan.md` in the spec folder at the depth this change calls for: a light
+plan for a localized fix, or an exemption claim naming the testing policy rule
+for a change with nothing to run. The plan says which test to write and which
+existing tests already cover the rest, so the test below is chosen from what
+the change must show rather than from what is easy to write. A new plan's
+`Assessment` reads "Pending: the testing review hasn't assessed this plan
+yet."
 
 Then have an independent reviewer read the plan before any code. Start the
 testing reviewer in a fresh context, such as a subagent, with
@@ -206,27 +209,30 @@ BLOCKER findings:
    here, since each refinement needs its own review, and the PR body names it.
 3. With a BLOCKER still open after that reassessment, stop before code. Tell
    the person each open finding and who decides it, as its `Decides` field
-   gives. A finding with no `Decides` is the maintainer's to decide. A finding one refinement couldn't fix is usually a person's to
-   decide. The plan's `Assessment` keeps the BLOCKER, so a restarted session
-   meets the same stop.
+   gives. A finding with no `Decides` is the maintainer's to decide. A finding
+   one refinement couldn't fix is usually a person's to decide. The plan's
+   `Assessment` keeps the BLOCKER, so a restarted session meets the same stop.
 
-A person lifts the stop by answering in a source the plan reads, such as a
-comment on the issue. The answer counts only from the person its `Decides`
-names, or the maintainer, in a place that shows who wrote it, such as their
-comment on the issue. An edit to the issue body doesn't count on its own,
-since `wfctl issue view` doesn't show who edited the body, and anyone who
-filed a public issue can edit it. Then `/test-planning` refines the plan and the testing reviewer
-reassesses. When a person lifts the stop, tell the reviewer the run follows the
-refinement, since the answer is what that refinement used.
+A person lifts the stop by answering it: the person its `Decides` names, or
+the maintainer, in this session's conversation or in an issue comment they
+point you to. Record the answer under the plan's `Open clarifications` as an
+`answered:` line with the person, the answer, and where they said it, as the
+plan contract says, since the reviewer can't read the conversation. An edit to
+the issue body doesn't count on its own, since `wfctl issue view` doesn't show
+who edited the body, and anyone who filed a public issue can edit it. Then
+`/test-planning` refines the plan and the testing reviewer reassesses. When a
+person lifts the stop, tell the reviewer the run follows the refinement, since
+the answer is what that refinement used.
 
-With an open BLOCKER and the planned part matching the `Reviewed` line, a restarted session tells
-whether its one refinement is spent from the report's `Review type` line. The
-reviewer writes `Review type: re-review` whenever an earlier report exists, and
-writing the cases changes the planned part too, so neither the label nor a
-changed planned part id shows that a refinement ran. The refinement is spent
-only when the line ends `after the refinement`, which the reviewer writes when
-it's told the run follows one. Otherwise the refinement is still owed, so run
-`/test-planning` once and then the reassessment, as item 2 says.
+With an open BLOCKER and the planned part matching the `Reviewed` line, a
+restarted session tells whether its one refinement is spent from the report's
+`Review type` line. The reviewer writes `Review type: re-review` whenever an
+earlier report exists, and writing the cases changes the planned part too, so
+neither the label nor a changed planned part id shows that a refinement ran.
+The refinement is spent only when the line ends `after the refinement`, which
+the reviewer writes when it's told the run follows one. Otherwise the
+refinement is still owed, so run `/test-planning` once and then the
+reassessment, as item 2 says.
 
 Before writing the failing test, recompute the planned part, as the plan
 contract's `Assessment` subsection says, and compare it with the `Reviewed`

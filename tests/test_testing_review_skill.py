@@ -1400,7 +1400,7 @@ def test_every_place_that_says_who_answers_names_the_person_who_decides() -> Non
     assert _WHO_ANSWERS in _flat(_section(_CONTRACT.read_text(), "### Implementation"))
     assert "`accepted risk` names the person the escalation's `Decides` named, or the maintainer" in contract
     assert "a person other than the one its escalation's `Decides` named is a BLOCKER" in _flat(_SKILL.read_text())
-    assert "only from the person its `Decides` names, or the maintainer" in _step_4()
+    assert "the person its `Decides` names, or the maintainer, in this session's conversation" in _step_4()
     for record in ("pre-code-testing-review.md", "implementation-evidence-below-planned-part.md"):
         assert _WHO_ANSWERS in _flat((_ARCH / record).read_text())
 

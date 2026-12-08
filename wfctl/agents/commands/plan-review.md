@@ -227,17 +227,19 @@ The method names no pipeline, so the review run supplies these to it:
    each gap in it as a finding like any other: an obligation with no case, a
    requirement no obligation traces, or an outcome no source states. If the
    file is missing, run `/test-planning` in the session that invoked this
-   command before the review starts, then go on. Do the same when a row of
-   its `Inputs` table doesn't match or a planning file has no row, recomputed
-   as its contract says, since a revise changes `plan.md` and the review
-   would otherwise grade the test plan against the old one. Do the same when
-   the last plan review report has an open BLOCKER that cites `test-plan.md`
-   and the planned part still matches the `test-plan.md (planned part)` row of
-   `testing-review.md`. The method's own BLOCKER counts as it is, and a BLOCKER carried from a `TR` finding counts only while that finding is still open in `testing-review.md`. Pass those findings to `/test-planning` so it
+   command before the review starts, then go on. Do the same when a row of its
+   `Inputs` table doesn't match or a planning file has no row, recomputed as
+   its contract says, since a revise changes `plan.md` and the review would
+   otherwise grade the test plan against the old one. Do the same when the
+   last plan review report has an open BLOCKER that cites `test-plan.md` and
+   the planned part still matches the `test-plan.md (planned part)` row of
+   `testing-review.md`. The method's own BLOCKER counts as it is, and a
+   BLOCKER carried from a `TR` finding counts only while that finding is still
+   open in `testing-review.md`. Pass those findings to `/test-planning` so it
    fixes them. A planned part that no longer matches means the refinement
-   already ran and only its review is owed, so don't refine it again. Section 6 still starts
-   the testing reviewer in a fresh context, so the session that wrote the test
-   plan doesn't judge it.
+   already ran and only its review is owed, so don't refine it again. Section
+   6 still starts the testing reviewer in a fresh context, so the session that
+   wrote the test plan doesn't judge it.
 7. The testing review's report, `FEATURE_DIR/testing-review.md`, with the role
    `testing review`. The testing reviewer writes it before the method starts
    (section 6). The method reviewer carries each open `TR` finding into
@@ -306,8 +308,11 @@ a round of the review cap. That stop writes no scan file section and doesn't
 hand back, since no review ran and the last section already says why. If
 this session can start a subagent now, it runs the round as usual.
 
-A testing reviewer waiting for a person's answer hasn't failed to run, so the whole round waits, the plan review included, and no `Deferred` row is
-written for it. That's the case for the in-place reviewer in a session the restart hook started that can't start a subagent, as `### Independence` says.
+A testing reviewer waiting for a person's answer hasn't failed to run, so the
+whole round waits, the plan review included, and no `Deferred` row is written
+for it. That's the case for the in-place reviewer in a session the restart
+hook started that can't start a subagent, as the testing review skill's
+`### Independence` says.
 
 The two reviewers run in this order:
 
@@ -338,12 +343,13 @@ start one, run the plan review here. A session that wrote or refined
 `### Independence` says. If it can't start one, the testing review is
 unavailable: leave `Assessment` as it is, and write the scan file's `Testing
 adequacy` row as `Deferred (testing review did not run: no reviewer could
-start)`, word for word, since section 1 matches that reason. Then tell the person no reviewer could start, and ask them to start a new session that runs `/plan-review`. Implement stops on the unreviewed plan
-until that session reviews it. A session that didn't write or refine
-`test-plan.md` runs the testing reviewer in place once a person in it asks
-for it, as `### Independence` says. A `/test-planning` run that section 4
-calls for makes this session the plan's author, so the testing review is
-unavailable again.
+start)`, word for word, since section 1 matches that reason. Then tell the
+person no reviewer could start, and ask them to start a new session that runs
+`/plan-review`. Implement stops on the unreviewed plan until that session
+reviews it. A session that didn't write or refine `test-plan.md` runs the
+testing reviewer in place once a person in it asks for it, as `###
+Independence` says. A `/test-planning` run that section 4 calls for makes this
+session the plan's author, so the testing review is unavailable again.
 
 ## 7. Write the scan file
 
