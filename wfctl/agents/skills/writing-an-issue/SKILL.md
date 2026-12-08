@@ -170,3 +170,27 @@ it nowhere else.
 **An unconfirmed filing isn't filed again.** If `wfctl issue create` exits 0
 without printing an issue key or link, say so and ask the user to check the
 tracker, since a second create could make a duplicate.
+
+## Commenting on an existing issue
+
+Use this section for any comment you post on an issue, whether a search found
+it, the user named it, or another skill sent you here.
+
+1. **Decide whether the comment carries a security finding**, the same way as
+   step 4. If it does, pass `--security` on the comment and on any edit that
+   follows.
+2. **Post the comment** with `wfctl issue comment <id> --body "<text>"`, and
+   keep the link it prints.
+3. **If the comment changes the issue's scope, a premise, its priority, or its
+   dependencies, update the body in the same step.** Read the body with
+   `wfctl issue content <id>`, add a dated line that links the comment under
+   `## Changes since filing`, as `references/issue-format.md` shows, and write
+   it back with `wfctl issue edit <id> --body`. A reader who opens only
+   the body then sees the current direction. A progress note that changes none
+   of the four gets no entry.
+4. **Edit only that issue.** Don't change another issue's body unless the user
+   asks.
+
+If the permission prompt refuses the comment, report "Not commented", and run
+`wfctl report-block issue-comment --reason "<what it said>"`. A refused edit is
+recorded the same way as `issue-edit`.

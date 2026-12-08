@@ -256,6 +256,11 @@ same close as the hook; nothing here can tell the two apart, and it does not try
    # Reconcile any secondary issues noted in step 2 the same way.
    ```
 
+   **A progress comment follows the `writing-an-issue` skill's section
+   "Commenting on an existing issue".** When the comment changes the issue's
+   scope, a premise, its priority, or its dependencies, that section updates the
+   issue body in the same step.
+
    **File new work through the `writing-an-issue` skill**, as agent-initiated
    when you decided it needs an issue, and as user-requested when the user named
    it. The skill searches for an issue that already covers the work before it
