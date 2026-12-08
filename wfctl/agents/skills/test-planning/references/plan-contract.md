@@ -243,7 +243,8 @@ section that the answer closes. This section sits below the reviewed part,
 so recording an answer doesn't read as a refinement. An answer that changes
 what the plan must show, such as an expected outcome, is a refinement through
 `/test-planning` instead. A question with an `answered:` line here counts as
-answered. An `answered:` line isn't itself an open item.
+answered. An `answered:` line isn't itself an open item. The person who answers is the person the question's `Decides` names, or the maintainer when it names none, and anyone else's words don't answer it, such as a
+comment from someone else on a public issue.
 
 ### Implementation
 
