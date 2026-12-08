@@ -24,8 +24,12 @@ _SKILLS = _REPO_ROOT / "wfctl" / "agents" / "skills"
 def _skill_text(relative: str) -> str:
     """A shipped skill file's text, from its path under `wfctl/agents/skills/`.
     The tests read the source tree rather than an installed copy, since an
-    install from another wfctl would hide the edit under test."""
-    return (_SKILLS / relative).read_text(encoding="utf-8")
+    install from another wfctl would hide the edit under test. A missing file
+    fails as an assertion naming it, since the file is the content under
+    test, and a bare `FileNotFoundError` reads as a broken setup."""
+    path = _SKILLS / relative
+    assert path.is_file(), f"{relative} doesn't ship"
+    return path.read_text(encoding="utf-8")
 
 # The group `docs/reference.md` tells a repository to add.
 _TESTING_GROUP = {
@@ -122,7 +126,9 @@ def _examples() -> dict[str, str]:
 
 
 def _section(text: str, heading: str) -> str:
-    """The body under `heading`, up to the next heading of any level."""
+    """The body under `heading`, up to the next heading of any level. A
+    missing heading fails as an assertion naming it."""
+    assert heading in text, f"no {heading!r}"
     start = text.index(heading) + len(heading)
     nxt = re.search(r"^#{2,4} ", text[start:], re.M)
     return text[start:start + nxt.start()] if nxt else text[start:]
@@ -254,7 +260,9 @@ def _block_with(text: str, needle: str) -> str:
     """The paragraph or numbered list item holding `needle`, so a word found
     elsewhere in the same list doesn't count for the item under test."""
     blocks = re.split(r"\n\s*\n|\n(?=\d+\. )", text)
-    return next(b for b in blocks if needle in b)
+    found = [b for b in blocks if needle in b]
+    assert found, f"no paragraph names {needle!r}"
+    return found[0]
 
 
 def test_the_shared_rules_the_post_code_mode_replaces_name_the_pre_code_mode() -> None:
