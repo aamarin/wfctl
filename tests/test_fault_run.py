@@ -2170,6 +2170,93 @@ class TestIndependentReview:
         assert code == 0, out
         assert list((env.faults / "work").iterdir()) == []
 
+    def test_a_temp_folder_the_tests_leave_readable_by_others_is_still_removed(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Code run 010, c1 c2: the run removed its own folder only through
+        the path file's checks, which skip a folder others can read, so a
+        test that ran `chmod 755 "$TMPDIR"` left it in the system temp folder."""
+        dump = env.tmp / "tmpdirs"
+        monkeypatch.setenv("FAULT_FIXTURE_DUMP_ALL", str(dump))
+        monkeypatch.setenv("FAULT_FIXTURE_WIDEN_TMPDIR", "1")
+        p = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        code, out = fault_cmd("run", str(p))
+        assert code == 0, out
+        assert not os.path.lexists(dump.read_text().split()[0])
+
+    def test_a_read_only_folder_a_fault_leaves_doesnt_stop_the_batch(self, env: Env) -> None:
+        """Code run 010, c1 c2 c3: the reset between faults deleted a new
+        ignored file without opening its read-only folder, so it raised and
+        every remaining fault was `inconclusive`."""
+        p1 = env.patch("a", "src/other.py", "'other'", "'other'  # LOCK_OUT")
+        p2 = env.patch("b", "src/mod.py", "x * 2", "x * 3")
+        code, out = fault_cmd("run", str(p1), str(p2))
+        assert code == 0, out
+        assert [env.record(f)["outcome"] for f in ("F1", "F2")] == ["survived", "killed"]
+
+    def test_a_probe_test_named_like_one_in_the_commit_says_to_rename_it(self, env: Env) -> None:
+        """Code run 010, c1: every test of the rule passed a stand-in, so the
+        `git grep` that decides it never ran."""
+        p = probe_patch(env, "dup", [
+            {"name": "test_double_multiplies", "file": "src/mod.py", "contains": "VALUE = 9"},
+        ])
+        code, out = fault_cmd("probe", str(p), "--tests", "test_double_multiplies")
+        assert code == 0, out
+        assert out == [
+            "? P1 inconclusive: test_double_multiplies is already in the commit before the patch, "
+            "so wfctl can't tell the probe's test from an existing one; give the probe's test a "
+            "name of its own"
+        ]
+
+    def test_a_name_counts_as_in_the_commit_when_git_cant_say(self, env: Env) -> None:
+        """Code run 010, c1 c2: a `git grep` error read as "not in the
+        commit", which made the name the probe's own."""
+        from wfctl.evidence._faults import _in_commit
+
+        head = git(env.repo, "rev-parse", "HEAD")
+        assert _in_commit(env.repo, head, "test_double_multiplies")
+        assert not _in_commit(env.repo, head, "test_nowhere_in_the_tree")
+        assert _in_commit(env.repo, "0" * 40, "test_nowhere_in_the_tree")
+
+    def test_a_temp_folder_whose_path_cant_be_written_is_removed(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Code run 010, c3: the folder was made before its path file, so a
+        failed write left a folder nothing would remove."""
+        from wfctl.evidence import _fault_copy
+
+        made: list[str] = []
+        real = tempfile.mkdtemp
+
+        def mkdtemp(*args: Any, **kwargs: Any) -> str:
+            made.append(real(*args, **kwargs))
+            return made[-1]
+
+        def fail(*_args: Any, **_kwargs: Any) -> None:
+            raise OSError(28, "No space left on device")
+
+        monkeypatch.setattr(_fault_copy.tempfile, "mkdtemp", mkdtemp)
+        monkeypatch.setattr(_fault_copy, "write_atomic", fail)
+        with pytest.raises(OSError):
+            _fault_copy.make_run_temp(tmp_path, "20261208T000000Z-1")
+        assert made and not os.path.lexists(made[0])
+
+    def test_a_killed_runs_temp_folder_others_can_read_is_named_not_removed(self, tmp_path: Path) -> None:
+        """Code run 010, c1: cleanup skipped such a folder and then deleted the
+        path file, so nothing pointed at it again."""
+        from wfctl.evidence._fault_copy import make_run_temp, remove_run_temps
+
+        work = tmp_path / "work"
+        work.mkdir()
+        made = make_run_temp(work, "20261208T000000Z-1")
+        made.chmod(0o755)
+        try:
+            assert remove_run_temps(work, "20261208T000000Z-1") == made
+            assert made.exists()
+        finally:
+            made.chmod(0o700)
+            made.rmdir()
+
     @pytest.mark.parametrize("name", ["wfctl-specs", "wfctl-abcdefghi", "wfctl-abc", "wfctl-abcd1234"])
     def test_cleanup_removes_only_a_folder_named_the_way_mkdtemp_names_it(
         self, tmp_path: Path, name: str,

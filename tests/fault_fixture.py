@@ -28,6 +28,9 @@ permission can. A run that finds the folder already there fails.
 `FAULT_FIXTURE_LOCK_TMPDIR` makes every run leave its `TMPDIR` itself
 read-only, and `FAULT_FIXTURE_LOCK_COPY` leaves a read-only folder under the
 copy's ignored `out/`.
+`FAULT_FIXTURE_WIDEN_TMPDIR` makes every run leave its `TMPDIR` readable by
+others. The `LOCK_OUT` marker leaves a read-only folder under `out/` from
+that fault's run alone, which the reset before the next fault removes.
 `FAULT_FIXTURE_RM_TMP` makes every run delete its `TMPDIR`, and
 `FAULT_FIXTURE_LINK_TMP` makes every run replace it with a link to the
 folder the variable names.
@@ -75,6 +78,15 @@ if "DUMP_TMP" in src:
 if os.environ.get("FAULT_FIXTURE_DUMP_ALL"):
     with open(os.environ["FAULT_FIXTURE_DUMP_ALL"], "a") as f:
         f.write(os.environ.get("TMPDIR", "") + "\n")
+if os.environ.get("FAULT_FIXTURE_WIDEN_TMPDIR"):
+    Path(os.environ["TMPDIR"], "left").write_text("x")
+    os.chmod(os.environ["TMPDIR"], 0o755)
+if "LOCK_OUT" in src:
+    ro = Path("out/fault-ro")
+    (ro / "inner").mkdir(parents=True)
+    (ro / "inner" / "f").write_text("x")
+    (ro / "inner").chmod(0o500)
+    ro.chmod(0o500)
 if os.environ.get("FAULT_FIXTURE_LOCK_TMPDIR"):
     Path(os.environ["TMPDIR"], "left").write_text("x")
     os.chmod(os.environ["TMPDIR"], 0o500)
