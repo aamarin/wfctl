@@ -58,7 +58,11 @@ reports what the block is doing.
 The raw conditions stay in the payload unchanged. `attention` is a verdict over
 material a consumer can still read directly, not a replacement for it — which is
 what keeps the single answer from being lossy in the way that matters: the
-second condition is still there for a consumer that wants it.
+second condition is still there for a consumer that wants it. Two of the
+`approval` sources are read from outside the payload, and an outranked one stays
+readable there instead. A proposed record stays listed in the `architecture
+accepted` fact, and an open clarify question stays in the feature's clarify scan
+file.
 
 ## Owns truth
 
