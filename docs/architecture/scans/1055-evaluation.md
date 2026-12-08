@@ -64,7 +64,7 @@ At `specs-trunk` commit `97d91f67`, with runs dated on or before 2026-12-07:
 
 Three differences matter for anyone reusing these numbers:
 
-1. **Two features' findings are left out.** #501's four runs use an older format with no status (`- **PR-001, MAJOR.**`), so its runs count but its 23 findings don't: 7 MAJOR, and 16 MINOR, some of them named only in prose lines such as "PR-013 to PR-016 were new MINOR findings". #878 opens new findings in grouped lines such as `PR-018 to PR-025, MAJOR, open`, which drops 18 more. Reading both gives 975 distinct findings, 261 of them material, with 167 in run 1. That is 64% rather than 66%, so #1053's conclusion holds.
+1. **Two features' findings are left out.** #501's four runs use an older format with no status (`- **PR-001, MAJOR.**`), so its runs count but its 23 findings don't: 7 MAJOR, and 16 MINOR, some of them named only in prose lines such as "PR-013 to PR-016 were new MINOR findings". #878 opens new findings in grouped lines such as `PR-018 to PR-025, MAJOR, open`, which drops 18 more. Reading both gives 975 distinct findings, 261 of them material, with 167 in run 1. That is 64% rather than 66%, so #1053's conclusion holds. To get those three figures, each status-less line, range, and prose mention was split into one finding per ID, using the run it first appears in. The script that did it was lost (see the rubric's step 2), so checking them means reading #501's and #878's scans by hand.
 2. **The date range starts a month earlier.** #501's runs are dated 2026-09-27, and the last run in the window is 2026-12-06.
 3. **The reviewer figures describe one run per feature, not 185.** The `Reviewers` line is in each feature's report, `plan-review.md`, which the next run overwrites. So 18 of 50 reports state a separate context for their latest run only, and that statement is the agent's own. I counted 50 reports where #1053 counted 49 and couldn't find which one it left out.
 
@@ -238,17 +238,17 @@ The criteria come from #1055: the business objectives, current milestones, non-g
 
 | Proposal | Serves | Cost | Reversible | Authority | Recommendation |
 | --- | --- | --- | --- | --- | --- |
-| Method identity per run | Comparing method versions, which #1038 needs | Two hashes per run | Yes, delete the line | No change | Adopt, under #1039 |
-| Run trigger per run | Explaining rounds after `satisfied` | One line | Yes | No change | Adopt, under #1039 |
-| Reviewer context per run | Reviewer composition (#1053) | One line | Yes | No change | Adopt, already #1053's technique 2 |
-| Citation by link | Recovering context without rereading discussions | None | Yes | No change | Adopt, in the authoring guidance #1057 owns |
-| A rubric for retrospectives | Comparable, checkable retrospectives | Reading it once per cycle | Yes | No change | Adapt: a section in the evaluation conventions, not a skill, until a second cycle uses it |
-| Periodic review every 20 features | Lessons from normal work | One session per cycle | Yes | No change | Adapt: try two cycles, then decide |
+| Method identity per run | Comparing method versions, which #1038 needs | Two hashes per run | Yes, delete the line | Changes a shared skill | Adopt, under #1039 |
+| Run trigger per run | Explaining rounds after `satisfied` | One line | Yes | Changes a shared skill | Adopt, under #1039 |
+| Reviewer context per run | Reviewer composition (#1053) | One line | Yes | Changes a shared skill | Adopt, already #1053's technique 2 |
+| Citation by link | Recovering context without rereading discussions | None | Yes | Changes shared guidance | Adopt, in the authoring guidance #1057 owns |
+| A rubric for retrospectives | Comparable, checkable retrospectives | Reading it once per cycle | Yes | Changes a shared skill | Adapt: a section in the evaluation conventions, not a skill, until a second cycle uses it |
+| Periodic review every 20 features | Lessons from normal work | One session per cycle | Yes | New process for the maintainer to accept | Adapt: try two cycles, then decide |
 | One ID per finding line in scan files | Reproducible counts | None for writers | Yes | Changes a shared skill | Hold for the maintainer: the drift cost 41 findings in one count, but a parser can absorb it |
 | A machine-readable scan format | Automated counting | A schema and a reader | Costly once readers exist | Changes a shared artifact contract | Reject for now: the periodic review is the only consumer, and a script serves it |
-| Agent-reported token counts | Cost per run | An instruction per run | Yes | No change | Reject: an estimate nobody can check |
+| Agent-reported token counts | Cost per run | An instruction per run | Yes | Changes a shared skill | Reject: an estimate nobody can check |
 | A retrospective on every feature | Lessons per feature | A session per feature | Yes | New required step | Reject: #1055 rules it out, and periodic sampling reaches the same history |
-| A disposition on every MINOR | No silent drops | About 244 decisions in this history | Yes | No change | Hold until the #871 link shows a value (finding 5) |
+| A disposition on every MINOR | No silent drops | About 244 decisions in this history | Yes | Changes a shared skill | Hold until the #871 link shows a value (finding 5) |
 | A telemetry store | Cost and outcome data | A new system | Costly | New store | Reject: #1055 rules it out |
 
 #### 12. External practice
