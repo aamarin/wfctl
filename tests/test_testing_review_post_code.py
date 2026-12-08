@@ -310,3 +310,83 @@ def test_each_example_counts_at_its_own_head_and_not_at_another() -> None:
     findings = _findings(warning_only)
     assert [f.split(" ", 1)[0] for f in findings] == ["WARNING"]
     assert verdict_at_end(warning_only) == "request changes"
+
+
+def _flat(text: str) -> str:
+    """The text with its line breaks and runs of spaces collapsed, so a phrase
+    a reflow splits across two lines still matches."""
+    return " ".join(text.split())
+
+
+def _reconciling() -> str:
+    """The reconciliation section of the testing review skill."""
+    return _section(
+        _skill_text("testing-review/SKILL.md"), "### Reconciling post-code findings"
+    )
+
+
+def test_the_panel_skill_sends_a_testing_group_to_the_reconciliation_section() -> None:
+    """The coordinator reads `fanning-out-code-review` Step 5 and nothing else
+    when it reconciles. Without a pointer there, it reconciles a testing
+    finding like a code finding and rejects or accepts an unresolved
+    obligation that only a fix or a person can close (FR-012, FR-013)."""
+    panel = _skill_text("fanning-out-code-review/SKILL.md")
+    step5 = _section(panel, "## Step 5: Report a disposition table")
+    pointer = _block_with(step5, "`testing-review`")
+    assert "### Reconciling post-code findings" in pointer
+    assert "`escalated`" in pointer
+    assert "### Reconciling post-code findings" in _skill_text("testing-review/SKILL.md")
+
+
+def test_the_pr_body_names_each_escalated_and_withdrawn_obligation() -> None:
+    """A reviewer reads only the PR body, so an obligation the plan escalated
+    or withdrew is invisible unless the body names it. A template with no
+    testing section and no Additional Context would leave the agent nowhere
+    to put it, so the rule names the template's last section (FR-020). The
+    panel's own output still stays out of the description."""
+    skill = _skill_text("opening-a-change/SKILL.md")
+    start = skill.index("Name each open question the test plan")
+    end = skill.index("\n- **", start)
+    rule = _flat(skill[start:end])
+    assert re.search(r"marks `escalated`[^.]*`Escalations` entry", rule)
+    assert re.search(r"marks `withdrawn`[^.]*reason", rule)
+    assert "Additional Context" in rule
+    assert "last section" in rule
+    assert "None of the panel's output goes in the description." in skill
+
+
+def test_an_escalated_testing_finding_runs_test_planning_for_that_obligation_alone() -> None:
+    """The coordinator escalates an unresolved obligation through
+    `/test-planning`. A run that treated it like any other refinement could
+    withdraw the obligation or rewrite its expected outcome, which closes
+    the finding by changing the question rather than answering it (FR-013)."""
+    skill = _skill_text("test-planning/SKILL.md")
+    when = _flat(_section(skill, "## When to run it"))
+    assert re.search(r"escalat\w+ [^.]*testing (review )?finding", when)
+    steps = _flat(_section(skill, "## Steps"))
+    assert re.search(r"doesn't withdraw the obligation[^.]*expected outcome", steps)
+
+
+def test_the_reconciliation_stops_for_a_person_at_the_round_cap() -> None:
+    """Under auto-approve the agent signs off at the round cap, and a sign-off
+    merges the change. An unresolved or escalated obligation, or a finding a
+    person decides, would ship with its question open unless the section says
+    to stop and ask for the user's sign-off (FR-025). The fixed forms are what
+    a later check reads, so an example that strays from them teaches a form
+    that check can't parse. An implementing agent's equivalence claim is the
+    one rejection the section rules out by name (FR-024)."""
+    section = _flat(_reconciling())
+    assert "round cap" in section
+    assert "agent-sign-off" in section
+    assert "wfctl review sign-off --head" in section
+    assert re.search(r"equivalence claim[^.]*doesn't support a rejection", section)
+
+    contract = _flat(_skill_text("testing-review/references/post-code-report.md"))
+    assert "` · Decides: <who>`" in contract
+    allowed = {*_STATUSES, "withdrawn"}
+    for name, text in _examples().items():
+        for row in _rows(text):
+            assert row["status"] in allowed, (name, row["obligation"])
+        for finding in _findings(text):
+            if "Decides" in finding:
+                assert re.search(r" · Decides: \S+$", finding), (name, finding)
