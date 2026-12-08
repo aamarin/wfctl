@@ -200,6 +200,23 @@ class _MissingParam(Exception):
         self.key = key
 
 
+def builtin_backend_dir() -> Path:
+    """The folder holding the GitHub backend wfctl ships, inside this package.
+
+    `importlib.resources.files` rather than `__file__`, because it's how the
+    install bundle finds its own package data, so the repository keeps one way
+    to do that. The wheel is never zipped, so the result is a real folder whose
+    scripts a subprocess can run. Under `uv run` it's the working tree, which is
+    what lets a branch test its own change to a backend script.
+
+    A module-level function rather than a constant, so a test can patch the one
+    name every reader goes through (`stub_github_backend` in the test suite).
+    """
+    from importlib.resources import files
+
+    return Path(str(files("wfctl.tracker") / "backends" / "github"))
+
+
 def _load_tracker_config(repo_root: Path, name: str) -> dict | None:
     path = repo_root / ".agents" / "trackers" / f"{name}.json"
     if not path.exists():

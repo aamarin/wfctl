@@ -41,7 +41,13 @@ jobs:
       UV_PYTHON: ${{ matrix.python }}
 
     steps:
+      # Full history, because a test rebuilds the set of GitHub backend versions
+      # wfctl ever shipped from `git log`, and a one-commit clone has none of
+      # them. The test fails rather than skips on a shallow clone, so dropping
+      # this line turns the job red instead of quietly losing the check.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: astral-sh/setup-uv@v5
         with:
