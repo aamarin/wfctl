@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: state
 ---
 
@@ -138,3 +138,4 @@ silently ignored.
   person signs off or accepts stopped the run with no `attention` kind to say
   so, and `stop-hook-continues-autonomous-run.md` enforces the list at the
   agent's stop. Still proposed
+- 2026-12-08  accepted    — approved at the permission prompt

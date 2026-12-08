@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: sequence
 governs: session-continuity, evidence-and-derivation
 ---
@@ -172,3 +172,4 @@ worktree guard and Claude Code's `ask` rules (`prompt-approves-person-commands.m
 - 2026-12-08  proposed    — #1009 level 2: auto-approve runs stop between steps with nothing on the stop list holding
 - 2026-12-08  revised     — #1009 clarify: a record the agent can't accept and a clarify question the repository can't answer stop the run too, and a first review group that can't run moves to #1049. Still proposed
 - 2026-12-08  revised     — #1009 plan review: the event log keeps the count through a compacted conversation, and a cleared one starts a new session at 0. Still proposed
+- 2026-12-08  accepted    — approved at the permission prompt

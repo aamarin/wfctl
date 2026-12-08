@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 ---
 
@@ -184,3 +184,4 @@ again.
 - 2026-09-20  revised     — `attention` carries one ranked condition rather than every applicable one; the list moves to `Considered` with the causal argument that displaced it. Still proposed, so the body was revised rather than superseded
 - 2026-09-20  revised     — the rank was named as "the one contract change the shape check cannot see"; #423's clarify scan widened it to the class, a fourth kind and a re-meant `detail` being the same hole. Still proposed
 - 2026-12-08  revised     — #1009 adds the `approval` kind, ranked second, so a Stop hook can tell a hold that needs a person from one the agent clears (`stop-hook-continues-autonomous-run.md`). Still proposed
+- 2026-12-08  accepted    — approved at the permission prompt
