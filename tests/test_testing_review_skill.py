@@ -1205,6 +1205,78 @@ def test_an_agent_sign_off_stops_on_an_open_testing_question() -> None:
     assert "departs from the testing policy, whatever its priority" in step_1
 
 
+def test_a_session_that_didnt_write_the_plan_runs_the_review_in_place() -> None:
+    """The stop told a person to start a new session, and that session read
+    "This session wrote the plan" in step 4 and stopped again, so the only way
+    out couldn't be reached on a host with no subagent. `/plan-review` never
+    said the new session could run the reviewer either (code run 012, c1, c2,
+    c3)."""
+    step_4 = _step_4()
+    assert "This session wrote the plan, so it never runs the review itself" not in step_4
+    assert "A session that didn't write or refine the plan runs the review in place" in step_4
+    independence = _flat(_section(_PLAN_REVIEW.read_text(), "## 6. Independence"))
+    assert "A session that didn't write or refine `test-plan.md` runs the testing reviewer in place" in independence
+    assert "makes this session the plan's author" in independence
+
+
+def test_the_agent_sign_off_stops_on_every_question_the_body_names() -> None:
+    """The stop listed four kinds of open question and left out `Open
+    clarifications`, `not written:` rows, and a testing review finding whose
+    `Decides` names a person at MAJOR or MINOR, so those could still be filed
+    and signed off. The panel skill restated the sign-off steps with no stop at
+    all (code run 012, c1, c2, c3)."""
+    step_1 = _flat(_section(_OPENING.read_text(), "## Step 1: Run the review panel"))
+    assert "item under `Open clarifications`" in step_1
+    assert "`not written:` row" in step_1
+    assert "whose `Decides` field names who decides" in step_1
+    panel = _flat((_AGENTS / "skills" / "fanning-out-code-review" / "SKILL.md").read_text())
+    assert "a question in the test plan only a person answers" in panel
+
+
+def test_a_deferred_escalation_has_a_form_that_reads_as_answered() -> None:
+    """The contract let a person defer a question to an issue and gave the
+    answer no place in the plan, so the agent sign-off couldn't tell a deferred
+    entry from an open one, and the cross-boundary example's "Tracked in #912"
+    was the form the rule says answers nothing (code run 012, c1)."""
+    escalations = _flat(_section(_CONTRACT.read_text(), "### Escalations"))
+    assert "`Answered: <person> deferred to #<n> (<where they said it>)`" in escalations
+    example = _flat((_TEST_PLANNING / "examples" / "cross-boundary-feature.md").read_text())
+    assert "Tracked in #912." not in example
+    assert "Answered: maintainer deferred to #912" in example
+    body_list = _flat(_OPENING.read_text())
+    assert "An entry with an `Answered:` line is answered" in body_list
+
+
+def test_the_records_describe_both_new_stops() -> None:
+    """The unavailable-reviewer stop and the agent sign-off stop were in skill
+    text only, so a reader of the record that governs the review wouldn't know
+    either existed, or that the sign-off stop relies on the agent rather than a
+    check (code run 012, c1, c2)."""
+    record = _flat((_ARCH / "pre-code-testing-review.md").read_text())
+    assert "no reviewer could start" in record
+    assert "`wfctl review agent-sign-off` doesn't check" in record
+    assert re.search(r"^- \d{4}-\d{2}-\d{2}  amended ", (_ARCH / "pre-code-testing-review.md").read_text(), re.MULTILINE)
+
+
+def test_an_unavailable_reviewer_isnt_a_case_for_skipping_plan_review() -> None:
+    """Implement goes on past a pending `Assessment` when `step none
+    plan.plan-review` wrote its exception, which an agent can do, so an agent
+    with no fresh context could skip the stop auto-approve may not lift (code
+    run 012, c1, c3). `/plan-review` also treated "no reviewer could start" as a
+    failure that would recur, which routed the person's new session to revise
+    instead of review (c1)."""
+    implement = _flat(_IMPLEMENT.read_text())
+    assert "isn't a case for `wfctl step none plan.plan-review`" in implement
+    plan_review = _flat(_PLAN_REVIEW.read_text())
+    assert "unless its reason is that no reviewer could start" in plan_review
+
+
+def test_the_report_says_which_kind_of_fresh_context_ran() -> None:
+    """`Context` had one legal value, so the report couldn't tell a subagent
+    from the new session a person started (code run 012, c2)."""
+    assert "`fresh` or `new session`" in _flat(_FORMAT.read_text())
+
+
 def test_the_escalation_record_says_a_filed_issue_doesnt_close_a_row() -> None:
     """The record the contract follows said a row stays open until it's tracked
     as an issue, so a later reader of the record would restore the old rule
