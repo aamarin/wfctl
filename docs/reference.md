@@ -462,7 +462,9 @@ write. Before relying on an outcome, rerun the fault from its kept patch, as
 Commit your work first. A fault run tests `HEAD`, and it refuses a worktree
 with uncommitted changes to tracked files. It also refuses when `GIT_DIR`,
 `GIT_WORK_TREE`, or a similar variable is set, as it is inside a git hook,
-because the copy's git commands would then act on your worktree instead.
+because the copy's git commands would then act on your worktree instead. And
+it refuses when the `faults` folder in wfctl's state folder is a link, since
+every file a fault run writes or deletes is in that folder.
 
 Write the fault as a patch without editing the worktree. Copy the source file
 somewhere else, break the copy, and diff the two with the repository paths as

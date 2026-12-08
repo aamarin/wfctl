@@ -13,7 +13,6 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import signal
 import subprocess
 import sys
@@ -365,7 +364,10 @@ class _Batch:
         # Every write and delete below runs under `faults/`, so a link there
         # would send them to another folder.
         if self.faults.is_symlink():
-            raise Refused(f"✗ {self.faults} is a link, and wfctl writes and deletes only in a real folder there.")
+            raise Refused(
+                f"✗ {self.faults} is a link, and wfctl writes and deletes only in a real folder there, "
+                "so remove the link and run the command again."
+            )
         self.faults.mkdir(parents=True, exist_ok=True)
         self.lock.acquire()
         self._clean_leftover()
@@ -453,7 +455,7 @@ class _Batch:
                     "Its reservation is kept for the next run."
                 ) from None
         if not orphaned and isinstance(run, str) and is_run_id(run):
-            shutil.rmtree(self.work / run, ignore_errors=True)
+            remove_leftover(self.work / run)
             for path in self.work.glob(f"{run}.*"):
                 remove_leftover(path)
 
@@ -568,7 +570,7 @@ class _Batch:
             if self.run_id:
                 # A clone that failed partway leaves its folder with no `Copy`
                 # to remove it.
-                shutil.rmtree(self.work / self.run_id, ignore_errors=True)
+                remove_leftover(self.work / self.run_id)
                 for leftover in self.work.glob(f"{self.run_id}.*"):
                     remove_leftover(leftover)
         finally:

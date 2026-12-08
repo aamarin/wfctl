@@ -8,6 +8,7 @@ outcome a run gets, and which record it writes, is `_faults`'s business.
 """
 from __future__ import annotations
 
+import errno
 import fcntl
 import json
 import math
@@ -361,10 +362,17 @@ class RunLock:
     def acquire(self, wait: float = LOCK_WAIT_SECONDS) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         # A link here isn't wfctl's, and writing the lock through it would
-        # overwrite the file it points to.
-        if self.path.is_symlink():
+        # overwrite the file it points to. The open comes first and the link
+        # is removed only when it refuses, since removing whatever is at the
+        # path could delete the lock a run starting at the same moment holds.
+        flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW
+        try:
+            fd = os.open(self.path, flags, 0o644)
+        except OSError as exc:
+            if exc.errno != errno.ELOOP:
+                raise
             self.path.unlink()
-        fd = os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o644)
+            fd = os.open(self.path, flags, 0o644)
         deadline = time.monotonic() + wait
         while True:
             try:
@@ -441,7 +449,7 @@ def save_orphans(path: Path, orphans: list[dict]) -> None:
 def open_fresh(path: Path) -> BinaryIO:
     """Open `path` for writing as a new file. A link an earlier test command
     left there is removed first, so the write never lands in its target."""
-    path.unlink(missing_ok=True)
+    remove_leftover(path)
     return os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644), "wb")
 
 
@@ -467,7 +475,7 @@ def sweep_orphans(path: Path, work: Path) -> list[dict]:
         # The name comes from a file, so it is checked before it becomes a
         # path. An empty name would delete `work/` itself.
         if isinstance(run, str) and is_run_id(run):
-            shutil.rmtree(work / run, ignore_errors=True)
+            remove_leftover(work / run)
             for side in work.glob(f"{run}.*"):
                 remove_leftover(side)
     save_orphans(path, still)
