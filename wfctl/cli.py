@@ -53,6 +53,7 @@ if TYPE_CHECKING:
     from wfctl._pipeline import PipelineReport, StepWarning
     from wfctl._review_config import Group as _ReviewGroup
     from wfctl._review_notes import Rerun as _ReviewRerun
+    from wfctl.tracker import SearchResult as _SearchResult
 
 app = typer.Typer(no_args_is_help=True)
 # highlight=False: don't let rich auto-color numbers/paths — this output is parsed
@@ -4343,25 +4344,6 @@ def _issue_search(repo_root: Path, words: str | None, limit: str | None) -> int:
     result = tracker.search(repo_root, words, count)
     for line in result.lines:
         print(line)
-    name = result.tracker
-    # The running wfctl, since a bare `wfctl` from a working copy is the
-    # release on PATH, which may not ship the search verb at all.
-    program = _runner(repo_root)
-    reasons = {
-        "no-tracker": "this repository has no tracker configured",
-        "unsupported": (
-            f"tracker '{name}' has no search verb; run {program} install-skills --tracker {name}"
-        ),
-        "bad-config": (
-            f"{result.detail or f'tracker {name!r} config is missing or invalid'}; "
-            f"run {program} tracker-check {name}"
-        ),
-        "failed": (
-            (result.detail or "").splitlines()[0] if result.detail
-            else "the backend exited non-zero with no message"
-        ),
-        "timeout": "the backend gave no answer in 15 seconds",
-    }
     if result.code == "matches":
         print(f'search: matches ({len(result.lines)}) for "{words}"')
     elif result.code == "none":
@@ -4369,9 +4351,32 @@ def _issue_search(repo_root: Path, words: str | None, limit: str | None) -> int:
     elif result.code == "incomplete":
         print(f'search: incomplete ({len(result.lines)} shown) for "{words}"')
     else:
-        print(f"search: {result.code} — {reasons[result.code]}")
+        print(f"search: {result.code} — {_search_failure(repo_root, result)}")
         return 1
     return 0
+
+
+def _search_failure(repo_root: Path, result: "_SearchResult") -> str:
+    """Why a search didn't run, and the command that fixes it where there is one."""
+    name = result.tracker
+    # The running wfctl, since a bare `wfctl` from a working copy is the
+    # release on PATH, which may not ship the search verb at all.
+    program = _runner(repo_root)
+    if result.code == "no-tracker":
+        return "this repository has no tracker configured"
+    if result.code == "unsupported":
+        return f"tracker '{name}' has no search verb; run {program} install-skills --tracker {name}"
+    if result.code == "bad-config":
+        return (
+            f"{result.detail or f'tracker {name!r} config is missing or invalid'}; "
+            f"run {program} tracker-check {name}"
+        )
+    if result.code == "failed":
+        return (
+            result.detail.splitlines()[0] if result.detail
+            else "the backend exited non-zero with no message"
+        )
+    return "the backend gave no answer in 15 seconds"
 
 
 def _issue_write_recorder(agent_dir: Path, branch: str) -> Callable[[str], None]:
