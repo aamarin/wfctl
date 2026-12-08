@@ -1,6 +1,6 @@
 # Evaluation scan for #1040
 
-This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It compares wfctl's plan review with its original goals, with what its own history shows, and with the plan-review techniques in 13 upstream projects and 10 published sources, one of which wasn't read. It marks each technique adopt, adapt, or reject, and proposes a method for the maintainer to accept, change, or reject under #1039. The coverage rows below come from the four research areas and the deliverables in #1040, and from the maintainer's comments on #1039 and #1040. They were written down before any source was read. Findings 5 and 8 name the alternatives they were chosen over, and findings 6, 7, 9, and 10 record none.
+This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It compares wfctl's plan review with its original goals, with what its own history shows, and with the plan-review techniques in 13 upstream projects and 10 published sources, one of which wasn't read. It marks each technique adopt, adapt, or reject, and proposes a method for the maintainer to accept, change, or reject under #1039. The coverage rows below come from the four research areas and the deliverables in #1040, and from the maintainer's comments on #1039 and #1040. They were written down before any source was read. Findings 5, 6, 8, 9, and 13 name the alternatives they were chosen over, and findings 7 and 10 record none.
 
 Nothing here changes the skill. #1039 says skill changes wait until the maintainer accepts the method, so every change below is a proposal, and none of them adds a gate, a required second model, or waiver authority. Whether any proposal finds more defects than the current skill is unknown. That's #1038's question, and finding 13 hands it the variants and the cases.
 
@@ -157,7 +157,7 @@ A technique is one reusable unit of a source's method, as #1040's adoption crite
 | 13 | Check every input is readable before the review starts | compound `SKILL.md:39` | Adopt | Cheap, and makes an unreadable input visible | One check |
 | 14 | A self-contained, compressed context package | multi-model-review | Reject for now | wfctl reviewers read the repository. A package is a second copy that drifts. Revisit only if a sandboxed outside reviewer is adopted | An assembly step |
 | 15 | Read code only to verify a named claim | current skill; superpowers | Adopt (already) | Keeps the read bounded | None |
-| 16 | A person sets each finding's disposition: a spec fix, a new open question, accepted risk, or out of scope | red-team `red-team.md:257-266` | Adapt (finding 7) | The only source that says who may accept a risk | New statuses, and a question to a person per accepted BLOCKER |
+| 16 | A person sets each finding's disposition: a spec fix, a new open question, accepted risk, or out of scope | red-team `red-team.md:257-266` | Adapt (finding 7) | The only source that says who may accept a risk | A new disposition field, and a person's decision per accepted or rejected BLOCKER and per security-lens finding not fixed |
 | 17 | A declined finding isn't raised again unless its evidence changed | BMAD `validate.md:16`; compound R29 | Adopt (finding 7) | wfctl's carried IDs already make this possible | One rule |
 | 18 | Check a fix landed by fingerprinting the finding's text | compound R30 | Reject | wfctl re-checks each carried finding against hashed inputs, which is stronger | None |
 | 19 | At the cap, rule on every open finding and record each ruling | superpowers `fix-loop.md:59-77` | Adapt (finding 10) | Nothing is dropped silently, which is what #905 already does for code review | One table |
@@ -180,7 +180,7 @@ A technique is one reusable unit of a source's method, as #1040's adoption crite
 | 36 | Interview the user before planning | mattpocock `grilling`; gstack `office-hours` | Reject for plan review | Plan review is read-only. Questioning people belongs to the walkthrough under #1037 and #1041 | None |
 | 37 | A short index pointing to scoped documents | OpenAI | Adopt (already) | The reviewer reads only the records `design.md` lists | None |
 | 38 | Measure added instructions against a baseline without them | Gloaguen 2026; Kapoor 2024 | Adopt for #1038 | Every line added to the rubric is context each run pays for | One comparison per change |
-| 39 | Back an advisory rule with a deterministic check | Anthropic playbook | Adopt where a check already reads the artifact | For example, `_plan_review.py` could read the verdict from finding 6 so `wfctl status` shows it. No new gate | One reader change per rule |
+| 39 | Back an advisory rule with a deterministic check | Anthropic playbook | Adopt where a check already reads the artifact | For example, `_evidence.py` already reads the scan's `- Verdict:` line, so `wfctl status` can show finding 6's verdict. No new gate | One reader change per rule |
 | 40 | Agents review agents until satisfied, with a person optional | OpenAI | Reject | No cap, and no person's sign-off | None |
 
 #### 5. Reviewer composition: keep one fresh reviewer as the default, and measure a mixed pair
@@ -210,14 +210,16 @@ We propose three changes to the report:
 2. A `## Claims not verified` section listing each claim the plan depends on and the reviewer couldn't check, with the check that would settle it (technique 11). A claim there isn't a finding and isn't a pass.
 3. Each claim in that section is marked consequential when the plan's approach doesn't work if the claim is false, and minor otherwise.
 
-The report then keeps four things apart, since each one is decided by someone different:
+The report then keeps four things apart, since each answers a different question:
 
 1. **Context** is `complete` or `incomplete`. It says whether the reviewer could read every required input.
 2. **Claims** are verified or listed in `Claims not verified`. A plan can have complete context and still rest on a claim nobody checked, such as how an external tool behaves.
 3. **The verdict** is `satisfied`, `unsatisfied`, or `inconclusive`. An open BLOCKER makes it `unsatisfied`, whatever else holds. Otherwise, incomplete context or any unverified consequential claim makes it `inconclusive`, never `satisfied` (technique 12). Minor unverified claims are listed and leave the verdict alone.
 4. **Authorization to proceed** isn't the reviewer's to give. A plan sign-off gives it today, and #100 and #874 decide what an `inconclusive` verdict needs.
 
-`inconclusive` is the third value the plan review command and `plan-review-severity` already define, though the record is still `proposed`, so no new value is added. Today the command's only `inconclusive` exit, for a missing spec or plan, stops without handing back, which holds the pipeline at plan review. Applying that here would add a gate, so this proposal doesn't. Until #100 decides whether an `inconclusive` review holds the pipeline, the command records the verdict and goes on. To keep an `inconclusive` review from reading as a clean one in the meantime, `wfctl status` shows the verdict on the plan review line, and the PR body names it. That makes the result visible without holding anything, which is technique 39 applied to a reader that already parses the scan file.
+`inconclusive` is the third value the plan review command and `plan-review-severity` already define, though the record is still `proposed`, so no new value is added. The command treats an `inconclusive` verdict the way it treats `unsatisfied`. It hands back to the planning agent, which retrieves the missing input or runs the check that settles the claim, and the next run reviews the result. Those runs count toward the cap of 3, and rule 3 of finding 10 says what happens to a claim still unverified at the cap.
+
+Today the command's only `inconclusive` exit, for a missing spec or plan, stops without handing back, which holds the pipeline at plan review. Applying that here would add a gate, so this proposal doesn't. Whether a review still `inconclusive` after the cap holds the pipeline is #100's decision, and until it decides, the pipeline goes on to tasks. To keep that review from reading as a clean one, `wfctl status` shows the verdict on the plan review line, and the PR body names it. `_evidence.py` already reads the scan's `- Verdict:` line and accepts `inconclusive`, so this makes the result visible without holding anything (technique 39).
 
 The reviewer retrieves what it can before reporting, within the bounds the skill already sets: the inputs the command names, the records `design.md` lists, and code only to verify a named claim (technique 15). It doesn't widen the read to look thorough. A claim it couldn't check isn't treated as proof of a defect or of a clean review.
 
@@ -228,19 +230,20 @@ D66 shows what this changes. The #407 plan depended on how Claude Code matches a
 The report keeps four fields apart: severity (BLOCKER, MAJOR, MINOR), category (the ten in the skill), status (`open` or `fixed`, set by the reviewer from evidence), and disposition (set by the agent or a person, never the reviewer). Disposition is the new field, and it's empty until someone decides:
 
 1. `fix`: the plan changes, and the next run checks it.
-2. `needs decision`: the finding asks whether a decision behind the plan, or the plan's approach, should change, rather than asking for a local fix. Who makes the decision is #874's to set. The agent investigates the alternatives and decides when approved project guidance settles the question, and goes to a person when it doesn't. Signs that a person is needed include a choice that is hard to reverse, a surprising one, a real trade-off, a consequence for cost or architecture, and a business rule outside the agent's authority. Any one of them can be enough, and no one of them is required (technique 27).
-3. `deferred #N`: the work goes to issue N. This is #467's `filed`, using the same name for the same thing.
-4. `accepted risk`: someone accepts the risk, with a reason and a scope. An agent may accept a MINOR or a MAJOR within approved policy, except a finding from the security lens, which stays with a person the way `wfctl review agent-sign-off` already refuses a code review with a security finding. Only a person may accept a BLOCKER.
+2. `needs decision`: the finding asks whether a decision behind the plan, or the plan's approach, should change, rather than asking for a local fix. Who makes the decision is #874's to set. The agent investigates the alternatives and decides when approved project guidance settles the question, and goes to a person when it doesn't, under the rules #874 sets. Signs that a person is needed include a choice that is hard to reverse, a surprising one, a real trade-off, a consequence for cost or architecture, and a business rule outside the agent's authority. Any one of them can be enough, and no one of them is required (technique 27).
+3. `deferred #N`: the work goes to issue N. This is the disposition #467 calls `filed`.
+4. `accepted risk`: someone accepts the risk, with a reason and a scope. An agent may accept a MINOR or a MAJOR within approved policy, except a security-lens finding (rule 3 below). Only a person may accept a BLOCKER.
 5. `out of scope`: the concern belongs to another step or issue, named.
 6. `rejected`: the finding is wrong. As #951 asks of code review, the rejection names the check that settled it. Only a person may reject a BLOCKER.
 
-Five rules go with it:
+Six rules go with it:
 
 1. Related MINOR findings can share one disposition, such as `PR-031 - PR-036: accepted risk, wording only`, and one `deferred #N` issue can carry several of them. The history has 690 MINOR findings, 74% of all 934, and a disposition per line or an issue per finding would replace extra review runs with paperwork.
 2. The reviewer never sets a disposition and never marks a finding `fixed` because a disposition says so. An accepted BLOCKER stays `open` with its disposition beside it, so the record shows both. The verdict stays `unsatisfied`. The person records the acceptance with the existing plan sign-off, which is what lets the pipeline move on. wfctl binds a sign-off to the whole of `plan.md`, not to one finding, so a later edit to the plan voids it. A record of acceptance per finding would be a new design decision, and it's left to the maintainer.
-3. A finding with a disposition carries forward under its ID, and a later run doesn't raise it again unless its evidence changed (technique 17).
-4. When an input changes, a re-review re-checks every finding whose evidence cites it, including dispositioned ones. A disposition on stale evidence is shown as stale.
-5. The reviewer lists what it set aside as out of scope and why (technique 21), so a testing concern for #878 doesn't vanish.
+3. The agent may fix a finding raised by the security lens, lens 6 in the rubric, but every other disposition on it is a person's call, including `deferred #N`, `out of scope`, and `rejected`. That matches `wfctl review agent-sign-off`, which refuses whenever a code review reports a security finding, whatever was done with it. Findings from lens 5, the reliability half, follow the ordinary rules. So the rule can be checked, each finding records the lens that raised it, which is one more field in the report.
+4. A finding with a disposition carries forward under its ID, and a later run doesn't raise it again unless its evidence changed (technique 17).
+5. When an input changes, a re-review re-checks every finding whose evidence cites it, including dispositioned ones. A disposition on stale evidence is shown as stale.
+6. The reviewer lists what it set aside as out of scope and why (technique 21), so a testing concern for #878 doesn't vanish.
 
 This adds no approval authority. An agent's dispositions follow #874 and #873's approved policy, and a sign-off stays where it is.
 
@@ -270,9 +273,9 @@ The maintainer's direction is to stop when the plan is sufficient and every bloc
 
 We propose three rules:
 
-1. **Stop on sufficiency.** A run ends the review when its verdict isn't `inconclusive`, every BLOCKER is fixed or accepted by a person, and every MAJOR is fixed or has a disposition. A `fix` finding counts only once a run records it `fixed`, and a `needs decision` finding only once its decision is recorded. MINOR findings get a disposition, `deferred #N` or `accepted risk`, singly or as a group, rather than another run. In the history, 23 of 32 third runs found no new material finding.
-2. **Reconsider the approach, not the instance.** When a run finds a new MAJOR or BLOCKER of the same kind as one an earlier run raised and a revision addressed, such as #622's new ways of writing a `gh` command, the finding is marked `needs decision` and asks whether the approach holds. Another revision that patches one more instance isn't the response. The agent investigates the alternatives and settles the approach itself when approved project guidance gives enough direction, and goes to a person only when #874's rules say so. The rule uses the #871 families where one fits, and the reviewer's judgment where none does.
-3. **At the cap, rule on everything still open.** Each open finding gets a disposition, and the ruling is recorded (technique 19). Reaching the cap means asking why the review didn't converge. It doesn't allow moving on with a BLOCKER no person has accepted.
+1. **Stop on sufficiency.** A run ends the review when its context is `complete`, every consequential claim is verified, every BLOCKER is fixed or accepted or rejected by a person, and every MAJOR is fixed or has a disposition. A `fix` finding counts only once a run records it `fixed`, and a `needs decision` finding only once its decision is recorded. MINOR findings get a disposition, `deferred #N` or `accepted risk`, singly or as a group, rather than another run. In the history, 23 of 32 third runs found no new material finding.
+2. **Reconsider the approach, not the instance.** When a run finds a new MAJOR or BLOCKER of the same kind as one an earlier run raised and a revision addressed, such as #622's new ways of writing a `gh` command, the reviewer says so in the finding, such as `Repeats PR-004, family P1`. The agent then marks the finding `needs decision`, which asks whether the approach holds, since the reviewer never sets a disposition (finding 7). Another revision that patches one more instance isn't the response. The agent investigates the alternatives and settles the approach itself when approved project guidance gives enough direction, and goes to a person when it doesn't, under the rules #874 sets. The reviewer uses the #871 families where one fits, and its own judgment where none does.
+3. **At the cap, rule on everything still open.** Each open finding gets a disposition, and each consequential claim still unverified gets a ruling: the planning agent records a check that settles it, or someone accepts going on without it, the agent within approved guidance and a person otherwise, under the rules #874 sets. Every ruling is recorded (technique 19). Reaching the cap means asking why the review didn't converge. It doesn't allow moving on with a BLOCKER no person has accepted or rejected.
 
 A fourth round as policy is #1038's to evaluate, as the maintainer said. Common attempt limits are #867's.
 
@@ -290,25 +293,25 @@ These walk three real features through the proposed method. The counts come from
 
 1. One fresh reviewer runs, and the report says so. The reliability half of the security lens applies, since the change runs in the worktree removal hook. No trigger asks for more.
 2. Lens 8 asks whether a simpler approach records the same timings. The answer is in the plan, so there's no finding.
-3. The 5 open MINOR findings each get `deferred #N` or `accepted risk` with a reason, so the record says what happens to each one. The second run's verdict was already `satisfied`, since only an open BLOCKER fails it. The later sign-off covered a scope change to `plan.md` after run 2, and the proposal doesn't change that.
+3. The 5 open MINOR findings get `deferred #N` or `accepted risk` with a reason, grouped where they're related, so the record says what happens to each one. The second run's verdict was `satisfied`, since today only an open BLOCKER fails it. Under the proposal it stays `satisfied` unless the run left a consequential claim unverified, which its scan file doesn't record either way. The later sign-off covered a scope change to `plan.md` after run 2, and the proposal doesn't change that.
 
-The proposal costs one more lens question and five dispositions, and it saves no run or sign-off here. What it adds is a decision on each open MINOR finding.
+The proposal costs one more lens question and up to five dispositions, fewer where related findings share one, and it saves no run or sign-off here. What it adds is a decision on each open MINOR finding.
 
 **A high-risk change, #622.** The plan adds a security review panel, and a check in the worktree guard that refuses to open or merge a PR until the panel has reviewed it. It ran 12 times: run 1 found 1 BLOCKER and 5 MAJOR, and new MAJOR findings about unmatched command forms kept appearing through run 10. Under the proposal:
 
-1. The plan touches authorization and an outward action, so the security lens runs, as it does today. If `review.commands` names a second model, a second reviewer runs, and the findings merge by union.
+1. The plan touches authorization and an outward action, so the security lens runs, as it does today. If `review.commands` names a second model, the repository can add a second reviewer, and the findings merge by union.
 2. Lens 8 asks for the simplest approach that stops an unreviewed PR. Matching command text is one answer, and routing the PR through wfctl is another, which is what #900 now proposes. The plan has to say why it chose the first.
-3. Run 2 records run 1's PR-004 fixed and finds PR-019, `gh pr new`, another form the pattern missed. Rule 2 of finding 10 marks it `needs decision`, and the decision is whether text matching can cover every form. The agent compares text matching with routing the PR through wfctl first. Accepting a known gap in a security control is the kind of choice #874 is likely to send to a person, so the maintainer either accepts the limit with its scope, which #622 did in the end, or changes the approach.
+3. Run 2 records run 1's PR-004 fixed, finds PR-019, `gh pr new`, another form the pattern missed, and says it repeats PR-004's family. Under rule 2 of finding 10, the agent marks it `needs decision`, and the decision is whether text matching can cover every form. The agent compares text matching with routing the PR through wfctl first. PR-019 comes from the security lens, and accepting the gap isn't a fix, so under rule 3 of finding 7 it goes to a person. The maintainer either accepts the limit with its scope, which #622 did in the end, or changes the approach.
 4. The cap of 3 holds for an unattended run, and everything open at run 3 gets a ruling.
 
-The proposal costs a second reviewer, if one is configured, and one decision, likely the maintainer's. If the reviewer applies rule 2 as intended, the decision comes at run 2 instead of after run 12. That is a prediction from reading the history, not a measured result, and the #622 case in finding 13 is how #1038 tests it.
+The proposal costs a second reviewer, if one is configured, and one maintainer decision. If the reviewer applies rule 2 as intended, the decision comes at run 2 instead of after run 12. That is a prediction from reading the history, not a measured result, and the #622 case in finding 13 is how #1038 tests it.
 
 **A re-review, #679.** The plan adds `review` as a pipeline step. Run 1 found 4 MAJOR and 11 MINOR. Run 2 recorded all 15 fixed and found 6 new MINOR. Run 3 found a new MAJOR in test fixtures that the revised plan relied on. Under the proposal:
 
 1. The re-review works as it does today: diff the plan copy, re-read changed inputs, carry every ID.
 2. Each run-2 MINOR gets a disposition or a fix, and a dispositioned one isn't raised again unless its evidence changes.
 3. Run 3's MAJOR is about text the revision wrote, so it's a new finding, not a repeat, and rule 2 of finding 10 doesn't apply.
-4. If the reviewer reads past the required inputs, it lists what it set aside, such as `tasks.md` (rule 5 of finding 7). `tasks.md` isn't a required input, so the `Context` line stays `complete`.
+4. If the reviewer reads past the required inputs, it lists what it set aside, such as `tasks.md` (rule 6 of finding 7). `tasks.md` isn't a required input, so the `Context` line stays `complete`.
 
 The proposal changes little here, and that is the point of this example. The re-review path already does most of what the issue asks for.
 
@@ -316,16 +319,16 @@ The proposal changes little here, and that is the point of this example. The re-
 
 Whether any proposal here finds more defects, or the same defects for less, isn't known. This file asserts no effectiveness result. #1038 owns the replay protocol, the reference set, and the cost measures, and this branch builds no second dataset.
 
-These are the variants we propose for #1038's comparison. Each one changes one thing from the variant it's compared against, so a difference in results has one cause:
+These are the variants we propose for #1038's comparison. Each one changes one thing from the variant it's compared against, so a difference in results has one cause. The exception is P1, which bundles findings 6, 7, 8, and 10 because they change the report together:
 
 | Variant | Change | Compared against | What it isolates |
 | --- | --- | --- | --- |
 | P0 | The current skill, unchanged | | The baseline |
 | P0r | P0 run twice, findings merged by union | P0 | The retry baseline from Kapoor: a second run of the current skill |
 | P1 | P0 with findings 6, 7, 8, and 10 | P0 | The report and rubric changes, with one reviewer |
-| P1r | P1 run twice on the same model, findings merged by union | P1 | A second reviewer with no other change, which every panel has to beat at the same cost |
-| P2 | P1 with one reviewer per lens group | P1r, at an equal number of reviewers | Splitting lenses across reviewers |
-| P3 | P1 with a second reviewer on another model | P1r, at an equal number of calls | Model diversity |
+| P1r | P1 run k times on the same model, findings merged by union, with k equal to the number of reviewers in the variant it's compared with | P1 | More reviewers with no other change, which every panel has to beat at the same cost |
+| P2 | P1 with one reviewer per lens group | P1r, with k equal to the number of lens groups | Splitting lenses across reviewers |
+| P3 | P1 with a second reviewer on another model | P1r, with k = 2 | Model diversity |
 | P4 | P1 with #1041's questions in the slot from finding 11 | P1 | The question standard, once it exists |
 
 We didn't compare P3 with P0r, because the two differ in both the method and the reviewers' models, so a gain couldn't be traced to either one.
@@ -333,7 +336,7 @@ We didn't compare P3 with P0r, because the two differ in both the method and the
 The cases should come from frozen plan artifacts on `specs-trunk`, which hold the plan each review read:
 
 1. #407 and D66, #799 and D64, and #740 and D60, where a plan review ran and a defect still escaped. These are the only plan-stage cases with a known miss.
-2. #622, where new material findings kept appearing late. This tests whether a variant finds them in run 1 and whether rule 2 of finding 10 fires.
+2. #622, where new material findings kept appearing late. This tests whether a variant finds them in run 1, and whether the reviewer flags the repeat that rule 2 of finding 10 acts on.
 3. #679 and #680's missed loop, already on #1038's list.
 4. At least two localized features with no known defect, such as #828, as controls for false alarms.
 5. A sealed holdout, chosen by #1038, that no variant is tuned on.
@@ -348,8 +351,8 @@ The measures are #1038's: validated material findings per run, findings on contr
 | --- | --- | --- | --- |
 | Report says whether the reviewer was independent (finding 5) | None | One line | None |
 | Optional second reviewer on another model (finding 5) | None | One more full read of every input | None |
-| `Context` line, unreadable inputs, claims not verified (finding 6) | Sometimes one more run, after retrieval | A readability check and one section | None |
-| Dispositions (finding 7) | Predicted fewer: MINOR findings stop driving runs | One field per finding, or per group of related MINOR findings | One decision per accepted BLOCKER, and per `needs decision` finding #874 sends to a person |
+| `Context` line, claims not verified, and the verdict shown in `wfctl status` and the PR body (finding 6) | Sometimes more runs after retrieval, within the cap of 3 | A readability check and one section | A ruling on a consequential claim still unverified at the cap, when #874 sends it to a person |
+| Dispositions (finding 7) | Predicted fewer: MINOR findings stop driving runs | A disposition per finding or per group of related MINOR findings, and the lens that raised each finding | One decision per accepted or rejected BLOCKER, per security-lens finding not fixed, and per `needs decision` finding #874 sends to a person |
 | Lens 8 on every run, the addition test, the complexity table (finding 8) | None | The plan's complexity table, and #1044's artifacts once they exist | None |
 | Depth triggers (finding 9) | None | Lenses the trigger adds | Set by #873 |
 | Stop on sufficiency, reconsider a repeated family, rule at the cap (finding 10) | Predicted fewer: 23 of 32 third runs found nothing new | None | One decision per repeated family #874 sends to a person |
@@ -405,7 +408,8 @@ Files cited by line:
 13. BMAD `validate.md:16`: https://github.com/bmad-code-org/BMAD-METHOD/blob/5b9138e610fb5f9d16e302b4be3f5f031f440864/skills/method/bmad-agent-po/references/validate.md#L16
 14. superpowers `fix-loop.md:59-77`: https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/subagent-driven-development/references/fix-loop.md#L59-L77
 15. superpowers `code-reviewer.md:43-48`: https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/requesting-code-review/code-reviewer.md#L43-L48
-16. Spec Kit `plan-template.md:106-113`: https://github.com/github/spec-kit/blob/09a20b190d44cf8169f588fda7b266c465b7e5c7/templates/plan-template.md#L106-L113
+16. compound `later-round-synthesis.md`, sections R29 (rejected-finding suppression) and R30 (fix-landed matching): https://github.com/EveryInc/compound-engineering-plugin/blob/fc5b828b43fbed47dc05e07dd9d1967b0b1bce13/skills/ce-doc-review/references/later-round-synthesis.md#L5 and https://github.com/EveryInc/compound-engineering-plugin/blob/fc5b828b43fbed47dc05e07dd9d1967b0b1bce13/skills/ce-doc-review/references/later-round-synthesis.md#L17
+17. Spec Kit `plan-template.md:106-113`: https://github.com/github/spec-kit/blob/09a20b190d44cf8169f588fda7b266c465b7e5c7/templates/plan-template.md#L106-L113
 
 Published sources:
 
@@ -415,7 +419,7 @@ Published sources:
 4. Kapoor et al., arXiv:2407.01502v1: https://arxiv.org/abs/2407.01502v1
 5. Basili et al., 1996: https://doi.org/10.1007/BF00368702
 6. Porter, Votta, Basili, "Comparing detection methods for software requirements inspections: a replicated experiment", 1995: https://doi.org/10.1109/32.391380
-7. Fusaro, Lanubile, Visaggio, "A Replicated Experiment to Assess Requirements Inspection Techniques", Empirical Software Engineering 2(1), 1997, the replication cited under Porter: https://doi.org/10.1023/A:1009742216007
+7. Fusaro, Lanubile, Visaggio, "A Replicated Experiment to Assess Requirements Inspection Techniques", Empirical Software Engineering 2(1), 1997. It's cited in Porter's row for its result and isn't counted among the ten published sources: https://doi.org/10.1023/A:1009742216007
 8. Martin and Tsai, 1990, not read: https://doi.org/10.1145/75577.75587
 9. OpenAI, Ryan Lopopolo, 2026-02-11: https://openai.com/index/harness-engineering/
 10. Anthropic, Justin Young, 2025-11-26: https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents
@@ -423,4 +427,4 @@ Published sources:
 
 ### Follow-ups
 
-No issue is filed from this branch. #1040 says implementation issues come only after the maintainer accepts the method. Once accepted, each finding from 5 to 10 is one change to the skill, its rubric, its report format, or the command, and the source notes take the source table from finding 3. Four techniques marked adopt or adapt belong to none of those findings, so each is a change of its own: 28 (an accepted decision isn't reopened without new evidence), 34 (plan terms checked against the glossary), 35 (reviewed documents treated as data), and 39 (an advisory rule backed by a deterministic check).
+No issue is filed from this branch. #1040 says implementation issues come only after the maintainer accepts the method. Once accepted, each finding from 5 to 10 is one change to the skill, its rubric, its report format, or the command, and the source notes take the source table from finding 3. Three techniques marked adopt or adapt belong to none of those findings, so each is a change of its own: 28 (an accepted decision isn't reopened without new evidence), 34 (plan terms checked against the glossary), and 35 (reviewed documents treated as data). Technique 39 goes with finding 6, which applies it to the verdict.
