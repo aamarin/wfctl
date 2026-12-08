@@ -19,7 +19,7 @@ The verdict is `inconclusive` because no branch has recorded a note yet. This se
 | --- | --- | --- |
 | A | Where the note lives, and that writing it changes no input a review hashes | Resolved (finding 1) |
 | B | The convention is committed, and its commit marks the pilot start and method revision | Resolved (finding 2) |
-| C | The maintainer accepts the pilot scope and the cohort, recorded on #1062 | Outstanding: approved in the `main` session on 2026-12-08, not yet recorded on the issue |
+| C | The maintainer accepts the pilot scope and the cohort, recorded on #1062 | Resolved: approved in the `main` session on 2026-12-08, and recorded on #1062 in [this comment](https://github.com/aamarin/wfctl/issues/1062#issuecomment-7533563550), which an agent posted on the maintainer's instruction |
 | D | A current worktree and a new one each use the convention at their next review step, with no extra review run and no approval change | Outstanding: no note sent to the cohort yet |
 | E | At least one code-review entry exists in cycle 1 | Outstanding |
 | F | A sample shows method identity, trigger, reviewer context, and feedback links can be recovered from kept records, with each `unknown` and its reason stated | Outstanding |
