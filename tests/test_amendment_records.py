@@ -266,7 +266,31 @@ def test_a_trailing_space_on_an_empty_heading_below_the_log_is_not_an_edit(
     assert amendment_problems(base, head) == ()
 
 
-@pytest.mark.parametrize(("before", "after"), [(" ", ""), ("", " ")])
+@pytest.mark.parametrize(("before", "after"), [("\u00a0", ""), ("", "\u00a0")])
+def test_a_trailing_no_break_space_on_a_log_entry_is_not_a_rewritten_log(
+    before: str, after: str,
+) -> None:
+    """L5, code run 007 on #975, c2 and c3. The gate compared the `Log` with
+    only spaces and tabs stripped, so an editor that added or removed a
+    trailing U+00A0 on a trunk entry rewrote the `Log` as far as the gate
+    could tell, while the same change in the Decision passed."""
+    base = BASE.replace("by the user\n", f"by the user{before}\n")
+    head = BASE.replace("by the user\n", f"by the user{after}\n")
+
+    assert amendment_problems(base, head) == ()
+
+
+def test_removing_a_no_break_space_that_opens_a_block_in_the_log_rewrites_it() -> None:
+    """T6. `<pre` followed by U+00A0 is text, and `<pre` alone opens a block
+    that hides every entry below it. Each entry's text is unchanged, so the
+    gate has to compare whether each one is seen as well."""
+    base = logged(BASE, "<pre\u00a0", IMPLEMENTED)
+    head = logged(BASE, "<pre", IMPLEMENTED)
+
+    assert amendment_problems(base, head) == (_arch.LOG_REWRITTEN,)
+
+
+@pytest.mark.parametrize(("before", "after"), [("\u00a0", ""), ("", "\u00a0")])
 def test_a_trailing_no_break_space_on_agreed_text_is_not_an_edit(
     before: str, after: str,
 ) -> None:
@@ -281,20 +305,26 @@ def test_a_trailing_no_break_space_on_agreed_text_is_not_an_edit(
 
 
 @pytest.mark.parametrize("lines", [
-    pytest.param(("<script ", "The installer never writes outside the project.",
+    pytest.param(("<script\u00a0", "The installer never writes outside the project.",
                   "</script>"), id="script opens a block"),
-    pytest.param(("## ",), id="hash marks become a heading"),
+    pytest.param(("##\u00a0",), id="hash marks become a heading"),
+    pytest.param(("#\u00a0",), id="one hash mark becomes a heading"),
+    pytest.param(("###\u00a0",), id="three hash marks become a heading"),
+    pytest.param(("We do X.", "---\u00a0"), id="dashes underline a heading"),
 ])
 def test_a_trailing_no_break_space_that_changes_how_a_line_reads_is_an_edit(
     lines: tuple[str, ...],
 ) -> None:
-    """T1. `<script` followed by U+00A0 is text, and `<script` alone opens a
-    block that GitHub hides up to `</script>`. `##` followed by U+00A0 is text,
-    and `##` alone is a heading that ends the Decision. If the gate stripped
-    the space and compared text alone, removing it would hide or split text
-    the user agreed to with no `amended` line."""
+    """T1, and code run 007 on #975, c1 and c2. `<script` followed by U+00A0
+    is text, and `<script` alone opens a block that GitHub hides up to
+    `</script>`. A line of only `#` marks or `---` followed by U+00A0 is text,
+    and without it the line is a heading or turns the line above into one. In
+    a threat model, an `#` heading ends the list above it, so the checks lose
+    its items. If the gate stripped the space and compared text alone,
+    removing it would hide or split text the user agreed to with no `amended`
+    line."""
     base = BASE.replace("four modes.\n", "four modes.\n\n" + "\n".join(lines) + "\n")
-    head = base.replace(" ", "")
+    head = base.replace("\u00a0", "")
 
     assert amendment_problems(base, head) == (_arch.UNLOGGED,)
 
