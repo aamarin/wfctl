@@ -6445,7 +6445,9 @@ def _with_security_findings(text: str, value: bool) -> tuple[str | None, str | N
         edited, count = re.subn(
             rf'("{key}"\s*:\s*)(?:true|false)', rf"\g<1>{literal}", text,
         )
-        if count != 1:
+        if count == 0:
+            return None, f"{key} is written in a form the edit can't find"
+        if count > 1:
             return None, f"{key} appears more than once"
     else:
         close = text.rindex("}")

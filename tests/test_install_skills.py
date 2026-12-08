@@ -4690,14 +4690,19 @@ def test_an_unknown_security_value_stops_before_anything_is_installed(
 @pytest.mark.parametrize("text", [
     "[1]\n",
     '{"other": {"file_security_findings": false}, "file_security_findings": false}\n',
+    # The real key spelled with an escape: the edit finds nothing in the first
+    # file, and finds only the nested key in the second, which the check after
+    # the edit has to catch.
+    '{"file_security_finding\\u0073": false}\n',
+    '{"other": {"file_security_findings": false}, "file_security_finding\\u0073": false}\n',
 ])
 def test_the_security_flag_leaves_an_odd_but_valid_file_alone(
     answered_repo: Path, text: str,
 ) -> None:
     """A top level that isn't an object has nowhere to put the key, and a
-    nested object holding the same key would let the text edit change the
-    wrong one. Both are left as they were, since a guess could rewrite the
-    file."""
+    nested object or a string holding the same key would let the text edit
+    change the wrong one. Each is left as it was, since a guess could rewrite
+    the file."""
     (answered_repo / "wfctl.json").write_text(text)
 
     result = runner.invoke(app, ["install-skills", "--security-findings", "on"])
@@ -4720,3 +4725,19 @@ def test_a_file_that_wont_parse_is_never_asked_about(
 
     assert result.exit_code == 0, result.output
     assert _SECURITY_QUESTION not in result.output
+
+
+@pytest.mark.parametrize("make", [
+    pytest.param(lambda p: p.mkdir(), id="a-directory"),
+    pytest.param(lambda p: p.write_bytes(b'{"x": "\xff"}\n'), id="not-utf-8"),
+])
+def test_a_wfctl_json_that_cannot_be_read_is_left_alone(answered_repo: Path, make) -> None:
+    """The install still finishes, since nothing else in it depends on the
+    setting, and the warning says why the setting wasn't written."""
+    path = answered_repo / "wfctl.json"
+    make(path)
+
+    result = runner.invoke(app, ["install-skills", "--security-findings", "on"])
+
+    assert result.exit_code == 0, result.output
+    assert "left wfctl.json alone" in result.output
