@@ -94,4 +94,4 @@ One session to set up, at most 5 minutes and about 10 lines per note, and one se
 
 ### Follow-ups
 
-The approval comment on #1062 still lists #879 and #880 in the cohort and a budget of 20 merged features or 4 weeks, so it needs a correcting comment. Rows D to J stay `Outstanding` until notes arrive, and retrospective 1 extends `1055-extraction.py` to read them.
+The approval comment on #1062 lists #879 and #880 in the cohort and a budget of 20 merged features or 4 weeks, and [this comment](https://github.com/aamarin/wfctl/issues/1062#issuecomment-7534255099) corrects both. Rows D to J stay `Outstanding` until notes arrive, and retrospective 1 extends `1055-extraction.py` to read them.
