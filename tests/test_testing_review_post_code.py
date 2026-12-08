@@ -233,3 +233,18 @@ def test_the_rubric_judges_survivors_recorded_results_and_open_questions_by_sour
     assert "clean-code/references/tests.md" in rubric
     assert "#1046" in rubric
     assert re.search(r"`Decides`[^.]*whatever its priority", rubric)
+
+
+def test_the_rubric_reads_implementation_rows_that_sit_outside_cases_or_wait_on_a_person() -> None:
+    """The implementing agent records a supplemental case only in
+    `Case evidence`, a gap only a person can settle as an `escalated:` `Gaps`
+    row, and an unwritten or late case with who decides in its own row
+    (`implementation-evidence-below-planned-part`). A reviewer that reads only
+    `Cases` misses the first, one that reads a `Gaps` row as an exclusion
+    closes the second, and one that drops the `Decides` leaves the person it
+    names with nothing to answer."""
+    rubric = _skill_text("testing-review/references/post-code-rubric.md")
+    assert "`Case evidence`" in rubric
+    assert re.search(r"`escalated:`[^.]*`Gaps`[^.]*open", rubric)
+    assert re.search(r"isn't a justified exclusion|never a justified exclusion", rubric)
+    assert re.search(r"`Case evidence` row[^.]*`Decides`[^.]*finding", rubric)
