@@ -56,7 +56,11 @@ contains any worktree, is not honoured").
   run would report `inconclusive`.
 - A repository's test command can write a JUnit XML report. pytest, Jest,
   cargo-nextest, and Go through `go-junit-report` can, so a repository that
-  can't is rare. If one can't, every fault there reports `inconclusive`.
+  can't is rare. If one can't, no fault there gets a result you can trust.
+  A fault the tests miss reports `inconclusive`, since the runner exits 0
+  with no report. A fault the tests catch reports `invalid`, since a runner
+  that exits nonzero with no report looks the same as a fault that broke the
+  build before any test ran.
 
 ## Direct baseline
 
