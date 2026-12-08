@@ -4344,14 +4344,17 @@ def _issue_search(repo_root: Path, words: str | None, limit: str | None) -> int:
     for line in result.lines:
         print(line)
     name = result.tracker
+    # The running wfctl, since a bare `wfctl` from a working copy is the
+    # release on PATH, which may not ship the search verb at all.
+    program = _runner(repo_root)
     reasons = {
         "no-tracker": "this repository has no tracker configured",
         "unsupported": (
-            f"tracker '{name}' has no search verb; run wfctl install-skills --tracker {name}"
+            f"tracker '{name}' has no search verb; run {program} install-skills --tracker {name}"
         ),
         "bad-config": (
             f"{result.detail or f'tracker {name!r} config is missing or invalid'}; "
-            f"run wfctl tracker-check {name}"
+            f"run {program} tracker-check {name}"
         ),
         "failed": (
             (result.detail or "").splitlines()[0] if result.detail
