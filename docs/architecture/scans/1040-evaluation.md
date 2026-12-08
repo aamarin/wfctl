@@ -76,7 +76,7 @@ New material findings fall off after the first run:
 The first run found 162 of the 244 BLOCKER and MAJOR findings, which is 66%. The 82 found later are concentrated: #622, #544, and #432 account for 33 of them. A sample of 12 later findings showed two kinds:
 
 1. **Defects in the revision.** In #679, the third run found a MAJOR in test fixtures that the revised plan now relied on. The first two runs couldn't have found it, because the text it was about didn't exist yet.
-2. **New instances of one defect family.** #622's plan adds a check that refuses to open or merge a PR by matching the command's text. Its first run already found two MAJOR findings where another way of writing the command got past the check (PR-003 and PR-004). Runs 2, 5, 6, 7, 8, 9, and 10 each found more: `gh pr new`, `gh -R <repo> pr merge`, a capitalized `GH`, `gh extension exec stack merge`, a backtick inside the verb, and a two-word alias. This is the family the #871 catalog calls P1, a check that matches text and misses another way of writing the same thing. Each revision patched the instances found, and the plan kept the approach. #622 shipped with disguised merges recorded as a known limit, and #900 now proposes routing PRs through wfctl instead. In my judgment, the review found the right problem in its first run, and the method gave it no way to question the approach. Finding 10 proposes a rule for this.
+2. **New instances of one defect family.** #622's plan adds a check that refuses to open or merge a PR by matching the command's text. Its first run already found two MAJOR findings where another way of writing a command got past a check: the refusal of a person-only command (PR-003), and the open or merge check (PR-004). Runs 2, 5, 6, 7, 8, 9, and 10 each found more: `gh pr new`, `gh -R <repo> pr merge`, a capitalized `GH`, `gh extension exec stack merge`, a backtick inside the verb, and a two-word alias. This is the family the #871 catalog calls P1, a check that matches text and misses another way of writing the same thing. Each revision patched the instances found, and the plan kept the approach. #622 shipped with disguised merges recorded as a known limit, and #900 now proposes routing PRs through wfctl instead. In my judgment, the review found the right problem in its first run, and the method gave it no way to question the approach. Finding 10 proposes a rule for this.
 
 Every one of the 49 reports that records its reviewers says the lenses ran in sequence in one agent. 18 of them say that agent had a fresh context, and 31 don't say. No report records an independent panel or a second model.
 
@@ -208,7 +208,7 @@ We propose three changes to the report:
 
 1. A `Context` line, `complete` or `incomplete`, after `Reviewed inputs`. `incomplete` names each unreadable input. The reviewer checks every required input is readable before starting (technique 13).
 2. A `## Claims not verified` section listing each claim the plan depends on and the reviewer couldn't check, with the check that would settle it (technique 11). A claim there isn't a finding and isn't a pass.
-3. When the context is `incomplete`, the verdict is `inconclusive`, never `satisfied` (technique 12). An open BLOCKER still makes the verdict `unsatisfied`, whatever the context. `inconclusive` is the third value the plan review command and `plan-review-severity` already define, though the record is still `proposed`, so no new value is added. How an `inconclusive` plan review affects the gate is #100's decision, and until it decides, the command treats `inconclusive` as it does today for a missing spec or plan.
+3. When the context is `incomplete`, the verdict is `inconclusive`, never `satisfied` (technique 12). An open BLOCKER still makes the verdict `unsatisfied`, whatever the context. `inconclusive` is the third value the plan review command and `plan-review-severity` already define, though the record is still `proposed`, so no new value is added. Today the command's only `inconclusive` exit, for a missing spec or plan, stops without handing back, which holds the pipeline at plan review. Applying that here would add a gate, so this proposal doesn't. Whether an `inconclusive` review holds the pipeline is #100's decision, and until it decides, the command records the verdict and goes on as it does for any other verdict.
 
 The reviewer retrieves what it can before reporting, within the bounds the skill already sets: the inputs the command names, the records `design.md` lists, and code only to verify a named claim (technique 15). It doesn't widen the read to look thorough. A claim it couldn't check isn't treated as proof of a defect or of a clean review.
 
@@ -223,11 +223,11 @@ The report keeps four fields apart: severity (BLOCKER, MAJOR, MINOR), category (
 3. `deferred #N`: the work goes to issue N. This is #467's `filed`, using the same name for the same thing.
 4. `accepted risk`: someone accepts the risk, with a reason and a scope. An agent may accept a MINOR or a MAJOR within approved policy. Only a person may accept a BLOCKER.
 5. `out of scope`: the concern belongs to another step or issue, named.
-6. `rejected`: the finding is wrong. As #951 asks of code review, the rejection names the check that settled it.
+6. `rejected`: the finding is wrong. As #951 asks of code review, the rejection names the check that settled it. Only a person may reject a BLOCKER.
 
 Four rules go with it:
 
-1. The reviewer never sets a disposition and never marks a finding `fixed` because a disposition says so. An accepted BLOCKER stays `open` with its disposition beside it, so the record shows both. The verdict stays `unsatisfied`, and the person's acceptance is what lets the pipeline move on, the way a plan sign-off does today.
+1. The reviewer never sets a disposition and never marks a finding `fixed` because a disposition says so. An accepted BLOCKER stays `open` with its disposition beside it, so the record shows both. The verdict stays `unsatisfied`. The person records the acceptance with the existing plan sign-off, which is what lets the pipeline move on. wfctl binds a sign-off to the whole of `plan.md`, not to one finding, so a later edit to the plan voids it. A record of acceptance per finding would be a new design decision, and it's left to the maintainer.
 2. A finding with a disposition carries forward under its ID, and a later run doesn't raise it again unless its evidence changed (technique 17).
 3. When an input changes, a re-review re-checks every finding whose evidence cites it, including dispositioned ones. A disposition on stale evidence is shown as stale.
 4. The reviewer lists what it set aside as out of scope and why (technique 21), so a testing concern for #878 doesn't vanish.
@@ -261,8 +261,8 @@ The maintainer's direction is to stop when the plan is sufficient and every bloc
 
 We propose three rules:
 
-1. **Stop on sufficiency.** A run ends the review when its context is `complete`, every BLOCKER is fixed or accepted by a person, and every MAJOR is fixed or has a disposition. A `needs decision` finding counts only once its decision is recorded. MINOR findings get a disposition, `deferred #N` or `accepted risk`, rather than another run. In the history, 23 of 32 third runs found no new material finding.
-2. **Escalate the approach, not the instance.** When a run finds a new MAJOR or BLOCKER of the same kind as one an earlier run found fixed, such as #622's new ways of writing a `gh` command, the finding is marked `needs decision` and asks whether the approach holds. Another revision that patches one more instance isn't the response. The rule uses the #871 families where one fits, and the reviewer's judgment where none does.
+1. **Stop on sufficiency.** A run ends the review when its context is `complete`, every BLOCKER is fixed or accepted by a person, and every MAJOR is fixed or has a disposition. A `fix` finding counts only once a run records it `fixed`, and a `needs decision` finding only once its decision is recorded. MINOR findings get a disposition, `deferred #N` or `accepted risk`, rather than another run. In the history, 23 of 32 third runs found no new material finding.
+2. **Escalate the approach, not the instance.** When a run finds a new MAJOR or BLOCKER of the same kind as one an earlier run raised and a revision addressed, such as #622's new ways of writing a `gh` command, the finding is marked `needs decision` and asks whether the approach holds. Another revision that patches one more instance isn't the response. The rule uses the #871 families where one fits, and the reviewer's judgment where none does.
 3. **At the cap, rule on everything still open.** Each open finding gets a disposition, and the ruling is recorded (technique 19). Reaching the cap means asking why the review didn't converge. It doesn't allow moving on with a BLOCKER no person has accepted.
 
 A fourth round as policy is #1038's to evaluate, as the maintainer said. Common attempt limits are #867's.
@@ -289,7 +289,7 @@ The proposal costs one more lens question and five dispositions, and it saves no
 
 1. The plan touches authorization and an outward action, so the security lens runs, as it does today. If `review.commands` names a second model, a second reviewer runs, and the findings merge by union.
 2. Lens 8 asks for the simplest approach that stops an unreviewed PR. Matching command text is one answer, and routing the PR through wfctl is another, which is what #900 now proposes. The plan has to say why it chose the first.
-3. Run 2's new MAJOR, `gh pr new`, is another form the pattern missed, after run 1 found others. Rule 2 of finding 10 marks it `needs decision`, and the decision is whether text matching can cover every form. The maintainer either accepts the known limit with its scope, which #622 did in the end, or changes the approach.
+3. Run 2 records run 1's PR-004 fixed and finds PR-019, `gh pr new`, another form the pattern missed. Rule 2 of finding 10 marks it `needs decision`, and the decision is whether text matching can cover every form. The maintainer either accepts the known limit with its scope, which #622 did in the end, or changes the approach.
 4. The cap of 3 holds for an unattended run, and everything open at run 3 gets a ruling.
 
 The proposal costs a second reviewer, if one is configured, and one maintainer decision. It moves the decision from after run 12 to run 2.
@@ -299,7 +299,7 @@ The proposal costs a second reviewer, if one is configured, and one maintainer d
 1. The re-review works as it does today: diff the plan copy, re-read changed inputs, carry every ID.
 2. Each run-2 MINOR gets a disposition or a fix, and a dispositioned one isn't raised again unless its evidence changes.
 3. Run 3's MAJOR is about text the revision wrote, so it's a new finding, not a repeat, and rule 2 of finding 10 doesn't apply.
-4. The reviewer lists `tasks.md` among what it set aside (rule 4 of finding 7), as run 5's report already said in prose. It isn't a required input, so the `Context` line stays `complete`.
+4. If the reviewer reads past the required inputs, it lists what it set aside, such as `tasks.md` (rule 4 of finding 7). `tasks.md` isn't a required input, so the `Context` line stays `complete`.
 
 The proposal changes little here, and that is the point of this example. The re-review path already does most of what the issue asks for.
 
@@ -358,4 +358,4 @@ The first option needs no change now, and it's where things stay until the maint
 
 ### Follow-ups
 
-No issue is filed from this branch. #1040 says implementation issues come only after the maintainer accepts the method. Once accepted, each finding from 5 to 10 is one change to the skill, its rubric, its report format, or the command, and the source notes take the source table from finding 3.
+No issue is filed from this branch. #1040 says implementation issues come only after the maintainer accepts the method. Once accepted, each finding from 5 to 10 is one change to the skill, its rubric, its report format, or the command, and the source notes take the source table from finding 3. Four techniques marked adopt or adapt belong to none of those findings, so each is a change of its own: 28 (an accepted decision isn't reopened without new evidence), 34 (plan terms checked against the glossary), 35 (reviewed documents treated as data), and 39 (an advisory rule backed by a deterministic check).
