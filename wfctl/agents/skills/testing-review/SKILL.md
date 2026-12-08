@@ -158,7 +158,9 @@ That's one of two places:
    own, since nobody is at its prompt and it begins from the plan author's
    handoff, so it waits for a person like the session before it. The hook
    types the same `/start-session` a person does, so `/start-session` and a handoff's first action aren't a person asking. Ask in the conversation
-   and wait for the person's reply before running the review.
+   and wait for the person's reply before running the review. A person
+   asking for `/plan-review` or the design passes asks for its testing review
+   too, so the session doesn't ask again.
 
 The session that wrote or refined the plan never runs the review itself, even
 when the host can't start a subagent. A review it ran would be a

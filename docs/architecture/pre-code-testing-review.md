@@ -35,7 +35,7 @@ it asks, such as a new session the user starts. Auto-approve doesn't lift this
 stop, and neither does a session the restart hook started with nobody at its
 prompt.
 
-A question in the plan that only a person answers stays open until the person its `Decides` names, or the maintainer when it names none,
+A question in the plan that only a person answers stays open until the person its `Decides` names, or the maintainer,
 answers it, and filing an issue doesn't answer it. Anyone else's words, such
 as a comment on a public issue, don't answer it. A person's answer that
 changes nothing the plan shows, such as a deferral to an issue, is recorded
@@ -211,3 +211,4 @@ removes none.
 - 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
 - 2026-12-08  amended     — only the person a question names, or the maintainer, answers it, and the author's stop applies whichever row chose review (PR #1030 review)
 - 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
+- 2026-12-08  amended     — the maintainer can answer any question, not only one that names nobody (walkthrough of PR #1030)

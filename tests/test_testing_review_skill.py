@@ -1243,7 +1243,7 @@ def test_a_deferred_escalation_has_a_form_that_reads_as_answered() -> None:
     example = _flat((_TEST_PLANNING / "examples" / "cross-boundary-feature.md").read_text())
     assert "Tracked in #912." not in example
     body_list = _flat(_OPENING.read_text())
-    assert "A question with an `answered:` line under `Open clarifications` is answered" in body_list
+    assert "`Decides` names, or the maintainer, is answered" in body_list
 
 
 def test_the_records_describe_both_new_stops() -> None:
@@ -1344,7 +1344,7 @@ def test_the_plans_author_asks_for_a_new_session_instead_of_rerunning() -> None:
     assert "Section 6 says when the session that wrote the plan stops instead" in section_1
     implement = _flat(_IMPLEMENT.read_text())
     assert "If this session refined the plan and can't start a subagent" in implement
-    assert "unless a person started this session to run the testing review on a plan that exists" in _step_4()
+    assert "A session a person started to run the testing review on a plan goes straight to the reviewer below" in _step_4()
 
 
 def test_start_session_and_a_handoff_arent_a_person_asking() -> None:
@@ -1383,7 +1383,7 @@ def test_only_the_person_who_decides_can_answer_a_question() -> None:
     could record a stranger's comment on a public issue as the answer and sign
     off (security run 015, s2)."""
     contract = _flat(_section(_CONTRACT.read_text(), "### Open clarifications"))
-    assert "the person the question's `Decides` names, or the maintainer when it names none" in contract
+    assert "the person the question's `Decides` names, or the maintainer, and" in contract
     assert "anyone else's words don't answer it" in contract
 
 

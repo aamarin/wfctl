@@ -67,8 +67,10 @@ None.
    `SKILL.md`'s `### Independence` says, since the session that wrote the plan
    never runs the review), and the rubric parts that ran.
 3. Each finding's heading is `### TR-NNN · <priority> · <status>`, followed by
-   its fields. `Decides` appears only for an outcome no source states or an
-   exemption outside the policy.
+   its fields. `Decides` appears only for an outcome no source states, an
+   exemption outside the policy, or a BLOCKER on an `accepted risk`, which
+   takes the escalation's `Decides`, or the maintainer when the escalation
+   names nobody.
 4. A `fixed` finding stays in the report and says what fixed it in its
    `Response`.
 5. With no finding, `## Findings` reads "No finding. Every rubric part the

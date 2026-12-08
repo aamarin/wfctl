@@ -124,8 +124,8 @@ checks that still run, such as the test suite and the linters.
    `accepted risk (<person>, <where>)`, or `withdrawn (<reason>)`. A withdrawn
    obligation keeps its row with the reason. Only a person gives `accepted
    risk`, and the row names them and where they accepted it, such as an issue
-   comment. `accepted risk` names the person the escalation's `Decides` named, or the maintainer
-   when it named none.
+   comment. `accepted risk` names the person the escalation's `Decides` named, or the
+   maintainer.
 6. **Cases**: the case IDs that show it, or the reason it has none.
 
 ### Cases
@@ -178,8 +178,8 @@ Each expected behavior that no input states, with who decides it and what the
 plan does until then. No obligation states an outcome for an escalated gap,
 since the agent would be inventing the rule its own tests then confirm.
 
-An entry stays open until the person its `Decides` names, or the maintainer
-when it names none, answers it. Filing an issue tracks the
+An entry stays open until the person its `Decides` names, or the maintainer,
+answers it. Filing an issue tracks the
 question, but it doesn't answer it. A person can answer by deferring the
 question to an issue they name. Record that answer under `## Open clarifications`, as the section below says, and leave the entry as it
 is.
@@ -246,7 +246,8 @@ section that the answer closes. This section sits below the reviewed part,
 so recording an answer doesn't read as a refinement. An answer that changes
 what the plan must show, such as an expected outcome, is a refinement through
 `/test-planning` instead. A question with an `answered:` line here counts as
-answered. An `answered:` line isn't itself an open item. The person who answers is the person the question's `Decides` names, or the maintainer when it names none, and anyone else's words don't answer it, such as a
+answered. An `answered:` line isn't itself an open item. The person who answers is the person the question's `Decides`
+names, or the maintainer, and anyone else's words don't answer it, such as a
 comment from someone else on a public issue.
 
 ### Implementation

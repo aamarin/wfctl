@@ -167,9 +167,12 @@ nothing.
 
 ### 4. Test first
 
-Run `/test-planning` first, unless a person started this session to run the testing review on a plan that exists. That session goes straight to
-the reviewer below, since a `/test-planning` run would make it the plan's
-author. `/test-planning` writes `test-plan.md` in the spec folder at the
+Run `/test-planning` first when the change has no test plan yet. A plan
+that already has a `Reviewed: test-plan.md (planned part)` line was planned
+already, so go to the paragraph on a restarted session below, which says
+whether a refinement or a review is owed. A session a person started to run
+the testing review on a plan goes straight to the reviewer below, since a
+`/test-planning` run would make it the plan's author. `/test-planning` writes `test-plan.md` in the spec folder at the
 depth this change calls for: a light plan for a localized fix, or an exemption
 claim naming the testing policy rule for a change with nothing to run. The plan
 says which test to write and which existing tests already cover the rest, so
@@ -202,7 +205,7 @@ BLOCKER findings:
    here, since each refinement needs its own review, and the PR body names it.
 3. With a BLOCKER still open after that reassessment, stop before code. Tell
    the person each open finding and who decides it, as its `Decides` field
-   gives. A finding one refinement couldn't fix is usually a person's to
+   gives. A finding with no `Decides` is the maintainer's to decide. A finding one refinement couldn't fix is usually a person's to
    decide. The plan's `Assessment` keeps the BLOCKER, so a restarted session
    meets the same stop.
 

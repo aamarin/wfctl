@@ -231,8 +231,10 @@ The method names no pipeline, so the review run supplies these to it:
    its `Inputs` table doesn't match or a planning file has no row, recomputed
    as its contract says, since a revise changes `plan.md` and the review
    would otherwise grade the test plan against the old one. Do the same when
-   the last report has an open BLOCKER that cites `test-plan.md` and the planned part still matches the `test-plan.md (planned part)` row
-   of `testing-review.md`, and pass those findings to `/test-planning` so it
+   the last plan review report has an open BLOCKER that cites `test-plan.md`,
+   and that `TR` finding is still open in `testing-review.md`, and the planned
+   part still matches the `test-plan.md (planned part)` row of
+   `testing-review.md`, and pass those findings to `/test-planning` so it
    fixes them. A planned part that no longer matches means the refinement
    already ran and only its review is owed, so don't refine it again. Section 6 still starts
    the testing reviewer in a fresh context, so the session that wrote the test
@@ -275,8 +277,9 @@ The method names no pipeline, so the review run supplies these to it:
 5. When `spec.md` or `plan.md` is missing, the review cannot run. The method
    still writes its report for a review that could not run, and this command
    makes no plan copy. Write the scan file section with the verdict
-   `inconclusive`, naming the missing input, and stop. This is the
-   one exit that does not hand back.
+   `inconclusive`, naming the missing input, and stop. This exit and
+   section 6's stop for a plan author with no reviewer are the two that
+   don't hand back.
 6. The testing reviewer writes the test plan's `Assessment` section, as
    `.agents/skills/testing-review/SKILL.md` says, and this review doesn't. A
    plan review finding that cites `test-plan.md` and carries no `TR` ID stays
@@ -300,8 +303,13 @@ reviewer could start)`, and this session still can't start a fresh context,
 stop before the round, whichever row of the mode table chose it. Tell the
 person no reviewer could start, and ask them to start a new session that runs
 `/plan-review`. Another round would defer the testing review again and use up
-a round of the review cap. If this session can start a subagent now, it runs
-the round as usual.
+a round of the review cap. That stop writes no scan file section and doesn't
+hand back, since no review ran and the last section already says why. If
+this session can start a subagent now, it runs the round as usual.
+
+A testing reviewer waiting for a person's answer hasn't failed to run, so the whole round waits, the plan review included, and no `Deferred` row is
+written for it. That's the case in a session the restart hook started, as
+`### Independence` says.
 
 The two reviewers run in this order:
 
@@ -332,8 +340,8 @@ start one, run the plan review here. A session that wrote or refined
 `### Independence` says. If it can't start one, the testing review is
 unavailable: leave `Assessment` as it is, and write the scan file's `Testing
 adequacy` row as `Deferred (testing review did not run: no reviewer could
-start)`, word for word, since section 1 matches that reason. Implement then
-stops on the unreviewed plan. A session that didn't write or refine
+start)`, word for word, since section 1 matches that reason. Then tell the person no reviewer could start, and ask them to start a new session that runs `/plan-review`. Implement stops on the unreviewed plan
+until that session reviews it. A session that didn't write or refine
 `test-plan.md` runs the testing reviewer in place once a person in it asks
 for it, as `### Independence` says. A `/test-planning` run that section 4
 calls for makes this session the plan's author, so the testing review is
@@ -348,7 +356,9 @@ wfctl read the file. What it does not own is what this pass reviewed, which is
 below.
 
 **The scan file is written on every exit path of the review mode, including a
-run that stops because `spec.md` or `plan.md` is missing.** A review that could
+run that stops because `spec.md` or `plan.md` is missing,** except section 6's
+stop for a plan author with no reviewer, whose last section already says
+why. A review that could
 not run and a review nobody started must not look the same. wfctl holds the pass
 until the file is there, and a revise run writes no section, since it reviewed
 nothing. The scan mode writes one section from the last report, with the

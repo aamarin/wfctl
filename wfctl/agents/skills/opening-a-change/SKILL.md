@@ -135,10 +135,14 @@ line names `wfctl review agent-sign-off`, do these steps instead:
    `Implementation`, a walkthrough or review that wasn't run, an item under
    `Open clarifications`, or an open testing review finding whose `Decides`
    field names who decides, such as an `exemption claimed` outside the
-   policy. A
+   policy. An `answered:` line closes a question only when it names the
+   person the question's `Decides` names, or the maintainer, as the test plan
+   contract says, so a line naming anyone else leaves the question open. A
    review finding that the change departs from the testing policy stops it
    too. Filing an issue for one of these doesn't answer it, and the agent's
-   sign-off would let the change merge with the question still open.
+   sign-off would let the change merge with the question still open. For an
+   open question, ask the person who decides it for their answer, since a
+   sign-off doesn't answer it.
 2. File an issue for each other finding you accepted and didn't fix, outside
    the security group, with `wfctl issue create`. A finding you rejected isn't
    filed. Fill the body from the repository's issue template under
@@ -368,8 +372,9 @@ block on it.
      `Escalations` entry it points to.
   5. An `Escalations` entry nobody has answered, even when no row points to
      it, such as one written at planning time, and each item under `Open
-     clarifications`. A question with an `answered:` line under `Open
-     clarifications` is answered, and the body copies each `answered:` line whole, with the person and where they said it, since
+     clarifications` that isn't itself an `answered:` line. A question with
+     an `answered:` line under `Open clarifications` from the person its
+     `Decides` names, or the maintainer, is answered, and the body copies each `answered:` line whole, with the person and where they said it, since
      nothing checks who wrote the line and the reviewer reads only the body.
   6. Each finding still open in `testing-review.md`, with its ID and who
      decides it, where its `Decides` field names one.
