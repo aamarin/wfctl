@@ -1,6 +1,6 @@
 """Reproduce the #1055 plan-review retrospective counts from frozen git objects.
 
-Usage: python3 docs/architecture/scans/1055-extraction.py [--commit 97d91f67] [--until 2026-12-07]
+Usage: python3 docs/architecture/scans/1055-extraction.py [--commit 97d91f67b4d90c0caa7773bb8a61858cbdba4db5] [--until 2026-12-07]
 
 Reads `git ls-tree` and `git show` on a commit of the orphan branch
 origin/specs-trunk (run `git fetch origin specs-trunk` if the commit is
@@ -15,7 +15,9 @@ Inclusion rules
 - A report is `<feature>/plan-review.md`. It records reviewers when it has a
   `- Reviewers:` item; the item runs to the next blank line. It states a
   separate context when that item says fresh, separate, "no part in",
-  "wrote none" or "did not write".
+  "wrote none" or "did not write". The match is on the words alone, so a
+  negation such as "not a separate context" would also count. Reports carry no
+  date, so they are counted at --commit and --until doesn't filter them.
 
 Finding rules
 - Strict: one `- **PR-nnn, SEVERITY, open|fixed...**` line per ID. A suffix
@@ -29,6 +31,31 @@ Finding rules
   Lines that name no severity ("Carried to implement: PR-006 ...") add nothing.
 - Open at the end: each ID's latest stated status (open or fixed), ranges
   expanded, in the feature's last included run. Severity is the first one given.
+
+Run-sequence rules
+- A run's verdict is its first `- Verdict:` line, and its plan identity is the
+  40-hex hash after `plan.md` on its `- Reviewed:` line.
+- A run after `satisfied` is one whose previous run in the same feature has the
+  verdict `satisfied`. It is "changed" when both runs have a plan hash and they
+  differ, "same" when they're equal, and "unknown" when either run has none.
+  "Same" compares the plan hash only. Which other input changed between the
+  two runs was checked by hand, so it isn't shown here.
+- A run after `unsatisfied` counts only once the feature has had a `satisfied`
+  run.
+
+Expected output at the default commit and date, which finding 1 of
+1055-evaluation.md reports, with the by-run lines left out
+  features with a scan: 53 | runs: 185 | median runs: 3 | features >=4 runs: 21 | longest: 622 with 12
+  date range: 2026-09-27 to 2026-12-06
+  sign-off sections: 5 in 4 features
+  [strict] distinct findings: 934: BLOCKER 25, MAJOR 219, MINOR 690
+  [strict] BLOCKER+MAJOR in run 1: 162 of 244
+  [strict] open at end: BLOCKER 0, MAJOR 29, MINOR 244; features with an open MINOR: 49; median open MINOR: 5
+  [expanded] distinct findings: 975: BLOCKER 25, MAJOR 236, MINOR 714
+  [expanded] BLOCKER+MAJOR in run 1: 167 of 261
+  [expanded] open at end: BLOCKER 0, MAJOR 33, MINOR 247; features with an open MINOR: 49; median open MINOR: 5
+  reports: 50; recording reviewers: 50; stating a separate context: 18
+  runs directly after a satisfied run: 109 (plan changed 99, same 7, no hash 3); after first satisfied but directly after unsatisfied: 10
 """
 import argparse
 import re
@@ -79,7 +106,7 @@ def load(commit, until):
         text = git("show", f"{commit}:{f}")
         runs = []
         for s in re.split(r"^## ", text, flags=re.M)[1:]:
-            if s.startswith("Sign-off") and s.split()[1][:10] <= until:
+            if s.startswith("Sign-off") and s[9:19] <= until:
                 signoffs[f.split("/")[0]] += 1
             if s.startswith("Review ") and s[7:17] <= until:
                 runs.append(s)
@@ -157,11 +184,17 @@ def after_satisfied(feats):
     return after, changed, same, unknown, after_unsat
 
 
+def material(run):
+    return sum(s != "MINOR" for _, s in run)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--commit", default="97d91f67")
+    ap.add_argument("--commit", default="97d91f67b4d90c0caa7773bb8a61858cbdba4db5")
     ap.add_argument("--until", default="2026-12-07")
     a = ap.parse_args()
+    if a.commit.startswith("-"):
+        ap.error("--commit names a commit, not an option")
     feats, signoffs, reports = load(a.commit, a.until)
     counts = [len(r) for r in feats.values()]
     longest = max(feats, key=lambda f: len(feats[f]))
@@ -177,9 +210,8 @@ def main():
         flat = [s for runs in new.values() for run in runs for _, s in run]
         print(f"\n[{label}] distinct findings: {len(flat)}: " + ", ".join(
             f"{k} {flat.count(k)}" for k in ("BLOCKER", "MAJOR", "MINOR")))
-        mat = lambda run: sum(s != "MINOR" for _, s in run)
-        total = sum(mat(r) for runs in new.values() for r in runs)
-        first = sum(mat(runs[0]) for runs in new.values() if runs)
+        total = sum(material(r) for runs in new.values() for r in runs)
+        first = sum(material(runs[0]) for runs in new.values() if runs)
         print(f"[{label}] BLOCKER+MAJOR in run 1: {first} of {total}")
         buckets = [[0, 0] for _ in range(4)]   # new BLOCKER, new MAJOR
         quiet = [0] * 4
@@ -189,8 +221,8 @@ def main():
                 b = min(n, 4) - 1
                 buckets[b][0] += sum(s == "BLOCKER" for _, s in run)
                 buckets[b][1] += sum(s == "MAJOR" for _, s in run)
-                quiet[b] += mat(run) == 0
-            later[feat] = sum(mat(r) for r in runs[1:])
+                quiet[b] += material(run) == 0
+            later[feat] = sum(material(r) for r in runs[1:])
         print(f"[{label}] new (BLOCKER, MAJOR) by run 1,2,3,>=4: {[tuple(b) for b in buckets]}")
         print(f"[{label}] runs with no new BLOCKER/MAJOR by run 1,2,3,>=4: {quiet}")
         top = {k: v for k, v in later.items() if k.split("-")[0] in ("622", "544", "432")}
