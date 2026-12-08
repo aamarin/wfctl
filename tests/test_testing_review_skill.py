@@ -973,3 +973,51 @@ def test_the_records_describe_the_branch_as_it_ships() -> None:
     assert "`/plan-review` includes the row in its input check" not in design
     record = _flat((_ARCH / "pre-code-testing-review.md").read_text())
     assert "Currently, no-spec changes have no assessor" not in record
+
+
+# --- CodeRabbit's review of PR #1030 ---------------------------------------
+
+
+def test_a_light_review_checks_the_walkthrough_the_policy_requires() -> None:
+    """A no-spec change under `wfctl/agents/` gets a light plan, and a light
+    review didn't run `Test levels`, so a plan missing the walkthrough the
+    policy requires reached code with no BLOCKER (CodeRabbit on PR #1030)."""
+    table = _flat(_section(_RUBRIC.read_text(), "## Which parts run at each depth"))
+    light = table.split("| `light` |", 1)[1].split("| `full` |", 1)[0]
+    assert "the walkthrough rule from Test levels" in light
+
+
+def test_an_exemption_review_checks_the_cut_heading_too() -> None:
+    """The cross-references skipped `exemption claim` depth, so an early
+    `## Implementation` line left an exemption plan's checks outside the
+    identity the review records (CodeRabbit on PR #1030)."""
+    check = _flat(_section(_RUBRIC.read_text(), "## Before the parts: the cross-references"))
+    assert "Check 5 runs at every depth, `exemption claim` included" in check
+
+
+def test_an_early_cut_heading_is_a_blocker() -> None:
+    """A MAJOR doesn't stop the no-spec route, so a plan whose cut heading came
+    too early went to code with obligations outside the recorded identity, and
+    a later edit to them passed the planned part check (CodeRabbit on PR
+    #1030)."""
+    check = _flat(_section(_RUBRIC.read_text(), "## Before the parts: the cross-references"))
+    assert "A cut heading that comes too early is a BLOCKER" in check
+    assert "A cut heading that comes too early is a MAJOR" not in check
+
+
+def test_an_exemption_claim_is_checked_against_the_issue() -> None:
+    """The reviewer checked only the files the plan listed, so a claim that
+    left out an agent-skill edit the issue asked for passed all three
+    conditions (CodeRabbit on PR #1030)."""
+    exemption = _flat(_section(_RUBRIC.read_text(), "### Exemption claims"))
+    assert "leaves out a file the issue asks the change to edit" in exemption
+
+
+def test_a_restarted_session_tells_a_spent_refinement_by_the_planned_part_id() -> None:
+    """The reviewer writes `re-review` whenever `testing-review.md` exists, so
+    a rerun before any refinement carried the label too, and a restarted
+    session read it as a spent refinement and stopped (CodeRabbit on PR
+    #1030)."""
+    step_4 = _step_4()
+    assert "`Review type: re-review` in its scope means the reassessment already ran" not in step_4
+    assert "names a different planned part id than the plan has now" in step_4

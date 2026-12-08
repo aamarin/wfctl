@@ -1231,3 +1231,26 @@ def test_both_late_case_situations_reach_the_pr_body(path: Path) -> None:
     text = _flat(path)
     assert "In either situation" in text
     assert "the case in the PR body" in text
+
+
+@pytest.mark.parametrize(
+    ("path", "phrase"),
+    [
+        (_SKILL, "except a file the change will edit, `plan-review.md`, and `testing-review.md`"),
+        (_CONTRACT, "`plan-review.md` and `testing-review.md` get no row either"),
+    ],
+    ids=["skill", "contract"],
+)
+def test_testing_review_md_gets_no_inputs_row(path: Path, phrase: str) -> None:
+    """The planner reads `testing-review.md` on a refinement, and the reviewer
+    rewrites it on every run, so a row for it mismatched after the next review
+    and sent a finished change back to `/test-planning` (CodeRabbit on PR
+    #1030)."""
+    assert phrase in _flat(path)
+
+
+def test_a_later_gap_analysis_keeps_the_open_gap_rows() -> None:
+    """A later fix reruns the analysis over its own lines, and the contract
+    said to replace the `Gaps` table when that run found none, which dropped
+    an earlier open question (CodeRabbit on PR #1030)."""
+    assert "A later analysis, such as one after a fix or in a later wave, keeps every row already there" in _flat(_CONTRACT)
