@@ -843,15 +843,22 @@ class TestCodeRun004:
         assert outside.read_text() == "mine\n"
         assert not (env.faults / "F1.log").is_symlink()
 
-    def test_a_lock_left_as_a_link_is_replaced_not_written_through(self, env: Env) -> None:
+    def test_a_lock_left_as_a_link_is_refused_not_written_through(self, env: Env) -> None:
         """`run.lock` was opened without `O_NOFOLLOW`, so a link there had the
-        run write its lock content into the file it pointed to."""
+        run write its lock content into the file it pointed to. Removing the
+        link instead let two runs starting together each delete the other's
+        lock, so the link is refused and left for the user."""
         outside = self._outside(env)
-        (env.faults / "run.lock").symlink_to(outside)
+        lock = env.faults / "run.lock"
+        lock.symlink_to(outside)
         code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "return x * 2", "return x * 3")))
-        assert code == 0, out
+        assert code == 1, out
+        assert out == [
+            f"✗ {lock} is a link, and wfctl writes and deletes only real files there, "
+            "so remove the link and run the command again.",
+        ]
         assert outside.read_text() == "mine\n"
-        assert not (env.faults / "run.lock").is_symlink()
+        assert lock.is_symlink()
 
     def test_a_faults_folder_that_is_a_link_is_refused(self, env: Env) -> None:
         """Every delete runs under `faults/`, so a `faults` that is a link
@@ -976,6 +983,31 @@ class TestCodeRun006:
         code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3")))
         assert code == 0, out
         assert (env.faults / "baseline.log").is_file()
+
+
+class TestCodeRun007:
+    def test_a_lock_that_is_a_link_is_never_removed(self, tmp_path: Path) -> None:
+        """Two runs that both found a link at `run.lock` each removed what was
+        at the path, so the second deleted the file the first had locked, and
+        both went ahead."""
+        from wfctl.evidence._fault_copy import RunLock
+
+        target = tmp_path / "target"
+        target.write_text("")
+        path = tmp_path / "run.lock"
+        path.symlink_to(target)
+        with pytest.raises(OSError):
+            RunLock(path).acquire(wait=0)
+        assert path.is_symlink()
+
+    def test_a_start_failure_names_the_path_to_clear(self, env: Env) -> None:
+        """A folder a test command left at `orphans.json` refused every later
+        run with only "Is a directory", which didn't say what to remove."""
+        orphans = env.faults / "orphans.json"
+        orphans.mkdir(parents=True)
+        code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "return x * 2", "return x * 3")))
+        assert code == 1, out
+        assert out == [f"✗ Couldn't start the fault run (Is a directory: {orphans})."]
 
 
 def alive(pid: int) -> bool:
