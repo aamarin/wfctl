@@ -8,6 +8,7 @@ such as a run with a failure and an error, which is `killed`.
 """
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable
 from fnmatch import fnmatchcase
 from typing import NamedTuple
@@ -58,20 +59,27 @@ def _no_result(run: RunResult) -> Outcome | None:
     return None
 
 
-def classify_fault(baseline: frozenset[str], run: RunResult) -> Outcome:
+def classify_fault(baseline: Iterable[str], run: RunResult) -> Outcome:
     """The outcome of a fault, judged against the IDs of the tests that passed
-    without it."""
+    without it.
+
+    The IDs are counted, since two suites can report the same one.
+    """
+    before = Counter(baseline)
+    total = sum(before.values())
     early = _no_result(run)
     if early is not None:
         return early
     cases = run.cases or []
     failed = tuple(c.id for c in cases if c.status == "failed")
     errored = tuple(c.id for c in cases if c.status == "errored")
-    caught = [i for i in failed if i in baseline]
+    caught = [i for i in failed if i in before]
     if caught:
+        # The first ID is printed as the evidence, so the caught ones lead.
+        failed = (*caught, *(i for i in failed if i not in before))
         return Outcome(
             "killed",
-            f"{len(caught)} of {len(baseline)} selected tests failed with the fault",
+            f"{len(caught)} of {total} selected tests failed with the fault",
             failed, errored,
         )
     if errored:
@@ -81,17 +89,17 @@ def classify_fault(baseline: frozenset[str], run: RunResult) -> Outcome:
             "so the fault broke the build or a fixture",
             failed, errored,
         )
-    passed = {c.id for c in cases if c.status == "passed"}
-    if baseline and baseline <= passed:
+    passed = Counter(c.id for c in cases if c.status == "passed")
+    if before and before <= passed:
         return Outcome(
-            "survived", f"all {len(baseline)} selected tests passed with the fault", failed, errored,
+            "survived", f"all {total} selected tests passed with the fault", failed, errored,
         )
     # A fault that makes a test disappear, or skip, must not read as one the
     # tests let through.
-    missing = len(baseline - passed)
+    missing = sum((before - passed).values())
     return Outcome(
         "inconclusive",
-        f"{missing} of the {len(baseline)} tests that passed without the fault didn't run with it",
+        f"{missing} of the {total} tests that passed without the fault didn't run with it",
         failed, errored,
     )
 

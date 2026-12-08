@@ -18,8 +18,10 @@ from typing import Literal, NamedTuple
 MAX_REPORT_BYTES = 50 * 1024 * 1024
 
 # A DOCTYPE in the prolog: after an optional byte order mark, XML
-# declaration, processing instructions, comments, and whitespace.
-_DOCTYPE = re.compile(r"﻿?(?:\s+|<\?.*?\?>|<!--.*?-->)*<!DOCTYPE", re.S)
+# declaration, processing instructions, comments, and whitespace. The
+# quantifiers are possessive, since backtracking over a long prolog with no
+# DOCTYPE takes exponential time.
+_DOCTYPE = re.compile(r"﻿?(?:\s++|<\?.*?\?>|<!--.*?-->)*+<!DOCTYPE", re.S)
 
 Status = Literal["passed", "failed", "errored", "skipped"]
 
@@ -34,11 +36,16 @@ class UnreadableReport(Exception):
 
 
 def parse_report(path: Path) -> list[CaseResult]:
-    if path.stat().st_size > MAX_REPORT_BYTES:
-        raise UnreadableReport(
-            f"the report is larger than {MAX_REPORT_BYTES // (1024 * 1024)} MB"
-        )
-    return parse_report_text(path.read_text(errors="replace"))
+    try:
+        if path.stat().st_size > MAX_REPORT_BYTES:
+            raise UnreadableReport(
+                f"the report is larger than {MAX_REPORT_BYTES // (1024 * 1024)} MB"
+            )
+        # Never the locale's encoding, which can read two test names as one.
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        raise UnreadableReport(f"the report can't be read ({exc.strerror or exc})") from None
+    return parse_report_text(text)
 
 
 def parse_report_text(text: str) -> list[CaseResult]:

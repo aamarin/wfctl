@@ -406,6 +406,10 @@ the state directory, never in your worktree, and reads the outcome from the
 test runner's JUnit report. Nothing in the pipeline reads the results, and no
 threshold applies. A reviewer reads them.
 
+The copy keeps your files clear of the patch. It isn't a sandbox: the test
+command runs as you, so a test that writes to an absolute path can still reach
+your worktree.
+
 Faults are chosen after the code exists, from the risks the plan named, not
 generated in bulk. A tool such as mutmut can suggest one, and wfctl runs it the
 same way as one you wrote by hand.
@@ -419,7 +423,7 @@ tests. This repository's:
 "faults": {
   "command": ["uv", "run", "--frozen", "--extra", "dev", "pytest", "-q", "-p", "no:cacheprovider",
               "--junitxml={report}"],
-  "tests": ["tests/*", "tests/**/*", "conftest.py", "pyproject.toml"],
+  "tests": ["tests/*", "tests/**/*", "conftest.py", "pyproject.toml", "uv.lock"],
   "timeout": 1500
 }
 ```

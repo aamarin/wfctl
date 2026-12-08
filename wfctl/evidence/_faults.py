@@ -77,6 +77,8 @@ def parse_faults(value: object) -> tuple[FaultsConfig | None, list[str]]:
         isinstance(t, str) and t for t in command
     ):
         return None, ["faults.command isn't a list of non-empty strings"]
+    if any("\0" in t for t in command):
+        return None, ["faults.command holds a NUL character, which no command can take"]
     carrying = sum(1 for t in command if REPORT_TOKEN in t)
     if carrying == 0:
         return None, [
@@ -334,7 +336,8 @@ class _Batch:
         self.repo_root = repo_root
         self.emit = emit
         self.current: str | None = None
-        self.faults = state / "faults"
+        # Absolute, since the command runs in the copy.
+        self.faults = state.resolve() / "faults"
         self.work = self.faults / "work"
         self.config = config
         self.ref = ref
@@ -596,6 +599,9 @@ def _start(
     except Refused:
         batch.finish()
         raise
+    except OSError as exc:
+        batch.finish()
+        raise Refused(f"✗ Couldn't start the fault run ({exc.strerror or exc}).") from None
 
 
 def _guarded(batch: _Batch, pending: list[_Pending], body: Callable[[], None]) -> int:
@@ -656,7 +662,10 @@ def _run_batch(batch: _Batch, pending: list[_Pending], tests: list[str], emit: E
             os.replace(log, kept)
             emit(f"  The baseline's output is in {kept}.")
     else:
-        baseline = frozenset(c.id for c in base.cases or [] if c.status == "passed")
+        baseline = tuple(c.id for c in base.cases or [] if c.status == "passed")
+        # A test can rewrite a tracked file, and the first fault must not
+        # start from that. Untracked build output stays for it.
+        copy.restore()
         for entry in pending:
             outcome, no_report, written = _run_one(batch, copy, entry, baseline, tests, limit)
             if not written:
@@ -671,7 +680,7 @@ def _run_batch(batch: _Batch, pending: list[_Pending], tests: list[str], emit: E
 
 
 def _run_one(
-    batch: _Batch, copy: Copy, entry: _Pending, baseline: frozenset[str], tests: list[str],
+    batch: _Batch, copy: Copy, entry: _Pending, baseline: tuple[str, ...], tests: list[str],
     limit: int | None,
 ) -> tuple[Outcome, bool, bool]:
     """Run one fault and record it. Returns the outcome, whether the run

@@ -16,6 +16,7 @@ import re
 import shutil
 import signal
 import subprocess
+import threading
 import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
@@ -110,11 +111,19 @@ class Copy:
                 shutil.rmtree(target, ignore_errors=True)
             else:
                 target.unlink(missing_ok=True)
-        for args in (("checkout", "-q", "--", "."), ("clean", "-q", "-fd")):
-            done = _git(self.path, *args)
-            if done.returncode != 0:
-                raise OSError(f"git {args[0]} failed: {done.stderr.decode(errors='replace').strip()}")
+        self.restore()
+        self._git_or_raise("clean", "-q", "-fd")
         self.stamp(touched)
+
+    def restore(self) -> None:
+        """Put the index and the tracked files back at the commit. A test can
+        stage a change, which `checkout -- .` would restore from."""
+        self._git_or_raise("reset", "-q", "--hard", "HEAD")
+
+    def _git_or_raise(self, *args: str) -> None:
+        done = _git(self.path, *args)
+        if done.returncode != 0:
+            raise OSError(f"git {args[0]} failed: {done.stderr.decode(errors='replace').strip()}")
 
     def stamp(self, paths: Iterable[str]) -> None:
         t = max(math.ceil(time.time()), self.last_mtime + 1)
@@ -194,6 +203,21 @@ def run_command(
     a leftover child never outlives the run.
     """
     start = time.monotonic()
+    # A signal that raised between the fork and the `try` below would leave
+    # the command running with nothing holding its group, so it is held until
+    # then. Only the main thread can set handlers.
+    held: list[int] = []
+    previous = {
+        sig: signal.signal(sig, lambda signum, _frame: held.append(signum))
+        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+    } if threading.current_thread() is threading.main_thread() else {}
+
+    def deliver() -> None:
+        while previous:
+            signal.signal(*previous.popitem())
+        while held:
+            signal.raise_signal(held.pop(0))
+
     with log.open("wb") as out:
         try:
             proc = subprocess.Popen(
@@ -202,9 +226,11 @@ def run_command(
             )
         except OSError as exc:
             out.write(f"wfctl couldn't start the command: {exc}\n".encode())
+            deliver()
             return Ran(127, False, time.monotonic() - start)
         pgid = proc.pid
         try:
+            deliver()
             on_start(pgid, leader_started(pgid))
             try:
                 code: int | None = proc.wait(timeout=timeout)
