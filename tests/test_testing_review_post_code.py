@@ -331,7 +331,8 @@ def test_the_panel_skill_sends_a_testing_group_to_the_reconciliation_section() -
     finding like a code finding and rejects or accepts an unresolved
     obligation that only a fix or a person can close (FR-012, FR-013)."""
     panel = _skill_text("fanning-out-code-review/SKILL.md")
-    step5 = _section(panel, "## Step 5: Report a disposition table")
+    # Step 5's sample table opens with a `##` line, so the step runs to Step 6.
+    step5 = panel[panel.index("## Step 5:"):panel.index("## Step 6:")]
     pointer = _block_with(step5, "`testing-review`")
     assert "### Reconciling post-code findings" in pointer
     assert "`escalated`" in pointer

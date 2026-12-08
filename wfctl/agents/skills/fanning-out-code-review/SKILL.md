@@ -489,6 +489,13 @@ finding was applied hasn't exercised the reconciliation, and it has only
 relayed three reports. `clean` is a fourth value in that column but not a
 fourth disposition, since it disposes of no finding and carries no reason.
 
+A group whose skill is `testing-review` reconciles by that skill's
+`### Reconciling post-code findings`, not by the three dispositions alone. A
+testing finding can also take `escalated`, a fourth disposition for testing
+findings only, when an obligation needs a person to close it. Read that
+section before giving any testing finding a disposition, since it rules out
+some rejections and every acceptance a person didn't make.
+
 Under auto-approve, a blocker or a security finding you verified is applied
 in the same round, never accepted and left for later. wfctl reads only each
 group's last round, so a finding left in an earlier round isn't caught by

@@ -384,10 +384,16 @@ block on it.
      only the body.
   6. Each finding still open in `testing-review.md`, with its ID and who
      decides it, where its `Decides` field names one.
+  7. Each obligation the plan marks `escalated`, with its `Escalations` entry,
+     since the maintainer decides it.
+  8. Each obligation the plan marks `withdrawn`, with its reason, since the
+     maintainer decides whether the reason holds.
 
   Put them under the template's test details section, such as `Test
   Details`, since the test plan's contract names that section, or under
-  Additional Context when the template has none.
+  Additional Context when the template has none, or under the template's
+  last section when it has neither. These come from the plan, not from the
+  review panel, so they belong in the description.
 - **Copy each problem that needs a person into the body.** `wfctl pre-open`
   lists them under `needs a person`, such as a record nobody has accepted.
   Under auto-approve the run doesn't stop for them, so the body is where the
