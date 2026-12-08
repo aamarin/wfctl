@@ -1517,3 +1517,35 @@ def test_implements_new_session_ask_follows_the_stop_it_belongs_to() -> None:
     applying on a match too (walkthrough W2)."""
     implement = _flat(_IMPLEMENT.read_text())
     assert "A match goes on. If this session refined the plan" not in implement
+
+
+def test_the_methods_own_test_plan_finding_still_reaches_test_planning() -> None:
+    """5d9812f required the BLOCKER's `TR` finding to be open in
+    `testing-review.md`, so the plan review method's own test-plan BLOCKER,
+    which has no `TR` ID, chose review and never reached `/test-planning`,
+    and every round found it again (code run 017, c1, c2)."""
+    item_6 = _flat(_section(_PLAN_REVIEW.read_text(), "## 4. What this pipeline names that the method does not"))
+    assert "a BLOCKER carried from a `TR` finding counts only while that finding is still open in `testing-review.md`" in item_6
+
+
+def test_only_a_plan_with_an_open_blocker_owes_the_restart_refinement() -> None:
+    """Every plan with a `Reviewed` line went to the restarted-session
+    paragraph, which owes a refinement unless the review type ends `after the
+    refinement`, so an `adequate` plan was refined for nothing (code run 017,
+    c1, c2)."""
+    step_4 = _step_4()
+    assert "With an open BLOCKER and the planned part matching the `Reviewed` line, a restarted session" in step_4
+
+
+def test_the_skill_and_the_report_format_agree_on_when_decides_appears() -> None:
+    """report-format rule 3 gained the `accepted risk` BLOCKER and the
+    skill's field list didn't, so a reviewer following the skill left
+    `Decides` off and the agent's sign-off went ahead (code run 017, c2)."""
+    assert "a BLOCKER on an `accepted risk`, which takes the escalation's `Decides`" in _flat(_SKILL.read_text())
+
+
+def test_only_an_in_place_reviewer_waits_for_a_person() -> None:
+    """Plan review held every restarted session's round for a person, though
+    one that can start a subagent needs nobody (code run 017, c1, c2)."""
+    text = _flat(_PLAN_REVIEW.read_text())
+    assert "in a session the restart hook started that can't start a subagent" in text
