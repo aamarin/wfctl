@@ -317,11 +317,13 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
    an assertion about the behavior, and the commit it failed at. A test
    committed failing is `failed at <commit>`, which a testing policy can
    require. A test that shares a commit with its code is
-   `failed before <commit>`, and the reviewer checks out that commit's
-   parent, restores the test from the commit, and runs it. So is a case a
-   refinement adds after its code is committed, naming the first commit of
-   that code, with the test taken from the branch and a note that the case
-   came after the code. A case for behavior the change keeps says "can't fail
+   `failed before <commit>`. So is a case a refinement adds after its code
+   is committed, naming the first commit of that code, with the test taken
+   from the branch and a note that the case came after the code. The
+   post-code reviewer runs nothing in the shared tree, so it judges each
+   form from the failure line and `git show` on the commit, and marks the
+   claim not replayed. A replay runs at the commit's parent with the test
+   restored from the commit, and it belongs to #880's isolated execution. A case for behavior the change keeps says "can't fail
    before" and why.
 3. A late case goes to the maintainer in two situations. Its row's evidence
    says so as `escalated: <why>. Decides: maintainer`, before `passes at`,
