@@ -1784,3 +1784,23 @@ def test_the_depth_rule_lets_a_cited_exception_record_claim_the_exemption() -> N
         "the plan cites the maintainer's exception record, as the rubric's "
         "Exemption claims part says |" in skill
     )
+
+
+def test_implement_sends_a_refined_plan_with_the_older_review_line_to_plan_review() -> None:
+    """A plan reviewed before the testing review shipped carries a
+    `Reviewed: plan.md` line that names no planned part, and implement went
+    on past it. When implement refined that plan for a changed input, or
+    while a task ran, the refined obligations reached code with no review,
+    at the first check and at the check after the last task (CodeRabbit on
+    PR #1030)."""
+    text = _flat(_IMPLEMENT.read_text())
+    assert (
+        "If this run refined the plan, stop and name `/plan-review`, since the "
+        "line can't show that the refinement was reviewed." in text
+    )
+    end_check = text[text.index("Once the last task's work is done") :]
+    assert (
+        "A plan with the older `Reviewed: plan.md` line has no planned part to "
+        "compare, so it goes back to `/plan-review` if this run refined it."
+        in end_check
+    )
