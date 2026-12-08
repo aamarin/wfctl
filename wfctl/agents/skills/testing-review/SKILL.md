@@ -155,14 +155,16 @@ That's one of two places:
    person in that session asks for it, and the report's scope reads `Context:
    new session`. A session the restart hook started doesn't qualify on its
    own, since nobody is at its prompt and it begins from the plan author's
-   handoff, so it waits for a person like the session before it.
+   handoff, so it waits for a person like the session before it. The hook
+   types the same `/start-session` a person does, so `/start-session` and a handoff's first action aren't a person asking. Ask in the conversation
+   and wait for the person's reply before running the review.
 
 The session that wrote or refined the plan never runs the review itself, even
 when the host can't start a subagent. A review it ran would be a
 self-assessment, and once its verdict is written, nothing tells it apart from
-an independent one. When no fresh context can start, the reviewer is
-unavailable. Leave `Assessment` as it is, tell the person why no reviewer could
-start, and stop before code. The person lifts the stop by starting a new
+an independent one. When that session can't start a fresh context, the
+reviewer is unavailable to it. Leave `Assessment` as it is, tell the person
+why no reviewer could start, and stop before code. The person lifts the stop by starting a new
 session that runs the review. Auto-approve doesn't lift it, since auto-approve
 lets the agent answer design questions, not grade its own plan.
 

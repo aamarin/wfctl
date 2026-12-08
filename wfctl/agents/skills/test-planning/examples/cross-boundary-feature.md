@@ -132,7 +132,7 @@ Pending: plan review hasn't assessed this plan yet.
 
 ## Open clarifications
 
-- C15 needs a `/plan-review` run, and the branch has used the review cap's
+- Q1 C15 needs a `/plan-review` run, and the branch has used the review cap's
   three rounds. Asked: in the PR body, for a sign-off or for C15 to run after
   merge.
 - E1 answered: maintainer deferred to #912 (comment on the issue)

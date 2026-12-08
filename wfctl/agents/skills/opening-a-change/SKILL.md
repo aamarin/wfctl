@@ -369,8 +369,8 @@ block on it.
   5. An `Escalations` entry nobody has answered, even when no row points to
      it, such as one written at planning time, and each item under `Open
      clarifications`. A question with an `answered:` line under `Open
-     clarifications` is answered, and the body names the issue it was
-     deferred to.
+     clarifications` is answered, and the body copies each `answered:` line whole, with the person and where they said it, since
+     nothing checks who wrote the line and the reviewer reads only the body.
   6. Each finding still open in `testing-review.md`, with its ID and who
      decides it, where its `Decides` field names one.
 

@@ -76,7 +76,10 @@ is about to follow is the plan that was reviewed. It is in one of three states:
 
    A different id means the plan was refined after its review, so code would
    follow obligations nobody reviewed. Stop, print both ids, and name
-   `/plan-review`. A match goes on.
+   `/plan-review`. A match goes on. If this session refined the plan and can't start a subagent, `/plan-review`
+   can't review it here, so ask the person to start a new session that runs
+   `/plan-review` instead. The same holds wherever this command checks the
+   planned part again.
 
 Anything else: stop, quote the section, and name `/plan-review`. That covers a
 missing `Assessment`, a no-spec pending line on a spec-route plan, and a

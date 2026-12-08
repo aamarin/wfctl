@@ -232,7 +232,8 @@ A new plan starts with its route's pending line:
 ### Open clarifications
 
 Questions raised while planning that a person still has to answer, each with
-where it was asked. #874's capture mechanism writes here once it ships.
+where it was asked, numbered `Q1`, `Q2`, and so on, so an answer can name
+one. #874's capture mechanism writes here once it ships.
 
 A person's answer that changes nothing the plan shows, such as deferring the
 question to an issue, is recorded here too, one line per question:
@@ -242,7 +243,7 @@ section that the answer closes. This section sits below the reviewed part,
 so recording an answer doesn't read as a refinement. An answer that changes
 what the plan must show, such as an expected outcome, is a refinement through
 `/test-planning` instead. A question with an `answered:` line here counts as
-answered.
+answered. An `answered:` line isn't itself an open item.
 
 ### Implementation
 

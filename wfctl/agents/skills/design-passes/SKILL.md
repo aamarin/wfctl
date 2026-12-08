@@ -167,7 +167,9 @@ nothing.
 
 ### 4. Test first
 
-Run `/test-planning` first. It writes `test-plan.md` in the spec folder at the
+Run `/test-planning` first, unless a person started this session to run the testing review on a plan that exists. That session goes straight to
+the reviewer below, since a `/test-planning` run would make it the plan's
+author. `/test-planning` writes `test-plan.md` in the spec folder at the
 depth this change calls for: a light plan for a localized fix, or an exemption
 claim naming the testing policy rule for a change with nothing to run. The plan
 says which test to write and which existing tests already cover the rest, so

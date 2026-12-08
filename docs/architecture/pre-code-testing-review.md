@@ -41,15 +41,26 @@ changes nothing the plan shows, such as a deferral to an issue, is recorded
 as an `answered:` line under the plan's `Open clarifications`, below the
 reviewed part, so recording it doesn't read as a refinement. Under
 auto-approve, the agent doesn't sign off at the review round cap while such a
-question is open, whatever its priority.
+question is open, or while a review finding says the change departs from the
+testing policy, whatever its priority. wfctl's round-cap line tells the agent
+the same.
 
-Two of these stops rely on the agent for now. `wfctl review agent-sign-off`
-doesn't check for an open question, and `speckit.implement` goes on past an
-unreviewed plan when an agent recorded `wfctl step none plan.plan-review`.
-Every question on the stop list is a fixed marker in a file, so
+Three of these stops rely on the agent for now:
+
+1. Nothing checks which session ran the review, since the report's `Context`
+   line is the reviewer's own.
+2. `wfctl review agent-sign-off` doesn't check for an open question or a
+   policy departure, and nothing checks who wrote an `answered:` line. The PR
+   body copies each `answered:` line whole, so the maintainer reads who
+   answered before the merge.
+3. `speckit.implement` goes on past an unreviewed plan when an agent recorded
+   `wfctl step none plan.plan-review`.
+
+Each open question on the stop list is a fixed marker in a file, so
 `a-rule-is-expressed-as-a-check` asks for a check, and #1059 adds one. It
 changes `agent-signs-off-at-round-cap`, which is accepted on `main`, so it
-waits for the maintainer.
+waits for the maintainer. A policy departure is a review finding with no
+marker, so it stays guidance.
 
 The review's depth follows the plan's depth. An exemption claim gets a check of
 the claim against the testing policy's conditions, a light plan gets the
@@ -169,9 +180,10 @@ existence of `testing-review.md` as a pass.
 
 ## Consequences
 
-wfctl's code doesn't change. The `testing-review` skill, the `/plan-review`
-command, step 4 of the design passes, and the test plan contract carry the
-decision.
+The `testing-review` skill, the `/plan-review` command, step 4 of the design
+passes, and the test plan contract carry the decision. wfctl's code changes in
+one place, the line `wfctl review start` prints at the round cap under
+auto-approve, which names the stop on an open test-plan question.
 
 `testing-review.md` records the identity of every input the reviewer read. The
 plan's `Assessment` names the identity of the part of `test-plan.md` the
@@ -191,3 +203,4 @@ removes none.
 - 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
 - 2026-12-08  amended     — answers are recorded below the reviewed part, and the record names the stops that rely on the agent (#1059)
 - 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
+- 2026-12-08  amended     — the plan author asks for a new session, and the record names all three stops that rely on the agent (#1059)
