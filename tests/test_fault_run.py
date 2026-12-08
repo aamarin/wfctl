@@ -13,6 +13,7 @@ import fcntl
 import hashlib
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -2170,6 +2171,119 @@ class TestIndependentReview:
         assert code == 0, out
         assert list((env.faults / "work").iterdir()) == []
 
+    def test_the_reset_doesnt_narrow_the_folders_above_a_deleted_file(self, tmp_path: Path) -> None:
+        """Code run 011, c1 c3: the reset set every folder above a deleted
+        file to 0o700, so from the second fault on, the tests ran in a tree
+        whose folder modes differed from the baseline's."""
+        from wfctl.evidence._fault_copy import Copy
+
+        repo = build(tmp_path)
+        copy = Copy.make(repo, tmp_path / "copy", git(repo, "rev-parse", "HEAD"))
+        src = copy.path / "src"
+        src.chmod(0o755)
+        (src / "made.py").write_text("x")
+        copy.reset(["src/made.py"], [])
+        assert not (src / "made.py").exists()
+        assert src.stat().st_mode & 0o777 == 0o755
+
+    def test_the_reset_removes_a_read_only_untracked_folder(self, tmp_path: Path) -> None:
+        """Code run 011, c2: `git clean -fd` fails on a read-only untracked
+        folder, so the reset raised and the rest of the batch was
+        `inconclusive`."""
+        from wfctl.evidence._fault_copy import Copy
+
+        repo = build(tmp_path)
+        copy = Copy.make(repo, tmp_path / "copy", git(repo, "rev-parse", "HEAD"))
+        inner = copy.path / "scratch" / "inner"
+        inner.mkdir(parents=True)
+        (inner / "f").write_text("x")
+        inner.chmod(0o500)
+        inner.parent.chmod(0o500)
+        copy.reset([], [])
+        assert not (copy.path / "scratch").exists()
+
+    def test_the_reset_restores_a_file_in_a_read_only_tracked_folder(self, tmp_path: Path) -> None:
+        """Code run 011, c2: `git reset --hard` can't rewrite a file in a
+        folder a test made read-only, so the reset raised."""
+        from wfctl.evidence._fault_copy import Copy
+
+        repo = build(tmp_path)
+        copy = Copy.make(repo, tmp_path / "copy", git(repo, "rev-parse", "HEAD"))
+        mod = copy.path / "src" / "mod.py"
+        mod.write_text("broken\n")
+        mod.parent.chmod(0o500)
+        copy.reset([], [])
+        assert mod.read_text() == MOD
+
+    def test_an_orphans_temp_folder_others_can_read_is_named(self, env: Env) -> None:
+        """Code run 011, c1 c2 c3: the orphan sweep skipped a widened temp
+        folder and then deleted its path file without a word."""
+        from wfctl.evidence._fault_copy import make_run_temp
+
+        run = "20260101T000000Z-1"
+        work = env.faults / "work"
+        work.mkdir(parents=True)
+        made = make_run_temp(work, run)
+        made.chmod(0o755)
+        (env.faults / "orphans.json").write_text(json.dumps([{"run": run, "child_pgid": None}]))
+        try:
+            code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "return x * 2", "return x * 3")))
+            assert code == 0, out
+            assert any(line.startswith(f"⚠ Left {made},") for line in out), out
+        finally:
+            made.chmod(0o700)
+            shutil.rmtree(made)
+
+    def test_a_temp_folder_after_an_unreadable_lock_is_named(self, env: Env) -> None:
+        """Code run 011, c1 c2 c3: the cleanup after an unreadable lock
+        skipped a widened temp folder and then deleted its path file without
+        a word."""
+        from wfctl.evidence._fault_copy import make_run_temp
+
+        run = "20260101T000000Z-1"
+        work = env.faults / "work"
+        work.mkdir(parents=True)
+        made = make_run_temp(work, run)
+        made.chmod(0o755)
+        (env.faults / "run.lock").write_text("{garbage")
+        try:
+            code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "return x * 2", "return x * 3")))
+            assert code == 0, out
+            assert any(line.startswith(f"⚠ Left {made},") for line in out), out
+        finally:
+            made.chmod(0o700)
+            shutil.rmtree(made)
+
+    def test_a_name_only_a_doc_mentions_is_still_the_probes(self, env: Env) -> None:
+        """Code run 011, c1: the search covered every file, so a name that the
+        reference's own example used, or a release note mentioned, took the
+        probe's test away from it."""
+        from wfctl.evidence._faults import _in_commit
+
+        (env.repo / "notes.md").write_text("See test_only_in_notes.\n")
+        git(env.repo, "add", "notes.md")
+        git(env.repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "notes")
+        head = git(env.repo, "rev-parse", "HEAD")
+        assert not _in_commit(env.repo, head, "test_only_in_notes", ["tests/*"])
+        assert _in_commit(env.repo, head, "test_double_multiplies", ["tests/*"])
+
+    def test_the_end_of_a_run_doesnt_follow_a_rewritten_path_file(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Code run 011, c2: the run removed the folder it made, and then the
+        one its path file named. Only a test that rewrote the file could
+        change that path, and it could name another run's folder."""
+        victim = Path(tempfile.mkdtemp(prefix="wfctl-"))
+        (victim / "keep").write_text("x")
+        monkeypatch.setenv("FAULT_FIXTURE_POINT_TMPDIR", str(victim))
+        monkeypatch.setenv("FAULT_FIXTURE_WORK", str(env.faults / "work"))
+        try:
+            code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "return x * 2", "return x * 3")))
+            assert code == 0, out
+            assert (victim / "keep").exists()
+        finally:
+            shutil.rmtree(victim, ignore_errors=True)
+
     def test_a_temp_folder_the_tests_leave_readable_by_others_is_still_removed(
         self, env: Env, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
@@ -2214,9 +2328,9 @@ class TestIndependentReview:
         from wfctl.evidence._faults import _in_commit
 
         head = git(env.repo, "rev-parse", "HEAD")
-        assert _in_commit(env.repo, head, "test_double_multiplies")
-        assert not _in_commit(env.repo, head, "test_nowhere_in_the_tree")
-        assert _in_commit(env.repo, "0" * 40, "test_nowhere_in_the_tree")
+        assert _in_commit(env.repo, head, "test_double_multiplies", ["tests/*"])
+        assert not _in_commit(env.repo, head, "test_nowhere_in_the_tree", ["tests/*"])
+        assert _in_commit(env.repo, "0" * 40, "test_nowhere_in_the_tree", ["tests/*"])
 
     def test_a_temp_folder_whose_path_cant_be_written_is_removed(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,

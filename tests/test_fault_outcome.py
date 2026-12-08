@@ -296,6 +296,28 @@ class TestCodeRun008:
             "the probe adds. If the probe adds it, give it a name of its own"
         )
 
+    def test_a_name_in_the_commit_isnt_blamed_when_another_test_failed(self) -> None:
+        """Code run 011, c3: the rename reason came before the rule for other
+        tests failing, so a probe whose added line only mentions `test_old`
+        was told to rename it when a test it didn't add had failed."""
+        outcome = classify_probe(
+            run(("t::test_old", "passed"), ("t::test_other", "failed"), exit=1),
+            ["    # see test_old"], lambda name: name == "test_old",
+        )
+        assert outcome.reason == "only tests the probe didn't add failed (1 test)"
+
+    def test_the_rename_reason_reads_right_for_two_names(self) -> None:
+        """Code run 011, c3: with two names, the reason said "are already in
+        the commit ... can't count it"."""
+        outcome = classify_probe(
+            run(("t::test_a", "passed"), ("t::test_b", "passed"), exit=0),
+            ["def test_a():", "def test_b():"], lambda _name: True,
+        )
+        assert outcome.reason == (
+            "test_a, test_b are already in the commit before the patch, so wfctl can't count them as "
+            "tests the probe adds. If the probe adds them, give them names of their own"
+        )
+
     def test_a_failed_probe_names_only_its_own_tests_as_candidates(self) -> None:
         """c1: `fault probe` printed a failure in a test it didn't add as a
         candidate finding."""
