@@ -395,6 +395,10 @@ class _Batch:
         then delete its copy. Only the run holding the lock gets here, so two
         runs can't both clean up after the same one."""
         orphans_path = self.faults / "orphans.json"
+        # Every delete below runs inside `work/`, so a `work` that is a link
+        # would send them to another folder. The link is removed, not followed.
+        if self.work.is_symlink():
+            self.work.unlink()
         orphans = sweep_orphans(orphans_path, self.work)
         content = self.lock.read()
         if content is None:

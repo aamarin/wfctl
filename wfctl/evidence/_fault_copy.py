@@ -138,12 +138,13 @@ class Copy:
         # at another folder, such as the production worktree. Both options
         # given on the command line override that config.
         #
-        # git still follows a gitfile at `.git`, a `commondir` file inside it,
-        # and a linked `refs` folder, and any of them sends `reset --hard` to
-        # another repository's branch. wfctl refuses those three, which a
-        # tool or a test fixture can leave behind by accident. It isn't a
-        # sandbox: test code that means to reach the production repository
-        # runs as the user and can do so directly, as the accepted record
+        # git still follows other files in `.git` that can send `reset --hard`
+        # to another repository's branch. wfctl refuses three of them, which a
+        # tool or a test fixture can leave behind by accident: a gitfile at
+        # `.git`, a `commondir` file inside it, and a linked `refs` folder.
+        # The list isn't complete, and it isn't a sandbox: test code that
+        # means to reach the production repository runs as the user and can
+        # do so directly, as the accepted record
         # `fault-outcome-from-test-report` says.
         git_dir = self.path / ".git"
         if git_dir.is_symlink() or not git_dir.is_dir():
