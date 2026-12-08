@@ -1174,6 +1174,7 @@ class TestUs2Interruption:
             # waits until the lock names the group, or it would test a launch
             # nothing recorded.
             assert wait_until(lambda: lock_names_group(env.faults / "run.lock", leader), 10)
+            killed = json.loads((env.faults / "run.lock").read_text())["run"]
             proc.kill()
             proc.wait(15)
             assert alive(leader) and alive(child)
@@ -1199,6 +1200,9 @@ class TestUs2Interruption:
         assert out[0].startswith("F1  inconclusive")
         assert out[0].endswith("the run was stopped before this fault finished; a later run recorded it")
         assert [p for p in (env.faults / "work").iterdir()] == []
+        # Code run 008: the temp folder sits outside `work/`, so the next
+        # run finds it by the killed run's ID.
+        assert list(Path(tempfile.gettempdir()).glob(f"wfctl-fault-{killed}-*")) == []
         assert snapshot(env.repo) == before
 
     # The lock (T027) --------------------------------------------------
@@ -2049,7 +2053,7 @@ class TestIndependentReview:
             "⚠ F1 survived", "⚠ F2 survived",
         ]
 
-    def test_the_test_command_gets_its_own_temp_folder_inside_the_run(
+    def test_the_test_command_gets_its_own_temp_folder_and_wfctl_removes_it(
         self, env: Env, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """Finding 5: the command shared the system temp folder, so a test that
@@ -2075,7 +2079,7 @@ class TestIndependentReview:
         p = env.patch("a", "src/other.py", "'other'", "'other'  # DUMP_TMP")
         code, out = fault_cmd("run", str(p))
         assert code == 0, out
-        assert len(dump.read_text()) <= 70
+        assert len(dump.read_text()) <= len(tempfile.gettempdir()) + 50
 
     def test_a_read_only_folder_a_test_leaves_doesnt_stop_the_batch(
         self, env: Env, monkeypatch: pytest.MonkeyPatch,

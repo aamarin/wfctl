@@ -34,6 +34,10 @@ class Outcome(NamedTuple):
     reason: str
     failed: tuple[str, ...] = ()
     errored: tuple[str, ...] = ()
+    # The failures a reviewer reads as findings. A probe's `failed` also
+    # lists tests it didn't add, which the record keeps and the output
+    # doesn't offer as findings.
+    candidates: tuple[str, ...] = ()
 
 
 def _tests(n: int) -> str:
@@ -119,43 +123,71 @@ def classify_fault(baseline: Iterable[str], run: RunResult) -> Outcome:
     )
 
 
-def classify_probe(run: RunResult, added: Iterable[str]) -> Outcome:
+def classify_probe(run: RunResult, added: Iterable[str], removed: Iterable[str] = ()) -> Outcome:
     """The outcome of a probe, judged by the tests it adds.
 
     A probe has no baseline, so a test that ran beside the probe's own tests
     says nothing about the probe: it may have failed before the patch, or it
     may be an existing test the patch edited. A probe's test is one whose name
-    appears as a whole word in a line the patch adds (`added_lines`). A probe
-    with none of its own tests in the report is `inconclusive`, never
+    appears as a whole word in a line the patch adds (`added_lines`) and in
+    none it removes, since an edited `def` line names an existing test. A
+    probe with none of its own tests in the report is `inconclusive`, never
     `passed`.
+
+    A name only goes so far: `test_parse` can name a test in each of several
+    files. wfctl doesn't rebuild a file path from a report's class name, since
+    each runner lays those out differently (`_junit._case`). So a name the
+    report gives under more than one prefix belongs to no test, and the probe
+    says to rename its test rather than guess.
     """
     early = _no_result(run)
     if early is not None:
         return early
     cases = run.cases or []
     text = "\n".join(added)
-    own = {c.id for c in cases if _named_in(c.id, text)}
-    failed_own = tuple(c.id for c in cases if c.status == "failed" and c.id in own)
-    failed_other = tuple(c.id for c in cases if c.status == "failed" and c.id not in own)
-    failed = (*dict.fromkeys(failed_own), *dict.fromkeys(failed_other))
-    errored = tuple(c.id for c in cases if c.status == "errored")
+    gone = "\n".join(removed)
+    named = [c.id for c in cases if _named_in(c.id, text) and not _named_in(c.id, gone)]
+    prefixes: dict[str, set[str]] = {}
+    for test_id in named:
+        prefixes.setdefault(_name(test_id), set()).add(_prefix(test_id))
+    shared = sorted(name for name, seen in prefixes.items() if len(seen) > 1)
+    own = {i for i in named if _name(i) not in shared}
+
+    def split(status: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        ids = dict.fromkeys(c.id for c in cases if c.status == status)
+        return tuple(i for i in ids if i in own), tuple(i for i in ids if i not in own)
+
+    failed_own, failed_other = split("failed")
+    errored_own, errored_other = split("errored")
+    failed = (*failed_own, *failed_other)
+    errored = (*errored_own, *errored_other)
     if failed_own:
-        n = len(set(failed_own))
-        return Outcome("failed", f"{n} probe test{'' if n == 1 else 's'} failed", failed, errored)
-    if errored:
+        n = len(failed_own)
+        return Outcome(
+            "failed", f"{n} probe test{'' if n == 1 else 's'} failed", failed, errored, failed_own,
+        )
+    if errored_own:
         return Outcome(
             "invalid",
-            f"{_tests(len(errored))} reported errors and none failed, "
+            f"{_tests(len(errored_own))} the probe adds reported errors and none failed, "
             "so the probe's tests couldn't run as written",
             failed, errored,
         )
-    if failed_other:
+    passed = len({c.id for c in cases if c.status == "passed" and c.id in own})
+    if not passed and shared:
         return Outcome(
             "inconclusive",
-            f"only tests the probe didn't add failed ({_tests(len(set(failed_other)))})",
+            f"{', '.join(shared)} names tests in more than one file, so wfctl can't tell which one "
+            "the probe adds; give the probe's test a name of its own",
             failed, errored,
         )
-    passed = len({c.id for c in cases if c.status == "passed" and c.id in own})
+    if failed_other or errored_other:
+        what = "failed or reported errors" if errored_other else "failed"
+        return Outcome(
+            "inconclusive",
+            f"only tests the probe didn't add {what} ({_tests(len(failed_other) + len(errored_other))})",
+            failed, errored,
+        )
     if not passed:
         return Outcome(
             "inconclusive", "no test the probe adds passed or failed, so the probe tested nothing",
@@ -168,11 +200,20 @@ def classify_probe(run: RunResult, added: Iterable[str]) -> Outcome:
 _PARAMS = re.compile(r"\[.*\]$")
 
 
+def _name(test_id: str) -> str:
+    """The ID after its last `::`, without pytest's parameter suffix such as
+    `[1-2]`, since the patch adds `def test_x` and the report says
+    `test_x[1-2]`."""
+    return _PARAMS.sub("", test_id.rsplit("::", 1)[-1])
+
+
+def _prefix(test_id: str) -> str:
+    return test_id.rsplit("::", 1)[0] if "::" in test_id else ""
+
+
 def _named_in(test_id: str, text: str) -> bool:
-    """Whether the test's name is a whole word in `text`. The name is the ID
-    after its last `::`, without pytest's parameter suffix such as `[1-2]`,
-    since the patch adds `def test_x` and the report says `test_x[1-2]`."""
-    name = _PARAMS.sub("", test_id.rsplit("::", 1)[-1])
+    """Whether the test's name (`_name`) is a whole word in `text`."""
+    name = _name(test_id)
     if not name:
         return False
     return re.search(rf"(?<![\w]){re.escape(name)}(?![\w])", text) is not None
@@ -182,22 +223,35 @@ _HUNK = re.compile(rb"@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@")
 
 
 def added_lines(patch: bytes) -> list[str]:
-    """The text of each line a unified diff adds, without its `+`.
+    """The text of each line a unified diff adds, without its `+`. A probe
+    that adds none has no test of its own to run."""
+    return _hunk_lines(patch)[0]
+
+
+def removed_lines(patch: bytes) -> list[str]:
+    """The text of each line a unified diff removes, without its `-`."""
+    return _hunk_lines(patch)[1]
+
+
+def _hunk_lines(patch: bytes) -> tuple[list[str], list[str]]:
+    """The lines a unified diff adds, and the lines it removes.
 
     A line is read as part of a hunk only while the hunk header's counts say
     lines remain, since an added line whose text starts with `++ ` looks the
     same as a `+++ ` file header.
     """
-    out: list[str] = []
+    added: list[str] = []
+    removed: list[str] = []
     old = new = 0
     # Split on LF only. `splitlines` also splits on a bare CR, which a line's
     # text can hold, and that miscounts the hunk.
     for line in patch.split(b"\n"):
         if old or new:
             if line.startswith(b"+"):
-                out.append(line[1:].decode("utf-8", errors="replace"))
+                added.append(line[1:].decode("utf-8", errors="replace"))
                 new -= 1
             elif line.startswith(b"-"):
+                removed.append(line[1:].decode("utf-8", errors="replace"))
                 old -= 1
             elif not line.startswith(b"\\"):
                 old, new = old - 1, new - 1
@@ -206,13 +260,7 @@ def added_lines(patch: bytes) -> list[str]:
         if hunk:
             old = int(hunk[1] or b"1")
             new = int(hunk[2] or b"1")
-    return out
-
-
-def adds_lines(patch: bytes) -> bool:
-    """Whether a unified diff adds at least one line. A probe that only
-    deletes has nothing of its own to run."""
-    return bool(added_lines(patch))
+    return added, removed
 
 
 def parse_name_status(data: bytes) -> list[tuple[str, str]]:

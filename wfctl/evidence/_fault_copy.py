@@ -8,6 +8,7 @@ outcome a run gets, and which record it writes, is `_faults`'s business.
 """
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import json
 import math
@@ -15,7 +16,9 @@ import os
 import re
 import shutil
 import signal
+import stat
 import subprocess
+import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterable
@@ -509,6 +512,56 @@ def remove_leftover(path: Path) -> None:
         path.unlink(missing_ok=True)
 
 
+def make_run_temp(run_id: str) -> Path:
+    """A new folder for the test command's `TMPDIR`, in the system temp
+    folder.
+
+    It isn't under `work/` with the run's other files, because the state dir
+    path is long. Linux caps a Unix socket path at 107 bytes, and a test that
+    opens one under `TMPDIR`, such as `multiprocessing`'s, failed the
+    baseline. `mkdtemp` makes the folder private to the user and adds a
+    random suffix, since another user can write to the system temp folder
+    too. The prefix names the run, so `remove_run_temps` finds it after a
+    kill."""
+    return Path(tempfile.mkdtemp(prefix=f"wfctl-fault-{run_id}-"))
+
+
+def remove_run_temps(run_id: str) -> None:
+    """Delete the run's temp folders. Only a real folder this user owns is
+    removed, since another user's could carry the same prefix."""
+    for path in Path(tempfile.gettempdir()).glob(f"wfctl-fault-{run_id}-*"):
+        try:
+            st = os.lstat(path)
+        except OSError:
+            continue
+        if stat.S_ISDIR(st.st_mode) and st.st_uid == os.getuid():
+            _make_writable(path)
+            shutil.rmtree(path, ignore_errors=True)
+
+
+def empty_folder(path: Path) -> None:
+    """Delete everything in `path`, including a folder a test left
+    read-only, which `rmtree` alone can't empty. Raises when something is
+    left, so the next run doesn't start with the last one's files."""
+    _make_writable(path)
+    for child in path.iterdir():
+        remove_leftover(child)
+    if any(path.iterdir()):
+        raise OSError(f"couldn't empty the test command's temp folder {path}")
+
+
+def _make_writable(path: Path) -> None:
+    """Give the user write access to every folder under `path`. A walk from
+    the top changes each folder before it lists it, so a folder with no
+    permissions at all is opened too. A link isn't followed."""
+    for root, dirs, _ in os.walk(path):
+        for name in dirs:
+            full = os.path.join(root, name)
+            if not os.path.islink(full):
+                with contextlib.suppress(OSError):
+                    os.chmod(full, 0o700)
+
+
 def sweep_orphans(path: Path, work: Path) -> list[dict]:
     """Drop each orphan whose group is gone, deleting its copy, and return
     the ones still running. Called only while holding the lock."""
@@ -525,5 +578,6 @@ def sweep_orphans(path: Path, work: Path) -> list[dict]:
             remove_leftover(work / run)
             for side in work.glob(f"{run}.*"):
                 remove_leftover(side)
+            remove_run_temps(run)
     save_orphans(path, still)
     return still

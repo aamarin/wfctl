@@ -414,9 +414,13 @@ test command runs as you with your environment:
 2. A test sees your credentials and tokens, so it can reach the network, an
    external service, or a shared database the same way your normal test runs
    do. A fault can change what such a test sends.
-3. `TMPDIR`, `TMP`, and `TEMP` point at a folder inside the run, emptied
-   before each run and removed with the copy. A test that writes a fixed name
-   under `/tmp` without reading them still reaches the system folder.
+3. `TMPDIR`, `TMP`, and `TEMP` point at a new folder in the system temp
+   folder, named `wfctl-fault-<run>-…`, emptied before each run and removed
+   with the copy. It sits there rather than in the state dir because Linux
+   caps a Unix socket path at 107 bytes, and a test that opens one under
+   `TMPDIR`, such as one using `multiprocessing`, would fail. A test that
+   writes a fixed name under `/tmp` without reading them still reaches the
+   system folder.
 
 If your tests write test data to a shared service, point them at a throwaway
 one before running faults, or wrap the command in a sandbox, such as
@@ -505,6 +509,11 @@ and can come out `survived`. Running the fault in its own batch doesn't help,
 since that batch's baseline builds the output first. Make the test command
 delete or force a rebuild of that output on every run.
 
+To find what a fault's run changed, each reset lists every ignored file and
+checks its size and mtime. In a repository with a large `node_modules` or
+`target/`, that adds a full walk of those folders to each fault, which the
+time limit doesn't count.
+
 Each fault gets one of four outcomes:
 
 1. `killed` means a test that passed in the baseline failed with the fault.
@@ -538,10 +547,13 @@ wfctl fault probe /tmp/P-readonly.patch \
 ```
 
 A probe's outcome counts only its own tests, the ones whose name appears as a
-whole word in a line the patch adds. For example, a probe adding `def
-test_read_only(tmp_path):` owns `test_read_only` and `test_read_only[1-2]`. A
-test the probe didn't add may have failed before the patch, or be an existing
-test the patch edited, so it says nothing about the probe. If your runner
+whole word in a line the patch adds and in none it removes. For example, a
+probe adding `def test_read_only(tmp_path):` owns `test_read_only` and
+`test_read_only[1-2]`. A test the probe didn't add may have failed before the
+patch, or be an existing test the patch edited, so it says nothing about the
+probe. If the report gives the same name in more than one file, wfctl can't
+tell which test the patch adds, so none of them counts, and the probe tells
+you to give its test a name of its own. If your runner
 reports a name the patch doesn't contain, such as Jest's default of the
 `describe` title joined to the test's, set its JUnit reporter to report the
 test's own title.
@@ -552,10 +564,11 @@ A probe is `passed`, `failed`, `invalid`, or `inconclusive`:
    a committed test reproduces it.
 2. `passed` means its own tests passed, no other test failed, and the run
    exited 0.
-3. `invalid` means a test reported an error and none of its own failed, or the
-   patch adds no line, such as one that only deletes a test.
+3. `invalid` means one of its own tests reported an error and none failed, or
+   the patch adds no line, such as one that only deletes a test.
 4. `inconclusive` means none of its own tests ran, only tests it didn't add
-   failed, or the run exited nonzero with every test passing. An edit to an
+   failed or reported errors, or the run exited nonzero with every test
+   passing. An edit to an
    existing test reads as `inconclusive`, never `passed`, since that test's
    name isn't in an added line.
 

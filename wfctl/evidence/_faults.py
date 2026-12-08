@@ -32,13 +32,16 @@ from ._fault_copy import (
     Ran,
     RunLock,
     Unreadable,
+    empty_folder,
     group_alive,
     is_run_id,
     kill_group,
     leader_started,
     load_orphans,
+    make_run_temp,
     peek,
     remove_leftover,
+    remove_run_temps,
     run_command,
     save_orphans,
     sweep_orphans,
@@ -48,9 +51,9 @@ from ._fault_outcome import (
     Outcome,
     RunResult,
     added_lines,
-    adds_lines,
     classify_fault,
     classify_probe,
+    removed_lines,
     test_paths,
 )
 from ._junit import UnreadableReport, parse_report
@@ -223,13 +226,33 @@ def _wfctl_version() -> str:
 
 
 def _resolve(repo_root: Path, ref: str) -> str | None:
-    """The commit `ref` names now. A record keeps it beside the ref, since a
-    branch moves and a later reader needs the `faults` key the run used."""
+    """The commit the trunk's short name `ref` names now. A record keeps it
+    beside the ref, since a branch moves and a later reader needs the
+    `faults` key the run used.
+
+    The short name came from a remote-tracking ref or a branch, so each full
+    name is tried in that order. Git's own lookup of the short name would try
+    a tag first."""
+    for full in (f"refs/remotes/{ref}", f"refs/heads/{ref}"):
+        done = subprocess.run(
+            ["git", "rev-parse", "--verify", "--quiet", f"{full}^{{commit}}"],
+            cwd=repo_root, capture_output=True, text=True,
+        )
+        if done.stdout.strip():
+            return done.stdout.strip()
+    return None
+
+
+def _faults_at(repo_root: Path, commit: str) -> object:
+    """The `faults` key as `wfctl.json` holds it at `commit`, or None."""
     done = subprocess.run(
-        ["git", "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
-        cwd=repo_root, capture_output=True, text=True,
+        ["git", "show", f"{commit}:{CONFIG_PATH}"], cwd=repo_root, capture_output=True,
     )
-    return done.stdout.strip() or None
+    try:
+        data = json.loads(done.stdout.decode("utf-8")) if done.returncode == 0 else None
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    return data.get("faults") if isinstance(data, dict) else None
 
 
 def _check_clean(repo_root: Path) -> None:
@@ -239,8 +262,14 @@ def _check_clean(repo_root: Path) -> None:
         )
 
 
-def _trunk_faults(repo_root: Path) -> tuple[FaultsConfig, str, object]:
-    """The trunk's config, the ref it came from, and the key as written.
+def _trunk_faults(repo_root: Path) -> tuple[FaultsConfig, str, str | None, object]:
+    """The trunk's config, the ref and the commit it came from, and the key
+    as written.
+
+    The commit is resolved here, beside the read, and the key is read again
+    at that commit. A fetch from another worktree can move the ref at any
+    point, and a record that names a commit whose key differs from the one
+    that ran misleads the reader it exists for.
 
     The branch goes in so `trunk_config` refuses a trunk that is the branch
     itself, which a clone with no `origin/HEAD` lets the working tree name."""
@@ -260,7 +289,10 @@ def _trunk_faults(repo_root: Path) -> tuple[FaultsConfig, str, object]:
     config, problems = parse_faults(data["faults"])
     if config is None:
         raise Refused(f"✗ {CONFIG_PATH} on {ref}: {problems[0]}")
-    return config, ref, data["faults"]
+    commit = _resolve(repo_root, ref)
+    if commit is not None and _faults_at(repo_root, commit) != data["faults"]:
+        raise Refused(f"✗ {ref} moved while wfctl read its faults key, so run the command again.")
+    return config, ref, commit, data["faults"]
 
 
 def _branch_differs(repo_root: Path, ref: str, trunk_value: object) -> list[str]:
@@ -368,7 +400,8 @@ class _Batch:
     """One locked run: the lock's content, the reserved IDs, and the copy."""
 
     def __init__(
-        self, repo_root: Path, state: Path, config: FaultsConfig, ref: str, emit: Emit,
+        self, repo_root: Path, state: Path, config: FaultsConfig, ref: str, commit: str | None,
+        emit: Emit,
     ) -> None:
         self.repo_root = repo_root
         self.emit = emit
@@ -378,6 +411,11 @@ class _Batch:
         self.work = self.faults / "work"
         self.config = config
         self.ref = ref
+        self.config_commit = commit
+        # Set once the baseline ran, so a record written after an error stops
+        # the batch names the report its faults would have been judged by.
+        self.baseline_report: str | None = None
+        self.tmp: Path | None = None
         self.lock = RunLock(self.faults / "run.lock")
         self.content: dict = {}
         self.copy: Copy | None = None
@@ -418,7 +456,7 @@ class _Batch:
         self.content = {
             "pid": os.getpid(), "started": _now(), "run": self.run_id, "commit": sha,
             "command": list(self.config.command), "config_ref": self.ref,
-            "config_commit": _resolve(self.repo_root, self.ref),
+            "config_commit": self.config_commit,
             "pending": entries, "child_pgid": None, "child_started": None,
         }
         self.lock.write(self.content)
@@ -444,9 +482,12 @@ class _Batch:
             )
             keep = {str(o.get("run")) for o in orphans}
             for path in self.work.iterdir() if self.work.is_dir() else ():
-                if path.name.split(".")[0] in keep:
+                run_id = path.name.split(".")[0]
+                if run_id in keep:
                     continue
                 remove_leftover(path)
+                if is_run_id(run_id):
+                    remove_run_temps(run_id)
             return
         run = content.get("run")
         orphaned = False
@@ -487,6 +528,7 @@ class _Batch:
             remove_leftover(self.work / run)
             for path in self.work.glob(f"{run}.*"):
                 remove_leftover(path)
+            remove_run_temps(run)
 
     def _leftover_record(self, fid: str, entry: dict, content: dict) -> dict:
         """The record for an ID a killed run reserved. Each field comes from
@@ -535,10 +577,12 @@ class _Batch:
         # The command gets its own temp folder, emptied before each run, so a
         # test that writes a fixed name under `/tmp` reaches neither another
         # run's files nor the last fault's. `finish` removes it with the
-        # copy, since its name starts with the run's ID.
-        tmp = self.work / f"{self.run_id}.tmp"
-        remove_leftover(tmp)
-        tmp.mkdir()
+        # copy, and the next run's cleanup finds it by the run's ID.
+        if self.tmp is None:
+            self.tmp = make_run_temp(self.run_id)
+        else:
+            empty_folder(self.tmp)
+        tmp = self.tmp
         env = {**os.environ, "TMPDIR": str(tmp), "TMP": str(tmp), "TEMP": str(tmp)}
         return run_command(argv, self.copy.path, limit, log, started, ended, env=env)
 
@@ -554,7 +598,7 @@ class _Batch:
             "tests": pending.get("tests", []), "command": None, "config_ref": self.ref,
             "config_commit": self.content.get("config_commit"),
             "report_file": None, "failed": list(outcome.failed), "errored": list(outcome.errored),
-            "baseline": None, "baseline_report": None, "exit": None, "seconds": None,
+            "baseline": None, "baseline_report": self.baseline_report, "exit": None, "seconds": None,
             "started": fields.pop("started", self.content["started"]), "finished": _now(),
             "wfctl": _wfctl_version(), "platform": platform.platform(),
         }
@@ -614,6 +658,7 @@ class _Batch:
                 remove_leftover(self.work / self.run_id)
                 for leftover in self.work.glob(f"{self.run_id}.*"):
                     remove_leftover(leftover)
+                remove_run_temps(self.run_id)
         finally:
             self._release()
 
@@ -663,14 +708,16 @@ def _check_git_location() -> None:
         )
 
 
-def _prepare(repo_root: Path, patches: list[Path], emit: Emit) -> tuple[FaultsConfig, str, list[bytes]]:
+def _prepare(
+    repo_root: Path, patches: list[Path], emit: Emit,
+) -> tuple[FaultsConfig, str, str | None, list[bytes]]:
     _check_git_location()
     _check_clean(repo_root)
-    config, ref, raw = _trunk_faults(repo_root)
+    config, ref, commit, raw = _trunk_faults(repo_root)
     data = _read_patches(patches)
     for line in _branch_differs(repo_root, ref, raw):
         emit(line)
-    return config, ref, data
+    return config, ref, commit, data
 
 
 def run_faults(
@@ -681,8 +728,8 @@ def run_faults(
     outcome isn't an error."""
     emit = _quiet(emit)
     try:
-        config, ref, data = _prepare(repo_root, patches, emit)
-        batch = _Batch(repo_root, state, config, ref, emit)
+        config, ref, commit, data = _prepare(repo_root, patches, emit)
+        batch = _Batch(repo_root, state, config, ref, commit, emit)
         pending = _start(batch, "fault", "F", patches, data, tests)
     except Refused as refused:
         emit(str(refused))
@@ -784,7 +831,7 @@ def _run_batch(batch: _Batch, pending: list[_Pending], tests: list[str], emit: E
         ran = batch.run(_substitute(config.command, report) + tests, log, limit)
         base = _read_run(ran, report, limit)
         problem = _baseline_problem(base)
-        base_report = report.name if report.exists() else None
+        base_report = batch.baseline_report = report.name if report.exists() else None
         if problem is not None:
             for entry, _ in runnable:
                 outcome = Outcome("inconclusive", problem)
@@ -919,8 +966,8 @@ def run_probe(repo_root: Path, state: Path, patch: Path, tests: list[str], emit:
     It shares `fault run`'s lock, time limit, signal handling, and cleanup."""
     emit = _quiet(emit)
     try:
-        config, ref, data = _prepare(repo_root, [patch], emit)
-        batch = _Batch(repo_root, state, config, ref, emit)
+        config, ref, commit, data = _prepare(repo_root, [patch], emit)
+        batch = _Batch(repo_root, state, config, ref, commit, emit)
         pending = _start(batch, "probe", "P", [patch], data, tests)
     except Refused as refused:
         emit(str(refused))
@@ -956,7 +1003,8 @@ def _probe(
         return Outcome(
             "invalid", f"the patch changes {source[0]}, and a probe must leave the source unchanged",
         ), {}
-    if not adds_lines(raw):
+    added = added_lines(raw)
+    if not added:
         return Outcome("invalid", "the patch adds no line, so the probe has no test of its own to run"), {}
     started = _now()
     batch.current = entry.id
@@ -967,7 +1015,7 @@ def _probe(
     remove_leftover(report)
     argv = _substitute(batch.config.command, report) + tests
     ran = batch.run(argv, batch.faults / f"{entry.id}.log", limit)
-    return classify_probe(_read_run(ran, report, limit), added_lines(raw)), {
+    return classify_probe(_read_run(ran, report, limit), added, removed_lines(raw)), {
         "command": argv, "started": started,
         "report_file": report.name if report.exists() else None,
         "exit": ran.exit, "seconds": round(ran.seconds, 2),
@@ -980,7 +1028,7 @@ def _probe_lines(fid: str, outcome: Outcome, sha7: str) -> list[str]:
     if outcome.outcome == "passed":
         return [f"✓ {fid} passed at {sha7}: {reason}"]
     if outcome.outcome == "failed":
-        return [f"⚠ {fid} failed at {sha7}: {reason}", *(f"  {_shown(t)}" for t in outcome.failed), *_CANDIDATE_LINES]
+        return [f"⚠ {fid} failed at {sha7}: {reason}", *(f"  {_shown(t)}" for t in outcome.candidates), *_CANDIDATE_LINES]
     if outcome.outcome == "invalid":
         return [f"✗ {fid} invalid: {reason}"]
     return [f"? {fid} inconclusive: {reason}"]
