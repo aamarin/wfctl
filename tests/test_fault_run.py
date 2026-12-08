@@ -862,7 +862,10 @@ class TestCodeRun004:
         env.faults.symlink_to(elsewhere)
         code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "return x * 2", "return x * 3")))
         assert code == 1, out
-        assert out == [f"✗ {env.faults} is a link, and wfctl writes and deletes only in a real folder there."]
+        assert out == [
+            f"✗ {env.faults} is a link, and wfctl writes and deletes only in a real folder there, "
+            "so remove the link and run the command again.",
+        ]
         assert list(elsewhere.iterdir()) == []
 
     def test_a_copy_whose_refs_folder_became_a_link_stops_the_batch(
@@ -902,6 +905,31 @@ class TestCodeRun004:
         Copy(link, "0" * 40).remove()
         assert not link.is_symlink() and not link.exists()
         assert (target / "keep.txt").read_text() == "mine\n"
+
+
+class TestCodeRun005:
+    def test_an_orphans_copy_that_became_a_link_is_removed(self, env: Env) -> None:
+        """`rmtree` refuses a link and the error was ignored, so an orphan's
+        copy path a test command replaced with a link stayed in `work/`."""
+        outside = env.tmp / "outside"
+        outside.mkdir()
+        (outside / "keep.txt").write_text("mine\n")
+        run = "20260101T000000Z-1"
+        (env.faults / "work").mkdir(parents=True)
+        (env.faults / "work" / run).symlink_to(outside)
+        (env.faults / "orphans.json").write_text(json.dumps([{"run": run, "child_pgid": None}]))
+        code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "return x * 2", "return x * 3")))
+        assert code == 0, out
+        assert not (env.faults / "work" / run).is_symlink()
+        assert (outside / "keep.txt").read_text() == "mine\n"
+
+    def test_a_folder_at_a_log_path_is_replaced(self, env: Env) -> None:
+        """The log path was cleared with `unlink`, which fails on a folder,
+        so the batch stopped and every fault was recorded as inconclusive."""
+        (env.faults / "F1.log").mkdir(parents=True)
+        code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "return x * 2", "return x * 3")))
+        assert code == 0, out
+        assert env.record("F1")["outcome"] == "killed", out
 
 
 def alive(pid: int) -> bool:
