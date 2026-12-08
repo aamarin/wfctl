@@ -932,6 +932,52 @@ class TestCodeRun005:
         assert env.record("F1")["outcome"] == "killed", out
 
 
+class TestCodeRun006:
+    def test_a_lock_replaced_before_it_was_taken_is_opened_again(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A run that removed a link at `run.lock` could delete the file
+        another run had just created and locked there, and each run then held
+        a lock on a different file and went ahead."""
+        from wfctl.evidence import _fault_copy
+        from wfctl.evidence._fault_copy import RunLock
+
+        path = tmp_path / "run.lock"
+        real = _fault_copy.fcntl.flock
+        calls: list[int] = []
+
+        def replacing(fd: int, op: int) -> None:
+            if not calls:
+                path.unlink()
+                path.write_text("")
+            calls.append(1)
+            real(fd, op)
+
+        monkeypatch.setattr(_fault_copy.fcntl, "flock", replacing)
+        lock = RunLock(path)
+        lock.acquire(wait=0)
+        assert lock.fd is not None
+        assert os.fstat(lock.fd).st_ino == os.stat(path, follow_symlinks=False).st_ino
+
+    def test_a_folder_at_a_report_path_is_replaced(self, env: Env) -> None:
+        """The report path was cleared with `unlink`, which fails on a
+        folder, so the fault was recorded as inconclusive."""
+        (env.faults / "F1.xml").mkdir(parents=True)
+        code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "return x * 2", "return x * 3")))
+        assert code == 0, out
+        assert env.record("F1")["outcome"] == "killed", out
+
+    def test_a_folder_at_the_kept_baseline_log_is_replaced(self, env: Env) -> None:
+        """`os.replace` fails on a folder, so a failing baseline stopped the
+        run with no summary and no reason."""
+        (env.faults / "baseline.log").mkdir(parents=True)
+        (env.repo / "src" / "mod.py").write_text(MOD.replace("VALUE = 1", "VALUE = 2"))
+        git(env.repo, "commit", "-qam", "break a test")
+        code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3")))
+        assert code == 0, out
+        assert (env.faults / "baseline.log").is_file()
+
+
 def alive(pid: int) -> bool:
     """Whether `pid` runs. A zombie counts as gone, since it holds nothing
     and waits only for its parent to reap it."""
