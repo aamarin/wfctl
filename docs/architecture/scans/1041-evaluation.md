@@ -22,10 +22,10 @@ Three of the five methods the issue asks about are adopted or adapted with a sou
 | --- | --- | --- |
 | A | Sources: original text read, section and limits recorded, what each says kept apart from what wfctl borrows | Outstanding: four sources read in full or in part, two only through a publisher page, and five not at all (finding 1) |
 | B | The published question taxonomy and Socratic questioning mapped to the 11 lenses, with what is missing or redundant | Resolved (finding 2) |
-| C | Self-explanation, Socratic questioning, prediction and tracing, debugging, and transfer, each marked adopt, adapt, or reject with its source | Outstanding: three verdicts rest on sources read here, and self-explanation, transfer, and the change-mode ordering stay provisional until their sources are read (finding 3) |
+| C | Self-explanation, Socratic questioning, prediction and tracing, debugging, and transfer, each marked adopt, adapt, or reject with its source | Outstanding: three verdicts rest on sources read here, and self-explanation, transfer, the change-mode ordering, and prediction's scenario frame stay provisional until their sources are read (finding 3) |
 | D | Question templates, where each applies, and follow-up rules that depend on the answer | Resolved (findings 4 and 5) |
 | E | Selection and stopping guidance that avoids repeating other skills and keeps attended comprehension checks | Resolved (finding 6) |
-| F | Attended and unattended use compared with the walkthrough and plan-review contracts, the three-round budget kept as a budget, and no human-only evidence satisfied by an agent | Resolved (finding 7) |
+| F | Attended and unattended use compared with the walkthrough and plan-review contracts, the three-round budget kept as a budget, and no human-only evidence satisfied by an agent | Resolved: the three-round ceiling is plan review's budget, and the investigation spends from it rather than running a loop of its own (finding 7) |
 | G | Worked examples from a plan walkthrough and a change walkthrough, each with follow-ups that depend on the answer, covering tracing, predicting state, evaluating evidence, diagnosing a failure, and transfer | Resolved (finding 8) |
 | H | Proposed updates to the skill's references, with the diagrams kept beside the method | Resolved as a proposal (finding 9) |
 | I | Validation on representative wfctl and PFMS walkthroughs, with yield and cost coordinated with #1038 | Deferred: no walkthrough ran with the standard; this is package D of #1037 (finding 10) |
@@ -39,7 +39,7 @@ The table separates what each source says, as read, from what this evaluation bo
 | Source | What was read | What it says, as read | What wfctl borrows |
 | --- | --- | --- | --- |
 | Tawfik, Graesser, Gatewood, and Gishbaugher, ["Role of questions in inquiry-based instruction"](https://doi.org/10.1007/s11423-020-09738-9), ETR&D 68, 2020 | Full text | A three-tier taxonomy of 16 question categories: shallow (verification, disjunctive, concept completion), testing (example, feature specification, quantification, definition, comparison), and deep (interpretation, causal antecedent, causal consequence, goal orientation, instrumental/procedural, enablement, expectation, judgmental), in Tables 2 - 4. Deep questions "focus on interactions across the variables" and the answer "goes beyond the words in the question and immediate context". The authors call the taxonomy "not adequately articulated and validated" and propose it as theory. It is mostly about questions learners generate, and it suggests using a learner's questions to gauge their level of understanding. | The eight deep categories, as the reasoning each move asks for (finding 2). Not the use of question depth to gauge a person's level, which #1037 rules out as personnel assessment. |
-| Shen and Tamkin, ["How AI Impacts Skill Formation"](https://arxiv.org/abs/2601.20245), arXiv 2601.20245 v1 and v3, and Anthropic's [post on it](https://www.anthropic.com/research/AI-assistance-coding-skills) (January 29, 2026) | The post in full; the first ~40% of v1 and v3 verbatim and the rest as a summary | A randomized trial with 52 mostly junior developers, 26 per group, learning the Trio library with or without an AI assistant (§4.3). The quiz had 27 points and covered debugging, code reading, and conceptual questions (§4.2). The AI group scored 4.15 points lower, with d = 0.738 and p = 0.010 (§5.2.2). v1 called that a 17% difference, and the post gives it as 17% lower and as 50% against 67%. v3, posted on November 23, 2026 with the note "Corrected numerical issues", gives 15.4%, which matches 4.15 of 27. The point gap, d, and p are the same in both versions. The post says debugging showed the largest gap; the paper says so in the part read only as a summary. Three interaction patterns scored high: conceptual inquiry, generation then comprehension, and hybrid code-explanation. Three scored low, including "iterative AI debugging", where the person used AI to debug rather than to understand. The authors call the pattern analysis correlational, with clusters of 2 - 7 people, measured right after the task. | Debugging as a move of its own (finding 3), and the rule that the agent never diagnoses for the person. Not a claim that the walkthrough builds skill, which the study doesn't test. |
+| Shen and Tamkin, ["How AI Impacts Skill Formation"](https://arxiv.org/abs/2601.20245), arXiv 2601.20245 v1 and v3, and Anthropic's [post on it](https://www.anthropic.com/research/AI-assistance-coding-skills) (January 29, 2026) | The post in full; the first ~40% of v1 and v3 verbatim and the rest as a summary | A randomized trial with 52 mostly junior developers, 26 per group, learning the Trio library with or without an AI assistant (§4.3). The quiz had 27 points and covered debugging, code reading, and conceptual questions (§4.2). The AI group scored 4.15 points lower, with d = 0.738 and p = 0.010 (§5.2.2). v1 called that a 17% difference, and the post gives it as 17% lower and as 50% against 67%. v3, posted on November 23, 2026 with the note "Corrected numerical issues", gives 15.4%, which matches 4.15 of 27. The point gap, d, and p are the same in both versions. The post says debugging showed the largest gap; the paper says so in the part read only as a summary. Three interaction patterns scored high: conceptual inquiry, generation then comprehension, and hybrid code-explanation. Three scored low, including "iterative AI debugging", where the person used AI to debug rather than to understand. The authors call the pattern analysis correlational, with clusters of 2 - 7 people, measured right after the task. | Debugging as a move of its own (finding 3), and the rule that the agent doesn't diagnose for the person on the first attempt. Not a claim that the walkthrough builds skill, which the study doesn't test. |
 | Foundation for Critical Thinking, ["The Role of Socratic Questioning in Thinking, Teaching, and Learning"](https://www.criticalthinking.org/pages/the-role-of-socratic-questioning-in-thinking-teaching-learning/522) (adapted from *Critical Thinking Handbook: High School*) | Full text | Questions organized around the elements of thought: purpose, question, information, inferences, concepts, assumptions, implications and consequences, and point of view. It tells the questioner to "respond to all answers with a further question" and to "treat all assertions as a connecting point to further thoughts". | Questioning assumptions, implications, information, and point of view, as the challenge move (finding 3). Not the rule to answer every answer with another question. |
 | Zeller, *The Debugging Book*, ["Introduction to Debugging"](https://www.debuggingbook.org/html/Intro_Debugging.html) | First ~57% verbatim | A scientific method for debugging: formulate a question, invent a hypothesis, derive a prediction, test it in an experiment, and repeat. "Debugging is a game of falsifying assumptions." | The hypothesis and prediction steps, as the diagnose move. |
 | Bass, Clements, and Kazman, [*Software Architecture in Practice*](https://www.sei.cmu.edu/library/software-architecture-in-practice-fourth-edition/), 4th ed., ch. 3 | Publisher table of contents only | §3.3 specifies quality attributes as scenarios, and §3.6 analyzes design decisions with tactics-based questionnaires. Chapters 4 - 14 each carry a general scenario and a questionnaire. | The scenario parts (source, stimulus, environment, artifact, response, and response measure) as the frame for a predict or trace question. The six parts are as commonly taught; the chapter text wasn't read here, so the scenario frame in finding 4 is provisional. |
@@ -52,7 +52,7 @@ Paul and Elder's *Thinker's Guide to the Art of Socratic Questioning* itself was
 
 #1037 quotes the post's 50% against 67%. Those figures match v1 of the paper, and v3 corrected the percentage, so #1037 now gives the point gap from v3.
 
-The five unread sources stay an open part of row A, under #1041. A later session reads them from lawful copies or ones the maintainer provides, and confirms or corrects the provisional parts of findings 3 and 4 against them. Until then, none of them is treated as verified, including from #1037's or #1041's description of it.
+The five unread sources stay an open part of row A, under #1041, and so do the chapter texts of Bass et al. and ATAM, which were read only through publisher pages. A later session reads them from lawful copies or ones the maintainer provides. Chi et al. and Sillito et al. decide the provisional parts of finding 3, and Bass et al. decides the scenario frame in finding 4. Paul and Elder and *How Learning Works* back nothing provisional here. Until then, none of them is treated as verified, including from #1037's or #1041's description of it.
 
 #### 2. The taxonomy maps onto the lenses, and only "expectation" has no home
 
@@ -95,10 +95,10 @@ The eighth, the question itself, has no lens, and we don't adopt it. A question 
 
 | Method | Verdict | What is kept | What is rejected, and why | Source |
 | --- | --- | --- | --- | --- |
-| Self-explanation | Adapt, provisional | The person explains the mechanism behind a decision and how it follows from the principle the design records give. After a grounded explanation, a new scenario exercises it. The analogy fits closely: Chi's learners studied worked examples someone else wrote, and a developer reviewing an AI's plan or diff is in the same position. | Sorting people by the quality of their explanations, which is how Chi's study grouped its learners. A walkthrough doesn't grade the person. | Chi et al. 1989, through #1037's description; Tawfik's causal antecedent and goal orientation categories, read |
+| Self-explanation | Adapt, provisional | The person explains the mechanism behind a decision and how it follows from the principle the design records give. After a grounded explanation, a new scenario can exercise it when a variation the decision's risk depends on is untested. The analogy fits closely: Chi's learners studied worked examples someone else wrote, and a developer reviewing an AI's plan or diff is in the same position. | Sorting people by the quality of their explanations, which is how Chi's study grouped its learners. A walkthrough doesn't grade the person. | Chi et al. 1989, through #1037's description; Tawfik's causal antecedent and goal orientation categories, read |
 | Socratic questioning | Adapt | Treat an assertion as the starting point for the next question, and question its assumptions, implications, information, and point of view. | "Respond to all answers with a further question." Unbounded follow-up turns a walkthrough into an interrogation, and conflicts with the two-push limit in `question-quality.md`. Here a follow-up goes only to an answer that left a gap (finding 5). | FCT article, read |
-| Prediction and tracing | Adopt | The person states the outcome of a concrete scenario before looking it up, then checks it against the code, a test, or a record. Tracing follows one input step by step to its end state. Lens 1 and `question-quality.md` already ask for walkthroughs of an execution; what's new is the prediction made before the check, which is what separates understanding from reading the answer off the screen. | Predicting syntax or API trivia, which the skill already rules out. | Tawfik's causal consequence and instrumental/procedural categories, read; the scenario frame from Bass et al. §3.3, table of contents only |
-| Debugging | Adopt | Given a symptom, the person names a hypothesis, what they'd expect to observe if it held, and the first check that tells two causes apart. | The agent diagnosing for the person. In Shen and Tamkin's study, using AI to debug rather than to understand was among the low-scoring patterns, and debugging showed the largest gap. | Shen and Tamkin, read in part; Zeller, read in part |
+| Prediction and tracing | Adopt, with the scenario frame provisional | The person states the outcome of a concrete scenario before looking it up, then checks it against the code, a test, or a record. Tracing follows one input step by step to its end state. Lens 1 and `question-quality.md` already ask for walkthroughs of an execution; what's new is the prediction made before the check, which is what separates understanding from reading the answer off the screen. | Predicting syntax or API trivia, which the skill already rules out. | Tawfik's causal consequence and instrumental/procedural categories, read; the scenario frame from Bass et al. §3.3, table of contents only |
+| Debugging | Adopt | Given a symptom, the person names a hypothesis, what they'd expect to observe if it held, and the first check that tells two causes apart. | The agent diagnosing for the person on the first attempt. In Shen and Tamkin's study, using AI to debug rather than to understand was among the low-scoring patterns, and debugging showed the largest gap. | Shen and Tamkin, read in part; Zeller, read in part |
 | Transfer | Adapt, provisional | Near transfer: the same mechanism with one dimension of the scenario changed, such as a second pass through a loop, another agent host, a renamed branch, or a different config. The question asks what changes in the explanation and what doesn't. | Far transfer to an unrelated domain. A question about a problem the change doesn't touch stops being about the work and becomes a quiz. | Chi et al. 1989, through #1037's description; Tawfik on experts noticing "structures across analogous contexts", read |
 
 Sillito et al.'s four groups give change mode an order to ask in: start at the code the diff names, then the code it calls and is called by, then the behavior of that whole path. This stays provisional until the paper is read, and it adds no move of its own.
@@ -114,7 +114,7 @@ A walkthrough question pairs one lens with one move. The lens says what part of 
 | Predict | Suppose [scenario]. Before you look, what does [component] report or store afterwards? Then find where that's decided. | 6, 7, 9, 10 | A failure path, a retry, a second pass, or a partial success is in play. |
 | Challenge | What has to be true for [claim] to hold, what enforces it, and what does [evidence] not prove? | 4, 5, 8 | An answer or an artifact relies on an assumption or on evidence that may prove less than it seems. |
 | Diagnose | [Expected behavior] didn't happen, and [observed symptom] did. What's your first hypothesis, and what would you check to confirm it or rule it out? | 1, 6, 7, 8 | The change has a failure mode a user or an operator would report as a symptom. |
-| Transfer | Now [one dimension] changes: [variation]. What in your explanation still holds, and what changes? | Any | When a grounded answer covers the scenario asked but not a variation the decision's risk depends on, or first when a #871 family names the variation (P1, P8). |
+| Transfer | Now [one dimension] changes: [variation]. What in your explanation still holds, and what changes? | Any | When a grounded answer covers the scenario asked but not a variation the decision's risk depends on, or as the opening question when a #871 family names the variation (P1, P8). |
 
 A scenario names its parts when the move needs one, adapted from four of the six parts of a quality attribute scenario: what triggers it, what the system is doing at the time, what part of the system it reaches, and what the person expects to observe. Not every question needs all of them. A predict question needs the trigger and the state; a diagnose question needs the symptom.
 
@@ -162,15 +162,11 @@ flowchart TD
     A -->|Grounded| G{"A variation the risk depends on is untested?"}
     G -->|Yes| T["Transfer: vary one dimension"]
     G -->|No| N["Next question"]
-    A -->|Partial| P["Trace the missing step"]
-    A -->|Asserted| C["Challenge: mechanism or enforcement"]
-    A -->|Contradicted| R["Predict, then open the artifact"]
-    A -->|Unknown| D["Where would you look? Record the gap"]
-    P --> K{"Two pushes already made?"}
-    C --> K
-    R --> K
-    K -->|No| A
+    A -->|Partial, asserted, or contradicted| K{"Two pushes already made?"}
+    K -->|No| F["Push by class: trace the missing step, challenge the mechanism, or predict then open the artifact"]
+    F --> A
     K -->|Yes| X["Record the gap and move on"]
+    A -->|Unknown| D["Where would you look? Record the gap"]
     T --> TA{"Transfer answer grounded?"}
     TA -->|Yes| N
     TA -->|No| X
@@ -288,7 +284,7 @@ Question (lens 6, State; move Trace):
 
 > Take a branch created a minute ago from another feature branch, with no artifacts yet. Walk `wfctl status` from the branch name to the spec folder it reports, naming each place it looks and what makes it stop.
 
-**If the answer is grounded:** the person names each lookup in order and says the fallback stops at the parent's folder. The follow-up is a transfer:
+**If the answer is grounded:** the person names each lookup in order and says the fallback stops at the parent's folder. The answer doesn't yet cover a parent with progress of its own, which is where the risk is, so the follow-up is a transfer:
 
 > Now the parent feature has finished three steps. What does `wfctl status` on the new branch say about its progress?
 
@@ -316,7 +312,7 @@ Question (lens 7, Failure; move Predict):
 
 The person finds that it checks nothing. The disposition is `REVISION_REQUIRED` against the code, worded as a gap in the code. This is close to #871's D48, family P2, where nothing pushed the spec folder at all and removal printed ✓ anyway (#601).
 
-**If the diff checks the push and the answer is grounded:** "It checks the push's exit code, prints an error, and keeps the folder." The follow-up is a transfer:
+**If the diff checks the push and the answer is grounded:** "It checks the push's exit code, prints an error, and keeps the folder." The answer covers a failed push but not a forced removal, so the follow-up is a transfer:
 
 > Now the worktree is removed with force, and the list of things to save names a single file rather than a folder. Does the save still cover it?
 
@@ -344,7 +340,7 @@ The templates don't depend on wfctl. For an import that deduplicates bank transa
 
 > The provider assigns a new ID when a pending transaction posts. Before you look, what does the import store after the next sync?
 
-A grounded answer leads to a transfer: "Now two accounts share one provider connection. Does the duplicate check still hold?" This example comes from #1041 and doesn't set a PFMS requirement.
+If a grounded answer doesn't yet cover shared connections, the follow-up is a transfer: "Now two accounts share one provider connection. Does the duplicate check still hold?" This example comes from #1041 and doesn't set a PFMS requirement.
 
 #### 9. Proposed reference changes, for a later branch
 
@@ -381,7 +377,7 @@ The worked examples in finding 8 were picked knowing the defects, so the pilot n
 
 ### Follow-ups
 
-1. Read the five sources this session couldn't open and confirm or correct the provisional parts of finding 3 and the scenario frame in finding 4. This is row A, under #1041.
+1. Read Chi et al. and Sillito et al. to confirm or correct the provisional parts of finding 3, and Bass et al. ch. 3 to confirm the scenario frame in finding 4. Read the other unread sources when copies are available. This is row A, under #1041.
 2. Make reference changes 1 - 5 in finding 9 on their own branch, if the maintainer accepts them.
 3. Hand the moves and the unattended column of finding 7 to #1040, which owns how plan review uses them within its budget.
 4. Pilot the standard under package D of #1037, with unseen cases and controls, and with yield and cost measured under #1038.

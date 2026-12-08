@@ -75,6 +75,13 @@ Relationship:
 - The plan walkthrough has a different role: it asks the plan owner to explain
   the consequential reasoning in their own plan or change.
 
+## Sources for the proposed question standard
+
+The four sources below back the question standard #1041 proposes
+(`docs/architecture/scans/1041-evaluation.md`). The skill doesn't use its
+question moves yet. Each entry lists what the proposal would carry forward
+if it's adopted.
+
 ## Tawfik et al.: Role of Questions in Inquiry-Based Instruction
 
 Source:
@@ -83,7 +90,7 @@ https://doi.org/10.1007/s11423-020-09738-9
 
 Sections read: the full text, chiefly the question taxonomy in Tables 2 - 4.
 
-Ideas carried forward:
+Ideas proposed:
 - The eight deep question categories describe the reasoning a question asks
   for. They sit beside the 11 lenses, which name the subject.
 - The expectation category, why an expected event didn't occur, is the shape
@@ -107,7 +114,7 @@ https://www.anthropic.com/research/AI-assistance-coding-skills (the post)
 Sections read: the post in full, and §1.1, §4.2, §4.3, and §5.2.2 of the
 paper verbatim. The rest of the paper was read only as a summary.
 
-Ideas carried forward:
+Ideas proposed:
 - Debugging is a question move of its own, since the post reports debugging
   questions showed the largest gap.
 - The agent doesn't diagnose for the person. Using AI to debug rather than
@@ -132,7 +139,7 @@ https://www.criticalthinking.org/pages/the-role-of-socratic-questioning-in-think
 Sections read: the full page, chiefly "The Spirit and Principles of Socratic
 Questioning".
 
-Ideas carried forward:
+Ideas proposed:
 - Questioning assumptions, implications, information, and point of view
   becomes the challenge move.
 - An assertion is the starting point for the next question.
@@ -156,7 +163,7 @@ https://www.debuggingbook.org/html/Intro_Debugging.html
 Sections read: the chapter up to "Refuting a Hypothesis", chiefly "The
 Scientific Method" and "Refining a Hypothesis".
 
-Ideas carried forward:
+Ideas proposed:
 - The diagnose move asks for a hypothesis, the observation it predicts, and
   the first check that tells two causes apart.
 
