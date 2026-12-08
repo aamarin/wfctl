@@ -1,6 +1,7 @@
 ---
 name: design-passes
 description: 'Run the design passes on a change that bypasses Spec Kit, such as a bug fix or a copy edit, before any code is written. Asks whether the change needs a spec, reads the accepted records and the domain model, writes a failing test first, and ends with a refactor pass. Use when a handoff says the change does not go through the spec pipeline.'
+allowed-tools: Read Glob Bash(cat *) Bash(git hash-object*) Bash(sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e '/^## Implementation$/,$d') Bash(wfctl feature-paths*)
 ---
 
 # Design passes
@@ -166,13 +167,96 @@ nothing.
 
 ### 4. Test first
 
-Run `/test-planning` first. It writes `test-plan.md` in the spec folder at the
-depth this change calls for: a light plan for a localized fix, or an exemption
-claim naming the testing policy rule for a change with nothing to run. The plan
-says which test to write and which existing tests already cover the rest, so
-the test below is chosen from what the change must show rather than from what
-is easy to write. Its `Assessment` reads as pending, since no assessor runs
-before code on this route yet (#878).
+Run `/test-planning` first when the change has no test plan yet. A plan that
+already has a `Reviewed: test-plan.md (planned part)` line was planned already,
+so skip `/test-planning` unless a row of its `Inputs` table no longer matches,
+recomputed as the plan contract says. A changed input means the plan needs
+refining first, and that refinement gets each open BLOCKER in
+`testing-review.md`, as item 2 below says, since it spends the plan's one
+refinement, whether or not a BLOCKER is open. Otherwise follow the paragraphs
+on a restarted session and on recomputing the planned part below, which say
+whether the plan goes on, needs a review, or owes its one refinement. A session
+a person started to run the testing review on a plan goes straight to the
+reviewer below, even when an `Inputs` row no longer matches, since a
+`/test-planning` run would make it the plan's author. The reviewer reports the
+mismatch as a BLOCKER, so code doesn't start from that plan. `/test-planning`
+writes `test-plan.md` in the spec folder at the depth this change calls for: a
+light plan for a localized fix, or an exemption claim naming the testing policy
+rule for a change with nothing to run. The plan says which test to write and
+which existing tests already cover the rest, so the test below is chosen from
+what the change must show rather than from what is easy to write. A new plan's
+`Assessment` reads "Pending: the testing review hasn't assessed this plan yet."
+
+Then have an independent reviewer read the plan before any code. Start the
+testing reviewer in a fresh context, such as a subagent, with
+`.agents/skills/testing-review/SKILL.md`, and tell it to run the pre-code mode
+on the spec folder. It writes `testing-review.md` and the plan's `Assessment`
+section, and it never edits the plan. A session that wrote or refined the
+plan never runs the review itself. If the host can't start a fresh context,
+stop before code, tell the person no reviewer could start and why, and ask
+them to start a new session that runs the testing review. A session that
+didn't write or refine the plan runs the review in place, once a person in it
+asks for it, as the testing review skill's `### Independence` says. Auto-approve doesn't lift this stop, and the same
+holds wherever this step or step 5 runs the reviewer again, where the stop
+comes before the refactor instead. What happens next depends on its open
+BLOCKER findings:
+
+1. With no open BLOCKER, the change goes on to the failing test. MAJOR and
+   MINOR findings stay open in the report and the PR body names them. Tell
+   the person about any open finding that names who decides it before you
+   write the failing test, since its answer can change what the test shows.
+2. With an open BLOCKER, run `/test-planning` once with the findings, then have
+   the testing reviewer reassess, and tell it this run follows the refinement. A
+   reassessment with no BLOCKER open, counting any it found for the first time,
+   goes on to the failing test. A MAJOR it leaves open gets no second refinement
+   here, since each refinement needs its own review, and the PR body names it.
+3. With a BLOCKER still open after that reassessment, stop before code. Tell
+   the person each open finding and who decides it, as its `Decides` field
+   gives. A finding with no `Decides` is the maintainer's to decide. A finding
+   one refinement couldn't fix is usually a person's to decide. The plan's
+   `Assessment` keeps the BLOCKER, so a restarted session meets the same stop.
+
+A person lifts the stop by answering it: the person its `Decides` names, or the
+maintainer, in this session's conversation, or in an issue comment whose text
+and author the person at this session confirms, since `wfctl issue view`
+doesn't show comments. Record the answer under the plan's `Open clarifications`
+as an `answered:` line with the person, the answer, and where they said it, as
+the plan contract says, since the reviewer can't read the conversation. An edit
+to the issue body doesn't count on its own, since `wfctl issue view` doesn't
+show who edited the body, and anyone who filed a public issue can edit it. Then
+run `/test-planning` with the person's answer and each open BLOCKER in
+`testing-review.md`, and have the testing reviewer reassess. When a person
+lifts the stop, tell the reviewer the run follows the refinement, since the
+answer is what that refinement used. An answer doesn't lift the stop for an
+exemption outside the policy, since the testing policy needs the maintainer's
+exception in an accepted record that the plan cites. Ask the maintainer for
+that record, or for the claim to be dropped. A record doesn't close it while
+the last `accepted` line in its `Log` is the agent's, which reads `by the agent
+under auto-approve, with no person asked`, since no person has accepted it yet.
+
+With an open BLOCKER and the planned part matching the `Reviewed` line, a
+restarted session tells whether its one refinement is spent from the report's
+`Review type` line. The reviewer writes `Review type: re-review` whenever an
+earlier report exists, and writing the cases changes the planned part too, so
+neither the label nor a changed planned part id shows that a refinement ran.
+The refinement is spent only when the line ends `after the refinement`, which
+the reviewer writes when it's told the run follows one. Otherwise the
+refinement is still owed, so run `/test-planning` once and then the
+reassessment, as item 2 says.
+
+Before writing the failing test, recompute the planned part, as the plan
+contract's `Assessment` subsection says, and compare it with the `Reviewed`
+line. Don't go on while `Assessment` reads `gaps` with an open BLOCKER and its
+`Reviewed` line matches the planned part, so a restarted session meets the same
+stop. A planned part that doesn't match means the plan changed since its review,
+so the testing reviewer reassesses it first. Before any case is written, only a
+refinement changes the planned part, so tell the reviewer this run follows the
+refinement. A session restarted between `/test-planning` and the reassessment
+then records the refinement as spent, the same as a session that kept running.
+An `Assessment` with no `Reviewed: test-plan.md (planned part)` line, such as
+the pending line, means the review hasn't run, so run the testing reviewer
+first. A report's existence isn't a pass, and `adequate` doesn't mean the tests
+pass. Both say only what the reviewer found.
 
 Then write the plan's cases by
 `.agents/skills/test-planning/references/implementing-the-plan.md`, and see a
@@ -188,7 +272,25 @@ copy edit or another change with nothing to run, say so and move on.
 
 ### 5. Refactor
 
-Once the change works, make one behavior-preserving pass over the diff with
+Once the change works, recompute the planned part again and compare it with
+the `Reviewed` line. Writing the cases can change the plan above `Assessment`,
+such as an escalation for an outcome no source states, or a change to an
+obligation's `Level`. A planned part that doesn't match means the testing
+reviewer reassesses it before the refactor. With no BLOCKER open, go on to the
+refactor. With an open BLOCKER, run `/test-planning` once with the findings and
+have the reviewer reassess, telling it the run follows the refinement. With a
+BLOCKER still open after that, stop before the refactor and tell the person
+each open finding and who decides it, as item 3 of step 4 says.
+
+A restarted session tells where it is in that loop from the plan and the report.
+Writing the cases leaves no BLOCKER open, since step 4 went on to code only
+without one. So a planned part that doesn't match while the report holds an open
+BLOCKER means step 5's refinement ran, and the reassessment is told it follows
+the refinement. With the planned part matching and a BLOCKER open, read the
+`Review type` line as step 4 says: `after the refinement` means stop before the
+refactor, and no marker means run `/test-planning` once first.
+
+Then make one behavior-preserving pass over the diff with
 `.agents/skills/clean-code`. Add `.agents/skills/pattern-selection` when a
 pattern name comes to mind, in any language, and
 `.agents/skills/python-package-layout` when the change creates a Python
@@ -223,6 +325,8 @@ leaves it empty, writes N/A, or gives a yes or no with no reason.
       anything.
 - [ ] A change inside an existing boundary wrote no file under the arch root.
 - [ ] `test-plan.md` was written before any code.
+- [ ] The testing reviewer assessed the plan before any code, and no BLOCKER
+      was open when the failing test was written.
 - [ ] Each case marked `yes` under `Fails before` had its test seen failing
       before the fix, committed first where the plan's `Policy` section asks
       for it, and the plan's `Implementation` section records its
