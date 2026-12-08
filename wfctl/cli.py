@@ -11310,6 +11310,31 @@ def _check_abandoned_entries(repo_root: Path, manifest: dict) -> bool:
     return True
 
 
+def _report_unused_github_copy(repo_root: Path, manifest: dict) -> None:
+    """Say that `.agents/trackers/github.json` does nothing, when nothing of
+    wfctl's is at that path.
+
+    The repository's file, so never deleted (`deletion-follows-recorded-files`),
+    and never a finding, since it breaks nothing. Without the line a user goes on
+    editing a config wfctl no longer reads. A recorded copy gets no line, since
+    the next install removes it. A `retired` record doesn't count as recording
+    the path: it records only a backup, and the file now at the path is the
+    repository's.
+    """
+    if manifest.get("tracker") != "github":
+        return
+    rel = f"{_TRACKER_DIR}/github.json"
+    if not os.path.lexists(repo_root / rel):
+        return
+    if any(i["path"] == rel and not i.get("retired") for i in _recorded_items(manifest)):
+        return
+    console.print(
+        f"[dim]ℹ {rel} isn't used — wfctl's built-in github backend is.\n"
+        "  Delete it, or rename it to use it as a custom backend.[/dim]",
+        soft_wrap=True,
+    )
+
+
 @app.command("doctor")
 def doctor_cmd(
     session: bool = typer.Option(
@@ -11420,6 +11445,7 @@ def doctor_cmd(
     # `doctor` run red, and `/start-session` and CI both read the code.
     _check_pending_settings(repo_root, manifest)
     _check_managed_permissions(repo_root, manifest)
+    _report_unused_github_copy(repo_root, manifest)
 
     # Used only by the recorded-source branch below, which prints a path into a
     # shell-shaped line.
