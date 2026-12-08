@@ -111,10 +111,12 @@ def test_each_step_that_uses_the_plan_names_the_skill(pointer: str) -> None:
 def test_the_plan_review_method_stays_free_of_the_test_plan() -> None:
     """`plan-review-boundaries` keeps the review method free of anything
     specific to wfctl, and the method's boundaries make it read-only. The
-    `Assessment` write belongs to the `/plan-review` command, so a pointer
-    that drifted into the skill would break both."""
+    test plan reaches the review through the `/plan-review` command and the
+    testing reviewer it starts, so a pointer that drifted into the skill
+    would break both."""
     method = (_AGENTS / "skills" / "plan-review" / "SKILL.md").read_text()
     assert "test-plan" not in method
+    assert "testing-review" not in method
 
 
 # The brainstorm command names no plan step of its own, since its skill carries
@@ -645,6 +647,7 @@ def test_tasks_says_only_an_incomplete_retagged_task_reopens_implement() -> None
 _REFERENCE = _SKILL_DIR / "references" / "implementing-the-plan.md"
 _IMPLEMENT = _AGENTS / "commands" / "speckit.implement.md"
 _DESIGN_PASSES = _AGENTS / "skills" / "design-passes" / "SKILL.md"
+_ASSESSMENT_WRITER = _AGENTS / "skills" / "testing-review" / "references" / "report-format.md"
 
 
 def _flat(path: Path) -> str:
@@ -782,10 +785,12 @@ def test_the_examples_show_every_kind_of_evidence_between_them() -> None:
         assert kind in text, kind
 
 
-def test_plan_review_adds_a_missing_assessment_before_open_clarifications() -> None:
+def test_the_testing_review_adds_a_missing_assessment_before_open_clarifications() -> None:
     """`/plan-review` appended a missing `Assessment` at the end of the plan,
-    which now puts it after `Implementation` and out of the contract's order."""
-    text = _flat(_AGENTS / "commands" / "plan-review.md")
+    which now puts it after `Implementation` and out of the contract's order.
+    The testing reviewer writes the section since #878, so its report format
+    carries the placement."""
+    text = _flat(_ASSESSMENT_WRITER)
     assert "add it at the end when the heading is missing" not in text
     assert "before `## Open clarifications`" in text
 
@@ -825,10 +830,10 @@ def test_the_contract_says_how_a_walkthrough_row_records_evidence() -> None:
     assert "`read at`" in section
 
 
-def test_plan_review_places_assessment_when_open_clarifications_is_missing_too() -> None:
+def test_the_testing_review_places_assessment_when_open_clarifications_is_missing_too() -> None:
     """Without this, a plan missing both headings gets `Assessment` wherever
     the reviewer guesses, which can be after `Implementation`."""
-    assert "before `## Implementation`" in _flat(_AGENTS / "commands" / "plan-review.md")
+    assert "before `## Implementation`" in _flat(_ASSESSMENT_WRITER)
 
 
 @pytest.mark.parametrize(
@@ -840,7 +845,7 @@ def test_the_gap_analysis_runs_after_the_refactor_pass(path: Path, refactor: str
     ran the gap analysis before the refactor pass, so the evidence described a
     tree the reviewer never saw (CodeRabbit on PR #969)."""
     text = _flat(path)
-    assert text.index(refactor) < text.index("gap analysis")
+    assert text.index(refactor) < text.index("run the gap analysis in `implementing-the-plan.md`")
 
 
 def test_design_passes_asks_for_a_failing_commit_only_where_a_case_expects_one() -> None:
@@ -987,5 +992,296 @@ def test_a_yes_case_added_after_its_code_has_a_row_form() -> None:
     (CodeRabbit on PR #969, third pass)."""
     assert _LATE_CASE in _flat(_REFERENCE)
     assert _LATE_CASE in _flat(_CONTRACT)
-    assert "naming the commit that holds the code" in _flat(_REFERENCE)
+    # "The commit that holds the code" named no commit when the code spans
+    # several, and the first commit of that code replaced it (#988).
+    assert "naming the commit that holds the code" not in _flat(_REFERENCE)
     assert "`failed before <commit>`" in _flat(_IMPLEMENT)
+
+
+# The three files an implementing agent may read for a late case. The contract
+# and the wrapper summarize the reference, and #988 found the policy sentence
+# in the reference alone, so each rule is checked in all three.
+_LATE_CASE_FILES = (_REFERENCE, _CONTRACT, _IMPLEMENT)
+_MISSING_NAME_ESCALATES = {
+    _REFERENCE: "escalate the case to the maintainer in its row, saying it has no failure to show",
+    _CONTRACT: "A late case goes to the maintainer in two situations",
+    _IMPLEMENT: "Two situations also send the case to the maintainer",
+}
+_OPENING = _AGENTS / "skills" / "opening-a-change" / "SKILL.md"
+
+
+@pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
+def test_a_late_case_the_policy_cant_take_reaches_the_maintainer(path: Path) -> None:
+    """A policy that asks for a separate failing commit grants no exemption
+    for a case that arrives after its code. The row recorded the miss, but
+    nothing put it in front of the maintainer or in the PR body, so the
+    maintainer could merge without seeing it (#988, gap 1)."""
+    text = _flat(path)
+    assert "separate failing commit" in text
+    assert "`escalated: <why>. Decides: maintainer`" in text
+    assert "the case in the PR body" in text
+
+
+@pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
+def test_a_late_replay_that_fails_on_a_missing_name_is_escalated(path: Path) -> None:
+    """Replaying a late case at the commit before its code can fail on a
+    missing import or fixture, which the reference already says isn't
+    evidence. The agent had no row form for it, so it would either record the
+    error as a failure or leave the row empty (#988, gap 2)."""
+    text = _flat(path)
+    assert "no failure about the behavior before <commit>" in text
+    # The row form alone passed with the escalation sentence deleted (code
+    # panel run 001), so each file's own escalation wording is checked too.
+    assert _MISSING_NAME_ESCALATES[path] in text
+
+
+@pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
+def test_a_late_case_names_the_first_commit_of_its_code(path: Path) -> None:
+    """When the code behind a late case spans several commits, "the commit
+    that holds the code" names none of them in particular. Only the first
+    commit's parent has none of the code, so it is the one replay that can
+    show the failure (#988, gap 3)."""
+    assert "the first commit of that code" in _flat(path)
+
+
+@pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
+def test_a_late_case_in_both_situations_gets_one_escalation(path: Path) -> None:
+    """A late case can fail its replay on a missing name under a policy that
+    also asks for a separate failing commit. Without a rule, an agent could
+    write two escalations for one case, and the maintainer would answer the
+    same case twice (walkthrough of #988's installed skill)."""
+    assert "one escalation that says both" in _flat(path)
+
+
+def test_the_wrapper_says_the_missing_name_row_replaces_failed_before() -> None:
+    """The wrapper first says a late case records `failed before <commit>`,
+    then gives the missing-name row form. Read in that order, an agent could
+    record both (walkthrough of #988's installed skill)."""
+    assert "`no failure about the behavior before <commit>: <error>` instead" in _flat(_IMPLEMENT)
+
+
+@pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
+def test_a_late_case_row_carries_its_escalation_before_passes_at(path: Path) -> None:
+    """The contract said the row "ends with" its escalation while its own
+    example put `passes at` last, which every test row needs, and the wrapper
+    never named the marker at all (code panel run 001)."""
+    assert "`escalated: <why>. Decides: maintainer`, before `passes at`" in _flat(path)
+
+
+@pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
+def test_a_late_case_adds_no_escalations_entry(path: Path) -> None:
+    """#988 sent a late case's question to the plan's `Escalations`, which sits
+    above `## Assessment`. The question comes after the code, so the entry
+    changed the planned part, and implement's next check sent finished code
+    back to `/plan-review`, the loop `implementation-evidence-below-planned-part`
+    closed for the gap analysis's rows (merge of #988 into #878)."""
+    text = _flat(path)
+    assert "`Escalations` entry for the maintainer" not in text
+    assert "`escalated as <E id>`, before `passes at`" not in text
+
+
+@pytest.mark.parametrize("path", [_CONTRACT, _IMPLEMENT], ids=lambda p: p.name)
+def test_a_summary_lists_every_replay_error_that_isnt_evidence(path: Path) -> None:
+    """The wrapper said only "a missing name", while the reference lists an
+    import, a name, a file, and a fixture. An agent reading the wrapper alone
+    would record a missing fixture as a failure (code panel run 001)."""
+    assert "a missing import, name, file, or fixture" in _flat(path)
+
+
+def test_the_contract_sends_a_late_case_away_from_escalations() -> None:
+    """The planning and implementing agents both read the contract's
+    `Escalations` definition, so it says where a late case's question goes
+    instead. Without the line, an agent that finds no rule for it there
+    writes an entry above `## Assessment` (code panel run 001; merge of #988
+    into #878)."""
+    section = " ".join(_subsection(_CONTRACT.read_text(), "### Escalations").split())
+    assert "late case" in section
+    assert "doesn't get an entry here" in section
+
+
+def test_opening_a_change_names_a_late_case_escalation_in_the_body() -> None:
+    """The implement step said to name a late case's escalation in the PR
+    body, but `opening-a-change` writes the body, often in a later session,
+    and it never mentioned test-plan escalations (code panel run 001)."""
+    assert "Name each open question the test plan and its testing review leave" in _flat(_OPENING)
+
+
+def test_opening_a_change_says_where_the_test_plan_is() -> None:
+    """The bullet said to read the plan's `Implementation` section without
+    saying where the plan is. This repo keeps its spec folder outside the
+    working tree, so an agent looking under `specs/` finds nothing, and
+    nothing checks the body for the entry (code panel run 002)."""
+    text = _flat(_OPENING)
+    assert "Name each open question the test plan and its testing review leave" in text
+    bullet = text.split("Name each open question the test plan and its testing review leave", 1)[1]
+    bullet = bullet.split("- **", 1)[0]
+    assert "`wfctl feature-paths`" in bullet
+    assert "`Case evidence`" in bullet
+
+
+def test_opening_a_change_names_every_open_question_the_plan_holds_after_code() -> None:
+    """After #878 moved the gap analysis's questions out of `Escalations`, the
+    plan contract sent gap questions, unwritten cases, and skipped
+    walkthroughs to the PR body's `Test Details`, but `opening-a-change` read
+    only a late case's `escalated:` row. A body written in a later session
+    then left those questions out (code panel run 004 on #878)."""
+    text = _flat(_OPENING)
+    assert "Name each open question the test plan and its testing review leave" in text
+    bullet = text.split("Name each open question the test plan and its testing review leave", 1)[1]
+    bullet = bullet.split("- **", 1)[0]
+    for form in ("`Gaps` row that says `escalated:`", "`not written:`", "walkthrough or review that wasn't run", "`escalated as <E id>`", "`Test Details`"):
+        assert form in bullet, form
+
+
+def test_opening_a_change_names_unanswered_planning_questions() -> None:
+    """An `Escalations` entry written at planning time has no case, so no
+    `Case evidence` row points at it, and `Open clarifications` wasn't listed
+    either, so an unanswered planning question never reached the PR body
+    (code run 011, c1)."""
+    marker = "Name each open question the test plan and its testing review leave"
+    bullet = _flat(_OPENING).split(marker, 1)[1].split("- **", 1)[0]
+    assert "An `Escalations` entry nobody has answered" in bullet
+    assert "each item under `Open clarifications`" in bullet
+
+
+def test_opening_a_change_names_open_testing_review_findings() -> None:
+    """Design-passes says the PR body names any MAJOR or MINOR testing-review
+    finding left open, but `opening-a-change` writes the body and never read
+    `testing-review.md`, so the promise had no writer (code panel run 006 on
+    #878)."""
+    marker = "Name each open question the test plan and its testing review leave"
+    text = _flat(_OPENING)
+    assert marker in text
+    bullet = text.split(marker, 1)[1].split("- **", 1)[0]
+    assert "`testing-review.md`" in bullet
+    assert "unless a person has already answered it" not in bullet
+    # Most findings carry no `Decides` field (report-format.md rule 3).
+    assert "where its `Decides` field names one" in bullet
+
+
+def test_the_contract_lets_an_unstated_outcome_go_above_the_cut() -> None:
+    """The contract's rule kept every row below `## Assessment`, while the
+    reference, the implement wrapper, and the design passes send a case that
+    needs an outcome no source states to `Escalations`, which counts as a
+    refinement. An agent following the contract carried on where one
+    following the reference went back to the testing review (code panel run
+    005 on #878)."""
+    contract = _flat(_CONTRACT)
+    assert "an `Escalations` entry for an outcome no source states, and a change to an obligation's `Level`" in contract
+
+
+@pytest.mark.parametrize("path", [_CONTRACT, _REFERENCE], ids=lambda p: p.name)
+def test_a_refinement_before_code_names_both_routes(path: Path) -> None:
+    """Both files serve the spec and no-spec routes, and they sent a
+    refinement found before code back to `/plan-review`, which the no-spec
+    route doesn't have. There, step 5 of the design passes has the testing
+    reviewer reassess (code panel run 006 on #878)."""
+    assert "on the no-spec route the testing reviewer reassesses it" in _flat(path)
+
+
+def test_a_level_change_edits_the_obligation_and_explains_in_case_evidence() -> None:
+    """The reference said to give the reason for a level change "in its row"
+    without naming the row, and the first fix pointed at a `Level` cell
+    `Cases` doesn't have. `Level` is the obligation's, so the change is made
+    in `Obligations`, above the cut, and the reason goes in the case's
+    `Case evidence` row (code panel runs 005 and 006 on #878)."""
+    text = _flat(_REFERENCE)
+    # `Level` is a column of `Obligations`, not `Cases` (code panel run 006).
+    assert "change its obligation's `Level` in `Obligations`" in text
+    assert "change its `Level` in `Cases`" not in text
+
+
+def test_the_wrapper_names_which_entry_goes_above_the_cut() -> None:
+    """The wrapper said "an escalation ... is written above the cut" eight
+    lines after saying a late case's escalation never becomes an
+    `Escalations` entry, so the sentence read as covering both (code panel
+    run 004 on #878)."""
+    assert "An `Escalations` entry for an outcome no source states, or a level change" in _flat(_IMPLEMENT)
+
+
+def test_design_passes_names_the_level_edit_above_the_cut() -> None:
+    """Step 5 still called "the reason a case moved level" an edit above
+    `Assessment` after the reference moved that reason into `Case evidence`,
+    below the cut. The edit above it is the obligation's `Level` (code panel
+    run 007 on #878)."""
+    step = " ".join(_subsection(_DESIGN_PASSES.read_text(), "### 5. Refactor").split())
+    assert "a change to an obligation's `Level`" in step
+    assert "the reason a case moved level" not in step
+
+
+def test_the_contract_allows_the_level_edit_for_a_late_case_too() -> None:
+    """The contract allowed the two edits above the cut only "before its
+    code", while the reference applies the level rule to every case. A late
+    case whose obligation's level couldn't show the behavior had no allowed
+    move (code panel run 007 on #878)."""
+    contract = _flat(_CONTRACT)
+    assert "two edits made while writing a case:" in contract
+    assert "two edits made while writing a case before its code" not in contract
+
+
+def test_a_case_evidence_row_can_carry_the_level_reason() -> None:
+    """The post-code reviewer reads the contract's `Case evidence` rules, which
+    never said a row can hold the reason its obligation's `Level` changed, so
+    it wouldn't look for one (code panel run 007 on #878)."""
+    assert "gives the reason its obligation's `Level` changed" in _flat(_CONTRACT)
+
+
+def test_the_reference_says_what_to_do_with_a_case_the_new_level_cant_show() -> None:
+    """The reference told the agent to check that every case under the
+    obligation can be written at the new level, and stopped there (code panel
+    run 007 on #878)."""
+    assert "give it its own obligation at the level it needs" in _flat(_REFERENCE)
+
+
+@pytest.mark.parametrize("path", _LATE_CASE_FILES, ids=lambda p: p.name)
+def test_both_late_case_situations_reach_the_pr_body(path: Path) -> None:
+    """Only the policy situation named its escalation in the PR body, while
+    `opening-a-change` names every late case's escalation, so the two
+    disagreed about a replay that failed on a missing name (code panel run
+    002)."""
+    text = _flat(path)
+    assert "In either situation" in text
+    assert "the case in the PR body" in text
+
+
+@pytest.mark.parametrize(
+    ("path", "phrase"),
+    [
+        (_SKILL, "except a file the change will edit, `plan-review.md`, and `testing-review.md`"),
+        (_CONTRACT, "`plan-review.md` and `testing-review.md` get no row either"),
+    ],
+    ids=["skill", "contract"],
+)
+def test_testing_review_md_gets_no_inputs_row(path: Path, phrase: str) -> None:
+    """The planner reads `testing-review.md` on a refinement, and the reviewer
+    rewrites it on every run, so a row for it mismatched after the next review
+    and sent a finished change back to `/test-planning` (CodeRabbit on PR
+    #1030)."""
+    assert phrase in _flat(path)
+
+
+def test_the_full_example_names_who_decides_a_walkthrough_that_did_not_run() -> None:
+    """The contract asks a walkthrough that wasn't run to say who decides, and
+    the full example's C15 row named no one, so an agent copying it left the
+    question with no owner (code run 008, c3)."""
+    example = (_EXAMPLES / "cross-boundary-feature.md").read_text()
+    row = next(line for line in example.splitlines() if line.startswith("| C15 |") and "not run" in line)
+    assert "Decides:" in row
+
+
+def test_a_later_gap_analysis_keeps_the_open_gap_rows() -> None:
+    """A later fix reruns the analysis over its own lines, and the contract
+    said to replace the `Gaps` table when that run found none, which dropped
+    an earlier open question (CodeRabbit on PR #1030)."""
+    assert "A later analysis, such as one after a fix or in a later wave, keeps every row already there" in _flat(_CONTRACT)
+
+
+@pytest.mark.parametrize("example", ["localized-bug.md", "cross-boundary-feature.md"])
+def test_an_examples_completion_criteria_let_only_the_maintainer_defer_a_question(example: str) -> None:
+    """Every escalation in these examples reads `Decides: maintainer`, but
+    their completion criteria let any person defer one to an issue. An agent
+    copying the example would close a question on a deferral from someone
+    the plan never named (CodeRabbit on PR #1030)."""
+    criteria = " ".join(_section((_EXAMPLES / example).read_text(), "## Completion criteria").split())
+    assert "or a person defers" not in criteria
+    assert "or the maintainer, who decides" in criteria

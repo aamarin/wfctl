@@ -23,10 +23,17 @@ behavior the change adds or fixes.
 
 Write each case at the level its obligation gives. If you find that level
 can't show the behavior, such as a unit test for something that only happens
-across a subprocess, write it at the level that can and say why in its row. If
-a case turns out to need an outcome no source states, don't pick one. Add an
-entry to the plan's `Escalations` with who decides it, and leave the case
-unwritten until they do.
+across a subprocess, write it at the level that can, change its obligation's
+`Level` in `Obligations`, and give the reason in the case's `Case evidence`
+row. The new level applies to every case the obligation names, so check that
+each of them can be written at it. If one of them can't, give it its own
+obligation at the level it needs, which is part of the same refinement. If a
+case turns out to need an outcome no
+source states, don't pick one. Add an entry to the plan's `Escalations` with
+who decides it, and leave the case unwritten until they do. Both edits sit
+above the plan's `Assessment`, so each one is a refinement. On the spec route
+implement sends the plan back to `/plan-review`, and on the no-spec route the
+testing reviewer reassesses it, as step 5 of the design passes says.
 
 ## Write each failing test before its code
 
@@ -49,11 +56,39 @@ For each case marked `yes` under `Fails before`:
    with its code is `failed before <commit>`, naming that shared commit.
 
 A case marked `yes` can also arrive late: a case a refinement adds after its
-code is committed. Its test can't come first, so check out the commit before
-that code, restore the test from the branch, run it, and record the failure you
-see there as `failed before <commit>`, naming the commit that holds the code.
-If the plan's policy asks for a separate failing commit, this case can't meet
-it, so its row also says the case came after the code and why.
+code is committed. Its test can't come first, so replay it instead:
+
+1. Find the first commit of that code. When the code spans several commits,
+   that commit's parent is the last one that holds none of it, so a later
+   commit's parent can pass the test or fail it on half the code.
+2. Check out that parent, restore the test from the branch, and run it.
+3. Record the failure you see there as `failed before <commit>`, naming the
+   first commit of that code.
+
+If the replay fails on a missing import, an undefined name, a missing file, or
+a broken fixture instead of an assertion, it isn't evidence, for the same
+reason as when you write a failing test first. A stub can't help here, because
+it would have to be committed before the code. Record the error you saw as
+`no failure about the behavior before <commit>: <error>`, and escalate the
+case to the maintainer in its row, saying it has no failure to show.
+
+If the plan's policy asks for a separate failing commit and grants no
+exemption for a late case, the case can't meet it. Its row says the case came
+after the code and why, and escalates the case to the maintainer, who decides
+whether the evidence is enough. Don't claim an exemption the policy doesn't
+grant.
+
+In either situation, write the escalation in the row's evidence as
+`escalated: <why>. Decides: maintainer`, before `passes at`, and name the case
+in the PR body so the maintainer sees it before the merge. Don't add an
+`Escalations` entry. The question comes after the code, and an entry above
+the plan's `Assessment` would read as a refinement nobody reviewed, the same
+as the gap analysis's rows. A case in both situations gets one escalation that says
+both. For example, the row for a case the policy can't take:
+
+```markdown
+| C6 | tests/test_status.py::test_stale_tasks_stop_implement | failed before 2b3c4d5: `AssertionError: 'stale' not in '...'`; came after its code when a refinement added it; escalated: the testing policy asks for a failing commit and grants no exemption for a late case. Decides: maintainer; passes at 9f8e7d6 |
+```
 
 When two or more `yes` cases share the code that makes them pass, write and run
 all their failing tests before that code, and commit them together where the
@@ -109,13 +144,21 @@ took. For each decision in the changed lines with a branch no test took, pick
 one:
 
 1. Add a supplemental case when the decision carries risk, such as a business
-   rule, a permission check, a state change, or failure and recovery. Add it to
-   the plan's `Cases` with a new id and `Fails before` blank. The code it tests
-   is already committed, so its row says "can't fail before" with that reason.
+   rule, a permission check, a state change, or failure and recovery. Give it
+   a new case id and record it as a row in `Implementation`'s `Case evidence`,
+   naming the obligation it shows. The code it tests is already committed, so
+   its row says "can't fail before" with that reason.
 2. Write `no test` with the reason, such as a branch no caller can reach.
-3. Escalate it when the expected outcome isn't stated anywhere, and add the
-   entry to `Escalations`. Don't write a test that confirms what the code does
-   today, since the test would then confirm a rule you made up.
+3. Escalate it when the expected outcome isn't stated anywhere. Write the
+   question and who decides it in the gap's own row, not to the plan's
+   `Escalations`. Don't write a test that confirms what the code does today,
+   since the test would then confirm a rule you made up.
+
+Everything the analysis writes goes under `Implementation`, below the part of
+the plan the testing review recorded. The analysis runs once the code exists,
+and a row it added above `## Assessment` would read as a refinement to every
+later check, including the next wave of a decomposed feature, which shares
+this plan.
 
 There is no coverage target. The analysis exists to find untested decisions in
 this change, and a number for the whole repository says nothing about them.

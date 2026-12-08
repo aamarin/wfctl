@@ -45,6 +45,7 @@ if TYPE_CHECKING:
         ModeChange,
         auto_approve,
         grant_auto_approve,
+        holding_mode,
         last_change,
         newest_is_grant,
         revoke_auto_approve,
@@ -52,6 +53,7 @@ if TYPE_CHECKING:
     )
     from ._pre_open import CHECKS, Problem, assess, load_result, run_checks, write_result
     from ._import_check import IMPORT_CHECK_SCRIPT
+    from ._faults import faults_config_problems, list_faults, run_faults, run_probe
 
 _LAZY = {
     "StandingBlock": "._events",
@@ -75,6 +77,7 @@ _LAZY = {
     "ModeChange": "._mode",
     "auto_approve": "._mode",
     "grant_auto_approve": "._mode",
+    "holding_mode": "._mode",
     "last_change": "._mode",
     "newest_is_grant": "._mode",
     "revoke_auto_approve": "._mode",
@@ -92,6 +95,10 @@ _LAZY = {
     "run_checks": "._pre_open",
     "write_result": "._pre_open",
     "IMPORT_CHECK_SCRIPT": "._import_check",
+    "faults_config_problems": "._faults",
+    "run_faults": "._faults",
+    "list_faults": "._faults",
+    "run_probe": "._faults",
 }
 
 __all__ = [
@@ -116,6 +123,7 @@ __all__ = [
     "ModeChange",
     "auto_approve",
     "grant_auto_approve",
+    "holding_mode",
     "last_change",
     "newest_is_grant",
     "revoke_auto_approve",
@@ -133,6 +141,10 @@ __all__ = [
     "run_checks",
     "write_result",
     "IMPORT_CHECK_SCRIPT",
+    "faults_config_problems",
+    "run_faults",
+    "list_faults",
+    "run_probe",
 ]
 
 

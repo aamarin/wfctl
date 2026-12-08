@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded
 diagram: data-flow
 governs: design-method
 ---
@@ -144,3 +144,4 @@ way it keeps `Assessment`.
 
 - 2026-12-04  proposed    — #872 decides who records the implementation's test evidence and where
 - 2026-12-04  accepted    — by the agent under auto-approve, with no person asked
+- 2026-12-06  superseded  — by implementation-evidence-below-planned-part

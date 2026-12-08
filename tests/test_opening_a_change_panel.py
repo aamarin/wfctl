@@ -143,7 +143,7 @@ def test_the_guard_refusal_bullet_points_at_the_cap_refusal() -> None:
 
     assert (
         "If `review start` refuses a group at the round cap, ask the user for a "
-        "sign-off, as Step 1 says."
+        "sign-off, or under auto-approve sign off yourself, as Step 1 says."
     ) in prose
     assert "After three complete rounds" not in prose
 

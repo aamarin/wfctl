@@ -143,6 +143,10 @@ def test_the_reference_gives_each_list_item_a_code_and_its_drawing_a_marker() ->
     assert "puts a marker with the item's code on the flow the item targets" in reference
     # FR-005: accepted records aren't backfilled.
     assert "needs a superseding record" in reference
+    # #255 FR-013: the reason is the reviewers' bar, not the rule #255 retired.
+    assert "the bar the security reviewers judge against" in reference
+    assert "edits accepted text" not in reference
+    assert "immutable" not in reference
 
 
 def test_the_reference_tells_the_author_to_show_the_drawing_before_an_accept() -> None:
@@ -167,3 +171,14 @@ def test_design_levels_sends_one_control_to_the_record_and_the_system_to_the_bas
     assert "`/threat-baseline`" in text
     assert "THREAT_MODEL.md" in text
     assert "Don't load `threat-model`" in text
+
+
+def test_the_reference_sends_a_removed_controls_forms_to_accepts() -> None:
+    """`wfctl doctor` warns about, and accept refuses, a proposed threat model
+    with nothing under `Must keep catching` or `Accepts` (#960). The page told
+    a record that removes a control to leave the first list empty, and said
+    nothing about the second, so it has to say where the forms go instead."""
+    reference = " ".join(_REFERENCE.read_text().split())
+
+    assert "A change that removes a control leaves this list empty and says so." not in reference
+    assert "lists the forms it no longer catches under `Accepts`" in reference

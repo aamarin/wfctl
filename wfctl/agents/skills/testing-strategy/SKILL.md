@@ -189,8 +189,9 @@ a new one:
 
 ## 6. Revise an accepted policy
 
-An accepted record isn't edited. A change to it is a new record that
-supersedes it:
+An accepted policy isn't amended, since it's the bar every change's tests are
+judged against, and moving that bar is a decision the user makes on a new
+record. A change to it is a new record that supersedes it:
 
 1. A revision of the repo-wide policy is `<arch-root>/testing-policy-<change>.md`,
    such as `testing-policy-adds-mutation-runs.md`. `<change>` must not start
@@ -257,7 +258,7 @@ revision:
 
 1. If one is proposed, update it in place (section 5).
 2. If one is accepted, write nothing to it: a change to its policy is a
-   revision (section 6), since the skill never edits an accepted record.
+   revision (section 6), since an accepted policy is superseded, not amended.
 3. Otherwise copy the `## Area policy` skeleton to
    `<arch-root>/testing-policy-<area>.md`. If any record already has that
    name, whatever its status or `governs` field, name the new record

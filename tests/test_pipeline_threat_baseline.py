@@ -32,7 +32,10 @@ from wfctl.cli import app
 runner = CliRunner()
 
 _FLOWCHART = "## Boundary\n\n```mermaid\nflowchart LR\n  A --> B\n```\n\n"
-_THREAT_MODEL = "## Threat model\n\nWho the control defends against.\n\n"
+# One item under `Must keep catching`, since a proposed threat model that names
+# no threat is refused (#960) and would no longer answer the architecture pass.
+_CATCH = "### Must keep catching\n\n1. A form the control reads: `form x`\n\n"
+_THREAT_MODEL = "## Threat model\n\nWho the control defends against.\n\n" + _CATCH
 _CLAIM = [
     "step", "none", "brainstorm.threat-baseline", "--reason", "baseline kept in the wiki",
 ]
@@ -455,7 +458,7 @@ def test_a_heading_with_a_suffix_counts(
     carry a threat model."""
     root = _arch_root(storyctl_dir, monkeypatch)
     storyctl_dir.make_spec_artifact("brainstorm")
-    _security_record(root, body="## Threat model (revised)\n\nx\n\n")
+    _security_record(root, body="## Threat model (revised)\n\nx\n\n" + _CATCH)
 
     assert _pass("threat-baseline")["state"] == "in_progress"
 

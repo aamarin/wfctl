@@ -15,6 +15,7 @@ imports this module before it defines `Problem`.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -37,6 +38,13 @@ SCRIPT_TIMEOUT = 60
 
 _RULES_HEADER = "import check: an import breaks the Context Map"
 
+# The start of the line the approval mode prints when nobody approved the
+# branch's additions. Its exit code is 1 for that and for a failure alike, and
+# it prints `merge base` before it reads the notes, so this line is the only
+# sign of an answer (`docs/architecture/design/974-approval-reads-unapproved-line.md`).
+# A test runs the real script, so rewording the line fails the suite.
+_UNAPPROVED = "✗ This branch adds "
+
 
 def _shown(text: str) -> str:
     """`text` with every non-printing character written as an escape. The
@@ -57,6 +65,36 @@ def _trunk_script(session: GitSession, trunk: str) -> str | None:
     if not session.run("git", "ls-tree", trunk, "--", IMPORT_CHECK_SCRIPT).strip():
         return None
     return session.run("git", "show", f"{trunk}:{IMPORT_CHECK_SCRIPT}", keep_cr=True)
+
+
+def _export(check: str, session: GitSession, sha: str, into: Path) -> None:
+    """Write the files commit `sha` holds under `into`, the way a checkout does.
+
+    The result records that `sha` was checked, so the script reads `sha`'s
+    files and not the worktree's, which an editor can change while it runs.
+    A throwaway index leaves the user's own index alone. `git archive` would
+    be one call, but it drops every path the commit's `.gitattributes` marks
+    `export-ignore`, which would let the branch choose what the trunk's check
+    reads. CI's checkout writes every file, and so does `checkout-index`.
+
+    The throwaway index goes beside `into`, so the caller puts `into` inside
+    a scratch directory of its own.
+    """
+    env = {**os.environ, "GIT_INDEX_FILE": str(into.parent / "index")}
+    for args in (
+        ("git", "read-tree", sha),
+        ("git", "checkout-index", "--all", f"--prefix={into}{os.sep}"),
+    ):
+        try:
+            done = subprocess.run(
+                args, cwd=session.root, env=env, capture_output=True, text=True,
+                encoding="utf-8", errors="replace", timeout=SCRIPT_TIMEOUT,
+            )
+        except subprocess.TimeoutExpired:
+            raise RuntimeError(f"{check}: {args[1]} timed out after {SCRIPT_TIMEOUT}s") from None
+        if done.returncode != 0:
+            said = done.stderr.strip() or f"exit {done.returncode}"
+            raise RuntimeError(f"{check}: couldn't export {sha[:12]}: {_shown(said)}")
 
 
 def _run_script(
@@ -85,8 +123,8 @@ def _run_script(
 
 
 def _failed(check: str, done: subprocess.CompletedProcess[str]) -> RuntimeError:
-    said = done.stdout.strip() or done.stderr.strip() or f"exit {done.returncode}"
-    return RuntimeError(f"{check}: {_shown(said)}")
+    said = "\n".join(t for t in (done.stdout.strip(), done.stderr.strip()) if t)
+    return RuntimeError(f"{check}: {_shown(said or f'exit {done.returncode}')}")
 
 
 def import_rules(session: GitSession, branch: str, sha: str, trunk: str) -> list[Problem]:
@@ -95,14 +133,18 @@ def import_rules(session: GitSession, branch: str, sha: str, trunk: str) -> list
     The script's output is the problem's text, passed through unparsed, since
     it already says what broke and what to do about it. A crash in the script
     also exits 1, with a traceback on stderr and nothing on stdout, so an
-    exit 1 with no output is an error rather than an empty problem.
+    exit 1 with no output is an error rather than an empty problem. The
+    script runs on an export of `sha`, never on the worktree.
     """
     from wfctl.evidence._pre_open import Problem
 
     script = _trunk_script(session, trunk)
     if script is None:
         return []
-    done = _run_script("import-rules", session.root, script)
+    with tempfile.TemporaryDirectory() as scratch:
+        tree = Path(scratch) / "tree"
+        _export("import-rules", session, sha, tree)
+        done = _run_script("import-rules", tree, script)
     if done.returncode == 0:
         return []
     if done.returncode != 1 or not done.stdout.strip():
@@ -117,9 +159,18 @@ def import_approval(session: GitSession, branch: str, sha: str, trunk: str) -> l
     The approval mode exits 1 both for a git failure and for unapproved
     additions. So the `--json` pass runs first: it lists the additions without
     reading the approval notes, and any failure there is an error. Only when
-    it lists some does the plain run say whether a person approved them. As
-    in `import_rules`, an exit 1 with nothing on stdout is a crash, not an
-    answer.
+    it lists some does the plain run say whether a person approved them.
+
+    The plain run prints `merge base` before it reads the notes, so a git
+    failure or crash there exits 1 with output too. It reads as unapproved
+    only when it prints the `_UNAPPROVED` line and nothing on stderr, and
+    every other exit 1 is an error.
+
+    The approval mode reads every file through git, never the worktree, so
+    it runs in the checkout rather than on an export. It reads the branch's
+    commits from `HEAD`, not from `sha`. If `HEAD` moves during the run, the
+    answer belongs to another commit, and `assess` reports the saved result
+    as stale once `HEAD` no longer matches the `sha` it records.
     """
     from wfctl.evidence._pre_open import Problem
 
@@ -137,9 +188,17 @@ def import_approval(session: GitSession, branch: str, sha: str, trunk: str) -> l
     judged = _run_script("import-approval", session.root, script, "--approvals", "--base", trunk)
     if judged.returncode == 0:
         return []
-    if judged.returncode != 1 or not judged.stdout.strip():
+    if not _says_unapproved(judged):
         raise _failed("import-approval", judged)
     return [Problem("import-approval", "person", "approve-imports", _approval_lines(additions))]
+
+
+def _says_unapproved(done: subprocess.CompletedProcess[str]) -> bool:
+    return (
+        done.returncode == 1
+        and done.stderr == ""
+        and any(line.startswith(_UNAPPROVED) for line in done.stdout.splitlines())
+    )
 
 
 def _listed_additions(printed: str) -> list[str]:

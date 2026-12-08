@@ -46,7 +46,7 @@ skills ship and cross-reference.
 | O11 | FR-011 | Tasks tags each test task with its obligation IDs | unit | planned | C5 |
 | O12 | FR-012 | Analyze reports an uncovered obligation and a changed input, both HIGH | unit, walkthrough | planned | C5, C13, C18 |
 | O13 | FR-013 | Decompose assigns each `planned` obligation once, gives a spanning one to the joining sub-feature named in both bodies, and stops on an unassigned one | unit, walkthrough | planned | C5, C14 |
-| O14 | FR-014 | Implement recomputes the identities, stops on a mismatch, and hands each obligation on | unit, walkthrough | planned | C5, C6, C18, C24 |
+| O14 | FR-014 | Implement recomputes the identities, stops on a mismatch, and hands each obligation on | unit, walkthrough | planned | C5, C6, C18 |
 | O15 | FR-015 | The `/plan-review` command writes `Assessment`, and the review skill stays free of the test plan | unit, walkthrough | planned | C5, C7, C15 |
 | O16 | FR-016 | Step 4 of the design passes runs `/test-planning` before the failing test | unit | planned | C5 |
 | O17 | FR-017 | Each step that needs the plan and finds none runs `/test-planning` | walkthrough | planned | C16 |
@@ -82,7 +82,6 @@ skills ship and cross-reference.
 | C19 | walkthrough: `install-skills` twice, then `doctor` reports no drift | O1 | |
 | C22 | tests/test_tracker.py::test_the_github_content_verb_reads_only_the_title_and_body | O9 | yes |
 | C23 | tests/test_test_planning_skill.py::test_the_issue_identity_hashes_the_title_and_body_alone | O9 | yes |
-| C24 | walkthrough: add a planning file with no row in `Inputs`, run implement's identity recompute, and see it stop, added by the gap analysis | O14 | |
 
 ## Failure families
 
@@ -105,7 +104,7 @@ skills ship and cross-reference.
 - E1  No input says what happens to `Assessment` once `/test-planning` refines
       the plan after a review. Decides: maintainer. Held: `Assessment` keeps
       its `Reviewed` line, and the `/plan-review` input check skips
-      `test-plan.md`. Tracked in #912.
+      `test-plan.md`.
 - E2  FR-012 reports "an obligation with no task or reused test" without
       saying whether that includes one marked `escalated` or `accepted risk`,
       which by definition has neither. Decides: maintainer. Held: analyze
@@ -125,7 +124,8 @@ skills ship and cross-reference.
   hold.
 - Every walkthrough case has been run on the installed skill and its result
   recorded in the PR body's Test Details.
-- E1 and E2 are answered or tracked as issues.
+- E1 and E2 are answered, or the maintainer, who decides both, defers each
+  to its own issue.
 
 ## Assessment
 
@@ -133,9 +133,10 @@ Pending: plan review hasn't assessed this plan yet.
 
 ## Open clarifications
 
-- C15 needs a `/plan-review` run, and the branch has used the review cap's
+- Q1 C15 needs a `/plan-review` run, and the branch has used the review cap's
   three rounds. Asked: in the PR body, for a sign-off or for C15 to run after
-  merge.
+  merge. Decides: maintainer.
+- E1 answered: maintainer deferred to #912 (comment on the issue)
 
 ## Implementation
 
@@ -143,7 +144,11 @@ This section is illustrative. It shows what the implementing agent records
 for a full plan, with placeholder ids such as `<commit-1>` in place of real
 ones. C4 is shown as a changed reused test and C24 as a supplemental case, which
 neither was in #877, so the two examples together show every kind of row the
-contract names.
+contract names. C24 appears only here, since the gap analysis records what it
+adds below the part of the plan the testing review recorded. In #877,
+`/plan-review` wrote `Assessment`, as O15 and C15 say. #878 moved the
+`Assessment` write to the testing reviewer, and implement now stops on the
+pending line above unless the branch recorded that it needs no plan review.
 
 Coverage: branch, `uv run pytest --cov=wfctl --cov-branch tests/test_test_planning_skill.py tests/test_plan_review_reader.py tests/test_tracker.py`, read against the changed lines
 
@@ -165,14 +170,14 @@ Coverage: branch, `uv run pytest --cov=wfctl --cov-branch tests/test_test_planni
 | C12 | walkthrough: rerun on this plan | ran at `<commit-6>`: ids, family rows, and escalations held |
 | C13 | walkthrough: edit `spec.md`, run analyze | ran at `<commit-6>`: one HIGH finding, then reverted |
 | C14 | walkthrough: two-sub-feature `delivery.md` | ran at `<commit-7>`: stopped on the dropped assignment |
-| C15 | walkthrough: `/plan-review` writes `Assessment` | not run: the review cap's rounds were used, and the PR body asks for a sign-off |
+| C15 | walkthrough: `/plan-review` writes `Assessment` | not run: the review cap's rounds were used, and the PR body asks for a sign-off. Decides: maintainer |
 | C16 | review: each section sends a missing plan to `/test-planning` | read at `<commit-8>`: all ten do |
 | C17 | new: the diff of Spec Kit-derived `SKILL.md` files | ran at `<commit-9>`: only `speckit-brainstorm` |
 | C18 | review: the contract, analyze, and implement agree | read at `<commit-8>`: HIGH and the stop agree |
 | C19 | walkthrough: `install-skills` twice, then `doctor` | ran at `<commit-9>`: no drift |
 | C22 | tests/test_tracker.py::test_the_github_content_verb_reads_only_the_title_and_body | failed at `<commit-3>`: `AssertionError` showing the labels in the output; passes at `<commit-9>` |
 | C23 | tests/test_test_planning_skill.py::test_the_issue_identity_hashes_the_title_and_body_alone | failed at `<commit-3>`: `assert 'wfctl issue content <n> \| git hash-object --stdin' in …`; passes at `<commit-9>` |
-| C24 | walkthrough: a planning file with no row | can't fail before: the gap analysis added it after the wrapper was committed; ran at `<commit-10>`: stopped on the file with no row |
+| C24 | walkthrough: a planning file with no row, for O14 | can't fail before: the gap analysis added it after the wrapper was committed; ran at `<commit-10>`: stopped on the file with no row |
 
 ### Gaps
 

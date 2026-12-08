@@ -1531,7 +1531,8 @@ def fact_architecture_accepted(repo_root: Path) -> Fact:
     `branch_records` decides which records count, and the design gate asks it
     too, so every record the gate holds the branch on is one this fact lists.
 
-    Unmet is `proposed` or a status outside the closed set, not "anything but
+    Unmet is `proposed`, a status outside the closed set, or a record the
+    branch amended that the user hasn't accepted since, not "anything but
     accepted". A branch that supersedes a record leaves it `superseded`, which a
     person decided; holding that branch would mean holding it forever.
     """
@@ -1559,9 +1560,57 @@ def fact_architecture_accepted(repo_root: Path) -> Fact:
     # The status beside every slug, met and unmet alike. Dropped on the met side
     # it read `accepted` for a record a human had *rejected*, under a label
     # saying accepted — a ruling, so not waiting, and not the same thing.
-    named = ", ".join(f"{s} ({records[s].status or 'unreadable'})" for s in sorted(records))
-    waiting = [s for s, r in records.items() if r.status not in RULED_ON]
+    amended = _amended_records(repo_root, records)
+    named = ", ".join(
+        f"{s} (amended, not accepted since)" if s in amended
+        else f"{s} ({records[s].status or 'unreadable'})"
+        for s in sorted(records)
+    )
+    waiting = [s for s, r in records.items() if r.status not in RULED_ON or s in amended]
     return Fact(name, "unmet" if waiting else "met", named)
+
+
+def _amended_records(repo_root: Path, records: dict[str, Record]) -> set[str]:
+    """The records the worktree guard holds as amended and not accepted since.
+
+    The same comparison the guard makes, against each record's copy where the
+    branch left the trunk, so the fact and the guard agree on which records
+    wait for the user. Not `needs_reaccept`, which reads the whole `Log`: the
+    trunk already holds accepted records whose last line is `amended`, and
+    those would read unmet on every branch that touched them.
+
+    Empty when git can't name the trunk or the merge base. The fact above has
+    already asked git what the branch changed, and an amendment it can't
+    compare is one the guard refuses on its own run.
+
+    Only records whose status a person ruled on. The guard lists a proposed or
+    unreadable record by its status, and so does the fact, from the text
+    `parse_record` already read, which is empty for a file it couldn't decode.
+    """
+    from wfctl import arch as _arch
+    from wfctl.core import trunk_branch, trunk_merge_base
+
+    trunk = trunk_branch(repo_root)
+    base = trunk_merge_base(repo_root, trunk) if trunk else None
+    if base is None:
+        return set()
+    found: set[str] = set()
+    for slug, record in records.items():
+        if record.status not in RULED_ON:
+            continue
+        try:
+            rel = record.path.resolve().relative_to(repo_root.resolve()).as_posix()
+        except ValueError:
+            continue
+        shown = subprocess.run(
+            ["git", "-C", str(repo_root), "show", f"{base}:{rel}"],
+            capture_output=True, text=True, encoding="utf-8", errors="surrogateescape",
+        )
+        if shown.returncode != 0:
+            continue
+        if _arch.AWAITING in _arch.amendment_problems(shown.stdout, record.body):
+            found.add(slug)
+    return found
 
 
 def fact_records_committed(repo_root: Path) -> Fact:
@@ -2635,8 +2684,28 @@ def review(ev: Evidence) -> Assessment:
         return Assessment("pending")
     if coverage.error is not None:
         return Assessment("in_progress", coverage.error, remedy=coverage.remedy)
+    left = [g for g in coverage.pending if g not in coverage.capped]
+    if (
+        coverage.capped and ev.auto_approve and coverage.cap
+        and coverage.first not in coverage.capped
+        and ((left and coverage.agent_sign_off_open) or coverage.agent_may_sign)
+    ):
+        # A group with rounds left runs first whatever its last round said,
+        # since its next round can clear a blocker or an open run of its own.
+        # It runs only while the grant and the one agent sign-off allow it,
+        # since no round changes either. `agent_may_sign` decides once every
+        # group that owes commits is capped.
+        # The cap ends the review, not the run, so no reason holds an
+        # unattended run. A cap of 0, a capped first group, a mode with no
+        # grant, a second agent sign-off, an open last round, and a blocker in
+        # the last completed round still need a person, since the agent's
+        # sign-off refuses each (`agent-signs-off-at-round-cap`).
+        return Assessment("in_progress", None, _capped_by_auto_approve(coverage))
     if coverage.capped:
-        return Assessment("in_progress", _capped_reason(coverage), remedy=_capped_remedy(coverage))
+        return Assessment(
+            "in_progress", _capped_reason(coverage, ev.auto_approve),
+            remedy=_capped_remedy(coverage),
+        )
     if not coverage.pending:
         return Assessment("done")
     return Assessment("in_progress", None, _review_display(coverage))
@@ -2655,13 +2724,43 @@ def _capped_remedy(coverage: _review.HeadCoverage) -> str:
     return REVIEW_CAPPED_REMEDY
 
 
-def _capped_reason(coverage: _review.HeadCoverage) -> str:
+def _capped_by_auto_approve(coverage: _review.HeadCoverage) -> str:
+    """The groups with rounds left come first, since the agent signs off only
+    once every group that owes commits has used its rounds.
+    """
+    groups = ", ".join(coverage.capped)
+    used = "has used its" if len(coverage.capped) == 1 else "have used their"
+    capped = (
+        f"{groups} {used} {coverage.cap} review rounds; auto-approve ends the review "
+        "with wfctl review agent-sign-off"
+    )
+    left = {g: c for g, c in coverage.pending.items() if g not in coverage.capped}
+    if not left:
+        return capped
+    return f"{_review_display(replace(coverage, pending=left))}; then {capped}"
+
+
+def _capped_reason(coverage: _review.HeadCoverage, auto_approve: bool) -> str:
     if coverage.cap == 0:
         return "review.rounds is 0, so a person has to sign off"
     groups = ", ".join(coverage.capped)
     if len(coverage.capped) == 1:
-        return f"{groups} has used its {coverage.cap} review rounds, so a person has to sign off"
-    return f"{groups} have used their {coverage.cap} review rounds, so a person has to sign off"
+        reason = f"{groups} has used its {coverage.cap} review rounds, so a person has to sign off"
+    else:
+        reason = f"{groups} have used their {coverage.cap} review rounds, so a person has to sign off"
+    # A person's sign-off doesn't rewrite the file, so without this the user
+    # signs off at every cap and never hears why the agent couldn't. It holds
+    # only where `review start`'s cap line names it: with auto-approve off or
+    # the first group capped, the agent can't sign off whatever the file holds.
+    if (
+        coverage.agent_sign_off_unreadable and auto_approve
+        and coverage.first not in coverage.capped
+    ):
+        reason += (
+            ". The agent's sign-off file can't be read, so the agent can't sign off "
+            "at the cap until the user deletes it"
+        )
+    return reason
 
 
 def _review_display(coverage: _review.HeadCoverage) -> str:

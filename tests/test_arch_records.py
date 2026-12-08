@@ -14,6 +14,7 @@ from tests.test_arch_threat_codes import (
     write_svg,
 )
 from wfctl.arch import _records as _arch
+from wfctl.arch import _threat_codes
 
 
 RECORD = """\
@@ -216,6 +217,85 @@ def test_two_records_superseding_the_same_target_is_an_error(tmp_path: Path) -> 
 
     assert _levels(findings) == {("error", "old")}
     assert "branch-a" in findings[0].message and "branch-b" in findings[0].message
+
+
+def _successor(supersedes: str, status: str = "accepted") -> str:
+    return f"---\nstatus: {status}\nsupersedes: {supersedes}\n---\n\n# X\n"
+
+
+def _still_accepted(findings: list[_arch.Finding]) -> list[tuple[str, str]]:
+    return [
+        (f.slug, f.message) for f in findings
+        if "set its status to superseded" in f.message
+    ]
+
+
+def test_an_accepted_record_an_accepted_record_supersedes_is_a_warning(tmp_path: Path) -> None:
+    """#978. A revision accepted before `accept` marked its predecessor
+    superseded, or a status edited by hand, leaves both records accepted.
+    `arch context` then prints both as binding, and nothing said so. The
+    warning prints the edit `accept` would have made, and names the maintainer,
+    since `accept-supersedes-predecessor.md` says an agent shouldn't change an
+    accepted record's status with nobody approving it."""
+    _write(tmp_path, "old", RECORD.format(status="accepted"))
+    _write(tmp_path, "new", _successor("old"))
+
+    findings = _arch.validate(_arch.load_records(tmp_path))
+
+    assert _still_accepted(findings) == [(
+        "old",
+        "is accepted, but the accepted record new supersedes it — ask the maintainer "
+        "to set its status to superseded and add this line to its Log: "
+        "- YYYY-MM-DD  superseded  — by new",
+    )]
+    assert [f.level for f in findings if "set its status to superseded" in f.message] == ["warning"]
+
+
+def test_each_link_of_an_accepted_chain_gets_its_own_warning(tmp_path: Path) -> None:
+    """#978. Each record names one predecessor, so each pair is one edit. A
+    record two steps back is named only by the middle one, and gets the warning
+    naming the middle one, not the newest."""
+    _write(tmp_path, "first", RECORD.format(status="accepted"))
+    _write(tmp_path, "second", _successor("first"))
+    _write(tmp_path, "third", _successor("second"))
+
+    pairs = dict(_still_accepted(_arch.validate(_arch.load_records(tmp_path))))
+
+    assert sorted(pairs) == ["first", "second"]
+    assert "the accepted record second supersedes it" in pairs["first"]
+    assert "the accepted record third supersedes it" in pairs["second"]
+
+
+@pytest.mark.parametrize("status", ["proposed", "rejected", "superseded", "retired"])
+def test_a_successor_that_is_not_accepted_raises_no_pair_warning(
+    tmp_path: Path, status: str
+) -> None:
+    """Only an accepted successor counts, and each pair is checked on its own,
+    as the user chose for #978. The `superseded` case means a chain whose middle
+    record was marked superseded leaves the first record unreported. The PR
+    lists that case for the maintainer."""
+    _write(tmp_path, "old", RECORD.format(status="accepted"))
+    _write(tmp_path, "new", _successor("old", status=status))
+
+    assert _still_accepted(_arch.validate(_arch.load_records(tmp_path))) == []
+
+
+def test_a_record_that_supersedes_itself_raises_no_pair_warning(tmp_path: Path) -> None:
+    """The `supersedes itself` error already reports the typo, and telling the
+    record to mark itself superseded would retire the only copy of the decision."""
+    _write(tmp_path, "loop", _successor("loop"))
+
+    assert _still_accepted(_arch.validate(_arch.load_records(tmp_path))) == []
+
+
+def test_arch_context_keeps_both_records_of_an_accepted_pair(tmp_path: Path) -> None:
+    """#978 kept the listing as it is. Hiding the older record while its file
+    says `accepted` is the option `accept-supersedes-predecessor.md` turned
+    down, since every other reader of the file would still see two decisions."""
+    _write(tmp_path, "old", RECORD.format(status="accepted"))
+    _write(tmp_path, "new", _successor("old"))
+
+    assert [r.slug for r in _arch.in_force(_arch.load_records(tmp_path))] == ["new", "old"]
 
 
 # --- supersession (T008) ----------------------------------------------------
@@ -1263,10 +1343,15 @@ def test_a_record_naming_no_predecessor_has_no_outcome(tmp_path: Path) -> None:
         (
             _old("accepted", log="- 2026-03-14  accepted    — because\n\n<!-- TODO\n"),
             "old",
-            "supersedes 'old', whose ## Log ends in an unclosed comment or code block",
+            "supersedes 'old', whose ## Log ends in an unclosed comment, HTML block, or code block",
+        ),
+        (
+            "---\nstatus: accepted\n---\n\n# Old\n\n<div>\n## Log\n<pre>\n",
+            "old",
+            "supersedes 'old', whose ## Log ends in an unclosed comment, HTML block, or code block",
         ),
     ],
-    ids=["itself", "missing", "no-status", "no-log", "unclosed-log"],
+    ids=["itself", "missing", "no-status", "no-log", "unclosed-log", "log-reader-block"],
 )
 def test_a_predecessor_the_mark_cannot_be_written_to_is_refused(
     tmp_path: Path, old: str | None, supersedes: str, message: str
@@ -1439,6 +1524,141 @@ def test_a_threat_model_heading_in_a_fence_does_not_count() -> None:
 
     assert not _arch.has_threat_model(body)
     assert _arch.has_threat_model("# A\n\n## Threat model\n\nx\n")
+
+
+@pytest.mark.parametrize(
+    ("frontmatter", "expected"),
+    [("note: |\n  ~~~~\n", True), ("# ## Threat model\n## Threat model\n", False)],
+    ids=["fence-line", "yaml-comment"],
+)
+def test_the_threat_model_check_reads_the_frontmatter_as_the_section_reader_does(
+    frontmatter: str, expected: bool
+) -> None:
+    """Code run 001 on #975, c1 and c2. The section reader in `_threat_codes`
+    started below the frontmatter, but this check still walked it. An
+    indented `~~~~` in a YAML block scalar then hid the real heading, so the
+    threat-baseline pass skipped a security record, and a YAML comment read
+    as a threat model the section reader didn't find."""
+    body = f"---\nstatus: proposed\n{frontmatter}---\n\n# A\n\n" + (
+        "## Threat model\n\nx\n" if expected else "## Boundary\n\nx\n"
+    )
+
+    assert _arch.has_threat_model(body) is expected
+    assert _threat_codes.has_threat_model(body) is expected
+
+
+@pytest.mark.parametrize(
+    "closing",
+    ["<script> -->\n</script>\n", "<script>--!>\n</script>\n"],
+    ids=["arrow", "bang"],
+)
+def test_the_threat_model_check_reads_a_heading_after_a_reopened_comment_closes(
+    closing: str,
+) -> None:
+    """Security runs 003 and 004 on #975, all six reviewers between them. A
+    comment that reopens on its closing line hid every line until a later
+    comment block's `-->`, and then until a `-->` alone, while a raw
+    `<script>` line closes it in the browser with either `-->` or `--!>`.
+    GitHub's markdown API renders the heading below both. The strict check
+    missed it, so the threat-baseline pass skipped a security record."""
+    body = f"# A\n\n<!-- a --> <!-- b\n{closing}\n## Threat model\n\nx\n"
+
+    assert _arch.has_threat_model(body)
+    assert _threat_codes.has_threat_model(body)
+
+
+_FENCED_COMMENT = "```text\n<!-- example\n```\n\n"
+
+
+@pytest.mark.parametrize(
+    "before",
+    [
+        "<div>\n<pre>\n\n",
+        '<!-- a --> <img alt="<!--">\n\n',
+        'See the drawing.\n<img src="view.svg">\n' + _FENCED_COMMENT,
+        "a\n<search x\n" + _FENCED_COMMENT,
+        "- item\n  <div>\n" + _FENCED_COMMENT,
+        "a\n<span>\n```\n\n<!--\n```\n",
+        "<source src=x\n<pre>\n\n",
+        "<!x\n",
+        "- item\n  <pre>\n",
+        "- item\n\n  <pre>\n\n",
+        "</pre>\n<pre>\n\n",
+        "</script>\n<pre>\n\n",
+        "<pre/>\n<pre>\n\n",
+        "<div>\n\u00a0\n<pre>\n\n",
+    ],
+    ids=[
+        "pre-inside-div",
+        "opener-in-an-attribute",
+        "lone-tag-in-a-paragraph",
+        "incomplete-search-tag",
+        "indented-div-in-a-list-item",
+        "fence-across-a-blank-line",
+        "pre-after-source",
+        "lowercase-declaration",
+        "pre-in-a-list-item",
+        "pre-in-a-loose-list-item",
+        "pre-after-a-lone-end-tag",
+        "pre-after-a-lone-script-end-tag",
+        "pre-after-a-self-closing-pre",
+        "pre-after-a-no-break-space-line",
+    ],
+)
+def test_the_threat_model_check_reads_a_heading_github_shows_after_html(before: str) -> None:
+    """Security runs 005 and 006 and code run 002 on #975, every reviewer.
+    GitHub's markdown API renders the heading after each of these, and
+    `main` read it, while the walk hid it. Each shape made the walk open a
+    block GitHub doesn't: a `<pre>` inside a `<div>` block or after
+    `<source`, a lone `</pre>` or `<pre/>`, or a line holding only a
+    no-break space, which CommonMark doesn't count as blank; a declaration on
+    a lowercase letter; a `<pre>` that outlives its list item; and a comment
+    inside a fence the walk didn't open because it misread a tag as a
+    `<div>`-style block. The strict check missed the heading, so the
+    threat-baseline pass skipped a security record."""
+    body = f"# A\n\n{before}## Threat model\n\nx\n"
+
+    assert _arch.has_threat_model(body)
+    assert _threat_codes.has_threat_model(body)
+
+
+@pytest.mark.parametrize(
+    "before",
+    [
+        "<div>\n```\n\n<div>\n```\n<pre>\n\n",
+        "<div>\n<!--\n\n<div>\n-->\n<pre>\n\n",
+        "- item\n  ```\n<div>\n```\n<pre>\n\n",
+        "- item\n  <!--\n<div>\n-->\n<pre>\n\n",
+        "<div>\n```\n\n```\n<pre>\n```\n<div>\n```\n\n",
+        "```x`\n```\n<pre>\n```\n<div>\n```\n\n",
+        "```x`\n```\n<pre>\n```\n````\n```x`\n````\n\n",
+        "foo <pre>\n\n",
+        "<div>\n\f\n<pre>\n\n",
+    ],
+    ids=[
+        "fence-in-a-div-across-a-blank-line",
+        "comment-in-a-div-across-a-blank-line",
+        "fence-in-a-list-item",
+        "comment-in-a-list-item",
+        "fence-in-a-div-closed-after-it",
+        "backtick-in-a-fence-info-string",
+        "backtick-in-a-fence-info-string-nested",
+        "line-separator-before-pre",
+        "form-feed-in-a-div",
+    ],
+)
+def test_the_threat_model_check_reads_every_heading_main_read(before: str) -> None:
+    """Security run 007 on #975, s1 and s2. Each round found new shapes where
+    the walk's fence or comment state drifts from GitHub's, so a `<pre>` that
+    GitHub reads as code or raw HTML opens a block for the walk and hides the
+    heading below it. GitHub's markdown API renders the heading after each of
+    these, and `main` read it. The threat model check now counts a heading
+    that either the walk or `main`'s reading, where comments are the only
+    HTML blocks, finds, so no shape can make it miss one `main` caught."""
+    body = f"# A\n\n{before}## Threat model\n\nx\n"
+
+    assert _arch.has_threat_model(body)
+    assert _threat_codes.has_threat_model(body)
 
 
 def test_a_capitalised_threat_model_heading_counts_only_when_asked() -> None:
@@ -1705,7 +1925,12 @@ def test_an_amendment_and_a_reaccept_below_a_commented_log_are_read(tmp_path: Pa
 
 
 @pytest.mark.parametrize(
-    "opener", ["<!-- TODO\n", "<!--\n## Notes\n", "```\n"], ids=["comment", "comment-heading", "fence"]
+    "opener",
+    [
+        "<!-- TODO\n", "<!--\n## Notes\n", "```\n",
+        "<pre>\n## Notes\n", "<script>\n",
+    ],
+    ids=["comment", "comment-heading", "fence", "pre", "script"],
 )
 def test_a_log_entry_is_not_written_into_an_unclosed_block(opener: str) -> None:
     """Security run 006 on #959, s1 and s2. A Log ending in an unclosed
@@ -1713,6 +1938,21 @@ def test_a_log_entry_is_not_written_into_an_unclosed_block(opener: str) -> None:
     accept inside it. The Log readers skip that line, and `check-body` then
     didn't ask the PR body to name the record."""
     lines = f"## Log\n\n- 2026-01-01  proposed    — drafted\n\n{opener}".splitlines(keepends=True)
+    before = list(lines)
+
+    with pytest.raises(ValueError, match="unclosed"):
+        _arch._append_log(lines, "2026-02-01", "accepted", _arch.AGENT_ACCEPT)
+    assert lines == before
+
+
+def test_a_log_entry_is_not_written_where_the_log_reader_starts_a_block() -> None:
+    """CodeRabbit on PR #1034. The write's check walks the file from the top,
+    where a `<div>` above `## Log` keeps a `<pre>` in the Log as prose. The
+    Log readers walk the section on its own, where that `<pre>` opens a block
+    and hides the new line. `accept` then changed the status while
+    `accepted_on` and `agent_accepted` read nothing, so `check-body` didn't
+    ask the PR body to name the record."""
+    lines = "<div>\n## Log\n<pre>\n".splitlines(keepends=True)
     before = list(lines)
 
     with pytest.raises(ValueError, match="unclosed"):
@@ -1728,9 +1968,111 @@ def test_check_accept_names_a_log_that_ends_in_an_unclosed_block(tmp_path: Path)
     record = _arch.load_records(tmp_path)[0]
 
     assert (
-        "the '## Log' section ends in an unclosed comment or code block, "
+        "the '## Log' section ends in an unclosed comment, HTML block, or code block, "
         "so a new entry would be hidden inside it"
     ) in _arch.accept_problems(record)
+
+
+def test_check_accept_names_a_log_that_ends_in_an_unclosed_pre_block(tmp_path: Path) -> None:
+    """#975. A `<pre>` block runs to its end tag, so one left open at the end
+    of the Log holds the rest of the file, as an unclosed comment does.
+    `check-accept` has to name it for the same reason it names the comment:
+    `accept` refuses the write that would land inside it."""
+    _write(tmp_path, "rec", RECORD.format(status="proposed") + "\n<pre>\n")
+    record = _arch.load_records(tmp_path)[0]
+
+    assert any("unclosed" in p for p in _arch.accept_problems(record))
+
+
+def test_check_accept_names_a_log_the_log_reader_reads_as_an_unclosed_block(
+    tmp_path: Path,
+) -> None:
+    """Code run 006 on #975, c2. The fix for CodeRabbit's finding on PR #1034
+    changed three callers of `_log_ends_open`, and only `_append_log` had a
+    test. With a `<div>` above `## Log`, the top walk reads the `<pre>` as
+    prose, and the Log reader reads it as an open block. `check-accept` has to
+    name it, or it passes a record that `accept` then refuses."""
+    body = RECORD.format(status="proposed").replace(
+        "## Log\n\n- 2026-03-14  accepted    — because\n", "<div>\n## Log\n<pre>\n"
+    )
+    _write(tmp_path, "rec", body)
+    record = _arch.load_records(tmp_path)[0]
+
+    assert any("unclosed" in p for p in _arch.accept_problems(record))
+
+
+def test_a_persons_accept_inside_a_pre_block_still_counts(tmp_path: Path) -> None:
+    """#975. Once the walk hides a `<pre>` block's lines, a person's accept
+    wrapped in one must still refuse the agent's accept, as a person's accept
+    wrapped in a comment does (security run 001 on #959)."""
+    record = _logged(
+        tmp_path,
+        "<pre>",
+        "- 2026-01-01  accepted    — approved at the permission prompt",
+        "- 2026-12-01  superseded  — by successor",
+        "</pre>",
+        f"- 2026-01-03  accepted    — {_arch.AGENT_ACCEPT}",
+    )
+
+    assert _arch.person_accepted(record)
+    assert _arch.successors_named(record) == ["successor"]
+
+
+def test_a_persons_accept_after_a_fence_hidden_in_a_pre_block_still_counts(
+    tmp_path: Path,
+) -> None:
+    """Security run 001 on #975, s1. A fence line inside `<pre>` doesn't open
+    a code block, so the fence after `</pre>` opens one that holds the
+    person's accept. The walk skipped that accept as code, so the agent's
+    accept went through. GitHub shows it as code too, but it's still a
+    person's accept, and an edit to the record shouldn't be able to bury
+    it."""
+    record = _logged(
+        tmp_path,
+        "<pre>",
+        "```",
+        "</pre>",
+        "```",
+        "## Log",
+        "- 2026-01-01  accepted    — approved at the permission prompt",
+        "- 2026-12-01  superseded  — by successor",
+        "```",
+    )
+
+    assert _arch.person_accepted(record)
+    assert _arch.successors_named(record) == ["successor"]
+
+
+def test_a_persons_accept_counts_after_a_fence_line_in_the_frontmatter(
+    tmp_path: Path,
+) -> None:
+    """Security run 001 on #975, s2. The walk read an indented `~~~~` inside
+    a YAML block scalar as a fence running to the end of the file. As a
+    result, neither refusal saw the person's accept that `_append_log` had
+    just written."""
+    text = (
+        "---\nstatus: proposed\nnote: |\n  ~~~~\n---\n\n# A\n\n## Threat model\n\nx\n\n"
+        "## Log\n\n- 2026-01-01  proposed    — x\n"
+    )
+    lines = text.splitlines(keepends=True)
+    _arch._append_log(lines, "2026-02-01", "accepted", "approved")
+    _arch._append_log(lines, "2026-03-01", "superseded", "by successor")
+    record = _arch.parse_record(_write(tmp_path, "a-decision", "".join(lines)))
+
+    assert _arch.person_accepted(record)
+    assert _arch.successors_named(record) == ["successor"]
+
+
+def test_a_log_heading_in_the_frontmatter_takes_no_log_entry() -> None:
+    """#979. `accept` found a YAML comment `## Log` inside the frontmatter
+    first and wrote its Log line there, which broke the frontmatter."""
+    text = "---\nstatus: proposed\n## Log\n---\n\n# A\n\n## Log\n\n- 2026-01-01  proposed    — x\n"
+    lines = text.splitlines(keepends=True)
+
+    _arch._append_log(lines, "2026-02-01", "accepted", "approved")
+
+    assert "".join(lines[:4]) == "---\nstatus: proposed\n## Log\n---\n"
+    assert lines[-1].startswith("- 2026-02-01  accepted")
 
 
 def test_a_persons_bare_accepted_line_clears_the_agents(tmp_path: Path) -> None:
@@ -2437,15 +2779,19 @@ def test_an_accepted_policy_an_accepted_revision_supersedes_is_not_an_error() ->
     """A revision accepted before wfctl marked its predecessor superseded leaves
     both records accepted, and section 6 of the skill says that's a state a
     reader resolves through `supersedes`. The printed fix was to supersede the
-    old record, which is already done, so an error there would fail doctor on
-    every run with nothing left to run."""
+    old record, which is already done. Only the status edit is left, and the
+    pair warning prints it (#978), so the shape errors would ask for a second
+    revision nobody needs."""
     old = _policy(status="accepted", sections=())
     new = _policy(status="accepted", slug="testing-policy-v2")
     new = _arch.Record(
         slug=new.slug, path=new.path, status=new.status,
         supersedes="testing-policy", body=new.body, diagram=new.diagram,
     )
-    assert [f for f in _arch.validate([old, new]) if f.slug == "testing-policy"] == []
+    found = [f for f in _arch.validate([old, new]) if f.slug == "testing-policy"]
+    assert [(f.level, f.message.split(" — ")[0]) for f in found] == [
+        ("warning", "is accepted, but the accepted record testing-policy-v2 supersedes it"),
+    ]
     # A proposed revision doesn't count, since the old record is still the
     # policy in force until someone accepts it.
     draft = _arch.Record(

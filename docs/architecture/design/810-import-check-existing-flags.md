@@ -137,3 +137,6 @@ behind `origin`.
 
 - 2026-12-04  proposed  — #810: pre-open needs three outcomes from a script
   that exits with two codes, and changing the script waits on a person
+- 2026-12-05  amended   — the plain pass's exit 1 now reads as unapproved only
+  with the script's unapproved line and nothing on stderr, as
+  `974-approval-reads-unapproved-line.md` decides; the two passes stand

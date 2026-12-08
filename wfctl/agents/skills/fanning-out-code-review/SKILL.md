@@ -103,7 +103,7 @@ wfctl review start security
 ```
 
 ```text
-security run 003 · round 3 of 3 · 2 commits since a1b2c3d · head 9f8e7d6
+security run 003 · round 3 of 4 · 2 commits since a1b2c3d · head 9f8e7d6
 reports: <state>/reviews/security/runs/003/
 s1 claude
 s2 claude
@@ -124,6 +124,30 @@ the sign-off covers every commit left, `review start` says nothing is left to
 review and exits 0. Go on to the next group. When it refuses
 at the cap, stop and follow `opening-a-change` Step 1, which asks the user for a
 sign-off.
+
+Under auto-approve, the refusal's second line says so, and the cap ends the
+review instead. In every round before that, don't defer a blocker or a
+security finding: fix it on this branch. If the fix doesn't belong on this
+branch, stop and ask the user, who decides whether to fix it first in a
+separate worktree. If the refusal's second line names `wfctl review start
+<group>`, run that group's next round and file nothing yet, even when its last
+round had a blocker, since that round reviews your fix. If the line asks the
+user to sign off, stop and ask. Once the line names `wfctl review
+agent-sign-off`, read each group's last round. If a
+group's last round has a blocker, or a group reported a blocker or a security
+finding you didn't fix in any round since the user's last sign-off, stop and
+ask the user, without filing anything. An issue on a public tracker can
+describe an exploit before its fix ships, and a PR signed off over a blocker
+is one the user shouldn't merge. Each round reviews only the commits since
+the round before, so a finding you deferred in an early round doesn't show
+up in the last one. Stop and ask the same way, whatever its priority, for a
+question in the test plan only a person answers, or a finding that the change
+departs from the testing policy, as `opening-a-change` Step 1 lists them.
+Filing an issue doesn't answer one. Otherwise file an issue for
+each finding you accepted and didn't fix, with `wfctl issue create`, and link
+each issue in its finding's row of the disposition table. A finding you
+rejected isn't filed. Then run `wfctl review agent-sign-off --head <sha>` with
+the branch's head commit, as `opening-a-change` Step 1 says.
 
 A line with `✗ unavailable` names a reviewer whose model's command isn't on
 `PATH`, or whose model has no command in the trunk's `wfctl.json`. wfctl leaves
@@ -464,6 +488,12 @@ from the one given), and **rejected** (with the reason). A run where every
 finding was applied hasn't exercised the reconciliation, and it has only
 relayed three reports. `clean` is a fourth value in that column but not a
 fourth disposition, since it disposes of no finding and carries no reason.
+
+Under auto-approve, a blocker or a security finding you verified is applied
+in the same round, never accepted and left for later. wfctl reads only each
+group's last round, so a finding left in an earlier round isn't caught by
+anything but you. If the fix doesn't belong on this branch, stop and ask the
+user, as Step 1 says.
 
 **A reviewer that found nothing gets a row, not a tick.** Its `#` cell holds
 `—`, not a number or an empty cell, since there is nothing to number and a

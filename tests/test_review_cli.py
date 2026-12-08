@@ -53,7 +53,7 @@ def test_start_prints_the_run_the_reports_path_and_one_line_per_reviewer(
 
     assert result.exit_code == 0, result.output
     assert result.output.splitlines() == [
-        f"security run 001 · round 1 of 3 · 2 commits since {base[:7]} · head {head[:7]}",
+        f"security run 001 · round 1 of 4 · 2 commits since {base[:7]} · head {head[:7]}",
         f"reports: {runs(tmp_path) / '001'}/",
         "s1 claude",
         "s2 claude",
@@ -84,7 +84,7 @@ def test_a_later_run_prints_its_round_of_the_cap(repo: Path) -> None:
     result = run("review", "start", "security")
 
     assert result.exit_code == 0, result.output
-    assert " run 002 · round 2 of 3 · " in result.output.splitlines()[0]
+    assert " run 002 · round 2 of 4 · " in result.output.splitlines()[0]
 
 
 def test_start_at_the_cap_refuses_and_asks_the_user_to_sign_off(
@@ -93,33 +93,33 @@ def test_start_at_the_cap_refuses_and_asks_the_user_to_sign_off(
     """Outcome 4. The second line tells the agent whose move it is, since the
     agent shouldn't start another round or sign off itself."""
     commit(repo, "a")
-    start_rounds(3)
+    start_rounds(4)
 
     result = run("review", "start", "security")
 
     assert result.exit_code == 1
     assert result.output.splitlines() == [
-        "✗ security has run 3 of 3 rounds on this branch, the most review.rounds allows",
+        "✗ security has run 4 of 4 rounds on this branch, the most review.rounds allows",
         "  Ask the user to sign off, and run `wfctl review sign-off` once they say to.",
     ]
-    assert sorted(p.name for p in runs(tmp_path).iterdir()) == ["001", "002", "003"]
+    assert sorted(p.name for p in runs(tmp_path).iterdir()) == ["001", "002", "003", "004"]
 
 
 def test_start_past_a_lowered_cap_says_more_than_the_cap_allows(
     tmp_path: Path, repo: Path,
 ) -> None:
     """The cap read from the trunk can be lower than a count the branch already
-    reached. Read as 'run 4 of 3' it would look like a miscount."""
+    reached. Read as 'run 5 of 4' it would look like a miscount."""
     commit(repo, "a")
-    start_rounds(3)
-    (runs(tmp_path) / "004").mkdir()
-    (runs(tmp_path) / "004" / "run.json").write_text(json.dumps({"head": "x", "reviewers": []}))
+    start_rounds(4)
+    (runs(tmp_path) / "005").mkdir()
+    (runs(tmp_path) / "005" / "run.json").write_text(json.dumps({"head": "x", "reviewers": []}))
 
     result = run("review", "start", "security")
 
     assert result.exit_code == 1
     assert result.output.splitlines() == [
-        "✗ security has run 4 rounds on this branch, more than the 3 review.rounds allows",
+        "✗ security has run 5 rounds on this branch, more than the 4 review.rounds allows",
         "  Ask the user to sign off, and run `wfctl review sign-off` once they say to.",
     ]
 
@@ -133,16 +133,16 @@ def test_start_at_the_cap_with_a_sign_off_says_nothing_is_left_to_review(
     a run."""
     head = commit(repo, "a")
     sign_off(tmp_path, head)
-    start_rounds(3)
+    start_rounds(4)
 
     result = run("review", "start", "security")
 
     assert result.exit_code == 0, result.output
     assert result.output.splitlines() == [
-        f"security has run 3 of 3 rounds since the sign-off at {head[:7]}; "
+        f"security has run 4 of 4 rounds since the sign-off at {head[:7]}; "
         f"the sign-off at {head[:7]} covers every commit left to review",
     ]
-    assert sorted(p.name for p in runs(tmp_path).iterdir()) == ["001", "002", "003"]
+    assert sorted(p.name for p in runs(tmp_path).iterdir()) == ["001", "002", "003", "004"]
 
 
 def test_start_past_a_lowered_cap_with_a_sign_off_says_so_in_the_same_words(
@@ -150,17 +150,46 @@ def test_start_past_a_lowered_cap_with_a_sign_off_says_so_in_the_same_words(
 ) -> None:
     head = commit(repo, "a")
     sign_off(tmp_path, head)
-    start_rounds(3)
-    (runs(tmp_path) / "004").mkdir()
-    (runs(tmp_path) / "004" / "run.json").write_text(json.dumps({"head": "x", "reviewers": []}))
+    start_rounds(4)
+    (runs(tmp_path) / "005").mkdir()
+    (runs(tmp_path) / "005" / "run.json").write_text(json.dumps({"head": "x", "reviewers": []}))
 
     result = run("review", "start", "security")
 
     assert result.exit_code == 0, result.output
     assert result.output.splitlines() == [
-        f"security has run 4 rounds since the sign-off at {head[:7]}, "
-        "more than the 3 review.rounds allows; "
+        f"security has run 5 rounds since the sign-off at {head[:7]}, "
+        "more than the 4 review.rounds allows; "
         f"the sign-off at {head[:7]} covers every commit left to review",
+    ]
+
+
+def test_start_at_the_cap_names_both_sign_offs_when_they_cover_the_range_together(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """The person's sign-off and the agent's sit on two lines a clean merge
+    joins, so neither covers every commit alone. The line names both rather
+    than saying one of them covers it all (code review c2, run 018)."""
+    from wfctl import _review
+
+    base = git(repo, "rev-parse", "HEAD")
+    branch = git(repo, "branch", "--show-current")
+    person = commit(repo, "a")
+    sign_off(tmp_path, person)
+    start_rounds(4)
+    git(repo, "checkout", "-q", "-b", "side", base)
+    agent = commit(repo, "b")
+    _review.agent_sign_off(tmp_path / "state", agent, person)
+    git(repo, "checkout", "-q", branch)
+    git(repo, "merge", "-q", "--no-ff", "-m", "merge side", "side")
+
+    result = run("review", "start", "security")
+
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines() == [
+        f"security has run 4 of 4 rounds since the sign-off at {person[:7]}; "
+        f"the sign-offs at {person[:7]} and {agent[:7]} together cover every commit "
+        "left to review",
     ]
 
 
@@ -169,14 +198,14 @@ def test_start_at_the_cap_with_a_commit_after_the_sign_off_still_refuses(
 ) -> None:
     signed = commit(repo, "a")
     sign_off(tmp_path, signed)
-    start_rounds(3)
+    start_rounds(4)
     commit(repo, "b")
 
     result = run("review", "start", "security")
 
     assert result.exit_code == 1
     assert result.output.splitlines()[0] == (
-        f"✗ security has run 3 of 3 rounds since the sign-off at {signed[:7]}, "
+        f"✗ security has run 4 of 4 rounds since the sign-off at {signed[:7]}, "
         "the most review.rounds allows"
     )
 
@@ -184,11 +213,11 @@ def test_start_at_the_cap_with_a_commit_after_the_sign_off_still_refuses(
 def test_start_after_a_sign_off_at_the_cap_runs_and_names_the_sign_off(
     tmp_path: Path, repo: Path,
 ) -> None:
-    """The count drops from 3 to 0 at the sign-off, and the header says why, so
-    "round 1 of 3" on a branch that already ran three doesn't read as a
+    """The count drops from 4 to 0 at the sign-off, and the header says why, so
+    "round 1 of 4" on a branch that already ran three doesn't read as a
     miscount."""
     commit(repo, "a")
-    start_rounds(3)
+    start_rounds(4)
     signed = commit(repo, "b")
     sign_off(tmp_path, signed)
 
@@ -196,7 +225,7 @@ def test_start_after_a_sign_off_at_the_cap_runs_and_names_the_sign_off(
 
     assert result.exit_code == 0, result.output
     assert (
-        f" run 004 · round 1 of 3 since the sign-off at {signed[:7]} · "
+        f" run 005 · round 1 of 4 since the sign-off at {signed[:7]} · "
         in result.output.splitlines()[0]
     )
 
@@ -320,10 +349,10 @@ def test_start_warns_when_the_branch_sets_a_different_cap(repo: Path) -> None:
     assert result.exit_code == 0, result.output
     lines = result.output.splitlines()
     assert lines[0] == (
-        "⚠ this branch sets review.rounds to 5, but wfctl reads 3 from origin/main "
+        "⚠ this branch sets review.rounds to 5, but wfctl reads 4 from origin/main "
         "until the change merges"
     )
-    assert " run 001 · round 1 of 3 · " in lines[1]
+    assert " run 001 · round 1 of 4 · " in lines[1]
 
 
 def test_start_reads_the_cap_the_trunk_sets(tmp_path: Path, repo: Path) -> None:
@@ -369,9 +398,9 @@ def test_start_warns_when_the_trunks_cap_cannot_be_used(
     assert result.exit_code == 0, result.output
     assert result.output.splitlines()[0] == (
         "⚠ review.rounds on origin/main isn't a whole number of 0 or more; "
-        "wfctl uses the default of 3"
+        "wfctl uses the default of 4"
     )
-    assert " round 1 of 3 · " in result.output.splitlines()[1]
+    assert " round 1 of 4 · " in result.output.splitlines()[1]
 
 
 def test_start_refuses_when_the_trunks_file_cannot_be_read(tmp_path: Path, repo: Path) -> None:
@@ -402,7 +431,7 @@ def test_start_warns_when_the_branch_names_a_different_trunk(repo: Path) -> None
         "⚠ this branch sets trunk to loose, but wfctl reads main from origin/main "
         "until the change merges"
     )
-    assert " run 001 · round 1 of 3 · 1 commit since " in result.output.splitlines()[1]
+    assert " run 001 · round 1 of 4 · 1 commit since " in result.output.splitlines()[1]
 
 
 def test_start_warns_when_the_default_branchs_trunk_is_not_a_name(
@@ -2696,13 +2725,13 @@ def test_start_with_the_first_group_at_the_cap_asks_for_its_own_sign_off(
     the sign-off that skips the first group alone (CodeRabbit on #956)."""
     declare_on_main(tmp_path, repo, RABBIT_FIRST)
     commit(repo, "a")
-    start_rounds(3, "rabbit")
+    start_rounds(4, "rabbit")
 
     result = run("review", "start", "rabbit")
 
     assert result.exit_code == 1
     assert result.output.splitlines() == [
-        "✗ rabbit has run 3 of 3 rounds on this branch, the most review.rounds allows",
+        "✗ rabbit has run 4 of 4 rounds on this branch, the most review.rounds allows",
         "  If rabbit can't run, ask the user to sign off on rabbit alone: "
         "wfctl review sign-off --group rabbit --head <sha>",
     ]

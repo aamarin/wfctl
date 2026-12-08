@@ -1,6 +1,6 @@
 ---
 description: Execute the implementation plan by processing and executing all tasks defined in tasks.md
-allowed-tools: Read Glob Write Edit Bash(.specify/scripts/bash/check-prerequisites.sh*) Bash(git rev-parse*) Bash(git diff*) Bash(git status*) Bash(git merge-base*) Bash(git log*) Bash(wfctl feature-paths*) Bash(wfctl arch context*) Bash(wfctl arch-root*) Bash(wfctl verify*) Bash(wfctl step complete*) Bash(wfctl report-block*) Bash(cat *) Bash(git hash-object*) Bash(wfctl issue view*) Bash(wfctl issue content*)
+allowed-tools: Read Glob Write Edit Bash(.specify/scripts/bash/check-prerequisites.sh*) Bash(git rev-parse*) Bash(git diff*) Bash(git status*) Bash(git merge-base*) Bash(git log*) Bash(wfctl feature-paths*) Bash(wfctl arch context*) Bash(wfctl arch-root*) Bash(wfctl verify*) Bash(wfctl step complete*) Bash(wfctl report-block*) Bash(cat *) Bash(git hash-object*) Bash(wfctl issue view*) Bash(wfctl issue content*) Bash(sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e '/^## Implementation$/,$d')
 ---
 
 ## User Input
@@ -35,26 +35,108 @@ was chosen. Do not add work because a record mentions it and `tasks.md` does not
 Read `FEATURE_DIR/test-plan.md` before executing the first task, and recompute
 each row of its `Inputs` table as its contract says.
 
-1. If a row doesn't match, or a planning file has no row, stop. Print the input that changed and run
-   `/test-planning` to refine the plan, then come back. An input that changed
-   after the plan was written may have changed what the code must do, and code
-   written against the old plan would pass tests that no longer show it.
+1. If a row doesn't match, or a planning file has no row, stop. Print the
+   input that changed and run `/test-planning` to refine the plan, and pass it
+   each open BLOCKER in `testing-review.md`, so the refinement fixes them too.
+   Then come back. An input that changed after the plan was written may have
+   changed what the code must do, and code written against the old plan would
+   pass tests that no longer show it.
 2. If there's no `test-plan.md`, stop and run `/test-planning` the same way. A
    missing plan isn't a plan with nothing to test.
 
-Recompute the rows once more before running `wfctl step complete implement`
-at step 9b, and handle a mismatch or a missing row the same way. An input that changed partway
-through the run would otherwise go unnoticed while the completion record
-closes the step against the old plan.
+Once every row matches, read the plan's `Assessment` section. The testing
+reviewer wrote it during `/plan-review`, and it says whether the plan the code
+is about to follow is the plan that was reviewed. It is in one of three states:
 
-After either refinement, compare the plan's `planned` obligations against the
-tags in `tasks.md`. Analyze has already run, so nothing else catches an
-obligation the refinement added. For each one no task carries, add a test task
-tagged with its ID. Do the same for an obligation whose cases the refinement
-added or changed after its task was ticked, since that task wrote the earlier
-cases. Do both before the completion record. A case marked `yes` that arrives
-after its code is committed records `failed before <commit>`, as
-`implementing-the-plan.md` says, rather than a failure made up to fill the row.
+1. `Pending: plan review hasn't assessed this plan yet.` Go on only when
+   someone recorded that the plan review doesn't apply (using `wfctl step none
+   plan.plan-review`), which writes the file
+   `FEATURE_DIR/exceptions/plan.plan-review.md`. An agent can run that command
+   as well as a person, so the file doesn't mean a person checked the skip.
+   Read it with `cat`, and say in your report that the plan has no testing
+   review. Without that file, stop and name `/plan-review`.
+2. A `Reviewed: plan.md …` line that names no planned part, from a plan
+   reviewed before the testing review shipped. Stop and name `/plan-review`,
+   which gives the plan its first testing review. The line can't show
+   whether the plan was refined after that review, by this session or an
+   earlier one, so the stop doesn't depend on what this session remembers.
+   If this session refined the plan and can't start a subagent, ask the
+   person to start a new session that runs `/plan-review` instead. As in
+   state 1, go on when `FEATURE_DIR/exceptions/plan.plan-review.md` records
+   that the plan review doesn't apply. Read it with `cat`, and say in your
+   report that the plan has no testing review.
+3. A `Reviewed: test-plan.md (planned part) <id> on <timestamp>` line.
+   Recompute the planned part in `FEATURE_DIR`, as the plan contract's
+   `Assessment` subsection says:
+
+   ```bash
+   cat test-plan.md | sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e '/^## Implementation$/,$d' | git hash-object --stdin
+   ```
+
+   Where you can't `cd` into `FEATURE_DIR`, give `cat` the plan's full path
+   instead. The bytes are the same, so the id is too.
+
+   A different id means the plan was refined after its review, so code would
+   follow obligations nobody reviewed. Stop, print both ids, and name
+   `/plan-review`. If this session refined the plan and can't start a
+   subagent, `/plan-review` can't review it here, so ask the person to start
+   a new session that runs `/plan-review` instead. The same holds wherever
+   this command checks the planned part again. A match goes on.
+
+Anything else: stop, quote the section, and name `/plan-review`. That covers a
+missing `Assessment`, a no-spec pending line on a spec-route plan, and a
+verdict with no `Reviewed` line, since none of them says the plan was
+reviewed.
+
+In states 1 and 2, a plan whose testing reviewer couldn't start, which the
+`Testing adequacy` row in the last `## Review` section of
+`FEATURE_DIR/scans/plan-review.md` says, isn't a case for `wfctl step none
+plan.plan-review`. The session that wrote the plan would then skip its
+independent review, and auto-approve doesn't lift that stop. `/plan-review`
+leaves `Assessment` as it is when no reviewer could start, so a plan reviewed
+before the testing review shipped still carries the older line. Ask the
+person to start a new session that runs `/plan-review`. Nothing checks this,
+so the stop relies on the agent, as the `pre-code-testing-review` record says
+(#1059).
+
+On every run, once the `Assessment` check goes on, compare the plan's
+`planned` obligations against the tags in `tasks.md`. Analyze has already run,
+so nothing else catches an obligation a refinement added, and the run that
+comes back from `/plan-review` didn't make that refinement itself. For each
+obligation no task carries, add a test task tagged with its ID. Do the same
+for an obligation whose cases a refinement added or changed after its task
+was ticked, since that task wrote the earlier cases. Do both before the
+completion record.
+
+A case marked `yes` that arrives after its code is committed is replayed at
+the parent of the first commit of that code, as `implementing-the-plan.md`
+says. Its row records `failed before <commit>`, naming that first commit,
+rather than a failure made up to fill the row. Two situations also send the
+case to the maintainer, written in the row's evidence as
+`escalated: <why>. Decides: maintainer`, before `passes at`, and never as an
+`Escalations` entry, which would change the planned part:
+
+1. If the replay fails on a missing import, name, file, or fixture instead of
+   an assertion, the row records
+   `no failure about the behavior before <commit>: <error>` instead.
+2. If the plan's policy asks for a separate failing commit and grants no
+   exemption for a late case, the case can't meet it.
+
+In either situation, name the case in the PR body so the maintainer sees it
+before the merge. A case in both situations gets one escalation that says both.
+
+Once the last task's work is done, and before the refactor pass below,
+recompute the rows once more and handle a mismatch or a missing row the same
+way. Then run the planned part check again, so a refinement made during this
+run goes back to `/plan-review` rather than closing the step against a plan
+nobody reviewed. The gap analysis that follows writes only under
+`Implementation`, so it doesn't change the planned part, and a later wave that
+shares this plan reads the same id. An `Escalations` entry for an outcome no
+source states, or a level change, made while a task ran is written above the
+cut, and it counts as a refinement made during this run. Both checks still
+come before `wfctl step complete implement` at step 9b. An input that changed
+partway through the run would otherwise go unnoticed while the completion
+record closes the step against the old plan.
 
 Each test task names the obligations it carries, as `[O1, O4]`. Write each of
 those obligations' cases by `.agents/skills/test-planning/references/implementing-the-plan.md`

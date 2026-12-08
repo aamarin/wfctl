@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded
 ---
 
 # Level 4 owns Python pattern selection, and it needs a skill to own it with
@@ -109,3 +109,4 @@ because the commit message calls it a port and a later reader would look.
   and `wfctl verify` already checks completion (`wfctl-runs-the-verification`),
   so `design-levels` §4 now names `wfctl verify` in its place. The decision is
   unchanged, since the pattern choice still happens before either check runs.
+- 2026-12-06  superseded  — by pattern-selection-routes-by-language

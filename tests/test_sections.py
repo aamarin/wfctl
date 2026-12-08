@@ -226,6 +226,19 @@ def test_a_commented_out_heading_does_not_count() -> None:
     assert _sections.body_findings(body, [NAME]) == [MISSING]
 
 
+def test_a_heading_inside_a_pre_block_neither_opens_nor_ends_a_section() -> None:
+    """Code run 003 on #975. `check-body` shares the walk the record readers
+    use, which now hides a `<pre>` block's lines the way GitHub does, and no
+    test pinned what that changes for a PR body. GitHub shows a `## ` line
+    inside a `<pre>` block as code, so it doesn't answer the section, and it
+    doesn't cut off the answer above it."""
+    hidden = _body(f"<pre>\n## {NAME}\nNo, small change.\n</pre>")
+    quoted = _body(f"## {NAME}\n<pre>\n## Other\n</pre>\nNo, small change.\n")
+
+    assert _sections.body_findings(hidden, [NAME]) == [MISSING]
+    assert _sections.body_findings(quoted, [NAME]) == []
+
+
 def test_a_third_level_heading_matches() -> None:
     body = _body(f"### {NAME}\nNo, small change.\n")
     assert _sections.body_findings(body, [NAME]) == []

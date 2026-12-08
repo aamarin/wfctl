@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import shlex
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -106,7 +107,8 @@ def test_a_proposed_record_holds_both_the_create_and_the_merge(
         "  owns-a-thing (proposed)\n"
         "  Under auto-approve, first run wfctl arch agent-accept <slug> on each record"
         " this branch adds.\n"
-        "  Ask a person to accept or reject each one still proposed before the PR opens.\n"
+        "  Ask a person to accept each amended record, and to accept or reject each"
+        " proposed one, before the PR opens.\n"
     )
 
     assert guard("gh pr create --fill", repos.feature) == (2, expected)
@@ -564,7 +566,8 @@ def test_one_refusal_names_a_contradiction_and_an_unaccepted_record(
         "  owns-another (proposed)\n"
         "  Under auto-approve, first run wfctl arch agent-accept <slug> on each record"
         " this branch adds.\n"
-        "  Ask a person to accept or reject each one still proposed before the PR opens.\n"
+        "  Ask a person to accept each amended record, and to accept or reject each"
+        " proposed one, before the PR opens.\n"
     )
 
 
@@ -580,3 +583,310 @@ def test_two_records_contradicting_one_context_are_both_named(
     found = _record_gate.contradictions(*_checks(repos))
 
     assert [p.subject for p in found] == ["owns-a-thing", "owns-another"]
+
+
+# --- #255: an accepted record changed on a branch -----------------------------
+
+SLUG = "install-modes"
+PATH = f"docs/architecture/{SLUG}.md"
+TRUNK_RECORD = (
+    "---\nstatus: accepted\ngoverns: architecture-records\n---\n\n# A decision\n\n"
+    "## Decision\n\nThe installer supports four modes.\n\n## Log\n\n"
+    "- 2026-01-02  proposed    — #1: first draft\n"
+    "- 2026-01-03  accepted    — approved by the user\n"
+)
+AMENDED = "- 2026-02-01  amended     — #255: five modes, after review\n"
+IMPLEMENTED = "- 2026-02-03  implemented — #255\n"
+LAST_LINE = (
+    "  Ask a person to accept each amended record, and to accept or reject each"
+    " proposed one, before the PR opens.\n"
+)
+
+
+def on_trunk(repos: Repos, text: str = TRUNK_RECORD, slug: str = SLUG) -> None:
+    """Put a record on `main` and merge it into the branch, so the merge base the
+    gate reads holds it."""
+    folder = repos.main / "docs" / "architecture"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{slug}.md").write_text(text)
+    git(repos.main, "add", "docs")
+    git(repos.main, "commit", "-q", "-m", f"record {slug}")
+    git(repos.main, "push", "-q", "origin", "HEAD")
+    git(repos.feature, "fetch", "-q", "origin")
+    git(repos.feature, "merge", "-q", "origin/main")
+
+
+def on_branch(repos: Repos, text: str, slug: str = SLUG, newline: str | None = None) -> None:
+    folder = repos.feature / "docs" / "architecture"
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / f"{slug}.md").open("w", newline=newline) as f:
+        f.write(text)
+    git(repos.feature, "add", "docs")
+    git(repos.feature, "commit", "-q", "-m", f"change {slug}")
+
+
+def edited(text: str = TRUNK_RECORD) -> str:
+    return text.replace("four modes", "five modes")
+
+
+def unlogged(path: str = PATH) -> str:
+    return (
+        f"✗ 604-x edits {path}, an accepted record, with no amended line.\n"
+        "  Append a line saying what changed and why, then ask the user to accept it again:\n"
+        f"  - {date.today().isoformat()}  amended     — <what changed and why>\n"
+        "  If the decision itself changed, write a new record that supersedes it instead.\n"
+    )
+
+
+def waiting(*lines: str) -> str:
+    return (
+        "✗ 604-x touches records nobody has accepted:\n"
+        + "".join(f"  {line}\n" for line in lines)
+        + "  Under auto-approve, first run wfctl arch agent-accept <slug> on each record"
+        " this branch adds.\n"
+        + LAST_LINE
+    )
+
+
+@pytest.mark.parametrize("change", [
+    pytest.param(edited(), id="no log line"),
+    pytest.param(edited() + IMPLEMENTED, id="a log line that is not amended"),
+    pytest.param(
+        TRUNK_RECORD.replace("architecture-records", "worktree-guard"), id="governs",
+    ),
+])
+def test_an_unlogged_edit_to_an_accepted_record_is_refused_with_the_fix(
+    repos: Repos, guard: Guard, specs: Path, change: str,
+) -> None:
+    """C1 - C3, T1 - T3. Before #255 the gate read only the status, so an agent
+    following the 35 records amended by hand could change accepted text and
+    open the PR, and the user saw it only by reading the record's diff."""
+    on_trunk(repos)
+    on_branch(repos, change)
+    repos.complete(repos.feature, "604-x")
+
+    assert guard("gh pr create --fill", repos.feature) == (2, unlogged())
+    assert _record_gate.unlogged_edits(*_checks(repos)) == [evidence.Problem(
+        _record_gate.UNLOGGED_EDIT, "fix", SLUG, tuple(
+            line.removeprefix("✗ ").removeprefix("  ") for line in unlogged().splitlines()
+        ),
+    )]
+
+
+@pytest.mark.parametrize("tail", [
+    pytest.param("", id="amended last"),
+    pytest.param(IMPLEMENTED, id="amended then implemented"),
+])
+def test_an_amendment_waits_for_the_users_accept(
+    repos: Repos, guard: Guard, specs: Path, tail: str,
+) -> None:
+    """C4, C5, T4, T5. An amendment the agent logged still needs the user, so
+    the record joins the list a person rules on, and the list's last line no
+    longer says only proposed records wait."""
+    on_trunk(repos)
+    on_branch(repos, edited() + AMENDED + tail)
+    repos.complete(repos.feature, "604-x")
+
+    assert guard("gh pr create --fill", repos.feature) == (
+        2, waiting(f"{SLUG} (amended, not accepted since)"),
+    )
+    assert _record_gate.unaccepted(*_checks(repos)) == [evidence.Problem(
+        _record_gate.UNACCEPTED, "person", SLUG, (f"{SLUG} (amended, not accepted since)",),
+    )]
+
+
+def test_a_rewritten_trunk_log_is_refused(repos: Repos, guard: Guard, specs: Path) -> None:
+    """C6, T6. The branch's `Log` is longer than the trunk's and still lost a
+    line, so a count would let it through."""
+    on_trunk(repos)
+    on_branch(
+        repos,
+        TRUNK_RECORD.replace("- 2026-01-02  proposed    — #1: first draft\n", "")
+        + IMPLEMENTED + IMPLEMENTED,
+    )
+    repos.complete(repos.feature, "604-x")
+
+    assert guard("gh pr create --fill", repos.feature) == (2, (
+        f"✗ 604-x changes or deletes a Log line {PATH} had on the trunk.\n"
+        "  Restore the Log lines from the trunk, and append new lines after them.\n"
+    ))
+
+
+@pytest.mark.parametrize("status", ["superseded", "retired"])
+def test_an_edit_beside_a_supersede_or_retire_is_refused(
+    repos: Repos, guard: Guard, specs: Path, status: str,
+) -> None:
+    """C7, T7. The accept that supersedes a record changes only its status and
+    appends a line, so any other edit rewrites the record as it ends."""
+    on_trunk(repos)
+    on_branch(
+        repos,
+        edited().replace("status: accepted", f"status: {status}")
+        + f"- 2026-02-05  {status:<12}— by #300\n",
+    )
+    repos.complete(repos.feature, "604-x")
+
+    assert guard("gh pr create --fill", repos.feature) == (2, (
+        f"✗ 604-x edits {PATH} and also marks it {status}.\n"
+        f"  A {status} record keeps the text it had. Undo the edits outside its status"
+        " field and Log.\n"
+    ))
+
+
+def test_a_git_failure_reading_the_merge_base_refuses(
+    repos: Repos, guard: Guard, specs: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C17, FR-010. A failed read would otherwise look like a record the branch
+    added, which the check leaves alone."""
+    on_trunk(repos)
+    on_branch(repos, edited())
+    repos.complete(repos.feature, "604-x")
+    run = _review_gate._Session.run
+
+    def ls_tree_fails(self: _review_gate._Session, *args: str, **kw: bool) -> str:
+        if args[:2] == ("git", "ls-tree"):
+            raise _review_gate._Failed("git ls-tree failed: bad object")
+        return run(self, *args, **kw)
+
+    monkeypatch.setattr(_review_gate._Session, "run", ls_tree_fails)
+
+    code, err = guard("gh pr create --fill", repos.feature)
+
+    assert code == 2
+    assert "✗ the review check failed: git ls-tree failed: bad object" in err
+
+
+def test_a_proposed_trunk_record_edited_on_the_branch_is_only_listed_as_proposed(
+    repos: Repos, guard: Guard, specs: Path,
+) -> None:
+    """C19, FR-009. A proposed record's text isn't frozen yet."""
+    proposed = TRUNK_RECORD.replace("status: accepted", "status: proposed")
+    on_trunk(repos, proposed)
+    on_branch(repos, edited(proposed))
+    repos.complete(repos.feature, "604-x")
+
+    assert guard("gh pr create --fill", repos.feature) == (2, waiting(f"{SLUG} (proposed)"))
+
+
+@pytest.mark.parametrize("amend", [False, True], ids=["no amended line", "amended line"])
+def test_an_accepted_record_set_back_to_proposed_and_edited(
+    repos: Repos, guard: Guard, specs: Path, amend: bool,
+) -> None:
+    """C21, clarification 2. Setting the status back doesn't excuse the edit,
+    and a record proposed at the head gets only its `(proposed)` line."""
+    on_trunk(repos)
+    on_branch(
+        repos,
+        edited().replace("status: accepted", "status: proposed") + (AMENDED if amend else ""),
+    )
+    repos.complete(repos.feature, "604-x")
+
+    expected = waiting(f"{SLUG} (proposed)")
+    assert guard("gh pr create --fill", repos.feature) == (
+        2, expected if amend else unlogged() + expected,
+    )
+
+
+def test_one_refusal_orders_a_contradiction_an_unlogged_edit_and_an_amendment(
+    repos: Repos, guard: Guard, specs: Path,
+) -> None:
+    """C27. The contract prints contradictions, then unlogged edits, then the
+    list a person rules on, so the agent fixes its own problems before asking."""
+    exception = own_exception(specs, "604-x")
+    on_trunk(repos)
+    on_trunk(repos, slug="other-modes")
+    on_branch(repos, edited())
+    on_branch(repos, edited() + AMENDED, slug="other-modes")
+    repos.complete(repos.feature, "604-x")
+
+    def contradiction(path: str) -> str:
+        return (
+            f"✗ 604-x touches {path}, but its spec folder says no boundary moved.\n"
+            "  The record answers the boundary question, so delete the exception:\n"
+            f"  rm {shlex.quote(str(exception))}\n"
+        )
+
+    assert guard("gh pr create --fill", repos.feature) == (2, (
+        contradiction(PATH)
+        + contradiction("docs/architecture/other-modes.md")
+        + unlogged()
+        + waiting("other-modes (amended, not accepted since)")
+    ))
+
+
+@pytest.mark.parametrize("change", [
+    pytest.param(edited() + AMENDED + "- 2026-02-02  accepted    — approved by the user\n",
+                 id="amended then accepted"),
+    pytest.param(TRUNK_RECORD + IMPLEMENTED, id="a log line appended"),
+    pytest.param(
+        TRUNK_RECORD.replace("status: accepted", "status: superseded")
+        + "- 2026-02-05  superseded  — by successor\n",
+        id="the accept's supersede",
+    ),
+])
+def test_an_ordinary_change_to_an_accepted_record_passes(
+    repos: Repos, guard: Guard, specs: Path, change: str,
+) -> None:
+    """C8 - C10, L1 - L3. A check that refused these would be worked around."""
+    on_trunk(repos)
+    on_branch(repos, change)
+    repos.complete(repos.feature, "604-x")
+
+    assert guard("gh pr create --fill", repos.feature) == (0, "")
+
+
+def test_a_trunk_record_already_ending_in_amended_passes_an_appended_line(
+    repos: Repos, guard: Guard, specs: Path,
+) -> None:
+    """C20, clarification 1. Eleven accepted records on `main` end in `amended`,
+    and only the branch's own lines count."""
+    on_trunk(repos, TRUNK_RECORD + AMENDED)
+    on_branch(repos, TRUNK_RECORD + AMENDED + IMPLEMENTED)
+    repos.complete(repos.feature, "604-x")
+
+    assert guard("gh pr create --fill", repos.feature) == (0, "")
+
+
+def test_a_trunk_amendment_after_the_branch_point_is_not_the_branchs_edit(
+    repos: Repos, guard: Guard, specs: Path,
+) -> None:
+    """The gate compares against the merge base, not the trunk's tip. Every
+    other gate test merges `main` into the branch, so the two were the same
+    commit, and a gate reading the tip passed them all (code review round 1,
+    c2). Read from the tip, the trunk's later amendment would look like the
+    branch rewrote the record and its `Log`."""
+    on_trunk(repos)
+    later = repos.main / "docs" / "architecture" / f"{SLUG}.md"
+    later.write_text(
+        edited() + AMENDED + "- 2026-02-02  accepted    — approved by the user\n"
+    )
+    git(repos.main, "commit", "-q", "-am", "amend on main")
+    git(repos.main, "push", "-q", "origin", "HEAD")
+    git(repos.feature, "fetch", "-q", "origin")
+    on_branch(repos, TRUNK_RECORD + IMPLEMENTED)
+    repos.complete(repos.feature, "604-x")
+
+    assert guard("gh pr create --fill", repos.feature) == (0, "")
+
+
+def test_a_record_the_branch_adds_and_edits_after_the_agents_accept_passes(
+    repos: Repos, guard: Guard, specs: Path,
+) -> None:
+    """C11, L4. The record isn't at the merge base, so it's the branch's own
+    work, and the agent's accept already covered it."""
+    on_branch(repos, TRUNK_RECORD)
+    on_branch(repos, edited())
+    repos.complete(repos.feature, "604-x")
+
+    assert guard("gh pr create --fill", repos.feature) == (0, "")
+
+
+def test_line_endings_and_trailing_spaces_alone_pass(
+    repos: Repos, guard: Guard, specs: Path,
+) -> None:
+    """C12, L5."""
+    on_trunk(repos)
+    on_branch(repos, "\n".join(f"{line}  " for line in TRUNK_RECORD.split("\n")), newline="\r\n")
+    repos.complete(repos.feature, "604-x")
+
+    assert guard("gh pr create --fill", repos.feature) == (0, "")
