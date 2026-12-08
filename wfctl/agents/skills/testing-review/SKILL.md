@@ -151,8 +151,11 @@ That's one of two places:
 1. A fresh context the current session starts, such as a subagent. The
    report's scope reads `Context: fresh`.
 2. A session that hasn't written or refined `test-plan.md`, such as a new
-   session a person starts on the branch. It runs the review in place, and the
-   report's scope reads `Context: new session`.
+   session a person starts on the branch. It runs the review in place once a
+   person in that session asks for it, and the report's scope reads `Context:
+   new session`. A session the restart hook started doesn't qualify on its
+   own, since nobody is at its prompt and it begins from the plan author's
+   handoff, so it waits for a person like the session before it.
 
 The session that wrote or refined the plan never runs the review itself, even
 when the host can't start a subagent. A review it ran would be a

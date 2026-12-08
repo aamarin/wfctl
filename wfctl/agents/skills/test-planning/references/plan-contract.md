@@ -179,9 +179,8 @@ since the agent would be inventing the rule its own tests then confirm.
 
 An entry stays open until a person answers it. Filing an issue tracks the
 question, but it doesn't answer it. A person can answer by deferring the
-question to an issue they name. The entry then ends with
-`Answered: <person> deferred to #<n> (<where they said it>)`, and an entry
-with that line counts as answered.
+question to an issue they name. Record that answer under `## Open clarifications`, as the section below says, and leave the entry as it
+is.
 
 A late case whose replay shows no failure about the behavior, or that the
 testing policy can't take, doesn't get an entry here. Its question comes after
@@ -234,6 +233,16 @@ A new plan starts with its route's pending line:
 
 Questions raised while planning that a person still has to answer, each with
 where it was asked. #874's capture mechanism writes here once it ships.
+
+A person's answer that changes nothing the plan shows, such as deferring the
+question to an issue, is recorded here too, one line per question:
+`- <id> answered: <person> deferred to #<n> (<where they said it>)`. The id
+is the `Escalations` entry, the `Implementation` row, or the item in this
+section that the answer closes. This section sits below the reviewed part,
+so recording an answer doesn't read as a refinement. An answer that changes
+what the plan must show, such as an expected outcome, is a refinement through
+`/test-planning` instead. A question with an `answered:` line here counts as
+answered.
 
 ### Implementation
 

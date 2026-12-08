@@ -30,16 +30,26 @@ pipeline step and no approval of its own:
 The session that wrote or refined the plan never runs the review, since it
 would be grading its own plan. If no reviewer could start, such as on a host
 with no subagents, the plan stays unreviewed and the change stops before code
-until a session that didn't write the plan runs the review, such as a new
-session the user starts. Auto-approve doesn't lift this stop.
+until a session that didn't write the plan runs the review once a person in
+it asks, such as a new session the user starts. Auto-approve doesn't lift this
+stop, and neither does a session the restart hook started with nobody at its
+prompt.
 
 A question in the plan that only a person answers stays open until a person
-answers it, and filing an issue doesn't answer it. Under auto-approve, the
-agent doesn't sign off at the review round cap while such a question is open,
-whatever its priority. `wfctl review agent-sign-off` doesn't check this, so
-the stop relies on the agent following `opening-a-change`. Whether an open
-question is a person's to answer is a judgment made by reading the plan, not a
-field a check can read, so it stays guidance (`a-rule-is-expressed-as-a-check`).
+answers it, and filing an issue doesn't answer it. A person's answer that
+changes nothing the plan shows, such as a deferral to an issue, is recorded
+as an `answered:` line under the plan's `Open clarifications`, below the
+reviewed part, so recording it doesn't read as a refinement. Under
+auto-approve, the agent doesn't sign off at the review round cap while such a
+question is open, whatever its priority.
+
+Two of these stops rely on the agent for now. `wfctl review agent-sign-off`
+doesn't check for an open question, and `speckit.implement` goes on past an
+unreviewed plan when an agent recorded `wfctl step none plan.plan-review`.
+Every question on the stop list is a fixed marker in a file, so
+`a-rule-is-expressed-as-a-check` asks for a check, and #1059 adds one. It
+changes `agent-signs-off-at-round-cap`, which is accepted on `main`, so it
+waits for the maintainer.
 
 The review's depth follows the plan's depth. An exemption claim gets a check of
 the claim against the testing policy's conditions, a light plan gets the
@@ -179,3 +189,4 @@ removes none.
 - 2026-12-06  accepted    — by the agent under auto-approve, with no person asked
 - 2026-12-08  amended     — the plan's author never runs its review, and an open testing question stops the agent sign-off (PR #1030 review)
 - 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
+- 2026-12-08  amended     — answers are recorded below the reviewed part, and the record names the stops that rely on the agent (#1059)

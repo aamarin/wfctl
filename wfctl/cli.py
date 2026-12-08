@@ -8766,8 +8766,9 @@ def _cap_line_under_auto_approve(
     except _review.ReviewError:
         return _ASK_FOR_SIGN_OFF
     return (
-        "  Auto-approve is on: on a blocker or any security finding, ask the user and "
-        "file nothing. Otherwise file the unfixed findings, then run "
+        "  Auto-approve is on: on a blocker, any security finding, or an open "
+        "test-plan question opening-a-change Step 1 lists, ask the user and file "
+        "nothing. Otherwise file the unfixed findings, then run "
         f"wfctl review agent-sign-off --head {head[:7]}."
     )
 

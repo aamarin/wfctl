@@ -130,10 +130,12 @@ line names `wfctl review agent-sign-off`, do these steps instead:
    ships, so a security finding is never filed on this path. Stop the same
    way when `test-plan.md` or `testing-review.md` holds a question only a
    person answers, whatever its priority. That's each open question Step 4
-   asks the body to name: an open `Escalations` entry, an `escalated:` row or
-   a `not written:` row under `Implementation`, an item under `Open
-   clarifications`, or an open testing review finding whose `Decides` field
-   names who decides, such as an `exemption claimed` outside the policy. A
+   asks the body to name and no `answered:` line closes: an open
+   `Escalations` entry, an `escalated:` row or a `not written:` row under
+   `Implementation`, a walkthrough or review that wasn't run, an item under
+   `Open clarifications`, or an open testing review finding whose `Decides`
+   field names who decides, such as an `exemption claimed` outside the
+   policy. A
    review finding that the change departs from the testing policy stops it
    too. Filing an issue for one of these doesn't answer it, and the agent's
    sign-off would let the change merge with the question still open.
@@ -366,8 +368,9 @@ block on it.
      `Escalations` entry it points to.
   5. An `Escalations` entry nobody has answered, even when no row points to
      it, such as one written at planning time, and each item under `Open
-     clarifications`. An entry with an `Answered:` line is answered, and a
-     deferral it records goes in the body as the issue it names.
+     clarifications`. A question with an `answered:` line under `Open
+     clarifications` is answered, and the body names the issue it was
+     deferred to.
   6. Each finding still open in `testing-review.md`, with its ID and who
      decides it, where its `Decides` field names one.
 

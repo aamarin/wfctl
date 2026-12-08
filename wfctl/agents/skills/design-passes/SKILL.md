@@ -183,9 +183,8 @@ section, and it never edits the plan. A session that wrote or refined the
 plan never runs the review itself. If the host can't start a fresh context,
 stop before code, tell the person no reviewer could start and why, and ask
 them to start a new session that runs the testing review. A session that
-didn't write or refine the plan runs the review in place, such as the new
-session a person started for this, as the testing review skill's
-`### Independence` says. Auto-approve doesn't lift this stop, and the same
+didn't write or refine the plan runs the review in place, once a person in it
+asks for it, as the testing review skill's `### Independence` says. Auto-approve doesn't lift this stop, and the same
 holds wherever this step or step 5 runs the reviewer again, where the stop
 comes before the refactor instead. What happens next depends on its open
 BLOCKER findings:

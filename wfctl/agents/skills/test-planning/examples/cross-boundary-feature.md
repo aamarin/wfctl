@@ -104,8 +104,7 @@ skills ship and cross-reference.
 - E1  No input says what happens to `Assessment` once `/test-planning` refines
       the plan after a review. Decides: maintainer. Held: `Assessment` keeps
       its `Reviewed` line, and the `/plan-review` input check skips
-      `test-plan.md`. Answered: maintainer deferred to #912 (comment on
-      the issue).
+      `test-plan.md`.
 - E2  FR-012 reports "an obligation with no task or reused test" without
       saying whether that includes one marked `escalated` or `accepted risk`,
       which by definition has neither. Decides: maintainer. Held: analyze
@@ -136,6 +135,7 @@ Pending: plan review hasn't assessed this plan yet.
 - C15 needs a `/plan-review` run, and the branch has used the review cap's
   three rounds. Asked: in the PR body, for a sign-off or for C15 to run after
   merge.
+- E1 answered: maintainer deferred to #912 (comment on the issue)
 
 ## Implementation
 

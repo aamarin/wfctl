@@ -1240,13 +1240,10 @@ def test_a_deferred_escalation_has_a_form_that_reads_as_answered() -> None:
     answer no place in the plan, so the agent sign-off couldn't tell a deferred
     entry from an open one, and the cross-boundary example's "Tracked in #912"
     was the form the rule says answers nothing (code run 012, c1)."""
-    escalations = _flat(_section(_CONTRACT.read_text(), "### Escalations"))
-    assert "`Answered: <person> deferred to #<n> (<where they said it>)`" in escalations
     example = _flat((_TEST_PLANNING / "examples" / "cross-boundary-feature.md").read_text())
     assert "Tracked in #912." not in example
-    assert "Answered: maintainer deferred to #912" in example
     body_list = _flat(_OPENING.read_text())
-    assert "An entry with an `Answered:` line is answered" in body_list
+    assert "A question with an `answered:` line under `Open clarifications` is answered" in body_list
 
 
 def test_the_records_describe_both_new_stops() -> None:

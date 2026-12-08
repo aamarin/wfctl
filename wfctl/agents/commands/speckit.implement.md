@@ -56,7 +56,9 @@ is about to follow is the plan that was reviewed. It is in one of three states:
    testing reviewer couldn't start isn't a case for `wfctl step none
    plan.plan-review`, since the session that wrote the plan would then skip
    its independent review, and auto-approve doesn't lift that stop. Ask the
-   person to start a new session that runs `/plan-review`.
+   person to start a new session that runs `/plan-review`. Nothing checks
+   this, so the stop relies on the agent, as the `pre-code-testing-review`
+   record says (#1059).
 2. A `Reviewed: plan.md …` line that names no planned part, from a plan
    reviewed before the testing review shipped. Go on, and say in your report
    that the plan has no testing review, since the plan review already
