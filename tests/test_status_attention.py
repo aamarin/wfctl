@@ -545,3 +545,19 @@ def test_a_clarify_scan_with_nothing_outstanding_now_reports_none(
     _clarify_scan(storyctl_dir, *sessions)
 
     assert _report(storyctl_dir).attention is None
+
+
+def test_records_kept_outside_the_repository_report_no_approval(
+    storyctl_dir: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """[O20]. Git can't say what this branch changed under a path it doesn't
+    track, so no record there reads as the branch's, the same answer the
+    `architecture accepted` fact gives."""
+    outside = storyctl_dir.repo_root.parent / "records-elsewhere"
+    outside.mkdir(exist_ok=True)
+    monkeypatch.setenv("WFCTL_ARCH_DIR", str(outside))
+    (outside / "testing-policy-cli.md").write_text(_record_text("testing-policy-cli"))
+    storyctl_dir.stage_upstream_of("tasks")
+    grant_auto_approve(storyctl_dir.agent_dir, True)
+
+    assert _report(storyctl_dir).attention is None

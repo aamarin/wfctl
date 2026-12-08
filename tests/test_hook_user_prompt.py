@@ -272,6 +272,8 @@ USER = [
     "Continue.",
     "/speckit.planx",
     "please run /speckit.plan now",
+    "",
+    "   ",
 ]
 
 
