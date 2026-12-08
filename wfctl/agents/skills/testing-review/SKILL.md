@@ -154,7 +154,9 @@ current session, and the report's scope reads `Context: same session (<why>)`.
 2. **No-spec route.** Step 4 of `.agents/skills/design-passes` runs it after
    `/test-planning` and before the failing test. An open BLOCKER goes back to
    `/test-planning` once, the reviewer reassesses, and a BLOCKER still open
-   stops the change before code.
+   stops the change before code. Step 5 runs it again once the code works,
+   when writing the cases changed the plan, and a BLOCKER still open after
+   one refinement there stops the change before the refactor.
 
 ### Depth
 
@@ -185,10 +187,11 @@ about.
    write. Then recompute each identity as `### Inputs and their identities`
    says.
 2. If `testing-review.md` exists, read it first. This run is a re-review: carry
-   each finding forward under its ID. The scope reads `Review type: re-review
-   of <the earlier planned part id>`. When the caller says this run follows
-   the refinement the design passes allow, it reads `Review type: re-review of <the earlier planned part id> after the refinement`,
-   so a restarted session can tell the refinement is spent.
+   each finding forward under its ID. The scope reads `Review type: re-review of
+   <the earlier planned part id>`. When the caller says this run follows the
+   refinement the design passes allow, it reads `Review type: re-review of <the
+   earlier planned part id> after the refinement`, so a restarted session can
+   tell the refinement is spent.
 3. Run the rubric for the plan's depth, from `references/pre-code-rubric.md`.
 4. On the no-spec route, compare the plan with the reason in
    `exceptions/spec.md`. A plan whose obligations contradict the reason, such

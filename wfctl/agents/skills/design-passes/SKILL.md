@@ -186,11 +186,11 @@ depends on its open BLOCKER findings:
    MINOR findings stay open in the report and the PR body names them. Tell
    the person about any open finding that names who decides it before you
    write the failing test, since its answer can change what the test shows.
-2. With an open BLOCKER, run `/test-planning` once with the findings, then
-   have the testing reviewer reassess, and tell it this run follows the
-   refinement. A reassessment with no BLOCKER open,
-   counting any it found for the first time, goes on to the failing test. A MAJOR it leaves open gets no second refinement here, since each
-   refinement needs its own review, and the PR body names it.
+2. With an open BLOCKER, run `/test-planning` once with the findings, then have
+   the testing reviewer reassess, and tell it this run follows the refinement. A
+   reassessment with no BLOCKER open, counting any it found for the first time,
+   goes on to the failing test. A MAJOR it leaves open gets no second refinement
+   here, since each refinement needs its own review, and the PR body names it.
 3. With a BLOCKER still open after that reassessment, stop before code. Tell
    the person each open finding and who decides it, as its `Decides` field
    gives. A finding one refinement couldn't fix is usually a person's to
@@ -203,26 +203,27 @@ reassesses. When a person lifts the stop, tell the reviewer the run follows the
 refinement, since the answer is what that refinement used.
 
 With the planned part matching the `Reviewed` line, a restarted session tells
-whether its one refinement is spent from the report's `Review type` line. The reviewer writes `Review type: re-review`
-whenever an earlier report exists, and writing the cases changes the planned
-part too, so neither the label nor a changed planned part id shows that a
-refinement ran. The refinement is spent only when the line ends `after the
-refinement`, which the reviewer writes when it's told the run follows one.
-Otherwise the refinement is still owed, so run `/test-planning` once and then
-the reassessment, as item 2 says.
+whether its one refinement is spent from the report's `Review type` line. The
+reviewer writes `Review type: re-review` whenever an earlier report exists, and
+writing the cases changes the planned part too, so neither the label nor a
+changed planned part id shows that a refinement ran. The refinement is spent
+only when the line ends `after the refinement`, which the reviewer writes when
+it's told the run follows one. Otherwise the refinement is still owed, so run
+`/test-planning` once and then the reassessment, as item 2 says.
 
 Before writing the failing test, recompute the planned part, as the plan
 contract's `Assessment` subsection says, and compare it with the `Reviewed`
 line. Don't go on while `Assessment` reads `gaps` with an open BLOCKER and its
 `Reviewed` line matches the planned part, so a restarted session meets the same
-stop. A planned part that doesn't match means the plan changed since its
-review, so the testing reviewer reassesses it first. Before any case is written, only a refinement changes the planned part, so tell the reviewer this run follows the refinement.
-A session restarted between `/test-planning` and the reassessment then
-records the refinement as spent, the same as a session that kept running. An `Assessment` with no
-`Reviewed: test-plan.md (planned part)` line, such as the pending line, means
-the review hasn't run, so run the testing reviewer first. A report's existence isn't
-a pass, and `adequate` doesn't mean the tests pass. Both say only what the
-reviewer found.
+stop. A planned part that doesn't match means the plan changed since its review,
+so the testing reviewer reassesses it first. Before any case is written, only a
+refinement changes the planned part, so tell the reviewer this run follows the
+refinement. A session restarted between `/test-planning` and the reassessment
+then records the refinement as spent, the same as a session that kept running.
+An `Assessment` with no `Reviewed: test-plan.md (planned part)` line, such as
+the pending line, means the review hasn't run, so run the testing reviewer
+first. A report's existence isn't a pass, and `adequate` doesn't mean the tests
+pass. Both say only what the reviewer found.
 
 Then write the plan's cases by
 `.agents/skills/test-planning/references/implementing-the-plan.md`, and see a
@@ -247,6 +248,14 @@ refactor. With an open BLOCKER, run `/test-planning` once with the findings and
 have the reviewer reassess, telling it the run follows the refinement. With a
 BLOCKER still open after that, stop before the refactor and tell the person
 each open finding and who decides it, as item 3 of step 4 says.
+
+A restarted session tells where it is in that loop from the plan and the report.
+Writing the cases leaves no BLOCKER open, since step 4 went on to code only
+without one. So a planned part that doesn't match while the report holds an open
+BLOCKER means step 5's refinement ran, and the reassessment is told it follows
+the refinement. With the planned part matching and a BLOCKER open, read the
+`Review type` line as step 4 says: `after the refinement` means stop before the
+refactor, and no marker means run `/test-planning` once first.
 
 Then make one behavior-preserving pass over the diff with
 `.agents/skills/clean-code`. Add `.agents/skills/pattern-selection` when a
