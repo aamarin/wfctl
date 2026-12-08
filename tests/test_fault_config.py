@@ -62,6 +62,15 @@ MALFORMED = [
     # matched nothing for the same reason.
     ("pattern-trailing-slash", {**GOOD, "tests": ["tests/"]},
      "faults.tests pattern tests/ ends with /, which matches nothing"),
+    # `fnmatchcase` reads `**/` as two stars and a slash, so it needs at least
+    # one folder there. `tests/**/*.py` missed `tests/test_x.py`, and a fault
+    # editing that file ran as if it left the tests alone.
+    ("pattern-double-star", {**GOOD, "tests": ["tests/**/*.py"]},
+     "faults.tests pattern tests/**/*.py uses **/, which misses a file with no folder there. "
+     "A single * already matches /"),
+    ("pattern-leading-double-star", {**GOOD, "tests": ["**/conftest.py"]},
+     "faults.tests pattern **/conftest.py uses **/, which misses a file with no folder there. "
+     "A single * already matches /"),
     ("unknown-field", {**GOOD, "retries": 2}, "faults has an unknown field: retries"),
 ]
 

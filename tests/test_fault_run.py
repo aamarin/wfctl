@@ -1464,3 +1464,112 @@ class TestCodeRun002:
         code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3")))
         assert code == 143, out
         assert "SIGTERM" in env.record("F1")["reason"]
+
+
+class TestCodeRun003:
+    """Findings from the code review's run 003, each pinned before its fix."""
+
+    def _break_baseline(self, env: Env) -> None:
+        (env.repo / "src" / "mod.py").write_text(MOD.replace("VALUE = 1", "VALUE = 2"))
+        git(env.repo, "commit", "-qam", "break a test")
+
+    def test_a_fault_that_changes_a_test_path_is_invalid_even_when_the_baseline_fails(
+        self, env: Env,
+    ) -> None:
+        """FR-006 says such a fault is invalid without running, but the check
+        ran only after a passing baseline, so a failing one recorded it as
+        inconclusive and a rerun later called it invalid."""
+        self._break_baseline(env)
+        p1 = env.patch("t", "tests/cases.json", "x * 2", "x * 3")
+        p2 = env.patch("b", "src/other.py", "'other'", "'Other'")
+        code, out = fault_cmd("run", str(p1), str(p2))
+        assert code == 0, out
+        assert env.record("F1")["outcome"] == "invalid"
+        assert env.record("F2")["outcome"] == "inconclusive"
+        assert out[0] == "✗ F1 invalid: the patch changes tests/cases.json, and a fault must leave the tests unchanged"
+
+    def test_a_batch_with_no_valid_patch_runs_no_baseline(self, env: Env) -> None:
+        """Every patch was invalid, yet the baseline still ran first, which
+        this repository allows 1500 seconds."""
+        self._break_baseline(env)
+        p = env.patch("t", "tests/cases.json", "x * 2", "x * 3")
+        code, out = fault_cmd("run", str(p))
+        assert code == 0, out
+        assert env.record("F1")["outcome"] == "invalid"
+        assert not (env.faults / "baseline.log").exists()
+        assert "  Fix the baseline first, since a fault can't be judged against failing tests." not in out
+
+    def test_a_start_time_out_of_the_local_range_prints_as_written(
+        self, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """`run.lock` is agent-writable, and a `started` at the edge of the
+        calendar raised OverflowError in `fault list` and the busy line."""
+        from wfctl.evidence._faults import _clock
+
+        monkeypatch.setenv("TZ", "America/New_York")
+        time.tzset()
+        try:
+            assert _clock("0001-01-01T00:00:00Z") == "0001-01-01T00:00:00Z"
+        finally:
+            monkeypatch.undo()
+            time.tzset()
+
+    def test_a_path_that_isnt_utf8_prints_escaped(self) -> None:
+        """git paths are decoded with `surrogateescape`, and a lone surrogate
+        made `print` raise after the record was written, so the faults still
+        waiting were later recorded as stopped by a signal."""
+        from wfctl.evidence._faults import _shown
+
+        shown = _shown("tests/\udcff.py")
+        shown.encode("utf-8")
+        assert shown == "tests/\\udcff.py"
+
+    def test_a_signal_while_a_git_failure_is_recorded_still_records_every_fault(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The stop handler stayed installed while a git failure was recorded,
+        so a signal there raised past the run as a traceback and left the
+        later IDs to be recorded as stopped, which names the wrong cause."""
+        from wfctl.evidence import _fault_copy, _faults
+
+        def make(cls: type, repo_root: Path, path: Path, sha: str) -> Any:
+            path.mkdir(parents=True)
+            raise OSError("git clone failed: fatal: boom")
+
+        real_write = _faults._Batch._write
+        sent: list[bool] = []
+
+        def write(self: Any, fid: str, record: dict) -> None:
+            real_write(self, fid, record)
+            if not sent:
+                sent.append(True)
+                os.kill(os.getpid(), signal.SIGTERM)
+
+        monkeypatch.setattr(_fault_copy.Copy, "make", classmethod(make))
+        monkeypatch.setattr(_faults._Batch, "_write", write)
+        p1 = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        p2 = env.patch("b", "src/other.py", "'other'", "'Other'")
+        result = runner.invoke(app, ["fault", "run", str(p1), str(p2)])
+        assert result.exit_code == 1, result.output
+        assert env.record("F2")["reason"] == "git clone failed: fatal: boom"
+
+    def test_a_lock_that_cant_be_updated_after_a_record_keeps_the_run_going(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """On a full disk the record could be written and the lock not, and
+        that OSError escaped as a traceback. The record already says the ID
+        is done, so the next run skips it either way."""
+        from wfctl.evidence import _fault_copy
+
+        real_write = _fault_copy.RunLock.write
+
+        def write(self: Any, content: dict | None) -> None:
+            if content is not None and content.get("pending") == {}:
+                raise OSError(28, "No space left on device")
+            real_write(self, content)
+
+        monkeypatch.setattr(_fault_copy.RunLock, "write", write)
+        result = runner.invoke(app, ["fault", "run", str(env.patch("a", "src/mod.py", "x * 2", "x * 3"))])
+        assert result.exception is None, result.output
+        assert result.exit_code == 0, result.output
+        assert env.record("F1")["outcome"] == "killed"

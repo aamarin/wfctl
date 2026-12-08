@@ -188,6 +188,9 @@ def test_a_repeated_id_that_lost_a_pass_to_a_failure_is_still_killed() -> None:
     (b"--- a/tests/t.py\n+++ b/tests/t.py\n@@ -1,2 +1,1 @@\n-def test_a(): pass\n x = 1\n", False),
     (b"--- a/tests/t.py\n+++ /dev/null\n@@ -1 +0,0 @@\n-x = 1\n", False),
     (b"--- a/tests/t.py\n+++ b/tests/t.py\n@@ -1 +1,2 @@\n x = 1\n+def test_b(): pass\n", True),
+    # An added line whose text starts with `++ ` shows as `+++ ` in the diff,
+    # and was skipped as a file header, so the probe was invalid.
+    (b"--- a/t.c\n+++ b/t.c\n@@ -1 +1,2 @@\n x = 1;\n+++ i;\n", True),
 ])
 def test_a_probe_must_add_a_line(patch: bytes, expected: bool) -> None:
     """A probe that only deletes tests passed whenever the caller selected an
