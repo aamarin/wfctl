@@ -63,9 +63,10 @@ is about to follow is the plan that was reviewed. It is in one of three states:
    `/plan-review`. Nothing checks this, so the stop relies on the agent, as
    the `pre-code-testing-review` record says (#1059).
 2. A `Reviewed: plan.md …` line that names no planned part, from a plan
-   reviewed before the testing review shipped. Go on, and say in your report
-   that the plan has no testing review, since the plan review already
-   accepted it.
+   reviewed before the testing review shipped. If this run refined the plan,
+   stop and name `/plan-review`, since the line can't show that the
+   refinement was reviewed. Otherwise go on, and say in your report that the
+   plan has no testing review, since the plan review already accepted it.
 3. A `Reviewed: test-plan.md (planned part) <id> on <timestamp>` line.
    Recompute the planned part in `FEATURE_DIR`, as the plan contract's
    `Assessment` subsection says:
@@ -119,7 +120,9 @@ Once the last task's work is done, and before the refactor pass below,
 recompute the rows once more and handle a mismatch or a missing row the same
 way. Then run the planned part check again, so a refinement made during this
 run goes back to `/plan-review` rather than closing the step against a plan
-nobody reviewed. The gap analysis that follows writes only under
+nobody reviewed. A plan with the older `Reviewed: plan.md` line has no
+planned part to compare, so it goes back to `/plan-review` if this run
+refined it. The gap analysis that follows writes only under
 `Implementation`, so it doesn't change the planned part, and a later wave that
 shares this plan reads the same id. An `Escalations` entry for an outcome no
 source states, or a level change, made while a task ran is written above the
