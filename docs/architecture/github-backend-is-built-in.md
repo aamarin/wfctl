@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: install-and-drift, trackers
 ---
@@ -61,3 +61,4 @@ The board script warns when the board has no column with the name it was asked f
 ## Log
 
 - 2026-12-08  proposed    — #266: a GitHub backend fix didn't reach repositories that already had a copy
+- 2026-12-08  accepted    — approved at the permission prompt · drawing drawings/github-backend-is-built-in-data-flow.svg sha256:2e82ed71bd40
