@@ -1670,3 +1670,14 @@ def test_the_contract_example_names_who_decides_its_question() -> None:
     `Q1` had none (code run 020, c1, c2, c3)."""
     example = (_SKILL.parents[1] / "test-planning" / "examples" / "cross-boundary-feature.md").read_text()
     assert "merge. Decides: maintainer." in _flat(example)
+
+
+def test_an_answer_alone_doesnt_close_an_exemption_outside_the_policy() -> None:
+    """The testing policy puts an exception to a rule in the maintainer's
+    accepted record, but the contract and opening-a-change let any
+    `answered:` line close the finding, so a line in the plan could stand in
+    for the record (code run 020, follow-up to c1's warning)."""
+    contract = _flat(_CONTRACT.read_text())
+    assert "An exemption outside the policy closes only once the plan cites the maintainer's accepted record" in contract
+    opening = _flat(_OPENING.read_text())
+    assert "An exemption outside the policy closes only once the plan cites the maintainer's accepted record" in opening
