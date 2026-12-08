@@ -144,5 +144,12 @@ them. A claim outside the conditions is a BLOCKER, and the finding ends with
   Decides: maintainer.
 ```
 
+A claim outside the conditions gets no finding once the plan's `Policy`
+section cites, by path, an accepted record holding the maintainer's exception
+for this change, since the testing policy puts that exception in an accepted
+record. A record doesn't close it while the last `accepted` line in its `Log`
+is the agent's, which reads `by the agent under auto-approve, with no person
+asked`, since no person has accepted it yet.
+
 The reviewer doesn't refuse the claim or grant it. With no testing policy, a
 claim has no rule to rest on, and the finding says so.

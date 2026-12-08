@@ -1243,7 +1243,7 @@ def test_a_deferred_escalation_has_a_form_that_reads_as_answered() -> None:
     example = _flat((_TEST_PLANNING / "examples" / "cross-boundary-feature.md").read_text())
     assert "Tracked in #912." not in example
     body_list = _flat(_OPENING.read_text())
-    assert "`Decides` names, or the maintainer, is answered" in body_list
+    assert "`Decides` of the question it closes names, or the maintainer, is answered" in body_list
 
 
 def test_the_records_describe_both_new_stops() -> None:
@@ -1662,7 +1662,7 @@ def test_every_refinement_gets_the_open_blockers() -> None:
     siblings of the changed-input fix in f54a224 (code run 020, c1, c2)."""
     assert "with the person's answer and each open BLOCKER in `testing-review.md`" in _step_4()
     assert "pass it each open BLOCKER in `testing-review.md`" in _flat(_IMPLEMENT.read_text())
-    assert "spends the plan's one refinement when a BLOCKER is open" in _step_4()
+    assert "spends the plan's one refinement, whether or not a BLOCKER is open" in _step_4()
 
 
 def test_the_contract_example_names_who_decides_its_question() -> None:

@@ -102,7 +102,9 @@ accepted testing policy applies; the existing rules apply and no exemption is
 assumed."
 
 An exemption claim names the rule it relies on here and lists the existing
-checks that still run, such as the test suite and the linters.
+checks that still run, such as the test suite and the linters. An exemption
+outside the policy's conditions cites here, by path, the accepted record
+holding the maintainer's exception, since only that record grants it.
 
 ### Obligations
 
@@ -256,17 +258,18 @@ answered: <person> deferred to #<n> (<where they said it>)`. The id is the
 `Escalations` entry, the `Implementation` row, the item in this section, or the
 testing review finding (`TR`) that the answer closes. An exemption outside the
 policy closes only once the plan cites the maintainer's accepted record, as the
-testing policy requires. A record whose `Log` says it was accepted by the agent
-under auto-approve, with no person asked doesn't close it, since the maintainer
-didn't accept it. This section sits below the reviewed part, so recording an
-answer doesn't read as a refinement. An answer that changes what the plan must
-show, such as an expected outcome, is recorded the same way, as `- <id>
-answered: <person>: <the answer> (<where they said it>)`, and the refinement
-through `/test-planning` cites that line as the outcome's source. A question
-with an `answered:` line here counts as answered. An `answered:` line isn't
-itself an open item. The person who answers is the person the `Decides` of that
-entry, row, item, or finding names, or the maintainer, and anyone else's words
-don't answer it, such as a comment from someone else on a public issue.
+testing policy requires. A record doesn't close it while the last `accepted`
+line in its `Log` is the agent's, which reads `by the agent under auto-approve,
+with no person asked`, since no person has accepted it yet. This section sits
+below the reviewed part, so recording an answer doesn't read as a refinement.
+An answer that changes what the plan must show, such as an expected outcome, is
+recorded the same way, as `- <id> answered: <person>: <the answer> (<where they
+said it>)`, and the refinement through `/test-planning` cites that line as the
+outcome's source. A question with an `answered:` line here counts as answered.
+An `answered:` line isn't itself an open item. The person who answers is the
+person the `Decides` of that entry, row, item, or finding names, or the
+maintainer, and anyone else's words don't answer it, such as a comment from
+someone else on a public issue.
 
 ### Implementation
 

@@ -109,8 +109,9 @@ Each finding is one gap in the plan, and it carries these fields:
    names that line. An exemption outside the policy isn't closed that way,
    since the testing policy needs the maintainer's exception in an accepted
    record, so that finding is `fixed` once the plan cites the record. A record
-   whose `Log` says it was accepted by the agent under auto-approve, with no
-   person asked doesn't close it, since the maintainer didn't accept it. When a
+   doesn't close it while the last `accepted` line in its `Log` is the
+   agent's, which reads `by the agent under auto-approve, with no person
+   asked`, since no person has accepted it yet. When a
    refinement closes the gap and leaves a narrower one, mark the earlier
    finding `fixed` and report the narrower gap as a new finding, so each ID
    keeps one gap.

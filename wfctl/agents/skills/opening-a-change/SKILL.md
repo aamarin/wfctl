@@ -139,9 +139,10 @@ line names `wfctl review agent-sign-off`, do these steps instead:
    question it closes names, or the maintainer, as the test plan contract says,
    so a line naming anyone else leaves the question open. An exemption outside
    the policy closes only once the plan cites the maintainer's accepted record,
-   as the testing policy requires. A record whose `Log` says it was accepted by
-   the agent under auto-approve, with no person asked doesn't close it, since
-   the maintainer didn't accept it. A review finding that the change departs
+   as the testing policy requires. A record doesn't close it while the last
+   `accepted` line in its `Log` is the agent's, which reads `by the agent under
+   auto-approve, with no person asked`, since no person has accepted it yet. A
+   review finding that the change departs
    from the testing policy stops it too. Filing an issue for one of these
    doesn't answer it, and the agent's sign-off would let the change merge with
    the question still open. For an open question, ask the person who decides it
@@ -373,13 +374,14 @@ block on it.
   3. A `Gaps` row that says `escalated:`.
   4. A row in either table that says `escalated as <E id>`, with the plan's
      `Escalations` entry it points to.
-  5. An `Escalations` entry nobody has answered, even when no row points to
-     it, such as one written at planning time, and each item under `Open
+  5. An `Escalations` entry nobody has answered, even when no row points to it,
+     such as one written at planning time, and each item under `Open
      clarifications` that isn't itself an `answered:` line. A question with an
-     `answered:` line under `Open clarifications` from the person its
-     `Decides` names, or the maintainer, is answered, and the body copies each
-     `answered:` line whole, with the person and where they said it, since
-     nothing checks who wrote the line and the reviewer reads only the body.
+     `answered:` line under `Open clarifications` from the person the `Decides`
+     of the question it closes names, or the maintainer, is answered, and the
+     body copies each `answered:` line whole, with the person and where they
+     said it, since nothing checks who wrote the line and the reviewer reads
+     only the body.
   6. Each finding still open in `testing-review.md`, with its ID and who
      decides it, where its `Decides` field names one.
 
