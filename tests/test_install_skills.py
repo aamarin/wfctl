@@ -4499,11 +4499,87 @@ def test_github_copies_below_a_symlink_are_left_and_kept_on_record(
     doctor = runner.invoke(app, ["doctor"])
 
     assert result.exit_code == 0, result.output
-    assert "is below a symlink — left alone" in " ".join(result.output.split())
+    assert f"{_TRACKERS} is a symlink, so {_TRACKERS}/github.json was left alone" in " ".join(result.output.split())
     assert "github tracker" not in result.output
     assert all((real / p.split("/")[-1]).exists() for p in (i["path"] for i in before))
     assert _tracker_items(repo_root) == before
     assert _TRACKERS not in doctor.output
+
+
+def test_an_edited_github_copy_stays_when_the_backup_folder_is_a_symlink(
+    bundle: Path, agent_dir: Path, tmp_path: Path,
+) -> None:
+    """Moving an edited copy into a symlinked backup folder would move it out of
+    the repository. A repository can commit that link, and this step runs on
+    every unattended install, so the copy stays where it is and keeps its record.
+    Install checks the backup folder before it knows which copies are edited,
+    so the unedited copies stay on record too and go on a later install."""
+    repo_root = agent_dir.parent
+    _an_older_github_install(repo_root)
+    board = repo_root / _TRACKERS / "github-board.sh"
+    edited = board.read_bytes() + b"# our columns\n"
+    board.write_bytes(edited)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (repo_root / ".wf-skills-backup").symlink_to(outside, target_is_directory=True)
+
+    result = runner.invoke(app, ["install-skills", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert board.read_bytes() == edited
+    assert not (outside / _TRACKERS / "github-board.sh").exists()
+    output = " ".join(result.output.split())
+    assert f".wf-skills-backup is a symlink, so {_TRACKERS}/github-board.sh was left alone" in output
+    assert f"{_TRACKERS}/github-board.sh" in [i["path"] for i in _tracker_items(repo_root)]
+    assert not any(i.get("orphaned") for i in _tracker_items(repo_root))
+
+
+def test_a_folder_at_a_recorded_github_path_is_backed_up_not_deleted(
+    bundle: Path, agent_dir: Path,
+) -> None:
+    """wfctl recorded a file at the path, so a folder found there is the
+    repository's own. Deleting it would lose its contents with no backup,
+    where an edited file at the same path is kept."""
+    repo_root = agent_dir.parent
+    _an_older_github_install(repo_root)
+    board = repo_root / _TRACKERS / "github-board.sh"
+    board.unlink()
+    board.mkdir()
+    (board / "notes.txt").write_text("ours\n")
+
+    result = runner.invoke(app, ["install-skills", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    backup = repo_root / ".wf-skills-backup" / _TRACKERS / "github-board.sh"
+    assert (backup / "notes.txt").read_text() == "ours\n"
+    assert not board.exists()
+
+
+def test_a_recorded_backup_below_a_symlink_is_not_moved_into_the_repository(
+    bundle: Path, agent_dir: Path, tmp_path: Path,
+) -> None:
+    """A manifest names the backup it restores, and a repository can commit both
+    the manifest and a symlinked folder on that path. Restoring through the link
+    would move a file from outside the repository and delete it there."""
+    repo_root = agent_dir.parent
+    _an_older_github_install(repo_root)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    victim = outside / "github.json"
+    victim.write_text('{"not": "yours"}\n')
+    (repo_root / "lnk").symlink_to(outside, target_is_directory=True)
+    manifest = _manifest(repo_root)
+    for item in manifest["base"]["items"]:
+        if item["path"] == f"{_TRACKERS}/github.json":
+            item["backup"] = "lnk/github.json"
+    (repo_root / ".wf-skills-manifest.json").write_text(json.dumps(manifest))
+
+    result = runner.invoke(app, ["install-skills", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert victim.read_text() == '{"not": "yours"}\n'
+    assert (repo_root / _TRACKERS / "github.json").read_text() != victim.read_text()
+    assert f"lnk is a symlink, so {_TRACKERS}/github.json was left alone" in " ".join(result.output.split())
 
 
 def test_uninstall_restores_a_retired_github_copy_and_installs_leave_its_record(

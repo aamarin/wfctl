@@ -4902,11 +4902,28 @@ def _retire_github_copies(
             keep.append(item)
             continue
         path = repo_root / rel
-        if _below_a_link(repo_root, path):
+        # The two backup paths are checked as well as the copy's own. A
+        # repository can commit a manifest naming the backup and a symlinked
+        # folder on either path, and a move through that link takes a file out
+        # of the repository, or brings one in and deletes it where it was.
+        earlier_rel = item.get("backup")
+        earlier = _recorded_path(repo_root, earlier_rel) if earlier_rel else None
+        link = next(
+            (
+                parent
+                for p in (path, repo_root / _BACKUP_DIR / rel, earlier)
+                if p is not None
+                for parent in reversed(p.parents)
+                if repo_root in parent.parents and parent.is_symlink()
+            ),
+            None,
+        )
+        if link is not None:
             # Kept on record without `orphaned`, so the next install tries
             # again and `doctor` doesn't report it as dropped.
             console.print(
-                f"[yellow]⚠[/yellow] {rel} is below a symlink — left alone",
+                f"[yellow]⚠[/yellow] {link.relative_to(repo_root)} is a "
+                f"symlink, so {rel} was left alone",
                 soft_wrap=True,
             )
             keep.append({k: v for k, v in item.items() if k != "orphaned"})
@@ -4914,9 +4931,11 @@ def _retire_github_copies(
 
         new_backup: Path | None = None
         if os.path.lexists(path):
-            if path.is_symlink() or not path.is_file():
+            # A folder at a recorded path isn't wfctl's, since wfctl recorded a
+            # file there, so it is backed up like an edited copy.
+            if path.is_symlink():
                 _remove_recorded(path)
-            elif _git_blob_id(path.read_bytes()) in _GITHUB_SHIPPED_BLOBS.get(name, ()):
+            elif path.is_file() and _git_blob_id(path.read_bytes()) in _GITHUB_SHIPPED_BLOBS.get(name, ()):
                 path.unlink()
             else:
                 new_backup = _free_backup_path(repo_root / _BACKUP_DIR / rel)
@@ -4930,8 +4949,6 @@ def _retire_github_copies(
         # the backup folder with nothing that restores it, the same reason
         # `--prune` restores one. It goes back even when the copy was already
         # missing, since the path is empty either way.
-        earlier_rel = item.get("backup")
-        earlier = _recorded_path(repo_root, earlier_rel) if earlier_rel else None
         if earlier is not None and earlier.exists():
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(earlier), str(path))
