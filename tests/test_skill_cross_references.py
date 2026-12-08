@@ -1429,7 +1429,9 @@ def test_the_issue_skill_names_every_reference_file_it_loads() -> None:
     core = (_ISSUE_SKILL / "SKILL.md").read_text()
     for name in ("issue-format", *_ISSUE_TYPES):
         assert f"references/{name}.md" in core, name
-    named = set(re.findall(r"references/([a-z-]+\.md)", core))
+    # Its own folder only: the drawing guide sits under another skill's
+    # `references/`, and the cross-skill check above covers that link.
+    named = set(re.findall(r"(?<![/\w-])references/([a-z-]+\.md)", core))
     missing = [n for n in sorted(named) if not (_ISSUE_SKILL / "references" / n).exists()]
     assert missing == []
 
