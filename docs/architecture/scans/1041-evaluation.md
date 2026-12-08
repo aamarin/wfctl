@@ -145,7 +145,7 @@ flowchart TD
 | Answer | Follow-up | Example follow-up |
 | --- | --- | --- |
 | Grounded | On a consequential decision, one transfer question. Its answer is classified like any other, and if it isn't grounded, the gap is recorded and the walkthrough moves on, with no second transfer. Otherwise, move on. | "Now the branch is renamed between rounds. Does the count still hold?" |
-| Partial | A trace question narrowed to the missing step, naming where the answer stopped. | "You covered the fix commit. Which commits does the code group still owe a review on?" |
+| Partial | A trace question narrowed to the missing step, naming where the answer stopped. | "You said it's refused. What does wfctl read to get to four, and what lets the group run again?" |
 | Asserted | A challenge question asking for the mechanism or where it's enforced. | "You said the cap stops it. Where is the count stored, and what could reset it?" |
 | Contradicted | A predict question pointed at the artifact that disagrees, then a look at it. The follow-up never says the answer is wrong. | "Before you open the function that prints the ✓, what do you expect it to check? Now open it." |
 | Unknown | A question about where to look, not about the answer. Then record the gap. | "Where would you look to find which commits a group has reviewed?" |
@@ -180,7 +180,7 @@ flowchart TD
 `question-quality.md` says to skip a question when records, tests, or code already establish the answer and nothing contradicts them. That rule is right for whether the decision holds, and wrong for whether the person can explain it, as #1041 points out. The proposal splits it by move:
 
 1. **Attended.** An established answer removes any question asking whether the decision is right, since that reopens an accepted decision. It doesn't remove questions that test the person's model of the decision, which covers every move. A challenge question still asks what has to be true for the decision to hold and what enforces it, and the accepted records stay the basis for the answer.
-2. **Unattended.** An answer that reliable evidence establishes, and that nothing contradicts, removes the question. Before it skips, the agent compares what the plan or record says against the code and tests, since a mismatch between them is the finding the predict-and-check step in finding 7 is there to catch. The agent records that it checked and cites the evidence.
+2. **Unattended.** An answer that reliable evidence establishes, and that nothing contradicts, removes the question. Before it skips, the agent compares what the plan or record says about existing behavior against the code and tests, since a mismatch between them is the finding the predict-and-check step in finding 7 is there to catch. Behavior the plan proposes is checked against the spec instead, because the code won't have it until implementation. The agent records that it checked and cites the evidence.
 
 Selection keeps the existing ranking in `plan-walkthrough` step 5 and adds two inputs:
 
@@ -213,7 +213,7 @@ The templates and the follow-up rules are the same in both modes. What changes i
 | --- | --- | --- |
 | Who answers | The developer, in their own words | The agent, from the spec, records, code, and tests |
 | Explain | The developer explains the mechanism | The agent looks for the artifact that states the mechanism. If none does, that's a Missing Information finding. The agent's own explanation isn't evidence, per `artifact-contract.md`. |
-| Predict | The developer predicts, then checks | The agent predicts from the plan, then checks the code or tests. A mismatch is a finding. |
+| Predict | The developer predicts, then checks | The agent predicts from the plan, then checks the code or tests for existing behavior and the spec for proposed behavior. A mismatch is a finding. |
 | Diagnose | The developer names a hypothesis and a check | The agent checks whether the plan names what would tell two causes apart. If not, that's a Risk / Failure Mode finding. |
 | Transfer | One variation after a grounded answer | The scenario with one dimension varied, as #680 proposes for a second pass through a loop |
 | Skip rule | Finding 6, item 1 | Finding 6, item 2 |
@@ -237,9 +237,9 @@ Claim in the plan: "Each review group runs at most `review.rounds` times on a br
 
 Question (lens 6, State; move Predict):
 
-> The security group finds two issues and commits a fix. Before you look at the plan again, which groups owe a review on the new HEAD? And with `review.rounds` at its default of 4, what does `wfctl review start security` do on a fifth run, when the group still has unreviewed commits?
+> The security group has run four times on this branch and still has unreviewed commits. With `review.rounds` at its default of 4, what does `wfctl review start security` do on the fifth run? Answer before you look at the plan again.
 
-**If the answer is grounded:** "Both groups owe one. Security owes its own fix commit, and code reviews security's fix. The cap defaults to 4, so the fifth run is refused until the user signs off, and the count comes from the notes." The follow-up is a transfer, since the cap is consequential:
+**If the answer is grounded:** "The fifth run is refused until the user signs off, and wfctl counts the four runs from the review notes." The follow-up is a transfer, since the cap is consequential:
 
 > Now the branch is renamed between the third and fourth run. Does the count still hold?
 
@@ -249,13 +249,15 @@ This is #871's D54, where counting under the branch name let a rename reset the 
 
 > Where is the count stored, and what about that location could reset it?
 
-**If the answer is partial:** "Security owes a review of its fix." The follow-up traces the missing step:
+**If the answer is partial:** "It's refused." The follow-up traces the missing step:
 
-> After the security fix lands, which commits has the code group not reviewed?
+> Walk through how wfctl gets to four. What does it read, and what lets the group run again?
 
 **If the answer is unknown:** the follow-up asks where to look, and the gap is recorded:
 
-> Where would you look to find which commits a group has already reviewed?
+> Where would you look to find how many times a group has run on this branch?
+
+Which groups owe a review after the security group commits a fix is a separate primary question. The walkthrough asks it in its own turn, once this one is answered, since `plan-walkthrough` asks one primary question per turn.
 
 ##### Plan walkthrough: which spec folder a new branch reads
 
