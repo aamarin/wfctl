@@ -1,13 +1,13 @@
 # Evaluation scan for #150
 
-This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It records the acceptance trial for the `architecture-design` skill. The skill was run once, end to end, on a question nobody had answered: who keeps the knowledge of what each coding agent reads and can do (#159). The coverage rows below follow the skill's six steps, plus one row for problems with the method itself, and they were written down before step 1 ran. The trial's output is one proposed record, `agent-facts-stay-per-context.md`, which waits for the user to accept or reject it.
+This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It records the acceptance trial for the `architecture-design` skill. The skill was run once, end to end, on a question nobody had answered: who keeps the knowledge of what each coding agent reads and can do (#159). The coverage rows below follow the skill's six steps, plus one row for problems with the method itself, and they were written down before step 1 ran. The trial's output is one record, `agent-facts-stay-per-context.md`, which the user accepted on 2026-12-08.
 
 ## Session 2026-12-08
 
 - Verdict: satisfied
 - Scope: one iteration of `architecture-design` on #159, from gathering inputs to handing a proposed record to `architecture-decisions`, at `d4fa45ae`.
 - Ran against: the 56 accepted records, the domain page, the issue threads on #150, #159, #375, and #554, and a survey of every place in `wfctl/` that behaves differently by agent.
-- Detail: the proposed record is `docs/architecture/agent-facts-stay-per-context.md`, with its drawing in `drawings/`. This branch has no other artifact.
+- Detail: the record is `docs/architecture/agent-facts-stay-per-context.md`, with its drawing in `drawings/`. This branch has no other artifact.
 
 The verdict is satisfied because #150's definition of done asks for a record a person accepted, and the user accepted `agent-facts-stay-per-context` at the permission prompt on 2026-12-08. The method ran every step and produced a proposal that names the property it preserves.
 
@@ -99,4 +99,4 @@ The iteration ran in one session. The code survey ran as one read-only subagent,
 ### Follow-ups
 
 1. Edit step 2 of `architecture-design` for findings 3 and 4. That skill is wfctl's own, not vendored, so the change goes through its own route.
-2. Implementing the record, if the user accepts it, belongs to #159.
+2. Implementing the record belongs to #159.
