@@ -212,3 +212,4 @@ removes none.
 - 2026-12-08  amended     — only the person a question names, or the maintainer, answers it, and the author's stop applies whichever row chose review (PR #1030 review)
 - 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
 - 2026-12-08  amended     — the maintainer can answer any question, not only one that names nobody (walkthrough of PR #1030)
+- 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
