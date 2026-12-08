@@ -6,6 +6,7 @@ what the parser reads and what it refuses to read.
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 
@@ -166,3 +167,51 @@ def test_a_report_is_decoded_the_same_in_every_locale(tmp_path: Path) -> None:
         [sys.executable, "-X", "warn_default_encoding", "-W", "error::EncodingWarning", "-c", code],
         check=True, timeout=20,
     )
+
+
+@pytest.mark.parametrize("make", ["fifo", "device"])
+def test_a_report_that_isnt_a_regular_file_is_unreadable_without_reading_it(
+    tmp_path: Path, make: str,
+) -> None:
+    """The security review of run 003 found that the size check passes a FIFO
+    or a link to `/dev/zero`, since both report size 0. The test command has
+    already stopped by then, so reading either one hangs wfctl or fills memory
+    with nothing left to stop it.
+
+    The child runs under a 1 GB address-space cap. Without it, the unfixed
+    parser read `/dev/zero` until the machine ran out of memory, and the kernel
+    killed the session running the suite."""
+    path = tmp_path / "report.xml"
+    if make == "fifo":
+        os.mkfifo(path)
+    else:
+        path.symlink_to("/dev/zero")
+    code = (
+        "import resource\n"
+        "resource.setrlimit(resource.RLIMIT_AS, (1 << 30, 1 << 30))\n"
+        "from pathlib import Path\n"
+        "from wfctl.evidence._junit import UnreadableReport, parse_report\n"
+        "try:\n"
+        f"    parse_report(Path({str(path)!r}))\n"
+        "except UnreadableReport:\n"
+        "    pass\n"
+        "else:\n"
+        "    raise SystemExit('read as a report')\n"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True, timeout=20)
+
+
+def test_a_test_id_carries_no_control_character_from_the_report() -> None:
+    """The fault commands print test IDs with plain `print`, and the security
+    review of run 003 found that a name holding a newline or a carriage
+    return could print a line that looks like wfctl's own result. XML refuses
+    ESC itself, but it allows the C1 controls, and 0x9B starts an escape
+    sequence in some terminals."""
+    text = (
+        '<testsuite><testcase classname="c" '
+        'name="t&#10;✓ F9 killed&#13;✓ F8 killed&#155;2K&#127;"/></testsuite>'
+    )
+    [case] = parse_report_text(text)
+    assert not any(ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F for ch in case.id)
+    for escaped in ("\\n", "\\r", "\\x9b", "\\x7f"):
+        assert escaped in case.id
