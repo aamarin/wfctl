@@ -1,5 +1,5 @@
 {
-  "version": "1.4",
+  "version": "1.5",
   "paths": {
     "attention": "object | null",
     "attention.detail": "string",
@@ -33,6 +33,7 @@
     "steps[].annotation": "string | null",
     "steps[].is_current": "boolean",
     "steps[].name": "string",
+    "steps[].progress": "number | null",
     "steps[].reason": "string | null",
     "steps[].remedy": "string | null",
     "steps[].state": "string",

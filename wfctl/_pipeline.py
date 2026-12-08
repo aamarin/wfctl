@@ -310,7 +310,7 @@ MANUAL_PASS_WHY = "a person performs this pass"
 # that file, which `test_packaging.py` catches before release, cannot break a
 # caller that only ever asked the running command. The shipped file records
 # the same value; `test_status_contract.py` is what proves the two agree.
-STATUS_PAYLOAD_VERSION = "1.4"
+STATUS_PAYLOAD_VERSION = "1.5"
 
 # The annotation every spec row carries on a branch that recorded "no spec".
 # The reason itself is carried once, in the payload's `no_spec` key, rather
@@ -385,6 +385,10 @@ class _PipelineStep:
     # resolving it in a view is what left `status --json` carrying the reason
     # without the fix.
     remedy: str | None = None
+    # A count the step raises while it stays in progress, so a consumer can tell
+    # a step that moved from one that didn't without parsing `annotation`. Set
+    # only on a step whose reader ran (`_evidence.step_progress`).
+    progress: int | None = None
     # Always present, always complete — every pass this step has, including a
     # settled-away one (FR-020). Empty only for a step with no pass, built-in
     # or declared. A report built with no spec dir still lists every pass,
@@ -492,7 +496,8 @@ def _infer_steps(
 
         reading = step.reads(ev)
         step_state = _PipelineStep(
-            name, reading.state, reading.renders(), reading.reason
+            name, reading.state, reading.renders(), reading.reason,
+            progress=_evidence.step_progress(name, ev),
         )
         step_state.sub_steps = _pass_states(
             name, passes_by_step.get(name, ()), ev, reading.state, claims,
@@ -1260,6 +1265,10 @@ def build_report(
                 # a file. Resolved here because the path is per-repo, which is
                 # exactly why it used to be computed in the console view.
                 "remedy": s.remedy,
+                # A number the step raises as it moves, such as implement's done
+                # tasks, so the auto-continue hook reads progress without the
+                # display text (#1009). Null on a step with no such count.
+                "progress": s.progress,
                 "is_current": s.name == name,
                 # Always present and always complete (FR-020) — every pass this
                 # step has, settled-away ones included. `--all` is a console

@@ -2618,6 +2618,41 @@ def full_verify(ev: Evidence) -> Assessment:
     return Assessment("in_progress", None, display=needs_full_pass_text(ev.light_at_head))
 
 
+def step_progress(step: str, ev: Evidence) -> int | None:
+    """A count that rises while `step` stays in progress, or None for a step
+    that has none.
+
+    The auto-continue hook compares the payload across the agent's stops to
+    tell a run that moved from one that didn't (#1009). It leaves out every
+    step's reason and annotation, since a failed verify names its commit there
+    and each fix commit would read as movement. So the three steps that take
+    many turns without changing state each give a number instead:
+
+    1. `implement` counts the done tasks in `tasks.md`.
+    2. `review` counts the review runs finished on the branch, one
+       `review-complete` event per run, which `_review.check` appends once when
+       the run's last expected report arrives. A started run doesn't count,
+       since the agent waits on its reviewers with the stop let through.
+    3. `plan` counts the plan reviews finished, one `## Review` section per
+       review in `scans/plan-review.md`. A sign-off section doesn't count.
+    """
+    if step == "implement":
+        return ev.tasks_done
+    if step == "review":
+        from wfctl.evidence import read_events
+
+        agent_dir = ev.agent_dir if ev.agent_dir is not None else _branch_agent_dir(ev.repo_root)
+        return sum(1 for e in read_events(agent_dir) if e.get("event") == "review-complete")
+    if step == "plan":
+        scan = ev.spec_dir / "scans" / "plan-review.md"
+        try:
+            text = scan.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return 0
+        return sum(1 for line in text.splitlines() if line.startswith("## Review "))
+    return None
+
+
 def review(ev: Evidence) -> Assessment:
     """Every required review group has reviewed HEAD, or a person's sign-off
     covers it, read from the guard's own function so the two can't disagree.
