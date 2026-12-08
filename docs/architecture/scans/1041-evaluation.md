@@ -2,14 +2,14 @@
 
 This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It proposes a standard for the questions the plan and change walkthroughs ask, so the questions help a developer explain, predict, and troubleshoot the work. The same standard has to serve an unattended plan review, where an agent investigates the questions against the repository and no person answers them. The coverage rows below come from the issue's five deliverables and the maintainer's bar for this branch, which asks for the five methods to be marked adopt, adapt, or reject with a source, and for worked examples with follow-ups that depend on the answer, and they were written down before any source was read. A finding that proposes something names the alternative it was weighed against: finding 3 gives what each method rejects, and findings 2, 4, 5, 6, and 7 give the option their proposal replaces. Finding 9 lists edits that follow from those findings, so it names none of its own. Findings 1, 8, and 10 propose nothing, since they report sources, give examples, or name open questions.
 
-Nothing here changes a skill. The question moves, the follow-up rules, and the reference edits in finding 9 are proposals for the maintainer to accept, change, or reject. Editing `plan-walkthrough` is a separate decision under #1037, and so is extending its source map.
+Nothing here changes how a skill behaves. The question moves, the follow-up rules, and the reference edits in finding 9 are proposals for the maintainer to accept, change, or reject, and editing `plan-walkthrough` is a separate decision under #1037. The one file this branch changes in the skill is its source map, which the maintainer asked this branch to extend (finding 9, item 6).
 
 ## Session 2026-12-08
 
-- Verdict: satisfied
-- Verdict scope: the proposed standard and its examples, not validation, which row I defers to the pilot. Row A stays outstanding, and the provisional parts of finding 3 can change once the unread sources are read.
+- Verdict: inconclusive
+- Verdict scope: the proposed standard and its examples are usable as the starting point for a pilot, but the research isn't complete and the method isn't validated. Row A stays outstanding because five sources weren't read, and the parts of findings 3 and 4 that rest on them stay provisional until they are. Row I defers validation to package D of #1037. This evaluation can merge as a partial research result without closing #1041.
 - Scope: the `plan-walkthrough` skill and its five references, the `plan-review` skill and its rubric, the #871 failure-pattern families, #680's scenario lens, and the sources #1041 and #1037 cite.
-- Ran against: `plan-walkthrough` and `plan-review` as shipped on `main` at `c7a07390`; Tawfik et al. (2020) in full; Shen and Tamkin's paper behind the Anthropic study in part; one Foundation for Critical Thinking article; the Debugging Book's introduction; publisher pages for Bass et al. and for ATAM. Finding 1 lists what couldn't be read.
+- Ran against: `plan-walkthrough` and `plan-review` as shipped on `main` at `c7a07390`; Tawfik et al. (2020) in full; v1 and v3 of Shen and Tamkin's paper behind the Anthropic study in part; one Foundation for Critical Thinking article; the Debugging Book's introduction; publisher pages for Bass et al. and for ATAM. Finding 1 lists what couldn't be read.
 - Detail: this branch ran no pipeline step, so everything the evaluation established is in this file.
 
 **The 11 lenses already say what to ask about. What the walkthrough lacks is a choice of what kind of reasoning a question asks for, and a rule for what to ask next given the answer.** Five of the eight question patterns the issue proposes restate a lens under another name, so adopting them as a second catalog would give the agent two lists to reconcile. The proposal keeps the lenses as the subject of a question and adds six question moves: explain, trace, predict, challenge, diagnose, and transfer. A question pairs one lens with one move, names a concrete decision or behavior, and gives a scenario when the move needs one. The answer classes the skill already uses then pick the follow-up.
@@ -20,9 +20,9 @@ Three of the five methods the issue asks about are adopted or adapted with a sou
 
 | Row | What was checked | Status |
 | --- | --- | --- |
-| A | Sources: original text read where possible, section and limits recorded, what each says kept apart from what wfctl borrows | Outstanding: four sources read in full or in part, two only through a publisher page, and five not at all (finding 1) |
+| A | Sources: original text read, section and limits recorded, what each says kept apart from what wfctl borrows | Outstanding: four sources read in full or in part, two only through a publisher page, and five not at all (finding 1) |
 | B | The published question taxonomy and Socratic questioning mapped to the 11 lenses, with what is missing or redundant | Resolved (finding 2) |
-| C | Self-explanation, Socratic questioning, prediction and tracing, debugging, and transfer, each marked adopt, adapt, or reject with its source | Resolved, two verdicts and one ordering heuristic provisional (finding 3) |
+| C | Self-explanation, Socratic questioning, prediction and tracing, debugging, and transfer, each marked adopt, adapt, or reject with its source | Outstanding: three verdicts rest on sources read here, and self-explanation, transfer, and the change-mode ordering stay provisional until their sources are read (finding 3) |
 | D | Question templates, where each applies, and follow-up rules that depend on the answer | Resolved (findings 4 and 5) |
 | E | Selection and stopping guidance that avoids repeating other skills and keeps attended comprehension checks | Resolved (finding 6) |
 | F | Attended and unattended use compared with the walkthrough and plan-review contracts, the three-round budget kept as a budget, and no human-only evidence satisfied by an agent | Resolved (finding 7) |
@@ -38,19 +38,21 @@ The table separates what each source says, as read, from what this evaluation bo
 
 | Source | What was read | What it says, as read | What wfctl borrows |
 | --- | --- | --- | --- |
-| Tawfik, Graesser, Gatewood, and Gishbaugher, "Role of questions in inquiry-based instruction", ETR&D 68, 2020 | Full text | A three-tier taxonomy of 16 question categories: shallow (verification, disjunctive, concept completion), testing (example, feature specification, quantification, definition, comparison), and deep (interpretation, causal antecedent, causal consequence, goal orientation, instrumental/procedural, enablement, expectation, judgmental), in Tables 2 - 4. Deep questions "focus on interactions across the variables" and the answer "goes beyond the words in the question and immediate context". The authors call the taxonomy "not adequately articulated and validated" and propose it as theory. It is mostly about questions learners generate, and it suggests using a learner's questions to gauge their level of understanding. | The eight deep categories, as the reasoning each move asks for (finding 2). Not the use of question depth to gauge a person's level, which #1037 rules out as personnel assessment. |
-| Shen and Tamkin, "How AI Impacts Skill Formation", arXiv 2601.20245 v3, and Anthropic's post on it (2026) | The post in full; the paper's first ~40% verbatim and the rest as a summary | A randomized trial with 52 mostly junior developers learning the Trio library, with or without an AI assistant. The quiz covered debugging, code reading, and conceptual questions. The AI group scored lower, by 4.15 of 27 points in the corrected v3 paper (d = 0.738, p = 0.010); the post's 50% against 67% predates that correction. Debugging showed the largest gap. Three interaction patterns scored high: conceptual inquiry, generation then comprehension, and hybrid code-explanation. Three scored low, including "iterative AI debugging", where the person used AI to debug rather than to understand. The authors call the pattern analysis correlational, with clusters of 2 - 7 people, measured right after the task. | Debugging as a move of its own (finding 3), and the rule that the agent never diagnoses for the person. Not a claim that the walkthrough builds skill, which the study doesn't test. |
-| Foundation for Critical Thinking, "The Role of Socratic Questioning in Thinking, Teaching, and Learning" (adapted from *Critical Thinking Handbook: High School*) | Full text | Questions organized around the elements of thought: purpose, question, information, inferences, concepts, assumptions, implications and consequences, and point of view. It tells the questioner to "respond to all answers with a further question" and to "treat all assertions as a connecting point to further thoughts". | Questioning assumptions, implications, information, and point of view, as the challenge move (finding 3). Not the rule to answer every answer with another question. |
-| Zeller, *The Debugging Book*, "Introduction to Debugging" | First ~57% verbatim | A scientific method for debugging: formulate a question, invent a hypothesis, derive a prediction, test it in an experiment, and repeat. "Debugging is a game of falsifying assumptions." | The hypothesis and prediction steps, as the diagnose move. |
-| Bass, Clements, and Kazman, *Software Architecture in Practice*, 4th ed., ch. 3 | Publisher table of contents only | §3.3 specifies quality attributes as scenarios, and §3.6 analyzes design decisions with tactics-based questionnaires. Chapters 4 - 14 each carry a general scenario and a questionnaire. | The scenario parts (source, stimulus, environment, artifact, response, and response measure) as the frame for a predict or trace question. The six parts are as commonly taught; the chapter text wasn't read here, so the scenario frame in finding 4 is provisional. |
-| Clements, Kazman, and Klein, *Evaluating Software Architectures* (ATAM) | SEI description only | Analysis of scenarios identifies "risks, non-risks, sensitivity points, and tradeoff points". | Sensitivity points as a reason to pick a decision to ask about (finding 6). Not the evaluation ceremony, which #1041 already rules out. |
-| Graesser and Person, "Question Asking During Tutoring", AERJ 31(1), 1994 | Not readable (publisher refused) | Per #1041: question quality correlated with achievement after tutoring, and frequency didn't. | Nothing beyond what Tawfik restates from it. |
-| Sillito, Murphy, and De Volder, "Asking and Answering Questions during a Programming Change Task", IEEE TSE 34(4), 2008 | Not readable (host timed out, mirror blocked) | Per #1041: 44 question types in four groups, from finding a starting point in code to understanding groups of related code. Descriptive, not prescriptive. | An ordering heuristic for change mode, provisional (finding 3). |
-| Chi, Bassok, Lewis, Reimann, and Glaser, "Self-Explanations", *Cognitive Science* 13(2), 1989 | Not readable (publisher refused) | Per #1037: learners who explained how worked examples related to principles transferred their understanding better. The study concerns mechanics problems. | Explaining a mechanism and its principle, then a new scenario, provisional (finding 3). |
+| Tawfik, Graesser, Gatewood, and Gishbaugher, ["Role of questions in inquiry-based instruction"](https://doi.org/10.1007/s11423-020-09738-9), ETR&D 68, 2020 | Full text | A three-tier taxonomy of 16 question categories: shallow (verification, disjunctive, concept completion), testing (example, feature specification, quantification, definition, comparison), and deep (interpretation, causal antecedent, causal consequence, goal orientation, instrumental/procedural, enablement, expectation, judgmental), in Tables 2 - 4. Deep questions "focus on interactions across the variables" and the answer "goes beyond the words in the question and immediate context". The authors call the taxonomy "not adequately articulated and validated" and propose it as theory. It is mostly about questions learners generate, and it suggests using a learner's questions to gauge their level of understanding. | The eight deep categories, as the reasoning each move asks for (finding 2). Not the use of question depth to gauge a person's level, which #1037 rules out as personnel assessment. |
+| Shen and Tamkin, ["How AI Impacts Skill Formation"](https://arxiv.org/abs/2601.20245), arXiv 2601.20245 v1 and v3, and Anthropic's [post on it](https://www.anthropic.com/research/AI-assistance-coding-skills) (January 29, 2026) | The post in full; the first ~40% of v1 and v3 verbatim and the rest as a summary | A randomized trial with 52 mostly junior developers, 26 per group, learning the Trio library with or without an AI assistant (§4.3). The quiz had 27 points and covered debugging, code reading, and conceptual questions (§4.2). The AI group scored 4.15 points lower, with d = 0.738 and p = 0.010 (§5.2.2). v1 called that a 17% difference, and the post gives it as 17% lower and as 50% against 67%. v3, posted on November 23, 2026 with the note "Corrected numerical issues", gives 15.4%, which matches 4.15 of 27. The point gap, d, and p are the same in both versions. The post says debugging showed the largest gap; the paper says so in the part read only as a summary. Three interaction patterns scored high: conceptual inquiry, generation then comprehension, and hybrid code-explanation. Three scored low, including "iterative AI debugging", where the person used AI to debug rather than to understand. The authors call the pattern analysis correlational, with clusters of 2 - 7 people, measured right after the task. | Debugging as a move of its own (finding 3), and the rule that the agent never diagnoses for the person. Not a claim that the walkthrough builds skill, which the study doesn't test. |
+| Foundation for Critical Thinking, ["The Role of Socratic Questioning in Thinking, Teaching, and Learning"](https://www.criticalthinking.org/pages/the-role-of-socratic-questioning-in-thinking-teaching-learning/522) (adapted from *Critical Thinking Handbook: High School*) | Full text | Questions organized around the elements of thought: purpose, question, information, inferences, concepts, assumptions, implications and consequences, and point of view. It tells the questioner to "respond to all answers with a further question" and to "treat all assertions as a connecting point to further thoughts". | Questioning assumptions, implications, information, and point of view, as the challenge move (finding 3). Not the rule to answer every answer with another question. |
+| Zeller, *The Debugging Book*, ["Introduction to Debugging"](https://www.debuggingbook.org/html/Intro_Debugging.html) | First ~57% verbatim | A scientific method for debugging: formulate a question, invent a hypothesis, derive a prediction, test it in an experiment, and repeat. "Debugging is a game of falsifying assumptions." | The hypothesis and prediction steps, as the diagnose move. |
+| Bass, Clements, and Kazman, [*Software Architecture in Practice*](https://www.sei.cmu.edu/library/software-architecture-in-practice-fourth-edition/), 4th ed., ch. 3 | Publisher table of contents only | §3.3 specifies quality attributes as scenarios, and §3.6 analyzes design decisions with tactics-based questionnaires. Chapters 4 - 14 each carry a general scenario and a questionnaire. | The scenario parts (source, stimulus, environment, artifact, response, and response measure) as the frame for a predict or trace question. The six parts are as commonly taught; the chapter text wasn't read here, so the scenario frame in finding 4 is provisional. |
+| Clements, Kazman, and Klein, [*Evaluating Software Architectures*](https://www.sei.cmu.edu/library/evaluating-software-architectures-methods-and-case-studies/) (ATAM) | SEI description only | Analysis of scenarios identifies "risks, non-risks, sensitivity points, and tradeoff points". | Sensitivity points as a reason to pick a decision to ask about (finding 6). Not the evaluation ceremony, which #1041 already rules out. |
+| Graesser and Person, ["Question Asking During Tutoring"](https://doi.org/10.3102/00028312031001104), AERJ 31(1), 1994 | Not readable (publisher refused) | Per #1041: question quality correlated with achievement after tutoring, and frequency didn't. | Nothing beyond what Tawfik restates from it. |
+| Sillito, Murphy, and De Volder, ["Asking and Answering Questions during a Programming Change Task"](https://doi.org/10.1109/TSE.2008.26), IEEE TSE 34(4), 2008 | Not readable (host timed out, mirror blocked) | Per #1041: 44 question types in four groups, from finding a starting point in code to understanding groups of related code. Descriptive, not prescriptive. | An ordering heuristic for change mode, provisional (finding 3). |
+| Chi, Bassok, Lewis, Reimann, and Glaser, ["Self-Explanations"](https://doi.org/10.1207/s15516709cog1302_1), *Cognitive Science* 13(2), 1989 | Not readable (publisher refused) | Per #1037: learners who explained how worked examples related to principles transferred their understanding better. The study concerns mechanics problems. | Explaining a mechanism and its principle, then a new scenario, provisional (finding 3). |
 
 Paul and Elder's *Thinker's Guide to the Art of Socratic Questioning* itself wasn't available. The six-part list of Socratic question types often attributed to it, from clarification to questions about the question, appears in neither page read, so this evaluation doesn't use it. *How Learning Works* (Lovett et al., 2023) wasn't read either. Its chapters on feedback and self-directed learning bear on package B, the attended interaction, more than on the question standard.
 
-The five unread sources stay an open part of row A. The user can supply the PDFs, and a later session can confirm or correct the provisional verdicts in finding 3 against them.
+#1037 quotes the post's 50% against 67%. Those figures match v1 of the paper, and v3 corrected the percentage, so #1037 now gives the point gap from v3.
+
+The five unread sources stay an open part of row A, under #1041. A later session reads them from lawful copies or ones the maintainer provides, and confirms or corrects the provisional parts of findings 3 and 4 against them. Until then, none of them is treated as verified, including from #1037's or #1041's description of it.
 
 #### 2. The taxonomy maps onto the lenses, and only "expectation" has no home
 
@@ -112,7 +114,7 @@ A walkthrough question pairs one lens with one move. The lens says what part of 
 | Predict | Suppose [scenario]. Before you look, what does [component] report or store afterwards? Then find where that's decided. | 6, 7, 9, 10 | A failure path, a retry, a second pass, or a partial success is in play. |
 | Challenge | What has to be true for [claim] to hold, what enforces it, and what does [evidence] not prove? | 4, 5, 8 | An answer or an artifact relies on an assumption or on evidence that may prove less than it seems. |
 | Diagnose | [Expected behavior] didn't happen, and [observed symptom] did. What's your first hypothesis, and what would you check to confirm it or rule it out? | 1, 6, 7, 8 | The change has a failure mode a user or an operator would report as a symptom. |
-| Transfer | Now [one dimension] changes: [variation]. What in your explanation still holds, and what changes? | Any | After a grounded answer on a consequential decision, or first when a #871 family names the variation (P1, P8). |
+| Transfer | Now [one dimension] changes: [variation]. What in your explanation still holds, and what changes? | Any | When a grounded answer covers the scenario asked but not a variation the decision's risk depends on, or first when a #871 family names the variation (P1, P8). |
 
 A scenario names its parts when the move needs one, adapted from four of the six parts of a quality attribute scenario: what triggers it, what the system is doing at the time, what part of the system it reaches, and what the person expects to observe. Not every question needs all of them. A predict question needs the trigger and the state; a diagnose question needs the symptom.
 
@@ -144,20 +146,20 @@ flowchart TD
 
 | Answer | Follow-up | Example follow-up |
 | --- | --- | --- |
-| Grounded | On a consequential decision, one transfer question. Its answer is classified like any other, and if it isn't grounded, the gap is recorded and the walkthrough moves on, with no second transfer. Otherwise, move on. | "Now the branch is renamed between rounds. Does the count still hold?" |
+| Grounded | Usually move on. Ask one transfer question when the answer doesn't yet reach a variation the decision's risk depends on. Its answer is classified like any other, and if it isn't grounded, the gap is recorded and the walkthrough moves on, with no second transfer. | "Now the branch is renamed between rounds. Does the count still hold?" |
 | Partial | A trace question narrowed to the missing step, naming where the answer stopped. | "You said it's refused. What does wfctl read to get to four, and what lets the group run again?" |
 | Asserted | A challenge question asking for the mechanism or where it's enforced. | "You said the cap stops it. Where is the count stored, and what could reset it?" |
 | Contradicted | A predict question pointed at the artifact that disagrees, then a look at it. The follow-up never says the answer is wrong. | "Before you open the function that prints the ✓, what do you expect it to check? Now open it." |
 | Unknown | A question about where to look, not about the answer. Then record the gap. | "Where would you look to find how many times a group has run on this branch?" |
 
-The skill's current rule is "ask one focused follow-up" for a partial or asserted answer, and it doesn't say which follow-up. The table replaces that with a choice by answer class, and keeps the two-push limit for partial, asserted, and contradicted answers. A transfer after a grounded answer and the question after an unknown one are single follow-ups and don't count toward it.
+The skill's current rule is "ask one focused follow-up" for a partial or asserted answer, and it doesn't say which follow-up. The table gives a default move for each answer class, not a required question. The agent still decides whether a follow-up is worth asking, from the gap the answer left, the risk of the decision, and what the person would learn from it. How deep to go by risk is #873's to define, so this table doesn't add a risk policy of its own. The table keeps the bounded pushes, so the two-push limit still holds for partial, asserted, and contradicted answers. A transfer after a grounded answer and the question after an unknown one are single follow-ups and don't count toward it.
 
-The agent never supplies the answer. A contradicted answer means the person's model and the artifact disagree, and either one may be the thing that's wrong. If the artifact is wrong, the disposition is `REVISION_REQUIRED` against the plan or the code, as `artifact-contract.md` already says.
+The agent doesn't supply the answer during the first attempt, because that would hide the gap the question is there to find. A contradicted answer means the person's model and the artifact disagree, and either one may be the thing that's wrong. If the artifact is wrong, the disposition is `REVISION_REQUIRED` against the plan or the code, as `artifact-contract.md` already says.
 
 ```mermaid
 flowchart TD
     Q["Question: lens + move"] --> A{"Answer class"}
-    A -->|Grounded| G{"Consequential?"}
+    A -->|Grounded| G{"A variation the risk depends on is untested?"}
     G -->|Yes| T["Transfer: vary one dimension"]
     G -->|No| N["Next question"]
     A -->|Partial| P["Trace the missing step"]
@@ -175,12 +177,29 @@ flowchart TD
     D --> N
 ```
 
+The walkthrough is there to help the developer understand and maintain the work, not only to find what they can't explain. So once a gap is recorded, the developer chooses what happens next. They can study the relevant material, ask for an explanation or guided help, and then try a different scenario on the same decision. The answers file records whether the understanding was shown on the first attempt or after help, so the two aren't mixed. The developer can stop at any point, and the outcome stays private and unscored. How the help works is package B's to design, and this evaluation only keeps room for it.
+
+```mermaid
+flowchart TD
+    Q["Ask a consequential question"] --> A["Developer attempts an answer"]
+    A --> U{"Understanding established?"}
+    U -->|Yes| N["Record the outcome and continue"]
+    U -->|No| G["Record the gap"]
+    G --> H{"Developer wants help?"}
+    H -->|Yes| S["Study, or a guided explanation"]
+    S --> T["Try a different scenario"]
+    T --> R["Record the outcome after help"]
+    H -->|No| N
+```
+
 #### 6. What artifacts establish removes questions that reopen a decision, not questions that test understanding
 
 `question-quality.md` says to skip a question when records, tests, or code already establish the answer and nothing contradicts them. That rule is right for whether the decision holds, and wrong for whether the person can explain it, as #1041 points out. The proposal splits it by move:
 
 1. **Attended.** An established answer removes any question asking whether the decision is right, since that reopens an accepted decision. It doesn't remove questions that test the person's model of the decision, which covers every move. A challenge question still asks what has to be true for the decision to hold and what enforces it, and the accepted records stay the basis for the answer.
-2. **Unattended.** An answer that reliable evidence establishes, and that nothing contradicts, removes the question. Before it skips, the agent compares what the plan or record says about existing behavior against the code and tests, since a mismatch between them is the finding the predict-and-check step in finding 7 is there to catch. Behavior the plan proposes is checked against the spec instead, because the code won't have it until implementation. The agent records that it checked and cites the evidence.
+2. **Unattended.** An answer that reliable evidence establishes, and that nothing contradicts, removes the question. Before it skips, the agent compares what the plan or record says about existing behavior against the code and tests, since a mismatch between them is the finding the predict-and-check step in finding 7 is there to catch. Behavior the plan proposes is checked against the spec instead, because the code won't have it until implementation. That shows the plan matches the requirements, not that it can be built, so finding 7 adds a check of what the plan depends on. The agent records that it checked and cites the evidence.
+
+In both modes, an accepted decision isn't reopened without a reason, and it can still be challenged when new evidence calls it into question. For example, the code may contradict the record, or a constraint may turn up that the record didn't consider. The agent investigates the evidence and can propose reconsidering the decision through the existing revision and approval process and #874's decision-authority work. It doesn't override the accepted direction itself. If a consequential ambiguity remains after it has investigated the evidence it can reach, it asks the maintainer, giving the trade-offs and a recommended approach.
 
 Selection keeps the existing ranking in `plan-walkthrough` step 5 and adds two inputs:
 
@@ -213,23 +232,25 @@ The templates and the follow-up rules are the same in both modes. What changes i
 | --- | --- | --- |
 | Who answers | The developer, in their own words | The agent, from the spec, records, code, and tests |
 | Explain | The developer explains the mechanism | The agent looks for the artifact that states the mechanism. If none does, that's a Missing Information finding. The agent's own explanation isn't evidence, per `artifact-contract.md`. |
-| Predict | The developer predicts, then checks | The agent predicts from the plan, then checks the code or tests for existing behavior and the spec for proposed behavior. A mismatch is a finding. |
+| Predict | The developer predicts, then checks | The agent predicts from the plan, then checks the code or tests for existing behavior and the spec for proposed behavior. A mismatch is a finding. Where the plan relies on an existing mechanism, an external contract, or an assumption, the agent also checks that dependency against evidence. |
 | Diagnose | The developer names a hypothesis and a check | The agent checks whether the plan names what would tell two causes apart. If not, that's a Risk / Failure Mode finding. |
 | Transfer | One variation after a grounded answer | The scenario with one dimension varied, as #680 proposes for a second pass through a loop |
 | Skip rule | Finding 6, item 1 | Finding 6, item 2 |
-| Budget | No rounds; the person stops when they choose | Three rounds at most, and fewer when a round finds no new material gap. A round is one pass over the selected decisions with their follow-ups. |
-| Output | The private answers file and the marker | Findings in the plan-review report, in its existing categories and priorities |
-| Authority | The developer's understanding, kept private | A record of what was checked, never the developer's understanding or approval |
+| Budget | No rounds; the person stops when they choose | The bounded plan-review budget #1040 proposes (PR #1053). The investigation runs inside the existing independent reviewer and adds no rounds of its own. |
+| Output | The private answers file and the marker | Findings in the plan-review report, in its existing categories and priorities, through its existing disposition process |
+| Authority | The developer's understanding, kept private | Evidence of technical investigation only, never of the developer's understanding or of anyone's approval |
 
 We didn't choose a separate unattended question catalog or a separate investigating agent. #1041 asks for no new stage, library, or agent by default, and two catalogs would drift apart. The same templates with a different answerer is the smaller change.
 
-The unattended side gives no new authority. `plan-walkthrough` already refuses to run while auto-approve is on, and a pass declared with `needs_person` is skipped, so the walkthrough marker can't come from an agent's answers. An unattended investigation writes plan-review findings, and plan review already approves nothing. #1040 owns where the moves plug into plan review, and this evaluation leaves the attended interaction design, such as hints and study between attempts, to package B.
+The unattended side gives no new authority. `plan-walkthrough` already refuses to run while auto-approve is on, and a pass declared with `needs_person` is skipped, so the walkthrough marker can't come from an agent's answers. An unattended investigation writes plan-review findings, and plan review already approves nothing. #1040 owns where the moves plug into plan review. This evaluation keeps room for help after a recorded gap (finding 5) and leaves the design of that help to package B.
 
-The three-round budget counts rounds of investigation, not human conversation. #1038 measures whether three is the right number, and until then it's a ceiling and not a target.
+Comparing proposed behavior with the spec shows the plan matches the requirements, not that it's feasible. That's why the agent also checks what the plan depends on, and keeps claims about existing behavior apart from claims about planned behavior. A material dependency left unchecked isn't a clean result. How a review reports evidence that isn't sufficient is for #1040 and #100 to settle, and this evaluation doesn't define it.
+
+We didn't give the investigation a three-round loop of its own, because it would run on top of plan review's and add a second bounded loop. #1037's ceiling for unattended runs applies to plan review as a whole, and the investigation spends from that budget. #1038 measures whether the budget is the right size.
 
 #### 8. Worked examples
 
-Each example is illustrative. They use defects from wfctl's history, as they were before their fix, so the follow-ups can point at behavior that went wrong. They don't describe wfctl as it is now.
+Each example is illustrative. They use defects from wfctl's history, as they were before their fix, so the follow-ups can point at behavior that went wrong. They don't describe wfctl as it is now. They were also picked knowing the defect, so they show how the method could work and don't show that it finds defects or helps anyone learn (finding 10).
 
 ##### Plan walkthrough: the review round cap
 
@@ -327,28 +348,41 @@ A grounded answer leads to a transfer: "Now two accounts share one provider conn
 
 #### 9. Proposed reference changes, for a later branch
 
-The changes below are proposals. None of them is made here.
+Items 1 - 5 below are proposals, and none of them is made here. Item 6 is made on this branch, since the maintainer asked for it in the PR.
 
-1. **A new `references/question-moves.md`** holding the six moves, their templates, the follow-up table, and both diagrams. #1040 decides whether plan review reads the same file or keeps its own copy, since a cross-skill reference is a design choice for that issue.
+1. **A new `references/question-moves.md`** holding the six moves, their templates, the follow-up table, and the diagrams. It's the one authoritative copy for both the walkthrough and plan review, since two copies would drift apart. It lives in `plan-walkthrough`, and plan review reads it by its installed path, `.agents/skills/plan-walkthrough/references/question-moves.md`. `design-levels` already points at `.agents/skills/architecture-decisions/references/threat-model.md` the same way. Both skills install into the shared `.agents/` layer, so the path resolves wherever plan review runs. #1040 decides where in plan review the file is read.
 2. **`interrogation-lenses.md`** keeps its 11 lenses and gains one line per lens naming the moves that suit it, from finding 4's table.
 3. **`question-quality.md`** replaces "Skip what is already established" with finding 6's split by move, and adds the #871 family table. Condition 2 of its selection rule, "The current artifacts do not already establish the answer", gets the same split.
 4. **`SKILL.md` step 7** points to the follow-up table instead of "ask one focused follow-up". Two other lines in `SKILL.md` carry the old skip rule and get finding 6's split as well: step 4's "Do not ask the person to restate what the artifacts answer clearly", and the rule "Skip a question that reliable evidence already answers".
 5. **`examples.md`** gains the three attended walkthrough examples in finding 8. The unattended and outside-wfctl examples stay in this evaluation.
-6. **`source-map.md`** gains Tawfik et al., Shen and Tamkin, the Socratic questioning article, and Zeller, only if the maintainer agrees in the PR, as #1037 asks.
+6. **`source-map.md`** gains Tawfik et al., Shen and Tamkin, the Socratic questioning article, and Zeller. Each entry has a direct link, the sections read, the techniques adopted or adapted, the assumptions rejected, and the source's limits.
 
-The artifact contract doesn't change. The answers file already records the claim, question, answer, evidence, and disposition, and the move is visible in the question.
+The move is visible in each question, which is enough for a developer reading one walkthrough. It may not be enough for a retrospective across many walkthroughs, which needs to recover the same facts reliably. These are candidate fields for that, not required additions:
+
+| Candidate field | Analysis it enables |
+| --- | --- |
+| Engineering lens | Find subjects that repeatedly expose gaps |
+| Question move | Compare how useful each kind of question is |
+| Follow-up type and attempts | Find follow-ups that resolve gaps, or that add effort for nothing |
+| Reason for help or escalation | Separate missing project guidance from legitimate escalation and learning needs |
+| Method version | Compare outcomes before and after a change to the method |
+
+#1055 sets the method for turning artifacts into retrospective analysis, so it decides which of these are needed, reusing what existing records already hold. Whatever it adds keeps the private answers file and the completion-only public marker. Personal answers, comprehension results, and proficiency scores are never published.
 
 #### 10. Validation waits for package D
 
 No walkthrough ran with the moves, so this evaluation doesn't show that they help a developer explain, predict, or troubleshoot the work. Three questions stay open for the pilot:
 
 1. Whether developers find a predict question before the check useful, or tedious after the second one.
-2. Whether a transfer question after every grounded answer on a consequential decision is too many.
+2. How often a transfer question is worth asking, and what it costs, before any frequency is set.
 3. Whether the unattended investigation finds gaps plan review doesn't, which #1038 measures alongside its cost.
+
+The worked examples in finding 8 were picked knowing the defects, so the pilot needs cases nobody chose with hindsight. It includes frozen unseen cases, picked before the method is applied, and correctly designed features as controls, so a question that flags a problem in sound work counts against the method. #1038 measures technical findings and cost, and package D of #1037 measures attended learning outcomes. #1055 and #1043 decide what evidence to keep from the pilot, without another evaluation framework.
 
 ### Follow-ups
 
-1. Read the five sources this session couldn't open and confirm or correct the provisional parts of finding 3 and the scenario frame in finding 4. This is row A.
-2. Make the reference changes in finding 9 on their own branch, if the maintainer accepts them.
-3. Hand the moves and the unattended column of finding 7 to #1040, which owns how plan review uses them.
-4. Pilot the standard under package D of #1037, with yield and cost measured under #1038.
+1. Read the five sources this session couldn't open and confirm or correct the provisional parts of finding 3 and the scenario frame in finding 4. This is row A, under #1041.
+2. Make reference changes 1 - 5 in finding 9 on their own branch, if the maintainer accepts them.
+3. Hand the moves and the unattended column of finding 7 to #1040, which owns how plan review uses them within its budget.
+4. Pilot the standard under package D of #1037, with unseen cases and controls, and with yield and cost measured under #1038.
+5. Decide the walkthrough's retrospective fields under #1055 (finding 9).
