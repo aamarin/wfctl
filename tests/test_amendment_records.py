@@ -327,6 +327,10 @@ def test_a_trailing_no_break_space_on_agreed_text_is_not_an_edit(
     pytest.param(("###\u00a0",), id="three hash marks become a heading"),
     pytest.param(("We do X.", "---\u00a0"), id="dashes underline a heading"),
     pytest.param(("| Mode | Use |", "|---|---|\u00a0"), id="a delimiter row makes a table"),
+    pytest.param(("> We do X.", "> ---\u00a0"), id="quoted dashes underline a heading"),
+    pytest.param(("> #\u00a0",), id="a quoted hash mark becomes a heading"),
+    pytest.param(("- #\u00a0",), id="a hash mark in a list item becomes a heading"),
+    pytest.param(("1. ---\u00a0",), id="dashes in a numbered item become a rule"),
 ])
 def test_a_trailing_no_break_space_that_changes_how_a_line_reads_is_an_edit(
     lines: tuple[str, ...],
