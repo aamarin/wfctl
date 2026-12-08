@@ -1590,3 +1590,47 @@ def test_an_answered_outcome_is_a_source_the_reviewer_and_record_name() -> None:
     assert "An `answered:` line under the plan's `Open clarifications` from the person the question's `Decides` names, or the maintainer, is a source" in rubric
     record = _flat((_ARCH / "pre-code-testing-review.md").read_text())
     assert "An answer that gives an expected outcome is recorded the same way" in record
+
+
+def test_the_planning_skill_reads_an_answered_line_as_a_source() -> None:
+    """216b448 counted an `answered:` line as an outcome's source for the
+    reviewer, but test-planning's own steps and the contract's `Source` field
+    never named it, so a refinement following its skill escalated the
+    answered outcome again and the step 4 stop came back (code run 019, c1,
+    c2, c3)."""
+    planning = _flat((_SKILL.parents[1] / "test-planning" / "SKILL.md").read_text())
+    assert "a policy rule, the issue, or an `answered:` line" in planning
+    assert "that no input or `answered:` line states" in planning
+    contract = _flat(_CONTRACT.read_text())
+    assert "**Source**: the requirement, record, policy rule, issue, or `answered:` line that states the behavior" in contract
+
+
+def test_an_answered_outcome_gets_an_obligation_that_keeps_who_answered() -> None:
+    """An answered escalation closed the gap with no obligation, so the
+    outcome got no test, and the `answered:` line sits below the reviewed
+    part, so an edit to it after the review went unnoticed. The obligation's
+    `Source` cell now names who answered and where, inside the planned part
+    (code run 019, c2)."""
+    contract = _flat(_CONTRACT.read_text())
+    assert "An answer that gives the outcome also gets an obligation, whose `Source` cites the `answered:` line" in contract
+    assert "names its id, the person, and where they said it" in contract
+
+
+def test_every_question_an_answer_can_close_has_an_id_and_a_decider() -> None:
+    """Step 4 records an answer to a `TR` BLOCKER as an `answered:` line, but
+    the contract allowed only an `E`, an `Implementation` row, or a `Q` id,
+    and a `Q` item had no `Decides` to say who may answer it (code run 019,
+    c1, c2, c3)."""
+    contract = _flat(_CONTRACT.read_text())
+    assert "or the testing review finding (`TR`) that the answer closes" in contract
+    assert "who decides it, as `Decides: <who>`" in contract
+
+
+def test_a_refinement_for_a_changed_input_carries_the_open_blockers() -> None:
+    """A reviewed plan whose input changed was refined without the open
+    BLOCKERs, which spent the one refinement on a pass that never addressed
+    them, so the reassessment sent them to a person (code run 019, c1, c2)."""
+    assert "that refinement gets each open BLOCKER in `testing-review.md`" in _step_4()
+    plan_review = _flat(_PLAN_REVIEW.read_text())
+    assert "In either case, pass `/test-planning` the open BLOCKERs" in plan_review
+    assert "stop for a plan author with no reviewer" not in plan_review
