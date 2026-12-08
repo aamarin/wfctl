@@ -168,7 +168,7 @@ Coverage: branch, `uv run pytest --cov=wfctl --cov-branch tests/test_test_planni
 | C12 | walkthrough: rerun on this plan | ran at `<commit-6>`: ids, family rows, and escalations held |
 | C13 | walkthrough: edit `spec.md`, run analyze | ran at `<commit-6>`: one HIGH finding, then reverted |
 | C14 | walkthrough: two-sub-feature `delivery.md` | ran at `<commit-7>`: stopped on the dropped assignment |
-| C15 | walkthrough: `/plan-review` writes `Assessment` | not run: the review cap's rounds were used, and the PR body asks for a sign-off |
+| C15 | walkthrough: `/plan-review` writes `Assessment` | not run: the review cap's rounds were used, and the PR body asks for a sign-off. Decides: maintainer |
 | C16 | review: each section sends a missing plan to `/test-planning` | read at `<commit-8>`: all ten do |
 | C17 | new: the diff of Spec Kit-derived `SKILL.md` files | ran at `<commit-9>`: only `speckit-brainstorm` |
 | C18 | review: the contract, analyze, and implement agree | read at `<commit-8>`: HIGH and the stop agree |

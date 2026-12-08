@@ -22,7 +22,7 @@ the command prints.
 - Depth: light
 - Review type: first
 - Context: fresh
-- Rubric: The cross-references; Requirement and risk coverage and Expected outcomes over O1 - O3; Failure families P1, P2, P3, P4, and P7; Completion criteria
+- Rubric: The cross-references; Requirement and risk coverage and Expected outcomes over O1 - O3; the walkthrough rule from Test levels; Failure families P1, P2, P3, P4, and P7; Completion criteria
 
 ## Findings
 

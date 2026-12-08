@@ -21,8 +21,8 @@ gate or a security control, is a finding about its depth.
 
 ## Before the parts: the cross-references
 
-Before any part below, at every depth but `exemption claim`, check the plan's
-own references, one row at a time:
+Before any part below, check the plan's own references, one row at a time.
+Checks 1 - 4 run at `light` and `full` depth, and check 5 runs at every depth:
 
 1. Each obligation's `Cases` cell names only cases that exist in `Cases`.
 2. Each case's `Shows` cell names only obligations that exist in

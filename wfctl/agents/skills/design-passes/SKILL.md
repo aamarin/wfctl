@@ -1,6 +1,7 @@
 ---
 name: design-passes
 description: 'Run the design passes on a change that bypasses Spec Kit, such as a bug fix or a copy edit, before any code is written. Asks whether the change needs a spec, reads the accepted records and the domain model, writes a failing test first, and ends with a refactor pass. Use when a handoff says the change does not go through the spec pipeline.'
+allowed-tools: Bash(cat *) Bash(git hash-object*) Bash(sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e '/^## Implementation$/,$d') Bash(wfctl feature-paths*)
 ---
 
 # Design passes
@@ -186,7 +187,8 @@ depends on its open BLOCKER findings:
    the person about any open finding that names who decides it before you
    write the failing test, since its answer can change what the test shows.
 2. With an open BLOCKER, run `/test-planning` once with the findings, then
-   have the testing reviewer reassess. A reassessment with no BLOCKER open,
+   have the testing reviewer reassess, and tell it this run follows the
+   refinement. A reassessment with no BLOCKER open,
    counting any it found for the first time, goes on to the failing test. A MAJOR it leaves open gets no second refinement here, since each
    refinement needs its own review, and the PR body names it.
 3. With a BLOCKER still open after that reassessment, stop before code. Tell
@@ -199,11 +201,12 @@ A person lifts the stop by answering in a source the plan reads, such as the
 issue body. Then `/test-planning` refines the plan and the testing reviewer
 reassesses. A restarted session tells whether its one refinement is spent from
 the report's `Review type` line. The reviewer writes `Review type: re-review`
-whenever an earlier report exists, so the label alone doesn't show that a refinement ran.
-The refinement is spent only when the line names a different planned part id
-than the plan has now, since only a refinement changes the planned part. With
-the same id, the refinement is still owed, so run `/test-planning` once before
-the reassessment.
+whenever an earlier report exists, and writing the cases changes the planned
+part too, so neither the label nor a changed planned part id shows that a
+refinement ran. The refinement is spent only when the line ends `after the
+refinement`, which the reviewer writes when it's told the run follows one.
+Otherwise the refinement is still owed, so run `/test-planning` once and then
+the reassessment, as item 2 says.
 
 Before writing the failing test, recompute the planned part, as the plan
 contract's `Assessment` subsection says, and compare it with the `Reviewed`

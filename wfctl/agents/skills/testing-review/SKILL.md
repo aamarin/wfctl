@@ -185,7 +185,9 @@ about.
    says.
 2. If `testing-review.md` exists, read it first. This run is a re-review: carry
    each finding forward under its ID. The scope reads `Review type: re-review
-   of <the earlier planned part id>`.
+   of <the earlier planned part id>`. When the caller says this run follows
+   the refinement the design passes allow, it reads `Review type: re-review of <the earlier planned part id> after the refinement`,
+   so a restarted session can tell the refinement is spent.
 3. Run the rubric for the plan's depth, from `references/pre-code-rubric.md`.
 4. On the no-spec route, compare the plan with the reason in
    `exceptions/spec.md`. A plan whose obligations contradict the reason, such

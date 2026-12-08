@@ -22,7 +22,7 @@ the command prints.
 - Depth: exemption claim
 - Review type: first
 - Context: fresh
-- Rubric: Exemption claims
+- Rubric: Check 5 of the cross-references, then Exemption claims
 
 ## Findings
 
