@@ -205,13 +205,6 @@ def test_a_probe_must_add_a_line(patch: bytes, expected: bool) -> None:
     assert bool(added_lines(patch)) is expected
 
 
-def test_removed_lines_are_the_lines_a_hunk_removes() -> None:
-    from wfctl.evidence._fault_outcome import removed_lines
-
-    patch = b"--- a/t.py\n+++ b/t.py\n@@ -1,2 +1,2 @@\n x = 1\n-def test_b(): pass\n+def test_b(y): pass\n"
-    assert removed_lines(patch) == ["def test_b(): pass"]
-
-
 class TestCodeRun008:
     """Findings from the code group's run 008 on #880, pinned before the fix."""
 
@@ -255,10 +248,30 @@ class TestCodeRun008:
         """c3: an edit to an existing test's `def` line, such as adding a
         fixture parameter, made that test the probe's own."""
         outcome = classify_probe(
-            run(("t::test_old", "failed")), ["def test_old(tmp_path):"], ["def test_old():"],
+            run(("t::test_old", "failed")), ["def test_old(tmp_path):"], lambda name: name == "test_old",
         )
         assert outcome.outcome == "inconclusive"
         assert outcome.reason == "only tests the probe didn't add failed (1 test)"
+
+    def test_a_test_an_added_line_only_mentions_isnt_the_probes(self) -> None:
+        """Code run 009, c3: a docstring naming an existing test that already
+        failed made the probe `failed`, with that test as its candidate."""
+        outcome = classify_probe(
+            run(("t::test_parse", "failed"), ("t::test_parse_empty", "passed")),
+            ["def test_parse_empty():", '    """Like test_parse, with no input."""'],
+            lambda name: name == "test_parse",
+        )
+        assert outcome.outcome == "inconclusive"
+        assert outcome.candidates == ()
+
+    def test_a_parameter_holding_a_double_colon_keeps_the_test_its_name(self) -> None:
+        """Code run 009, c2: the name was split at the last `::` before the
+        parameter suffix came off, so `test_x[a::b]` read as `b]`."""
+        outcome = classify_probe(
+            run(("tests.test_m::test_x[a::b]", "passed"), exit=0),
+            ["def test_x(ref):"],
+        )
+        assert outcome.outcome == "passed"
 
     def test_a_failed_probe_names_only_its_own_tests_as_candidates(self) -> None:
         """c1: `fault probe` printed a failure in a test it didn't add as a

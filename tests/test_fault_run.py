@@ -1165,6 +1165,8 @@ class TestUs2Interruption:
         """C10 and C32: SIGKILL skips every handler, so the lock's content is
         all the next run has."""
         env = make_env(tmp_path, monkeypatch, faults=faults_key(timeout=30))
+        dump = tmp_path / "tmpdirs"
+        monkeypatch.setenv("FAULT_FIXTURE_DUMP_ALL", str(dump))
         before = snapshot(env.repo)
         p1 = env.patch("s", "src/mod.py", "VALUE = 1", "VALUE = 1  # SLEEP")
         proc = spawn_fault("run", str(p1))
@@ -1175,6 +1177,8 @@ class TestUs2Interruption:
             # nothing recorded.
             assert wait_until(lambda: lock_names_group(env.faults / "run.lock", leader), 10)
             killed = json.loads((env.faults / "run.lock").read_text())["run"]
+            assert wait_until(lambda: dump.exists() and dump.read_text().strip(), 10)
+            killed_tmp = dump.read_text().split()[0]
             proc.kill()
             proc.wait(15)
             assert alive(leader) and alive(child)
@@ -1183,6 +1187,10 @@ class TestUs2Interruption:
             assert out[0].endswith("never finished, no outcome recorded")
             assert snapshot(env.repo) == before
             p2 = env.patch("b", "src/mod.py", "x * 2", "x * 3")
+            other_tmp = tmp_path / "other-tmp"
+            other_tmp.mkdir()
+            monkeypatch.setenv("TMPDIR", str(other_tmp))
+            monkeypatch.setattr(tempfile, "tempdir", None)
             code, out = fault_cmd("run", str(p2))
             assert wait_until(lambda: not alive(leader) and not alive(child), 5)
         finally:
@@ -1200,9 +1208,11 @@ class TestUs2Interruption:
         assert out[0].startswith("F1  inconclusive")
         assert out[0].endswith("the run was stopped before this fault finished; a later run recorded it")
         assert [p for p in (env.faults / "work").iterdir()] == []
-        # Code run 008: the temp folder sits outside `work/`, so the next
-        # run finds it by the killed run's ID.
-        assert list(Path(tempfile.gettempdir()).glob(f"wfctl-fault-{killed}-*")) == []
+        # Code run 008: the temp folder sits outside `work/`. Code run 009,
+        # c2 c3: the next run may have another `TMPDIR`, so it removes the
+        # path the killed run recorded rather than searching its own.
+        assert not os.path.lexists(killed_tmp)
+        assert killed
         assert snapshot(env.repo) == before
 
     # The lock (T027) --------------------------------------------------
@@ -2102,6 +2112,8 @@ class TestIndependentReview:
         target = env.tmp / "elsewhere"
         target.mkdir()
         (target / "keep").write_text("x")
+        dump = env.tmp / "tmpdirs"
+        monkeypatch.setenv("FAULT_FIXTURE_DUMP_ALL", str(dump))
         monkeypatch.setenv("FAULT_FIXTURE_LINK_TMP", str(target))
         p1 = env.patch("a", "src/mod.py", "x * 2", "x * 3")
         p2 = env.patch("b", "src/other.py", "'other'", "'Other'")
@@ -2109,6 +2121,8 @@ class TestIndependentReview:
         assert code == 1, out
         assert (target / "keep").exists()
         assert env.record("F2")["outcome"] == "inconclusive"
+        # Code run 009, c1 c3: the link stayed in the system temp folder.
+        assert not os.path.lexists(dump.read_text().split()[0])
 
     def test_a_temp_folder_a_test_deletes_is_made_again(
         self, env: Env, monkeypatch: pytest.MonkeyPatch,
@@ -2116,14 +2130,45 @@ class TestIndependentReview:
         """Security run 011, s2: a known name left free in the shared temp
         folder could be taken by another user before the next run, so wfctl
         makes a new private folder instead of reusing the name."""
-        dump = env.tmp / "tmpdir"
+        dump = env.tmp / "tmpdirs"
         monkeypatch.setenv("FAULT_FIXTURE_RM_TMP", "1")
-        monkeypatch.setenv("FAULT_FIXTURE_DUMP", str(dump))
-        p1 = env.patch("a", "src/mod.py", "x * 2", "x * 3  # DUMP_TMP")
+        monkeypatch.setenv("FAULT_FIXTURE_DUMP_ALL", str(dump))
+        p1 = env.patch("a", "src/mod.py", "x * 2", "x * 3")
         p2 = env.patch("b", "src/other.py", "'other'", "'Other'")
         code, out = fault_cmd("run", str(p1), str(p2))
         assert code == 0, out
         assert [env.record(f)["outcome"] for f in ("F1", "F2")] == ["killed", "survived"]
+        # Code run 009, c2 c3: a `mkdir` at the old name passed too.
+        names = dump.read_text().split()
+        assert len(names) == 3 and len(set(names)) == 3
+
+    def test_a_temp_folder_the_tests_make_read_only_doesnt_stop_the_batch(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Code run 009, c1 c2 c3: wfctl made every folder under the temp
+        folder writable but not the temp folder itself, so a test that made
+        `$TMPDIR` read-only stopped the batch and left the folder behind."""
+        dump = env.tmp / "tmpdirs"
+        monkeypatch.setenv("FAULT_FIXTURE_DUMP_ALL", str(dump))
+        monkeypatch.setenv("FAULT_FIXTURE_LOCK_TMPDIR", "1")
+        p1 = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        p2 = env.patch("b", "src/other.py", "'other'", "'Other'")
+        code, out = fault_cmd("run", str(p1), str(p2))
+        assert code == 0, out
+        assert [env.record(f)["outcome"] for f in ("F1", "F2")] == ["killed", "survived"]
+        assert not os.path.lexists(dump.read_text().split()[0])
+
+    def test_a_read_only_folder_in_the_copy_is_removed_with_it(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Code run 009, c1: the copy was removed with `rmtree` and errors
+        ignored, so a read-only folder a test or build tool left in it kept
+        half the copy under `work/` after every run."""
+        monkeypatch.setenv("FAULT_FIXTURE_LOCK_COPY", "1")
+        p = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        code, out = fault_cmd("run", str(p))
+        assert code == 0, out
+        assert list((env.faults / "work").iterdir()) == []
 
     def test_a_local_trunk_resolves_past_a_tag_named_like_its_remote_ref(self, env: Env) -> None:
         """Security run 011, s2: with a local trunk, `refs/remotes/main` is
@@ -2133,7 +2178,9 @@ class TestIndependentReview:
         git(env.repo, "branch", "-f", "trunk", "HEAD")
         other = git(env.repo, "commit-tree", "HEAD^{tree}", "-m", "not the trunk")
         git(env.repo, "tag", "refs/remotes/trunk", other)
-        assert _resolve(env.repo, "trunk") == git(env.repo, "rev-parse", "refs/heads/trunk")
+        # Code run 009, c1 c2 c3: the full ref is the one the key was read
+        # from, so nothing rebuilds it from a short name.
+        assert _resolve(env.repo, "refs/heads/trunk") == git(env.repo, "rev-parse", "refs/heads/trunk")
 
     def test_the_recorded_trunk_commit_is_the_one_the_key_was_read_from(
         self, env: Env, monkeypatch: pytest.MonkeyPatch,

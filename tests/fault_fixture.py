@@ -24,6 +24,10 @@ missing report:
 `FAULT_FIXTURE_LOCK_TMP` set in the environment makes every run leave a
 read-only folder under its `TMPDIR`, as a test that drops its own write
 permission can. A run that finds the folder already there fails.
+`FAULT_FIXTURE_DUMP_ALL` appends each run's `TMPDIR` to the file it names.
+`FAULT_FIXTURE_LOCK_TMPDIR` makes every run leave its `TMPDIR` itself
+read-only, and `FAULT_FIXTURE_LOCK_COPY` leaves a read-only folder under the
+copy's ignored `out/`.
 `FAULT_FIXTURE_RM_TMP` makes every run delete its `TMPDIR`, and
 `FAULT_FIXTURE_LINK_TMP` makes every run replace it with a link to the
 folder the variable names.
@@ -68,6 +72,19 @@ src = Path("src/mod.py").read_text() + Path("src/other.py").read_text() + "".joi
     p.read_text() for p in sorted(Path("tests").glob("*.json")))
 if "DUMP_TMP" in src:
     Path(os.environ["FAULT_FIXTURE_DUMP"]).write_text(os.environ.get("TMPDIR", ""))
+if os.environ.get("FAULT_FIXTURE_DUMP_ALL"):
+    with open(os.environ["FAULT_FIXTURE_DUMP_ALL"], "a") as f:
+        f.write(os.environ.get("TMPDIR", "") + "\n")
+if os.environ.get("FAULT_FIXTURE_LOCK_TMPDIR"):
+    Path(os.environ["TMPDIR"], "left").write_text("x")
+    os.chmod(os.environ["TMPDIR"], 0o500)
+if os.environ.get("FAULT_FIXTURE_LOCK_COPY"):
+    ro = Path("out/ro")
+    if not ro.exists():
+        (ro / "inner").mkdir(parents=True)
+        (ro / "inner" / "f").write_text("x")
+        (ro / "inner").chmod(0o500)
+        ro.chmod(0o500)
 if os.environ.get("FAULT_FIXTURE_RM_TMP"):
     import shutil
     shutil.rmtree(os.environ["TMPDIR"])
