@@ -563,6 +563,62 @@ def trunk_rounds(
 
 
 @dataclass(frozen=True)
+class TrunkSecurityFindings:
+    """Whether the trunk allows filing a security finding, the short name of
+    the ref the setting was read from, and why not when it doesn't."""
+
+    allowed: bool
+    ref: str | None
+    reason: str | None
+
+
+NO_DEFAULT_BRANCH = (
+    "no default branch on origin to read the setting from; "
+    "run git remote set-head origin --auto"
+)
+
+
+def trunk_security_findings(
+    repo_root: Path, timeout: float | None = None,
+) -> TrunkSecurityFindings:
+    """`file_security_findings` from `wfctl.json` on the trunk, never the branch.
+
+    The agent can edit the branch's copy, so a setting read there is one the
+    agent could turn on for itself (`security-findings-filing-opt-in`, E1).
+    Only `true` allows filing. A missing key or file, `false`, any other value,
+    and a file that can't be read all refuse.
+
+    It refuses when `review_trunk` has no `source`, unlike `trunk_rounds`,
+    which falls back to a default. No source means the clone has no default
+    branch on `origin`, so the trunk came from the working tree's resolution,
+    and a branch can name its own trunk there. A refusal is the safe answer
+    for a gate, where a default would be a guess.
+
+    `NoTrunk`, `ReviewError`, and a git failure are refusals too, each with
+    its own message, since the caller has nothing better to do with them.
+    """
+    try:
+        if review_trunk(repo_root, timeout).source is None:
+            return TrunkSecurityFindings(False, None, NO_DEFAULT_BRANCH)
+        short, data, reason = _trunk_config(repo_root, timeout, None)
+    except (ReviewError, subprocess.SubprocessError, OSError) as e:
+        return TrunkSecurityFindings(False, None, str(e) or type(e).__name__)
+    key = core.SECURITY_FINDINGS_KEY
+    if reason is not None:
+        return TrunkSecurityFindings(
+            False, short, f"can't read {_review_config.CONFIG_PATH} on {short} ({reason})",
+        )
+    if data is None or key not in data:
+        return TrunkSecurityFindings(False, short, f"{key} isn't true on {short}")
+    value, problem = core.parse_security_findings(data[key])
+    if problem is not None:
+        return TrunkSecurityFindings(False, short, f"{key} on {short} must be true or false")
+    if not value:
+        return TrunkSecurityFindings(False, short, f"{key} isn't true on {short}")
+    return TrunkSecurityFindings(True, short, None)
+
+
+@dataclass(frozen=True)
 class TrunkCommands:
     """The reviewer commands read from the trunk, and the short name of the
     ref they were read from."""

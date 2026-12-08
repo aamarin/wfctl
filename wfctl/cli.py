@@ -4128,6 +4128,38 @@ def spec_root_cmd(
 # one.
 _BRANCH_SCOPED_VERBS = ("start", "stop")
 
+# The verbs that publish text the skill wrote, each with the word its refusal
+# uses. A finding found by a search is commented on, and a `Changes since
+# filing` entry is an edit, so all three reach the tracker the same way a new
+# issue does (`security-findings-filing-opt-in`, I5).
+_SECURITY_VERBS = {"create": "not filed", "comment": "not commented", "edit": "not edited"}
+_SECURITY_SETTING_LINE = (
+    "  Security findings are filed only where the trunk's wfctl.json sets "
+    '"file_security_findings": true.'
+)
+# The same budget a tracker read gets, since the check stands in front of one.
+_SECURITY_TIMEOUT = 15
+
+
+def _refuse_security_finding(repo_root: Path, verb: str) -> None:
+    """Exit 1 before any tracker call unless the trunk allows security findings.
+
+    One call stands in front of every field an `edit` writes, so a refusal
+    leaves the issue unchanged rather than half edited.
+    """
+    from rich.markup import escape
+
+    from wfctl import _review
+
+    found = _review.trunk_security_findings(repo_root, _SECURITY_TIMEOUT)
+    if found.allowed:
+        return
+    console.print(
+        f"[red]✗[/red] {_SECURITY_VERBS[verb]}: {escape(found.reason or '')}", soft_wrap=True,
+    )
+    console.print(escape(_SECURITY_SETTING_LINE), soft_wrap=True)
+    raise typer.Exit(1)
+
 
 def _issue_worked_elsewhere(repo_root: Path, branch: str, issue: str) -> bool:
     """Is `issue` checked out in some worktree other than `branch`'s?
@@ -4163,7 +4195,11 @@ def issue_cmd(
     label: str = typer.Option(None, "--label", help="Label name (label)"),
     action: str = typer.Option(None, "--action", help="add | remove (label)"),
     limit: str = typer.Option(None, "--limit", help="Most matches to return (search), default 10"),
-    security: bool = typer.Option(False, "--security"),
+    security: bool = typer.Option(
+        False, "--security",
+        help="The text is a security finding (create / comment / edit). Filed only "
+        "where the trunk's wfctl.json sets file_security_findings to true",
+    ),
 ) -> None:
     """Run the active issue tracker's command for a standard verb.
 
@@ -4204,10 +4240,22 @@ def issue_cmd(
     the search ran and 1 when it didn't, so "found nothing" never looks like
     "couldn't search". Every other verb degrades gracefully (exit 0) when no
     tracker is configured or the active backend does not implement the verb.
+
+    `--security` marks the text as a security finding. `create`, `comment`, and
+    `edit` then run only if `file_security_findings` is `true` in `wfctl.json`
+    on the trunk, and the branch's own copy doesn't count. Otherwise they exit 1
+    without calling the tracker.
     """
     from wfctl import tracker
 
+    if security and verb not in _SECURITY_VERBS:
+        console.print(
+            f"[red]✗[/red] --security applies to create, comment, and edit, not '{verb}'"
+        )
+        raise typer.Exit(2)
     agent_dir, repo_root, branch, issue = _resolve_context()
+    if security:
+        _refuse_security_finding(repo_root, verb)
     if verb == "search":
         raise typer.Exit(_issue_search(repo_root, issue_id, limit))
     # `start`/`stop` are wired into worktree create and remove, where the issue
@@ -9417,9 +9465,9 @@ def _is_installed(repo_root: Path) -> Callable[[str], bool]:
 
 @check_app.command("config")
 def check_config_cmd() -> None:
-    """Validate this repository's own declared pipeline passes, trunk, saved folders, PR sections, reviewers and design record checks.
+    """Validate this repository's own declared pipeline passes, trunk, saved folders, PR sections, reviewers, design record checks and security findings setting.
 
-    Every rule `wfctl.json`'s `steps`, `trunk`, `save_on_remove`, `change_sections`, `review` and `design_record_checks` keys must satisfy, in one run
+    Every rule `wfctl.json`'s `steps`, `trunk`, `save_on_remove`, `change_sections`, `review`, `design_record_checks` and `file_security_findings` keys must satisfy, in one run
     (FR-022) — the repository's own configuration, never wfctl's installed
     state, which is `doctor`'s remit and not this one's (research.md R5).
     Nothing here is dropped silently: a declaration this command discards
@@ -9449,6 +9497,7 @@ def check_config_cmd() -> None:
 
     _, problems = _declared.load(repo_root, is_installed=_is_installed(repo_root))
     problems += core.declared_trunk_problems(repo_root)
+    problems += core.security_findings_problems(repo_root)
     problems += design_checks
     from wfctl import session as _session
 
