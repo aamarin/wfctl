@@ -231,9 +231,15 @@ def _resolve(repo_root: Path, ref: str) -> str | None:
     `faults` key the run used.
 
     The short name came from a remote-tracking ref or a branch, so each full
-    name is tried in that order. Git's own lookup of the short name would try
-    a tag first."""
+    name is tried in that order. Git's own lookup of a name tries a tag
+    first, and that includes a full name that doesn't exist, so each one is
+    checked to exist as written first."""
     for full in (f"refs/remotes/{ref}", f"refs/heads/{ref}"):
+        exists = subprocess.run(
+            ["git", "show-ref", "--verify", "--quiet", full], cwd=repo_root, capture_output=True,
+        )
+        if exists.returncode != 0:
+            continue
         done = subprocess.run(
             ["git", "rev-parse", "--verify", "--quiet", f"{full}^{{commit}}"],
             cwd=repo_root, capture_output=True, text=True,
@@ -578,10 +584,13 @@ class _Batch:
         # test that writes a fixed name under `/tmp` reaches neither another
         # run's files nor the last fault's. `finish` removes it with the
         # copy, and the next run's cleanup finds it by the run's ID.
+        if self.tmp is not None:
+            try:
+                empty_folder(self.tmp)
+            except FileNotFoundError:
+                self.tmp = None
         if self.tmp is None:
             self.tmp = make_run_temp(self.run_id)
-        else:
-            empty_folder(self.tmp)
         tmp = self.tmp
         env = {**os.environ, "TMPDIR": str(tmp), "TMP": str(tmp), "TEMP": str(tmp)}
         return run_command(argv, self.copy.path, limit, log, started, ended, env=env)

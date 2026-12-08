@@ -542,7 +542,15 @@ def remove_run_temps(run_id: str) -> None:
 def empty_folder(path: Path) -> None:
     """Delete everything in `path`, including a folder a test left
     read-only, which `rmtree` alone can't empty. Raises when something is
-    left, so the next run doesn't start with the last one's files."""
+    left, so the next run doesn't start with the last one's files.
+
+    The tests can replace the folder, so it is emptied only while it is
+    still a real folder this user owns. A link's target is never emptied.
+    `FileNotFoundError` means the tests deleted it, and the caller makes a
+    new one rather than reuse a name another user could take."""
+    st = os.lstat(path)
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
+        raise OSError(f"the test command's temp folder {path} was replaced, so wfctl won't empty it")
     _make_writable(path)
     for child in path.iterdir():
         remove_leftover(child)
