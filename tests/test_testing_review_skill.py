@@ -12,6 +12,7 @@ command hashes what the record says it hashes.
 from __future__ import annotations
 
 import re
+import shlex
 import subprocess
 from importlib.resources import files
 from pathlib import Path
@@ -469,7 +470,7 @@ def _contract_planned_part_id(plan: Path) -> str:
         if line.strip().startswith("cat test-plan.md | sed")
     ]
     assert lines, "the plan contract gives no planned part command"
-    command = lines[0].replace("test-plan.md", str(plan))
+    command = lines[0].replace("test-plan.md", shlex.quote(str(plan)))
     out = subprocess.run(command, shell=True, check=True, capture_output=True, text=True)
     return out.stdout.strip()
 

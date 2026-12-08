@@ -163,8 +163,8 @@ promised to show. `references/pre-code-rubric.md` lists what each depth runs:
 
 | Depth | What runs |
 | --- | --- |
-| `exemption claim` | The claim alone, against the policy's conditions |
-| `light` | The cross-references, the obligations the sources state, the failure families a light plan considers first, and the completion criteria |
+| `exemption claim` | The cut heading check, then the claim against the policy's conditions |
+| `light` | The cross-references, the obligations the sources state, the walkthrough the policy requires, the failure families a light plan considers first, and the completion criteria |
 | `full` | The whole rubric |
 
 A spec-route plan written at `light` depth with no exemption claimed is a

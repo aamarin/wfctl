@@ -197,9 +197,13 @@ depends on its open BLOCKER findings:
 
 A person lifts the stop by answering in a source the plan reads, such as the
 issue body. Then `/test-planning` refines the plan and the testing reviewer
-reassesses. A restarted session tells that its one refinement is spent from
-the report: `Review type: re-review` in its scope means the reassessment
-already ran.
+reassesses. A restarted session tells whether its one refinement is spent from
+the report's `Review type` line. The reviewer writes `Review type: re-review`
+whenever an earlier report exists, so the label alone doesn't show that a refinement ran.
+The refinement is spent only when the line names a different planned part id
+than the plan has now, since only a refinement changes the planned part. With
+the same id, the refinement is still owed, so run `/test-planning` once before
+the reassessment.
 
 Before writing the failing test, recompute the planned part, as the plan
 contract's `Assessment` subsection says, and compare it with the `Reviewed`

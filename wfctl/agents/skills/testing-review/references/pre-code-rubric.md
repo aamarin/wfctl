@@ -11,8 +11,8 @@ The plan's `Depth` header decides how much of the rubric runs:
 
 | Depth | Parts that run |
 | --- | --- |
-| `exemption claim` | Exemption claims, alone |
-| `light` | The cross-references; Requirement and risk coverage and Expected outcomes, over the obligations the sources state; Failure families, over P1, P2, P3, P4, and P7, which a light plan considers first; Completion criteria |
+| `exemption claim` | Check 5 of the cross-references, then Exemption claims |
+| `light` | The cross-references; Requirement and risk coverage and Expected outcomes, over the obligations the sources state; the walkthrough rule from Test levels; Failure families, over P1, P2, P3, P4, and P7, which a light plan considers first; Completion criteria |
 | `full` | The cross-references, then every part below |
 
 A light plan that leaves out a family outside those five isn't a finding. A
@@ -36,8 +36,13 @@ own references, one row at a time:
    inside a fenced block, ends the planned part there, so every line below it
    falls outside the identity the review records.
 
+Check 5 runs at every depth, `exemption claim` included, since an exemption
+plan's checks are part of its identity too.
+
 A `planned` obligation whose case is missing is a BLOCKER, since nothing would
-show it. A cut heading that comes too early is a MAJOR. Any other
+show it. A cut heading that comes too early is a BLOCKER, since a later edit
+to any line below it leaves the identity unchanged and passes the planned part
+check. Any other
 dangling reference is a MAJOR. A one-way reference, where both ends exist and
 only one names the other, is a MINOR. Check every row, not a
 sample, since a full plan can have thirty obligations and one missing case
@@ -121,6 +126,9 @@ policy's conditions:
 2. None of them is of a kind the policy says never qualifies, such as a file
    under `wfctl/agents/` in wfctl's own policy.
 3. The plan says which checks still run.
+4. The files the plan lists cover the change the issue describes. A claim
+   that leaves out a file the issue asks the change to edit is outside the
+   conditions, the same as one listing a file that never qualifies.
 
 A claim that meets the conditions gets no finding. The code review group and
 the maintainer still confirm it at the PR, and the review doesn't replace

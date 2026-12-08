@@ -53,9 +53,10 @@ up in the spec folder first and then under the repository root, as
 A file the change will edit gets no row, since the plan states what that file
 must do and isn't derived from it. Implement recomputes the rows once the code
 is written, so a row for an edited file always mismatches and sends a finished
-change back to `/test-planning`. `plan-review.md` gets no row either, since
-each review replaces it, and the open findings it holds reach the plan when
-`/plan-review` runs this skill to fix them.
+change back to `/test-planning`. `plan-review.md` and `testing-review.md` get
+no row either, since each review replaces them. The open findings they hold
+reach the plan when `/plan-review` or step 4 of the design passes runs this
+skill to fix them.
 
 Each identity is a git blob id:
 
@@ -308,7 +309,11 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
    found. An `escalated:` row stays open until a person answers it or it's
    tracked as an issue, the same as an `Escalations` entry, and the PR body's
    `Test Details` names it. With none, the table is replaced by "The analysis
-   ran and found no uncovered decision in the changed lines."
+   ran and found no uncovered decision in the changed lines." A later
+   analysis, such as one after a fix or in a later wave, keeps every row
+   already there and adds its own. It writes the no-gap sentence only when
+   the table is still empty, since a row it dropped could hold an open
+   question.
 8. Nothing written while filling in this section goes above `## Assessment`,
    whether the gap analysis found it, a late case needs the maintainer, or a
    case or walkthrough didn't run. The section is filled in once the code
