@@ -41,6 +41,13 @@ from wfctl.install import BUNDLE_ROOT, TREES
 
 repo_root = Path(__file__).resolve().parents[2]
 
+# The GitHub tracker backend ships as package data under `tracker/`, outside the
+# trees install copies, so `TREES` doesn't name it. Its scripts are what every
+# GitHub verb runs, and nothing else in CI sees whether the wheel carries them
+# with their executable bit.
+BACKENDS = "tracker/backends"
+CHECKED = (*TREES, BACKENDS)
+
 if BUNDLE_ROOT == repo_root / "wfctl":
     sys.exit(
         f"FAIL: wfctl resolved to the source tree at {BUNDLE_ROOT}.\n"
@@ -49,7 +56,7 @@ if BUNDLE_ROOT == repo_root / "wfctl":
     )
 
 listing = subprocess.run(
-    ["git", "-C", str(repo_root), "ls-files", "-sz", *(f"wfctl/{tree}" for tree in TREES)],
+    ["git", "-C", str(repo_root), "ls-files", "-sz", *(f"wfctl/{tree}" for tree in CHECKED)],
     capture_output=True,
     text=True,
     check=True,
@@ -73,7 +80,11 @@ for record in listing:
 # A vacuous pass is the failure mode this check exists to prevent, so the empty
 # case is an error rather than "nothing to verify".
 if not tracked:
-    sys.exit(f"FAIL: git tracks no files under {', '.join(f'wfctl/{t}' for t in TREES)}")
+    sys.exit(f"FAIL: git tracks no files under {', '.join(f'wfctl/{t}' for t in CHECKED)}")
+# Checked on its own as well, since the trees alone would satisfy the line above
+# while the backend folder was missing from git, and so from the comparison.
+if not any(relative.startswith(f"wfctl/{BACKENDS}/") for relative in tracked):
+    sys.exit(f"FAIL: git tracks no files under wfctl/{BACKENDS}")
 
 missing = []
 not_executable = []

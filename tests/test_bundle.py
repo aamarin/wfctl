@@ -299,3 +299,43 @@ def test_every_runtime_source_holds_only_files() -> None:
     ]
 
     assert nested == []
+
+
+def test_a_change_to_the_built_in_github_backend_leaves_the_bundle_hash_alone(
+    tmp_path: Path,
+) -> None:
+    """`doctor` reports skills drift when the bundle hash changes, and install
+    copies nothing of the GitHub backend into a repository. So a backend fix
+    that moved the hash would tell every repository to reinstall for nothing,
+    which is why the backend lives under `tracker/` and not `agents/`."""
+    tree = {
+        "agents/skills/alpha/SKILL.md": "alpha\n",
+        "specify/templates/plan-template.md": "# Plan\n",
+        "tracker/backends/github/github.json": "{}\n",
+    }
+    root = _build(tmp_path / "bundle", tree)
+    before = content_hash(root)
+
+    (root / "tracker" / "backends" / "github" / "github.json").write_text('{"verbs": {}}\n')
+
+    assert content_hash(root) == before
+
+
+def test_every_github_backend_script_is_committed_executable() -> None:
+    """The wheel keeps the mode git recorded, and the wheel check compares
+    against git, so a script committed 100644 ships unexecutable and still
+    passes that check. Two of the five were committed that way before #266."""
+    import subprocess
+
+    repo_root = Path(__file__).resolve().parents[1]
+    listing = subprocess.run(
+        ["git", "-C", str(repo_root), "ls-files", "-s", "wfctl/tracker/backends/github/"],
+        capture_output=True, text=True, check=True,
+    ).stdout.splitlines()
+    modes = {
+        line.split("\t")[1]: line.split()[0]
+        for line in listing if line.split("\t")[1].endswith(".sh")
+    }
+
+    assert len(modes) == 5, modes
+    assert set(modes.values()) == {"100755"}, modes

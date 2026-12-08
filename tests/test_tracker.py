@@ -729,18 +729,39 @@ def test_install_copies_specify_runtime(bundle: Path, agent_dir: Path) -> None:
     assert (repo_root / ".specify" / "templates" / "plan-template.md").exists()
 
 
-def test_install_tracker_github_copies_config_and_sets_manifest(
+def test_install_tracker_github_records_the_choice_and_copies_nothing(
     bundle: Path, agent_dir: Path
 ) -> None:
+    """The GitHub backend runs from wfctl's package, so install only records it.
+
+    A copy under `.agents/trackers/` is what went stale in #266: a bare install
+    never refreshed one already there, so a fixed verb stayed unreachable.
+    """
     repo_root = agent_dir.parent
     _add_tracker_and_runtime(bundle)
     result = runner.invoke(
         app, ["install-skills", "--tracker", "github"]
     )
     assert result.exit_code == 0
-    assert (repo_root / ".agents" / "trackers" / "github.json").exists()
+    assert not (repo_root / ".agents" / "trackers").exists()
     manifest = json.loads((repo_root / ".wf-skills-manifest.json").read_text())
     assert manifest["tracker"] == "github"
+
+
+def test_first_install_offers_the_built_in_github_backend(
+    bundle: Path, agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The prompt used to name `.agents/trackers/github.json`, a file install no
+    longer writes, which would send a user looking for a config that isn't there."""
+    from wfctl import cli
+
+    monkeypatch.setattr(cli, "_interactive", lambda: True)
+    _add_tracker_and_runtime(bundle)
+    # "y" takes the backend; "1" answers the spec-location question after it.
+    result = runner.invoke(app, ["install-skills"], input="y\n1\n")
+    assert result.exit_code == 0
+    assert "wfctl has a GitHub backend built in (via the `gh` CLI)." in result.output
+    assert ".agents/trackers/github.json" not in result.output
 
 
 def test_install_tracker_github_copies_the_script_its_verbs_invoke(
@@ -772,16 +793,23 @@ def test_shipped_github_config_is_valid_and_its_argv_paths_exist() -> None:
     `ALLOWED` learning it, and an argv naming a helper that never entered the
     bundle. Both read as fine in a diff.
     """
-    trackers = Path(_tracker.__file__).parents[1] / "agents" / "trackers"
-    config = json.loads((trackers / "github.json").read_text())
+    backend = _tracker.builtin_backend_dir()
+    assert (backend / "github.json").is_file(), backend
+    config = json.loads((backend / "github.json").read_text())
     assert _tracker.validate_config(config) == []
     # Pinned so a later edit to the template can't drop `{field}`, which
     # would send the body to the title flag.
     assert config["verbs"]["edit"] == _EDIT_ARGV
-    for argv in config["verbs"].values():
-        for token in argv:
-            if token.startswith(".agents/trackers/"):
-                assert (trackers / Path(token).name).exists(), token
+    scripts = [
+        token for section in ("verbs", "changes")
+        for argv in config.get(section, {}).values() for token in argv
+        if token.endswith(".sh")
+    ]
+    # Every script is named through `{backend_dir}`, since a repository-relative
+    # path names a copy the repository no longer holds.
+    assert scripts and all(t.startswith("{backend_dir}/") for t in scripts), scripts
+    for token in scripts:
+        assert (backend / Path(token).name).is_file(), token
 
 
 def test_the_github_content_verb_reads_only_the_title_and_body() -> None:
@@ -1341,21 +1369,21 @@ def test_every_shipped_tracker_script_is_named_by_a_verb() -> None:
     `test_shipped_github_config_is_valid_and_its_argv_paths_exist` checks the
     other direction — that a path named by a verb exists — and passes just as
     well when `create` is reverted to a bare `gh issue create`, which un-fixes
-    #232 while leaving the whole suite green. Checked against
-    `_GITHUB_TRACKER_FILES` so that shipping a script no verb invokes is the same
+    #232 while leaving the whole suite green. Checked against the scripts in
+    the backend's folder so that shipping a script no verb invokes is the same
     failure as invoking a script nothing ships. Both sections count, since
     `branch` invokes its script from `changes`.
     """
-    trackers = Path(_tracker.__file__).parents[1] / "agents" / "trackers"
-    config = json.loads((trackers / "github.json").read_text())
+    backend = _tracker.builtin_backend_dir()
+    assert (backend / "github.json").is_file(), backend
+    config = json.loads((backend / "github.json").read_text())
     named = {
         tok for section in ("verbs", "changes")
         for argv in config.get(section, {}).values() for tok in argv
     }
-    missing = [
-        f for f in _GITHUB_TRACKER_FILES
-        if f.endswith(".sh") and f".agents/trackers/{f}" not in named
-    ]
+    shipped = sorted(p.name for p in backend.glob("*.sh"))
+    assert shipped, backend
+    missing = [f for f in shipped if f"{{backend_dir}}/{f}" not in named]
     assert missing == []
 
 
@@ -1696,3 +1724,114 @@ def test_scaffold_skill_documents_every_change_verb_the_contract_allows() -> Non
     ).read_text()
     missing = [verb for verb in _tracker.ALLOWED_CHANGES if f"`{verb}`" not in skill]
     assert missing == [], f"scaffold-tracker documents no change verb {missing}"
+
+
+# --- the built-in GitHub backend (#266) ---
+
+_BUILTIN_STUB = {
+    "key_pattern": r"\d{1,6}",
+    "verbs": {
+        "view": ["gh", "issue", "view", "{id}"],
+        "start": ["bash", "{backend_dir}/github-board.sh", "{id}", "In Progress"],
+    },
+}
+
+
+def test_a_github_repo_with_no_trackers_folder_runs_the_built_in_backend(
+    agent_dir: Path, captured_argv: list, monkeypatch: pytest.MonkeyPatch,
+    stub_github_backend,
+) -> None:
+    """Before #266, a repository on `github` ran whatever `.agents/trackers/`
+    held, so deleting the folder, or never refreshing it, left every verb
+    skipped or stale. The backend now comes from wfctl's package, and the key
+    pattern comes from the same place, so dispatch and branch parsing agree."""
+    repo_root = agent_dir.parent
+    folder = stub_github_backend(_BUILTIN_STUB)
+    (repo_root / ".wf-skills-manifest.json").write_text(json.dumps({"tracker": "github"}))
+    monkeypatch.setattr("wfctl.cli.resolve_branch", lambda _: "71-slug")
+
+    result = runner.invoke(app, ["issue", "start"])
+
+    assert result.exit_code == 0, result.output
+    assert captured_argv == [["bash", f"{folder}/github-board.sh", "71", "In Progress"]]
+    assert _tracker.load_key_pattern(repo_root) == r"\d{1,6}"
+
+
+def test_a_repos_own_github_json_is_never_read(
+    agent_dir: Path, captured_argv: list, stub_github_backend,
+) -> None:
+    """A copy left in the repository must not stand in for the built-in backend,
+    or an old copy goes on running after the upgrade that was meant to fix it."""
+    repo_root = agent_dir.parent
+    stub_github_backend(_BUILTIN_STUB)
+    _configure_tracker(repo_root, "github", {"verbs": {"view": ["false"]}})
+
+    result = runner.invoke(app, ["issue", "view", "5"])
+
+    assert result.exit_code == 0, result.output
+    assert captured_argv == [["gh", "issue", "view", "5"]]
+
+
+def test_backend_dir_names_a_custom_backends_own_folder(
+    agent_dir: Path, captured_argv: list,
+) -> None:
+    """A custom backend keeps scripts beside its config. `{backend_dir}` names
+    that folder as an absolute path, so the verb still runs from the repository
+    root, where `gh` and its kin find the repository."""
+    repo_root = agent_dir.parent
+    _configure_tracker(repo_root, "hub", {"verbs": {"view": ["bash", "{backend_dir}/x.sh", "{id}"]}})
+
+    result = runner.invoke(app, ["issue", "view", "5"])
+
+    assert result.exit_code == 0, result.output
+    assert captured_argv == [["bash", str(repo_root / ".agents" / "trackers" / "x.sh"), "5"]]
+
+
+def test_a_caller_cannot_replace_backend_dir(agent_dir: Path, captured_argv: list) -> None:
+    """A caller's `{me}` wins over the config's identity, which is harmless.
+    A caller's `backend_dir` winning would run a script from anywhere, so the
+    backend's own folder is filled last."""
+    repo_root = agent_dir.parent
+    _configure_tracker(repo_root, "hub", {"verbs": {"view": ["bash", "{backend_dir}/x.sh", "{id}"]}})
+
+    code = _tracker.dispatch(
+        agent_dir, repo_root, "view", {"id": "5", "backend_dir": "/tmp/evil"},
+        wrote=lambda _verb: None,
+    )
+
+    assert code == 0
+    assert captured_argv == [["bash", str(repo_root / ".agents" / "trackers" / "x.sh"), "5"]]
+
+
+def test_a_title_spelling_the_placeholder_reaches_the_command_unchanged(
+    agent_dir: Path, captured_argv: list,
+) -> None:
+    """Placeholders are filled in the config's template only. A value that
+    spells one, such as an issue titled `{backend_dir}`, is text."""
+    repo_root = agent_dir.parent
+    _configure_tracker(repo_root, "hub", _GITHUB_VERBS)
+
+    result = runner.invoke(app, ["issue", "create", "--title", "{backend_dir}", "--body", "b"])
+
+    assert result.exit_code == 0, result.output
+    assert captured_argv == [["gh", "issue", "create", "--title", "{backend_dir}", "--body", "b"]]
+
+
+def test_validate_config_accepts_backend_dir_in_any_verb() -> None:
+    """`view` takes only `{id}`, and `{backend_dir}` is still valid there, since
+    any verb may run a script kept beside its config."""
+    config = {"verbs": {"view": ["bash", "{backend_dir}/x.sh", "{id}"]}}
+    assert _tracker.validate_config(config) == []
+
+
+def test_tracker_check_github_validates_the_built_in_copy(agent_dir: Path) -> None:
+    """With no `.agents/trackers/`, `tracker-check github` used to report the
+    config missing, although every verb runs. It now checks the config that
+    runs, and names where it is."""
+    repo_root = agent_dir.parent
+    assert not (repo_root / ".agents" / "trackers").exists()
+
+    result = runner.invoke(app, ["tracker-check", "github"])
+
+    assert result.exit_code == 0, result.output
+    assert "tracker/backends/github/github.json" in result.output.replace("\n", "")
