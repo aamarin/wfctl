@@ -87,7 +87,7 @@ The Socratic questioning article organizes its questions around eight elements o
 | Implications and consequences | 7 Failure, 10 Change impact | Predict |
 | Point of view | 3 Rationale, 5 Boundaries | Explain |
 
-The eighth, the question itself, has no lens, and we don't adopt it. A question about the walkthrough's own question turns the conversation toward the method and away from the change. Concepts get a narrower role than the article gives them, since `question-quality.md` already rules out answers that only name a term, so a concept question is worth asking only when the term decides how the system behaves.
+The eighth, the question itself, has no lens, and we don't adopt it. A question about the walkthrough's own question turns the conversation toward the method and away from the change. Concepts get a narrower role than the article gives them, since `plan-walkthrough` already prefers a question that needs an operational explanation over one that can be answered with vocabulary, so a concept question is worth asking only when the term decides how the system behaves.
 
 #### 3. All five methods are adopted or adapted, and each rejects one part
 
@@ -295,7 +295,7 @@ Question (lens 7, Failure; move Predict):
 
 The person finds that it checks nothing. The disposition is `REVISION_REQUIRED` against the code, worded as a gap in the code. This is close to #871's D48, family P2, where nothing pushed the spec folder at all and removal printed ✓ anyway (#601).
 
-**If the answer is grounded:** "It checks the push's exit code, prints an error, and keeps the folder." The follow-up is a transfer:
+**If the diff checks the push and the answer is grounded:** "It checks the push's exit code, prints an error, and keeps the folder." The follow-up is a transfer:
 
 > Now the worktree is removed with force, and the list of things to save names a single file rather than a folder. Does the save still cover it?
 
