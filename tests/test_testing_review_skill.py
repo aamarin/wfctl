@@ -1279,6 +1279,64 @@ def test_the_report_says_which_kind_of_fresh_context_ran() -> None:
     assert "`fresh` or `new session`" in _flat(_FORMAT.read_text())
 
 
+def test_a_refined_plan_with_its_blocker_still_carried_goes_to_review() -> None:
+    """The open BLOCKER in the last report sent every new session to
+    `/test-planning` again, since only a review clears it. On a host with no
+    subagent each session then wrote the plan and none could review it (code
+    run 013, c1)."""
+    item_6 = _flat(_PLAN_REVIEW.read_text())
+    assert "and the planned part still matches the `test-plan.md (planned part)` row" in item_6
+
+
+def test_a_persons_answer_is_recorded_below_the_reviewed_part() -> None:
+    """The `Answered:` line went on the `Escalations` entry, above `##
+    Assessment`, so recording a deferral read as a refinement and sent the plan
+    back for review. Only `Escalations` had an answered form at all (code run
+    013, c1, c2, c3)."""
+    contract = _flat(_CONTRACT.read_text())
+    assert "`- <id> answered: <person> deferred to #<n> (<where they said it>)`" in contract
+    assert "under `## Open clarifications`" in _flat(_section(_CONTRACT.read_text(), "### Escalations"))
+    example = (_TEST_PLANNING / "examples" / "cross-boundary-feature.md").read_text()
+    assert "Answered: maintainer deferred" not in example
+    clarifications = _flat(_section(example, "## Open clarifications"))
+    assert "E1 answered: maintainer deferred to #912" in clarifications
+
+
+def test_only_a_session_a_person_asked_runs_the_review_in_place() -> None:
+    """Any session that hadn't written the plan could run the review, so the
+    restart hook's session, with nobody at the prompt and the author's handoff
+    in hand, lifted a stop auto-approve isn't supposed to lift (code run 013,
+    c1, c3)."""
+    independence = _flat(_section(_SKILL.read_text(), "### Independence"))
+    assert "once a person in that session asks for it" in independence
+    assert "the restart hook" in independence
+
+
+def test_the_deferred_reason_has_one_spelling() -> None:
+    """`/plan-review` chose review over revise by matching the reason "no
+    reviewer could start", and the row's reason was free text (code run 013,
+    c1, c2, c3)."""
+    assert "`Deferred (testing review did not run: no reviewer could start)`" in _flat(_PLAN_REVIEW.read_text())
+
+
+def test_the_sign_off_stop_names_a_walkthrough_that_wasnt_run() -> None:
+    """Step 1 claimed to list every question Step 4 names and left out a
+    walkthrough or review that wasn't run (code run 013, c2)."""
+    step_1 = _flat(_section(_OPENING.read_text(), "## Step 1: Run the review panel"))
+    assert "a walkthrough or review that wasn't run" in step_1
+
+
+def test_the_record_says_which_stops_rely_on_the_agent() -> None:
+    """The record called the sign-off stop guidance on the grounds that no
+    check can read it, which every literal marker on the list contradicts, and
+    it didn't say the `step none` skip relies on the agent too (code run 013,
+    c1, c2, c3)."""
+    record = _flat((_ARCH / "pre-code-testing-review.md").read_text())
+    assert "no field a check can read" not in record
+    assert "`wfctl step none plan.plan-review`" in record
+    assert "#1059" in record
+
+
 def test_the_escalation_record_says_a_filed_issue_doesnt_close_a_row() -> None:
     """The record the contract follows said a row stays open until it's tracked
     as an issue, so a later reader of the record would restore the old rule
