@@ -173,18 +173,20 @@ already, so skip `/test-planning` unless a row of its `Inputs` table no longer
 matches, recomputed as the plan contract says. A changed input means the plan
 needs refining first, and that refinement gets each open BLOCKER in
 `testing-review.md`, as item 2 below says, since it spends the plan's one
-refinement. Otherwise follow the paragraphs on a restarted session and on
-recomputing the planned part below, which say whether the plan goes on, needs
-a review, or owes its one refinement. A session a person started to run the
-testing review on a plan goes straight to the reviewer below, since a
-`/test-planning` run would make it the plan's author. `/test-planning` writes
-`test-plan.md` in the spec folder at the depth this change calls for: a light
-plan for a localized fix, or an exemption claim naming the testing policy rule
-for a change with nothing to run. The plan says which test to write and which
-existing tests already cover the rest, so the test below is chosen from what
-the change must show rather than from what is easy to write. A new plan's
-`Assessment` reads "Pending: the testing review hasn't assessed this plan
-yet."
+refinement when a BLOCKER is open. Otherwise follow the paragraphs on a
+restarted session and on recomputing the planned part below, which say whether
+the plan goes on, needs a review, or owes its one refinement. A session a
+person started to run the testing review on a plan goes straight to the
+reviewer below, even when an `Inputs` row no longer matches, since a
+`/test-planning` run would make it the plan's author. The reviewer reports the
+mismatch as a BLOCKER, so code doesn't start from that plan. `/test-planning`
+writes `test-plan.md` in the spec folder at the depth this change calls for: a
+light plan for a localized fix, or an exemption claim naming the testing
+policy rule for a change with nothing to run. The plan says which test to
+write and which existing tests already cover the rest, so the test below is
+chosen from what the change must show rather than from what is easy to write.
+A new plan's `Assessment` reads "Pending: the testing review hasn't assessed
+this plan yet."
 
 Then have an independent reviewer read the plan before any code. Start the
 testing reviewer in a fresh context, such as a subagent, with
@@ -223,9 +225,10 @@ clarifications` as an `answered:` line with the person, the answer, and where
 they said it, as the plan contract says, since the reviewer can't read the
 conversation. An edit to the issue body doesn't count on its own, since `wfctl
 issue view` doesn't show who edited the body, and anyone who filed a public
-issue can edit it. Then `/test-planning` refines the plan and the testing
-reviewer reassesses. When a person lifts the stop, tell the reviewer the run
-follows the refinement, since the answer is what that refinement used.
+issue can edit it. Then run `/test-planning` with the person's answer and each
+open BLOCKER in `testing-review.md`, and have the testing reviewer reassess.
+When a person lifts the stop, tell the reviewer the run follows the
+refinement, since the answer is what that refinement used.
 
 With an open BLOCKER and the planned part matching the `Reviewed` line, a
 restarted session tells whether its one refinement is spent from the report's

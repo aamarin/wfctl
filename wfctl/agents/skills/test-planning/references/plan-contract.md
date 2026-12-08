@@ -116,13 +116,13 @@ checks that still run, such as the test suite and the linters.
 
 1. **ID**: `O1`, `O2`, and so on. An ID is never reused, and a rerun never
    renumbers one.
-2. **Source**: the requirement, record, policy rule, issue, or `answered:` line
-   that states the behavior. An `answered:` line counts only when it's from
-   the person its question's `Decides` names, or the maintainer, as `Open
-   clarifications` says. A source that cites one names its id, the person, and
-   where they said it, such as `E1 answered (maintainer, issue #42 comment)`,
-   so the reviewed part keeps who answered even if the line below it is
-   edited later.
+2. **Source**: the requirement, record, policy rule, issue, or `answered:`
+   line that states the behavior. An `answered:` line counts only when it's
+   from the person the `Decides` of the question it closes names, or the
+   maintainer, as `Open clarifications` says. A source that cites one names
+   its id, the person, and where they said it, such as `E1 answered
+   (maintainer, issue #42 comment)`, so the reviewed part keeps who answered
+   even if the line below it is edited later.
 3. **Expected outcome**: what a test observes. A source states it, never the
    agent.
 4. **Level**: `unit`, `integration`, `end-to-end`, or `walkthrough` for a skill
@@ -254,16 +254,18 @@ A person's answer that changes nothing the plan shows, such as deferring the
 question to an issue, is recorded here too, one line per question: `- <id>
 answered: <person> deferred to #<n> (<where they said it>)`. The id is the
 `Escalations` entry, the `Implementation` row, the item in this section, or
-the testing review finding (`TR`) that the answer closes. This section sits
-below the reviewed part, so recording an answer doesn't read as a refinement.
-An answer that changes what the plan must show, such as an expected outcome,
-is recorded the same way, as `- <id> answered: <person>: <the answer> (<where
-they said it>)`, and the refinement through `/test-planning` cites that line
-as the outcome's source. A question with an `answered:` line here counts as
-answered. An `answered:` line isn't itself an open item. The person who
-answers is the person the `Decides` of that entry, row, item, or finding
-names, or the maintainer, and anyone else's words don't answer it, such as a
-comment from someone else on a public issue.
+the testing review finding (`TR`) that the answer closes. An exemption outside
+the policy closes only once the plan cites the maintainer's accepted record,
+as the testing policy requires. This section sits below the reviewed part, so
+recording an answer doesn't read as a refinement. An answer that changes what
+the plan must show, such as an expected outcome, is recorded the same way, as
+`- <id> answered: <person>: <the answer> (<where they said it>)`, and the
+refinement through `/test-planning` cites that line as the outcome's source. A
+question with an `answered:` line here counts as answered. An `answered:` line
+isn't itself an open item. The person who answers is the person the `Decides`
+of that entry, row, item, or finding names, or the maintainer, and anyone
+else's words don't answer it, such as a comment from someone else on a public
+issue.
 
 ### Implementation
 

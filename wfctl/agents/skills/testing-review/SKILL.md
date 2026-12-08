@@ -82,9 +82,10 @@ on disk.
 4. **On the no-spec route, `exceptions/spec.md`**, the reason the change
    skipped the spec. A file looked for and not found is `absent`.
 
-A plan whose `Inputs` table doesn't match the files on disk was written against
-something else. Report that as a finding rather than reviewing the plan against
-inputs it never read.
+A plan whose `Inputs` table doesn't match the files on disk was written
+against something else. Report that as a BLOCKER rather than reviewing the
+plan against inputs it never read, since tests written from that plan can show
+the wrong behavior.
 
 ### Findings
 
@@ -102,9 +103,15 @@ Each finding is one gap in the plan, and it carries these fields:
    - MINOR: anything that would make the plan clearer without changing what
      its tests show.
 3. A status, `open` or `fixed`. A `fixed` finding says what fixed it. A
-   finding is `fixed` once its evidence no longer holds. When a refinement
-   closes the gap and leaves a narrower one, mark the earlier finding `fixed`
-   and report the narrower gap as a new finding, so each ID keeps one gap.
+   finding is `fixed` once its evidence no longer holds. A finding is also
+   `fixed` when an `answered:` line under the plan's `Open clarifications`
+   names its id and comes from the person its `Decides` names, or the
+   maintainer, and the fix names that line. An exemption outside the policy
+   isn't closed that way, since the testing policy needs the maintainer's
+   exception in an accepted record, so that finding is `fixed` once the plan
+   cites the record. When a refinement closes the gap and leaves a narrower
+   one, mark the earlier finding `fixed` and report the narrower gap as a new
+   finding, so each ID keeps one gap.
 4. `About`: the obligation, case, failure family, or plan section.
 5. `Evidence`: what the plan says and what the source says, quoted. Every
    finding's evidence names `test-plan.md` and the part of it the finding is

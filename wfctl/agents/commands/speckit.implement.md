@@ -35,10 +35,12 @@ was chosen. Do not add work because a record mentions it and `tasks.md` does not
 Read `FEATURE_DIR/test-plan.md` before executing the first task, and recompute
 each row of its `Inputs` table as its contract says.
 
-1. If a row doesn't match, or a planning file has no row, stop. Print the input that changed and run
-   `/test-planning` to refine the plan, then come back. An input that changed
-   after the plan was written may have changed what the code must do, and code
-   written against the old plan would pass tests that no longer show it.
+1. If a row doesn't match, or a planning file has no row, stop. Print the
+   input that changed and run `/test-planning` to refine the plan, and pass it
+   each open BLOCKER in `testing-review.md`, so the refinement fixes them too.
+   Then come back. An input that changed after the plan was written may have
+   changed what the code must do, and code written against the old plan would
+   pass tests that no longer show it.
 2. If there's no `test-plan.md`, stop and run `/test-planning` the same way. A
    missing plan isn't a plan with nothing to test.
 

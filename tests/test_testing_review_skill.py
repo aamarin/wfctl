@@ -1451,7 +1451,7 @@ def test_the_sign_off_stop_reads_who_answered_a_question() -> None:
     with it open, since the rule on who answers lived only in the plan
     contract (walkthrough W4)."""
     step_1 = _flat(_OPENING.read_text())
-    assert "An `answered:` line closes a question only when it names the person the question's `Decides` names, or the maintainer" in step_1
+    assert "An `answered:` line closes a question only when it names the person the `Decides` of the question it closes names, or the maintainer" in step_1
     assert "ask the person who decides it for their answer" in step_1
     assert "each item under `Open clarifications` that isn't itself an `answered:` line" in step_1
 
@@ -1587,7 +1587,7 @@ def test_an_answered_outcome_is_a_source_the_reviewer_and_record_name() -> None:
     the record covered only answers that change nothing (security run 020,
     s2, s3)."""
     rubric = _flat((_SKILL.parent / "references" / "pre-code-rubric.md").read_text())
-    assert "An `answered:` line under the plan's `Open clarifications` from the person the question's `Decides` names, or the maintainer, is a source" in rubric
+    assert "An `answered:` line under the plan's `Open clarifications` from the person the `Decides` of the question it closes names, or the maintainer, is a source" in rubric
     record = _flat((_ARCH / "pre-code-testing-review.md").read_text())
     assert "An answer that gives an expected outcome is recorded the same way" in record
 
@@ -1632,7 +1632,7 @@ def test_a_refinement_for_a_changed_input_carries_the_open_blockers() -> None:
     them, so the reassessment sent them to a person (code run 019, c1, c2)."""
     assert "that refinement gets each open BLOCKER in `testing-review.md`" in _step_4()
     plan_review = _flat(_PLAN_REVIEW.read_text())
-    assert "In either case, pass `/test-planning` the open BLOCKERs" in plan_review
+    assert "For a changed input or an open BLOCKER, pass `/test-planning` the open BLOCKERs" in plan_review
     assert "stop for a plan author with no reviewer" not in plan_review
 
 

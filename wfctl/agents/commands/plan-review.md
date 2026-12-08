@@ -235,12 +235,12 @@ The method names no pipeline, so the review run supplies these to it:
    the planned part still matches the `test-plan.md (planned part)` row of
    `testing-review.md`. The method's own BLOCKER counts as it is, and a
    BLOCKER carried from a `TR` finding counts only while that finding is still
-   open in `testing-review.md`. In either case, pass `/test-planning` the open
-   BLOCKERs that cite `test-plan.md`, so it fixes them. A planned part that no
-   longer matches means the refinement already ran and only its review is
-   owed, so don't refine it again. Section 6 still starts the testing reviewer
-   in a fresh context, so the session that wrote the test plan doesn't judge
-   it.
+   open in `testing-review.md`. For a changed input or an open BLOCKER, pass
+   `/test-planning` the open BLOCKERs that cite `test-plan.md`, so it fixes
+   them. A planned part that no longer matches means the refinement already
+   ran and only its review is owed, so don't refine it again. Section 6 still
+   starts the testing reviewer in a fresh context, so the session that wrote
+   the test plan doesn't judge it.
 7. The testing review's report, `FEATURE_DIR/testing-review.md`, with the role
    `testing review`. The testing reviewer writes it before the method starts
    (section 6). The method reviewer carries each open `TR` finding into
