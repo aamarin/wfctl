@@ -54,14 +54,7 @@ is about to follow is the plan that was reviewed. It is in one of three states:
    `FEATURE_DIR/exceptions/plan.plan-review.md`. An agent can run that command
    as well as a person, so the file doesn't mean a person checked the skip.
    Read it with `cat`, and say in your report that the plan has no testing
-   review. Without that file, stop and name `/plan-review`. A plan whose
-   testing reviewer couldn't start, which the `Testing adequacy` row in the
-   last `## Review` section of `FEATURE_DIR/scans/plan-review.md` says, isn't
-   a case for `wfctl step none plan.plan-review`, since the session that wrote
-   the plan would then skip its independent review, and auto-approve doesn't
-   lift that stop. Ask the person to start a new session that runs
-   `/plan-review`. Nothing checks this, so the stop relies on the agent, as
-   the `pre-code-testing-review` record says (#1059).
+   review. Without that file, stop and name `/plan-review`.
 2. A `Reviewed: plan.md …` line that names no planned part, from a plan
    reviewed before the testing review shipped. Stop and name `/plan-review`,
    which gives the plan its first testing review. The line can't show
@@ -94,6 +87,17 @@ Anything else: stop, quote the section, and name `/plan-review`. That covers a
 missing `Assessment`, a no-spec pending line on a spec-route plan, and a
 verdict with no `Reviewed` line, since none of them says the plan was
 reviewed.
+
+In states 1 and 2, a plan whose testing reviewer couldn't start, which the
+`Testing adequacy` row in the last `## Review` section of
+`FEATURE_DIR/scans/plan-review.md` says, isn't a case for `wfctl step none
+plan.plan-review`. The session that wrote the plan would then skip its
+independent review, and auto-approve doesn't lift that stop. `/plan-review`
+leaves `Assessment` as it is when no reviewer could start, so a plan reviewed
+before the testing review shipped still carries the older line. Ask the
+person to start a new session that runs `/plan-review`. Nothing checks this,
+so the stop relies on the agent, as the `pre-code-testing-review` record says
+(#1059).
 
 On every run, once the `Assessment` check goes on, compare the plan's
 `planned` obligations against the tags in `tasks.md`. Analyze has already run,
