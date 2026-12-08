@@ -11,6 +11,7 @@ change under `wfctl/agents/`.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from wfctl._review_config import load
@@ -42,3 +43,24 @@ def test_a_testing_group_runs_after_security_and_code_with_ids_t1_to_t3(
     testing = groups[2]
     assert testing.skill == "testing-review"
     assert [r.id for r in testing.reviewers] == ["t1", "t2", "t3"]
+
+
+def test_the_one_docs_block_naming_testing_review_loads_as_a_whole_wfctl_json(
+    tmp_path: Path,
+) -> None:
+    """A maintainer turns the review on by copying the block the docs show. If
+    the docs and the config parser disagree, the copied block either fails
+    `wfctl check config` or loads without the testing group, and nothing else
+    reads the docs to notice. Exactly one block names the skill, so the test
+    checks the block a maintainer would copy rather than whichever one comes
+    first."""
+    text = (_REPO_ROOT / "docs" / "reference.md").read_text(encoding="utf-8")
+    blocks = [
+        b for b in re.findall(r"```json\n(.*?)```", text, re.DOTALL)
+        if '"testing-review"' in b
+    ]
+    assert len(blocks) == 1
+    (tmp_path / "wfctl.json").write_text(blocks[0])
+    groups, problems = load(tmp_path)
+    assert problems == []
+    assert "testing-review" in [g.skill for g in groups]
