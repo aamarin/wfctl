@@ -1,6 +1,6 @@
 # Evaluation scan for #1041
 
-This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It proposes a standard for the questions the plan and change walkthroughs ask, so the questions help a developer explain, predict, and troubleshoot the work. The same standard has to serve an unattended plan review, where an agent investigates the questions against the repository and no person answers them. The coverage rows below come from the issue's five deliverables and the handoff's definition of done, and they were written down before any source was read. A finding that proposes something names the alternative it was weighed against: finding 3 gives what each method rejects, and findings 2, 4, and 6 give the option their proposal replaces. A finding that only reports what a source says names none.
+This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It proposes a standard for the questions the plan and change walkthroughs ask, so the questions help a developer explain, predict, and troubleshoot the work. The same standard has to serve an unattended plan review, where an agent investigates the questions against the repository and no person answers them. The coverage rows below come from the issue's five deliverables and the handoff's definition of done, and they were written down before any source was read. A finding that proposes something names the alternative it was weighed against: finding 3 gives what each method rejects, and findings 2, 4, 5, 6, and 7 give the option their proposal replaces. Finding 9 lists edits that follow from those findings, so it names none of its own. A finding that only reports what a source says names none.
 
 Nothing here changes a skill. The question moves, the follow-up rules, and the reference edits in finding 9 are proposals for the maintainer to accept, change, or reject. Editing `plan-walkthrough` is a separate decision under #1037, and so is extending its source map.
 
@@ -68,7 +68,7 @@ Tawfik's 16 categories describe the reasoning a question asks for. The 11 lenses
 
 Three findings follow from the table.
 
-1. **Expectation is the gap.** No lens asks why something the person expected didn't happen, which is the shape of a bug report. Lens 7's "what would you inspect first during an incident" is the nearest probe, and it asks where to look, not why the expectation failed. That gap is where the diagnose move comes from.
+1. **Expectation is the gap.** No lens asks why something the person expected didn't happen, which is the shape of a bug report. Lens 1's "if this breaks in production, where would you start" and lens 7's "what would you inspect first during an incident" are the nearest probes, and both ask where to look, not why the expectation failed. That gap is where the diagnose move comes from.
 2. **The shallow and testing tiers are mostly redundant.** A verification, definition, or concept-completion question can be answered by reading the plan back, which `question-quality.md` already rules out as recitation. Two testing categories keep a role. Comparison sits under lens 3, since explaining a rejected alternative is a comparison. Quantification sits under lens 9, since a budget, a cap, or a count is often where the edge case is.
 3. **No category names ownership, state lifecycle, or scope as a subject.** The table places lenses 5, 6, and 11 by the reasoning a question about them asks for, such as enablement for ownership. The subjects themselves are engineering ones the taxonomy doesn't name, which is why the lenses stay as the subject axis rather than being replaced by the taxonomy.
 
@@ -92,11 +92,11 @@ A walkthrough question pairs one lens with one move. The lens says what part of 
 
 | Move | Template | Fits these lenses | Ask it when |
 | --- | --- | --- | --- |
-| Explain | What does [decision] make happen, and why does [mechanism] produce that result? | 1, 2, 3, 4, 5 | Always available. Leads for a decision the person hasn't explained yet. |
+| Explain | What does [decision] make happen, and why does [mechanism] produce that result? | 1, 2, 3, 4, 5, 6, 11 | Always available. Leads for a decision the person hasn't explained yet. |
 | Trace | Take [concrete input or event] at [entry point]. Walk it to [end state], naming each component it passes and what that component decides. | 1, 5, 6 | The behavior crosses a boundary or more than one step. |
 | Predict | Suppose [scenario]. Before you look, what does [component] report or store afterwards? Then find where that's decided. | 6, 7, 9, 10 | A failure path, a retry, a second pass, or a partial success is in play. |
 | Challenge | What has to be true for [claim] to hold, what enforces it, and what does [evidence] not prove? | 4, 5, 8 | An answer or an artifact relies on an assumption or on evidence that may prove less than it seems. |
-| Diagnose | [Expected behavior] didn't happen, and [observed symptom] did. What's your first hypothesis, and what would you check to confirm it or rule it out? | 7, 8 | The change has a failure mode a user or an operator would report as a symptom. |
+| Diagnose | [Expected behavior] didn't happen, and [observed symptom] did. What's your first hypothesis, and what would you check to confirm it or rule it out? | 1, 6, 7, 8 | The change has a failure mode a user or an operator would report as a symptom. |
 | Transfer | Now [one dimension] changes: [variation]. What in your explanation still holds, and what changes? | Any | Only after a grounded answer, on a consequential decision. |
 
 A scenario names its parts when the move needs one, adapted from four of the six parts of a quality attribute scenario: what triggers it, what the system is doing at the time, what part of the system it reaches, and what the person expects to observe. Not every question needs all of them. A predict question needs the trigger and the state; a diagnose question needs the symptom.
@@ -128,8 +128,10 @@ flowchart TD
 | Grounded | On a consequential decision, one transfer question. Otherwise, move on. | "Now the branch is renamed between rounds. Does the count still hold?" |
 | Partial | A trace question narrowed to the missing step, naming where the answer stopped. | "You covered the fix commit. Which commits does the code group still owe a review on?" |
 | Asserted | A challenge question asking for the mechanism or where it's enforced. | "You said the cap stops it. Where is the count stored, and what could reset it?" |
-| Contradicted | A predict question pointed at the artifact that disagrees, then a look at it. The follow-up never says the answer is wrong. | "Open the function that prints the ✓. What condition does it test before printing?" |
+| Contradicted | A predict question pointed at the artifact that disagrees, then a look at it. The follow-up never says the answer is wrong. | "Before you open the function that prints the ✓, what do you expect it to check? Now open it." |
 | Unknown | A diagnose question about where to look, not about the answer. Then record the gap. | "Where would you look to find which commits a group has reviewed?" |
+
+The skill's current rule is "ask one focused follow-up" for a partial or asserted answer, and it doesn't say which follow-up. The table replaces that with a choice by answer class, and keeps the two-push limit as it is.
 
 The agent never supplies the answer. A contradicted answer means the person's model and the artifact disagree, and either one may be the thing that's wrong. If the artifact is wrong, the disposition is `REVISION_REQUIRED` against the plan or the code, as `artifact-contract.md` already says.
 
@@ -143,7 +145,7 @@ flowchart TD
     A -->|Asserted| C["Challenge: mechanism or enforcement"]
     A -->|Contradicted| R["Predict, then open the artifact"]
     A -->|Unknown| D["Where would you look? Record the gap"]
-    P --> K{"Second push on this issue?"}
+    P --> K{"Two pushes already made?"}
     C --> K
     R --> K
     K -->|No| A
@@ -162,7 +164,7 @@ flowchart TD
 Selection keeps the existing ranking in `plan-walkthrough` step 5 and adds two inputs:
 
 1. **Sensitivity points.** A decision where a small change alters a quality the plan depends on is worth a question even when it looks settled, following ATAM's term.
-2. **The #871 families that match the change.** The walkthrough reads the family table, not the catalog's 111 rows, and asks about a family only when the change's area or trigger matches it. Each family suggests a move:
+2. **The #871 families that match the change.** The walkthrough reads the family table, not the catalog's 111 defects, and asks about a family only when the change's area or trigger matches it. Each family suggests a move:
 
 | Family | Move | Template filled for the family |
 | --- | --- | --- |
@@ -197,6 +199,8 @@ The templates and the follow-up rules are the same in both modes. What changes i
 | Budget | No rounds; the person stops when they choose | Three rounds at most, and fewer when a round finds no new material gap. A round is one pass over the selected decisions with their follow-ups. |
 | Output | The private answers file and the marker | Findings in the plan-review report, in its existing categories and priorities |
 | Authority | The developer's understanding, kept private | A record of what was checked, never the developer's understanding or approval |
+
+We didn't choose a separate unattended question catalog or a separate investigating agent. #1041 asks for no new stage, library, or agent by default, and two catalogs would drift apart. The same templates with a different answerer is the smaller change.
 
 The unattended side gives no new authority. `plan-walkthrough` already refuses to run while auto-approve is on, and a pass declared with `needs_person` is skipped, so the walkthrough marker can't come from an agent's answers. An unattended investigation writes plan-review findings, and plan review already approves nothing. #1040 owns where the moves plug into plan review, and this evaluation leaves the attended interaction design, such as hints and study between attempts, to package B.
 
@@ -242,7 +246,7 @@ Question (lens 7, Failure; move Predict):
 
 **If the answer is contradicted:** "It prints an error and keeps the worktree." Suppose the diff prints ✓ without checking the push. The follow-up points at the artifact without saying the answer is wrong:
 
-> Open the function that prints the ✓. What does it check before printing?
+> Before you open the function that prints the ✓, what do you expect it to check? Now open it and compare.
 
 The person finds that it checks nothing. The disposition is `REVISION_REQUIRED` against the code, worded as a gap in the code. This is close to #871's D48, family P2, where nothing pushed the spec folder at all and removal printed ✓ anyway (#601).
 
@@ -282,8 +286,8 @@ The changes below are proposals. None of them is made here.
 
 1. **A new `references/question-moves.md`** holding the six moves, their templates, the follow-up table, and both diagrams. #1040 decides whether plan review reads the same file or keeps its own copy, since a cross-skill reference is a design choice for that issue.
 2. **`interrogation-lenses.md`** keeps its 11 lenses and gains one line per lens naming the moves that suit it, from finding 4's table.
-3. **`question-quality.md`** replaces "Skip what is already established" with finding 6's split by move, and adds the #871 family table.
-4. **`SKILL.md` step 7** points to the follow-up table instead of "ask one focused follow-up".
+3. **`question-quality.md`** replaces "Skip what is already established" with finding 6's split by move, and adds the #871 family table. Condition 2 of its selection rule, "The current artifacts do not already establish the answer", gets the same split.
+4. **`SKILL.md` step 7** points to the follow-up table instead of "ask one focused follow-up". Two other lines in `SKILL.md` carry the old skip rule and get finding 6's split as well: step 4's "Do not ask the person to restate what the artifacts answer clearly", and the rule "Skip a question that reliable evidence already answers".
 5. **`examples.md`** gains the two worked examples in finding 8.
 6. **`source-map.md`** gains Tawfik et al., Shen and Tamkin, the Socratic questioning article, and Zeller, only if the maintainer agrees in the PR, as #1037 asks.
 
