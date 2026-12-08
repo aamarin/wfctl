@@ -56,9 +56,10 @@ A fix to the GitHub backend reaches a repository when wfctl is upgraded, with no
 
 The first install after the upgrade removes the copies an older install recorded in the manifest. If a copy differs from the version it replaces, the install backs it up first and says so. A copy wfctl has no record of, such as one a repository committed, is never deleted, following `deletion-follows-recorded-files`. Instead, `wfctl doctor` reports it as unused, without changing the exit code.
 
-The board script warns when the board has no column with the name it was asked for, instead of exiting silently. Without the warning, a repository with different column names would see only a card that never moves.
+The board script warns when the issue is on a board that has no column with the name it was asked for. Currently it prints one ℹ line, "on no board carrying a 'In Progress' status", for both an issue on no board and a board whose columns are named differently. Since only the second case means the fixed column names don't fit, it gets its own ⚠ line naming the column and the project.
 
 ## Log
 
 - 2026-12-08  proposed    — #266: a GitHub backend fix didn't reach repositories that already had a copy
 - 2026-12-08  accepted    — approved at the permission prompt · drawing drawings/github-backend-is-built-in-data-flow.svg sha256:2e82ed71bd40
+- 2026-12-08  amended     — #266 plan: the board script already prints an ℹ line when no column matches, so the consequence now says it separates a board missing the column from an issue on no board, rather than replacing silence
