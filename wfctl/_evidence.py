@@ -1516,6 +1516,83 @@ def branch_records(
     return {r.slug: r for r in _arch.load_records(arch) if r.slug in slugs}
 
 
+def refused_record(repo_root: Path, agent_dir: Path) -> str | None:
+    """The first proposed record on this branch, by slug, that the agent's
+    accept would refuse, or None when the agent can accept every one.
+
+    Status reads this under auto-approve to report an approval at the current
+    step (#1009). Without it, an unattended run goes on to pre-open, where the
+    worktree guard refuses the PR while any branch record is proposed, and
+    stops there with nothing saying why.
+
+    It asks the same three questions the agent's accept asks, in a form that
+    needs no network:
+
+    1. Whether the branch base had the record. The agent's accept refuses any
+       record that was on the trunk, and a record the base has is one the
+       branch edits rather than adds.
+    2. Whether a grant stands behind the mode. With the mode on and no grant,
+       the agent's accept refuses every record.
+    3. Whether `agent_accept_blocker` names a reason, such as a threat model,
+       a testing policy, or a record it supersedes.
+
+    The base is read from git here, while the agent's accept reads the
+    trunk's remote ref. A clone with no `origin/HEAD` can make the two
+    disagree, and the guard's refusal before the PR remains the backstop.
+    """
+    from wfctl import arch as _arch
+    from wfctl.core import is_in_tree
+    from wfctl.evidence import newest_is_grant
+
+    arch = arch_root(repo_root)
+    if not is_in_tree(arch, repo_root):
+        return None
+    proposed = {
+        slug: r for slug, r in branch_records(repo_root, arch).items() if r.status == "proposed"
+    }
+    if not proposed:
+        return None
+    granted = newest_is_grant(agent_dir)
+    added = branch_records(repo_root, arch, added_only=True)
+    every = _arch.load_records(arch)
+    for slug in sorted(proposed):
+        if (
+            not granted or slug not in added
+            or _arch.agent_accept_blocker(proposed[slug], every) is not None
+        ):
+            return slug
+    return None
+
+
+# A `## Session` heading in a scan file, one per scan session
+# (`writing-a-scan-file`).
+_SCAN_SESSION = re.compile(r"^## Session\b", re.MULTILINE)
+# A coverage row whose status cell is `Outstanding`, with its first cell, the
+# category, captured.
+_SCAN_OUTSTANDING = re.compile(
+    r"^\|[ \t]*([^|]*?)[ \t]*\|(?:.*\|)?[ \t]*Outstanding\b[^|]*\|[ \t]*$", re.MULTILINE
+)
+
+
+def scan_outstanding(spec_dir: Path, step: str) -> list[str]:
+    """The category of every `Outstanding` row in the newest session of the
+    step's scan file, in file order.
+
+    Only the newest session counts, since a later session can settle a
+    question an earlier one left open, and `writing-a-scan-file` appends
+    sessions rather than replacing them. A missing or unreadable scan file
+    reads as nothing outstanding, since `scan_reason` already reports it.
+    """
+    scan = spec_scan(spec_dir, step)
+    try:
+        text = scan.read_text(errors="replace")
+    except OSError:
+        return []
+    starts = [m.start() for m in _SCAN_SESSION.finditer(text)]
+    newest = text[starts[-1]:] if starts else text
+    return [m.group(1) for m in _SCAN_OUTSTANDING.finditer(newest)]
+
+
 def fact_architecture_accepted(repo_root: Path) -> Fact:
     """Has a human ruled on what this branch decided? Owner: the record's `status`.
 
@@ -2698,7 +2775,7 @@ def review(ev: Evidence) -> Assessment:
     if coverage.capped:
         return Assessment(
             "in_progress", _capped_reason(coverage, ev.auto_approve),
-            remedy=_capped_remedy(coverage),
+            remedy=_capped_remedy(coverage), approval=_capped_sign_off(coverage),
         )
     if not coverage.pending:
         return Assessment("done")
@@ -2716,6 +2793,17 @@ def _capped_remedy(coverage: _review.HeadCoverage) -> str:
     if coverage.first is not None and coverage.capped == (coverage.first,):
         return f"  {_review.first_sign_off_hint(coverage.first)}"
     return REVIEW_CAPPED_REMEDY
+
+
+def _capped_sign_off(coverage: _review.HeadCoverage) -> str:
+    """The sign-off command `_capped_remedy` names, without its sentence.
+
+    It picks the first group's own sign-off on the same condition the remedy
+    does, so the approval and the remedy never name different commands.
+    """
+    if coverage.first is not None and coverage.capped == (coverage.first,):
+        return _review.first_sign_off_command(coverage.first)
+    return "wfctl review " + "sign-off"
 
 
 def _capped_by_auto_approve(coverage: _review.HeadCoverage) -> str:

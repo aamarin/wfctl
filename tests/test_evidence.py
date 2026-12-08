@@ -335,6 +335,44 @@ def test_review_with_only_the_first_group_capped_asks_for_its_own_sign_off(
     )
 
 
+@pytest.mark.parametrize(
+    ("capped", "first", "approval"),
+    [
+        (("security",), None, "wfctl review " + "sign-off"),
+        (("rabbit",), "rabbit", "wfctl review " + "sign-off --group rabbit --head <sha>"),
+        (("rabbit", "security"), "rabbit", "wfctl review " + "sign-off"),
+    ],
+)
+def test_a_capped_review_names_the_sign_off_its_remedy_names_as_its_approval(
+    tmp_path: Path, capped: tuple[str, ...], first: str | None, approval: str,
+) -> None:
+    """#1009. Status reports this as attention kind `approval`, and the
+    auto-continue hook names it when it lets the stop through. A different
+    command from the remedy's would send the user to the wrong sign-off."""
+    ev = _implemented(tmp_path, _coverage(
+        pending={g: (C1,) for g in capped}, since={g: None for g in capped},
+        capped=capped, cap=3, first=first,
+    ))
+
+    reading = _evidence.review(ev)
+
+    assert reading.approval == approval
+    assert approval in reading.remedy
+
+
+def test_a_cap_the_agent_signs_off_needs_no_approval(tmp_path: Path) -> None:
+    """#1009. Under auto-approve the agent ends this review itself, so an
+    approval would stop an unattended run that has nothing to wait for."""
+    ev = _implemented(tmp_path, _coverage(
+        pending={"security": (C1,)}, since={"security": REVIEWED}, capped=("security",), cap=4,
+        agent_may_sign=True, agent_sign_off_open=True,
+    ))
+
+    ev = dataclasses.replace(ev, auto_approve=True)
+
+    assert _evidence.review(ev).approval is None
+
+
 def test_review_with_another_group_capped_beside_the_first_asks_for_the_ordinary_sign_off(
     tmp_path: Path,
 ) -> None:
