@@ -54,8 +54,11 @@ class Copy:
     of an earlier fault.
     """
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, sha: str) -> None:
         self.path = path
+        # The commit the records name. A test command can commit in the copy,
+        # so `HEAD` isn't it.
+        self.sha = sha
         self.last_mtime = 0
 
     @classmethod
@@ -67,7 +70,7 @@ class Copy:
         checked = _git(path, "checkout", "-q", "--detach", sha)
         if checked.returncode != 0:
             raise OSError(f"git checkout failed: {checked.stderr.decode(errors='replace').strip()}")
-        return cls(path)
+        return cls(path, sha)
 
     def patch_paths(self, patch: Path) -> list[tuple[str, str]] | None:
         """Every path the patch changes, with git's status letter, or None
@@ -80,11 +83,11 @@ class Copy:
         index = self.path.parent / f"{self.path.name}.index"
         env = {**os.environ, "GIT_INDEX_FILE": str(index)}
         try:
-            if _git(self.path, "read-tree", "HEAD", env=env).returncode != 0:
+            if _git(self.path, "read-tree", self.sha, env=env).returncode != 0:
                 return None
             if _git(self.path, "apply", "--cached", str(patch), env=env).returncode != 0:
                 return None
-            diff = _git(self.path, "diff", "--cached", "--name-status", "-z", "--no-renames", "HEAD", env=env)
+            diff = _git(self.path, "diff", "--cached", "--name-status", "-z", "--no-renames", self.sha, env=env)
             if diff.returncode != 0:
                 return None
             return parse_name_status(diff.stdout)
@@ -118,7 +121,7 @@ class Copy:
     def restore(self) -> None:
         """Put the index and the tracked files back at the commit. A test can
         stage a change, which `checkout -- .` would restore from."""
-        self._git_or_raise("reset", "-q", "--hard", "HEAD")
+        self._git_or_raise("reset", "-q", "--hard", self.sha)
 
     def _git_or_raise(self, *args: str) -> None:
         done = _git(self.path, *args)
@@ -161,11 +164,16 @@ def leader_started(pid: int) -> str | None:
     return text if done.returncode == 0 and text else None
 
 
+# `pid_t` is a signed 32-bit integer on every platform wfctl runs on, and
+# `killpg` raises OverflowError on a number past it.
+_PID_LIMIT = 2 ** 31
+
+
 def usable_pgid(pgid: object) -> TypeGuard[int]:
     """Whether a group number read from a state file can name a group wfctl
     started. `killpg` reads 0 as wfctl's own group and rejects -1, and the
     agent can write the file, so the number is checked before any signal."""
-    return isinstance(pgid, int) and pgid > 1 and pgid != os.getpgrp()
+    return isinstance(pgid, int) and 1 < pgid < _PID_LIMIT and pgid != os.getpgrp()
 
 
 def group_alive(pgid: int) -> bool:
@@ -203,6 +211,9 @@ def run_command(
     a leftover child never outlives the run.
     """
     start = time.monotonic()
+    # Opened before the handlers below go in, so a log that can't be opened
+    # leaves the caller's handlers as they were.
+    out = log.open("wb")
     # A signal that raised between the fork and the `try` below would leave
     # the command running with nothing holding its group, so it is held until
     # then. Only the main thread can set handlers.
@@ -218,16 +229,21 @@ def run_command(
         while held:
             signal.raise_signal(held.pop(0))
 
-    with log.open("wb") as out:
+    with out:
         try:
             proc = subprocess.Popen(
                 argv, cwd=cwd, stdout=out, stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL, start_new_session=True,
             )
         except OSError as exc:
-            out.write(f"wfctl couldn't start the command: {exc}\n".encode())
-            deliver()
+            try:
+                out.write(f"wfctl couldn't start the command: {exc}\n".encode())
+            finally:
+                deliver()
             return Ran(127, False, time.monotonic() - start)
+        except BaseException:
+            deliver()
+            raise
         pgid = proc.pid
         try:
             deliver()

@@ -73,10 +73,15 @@ def classify_fault(baseline: Iterable[str], run: RunResult) -> Outcome:
     cases = run.cases or []
     failed = tuple(c.id for c in cases if c.status == "failed")
     errored = tuple(c.id for c in cases if c.status == "errored")
-    caught = [i for i in failed if i in before]
+    passed = Counter(c.id for c in cases if c.status == "passed")
+    # Two suites can report one ID. A failure counts as a catch only when
+    # fewer tests with that ID passed than in the baseline, so a test that
+    # skipped in the baseline and fails now can't stand in for one that
+    # still passes.
+    caught = [i for i in dict.fromkeys(failed) if passed[i] < before[i]]
     if caught:
         # The first ID is printed as the evidence, so the caught ones lead.
-        failed = (*caught, *(i for i in failed if i not in before))
+        failed = (*caught, *(i for i in failed if i not in caught))
         return Outcome(
             "killed",
             f"{len(caught)} of {total} selected tests failed with the fault",
@@ -89,7 +94,6 @@ def classify_fault(baseline: Iterable[str], run: RunResult) -> Outcome:
             "so the fault broke the build or a fixture",
             failed, errored,
         )
-    passed = Counter(c.id for c in cases if c.status == "passed")
     if before and before <= passed:
         return Outcome(
             "survived", f"all {total} selected tests passed with the fault", failed, errored,
@@ -127,6 +131,15 @@ def classify_probe(run: RunResult) -> Outcome:
     if not passed:
         return Outcome("inconclusive", "no probe test passed or failed, so the probe tested nothing")
     return Outcome("passed", f"the probe's {_tests(passed)} passed, so it found nothing")
+
+
+def adds_lines(patch: bytes) -> bool:
+    """Whether a unified diff adds at least one line. A probe that only
+    deletes has nothing of its own to run."""
+    return any(
+        line.startswith(b"+") and not line.startswith(b"+++ ")
+        for line in patch.splitlines()
+    )
 
 
 def parse_name_status(data: bytes) -> list[tuple[str, str]]:

@@ -9030,9 +9030,10 @@ def fault_run_cmd(
 ) -> None:
     """Run each patch as a fault against unchanged tests, in one copy of HEAD.
 
-    It exits 0 whatever the outcomes are, since an outcome isn't an error, and
-    1 only when it refuses to start. No option sets an outcome: wfctl reads
-    each one from the test report.
+    It exits 0 whatever the outcomes are, since an outcome isn't an error. It
+    exits 1 when it refuses to start, or when git fails in the copy partway,
+    which records every fault still waiting as inconclusive. No option sets an
+    outcome: wfctl reads each one from the test report.
     """
     from wfctl.evidence import run_faults
 
@@ -9063,7 +9064,10 @@ def fault_list_cmd() -> None:
     """List this branch's fault and probe records. It writes nothing."""
     from wfctl.evidence import list_faults
 
-    agent_dir, repo_root, _, _ = _resolve_context()
+    # Not `_resolve_context`, which creates the state directory and removes
+    # old session files before anything is read.
+    repo_root = _get_repo_root_or_exit()
+    agent_dir = resolve_agent_dir(repo_root, resolve_branch(repo_root), create=False)
     for line in list_faults(repo_root, agent_dir):
         _fault_emit(line)
 

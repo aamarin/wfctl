@@ -596,6 +596,24 @@ def alive(pid: int) -> bool:
     return True
 
 
+def lock_names_group(lock: Path, pgid: int) -> bool:
+    try:
+        content = json.loads(lock.read_text())
+    except (OSError, ValueError):
+        return False
+    return isinstance(content, dict) and content.get("child_pgid") == pgid and bool(content.get("child_started"))
+
+
+def group_exists(pgid: int) -> bool:
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
 def wait_until(check: Callable[[], bool], timeout: float = 15.0) -> bool:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -719,6 +737,10 @@ class TestUs2Interruption:
         proc = spawn_fault("run", str(p1))
         leader, child = read_pids(pids)
         try:
+            # The fixture writes its PIDs on its own schedule, so the kill
+            # waits until the lock names the group, or it would test a launch
+            # nothing recorded.
+            assert wait_until(lambda: lock_names_group(env.faults / "run.lock", leader), 10)
             proc.kill()
             proc.wait(15)
             assert alive(leader) and alive(child)
@@ -833,7 +855,9 @@ class TestUs2Interruption:
             assert alive(member)
         finally:
             kill_quietly(pgid)
-        assert wait_until(lambda: not alive(member), 5)
+        # A member that is a zombie still keeps the group, and the copy goes
+        # only once the group itself is gone.
+        assert wait_until(lambda: not group_exists(pgid), 5)
         code, out = fault_cmd("run", str(env.patch("b", "src/mod.py", "VALUE = 1", "VALUE = 2")))
         assert not copy.exists()
         assert not (env.faults / "orphans.json").exists()

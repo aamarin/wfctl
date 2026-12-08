@@ -42,7 +42,7 @@ from ._fault_copy import (
     sweep_orphans,
     usable_pgid,
 )
-from ._fault_outcome import Outcome, RunResult, classify_fault, classify_probe, test_paths
+from ._fault_outcome import Outcome, RunResult, adds_lines, classify_fault, classify_probe, test_paths
 from ._junit import UnreadableReport, parse_report
 
 CONFIG_PATH = "wfctl.json"
@@ -319,7 +319,7 @@ def _outcome_lines(fid: str, outcome: Outcome, sha7: str, *, no_report: bool = F
     if kind == "killed":
         failed = outcome.failed
         more = f", and {len(failed) - 1} more" if len(failed) > 1 else ""
-        return [f"✓ {fid} killed at {sha7}: {reason}", f"  {failed[0]}{more}"]
+        return [f"✓ {fid} killed at {sha7}: {reason}", f"  {_shown(failed[0])}{more}"]
     if kind == "survived":
         return [f"⚠ {fid} survived at {sha7}: {reason}", _REVIEWER_LINE]
     if kind == "invalid":
@@ -431,7 +431,7 @@ class _Batch:
         if not orphaned and isinstance(run, str) and is_run_id(run):
             shutil.rmtree(self.work / run, ignore_errors=True)
             for path in self.work.glob(f"{run}.*"):
-                path.unlink(missing_ok=True)
+                _remove(path)
 
     def _leftover_record(self, fid: str, entry: dict, content: dict) -> dict:
         """The record for an ID a killed run reserved. Each field comes from
@@ -531,22 +531,51 @@ class _Batch:
                 self.emit(f"? {entry.id} inconclusive: {why}")
 
     def finish(self) -> None:
-        if self.copy is not None:
-            self.copy.remove()
-        if self.run_id:
-            # A clone that failed partway leaves its folder with no `Copy`
-            # to remove it.
-            shutil.rmtree(self.work / self.run_id, ignore_errors=True)
-            for leftover in self.work.glob(f"{self.run_id}.*"):
-                leftover.unlink(missing_ok=True)
+        try:
+            if self.copy is not None:
+                self.copy.remove()
+            if self.run_id:
+                # A clone that failed partway leaves its folder with no `Copy`
+                # to remove it.
+                shutil.rmtree(self.work / self.run_id, ignore_errors=True)
+                for leftover in self.work.glob(f"{self.run_id}.*"):
+                    _remove(leftover)
+        finally:
+            self._release()
+
+    def _release(self) -> None:
         if self.lock.fd is not None:
             # Emptied only once every reserved ID has a record. Content left
             # here is how the next run finds IDs this one never recorded. A
             # batch with no run ID reserved nothing, so whatever the lock
             # holds is an earlier run's, and only that run's records clear it.
-            if self.run_id and not self.content.get("pending"):
-                self.lock.write(None)
-            self.lock.release()
+            try:
+                if self.run_id and not self.content.get("pending"):
+                    self.lock.write(None)
+            finally:
+                self.lock.release()
+
+
+def _remove(path: Path) -> None:
+    """Delete a file the run left in `work/`. A runner can make a directory
+    at a report path, and a link is removed, never followed."""
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path, ignore_errors=True)
+    else:
+        path.unlink(missing_ok=True)
+
+
+# C0 controls, DEL, and C1 controls. The fault commands print with plain
+# `print`, so a newline, a carriage return, or 0x9B, which starts an escape
+# sequence in some terminals, could print a line that looks like wfctl's own
+# result. Records and comparisons keep the ID as the report gave it.
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+
+
+def _shown(test_id: str) -> str:
+    """A test ID as it is printed, with each control character written as
+    its escape, such as `\\n`."""
+    return _CONTROL.sub(lambda m: m.group().encode("unicode_escape").decode("ascii"), test_id)
 
 
 def _check_git_location() -> None:
@@ -776,6 +805,8 @@ def _probe(
         return Outcome(
             "invalid", f"the patch changes {source[0]}, and a probe must leave the source unchanged",
         ), {}
+    if not adds_lines(entry.patch_file.read_bytes()):
+        return Outcome("invalid", "the patch adds no line, so the probe has no test of its own to run"), {}
     started = _now()
     batch.current = entry.id
     if not copy.apply(entry.patch_file, names):
@@ -798,7 +829,7 @@ def _probe_lines(fid: str, outcome: Outcome, sha7: str) -> list[str]:
     if outcome.outcome == "passed":
         return [f"✓ {fid} passed at {sha7}: {reason}"]
     if outcome.outcome == "failed":
-        return [f"⚠ {fid} failed at {sha7}: {reason}", *(f"  {t}" for t in outcome.failed), *_CANDIDATE_LINES]
+        return [f"⚠ {fid} failed at {sha7}: {reason}", *(f"  {_shown(t)}" for t in outcome.failed), *_CANDIDATE_LINES]
     if outcome.outcome == "invalid":
         return [f"✗ {fid} invalid: {reason}"]
     return [f"? {fid} inconclusive: {reason}"]

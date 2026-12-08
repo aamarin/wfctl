@@ -478,6 +478,12 @@ since an interruption between the two leaves the fault behind.
 `fault run` takes one or more patches. It runs the selected tests once without
 any fault, as the baseline, and then each patch in turn, resetting the copy
 between them. Each `--tests` value is appended to the command as one argument.
+The reset keeps the files `.gitignore` matches, such as `.venv` or
+`node_modules`, so the baseline's environment isn't rebuilt for each fault. If
+your build tool reuses its output whenever that output exists, rather than when
+the source is newer, one fault's build can carry into the next. Run each such
+fault in its own batch.
+
 Each fault gets one of four outcomes:
 
 1. `killed` means a test that passed in the baseline failed with the fault.
@@ -499,8 +505,9 @@ still waiting as `inconclusive` with git's message.
 
 ### Running a probe
 
-A probe is a patch that adds tests and changes no source. Use one to try a test
-before adding it to the worktree. Select only the tests the probe adds, because
+A probe is a patch that changes only paths `faults.tests` matches, such as a
+new test or an edit to an existing one, and changes no source. Use one to try a
+test before adding it to the worktree. Select only the tests the probe adds, because
 a probe runs no baseline:
 
 ```bash
@@ -510,7 +517,8 @@ wfctl fault probe /tmp/P-readonly.patch \
 
 A probe is `passed`, `failed`, `invalid`, or `inconclusive`. A failed probe is a
 candidate finding until a committed test reproduces it, and a probe where no
-test ran is `inconclusive`, never `passed`.
+test ran is `inconclusive`, never `passed`. A probe that adds no line, such as
+one that only deletes a test, is `invalid`.
 
 ### Reading the results
 
@@ -524,6 +532,10 @@ the `--tests` values its record lists:
 ```bash
 wfctl fault run "$(wfctl state-dir)/faults/F1.patch" --tests tests/test_io.py
 ```
+
+A rerun tests your current `HEAD` and reads the trunk's `faults` key again.
+Compare `HEAD` with the record's `commit` first. If they differ, rerun from a
+checkout of the recorded commit, or treat the rerun as a result about `HEAD`.
 
 ### Replaying a mutmut mutant
 
@@ -547,6 +559,11 @@ SIGHUP, it stops the test command and its children, records every fault it
 reserved as `inconclusive`, and exits 130 or 143. If it is killed outright, the
 next run stops the leftover test command, records the faults, and deletes the
 leftover copy before it starts.
+
+There's one exception. If the leftover command has exited but its children are
+still running, wfctl can't confirm it started them. It prints a `⚠` line, leaves
+them running, and keeps the copy they may be using. A later run deletes the
+copy once they've all exited.
 
 ## What lands in your repo
 

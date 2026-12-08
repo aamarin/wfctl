@@ -47,10 +47,13 @@ def parse_report(path: Path) -> list[CaseResult]:
             raise UnreadableReport(
                 f"the report is larger than {MAX_REPORT_BYTES // (1024 * 1024)} MB"
             )
-        # Never the locale's encoding, which can read two test names as one.
-        text = path.read_text(encoding="utf-8", errors="replace")
+        # Never the locale's encoding, and never a replacement character,
+        # since either can read two test names as one.
+        text = path.read_bytes().decode("utf-8")
     except OSError as exc:
         raise UnreadableReport(f"the report can't be read ({exc.strerror or exc})") from None
+    except UnicodeDecodeError:
+        raise UnreadableReport("the report isn't valid UTF-8") from None
     return parse_report_text(text)
 
 
@@ -85,7 +88,7 @@ def _case(el: ET.Element) -> CaseResult:
     # guess at each runner's layout, and a wrong guess names a test the
     # reviewer can't find.
     prefix = el.get("classname") or el.get("file")
-    test_id = _printable(f"{prefix}::{name}" if prefix else name)
+    test_id = f"{prefix}::{name}" if prefix else name
     if el.find("failure") is not None:
         return CaseResult(test_id, "failed")
     if el.find("error") is not None:
@@ -94,15 +97,3 @@ def _case(el: ET.Element) -> CaseResult:
         return CaseResult(test_id, "skipped")
     return CaseResult(test_id, "passed")
 
-
-# C0 controls, DEL, and C1 controls. The fault commands print IDs with plain
-# `print`, so a newline, a carriage return, or 0x9B, which starts an escape
-# sequence in some terminals, could print a line that looks like wfctl's own
-# result.
-_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
-
-
-def _printable(test_id: str) -> str:
-    """The ID with each control character written as its escape, such as
-    `\\n`, so the reviewer still sees which test it was."""
-    return _CONTROL.sub(lambda m: m.group().encode("unicode_escape").decode("ascii"), test_id)
