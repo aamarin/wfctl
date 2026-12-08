@@ -457,3 +457,20 @@ def test_a_finished_review_run_or_plan_review_is_movement(
     scan.write_text(scan.read_text() + "\n## Review 2026-12-08T20:00Z\n" if scan.exists()
                     else "## Review 2026-12-08T20:00Z\n")
     assert hook.digest(_report(repo)) != before
+
+
+def test_read_status_returns_the_payload_status_printed(tmp_path: Path) -> None:
+    """[O8]. The block names the command this payload carries, so the one
+    path that hands it back has to be the one the hook reads."""
+    payload = _payload()
+
+    def runner(*_a: object, **_k: object) -> subprocess.CompletedProcess:
+        return subprocess.CompletedProcess([], 0, json.dumps(payload), "")
+
+    assert hook.read_status(tmp_path, runner=runner) == payload
+
+
+def test_a_cwd_outside_any_repository_lets_the_stop_through(tmp_path: Path) -> None:
+    """[O1]. A session opened outside a git repository has no state dir, so
+    auto-approve can't be on there."""
+    assert _run(tmp_path, _no_status) is None
