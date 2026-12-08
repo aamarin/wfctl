@@ -230,7 +230,7 @@ The report keeps four fields apart: severity (BLOCKER, MAJOR, MINOR), category (
 1. `fix`: the plan changes, and the next run checks it.
 2. `needs decision`: the finding asks whether a decision behind the plan, or the plan's approach, should change, rather than asking for a local fix. Who makes the decision is #874's to set. The agent investigates the alternatives and decides when approved project guidance settles the question, and goes to a person when it doesn't. Signs that a person is needed include a choice that is hard to reverse, a surprising one, a real trade-off, a consequence for cost or architecture, and a business rule outside the agent's authority. Any one of them can be enough, and no one of them is required (technique 27).
 3. `deferred #N`: the work goes to issue N. This is #467's `filed`, using the same name for the same thing.
-4. `accepted risk`: someone accepts the risk, with a reason and a scope. An agent may accept a MINOR or a MAJOR within approved policy. Only a person may accept a BLOCKER.
+4. `accepted risk`: someone accepts the risk, with a reason and a scope. An agent may accept a MINOR or a MAJOR within approved policy, except a finding from the security lens, which stays with a person the way `wfctl review agent-sign-off` already refuses a code review with a security finding. Only a person may accept a BLOCKER.
 5. `out of scope`: the concern belongs to another step or issue, named.
 6. `rejected`: the finding is wrong. As #951 asks of code review, the rejection names the check that settled it. Only a person may reject a BLOCKER.
 
