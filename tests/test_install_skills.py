@@ -165,7 +165,7 @@ def test_install_skills_prompts_for_tracker(bundle: Path,
         app, ["install-skills"],
         # "1" answers the spec-location question that follows: this test is about
         # the tracker, and option 1 records no spec_root, so it changes nothing here.
-        input=answer + "1\n",
+        input=answer + "1\nn\n",
     )
     assert result.exit_code == 0
     assert (repo_root / ".agents" / "trackers" / "github.json").exists() is expected
@@ -2442,7 +2442,7 @@ def test_declining_the_tracker_is_not_asked_again(bundle: Path,
     repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
 
     first = runner.invoke(
-        app, ["install-skills"], input="n\n1\n"
+        app, ["install-skills"], input="n\n1\nn\n"
     )
     assert "No issue tracker configured" in first.output
 
@@ -2943,6 +2943,8 @@ def _manifest(repo_root: Path) -> dict:
 
 
 def _install(*extra: str, answers: str = "") -> object:
+    """Each `answers` string ends with `n` for the security findings question,
+    which an attended install asks last."""
     return runner.invoke(
         app, ["install-skills", *extra],
         input=answers,
@@ -3032,7 +3034,7 @@ def test_keeping_specs_in_the_repo_records_no_location(    agent_dir: Path, monk
     monkeypatch.setattr(cli, "_interactive", lambda: True)
     repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
 
-    assert _install(answers="n\n1\n").exit_code == 0
+    assert _install(answers="n\n1\nn\n").exit_code == 0
 
     m = _manifest(repo_root)
     assert "spec_root" not in m, "option 1 must record no location"
@@ -3051,7 +3053,7 @@ def test_choosing_a_durable_location_records_it_and_reports_the_files(
     repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
     target = tmp_path.parent / "nowhere-yet"
 
-    result = _install(answers=f"n\n3\n{target}\n")
+    result = _install(answers=f"n\n3\n{target}\nn\n")
 
     assert result.exit_code == 0
     m = _manifest(repo_root)
@@ -3068,7 +3070,7 @@ def test_the_question_is_asked_once(    agent_dir: Path, monkeypatch: pytest.Mon
     from wfctl import cli
     monkeypatch.setattr(cli, "_interactive", lambda: True)
 
-    first = _install(answers="n\n1\n")
+    first = _install(answers="n\n1\nn\n")
     assert "Where should this project's specs live?" in first.output
 
     second = _install(answers="")
@@ -3093,7 +3095,7 @@ def test_an_existing_spec_root_counts_as_already_answered(    agent_dir: Path, m
     )
 
     # No answer supplied: a re-prompt would abort on EOF rather than pass.
-    result = _install(answers="n\n")
+    result = _install(answers="n\nn\n")
 
     assert result.exit_code == 0
     assert "Where should this project's specs live?" not in result.output
@@ -3115,7 +3117,7 @@ def test_option_two_with_an_absolute_path_keeps_its_clone_guidance(
     repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
     target = tmp_path.parent / "abs-specs"
 
-    result = _install(answers=f"n\n2\n{target}\n")
+    result = _install(answers=f"n\n2\n{target}\nn\n")
 
     assert result.exit_code == 0
     assert "git clone" in result.output, "option 2 lost its guidance"
@@ -3128,7 +3130,7 @@ def test_option_three_with_a_relative_path_gets_no_clone_guidance(    agent_dir:
     from wfctl import cli
     monkeypatch.setattr(cli, "_interactive", lambda: True)
 
-    result = _install(answers="n\n3\n../elsewhere\n")
+    result = _install(answers="n\n3\n../elsewhere\nn\n")
 
     assert result.exit_code == 0
     assert "git clone" not in result.output
