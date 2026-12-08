@@ -11,7 +11,7 @@ Nothing here changes a skill, an artifact, or who approves what. Every change na
 - Ran against: every plan-review run dated on or before 2026-12-07, which is #1053's window.
 - Detail: this branch ran no pipeline step, so everything the evaluation established is in this file.
 
-The verdict is `inconclusive` because the method is proposed and not yet validated, the #1051 routing can be shown only as far as it has happened, and the maintainer hasn't accepted anything. The reproduction covers every #1053 figure. The script beside this scan reruns most of them, and finding 1 lists the few that differ or stay manual.
+The verdict is `inconclusive` because the method is proposed and not yet validated, the #1051 routing can be shown only as far as it has happened, and the maintainer hasn't accepted anything. The reproduction checks every #1053 figure, and all but two match. The script beside this scan reruns most of them, and finding 1 lists the few that differ or stay manual.
 
 **Current artifacts can answer what plan review found and when, but not who started a run or why, which version of the method ran it, or what it cost.** #1053's counts from the scan files reproduce once one unstated parsing choice is made, apart from two small differences finding 1 explains, and that choice leaves out the findings of 2 features. Its main conclusion holds either way: about two thirds of the BLOCKER and MAJOR findings come in the first run. The history also shows something #1053 didn't report. 162 of the 185 runs were `satisfied`, and 109 runs came directly after a `satisfied` run. 99 of those reviewed an edited plan, and an edit to `plan.md` makes the earlier review stale, so the review's own rules call for them. 7 more reviewed the same plan after another input such as the spec changed. The command allows a person to ask for that re-review but doesn't require it. The other 3 are too old to record which inputs they read. No record says who started any of them or why. The smallest useful additions are two lines per run: which version of the method ran, and why the run was due and who started it. Finding 9 adds two more, and none of the four needs a new step, file, or store.
 
@@ -19,7 +19,7 @@ The verdict is `inconclusive` because the method is proposed and not yet validat
 
 | Row | What was checked | Status |
 | --- | --- | --- |
-| A | Reproduce #1053's plan-review counts from the frozen artifacts | Resolved (finding 1): every figure is reproduced or its difference explained, and finding 1 names the ones checked by hand |
+| A | Reproduce #1053's plan-review counts from the frozen artifacts | Resolved (finding 1): every figure matches except the reviewer count and the date range, whose differences finding 1 explains, and finding 1 names the figures checked by hand |
 | B | Which retrospective questions current artifacts can answer, which they can't, and why | Resolved (finding 2) |
 | C | #622's repeated command-matching findings as an approach-level problem rather than isolated fixes | Resolved (finding 3) |
 | D | A reusable retrospective and methodology-evaluation rubric | Resolved as a proposal (finding 4) |
@@ -37,9 +37,9 @@ The verdict is `inconclusive` because the method is proposed and not yet validat
 
 ### Findings
 
-#### 1. #1053's counts reproduce, with one parsing choice it didn't state
+#### 1. #1053's counts reproduce, apart from two small differences, with one parsing choice it didn't state
 
-Each plan-review scan file sits at `<feature>/scans/plan-review.md`, one folder below the branch's root, and holds one `## Review <timestamp>` section per run, and each section lists its findings as lines like `- **PR-004, MAJOR, open.**`. #1053 counted a finding once, in the run where its ID first appears as `open`. That definition leaves two things open: how to read a line that names several IDs, and how to read a run written in an older format. The reading that reproduces every one of #1053's numbers takes one ID per line, allows a suffix after the status such as `open, new` or `open (new)`, and skips grouped lines:
+Each plan-review scan file sits at `<feature>/scans/plan-review.md`, one folder below the branch's root, and holds one `## Review <timestamp>` section per run, and each section lists its findings as lines like `- **PR-004, MAJOR, open.**`. #1053 counted a finding once, in the run where its ID first appears as `open`. That definition leaves two things open: how to read a line that names several IDs, and how to read a run written in an older format. The reading that reproduces #1053's finding counts takes one ID per line, allows a suffix after the status such as `open, new` or `open (new)`, and skips grouped lines:
 
 ```
 ^- \*\*(PR-\d+), (BLOCKER|MAJOR|MINOR), (open|fixed)\b[^*]*\*\*
@@ -73,7 +73,7 @@ The general lesson is that a count from these files depends on a parser, and a r
 **Reproducing these counts.** The extraction script from this pilot's first session was lost in a session restart, so it was rebuilt and committed beside this scan as `1055-extraction.py`. It uses only the Python standard library, reads git objects without a checkout, and states its inclusion, deduplication, and run-sequence rules and its expected output in its docstring. Run it with `python3 docs/architecture/scans/1055-extraction.py --commit 97d91f67b4d90c0caa7773bb8a61858cbdba4db5 --until 2026-12-07`, after `git fetch origin specs-trunk` if the commit is missing.
 
 1. **Rerun and matching.** Every figure in the table above except the #871 row, the reviewer row, and the date range, plus the expanded 975, 261, and 167, the 109 runs after a `satisfied` run with their 99, 7, and 3 split, the 10 runs after an `unsatisfied` one, and the open MINOR figures in finding 2.
-2. **Rerun and not matching.** The reviewer row and the date range, which the table explains. And the open MAJOR count at the end: the script prints 29 on the strict reading and 33 on the expanded one, where the first session's lost scripts gave about 31. The expanded reading adds the grouped and older-format lines, which accounts for the spread, and the first session's 31 can't be traced since its script was lost. Finding 2 gives a range.
+2. **Rerun and not matching.** The reviewer row and the date range, which the table explains. And the open MAJOR count at the end: the script prints 29 on the strict reading and 33 on the expanded one, where the first session's lost script gave about 31. The expanded reading adds the grouped and older-format lines, which accounts for the spread, and the first session's 31 can't be traced since its script was lost. Finding 2 gives a range.
 3. **Still manual.** The #871 escaped-defect figures, which come from reading the catalog. The claim that the 7 re-reviews read the same plan with another input changed, which was checked by comparing each pair's `Reviewed` lines by hand, and the claim in finding 10 that all 185 runs have a `Verdict` line. The #622 family table in finding 3, which needed a judgment on each finding. The sign-off reasons in finding 5.
 
 The script is a research aid for the next cycle, not a production tool. Collecting and retaining this data going forward is #1062's and #1042's work.
@@ -360,7 +360,7 @@ These are the decisions this evaluation can't make. Each one is a proposal until
 
 ### Coordination
 
-1. **#1062** owns the prospective pilot. It starts from this scan's rubric, the matrix in finding 6, the method identity and run trigger in finding 9, and `1055-extraction.py`. It doesn't wait for the rest of this list.
+1. **#1062** owns the prospective pilot. It starts from this scan's rubric, the matrix in finding 6, the method identity, run trigger, and reviewer composition in finding 9, and `1055-extraction.py`. It doesn't wait for the rest of this list.
 2. **#1057** owns guidance on writing issues and handoffs. Its "Preserve outcomes from lifecycle feedback" section already asks an issue to link the discussion it came from, which covers citing a comment by its link (finding 9) and an issue that carries a maintainer's direction (finding 8). This branch adds nothing to it.
 3. **#1039 and #1053** own the plan-review method. Method identity, run trigger, and per-run reviewer context are additions to its proposals, and finding 5 turns its MINOR disposition into a hypothesis to test.
 4. **#1038** owns measuring any variant, including whether the additions in finding 9 change what a retrospective concludes, and the MINOR sample in finding 5.
