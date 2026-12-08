@@ -14,6 +14,7 @@ import json
 import re
 from pathlib import Path
 
+from wfctl._review import verdict_at_end
 from wfctl._review_config import load
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -99,3 +100,118 @@ def test_the_test_planning_references_no_longer_send_the_reviewer_to_replay_a_co
         text = _skill_text(relative)
         assert not re.search(r"reviewer[^.]*\bchecks? out\b", text), relative
         assert "#880" in text, relative
+
+
+_STATUSES = ("verified", "exempted", "accepted risk", "unresolved")
+_SEVERITIES = ("BLOCKER", "WARNING", "SUGGESTION", "NIT")
+_DIMENSIONS = (
+    "### Requirements and risk coverage",
+    "### Plan fulfillment",
+    "### Structural coverage",
+    "### Defect detection",
+)
+
+
+def _examples() -> dict[str, str]:
+    """Every post-code example report, by file name."""
+    folder = _SKILLS / "testing-review" / "examples"
+    return {
+        p.name: p.read_text(encoding="utf-8")
+        for p in sorted(folder.glob("post-code-*.md"))
+    }
+
+
+def _section(text: str, heading: str) -> str:
+    """The body under `heading`, up to the next heading of any level."""
+    start = text.index(heading) + len(heading)
+    nxt = re.search(r"^#{2,4} ", text[start:], re.M)
+    return text[start:start + nxt.start()] if nxt else text[start:]
+
+
+def _rows(text: str) -> list[dict[str, str]]:
+    """The obligation table's rows, as cells keyed by column. The table is the
+    one whose header starts `| Obligation | Status |`, so a table elsewhere in
+    the report is never read as obligations."""
+    lines = text.splitlines()
+    header = next(
+        i for i, line in enumerate(lines)
+        if re.match(r"\|\s*Obligation\s*\|\s*Status\s*\|", line)
+    )
+    keys = [c.strip().lower() for c in lines[header].strip("|").split("|")]
+    rows = []
+    for line in lines[header + 2:]:
+        if not line.startswith("|"):
+            break
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        rows.append(dict(zip(keys, cells)))
+    return rows
+
+
+def _findings(text: str) -> list[str]:
+    """The finding lines under `### Findings`, each opening with a severity."""
+    body = _section(text, "### Findings")
+    return [
+        line for line in body.splitlines()
+        if line.split(" ", 1)[0] in _SEVERITIES
+    ]
+
+
+def test_the_report_contract_and_examples_show_every_status_and_the_rules_around_them() -> None:
+    """A reader can't tell a checked obligation from a skipped one unless each
+    status is distinct and every report carries the lines that say what it
+    read. The examples are what a reviewer copies, so a rule they break ships
+    as the model: an exempted row that reads like a pass, a failing-commit
+    claim nobody marked unreplayed, an unresolved row with no `BLOCKER`, or a
+    report that approves while a `WARNING` stands (FR-003 to FR-008, FR-012,
+    FR-015)."""
+    contract = _skill_text("testing-review/references/post-code-report.md")
+    for word in (*_STATUSES, "withdrawn"):
+        assert f"`{word}`" in contract, word
+
+    examples = _examples()
+    assert "post-code-seeded-defects.md" in examples
+    every_row: list[dict[str, str]] = []
+    for name, text in examples.items():
+        for line in ("Plan:", "Policy:", "Verification:"):
+            assert re.search(rf"^{line} \S", text, re.M), (name, line)
+        for heading in _DIMENSIONS:
+            assert heading in text, (name, heading)
+        assert "threshold" in _section(text, "### Structural coverage"), name
+
+        rows = _rows(text)
+        every_row += rows
+        findings = _findings(text)
+        unresolved = [r for r in rows if r["status"] == "unresolved"]
+        for row in unresolved:
+            assert row["finding"], (name, row["obligation"])
+        blockers = [f for f in findings if f.startswith("BLOCKER")]
+        assert len(blockers) >= len(unresolved), name
+
+        verdict = verdict_at_end(text)
+        must_ask = bool(unresolved) or any(
+            f.startswith(("BLOCKER", "WARNING")) for f in findings
+        )
+        assert verdict == ("request changes" if must_ask else "approve"), name
+
+    statuses = {r["status"] for r in every_row}
+    assert {"exempted", "accepted risk", "withdrawn"} <= statuses
+    assert any(
+        r["status"] == "unresolved" and "withdrawn" in r["evidence"]
+        for r in every_row
+    ), "a withdrawal that doesn't hold"
+    assert any(
+        r["status"] == "verified" and "came after its code" in r["evidence"]
+        for r in every_row
+    ), "a late case read verified"
+    for row in every_row:
+        if re.search(r"failed (at|before)", row["evidence"]):
+            assert "not replayed" in row["evidence"], row["obligation"]
+
+    assert any(
+        "No mutation or exploration evidence was recorded."
+        in _section(text, "### Defect detection")
+        for text in examples.values()
+    )
+    seeded = "\n".join(_findings(examples["post-code-seeded-defects.md"]))
+    for defect in ("critical case", "asserts only", "exclusion"):
+        assert defect in seeded, defect
