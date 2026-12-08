@@ -124,13 +124,13 @@ The published sources:
 | Source | Version | What it found | Limits |
 | --- | --- | --- | --- |
 | Song, "When Does a Second Model Help? Cross-Model Review in LLM Verification", arXiv:2610.01471 | v2, 2026-10-06 | Over 30 artifacts with 150 planted errors, a top-tier second model wasn't significantly better than the same model in a fresh session. The two found partly different errors (Jaccard 41.2%). One same-model and one cross-model review caught 56.7% against 42.7% for two same-model reviews | One author, planted errors, preprint. Read at the abstract level |
-| Vallecillos-Ruiz, Hort, Moonen, "Wisdom and Delusion of LLM Ensembles", arXiv:2510.21513 | v2, 2025-10-30 | Choosing an answer by consensus amplifies common wrong outputs. Choosing by diversity reaches up to 95% of the ensemble's ceiling | Code generation and repair, not review. Abstract only |
-| Gloaguen et al., "Evaluating AGENTS.md", arXiv:2602.11988 | v3, 2026-09-29 | Context files don't generally improve task success and raise inference cost by over 20%. Developer-written files did better than generated ones | Python repositories, issue resolution, four agent and model pairs. Says nothing about review skills |
+| Vallecillos-Ruiz, Hort, Moonen, "Wisdom and Delusion of LLM Ensembles for Code Generation and Repair", arXiv:2510.21513 | v2, 2025-10-30 | Choosing an answer by consensus amplifies common wrong outputs. Choosing by diversity reaches up to 95% of the ensemble's ceiling | Code generation and repair, not review. Abstract only |
+| Gloaguen et al., "Evaluating AGENTS.md: Are Repository-Level Context Files Helpful for Coding Agents?", arXiv:2602.11988 | v3, 2026-09-29 | Context files don't generally improve task success and raise inference cost by over 20%. Developer-written files did better than generated ones | Python repositories, issue resolution, four agent and model pairs. Says nothing about review skills |
 | Kapoor et al., "AI Agents That Matter", arXiv:2407.01502 | v1 | Accuracy has to be reported with cost, against simple baselines. Retrying a strong model matched elaborate agents at a fraction of the cost | Code generation, where tests verify the answer. Plan review has no such check |
 | Basili et al., "The empirical investigation of perspective-based reading", Empirical Software Engineering 1(2), 1996 | | Teams reading by assigned perspectives covered more of the document than with their usual technique | Abstract only. Later work found perspectives overlap less than expected, and multiple perspectives don't always beat one |
 | Porter, Votta, Basili, IEEE TSE 21(6), 1995 | | Scenario-based inspection found more faults than checklists or ad hoc reading. Meetings added no detection | Abstract only. Student subjects. The 1997 replication by Fusaro et al. found no scenario advantage |
 | Martin and Tsai, "N-Fold inspection", CACM 33(2), 1990 | | Independent teams inspecting the same document catch different faults | Not read; paywalled |
-| OpenAI, "Harness engineering" | 2026-02-11 | A short index file pointing to scoped docs worked better than one large instruction file. Agents review agents until satisfied | One team's account, no controlled measure |
+| OpenAI, "Harness engineering: leveraging Codex in an agent-first world" | 2026-02-11 | A short index file pointing to scoped docs worked better than one large instruction file. Agents review agents until satisfied | One team's account, no controlled measure |
 | Anthropic, "Effective harnesses for long-running agents" | 2025-11-26 | File-based handoff and end-to-end verification before marking work done | No plan review, no quantitative result |
 | Anthropic, "The AI-native SDLC playbook" | 2026-08-21 | A skill is an advisory control, and anything non-negotiable needs a deterministic check behind it. Plans are reviewed before code. AI findings don't approve or block | Guidance, no measurement |
 
@@ -151,14 +151,14 @@ A technique is one reusable unit of a source's method, as #1040's adoption crite
 | 7 | Synthesis may not raise any reviewer's severity, and a cross-cutting pattern goes in its own section | foundry-mcp `plan_review.py:182-226` | Adopt | Matches the skill's rule against inventing a BLOCKER, and gives a pattern somewhere to go | One report section |
 | 8 | Re-grade each finding after the review, apart from the reviewer | BMAD triage | Reject | The plan's author would grade findings about its own plan | None |
 | 9 | Withhold the author's rationale or the requirements from the reviewer | BMAD edge-case lens; Song 2026 | Reject | A plan is judged against its spec. Song's gain is an untested point estimate for weaker models | None |
-| 10 | The reviewer reports whether its context was sufficient, and the run doesn't continue when it wasn't | multi-model-review `apply-review.md:42-48` | Adapt (finding 6) | The skill has no incomplete outcome beyond a missing spec or plan | One report field, and sometimes one more run after retrieval |
+| 10 | The reviewer reports whether its context was sufficient, and the run doesn't continue when it wasn't | multi-model-review `apply-review.md:27, 42-48` | Adapt (finding 6) | The skill has no incomplete outcome beyond a missing spec or plan | One report field, and sometimes one more run after retrieval |
 | 11 | A claim the reviewer couldn't verify goes in its own list | superpowers task reviewer | Adopt (finding 6) | Separates "not checked" from "checked and clean" | One report section |
 | 12 | A review that didn't complete is never recorded as clean | gstack `review-sections.md:1212, 1231` | Adopt | Matches #100's direction for inconclusive evidence | None |
 | 13 | Check every input is readable before the review starts | compound `SKILL.md:39` | Adopt | Cheap, and makes an unreadable input visible | One check |
 | 14 | A self-contained, compressed context package | multi-model-review | Reject for now | wfctl reviewers read the repository. A package is a second copy that drifts. Revisit only if a sandboxed outside reviewer is adopted | An assembly step |
 | 15 | Read code only to verify a named claim | current skill; superpowers | Adopt (already) | Keeps the read bounded | None |
-| 16 | A person sets each finding's disposition: fix, needs a decision, accepted risk, or out of scope | red-team `red-team.md:260-266` | Adapt (finding 7) | The only source that says who may accept a risk | New statuses, and a question to a person per accepted BLOCKER |
-| 17 | A declined finding isn't raised again unless its evidence changed | BMAD `validate-checks.md:15-16`; compound R29 | Adopt (finding 7) | wfctl's carried IDs already make this possible | One rule |
+| 16 | A person sets each finding's disposition: a spec fix, a new open question, accepted risk, or out of scope | red-team `red-team.md:257-266` | Adapt (finding 7) | The only source that says who may accept a risk | New statuses, and a question to a person per accepted BLOCKER |
+| 17 | A declined finding isn't raised again unless its evidence changed | BMAD `validate.md:16`; compound R29 | Adopt (finding 7) | wfctl's carried IDs already make this possible | One rule |
 | 18 | Check a fix landed by fingerprinting the finding's text | compound R30 | Reject | wfctl re-checks each carried finding against hashed inputs, which is stronger | None |
 | 19 | At the cap, rule on every open finding and record each ruling | superpowers `fix-loop.md:59-77` | Adapt (finding 10) | Nothing is dropped silently, which is what #905 already does for code review | One table |
 | 20 | The reviewer or the author edits the plan until the findings clear | critique; compound; claude-foundry; gstack `autoplan`; OpenAI | Reject | Breaks the split between review and revision, and the loops have no cap | None |
@@ -166,11 +166,11 @@ A technique is one reusable unit of a source's method, as #1040's adoption crite
 | 22 | Challenge the plan's scope first: what already solves this, and what is the minimum change | gstack Step 0; foundry over-engineering lens; critique product lens | Adapt (finding 8) | Strengthens rubric lens 8 into a required question | No extra run, more reading of the product direction |
 | 23 | Admit an addition only when the work goes wrong without it, or adding it later is expensive | compound `synthesis-and-presentation.md` 3.1b | Adopt (finding 8) | Turns the speculative-abstraction rule into a test | None |
 | 24 | Prefer completeness when the agent's extra effort is small | gstack `review-sections.md:550-551` | Reject | Justifies work by agent effort, not product need, and gstack measured no gain | None |
-| 25 | Read the plan's complexity table: each violation, why it's needed, and the simpler alternative rejected | Spec Kit `plan-template.md:108-113` | Adopt (finding 8) | It's already in the plan template, and no reviewer reads it today | None |
+| 25 | Read the plan's complexity table: each violation, why it's needed, and the simpler alternative rejected | Spec Kit `plan-template.md:106-113` | Adopt (finding 8) | It's already in the plan template, and no reviewer reads it today | None |
 | 26 | Decide routine questions alone, and ask the user once at the end | gstack `autoplan` | Reject | Irreversibility isn't a criterion, and #874 owns when to ask | None |
-| 27 | A decision is worth recording when it's hard to reverse, surprising, and a real trade-off | mattpocock `domain-modeling` | Adapt (finding 7) | A clear test for when a finding needs a maintainer decision rather than a fix | None |
+| 27 | A decision is worth recording when it's hard to reverse, surprising, and a real trade-off | mattpocock `domain-modeling` | Adapt (finding 7) | Useful signs that a finding needs a decision rather than a fix. Any one can be enough, none is required, and #874 decides who makes the decision | None |
 | 28 | An accepted decision isn't reopened without new evidence | compound settled decisions; #874 | Adopt | Matches #874: a reviewer may challenge an accepted decision, not override it | None |
-| 29 | Risk keywords pick the lenses, and an agent may add a lens but never drop one | red-team `red-team.md:126-133`; compound `depth.md` | Adapt (finding 9) | The one-way rule is the useful part. The triggers come from #873 | A trigger list to maintain |
+| 29 | Risk keywords pick the lenses, and an agent may add a lens but never drop one | red-team `red-team.md:126-133`; compound `depth.md` | Adapt (finding 9) | The one-way rule within a round is the useful part. The triggers, and how depth changes across rounds, come from #873 | A trigger list to maintain |
 | 30 | Cap the findings per lens, or require a minimum number | red-team (5 per lens); `analyze` (50); BMAD (at least 10) | Reject | A cap drops minority findings, and a quota pads | None |
 | 31 | Skip plan approval for changes under about 100 lines | BMAD | Reject here | The no-spec route belongs to #382, #681, and #875 | None |
 | 32 | Merge findings by union, never by majority | Song 2026; Vallecillos-Ruiz 2025 | Adopt (already) | Reviewers overlap little, and voting amplifies shared errors | None |
@@ -180,7 +180,7 @@ A technique is one reusable unit of a source's method, as #1040's adoption crite
 | 36 | Interview the user before planning | mattpocock `grilling`; gstack `office-hours` | Reject for plan review | Plan review is read-only. Questioning people belongs to the walkthrough under #1037 and #1041 | None |
 | 37 | A short index pointing to scoped documents | OpenAI | Adopt (already) | The reviewer reads only the records `design.md` lists | None |
 | 38 | Measure added instructions against a baseline without them | Gloaguen 2026; Kapoor 2024 | Adopt for #1038 | Every line added to the rubric is context each run pays for | One comparison per change |
-| 39 | Back an advisory rule with a deterministic check | Anthropic playbook | Adopt where a check already reads the artifact | For example, `_plan_review.py` could read the context field from finding 6. No new gate | One reader change per rule |
+| 39 | Back an advisory rule with a deterministic check | Anthropic playbook | Adopt where a check already reads the artifact | For example, `_plan_review.py` could read the verdict from finding 6 so `wfctl status` shows it. No new gate | One reader change per rule |
 | 40 | Agents review agents until satisfied, with a person optional | OpenAI | Reject | No cap, and no person's sign-off | None |
 
 #### 5. Reviewer composition: keep one fresh reviewer as the default, and measure a mixed pair
@@ -192,7 +192,7 @@ We propose keeping one fresh-context reviewer applying every lens as the default
 
 We didn't choose one reviewer per lens group as the default. Its evidence is mixed, its cost is one full read per reviewer, and wfctl has never run it on a plan, so nothing local supports it either. The skill already permits it, and finding 13 makes it a #1038 variant.
 
-We didn't choose to require a second model. #1039 rules it out, and the one experiment behind it used planted errors in a different task. What that experiment does suggest is the shape to test: one same-model and one cross-model reviewer, compared with two same-model reviewers at the same cost.
+We didn't choose to require a second model. #1039 rules it out, and the one experiment behind it used planted errors in a different task. What that experiment does suggest is the shape to test: one same-model and one cross-model reviewer, compared with two same-model reviewers at the same cost (P3 against P1r in finding 13).
 
 Minority findings stay at their own severity, and agreement is recorded as corroboration. That's the current rule, and no source gave a reason to change it.
 
@@ -208,29 +208,39 @@ We propose three changes to the report:
 
 1. A `Context` line, `complete` or `incomplete`, after `Reviewed inputs`. `incomplete` names each unreadable input. The reviewer checks every required input is readable before starting (technique 13).
 2. A `## Claims not verified` section listing each claim the plan depends on and the reviewer couldn't check, with the check that would settle it (technique 11). A claim there isn't a finding and isn't a pass.
-3. When the context is `incomplete`, the verdict is `inconclusive`, never `satisfied` (technique 12). An open BLOCKER still makes the verdict `unsatisfied`, whatever the context. `inconclusive` is the third value the plan review command and `plan-review-severity` already define, though the record is still `proposed`, so no new value is added. Today the command's only `inconclusive` exit, for a missing spec or plan, stops without handing back, which holds the pipeline at plan review. Applying that here would add a gate, so this proposal doesn't. Whether an `inconclusive` review holds the pipeline is #100's decision, and until it decides, the command records the verdict and goes on as it does for any other verdict.
+3. Each claim in that section is marked consequential when the plan's approach doesn't work if the claim is false, and minor otherwise.
+
+The report then keeps four things apart, since each one is decided by someone different:
+
+1. **Context** is `complete` or `incomplete`. It says whether the reviewer could read every required input.
+2. **Claims** are verified or listed in `Claims not verified`. A plan can have complete context and still rest on a claim nobody checked, such as how an external tool behaves.
+3. **The verdict** is `satisfied`, `unsatisfied`, or `inconclusive`. An open BLOCKER makes it `unsatisfied`, whatever else holds. Otherwise, incomplete context or any unverified consequential claim makes it `inconclusive`, never `satisfied` (technique 12). Minor unverified claims are listed and leave the verdict alone.
+4. **Authorization to proceed** isn't the reviewer's to give. A plan sign-off gives it today, and #100 and #874 decide what an `inconclusive` verdict needs.
+
+`inconclusive` is the third value the plan review command and `plan-review-severity` already define, though the record is still `proposed`, so no new value is added. Today the command's only `inconclusive` exit, for a missing spec or plan, stops without handing back, which holds the pipeline at plan review. Applying that here would add a gate, so this proposal doesn't. Until #100 decides whether an `inconclusive` review holds the pipeline, the command records the verdict and goes on. To keep an `inconclusive` review from reading as a clean one in the meantime, `wfctl status` shows the verdict on the plan review line, and the PR body names it. That makes the result visible without holding anything, which is technique 39 applied to a reader that already parses the scan file.
 
 The reviewer retrieves what it can before reporting, within the bounds the skill already sets: the inputs the command names, the records `design.md` lists, and code only to verify a named claim (technique 15). It doesn't widen the read to look thorough. A claim it couldn't check isn't treated as proof of a defect or of a clean review.
 
-D66 shows what this changes. The #407 plan depended on how Claude Code matches a rule ending in `:*`. Under this proposal, that dependency goes in `Claims not verified` unless the reviewer ran a check, and the planning agent or a person sees it before tasks are written.
+D66 shows what this changes. The #407 plan depended on how Claude Code matches a rule ending in `:*`. Under this proposal, that dependency goes in `Claims not verified` unless the reviewer ran a check. The rule the plan adds doesn't work if the claim is false, so the claim is consequential, and the verdict is `inconclusive` even though every input was readable. The planning agent or a person sees it before tasks are written.
 
 #### 7. Disposition: separate who found it from who decided what happens to it
 
 The report keeps four fields apart: severity (BLOCKER, MAJOR, MINOR), category (the ten in the skill), status (`open` or `fixed`, set by the reviewer from evidence), and disposition (set by the agent or a person, never the reviewer). Disposition is the new field, and it's empty until someone decides:
 
 1. `fix`: the plan changes, and the next run checks it.
-2. `needs decision`: the finding needs a maintainer decision, recorded through #874. A finding qualifies when the choice is hard to reverse, surprising, and a real trade-off (technique 27).
+2. `needs decision`: the finding asks whether a decision behind the plan, or the plan's approach, should change, rather than asking for a local fix. Who makes the decision is #874's to set. The agent investigates the alternatives and decides when approved project guidance settles the question, and goes to a person when it doesn't. Signs that a person is needed include a choice that is hard to reverse, a surprising one, a real trade-off, a consequence for cost or architecture, and a business rule outside the agent's authority. Any one of them can be enough, and no one of them is required (technique 27).
 3. `deferred #N`: the work goes to issue N. This is #467's `filed`, using the same name for the same thing.
 4. `accepted risk`: someone accepts the risk, with a reason and a scope. An agent may accept a MINOR or a MAJOR within approved policy. Only a person may accept a BLOCKER.
 5. `out of scope`: the concern belongs to another step or issue, named.
 6. `rejected`: the finding is wrong. As #951 asks of code review, the rejection names the check that settled it. Only a person may reject a BLOCKER.
 
-Four rules go with it:
+Five rules go with it:
 
-1. The reviewer never sets a disposition and never marks a finding `fixed` because a disposition says so. An accepted BLOCKER stays `open` with its disposition beside it, so the record shows both. The verdict stays `unsatisfied`. The person records the acceptance with the existing plan sign-off, which is what lets the pipeline move on. wfctl binds a sign-off to the whole of `plan.md`, not to one finding, so a later edit to the plan voids it. A record of acceptance per finding would be a new design decision, and it's left to the maintainer.
-2. A finding with a disposition carries forward under its ID, and a later run doesn't raise it again unless its evidence changed (technique 17).
-3. When an input changes, a re-review re-checks every finding whose evidence cites it, including dispositioned ones. A disposition on stale evidence is shown as stale.
-4. The reviewer lists what it set aside as out of scope and why (technique 21), so a testing concern for #878 doesn't vanish.
+1. Related MINOR findings can share one disposition, such as `PR-031 - PR-036: accepted risk, wording only`, and one `deferred #N` issue can carry several of them. The history has 690 MINOR findings, 74% of all 934, and a disposition per line or an issue per finding would replace extra review runs with paperwork.
+2. The reviewer never sets a disposition and never marks a finding `fixed` because a disposition says so. An accepted BLOCKER stays `open` with its disposition beside it, so the record shows both. The verdict stays `unsatisfied`. The person records the acceptance with the existing plan sign-off, which is what lets the pipeline move on. wfctl binds a sign-off to the whole of `plan.md`, not to one finding, so a later edit to the plan voids it. A record of acceptance per finding would be a new design decision, and it's left to the maintainer.
+3. A finding with a disposition carries forward under its ID, and a later run doesn't raise it again unless its evidence changed (technique 17).
+4. When an input changes, a re-review re-checks every finding whose evidence cites it, including dispositioned ones. A disposition on stale evidence is shown as stale.
+5. The reviewer lists what it set aside as out of scope and why (technique 21), so a testing concern for #878 doesn't vanish.
 
 This adds no approval authority. An agent's dispositions follow #874 and #873's approved policy, and a sign-off stays where it is.
 
@@ -248,10 +258,9 @@ The product problem, milestone, and non-goals come from #1044's artifacts once t
 
 #### 9. Review depth by risk is a hook for #873's policy, not a policy of its own
 
-The skill already scales once: the security and reliability lens runs only when the plan touches a trust boundary or irreversible state. #873 owns the shared policy for review depth, and it isn't accepted yet, so this branch defines no levels. It proposes two rules for whatever #873 decides:
+The skill already scales once: the security and reliability lens runs only when the plan touches a trust boundary or irreversible state. #873 owns the shared policy for review depth, and it isn't accepted yet, so this branch defines no levels. It proposes one rule for whatever #873 decides: a trigger in the plan as it stands raises the depth, the agent can't remove a trigger that applies, and it may add one (technique 29).
 
-1. Depth goes up by a trigger the agent can't remove, and the agent may add one (technique 29). Lowering depth below what a trigger set needs a person.
-2. Depth never drops across rounds of one feature. A re-review of a high-risk plan stays at its depth.
+How depth changes across rounds is #873's too. A revision can lower the risk. For example, if the reviewer challenges a new architectural boundary and the planning agent replaces it with a localized fix, the trigger the boundary set no longer applies to the current plan. Keeping the full depth for every later round would spend review on risk the plan no longer carries, which works against proportional rigor. Who confirms that the risk went down, and on what criteria, is for #873 to set.
 
 A localized change already gets a lighter review from the re-review path, which reads only what changed and what refers to it. Whether that's light enough is a question for #873 and #696.
 
@@ -261,8 +270,8 @@ The maintainer's direction is to stop when the plan is sufficient and every bloc
 
 We propose three rules:
 
-1. **Stop on sufficiency.** A run ends the review when its context is `complete`, every BLOCKER is fixed or accepted by a person, and every MAJOR is fixed or has a disposition. A `fix` finding counts only once a run records it `fixed`, and a `needs decision` finding only once its decision is recorded. MINOR findings get a disposition, `deferred #N` or `accepted risk`, rather than another run. In the history, 23 of 32 third runs found no new material finding.
-2. **Escalate the approach, not the instance.** When a run finds a new MAJOR or BLOCKER of the same kind as one an earlier run raised and a revision addressed, such as #622's new ways of writing a `gh` command, the finding is marked `needs decision` and asks whether the approach holds. Another revision that patches one more instance isn't the response. The rule uses the #871 families where one fits, and the reviewer's judgment where none does.
+1. **Stop on sufficiency.** A run ends the review when its verdict isn't `inconclusive`, every BLOCKER is fixed or accepted by a person, and every MAJOR is fixed or has a disposition. A `fix` finding counts only once a run records it `fixed`, and a `needs decision` finding only once its decision is recorded. MINOR findings get a disposition, `deferred #N` or `accepted risk`, singly or as a group, rather than another run. In the history, 23 of 32 third runs found no new material finding.
+2. **Reconsider the approach, not the instance.** When a run finds a new MAJOR or BLOCKER of the same kind as one an earlier run raised and a revision addressed, such as #622's new ways of writing a `gh` command, the finding is marked `needs decision` and asks whether the approach holds. Another revision that patches one more instance isn't the response. The agent investigates the alternatives and settles the approach itself when approved project guidance gives enough direction, and goes to a person only when #874's rules say so. The rule uses the #871 families where one fits, and the reviewer's judgment where none does.
 3. **At the cap, rule on everything still open.** Each open finding gets a disposition, and the ruling is recorded (technique 19). Reaching the cap means asking why the review didn't converge. It doesn't allow moving on with a BLOCKER no person has accepted.
 
 A fourth round as policy is #1038's to evaluate, as the maintainer said. Common attempt limits are #867's.
@@ -289,17 +298,17 @@ The proposal costs one more lens question and five dispositions, and it saves no
 
 1. The plan touches authorization and an outward action, so the security lens runs, as it does today. If `review.commands` names a second model, a second reviewer runs, and the findings merge by union.
 2. Lens 8 asks for the simplest approach that stops an unreviewed PR. Matching command text is one answer, and routing the PR through wfctl is another, which is what #900 now proposes. The plan has to say why it chose the first.
-3. Run 2 records run 1's PR-004 fixed and finds PR-019, `gh pr new`, another form the pattern missed. Rule 2 of finding 10 marks it `needs decision`, and the decision is whether text matching can cover every form. The maintainer either accepts the known limit with its scope, which #622 did in the end, or changes the approach.
+3. Run 2 records run 1's PR-004 fixed and finds PR-019, `gh pr new`, another form the pattern missed. Rule 2 of finding 10 marks it `needs decision`, and the decision is whether text matching can cover every form. The agent compares text matching with routing the PR through wfctl first. Accepting a known gap in a security control is the kind of choice #874 is likely to send to a person, so the maintainer either accepts the limit with its scope, which #622 did in the end, or changes the approach.
 4. The cap of 3 holds for an unattended run, and everything open at run 3 gets a ruling.
 
-The proposal costs a second reviewer, if one is configured, and one maintainer decision. It moves the decision from after run 12 to run 2.
+The proposal costs a second reviewer, if one is configured, and one decision, likely the maintainer's. If the reviewer applies rule 2 as intended, the decision comes at run 2 instead of after run 12. That is a prediction from reading the history, not a measured result, and the #622 case in finding 13 is how #1038 tests it.
 
 **A re-review, #679.** The plan adds `review` as a pipeline step. Run 1 found 4 MAJOR and 11 MINOR. Run 2 recorded all 15 fixed and found 6 new MINOR. Run 3 found a new MAJOR in test fixtures that the revised plan relied on. Under the proposal:
 
 1. The re-review works as it does today: diff the plan copy, re-read changed inputs, carry every ID.
 2. Each run-2 MINOR gets a disposition or a fix, and a dispositioned one isn't raised again unless its evidence changes.
 3. Run 3's MAJOR is about text the revision wrote, so it's a new finding, not a repeat, and rule 2 of finding 10 doesn't apply.
-4. If the reviewer reads past the required inputs, it lists what it set aside, such as `tasks.md` (rule 4 of finding 7). `tasks.md` isn't a required input, so the `Context` line stays `complete`.
+4. If the reviewer reads past the required inputs, it lists what it set aside, such as `tasks.md` (rule 5 of finding 7). `tasks.md` isn't a required input, so the `Context` line stays `complete`.
 
 The proposal changes little here, and that is the point of this example. The re-review path already does most of what the issue asks for.
 
@@ -307,16 +316,19 @@ The proposal changes little here, and that is the point of this example. The re-
 
 Whether any proposal here finds more defects, or the same defects for less, isn't known. This file asserts no effectiveness result. #1038 owns the replay protocol, the reference set, and the cost measures, and this branch builds no second dataset.
 
-These are the variants we propose for #1038's comparison, each changing one thing from the one before:
+These are the variants we propose for #1038's comparison. Each one changes one thing from the variant it's compared against, so a difference in results has one cause:
 
-| Variant | Change | What it isolates |
-| --- | --- | --- |
-| P0 | The current skill, unchanged | The baseline |
-| P0r | P0 run twice, findings merged by union | The retry baseline from Kapoor: whatever a panel adds has to beat this at the same cost |
-| P1 | P0 with findings 6, 7, 8, and 10 | The report and rubric changes, with one reviewer |
-| P2 | P1 with one reviewer per lens group | Splitting lenses across reviewers |
-| P3 | P1 with a second reviewer on another model | Model diversity, against P0r at equal calls |
-| P4 | P1 with #1041's questions in the slot from finding 11 | The question standard, once it exists |
+| Variant | Change | Compared against | What it isolates |
+| --- | --- | --- | --- |
+| P0 | The current skill, unchanged | | The baseline |
+| P0r | P0 run twice, findings merged by union | P0 | The retry baseline from Kapoor: a second run of the current skill |
+| P1 | P0 with findings 6, 7, 8, and 10 | P0 | The report and rubric changes, with one reviewer |
+| P1r | P1 run twice on the same model, findings merged by union | P1 | A second reviewer with no other change, which every panel has to beat at the same cost |
+| P2 | P1 with one reviewer per lens group | P1r, at an equal number of reviewers | Splitting lenses across reviewers |
+| P3 | P1 with a second reviewer on another model | P1r, at an equal number of calls | Model diversity |
+| P4 | P1 with #1041's questions in the slot from finding 11 | P1 | The question standard, once it exists |
+
+We didn't compare P3 with P0r, because the two differ in both the method and the reviewers' models, so a gain couldn't be traced to either one.
 
 The cases should come from frozen plan artifacts on `specs-trunk`, which hold the plan each review read:
 
@@ -330,20 +342,20 @@ The measures are #1038's: validated material findings per run, findings on contr
 
 #### 14. What each proposal costs
 
-#1039 asks for each recommendation's cost in rounds and context. No plan review has recorded tokens, so the costs below are counted in runs, reviewers, and reads, which is what the history can support.
+#1039 asks for each recommendation's cost in rounds and context. No plan review has recorded tokens, so the costs below are counted in runs, reviewers, and reads, which is what the history can support. Every saving in the table is predicted from the history, not measured, and is marked so.
 
 | Proposal | Rounds | Context per run | A person's time |
 | --- | --- | --- | --- |
 | Report says whether the reviewer was independent (finding 5) | None | One line | None |
 | Optional second reviewer on another model (finding 5) | None | One more full read of every input | None |
 | `Context` line, unreadable inputs, claims not verified (finding 6) | Sometimes one more run, after retrieval | A readability check and one section | None |
-| Dispositions (finding 7) | Fewer: MINOR findings stop driving runs | One field per finding | One decision per accepted BLOCKER or `needs decision` |
+| Dispositions (finding 7) | Predicted fewer: MINOR findings stop driving runs | One field per finding, or per group of related MINOR findings | One decision per accepted BLOCKER, and per `needs decision` finding #874 sends to a person |
 | Lens 8 on every run, the addition test, the complexity table (finding 8) | None | The plan's complexity table, and #1044's artifacts once they exist | None |
-| Depth triggers (finding 9) | None | Lenses the trigger adds | Lowering depth below a trigger |
-| Stop on sufficiency, escalate a repeated family, rule at the cap (finding 10) | Fewer: 23 of 32 third runs found nothing new | None | One decision per escalated family |
+| Depth triggers (finding 9) | None | Lenses the trigger adds | Set by #873 |
+| Stop on sufficiency, reconsider a repeated family, rule at the cap (finding 10) | Predicted fewer: 23 of 32 third runs found nothing new | None | One decision per repeated family #874 sends to a person |
 | Question slot (finding 11) | Unknown until #1041 | Unknown until #1041 | None in unattended runs |
 
-Findings 5 and 9 add a full read or a lens, and both are optional or triggered. Findings 6, 7, and 8 add a section, a field, or a table read on every run. The ones that save runs are findings 7 and 10. Whether the savings are real is #1038's to measure.
+Findings 5 and 9 add a full read or a lens, and both are optional or triggered. Findings 6, 7, and 8 add a section, a field, or a table read on every run. Findings 7 and 10 are the ones predicted to save runs. Whether the savings are real is #1038's to measure.
 
 #### 15. Testing adequacy is in the plan review command today, and #1039 puts it with #878
 
@@ -355,6 +367,59 @@ This branch leaves the rubric's verification lens as it is and adds no testing c
 2. Move the `Assessment` to #878's review once it exists, and leave plan review asking only whether the plan's behavior is verifiable.
 
 The first option needs no change now, and it's where things stay until the maintainer decides.
+
+### Sources
+
+Every repository and file link below is pinned to the commit the evaluation read, so it shows the text as it was cited.
+
+Repositories:
+
+1. `tylerburleigh/claude-sdd-toolkit`, archived: https://github.com/tylerburleigh/claude-sdd-toolkit/tree/1916846fbe3155405fcb193283332a250db18efb
+2. `foundry-works/foundry-mcp`: https://github.com/foundry-works/foundry-mcp/tree/2ec42d92a81c5e6c56c34a6322999792a0a1b7ed
+3. `foundry-works/claude-foundry`: https://github.com/foundry-works/claude-foundry/tree/5a451cb9d4dd023d5999e8ebbeaa48582d119664
+4. `arunt14/spec-kit-critique`: https://github.com/arunt14/spec-kit-critique/tree/907fa6bc0d0b1d77e0b2f54f93616615fce789e8
+5. `ashbrener/spec-kit-red-team`: https://github.com/ashbrener/spec-kit-red-team/tree/4f749df9066ed0d4d7517034f10964a1903864cb
+6. `formin/multi-model-review`: https://github.com/formin/multi-model-review/tree/5270ca3b2eb6e24b63d03a2480b34f5003f74e61
+7. `nold-ai/specfact-cli`: https://github.com/nold-ai/specfact-cli/tree/fc07fc88fa58779c6f2fb26beed487aaaefa638f
+8. `github/spec-kit`: https://github.com/github/spec-kit/tree/09a20b190d44cf8169f588fda7b266c465b7e5c7
+9. `garrytan/gstack`: https://github.com/garrytan/gstack/tree/ae79886951bab583ace101569873e0e3decb12af
+10. `EveryInc/compound-engineering-plugin`: https://github.com/EveryInc/compound-engineering-plugin/tree/fc5b828b43fbed47dc05e07dd9d1967b0b1bce13
+11. `bmad-code-org/BMAD-METHOD`: https://github.com/bmad-code-org/BMAD-METHOD/tree/5b9138e610fb5f9d16e302b4be3f5f031f440864
+12. `mattpocock/skills`: https://github.com/mattpocock/skills/tree/b2fb44151ea2afdfc7a15b5928eff495285e2dc4
+13. `obra/superpowers`: https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7
+
+Files cited by line:
+
+1. gstack `plan-eng-review/sections/review-sections.md:550-551`: https://github.com/garrytan/gstack/blob/ae79886951bab583ace101569873e0e3decb12af/plan-eng-review/sections/review-sections.md#L550-L551
+2. gstack `review-sections.md:1212` and `:1231`: https://github.com/garrytan/gstack/blob/ae79886951bab583ace101569873e0e3decb12af/plan-eng-review/sections/review-sections.md#L1212 and https://github.com/garrytan/gstack/blob/ae79886951bab583ace101569873e0e3decb12af/plan-eng-review/sections/review-sections.md#L1231
+3. gstack `autoplan/SKILL.md:73` and `:105`: https://github.com/garrytan/gstack/blob/ae79886951bab583ace101569873e0e3decb12af/autoplan/SKILL.md#L73 and https://github.com/garrytan/gstack/blob/ae79886951bab583ace101569873e0e3decb12af/autoplan/SKILL.md#L105
+4. gstack `plan-eng-review/SKILL.md:120`: https://github.com/garrytan/gstack/blob/ae79886951bab583ace101569873e0e3decb12af/plan-eng-review/SKILL.md#L120
+5. gstack `README.md:131`: https://github.com/garrytan/gstack/blob/ae79886951bab583ace101569873e0e3decb12af/README.md#L131
+6. compound `depth.md`, line 25 for the independence rule: https://github.com/EveryInc/compound-engineering-plugin/blob/fc5b828b43fbed47dc05e07dd9d1967b0b1bce13/skills/ce-doc-review/references/depth.md#L25
+7. compound `ce-doc-review/SKILL.md:39`: https://github.com/EveryInc/compound-engineering-plugin/blob/fc5b828b43fbed47dc05e07dd9d1967b0b1bce13/skills/ce-doc-review/SKILL.md#L39
+8. compound `synthesis-and-presentation.md`, section 3.1b: https://github.com/EveryInc/compound-engineering-plugin/blob/fc5b828b43fbed47dc05e07dd9d1967b0b1bce13/skills/ce-doc-review/references/synthesis-and-presentation.md#L19-L27
+9. foundry-mcp `plan_review.py:182-226`: https://github.com/foundry-works/foundry-mcp/blob/2ec42d92a81c5e6c56c34a6322999792a0a1b7ed/src/foundry_mcp/core/prompts/plan_review.py#L182-L226
+10. multi-model-review `apply-review.md`, line 27 for the field the reviewer reports and lines 42-48 for what happens when it says the context wasn't enough: https://github.com/formin/multi-model-review/blob/5270ca3b2eb6e24b63d03a2480b34f5003f74e61/commands/apply-review.md#L27 and https://github.com/formin/multi-model-review/blob/5270ca3b2eb6e24b63d03a2480b34f5003f74e61/commands/apply-review.md#L42-L48
+11. red-team `red-team.md:126-133`: https://github.com/ashbrener/spec-kit-red-team/blob/4f749df9066ed0d4d7517034f10964a1903864cb/commands/red-team.md#L126-L133
+12. red-team `red-team.md:257-266`: https://github.com/ashbrener/spec-kit-red-team/blob/4f749df9066ed0d4d7517034f10964a1903864cb/commands/red-team.md#L257-L266
+13. BMAD `validate.md:16`: https://github.com/bmad-code-org/BMAD-METHOD/blob/5b9138e610fb5f9d16e302b4be3f5f031f440864/skills/method/bmad-agent-po/references/validate.md#L16
+14. superpowers `fix-loop.md:59-77`: https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/subagent-driven-development/references/fix-loop.md#L59-L77
+15. superpowers `code-reviewer.md:43-48`: https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/requesting-code-review/code-reviewer.md#L43-L48
+16. Spec Kit `plan-template.md:106-113`: https://github.com/github/spec-kit/blob/09a20b190d44cf8169f588fda7b266c465b7e5c7/templates/plan-template.md#L106-L113
+
+Published sources:
+
+1. Song, arXiv:2610.01471v2: https://arxiv.org/abs/2610.01471v2
+2. Vallecillos-Ruiz, Hort, Moonen, arXiv:2510.21513v2: https://arxiv.org/abs/2510.21513v2
+3. Gloaguen et al., arXiv:2602.11988v3: https://arxiv.org/abs/2602.11988v3
+4. Kapoor et al., arXiv:2407.01502v1: https://arxiv.org/abs/2407.01502v1
+5. Basili et al., 1996: https://doi.org/10.1007/BF00368702
+6. Porter, Votta, Basili, "Comparing detection methods for software requirements inspections: a replicated experiment", 1995: https://doi.org/10.1109/32.391380
+7. Fusaro, Lanubile, Visaggio, "A Replicated Experiment to Assess Requirements Inspection Techniques", Empirical Software Engineering 2(1), 1997, the replication cited under Porter: https://doi.org/10.1023/A:1009742216007
+8. Martin and Tsai, 1990, not read: https://doi.org/10.1145/75577.75587
+9. OpenAI, Ryan Lopopolo, 2026-02-11: https://openai.com/index/harness-engineering/
+10. Anthropic, Justin Young, 2025-11-26: https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents
+11. Anthropic, Louis Claxton, 2026-08-21: https://claude.com/blog/the-ai-native-sdlc-playbook
 
 ### Follow-ups
 
