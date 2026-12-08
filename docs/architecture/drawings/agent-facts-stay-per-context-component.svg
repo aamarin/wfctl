@@ -2,7 +2,7 @@
   <style>
     .bg { fill: #ffffff; }
     .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
-    .name { fill: #1f2328; font-weight: 600; font-size: 14px; }
+    .name { fill: #1f2328; font-weight: 600; font-size: 12.5px; }
     .label { fill: #1f2328; font-weight: 400; font-size: 13px; }
     .caption { fill: #59636e; font-size: 13px; }
     .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
@@ -32,31 +32,38 @@
   <rect x="280" y="30" width="200" height="50" rx="6" class="box"/>
   <text x="380" y="60" text-anchor="middle" class="name">install's agent list</text>
 
-  <path d="M380,80 V115 H130 V148" class="edge" marker-end="url(#arrow)"/>
-  <path d="M380,115 V148" class="edge" marker-end="url(#arrow)"/>
-  <path d="M380,115 H630 V148" class="edge" marker-end="url(#arrow)"/>
+  <path d="M380,80 V115" class="edge"/>
+  <path d="M102.5,115 H657.5" class="edge"/>
+  <path d="M102.5,115 V148" class="edge" marker-end="url(#arrow)"/>
+  <path d="M287.5,115 V148" class="edge" marker-end="url(#arrow)"/>
+  <path d="M472.5,115 V148" class="edge" marker-end="url(#arrow)"/>
+  <path d="M657.5,115 V148" class="edge" marker-end="url(#arrow)"/>
   <text x="390" y="104" class="label">every agent has an entry</text>
 
-  <rect x="30" y="150" width="200" height="60" rx="6" class="box"/>
-  <text x="130" y="174" text-anchor="middle" class="name">install and drift table<tspan x="130" dy="1.3em" class="label">where files go</tspan></text>
+  <rect x="20" y="150" width="165" height="60" rx="6" class="box"/>
+  <text x="102.5" y="174" text-anchor="middle" class="name">install and drift<tspan x="102.5" dy="1.3em" class="label">where files go</tspan></text>
 
-  <rect x="280" y="150" width="200" height="60" rx="6" class="box"/>
-  <text x="380" y="174" text-anchor="middle" class="name">session continuity table<tspan x="380" dy="1.3em" class="label">session variable</tspan></text>
+  <rect x="205" y="150" width="165" height="60" rx="6" class="box"/>
+  <text x="287.5" y="174" text-anchor="middle" class="name">session continuity<tspan x="287.5" dy="1.3em" class="label">session variable</tspan></text>
 
-  <rect x="530" y="150" width="200" height="60" rx="6" class="box"/>
-  <text x="630" y="174" text-anchor="middle" class="name">worktree guard table<tspan x="630" dy="1.3em" class="label">can the host ask</tspan></text>
+  <rect x="390" y="150" width="165" height="60" rx="6" class="box"/>
+  <text x="472.5" y="174" text-anchor="middle" class="name">worktree guard<tspan x="472.5" dy="1.3em" class="label">can the host ask</tspan></text>
 
-  <path d="M130,210 V325 H278" class="edge later" marker-end="url(#arrow)"/>
-  <path d="M380,210 V298" class="edge later" marker-end="url(#arrow)"/>
-  <path d="M630,210 V325 H482" class="edge later" marker-end="url(#arrow)"/>
-  <text x="388" y="262" class="label">reads every table</text>
+  <rect x="575" y="150" width="165" height="60" rx="6" class="box"/>
+  <text x="657.5" y="174" text-anchor="middle" class="name">evidence and derivation<tspan x="657.5" dy="1.3em" class="label">which host is running</tspan></text>
 
-  <path d="M700,210 V374 H380 V356" class="refused-edge"/>
+  <path d="M102.5,210 V325 H278" class="edge later" marker-end="url(#arrow)"/>
+  <path d="M287.5,210 V298" class="edge later" marker-end="url(#arrow)"/>
+  <path d="M472.5,210 V298" class="edge later" marker-end="url(#arrow)"/>
+  <path d="M657.5,210 V325 H482" class="edge later" marker-end="url(#arrow)"/>
+  <text x="488" y="262" class="label">reads every table</text>
+
+  <path d="M717.5,210 V374 H380 V356" class="refused-edge"/>
   <text x="380" y="366" text-anchor="middle" class="refused-label">✗</text>
   <text x="420" y="394" class="refused-label">missing entry means needs nothing</text>
 
   <rect x="280" y="300" width="200" height="50" rx="6" class="box"/>
   <text x="380" y="330" text-anchor="middle" class="name">completeness test</text>
 
-  <text x="20" y="418" class="caption">Each context keeps its own agent table, and a missing entry fails the test</text>
+  <text x="20" y="418" class="caption">Each of the four contexts keeps its own agent table, and a missing entry fails the test</text>
 </svg>

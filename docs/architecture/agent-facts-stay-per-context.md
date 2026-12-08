@@ -15,7 +15,7 @@ The four values are:
 1. Uses: the value the context acts on, such as `.claude/settings.json` as the settings file or `CLAUDE_CODE_SESSION_ID` as the session variable.
 2. Not needed: the agent works without anything here. For example, Copilot reads `SKILL.md` as written, so it needs no frontmatter change.
 3. Unsupported: the agent can't do what this context needs, and wfctl falls back. For example, Bob Shell can't ask the user before a command, so the worktree guard refuses the three person-only commands there.
-4. Unknown: nobody has measured whether the agent supports this. wfctl falls back the same way it does for unsupported, and the entry names the issue that will measure it. For example, the session ID variable for Codex is unknown, since its binary carries both `CODEX_SESSION_ID` and `CODEX_THREAD_ID` and nobody has checked which one a running Codex sets.
+4. Unknown: nobody has measured whether the agent supports this. wfctl falls back the same way it does for unsupported, and the entry names the issue that will measure it. For example, the session ID variable for Codex is unknown until #159 measures it. Codex 0.171.0 sets `CODEX_THREAD_ID` in every shell it starts, but nobody has checked whether that variable holds the ID of the conversation.
 
 Unknown isn't a catch-all for an entry someone didn't want to think about. An unknown entry without an issue number fails the same test as a missing entry, and moving an entry from unknown to uses, not needed, or unsupported requires a measurement on a named version of the agent.
 
@@ -23,11 +23,11 @@ Unknown isn't a catch-all for an entry someone didn't want to think about. An un
 
 ![Each context keeps its own agent table, and a missing entry fails the test](drawings/agent-facts-stay-per-context-component.svg)
 
-The install's agent list is the set of names `install-skills --agent` accepts. Each table below it belongs to the context that reads it. The completeness test reads every table and the agent list, and fails when a table has no entry for an agent. The red edge is the claim the test rejects: that a missing entry means the agent needs nothing.
+The install's agent list is the set of names `install-skills --agent` accepts, other than `none`. Each table below it belongs to the context that reads it. Install and drift records where each agent's files go, session continuity records which variable holds the session ID, the worktree guard records whether the host can ask the user before a command, and evidence and derivation records which variables show that a shell is running under that agent. The completeness test reads every table and the agent list, and fails when a table has no entry for an agent. The red edge is the claim the test rejects: that a missing entry means the agent needs nothing.
 
 ## Context
 
-wfctl supports four agents (Claude Code, Bob Shell, Copilot, and Codex), and they differ in where they read files, which settings they honor, and which safety checks they can run. Currently, that knowledge is spread across about 22 places in 8 files, 18 of them in `cli.py`. Eight are tables, such as `_AGENT_TARGETS` and `AGENT_SESSION_VARIABLES`. Ten are `if agent == ...` branches, such as `_merge_hooks`, `_managed_permissions`, and `_protection_gaps`. Nothing lists them, so adding an agent means searching the code for every place that names one.
+wfctl supports four agents (Claude Code, Bob Shell, Copilot, and Codex), and they differ in where they read files, which settings they honor, and which safety checks they can run. Currently, that knowledge is spread across about 22 places in 8 files, 18 of them in `cli.py`. They include eight tables, such as `_AGENT_TARGETS` and `AGENT_SESSION_VARIABLES`, and ten `if agent == ...` branches, such as `_merge_hooks`, `_managed_permissions`, and `_protection_gaps`. Nothing lists them, so adding an agent means searching the code for every place that names one.
 
 The bigger problem is that a missing entry means two different things. Copilot gets no frontmatter change because it needs none. Codex and Copilot get no worktree guard hook, because `_merge_hooks` installs it only for Claude Code and Bob Shell, and the code doesn't record that this is a gap. Both look the same in the code: the agent isn't mentioned.
 
@@ -78,3 +78,4 @@ A test can't find a table nobody registered with it. A second check fails on an 
 
 - 2026-12-08  proposed    — #150 acceptance trial on #159; the `architecture-design` skill's proposal for who keeps agent-specific knowledge
 - 2026-12-08  accepted    — approved at the permission prompt · drawing drawings/agent-facts-stay-per-context-component.svg sha256:f22e3af958fc
+- 2026-12-08  amended     — after the code review: the Codex example names #159 and says what Codex 0.171.0 sets, the agent list leaves out `none`, the Boundary and drawing add evidence and derivation's table, and the Context count no longer reads as 8 + 10 = 22
