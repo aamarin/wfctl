@@ -35,7 +35,7 @@
 # titled something else passes that title as the third argument, the way
 # `start`/`stop` pass a column name.
 #
-# Called as argv tokens from `.agents/trackers/github.json` — never through a
+# Called as argv tokens from the `github.json` beside it — never through a
 # shell — so a title carrying `$(...)` or quotes reaches `gh` inert.
 #
 # Requires a `gh` token carrying the `project` scope, which `gh auth login` does

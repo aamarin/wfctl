@@ -4161,8 +4161,9 @@ def issue_cmd(
 ) -> None:
     """Run the active issue tracker's command for a standard verb.
 
-    The backend is chosen at install time (`wfctl install-skills --tracker <name>`)
-    and defined by `.agents/trackers/<name>.json`. Each verb and its arguments:
+    The backend is chosen at install time (`wfctl install-skills --tracker <name>`).
+    `github` is built into wfctl, and any other backend is defined by
+    `.agents/trackers/<name>.json`. Each verb and its arguments:
 
     \b
       list                                          list open issues
@@ -4314,8 +4315,8 @@ def _render_change_check(
             console.print(
                 f"ℹ No `fields` verb for changes — skipping check of "
                 f"{escape(change_id)}.\n"
-                "  A tracker config that predates this verb is refreshed with "
-                f"`{escape(_runner(repo_root))} install-skills --tracker <name>`."
+                "  On GitHub, upgrade wfctl. On a custom backend, add the verb to "
+                f"its config and run `{escape(_runner(repo_root))} tracker-check <name>`."
             )
             return 0
         console.print(f"[red]✗[/red] could not read {escape(change_id)}: {escape(detail)}")
@@ -10560,15 +10561,12 @@ def _scanned_dirs(manifest: dict) -> tuple[str, ...]:
     *did* install for claude, `.claude/skills/` is still shared ground, and
     `_scan_owns` is what keeps the user's own skills out of the report.
 
-    `.agents/trackers/` stays out: `install-skills --tracker github` records
-    `github.json` there, but `/scaffold-tracker` documents the same directory as
-    the place to hand-author `<name>.json` for any other tracker. Scanning it
-    would report a repo's own Jira config as abandoned and, under this contract,
-    fail its build over a file wfctl never wrote. It is shared ground wearing an
-    owned tree's prefix, and it stays out by not being a target — no special case
-    to keep in sync. Splitting installed from hand-authored configs would be
-    tidier and buys nothing: every other access is by exact filename, so this
-    scan was the only thing that ever enumerated the directory.
+    `.agents/trackers/` stays out, since `/scaffold-tracker` documents it as the
+    place to hand-author `<name>.json` for a custom tracker, and install writes
+    nothing there. Scanning it would report a repo's own Jira config as abandoned
+    and, under this contract, fail its build over a file wfctl never wrote. It is
+    shared ground wearing an owned tree's prefix, and it stays out by not being a
+    target — no special case to keep in sync.
     """
     return (
         *(dest for _, dest in (*_BASE_TARGETS, *_RUNTIME_TARGETS)),

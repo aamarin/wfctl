@@ -457,7 +457,7 @@ it and only the implementation ships.
 | `install-skills` | Copy the skills, commands and speckit `.specify/` runtime wfctl ships into the current project |
 | `uninstall-skills` | Remove what `install-skills` installed for `--agent`, restoring anything it overwrote |
 | `install-config` | Seed a standardized repo config wfctl ships into the project (`workmux`, `github`) |
-| `tracker-check` | Validate a `.agents/trackers/<name>.json` tracker config |
+| `tracker-check` | Validate a tracker config: the built-in `github` one, or a `.agents/trackers/<name>.json` |
 | `hook` | Run a hook from an agent's `settings.json` or workmux's `.workmux.yaml` (`worktree-guard`, `user-prompt`, `session-restart`, `worktree-remove`); not for interactive use. `worktree-remove` is what `pre_remove` calls: it runs the checks, `store specs` and `archive unsaved`, and stops the removal when work would be lost. It runs `store state` last, and a failed push there warns without stopping the removal |
 | `check-body` | Check a PR description's drawings, the sections `change_sections` lists, and whether the definition of done has passed |
 | `doctor` | Check the installed skills against the ones this wfctl ships |
@@ -1078,31 +1078,35 @@ the list leaves the verb out.
 removal call them, and a backend with a board moves a column while one without
 declines the verb. Both default to the issue key on the current branch. The
 backend is
-chosen at install time (`install-skills --tracker <name>`) and defined by
-`.agents/trackers/<name>.json` — a map of verb → command. **GitHub ships built
-in**: a repo's first interactive `install-skills` offers to install it, and
-declining (or any non-interactive run — piped, CI, `--yes`) leaves the repo
-without a tracker until you pass `--tracker`. Declining is remembered, so the
-question is asked once and not on every upgrade. Once a repo has a tracker,
-later installs leave the choice and your edits to its config alone — re-copy the
-shipped one with an explicit `--tracker github`. `--tracker none` clears the
+chosen at install time (`install-skills --tracker <name>`), and each backend is a
+map of verb → command.
+
+**GitHub is built into wfctl.** wfctl runs its config and scripts from its own
+package, so a fix to a GitHub verb reaches your repository when you upgrade
+wfctl, with no install step. A repo's first interactive `install-skills` offers
+to use it, and declining (or any non-interactive run — piped, CI, `--yes`)
+leaves the repo without a tracker until you pass `--tracker`. Declining is
+remembered, so the question is asked once and not on every upgrade. Once a repo
+has a tracker, later installs leave the choice alone. `--tracker none` clears the
 choice entirely, which also re-opens the question on the next interactive
 install.
 
-One exception, and it is the difference between a file that is *missing* and one
-that is *stale*: a later install does copy a file of the recorded backend the
-repo does not have. Since the backend is more than its config — `github.json`
-points verbs at scripts beside it — a repo left holding half of it declares verbs
-that cannot run, and every install said the tree was current. A file already
-there is never rewritten, so a config you edited survives.
+Any other backend is defined by `.agents/trackers/<name>.json`, which you write
+with `/scaffold-tracker`. It's your file, so no install copies, refreshes, or
+deletes it. A verb can name a script beside the config as
+`{backend_dir}/<script>`, and wfctl fills in that folder's path. Don't name a
+custom backend `github`, since that name always runs the built-in one.
 
-That is the upgrade path for a backend that *grows* a file. A backend file that
-changed in place is the other half and still needs the explicit `--tracker
-github`, which is how `start`/`stop` reach a repo that installed the GitHub
-backend before they existed: the config it has keeps naming the verbs it knew.
-Until then the calls degrade the way any unimplemented verb does — `Tracker
-'github' does not support 'start'` — and the board simply does not move.
-GitHub's board write also needs a token carrying the `project` scope, which
+Older releases copied the GitHub backend into `.agents/trackers/`. The first
+install after upgrading removes the copies it recorded. If you edited one, it's
+moved to `.wf-skills-backup/` first, and `uninstall-skills` restores it. A
+`.agents/trackers/github.json` that wfctl didn't record is left alone, and
+`doctor` reports that it isn't used.
+
+If the project board has no column with the name a verb sets, such as
+"In Progress", `wfctl issue start` and `stop` print a `⚠` line naming the board
+and the column the issue stays in, and the worktree still comes up. GitHub's
+board write also needs a token carrying the `project` scope, which
 `gh auth login` does not grant by default: `gh auth refresh -s project`.
 For anything else — a private
 Jira/Linear CLI — author a config with the `scaffold-tracker` skill and validate

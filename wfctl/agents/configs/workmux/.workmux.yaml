@@ -67,8 +67,8 @@ post_create:
   # line has to know what a key looks like, and a repo whose keys are `PROJ-123`
   # works here as one whose keys are numbers does.
   #
-  # Second, not first: the verb is defined by `.agents/trackers/<name>.json`, and
-  # the install above is what puts that in a fresh worktree.
+  # Second, not first: `wfctl issue start` reads the tracker from the manifest,
+  # and the install above is what writes the manifest in a fresh worktree.
   #
   # `|| true` for the same reason as the line above it, and it matters more here
   # — this one reaches the network, and no worktree should fail to come up

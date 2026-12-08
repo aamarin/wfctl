@@ -7,7 +7,7 @@
 # item, project and field ids together with the issue's state and the column it
 # is in now, and one mutation that sets the value.
 #
-# Called as argv tokens from `.agents/trackers/github.json` — never through a
+# Called as argv tokens from the `github.json` beside it — never through a
 # shell — so the issue key arrives as `$1` rather than inside a command string.
 # The numeric check below is not what makes that true; it is what keeps a
 # hand-typed `wfctl issue start '$(...)'` from reaching `gh` as an issue number
