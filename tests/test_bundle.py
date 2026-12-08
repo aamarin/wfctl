@@ -6,13 +6,12 @@ import pytest
 
 from wfctl.install._bundle import TREES, content_hash, resolve_root
 
-# A tree with one file in each of the six sourceable directories, including the
+# A tree with one file in each of the five sourceable directories, including the
 # dot-prefixed workmux config — the file setuptools' globs drop by default and
 # the stdlib `glob` module cannot see.
 _FIXED_TREE = {
     "agents/skills/alpha/SKILL.md": "alpha\n",
     "agents/commands/beta.md": "beta\n",
-    "agents/trackers/github.json": '{"key_pattern": "\\\\d+"}\n',
     "agents/configs/workmux/.workmux.yaml": "session: x\n",
     "specify/scripts/bash/run.sh": "#!/usr/bin/env bash\necho hi\n",
     "specify/templates/plan-template.md": "# Plan\n",
@@ -22,7 +21,7 @@ _FIXED_TREE = {
 # macOS and Linux disagree about the digest, and that is exactly the split this
 # repo runs across: development on darwin, CI on ubuntu-latest only. A literal
 # is the only form of this assertion that catches it.
-_FIXED_TREE_DIGEST = "9a8acd2b883c10f11cf688322c2a5560648a02db849c1f11518cd105646c95e5"
+_FIXED_TREE_DIGEST = "c7b9184ed271a381e16df4d0f34e519bd40c59a8e08d9fa0b814708e2378d382"
 
 
 def _build(root: Path, files: dict[str, str]) -> Path:
@@ -62,9 +61,9 @@ def test_content_hash_covers_every_sourceable_directory(
 ) -> None:
     """Every directory an install can source from must be inside the hash.
 
-    `agents/trackers/` is the case a per-layer hash would miss — it is copied
-    inline and belongs to no target list. The other five catch a hash that
-    silently skips a subtree.
+    Each one catches a hash that silently skips a subtree. `agents/trackers/`
+    was the sixth until the GitHub backend moved into the `tracker` package,
+    which install never copies (#266).
     """
     baseline = content_hash(_build(tmp_path / "baseline", _FIXED_TREE))
 
@@ -156,10 +155,12 @@ def test_trees_match_the_grafted_directories_in_manifest_in() -> None:
     not vendored content copied into a consuming repo, so `TREES` hashing it
     would make `doctor` drift-check it as if it were — the shape file already has
     its own version-agreement check, in `test_status_contract.py`. `MANIFEST.in`
-    says the same thing at the graft line.
+    says the same thing at the graft line. `tracker/backends` is excluded for the
+    same reason: wfctl runs the GitHub backend from its package and copies none
+    of it, so hashing it would report drift no install can fix.
     """
     manifest = (Path(__file__).parent.parent / "MANIFEST.in").read_text()
-    non_vendored_grafts = {"contracts"}
+    non_vendored_grafts = {"contracts", "tracker/backends"}
     grafted = {
         line.split()[1].removeprefix("wfctl/")
         for line in manifest.splitlines()

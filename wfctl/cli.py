@@ -6423,10 +6423,9 @@ def install_skills_cmd(
     tracker: str = typer.Option(
         None,
         "--tracker",
-        help="Issue-tracker backend: 'github' (ships), 'none' to clear, or a "
-        "custom name whose .agents/trackers/<name>.json you author. Omit to keep "
-        "the recorded choice and your edits to its config; a bare install still "
-        "delivers a file of that backend the repo is missing.",
+        help="Issue-tracker backend: 'github' (built into wfctl, and updated "
+        "with it), 'none' to clear, or a custom name whose "
+        ".agents/trackers/<name>.json you author. Omit to keep the recorded choice.",
     ),
     force: bool = typer.Option(
         False,
@@ -6600,10 +6599,6 @@ def install_skills_cmd(
     # alternative — resolving the backend at dispatch time — would have
     # `_tracker.py` execute argv out of a config file belonging to a different
     # checkout. `spec_root` inherits a path; this would inherit a command.
-    # A recorded tracker fills what is missing; an explicit `--tracker` refreshes
-    # the lot. The difference matters only where a project committed part of a
-    # backend by hand — see the fill branch below.
-    tracker_skip_existing = False
     if tracker is None and "tracker" not in manifest:
         main = main_checkout(repo_root)
         inherited = _load_manifest(main) if main is not None else {}
@@ -6623,47 +6618,13 @@ def install_skills_cmd(
                     soft_wrap=True,
                 )
 
-    # `tracker` is not the choice — it is "this run installs the backend", and it
-    # is what plans the copy below. A run that named no tracker sets it here when
-    # the recorded backend is missing a file, which is the only way a change to a
-    # backend reaches a repo that already installed one: the copy is gated on this
-    # variable, and `/start-session` runs the bare form (#260).
-    #
-    # `github` by name, matching the copy loop, rather than whatever is recorded.
-    # For a hand-authored backend there is nothing in the bundle to fill from, so
-    # a wider gate would set `tracker` and install nothing — and a set `tracker`
-    # is read further down as "the caller selected this", which prints `selected
-    # tracker '<name>' but no config found` on a run that selected nothing. Once
-    # per session start, forever, with no repair the fill can perform.
-    #
-    # Missing files only. `.agents/trackers/` is deliberately not gitignored, so a
-    # project can commit and hand-edit its backend, and planning a write over that
-    # classifies a tracked file as a foreign overwrite — which aborts the whole
-    # install on the TTY-less hook this exists to serve, and replaces the
-    # project's config under --yes. Every file, not just the config: a repo
-    # holding `github.json` and not the script it names has a tracker whose
-    # `start` runs a path that never arrives.
-    #
-    # The ceiling that buys: a backend file that changed *in place* still does not
-    # reach a repo that has one. Refreshing by presence alone cannot be the fix —
-    # the copy loop takes no backup for a path already on record (it carries the
-    # prior pointer forward, assuming its own output), so a project's edit to an
-    # installed config would go with no way back. Telling a stale copy from an
-    # edited one needs a per-file hash the manifest does not record; until it
-    # does, an in-place change travels by `--tracker <name>`.
-    if tracker is None and manifest.get("tracker") == "github":
-        trackers_dir = repo_root / ".agents" / "trackers"
-        if any(not _tracker_file_present(trackers_dir / f) for f in _tracker_files("github")):
-            tracker = "github"
-            tracker_skip_existing = True
-
     # First install in a repo that has never chosen a tracker: ask, since the
     # right backend differs per repo. Non-interactive runs (piped, CI, --yes)
     # leave it unset rather than committing a config nobody asked for.
     if tracker is None and "tracker" not in manifest and not yes and _interactive():
         console.print(
-            "No issue tracker configured. wf-skills ships a GitHub backend "
-            "(.agents/trackers/github.json, via the `gh` CLI)."
+            "No issue tracker configured. wfctl has a GitHub backend built in "
+            "(via the `gh` CLI)."
         )
         if typer.confirm("Install it?", default=True):
             tracker = "github"
@@ -6682,8 +6643,7 @@ def install_skills_cmd(
                 "  Custom   /scaffold-tracker writes .agents/trackers/<name>.json\n"
                 "           wfctl tracker-check <name>\n"
                 f"           {program} install-skills --tracker <name>\n"
-                "Once set, later installs leave that choice — and your edits to its "
-                "config — alone.[/dim]"
+                "Once set, later installs leave that choice alone.[/dim]"
             )
 
     # Same shape as the tracker question above, and asked in the same breath:
@@ -6797,33 +6757,6 @@ def install_skills_cmd(
             gitignore_targets.append(row_rel)
             if row_dest.exists() and row_rel not in prior_items:
                 foreign_overwrites.append((row_layer, row_rel))
-
-    # 'github' is the only tracker the bundle ships; copy the files it is made
-    # of. More than the config, because a board write is two API calls and a
-    # verb is one argv — `github.json` points `start`/`stop` and `create` at
-    # scripts, so a config installed without them declares verbs that cannot run.
-    if tracker == "github":
-        for fname in _GITHUB_TRACKER_FILES:
-            if tracker_skip_existing and _tracker_file_present(
-                repo_root / ".agents" / "trackers" / fname
-            ):
-                continue
-            tsrc = bundle_root / "agents" / "trackers" / fname
-            if not tsrc.exists():
-                # Names the backend, not the flag: since #260 this loop also runs
-                # on a bare install filling a gap, where "--tracker github" would
-                # quote an argument nobody passed.
-                console.print(
-                    f"[yellow]⚠[/yellow] the github backend needs "
-                    f"agents/trackers/{fname}, which is missing from "
-                    f"{origin_label} — nothing installed for it"
-                )
-                continue
-            tdest = repo_root / ".agents" / "trackers" / fname
-            trel = str(tdest.relative_to(repo_root))
-            plan.append((_BASE_LAYER, "tracker", trel, tdest, tsrc))
-            if tdest.exists() and trel not in prior_items:
-                foreign_overwrites.append((_BASE_LAYER, trel))
 
     if foreign_overwrites and not yes:
         console.print(
@@ -7004,44 +6937,6 @@ def install_skills_cmd(
                 console.print(
                     f"[yellow]⚠[/yellow] selected tracker '{escape(tracker)}' but no "
                     f".agents/trackers/{escape(tracker)}.json found — author it with /scaffold-tracker"
-                )
-
-    # The active backend's files stay on record on a run that did not name a
-    # tracker. The copy loop above runs only when this run selected one, so
-    # without this every later bare install drops them from the record and then
-    # diffs them as dropped upstream — which `--prune` acts on. That mis-read is
-    # #209 and predates a two-file backend.
-    #
-    # Carried rather than merely un-diffed: silencing the orphan report alone
-    # loses the record, and an unrecorded file is one a genuine `--tracker none`
-    # can no longer clean up. Only paths a previous install actually recorded are
-    # carried, so a config the project committed itself is still none of wfctl's
-    # business.
-    #
-    # A second file is what makes it urgent rather than untidy. `github.json`
-    # names `github-board.sh` in its `start` argv, and a project that commits the
-    # config leaves only the script on record — so a prune takes the half wfctl
-    # owns and leaves a committed config pointing at a path that is gone: exit
-    # 127 inside a hook that swallows it, where losing the whole backend is the
-    # designed no-op with a message.
-    active_tracker = manifest.get("tracker")
-    if active_tracker:
-        already = {i["path"] for i in items.get(_BASE_LAYER, ())}
-        for name in _tracker_files(active_tracker):
-            backend_rel = f".agents/trackers/{name}"
-            prior = prior_items.get(backend_rel)
-            # `lexists`, for the reason `_tracker_file_present` gives: a dangling
-            # link reads as absent to `exists()`, so the record would be dropped
-            # and the orphan check below would then report a path that is still
-            # shipped as no longer shipped — and offer `--prune`, which deletes
-            # the link.
-            if (
-                backend_rel not in already
-                and prior is not None
-                and _tracker_file_present(repo_root / backend_rel)
-            ):
-                items.setdefault(_BASE_LAYER, []).append(
-                    {k: v for k, v in prior.items() if k != "orphaned"}
                 )
 
     # Paths a previous install recorded under a layer this install rewrote, and
@@ -7774,16 +7669,27 @@ def install_config_cmd(
 
 @app.command("tracker-check")
 def tracker_check_cmd(
-    name: str = typer.Argument(..., help="Tracker name — validates .agents/trackers/<name>.json"),
+    name: str = typer.Argument(
+        ...,
+        help="Tracker name — validates .agents/trackers/<name>.json, or the "
+        "built-in config for github",
+    ),
 ) -> None:
     """Validate a tracker config; exit non-zero with the specific problems if bad.
 
     A malformed config doesn't crash `wfctl issue` — it silently disables the
     tracker. This catches the problem instead. Prints `OK: <verbs>` when valid;
     re-run after each fix until it passes.
+
+    The path comes from `tracker.config_path`, the function dispatch reads
+    through, so `github` checks the config that runs rather than a copy in the
+    repository. The parse stays here because dispatch's loader folds a missing
+    file, bad JSON and a non-object document into one "no config", and this
+    command exists to say which.
     """
     repo_root = get_repo_root()
-    path = repo_root / ".agents" / "trackers" / f"{name}.json"
+    path = tracker.config_path(repo_root, name)
+    console.print(f"Checking {path}", markup=False)
     if not path.exists():
         console.print(f"[red]INVALID:[/red] {path} not found")
         raise typer.Exit(1)

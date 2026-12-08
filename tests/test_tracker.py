@@ -11,7 +11,7 @@ import pytest
 from typer.testing import CliRunner
 
 import wfctl.tracker._tracker as _tracker
-from wfctl.cli import _GITHUB_TRACKER_FILES, app
+from wfctl.cli import app
 
 runner = CliRunner()
 
@@ -698,18 +698,9 @@ def test_tracker_check_rejects_bad_changes_verb(agent_dir: Path) -> None:
 
 # --- install-skills --tracker ---
 
-def _add_tracker_and_runtime(bundle: Path) -> None:
-    """Add what the shared `bundle` fixture leaves out of the fake bundle.
-
-    Skills and commands come from the fixture; the tracker config and the
-    speckit runtime are absent there so their own warning branches stay
-    reachable, and these tests are the ones that need them present.
-    """
-    trackers = bundle / "agents" / "trackers"
-    trackers.mkdir(parents=True)
-    (trackers / "github.json").write_text(json.dumps(_GITHUB_VERBS))
-    for script in (f for f in _GITHUB_TRACKER_FILES if f.endswith(".sh")):
-        (trackers / script).write_text("#!/usr/bin/env bash\nexit 0\n")
+def _add_runtime(bundle: Path) -> None:
+    """Add the speckit runtime, which the shared `bundle` fixture leaves out of
+    the fake bundle so its own warning branch stays reachable."""
     # Speckit runtime — installed as a repo-level managed mirror alongside skills.
     scripts = bundle / "specify" / "scripts" / "bash"
     scripts.mkdir(parents=True)
@@ -722,7 +713,7 @@ def _add_tracker_and_runtime(bundle: Path) -> None:
 def test_install_copies_specify_runtime(bundle: Path, agent_dir: Path) -> None:
     """install-skills provisions the .specify/ runtime (scripts + templates)."""
     repo_root = agent_dir.parent
-    _add_tracker_and_runtime(bundle)
+    _add_runtime(bundle)
     result = runner.invoke(app, ["install-skills"])
     assert result.exit_code == 0
     assert (repo_root / ".specify" / "scripts" / "bash" / "setup-plan.sh").exists()
@@ -738,7 +729,7 @@ def test_install_tracker_github_records_the_choice_and_copies_nothing(
     never refreshed one already there, so a fixed verb stayed unreachable.
     """
     repo_root = agent_dir.parent
-    _add_tracker_and_runtime(bundle)
+    _add_runtime(bundle)
     result = runner.invoke(
         app, ["install-skills", "--tracker", "github"]
     )
@@ -756,34 +747,14 @@ def test_first_install_offers_the_built_in_github_backend(
     from wfctl import cli
 
     monkeypatch.setattr(cli, "_interactive", lambda: True)
-    _add_tracker_and_runtime(bundle)
+    _add_runtime(bundle)
     # "y" takes the backend; "1" answers the spec-location question after it.
     result = runner.invoke(app, ["install-skills"], input="y\n1\n")
     assert result.exit_code == 0
-    assert "wfctl has a GitHub backend built in (via the `gh` CLI)." in result.output
-    assert ".agents/trackers/github.json" not in result.output
-
-
-def test_install_tracker_github_copies_the_script_its_verbs_invoke(
-    bundle: Path, agent_dir: Path
-) -> None:
-    """A board write is two API calls, so three verbs invoke a script by path.
-
-    Installing the config without them is the failure this guards: the verbs are
-    declared, `tracker-check` passes, and every call dies on a missing file.
-    Asserted over `_GITHUB_TRACKER_FILES` rather than over names written here,
-    because a second copy of that tuple is what goes stale — `create` joined
-    `start`/`stop` in naming a script and this test would not have noticed.
-    """
-    repo_root = agent_dir.parent
-    _add_tracker_and_runtime(bundle)
-    result = runner.invoke(app, ["install-skills", "--tracker", "github"])
-    assert result.exit_code == 0
-    missing = [
-        f for f in _GITHUB_TRACKER_FILES
-        if not (repo_root / ".agents" / "trackers" / f).exists()
-    ]
-    assert missing == []
+    # Joined, because rich wraps the line at the terminal width.
+    output = " ".join(result.output.split())
+    assert "wfctl has a GitHub backend built in (via the `gh` CLI)." in output
+    assert ".agents/trackers/github.json" not in output
 
 
 def test_shipped_github_config_is_valid_and_its_argv_paths_exist() -> None:
@@ -819,7 +790,7 @@ def test_the_github_content_verb_reads_only_the_title_and_body() -> None:
     including links, labels, and the comment count. Asking `gh` for the title
     and body alone, as raw text from `--jq`, keeps every other field and any
     change to `gh`'s JSON formatting out of the hash."""
-    trackers = Path(_tracker.__file__).parents[1] / "agents" / "trackers"
+    trackers = _tracker.builtin_backend_dir()
     config = json.loads((trackers / "github.json").read_text())
     argv = config["verbs"]["content"]
     assert argv[:4] == ["gh", "issue", "view", "{id}"]
@@ -837,7 +808,7 @@ def test_board_script_refuses_an_issue_key_that_is_not_a_number(tmp_path: Path) 
     as nothing-to-do, rather than passing it to `gh` and surfacing an API error
     from a worktree create.
     """
-    script = Path(_tracker.__file__).parents[1] / "agents" / "trackers" / "github-board.sh"
+    script = _tracker.builtin_backend_dir() / "github-board.sh"
     canary = tmp_path / "pwned"
     result = subprocess.run(
         ["bash", str(script), f"$(touch {canary})", "In Progress"],
@@ -1028,7 +999,7 @@ def _run_board_script(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                       *args: str) -> list[str]:
     """Run the shipped script against the stub; return the mutation calls."""
     monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
-    script = Path(_tracker.__file__).parents[1] / "agents" / "trackers" / "github-board.sh"
+    script = _tracker.builtin_backend_dir() / "github-board.sh"
     result = subprocess.run(
         ["bash", str(script), *args], capture_output=True, text=True
     )
@@ -1103,7 +1074,7 @@ def test_board_script_survives_an_item_whose_status_is_unset(
     fake_gh.chmod(0o755)
     monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
 
-    script = Path(_tracker.__file__).parents[1] / "agents" / "trackers" / "github-board.sh"
+    script = _tracker.builtin_backend_dir() / "github-board.sh"
     result = subprocess.run(
         ["bash", str(script), "175", "In Progress"], capture_output=True, text=True
     )
@@ -1150,7 +1121,7 @@ def test_install_custom_tracker_warns_when_config_absent(
     bundle: Path, agent_dir: Path
 ) -> None:
     repo_root = agent_dir.parent
-    _add_tracker_and_runtime(bundle)
+    _add_runtime(bundle)
     result = runner.invoke(
         app, ["install-skills", "--tracker", "jira"]
     )
@@ -1244,10 +1215,7 @@ def _run_create_script(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *args: str
 ) -> subprocess.CompletedProcess:
     monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
-    script = (
-        Path(_tracker.__file__).parents[1]
-        / "agents" / "trackers" / "github-issue-create.sh"
-    )
+    script = _tracker.builtin_backend_dir() / "github-issue-create.sh"
     return subprocess.run(
         ["bash", str(script), *args], capture_output=True, text=True
     )
@@ -1599,7 +1567,7 @@ def _run_state_script(
     )
     fake_gh.chmod(0o755)
     monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
-    script = Path(_tracker.__file__).parents[1] / "agents" / "trackers" / "github-issue-state.sh"
+    script = _tracker.builtin_backend_dir() / "github-issue-state.sh"
     return subprocess.run(["bash", str(script), "497"], capture_output=True, text=True)
 
 

@@ -36,8 +36,8 @@ _CONFIG = {
 def _configure(repo_root: Path, config: object = _CONFIG) -> None:
     tdir = repo_root / ".agents" / "trackers"
     tdir.mkdir(parents=True, exist_ok=True)
-    (tdir / "github.json").write_text(json.dumps(config))
-    (repo_root / ".wf-skills-manifest.json").write_text(json.dumps({"tracker": "github"}))
+    (tdir / "hub.json").write_text(json.dumps(config))
+    (repo_root / ".wf-skills-manifest.json").write_text(json.dumps({"tracker": "hub"}))
 
 
 def _answers(monkeypatch: pytest.MonkeyPatch, change: object, issue: object) -> list:

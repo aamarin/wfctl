@@ -18,7 +18,7 @@ import pytest
 
 from wfctl.tracker import _tracker
 
-_SCRIPTS = Path(_tracker.__file__).parents[1] / "agents" / "trackers"
+_SCRIPTS = _tracker.builtin_backend_dir()
 
 _FAKE_GH = r"""#!/usr/bin/env bash
 calls=$(( $(cat "$FAKE_CALLS" 2>/dev/null || echo 0) + 1 ))

@@ -6,7 +6,7 @@
     "view": ["gh", "issue", "view", "{id}"],
     "close": ["gh", "issue", "close", "{id}", "--comment", "{comment}"],
     "comment": ["gh", "issue", "comment", "{id}", "--body", "{body}"],
-    "create": ["bash", ".agents/trackers/github-issue-create.sh", "{title}", "{body}"],
+    "create": ["bash", "{backend_dir}/github-issue-create.sh", "{title}", "{body}"],
     "label": ["gh", "issue", "edit", "{id}", "--{action}-label", "{label}"],
     "edit": ["gh", "issue", "edit", "{id}", "--{field}", "{value}"],
     "labels": ["gh", "issue", "view", "{id}", "--json", "labels",
@@ -16,11 +16,11 @@
                "--jq", "{labels:[.labels[].name],assignees:[.assignees[].login],milestone:(.milestone.title//null)}"],
     "content": ["gh", "issue", "view", "{id}", "--json", "title,body",
                 "--jq", ".title + \"\\n\\n\" + .body"],
-    "state": ["bash", ".agents/trackers/github-issue-state.sh", "{id}"],
-    "start": ["bash", ".agents/trackers/github-board.sh", "{id}", "In Progress"],
-    "stop": ["bash", ".agents/trackers/github-board.sh", "{id}", "Todo",
+    "state": ["bash", "{backend_dir}/github-issue-state.sh", "{id}"],
+    "start": ["bash", "{backend_dir}/github-board.sh", "{id}", "In Progress"],
+    "stop": ["bash", "{backend_dir}/github-board.sh", "{id}", "Todo",
              "--only-from", "In Progress"],
-    "parent": ["bash", ".agents/trackers/github-issue-parent.sh", "{id}"]
+    "parent": ["bash", "{backend_dir}/github-issue-parent.sh", "{id}"]
   },
   "changes": {
     "list": ["gh", "pr", "list", "--state", "open", "--author", "{me}"],
@@ -28,6 +28,6 @@
     "fields": ["gh", "pr", "view", "{id}", "--json",
                "labels,assignees,milestone,projectItems,reviewRequests",
                "--jq", "{labels:[.labels[].name],assignees:[.assignees[].login],milestone:(.milestone.title//null),projectItems:[.projectItems[].title],reviewRequests:[.reviewRequests[]|.login//.slug]}"],
-    "branch": ["bash", ".agents/trackers/github-change-branch.sh", "{branch}"]
+    "branch": ["bash", "{backend_dir}/github-change-branch.sh", "{branch}"]
   }
 }
