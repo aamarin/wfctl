@@ -13,7 +13,7 @@ Nothing here changes a skill, an artifact, or who approves what. Every change na
 
 The verdict is `inconclusive` because the method is proposed and not yet validated, the #1051 routing can be shown only as far as it has happened, and the maintainer hasn't accepted anything. The reproduction itself is complete.
 
-**Current artifacts can answer what plan review found and when, but not why a run happened, which version of the method ran it, or what it cost.** #1053's counts all reproduce from the scan files once one unstated parsing choice is made, and that choice leaves out the findings of 2 features. Its main conclusion holds either way: about two thirds of the BLOCKER and MAJOR findings come in the first run. The history also shows something #1053 didn't report. 162 of the 185 runs were `satisfied`, and 109 runs came directly after a `satisfied` run, when the review's own rules didn't call for another. In my judgment, most of those were started by a person or an agent after editing the plan, but no record says so. The smallest useful additions are two lines per run: which version of the method ran, and what started the run. Finding 9 adds two more, and none of the four needs a new step, file, or store.
+**Current artifacts can answer what plan review found and when, but not who started a run or why, which version of the method ran it, or what it cost.** #1053's counts all reproduce from the scan files once one unstated parsing choice is made, and that choice leaves out the findings of 2 features. Its main conclusion holds either way: about two thirds of the BLOCKER and MAJOR findings come in the first run. The history also shows something #1053 didn't report. 162 of the 185 runs were `satisfied`, and 109 runs came directly after a `satisfied` run. 99 of those reviewed an edited plan, and an edit makes the earlier review stale, so the review's own rules call for them. 7 reviewed the same plan again, and 3 are too old to record which plan they read. No record says who started any of them or why. The smallest useful additions are two lines per run: which version of the method ran, and what started the run. Finding 9 adds two more, and none of the four needs a new step, file, or store.
 
 ### Coverage
 
@@ -80,7 +80,7 @@ The general lesson is that a count from these files depends on a parser, and a r
 | Whether a later finding repeats an earlier family | Only by reading | No finding records a family. Finding 3 classified #622 by hand |
 | Whether the reviewer had a separate context | Partly, and only as the agent's own statement | The report's `Reviewers` line covers the latest run only |
 | Which version of the skill and command ran a review | No | The `Reviewed` line hashes every input but not the method. The skill or command changed on 2026-09-28, 10-06, 11-11, 12-01, 12-02, and 12-04, so the version can only be guessed from the date and the install |
-| Why a run happened, and who started it | No | By the command's rules, a `satisfied` run marks the pass done. 109 runs came directly after a `satisfied` run, so in my judgment someone edited the plan and asked again, but nothing records who or why. Another 10 runs came after the feature's first `satisfied` verdict but directly after an `unsatisfied` run, which the review's own rules can explain |
+| Why a run happened, and who started it | Partly | By the command's rules, a `satisfied` run marks the pass done, and an edit to `plan.md` afterward makes it stale and calls for another run. Each run's `Reviewed` line records the hash of the plan it read. Of the 109 runs that came directly after a `satisfied` run, 99 read a changed plan, 7 read the same plan again, and 3 predate the hash. The hash shows whether the plan changed, but nothing records who started the run or why. Another 10 runs came after the feature's first `satisfied` verdict but directly after an `unsatisfied` run, which the review's own rules can explain |
 | What a run cost in time or tokens | No | Plan review records neither. Code review records start and end times in `run.json`, and the restart hook records context size only when it restarts a session |
 | Whether an open finding later became an escaped defect | No | The #871 catalog links a defect to the issue that introduced it, not to a review finding |
 | How much of a person's attention the review took | No | Nothing records it |
@@ -148,7 +148,7 @@ The classification describes mechanisms, not agents or people. This follows the 
 
 #### 6. Lifecycle feedback and artifact ownership
 
-Each stage already has a source of truth. What varies is whether the feedback about it reaches a durable place, and whether the next agent can find it. "Durable" here means it survives worktree removal: the repository, `specs-trunk`, the tracker, and review notes pushed to `origin` are durable. The state directory is local to the machine unless the user syncs it, which #1042 and #932 cover.
+Each stage already has a source of truth. What varies is whether the feedback about it reaches a durable place, and whether the next agent can find it. "Durable" here means it survives worktree removal: the repository, `specs-trunk`, the tracker, and review notes pushed to `origin` are durable. The state directory survives worktree removal too, but it stays on one machine unless the user syncs it, which #1042 and #932 cover.
 
 | Stage | Source of truth | Feedback arrives as | Who authorizes | How the next agent finds it | Durable |
 | --- | --- | --- | --- | --- | --- |
@@ -160,14 +160,14 @@ Each stage already has a source of truth. What varies is whether the feedback ab
 | Test planning | `test-plan.md`, `testing-review.md` | The assessment | Maintainer, for an exemption | The spec folder | Yes, once stored |
 | Tasks, analyze, decompose | `tasks.md`, `scans/analyze.md`, `delivery.md`, filed issues | Analysis findings | Maintainer, for the issue split | The spec folder and the tracker | Yes |
 | Implement | Commits, `checklists/implement-complete.md`, `verify.json` | Test results, design deviations | The definition of done | Git history, `wfctl status` | Commits yes; `verify.json` no |
-| Code and security review | Reviewer reports and `run.json` in the state directory, review notes in git | Findings, fix commits, sign-offs | Maintainer signs off; agent at the round cap | Review notes, `wfctl review` | Notes yes; reports and `run.json` no |
+| Code and security review | Reviewer reports and `run.json` in the state directory, review notes in git | Findings, fix commits, sign-offs | Maintainer signs off; agent at the round cap | Review notes, `wfctl review` | Notes yes; reports and `run.json` on one machine only |
 | Pre-open, PR, and integration | PR body, CI checks, the merge | External review comments, CI failures | Maintainer merges | The PR | Yes |
 | Completion and retrospective | An evaluation scan like this one | Proposals and their acceptance | Maintainer | `docs/architecture/scans/` | Yes |
 
 Three gaps stand out:
 
 1. **Plan review overwrites its report each run.** The scan file keeps every run's findings, but the report's reviewer line, its inputs table, and its scope notes survive only for the latest run.
-2. **Code review's records aren't durable.** `run.json` holds the only timing data any review step records, and it lives in the state directory. #1042 should keep it, since it holds nothing private.
+2. **Code review's records stay on one machine.** `run.json` holds the only timing data any review step records, and it lives in the state directory, which survives worktree removal but isn't stored anywhere else. #1042 should keep it, since it holds nothing private.
 3. **Feedback that comes before a PR has no fixed home.** Finding 8 shows it working anyway, through issue comments that an evaluation cites. The citation should use the comment's link, not "the maintainer's comments", and how an issue carries a maintainer's direction belongs to #1057's guidance.
 
 We don't propose a filing rule per stage. The table shows that each stage already has an owner, so the change worth making is the two gaps a retrospective would trip over, not a new route.
@@ -201,7 +201,7 @@ Each row is a candidate addition, the question it answers, and what it costs. "W
 | Candidate | Question it answers | Existing source | Missing | Cost to collect | Owner | Who reports it | Privacy | Needed for |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Method identity: the hashes of the skill and command that ran | Did a change to the method change its results? | Run date plus git history, as a guess | Which version ran | Two hashes per run, beside the input hashes the skill already writes | #1039 | Tool (`git hash-object`) | None | Machine |
-| Run trigger: revise, stale after an edit, or requested | Why did 109 runs come directly after a `satisfied` run? | None | All of it | One line per run | #1039 | Agent, checkable against the plan diff | None | Both |
+| Run trigger: revise, stale after an edit, or requested | Who started each run and why, including the 7 that re-read an unchanged plan | The plan hash in the `Reviewed` line shows an edit | Who started the run and why | One line per run | #1039 | Agent, checkable against the plan diff | None | Both |
 | Reviewer context, per run | Do separate-context reviews find more? | The report's latest run only | Earlier runs | One line per run in the scan, not the report | #1039, already #1053's technique 2 | Agent | None | Both |
 | Run duration | What does a review round cost in time? | Each run section's heading carries one timestamp, which orders the runs but doesn't give a duration | A start and an end | One timestamp | #1039 | Agent, close to a tool if written by a command | None | Machine |
 | Token use | What does a review round cost in context? | The restart hook's context size, at restarts only | Per-run figures | Unknown, since the host doesn't expose them to the skill | #1038 | Must be a tool | None | Machine |
@@ -210,7 +210,7 @@ Each row is a candidate addition, the question it answers, and what it costs. "W
 | Citation by link | Where did this coverage row or decision come from? | Issue and PR comment URLs | The link in the citing artifact | None | Each artifact's author | Checkable | None | Human |
 | Walkthrough lens, reasoning move, follow-up attempts, intervention reason (from #1051) | Which questions and follow-ups help a developer? | The question text shows the lens and move | Structured fields | One field per question | #1041 and #1037 | Agent | Private, stays local | Machine, later |
 
-We propose four minimum additions: method identity, run trigger, per-run reviewer context, and citation by link. Each costs at most a line per run and needs no new file. Together they make one analysis possible that isn't possible today. With method identity and run trigger, the question "did the 2026-12-01 command revision change how many runs a plan needs to reach sufficiency, and were the extra runs started by the review or by a person?" has an answer from the scan files alone. Today it needs a guess about which version was installed in which worktree on which day.
+We propose four minimum additions: method identity, run trigger, per-run reviewer context, and citation by link. Each costs at most a line per run and needs no new file. Together they make one analysis possible that isn't possible today. With method identity and run trigger, the question "did the 2026-12-01 command revision change how many runs a plan needs to reach sufficiency, and were the extra runs started by the review or by a person?" can be compared from the scan files alone. Today it needs a guess about which version was installed in which worktree on which day. That comparison shows an association, not a cause, since features differ in size and other things change between versions. A causal answer needs a comparable baseline or a controlled experiment, which #1038 and #881 own.
 
 We don't propose the rest yet. Token use can't be collected honestly until a tool records it, and an agent's estimate would look like data without being data. The finding family and the defect link are judgments whose value #1038 and #871 can test on a sample first. The walkthrough fields hold private learning data, and the lens and move are already recoverable from the question text. Methodology version is the one walkthrough field worth sharing with plan review, and it's the same field as method identity.
 
@@ -221,7 +221,7 @@ Collection uses the checkpoints the pipeline already has: each review step write
 The periodic review runs as an evaluation branch, like this one:
 
 1. **When.** After every 20 merged features with a spec folder, or monthly, whichever comes first. #1053's window held 53 features over about 10 weeks. Any stakeholder can also ask for one, as the SRE book allows for postmortems.
-2. **What it reads.** `specs-trunk` frozen at one commit, the scripts from the last cycle (rebuilt from finding 1's rule the first time), and the #871 catalog.
+2. **What it reads.** `specs-trunk` frozen at one commit, the scripts from the last cycle (rebuilt from finding 1's rule the first time), and the #871 catalog. Once the cycle extends to code review, it also reads the `reviews/<group>/runs/*/run.json` files in the state directory of the machine that ran the reviews, since `wfctl store specs` doesn't save them. Those files are local, so the cycle can read only what #1042's and #932's retention decisions keep, and it reads them for timing only.
 3. **Budget.** One session, about the size of this one. That means the counts from a script, no more than three case studies, and one evaluation scan. The cases are picked by rule rather than by interest: the feature with the most late material findings, one feature that converged cleanly, and one picked at random.
 4. **Output.** An evaluation scan with the rubric's parts, proposals routed to their owners, and nothing changed until the maintainer accepts.
 5. **Cohorts.** Results are compared by method identity once it exists, and by command revision date until then, with that limit stated.
