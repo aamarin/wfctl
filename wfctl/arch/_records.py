@@ -2425,13 +2425,31 @@ def _normalized(text: str) -> list[str]:
     return [_trimmed(line) for line in text.splitlines()]
 
 
-# A line of markdown's markers alone, such as `#`, `---`, `>` or `1.`, is a
-# heading, a rule, or an empty item only when a space, a tab, or the end of
-# the line follows the markers. A trailing U+00A0 makes the line text, so
-# removing one turns text into a heading, or turns the line above into one
-# (code run 007 on #975). A line holding only U+00A0 is not blank either,
-# and ends a `<div>` block that a blank line would not.
-_MARKERS_ONLY = re.compile(r"[-#=*_+>`~.)\d \t]*")
+# A line of markdown's markers alone is a heading, a rule, an empty item, or
+# a table's delimiter row only when a space, a tab, or the end of the line
+# follows the markers. A trailing U+00A0 makes the line text, so removing one
+# turns text into a heading, or turns the lines above into one or into a
+# table (code runs 007 and 008 on #975). The pattern lists each shape: `#`
+# marks, a run of `=` or `-`, a thematic break, a bare list marker, `>`
+# marks, a fence, a delimiter row, and an empty line. An empty line holding
+# U+00A0 isn't blank, so it doesn't end a `<div>` block, which a blank line
+# does. A line such as `#1024` or `2026` starts no construct, so it's left
+# out and loses its U+00A0 like any other text.
+#
+# Some kept U+00A0s change nothing GitHub shows, such as one after `# `. The
+# gate then refuses a harmless edit and leaves it to the user, which is the
+# safe side for the gate to err on.
+_MARKERS_ONLY = re.compile(
+    r" {0,3}(?:"
+    r"#{1,6}"
+    r"|=+[ \t]*|-+[ \t]*"
+    r"|(?:[-*_][ \t]*){3,}"
+    r"|[-*+]|\d{1,9}[.)]"
+    r"|>(?:[ \t]*>)*"
+    r"|`{3,}|~{3,}"
+    r"|\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?"
+    r")?"
+)
 
 
 def _trimmed(line: str) -> str:
