@@ -3,7 +3,9 @@
 This file is the one set of rules for drawing an SVG that a record, a design
 record, or an architecture view links. `design-levels`, `architecture-decisions`,
 `software-design-decisions`, and `model-the-domain` all link here, and none of
-them keeps a copy. A fix to a rule goes in this file only.
+them keeps a copy. A fix to a rule goes in this file only. Which drawing to
+pick, and whether to draw at all, is in
+[`choosing-a-drawing.md`](choosing-a-drawing.md), beside it.
 
 A drawing is an SVG because GitHub renders it exactly as it was drawn. Mermaid
 lets GitHub's layout engine place the boxes, so labels overlap and the edge the

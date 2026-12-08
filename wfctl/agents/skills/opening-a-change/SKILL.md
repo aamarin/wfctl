@@ -290,8 +290,9 @@ block on it.
 - **A comment naming `conversation-response-shape` as the owner of the
   form-selection table is an older template too.** That skill no longer ships
   with wfctl, and the seed-once rule above means the pointer was never updated.
-  The table is in "Choosing a drawing" below, so read it there, and leave the
-  template's wording for the project to change.
+  The table is in `choosing-a-drawing.md`, which "Choosing a drawing" below
+  links, so read it there, and leave the template's wording for the project to
+  change.
 - **Answer the comment blocks; then delete them.** They are instructions to the
   author, not part of the description. Placeholders in brackets are replaced,
   not left.
@@ -305,8 +306,8 @@ block on it.
   line as it printed, the record as it is shaped, the error as it read. A
   sentence describing a string is longer than the string and less certain.
 - **Pick the drawing's form from the table, then read the template for its
-  notation.** "Choosing a drawing" below is the single home for which form the
-  material calls for. Whether that form ships as ASCII or as mermaid is the
+  notation.** `choosing-a-drawing.md`, linked from "Choosing a drawing" below,
+  is the single home for which form the material calls for. Whether that form ships as ASCII or as mermaid is the
   template's question, and its answer is conditional rather than a default:
   mermaid where the reader is at a desk and a layout engine should do the work,
   ASCII where the drawing has to survive a phone or a terminal, and ASCII where
@@ -373,12 +374,10 @@ block on it.
 
 ## Choosing a drawing
 
-**Draw when the reader has to hold something to follow the sentence** — a set, a
-location, a count, a branch. Not when the prose gets long: a short paragraph can
-fail this just as badly, and length was never the signal.
-
-The drawing carries the argument. The line beneath it is a caption — it names
-what to look at and says nothing the drawing already says.
+When to draw and which form to pick are in
+[`choosing-a-drawing.md`](../design-levels/references/choosing-a-drawing.md),
+which `writing-an-issue` links too. Read it before filling Before / After. This
+section keeps the one rule that applies only to a PR body.
 
 **A change that only rewords or reorders text takes no drawing.** A reworded
 paragraph has no set, location, count, or branch for the reader to hold, and the
@@ -390,37 +389,6 @@ states, such as a skill's branching instruction, is not this case; the rule has
 a before and after, and it is drawn like any other. The test is what the change
 does and not how much of it there is, so a one-line code change that flips a
 branch still earns a drawing.
-
-**A proposed change is a set.** Naming a fix means naming what the code does
-today and what it does once changed, across every input that reaches it — the
-*rows against columns* row below, and the one most often missed. The diff is
-not that drawing: a branch the reviewer has to run in their head to recover the
-states is the holding a drawing exists to prevent.
-
-**Pick the form from what the material is**, before reaching for any of them:
-
-| The material is | Draw |
-|---|---|
-| a set split in two | two columns, counts in the headers |
-| one source, several destinations | a fan-out, annotations hanging right |
-| a chain whose destinations fan out again | a nested tree, each level indented under the node it hangs from |
-| a value and what it causes | the value, then `└─►` the consequence |
-| a sequence with exits | a flow, exits hanging off the step that takes them |
-| rows against columns | a table |
-
-Two columns is the most frequent row. *Before / after* is one filling of it —
-*can observe / cannot observe*, *checked / assumed*, *mirrored / not mirrored*
-are others — and the split is chosen from the material, not defaulted to.
-
-**Tabular content goes in a table.** Columns aligned by hand inside a code block
-read as jumbled the moment one cell outgrows its header — this is the rule
-`check-body` (Step 5) enforces mechanically; the rest of this section is
-judgment a check can't see. Reserve ASCII for flows, trees and timelines, where
-arrows and nesting carry what a table cannot.
-
-**Enumerate real states, not every trigger.** A property that varies across
-every row is a column, not a row. Two states that leave identical output are
-one state reached two ways — collapse them.
 
 ## Step 5: Open it
 
@@ -519,8 +487,8 @@ response:
 - **Any other refusal**, such as a chained command or an environment prefix,
   names the shape it refused. Run the command in the shape this step shows.
 
-`check-body` reads the drawings against "Choosing a drawing" above, this skill's
-own home for which drawing to use. It knows one thing and says so: a fenced
+`check-body` reads the drawings against `choosing-a-drawing.md`, the shared
+home for which drawing to use, which "Choosing a drawing" above links. It knows one thing and says so: a fenced
 block with columns aligned by hand *and* a cell that outgrew its header is
 tabular content, and tabular content goes in a table. That combination is the
 one the reader rejected on #208 — the fix was replacing the fence with a
