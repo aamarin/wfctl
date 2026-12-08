@@ -825,6 +825,85 @@ class TestSecurityRun009:
         assert not (env.faults / "work").is_symlink()
 
 
+class TestCodeRun004:
+    def _outside(self, env: Env) -> Path:
+        outside = env.tmp / "outside.txt"
+        outside.write_text("mine\n")
+        env.faults.mkdir(parents=True, exist_ok=True)
+        return outside
+
+    def test_a_log_path_left_as_a_link_is_replaced_not_written_through(self, env: Env) -> None:
+        """The log was opened with `open("wb")`, which follows a link, so a
+        link an earlier test command left at `F1.log` had wfctl truncate the
+        file it pointed to."""
+        outside = self._outside(env)
+        (env.faults / "F1.log").symlink_to(outside)
+        code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "return x * 2", "return x * 3")))
+        assert code == 0, out
+        assert outside.read_text() == "mine\n"
+        assert not (env.faults / "F1.log").is_symlink()
+
+    def test_a_lock_left_as_a_link_is_replaced_not_written_through(self, env: Env) -> None:
+        """`run.lock` was opened without `O_NOFOLLOW`, so a link there had the
+        run write its lock content into the file it pointed to."""
+        outside = self._outside(env)
+        (env.faults / "run.lock").symlink_to(outside)
+        code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "return x * 2", "return x * 3")))
+        assert code == 0, out
+        assert outside.read_text() == "mine\n"
+        assert not (env.faults / "run.lock").is_symlink()
+
+    def test_a_faults_folder_that_is_a_link_is_refused(self, env: Env) -> None:
+        """Every delete runs under `faults/`, so a `faults` that is a link
+        sends them to another folder."""
+        elsewhere = env.tmp / "elsewhere"
+        elsewhere.mkdir()
+        env.faults.parent.mkdir(parents=True, exist_ok=True)
+        env.faults.symlink_to(elsewhere)
+        code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "return x * 2", "return x * 3")))
+        assert code == 1, out
+        assert out == [f"✗ {env.faults} is a link, and wfctl writes and deletes only in a real folder there."]
+        assert list(elsewhere.iterdir()) == []
+
+    def test_a_copy_whose_refs_folder_became_a_link_stops_the_batch(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The linked `refs` refusal shipped with no test, so deleting it left
+        the suite green."""
+        from wfctl.evidence import _faults
+
+        real = _faults.run_command
+        calls: list[int] = []
+
+        def relinking(argv: list[str], cwd: Path, *rest: Any) -> Any:
+            ran = real(argv, cwd, *rest)
+            if not calls:
+                refs = cwd / ".git" / "refs"
+                refs.rename(cwd / ".git" / "refs-moved")
+                refs.symlink_to(cwd / ".git" / "refs-moved")
+            calls.append(1)
+            return ran
+
+        monkeypatch.setattr(_faults, "run_command", relinking)
+        code, out = fault_cmd("run", str(env.patch("a", "src/mod.py", "return x * 2", "return x * 3")))
+        assert code == 1, out
+        assert any(".git/refs is a link" in line for line in out), out
+
+    def test_removing_a_copy_that_became_a_link_removes_the_link(self, tmp_path: Path) -> None:
+        """`rmtree` refuses a link and the error was ignored, so a copy path
+        a test command replaced with a link was left behind."""
+        from wfctl.evidence._fault_copy import Copy
+
+        target = tmp_path / "target"
+        target.mkdir()
+        (target / "keep.txt").write_text("mine\n")
+        link = tmp_path / "copy"
+        link.symlink_to(target)
+        Copy(link, "0" * 40).remove()
+        assert not link.is_symlink() and not link.exists()
+        assert (target / "keep.txt").read_text() == "mine\n"
+
+
 def alive(pid: int) -> bool:
     """Whether `pid` runs. A zombie counts as gone, since it holds nothing
     and waits only for its parent to reap it."""

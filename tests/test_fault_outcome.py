@@ -191,6 +191,9 @@ def test_a_repeated_id_that_lost_a_pass_to_a_failure_is_still_killed() -> None:
     # An added line whose text starts with `++ ` shows as `+++ ` in the diff,
     # and was skipped as a file header, so the probe was invalid.
     (b"--- a/t.c\n+++ b/t.c\n@@ -1 +1,2 @@\n x = 1;\n+++ i;\n", True),
+    # `splitlines` also splits on a bare CR, so a context line holding one
+    # counted twice, the hunk ended early, and the added line was missed.
+    (b"--- a/t\n+++ b/t\n@@ -2,2 +2,2 @@\n x\ry\n-z\n+w\n", True),
 ])
 def test_a_probe_must_add_a_line(patch: bytes, expected: bool) -> None:
     """A probe that only deletes tests passed whenever the caller selected an
