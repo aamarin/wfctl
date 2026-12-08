@@ -4502,6 +4502,7 @@ PRETOOL_EVENT = "PreToolUse"
 _USER_PROMPT = "user-prompt"
 _WORKTREE_GUARD = "worktree-guard"
 _SESSION_RESTART = "session-restart"
+_AUTO_CONTINUE = "auto-continue"
 
 HOOK_COMMAND = f"{install.MANAGED_PREFIX}{_USER_PROMPT}"
 # `|| true`, unlike the `UserPromptSubmit` entry above: the events differ in
@@ -4513,6 +4514,11 @@ HOOK_COMMAND = f"{install.MANAGED_PREFIX}{_USER_PROMPT}"
 # its own; this covers the wfctl that cannot run.
 RESTART_HOOK_COMMAND = (
     f"{install.MANAGED_PREFIX}{_SESSION_RESTART} 2>/dev/null || true"
+)
+# `|| true` for the restart hook's reason: a wfctl too old to know the
+# subcommand would otherwise block every stop with its usage banner.
+AUTO_CONTINUE_HOOK_COMMAND = (
+    f"{install.MANAGED_PREFIX}{_AUTO_CONTINUE} 2>/dev/null || true"
 )
 # No `|| true` here, unlike `Stop`. A non-zero exit on `PreToolUse` is the guard
 # refusing the call, which is the entire feature; swallowing it would install a
@@ -4533,8 +4539,13 @@ GUARD_HOOK_COMMAND = f"{install.MANAGED_PREFIX}{_WORKTREE_GUARD}"
 MANAGED_HOOKS: tuple[tuple[str, str], ...] = (
     (SETTINGS_EVENT, HOOK_COMMAND),
     (STOP_EVENT, RESTART_HOOK_COMMAND),
+    (STOP_EVENT, AUTO_CONTINUE_HOOK_COMMAND),
     (PRETOOL_EVENT, GUARD_HOOK_COMMAND),
 )
+# The hooks only Claude Code gets. The auto-continue block is Claude Code's
+# output format, and nobody has checked how Bob Shell reads a Stop hook's
+# output, so one that read it differently could loop (research R6 for #1009).
+_CLAUDE_ONLY_HOOKS = frozenset({_AUTO_CONTINUE})
 
 
 def _shipped_subcommands(event: str) -> set[str]:
@@ -4616,6 +4627,7 @@ class _ManagedRule(NamedTuple):
 _HOOK_GONE = {
     _USER_PROMPT: "is gone — the skills it re-anchors decay again mid-session",
     _SESSION_RESTART: "is gone — a full window is compacted or cleared with no handoff written first",
+    _AUTO_CONTINUE: "is gone — an unattended run stops between steps until someone asks",
     _WORKTREE_GUARD: "is gone — nothing stops a Bash call reaching into a sibling worktree",
 }
 # `_merge_hooks` indexes this by subcommand for every hook it adds or updates;
@@ -5334,7 +5346,10 @@ def _merge_hooks(
     targets = (
         [(SETTINGS_PATH, e, c) for e, c in MANAGED_HOOKS]
         if agent == "claude"
-        else [(BOB_SETTINGS_PATH, e, c) for e, c in MANAGED_HOOKS]
+        else [
+            (BOB_SETTINGS_PATH, e, c) for e, c in MANAGED_HOOKS
+            if install.subcommand_of(c) not in _CLAUDE_ONLY_HOOKS
+        ]
         if agent == "bob"
         else []
     )
@@ -9985,6 +10000,25 @@ def hook_worktree_guard_cmd() -> None:
     # guard's own `except`, not out here where it becomes a hook error.
     if code := worktree_guard(sys.stdin.buffer.read()):
         raise typer.Exit(code)
+
+
+@hook_app.command(_AUTO_CONTINUE)
+def hook_auto_continue_cmd() -> None:
+    """Stop. Under auto-approve, send an agent that stops early back to the next step.
+
+    Blocks the stop and names `next_command` from `wfctl status --json`, unless
+    a reason on the stop list lets it through: auto-approve off, a complete
+    story, a reason a person is needed, a turn the user started with an
+    ordinary message, running subagents, the restart threshold, or 3 sends with
+    the pipeline unmoved. Exits 0 on every path.
+
+    The decision is `wfctl/session/_auto_continue.py`. Like the restart hook,
+    `wfctl/_entry.py` dispatches the exact argv there without loading typer and
+    rich, and this command is what `wfctl hook --help` lists.
+    """
+    from wfctl.session import auto_continue_main
+
+    auto_continue_main()
 
 
 @hook_app.command(_SESSION_RESTART)

@@ -20,6 +20,7 @@ from wfctl.evidence import PROMPTED
 from wfctl.install import _settings
 from wfctl.cli import (
     ASK_RULES,
+    AUTO_CONTINUE_HOOK_COMMAND,
     DENY_RULE,
     GUARD_HOOK_COMMAND,
     HOOK_COMMAND,
@@ -143,6 +144,7 @@ def test_install_creates_a_valid_settings_file_when_none_exists(agent_dir: Path)
             ],
             "Stop": [
                 {"hooks": [{"type": "command", "command": RESTART_HOOK_COMMAND}]},
+                {"hooks": [{"type": "command", "command": AUTO_CONTINUE_HOOK_COMMAND}]},
             ],
             "PreToolUse": [
                 {
@@ -217,7 +219,8 @@ def test_install_merges_hooks_for_bob_agent(agent_dir: Path) -> None:
     ]
     manifest = _manifest(repo_root)
     assert "merged" in manifest.get("bob", {})
-    assert len(manifest["bob"]["merged"]) == len(MANAGED_HOOKS)
+    # Every managed hook but auto-continue, which only Claude Code gets (#1009).
+    assert len(manifest["bob"]["merged"]) == len(MANAGED_HOOKS) - 1
 
 
 def test_doctor_reports_drift_when_bob_managed_hook_has_wrong_matcher(agent_dir: Path) -> None:
@@ -1300,7 +1303,7 @@ def test_a_repo_with_the_old_reply_check_on_stop_gets_it_pruned_and_gains_the_re
 
     result = runner.invoke(app, ["install-skills", "--agent", "claude"])
     assert result.exit_code == 0, result.output
-    assert _stop_commands(repo_root) == [RESTART_HOOK_COMMAND]
+    assert _stop_commands(repo_root) == [RESTART_HOOK_COMMAND, AUTO_CONTINUE_HOOK_COMMAND]
 
     before = settings_path.read_text()
     result = runner.invoke(app, ["install-skills", "--agent", "claude"])
@@ -1328,7 +1331,9 @@ def test_install_prunes_a_wfctl_row_on_stop_this_wfctl_no_longer_ships(
 
     result = runner.invoke(app, ["install-skills", "--agent", "claude"])
     assert result.exit_code == 0, result.output
-    assert _stop_commands(repo_root) == [RESTART_HOOK_COMMAND, "./mine.sh"]
+    assert _stop_commands(repo_root) == [
+        RESTART_HOOK_COMMAND, AUTO_CONTINUE_HOOK_COMMAND, "./mine.sh",
+    ]
 
 
 def test_doctor_reports_the_restart_missing(agent_dir: Path) -> None:
@@ -1683,7 +1688,7 @@ def test_doctor_says_nothing_about_an_unshipped_rule_already_gone(agent_dir: Pat
 _AUTO_CONTINUE = "wfctl hook auto-continue 2>/dev/null || true"
 
 
-def _stop_commands(path: Path) -> list[str]:
+def _stop_entries(path: Path) -> list[str]:
     settings = json.loads(path.read_text())
     return [
         h["command"] for group in settings["hooks"].get("Stop", []) for h in group["hooks"]
@@ -1705,7 +1710,7 @@ def test_claude_gets_auto_continue_as_its_own_stop_entry_once(agent_dir: Path) -
         result = runner.invoke(app, ["install-skills", "--agent", "claude"])
         assert result.exit_code == 0, result.output
 
-    assert sorted(_stop_commands(path)) == sorted([RESTART_HOOK_COMMAND, _AUTO_CONTINUE])
+    assert sorted(_stop_entries(path)) == sorted([RESTART_HOOK_COMMAND, _AUTO_CONTINUE])
 
 
 def test_only_the_claude_layer_gets_the_auto_continue_hook(agent_dir: Path) -> None:
@@ -1717,8 +1722,8 @@ def test_only_the_claude_layer_gets_the_auto_continue_hook(agent_dir: Path) -> N
         result = runner.invoke(app, ["install-skills", "--agent", agent])
         assert result.exit_code == 0, result.output
 
-    assert _AUTO_CONTINUE not in _stop_commands(repo_root / ".bob" / "settings.json")
-    assert RESTART_HOOK_COMMAND in _stop_commands(repo_root / ".bob" / "settings.json")
+    assert _AUTO_CONTINUE not in _stop_entries(repo_root / ".bob" / "settings.json")
+    assert RESTART_HOOK_COMMAND in _stop_entries(repo_root / ".bob" / "settings.json")
     assert not _settings_path(repo_root).exists()
 
 
