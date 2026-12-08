@@ -1549,3 +1549,12 @@ def test_only_an_in_place_reviewer_waits_for_a_person() -> None:
     one that can start a subagent needs nobody (code run 017, c1, c2)."""
     text = _flat(_PLAN_REVIEW.read_text())
     assert "in a session the restart hook started that can't start a subagent" in text
+
+
+def test_an_unattributed_issue_body_edit_doesnt_lift_the_stop() -> None:
+    """Step 4 counted the maintainer's edit to the issue body as an answer,
+    but `wfctl issue view` shows no editor, so an outsider's edit to a public
+    issue's body lifted the stop too (security run 018, s1)."""
+    step_4 = _step_4()
+    assert "such as the maintainer's edit to the issue body" not in step_4
+    assert "An edit to the issue body doesn't count on its own" in step_4
