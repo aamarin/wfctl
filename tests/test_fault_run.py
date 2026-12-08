@@ -1079,3 +1079,101 @@ class TestUs3Probes:
         assert (env.faults / "P1.json").exists()
         assert env.record("P1")["reason"] == "wfctl was stopped by SIGTERM while this probe ran"
         assert list((env.faults / "work").iterdir()) == []
+
+
+class TestCodeRabbitFindings:
+    def test_a_file_the_baseline_rewrote_is_restored_before_the_first_fault(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A test that rewrites a tracked fixture left it for the first fault,
+        which then read as killed by the baseline's own edit."""
+        from wfctl.evidence import _faults
+
+        real = _faults.run_command
+        calls: list[int] = []
+
+        def rewriting(argv: list[str], cwd: Path, *rest: Any) -> Any:
+            ran = real(argv, cwd, *rest)
+            if not calls:
+                (cwd / "src" / "other.py").write_text("broken\n")
+                git(cwd, "add", "src/other.py")
+            calls.append(1)
+            return ran
+
+        monkeypatch.setattr(_faults, "run_command", rewriting)
+        p = env.patch("a", "src/mod.py", "return x * 2", "return x * 2  # same")
+        code, out = fault_cmd("run", str(p))
+        assert code == 0, out
+        assert out[0].startswith("⚠ F1 survived"), out
+
+    def test_a_relative_state_dir_still_finds_the_report(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The command runs in the copy, so a relative report path landed
+        there and every fault read as having no report."""
+        monkeypatch.chdir(env.repo.parent)
+        from wfctl.evidence._faults import run_faults
+
+        lines: list[str] = []
+        p = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        code = run_faults(env.repo, Path("relative-state"), [p], [], lines.append)
+        assert code == 0, lines
+        assert lines[0].startswith("✓ F1 killed"), lines
+
+    def test_a_patch_that_cant_be_kept_refuses_and_frees_the_lock(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A full disk during startup escaped as a traceback with the lock
+        still held."""
+        real = Path.write_bytes
+
+        def failing(self: Path, data: Any) -> int:
+            if self.name == "F1.patch":
+                raise OSError(28, "No space left on device")
+            return real(self, data)
+
+        p = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        monkeypatch.setattr(Path, "write_bytes", failing)
+        code, out = fault_cmd("run", str(p))
+        assert code == 1
+        assert out == ["✗ Couldn't start the fault run (No space left on device)."]
+        with (env.faults / "run.lock").open() as f:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_a_signal_while_the_command_starts_still_stops_it(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A signal between the fork and the group's cleanup left the command
+        running with nothing recording its group."""
+        from wfctl.evidence import _fault_copy
+
+        started: list[subprocess.Popen[bytes]] = []
+        real = subprocess.Popen
+
+        def interrupted(*args: Any, **kwargs: Any) -> Any:
+            proc = real(*args, **kwargs)
+            if kwargs.get("start_new_session"):
+                started.append(proc)
+                os.kill(os.getpid(), signal.SIGTERM)
+                time.sleep(0.1)
+            return proc
+
+        class Stop(Exception):
+            pass
+
+        def stop(*_: Any) -> None:
+            raise Stop
+
+        monkeypatch.setattr(_fault_copy.subprocess, "Popen", interrupted)
+        previous = signal.signal(signal.SIGTERM, stop)
+        try:
+            with pytest.raises(Stop):
+                _fault_copy.run_command(
+                    [sys.executable, "-c", "import time; time.sleep(60)"], tmp_path, 30,
+                    tmp_path / "log", lambda *_: None, lambda: None,
+                )
+            assert started[0].poll() is not None
+        finally:
+            signal.signal(signal.SIGTERM, previous)
+            for proc in started:
+                kill_quietly(proc.pid)

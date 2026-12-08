@@ -6,6 +6,9 @@ what the parser reads and what it refuses to read.
 """
 from __future__ import annotations
 
+import subprocess
+import sys
+
 from pathlib import Path
 
 import pytest
@@ -125,3 +128,41 @@ def test_a_doctype_after_a_comment_in_the_prolog_is_still_refused() -> None:
     )
     with pytest.raises(UnreadableReport, match="DOCTYPE"):
         parse_report_text(text)
+
+
+def test_a_long_prolog_with_no_doctype_is_checked_quickly(tmp_path: Path) -> None:
+    """The prolog pattern repeated `\\s+` inside a repeated group, so a report
+    starting with a run of whitespace backtracked exponentially and hung
+    wfctl. A subprocess bounds the wait, since a hung regex can't be
+    interrupted from inside."""
+    code = (
+        "from wfctl.evidence._junit import parse_report_text\n"
+        "parse_report_text(' ' * 40 + '<!---->' * 40 + '<testsuite><testcase name=\"n\"/></testsuite>')\n"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True, timeout=20)
+
+
+def test_a_report_path_that_cant_be_read_is_unreadable(tmp_path: Path) -> None:
+    """A runner that makes a directory at the report path raised an OSError,
+    which the batch recorded as a git failure."""
+    path = tmp_path / "report.xml"
+    path.mkdir()
+    with pytest.raises(UnreadableReport):
+        parse_report(path)
+
+
+def test_a_report_is_decoded_the_same_in_every_locale(tmp_path: Path) -> None:
+    """Under a non-UTF-8 locale two different test names can decode to one ID,
+    which lets a missing test read as passed. `EncodingWarning` is how Python
+    reports a read that depends on the locale."""
+    path = tmp_path / "report.xml"
+    path.write_bytes('<testsuite><testcase name="é"/></testsuite>'.encode())
+    code = (
+        "from pathlib import Path\n"
+        "from wfctl.evidence._junit import parse_report\n"
+        f"assert parse_report(Path({str(path)!r}))[0].id == '\\xe9'\n"
+    )
+    subprocess.run(
+        [sys.executable, "-X", "warn_default_encoding", "-W", "error::EncodingWarning", "-c", code],
+        check=True, timeout=20,
+    )

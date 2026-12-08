@@ -97,3 +97,13 @@ def test_trunk_config_returns_what_the_private_reader_returns(tmp_path: Path) ->
     ref, data, reason = _review.trunk_config(repo)
     assert (ref, reason) == ("origin/main", None)
     assert data == {"faults": faults_key()}
+
+
+def test_a_nul_character_in_the_command_is_a_finding() -> None:
+    """`Popen` raises ValueError on one, which nothing catches, so `check
+    config` has to refuse it first."""
+    config, problems = parse_faults(
+        {"command": ["pytest", "a\0b", "--junitxml={report}"], "tests": ["tests/*"]}
+    )
+    assert config is None
+    assert "NUL" in problems[0]

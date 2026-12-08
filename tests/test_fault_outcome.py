@@ -153,3 +153,18 @@ def test_the_test_path_rule(paths: list[str], expected: list[str]) -> None:
     only looks like one doesn't."""
     patterns = ["tests/*", "tests/**/*", "conftest.py", "pyproject.toml"]
     assert find_test_paths(paths, patterns) == expected
+
+
+def test_a_killed_outcome_names_a_baseline_passing_test_first() -> None:
+    """`fault run` prints the first failed ID as the evidence, and a test that
+    was skipped in the baseline is no evidence."""
+    outcome = classify_fault(frozenset({"a"}), run(("b", "failed"), ("a", "failed")))
+    assert outcome.outcome == "killed"
+    assert outcome.failed == ("a", "b")
+
+
+def test_one_of_two_tests_sharing_an_id_going_missing_isnt_survived() -> None:
+    """Two suites can report the same ID. A set of IDs reads the one that still
+    passes as both, so a fault that removed a test read as survived."""
+    outcome = classify_fault(["a", "a"], run(("a", "passed"), exit=0))
+    assert outcome.outcome == "inconclusive"
