@@ -291,3 +291,19 @@ Mermaid appears in 9 issues. Added by later edit (diff history): #1055 (05:13 fl
 - Only issues touched by the "found by" phrasing were sampled for review findings; the review-round-cap path (`agent-sign-off` filing) specifically is hard to isolate. #1024 and #905 are the specs for it, and their issue output lies mostly in the last two weeks.
 - "Class" is my judgment; I did not read every body in full. Fate for open issues says stale, not wrong: maintainers may have deprioritised them.
 - Edit diffs show at most that a section appeared, not why.
+
+## H. PFMS issues
+
+PFMS is a private repository, so this section records the shape of each issue and leaves its subject matter out. Both bodies were read on 2026-12-08, and neither had been edited since it was filed (GitHub's `lastEditedAt` is empty).
+
+| Issue | Kind | Filed | Comments | Drawing | Body sections | Downstream |
+| --- | --- | --- | --- | --- | --- | --- |
+| PFMS #1335 | Enhancement | 2026-11-29 | 0 | ASCII before and after, first thing in the body | Context, Entry Points, Acceptance Criteria, Verification | Open, no PR. Nothing to trace yet |
+| PFMS #1415 | Research | 2026-12-06 | 3, about 43,600 characters in all | None in the body. The acceptance criteria ask for data-flow diagrams as a deliverable | Context, Entry Points, Acceptance Criteria, Verification, Dependencies, References, Estimate, Out of Scope | Open, no PR. The research is in progress |
+
+Body and comments on PFMS #1415:
+
+1. The body's Dependencies section says "Depends on: None". The first comment names one open issue as a prerequisite to persisted imports, says two others must be resolved before the external account mapping is fixed, and tells the reader not to duplicate two issues that already track reporting.
+2. One acceptance criterion asks for "the simplest option meeting a stated freshness target". The third comment (2026-12-07) sets cost and financial integrity as the priority instead, and says the earlier hourly proposal "is no longer the preferred MVP default". The body still reads as before.
+3. The third comment states its own authority: "No schema, provider contract, paid pricing, or formal architecture record has been accepted by this comment. No code changes or additional issues are requested at this stage."
+4. The body's Out of Scope section rules out production integration and schema migrations, and its Estimate says "research and design only".

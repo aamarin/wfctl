@@ -5,10 +5,10 @@ This scan records the baseline for the `writing-an-issue` skill: where the issue
 ## Session 2026-12-08
 
 - Verdict: satisfied
-- Scanned: `specs-trunk` at `7b5bcc06`, `main` at `d4fa45ae`, the #871 defect catalog, GitHub issues and PRs as of 2026-12-08, PR #1053 at `04cbbd51`, PR #1060 at `d86e11a4`
+- Scanned: `specs-trunk` at `7b5bcc06`, `main` at `d4fa45ae`, the #871 defect catalog, GitHub issues and PRs as of 2026-12-08, PFMS #1335 and #1415 with their comments as of 2026-12-08, PR #1053 at `04cbbd51`, PR #1060 at `d86e11a4`
 - Detail: `docs/architecture/scans/1057-baseline-data.md`
 
-The verdict means the baseline is complete enough to design the skill from. Rows G and H are deferred, and the outcome evaluation in normal development is the part #1055 carries.
+The verdict means the baseline is complete enough to design the skill from. Row G is deferred, and the outcome evaluation in normal development is the part #1055 carries.
 
 ### Coverage
 
@@ -21,8 +21,8 @@ The verdict means the baseline is complete enough to design the skill from. Rows
 | E | Duplicate issues, and whether a search before filing would have found the original | Resolved (finding 6) |
 | F | Issues improved by a drawing added after filing | Resolved (finding 7) |
 | G | Review yield, rework, and cost measurements from #1038 | Deferred: #1038 has no measurements yet, only its protocol |
-| H | PFMS issues #1335 and #1415 | Deferred: reading PFMS needs the maintainer's permission, which this session doesn't have |
-| I | Which sections and checks the skill needs, from rows A to F | Resolved as a proposal (finding 9) |
+| H | PFMS issues #1335 and #1415 | Resolved (finding 10) |
+| I | Which sections and checks the skill needs, from rows A to F and H | Resolved as a proposal (finding 9) |
 
 ### Findings
 
@@ -149,14 +149,27 @@ These are proposals for the skill's design. Each names the finding it comes from
 1. **Mark each premise as verified or assumed (finding 4).** Before filing, the author checks every claim about how the system behaves today, and every file or skill the issue asks to change still exists in this repository. A claim left unchecked is labeled as an assumption. Check: replay #364 and #545 and confirm the draft flags the premise.
 2. **Four requirement questions, scaled to the change (finding 3).** For a change to a guard, stored state, or an input that someone can edit, the issue names every layout and agent it runs in, who controls each input, what happens when the thing it depends on is absent or fails, and the whole class rather than the example. A small bug answers none of them. Check: replay #365, #637, and #27, and a trivial bug as a negative control.
 3. **Follow-ups carry a done condition and a decision owner (finding 5).** A review or analyze follow-up states when it's fixed, holds one finding, and says who decides an open choice. Check: replay #171 and #807.
-4. **Search before filing (finding 6).** This needs a search verb in the tracker configs, which is a change to the tracker layer and outside the skill. Until then, the skill can't promise duplicate detection. Check: replay #131 against #127 once search exists.
-5. **Carry direction into the body (finding 4 and #1055).** When a comment changes an issue's scope or premise, the body gets a dated summary of the change, so the body and the delivered work agree.
+4. **Search before filing (finding 6).** This needs a `search` verb in the tracker configs, which #1057 adds beside the skill. A repository whose tracker config predates the verb reports search as unsupported, and the skill says so in the draft instead of skipping the check. Check: replay #131 against #127.
+5. **Carry direction into the body (findings 4 and 10, and #1055).** When a comment changes an issue's scope, premise, or dependencies, the body gets a dated summary of the change, so the body and the delivered work agree. Check: replay PFMS #1415 and confirm the body names the prerequisites and the changed priority.
 6. **Keep drawings proportional (finding 7).** The skill shares drawing selection with `opening-a-change`, and the targeted checks show a drawing that adds information for each issue type, or a recorded reason for none.
 
 The outcome evaluation in normal WFCTL and PFMS development measures these against this baseline, through #1055's periodic review. A longer issue isn't evidence of a better one, so that review counts the downstream problems in findings 3 to 6, not the length or the sections of new issues.
 
+#### 10. The two PFMS issues show the same gap between body and comments
+
+PFMS is private, so this finding and its data section describe the shape of each issue and leave its subject out. Both issues are open with no PR, so neither has a downstream outcome to trace yet. Both use the section format that `speckit-delivery-plan` gives delivery issues (Context, Entry Points, Acceptance Criteria, Verification), and neither body has been edited since it was filed.
+
+PFMS #1335 is an enhancement that does most of what proposals 1, 2, and 6 ask for. It opens with a before-and-after ASCII drawing, cites the issue behind its premise, and its acceptance criteria cover the data that already exists as well as the new case. That makes it a candidate for the drawing check and a negative control for the requirement questions.
+
+PFMS #1415 is a research issue whose direction now lives in its comments. Three comments, about 43,600 characters in all, carry the research and a later change of direction:
+
+1. The body says "Depends on: None". The first comment names one open issue as a prerequisite and two more that must be resolved first.
+2. One acceptance criterion asks for the simplest option that meets a freshness target. The third comment sets cost and data integrity as the priority instead and drops the earlier hourly proposal.
+
+This means a reader who opens only the body gets no prerequisites and an outdated priority, which is the same gap finding 4 found in wfctl. The third comment also shows what proposal 5 and the research check need. It states that nothing in it is an accepted decision and that no code changes or new issues are requested yet. The skill's research guidance should ask for that statement in the body.
+
 ### Follow-ups
 
-1. Search verb for the tracker configs, from finding 6 and proposal 4. Not filed yet: the maintainer decides whether it's part of #1057 or its own issue.
-2. Rows G and H stay open. G closes when #1038 records its first measurements. H closes if the maintainer permits reading the PFMS issues.
+1. The `search` verb for the tracker configs, from finding 6 and proposal 4, is part of #1057. The maintainer decided on 2026-12-08 that it goes in the existing mapping from wfctl's verbs to each tracker's commands, rather than in the skill.
+2. Row G stays open, and closes when #1038 records its first measurements.
 3. The maintainer reviews this baseline and the upstream comparison before the skill's method is finalized, as #1057's acceptance criteria require.
