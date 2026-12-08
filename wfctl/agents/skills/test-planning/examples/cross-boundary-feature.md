@@ -124,7 +124,8 @@ skills ship and cross-reference.
   hold.
 - Every walkthrough case has been run on the installed skill and its result
   recorded in the PR body's Test Details.
-- E1 and E2 are answered, or a person defers each to its own issue.
+- E1 and E2 are answered, or the maintainer, who decides both, defers each
+  to its own issue.
 
 ## Assessment
 
