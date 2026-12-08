@@ -1274,3 +1274,14 @@ def test_a_later_gap_analysis_keeps_the_open_gap_rows() -> None:
     said to replace the `Gaps` table when that run found none, which dropped
     an earlier open question (CodeRabbit on PR #1030)."""
     assert "A later analysis, such as one after a fix or in a later wave, keeps every row already there" in _flat(_CONTRACT)
+
+
+@pytest.mark.parametrize("example", ["localized-bug.md", "cross-boundary-feature.md"])
+def test_an_examples_completion_criteria_let_only_the_maintainer_defer_a_question(example: str) -> None:
+    """Every escalation in these examples reads `Decides: maintainer`, but
+    their completion criteria let any person defer one to an issue. An agent
+    copying the example would close a question on a deferral from someone
+    the plan never named (CodeRabbit on PR #1030)."""
+    criteria = " ".join(_section((_EXAMPLES / example).read_text(), "## Completion criteria").split())
+    assert "or a person defers" not in criteria
+    assert "or the maintainer, who decides" in criteria
