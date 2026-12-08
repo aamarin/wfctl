@@ -51,6 +51,7 @@ under `stop_conditions`, keyed by the reason's name.
 | The run stops when | Name | Default | Can a repository change it? |
 |---|---|---|---|
 | the host refused an action | `blocked` | stop | no, the host's permissions decide |
+| a step is held until a person approves something, such as a sign-off or an accept | `approval` | stop | no, the command that approves decides |
 | the next check is done by hand | `manual` | stop | only by adding the check or not |
 | a step repeated and nothing changed | `stalled` | stop | not yet |
 
@@ -133,3 +134,7 @@ silently ignored.
   adds a stop; the list stands on the three conditions that already exist
 - 2026-09-27  renamed     — from `unattended-run-stop-condition`, in plain
   language
+- 2026-12-08  revised     — #1009 adds `approval`, since a step held until a
+  person signs off or accepts stopped the run with no `attention` kind to say
+  so, and `stop-hook-continues-autonomous-run.md` enforces the list at the
+  agent's stop. Still proposed
