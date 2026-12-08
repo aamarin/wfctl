@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 governs: evidence-and-derivation
 ---
 
@@ -190,3 +190,4 @@ group is still running.
 ## Log
 
 - 2026-12-06  proposed  — drafted by /speckit.brainstorm for #880
+- 2026-12-08  accepted  — the maintainer approved it in the #880 session

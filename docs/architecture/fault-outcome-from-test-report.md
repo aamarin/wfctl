@@ -223,3 +223,4 @@ threshold or a required run is a separate decision.
 - 2026-12-08  amended     — from the code group's run 008: `survived` allows a nonzero exit that a test failure in the report explains, a probe's test is one whose name its patch adds and doesn't remove and that names a test in one file only, an error in another test leaves a probe `inconclusive`, and the tests get their own temp folder
 - 2026-12-08  amended     — from the code group's run 009: a probe's test is one whose name appears nowhere in the commit before the patch, rather than one its patch doesn't remove, and a name shared across classes counts as shared
 - 2026-12-08  amended     — from the code group's run 011: a name counts as already in the commit only when a test file holds it, not a doc or a release note
+- 2026-12-08  accepted    — approved at the permission prompt
