@@ -1,12 +1,12 @@
 # Evaluation scan for #1041
 
-This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It proposes a standard for the questions the plan and change walkthroughs ask, so the questions help a developer explain, predict, and troubleshoot the work. The same standard has to serve an unattended plan review, where an agent investigates the questions against the repository and no person answers them. The coverage rows below come from the issue's five deliverables and the handoff's definition of done, and they were written down before any source was read.
+This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It proposes a standard for the questions the plan and change walkthroughs ask, so the questions help a developer explain, predict, and troubleshoot the work. The same standard has to serve an unattended plan review, where an agent investigates the questions against the repository and no person answers them. The coverage rows below come from the issue's five deliverables and the handoff's definition of done, and they were written down before any source was read. A finding that proposes something names the alternative it was weighed against: finding 3 gives what each method rejects, and findings 2, 4, and 6 give the option their proposal replaces. A finding that only reports what a source says names none.
 
 Nothing here changes a skill. The question moves, the follow-up rules, and the reference edits in finding 9 are proposals for the maintainer to accept, change, or reject. Editing `plan-walkthrough` is a separate decision under #1037, and so is extending its source map.
 
 ## Session 2026-12-08
 
-- Verdict: satisfied
+- Verdict: satisfied. The verdict covers the proposed standard and its examples, not validation, which row I defers to the pilot. Row A stays outstanding, and the two provisional verdicts in finding 3 can change once the unread sources are read.
 - Scope: the `plan-walkthrough` skill and its five references, the `plan-review` skill and its rubric, the #871 failure-pattern families, #680's scenario lens, and the sources #1041 and #1037 cite.
 - Ran against: `plan-walkthrough` and `plan-review` as shipped on `main` at `c7a07390`; Tawfik et al. (2020) in full; Shen and Tamkin's paper behind the Anthropic study in part; one Foundation for Critical Thinking article; the Debugging Book's introduction; publisher pages for Bass et al. and for ATAM. Finding 1 lists what couldn't be read.
 - Detail: this branch ran no pipeline step, so everything the evaluation established is in this file.
@@ -19,7 +19,7 @@ Three of the five methods the issue asks about are adopted or adapted with a sou
 
 | Row | What was checked | Status |
 | --- | --- | --- |
-| A | Sources: original text read where possible, section and limits recorded, what each says kept apart from what wfctl borrows | Outstanding: four sources read in full or in part, five only through the issue's own description or a publisher page (finding 1) |
+| A | Sources: original text read where possible, section and limits recorded, what each says kept apart from what wfctl borrows | Outstanding: four sources read in full or in part, two only through a publisher page, and five not at all (finding 1) |
 | B | The published question taxonomy and Socratic questioning mapped to the 11 lenses, with what is missing or redundant | Resolved (finding 2) |
 | C | Self-explanation, Socratic questioning, prediction and tracing, debugging, and transfer, each marked adopt, adapt, or reject with its source | Resolved, two verdicts provisional (finding 3) |
 | D | Question templates, where each applies, and follow-up rules that depend on the answer | Resolved (findings 4 and 5) |
@@ -31,7 +31,7 @@ Three of the five methods the issue asks about are adopted or adapted with a sou
 
 ### Findings
 
-#### 1. Four sources were read, and five rest on the issue's description
+#### 1. Four sources were read, two only through a publisher page, and five not at all
 
 The table separates what each source says, as read, from what this evaluation borrows. Where the source text couldn't be opened, the row says so, and the evaluation borrows nothing that depends on the unread part.
 
@@ -70,11 +70,11 @@ Three findings follow from the table.
 
 1. **Expectation is the gap.** No lens asks why something the person expected didn't happen, which is the shape of a bug report. Lens 7's "what would you inspect first during an incident" is the nearest probe, and it asks where to look, not why the expectation failed. That gap is where the diagnose move comes from.
 2. **The shallow and testing tiers are mostly redundant.** A verification, definition, or concept-completion question can be answered by reading the plan back, which `question-quality.md` already rules out as recitation. Two testing categories keep a role. Comparison sits under lens 3, since explaining a rejected alternative is a comparison. Quantification sits under lens 9, since a budget, a cap, or a count is often where the edge case is.
-3. **Ownership, state lifecycle, and scope have no category.** Lenses 5, 6, and 11 are engineering subjects the taxonomy doesn't name, which is why the lenses stay as the subject axis rather than being replaced by the taxonomy.
+3. **No category names ownership, state lifecycle, or scope as a subject.** The table places lenses 5, 6, and 11 by the reasoning a question about them asks for, such as enablement for ownership. The subjects themselves are engineering ones the taxonomy doesn't name, which is why the lenses stay as the subject axis rather than being replaced by the taxonomy.
 
 The issue's candidate table repeats this split from the other side. Of its eight patterns, five restate a lens: intent (lens 2), preconditions and assumptions (lens 4), alternatives and judgment (lens 3), evidence (lens 8), and relationships and ownership (lens 5). The other three, causal mechanism, consequences and counterexamples, and troubleshooting and transfer, ask for a kind of reasoning rather than a subject. Those three, split where they hold two moves, become the moves in finding 4.
 
-#### 3. Four methods are adopted or adapted, and each rejects one part
+#### 3. All five methods are adopted or adapted, and each rejects one part
 
 | Method | Verdict | What is kept | What is rejected, and why | Source |
 | --- | --- | --- | --- | --- |
@@ -99,7 +99,7 @@ A walkthrough question pairs one lens with one move. The lens says what part of 
 | Diagnose | [Expected behavior] didn't happen, and [observed symptom] did. What's your first hypothesis, and what would you check to confirm it or rule it out? | 7, 8 | The change has a failure mode a user or an operator would report as a symptom. |
 | Transfer | Now [one dimension] changes: [variation]. What in your explanation still holds, and what changes? | Any | Only after a grounded answer, on a consequential decision. |
 
-A scenario names its parts when the move needs one, after the six parts of a quality attribute scenario: what triggers it, what the system is doing at the time, what part of the system it reaches, and what the person expects to observe. Not every question needs all of them. A predict question needs the trigger and the state; a diagnose question needs the symptom.
+A scenario names its parts when the move needs one, adapted from four of the six parts of a quality attribute scenario: what triggers it, what the system is doing at the time, what part of the system it reaches, and what the person expects to observe. Not every question needs all of them. A predict question needs the trigger and the state; a diagnose question needs the symptom.
 
 The diagram below keeps the issue's method and places the moves in it.
 
@@ -156,7 +156,7 @@ flowchart TD
 
 `question-quality.md` says to skip a question when records, tests, or code already establish the answer. That rule is right for whether the decision holds, and wrong for whether the person can explain it, as #1041 points out. The proposal splits it by move:
 
-1. **Attended.** An established answer removes challenge questions about it, since asking the person whether an accepted decision is right reopens it. It doesn't remove explain, trace, or predict questions, since those test the person's model and not the decision. The accepted records stay the basis for the explanation.
+1. **Attended.** An established answer removes any question asking whether the decision is right, since that reopens an accepted decision. It doesn't remove questions that test the person's model of the decision, which covers every move. A challenge question still asks what has to be true for the decision to hold and what enforces it, and the accepted records stay the basis for the answer.
 2. **Unattended.** An answer established by reliable evidence removes the question entirely. The agent records that it checked and cites the evidence.
 
 Selection keeps the existing ranking in `plan-walkthrough` step 5 and adds two inputs:
@@ -204,7 +204,7 @@ The three-round budget counts rounds of investigation, not human conversation. #
 
 #### 8. Worked examples
 
-Each example is illustrative. They use wfctl's own history so the follow-ups can point at real behavior, and they don't propose changing that behavior.
+Each example is illustrative. They use defects from wfctl's history, as they were before their fix, so the follow-ups can point at behavior that went wrong. They don't describe wfctl as it is now.
 
 ##### Plan walkthrough: the review round cap
 
@@ -214,7 +214,7 @@ Question (lens 6, State; move Predict):
 
 > The security group finds two issues and commits a fix. Before you look at the plan again, which groups owe a review on the new HEAD, and what does `wfctl review start --group security` do on its fifth run?
 
-**If the answer is grounded:** "Both groups owe one. Security owes its own fix commit, and code reviews security's fix. The fifth run is refused until the user signs off, because the count comes from the notes." The follow-up is a transfer, since the cap is consequential:
+**If the answer is grounded:** "Both groups owe one. Security owes its own fix commit, and code reviews security's fix. The cap defaults to 4, so the fifth run is refused until the user signs off, and the count comes from the notes." The follow-up is a transfer, since the cap is consequential:
 
 > Now the branch is renamed between the third and fourth run. Does the count still hold?
 
@@ -234,13 +234,13 @@ This is #871's D54, where counting under the branch name let a rename reset the 
 
 ##### Change walkthrough: saving specs when a worktree is removed
 
-Claim in the diff: "Removing a worktree saves its spec folder to `specs-trunk` and prints ✓."
+Suppose a diff like the one before #601's fix claims: "Removing a worktree saves its spec folder to `specs-trunk` and prints ✓."
 
 Question (lens 7, Failure; move Predict):
 
 > The push to `origin` fails because the network is down. Before you open the code, what does removal print, and where is the spec folder afterwards?
 
-**If the answer is contradicted:** "It prints an error and keeps the worktree." The code prints ✓ whatever the push returned. The follow-up points at the artifact without saying the answer is wrong:
+**If the answer is contradicted:** "It prints an error and keeps the worktree." Suppose the diff prints ✓ without checking the push. The follow-up points at the artifact without saying the answer is wrong:
 
 > Open the function that prints the ✓. What does it check before printing?
 
@@ -248,9 +248,9 @@ The person finds that it checks nothing. The disposition is `REVISION_REQUIRED` 
 
 **If the answer is grounded:** "It checks the push's exit code, prints an error, and keeps the folder." The follow-up is a transfer:
 
-> Now the spec folder holds a single file rather than a folder. Does the save still cover it?
+> Now the worktree is removed with force, and the list of things to save names a single file rather than a folder. Does the save still cover it?
 
-This is D49 (#615), where a forced removal deleted a listed file with no message.
+This is D49 (#615), where the save copied only folders, so a forced removal deleted a listed file with no message.
 
 **A diagnose question in the same walkthrough** (lens 8, Evidence; move Diagnose):
 
