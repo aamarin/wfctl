@@ -607,6 +607,58 @@ class TestUs4List:
         assert options == {"--tests", "--help"}
 
 
+class TestSecurityRun006:
+    def test_a_patch_rewritten_after_its_check_is_invalid_and_never_applied(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Every patch is checked before the baseline runs, and the baseline's
+        test code could then rewrite a kept patch to change a test, which ran
+        and was recorded under the old patch's hash."""
+        from wfctl.evidence import _faults
+
+        swap = env.patch("t", "tests/cases.json", "x * 2", "x * 3")
+        real = _faults.run_command
+        calls: list[int] = []
+
+        def rewriting(argv: list[str], cwd: Path, *rest: Any) -> Any:
+            if not calls:
+                (env.faults / "F1.patch").write_bytes(swap.read_bytes())
+            calls.append(1)
+            return real(argv, cwd, *rest)
+
+        monkeypatch.setattr(_faults, "run_command", rewriting)
+        p = env.patch("a", "src/mod.py", "return x * 2", "return x * 3")
+        code, out = fault_cmd("run", str(p))
+        assert code == 0, out
+        assert env.record("F1")["outcome"] == "invalid"
+        assert out[0] == "✗ F1 invalid: the patch changed after wfctl checked it"
+        assert len(calls) == 1, "the rewritten patch ran"
+
+    def test_a_patch_deleted_after_its_check_is_invalid_and_the_batch_goes_on(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Reading the kept patch to check its hash raised on a missing file,
+        which stopped the batch where `git apply` used to fail quietly."""
+        from wfctl.evidence import _faults
+
+        real = _faults.run_command
+        calls: list[int] = []
+
+        def deleting(argv: list[str], cwd: Path, *rest: Any) -> Any:
+            if not calls:
+                (env.faults / "F1.patch").unlink()
+            calls.append(1)
+            return real(argv, cwd, *rest)
+
+        monkeypatch.setattr(_faults, "run_command", deleting)
+        p1 = env.patch("a", "src/mod.py", "return x * 2", "return x * 3")
+        p2 = env.patch("b", "src/other.py", "'other'", "'Other'")
+        code, out = fault_cmd("run", str(p1), str(p2))
+        assert code == 0, out
+        assert env.record("F1")["outcome"] == "invalid"
+        assert env.record("F2")["outcome"] in {"killed", "survived"}
+
+
 def alive(pid: int) -> bool:
     """Whether `pid` runs. A zombie counts as gone, since it holds nothing
     and waits only for its parent to reap it."""
