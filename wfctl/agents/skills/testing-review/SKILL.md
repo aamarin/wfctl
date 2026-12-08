@@ -1,6 +1,6 @@
 ---
 name: testing-review
-description: "Review whether a change's testing is adequate, as a reviewer who didn't write it. The pre-code mode reads test-plan.md before any code: on the spec route `/plan-review` runs it first, and on the no-spec route step 4 of the design passes runs it after `/test-planning`. The post-code mode, which reads the tests and the implementation evidence after the code, is added by #879. Writes testing-review.md and the plan's Assessment section, and never edits the plan."
+description: "Review whether a change's testing is adequate, as a reviewer who didn't write it. The pre-code mode reads test-plan.md before any code: on the spec route `/plan-review` runs it first, and on the no-spec route steps 4 and 5 of the design passes run it, after `/test-planning` and again when writing the cases changes the plan. The post-code mode, which reads the tests and the implementation evidence after the code, is added by #879. Writes testing-review.md and the plan's Assessment section, and never edits the plan."
 ---
 
 # Testing review
@@ -139,7 +139,8 @@ accept a risk the plan escalated.
 ## Pre-code mode
 
 The pre-code review runs once the test plan exists and before any code is
-written. It reads `test-plan.md` and its inputs, and writes the report and the
+written. On the no-spec route, step 5 of the design passes runs it again once
+the code works, when writing the cases changed the plan. It reads `test-plan.md` and its inputs, and writes the report and the
 plan's `Assessment` section. It runs in a fresh context where the host can
 start one, such as a subagent. Where none can be started, it runs in the
 current session, and the report's scope reads `Context: same session (<why>)`.
@@ -221,7 +222,8 @@ The two shipped examples show the two shapes the no-spec route meets most:
 
 ### What it doesn't do
 
-It doesn't read the change's code, since there is none yet. The one exception
+It doesn't read the change's code, since it judges the plan, even when step 5
+of the design passes runs it after the code exists. The one exception
 is a test a `reused` case names: the reviewer opens that test to confirm it
 exists and shows the outcome, and reads nothing else in the file. It doesn't
 run the tests, and it doesn't mutate anything to see whether a test would

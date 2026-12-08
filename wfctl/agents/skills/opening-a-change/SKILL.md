@@ -355,7 +355,10 @@ block on it.
   3. A `Gaps` row that says `escalated:`.
   4. A row in either table that says `escalated as <E id>`, with the plan's
      `Escalations` entry it points to.
-  5. Each finding still open in `testing-review.md`, with its ID and who
+  5. An `Escalations` entry nobody has answered, even when no row points to
+     it, such as one written at planning time, and each item under `Open
+     clarifications`.
+  6. Each finding still open in `testing-review.md`, with its ID and who
      decides it, where its `Decides` field names one.
 
   Put them under the template's test details section, such as `Test

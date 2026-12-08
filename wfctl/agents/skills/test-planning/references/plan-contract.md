@@ -55,8 +55,8 @@ must do and isn't derived from it. Implement recomputes the rows once the code
 is written, so a row for an edited file always mismatches and sends a finished
 change back to `/test-planning`. `plan-review.md` and `testing-review.md` get
 no row either, since each review replaces them. The open findings they hold
-reach the plan when `/plan-review` or step 4 of the design passes runs this
-skill to fix them.
+reach the plan when `/plan-review` or step 4 or step 5 of the design passes
+runs this skill to fix them.
 
 Each identity is a git blob id:
 

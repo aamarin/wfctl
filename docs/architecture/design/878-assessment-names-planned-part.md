@@ -114,11 +114,12 @@ The testing reviewer records this identity in two places. The first is the
 `testing-review.md`. The second is the last line of `Assessment`, which reads
 `Reviewed: test-plan.md (planned part) <id> on <timestamp>`.
 
-Three steps recompute it and compare. `/plan-review` compares it with the
+Four steps recompute it and compare. `/plan-review` compares it with the
 `testing-review.md` row after its input check, so a plan refined after the
-review is reviewed again rather than revised. Implement stops on a mismatch on the spec route and says to run
-`/plan-review`. Step 4 of the design passes reassesses on a mismatch on the
-no-spec route.
+review is reviewed again rather than revised. Implement stops on a mismatch on
+the spec route and says to run `/plan-review`. Steps 4 and 5 of the design
+passes reassess on a mismatch on the no-spec route, step 4 before the failing
+test and step 5 once the code works.
 
 ## Diagram
 
