@@ -79,3 +79,4 @@ A test can't find a table nobody registered with it. A second check fails on an 
 - 2026-12-08  proposed    — #150 acceptance trial on #159; the `architecture-design` skill's proposal for who keeps agent-specific knowledge
 - 2026-12-08  accepted    — approved at the permission prompt · drawing drawings/agent-facts-stay-per-context-component.svg sha256:f22e3af958fc
 - 2026-12-08  amended     — after the code review: the Codex example names #159 and says what Codex 0.171.0 sets, the agent list leaves out `none`, the Boundary and drawing add evidence and derivation's table, and the Context count no longer reads as 8 + 10 = 22
+- 2026-12-08  accepted    — approved at the permission prompt · drawing drawings/agent-facts-stay-per-context-component.svg sha256:1439c04ca25e
