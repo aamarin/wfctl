@@ -523,11 +523,13 @@ def test_the_contract_step_table_names_the_testing_review() -> None:
     assert "planned part" in implement
 
 
-@pytest.mark.parametrize("path", [_PLAN_REVIEW, _IMPLEMENT])
+@pytest.mark.parametrize("path", [_PLAN_REVIEW, _IMPLEMENT, _DESIGN_PASSES], ids=lambda p: p.parent.name if p.name == "SKILL.md" else p.stem)
 def test_each_host_that_recomputes_the_planned_part_grants_the_exact_sed(path: Path) -> None:
     """An unattended run stops at a permission prompt nobody answers when the
     `sed` stage has no grant. A wildcard grant on `sed` would also let through
-    `sed -i`, which edits a file in place (FR-020)."""
+    `sed -i`, which edits a file in place (FR-020). The design passes
+    recompute the planned part at steps 4 and 5 and carried no grant (code
+    run 008, c3)."""
     grants = _grants(path)
     assert _SED_GRANT in grants
     assert "Bash(sed*" not in grants
@@ -1014,11 +1016,34 @@ def test_an_exemption_claim_is_checked_against_the_issue() -> None:
     assert "leaves out a file the issue asks the change to edit" in exemption
 
 
-def test_a_restarted_session_tells_a_spent_refinement_by_the_planned_part_id() -> None:
+def test_a_restarted_session_tells_a_spent_refinement_by_an_explicit_marker() -> None:
     """The reviewer writes `re-review` whenever `testing-review.md` exists, so
-    a rerun before any refinement carried the label too, and a restarted
-    session read it as a spent refinement and stopped (CodeRabbit on PR
-    #1030)."""
+    a rerun before any refinement carried the label too (CodeRabbit on PR
+    #1030). The first fix read a changed planned part id as a spent
+    refinement, but writing the cases changes the id too, so a restarted
+    session stopped where a running one refined once (code run 008, c1, c2,
+    c3)."""
     step_4 = _step_4()
     assert "`Review type: re-review` in its scope means the reassessment already ran" not in step_4
-    assert "names a different planned part id than the plan has now" in step_4
+    assert "names a different planned part id than the plan has now" not in step_4
+    assert "after the refinement" in step_4
+    steps = _flat(_section(_SKILL.read_text(), "### Steps"))
+    assert "`Review type: re-review of <the earlier planned part id> after the refinement`" in steps
+
+
+def test_the_example_reports_list_the_parts_each_depth_runs() -> None:
+    """The depth table gained the walkthrough rule at `light` and check 5 at
+    `exemption claim`, and the example reports a reviewer copies still listed
+    the old parts (code run 008, c1)."""
+    light = (_EXAMPLES / "light-plan-report.md").read_text()
+    assert "the walkthrough rule from Test levels" in _flat(light)
+    exemption = (_EXAMPLES / "exemption-claim-report.md").read_text()
+    assert "- Rubric: Check 5 of the cross-references, then Exemption claims" in exemption
+
+
+def test_the_cross_references_say_once_which_depths_run_them() -> None:
+    """The opening line said the cross-references skip `exemption claim`
+    depth, and a paragraph below said check 5 runs there, so the section
+    contradicted itself (code run 008, c1, c2)."""
+    check = _flat(_section(_RUBRIC.read_text(), "## Before the parts: the cross-references"))
+    assert "at every depth but `exemption claim`" not in check

@@ -1249,6 +1249,15 @@ def test_testing_review_md_gets_no_inputs_row(path: Path, phrase: str) -> None:
     assert phrase in _flat(path)
 
 
+def test_the_full_example_names_who_decides_a_walkthrough_that_did_not_run() -> None:
+    """The contract asks a walkthrough that wasn't run to say who decides, and
+    the full example's C15 row named no one, so an agent copying it left the
+    question with no owner (code run 008, c3)."""
+    example = (_EXAMPLES / "cross-boundary-feature.md").read_text()
+    row = next(line for line in example.splitlines() if line.startswith("| C15 |") and "not run" in line)
+    assert "Decides:" in row
+
+
 def test_a_later_gap_analysis_keeps_the_open_gap_rows() -> None:
     """A later fix reruns the analysis over its own lines, and the contract
     said to replace the `Gaps` table when that run found none, which dropped
