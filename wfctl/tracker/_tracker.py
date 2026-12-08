@@ -376,11 +376,17 @@ def _resolve_verb(
 
     loaded = _load_backend(repo_root, name)
     if loaded is None:
+        # The built-in config ships inside wfctl, so a broken one is a broken
+        # install, and scaffold-tracker says not to author a `github` config.
+        remedy = (
+            "Reinstall or upgrade wfctl"
+            if name == "github"
+            else "Fix it with the /scaffold-tracker skill"
+        )
         console.print(
             f"[yellow]⚠[/yellow] Tracker '{name}' config missing or invalid "
             f"({escape(_shown_path(repo_root, name))}) — skipping '{verb}'. "
-            "Fix it with the /scaffold-tracker skill (or `wfctl tracker-check "
-            f"{name}` to see what's wrong)."
+            f"{remedy} (or `wfctl tracker-check {name}` to see what's wrong)."
         )
         return None
     config, folder = loaded

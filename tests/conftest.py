@@ -373,18 +373,14 @@ def stub_github_backend(
     stub instead. Call the returned function with the config to write; it
     returns the folder, which is also what `{backend_dir}` fills to.
 
-    Two patches, because `wfctl.tracker` caches a re-export in its globals the
-    first time something reads it. Patching only the module function leaves a
-    caller that went through the package reading the cached original. The
-    package attribute is set with `raising=False` since it may not be cached
-    yet, and monkeypatch removes it afterwards, so no stub outlives its test.
+    The module function is the one patch. `wfctl.tracker` doesn't re-export
+    it, so no caller can reach a cached copy through the package.
 
     No environment variable does this instead: one would let any shell redirect
     the GitHub backend's scripts outside a test.
     """
     folder = tmp_path_factory.mktemp("github-backend")
     monkeypatch.setattr("wfctl.tracker._tracker.builtin_backend_dir", lambda: folder)
-    monkeypatch.setattr("wfctl.tracker.builtin_backend_dir", lambda: folder, raising=False)
 
     def write(config: object | None = None) -> Path:
         stub = {"key_pattern": r"\d+", "verbs": {"list": ["true"]}} if config is None else config

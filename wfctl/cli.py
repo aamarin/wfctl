@@ -4397,7 +4397,8 @@ def change_cmd(
     """List, view, or check code changes — GitHub PRs, Gerrit patchsets, etc.
 
     The changes backend is defined by the `changes` section of the active
-    tracker config (`.agents/trackers/<name>.json`), parallel to `issue`'s
+    tracker config. `github` is built into wfctl, and any other backend's
+    `changes` section is in `.agents/trackers/<name>.json`, parallel to `issue`'s
     `verbs`. A `{me}` in a command is filled from the config's `identity`, so
     `list` can be scoped to you:
 
@@ -4710,16 +4711,6 @@ def _free_backup_path(backup: Path) -> Path:
     return candidate
 
 
-# The files an older `--tracker github` copied into `.agents/trackers/`. Nothing
-# copies them now, since the backend runs from the `tracker` package, so the
-# names remain only for the retirement step, which removes the copies an older
-# install recorded.
-_GITHUB_TRACKER_FILES = (
-    "github.json", "github-board.sh", "github-issue-create.sh", "github-issue-state.sh",
-    "github-issue-parent.sh", "github-change-branch.sh",
-)
-
-
 # Every version of each GitHub backend file wfctl ever committed at
 # `wfctl/agents/trackers/`, as git blob ids, which is the only place install ever
 # copied them from. The retirement step deletes a recorded copy whose bytes match
@@ -4768,6 +4759,12 @@ _GITHUB_SHIPPED_BLOBS: dict[str, frozenset[str]] = {
         "dc1286119dcfef5c7cad18f57a20c9b40d721fca",
     }),
 }
+
+# The files an older `--tracker github` copied into `.agents/trackers/`. Nothing
+# copies them now, since the backend runs from the `tracker` package, so the
+# names remain only for the retirement step, which removes the copies an older
+# install recorded.
+_GITHUB_TRACKER_FILES = tuple(_GITHUB_SHIPPED_BLOBS)
 
 
 _BASE_LAYER = "base"
@@ -4831,10 +4828,21 @@ def _below_a_link(repo_root: Path, path: Path) -> bool:
     deletes the file in the checkout the link points at. The link itself is not
     named by any entry, so the files below it are left for whoever owns the target.
     """
-    return any(
-        parent != repo_root and parent.is_symlink()
-        for parent in path.parents
-        if repo_root in parent.parents or parent == repo_root
+    return _link_above(repo_root, path) is not None
+
+
+def _link_above(repo_root: Path, path: Path) -> Path | None:
+    """The outermost symlinked directory between the repo and a path, if any.
+
+    Separate from `_below_a_link` so a warning can name the link a user has
+    to look at, rather than the file below it.
+    """
+    return next(
+        (
+            parent for parent in reversed(path.parents)
+            if repo_root in parent.parents and parent.is_symlink()
+        ),
+        None,
     )
 
 
@@ -4887,6 +4895,8 @@ def _retire_github_copies(
     """
     import shutil
 
+    from rich.markup import escape
+
     rest: list[dict] = []
     keep: list[dict] = []
     removed = backed_up = 0
@@ -4902,28 +4912,39 @@ def _retire_github_copies(
             keep.append(item)
             continue
         path = repo_root / rel
-        # The two backup paths are checked as well as the copy's own. A
-        # repository can commit a manifest naming the backup and a symlinked
-        # folder on either path, and a move through that link takes a file out
-        # of the repository, or brings one in and deletes it where it was.
+        shipped = (
+            path.is_file() and not path.is_symlink()
+            and _git_blob_id(path.read_bytes()) in _GITHUB_SHIPPED_BLOBS.get(name, ())
+        )
+        # A folder at a recorded path isn't wfctl's, since wfctl recorded a
+        # file there, so it is backed up like an edited copy.
+        edited = os.path.lexists(path) and not path.is_symlink() and not shipped
+
+        # A repository can commit a manifest naming the backup, so the backup
+        # paths are checked as well as the copy's own. A move through a
+        # symlinked folder takes a file out of the repository, or brings one in
+        # and deletes it where it was, and a backup outside the backup folder
+        # would move any file in the repository into `.agents/trackers/`. The
+        # backup folder is checked only for an edited copy, the one move that
+        # goes into it.
         earlier_rel = item.get("backup")
         earlier = _recorded_path(repo_root, earlier_rel) if earlier_rel else None
-        link = next(
-            (
-                parent
-                for p in (path, repo_root / _BACKUP_DIR / rel, earlier)
-                if p is not None
-                for parent in reversed(p.parents)
-                if repo_root in parent.parents and parent.is_symlink()
-            ),
-            None,
-        )
-        if link is not None:
+        reason = None
+        if earlier_rel and (earlier is None or Path(earlier_rel).parts[0] != _BACKUP_DIR):
+            reason = f"its recorded backup {earlier_rel} is outside {_BACKUP_DIR}"
+        else:
+            link = _link_above(repo_root, path)
+            if link is None and earlier is not None:
+                link = _link_above(repo_root, earlier)
+            if link is None and edited:
+                link = _link_above(repo_root, repo_root / _BACKUP_DIR / rel)
+            if link is not None:
+                reason = f"{link.relative_to(repo_root)} is a symlink"
+        if reason is not None:
             # Kept on record without `orphaned`, so the next install tries
             # again and `doctor` doesn't report it as dropped.
             console.print(
-                f"[yellow]⚠[/yellow] {link.relative_to(repo_root)} is a "
-                f"symlink, so {rel} was left alone",
+                f"[yellow]⚠[/yellow] {escape(reason)}, so {escape(rel)} was left alone",
                 soft_wrap=True,
             )
             keep.append({k: v for k, v in item.items() if k != "orphaned"})
@@ -4931,17 +4952,15 @@ def _retire_github_copies(
 
         new_backup: Path | None = None
         if os.path.lexists(path):
-            # A folder at a recorded path isn't wfctl's, since wfctl recorded a
-            # file there, so it is backed up like an edited copy.
-            if path.is_symlink():
-                _remove_recorded(path)
-            elif path.is_file() and _git_blob_id(path.read_bytes()) in _GITHUB_SHIPPED_BLOBS.get(name, ()):
-                path.unlink()
-            else:
+            if edited:
                 new_backup = _free_backup_path(repo_root / _BACKUP_DIR / rel)
                 new_backup.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(path), str(new_backup))
                 backed_up += 1
+            elif path.is_symlink():
+                _remove_recorded(path)
+            else:
+                path.unlink()
             removed += 1
 
         # The repository's own file from before an older install wrote over
@@ -7373,7 +7392,7 @@ def uninstall_skills_cmd(
         if item.get("retired") and os.path.lexists(path):
             console.print(
                 f"[yellow]⚠[/yellow] {escape(item['path'])} exists, so its backup "
-                f"{escape(item['backup'])} was left in place",
+                f"{escape(item.get('backup', '?'))} was left in place",
                 soft_wrap=True,
             )
             continue

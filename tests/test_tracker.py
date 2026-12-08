@@ -5,6 +5,7 @@ import json
 import os
 import shlex
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -171,6 +172,22 @@ def test_missing_config_file_degrades(agent_dir: Path, captured_argv: list) -> N
     result = runner.invoke(app, ["issue", "view", "1"])
     assert result.exit_code == 0
     assert "missing or invalid" in result.output
+    assert captured_argv == []
+
+
+def test_a_broken_built_in_github_config_says_to_reinstall_wfctl(
+    agent_dir: Path, captured_argv: list, stub_github_backend: Callable[..., Path],
+) -> None:
+    """The GitHub config ships inside wfctl, so a broken one means a broken
+    install. Sending the user to /scaffold-tracker would have them author a
+    `github` config, which that skill says never to do."""
+    repo_root = agent_dir.parent
+    stub_github_backend([{"list": ["gh", "issue", "list"]}])
+    (repo_root / ".wf-skills-manifest.json").write_text(json.dumps({"tracker": "github"}))
+    result = runner.invoke(app, ["issue", "view", "1"])
+    assert result.exit_code == 0
+    assert "Reinstall or upgrade wfctl" in result.output
+    assert "scaffold-tracker" not in result.output
     assert captured_argv == []
 
 

@@ -4351,6 +4351,17 @@ def test_the_shipped_versions_hold_every_committed_copy_of_the_github_backend() 
         "this test reads every committed version of the GitHub backend, so it "
         "needs full history: set `fetch-depth: 0` on the CI checkout"
     )
+    # A backend file the list doesn't name would never be retired, and doctor
+    # wouldn't report its record either, so a name added at the old path by a
+    # branch that merges later fails here.
+    committed = {
+        line.rpartition("/")[2]
+        for line in _git_source(
+            "log", "--format=", "--name-only", "--", "wfctl/agents/trackers/",
+        ).splitlines()
+        if line.rpartition("/")[2].startswith("github")
+    }
+    assert committed == set(_GITHUB_TRACKER_FILES)
     for name in _GITHUB_TRACKER_FILES:
         log = _git_source(
             "log", "--format=", "--raw", "--no-abbrev", "--", f"wfctl/agents/trackers/{name}",
@@ -4512,8 +4523,7 @@ def test_an_edited_github_copy_stays_when_the_backup_folder_is_a_symlink(
     """Moving an edited copy into a symlinked backup folder would move it out of
     the repository. A repository can commit that link, and this step runs on
     every unattended install, so the copy stays where it is and keeps its record.
-    Install checks the backup folder before it knows which copies are edited,
-    so the unedited copies stay on record too and go on a later install."""
+    The unedited copies never move into the backup folder, so they still go."""
     repo_root = agent_dir.parent
     _an_older_github_install(repo_root)
     board = repo_root / _TRACKERS / "github-board.sh"
@@ -4530,7 +4540,7 @@ def test_an_edited_github_copy_stays_when_the_backup_folder_is_a_symlink(
     assert not (outside / _TRACKERS / "github-board.sh").exists()
     output = " ".join(result.output.split())
     assert f".wf-skills-backup is a symlink, so {_TRACKERS}/github-board.sh was left alone" in output
-    assert f"{_TRACKERS}/github-board.sh" in [i["path"] for i in _tracker_items(repo_root)]
+    assert [i["path"] for i in _tracker_items(repo_root)] == [f"{_TRACKERS}/github-board.sh"]
     assert not any(i.get("orphaned") for i in _tracker_items(repo_root))
 
 
@@ -4567,11 +4577,12 @@ def test_a_recorded_backup_below_a_symlink_is_not_moved_into_the_repository(
     outside.mkdir()
     victim = outside / "github.json"
     victim.write_text('{"not": "yours"}\n')
-    (repo_root / "lnk").symlink_to(outside, target_is_directory=True)
+    (repo_root / ".wf-skills-backup").mkdir()
+    (repo_root / ".wf-skills-backup" / "lnk").symlink_to(outside, target_is_directory=True)
     manifest = _manifest(repo_root)
     for item in manifest["base"]["items"]:
         if item["path"] == f"{_TRACKERS}/github.json":
-            item["backup"] = "lnk/github.json"
+            item["backup"] = ".wf-skills-backup/lnk/github.json"
     (repo_root / ".wf-skills-manifest.json").write_text(json.dumps(manifest))
 
     result = runner.invoke(app, ["install-skills", "--yes"])
@@ -4579,7 +4590,35 @@ def test_a_recorded_backup_below_a_symlink_is_not_moved_into_the_repository(
     assert result.exit_code == 0, result.output
     assert victim.read_text() == '{"not": "yours"}\n'
     assert (repo_root / _TRACKERS / "github.json").read_text() != victim.read_text()
-    assert f"lnk is a symlink, so {_TRACKERS}/github.json was left alone" in " ".join(result.output.split())
+    assert f".wf-skills-backup/lnk is a symlink, so {_TRACKERS}/github.json was left alone" in " ".join(result.output.split())
+
+
+def test_a_recorded_backup_outside_the_backup_folder_is_not_restored(
+    bundle: Path, agent_dir: Path,
+) -> None:
+    """Every backup wfctl makes is under `.wf-skills-backup/`, so a manifest
+    naming one anywhere else was written by hand or committed. Restoring it
+    would move any file in the repository into `.agents/trackers/` on an
+    unattended install."""
+    repo_root = agent_dir.parent
+    _an_older_github_install(repo_root)
+    app_file = repo_root / "src" / "app.py"
+    app_file.parent.mkdir()
+    app_file.write_text("print('ours')\n")
+    manifest = _manifest(repo_root)
+    for item in manifest["base"]["items"]:
+        if item["path"] == f"{_TRACKERS}/github.json":
+            item["backup"] = "src/app.py"
+    (repo_root / ".wf-skills-manifest.json").write_text(json.dumps(manifest))
+
+    result = runner.invoke(app, ["install-skills", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert app_file.read_text() == "print('ours')\n"
+    assert (
+        f"its recorded backup src/app.py is outside .wf-skills-backup, so "
+        f"{_TRACKERS}/github.json was left alone"
+    ) in " ".join(result.output.split())
 
 
 def test_uninstall_restores_a_retired_github_copy_and_installs_leave_its_record(

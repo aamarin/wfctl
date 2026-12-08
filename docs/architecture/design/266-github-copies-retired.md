@@ -23,6 +23,7 @@ The level-2 record decides that the first install after the upgrade removes the 
 ## Assumed
 
 - No repository installed a GitHub copy from an uncommitted build of wfctl. If one did, its copy matches no committed version, so install backs it up as an edit. That's an extra backup, not a lost one.
+- Few repositories still hold a GitHub copy from before 2026-08-17, when wfctl started shipping the tracker files itself (#47). Before that, install copied them from whichever commit of the separate wf-skills repository it fetched, and the fixed set holds none of those versions. Such a copy is backed up as an edit, and a later uninstall puts it back. The restored file is never read, since wfctl no longer uses `.agents/trackers/github*`, so the cost is a stale file the user can delete. We didn't add wf-skills' versions to the set, because no test could rebuild them from this repository's history.
 
 ## Direct baseline
 
@@ -90,3 +91,4 @@ The step is one more place that knows the six GitHub file names, and the set of 
 
 - 2026-12-08  proposed  — #266: the GitHub backend moves into the `tracker` package, so the copies older installs recorded need removing
 - 2026-12-08  revised   — plan review PR-001 and PR-002: compare against every committed version rather than the current copy, and keep uninstall from removing a restored original
+- 2026-12-08  revised   — review round 1: name the copies from before #47 as an assumption, and check the backup paths for a symlink and for a location outside `.wf-skills-backup/`
