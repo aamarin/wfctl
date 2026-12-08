@@ -1048,7 +1048,7 @@ def test_every_reassessment_that_follows_a_refinement_is_told_so() -> None:
     step_4 = _step_4()
     assert "When a person lifts the stop, tell the reviewer the run follows the refinement" in step_4
     assert "Before any case is written, only a refinement changes the planned part, so tell the reviewer this run follows the refinement" in step_4
-    assert "With the planned part matching the `Reviewed` line, a restarted session tells" in step_4
+    assert "and the planned part matching the `Reviewed` line, a restarted session tells" in step_4
 
 
 def test_step_5_says_what_a_blocker_after_the_cases_leads_to() -> None:
@@ -1509,7 +1509,7 @@ def test_the_refinement_reads_the_finding_in_testing_review() -> None:
     `testing-review.md` but still open in `plan-review.md` sent the plan back
     to `/test-planning` (walkthrough W2)."""
     item_6 = _flat(_section(_PLAN_REVIEW.read_text(), "## 4. What this pipeline names that the method does not"))
-    assert "and that `TR` finding is still open in `testing-review.md`" in item_6
+    assert "counts only while that finding is still open in `testing-review.md`" in item_6
 
 
 def test_implements_new_session_ask_follows_the_stop_it_belongs_to() -> None:

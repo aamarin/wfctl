@@ -231,10 +231,9 @@ The method names no pipeline, so the review run supplies these to it:
    its `Inputs` table doesn't match or a planning file has no row, recomputed
    as its contract says, since a revise changes `plan.md` and the review
    would otherwise grade the test plan against the old one. Do the same when
-   the last plan review report has an open BLOCKER that cites `test-plan.md`,
-   and that `TR` finding is still open in `testing-review.md`, and the planned
-   part still matches the `test-plan.md (planned part)` row of
-   `testing-review.md`, and pass those findings to `/test-planning` so it
+   the last plan review report has an open BLOCKER that cites `test-plan.md`
+   and the planned part still matches the `test-plan.md (planned part)` row of
+   `testing-review.md`. The method's own BLOCKER counts as it is, and a BLOCKER carried from a `TR` finding counts only while that finding is still open in `testing-review.md`. Pass those findings to `/test-planning` so it
    fixes them. A planned part that no longer matches means the refinement
    already ran and only its review is owed, so don't refine it again. Section 6 still starts
    the testing reviewer in a fresh context, so the session that wrote the test
@@ -308,8 +307,7 @@ hand back, since no review ran and the last section already says why. If
 this session can start a subagent now, it runs the round as usual.
 
 A testing reviewer waiting for a person's answer hasn't failed to run, so the whole round waits, the plan review included, and no `Deferred` row is
-written for it. That's the case in a session the restart hook started, as
-`### Independence` says.
+written for it. That's the case for the in-place reviewer in a session the restart hook started that can't start a subagent, as `### Independence` says.
 
 The two reviewers run in this order:
 

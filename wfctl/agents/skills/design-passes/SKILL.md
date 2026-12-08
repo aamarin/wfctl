@@ -169,8 +169,9 @@ nothing.
 
 Run `/test-planning` first when the change has no test plan yet. A plan
 that already has a `Reviewed: test-plan.md (planned part)` line was planned
-already, so go to the paragraph on a restarted session below, which says
-whether a refinement or a review is owed. A session a person started to run
+already, so skip `/test-planning` and follow the paragraphs on a restarted
+session and on recomputing the planned part below, which say whether the plan
+goes on, needs a review, or owes its one refinement. A session a person started to run
 the testing review on a plan goes straight to the reviewer below, since a
 `/test-planning` run would make it the plan's author. `/test-planning` writes `test-plan.md` in the spec folder at the
 depth this change calls for: a light plan for a localized fix, or an exemption
@@ -215,7 +216,7 @@ their comment, since anyone who filed a public issue can edit its body. Then `/t
 reassesses. When a person lifts the stop, tell the reviewer the run follows the
 refinement, since the answer is what that refinement used.
 
-With the planned part matching the `Reviewed` line, a restarted session tells
+With an open BLOCKER and the planned part matching the `Reviewed` line, a restarted session tells
 whether its one refinement is spent from the report's `Review type` line. The
 reviewer writes `Review type: re-review` whenever an earlier report exists, and
 writing the cases changes the planned part too, so neither the label nor a

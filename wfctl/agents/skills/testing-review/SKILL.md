@@ -113,8 +113,9 @@ Each finding is one gap in the plan, and it carries these fields:
    revised in `plan.md` and stall.
 6. `Why it matters`: what a test written from the plan would miss.
 7. `Response`: the smallest change to the plan that closes the gap.
-8. `Decides`: who answers it, given only for an outcome no source states or an
-   exemption outside the policy. `Decides: maintainer` is the usual value.
+8. `Decides`: who answers it, given only for an outcome no source states, an
+   exemption outside the policy, or a BLOCKER on an `accepted risk`, which takes the escalation's `Decides`, or the maintainer when the
+   escalation names nobody. `Decides: maintainer` is the usual value.
 
 The report's format, with a full example, is in
 `references/report-format.md`.
