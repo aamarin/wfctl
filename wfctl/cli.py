@@ -7497,6 +7497,56 @@ def _digest_text(skill_dir: Path, root: Path) -> str:
     return flat[:_DIGEST_MAX_CHARS].rstrip() + "…" if len(flat) > _DIGEST_MAX_CHARS else flat
 
 
+def _prompt_kind(prompt: str, commands: frozenset[str]) -> str:
+    """`pipeline` when the prompt's first word is a pipeline command, else `user`.
+
+    Compared exactly, so `/speckit.planx` and a sentence naming a command
+    partway through are the user's. The Claude layer ships each command as a
+    slash command and as a skill, `/speckit.plan` and `/speckit-plan`, and a
+    person can type either.
+    """
+    words = prompt.split(maxsplit=1)
+    if not words:
+        return "user"
+    first = words[0]
+    for command in commands:
+        if first == command or first == "/" + command[1:].replace(".", "-"):
+            return "pipeline"
+    return "user"
+
+
+def _record_prompt(repo_root: Path) -> None:
+    """Append a `prompt` event saying whether a pipeline command started this turn.
+
+    The auto-continue Stop hook reads it to tell a turn the pipeline started
+    from one the user started with a question (#1009,
+    `1009-turn-owner-from-prompt-hook`). It writes nothing on a terminal, on
+    input that isn't a JSON object with a `session_id` and a `prompt`, or in a
+    branch with no state dir, since a hook that creates one would leave a
+    state dir in every repository a session is opened in. Any failure writes
+    nothing and leaves the digests to print, as before.
+    """
+    from wfctl._pipeline import pipeline_commands
+    from wfctl.core import append_event
+
+    try:
+        if sys.stdin.isatty():
+            return
+        payload = json.loads(sys.stdin.read() or "null")
+        if not isinstance(payload, dict):
+            return
+        session, prompt = payload.get("session_id"), payload.get("prompt")
+        if not isinstance(session, str) or not session or not isinstance(prompt, str):
+            return
+        agent_dir = resolve_agent_dir(repo_root, resolve_branch(repo_root), create=False)
+        if not agent_dir.is_dir():
+            return
+        kind = _prompt_kind(prompt, pipeline_commands(repo_root))
+        append_event(agent_dir, "prompt", session=session, kind=kind)
+    except Exception:
+        return
+
+
 def _hook_user_prompt() -> None:
     """Print what's active, for a hook re-injecting it on every turn.
 
@@ -7524,6 +7574,10 @@ def _hook_user_prompt() -> None:
     # sibling `worktree-guard` already handles and this one reached as a crash.
     try:
         repo_root = get_repo_root()
+    except (SystemExit, OSError):
+        return
+    _record_prompt(repo_root)
+    try:
         manifest = _load_manifest(repo_root)
     except (SystemExit, OSError, json.JSONDecodeError):
         return

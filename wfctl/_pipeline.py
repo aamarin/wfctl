@@ -192,6 +192,31 @@ _STEPS: dict[str, Step] = {
 # Insertion order is pipeline order — derived, so it cannot disagree with the table.
 _STEP_NAMES = list(_STEPS)
 
+# Commands that start or resume a run without being a step or pass of their
+# own. `/start-session` is what the restart hook types into a cleared pane.
+_RUN_COMMANDS = ("/start-session", "/speckit.orchestrate")
+
+
+def pipeline_commands(repo_root: Path) -> frozenset[str]:
+    """Every command that moves the pipeline, as a person would type it.
+
+    The prompt hook compares a prompt's first word against these to record
+    whether a pipeline command started the turn (#1009, research R7). It holds
+    each step's command, each built-in pass's, each pass this repository
+    declares in `wfctl.json`, and the two in `_RUN_COMMANDS`. Read from the
+    table rather than kept as a list, so a declared pass is never missed.
+    """
+    from wfctl import _declared
+
+    commands = set(_RUN_COMMANDS)
+    for step in _STEPS.values():
+        commands.add(step.command)
+        commands.update(sub.command for sub in step.sub_steps if sub.command)
+    passes_by_step, _ = _declared.load(repo_root)
+    for passes in passes_by_step.values():
+        commands.update(sub.command for sub in passes if sub.command)
+    return frozenset(commands)
+
 # Two conditions hold over every reader, and both are facts about this walk
 # rather than about any one of them. `cascade` at the foot of the loop forces every
 # step after the first `pending` one to `pending` without calling its reader — so

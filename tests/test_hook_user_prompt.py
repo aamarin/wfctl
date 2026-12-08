@@ -9,12 +9,14 @@ Split out of `test_skill_cross_references.py`, which is about skills naming each
 other and had no reason to own a command's failure modes.
 """
 import json
+import types
 from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
 
 from wfctl.cli import app
+from wfctl.evidence import read_events
 
 runner = CliRunner()
 
@@ -251,10 +253,6 @@ def test_a_skill_name_the_manifest_invented_cannot_forge_a_bullet(repo: Path) ->
 # The auto-continue Stop hook sends an unattended agent back to the next step
 # only on a turn a pipeline command started. A question the user types mid-run
 # gets an answer and a stop, so this hook records which kind each prompt was.
-
-import types
-
-from wfctl.evidence import read_events
 
 PIPELINE = [
     "/speckit.plan",
