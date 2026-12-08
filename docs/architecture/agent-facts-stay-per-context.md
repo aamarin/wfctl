@@ -8,13 +8,16 @@ governs: install-and-drift, session-continuity, worktree-guard, evidence-and-der
 
 ## Decision
 
-Each context that behaves differently by agent keeps its own table, keyed by agent name. Every agent in the install's agent list has an entry in every one of those tables, and each entry says one of three things: what the agent uses, that the agent needs nothing here, or that the agent can't support this and wfctl falls back. A test fails when an agent is missing from any table.
+Each context that behaves differently by agent keeps its own table, keyed by agent name. Every agent in the install's agent list has an entry in every one of those tables, and each entry says one of four things: what the agent uses, that the agent needs nothing here, that the agent can't support this and wfctl falls back, or that nobody has measured it yet. A test fails when an agent is missing from any table.
 
-The three values are:
+The four values are:
 
 1. Uses: the value the context acts on, such as `.claude/settings.json` as the settings file or `CLAUDE_CODE_SESSION_ID` as the session variable.
 2. Not needed: the agent works without anything here. For example, Copilot reads `SKILL.md` as written, so it needs no frontmatter change.
 3. Unsupported: the agent can't do what this context needs, and wfctl falls back. For example, Bob Shell can't ask the user before a command, so the worktree guard refuses the three person-only commands there.
+4. Unknown: nobody has measured whether the agent supports this. wfctl falls back the same way it does for unsupported, and the entry names the issue that will measure it. For example, the session ID variable for Codex is unknown, since its binary carries both `CODEX_SESSION_ID` and `CODEX_THREAD_ID` and nobody has checked which one a running Codex sets.
+
+Unknown isn't a catch-all for an entry someone didn't want to think about. An unknown entry without an issue number fails the same test as a missing entry, and moving an entry from unknown to uses, not needed, or unsupported requires a measurement on a named version of the agent.
 
 ## Boundary
 
@@ -55,15 +58,15 @@ The agent host decides what it reads and honors, and wfctl can't compute that. E
 
 ## Considered
 
-- One profile per agent in a central module, holding every customization point, with the same three values. This is equally sound on driver 1, and it beats the decision on driver 2, since a new agent is one file. We didn't choose it because every context would import that module, making it a new shared package, which is a Context Map change. It would also move each fact away from the code that acts on it. The completeness test gives the same list of places to fill, so the central module's advantage is smaller than it looks. If the tables start sharing most of their fields, or more than about five contexts grow one, the central profile becomes cheaper and this decision should be revisited.
+- One profile per agent in a central module, holding every customization point, with the same four values. This is equally sound on driver 1, and it beats the decision on driver 2, since a new agent is one file. We didn't choose it because every context would import that module, making it a new shared package, which is a Context Map change. It would also move each fact away from the code that acts on it. The completeness test gives the same list of places to fill, so the central module's advantage is smaller than it looks. If the tables start sharing most of their fields, or more than about five contexts grow one, the central profile becomes cheaper and this decision should be revisited.
 - One class per agent behind a factory, as #159 lists. We didn't choose it because two of the four agents can't honor a shared `install()`. Codex has no repo-local prompt folder, and Bob Shell reads Claude Code's `disable-model-invocation` key literally, so a command's body never runs (#84). An interface that half its implementations can't honor hides the "unsupported" case instead of recording it.
-- The tracker backend's shape, a data file per backend that maps each verb to a command. We didn't choose it because the direction is reversed. wfctl calls a tracker's commands, while an agent host reads files wfctl writes and calls wfctl's hooks. The tracker's `unsupported` answer for a verb a backend lacks is the same idea as the third value here, and this decision reuses it.
+- The tracker backend's shape, a data file per backend that maps each verb to a command. We didn't choose it because the direction is reversed. wfctl calls a tracker's commands, while an agent host reads files wfctl writes and calls wfctl's hooks. The tracker's `unsupported` answer for a verb a backend lacks is the same idea as the unsupported value here, and this decision reuses it.
 
 Making these tables a stable interface was also considered and not adopted. They are internal to wfctl, so renaming one updates every caller in the same change. What they need is to be easy to read and checked by a test, and that is what the completeness test adds.
 
 ## Consequences
 
-The ten `if agent == ...` branches become lookups in their context's table, and each table gains an entry for every agent. That includes the gap this record names: Codex and Copilot get an explicit "unsupported" entry for the worktree guard hook.
+The ten `if agent == ...` branches become lookups in their context's table, and each table gains an entry for every agent. That includes the gap this record names: Codex and Copilot get an explicit "unknown" entry for the worktree guard hook, naming #375, until someone measures whether either can run a hook before each shell command.
 
 Adding an agent is a code change in each table, not a single data file. The failing test lists every table that needs an entry. Whether a new agent should be a data-only change is still an open question for #159.
 
