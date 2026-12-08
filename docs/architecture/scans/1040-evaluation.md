@@ -1,6 +1,6 @@
 # Evaluation scan for #1040
 
-This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It compares wfctl's plan review with its original goals, with what its own history shows, and with the plan-review techniques in 13 upstream projects and 9 published sources. It marks each technique adopt, adapt, or reject, and proposes a method for the maintainer to accept, change, or reject under #1039. The coverage rows below come from the four research areas and the deliverables in #1040, and from the maintainer's comments on #1039 and #1040. They were written down before any source was read.
+This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It compares wfctl's plan review with its original goals, with what its own history shows, and with the plan-review techniques in 13 upstream projects and 9 published sources. It marks each technique adopt, adapt, or reject, and proposes a method for the maintainer to accept, change, or reject under #1039. The coverage rows below come from the four research areas and the deliverables in #1040, and from the maintainer's comments on #1039 and #1040. They were written down before any source was read. Finding 5 names the two alternatives it was chosen over, and the other proposals, findings 6 to 10, record none.
 
 Nothing here changes the skill. #1039 says skill changes wait until the maintainer accepts the method, so every change below is a proposal, and none of them adds a gate, a required second model, or waiver authority. Whether any proposal finds more defects than the current skill is unknown. That's #1038's question, and finding 13 hands it the variants and the cases.
 
@@ -19,7 +19,7 @@ Nothing here changes the skill. #1039 says skill changes wait until the maintain
 | --- | --- | --- |
 | A | The current skill compared with #501's original goals: what was kept, what changed on purpose, and what was deferred | Resolved (finding 1) |
 | B | What wfctl's plan reviews found, by round, who ran them, and which escaped defects they missed | Resolved (finding 2) |
-| C | Each upstream source pinned to a revision, read at the instruction level, with its implicit policy and its evidence | Resolved: three of the older papers were read at the abstract level only (finding 3) |
+| C | Each upstream source pinned to a revision, read at the instruction level, with its implicit policy and its evidence | Resolved: four papers (Song, Vallecillos-Ruiz, Basili, Porter) were read at the abstract level only, and Martin and Tsai wasn't read since it's paywalled (finding 3) |
 | D | Every technique marked adopt, adapt, or reject, with its source, reason, and cost | Resolved (finding 4) |
 | E | Reviewer composition | Resolved as a proposal (finding 5) |
 | F | Context sufficiency and an incomplete-review outcome, under #100 | Resolved as a proposal (finding 6) |
@@ -48,7 +48,7 @@ Nothing here changes the skill. #1039 says skill changes wait until the maintain
 6. Optional independent reviewers merge by evidence, keep minority findings, and never vote.
 7. The round cap and the sign-off belong to the command, not to the reviewer.
 
-Two departures were deliberate. QUESTION stopped being a grade, and a missing answer is now a `Missing Information` finding graded by what it blocks (`plan-review-severity`). The revision run lives in the command rather than the skill, so the skill stays read-only (`plan-review-boundaries`).
+Two departures were deliberate. QUESTION stopped being a grade, and a missing answer is now a `Missing Information` finding graded by what it blocks (`plan-review-severity`). The revision run lives in the command rather than the skill, so the skill stays read-only (`plan-review-boundaries`). The skill implements both, though both records are still `proposed`.
 
 Three of the original goals are still open:
 
@@ -208,7 +208,7 @@ We propose three changes to the report:
 
 1. A `Context` line, `complete` or `incomplete`, after `Reviewed inputs`. `incomplete` names each unreadable input. The reviewer checks every required input is readable before starting (technique 13).
 2. A `## Claims not verified` section listing each claim the plan depends on and the reviewer couldn't check, with the check that would settle it (technique 11). A claim there isn't a finding and isn't a pass.
-3. When the context is `incomplete`, the verdict is `inconclusive`, never `satisfied` (technique 12). That's the third value `plan-review-severity` already defines, so no new value is added. How an `inconclusive` plan review affects the gate is #100's decision, and until it decides, the command treats `inconclusive` as it does today for a missing spec or plan.
+3. When the context is `incomplete`, the verdict is `inconclusive`, never `satisfied` (technique 12). An open BLOCKER still makes the verdict `unsatisfied`, whatever the context. `inconclusive` is the third value the skill already uses (`plan-review-severity`, still `proposed`), so no new value is added. How an `inconclusive` plan review affects the gate is #100's decision, and until it decides, the command treats `inconclusive` as it does today for a missing spec or plan.
 
 The reviewer retrieves what it can before reporting, within the bounds the skill already sets: the inputs the command names, the records `design.md` lists, and code only to verify a named claim (technique 15). It doesn't widen the read to look thorough. A claim it couldn't check isn't treated as proof of a defect or of a clean review.
 
@@ -227,7 +227,7 @@ The report keeps four fields apart: severity (BLOCKER, MAJOR, MINOR), category (
 
 Four rules go with it:
 
-1. The reviewer never sets a disposition and never marks a finding `fixed` because a disposition says so. An accepted BLOCKER stays `open` with its disposition beside it, so the record shows both.
+1. The reviewer never sets a disposition and never marks a finding `fixed` because a disposition says so. An accepted BLOCKER stays `open` with its disposition beside it, so the record shows both. The verdict stays `unsatisfied`, and the person's acceptance is what lets the pipeline move on, the way a plan sign-off does today.
 2. A finding with a disposition carries forward under its ID, and a later run doesn't raise it again unless its evidence changed (technique 17).
 3. When an input changes, a re-review re-checks every finding whose evidence cites it, including dispositioned ones. A disposition on stale evidence is shown as stale.
 4. The reviewer lists what it set aside as out of scope and why (technique 21), so a testing concern for #878 doesn't vanish.
@@ -236,7 +236,7 @@ This adds no approval authority. An agent's dispositions follow #874 and #873's 
 
 #### 8. Challenging complexity: the plan justifies what it adds, against the problem it solves
 
-The maintainer asked plan review to challenge the solution against the product problem, the current milestone, the non-goals, and the accepted architecture. Rubric lens 8 already asks whether a smaller design would do. It's conditional, and its findings are always `Enhancement Suggestion`, so nothing makes the plan answer it.
+The maintainer asked plan review to challenge the solution against the product problem, the current milestone, the non-goals, and the accepted architecture. Rubric lens 8 already asks whether a smaller design would do. It isn't one of the three required lenses, and the rubric files a speculative improvement it finds as an `Enhancement Suggestion`, so nothing makes the plan answer it.
 
 We propose three changes:
 
@@ -261,9 +261,9 @@ The maintainer's direction is to stop when the plan is sufficient and every bloc
 
 We propose three rules:
 
-1. **Stop on sufficiency.** A run with no open BLOCKER and every MAJOR either fixed or dispositioned ends the review. MINOR findings get a disposition, `deferred #N` or `accepted risk`, rather than another run. In the history, 23 of 32 third runs found no new material finding.
+1. **Stop on sufficiency.** A run where every BLOCKER is fixed or accepted by a person, and every MAJOR is either fixed or dispositioned, ends the review. MINOR findings get a disposition, `deferred #N` or `accepted risk`, rather than another run. In the history, 23 of 32 third runs found no new material finding.
 2. **Escalate the approach, not the instance.** When a run finds a new MAJOR or BLOCKER of the same kind as one an earlier run found fixed, such as #622's new ways of writing a `gh` command, the finding is marked `needs decision` and asks whether the approach holds. Another revision that patches one more instance isn't the response. The rule uses the #871 families where one fits, and the reviewer's judgment where none does.
-3. **At the cap, rule on everything still open.** Each open finding gets a disposition, and the ruling is recorded (technique 19). Reaching the cap means asking why the review didn't converge. It doesn't allow moving on with an open BLOCKER.
+3. **At the cap, rule on everything still open.** Each open finding gets a disposition, and the ruling is recorded (technique 19). Reaching the cap means asking why the review didn't converge. It doesn't allow moving on with a BLOCKER no person has accepted.
 
 A fourth round as policy is #1038's to evaluate, as the maintainer said. Common attempt limits are #867's.
 
@@ -277,7 +277,7 @@ The method has one slot for it: after the deterministic checks and before the le
 
 These walk three real features through the proposed method. The counts come from each feature's scan file.
 
-**A localized change, #828.** The plan adds per-child timings to `wfctl verify`. Two runs found 7 MINOR findings and no BLOCKER or MAJOR, and a person signed off with 5 MINOR open. Under the proposal:
+**A localized change, #828.** The plan adds per-child timings to `wfctl verify`. Two runs found 12 MINOR findings and no BLOCKER or MAJOR. The first 7 were fixed, and a person signed off with 5 open. Under the proposal:
 
 1. One fresh reviewer runs, and the report says so. The reliability half of the security lens applies, since the change runs in the worktree removal hook. No trigger asks for more.
 2. Lens 8 asks whether a simpler approach records the same timings. The answer is in the plan, so there's no finding.
