@@ -79,6 +79,30 @@ def test_a_fence_indented_inside_a_list_item_still_opens_and_headings_are_seen()
     assert lines[heading].strip() == "## Boundary"
 
 
+def test_a_heading_inside_a_pre_block_does_not_end_the_section() -> None:
+    """#975. GitHub shows a `<pre>` block's lines as preformatted text, so a
+    `## ` line inside one is no heading. Read as one, it ended the Log there,
+    and the entry below it fell outside the section a write appends to."""
+    lines = "## Log\n\n<pre>\n## not a heading\n</pre>\n\n- entry\n\n## Next\n".splitlines()
+
+    heading, end = _arch._section_bounds(lines, "## log")
+
+    assert lines[end].strip() == "## Next"
+
+
+def test_a_comment_in_the_frontmatter_is_not_the_section() -> None:
+    """#979. A YAML comment such as `## Boundary` inside the frontmatter
+    reads as a heading to a line scan, and the scan returned it ahead of the
+    real section below."""
+    lines = (
+        "---\nstatus: proposed\n## Boundary\n---\n\n# X\n\n## Boundary\n\nreal\n"
+    ).splitlines()
+
+    heading, _ = _arch._section_bounds(lines, "## boundary")
+
+    assert heading == 7
+
+
 def test_log_bounds_is_now_a_call_to_section_bounds_and_keeps_its_own_trim() -> None:
     """`_log_bounds`'s insertion-index trim is its own need, not a property of
     `_section_bounds` — this is what proves the generalisation kept it."""

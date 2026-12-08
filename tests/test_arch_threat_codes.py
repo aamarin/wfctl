@@ -186,6 +186,254 @@ def test_a_heading_inside_a_comment_does_not_end_the_threat_model(tmp_path: Path
     assert marker_warnings(tmp_path) == []
 
 
+def test_a_heading_inside_a_script_block_still_warns_as_main_does(tmp_path: Path) -> None:
+    """#975, then security run 010. GitHub strips a `<script>` block, so the
+    reader sees one section with one item, and the walk reads it that way.
+    `main`'s reading takes `## draft` inside it as the end of the section and
+    warns that `I1` has no item. The checks report what either reading finds,
+    so that warning stays: hiding it means trusting the walk over `main`, and
+    run 010 found records where the walk drifts and `main` is right."""
+    write_svg(tmp_path, "I1")
+    tm = threat_model(catch=(item("I1"),)).replace(
+        "### Must keep catching", "<script>\n## draft\n</script>\n### Must keep catching"
+    )
+    write_record(tmp_path, tm)
+
+    assert marker_warnings(tmp_path) == ["drawing marker 'I1' has no item in the threat model"]
+
+
+def test_the_items_main_read_are_read_when_the_walk_hides_them_below_the_heading() -> None:
+    """Security run 008 on #975, s1 and s2. The walk found the heading, but a
+    fence inside a `<div>` block left a `<pre>` opening a block GitHub reads
+    as raw HTML, and every list below it went with it. `main` read three
+    items there and refused the accept for their missing markers, while the
+    head read none and let it through."""
+    body = (
+        "---\nstatus: proposed\n---\n\n# T\n\n## Threat model\n\n"
+        "<div>\n```\n\n<div>\n```\n<pre>\n\n"
+        "### Must keep catching\n\n1. (S1) a\n2. (S2) b\n\n### Accepts\n\n1. (I1) c\n"
+    )
+
+    assert ["S1", "S2", "I1"] in [
+        [i.code for i in r] for _, r in _threat_codes.readings(body)
+    ]
+
+
+_HIDDEN_PRE = "<div>\n```\n\n<div>\n```\n<pre>\n\n"
+
+
+@pytest.mark.parametrize(
+    ("lists", "expected"),
+    [
+        (
+            _HIDDEN_PRE + "1. a\n\n<script>\n## x\n</script>\n\n### Accepts\n\n1. (I1) b\n",
+            [(_threat_codes.CATCH, ""), (_threat_codes.ACCEPTS, "I1")],
+        ),
+        (
+            _HIDDEN_PRE + "1. a\n\n<script>\n## x\n</script>\n\n"
+            "### Accepts\n\n1. (I1) b\n2. (I2) c\n",
+            [(_threat_codes.CATCH, ""), (_threat_codes.ACCEPTS, "I1"),
+             (_threat_codes.ACCEPTS, "I2")],
+        ),
+        (
+            "<script>\n1. (S1) a\n```\n</script>\n\n1. (I1) b\n",
+            [(_threat_codes.CATCH, "S1"), (_threat_codes.CATCH, "I1")],
+        ),
+        (
+            _HIDDEN_PRE + "1. (S2) a\n```\n</pre>\n\n1. (S1) b\n",
+            [(_threat_codes.CATCH, "S2"), (_threat_codes.CATCH, "S1")],
+        ),
+    ],
+    ids=["s1-tie", "walk-reads-more", "s4-script", "s3-pre"],
+)
+def test_the_items_either_reading_finds_are_all_read(
+    lists: str, expected: list[tuple[str, str]]
+) -> None:
+    """Security run 009 on #975, s1 to s4. The item reader kept whichever
+    reading found more items, but the walk and `main`'s reading each lose
+    different lines, so one item from each made a tie the walk won. `main`
+    read the item the head dropped and refused the accept for it, while the
+    head let the record through. Each case here has one reading find items
+    the other misses, the second one with the walk finding more."""
+    body = (
+        "---\nstatus: proposed\n---\n\n# T\n\n## Threat model\n\n"
+        "### Must keep catching\n\n" + lists
+    )
+
+    read = {(i.heading, i.code) for _, r in _threat_codes.readings(body) for i in r}
+    assert set(expected) <= read
+
+
+@pytest.mark.parametrize(
+    ("tail", "warning"),
+    [
+        (
+            "### Must let through\n\n</pre>\n\n1. (S1) foo\n",
+            "threat model item 'S1' is under 'Must let through', which takes L codes only",
+        ),
+        (
+            "```\n</pre>\n1. (S1) foo\n```\n",
+            "drawing marker 'S1' has no item in the threat model",
+        ),
+    ],
+    ids=["heading-the-walk-hides", "item-in-a-code-block"],
+)
+def test_the_checks_report_what_main_reports_when_the_walk_drifts(
+    tmp_path: Path, tail: str, warning: str
+) -> None:
+    """Security run 010 on #975, s1 to s3. Merging the two readings' items
+    let the walk's extra item, or its heading for a shared item, clear a
+    problem `main` reports. Below a `<pre>` the walk opens where GitHub opens
+    none, the walk files `S1` under the wrong list, or reads it out of a code
+    block. `main` refused both records for naming no threat and for the
+    warning here, and the head let both through."""
+    write_svg(tmp_path, "S1")
+    drawing = _drawing.read_svg("drawings/a-data-flow.svg", tmp_path)
+    body = (
+        "---\nstatus: proposed\n---\n\n# T\n\n## Threat model\n\n"
+        "### Must keep catching\n\n" + _HIDDEN_PRE + tail
+    )
+
+    assert warning in [p.problem for p in _threat_codes.problems(body, lambda comments_only: [drawing], proposed=True)]
+    assert _threat_codes.names_no_threat(body) is not None
+
+
+_DRIFTED_LISTS = (
+    "## Threat model\n\n### Defends against\n\nx\n\n### Must keep catching\n\n1. (S1) foo\n\n"
+    + _HIDDEN_PRE + "```\n</pre>\n```\n\n"
+)
+
+
+def test_the_threat_checks_read_the_drawing_main_reads_past_a_decoy_boundary(
+    tmp_path: Path,
+) -> None:
+    """Security run 012 on #975, s1. The threat model checks read the lists
+    both ways but took the drawing from the walk alone. Where the walk
+    drifts, it skips the `## Boundary` GitHub shows and finds a second one
+    GitHub shows as code, so the head checked a decoy drawing whose markers
+    all match. `main` read the real drawing and refused the accept for its
+    `S2` marker, which no item names."""
+    write_svg(tmp_path, "S1", "S2")
+    write_svg(tmp_path, "S1", name="b-data-flow.svg")
+    path = tmp_path / "a.md"
+    path.write_text(
+        "---\nstatus: proposed\ndiagram: data-flow\n---\n\n# a\n\n"
+        f"## Log\n\n{_PROPOSED_LOG}\n\n## Decision\n\nThe tool reads the form.\n\n"
+        + _DRIFTED_LISTS
+        + f"## Boundary\n\n{_LINK}\n## Notes\n\nn\n\n"
+        "```\n\n## Boundary\n\n![b](drawings/b-data-flow.svg)\n\n```\n"
+    )
+
+    assert "drawing marker 'S2' has no item in the threat model" in marker_warnings(tmp_path)
+    assert any(b.startswith("drawing marker 'S2' has no item") for b in marker_blockers(path))
+
+
+def test_the_threat_checks_read_the_drawing_main_reads_past_a_decoy_definition(
+    tmp_path: Path,
+) -> None:
+    """Security run 013 on #975, s2. Reading the `## Boundary` section both
+    ways didn't reach a drawing linked by reference, since its definition was
+    still looked up with the walk alone. Where the walk drifts, it hides the
+    first `[d]:` definition, which GitHub uses, and takes a later one GitHub
+    ignores, so both readings checked a decoy drawing. `main` read the real
+    one and refused the accept for its `S2` marker."""
+    write_svg(tmp_path, "S1", "S2")
+    write_svg(tmp_path, "S1", name="b-data-flow.svg")
+    path = tmp_path / "a.md"
+    path.write_text(
+        "---\nstatus: proposed\ndiagram: data-flow\n---\n\n# a\n\n"
+        f"## Log\n\n{_PROPOSED_LOG}\n\n## Decision\n\nThe tool reads the form.\n\n"
+        "## Threat model\n\n### Defends against\n\nx\n\n### Must keep catching\n\n1. (S1) foo\n\n"
+        "## Boundary\n\n![the flow][d]\n\n## Notes\n\n" + _HIDDEN_PRE
+        + "[d]: drawings/a-data-flow.svg\n\n</pre>\n\n[d]: drawings/b-data-flow.svg\n"
+    )
+
+    assert "drawing marker 'S2' has no item in the threat model" in marker_warnings(tmp_path)
+    assert any(b.startswith("drawing marker 'S2' has no item") for b in marker_blockers(path))
+
+
+def test_each_reading_of_the_lists_is_checked_against_its_own_drawing(tmp_path: Path) -> None:
+    """Code run 003 on #975, c1 to c3. The checks compared both readings of
+    the lists with both readings of the drawing. Here `main`'s reading ends
+    the threat model at the `## x` inside the second `<script>` block and
+    takes the decoy `## Boundary` inside the first one. Each reading agrees
+    with its own drawing, and `main` reported nothing, but the walk's items
+    against `main`'s drawing said `S2` had no marker, and `main`'s items
+    against the walk's drawing said marker `S2` had no item."""
+    write_svg(tmp_path, "S1", "S2")
+    write_svg(tmp_path, "S1", name="b-data-flow.svg")
+    path = tmp_path / "a.md"
+    path.write_text(
+        "---\nstatus: proposed\ndiagram: data-flow\n---\n\n# a\n\n"
+        f"## Log\n\n{_PROPOSED_LOG}\n\n## Decision\n\nThe tool reads the form.\n\n"
+        "<script>\n## Boundary\n\n![decoy](drawings/b-data-flow.svg)\n</script>\n\n"
+        "## Threat model\n\n### Defends against\n\nx\n\n### Must keep catching\n\n1. (S1) foo\n\n"
+        "<script>\n## x\n</script>\n\n### Accepts\n\n1. (S2) bar\n\n"
+        f"## Boundary\n\n{_LINK}"
+    )
+
+    assert marker_warnings(tmp_path) == []
+    assert marker_blockers(path) == []
+
+
+@pytest.mark.parametrize(
+    ("note", "definitions"),
+    [
+        ("  ~~~~\n", "[d]: drawings/a-data-flow.svg\n"),
+        ("\n  [d]: drawings/b-data-flow.svg\n", "[d]: drawings/a-data-flow.svg\n"),
+    ],
+    ids=["fence-hides-the-definition", "decoy-definition"],
+)
+def test_a_reference_definition_is_read_below_the_frontmatter(
+    tmp_path: Path, note: str, definitions: str
+) -> None:
+    """Code run 003 on #975, c1 to c3. The section lookups start below the
+    frontmatter since #979, but the reference definitions were still read
+    from the first line. A `~~~~` in a YAML block scalar opened a fence that
+    hid the real `[d]:` definition, so `accept` refused for a definition the
+    record has. A `[d]:` line in the YAML won over the real one, so the check
+    compared the markers with a decoy drawing and passed a marker no item
+    names."""
+    write_svg(tmp_path, "S1", "S2")
+    write_svg(tmp_path, "S1", name="b-data-flow.svg")
+    path = tmp_path / "a.md"
+    path.write_text(
+        f"---\nstatus: proposed\ndiagram: data-flow\nnote: |\n{note}---\n\n# a\n\n"
+        f"## Log\n\n{_PROPOSED_LOG}\n\n## Decision\n\nThe tool reads the form.\n\n"
+        "## Threat model\n\n### Defends against\n\nx\n\n### Must keep catching\n\n1. (S1) foo\n\n"
+        "## Boundary\n\n![the flow][d]\n\n" + definitions
+    )
+    blockers = _arch.accept_blockers(_arch.parse_record(path))
+
+    assert not any("never defines" in b for b in blockers)
+    assert any(b.startswith("drawing marker 'S2' has no item") for b in blockers)
+
+
+def test_a_problem_two_items_share_is_reported_for_each_of_them(tmp_path: Path) -> None:
+    """Security run 011 on #975, s3. Merging the two readings' problems
+    dropped every repeat, so two uncoded items that each read as item 1 of
+    a `Must keep catching` list got one warning where `main` gave two."""
+    write_svg(tmp_path, "I1")
+    drawing = _drawing.read_svg("drawings/a-data-flow.svg", tmp_path)
+    body = (
+        "---\nstatus: proposed\n---\n\n# T\n\n## Threat model\n\n"
+        "### Must keep catching\n\n1. a\n\n### Must keep catching\n\n1. b\n\n"
+        "### Accepts\n\n1. (I1) c\n"
+    )
+
+    found = [p.problem for p in _threat_codes.problems(body, lambda comments_only: [drawing], proposed=True)]
+    assert found.count("threat model item 1 under 'Must keep catching' has no code") == 2
+
+
+def test_a_threat_model_comment_in_the_frontmatter_is_not_the_section() -> None:
+    """#979. A YAML comment `## Threat model` inside the frontmatter reads as
+    the heading to a line scan, so a record with no threat model was checked
+    as if it had one."""
+    body = "---\nstatus: proposed\n## Threat model\n---\n\n# A\n\n## Decision\n\nx\n"
+
+    assert not _threat_codes.has_threat_model(body)
+
+
 @pytest.mark.parametrize("code", ["S1", "T1", "R1", "I1", "D1", "E1", "I10"])
 def test_every_stride_letter_reads_as_a_code(tmp_path: Path, code: str) -> None:
     """C8. Each STRIDE letter is a code, and so is a two-digit counter."""
@@ -1054,7 +1302,8 @@ def test_the_reader_finds_the_items_in_every_existing_threat_model() -> None:
 
     assert records
     for record in records:
-        assert _threat_codes.read_items(record.body), record.slug
+        found = [items for _, items in _threat_codes.readings(record.body)]
+        assert found and all(found), record.slug
 
 
 # --- a threat model that names no threat (#960) -----------------------------------
