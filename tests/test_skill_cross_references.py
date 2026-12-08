@@ -43,14 +43,15 @@ def test_every_referenced_skill_ships() -> None:
 
 
 def test_the_form_selection_table_has_exactly_one_home() -> None:
-    """The pull request template and `check-body` both point at this table in
-    `opening-a-change` rather than restating it. A copy goes stale the first time
+    """The pull request template, `check-body`, and both skills that draw point
+    at this table rather than restating it. A copy goes stale the first time
     the table changes and then contradicts its owner silently, which
-    `knowledge-placement` calls the condition with no owner.
+    `knowledge-placement` calls the condition with no owner. Its home moved
+    from `opening-a-change` to a shared reference in #1057.
     """
     homes = [md for md in _AGENTS.rglob("*.md") if "| The material is |" in md.read_text()]
     assert [m.relative_to(_AGENTS).as_posix() for m in homes] == [
-        "skills/opening-a-change/SKILL.md"
+        "skills/design-levels/references/choosing-a-drawing.md"
     ]
 
 
@@ -64,6 +65,10 @@ def test_opening_a_change_routes_an_old_template_to_the_moved_table() -> None:
     step_4 = skill.split("## Step 4")[1].split("\n## ")[0]
     assert "`conversation-response-shape`" in step_4
     assert '"Choosing a drawing"' in step_4
+    # The section Step 4 names is now the short one, so the table is one link
+    # further on (#1057).
+    section = skill.split("\n## Choosing a drawing\n")[1].split("\n## ")[0]
+    assert "design-levels/references/choosing-a-drawing.md" in section
 
 
 def test_start_session_loads_the_in_force_set() -> None:
@@ -1408,3 +1413,66 @@ def test_no_shipped_file_sends_a_change_straight_to_implementation() -> None:
         if "straight to implementation" in " ".join(md.read_text().lower().split())
     ]
     assert not offenders, f"still send a change straight to implementation: {offenders}"
+
+
+# --- writing-an-issue (#1057) ---
+
+_ISSUE_SKILL = _AGENTS / "skills" / "writing-an-issue"
+_ISSUE_TYPES = ("bug", "enhancement", "research", "epic", "follow-up")
+_DRAWING_REF = "design-levels/references/choosing-a-drawing.md"
+
+
+def test_the_issue_skill_names_every_reference_file_it_loads() -> None:
+    """The core has to name each reference file and when to read it, or the
+    agent never loads it (`1057-issue-guidance-loads-by-type`, Consequences).
+    A name with no file behind it is a read that stops nothing."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    for name in ("issue-format", *_ISSUE_TYPES):
+        assert f"references/{name}.md" in core, name
+    named = set(re.findall(r"references/([a-z-]+\.md)", core))
+    missing = [n for n in sorted(named) if not (_ISSUE_SKILL / "references" / n).exists()]
+    assert missing == []
+
+
+def test_the_shared_issue_format_has_its_seven_sections_in_order() -> None:
+    """FR-018. The order is the reader's: what the issue is for, why, the
+    drawing, what it covers, what was decided and assumed, how to tell it's
+    done, and where to read more."""
+    text = (_ISSUE_SKILL / "references" / "issue-format.md").read_text()
+    headings = [
+        "## Goal", "## Context", "## Visualization", "## Scope",
+        "## Decisions and constraints", "## Acceptance criteria", "## References",
+    ]
+    positions = [text.find(f"\n{h}\n") for h in headings]
+    assert -1 not in positions, dict(zip(headings, positions))
+    assert positions == sorted(positions)
+    criteria = text.split("\n## Acceptance criteria\n")[1].split("\n## ")[0]
+    assert "how it's verified" in criteria
+
+
+def test_the_drawing_rules_live_in_one_file_both_skills_link() -> None:
+    """`1057-drawing-choice-shared-reference`: one edit changes how both issues
+    and PRs pick a drawing. Each shared drawing file opens by saying which
+    question it answers, since a reader now has two to choose from."""
+    shared = (_AGENTS / "skills" / _DRAWING_REF).read_text()
+    assert "| The material is |" in shared
+    assert "**Tabular content goes in a table.**" in shared
+    opening = next(line for line in shared.splitlines()[1:] if line.strip())
+    assert "which drawing" in opening.lower()
+    style = (_AGENTS / "skills" / "design-levels" / "references" / "drawing-style.md").read_text()
+    style_opening = next(line for line in style.splitlines()[1:] if line.strip())
+    assert "svg" in style_opening.lower()
+    for skill in ("opening-a-change", "writing-an-issue"):
+        text = (_AGENTS / "skills" / skill / "SKILL.md").read_text()
+        assert _DRAWING_REF in text, skill
+
+
+def test_opening_a_change_keeps_only_its_pr_rules_beside_the_link() -> None:
+    """The short section keeps the rule only a PR body needs, that a change
+    which only rewords text reads Before / After as `N/A`, and leaves every
+    general rule to the shared file."""
+    skill = (_AGENTS / "skills" / "opening-a-change" / "SKILL.md").read_text()
+    section = skill.split("\n## Choosing a drawing\n")[1].split("\n## ")[0]
+    assert _DRAWING_REF in section
+    assert "N/A" in section
+    assert "| The material is |" not in section
