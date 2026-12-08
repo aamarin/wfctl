@@ -190,3 +190,4 @@ removes none.
 - 2026-12-08  amended     — the plan's author never runs its review, and an open testing question stops the agent sign-off (PR #1030 review)
 - 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
 - 2026-12-08  amended     — answers are recorded below the reviewed part, and the record names the stops that rely on the agent (#1059)
+- 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
