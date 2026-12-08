@@ -112,9 +112,12 @@ names the findings it settles.
      to another process, after a reboot or reuse, its start time differs, and
      wfctl leaves that process alone without a message, since it isn't one
      wfctl started.
-- wfctl reads a start time with `ps -o lstart= -p <pid>`, run with `LC_ALL=C`
-  and `TZ=UTC` in its environment, so the text doesn't depend on the locale or
-  time zone of whoever runs wfctl (PR-017).
+- On Linux, wfctl reads a start time from `/proc` as the boot ID and the
+  start time in clock ticks, since a slim container often has no `ps`. The
+  boot ID keeps a reboot from making two processes look the same. Elsewhere,
+  it runs `ps -o lstart= -p <pid>` with `LC_ALL=C` and `TZ=UTC` in its
+  environment, so the text doesn't depend on the locale or time zone of
+  whoever runs wfctl (PR-017).
 - If the leader has exited but the group still has members, wfctl can't check
   that the group is the one it started. It leaves the group running and prints
   `⚠ Left process group 41907 from an earlier fault run running: its leader

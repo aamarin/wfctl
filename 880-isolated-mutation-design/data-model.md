@@ -14,6 +14,7 @@ faults/
 ├── F1.log            the fault run's combined output
 ├── P1.json           one outcome record per probe, with the same three files beside it
 ├── orphans.json      leftover process groups wfctl left running, absent when there are none
+├── baseline.log      the last failing baseline's output, replaced by the next batch whose baseline fails
 └── …
 ```
 
@@ -88,7 +89,7 @@ describes the run holding it, and is empty when no run is in progress:
 | `command`, `config_ref` | The argv before `{report}` substitution, and the trunk ref it came from |
 | `pending` | One entry per reserved ID without a record yet: `kind`, `patch`, `patch_file`, `patch_sha256`, `tests` |
 | `child_pgid` | The process group of the test command running now, or `null` between commands (research R5) |
-| `child_started` | The group leader's start time, from `ps -o lstart=` with `LC_ALL=C` and `TZ=UTC`, or `null` |
+| `child_started` | The group leader's start time, or `null`. On Linux it's `<boot_id> <start ticks>` from `/proc`, and elsewhere it's `ps -o lstart=` output with `LC_ALL=C` and `TZ=UTC` (research R5) |
 
 If a run takes the flock and finds content left, an earlier run was killed.
 The new run kills that run's child group if the leader's start time still
