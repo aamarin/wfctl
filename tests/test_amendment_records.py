@@ -252,6 +252,34 @@ def test_line_endings_and_trailing_spaces_are_not_an_edit() -> None:
     assert amendment_problems(BASE, head) == ()
 
 
+@pytest.mark.parametrize(("before", "after"), [("##", "## "), ("## ", "##")])
+def test_a_trailing_space_on_an_empty_heading_below_the_log_is_not_an_edit(
+    before: str, after: str,
+) -> None:
+    """L5, security run 019 on #975, s1, s2 and s3. GitHub reads `##` and
+    `## ` as the same empty heading, which ends the `Log`. The gate read only
+    `## ` as a heading, so adding or removing the space moved the end of the
+    `Log`, and the gate refused the record as a rewritten one."""
+    base = logged(BASE, before, "A note.")
+    head = logged(BASE, after, "A note.")
+
+    assert amendment_problems(base, head) == ()
+
+
+@pytest.mark.parametrize(("before", "after"), [(" ", ""), ("", " ")])
+def test_a_trailing_no_break_space_on_agreed_text_is_not_an_edit(
+    before: str, after: str,
+) -> None:
+    """L5, security run 019 on #975, s1, s2 and s3. The gate stripped only
+    trailing spaces and tabs before comparing the agreed text. If an editor
+    added or removed a trailing U+00A0 in the Decision, the gate read it as
+    an edit with no `amended` line."""
+    base = BASE.replace("four modes.", f"four modes.{before}")
+    head = BASE.replace("four modes.", f"four modes.{after}")
+
+    assert amendment_problems(base, head) == ()
+
+
 @pytest.mark.parametrize("separator", [" ", " ", "\x0b", "\x0c", "\x1c", "\x85"])
 def test_a_field_hidden_on_the_status_line_is_an_edit(separator: str) -> None:
     """T3. The frontmatter reader splits lines the way `str.splitlines` does,
