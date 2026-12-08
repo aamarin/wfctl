@@ -231,7 +231,9 @@ def walk_lines(lines: Iterable[str], *, comments_only: bool = False) -> Iterator
             comment = end is _COMMENT_END
             if end.search(line):
                 end = None
-            yield Line(number, line, True, opened, False, True, comment)
+            yield Line(
+                number, line, inside=True, opened=opened, fence=False, html=True, comment=comment,
+            )
             continue
         if marker is None:
             # Only a comment opens inside a block that ends at a blank line.
@@ -239,19 +241,29 @@ def walk_lines(lines: Iterable[str], *, comments_only: bool = False) -> Iterator
             if block is not None:
                 opened = number
                 end = None if block.search(line) else block
-                yield Line(number, line, True, number, False, True, block is _COMMENT_END)
+                yield Line(
+                    number, line, inside=True, opened=number, fence=False, html=True,
+                    comment=block is _COMMENT_END,
+                )
                 continue
             opener = opens_fence(line)
             blank_ended = blank_ended or _opens_blank_ended(line)
-            yield Line(number, line, False, None, opener is not None, False, False)
+            yield Line(
+                number, line, inside=False, opened=None, fence=opener is not None,
+                html=False, comment=False,
+            )
             if opener is not None:
                 marker, opened = opener, number
             continue
         if closes_fence(line, marker):
             marker = None
-            yield Line(number, line, False, None, True, False, False)
+            yield Line(
+                number, line, inside=False, opened=None, fence=True, html=False, comment=False,
+            )
             continue
-        yield Line(number, line, True, opened, False, False, False)
+        yield Line(
+            number, line, inside=True, opened=opened, fence=False, html=False, comment=False,
+        )
 
 
 def walk(text: str) -> Iterator[Line]:
