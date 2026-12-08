@@ -146,8 +146,9 @@ Ideas proposed:
 
 Rejected:
 - "Respond to all answers with a further question." Unbounded follow-up
-  turns a walkthrough into an interrogation, so follow-ups stay within the
-  two-push limit.
+  turns a walkthrough into an interrogation. A follow-up goes to an answer
+  that left a gap, within the two-push limit, or is a single transfer when
+  a grounded answer leaves a variation the risk depends on untested.
 - A question about the question itself, which turns the walkthrough toward
   the method and away from the change.
 

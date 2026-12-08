@@ -218,7 +218,9 @@ Selection keeps the existing ranking in `plan-walkthrough` step 5 and adds two i
 
 The walkthrough doesn't ask what other steps own. The plan review owns whether the plan covers the spec and agrees with the records, clarify owns ambiguity in the spec, analyze owns consistency across spec, plan, and tasks, and test planning owns which tests to write. A walkthrough question that exposes a defect in any of those goes to the step that owns it, as #1037's scope section says.
 
-Stopping keeps `question-quality.md`'s four conditions and adds none, with one change in emphasis: there is no question count. The person can stop at any point. #1038 measures whether a smaller set of questions does as well, and the count waits for its results.
+Condition 1 of `question-quality.md`'s selection rule keeps a question only when the answer could change the design, the implementation, the verification strategy, or the risk accepted. In attended mode, that leaves out a question about a settled decision even when the answer would show the person can't explain a mechanism the change depends on. The proposal adds that case to condition 1 for attended mode: a question also qualifies when its answer shows whether the person can explain a mechanism the change depends on. The question is about the mechanism, and the answer isn't used to grade the person (finding 3).
+
+Stopping keeps `question-quality.md`'s four conditions, with two changes. First, in attended mode, "the material decisions are grounded" means the person's answers about them are grounded, not that the records establish them. A decision the records settle still needs the person to explain it before the walkthrough stops on it. Second, there is no question count. The person can stop at any point. #1038 measures whether a smaller set of questions does as well, and the count waits for its results.
 
 #### 7. Unattended use keeps the templates and changes who answers
 
@@ -246,17 +248,17 @@ We didn't give the investigation a three-round loop of its own, because it would
 
 #### 8. Worked examples
 
-Each example is illustrative. They use defects from wfctl's history, as they were before their fix, so the follow-ups can point at behavior that went wrong. They don't describe wfctl as it is now. They were also picked knowing the defect, so they show how the method could work and don't show that it finds defects or helps anyone learn (finding 10).
+Each example is illustrative. All but the scope example use defects from wfctl's history, as they were before their fix, so the follow-ups can point at behavior that went wrong. They don't describe wfctl as it is now. The examples with a defect were picked knowing it, so they show how the method could work and don't show that it finds defects or helps anyone learn (finding 10).
 
 ##### Plan walkthrough: the review round cap
 
-Claim in the plan: "Each review group runs at most `review.rounds` times on a branch between sign-offs. wfctl counts a group's runs from the review notes."
+Claim in the plan: "Each review group runs at most `review.rounds` times on a branch between sign-offs. wfctl counts a group's runs from the run folders in the branch's state folder."
 
 Question (lens 6, State; move Predict):
 
 > The security group has run four times on this branch and still has unreviewed commits. With `review.rounds` at its default of 4, what does `wfctl review start security` do on the fifth run? Answer before you look at the plan again.
 
-**If the answer is grounded:** "The fifth run is refused until the user signs off, and wfctl counts the four runs from the review notes." The answer doesn't say what the review notes key the count by, and a rename would reset a count keyed by branch name, so the follow-up is a transfer:
+**If the answer is grounded:** "The fifth run is refused until the user signs off, and wfctl counts the four run folders." The answer doesn't say that the state folder is named after the branch, and a rename would reset a count kept there, so the follow-up is a transfer:
 
 > Now the branch is renamed between the third and fourth run. Does the count still hold?
 
@@ -330,9 +332,41 @@ A grounded answer names a hypothesis, such as "the push never ran", and a check 
 
 A grounded answer notes that the test runs with a reachable `origin`, so it proves the happy path and says nothing about a failed push.
 
+##### Plan walkthrough: whether the extra complexity is needed
+
+Claim in the plan: "Before the MVP ships, the worktree guard recognizes every way of writing a refused command, including quoting, shell wrappers, aliases, and escape sequences."
+
+Question (lens 11, Scope; move Challenge):
+
+> Which approved requirement needs the guard to recognize every way of writing the command before the MVP ships? What's the simplest design that meets the requirements that are approved?
+
+**If the answer is grounded:** the person names the requirement, or says none needs it and names a simpler design. For example, the guard refuses the plain forms, and the required `review` check on GitHub fails a PR with unreviewed commits whichever way the command was written. The follow-up predicts the cost of deferring:
+
+> Suppose the guard ships recognizing only the plain forms. An agent writes the command another way. What happens, and what catches it?
+
+A grounded answer traces the command past the guard to the `review` check. Then one more question asks what would justify revisiting the decision:
+
+> What evidence would tell us it's time to handle the other forms?
+
+A grounded answer names a trigger, such as a wrapped command getting past both the guard and the check in a real run.
+
+**If the answer is asserted:** "It's more secure." The follow-up is a challenge:
+
+> Which threat does each extra form close that the `review` check doesn't, and what does it cost to build and maintain?
+
+These questions use the intent, rationale, and scope lenses, and they need no new move or lens. The walkthrough records the answers and doesn't decide the deferral. How deep to go for a given risk is for #873, and who decides a deferral is for #874.
+
 ##### The same plan question, unattended
 
-The agent takes the round cap question above and investigates instead of asking. It predicts from the plan that a rename between runs keeps the count, then looks for what keys the count. The plan says "from the review notes" and doesn't say what the notes are keyed by. The agent records a Missing Information finding against the plan, citing the line, and stops there. It doesn't answer the question in the plan's place, and nothing it records stands in for the developer's walkthrough.
+The agent takes the round cap question above and investigates instead of asking. It predicts from the plan that a rename between runs keeps the count, then checks that against the evidence it can reach, before it records anything as missing:
+
+1. The code, as it was before the fix, counts the run folders in the branch's state folder, and that folder is named after the branch.
+2. A test that renames the branch between runs would show whether the count survives. The agent looks for one and finds none.
+3. No accepted record says what keys the count.
+
+The evidence answers the question: a rename moves the branch to a new state folder with no run folders, so the count resets. That contradicts the prediction, and the agent records a Risk / Failure Mode finding against the plan, citing the line in the plan and the function in the code. It records the missing test as well. If the code had left the question open, the agent would record what it checked and what stayed unresolved, as a Missing Information finding. The fix that followed, `review-round-issue-key`, adds a tally kept by issue, so a rename no longer resets the count.
+
+The plan's claim and the agent's finding don't stand in for the developer's walkthrough.
 
 ##### Outside wfctl
 
@@ -348,9 +382,9 @@ Items 1 - 5 below are proposals, and none of them is made here. Item 6 is made o
 
 1. **A new `references/question-moves.md`** holding the six moves, their templates, the follow-up table, and the diagrams. It's the one authoritative copy for both the walkthrough and plan review, since two copies would drift apart. It lives in `plan-walkthrough`, and plan review reads it by its installed path, `.agents/skills/plan-walkthrough/references/question-moves.md`. `design-levels` already points at `.agents/skills/architecture-decisions/references/threat-model.md` the same way. Both skills install into the shared `.agents/` layer, so the path resolves wherever plan review runs. #1040 decides where in plan review the file is read.
 2. **`interrogation-lenses.md`** keeps its 11 lenses and gains one line per lens naming the moves that suit it, from finding 4's table.
-3. **`question-quality.md`** replaces "Skip what is already established" with finding 6's split by move, and adds the #871 family table. Condition 2 of its selection rule, "The current artifacts do not already establish the answer", gets the same split.
+3. **`question-quality.md`** replaces "Skip what is already established" with finding 6's split by move, and adds the #871 family table. Condition 2 of its selection rule, "The current artifacts do not already establish the answer", gets the same split. Condition 1 gains the attended case from finding 6, and the stop condition "the material decisions are grounded" gains finding 6's reading for attended mode.
 4. **`SKILL.md` step 7** points to the follow-up table instead of "ask one focused follow-up". Two other lines in `SKILL.md` carry the old skip rule and get finding 6's split as well: step 4's "Do not ask the person to restate what the artifacts answer clearly", and the rule "Skip a question that reliable evidence already answers". The line "never answer a question yourself" gains the first-attempt limit from finding 5, so that help after a recorded gap doesn't contradict it. Package B designs that help.
-5. **`examples.md`** gains the three attended walkthrough examples in finding 8. The unattended and outside-wfctl examples stay in this evaluation.
+5. **`examples.md`** gains the four attended walkthrough examples in finding 8. The unattended and outside-wfctl examples stay in this evaluation.
 6. **`source-map.md`** gains Tawfik et al., Shen and Tamkin, the Socratic questioning article, and Zeller. Each entry has a direct link, the sections read, the techniques adopted or adapted, the assumptions rejected, and the source's limits.
 
 The move is visible in each question, which is enough for a developer reading one walkthrough. It may not be enough for a retrospective across many walkthroughs, which needs to recover the same facts reliably. These are candidate fields for that, not required additions:
