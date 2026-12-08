@@ -244,3 +244,93 @@ def test_a_skill_name_the_manifest_invented_cannot_forge_a_bullet(repo: Path) ->
     assert result.exit_code == 0
     assert "- forged:" not in result.output
     assert "real: legitimate" in result.output
+
+
+# --- #1009: the `prompt` event ------------------------------------------------
+#
+# The auto-continue Stop hook sends an unattended agent back to the next step
+# only on a turn a pipeline command started. A question the user types mid-run
+# gets an answer and a stop, so this hook records which kind each prompt was.
+
+import types
+
+from wfctl.evidence import read_events
+
+PIPELINE = [
+    "/speckit.plan",
+    "/speckit.plan some args",
+    "   /speckit.plan",
+    "/plan-review",
+    "/start-session",
+    "/speckit.orchestrate",
+    "/speckit-plan",
+    "/speckit-orchestrate",
+    "/fanning-out-code-review",
+    "/ui-design",
+]
+USER = [
+    "what does this step do?",
+    "continue",
+    "Continue.",
+    "/speckit.planx",
+    "please run /speckit.plan now",
+]
+
+
+def _prompts(agent_dir: Path) -> list[dict]:
+    return [e for e in read_events(agent_dir) if e.get("event") == "prompt"]
+
+
+def _submit(repo_root: Path, stdin: str) -> None:
+    result = runner.invoke(app, ["hook", "user-prompt"], input=stdin)
+    assert result.exit_code == 0, result.output
+
+
+def _stdin(repo_root: Path, prompt: str, session: str = "s1") -> str:
+    return json.dumps({"session_id": session, "cwd": str(repo_root), "prompt": prompt})
+
+
+@pytest.mark.parametrize(
+    ("prompt", "kind"),
+    [*((p, "pipeline") for p in PIPELINE), *((p, "user") for p in USER)],
+)
+def test_each_prompt_is_recorded_as_pipeline_or_user(
+    storyctl_dir: types.SimpleNamespace, prompt: str, kind: str,
+) -> None:
+    """C16 [O15]. The first word decides, compared exactly, so a command
+    named mid-sentence or a longer word starting with one is the user's. A
+    plain "continue" is the user's too, since the Stop hook already sends the
+    agent on without it. Both spellings of a command count, since the Claude
+    layer ships each as a slash command and as a skill."""
+    (storyctl_dir.repo_root / "wfctl.json").write_text(json.dumps({"steps": {"brainstorm": [
+        {"name": "ui-design", "command": "/ui-design", "evidence": "ui.md"},
+    ]}}))
+
+    _submit(storyctl_dir.repo_root, _stdin(storyctl_dir.repo_root, prompt))
+
+    events = _prompts(storyctl_dir.agent_dir)
+    assert [(e["session"], e["kind"]) for e in events] == [("s1", kind)]
+
+
+@pytest.mark.parametrize("stdin", ["", "not json", "[]", '{"prompt": "/speckit.plan"}'])
+def test_input_with_no_prompt_or_session_writes_no_event(
+    storyctl_dir: types.SimpleNamespace, stdin: str,
+) -> None:
+    """C16 [O15]. Until #1009 the hook read no stdin, so a caller that sends
+    none, or sends something else, sees nothing change."""
+    _submit(storyctl_dir.repo_root, stdin)
+
+    assert _prompts(storyctl_dir.agent_dir) == []
+
+
+def test_the_prompt_event_leaves_the_digest_output_unchanged(repo: Path) -> None:
+    """C16 [O15]. The digests re-anchor the skills on every turn, and the
+    event is written beside them, never in their place."""
+    _skill(repo, "alpha", "Alpha rules.")
+    before = runner.invoke(app, ["hook", "user-prompt"]).output
+
+    after = runner.invoke(
+        app, ["hook", "user-prompt"], input=_stdin(repo, "/speckit.plan"),
+    ).output
+
+    assert after == before
