@@ -204,3 +204,4 @@ removes none.
 - 2026-12-08  amended     — answers are recorded below the reviewed part, and the record names the stops that rely on the agent (#1059)
 - 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
 - 2026-12-08  amended     — the plan author asks for a new session, and the record names all three stops that rely on the agent (#1059)
+- 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
