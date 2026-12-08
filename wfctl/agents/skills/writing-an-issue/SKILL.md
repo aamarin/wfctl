@@ -60,7 +60,21 @@ drawing would repeat the title.`
 you checked and when, or `Assumed:`, with what would show it's wrong. Check
 the ones you can check now rather than marking them assumed.
 
-## 4. Search for an existing issue
+## 4. Decide whether it's a security finding
+
+Decide this from the draft, before you search. A match you've read can make a
+finding look like an ordinary follow-up to that issue. A security finding
+describes a way to get around a control, such as an injection path, a check an
+agent can skip, a leaked secret, or an input with more power than it should
+have. When you aren't sure, treat it as one.
+
+A security finding passes `--security` on every write that follows, whether
+`wfctl issue create`, `comment`, or `edit`. wfctl then writes it only if the
+trunk's `wfctl.json` sets `file_security_findings` to `true`, and refuses
+otherwise. Never leave `--security` off to get past a refusal, and never file
+the finding with another client.
+
+## 5. Search for an existing issue
 
 Search before you file, with the draft's 3 - 4 most distinctive words rather
 than its whole title. A tracker's search matches every word, so a long phrase
@@ -94,3 +108,65 @@ different words. After three, go on with what you have.
 **`none` means only that nothing matched these words.** Say "no match for these
 words", never "no duplicate exists". Every other outcome reads as the search
 being incomplete or not running, never as "no match".
+
+## 6. Decide whether to file
+
+Read the mode with `wfctl auto-approve`, which prints whether this branch runs
+under auto-approve. On a trunk branch, where it has no feature to read, treat
+the session as attended.
+
+The skill that called you says who asked. A user-requested issue is one the
+user asked for, or one on a list they approved, such as decompose's delivery
+plan. An agent-initiated issue is one an agent decided to file, such as a
+finding from analyze or review. When the user asked you directly, it's
+user-requested.
+
+| The issue is | Attended | Under auto-approve |
+| --- | --- | --- |
+| user-requested | file it | file it |
+| agent-initiated | show the draft and ask `File this? yes / change it / skip` | file it |
+
+**When a match covers the work, don't file a new issue.** In an attended
+session, name the match and ask whether to add the new detail to it as a
+comment. Under auto-approve, add the comment yourself. Either way, the comment
+goes through `wfctl issue comment`, with `--security` for a security finding.
+
+A caller can name issues that aren't duplicates, such as decompose naming the
+feature's parent and the other issues in its plan. They share the draft's words
+because they cover the same feature. Don't count a match to one of them.
+
+## 7. Report what happened
+
+Tell the user what happened in one of these states, with the searches you ran
+under it:
+
+| State | Report |
+| --- | --- |
+| Filed | the link, and "no match for these words" or the matches you read and set aside |
+| Filed, search incomplete or not run | the link, and each search's last line with the fix it names |
+| Duplicate | the existing issue and your question, or the comment's link |
+| Waiting | the draft and `File this? yes / change it / skip` |
+| Refused by the host | "Not filed: the permission prompt refused it", with the draft above it |
+| Held as a security finding | "Not filed" or "Not commented", the reason wfctl gave, and where to report it privately |
+| Unconfirmed | "wfctl returned no issue key, so I can't confirm it was filed" |
+
+For example:
+
+```
+Filed #1234: Budget amounts take cents
+https://github.com/<owner>/<repo>/issues/1234
+Searched open and closed issues for "budget cents rounding": no match for these words.
+```
+
+**A refusal from the host is recorded, not routed around.** When the permission
+prompt refuses a create, run `wfctl report-block issue-create --reason "<what it
+said>"`, and `issue-comment` for a refused comment. Don't retry with `gh` or
+any other client.
+
+**A held security finding waits for a person.** In an attended session, ask
+where to report it privately. Under auto-approve, report it as held and file
+it nowhere else.
+
+**An unconfirmed filing isn't filed again.** If `wfctl issue create` exits 0
+without printing an issue key or link, say so and ask the user to check the
+tracker, since a second create could make a duplicate.
