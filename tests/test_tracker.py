@@ -1844,6 +1844,8 @@ _UNRUN = [
     ("bad-config", {"verbs": {"search": ["fake-search", "--limit", "{limit}"]}}, {}),
     ("failed", _search_config(), {"code": 1}),
     ("timeout", _search_config(), {"raises": subprocess.TimeoutExpired(["fake-search"], 15)}),
+    # A backend command that isn't installed raises before it runs.
+    ("failed", _search_config(), {"raises": FileNotFoundError("fake-search")}),
 ]
 
 

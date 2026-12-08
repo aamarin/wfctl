@@ -4685,3 +4685,38 @@ def test_an_unknown_security_value_stops_before_anything_is_installed(
     assert result.exit_code == 2, result.output
     assert not (answered_repo / ".agents").exists()
     assert not (answered_repo / "wfctl.json").exists()
+
+
+@pytest.mark.parametrize("text", [
+    "[1]\n",
+    '{"other": {"file_security_findings": false}, "file_security_findings": false}\n',
+])
+def test_the_security_flag_leaves_an_odd_but_valid_file_alone(
+    answered_repo: Path, text: str,
+) -> None:
+    """A top level that isn't an object has nowhere to put the key, and a
+    nested object holding the same key would let the text edit change the
+    wrong one. Both are left as they were, since a guess could rewrite the
+    file."""
+    (answered_repo / "wfctl.json").write_text(text)
+
+    result = runner.invoke(app, ["install-skills", "--security-findings", "on"])
+
+    assert result.exit_code == 0, result.output
+    assert (answered_repo / "wfctl.json").read_text() == text
+    assert "left wfctl.json alone" in result.output
+
+
+def test_a_file_that_wont_parse_is_never_asked_about(
+    answered_repo: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The answer couldn't be written there, so asking would waste the
+    person's yes."""
+    from wfctl import cli
+    monkeypatch.setattr(cli, "_interactive", lambda: True)
+    (answered_repo / "wfctl.json").write_text("{not json\n")
+
+    result = runner.invoke(app, ["install-skills"], input="y\n")
+
+    assert result.exit_code == 0, result.output
+    assert _SECURITY_QUESTION not in result.output

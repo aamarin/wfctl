@@ -8,12 +8,14 @@ from a backend that ran and failed.
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
 
 from tests.test_review import commit, git, push_to_main, review_repo
+from wfctl import _review
 from wfctl.cli import app
 
 _SETTING_LINE = (
@@ -167,3 +169,27 @@ def test_security_on_a_verb_that_files_no_finding_is_a_usage_error(
 
     assert code == 2, lines
     assert _calls(tmp_path) == []
+
+
+@pytest.mark.parametrize("error", [
+    pytest.param(lambda: _review.ReviewError("git ls-tree failed: fatal: bad object"), id="git-fails"),
+    pytest.param(lambda: subprocess.TimeoutExpired(["git"], 15), id="git-times-out"),
+])
+def test_a_trunk_git_cannot_read_refuses_the_finding(
+    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch, error: object,
+) -> None:
+    """The contract's last row. A gate that can't read the setting has no
+    answer, and filing anyway would let the finding through on an error."""
+    push_to_main(tmp_path, repo, "wfctl.json", '{"file_security_findings": true}')
+
+    def fail(*args: object, **kwargs: object) -> object:
+        raise error()  # type: ignore[operator]
+
+    monkeypatch.setattr(_review, "review_trunk", fail)
+
+    code, lines = _issue(*_ARGS["create"], "--security")
+
+    assert code == 1, lines
+    assert _calls(tmp_path) == []
+    assert lines[0].startswith("✗ not filed: "), lines
+    assert lines[-1] == _SETTING_LINE
