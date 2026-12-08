@@ -1683,16 +1683,80 @@ def test_an_answer_alone_doesnt_close_an_exemption_outside_the_policy() -> None:
     assert "An exemption outside the policy closes only once the plan cites the maintainer's accepted record" in opening
 
 
+_AGENT_LAST_ACCEPT = (
+    "A record doesn't close it while the last `accepted` line in its `Log` is "
+    "the agent's, which reads `" + _arch.AGENT_ACCEPT + "`"
+)
+
+
 @pytest.mark.parametrize(
     "path",
-    [_SKILL, _CONTRACT, _OPENING],
-    ids=["testing-review", "plan-contract", "opening-a-change"],
+    [_SKILL, _CONTRACT, _OPENING, _DESIGN_PASSES, _RUBRIC],
+    ids=["testing-review", "plan-contract", "opening-a-change", "design-passes", "rubric"],
 )
 def test_a_record_the_agent_accepted_doesnt_close_an_exemption_outside_the_policy(path: Path) -> None:
     """Under auto-approve, the agent can accept a new record whose name doesn't
     start with `testing-policy`, so it could write its own exception, accept
     it, and close the exemption finding the maintainer should decide
-    (security run 022, s2). Each place that closes the finding on a cited
-    record has to rule out one whose `Log` carries the agent's accept line."""
+    (security run 022, s2). The rule reads the last `accepted` line, as
+    `agent_accepted` does, since a maintainer who re-accepts the record after
+    the agent has agreed to it (code run 021, c1, c2, c3). design-passes and
+    the rubric are where the person is asked and the claim is graded, so
+    they carry it too (code run 021, c2, c3)."""
     text = _flat(path.read_text())
-    assert "A record whose `Log` says it was accepted " + _arch.AGENT_ACCEPT + " doesn't close it" in text
+    assert _AGENT_LAST_ACCEPT in text
+
+
+def test_the_rule_names_the_line_agent_accepted_reads() -> None:
+    """The skills say a person's later `accepted` line clears the agent's, so
+    `agent_accepted` has to agree, or the skill text and the code read one
+    `Log` two ways (code run 021, c2)."""
+    agent = "- 2026-12-01  accepted  — " + _arch.AGENT_ACCEPT + "\n"
+    person = "- 2026-12-02  accepted\n"
+    record = _arch.Record(
+        slug="x", path=Path("x.md"), status="accepted", supersedes="",
+        body="## Log\n\n" + agent + person,
+    )
+    assert not _arch.agent_accepted(record)
+
+
+def test_an_answer_doesnt_lift_the_stop_for_an_exemption_outside_the_policy() -> None:
+    """design-passes step 4 lifted its stop on any answer, so a maintainer who
+    said yes in the session spent the refinement and the reassessment raised
+    the same BLOCKER again, with nothing saying a record was needed (code run
+    021, c2, c3)."""
+    text = _flat(_DESIGN_PASSES.read_text())
+    assert (
+        "An answer doesn't lift the stop for an exemption outside the policy, "
+        "since the testing policy needs the maintainer's exception in an "
+        "accepted record that the plan cites" in text
+    )
+
+
+def test_the_plan_cites_the_exception_record_under_policy_and_the_rubric_reads_it() -> None:
+    """The reviewer closes an exemption finding once the plan cites the
+    maintainer's record, but the contract's `Policy` section listed only
+    testing policy records and the rubric raised the BLOCKER for any claim
+    outside the conditions, so a cited record never closed it (code run 021,
+    c3)."""
+    contract = _flat(_CONTRACT.read_text())
+    assert (
+        "An exemption outside the policy's conditions cites here, by path, the "
+        "accepted record holding the maintainer's exception" in contract
+    )
+    rubric = _flat(_RUBRIC.read_text())
+    assert (
+        "A claim outside the conditions gets no finding once the plan's "
+        "`Policy` section cites, by path, an accepted record holding the "
+        "maintainer's exception for this change" in rubric
+    )
+
+
+def test_a_changed_input_refinement_spends_the_one_refinement_either_way() -> None:
+    """A changed-input refinement spent the plan's one refinement only with a
+    BLOCKER open, while the reviewer was told every time that its run
+    followed the refinement. If that run found a BLOCKER, a restarted session
+    stopped and a session that kept running refined again (code run 021,
+    c1)."""
+    text = _flat(_DESIGN_PASSES.read_text())
+    assert "since it spends the plan's one refinement, whether or not a BLOCKER is open" in text
