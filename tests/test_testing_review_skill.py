@@ -1634,3 +1634,39 @@ def test_a_refinement_for_a_changed_input_carries_the_open_blockers() -> None:
     plan_review = _flat(_PLAN_REVIEW.read_text())
     assert "In either case, pass `/test-planning` the open BLOCKERs" in plan_review
     assert "stop for a plan author with no reviewer" not in plan_review
+
+
+def test_the_reviewer_closes_a_finding_a_person_answered() -> None:
+    """f54a224 let an `answered:` line close a `TR` finding, and
+    opening-a-change counted it closed, but the reviewer marked a finding
+    `fixed` only once its evidence no longer held. A deferral changes nothing
+    in the plan, so the BLOCKER stayed open and step 4 stopped again after
+    every answer (code run 020, c1, c2, c3)."""
+    skill = _flat(_SKILL.read_text())
+    assert "A finding is also `fixed` when an `answered:` line under the plan's `Open clarifications` names its id" in skill
+    assert "the maintainer's exception in an accepted record" in skill
+
+
+def test_a_stale_plan_is_a_blocker_whoever_started_the_review() -> None:
+    """A session a person started for the testing review goes straight to
+    the reviewer, and the reviewer reported an `Inputs` mismatch with no
+    severity, so a MAJOR let code start from a plan written against old
+    inputs (code run 020, c2)."""
+    assert "Report that as a BLOCKER" in _flat(_SKILL.read_text())
+    assert "even when an `Inputs` row no longer matches" in _step_4()
+
+
+def test_every_refinement_gets_the_open_blockers() -> None:
+    """The refinement after a person lifts the stop, and implement's
+    refinement for a changed input, ran without the open BLOCKERs, the two
+    siblings of the changed-input fix in f54a224 (code run 020, c1, c2)."""
+    assert "with the person's answer and each open BLOCKER in `testing-review.md`" in _step_4()
+    assert "pass it each open BLOCKER in `testing-review.md`" in _flat(_IMPLEMENT.read_text())
+    assert "spends the plan's one refinement when a BLOCKER is open" in _step_4()
+
+
+def test_the_contract_example_names_who_decides_its_question() -> None:
+    """The contract gives every `Q` item a `Decides`, but its own example's
+    `Q1` had none (code run 020, c1, c2, c3)."""
+    example = (_SKILL.parents[1] / "test-planning" / "examples" / "cross-boundary-feature.md").read_text()
+    assert "merge. Decides: maintainer." in _flat(example)
