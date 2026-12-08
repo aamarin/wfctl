@@ -220,7 +220,7 @@ The walkthrough doesn't ask what other steps own. The plan review owns whether t
 
 Condition 1 of `question-quality.md`'s selection rule keeps a question only when the answer could change the design, the implementation, the verification strategy, or the risk accepted. In attended mode, that leaves out a question about a settled decision even when the answer would show the person can't explain a mechanism the change depends on. The proposal adds that case to condition 1 for attended mode: a question also qualifies when its answer shows whether the person can explain a mechanism the change depends on. The question is about the mechanism, and the answer isn't used to grade the person (finding 3).
 
-Stopping keeps `question-quality.md`'s four conditions, with two changes. First, in attended mode, "the material decisions are grounded" means the person's answers about them are grounded, not that the records establish them. A decision the records settle still needs the person to explain it before the walkthrough stops on it. Second, there is no question count. The person can stop at any point. #1038 measures whether a smaller set of questions does as well, and the count waits for its results.
+Stopping keeps `question-quality.md`'s four conditions, with two changes. First, in attended mode, "the material decisions are grounded" means the person's answers about them are grounded, not that the records establish them. Each material decision ends one of two ways: the person explains it in a grounded answer, or the walkthrough records a gap, with or without help after it. A recorded gap meets the stop condition, and the private answers file marks it unresolved, so a decision the records settle but the person can't yet explain isn't counted as understood. Second, there is no question count. The person can stop at any point. #1038 measures whether a smaller set of questions does as well, and the count waits for its results.
 
 #### 7. Unattended use keeps the templates and changes who answers
 
@@ -334,17 +334,21 @@ A grounded answer notes that the test runs with a reachable `origin`, so it prov
 
 ##### Plan walkthrough: whether the extra complexity is needed
 
-Claim in the plan: "Before the MVP ships, the worktree guard recognizes every way of writing a refused command, including quoting, shell wrappers, aliases, and escape sequences."
+Claim in the plan: "Before the MVP ships, the worktree guard recognizes every way of writing `gh pr create`, including quoting, shell wrappers, aliases, and escape sequences."
 
 Question (lens 11, Scope; move Challenge):
 
-> Which approved requirement needs the guard to recognize every way of writing the command before the MVP ships? What's the simplest design that meets the requirements that are approved?
+> Which approved requirement needs the guard to recognize every way of writing `gh pr create` before the MVP ships?
 
-**If the answer is grounded:** the person names the requirement, or says none needs it and names a simpler design. For example, the guard refuses the plain forms, and the required `review` check on GitHub fails a PR with unreviewed commits whichever way the command was written. The follow-up predicts the cost of deferring:
+Once that's answered, the next primary question asks for the design, in its own turn, since the simplest design depends on the requirement the person named:
 
-> Suppose the guard ships recognizing only the plain forms. An agent writes the command another way. What happens, and what catches it?
+> What's the simplest design that meets that requirement?
 
-A grounded answer traces the command past the guard to the `review` check. Then one more question asks what would justify revisiting the decision:
+**If the answers are grounded:** the person names the requirement, or says none needs it and names a simpler design. For example, the guard refuses the plain form, and the required `review` check on GitHub fails a PR with unreviewed commits whichever way `gh pr create` was written. The follow-up predicts the cost of deferring:
+
+> Suppose the guard ships recognizing only the plain form. An agent writes `gh pr create` another way. What happens, and what catches it?
+
+A grounded answer traces the command past the guard to the `review` check. That backstop holds only for opening or merging a PR. A refused command that acts locally, such as one that changes another worktree, has no check on GitHub behind it, so a grounded answer about those commands names a different backstop or keeps them in scope. Then one more question asks what would justify revisiting the decision:
 
 > What evidence would tell us it's time to handle the other forms?
 
