@@ -98,5 +98,5 @@ The iteration ran in one session. The code survey ran as one read-only subagent,
 
 ### Follow-ups
 
-1. Edit step 2 of `architecture-design` for findings 3 and 4. That skill is wfctl's own, not vendored, so the change goes through its own route.
+1. Edit step 2 of `architecture-design` for findings 3 and 4, tracked in #1071.
 2. Implementing the record belongs to #159.
