@@ -248,3 +248,35 @@ def test_the_rubric_reads_implementation_rows_that_sit_outside_cases_or_wait_on_
     assert re.search(r"`escalated:`[^.]*`Gaps`[^.]*open", rubric)
     assert re.search(r"isn't a justified exclusion|never a justified exclusion", rubric)
     assert re.search(r"`Case evidence` row[^.]*`Decides`[^.]*finding", rubric)
+
+
+def _block_with(text: str, needle: str) -> str:
+    """The paragraph or numbered list item holding `needle`, so a word found
+    elsewhere in the same list doesn't count for the item under test."""
+    blocks = re.split(r"\n\s*\n|\n(?=\d+\. )", text)
+    return next(b for b in blocks if needle in b)
+
+
+def test_the_shared_rules_the_post_code_mode_replaces_name_the_pre_code_mode() -> None:
+    """The post-code reviewer reads the shared rules before its own section.
+    Four of them describe only the pre-code mode: what the reviewer writes,
+    how findings are numbered and graded, an input mismatch as a BLOCKER, and
+    not reading the change's code. Left unscoped, a post-code reviewer meets
+    two contradicting rules with nothing saying which wins, and one that
+    follows the shared rule overwrites the pre-code `Assessment` the post-code
+    review reads as its input."""
+    skill = _skill_text("testing-review/SKILL.md")
+    for needle in (
+        "`testing-review.md` in the spec folder",
+        "`TR-001` onwards",
+        "doesn't match the files on disk",
+        "read the change's code",
+    ):
+        block = _block_with(skill, needle)
+        assert "pre-code" in block, needle
+        assert "post-code" in block.lower(), needle
+
+    description = re.search(r'^description: "(.*)"$', skill, re.M)
+    assert description
+    assert "is added by #879" not in description.group(1)
+    assert re.search(r"post-code[^.]*report", description.group(1), re.I)
