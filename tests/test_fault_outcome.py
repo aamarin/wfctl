@@ -12,6 +12,7 @@ import pytest
 from wfctl.evidence._fault_outcome import (
     RunResult,
     classify_fault,
+    added_lines,
     classify_probe,
     parse_name_status,
     test_paths as find_test_paths,
@@ -100,6 +101,9 @@ def test_a_baseline_passing_test_that_didnt_run_is_inconclusive(cases: tuple) ->
     assert outcome.outcome == "inconclusive"
 
 
+PROBE_ADDS = ["def a():", "def b():"]
+
+
 @pytest.mark.parametrize(
     ("cases", "exit", "timed_out", "expected"),
     [
@@ -116,12 +120,12 @@ def test_a_baseline_passing_test_that_didnt_run_is_inconclusive(cases: tuple) ->
 def test_the_probe_rules(cases: tuple, exit: int | None, timed_out: bool, expected: str) -> None:
     """C43: a probe has no baseline, so a probe that ran no test must never
     read as `passed` (research R12)."""
-    assert classify_probe(run(*cases, exit=exit, timed_out=timed_out)).outcome == expected
+    assert classify_probe(run(*cases, exit=exit, timed_out=timed_out), PROBE_ADDS).outcome == expected
 
 
 def test_a_probe_with_no_report_follows_the_exit_code() -> None:
-    assert classify_probe(RunResult(exit=2, timed_out=False, cases=None)).outcome == "invalid"
-    assert classify_probe(RunResult(exit=0, timed_out=False, cases=None)).outcome == "inconclusive"
+    assert classify_probe(RunResult(exit=2, timed_out=False, cases=None), PROBE_ADDS).outcome == "invalid"
+    assert classify_probe(RunResult(exit=0, timed_out=False, cases=None), PROBE_ADDS).outcome == "inconclusive"
 
 
 def test_name_status_output_reads_every_path_with_its_status() -> None:
@@ -201,3 +205,80 @@ def test_a_probe_must_add_a_line(patch: bytes, expected: bool) -> None:
     from wfctl.evidence._fault_outcome import adds_lines
 
     assert adds_lines(patch) is expected
+
+
+class TestIndependentReview:
+    """Findings from the independent source review of #880, pinned before the
+    fix. Each one let a run read as a result about the tests when something
+    else decided it."""
+
+    def test_a_fault_whose_tests_pass_but_whose_run_exits_nonzero_isnt_survived(self) -> None:
+        """Finding 1: a coverage threshold or a session teardown can fail after
+        every test passed. The fault may have caused that failure, so reading it
+        as survived sends a reviewer after a gap that isn't there."""
+        outcome = classify_fault(
+            BASELINE, run(("t::a", "passed"), ("t::b", "passed"), ("t::c", "passed"), exit=3),
+        )
+        assert outcome.outcome == "inconclusive"
+        assert outcome.reason == (
+            "every selected test passed, but the run exited 3, so something outside the tests failed"
+        )
+
+    def test_a_probe_whose_tests_pass_but_whose_run_exits_nonzero_isnt_passed(self) -> None:
+        """Finding 1: a passed probe says it found nothing, which a nonzero
+        exit contradicts."""
+        outcome = classify_probe(run(("p::a", "passed"), exit=3), PROBE_ADDS)
+        assert outcome.outcome == "inconclusive"
+        assert outcome.reason == (
+            "every probe test passed, but the run exited 3, so something outside the tests failed"
+        )
+
+    def test_a_probe_where_only_tests_it_didnt_add_passed_isnt_passed(self) -> None:
+        """Finding 2: a probe that edits an existing test, or whose selection
+        names an existing one, passed on tests that never exercised it."""
+        outcome = classify_probe(run(("t::old", "passed"), exit=0), ["    assert x == 2"])
+        assert outcome.outcome == "inconclusive"
+        assert outcome.reason == "no test the probe adds passed or failed, so the probe tested nothing"
+
+    def test_a_probe_counts_only_its_own_tests(self) -> None:
+        outcome = classify_probe(
+            run(("t::old", "passed"), ("t::test_new", "passed"), exit=0), ["def test_new():"],
+        )
+        assert outcome.outcome == "passed"
+        assert outcome.reason == "the probe's 1 test passed, so it found nothing"
+
+    def test_a_failure_in_a_test_the_probe_didnt_add_isnt_the_probes_finding(self) -> None:
+        """Finding 2: with no baseline, a test that already failed read as a
+        candidate finding the probe never made."""
+        outcome = classify_probe(
+            run(("t::old", "failed"), ("t::test_new", "passed")), ["def test_new():"],
+        )
+        assert outcome.outcome == "inconclusive"
+        assert outcome.reason == "only tests the probe didn't add failed (1 test)"
+        assert outcome.failed == ("t::old",)
+
+    def test_a_probe_failure_lists_its_own_tests_first(self) -> None:
+        outcome = classify_probe(
+            run(("t::old", "failed"), ("t::test_new", "failed")), ["def test_new():"],
+        )
+        assert outcome.outcome == "failed"
+        assert outcome.failed == ("t::test_new", "t::old")
+        assert outcome.reason == "1 probe test failed"
+
+    @pytest.mark.parametrize(("test_id", "line", "expected"), [
+        ("t::test_new[1-2]", "def test_new(a, b):", True),
+        ("t::a", "    data = 1", False),
+        ("t::test_new", "def test_newer():", False),
+        ("TestThing", 'func TestThing(t *testing.T) {', True),
+    ], ids=["parametrized", "substring-of-a-word", "prefix", "no-classname"])
+    def test_a_probe_test_is_one_whose_name_the_patch_adds(
+        self, test_id: str, line: str, expected: bool,
+    ) -> None:
+        """A name counts only as a whole word in an added line, so `a` isn't
+        found in `data`, and pytest's parameter suffix is dropped first."""
+        outcome = classify_probe(run((test_id, "passed"), exit=0), [line])
+        assert (outcome.outcome == "passed") is expected
+
+    def test_added_lines_are_the_lines_a_hunk_adds(self) -> None:
+        patch = b"--- a/t.py\n+++ b/t.py\n@@ -1 +1,2 @@\n x = 1\n+def test_b(): pass\n"
+        assert added_lines(patch) == ["def test_b(): pass"]

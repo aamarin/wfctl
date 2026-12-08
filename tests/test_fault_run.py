@@ -1984,3 +1984,85 @@ class TestCodeRun003:
         assert result.exception is None, result.output
         assert result.exit_code == 0, result.output
         assert env.record("F1")["outcome"] == "killed"
+
+
+class TestIndependentReview:
+    """Findings from the independent source review of #880, run end to end."""
+
+    def test_a_baseline_that_exits_nonzero_with_every_test_passing_stops_the_batch(self, env: Env) -> None:
+        """Finding 1: a baseline whose run failed outside the tests was taken
+        as a clean one, so each fault was judged against it."""
+        (env.repo / "src" / "mod.py").write_text(MOD + "# EXIT_AFTER_REPORT\n")
+        git(env.repo, "commit", "-qam", "fail after the report")
+        p = env.patch("a", "src/other.py", "'other'", "'Other'")
+        code, out = fault_cmd("run", str(p))
+        assert code == 0, out
+        assert out[0] == (
+            "? F1 inconclusive: the selected tests passed without the fault, but the run exited 3"
+        )
+
+    def test_a_fault_whose_run_exits_nonzero_after_its_tests_pass_is_inconclusive(self, env: Env) -> None:
+        p = env.patch("a", "src/other.py", "'other'", "'other'  # EXIT_AFTER_REPORT")
+        code, out = fault_cmd("run", str(p))
+        assert code == 0, out
+        assert out[0] == (
+            f"? F1 inconclusive: every selected test passed, but the run exited 3, "
+            "so something outside the tests failed"
+        )
+
+    def test_a_probe_that_only_edits_an_existing_test_tested_nothing(self, env: Env) -> None:
+        """Finding 2: the edited test and every other existing test passed, so
+        the probe read as passed though it added no test."""
+        p = env.patch("p", "tests/cases.json", '"contains": "x * 2"', '"contains": "x *"')
+        code, out = fault_cmd("probe", str(p))
+        assert code == 0, out
+        assert out == [
+            "? P1 inconclusive: no test the probe adds passed or failed, so the probe tested nothing"
+        ]
+
+    def test_the_baseline_report_is_kept_and_each_record_names_it(self, env: Env) -> None:
+        """Finding 3: only the baseline's count was kept, so a reviewer
+        couldn't check which tests a `killed` fault was judged against."""
+        p1 = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        p2 = env.patch("b", "src/other.py", "'other'", "'Other'")
+        code, out = fault_cmd("run", str(p1), str(p2))
+        assert code == 0, out
+        name = env.record("F1")["baseline_report"]
+        assert name == env.record("F2")["baseline_report"]
+        assert name.endswith(".baseline.xml")
+        text = (env.faults / name).read_text()
+        assert 'name="test_double_multiplies"' in text and "<failure" not in text
+
+    def test_ignored_output_one_fault_leaves_isnt_reused_by_the_next(self, env: Env) -> None:
+        """Finding 4 and #1058: F1 leaves a new ignored file and rewrites one
+        the baseline built, and F2 read as killed by F1's leftovers."""
+        p1 = env.patch("a", "src/other.py", "'other'", "'other'  # WRITE_EXTRA")
+        p2 = env.patch("b", "src/other.py", "'other'", "'Other'")
+        code, out = fault_cmd("run", str(p1), str(p2))
+        assert code == 0, out
+        assert [line.split(" at ")[0] for line in out if line[:1] in "✓⚠✗?"] == [
+            "⚠ F1 survived", "⚠ F2 survived",
+        ]
+
+    def test_the_test_command_gets_its_own_temp_folder_inside_the_run(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Finding 5: the command shared the system temp folder, so a test that
+        writes a fixed name there reached files outside the copy."""
+        dump = env.tmp / "tmpdir"
+        monkeypatch.setenv("FAULT_FIXTURE_DUMP", str(dump))
+        p = env.patch("a", "src/other.py", "'other'", "'other'  # DUMP_TMP")
+        code, out = fault_cmd("run", str(p))
+        assert code == 0, out
+        tmp = Path(dump.read_text())
+        assert tmp.is_relative_to(env.faults.resolve() / "work")
+        assert not tmp.exists()
+
+    def test_the_record_names_the_trunk_commit_and_the_platform(self, env: Env) -> None:
+        """Finding 6: `config_ref` names a branch, which moves, so a later
+        reader couldn't tell which command the run used."""
+        p = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        fault_cmd("run", str(p))
+        rec = env.record("F1")
+        assert rec["config_commit"] == git(env.repo, "rev-parse", "origin/main")
+        assert rec["platform"]

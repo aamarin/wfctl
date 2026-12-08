@@ -19,6 +19,12 @@ missing report:
   and writes both PIDs to the path in `FAULT_FIXTURE_PIDS`.
 - `DUMP_STATE` writes the copy's `git status --porcelain --ignored` to the
   path in `FAULT_FIXTURE_DUMP`, so a test can see the copy mid-batch.
+- `DUMP_TMP` writes the command's `TMPDIR` to the path in `FAULT_FIXTURE_DUMP`.
+- `EXIT_AFTER_REPORT` writes a full report and then exits 3, as a runner does
+  when a coverage threshold or a session teardown fails after the tests pass.
+- `WRITE_EXTRA` leaves `out/extra.txt` behind and rewrites `env/built`, both
+  ignored. A later run without the marker that finds either one fails every
+  case, the way a build tool fails when it reuses an earlier fault's output.
 
 Two modes stand in for a build the copy keeps between faults. `import` loads
 `src/mod.py` as a module, so CPython writes `__pycache__`. `make` copies
@@ -53,6 +59,15 @@ if not env.exists():
             f.write("built\n")
 src = Path("src/mod.py").read_text() + Path("src/other.py").read_text() + "".join(
     p.read_text() for p in sorted(Path("tests").glob("*.json")))
+if "DUMP_TMP" in src:
+    Path(os.environ["FAULT_FIXTURE_DUMP"]).write_text(os.environ.get("TMPDIR", ""))
+stale = "WRITE_EXTRA" not in src and (
+    Path("out/extra.txt").exists()
+    or (Path("env/built").exists() and Path("env/built").read_text() != "1"))
+if "WRITE_EXTRA" in src:
+    Path("out").mkdir(exist_ok=True)
+    Path("out/extra.txt").write_text("from an earlier fault")
+    Path("env/built").write_text("2")
 if "DUMP_STATE" in src:
     Path(os.environ["FAULT_FIXTURE_DUMP"]).write_text(subprocess.run(
         ["git", "status", "--porcelain", "--ignored"], capture_output=True, text=True).stdout)
@@ -94,7 +109,7 @@ for classname, case in cases:
     if "ERROR_SETUP" in src or ("ERROR_OTHER" in src and case["name"] == "test_other_is_defined"):
         errors += 1
         rows.append(head + '<error message="setup broke"/></testcase>')
-    elif case["contains"] in text_of(case["file"]):
+    elif not stale and case["contains"] in text_of(case["file"]):
         rows.append(head + "</testcase>")
     else:
         failures += 1
@@ -106,6 +121,8 @@ xml = '<?xml version="1.0"?><testsuites><testsuite name="fixture" tests="%d" fai
 if "TRUNCATE" in src:
     xml = xml[: len(xml) // 2]
 Path(report).write_text(xml)
+if "EXIT_AFTER_REPORT" in src:
+    sys.exit(3)
 sys.exit(1 if failures or errors else 0)
 '''
 
