@@ -4709,42 +4709,65 @@ def _free_backup_path(backup: Path) -> Path:
     return candidate
 
 
-# What `--tracker github` installs. The scripts are not optional extras: the
-# config's `start`/`stop`, `create`, `state`, `parent` and `branch` verbs invoke
-# them by path, so the set travels together or those verbs are declared and
-# broken.
+# The files an older `--tracker github` copied into `.agents/trackers/`. Nothing
+# copies them now, since the backend runs from the `tracker` package, so the
+# names remain only for the retirement step, which removes the copies an older
+# install recorded.
 _GITHUB_TRACKER_FILES = (
     "github.json", "github-board.sh", "github-issue-create.sh", "github-issue-state.sh",
     "github-issue-parent.sh", "github-change-branch.sh",
 )
 
 
-# Stub: filled in by the retirement step's commit.
-_GITHUB_SHIPPED_BLOBS: dict[str, frozenset[str]] = {}
+# Every version of each GitHub backend file wfctl ever committed at
+# `wfctl/agents/trackers/`, as git blob ids, which is the only place install ever
+# copied them from. The retirement step deletes a recorded copy whose bytes match
+# one of these and backs up any other as the repository's edit. The manifest kept
+# no hash of what wfctl wrote, and three of the files changed in the release that
+# moved them, so comparing against the current copy would back up wfctl's own
+# stale files on every upgrade. The set never grows, since nothing copies these
+# files any more. A test rebuilds it from `git log` and fails if a version is
+# missing (`docs/architecture/design/266-github-copies-retired.md`).
+_GITHUB_SHIPPED_BLOBS: dict[str, frozenset[str]] = {
+    "github.json": frozenset({
+        "10f1c45ad3a359e5079a366802cd079e86b4f123",
+        "13fba131717e7e4d75b2a2cd6dcd62101cc894fb",
+        "2c956fee40a2222fb135fb53411837efbf751e3c",
+        "2d476816408fc3a726fada68e8ab23b1960f8304",
+        "4d88272110d474f0bd5f2a64bc013be5b3a5e27a",
+        "4f90950aeeda26fde734a23769ce2f38e39ca26e",
+        "6b2e3b1e0a68985c607e7a833ffb03ca57543f81",
+        "6d53ffc0f047499365a8f8fd673ecbabbb89da78",
+        "8bf56dfc9ab23ae593e855f8182f931d98818c71",
+        "9fa54afd89257fd46fa7f82d89140dfd5a59a88d",
+        "c557c306e0bca6b8046d30cc84337b64758107d6",
+        "d4e1ab5e44b60f6429e71cd35e6e58691f6e4221",
+        "e8f149beb002cbef4dc68c4da2ef6c03f2fbb8a6",
+    }),
+    "github-board.sh": frozenset({
+        "29eb8c8347d5e0d6669969dc073632654d2ac832",
+        "30613c49dfd47b2967d5649e49d765207a6ab9bb",
+        "3587cc3daae9ee95c2aef6c9c0baec31582a20b6",
+        "3cb598e31bb11d9a538bdd9ff956e8a2a0de509e",
+        "59898cd48672865b5eb12fb833316021d5ed9bdb",
+    }),
+    "github-issue-create.sh": frozenset({
+        "9d73a9efa7a668136892c03f8aeab7615102e88e",
+        "e7ed369e8262b0af560d2dc7c35bb594249cccbc",
+    }),
+    "github-issue-state.sh": frozenset({
+        "4f88f6e46616623cbb4ad0605eb30680c24973a9",
+        "e44438bef5b91c4dd07a7cd5ff94f9f11ae120e1",
+    }),
+    "github-issue-parent.sh": frozenset({
+        "c09fc186f568ed5b3a3687c949683763d241e551",
+    }),
+    "github-change-branch.sh": frozenset({
+        "4b645852e365151e5c5b499ba64300e719d8dabc",
+        "dc1286119dcfef5c7cad18f57a20c9b40d721fca",
+    }),
+}
 
-
-def _tracker_file_present(path: Path) -> bool:
-    """Is something already at `path` that the installer must not write over?
-
-    `Path.exists()` follows symlinks, so a dangling one reads as absent — and
-    `shutil.copy2` then follows it the other way and creates its target, which
-    for an absolute link means writing outside the repository with no prompt and
-    no backup. The two together turn a broken link into a silent write to
-    somewhere else, on the unattended `--yes` path `/start-session` runs.
-
-    A link is a placement, not an absence: someone pointed this path somewhere on
-    purpose, which is the same reason a committed config is left alone.
-    """
-    return os.path.lexists(path)
-
-
-def _tracker_files(name: str) -> tuple[str, ...]:
-    """Every file backend `name` is made of, config first.
-
-    Only the bundled backend has more than one; a hand-authored tracker is its
-    config and nothing else, because nothing else is shipped for it to name.
-    """
-    return _GITHUB_TRACKER_FILES if name == "github" else (f"{name}.json",)
 
 _BASE_LAYER = "base"
 # `tracker` and `spec_root` are bare strings, not installed layers — they hold
@@ -4835,6 +4858,90 @@ def _remove_recorded(path: Path) -> None:
         path.unlink()
     elif path.is_dir():
         shutil.rmtree(path)
+
+
+def _git_blob_id(data: bytes) -> str:
+    """The id git gives a file with these bytes, without asking git."""
+    import hashlib
+
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def _retire_github_copies(
+    repo_root: Path, prior: list[dict],
+) -> tuple[list[dict], list[dict], int, int]:
+    """Remove the GitHub backend copies an older install recorded in `prior`.
+
+    Returns `(rest, keep, removed, backed_up)`. `rest` is every item this step
+    doesn't handle, for the orphan diff. `keep` is what goes back on record: a
+    `retired` item for each edited copy it backed up, every `retired` item
+    already there, and any item it left alone. `removed` counts the paths it
+    deleted, backed up, or unlinked, and `backed_up` the edited copies among
+    them.
+
+    It runs on every install, with or without `--prune`, because these paths
+    have one fate. The orphan diff would delete an edited copy with no backup
+    under `--prune` and mark every copy `orphaned` without it
+    (`docs/architecture/design/266-github-copies-retired.md`).
+    """
+    import shutil
+
+    rest: list[dict] = []
+    keep: list[dict] = []
+    removed = backed_up = 0
+    for item in prior:
+        rel = item["path"]
+        folder, _, name = rel.rpartition("/")
+        if folder != _TRACKER_DIR or name not in _GITHUB_TRACKER_FILES:
+            rest.append(item)
+            continue
+        # The record of a backup this step made on an earlier run. Nothing at
+        # its path is wfctl's, so it's carried as it is, only for uninstall.
+        if item.get("retired"):
+            keep.append(item)
+            continue
+        path = repo_root / rel
+        if _below_a_link(repo_root, path):
+            # Kept on record without `orphaned`, so the next install tries
+            # again and `doctor` doesn't report it as dropped.
+            console.print(
+                f"[yellow]⚠[/yellow] {rel} is below a symlink — left alone",
+                soft_wrap=True,
+            )
+            keep.append({k: v for k, v in item.items() if k != "orphaned"})
+            continue
+
+        new_backup: Path | None = None
+        if os.path.lexists(path):
+            if path.is_symlink() or not path.is_file():
+                _remove_recorded(path)
+            elif _git_blob_id(path.read_bytes()) in _GITHUB_SHIPPED_BLOBS.get(name, ()):
+                path.unlink()
+            else:
+                new_backup = _free_backup_path(repo_root / _BACKUP_DIR / rel)
+                new_backup.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(path), str(new_backup))
+                backed_up += 1
+            removed += 1
+
+        # The repository's own file from before an older install wrote over
+        # this path. Dropping the item without putting it back would leave it in
+        # the backup folder with nothing that restores it, the same reason
+        # `--prune` restores one. It goes back even when the copy was already
+        # missing, since the path is empty either way.
+        earlier_rel = item.get("backup")
+        earlier = _recorded_path(repo_root, earlier_rel) if earlier_rel else None
+        if earlier is not None and earlier.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(earlier), str(path))
+
+        if new_backup is not None:
+            keep.append({
+                "path": rel,
+                "backup": str(new_backup.relative_to(repo_root)),
+                "retired": True,
+            })
+    return rest, keep, removed, backed_up
 
 
 def _recorded_items(manifest: dict) -> list[dict]:
@@ -5201,11 +5308,7 @@ def _installer_destinations(repo_root: Path, manifest: dict) -> dict[str, set[st
 
     One plan per recorded agent plus one for base alone, since a layer's rows
     depend on which agent the run names (the mirror and its suppression rule are
-    per agent). Tracker files are added to base by name: they are copied by a
-    branch of `install_skills_cmd` outside the target tables, and the set it
-    carries forward for a recorded backend is `_GITHUB_TRACKER_FILES`, not what
-    the bundle holds, so a file the bundle lost while the constant still names it
-    is a broken bundle the installer warns about and not a path it dropped.
+    per agent). No tracker file is among them, since install copies none.
     """
     bundle_root = install.BUNDLE_ROOT
     agents = [k for k in _layer_keys(manifest) if k != _BASE_LAYER and k in _AGENT_TARGETS]
@@ -5219,13 +5322,6 @@ def _installer_destinations(repo_root: Path, manifest: dict) -> dict[str, set[st
                 repo_root, layer, agent, src_rel, dst_rel, src
             ):
                 out.setdefault(row_layer, set()).add(rel_dest)
-    # Only the recorded backend's files: the installer carries forward
-    # `_tracker_files(manifest["tracker"])` and nothing else, so another
-    # backend's recorded file is not one it would write, whatever the constant says.
-    tracker = manifest.get("tracker")
-    out.setdefault(_BASE_LAYER, set()).update(
-        f"{_TRACKER_DIR}/{f}" for f in (_tracker_files(tracker) if tracker else ())
-    )
     return out
 
 
@@ -6943,6 +7039,25 @@ def install_skills_cmd(
                     f".agents/trackers/{escape(tracker)}.json found — author it with /scaffold-tracker"
                 )
 
+    # Before the orphan diff, which would otherwise see these paths and either
+    # mark them `orphaned` or, under `--prune`, delete an edited copy with no
+    # backup. The step takes them out of `prior_layer_items` so it never does.
+    if _BASE_LAYER in items:
+        rest, keep, retired, retired_backups = _retire_github_copies(
+            repo_root, prior_layer_items.get(_BASE_LAYER, []),
+        )
+        prior_layer_items[_BASE_LAYER] = rest
+        items[_BASE_LAYER].extend(keep)
+        if retired:
+            noun = "file" if retired == 1 else "files"
+            console.print(
+                f"[yellow]ℹ[/yellow] Removed {retired} github tracker {noun} wfctl "
+                "installed — it now uses the copy built into wfctl"
+            )
+        if retired_backups:
+            new_backups += retired_backups
+            backup_layers.add(_BASE_LAYER)
+
     # Paths a previous install recorded under a layer this install rewrote, and
     # that this install did not write. What makes removal defensible here and
     # nowhere else is that the evidence is wfctl's own record: the manifest says
@@ -7231,6 +7346,16 @@ def uninstall_skills_cmd(
         if _below_a_link(repo_root, path):
             console.print(
                 f"[yellow]⚠[/yellow] {escape(item['path'])} is below a symlink — left alone",
+                soft_wrap=True,
+            )
+            continue
+        # Nothing at a retired record's path is wfctl's: install either left it
+        # empty or restored the repository's original there. So the backup goes
+        # back only into an empty path, and an occupied one keeps both files.
+        if item.get("retired") and os.path.lexists(path):
+            console.print(
+                f"[yellow]⚠[/yellow] {escape(item['path'])} exists, so its backup "
+                f"{escape(item['backup'])} was left in place",
                 soft_wrap=True,
             )
             continue
@@ -11062,7 +11187,6 @@ def _check_abandoned_entries(repo_root: Path, manifest: dict) -> bool:
     planned_anywhere = set().union(*would_install.values())
     planned_dirs = _planned_dirs() | _RETIRED_DIRS
     not_in_bundle: dict[str, str] = {}  # dest_path -> layer
-    dropped_trackers: dict[str, str] = {}
     for layer in _layer_keys(manifest):
         sourced = bool(manifest[layer].get("source"))
         for item in manifest[layer].get("items", ()):
@@ -11077,13 +11201,13 @@ def _check_abandoned_entries(repo_root: Path, manifest: dict) -> bool:
             # need walking to judge it.
             if sourced and str(Path(dest).parent) not in _RETIRED_DIRS:
                 continue
+            # Install copies no tracker file, and its retirement step removes
+            # the GitHub copies an older install recorded. What's left on record
+            # there is a backup's record, or a path below a symlink the next
+            # install tries again, and neither is dropped output.
             if str(Path(dest).parent) == _TRACKER_DIR:
-                # Not in any target table: `install_skills_cmd` copies these from
-                # their own branch, and only when a tracker is chosen. Their
-                # repair differs too, so they are kept apart below.
-                if dest not in would_install.get(_BASE_LAYER, ()):
-                    dropped_trackers[dest] = layer
-            elif str(Path(dest).parent) in planned_dirs:
+                continue
+            if str(Path(dest).parent) in planned_dirs:
                 if dest not in planned_anywhere:
                     not_in_bundle[dest] = layer
 
@@ -11138,10 +11262,9 @@ def _check_abandoned_entries(repo_root: Path, manifest: dict) -> bool:
     # Only paths wfctl can show are its own return a finding. Exiting 1 on the
     # rest meant a repo keeping one skill of its own could never have a green
     # `doctor`, and the remedy offered for that was to delete the skill.
-    # `not_in_bundle` and `dropped_trackers` join here: they are equally proven —
-    # the manifest says wfctl installed them, and the installer's plan says it
-    # would not write them today.
-    abandoned = sorted({*flagged, *proven, *not_in_bundle, *dropped_trackers})
+    # `not_in_bundle` joins here: it is equally proven — the manifest says wfctl
+    # installed it, and the installer's plan says it would not write it today.
+    abandoned = sorted({*flagged, *proven, *not_in_bundle})
     if not abandoned:
         return False
 
@@ -11166,12 +11289,7 @@ def _check_abandoned_entries(repo_root: Path, manifest: dict) -> bool:
     # source path holding a space printed as two arguments.
     import shlex
 
-    # A dropped tracker file takes the same line as any other path. `--tracker
-    # github` would be wrong here: it rewrites all four files and takes no backup
-    # for a path already on record, so a hand-edited `github.json` would go with
-    # no way back. A plain prune is enough, because the installer carries forward
-    # only the recorded backend's current files and orphans the rest.
-    all_flagged_layers = {**flagged, **not_in_bundle, **dropped_trackers}
+    all_flagged_layers = {**flagged, **not_in_bundle}
     for layer in sorted(set(all_flagged_layers.values())):
         source = manifest[layer].get("source")
         frm = f" --from {escape(shlex.quote(source))}" if source else ""
