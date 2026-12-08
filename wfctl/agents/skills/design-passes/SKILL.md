@@ -1,7 +1,7 @@
 ---
 name: design-passes
 description: 'Run the design passes on a change that bypasses Spec Kit, such as a bug fix or a copy edit, before any code is written. Asks whether the change needs a spec, reads the accepted records and the domain model, writes a failing test first, and ends with a refactor pass. Use when a handoff says the change does not go through the spec pipeline.'
-allowed-tools: Bash(cat *) Bash(git hash-object*) Bash(sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e '/^## Implementation$/,$d') Bash(wfctl feature-paths*)
+allowed-tools: Read Glob Write Edit Bash(cat *) Bash(git hash-object*) Bash(sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e '/^## Implementation$/,$d') Bash(wfctl feature-paths*)
 ---
 
 # Design passes
@@ -199,8 +199,11 @@ depends on its open BLOCKER findings:
 
 A person lifts the stop by answering in a source the plan reads, such as the
 issue body. Then `/test-planning` refines the plan and the testing reviewer
-reassesses. A restarted session tells whether its one refinement is spent from
-the report's `Review type` line. The reviewer writes `Review type: re-review`
+reassesses. When a person lifts the stop, tell the reviewer the run follows the
+refinement, since the answer is what that refinement used.
+
+With the planned part matching the `Reviewed` line, a restarted session tells
+whether its one refinement is spent from the report's `Review type` line. The reviewer writes `Review type: re-review`
 whenever an earlier report exists, and writing the cases changes the planned
 part too, so neither the label nor a changed planned part id shows that a
 refinement ran. The refinement is spent only when the line ends `after the
@@ -213,7 +216,9 @@ contract's `Assessment` subsection says, and compare it with the `Reviewed`
 line. Don't go on while `Assessment` reads `gaps` with an open BLOCKER and its
 `Reviewed` line matches the planned part, so a restarted session meets the same
 stop. A planned part that doesn't match means the plan changed since its
-review, so the testing reviewer reassesses it first. An `Assessment` with no
+review, so the testing reviewer reassesses it first. Before any case is written, only a refinement changes the planned part, so tell the reviewer this run follows the refinement.
+A session restarted between `/test-planning` and the reassessment then
+records the refinement as spent, the same as a session that kept running. An `Assessment` with no
 `Reviewed: test-plan.md (planned part)` line, such as the pending line, means
 the review hasn't run, so run the testing reviewer first. A report's existence isn't
 a pass, and `adequate` doesn't mean the tests pass. Both say only what the
@@ -236,9 +241,12 @@ copy edit or another change with nothing to run, say so and move on.
 Once the change works, recompute the planned part again and compare it with
 the `Reviewed` line. Writing the cases can change the plan above `Assessment`,
 such as an escalation for an outcome no source states, or a change to an
-obligation's `Level`. A planned part that doesn't match means the testing reviewer
-reassesses it, and step 4's list decides what happens next, before the
-refactor.
+obligation's `Level`. A planned part that doesn't match means the testing
+reviewer reassesses it before the refactor. With no BLOCKER open, go on to the
+refactor. With an open BLOCKER, run `/test-planning` once with the findings and
+have the reviewer reassess, telling it the run follows the refinement. With a
+BLOCKER still open after that, stop before the refactor and tell the person
+each open finding and who decides it, as item 3 of step 4 says.
 
 Then make one behavior-preserving pass over the diff with
 `.agents/skills/clean-code`. Add `.agents/skills/pattern-selection` when a
