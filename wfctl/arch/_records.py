@@ -1623,8 +1623,11 @@ def _unfenced(lines: list[str], *, comments_only: bool = False) -> Iterator[tupl
 # A level-2 heading as markdown reads one: at most three spaces of indent,
 # since a line indented four is code and renders inside the section above it.
 # The `##` is followed by a space, a tab, or the end of the line, so a bare
-# `##` is an empty heading, as GitHub renders it. A form feed or U+2028 after
-# it is neither, so that line is text (#975).
+# `##` is an empty heading, as GitHub renders it (#975). On lines split with
+# their breaks kept, as the accept and the gate split a record, `##` followed
+# by a form feed or U+2028 is text. A caller that splits without them reads
+# that line as a bare `##`, the same way it reads `<pre` followed by one as
+# an opener.
 _SECTION_HEADING = re.compile(r"^ {0,3}##(?:[ \t]|\r?$)")
 
 
@@ -1638,8 +1641,9 @@ def _section_bounds(
     gave for its own shape hold unchanged here: fenced examples are skipped — a
     record documenting the record format carries a fenced example of the very
     heading being matched, `contracts/record-format.md` for `## Log` and
-    `## Boundary` alike — and the section ends at the next `## `, not at end of
-    file, so a scan does not run past what it was asked to bound.
+    `## Boundary` alike — and the section ends at the next level-2 heading,
+    which `_SECTION_HEADING` matches, not at end of file, so a scan does not
+    run past what it was asked to bound.
 
     `heading` is matched case-insensitively against a stripped line, so a caller
     passes it lowercase (`"## log"`, `"## boundary"`) and need not think about
@@ -2402,8 +2406,8 @@ def _amended_since_accept(words: Iterable[str]) -> bool:
 
 
 def _normalized(text: str) -> list[str]:
-    """`text` split into lines with trailing spaces and tabs removed, so a CRLF
-    checkout or an editor's trailing spaces read as no change.
+    """`text` split into lines with trailing spaces removed, so a CRLF
+    checkout or an editor's trailing spaces read as no change (L5).
 
     Split the way `_frontmatter` splits, at every line boundary `splitlines`
     knows. Split at `\\n` alone, a field written after a `\\u2028` on the
@@ -2411,15 +2415,30 @@ def _normalized(text: str) -> list[str]:
 
     These lines are for comparing text only. Where the `Log` ends and which
     of its lines a reader sees come from `_as_read`, since removing a trailing
-    character changes both (#975).
+    character changes both (#975). That's why both callers compare whether
+    each line is seen beside its text. `<pre` followed by U+00A0 is text, and
+    `<pre` alone opens a block that hides the lines below it.
 
-    Only spaces and tabs, because `_log_lines` compares the `Log` with these.
-    If a branch removes a trailing U+00A0 from a `<pre` line in the `Log`, the
-    line opens a block and hides the entries below it, so the change has to
-    read as a rewritten `Log`. `_agreed_text` strips every trailing space and
-    compares how each line reads instead.
+    A line of markers alone keeps a trailing U+00A0, since `_MARKERS_ONLY`
+    says why removing it changes how the line reads.
     """
-    return [line.rstrip(" \t") for line in text.splitlines()]
+    return [_trimmed(line) for line in text.splitlines()]
+
+
+# A line of markdown's markers alone, such as `#`, `---`, `>` or `1.`, is a
+# heading, a rule, or an empty item only when a space, a tab, or the end of
+# the line follows the markers. A trailing U+00A0 makes the line text, so
+# removing one turns text into a heading, or turns the line above into one
+# (code run 007 on #975). A line holding only U+00A0 is not blank either,
+# and ends a `<div>` block that a blank line would not.
+_MARKERS_ONLY = re.compile(r"[-#=*_+>`~.)\d \t]*")
+
+
+def _trimmed(line: str) -> str:
+    """`line` with every trailing space removed, or only spaces and tabs when
+    what's left is markers alone."""
+    stripped = line.rstrip()
+    return line.rstrip(" \t") if _MARKERS_ONLY.fullmatch(stripped) else stripped
 
 
 def _as_read(text: str) -> list[str]:
@@ -2431,10 +2450,10 @@ def _as_read(text: str) -> list[str]:
     `<pre` followed by one is prose and `<pre` alone opens a block, and `##`
     followed by one is text while `##` alone is an empty heading. So the gate
     finds the `Log` and walks it on these lines, or it reads a block or a
-    heading the accept
-    doesn't, and a commented `accepted` line clears the gate for a record the
-    accept still reads as amended (#975). Each line here is the same line of
-    `_normalized(text)`, since both split at the same boundaries.
+    heading the accept doesn't, and a commented `accepted` line clears the
+    gate for a record the accept still reads as amended (#975). Each line here
+    is the same line of `_normalized(text)`, since both split at the same
+    boundaries.
     """
     return text.replace("\r\n", "\n").replace("\r", "\n").splitlines(keepends=True)
 
@@ -2446,7 +2465,7 @@ def _is_continuation(line: str) -> bool:
     return line[:1] in (" ", "\t") and bool(stripped) and not _DATED_LOG_LINE.match(stripped)
 
 
-def _agreed_text(text: str) -> list[tuple[str, bool, bool]]:
+def _agreed_text(text: str) -> list[tuple[str, bool]]:
     """The lines of `text` the user agreed to when they accepted the record.
 
     Everything but the frontmatter `status` line and the `## Log` entries,
@@ -2456,18 +2475,16 @@ def _agreed_text(text: str) -> list[tuple[str, bool, bool]]:
     stays, so it can't be slipped in as a log (T13). Blank lines in the `Log`
     and at the end of the file are dropped.
 
-    Each line is its text with every trailing space removed, whether a reader
-    sees it as prose, and whether it's a section heading. An editor that adds
-    or removes a trailing U+00A0 changes no text a reader sees (L5). But
-    removing one from `<script` opens a block that hides the lines below it,
-    and removing one from `##` makes the line a heading, so those changes
-    still read as an edit.
+    Each line is its text from `_normalized`, and whether a reader sees it as
+    prose. An editor that adds or removes a trailing U+00A0 changes no text a
+    reader sees (L5). But removing one from `<script` opens a block that
+    hides the lines below it, so that change still reads as an edit.
 
     Not `decision_text`, which is the lead paragraph `wfctl arch context`
     prints and would miss an edit to Consequences.
     """
     read = _as_read(text)
-    lines = [line.rstrip() for line in _normalized(text)]
+    lines = _normalized(text)
     prose = {i for i, _ in _unfenced(read)}
     end = frontmatter_end(lines)
     skip: set[int] = set()
@@ -2491,10 +2508,7 @@ def _agreed_text(text: str) -> list[tuple[str, bool, bool]]:
                 skip.add(i)
             else:
                 in_entry = False
-    kept = [
-        (line, i in prose, i in prose and bool(_SECTION_HEADING.match(read[i])))
-        for i, line in enumerate(lines) if i not in skip
-    ]
+    kept = [(line, i in prose) for i, line in enumerate(lines) if i not in skip]
     while kept and not kept[-1][0]:
         kept.pop()
     return kept
@@ -2502,12 +2516,14 @@ def _agreed_text(text: str) -> list[tuple[str, bool, bool]]:
 
 def _log_lines(text: str) -> list[tuple[str, bool]]:
     """Each non-blank line of the `## Log` section, with whether a `Log`
-    reader sees it: outside a fenced block and an HTML comment, as
+    reader sees it: outside a fenced block and an HTML block, as
     `_log_entries` reads them.
 
     The section and the walk run on `_as_read`, the lines the accept reads,
     and each line's text comes from `_normalized`, so trailing spaces don't
-    count as a rewritten `Log`."""
+    count as a rewritten `Log`. `amendment_problems` compares both halves of
+    each pair, since removing a trailing U+00A0 from `<pre` hides the entries
+    below it without changing any entry's text."""
     read = _as_read(text)
     bounds = _section_bounds(read, "## log")
     if bounds is None:
@@ -2529,7 +2545,8 @@ def amendment_problems(base: str, head: str) -> tuple[str, ...]:
     base, since a proposed record's text isn't frozen. Otherwise, in order:
 
     1. `log-rewritten`: the base's `Log` lines aren't the first lines of the
-       head's, unchanged, or the first line after them is wrapped under the
+       head's, unchanged and seen the same way, or the first line after them
+       is wrapped under the
        base's last entry. Every line counts here, comments included, since the
        `Log` only grows.
     2. `edited-superseded`: the agreed text changed and the head marks the
@@ -2550,10 +2567,9 @@ def amendment_problems(base: str, head: str) -> tuple[str, ...]:
     found: list[str] = []
     base_log = _log_lines(base)
     head_log = _log_lines(head)
-    prefix = [text for text, _ in base_log]
-    added = head_log[len(prefix):]
-    rewritten = [text for text, _ in head_log[: len(prefix)]] != prefix or bool(
-        prefix and added and _is_continuation(added[0][0])
+    added = head_log[len(base_log):]
+    rewritten = head_log[: len(base_log)] != base_log or bool(
+        base_log and added and _is_continuation(added[0][0])
     )
     if rewritten:
         found.append(LOG_REWRITTEN)
