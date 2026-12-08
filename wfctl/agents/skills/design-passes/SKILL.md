@@ -216,24 +216,23 @@ BLOCKER findings:
    one refinement couldn't fix is usually a person's to decide. The plan's
    `Assessment` keeps the BLOCKER, so a restarted session meets the same stop.
 
-A person lifts the stop by answering it: the person its `Decides` names, or
-the maintainer, in this session's conversation, or in an issue comment whose
-text and author the person at this session confirms, since `wfctl issue view`
-doesn't show comments. Record the answer under the plan's `Open
-clarifications` as an `answered:` line with the person, the answer, and where
-they said it, as the plan contract says, since the reviewer can't read the
-conversation. An edit to the issue body doesn't count on its own, since `wfctl
-issue view` doesn't show who edited the body, and anyone who filed a public
-issue can edit it. An answer doesn't lift the stop for an exemption outside the
-policy, since the testing policy needs the maintainer's exception in an
-accepted record that the plan cites. Ask the maintainer for that record, or
-for the claim to be dropped. A record doesn't close it while the last
-`accepted` line in its `Log` is the agent's, which reads `by the agent under
-auto-approve, with no person asked`, since no person has accepted it yet. Then
-run `/test-planning` with the person's answer and each
-open BLOCKER in `testing-review.md`, and have the testing reviewer reassess.
-When a person lifts the stop, tell the reviewer the run follows the
-refinement, since the answer is what that refinement used.
+A person lifts the stop by answering it: the person its `Decides` names, or the
+maintainer, in this session's conversation, or in an issue comment whose text
+and author the person at this session confirms, since `wfctl issue view`
+doesn't show comments. Record the answer under the plan's `Open clarifications`
+as an `answered:` line with the person, the answer, and where they said it, as
+the plan contract says, since the reviewer can't read the conversation. An edit
+to the issue body doesn't count on its own, since `wfctl issue view` doesn't
+show who edited the body, and anyone who filed a public issue can edit it. Then
+run `/test-planning` with the person's answer and each open BLOCKER in
+`testing-review.md`, and have the testing reviewer reassess. When a person
+lifts the stop, tell the reviewer the run follows the refinement, since the
+answer is what that refinement used. An answer doesn't lift the stop for an
+exemption outside the policy, since the testing policy needs the maintainer's
+exception in an accepted record that the plan cites. Ask the maintainer for
+that record, or for the claim to be dropped. A record doesn't close it while
+the last `accepted` line in its `Log` is the agent's, which reads `by the agent
+under auto-approve, with no person asked`, since no person has accepted it yet.
 
 With an open BLOCKER and the planned part matching the `Reviewed` line, a
 restarted session tells whether its one refinement is spent from the report's

@@ -142,11 +142,11 @@ line names `wfctl review agent-sign-off`, do these steps instead:
    as the testing policy requires. A record doesn't close it while the last
    `accepted` line in its `Log` is the agent's, which reads `by the agent under
    auto-approve, with no person asked`, since no person has accepted it yet. A
-   review finding that the change departs
-   from the testing policy stops it too. Filing an issue for one of these
-   doesn't answer it, and the agent's sign-off would let the change merge with
-   the question still open. For an open question, ask the person who decides it
-   for their answer, since a sign-off doesn't answer it.
+   review finding that the change departs from the testing policy stops it too.
+   Filing an issue for one of these doesn't answer it, and the agent's sign-off
+   would let the change merge with the question still open. For an open
+   question, ask the person who decides it for their answer, since a sign-off
+   doesn't answer it.
 2. File an issue for each other finding you accepted and didn't fix, outside
    the security group, with `wfctl issue create`. A finding you rejected isn't
    filed. Fill the body from the repository's issue template under

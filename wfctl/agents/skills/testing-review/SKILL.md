@@ -109,12 +109,11 @@ Each finding is one gap in the plan, and it carries these fields:
    names that line. An exemption outside the policy isn't closed that way,
    since the testing policy needs the maintainer's exception in an accepted
    record, so that finding is `fixed` once the plan cites the record. A record
-   doesn't close it while the last `accepted` line in its `Log` is the
-   agent's, which reads `by the agent under auto-approve, with no person
-   asked`, since no person has accepted it yet. When a
-   refinement closes the gap and leaves a narrower one, mark the earlier
-   finding `fixed` and report the narrower gap as a new finding, so each ID
-   keeps one gap.
+   doesn't close it while the last `accepted` line in its `Log` is the agent's,
+   which reads `by the agent under auto-approve, with no person asked`, since
+   no person has accepted it yet. When a refinement closes the gap and leaves a
+   narrower one, mark the earlier finding `fixed` and report the narrower gap
+   as a new finding, so each ID keeps one gap.
 4. `About`: the obligation, case, failure family, or plan section.
 5. `Evidence`: what the plan says and what the source says, quoted. Every
    finding's evidence names `test-plan.md` and the part of it the finding is

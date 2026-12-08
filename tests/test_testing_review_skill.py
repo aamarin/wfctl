@@ -1700,9 +1700,9 @@ def test_a_record_the_agent_accepted_doesnt_close_an_exemption_outside_the_polic
     it, and close the exemption finding the maintainer should decide
     (security run 022, s2). The rule reads the last `accepted` line, as
     `agent_accepted` does, since a maintainer who re-accepts the record after
-    the agent has agreed to it (code run 021, c1, c2, c3). design-passes and
-    the rubric are where the person is asked and the claim is graded, so
-    they carry it too (code run 021, c2, c3)."""
+    the agent has agreed to the exception (code run 021, c1, c2, c3).
+    design-passes and the rubric are where the person is asked and the claim
+    is graded, so they carry it too (code run 021, c2, c3)."""
     text = _flat(path.read_text())
     assert _AGENT_LAST_ACCEPT in text
 
