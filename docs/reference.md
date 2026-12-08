@@ -484,8 +484,10 @@ between them. Each `--tests` value is appended to the command as one argument.
 The reset keeps the files `.gitignore` matches, such as `.venv` or
 `node_modules`, so the baseline's environment isn't rebuilt for each fault. If
 your build tool reuses its output whenever that output exists, rather than when
-the source is newer, one fault's build can carry into the next. Run each such
-fault in its own batch.
+the source is newer, every fault runs against the baseline's build and can come
+out `survived`. Running the fault in its own batch doesn't help, since that
+batch's baseline builds the output first. Make the test command delete or
+force a rebuild of that output on every run.
 
 Each fault gets one of four outcomes:
 
