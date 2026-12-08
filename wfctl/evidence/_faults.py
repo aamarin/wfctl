@@ -369,6 +369,11 @@ class _Batch:
                 "so remove the link and run the command again."
             )
         self.faults.mkdir(parents=True, exist_ok=True)
+        if self.lock.path.is_symlink():
+            raise Refused(
+                f"✗ {self.lock.path} is a link, and wfctl writes and deletes only real files there, "
+                "so remove the link and run the command again."
+            )
         self.lock.acquire()
         self._clean_leftover()
         sha = _git(self.repo_root, "rev-parse", "HEAD").strip()
@@ -662,7 +667,8 @@ def _start(
         raise
     except OSError as exc:
         batch.finish()
-        raise Refused(f"✗ Couldn't start the fault run ({exc.strerror or exc}).") from None
+        reason = f"{exc.strerror}: {exc.filename}" if exc.strerror and exc.filename else exc.strerror or exc
+        raise Refused(f"✗ Couldn't start the fault run ({reason}).") from None
 
 
 def _ignore_signals() -> None:

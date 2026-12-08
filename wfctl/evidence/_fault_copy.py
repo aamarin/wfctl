@@ -8,7 +8,6 @@ outcome a run gets, and which record it writes, is `_faults`'s business.
 """
 from __future__ import annotations
 
-import errno
 import fcntl
 import json
 import math
@@ -361,16 +360,10 @@ class RunLock:
 
     def _open(self) -> int:
         # A link here isn't wfctl's, and writing the lock through it would
-        # overwrite the file it points to, so it is removed and the open tried
-        # again.
-        flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW
-        try:
-            return os.open(self.path, flags, 0o644)
-        except OSError as exc:
-            if exc.errno != errno.ELOOP:
-                raise
-            self.path.unlink(missing_ok=True)
-            return os.open(self.path, flags, 0o644)
+        # overwrite the file it points to. The open refuses it rather than
+        # removing it: two runs that each removed what was at the path could
+        # delete the file the other had just locked, and both would go ahead.
+        return os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o644)
 
     def _still_at_path(self, fd: int) -> bool:
         try:
@@ -387,10 +380,9 @@ class RunLock:
         while True:
             try:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                # Two runs that both found a link here each remove what is at
-                # the path, so the second can delete the file the first just
-                # locked. A lock counts only while its file is still the one
-                # at the path, and otherwise the open starts again.
+                # Something other than wfctl can replace the file between the
+                # open and the lock. A lock counts only while its file is still
+                # the one at the path, and otherwise the open starts again.
                 if self._still_at_path(fd):
                     self.fd = fd
                     return
@@ -472,8 +464,10 @@ def open_fresh(path: Path) -> BinaryIO:
 
 
 def remove_leftover(path: Path) -> None:
-    """Delete a file a run left in `work/`. A runner can make a directory
-    at a report path, and a link is removed, never followed."""
+    """Delete whatever is at `path` before wfctl writes there: a file a run
+    left in `work/`, or a log or report path under `faults/`. A runner can
+    make a directory at a report path, and a link is removed, never
+    followed."""
     if path.is_dir() and not path.is_symlink():
         shutil.rmtree(path, ignore_errors=True)
     else:
