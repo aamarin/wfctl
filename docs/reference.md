@@ -444,7 +444,7 @@ tests. This repository's:
    baseline, so set it above your suite's run time.
 
 wfctl reads the key from `wfctl.json` on the trunk, not your branch, the same
-way it reads `review.commands`, so every fault on a branch runs the same
+way it reads `review.commands`, so every fault in a batch runs the same
 command. If your branch's key differs, `fault run` prints a `⚠` line naming
 both and runs the trunk's. `wfctl check config` reports a malformed key.
 

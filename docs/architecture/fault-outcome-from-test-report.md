@@ -11,9 +11,11 @@ governs: evidence-and-derivation, consumer-repo
 An agent challenges the tests by writing a fault, a small patch that breaks the
 source code on purpose, and handing it to wfctl. wfctl applies the patch in a
 throwaway copy of the branch's last commit, runs the selected tests there, and
-classifies the outcome from the test runner's report. The production worktree
-is never touched. Agents choose which faults to try and judge what a surviving
-fault means, and wfctl never accepts an outcome from them.
+classifies the outcome from the test runner's report. wfctl never writes the
+fault into the production worktree. The copy isn't a sandbox, though. The test
+command runs as you, so a test that writes to an absolute path can still change
+files there. Agents choose which faults to try and judge what a surviving fault
+means, and wfctl never accepts an outcome from them.
 
 The same copy runs exploratory probes, which add tests and leave the source
 alone. A failing probe is a candidate finding, not a confirmed defect, until a
@@ -122,9 +124,11 @@ separate, and none of them is a judgment:
    with it.
 3. `invalid`: the fault couldn't be tested. The patch didn't apply, it changed
    a test file, the run exited nonzero and wrote no report, or the run produced
-   errors and no test failure, such as an import or collection error.
+   errors and no test failure, such as an import or collection error. A run
+   that the system kills before it writes a report, such as for using too much
+   memory, is also `invalid`.
 4. `inconclusive`: the run couldn't decide. The tests failed without the fault,
-   the run timed out or hit a resource limit, the runner exited 0 and wrote no
+   the run passed wfctl's time limit, the runner exited 0 and wrote no
    report or wrote one wfctl can't parse, or the session was interrupted before
    wfctl wrote the record.
 
@@ -136,8 +140,9 @@ risk is recorded as accepted risk and never as equivalent.
 
 A probe records `passed`, `failed`, `invalid`, or `inconclusive`. It has no
 baseline, since its tests don't exist without the patch, so wfctl reads its
-report on its own: any failed test is `failed`, and a run where no test passed
-is `inconclusive`, never `passed`. A `failed` probe is a candidate finding.
+report on its own: any failed test is `failed`. With no failed test, any test
+error is `invalid`. With neither, a run where no test passed is `inconclusive`,
+never `passed`. A `failed` probe is a candidate finding.
 
 ## Considered
 
@@ -168,8 +173,9 @@ is `inconclusive`, never `passed`. A `failed` probe is a candidate finding.
 The `wfctl.json` file gains a `faults` key that declares the test command, its
 report format, and the run limits. wfctl reads it from the trunk, the same way
 it reads reviewer commands (`review-commands-from-trunk.md`). As a result, every
-fault on a branch runs the same command, and each record names the ref that
-command came from.
+fault in a batch runs the same command, and each record names the ref that
+command came from. Two batches on one branch can run different commands if the
+trunk's key changes between them.
 
 Reading the key from the trunk records which command ran. It doesn't protect
 the run from the agent, for three reasons:
@@ -196,3 +202,4 @@ threshold or a required run is a separate decision.
 
 - 2026-12-06  proposed    — drafted by /speckit.brainstorm for #880
 - 2026-12-07  accepted    — approved at the permission prompt
+- 2026-12-08  amended     — corrected four claims against the code: the copy isn't a sandbox, a run the system kills with no report is `invalid`, a probe with errors is `invalid`, and one command is shared per batch, not per branch

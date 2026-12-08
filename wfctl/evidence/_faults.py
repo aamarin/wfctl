@@ -2,7 +2,7 @@
 record what the tests did.
 
 The `faults` key in `wfctl.json` declares the test command and which paths are
-tests. wfctl reads it from the trunk, not the branch, so every fault on a branch
+tests. wfctl reads it from the trunk, not the branch, so every fault in a batch
 runs one command and the record names its ref (`review-commands-from-trunk.md`).
 That records which command ran and doesn't protect the run: the command still
 runs the branch's own code (`fault-outcome-from-test-report.md`).
