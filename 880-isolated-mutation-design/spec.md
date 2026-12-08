@@ -90,7 +90,8 @@ branch's faults and start a new run.
 
 A reviewer suspects a case the tests don't cover and wants to try a new test
 without adding it to the shared worktree. It writes a probe, a patch that adds
-or changes tests and leaves the source alone, and wfctl runs it the same way.
+tests and leaves the source alone, and wfctl runs it the same way. Only the
+tests the probe adds count toward its outcome.
 A failing probe is reported as a candidate finding, since nobody has confirmed
 it yet.
 
@@ -196,11 +197,13 @@ branch's faults.
   except a copy whose process group wfctl can't confirm and leaves running,
   which a later run deletes once that group is gone (research R5).
 - **FR-011**: Each outcome record MUST name the commit, the patch's hash, the
-  test selection, the command, the outcome, and the tests that failed.
+  test selection, the command and the trunk commit it came from, the outcome,
+  the tests that failed, and, for a fault, the baseline's kept report.
 - **FR-012**: `wfctl fault list` MUST show each record's ID, outcome, and
   commit, and mark a record whose commit isn't `HEAD`.
 - **FR-013**: A probe MUST record passed, failed, invalid, or inconclusive by
-  the same rules, and wfctl MUST describe a failed probe as a candidate finding.
+  research R12's rules, counting only the tests whose names its patch adds, and
+  wfctl MUST describe a failed probe as a candidate finding.
 - **FR-014**: wfctl MUST NOT accept an outcome or an equivalence judgment from
   the caller. No command records a fault as equivalent.
 - **FR-015**: No pipeline step, gate, or `wfctl status` field MUST change

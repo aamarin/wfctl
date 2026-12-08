@@ -27,7 +27,7 @@ names the findings it settles.
   reads each `testcase` as passed, failed (a `failure` child), errored (an
   `error` child), or skipped.
 - The report path is outside the copy and unique to the run:
-  `faults/<id>.xml` for a fault or probe, and `faults/work/<run>.baseline.xml`
+  `faults/<id>.xml` for a fault or probe, and `faults/<run>.baseline.xml`
   for the baseline. wfctl deletes any file at that path before starting the
   command, and reads the report only if the file exists after the command
   ends. A fault that writes no report can therefore never be read against the
@@ -53,9 +53,13 @@ names the findings it settles.
   2. Any baseline-passing test failed: `killed`.
   3. The report is missing with a nonzero exit, or it has errors and no failure
      among baseline-passing tests: `invalid`.
-  4. Every baseline-passing test passed: `survived`.
+  4. Every baseline-passing test passed and the run exited 0: `survived`.
   5. Anything else, such as every baseline-passing test skipped or absent from
-     the report: `inconclusive`.
+     the report, or every one passing with a nonzero exit: `inconclusive`.
+     A runner exits nonzero with no failure in its report when something
+     outside the tests fails, such as a coverage threshold or a session
+     teardown, and the fault may have caused it. The same nonzero exit makes
+     the baseline fail (FR-004).
 - A test's ID is `<classname>::<name>` from its `testcase` element, exactly as
   the report gives them, such as `tests.test_io::test_write_atomic_keeps_mode`
   for pytest. wfctl prints and records that ID and never rebuilds a file path
@@ -315,10 +319,19 @@ names the findings it settles.
   1. The run timed out, the report is missing and the exit code is 0, or the
      report can't be parsed: `inconclusive`.
   2. The report is missing with a nonzero exit: `invalid`.
-  3. Any selected test failed: `failed`.
-  4. A test errored and none failed: `invalid`, because an error means a test
-     couldn't run as written, such as a broken fixture, so it says nothing
-     about the source.
-  5. No test passed, because none ran or every one was skipped:
-     `inconclusive`, so a probe that tested nothing never reads as `passed`.
-  6. Otherwise: `passed`.
+  3. One of the probe's own tests failed: `failed`.
+  4. A test errored and none of the probe's own failed: `invalid`, because an
+     error means a test couldn't run as written, such as a broken fixture, so
+     it says nothing about the source.
+  5. Only tests the probe didn't add failed: `inconclusive`.
+  6. None of the probe's own tests passed, because none ran or every one was
+     skipped: `inconclusive`, so a probe that tested nothing never reads as
+     `passed`.
+  7. The run exited nonzero: `inconclusive`.
+  8. Otherwise: `passed`.
+- A probe's own test is one whose name appears as a whole word in a line the
+  patch adds, with pytest's parameter suffix, such as `[1-2]`, removed first.
+  An independent source review found that counting every test let a probe
+  that edits an existing test, or whose selection names one, read as `passed`
+  on tests that never exercised it. A selection can't be checked against the
+  patch instead, since each runner spells it differently.
