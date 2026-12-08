@@ -1681,3 +1681,18 @@ def test_an_answer_alone_doesnt_close_an_exemption_outside_the_policy() -> None:
     assert "An exemption outside the policy closes only once the plan cites the maintainer's accepted record" in contract
     opening = _flat(_OPENING.read_text())
     assert "An exemption outside the policy closes only once the plan cites the maintainer's accepted record" in opening
+
+
+@pytest.mark.parametrize(
+    "path",
+    [_SKILL, _CONTRACT, _OPENING],
+    ids=["testing-review", "plan-contract", "opening-a-change"],
+)
+def test_a_record_the_agent_accepted_doesnt_close_an_exemption_outside_the_policy(path: Path) -> None:
+    """Under auto-approve, the agent can accept a new record whose name doesn't
+    start with `testing-policy`, so it could write its own exception, accept
+    it, and close the exemption finding the maintainer should decide
+    (security run 022, s2). Each place that closes the finding on a cited
+    record has to rule out one whose `Log` carries the agent's accept line."""
+    text = _flat(path.read_text())
+    assert "A record whose `Log` says it was accepted " + _arch.AGENT_ACCEPT + " doesn't close it" in text
