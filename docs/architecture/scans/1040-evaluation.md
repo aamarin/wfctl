@@ -1,6 +1,6 @@
 # Evaluation scan for #1040
 
-This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It compares wfctl's plan review with its original goals, with what its own history shows, and with the plan-review techniques in 13 upstream projects and 10 published sources, one of which wasn't read. It marks each technique adopt, adapt, or reject, and proposes a method for the maintainer to accept, change, or reject under #1039. The coverage rows below come from the four research areas and the deliverables in #1040, and from the maintainer's comments on #1039 and #1040. They were written down before any source was read. Findings 5 to 10 and 13 name the alternatives they were chosen over, and finding 15 lists the options for the maintainer.
+This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It compares wfctl's plan review with its original goals, with what its own history shows, and with the plan-review techniques in 13 upstream projects and 10 published sources, one of which wasn't read. It marks each technique adopt, adapt, or reject, and proposes a method for the maintainer to accept, change, or reject under #1039. The coverage rows below come from the four research areas and the deliverables in #1040, and from the maintainer's comments on #1039 and #1040. They were written down before any source was read. Findings 5 to 10 and 13 name the alternatives they were chosen over, and finding 15 records where the maintainer put testing adequacy.
 
 Nothing here changes the skill or wfctl's code. #1039 says skill changes wait until the maintainer accepts the method, so every change below is a proposal. None of them requires a second model, and none lets an agent waive a review: what an agent may accept stays within approved policy, and the rest goes to a person. Finding 6 proposes that the pipeline hold on two more cases the way it already holds on an open BLOCKER, and leaves to #100 both that call and how a person records a ruling. Whether any proposal finds more defects than the current skill is unknown. That's #1038's question, and finding 13 hands it the variants and the cases.
 
@@ -11,7 +11,7 @@ Nothing here changes the skill or wfctl's code. #1039 says skill changes wait un
 - Ran against: every plan review run in wfctl from 2026-09-27 to 2026-12-06, and the upstream sources as of 2026-12-08.
 - Detail: this branch ran no pipeline step, so everything the evaluation established is in this file.
 
-**wfctl's plan review is ahead of every upstream source on binding a review to its inputs and carrying findings across rounds, and behind several of them on three things.** It has no way to say a review was incomplete apart from a missing spec or plan, no disposition between `open` and `fixed`, and no required challenge of the plan's complexity against the problem it solves. Each of those three has a working model upstream, and each fits inside the current skill without a new step. Its history also shows something no upstream source can: in 185 runs over 53 features, two thirds of the BLOCKER and MAJOR findings came in the first run, and every run was one agent applying the lenses in sequence. No independent panel or second model has ever reviewed a wfctl plan. As a result, the question the issue opens with, whether several reviewers find different material defects, has no local evidence at all, and the only external evidence is one preprint on planted errors.
+**wfctl's plan review is ahead of every upstream source on binding a review to its inputs and carrying findings across rounds, and behind several of them on three things.** It has no way to say a review was incomplete apart from a missing spec or plan, no disposition between `open` and `fixed`, and no required challenge of the plan's complexity against the problem it solves. Each of those three has a working model upstream, and each fits inside the current skill without a new step. Its history also shows something no upstream source can: in 185 runs over 53 features, two thirds of the BLOCKER and MAJOR findings came in the first run, and every run that records its reviewers was one agent applying the lenses in sequence. No report records an independent panel or a second model reviewing a wfctl plan. As a result, the question the issue opens with, whether several reviewers find different material defects, has no local evidence, and the only external evidence is one preprint on planted errors.
 
 ### Coverage
 
@@ -27,12 +27,12 @@ Nothing here changes the skill or wfctl's code. #1039 says skill changes wait un
 | H | Challenging the plan's complexity against the problem, milestone, and non-goals | Resolved as a proposal (finding 8) |
 | I | Review depth by risk, consumed from #873 | Deferred: #873 has no accepted policy yet, so this branch names only the hook (finding 9) |
 | J | Convergence and the round cap | Resolved as a proposal (finding 10) |
-| K | Adversarial questions, filled from #1041's standard | Deferred: #1041's branch has no commits yet, so this branch leaves the slot (finding 11) |
+| K | Adversarial questions, filled from #1041's standard | Deferred: #1041's standard is proposed in PR #1051 and isn't accepted yet, so this branch leaves the slot (finding 11) |
 | L | Worked examples of a localized change, a high-risk change, and a re-review | Resolved (finding 12) |
 | M | Candidate variants, cases, and a budget for #1038 | Resolved as a proposal (finding 13) |
 | N | Whether any variant finds more defects, and at what cost | Deferred: pending #1038 (finding 13) |
 | O | The cost of each proposal, in rounds and in context | Resolved (finding 14) |
-| P | Where plan review stops and #878's testing assessment starts | Outstanding: the maintainer's decision (finding 15) |
+| P | Where plan review stops and #878's testing assessment starts | Resolved: the maintainer chose to move the assessment to #878 (finding 15) |
 
 ### Findings
 
@@ -58,7 +58,7 @@ Three of the original goals are still open:
 
 The command also does something the issue's boundaries give to another issue. Since #877, `/plan-review` grades `test-plan.md` with the verification lens and writes its `Assessment` section. #1039 puts testing adequacy with #878. Finding 15 covers this.
 
-#### 2. Two thirds of the material findings come in the first run, and every review so far was one agent
+#### 2. Two thirds of the material findings come in the first run, and every recorded review was one agent
 
 `specs-trunk` holds 53 plan-review scan files, with 185 review runs from 2026-09-27 to 2026-12-06. Between them, they hold 934 distinct findings: 25 BLOCKER, 219 MAJOR, and 690 MINOR. A finding is counted once, in the run where its ID first appears as open.
 
@@ -78,7 +78,7 @@ The first run found 162 of the 244 BLOCKER and MAJOR findings, which is 66%. The
 1. **Defects in the revision.** In #679, the third run found a MAJOR in test fixtures that the revised plan now relied on. The first two runs couldn't have found it, because the text it was about didn't exist yet.
 2. **New instances of one defect family.** #622's plan adds a check that refuses to open or merge a PR by matching the command's text. Its first run already found two MAJOR findings where another way of writing a command got past a check: the refusal of a person-only command (PR-003), and the open or merge check (PR-004). Runs 2, 5, 6, 7, 8, 9, and 10 each found more: `gh pr new`, `gh -R <repo> pr merge`, a capitalized `GH`, `gh extension exec stack merge`, a backtick inside the verb, and a two-word alias. This is the family the #871 catalog calls P1, a check that matches text and misses another way of writing the same thing. Each revision patched the instances found, and the plan kept the approach. #622 shipped with disguised merges recorded as a known limit, and #900 now proposes routing PRs through wfctl instead. In my judgment, the review found the right problem in its first run, and the method gave it no way to question the approach. Finding 10 proposes a rule for this.
 
-Every one of the 49 reports that records its reviewers says the lenses ran in sequence in one agent. 18 of them say that agent had a fresh context, and 31 don't say. No report records an independent panel or a second model.
+Every one of the 49 reports that records its reviewers says the lenses ran in sequence in one agent. 18 of them say that agent had a fresh context, and 31 don't say. The other 4 reports don't record their reviewers. So no report records an independent panel or a second model, though the history can't rule out that one ran.
 
 None of the files records tokens or time. The cost of a run is unknown, and #696's one measurement, 67,000 - 70,000 tokens per code reviewer on a one-commit round, is for code review, not plan review.
 
@@ -223,7 +223,7 @@ We propose that an `inconclusive` verdict holds the pipeline at plan review the 
 
 1. The pass reads three more things from the report, next to the BLOCKER count it reads today: the `Context` line, the number of consequential claims in `Claims not verified`, and the number of open security findings that no person has ruled on. Any of them makes the pass read not done. A report from the changed skill that is missing the `Context` line or the `Claims not verified` section holds the pass too, the way a missing BLOCKER count does today. A report written before the change has neither, so the reader needs a way to tell the two apart, such as a format line the changed skill writes. Without one, every feature already past plan review would go back to it. A report without the format line is read as it is today, the way the scan reader already lets an older feature's scan pass. Reading the report rather than the scan file's verdict also avoids a second problem: the scan file holds every review's verdict, and today's check finds the first one, which is the oldest.
 2. The command's mode table gets a row for this case that picks revise mode, as it does for an open BLOCKER. Like the BLOCKER rows, it runs section 1's input check first, so a retrieved input sends the next run to review mode. In revise mode, the planning agent tries to settle the verdict. It retrieves the missing input when it can, or investigates another approach. When it runs a check, it writes the check and its result into `plan.md`, so the next run has the result to read, and the changed plan sends that run to review mode. Each review run counts toward the cap of 3.
-3. The reviewer can't run a check itself, since it's read-only. It marks a claim verified from evidence it can read within the bounds below, such as code in the repository. It may mark a non-security claim verified from the result the planning agent wrote into `plan.md`. A `security` claim it marks verified only from code the branch hasn't changed since it left the `main` trunk. Anything else counts as the planning agent's own account, since the reviewer can't tell the two apart: anything the branch added, such as a comment, a test, or a local copy of documentation, anything in the spec folder, which the agent commits to `specs-trunk` itself, and any outside source, which the agent could have written and pinned. The reviewer needs a read-only `git diff` against the trunk to check this, which the command doesn't grant today.
+3. The reviewer can't run a check itself, since it's read-only. It marks a claim verified from evidence it can read within the bounds below, such as code in the repository. It may mark a non-security claim verified from the result the planning agent wrote into `plan.md`. A `security` claim needs evidence the planning agent didn't supply. That's either code the branch hasn't changed since it left the `main` trunk, or a source the reviewer obtained independently, such as a provider's official documentation retrieved from where the provider publishes it. Anything the planning agent supplied counts as its own account, since the reviewer can't tell it apart from the agent's assumptions: anything the branch added, such as a comment, a test, or a local copy of documentation, anything in the spec folder, which the agent commits to `specs-trunk` itself, and any source the agent cites, unless the reviewer retrieves it from its publisher. For example, if a plan adds a bank integration that relies on the bank's authorization contract, the reviewer can verify the claim from the bank's published API documentation without asking a person. The reviewer needs a read-only `git diff` against the trunk to tell unchanged code from changed code, which the command doesn't grant today. Which sources count as independent, and how the reviewer obtains them, is for #100 and #874 to set.
 4. Some causes are outside what the planning agent can fix, such as an input it can't read, or a `security` claim that nothing but its own account supports. The command sends those to a person, as it already does for a finding whose cause is outside `plan.md`.
 5. At the cap, the pass is still outstanding, so the existing cap check turns auto-approve off on the next resume, and a person rules on each claim still unverified. The agent gets no ruling at the cap, because the cap check runs before it could make one.
 
@@ -235,7 +235,7 @@ We didn't choose to leave the verdict advisory, showing it in `wfctl status` and
 
 The reviewer retrieves what it can before reporting, within the bounds the skill already sets: the inputs the command names, the records `design.md` lists, and code only to verify a named claim (technique 15). It doesn't widen the read to look thorough. A claim it couldn't check isn't treated as proof of a defect or of a clean review.
 
-D66 shows what this changes. The #407 plan depended on how Claude Code matches a rule ending in `:*`. Under this proposal, that dependency goes in `Claims not verified` unless the reviewer verified it from evidence it can read. The rule the plan adds doesn't work if the claim is false, so the claim is consequential, and the verdict is `inconclusive` even though every input was readable. The claim is about an `ask` rule, which is a security control, so the reviewer marks it `security`. No code in the repository shows how Claude Code matches the rule, so nothing the reviewer may accept settles the claim. It goes to a person under item 4 above and rule 3 of finding 7, without spending more rounds. Host documentation the planning agent cites doesn't settle it, and neither does a check the agent runs, which could share the plan's wrong assumption about how Claude Code matches the rule. Running a command the rule should stop isn't a safe check either, since a broken rule lets the command run with nobody asked.
+D66 shows what this changes. The #407 plan depended on how Claude Code matches a rule ending in `:*`. Under this proposal, that dependency goes in `Claims not verified` unless the reviewer verified it from evidence it can read. The rule the plan adds doesn't work if the claim is false, so the claim is consequential, and the verdict is `inconclusive` even though every input was readable. The claim is about an `ask` rule, which is a security control, so the reviewer marks it `security`. No code in the repository shows how Claude Code matches the rule. Claude Code's documentation, retrieved by the reviewer from where Anthropic publishes it, settles the claim only if it says how a `*` in the middle of a rule is matched. Otherwise nothing the reviewer may accept settles the claim, and it goes to a person under item 4 above and rule 3 of finding 7, without spending more rounds. A copy of the documentation the planning agent supplies doesn't settle it, and neither does a check the agent runs, which could share the plan's wrong assumption about how Claude Code matches the rule. Running a command the rule should stop isn't a safe check either, since a broken rule lets the command run with nobody asked.
 
 #### 7. Disposition: separate who found it from who decided what happens to it
 
@@ -297,7 +297,7 @@ A fourth round as policy is #1038's to evaluate, as the maintainer said. Common 
 
 Lens 3 already asks the reviewer to act as a competent implementer with only the durable artifacts and to find where two implementers would choose differently. #680 proposes adding a forward-running scenario lens. Both need questions, and #1037 says #1041 sets the standard for them, so this branch doesn't define a taxonomy.
 
-The method has one slot for it: after the deterministic checks and before the lenses, the reviewer selects questions from #1041's standard for the plan's highest-risk decisions and behaviors, and answers each against the artifacts. An answer the artifacts can't give is a `Missing Information` finding. #1041's branch had no commits when this was written, so the slot is empty until it does.
+The method has one slot for it: after the deterministic checks and before the lenses, the reviewer selects questions from #1041's standard for the plan's highest-risk decisions and behaviors, and answers each against the artifacts. An answer the artifacts can't give is a `Missing Information` finding. #1041's standard is proposed in PR #1051 and isn't accepted yet, so the slot stays empty until the maintainer accepts it.
 
 #### 12. Worked examples
 
@@ -374,16 +374,22 @@ The measures are #1038's: validated material findings per run, findings on contr
 
 Findings 5 and 9 add a full read or a lens, and both are optional or triggered. Findings 6, 7, and 8 add a section, a field, or a table read on every run. Findings 7 and 10 are the ones predicted to save runs. Whether the savings are real is #1038's to measure.
 
-#### 15. Testing adequacy is in the plan review command today, and #1039 puts it with #878
+#### 15. Testing adequacy moves from the plan review command to #878
 
 #1039 says the plan-review skill judges whether the plan is coherent, implementable, consistent with accepted decisions, and verifiable, and that #878 judges testing adequacy. The `/plan-review` command already grades `test-plan.md` with the verification lens and writes its `Assessment` section. That started with #877, before #878 had a design.
 
-This branch leaves the rubric's verification lens as it is and adds no testing criteria. Whether the `Assessment` moves to #878's review or stays where it is, with #878 extending it, is a boundary decision. #878's own scope says to extend the existing plan-review mechanism where appropriate. These are the options for the maintainer:
+This branch leaves the rubric's verification lens as it is and adds no testing criteria. Whether the `Assessment` moved to #878's review or stayed where it is, with #878 extending it, was a boundary decision. #878's own scope says to extend the existing plan-review mechanism where appropriate. There were two options:
 
-1. Keep the `Assessment` in `/plan-review`, and have #878 define its criteria. This changes nothing until #878 lands.
+1. Keep the `Assessment` in `/plan-review`, and have #878 define its criteria.
 2. Move the `Assessment` to #878's review once it exists, and leave plan review asking only whether the plan's behavior is verifiable.
 
-The first option needs no change now, and it's where things stay until the maintainer decides.
+The maintainer chose the second, so each skill has one job:
+
+1. `plan-review` judges whether the plan is coherent, implementable, and verifiable.
+2. `test-planning` sets the test obligations and scenarios.
+3. #878's testing review judges whether the testing is adequate.
+
+The `Assessment` stays in `/plan-review` until #878's review replaces it, so nothing changes at runtime on this branch.
 
 ### Sources
 
@@ -445,4 +451,4 @@ Published sources:
 
 No issue is filed from this branch. #1040 says implementation issues come only after the maintainer accepts the method. Once accepted, each finding from 5 to 10 is one change to the skill, its rubric, its report format, or the command, and the source notes take the source table from finding 3. Three techniques marked adopt or adapt belong to none of those findings, so each is a change of its own: 28 (an accepted decision isn't reopened without new evidence), 34 (plan terms checked against the glossary), and 35 (reviewed documents treated as data). Technique 39 goes with finding 6, which applies it to the verdict, and technique 38 goes to #1038 with finding 13.
 
-Two proposals depend on #100. Finding 6's hold on an `inconclusive` verdict is #100's call, since #100 decides how every gate treats inconclusive evidence. The person-only rulings in findings 7 and 10 need #100 to define how a person's ruling is recorded so an agent can't produce it, covering both the plan sign-off and declaring the pass doesn't apply. The escalation criteria in findings 7 and 10 follow whatever #874 sets.
+Two proposals depend on #100. Finding 6's hold on an `inconclusive` verdict is #100's call, since #100 decides how every gate treats inconclusive evidence. The person-only rulings in findings 7 and 10 need #100 to define how a person's ruling is recorded so an agent can't produce it, covering both the plan sign-off and declaring the pass doesn't apply. The escalation criteria in findings 7 and 10 follow whatever #874 sets, and #100 and #874 set which outside sources count as independent evidence for a `security` claim (finding 6). Moving the `Assessment` out of `/plan-review` is part of #878 (finding 15).
