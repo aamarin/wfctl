@@ -102,16 +102,18 @@ Each finding is one gap in the plan, and it carries these fields:
      level, or a failure family marked `no` without a reason that holds.
    - MINOR: anything that would make the plan clearer without changing what
      its tests show.
-3. A status, `open` or `fixed`. A `fixed` finding says what fixed it. A
-   finding is `fixed` once its evidence no longer holds. A finding is also
-   `fixed` when an `answered:` line under the plan's `Open clarifications`
-   names its id and comes from the person its `Decides` names, or the
-   maintainer, and the fix names that line. An exemption outside the policy
-   isn't closed that way, since the testing policy needs the maintainer's
-   exception in an accepted record, so that finding is `fixed` once the plan
-   cites the record. When a refinement closes the gap and leaves a narrower
-   one, mark the earlier finding `fixed` and report the narrower gap as a new
-   finding, so each ID keeps one gap.
+3. A status, `open` or `fixed`. A `fixed` finding says what fixed it. A finding
+   is `fixed` once its evidence no longer holds. A finding is also `fixed` when
+   an `answered:` line under the plan's `Open clarifications` names its id and
+   comes from the person its `Decides` names, or the maintainer, and the fix
+   names that line. An exemption outside the policy isn't closed that way,
+   since the testing policy needs the maintainer's exception in an accepted
+   record, so that finding is `fixed` once the plan cites the record. A record
+   whose `Log` says it was accepted by the agent under auto-approve, with no
+   person asked doesn't close it, since the maintainer didn't accept it. When a
+   refinement closes the gap and leaves a narrower one, mark the earlier
+   finding `fixed` and report the narrower gap as a new finding, so each ID
+   keeps one gap.
 4. `About`: the obligation, case, failure family, or plan section.
 5. `Evidence`: what the plan says and what the source says, quoted. Every
    finding's evidence names `test-plan.md` and the part of it the finding is

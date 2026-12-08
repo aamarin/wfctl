@@ -130,20 +130,22 @@ line names `wfctl review agent-sign-off`, do these steps instead:
    ships, so a security finding is never filed on this path. Stop the same way
    when `test-plan.md` or `testing-review.md` holds a question only a person
    answers, whatever its priority. That's each open question Step 4 asks the
-   body to name and no `answered:` line closes: an open `Escalations` entry,
-   an `escalated:` row or a `not written:` row under `Implementation`, a
+   body to name and no `answered:` line closes: an open `Escalations` entry, an
+   `escalated:` row or a `not written:` row under `Implementation`, a
    walkthrough or review that wasn't run, an item under `Open clarifications`,
    or an open testing review finding whose `Decides` field names who decides,
    such as an `exemption claimed` outside the policy. An `answered:` line
    closes a question only when it names the person the `Decides` of the
-   question it closes names, or the maintainer, as the test plan contract
-   says, so a line naming anyone else leaves the question open. An exemption
-   outside the policy closes only once the plan cites the maintainer's
-   accepted record, as the testing policy requires. A review finding that the
-   change departs from the testing policy stops it too. Filing an issue for
-   one of these doesn't answer it, and the agent's sign-off would let the
-   change merge with the question still open. For an open question, ask the
-   person who decides it for their answer, since a sign-off doesn't answer it.
+   question it closes names, or the maintainer, as the test plan contract says,
+   so a line naming anyone else leaves the question open. An exemption outside
+   the policy closes only once the plan cites the maintainer's accepted record,
+   as the testing policy requires. A record whose `Log` says it was accepted by
+   the agent under auto-approve, with no person asked doesn't close it, since
+   the maintainer didn't accept it. A review finding that the change departs
+   from the testing policy stops it too. Filing an issue for one of these
+   doesn't answer it, and the agent's sign-off would let the change merge with
+   the question still open. For an open question, ask the person who decides it
+   for their answer, since a sign-off doesn't answer it.
 2. File an issue for each other finding you accepted and didn't fix, outside
    the security group, with `wfctl issue create`. A finding you rejected isn't
    filed. Fill the body from the repository's issue template under

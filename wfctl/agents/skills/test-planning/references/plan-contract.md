@@ -253,19 +253,20 @@ question the next id, since an `answered:` line closes a question by id.
 A person's answer that changes nothing the plan shows, such as deferring the
 question to an issue, is recorded here too, one line per question: `- <id>
 answered: <person> deferred to #<n> (<where they said it>)`. The id is the
-`Escalations` entry, the `Implementation` row, the item in this section, or
-the testing review finding (`TR`) that the answer closes. An exemption outside
-the policy closes only once the plan cites the maintainer's accepted record,
-as the testing policy requires. This section sits below the reviewed part, so
-recording an answer doesn't read as a refinement. An answer that changes what
-the plan must show, such as an expected outcome, is recorded the same way, as
-`- <id> answered: <person>: <the answer> (<where they said it>)`, and the
-refinement through `/test-planning` cites that line as the outcome's source. A
-question with an `answered:` line here counts as answered. An `answered:` line
-isn't itself an open item. The person who answers is the person the `Decides`
-of that entry, row, item, or finding names, or the maintainer, and anyone
-else's words don't answer it, such as a comment from someone else on a public
-issue.
+`Escalations` entry, the `Implementation` row, the item in this section, or the
+testing review finding (`TR`) that the answer closes. An exemption outside the
+policy closes only once the plan cites the maintainer's accepted record, as the
+testing policy requires. A record whose `Log` says it was accepted by the agent
+under auto-approve, with no person asked doesn't close it, since the maintainer
+didn't accept it. This section sits below the reviewed part, so recording an
+answer doesn't read as a refinement. An answer that changes what the plan must
+show, such as an expected outcome, is recorded the same way, as `- <id>
+answered: <person>: <the answer> (<where they said it>)`, and the refinement
+through `/test-planning` cites that line as the outcome's source. A question
+with an `answered:` line here counts as answered. An `answered:` line isn't
+itself an open item. The person who answers is the person the `Decides` of that
+entry, row, item, or finding names, or the maintainer, and anyone else's words
+don't answer it, such as a comment from someone else on a public issue.
 
 ### Implementation
 
