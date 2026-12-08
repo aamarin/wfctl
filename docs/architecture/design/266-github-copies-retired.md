@@ -15,12 +15,14 @@ The level-2 record decides that the first install after the upgrade removes the 
 
 - `wfctl/cli.py:7075` deletes a file the last install recorded and this one didn't write only under `--prune`. Before deleting it, it restores the file wfctl backed up when it first overwrote that path, and it takes no backup of the copy it deletes.
 - `wfctl/cli.py:7104` keeps such a file on record, marked `orphaned`, when `--prune` isn't passed, and `doctor` then reports it on every run.
-- Manifest items record a path and an optional `backup`, and no hash of what wfctl wrote, so install can't tell an edited copy from an older release's copy.
+- Manifest items record a path and an optional `backup`, and no hash of what wfctl wrote.
+- `git log -- wfctl/agents/trackers/` shows 25 commits changing the six files: 13 for `github.json`, 5 for `github-board.sh`, and 1 or 2 for each other script. Three of the files change again in this release, so a comparison against the current copy alone would treat every upgraded repository's copies as edited.
+- `wfctl/cli.py:7330` has `uninstall-skills` remove whatever sits at a recorded path before it moves the item's backup back.
 - `wfctl/cli.py:7030` carries the recorded GitHub files forward from one install to the next, and `wfctl/cli.py:11170` has `doctor` report them when the active backend no longer installs them.
 
 ## Assumed
 
-- Backing up every copy that differs from the built-in backend is acceptable, even though an unedited copy from an older release also differs and is backed up. If users find the backups noisy, the step could compare against a list of hashes from past releases instead.
+- No repository installed a GitHub copy from an uncommitted build of wfctl. If one did, its copy matches no committed version, so install backs it up as an edit. That's an extra backup, not a lost one.
 
 ## Direct baseline
 
@@ -30,11 +32,15 @@ The level-2 record decides that the first install after the upgrade removes the 
 
 `install-skills` runs a retirement step before it computes orphans. The step takes every recorded item whose path is one of the six GitHub backend files and does three things:
 
-1. If the file differs from the copy built into wfctl, it moves the file to `.wf-skills-backup/` and records the backup.
-2. Otherwise, it deletes the file, or restores the backup wfctl took when it first wrote the path.
-3. It removes the item from the manifest and prints one ℹ line with the count.
+1. It compares the file's git blob id with a fixed set holding every version of that file wfctl ever committed. If the file matches none of them, the repository edited it, so the step moves it to `.wf-skills-backup/` and keeps a `retired` record of that backup alone.
+2. Otherwise, the file is wfctl's own, so the step deletes it.
+3. In both cases, if the item carries a backup of an original that wfctl overwrote, the step restores that original to the path. It drops the item and prints one ℹ line with the count.
+
+The set is fixed because wfctl never copies these files again, so no later release adds a version to it.
 
 The step runs on every install, with or without `--prune`, since these paths have one known fate. The orphan diff never sees them. A copy at one of those paths that the manifest doesn't record is left alone, and `doctor` reports it as unused.
+
+`uninstall-skills` moves a `retired` record's backup back only when nothing sits at its path. When something does, such as the original that step 3 restored, uninstall leaves both files and prints a warning naming the backup.
 
 ## Diagram
 
@@ -63,16 +69,19 @@ Both graphs read the same manifest across the same boundary. The decision adds o
 - The baseline, reusing the orphan diff. We didn't choose this because `--prune` deletes an edited copy without a backup, so a repository's changed column names are lost with no way back. A run without `--prune` leaves the copies marked `orphaned`, and `doctor` reports them on every run until someone prunes.
 - Adding `.agents/trackers/github*` to `_RETIRED_DIRS`. We didn't choose this because that list names whole directories, and `.agents/trackers/` still holds custom backends.
 - Taking a backup in the generic prune path for every orphan. We didn't choose this because it changes what `--prune` does for every retired skill, a wider change than #266 needs.
+- Comparing each copy with the current built-in copy only. We didn't choose this because three of the files change in this release, so every upgraded repository would get backups and `retired` records of wfctl's own stale files, which a later uninstall would put back. `deletion-follows-recorded-files` rejected stale backups like these in its 2026-10-08 amendment.
 
 ## Consequences
 
 One install after the upgrade leaves no GitHub backend copy that wfctl wrote, whatever flags it ran with, and an edited copy survives under `.wf-skills-backup/`.
 
-The step is one more place that knows the six GitHub file names. They are kept in one constant next to the step, and the install branch that copied them goes away.
+The step is one more place that knows the six GitHub file names, and the set of their past blob ids sits beside them. Both are kept in one constant next to the step, and the install branch that copied them goes away.
 
 ## Verification
 
-- A test installs with a recorded, unchanged `github.json` and asserts the file is gone, the item is off the manifest, and no backup was written.
+- A test installs over a recorded copy holding an earlier release's bytes and asserts the file is gone, the item is off the manifest, and no backup was written.
+- A test checks the set against `git log` for the six paths, so a missing version fails in CI.
+- A test restores an original over a `retired` record's path, runs `uninstall-skills`, and asserts both files survive and the warning prints.
 - A test records an edited `github-board.sh` and asserts it moves to `.wf-skills-backup/` on an install without `--prune`.
 - A test records a `github.json` with a prior `backup` and asserts the original file is restored.
 - A test leaves an unrecorded `github.json` in place and asserts install keeps it and `doctor` reports it with ℹ and exit 0.
@@ -80,3 +89,4 @@ The step is one more place that knows the six GitHub file names. They are kept i
 ## Log
 
 - 2026-12-08  proposed  — #266: the GitHub backend moves into the `tracker` package, so the copies older installs recorded need removing
+- 2026-12-08  revised   — plan review PR-001 and PR-002: compare against every committed version rather than the current copy, and keep uninstall from removing a restored original
