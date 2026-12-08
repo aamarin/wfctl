@@ -168,3 +168,30 @@ def test_one_of_two_tests_sharing_an_id_going_missing_isnt_survived() -> None:
     passes as both, so a fault that removed a test read as survived."""
     outcome = classify_fault(["a", "a"], run(("a", "passed"), exit=0))
     assert outcome.outcome == "inconclusive"
+
+
+def test_a_failure_of_a_repeated_id_that_skipped_in_the_baseline_isnt_killed() -> None:
+    """Two suites can report one ID. When the one that passed in the baseline
+    still passes and the one that skipped now fails, no baseline-passing test
+    failed, so CodeRabbit's second round found the fault read as killed by a
+    test that never caught it."""
+    outcome = classify_fault(["a"], run(("a", "passed"), ("a", "failed")))
+    assert outcome.outcome == "survived"
+
+
+def test_a_repeated_id_that_lost_a_pass_to_a_failure_is_still_killed() -> None:
+    outcome = classify_fault(["a", "a"], run(("a", "passed"), ("a", "failed")))
+    assert outcome.outcome == "killed"
+
+
+@pytest.mark.parametrize(("patch", "expected"), [
+    (b"--- a/tests/t.py\n+++ b/tests/t.py\n@@ -1,2 +1,1 @@\n-def test_a(): pass\n x = 1\n", False),
+    (b"--- a/tests/t.py\n+++ /dev/null\n@@ -1 +0,0 @@\n-x = 1\n", False),
+    (b"--- a/tests/t.py\n+++ b/tests/t.py\n@@ -1 +1,2 @@\n x = 1\n+def test_b(): pass\n", True),
+])
+def test_a_probe_must_add_a_line(patch: bytes, expected: bool) -> None:
+    """A probe that only deletes tests passed whenever the caller selected an
+    unchanged test that passes, though it added nothing to try."""
+    from wfctl.evidence._fault_outcome import adds_lines
+
+    assert adds_lines(patch) is expected

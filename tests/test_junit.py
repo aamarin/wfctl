@@ -201,17 +201,25 @@ def test_a_report_that_isnt_a_regular_file_is_unreadable_without_reading_it(
     subprocess.run([sys.executable, "-c", code], check=True, timeout=20)
 
 
-def test_a_test_id_carries_no_control_character_from_the_report() -> None:
-    """The fault commands print test IDs with plain `print`, and the security
-    review of run 003 found that a name holding a newline or a carriage
-    return could print a line that looks like wfctl's own result. XML refuses
-    ESC itself, but it allows the C1 controls, and 0x9B starts an escape
-    sequence in some terminals."""
+def test_a_test_id_keeps_its_control_characters_so_two_names_never_merge() -> None:
+    """CodeRabbit's second round found that escaping IDs in the parser made a
+    name holding a newline and one holding a backslash and an `n` the same ID,
+    so one test's pass could stand in for the other's failure. IDs are compared
+    raw, and only the printed line escapes them."""
     text = (
-        '<testsuite><testcase classname="c" '
-        'name="t&#10;✓ F9 killed&#13;✓ F8 killed&#155;2K&#127;"/></testsuite>'
+        '<testsuite><testcase classname="c" name="a&#10;b"/>'
+        '<testcase classname="c" name="a\\nb"/></testsuite>'
     )
-    [case] = parse_report_text(text)
-    assert not any(ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F for ch in case.id)
-    for escaped in ("\\n", "\\r", "\\x9b", "\\x7f"):
-        assert escaped in case.id
+    ids = [case.id for case in parse_report_text(text)]
+    assert ids == ["c::a\nb", "c::a\\nb"]
+
+
+def test_a_report_that_isnt_utf8_is_unreadable_rather_than_merging_names(tmp_path: Path) -> None:
+    """Replacing undecodable bytes turned `café` and `cafè` in a Latin-1 report
+    into one name, so the wrong test could stand as evidence of a catch."""
+    path = tmp_path / "report.xml"
+    path.write_bytes(
+        '<testsuite><testcase name="café"/><testcase name="cafè"/></testsuite>'.encode("latin-1")
+    )
+    with pytest.raises(UnreadableReport, match="UTF-8"):
+        parse_report(path)

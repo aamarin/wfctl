@@ -1177,3 +1177,83 @@ class TestCodeRabbitFindings:
             signal.signal(signal.SIGTERM, previous)
             for proc in started:
                 kill_quietly(proc.pid)
+
+
+class TestCodeRabbitSecondRound:
+    def test_a_group_id_past_the_pid_range_is_not_usable(self) -> None:
+        """`killpg` raises OverflowError on it, which stopped every later run
+        while the entry stayed in the state file."""
+        from wfctl.evidence import _fault_copy
+
+        assert not _fault_copy.usable_pgid(2 ** 80)
+
+    def test_the_copy_resets_to_the_commit_it_was_made_at(self, tmp_path: Path) -> None:
+        """A test command that commits moves the copy's HEAD, and the next
+        fault must not start from that commit while its record names the
+        first."""
+        from wfctl.evidence._fault_copy import Copy
+
+        repo = build(tmp_path)
+        sha = git(repo, "rev-parse", "HEAD")
+        copy = Copy.make(repo, tmp_path / "copy", sha)
+        (copy.path / "made.txt").write_text("x")
+        git(copy.path, "add", "made.txt")
+        git(copy.path, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "x")
+        copy.restore()
+        assert git(copy.path, "rev-parse", "HEAD") == sha
+
+    def test_the_signal_handlers_come_back_when_the_log_cant_be_opened(self, tmp_path: Path) -> None:
+        """The handlers that hold signals during the launch stayed installed
+        when opening the log raised, so a later signal was queued and never
+        delivered."""
+        from wfctl.evidence import _fault_copy
+
+        before = signal.getsignal(signal.SIGTERM)
+        with pytest.raises(OSError):
+            _fault_copy.run_command(
+                [sys.executable, "-c", "pass"], tmp_path, 5,
+                tmp_path / "missing" / "log", lambda *_: None, lambda: None,
+            )
+        assert signal.getsignal(signal.SIGTERM) is before
+
+    def test_a_directory_at_the_baseline_report_path_is_cleaned_up(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Cleanup unlinked it, which raised before the lock was released, and
+        the next run met the same directory and refused to start."""
+        key = faults_key()
+        key["command"] = ["sh", "-c", 'mkdir -p "$1"', "sh", "{report}"]
+        env = make_env(tmp_path, monkeypatch, faults=key)
+        p = env.patch("a", "src/mod.py", "x * 2", "x * 3")
+        code, out = fault_cmd("run", str(p))
+        assert code == 0, out
+        assert env.record("F1")["outcome"] == "inconclusive"
+        assert list((env.faults / "work").iterdir()) == []
+        code, out = fault_cmd("run", str(p))
+        assert code == 0, out
+        assert env.record("F2")["outcome"] == "inconclusive"
+
+    def test_a_killed_line_prints_a_test_name_with_its_control_characters_escaped(self) -> None:
+        """The fault commands print with plain `print`, so a newline or a
+        carriage return in a test name could print a line that looks like
+        wfctl's own result."""
+        from wfctl.evidence._fault_outcome import Outcome
+        from wfctl.evidence._faults import _outcome_lines, _probe_lines
+
+        name = "t\n✓ F9 killed\r✓ F8\x9b2K"
+        lines = _outcome_lines("F1", Outcome("killed", "r", (name,)), "abc1234")
+        lines += _probe_lines("P1", Outcome("failed", "r", (name,)), "abc1234")
+        for line in lines:
+            assert not any(ord(c) < 0x20 or 0x7F <= ord(c) <= 0x9F for c in line), line
+        assert any("t\\n✓ F9 killed\\r✓ F8\\x9b2K" in line for line in lines)
+
+    def test_fault_list_writes_nothing_when_the_branch_has_no_state(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The help says `fault list` writes nothing, but it created the state
+        directory and removed old session files before reading."""
+        make_env(tmp_path, monkeypatch)
+        state = tmp_path / "state"
+        code, out = fault_cmd("list")
+        assert code == 0, out
+        assert not state.exists()
