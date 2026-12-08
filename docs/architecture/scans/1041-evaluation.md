@@ -1,12 +1,12 @@
 # Evaluation scan for #1041
 
-This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It proposes a standard for the questions the plan and change walkthroughs ask, so the questions help a developer explain, predict, and troubleshoot the work. The same standard has to serve an unattended plan review, where an agent investigates the questions against the repository and no person answers them. The coverage rows below come from the issue's five deliverables and the handoff's definition of done, and they were written down before any source was read. A finding that proposes something names the alternative it was weighed against: finding 3 gives what each method rejects, and findings 2, 4, 5, 6, and 7 give the option their proposal replaces. Finding 9 lists edits that follow from those findings, so it names none of its own. A finding that only reports what a source says names none.
+This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It proposes a standard for the questions the plan and change walkthroughs ask, so the questions help a developer explain, predict, and troubleshoot the work. The same standard has to serve an unattended plan review, where an agent investigates the questions against the repository and no person answers them. The coverage rows below come from the issue's five deliverables and the maintainer's bar for this branch, which asks for the five methods to be marked adopt, adapt, or reject with a source, and for worked examples with follow-ups that depend on the answer, and they were written down before any source was read. A finding that proposes something names the alternative it was weighed against: finding 3 gives what each method rejects, and findings 2, 4, 5, 6, and 7 give the option their proposal replaces. Finding 9 lists edits that follow from those findings, so it names none of its own. Findings 1, 8, and 10 propose nothing, since they report sources, give examples, or name open questions.
 
 Nothing here changes a skill. The question moves, the follow-up rules, and the reference edits in finding 9 are proposals for the maintainer to accept, change, or reject. Editing `plan-walkthrough` is a separate decision under #1037, and so is extending its source map.
 
 ## Session 2026-12-08
 
-- Verdict: satisfied. The verdict covers the proposed standard and its examples, not validation, which row I defers to the pilot. Row A stays outstanding, and the two provisional verdicts in finding 3 can change once the unread sources are read.
+- Verdict: satisfied. The verdict covers the proposed standard and its examples, not validation, which row I defers to the pilot. Row A stays outstanding, and the provisional parts of finding 3 can change once the unread sources are read.
 - Scope: the `plan-walkthrough` skill and its five references, the `plan-review` skill and its rubric, the #871 failure-pattern families, #680's scenario lens, and the sources #1041 and #1037 cite.
 - Ran against: `plan-walkthrough` and `plan-review` as shipped on `main` at `c7a07390`; Tawfik et al. (2020) in full; Shen and Tamkin's paper behind the Anthropic study in part; one Foundation for Critical Thinking article; the Debugging Book's introduction; publisher pages for Bass et al. and for ATAM. Finding 1 lists what couldn't be read.
 - Detail: this branch ran no pipeline step, so everything the evaluation established is in this file.
@@ -21,7 +21,7 @@ Three of the five methods the issue asks about are adopted or adapted with a sou
 | --- | --- | --- |
 | A | Sources: original text read where possible, section and limits recorded, what each says kept apart from what wfctl borrows | Outstanding: four sources read in full or in part, two only through a publisher page, and five not at all (finding 1) |
 | B | The published question taxonomy and Socratic questioning mapped to the 11 lenses, with what is missing or redundant | Resolved (finding 2) |
-| C | Self-explanation, Socratic questioning, prediction and tracing, debugging, and transfer, each marked adopt, adapt, or reject with its source | Resolved, two verdicts provisional (finding 3) |
+| C | Self-explanation, Socratic questioning, prediction and tracing, debugging, and transfer, each marked adopt, adapt, or reject with its source | Resolved, two verdicts and one ordering heuristic provisional (finding 3) |
 | D | Question templates, where each applies, and follow-up rules that depend on the answer | Resolved (findings 4 and 5) |
 | E | Selection and stopping guidance that avoids repeating other skills and keeps attended comprehension checks | Resolved (finding 6) |
 | F | Attended and unattended use compared with the walkthrough and plan-review contracts, the three-round budget kept as a budget, and no human-only evidence satisfied by an agent | Resolved (finding 7) |
@@ -33,7 +33,7 @@ Three of the five methods the issue asks about are adopted or adapted with a sou
 
 #### 1. Four sources were read, two only through a publisher page, and five not at all
 
-The table separates what each source says, as read, from what this evaluation borrows. Where the source text couldn't be opened, the row says so, and the evaluation borrows nothing that depends on the unread part.
+The table separates what each source says, as read, from what this evaluation borrows. Where the source text couldn't be opened, the row says so, and anything the evaluation borrows from the unread part is marked provisional.
 
 | Source | What was read | What it says, as read | What wfctl borrows |
 | --- | --- | --- | --- |
@@ -41,7 +41,7 @@ The table separates what each source says, as read, from what this evaluation bo
 | Shen and Tamkin, "How AI Impacts Skill Formation", arXiv 2601.20245 v3, and Anthropic's post on it (2026) | The post in full; the paper's first ~40% verbatim and the rest as a summary | A randomized trial with 52 mostly junior developers learning the Trio library, with or without an AI assistant. The quiz covered debugging, code reading, and conceptual questions. The AI group scored lower, by 4.15 of 27 points in the corrected v3 paper (d = 0.738, p = 0.010); the post's 50% against 67% predates that correction. Debugging showed the largest gap. Three interaction patterns scored high: conceptual inquiry, generation then comprehension, and hybrid code-explanation. Three scored low, including "iterative AI debugging", where the person used AI to debug rather than to understand. The authors call the pattern analysis correlational, with clusters of 2 - 7 people, measured right after the task. | Debugging as a move of its own (finding 3), and the rule that the agent never diagnoses for the person. Not a claim that the walkthrough builds skill, which the study doesn't test. |
 | Foundation for Critical Thinking, "The Role of Socratic Questioning in Thinking, Teaching, and Learning" (adapted from *Critical Thinking Handbook: High School*) | Full text | Questions organized around the elements of thought: purpose, question, information, inferences, concepts, assumptions, implications and consequences, and point of view. It tells the questioner to "respond to all answers with a further question" and to "treat all assertions as a connecting point to further thoughts". | Questioning assumptions, implications, information, and point of view, as the challenge move (finding 3). Not the rule to answer every answer with another question. |
 | Zeller, *The Debugging Book*, "Introduction to Debugging" | First ~57% verbatim | A scientific method for debugging: formulate a question, invent a hypothesis, derive a prediction, test it in an experiment, and repeat. "Debugging is a game of falsifying assumptions." | The hypothesis and prediction steps, as the diagnose move. |
-| Bass, Clements, and Kazman, *Software Architecture in Practice*, 4th ed., ch. 3 | Publisher table of contents only | §3.3 specifies quality attributes as scenarios, and §3.6 analyzes design decisions with tactics-based questionnaires. Chapters 4 - 14 each carry a general scenario and a questionnaire. | The scenario parts (source, stimulus, environment, artifact, response, and response measure) as the frame for a predict or trace question. The six parts are as commonly taught; the chapter text wasn't read here. |
+| Bass, Clements, and Kazman, *Software Architecture in Practice*, 4th ed., ch. 3 | Publisher table of contents only | §3.3 specifies quality attributes as scenarios, and §3.6 analyzes design decisions with tactics-based questionnaires. Chapters 4 - 14 each carry a general scenario and a questionnaire. | The scenario parts (source, stimulus, environment, artifact, response, and response measure) as the frame for a predict or trace question. The six parts are as commonly taught; the chapter text wasn't read here, so the scenario frame in finding 4 is provisional. |
 | Clements, Kazman, and Klein, *Evaluating Software Architectures* (ATAM) | SEI description only | Analysis of scenarios identifies "risks, non-risks, sensitivity points, and tradeoff points". | Sensitivity points as a reason to pick a decision to ask about (finding 6). Not the evaluation ceremony, which #1041 already rules out. |
 | Graesser and Person, "Question Asking During Tutoring", AERJ 31(1), 1994 | Not readable (publisher refused) | Per #1041: question quality correlated with achievement after tutoring, and frequency didn't. | Nothing beyond what Tawfik restates from it. |
 | Sillito, Murphy, and De Volder, "Asking and Answering Questions during a Programming Change Task", IEEE TSE 34(4), 2008 | Not readable (host timed out, mirror blocked) | Per #1041: 44 question types in four groups, from finding a starting point in code to understanding groups of related code. Descriptive, not prescriptive. | An ordering heuristic for change mode, provisional (finding 3). |
@@ -92,14 +92,18 @@ A walkthrough question pairs one lens with one move. The lens says what part of 
 
 | Move | Template | Fits these lenses | Ask it when |
 | --- | --- | --- | --- |
-| Explain | What does [decision] make happen, and why does [mechanism] produce that result? | 1, 2, 3, 4, 5, 6, 11 | Always available. Leads for a decision the person hasn't explained yet. |
+| Explain | What does [decision] make happen, and why does [mechanism] produce that result? | Any | Always available. Leads for a decision the person hasn't explained yet. |
 | Trace | Take [concrete input or event] at [entry point]. Walk it to [end state], naming each component it passes and what that component decides. | 1, 5, 6 | The behavior crosses a boundary or more than one step. |
 | Predict | Suppose [scenario]. Before you look, what does [component] report or store afterwards? Then find where that's decided. | 6, 7, 9, 10 | A failure path, a retry, a second pass, or a partial success is in play. |
 | Challenge | What has to be true for [claim] to hold, what enforces it, and what does [evidence] not prove? | 4, 5, 8 | An answer or an artifact relies on an assumption or on evidence that may prove less than it seems. |
 | Diagnose | [Expected behavior] didn't happen, and [observed symptom] did. What's your first hypothesis, and what would you check to confirm it or rule it out? | 1, 6, 7, 8 | The change has a failure mode a user or an operator would report as a symptom. |
-| Transfer | Now [one dimension] changes: [variation]. What in your explanation still holds, and what changes? | Any | Only after a grounded answer, on a consequential decision. |
+| Transfer | Now [one dimension] changes: [variation]. What in your explanation still holds, and what changes? | Any | After a grounded answer on a consequential decision, or first when a #871 family names the variation (P1, P8). |
 
 A scenario names its parts when the move needs one, adapted from four of the six parts of a quality attribute scenario: what triggers it, what the system is doing at the time, what part of the system it reaches, and what the person expects to observe. Not every question needs all of them. A predict question needs the trigger and the state; a diagnose question needs the symptom.
+
+The lens column is wider than finding 2's mapping on purpose. Finding 2 says which reasoning each lens already asks for, and this table says where each move is worth asking, such as tracing a value across the boundary lens 5 draws.
+
+We didn't adopt the issue's eight patterns as the template set, because five of them restate a lens (finding 2) and would leave two catalogs to reconcile.
 
 The diagram below keeps the issue's method and places the moves in it.
 
@@ -129,9 +133,9 @@ flowchart TD
 | Partial | A trace question narrowed to the missing step, naming where the answer stopped. | "You covered the fix commit. Which commits does the code group still owe a review on?" |
 | Asserted | A challenge question asking for the mechanism or where it's enforced. | "You said the cap stops it. Where is the count stored, and what could reset it?" |
 | Contradicted | A predict question pointed at the artifact that disagrees, then a look at it. The follow-up never says the answer is wrong. | "Before you open the function that prints the ✓, what do you expect it to check? Now open it." |
-| Unknown | A diagnose question about where to look, not about the answer. Then record the gap. | "Where would you look to find which commits a group has reviewed?" |
+| Unknown | A question about where to look, not about the answer. Then record the gap. | "Where would you look to find which commits a group has reviewed?" |
 
-The skill's current rule is "ask one focused follow-up" for a partial or asserted answer, and it doesn't say which follow-up. The table replaces that with a choice by answer class, and keeps the two-push limit as it is.
+The skill's current rule is "ask one focused follow-up" for a partial or asserted answer, and it doesn't say which follow-up. The table replaces that with a choice by answer class, and keeps the two-push limit for partial, asserted, and contradicted answers. A transfer after a grounded answer and the question after an unknown one are single follow-ups and don't count toward it.
 
 The agent never supplies the answer. A contradicted answer means the person's model and the artifact disagree, and either one may be the thing that's wrong. If the artifact is wrong, the disposition is `REVISION_REQUIRED` against the plan or the code, as `artifact-contract.md` already says.
 
@@ -154,7 +158,7 @@ flowchart TD
     D --> N
 ```
 
-#### 6. What artifacts establish removes challenge questions, not explain questions
+#### 6. What artifacts establish removes questions that reopen a decision, not questions that test understanding
 
 `question-quality.md` says to skip a question when records, tests, or code already establish the answer. That rule is right for whether the decision holds, and wrong for whether the person can explain it, as #1041 points out. The proposal splits it by move:
 
@@ -216,7 +220,7 @@ Claim in the plan: "Each review group runs at most `review.rounds` times on a br
 
 Question (lens 6, State; move Predict):
 
-> The security group finds two issues and commits a fix. Before you look at the plan again, which groups owe a review on the new HEAD, and what does `wfctl review start --group security` do on its fifth run?
+> The security group finds two issues and commits a fix. Before you look at the plan again, which groups owe a review on the new HEAD, and what does `wfctl review start security` do on its fifth run?
 
 **If the answer is grounded:** "Both groups owe one. Security owes its own fix commit, and code reviews security's fix. The cap defaults to 4, so the fifth run is refused until the user signs off, and the count comes from the notes." The follow-up is a transfer, since the cap is consequential:
 
@@ -235,6 +239,28 @@ This is #871's D54, where counting under the branch name let a rename reset the 
 **If the answer is unknown:** the follow-up asks where to look, and the gap is recorded:
 
 > Where would you look to find which commits a group has already reviewed?
+
+##### Plan walkthrough: which spec folder a new branch reads
+
+Claim in the plan: "A branch with no spec folder of its own falls back to its parent branch's folder."
+
+Question (lens 6, State; move Trace):
+
+> Take a branch created a minute ago from another feature branch, with no artifacts yet. Walk `wfctl status` from the branch name to the spec folder it reports, naming each place it looks and what makes it stop.
+
+**If the answer is grounded:** the person names each lookup in order and says the fallback stops at the parent's folder. The follow-up is a transfer:
+
+> Now the parent feature has finished three steps. What does `wfctl status` on the new branch say about its progress?
+
+This is #871's D14 and D20, family P6, where the fallback made a new branch report another feature's finished steps (#208, #269).
+
+**If the answer is partial:** the walk stops at "it looks for a folder named after the branch". The follow-up traces the missing step:
+
+> There isn't one yet. Where does the lookup go next, and what does it return?
+
+**If the answer is asserted:** "It finds the right folder." The follow-up is a challenge:
+
+> What in the lookup tells this branch's folder apart from its parent's?
 
 ##### Change walkthrough: saving specs when a worktree is removed
 
@@ -288,7 +314,7 @@ The changes below are proposals. None of them is made here.
 2. **`interrogation-lenses.md`** keeps its 11 lenses and gains one line per lens naming the moves that suit it, from finding 4's table.
 3. **`question-quality.md`** replaces "Skip what is already established" with finding 6's split by move, and adds the #871 family table. Condition 2 of its selection rule, "The current artifacts do not already establish the answer", gets the same split.
 4. **`SKILL.md` step 7** points to the follow-up table instead of "ask one focused follow-up". Two other lines in `SKILL.md` carry the old skip rule and get finding 6's split as well: step 4's "Do not ask the person to restate what the artifacts answer clearly", and the rule "Skip a question that reliable evidence already answers".
-5. **`examples.md`** gains the two worked examples in finding 8.
+5. **`examples.md`** gains the three attended walkthrough examples in finding 8. The unattended and outside-wfctl examples stay in this evaluation.
 6. **`source-map.md`** gains Tawfik et al., Shen and Tamkin, the Socratic questioning article, and Zeller, only if the maintainer agrees in the PR, as #1037 asks.
 
 The artifact contract doesn't change. The answers file already records the claim, question, answer, evidence, and disposition, and the move is visible in the question.
@@ -303,7 +329,7 @@ No walkthrough ran with the moves, so this evaluation doesn't show that they hel
 
 ### Follow-ups
 
-1. Read the five sources this session couldn't open and confirm or correct the two provisional verdicts in finding 3. This is row A.
+1. Read the five sources this session couldn't open and confirm or correct the provisional parts of finding 3 and the scenario frame in finding 4. This is row A.
 2. Make the reference changes in finding 9 on their own branch, if the maintainer accepts them.
 3. Hand the moves and the unattended column of finding 7 to #1040, which owns how plan review uses them.
 4. Pilot the standard under package D of #1037, with yield and cost measured under #1038.
