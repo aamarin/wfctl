@@ -68,11 +68,12 @@ exemption is claimed.
 
 - C1 fails on the code before the fix and passes after it.
 - C2 still passes.
-- E1 is answered or tracked as its own issue.
+- E1 is answered, or the maintainer, who decides it, defers it to its own
+  issue.
 
 ## Assessment
 
-Pending: no assessor runs before code on this route (#878).
+Pending: the testing review hasn't assessed this plan yet.
 
 ## Open clarifications
 

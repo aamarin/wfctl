@@ -15,12 +15,13 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 
 from wfctl import core
 
 from ._drawing import Drawing, Problem
+from ._frontmatter import body_start
 
 # One STRIDE letter for a threat, or `L` for ordinary work the control lets
 # through, then a counter with no leading zero. Digits are spelled `[0-9]` in
@@ -41,10 +42,10 @@ _LISTS = (CATCH, ACCEPTS, LET_THROUGH)
 _SECTION = re.compile(r" {0,3}##[ \t]+threat model", re.I)
 # A level-1 or level-2 heading ends the section, in any form Markdown reads,
 # since the lists of a later section such as an appendix aren't the threat
-# model's. `read_items` applies it, since a heading indented to an item's text
+# model's. `_items` applies it, since a heading indented to an item's text
 # belongs to the item and ends nothing.
 _SECTION_END = re.compile(r" {0,3}#{1,2}(?:[ \t]|$)")
-# The level-3 headings that name the lists. `read_items` matches these against
+# The level-3 headings that name the lists. `_items` matches these against
 # lines with tabs expanded, so a space stands for a tab too.
 _LEVEL_3 = re.compile(r" {0,3}###(?: |$)")
 _LIST_HEADING = re.compile(
@@ -55,7 +56,7 @@ _LIST_HEADING = re.compile(
 _LIST_NAME = {name.lower(): name for name in _LISTS}
 
 # A list item, numbered with 1 - 9 digits or bulleted, indented 0 - 3 spaces as
-# Markdown allows, with the spaces after its marker. `read_items` works out from
+# Markdown allows, with the spaces after its marker. `_items` works out from
 # them the column where the item's text starts, and counts a line as a new item
 # when it's indented less than that column of the item above it, so a step
 # nested inside an item isn't a second item. Lines are read with tabs expanded,
@@ -111,34 +112,70 @@ class Item:
     named: bool
 
 
-def _section(body: str) -> list[core.MarkdownLine] | None:
-    """The lines after the `## Threat model` heading outside fences, or None without one.
+def _sections(body: str) -> list[tuple[bool, list[core.MarkdownLine]]]:
+    """The lines after the `## Threat model` heading outside fences, once per
+    reading that finds the heading, so empty without one. Each comes with the
+    `comments_only` it was read with, so a caller can read the drawing the
+    same way.
 
-    The lines run to the end of the record, since only `read_items` can tell
+    The lines run to the end of the record, since only `_items` can tell
     a heading that ends the section from one nested in an item. The fence
     lines themselves stay in, because a fence at the margin ends a list. So
-    does a comment's opening line, since a comment at the margin ends a list
-    too, and its closing line, since text after the `-->` renders. The lines
-    between stay out, so a `#` line inside the comment is no heading (#959).
+    does an HTML block's opening line, such as `<!--` or `<pre>`, since one at
+    the margin ends a list too, and a comment's closing line, since text after
+    the `-->` renders (#960). The rest of the block stays out, so a `#` line
+    inside it is no heading (#959, #975). The scan starts below a closed
+    frontmatter block, the same place the section lookup in `_records` starts,
+    so a YAML comment `## Threat model` there isn't the section (#979).
+
+    The record is read twice: by the walk, then by the walk with comments as
+    the only HTML blocks, as `main` read it before #975. `has_threat_model`
+    in `_records` says why the walk alone can miss the heading, and the same
+    drift below the heading hides the lists.
     """
-    lines = [
-        line
-        for line in core.walk_markdown(body)
-        if not line.inside or (line.comment and (line.number == line.opened or "-->" in line.text))
-    ]
-    # A heading on a comment's closing line is still inside the comment.
-    start = next(
-        (i for i, line in enumerate(lines) if not line.inside and _SECTION.match(line.text)),
-        None,
-    )
-    if start is None:
-        return None
-    return lines[start + 1 :]
+    record_lines = body.splitlines()
+    below = record_lines[body_start(record_lines) :]
+    sections = []
+    for comments_only in (False, True):
+        lines = [
+            line
+            for line in core.walk_markdown_lines(below, comments_only=comments_only)
+            if not line.inside
+            or (line.html and line.number == line.opened)
+            or (line.comment and "-->" in line.text)
+        ]
+        # A heading on a comment's closing line is still inside the comment.
+        start = next(
+            (i for i, line in enumerate(lines) if not line.inside and _SECTION.match(line.text)),
+            None,
+        )
+        if start is not None:
+            sections.append((comments_only, lines[start + 1 :]))
+    return sections
 
 
-def read_items(body: str) -> list[Item]:
-    """Every item in the threat model's three lists, in the order written."""
-    section = _section(body) or []
+def readings(body: str) -> list[tuple[bool, list[Item]]]:
+    """The items in the threat model's three lists, in the order written,
+    once per reading that finds the section, each with the `comments_only`
+    it was read with.
+
+    Each reading loses items its own way. The walk loses the lists below a
+    `<pre>` it opens where GitHub opens none, and `main`'s reading loses
+    those below a `## ` line inside any block the walk now hides, such as a
+    `<pre>` or `<script>` block, which it reads as the end of the section.
+    So the checks run on each reading and report what either one finds.
+    Merging the readings' items into one list instead let an item one
+    reading misread clear a problem the other reported (#975). `main`'s
+    reading is one of the two, so the checks report at least what `main`
+    reports below the frontmatter, its false warnings for those blocks
+    included. That holds only when each reading's items are checked against
+    the drawing read the same way, as `problems` does.
+    """
+    return [(comments_only, _items(section)) for comments_only, section in _sections(body)]
+
+
+def _items(section: list[core.MarkdownLine]) -> list[Item]:
+    """The items in one reading of the threat model section."""
     items: list[Item] = []
     heading = ""
     count = 0
@@ -310,7 +347,7 @@ def _rendered(text: str, in_comment: bool) -> tuple[str, bool]:
 
 def has_threat_model(body: str) -> bool:
     """Whether the record has a `## Threat model` section, read as this check reads it."""
-    return _section(body) is not None
+    return bool(_sections(body))
 
 
 def names_no_threat(body: str) -> Problem | None:
@@ -324,11 +361,13 @@ def names_no_threat(body: str) -> Problem | None:
     lists what it gave up under `Accepts`
     (`design/960-threat-model-names-a-threat.md`). Unlike
     `problems`, this reads no drawing, so a record drawn as a fence or not
-    drawn at all is checked too.
+    drawn at all is checked too. It reports when either reading lists no
+    threat, and `readings` says why.
     """
-    if _section(body) is None:
-        return None
-    if any(i.named and i.heading in (CATCH, ACCEPTS) for i in read_items(body)):
+    found = readings(body)
+    if all(
+        any(i.named and i.heading in (CATCH, ACCEPTS) for i in items) for _, items in found
+    ):
         return None
     return Problem(
         f"the threat model lists nothing under '{CATCH}' or '{ACCEPTS}'",
@@ -362,28 +401,62 @@ def marked_drawings(body: str, drawings: Sequence[Drawing]) -> list[Drawing]:
     Empty otherwise. A label such as `S1` in a drawing with no threat model is
     a step's name, not a marker.
     """
-    if _section(body) is None or not markers(drawings):
+    if not has_threat_model(body) or not markers(drawings):
         return []
     return _readable_svgs(drawings)
 
 
-def problems(body: str, drawings: Sequence[Drawing], *, proposed: bool) -> list[Problem]:
-    """Where the record's codes and markers disagree, in `data-model.md`'s order.
+def problems(
+    body: str, read_drawings: Callable[[bool], Sequence[Drawing]], *, proposed: bool
+) -> list[Problem]:
+    """Where the record's codes and markers disagree, in `data-model.md`'s
+    order within each reading.
 
-    `drawings` is every drawing the record links, broken ones included. The
-    check is quiet for a record with no threat model, one that links no SVG,
-    and one that isn't proposed and has neither codes nor markers, which is a
-    record accepted before the convention and can't be edited.
+    `read_drawings` reads every drawing the record links, broken ones
+    included, with the `comments_only` it is passed. `_records` reads them,
+    since this module can't import it. The check is quiet for a record with
+    no threat model, one that links no SVG, and one that isn't proposed and
+    has neither codes nor markers, which is a record accepted before the
+    convention and can't be edited.
 
     If any SVG drawing is broken, the markers aren't compared with the items.
     The broken drawing's markers can't be read, so an item drawn only there
     would be reported as unmarked, and the author would be sent to draw a
     marker that is already there. The existing drawing warning reports the
     broken file. The list rules read only the lists, so they still run.
+
+    Each reading's items are checked against the drawing read the same way,
+    and `readings` says why. Checking one reading's items against the other's
+    drawing reported problems neither reading has, such as a marker with no
+    item beside the same item with no marker. A problem is reported as many
+    times as the reading that finds it most often does. Two items can share a
+    message, such as two uncoded items that are each item 1 of a list, so a
+    repeat within one reading is a second problem.
     """
-    if _section(body) is None or not any(d.format == "svg" for d in drawings):
-        return []
-    items = read_items(body)
+    found = []
+    for comments_only, items in readings(body):
+        linked = read_drawings(comments_only)
+        if any(d.format == "svg" for d in linked):
+            found.append(_problems(items, linked, proposed=proposed))
+    return _merge(found)
+
+
+def _merge(found: Iterable[list[Problem]]) -> list[Problem]:
+    """Every problem in `found`, as many times as the list that holds it most."""
+    merged: list[Problem] = []
+    for problems_found in found:
+        # The problems merged so far that this list can match, one each.
+        unmatched = list(merged)
+        for problem in problems_found:
+            if problem in unmatched:
+                unmatched.remove(problem)
+            else:
+                merged.append(problem)
+    return merged
+
+
+def _problems(items: list[Item], drawings: Sequence[Drawing], *, proposed: bool) -> list[Problem]:
+    """`problems`, for the items of one reading."""
     coded = [i for i in items if i.code]
     drawn = markers(drawings)
     if not proposed and not coded and not drawn:

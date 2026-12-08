@@ -23,6 +23,7 @@ from wfctl.core import write_atomic
 
 from . import _threat_codes
 from ._drawing import NO_DRAWING, Drawing, Problem, fingerprint, read_fence, read_svg
+from ._frontmatter import body_start, frontmatter_end
 
 
 IN_FORCE = "accepted"
@@ -146,24 +147,6 @@ class Finding:
     message: str
 
 
-def _frontmatter_end(lines: list[str]) -> int | None:
-    """Index just past the frontmatter's key lines; None when there is no block.
-
-    The single place that knows how far frontmatter extends, so the parser and
-    `supersede` cannot disagree about which lines are settings and which are
-    body prose.
-
-    An unterminated block ends at the last line rather than counting as absent:
-    the keys above a missing final `---` are still the ones the author wrote,
-    and dropping them would silently blank a record's status.
-    """
-    if not lines or lines[0].strip() != "---":
-        return None
-    return next(
-        (i for i, line in enumerate(lines[1:], 1) if line.strip() == "---"), len(lines)
-    )
-
-
 def _key_value(line: str) -> tuple[str, str] | None:
     """One frontmatter line as `(key, value)`, or None when it declares no key.
 
@@ -219,7 +202,7 @@ def _frontmatter(text: str) -> dict[str, str]:
     A repeated key takes the last value, as a YAML parser would.
     """
     lines = text.splitlines()
-    end = _frontmatter_end(lines)
+    end = frontmatter_end(lines)
     if end is None:
         return {}
     found: dict[str, str] = {}
@@ -315,8 +298,9 @@ def validate(
     data-model.md are a review convention — records are hand-edited markdown and
     wfctl does not mediate the edits, so a status moved along an illegal path is
     not detectable here. VR-001 needs no check: an illegal value never parses.
-    There is no VR-005 check here by design — it is the frozen-body rule,
-    enforced by convention, not code.
+    There is no VR-005 check here by design. An edit to an accepted record is
+    a change between two commits, so the worktree guard and the pre-open step
+    check it against the trunk's copy (#255), and the set alone can't show it.
 
     `names` is the domain page's list, passed in because reading it is
     `_contexts`' job and that module imports this one. `None` means the repo
@@ -392,8 +376,7 @@ def validate(
             ))
 
     for record in records:
-        # VR-006: an error, and run on every status, accepted included — it
-        # reads the frontmatter, which VR-005 does not freeze, and a
+        # VR-006: an error, and run on every status, accepted included — a
         # misspelled kind is wrong whatever the record's status. "" is
         # excluded: absent means "not declared", which `accept_blockers`
         # covers at the transition that actually needs it, not here. Named per
@@ -422,8 +405,9 @@ def validate(
 
     for record in records:
         # VR-007: a warning, and `proposed` only (R-005). `superseded` and
-        # `retired` records were accepted once, so their bodies are frozen by
-        # the same rule VR-005 already applies to `accepted`; `rejected`
+        # `retired` records were accepted once and keep the text they ended
+        # with, and an accepted one changes only by an amendment the user
+        # accepts again (#255); `rejected`
         # records are never accepted, so a finding against one names work
         # nobody will do.
         if record.status != "proposed":
@@ -487,7 +471,7 @@ def validate(
         # the code checks below have nothing to say about it (#960).
         if empty := _threat_codes.names_no_threat(record.body):
             findings.append(Finding("warning", record.slug, empty.problem))
-        for problem in _threat_codes.problems(record.body, _all_drawings(record), proposed=True):
+        for problem in _threat_problems(record, proposed=True):
             findings.append(Finding("warning", record.slug, problem.problem))
 
     for record in records:
@@ -522,8 +506,8 @@ def validate(
             findings.append(Finding("warning", record.slug, problem.problem))
         # A link no Log line names gets no warning. That covers a record
         # accepted before fingerprints existed, and an SVG link added to an
-        # accepted record, which the frozen-body rule and the design gate
-        # already cover, since the link is in the record's body.
+        # accepted record, which the guard's amendment check and the design
+        # gate already cover, since the link is in the record's body.
         for drawing, signed, current in _sign_offs(record):
             if signed is not None and signed != current:
                 findings.append(Finding(
@@ -629,22 +613,32 @@ def _is_url(target: str) -> bool:
     return "://" in lowered or lowered.startswith(("//", "data:"))
 
 
-def _definitions(record: Record) -> dict[str, str]:
+def _definitions(record: Record, *, comments_only: bool = False) -> dict[str, str]:
     """Each reference definition GitHub renders in `record`, by label.
 
-    A definition can sit anywhere in the file, so the whole body is read, not
-    one section. One inside a fence, a comment, or a code span is text on
-    GitHub and defines nothing. Neither is a line that continues a paragraph,
-    since in CommonMark a definition can't interrupt one. The first definition
-    of a label wins, as in CommonMark.
+    A definition can sit anywhere below the frontmatter, so the whole body is
+    read from there, not one section. It starts where the section lookups
+    start, since a YAML block scalar can hold a `~~~~` that opens a fence
+    hiding every definition below it, or a `[d]:` line that wins over the
+    real definition (#979). One inside a fence, an HTML block such as a
+    comment or `<pre>`, or a code span is text on GitHub and defines nothing.
+    Neither is a line that continues a paragraph, since in CommonMark a
+    definition can't interrupt one. The first definition of a label wins, as
+    in CommonMark.
 
     A fence's lines are read as blank, not dropped, so a definition right
     after a fence doesn't read as continuing the paragraph above it. The
     masking keeps every line in place for the same reason, as `_masked` says.
+
+    `comments_only` is `_unfenced`'s, so a drawing read the old way for the
+    threat model checks resolves its reference the old way too.
     """
     lines = record.body.splitlines()
     text = "\n".join(
-        "" if line.inside or line.fence else line.text for line in core.walk_markdown_lines(lines)
+        "" if line.inside or line.fence else line.text
+        for line in core.walk_markdown_lines(
+            lines[body_start(lines) :], comments_only=comments_only
+        )
     )
     masked = _UNRENDERED.sub(_masked, text).split("\n")
     found: dict[str, str] = {}
@@ -816,7 +810,7 @@ def _read_heading(
     return fence
 
 
-def _drawing(record: Record) -> Drawing:
+def _drawing(record: Record, *, comments_only: bool = False) -> Drawing:
     """The summary of the drawing under `## Boundary`, read by `_read_heading`.
 
     Content is never inspected (clarification Q2): a fenced block holding
@@ -828,14 +822,14 @@ def _drawing(record: Record) -> Drawing:
 
     Reads `core.walk_markdown_lines` directly rather than `_unfenced`, which yields only
     the lines outside a fence, since a fence's interior is half of what this
-    reads.
+    reads. `comments_only` is `_unfenced`'s.
     """
     lines = record.body.splitlines()
-    bounds = _section_bounds(lines, "## boundary")
+    bounds = _section_bounds(lines, "## boundary", comments_only=comments_only)
     if bounds is None:
         return NO_DRAWING
     heading, end = bounds
-    walked = list(core.walk_markdown_lines(lines[heading + 1 : end]))
+    walked = list(core.walk_markdown_lines(lines[heading + 1 : end], comments_only=comments_only))
     written = lines[heading].strip()
     # An SVG drawing is read with the fences under any non-kind `###` heading
     # left out, so a legend fenced under `### Key`, which the record template
@@ -844,7 +838,7 @@ def _drawing(record: Record) -> Drawing:
     # SVG the whole section is read as before, so no fence-only record changes
     # result.
     without_legends = _without_legend_fences(walked)
-    definitions = _definitions(record)
+    definitions = _definitions(record, comments_only=comments_only)
     # The missing label waits for the full read, since a fence under a
     # non-kind `###` is left out here and would otherwise lose to it.
     svg = _read_heading(
@@ -869,7 +863,7 @@ def _without_legend_fences(walked: list[core.MarkdownLine]) -> list[core.Markdow
     return kept
 
 
-def _drawings(record: Record) -> dict[str, Drawing]:
+def _drawings(record: Record, *, comments_only: bool = False) -> dict[str, Drawing]:
     """Each `### <kind>` heading under `## Boundary`, mapped to its drawing.
 
     A heading counts when its text is one of `DIAGRAM_KINDS`, ignoring case, so
@@ -890,22 +884,22 @@ def _drawings(record: Record) -> dict[str, Drawing]:
     record keeps passing with its drawing directly under `## Boundary`.
 
     The section is walked once and split afterwards, so a `###` line inside a
-    fence is never taken for a heading.
+    fence is never taken for a heading. `comments_only` is `_unfenced`'s.
     """
     lines = record.body.splitlines()
-    bounds = _section_bounds(lines, "## boundary")
+    bounds = _section_bounds(lines, "## boundary", comments_only=comments_only)
     if bounds is None:
         return {}
     heading, end = bounds
     subsections: list[tuple[str, str, list[core.MarkdownLine]]] = []
-    for line in core.walk_markdown_lines(lines[heading + 1 : end]):
+    for line in core.walk_markdown_lines(lines[heading + 1 : end], comments_only=comments_only):
         if not line.inside and not line.fence and line.text.strip().startswith("### "):
             written = line.text.strip()
             subsections.append((written[4:].strip().lower(), written, []))
         elif subsections:
             subsections[-1][2].append(line)
     found: dict[str, Drawing] = {}
-    definitions = _definitions(record)
+    definitions = _definitions(record, comments_only=comments_only)
     for kind, written, walked in subsections:
         if kind in DIAGRAM_KINDS and kind not in found:
             found[kind] = _read_heading(walked, written, record.path.parent, definitions)
@@ -921,11 +915,32 @@ def _svg_drawings(record: Record) -> list[Drawing]:
     return [d for d in _all_drawings(record) if d.format == "svg" and d and d.path is not None]
 
 
-def _all_drawings(record: Record) -> list[Drawing]:
-    """Every drawing the record links, problems included, in heading order."""
+def _all_drawings(record: Record, *, comments_only: bool = False) -> list[Drawing]:
+    """Every drawing the record links, problems included, in heading order.
+
+    `comments_only` is `_unfenced`'s.
+    """
     if len(_distinct_kinds(record)) > 1:
-        return list(_drawings(record).values())
-    return [_drawing(record)]
+        return list(_drawings(record, comments_only=comments_only).values())
+    return [_drawing(record, comments_only=comments_only)]
+
+
+def _threat_problems(record: Record, *, proposed: bool) -> list[Problem]:
+    """`_threat_codes.problems`, with the drawing read the way each reading
+    of the lists was.
+
+    The threat model checks read the lists both ways, and the drawing they
+    compare the markers against has to be read the same way as the lists.
+    Where the walk drifts, it can skip the `## Boundary` GitHub shows and find
+    a second one GitHub shows as code, whose markers then stand in for the
+    real ones (#975). `main` read the lists and the drawing the second way,
+    so checking that pair reports at least what `main` reported.
+    """
+    return _threat_codes.problems(
+        record.body,
+        lambda comments_only: _all_drawings(record, comments_only=comments_only),
+        proposed=proposed,
+    )
 
 
 # One SVG's sign-off at the end of an `accepted` or `redrawn` Log line. The
@@ -997,21 +1012,21 @@ def needs_redraw(record: Record) -> bool:
 def needs_reaccept(record: Record) -> bool:
     """Whether this accepted record was amended after the user last agreed to it.
 
-    True when the last line in the record's `## Log` is an `amended` line. An
-    amendment changes the decision the user agreed to, so accepting the
-    record again writes a new `accepted` line for the amended text (#838). An
-    accepted record whose last Log line is anything else has nothing new to
+    True when the record's `## Log` has an `amended` line with no `accepted`
+    line after it, whatever comes last. An amendment changes the text the user
+    agreed to, so accepting the record again writes a new `accepted` line for
+    the amended text (#838). The record gate lists the same records as waiting
+    for the user, by the same rule, so every record it lists is one this
+    accepts (#255). An accepted record with no such line has nothing new to
     agree to, and accepting it again refuses as before.
     """
     if record.status != IN_FORCE:
         return False
     lines = record.body.splitlines(keepends=True)
-    last = ""
-    for stripped in _log_entries(lines):
-        m = re.match(r"-\s+\d{4}-\d{2}-\d{2}\s+(\w+)", stripped)
-        if m:
-            last = m.group(1)
-    return last == "amended"
+    return _amended_since_accept(
+        m.group(1) for stripped in _log_entries(lines)
+        if (m := _DATED_LOG_LINE.match(stripped))
+    )
 
 
 def _distinct_kinds(record: Record) -> tuple[str, ...]:
@@ -1181,22 +1196,19 @@ def policy_shape_problems(record: Record) -> list[Refusal]:
         "with one whose name doesn't start with testing-policy"
     )
     lines = record.body.splitlines()
-    # `_frontmatter_end` reads an unclosed block as running to the end of the
+    # `frontmatter_end` reads an unclosed block as running to the end of the
     # file, which keeps a status readable. Here it would turn every body line
     # holding a colon into a key the policy can't carry, and the scope read
     # from `governs` would be a guess, so the missing line is the one problem.
     # A `---` divider further down the body still reads as the closing line,
-    # since this check and the parser share `_frontmatter_end`.
-    end = _frontmatter_end(lines)
+    # since this check and the parser share `frontmatter_end`.
+    end = frontmatter_end(lines)
     if end == len(lines):
         return [Refusal("has frontmatter with no closing '---' line", fix)]
     front = _frontmatter(record.body)
-    # Sections are read below the closing line, since a YAML comment such as
-    # `## Rules` in the frontmatter reads as a heading to the line scan.
-    body = lines if end is None else lines[end + 1:]
 
     def has(section: str) -> bool:
-        return _section_bounds(body, f"## {section}") is not None
+        return _section_bounds(lines, f"## {section}") is not None
 
     problems = [
         f"has '{key}' in its frontmatter, which a testing policy doesn't carry"
@@ -1248,7 +1260,7 @@ def accept_blockers(record: Record) -> list[str]:
     log = _log_bounds(body_lines)
     if log is None:
         blockers.append("no '## Log' section to append to")
-    elif _log_ends_open(body_lines, log[1]):
+    elif _log_ends_open(body_lines, log):
         blockers.append(_LOG_ENDS_OPEN)
     # Only up to one kind. A record declaring more gets one `kind_refusals`
     # line per missing drawing, and this line would say the same thing again.
@@ -1284,9 +1296,7 @@ def accept_blockers(record: Record) -> list[str]:
     # sign-off or a re-accept, and the user is agreeing to the record again.
     # The check stays quiet on an accepted record with no codes and no
     # markers, which predates the convention and can't be edited.
-    for problem in _threat_codes.problems(
-        record.body, _all_drawings(record), proposed=record.status == "proposed"
-    ):
+    for problem in _threat_problems(record, proposed=record.status == "proposed"):
         blockers.append(f"{problem.problem}: {problem.fix}")
     # Last, and on every path that reaches here, a re-accept and a redraw
     # included, for the threat codes' reason above: the person is agreeing to
@@ -1511,13 +1521,14 @@ def _pointed_at(lines: list[str]) -> list[str]:
 
 def _log_entries(lines: list[str]) -> Iterator[str]:
     """Every stripped line of the record's `## Log`, the one `_log_bounds`
-    appends to, outside fenced code blocks and HTML comments.
+    appends to, outside fenced code blocks and HTML blocks.
 
     The readers that take the last matching line, such as `needs_reaccept`
     and `accepted_on`, read exactly the lines a write can land on. So a
     comment anywhere in the record, a commented Log included, can't change
-    their answer, and a commented heading inside the Log doesn't end it,
-    since `_section_bounds` skips comments the same way (#959).
+    their answer, and a heading inside a comment or a `<pre>` block within
+    the Log doesn't end it, since `_section_bounds` skips HTML blocks the
+    same way (#959, #975).
     """
     bounds = _section_bounds(lines, "## log")
     if bounds is None:
@@ -1529,38 +1540,49 @@ def _log_entries(lines: list[str]) -> Iterator[str]:
 
 
 def _every_log_entry(lines: list[str]) -> Iterator[str]:
-    """Every stripped line under any `## Log` heading in the record, outside
-    fenced code blocks, with HTML comments read as plain text.
+    """Every stripped line from the record's first `## Log` line to the end
+    of the file, with fences, HTML blocks, and the frontmatter read as plain
+    text.
 
     The two readers that refuse the agent's accept, `person_accepted` and
     `successors_named`, read this, because either refuses on any matching
-    line. So a person's accept on its own line inside `<!--` and `-->` still
-    counts, and so does
-    one in a whole `## Log` section wrapped in a comment or in a second `## Log`
-    section (#959). Each section runs to the next `## ` heading outside a
-    comment, so a commented `## ` line inside a Log hides no entry below it.
-    A comment's own `<!--` and `-->` are taken off the line, so an entry
-    commented out on one line reads the same as one inside a longer comment.
-    All of this errs toward the user.
+    line. They don't use the markdown walk, for two reasons:
+
+    1. The walk can open a code block where GitHub opens none. An indented
+       `~~~~` in the frontmatter ran to the end of the file and hid a
+       person's accept that GitHub renders as a Log line (#975).
+    2. An edit to the record can move a person's accept into a block GitHub
+       does render as code, such as a fence after a `<pre>` block that holds
+       a lone fence line. The accept is still a person's, so the refusal
+       reads it (#975).
+
+    The same reading covers a Log wrapped in a comment, a second `## Log`
+    section, and a commented heading inside a Log (#959). A comment's own
+    `<!--` and `-->` are taken off each line, so an entry commented out on
+    one line reads the same as one inside a longer comment.
+
+    This errs toward the user. A record that quotes a person's accept or a
+    `superseded` line anywhere below its Log, such as in a code block or a
+    `## Notes` section, goes to the user's accept, the same trade
+    `has_threat_model(any_case=True)` makes for the heading.
     """
     in_log = False
-    for line in core.walk_markdown_lines(lines):
-        if line.fence or (line.inside and not line.comment):
-            continue
-        stripped = line.text.strip()
-        if line.comment:
-            stripped = stripped.removeprefix("<!--").removesuffix("-->").strip()
+    for line in lines:
+        stripped = line.strip().removeprefix("<!--").removesuffix("-->").strip()
         if stripped.lower() == "## log":
             in_log = True
-        elif _SECTION_HEADING.match(line.text) and not line.comment:
-            in_log = False
         elif in_log:
             yield stripped
 
 
-def _unfenced(lines: list[str]) -> Iterator[tuple[int, str]]:
-    """`(index, stripped line)` for every line outside a fenced code block
-    and outside an HTML comment (#959).
+def _unfenced(lines: list[str], *, comments_only: bool = False) -> Iterator[tuple[int, str]]:
+    """`(index, stripped line)` for every body line outside a fenced code
+    block and outside an HTML block (#959, #975).
+
+    The body starts below a closed frontmatter block, since a YAML comment such
+    as `## Log` there reads as a heading, and `accept` wrote its Log line under
+    one (#979). Every section lookup goes through here, so skipping it once
+    covers them all.
 
     Shared by the two heading scans so they cannot disagree about what a fence
     is. A record that documents the record format carries fenced `## Log` and
@@ -1588,18 +1610,30 @@ def _unfenced(lines: list[str]) -> Iterator[tuple[int, str]]:
     was read wrong before; a record closing a ````-fence with a bare ``` is the
     shape that changes meaning now, and `supersede` refuses it rather than
     editing the wrong section.
+
+    `comments_only` reads the body as `main` did before #975, for the threat
+    model checks, which read a record both ways (`_threat_problems`).
     """
-    for line in core.walk_markdown_lines(lines):
+    start = body_start(lines)
+    for line in core.walk_markdown_lines(lines[start:], comments_only=comments_only):
         if not line.inside and not line.fence:
-            yield line.number - 1, line.text.strip()
+            yield start + line.number - 1, line.text.strip()
 
 
 # A level-2 heading as markdown reads one: at most three spaces of indent,
 # since a line indented four is code and renders inside the section above it.
-_SECTION_HEADING = re.compile(r"^ {0,3}## ")
+# The `##` is followed by a space, a tab, or the end of the line, so a bare
+# `##` is an empty heading, as GitHub renders it (#975). On lines split with
+# their breaks kept, as the accept and the gate split a record, `##` followed
+# by a form feed or U+2028 is text. A caller that splits without them reads
+# that line as a bare `##`, the same way it reads `<pre` followed by one as
+# an opener.
+_SECTION_HEADING = re.compile(r"^ {0,3}##(?:[ \t]|\r?$)")
 
 
-def _section_bounds(lines: list[str], heading: str) -> tuple[int, int] | None:
+def _section_bounds(
+    lines: list[str], heading: str, *, comments_only: bool = False
+) -> tuple[int, int] | None:
     """`(heading index, end index)` for the first `## <heading>` section, or None.
 
     Generalised out of `_log_bounds`, once `_drawing` needed the identical rule
@@ -1607,8 +1641,9 @@ def _section_bounds(lines: list[str], heading: str) -> tuple[int, int] | None:
     gave for its own shape hold unchanged here: fenced examples are skipped — a
     record documenting the record format carries a fenced example of the very
     heading being matched, `contracts/record-format.md` for `## Log` and
-    `## Boundary` alike — and the section ends at the next `## `, not at end of
-    file, so a scan does not run past what it was asked to bound.
+    `## Boundary` alike — and the section ends at the next level-2 heading,
+    which `_SECTION_HEADING` matches, not at end of file, so a scan does not
+    run past what it was asked to bound.
 
     `heading` is matched case-insensitively against a stripped line, so a caller
     passes it lowercase (`"## log"`, `"## boundary"`) and need not think about
@@ -1620,7 +1655,7 @@ def _section_bounds(lines: list[str], heading: str) -> tuple[int, int] | None:
     heading_idx: int | None = None
     end = len(lines)
     target = heading.lower()
-    for i, stripped in _unfenced(lines):
+    for i, stripped in _unfenced(lines, comments_only=comments_only):
         if heading_idx is None:
             if stripped.lower() == target and _SECTION_HEADING.match(lines[i]):
                 heading_idx = i
@@ -1711,24 +1746,35 @@ def _fits_one_log_line(note: str) -> bool:
 
 
 _LOG_ENDS_OPEN = (
-    "the '## Log' section ends in an unclosed comment or code block, "
+    "the '## Log' section ends in an unclosed comment, HTML block, or code block, "
     "so a new entry would be hidden inside it"
 )
 
 
-def _log_ends_open(lines: list[str], insert_at: int) -> bool:
-    """Whether a comment or fence is still open where a Log entry would go.
+def _log_ends_open(lines: list[str], bounds: tuple[int, int]) -> bool:
+    """Whether an HTML block or fence is still open where a Log entry would go.
 
-    A Log ending in an unclosed comment or fence runs to the end of the file,
-    so the entry would land inside it, where the Log readers skip it and
-    GitHub hides it (#959). A probe line after the insertion point shows
-    whether the block is still open there. `_append_log` refuses on it, and
-    the two checks that run before a write, `accept_blockers` and
-    `_predecessor`, ask the same question so neither passes a record the
-    write then refuses.
+    A Log ending in an unclosed comment, `<pre>` block, or fence runs to the
+    end of the file, so the entry would land inside it, where the Log readers
+    skip it and GitHub doesn't render it (#959, #975). A probe line after the
+    insertion point shows whether the block is still open there. `_append_log`
+    refuses on it, and the two checks that run before a write,
+    `accept_blockers` and `_predecessor`, ask the same question so neither
+    passes a record the write then refuses.
+
+    The probe walks twice, since the two readings can disagree. The first walk
+    starts where `_unfenced` starts, so the frontmatter can't open a block the
+    section lookup never saw. The second starts below the `## Log` heading,
+    where `_log_entries` starts. A `<div>` above the heading keeps a `<pre>` in
+    the Log as prose for the first walk, while the second opens a block there
+    and would skip the new entry.
     """
-    probe = list(core.walk_markdown_lines([*lines[:insert_at], "probe\n"]))[-1]
-    return probe.inside
+    heading, insert_at = bounds
+    for start in (body_start(lines), heading + 1):
+        walked = [*lines[start:insert_at], "probe\n"]
+        if list(core.walk_markdown_lines(walked))[-1].inside:
+            return True
+    return False
 
 
 def _append_log(lines: list[str], date: str, word: str, note: str) -> str:
@@ -1736,7 +1782,7 @@ def _append_log(lines: list[str], date: str, word: str, note: str) -> str:
 
     The one place a Log line is formatted, so a status change and a redraw
     can't write it two ways. Raises, leaving `lines` unchanged, when the file
-    has no `## Log` section, the section ends in an unclosed comment or fence,
+    has no `## Log` section, the section ends in an unclosed HTML block or fence,
     or `note` carries a line break.
 
     A line break in `note` is the sharpest of the two, because it does not look
@@ -1757,7 +1803,7 @@ def _append_log(lines: list[str], date: str, word: str, note: str) -> str:
     if bounds is None:
         raise ValueError("no '## Log' section to append to")
     _, insert_at = bounds
-    if _log_ends_open(lines, insert_at):
+    if _log_ends_open(lines, bounds):
         raise ValueError(_LOG_ENDS_OPEN)
     eol = "\r\n" if lines and lines[0].endswith("\r\n") else "\n"
     # A file need not end in a newline, and joining onto one that doesn't would
@@ -1779,7 +1825,7 @@ def _set_status(
     the two are the same decision — `supersede` and `accept` differ in who may
     call them and on what — but because the *file* is the same file, and four of
     the things that go wrong here are properties of the format rather than of the
-    transition. `_frontmatter_end` and `_key_value` each say in their own
+    transition. `frontmatter_end` and `_key_value` each say in their own
     docstring that they exist so the parser and `supersede` cannot disagree; a
     second hand-written copy of this body is where that agreement would be lost,
     silently, one hazard at a time.
@@ -1807,7 +1853,7 @@ def _set_status(
     lines = _read_lines(record)
     _refuse_if_changed(record, lines, expect)
 
-    end = _frontmatter_end(lines)
+    end = frontmatter_end(lines)
     if end is None:
         raise ValueError(f"{record.path}: no status line to change")
     # Backwards, because `_frontmatter` takes the last of a repeated key. Editing
@@ -1892,8 +1938,8 @@ def superseded_by(record: Record) -> str:
     """The successor the record's last `superseded` Log line names, or "".
 
     A record names one predecessor in `supersedes`, and an accepted record
-    isn't edited, so a decision that replaced two records can claim only one
-    of them there (#833). The other carries a line such as `superseded — by
+    keeps its decision, so a decision that replaced two records can claim only
+    one of them there (#833). The other carries a line such as `superseded — by
     prompt-approves-person-commands (#833): …`, and that line answers which
     record replaced it. The successor is the first word after `by `, with
     trailing punctuation and any backticks removed. The caller still checks that a record with
@@ -1911,7 +1957,9 @@ def successors_named(record: Record) -> list[str]:
 
     The agent's accept needs every one, since a record superseded more than
     once names an earlier successor on an earlier line. It refuses on any
-    match, so it reads `_every_log_entry`, comments included.
+    match, so it reads `_every_log_entry`, which reads every line after the
+    first `## Log`, including lines in fences, comments, and other HTML
+    blocks.
     """
     return _successors(_every_log_entry(record.body.splitlines(keepends=True)))
 
@@ -1936,7 +1984,7 @@ def predecessor_outcome(
     leaves it alone. The accept refuses when the mark can't be written: the
     name is the revision's own or no record's, the older record's status
     didn't parse, an accepted older record has no `## Log` section or one
-    ending in an unclosed comment or fence, or the revision's name carries a
+    ending in an unclosed HTML block or fence, or the revision's name carries a
     line break. The check runs before either write, because the revision's `accepted` line
     can't be taken back once it's written.
 
@@ -1971,10 +2019,11 @@ def predecessor_outcome(
                 slug, old, "refuse",
                 f"supersedes '{slug}', which has no ## Log section to record it in",
             )
-        if _log_ends_open(old_lines, old_log[1]):
+        if _log_ends_open(old_lines, old_log):
             return Predecessor(
                 slug, old, "refuse",
-                f"supersedes '{slug}', whose ## Log ends in an unclosed comment or code block",
+                f"supersedes '{slug}', whose ## Log ends in an unclosed comment, "
+                "HTML block, or code block",
             )
         # The Log line names this record, and `_append_log` refuses a note
         # that can't sit on one line. A file name can carry U+2028, so the same
@@ -2023,8 +2072,8 @@ def accepted_on(record: Record) -> str:
     `_log_bounds` exists at all: a record is free to *show* a log entry above its
     own log — a format being documented, a predecessor being quoted — and outside
     a fence that line is indistinguishable from the real thing. `_log_entries`
-    reads only the Log a write appends to, and skips fenced and commented
-    lines in it.
+    reads only the Log a write appends to, and skips the lines in it that
+    sit inside a fence, a comment, or another HTML block.
     """
     lines = record.body.splitlines(keepends=True)
     found = ""
@@ -2058,8 +2107,9 @@ def _accept_lines(body: str) -> list[tuple[str, str, str]]:
     """Each `accepted` or `redrawn` line in `body`'s `## Log`, oldest first,
     as `(word, note, stripped line)`.
 
-    Scoped to the `## Log` section and outside fences and comments, for
-    `accepted_on`'s reasons. The note is optional, so a person's bare line still counts.
+    Scoped to the `## Log` section and outside fences, comments, and other
+    HTML blocks, for `accepted_on`'s reasons. The note is optional, so a
+    person's bare line still counts.
     """
     lines = body.splitlines(keepends=True)
     found = []
@@ -2100,7 +2150,8 @@ def last_agent_line(body: str) -> str | None:
 
 
 def person_accepted(record: Record) -> bool:
-    """Whether any `accepted` line in the record's `## Log` came from a person.
+    """Whether any `accepted` line below the record's first `## Log` line
+    came from a person.
 
     `wfctl arch agent-accept` refuses such a record. Once the user accepted a
     version, amending it changes a decision they agreed to, and a branch
@@ -2150,14 +2201,32 @@ def _spells_threat_model(text: str) -> bool:
 
 
 def has_threat_model(body: str, *, any_case: bool = False) -> bool:
-    """Whether `body` has a `## Threat model` heading outside fenced code and
-    HTML comments.
+    """Whether `body` has a `## Threat model` heading below its frontmatter,
+    outside fenced code and HTML blocks.
 
-    Outside fences and HTML comments, so a record quoting the heading as an
-    example, or parking it in a comment GitHub hides, doesn't count.
-    `reviewing-security`'s grep can't make either exclusion, so a record whose
-    only match is fenced or commented is where the two readers differ, and the
-    reviewers then read one extra record.
+    Outside fences and HTML blocks, so a record quoting the heading as an
+    example, or parking it in a comment GitHub hides, doesn't count. Below
+    the frontmatter, from the same line the section reader in `_threat_codes`
+    starts on, so the frontmatter can't make the two disagree about which
+    records have one. They still differ on how the heading is written, such
+    as indented or in lowercase. Before, an indented `~~~~` in a YAML block
+    scalar opened a code block that hid the real heading, and the
+    threat-baseline pass skipped the record (#975).
+    `reviewing-security`'s grep can't make any of these exclusions, so a
+    record whose only match is fenced, commented, or a YAML comment is where
+    the two readers differ, and the reviewers then read one extra record.
+
+    The heading counts if either of two readings finds it: the walk, or the
+    walk with comments as the only HTML blocks, which is how `main` read it
+    before #975. The walk's fence and comment state can drift from GitHub's,
+    such as at a fence inside a `<div>` block or a list item. A `<pre>` that
+    GitHub reads as code then opens a block for the walk and hides every
+    heading below it. No rule here lists every shape where the walk drifts,
+    so the check keeps the older reading and can't miss a heading `main`
+    found below the frontmatter. Above it, a fence line in a YAML
+    value could shift `main`'s fences for the body. GitHub doesn't read the
+    frontmatter as markdown, so neither reading does, and that's #979's
+    fix. The section reader in `_threat_codes` reads both ways too.
 
     `any_case` is for `wfctl arch agent-accept`, which refuses a record with a
     threat model. It reads a heading whose words are "threat model" however
@@ -2165,9 +2234,12 @@ def has_threat_model(body: str, *, any_case: bool = False) -> bool:
     record gets past it, while the default keeps agreeing with the
     case-sensitive grep the security reviewers and two tests pin.
     """
+    lines = body.splitlines(keepends=True)
+    below = lines[body_start(lines) :]
     strict = any(
         not line.inside and not line.fence and _THREAT_MODEL_HEADING.match(line.text)
-        for line in core.walk_markdown(body)
+        for comments_only in (False, True)
+        for line in core.walk_markdown_lines(below, comments_only=comments_only)
     )
     if strict or not any_case:
         return strict
@@ -2299,6 +2371,264 @@ def redraw(record: Record, date: str, citation: str, *, expect: str | None = Non
 
 
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+
+
+_DATED_LOG_LINE = re.compile(r"-\s+\d{4}-\d{2}-\d{2}\s+(\w+)")
+
+# The outcomes `amendment_problems` reports, in the order it reports them. The
+# first three are the agent's to fix, and the last waits on the user's accept.
+LOG_REWRITTEN = "log-rewritten"
+EDITED_SUPERSEDED = "edited-superseded"
+UNLOGGED = "unlogged"
+AWAITING = "awaiting"
+
+# The statuses that end an accepted record. `rejected` isn't a transition the
+# accept makes from `accepted`, but a hand edit can make it, and the record
+# then can't be accepted again either.
+_ENDED = frozenset({"superseded", "retired", "rejected"})
+
+
+def _amended_since_accept(words: Iterable[str]) -> bool:
+    """Whether `words` holds an `amended` with no `accepted` after the last one.
+
+    The one rule for "amended since the user last agreed", read by both
+    `needs_reaccept` and `amendment_problems`. When the two read it separately,
+    the guard listed a record whose `Log` ended `amended`, `implemented` as
+    waiting for the user, and the accept refused it as already accepted (#255).
+    """
+    waiting = False
+    for word in words:
+        if word == "amended":
+            waiting = True
+        elif word == IN_FORCE:
+            waiting = False
+    return waiting
+
+
+def _normalized(text: str) -> list[str]:
+    """`text` split into lines with trailing spaces removed, so a CRLF
+    checkout or an editor's trailing spaces read as no change (L5).
+
+    Split the way `_frontmatter` splits, at every line boundary `splitlines`
+    knows. Split at `\\n` alone, a field written after a `\\u2028` on the
+    `status` line was skipped with the status, while `_frontmatter` read it.
+
+    These lines are for comparing text only. Where the `Log` ends and which
+    of its lines a reader sees come from `_as_read`, since removing a trailing
+    character changes both (#975). That's why both callers compare whether
+    each line is seen beside its text. `<pre` followed by U+00A0 is text, and
+    `<pre` alone opens a block that hides the lines below it.
+
+    A line of markers alone keeps a trailing U+00A0, since `_MARKERS_ONLY`
+    says why removing it changes how the line reads.
+    """
+    return [_trimmed(line) for line in text.splitlines()]
+
+
+# A line of markdown's markers alone is a heading, a rule, an empty item, or
+# a table's delimiter row only when a space, a tab, or the end of the line
+# follows the markers. A trailing U+00A0 makes the line text, so removing one
+# turns text into a heading, or turns the lines above into one or into a
+# table (code runs 007 to 009 on #975). The pattern lists each shape: `#`
+# marks, a run of `=` or `-`, a thematic break, a bare list marker, `>`
+# marks, a fence, a delimiter row, and an empty line. Each can sit behind
+# `>` or a list marker, as in `> ---` or `- #`, since a quote or a list item
+# holds the same constructs. An empty line holding U+00A0 isn't blank, so it
+# doesn't end a `<div>` block, which a blank line does. A line such as
+# `#1024` or `2026` starts no construct, so it's left out and loses its
+# U+00A0 like any other text.
+#
+# Some kept U+00A0s change nothing GitHub shows, such as one after `# ` or
+# `2026.`. The gate then refuses a harmless edit and leaves it to the user,
+# which is the safe side for the gate to err on. A U+00A0 after a trailing
+# `\` is the one shape left out that changes the rendering: removing it
+# makes a hard line break, which moves no text and hides none.
+_MARKERS_ONLY = re.compile(
+    r" {0,3}(?:"
+    r"#{1,6}"
+    r"|=+|-+"
+    r"|(?:[-*_][ \t]*){3,}"
+    r"|[-*+]|\d{1,9}[.)]"
+    r"|>(?:[ \t]*>)*"
+    r"|`{3,}|~{3,}"
+    r"|\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?"
+    r")?"
+)
+
+# One `>` or list marker that a quote or a list item opens with. `_trimmed`
+# removes these one at a time rather than folding them into `_MARKERS_ONLY`,
+# since a repeated prefix that overlaps the `>` and `-` shapes there
+# backtracks without end on a long line of them.
+_CONTAINER = re.compile(r" {0,3}(?:>[ \t]?|(?:[-*+]|\d{1,9}[.)])[ \t]+)")
+
+# How many containers `_trimmed` looks behind. A record nests a quote or a
+# list two or three deep, and the cap keeps a line of thousands of `> ` from
+# costing a pass over the line for each one.
+_CONTAINER_DEPTH = 8
+
+
+def _trimmed(line: str) -> str:
+    """`line` with every trailing space removed, or only spaces and tabs when
+    what's left is markers alone, behind up to `_CONTAINER_DEPTH` containers."""
+    stripped = line.rstrip()
+    rest = stripped
+    for _ in range(_CONTAINER_DEPTH + 1):
+        if _MARKERS_ONLY.fullmatch(rest):
+            return line.rstrip(" \t")
+        prefix = _CONTAINER.match(rest)
+        if prefix is None:
+            break
+        rest = rest[prefix.end():]
+    return stripped
+
+
+def _as_read(text: str) -> list[str]:
+    """`text` split the way the accept reads a record, line breaks kept.
+
+    `parse_record` reads with universal newlines, so `\\r\\n` and `\\r` arrive
+    as `\\n`, and `needs_reaccept` splits with `keepends=True`. A line ending
+    in a form feed or U+2028 keeps that character, and the walk reads it.
+    `<pre` followed by one is prose and `<pre` alone opens a block, and `##`
+    followed by one is text while `##` alone is an empty heading. So the gate
+    finds the `Log` and walks it on these lines, or it reads a block or a
+    heading the accept doesn't, and a commented `accepted` line clears the
+    gate for a record the accept still reads as amended (#975). Each line here
+    is the same line of `_normalized(text)`, since both split at the same
+    boundaries.
+    """
+    return text.replace("\r\n", "\n").replace("\r", "\n").splitlines(keepends=True)
+
+
+def _is_continuation(line: str) -> bool:
+    """An indented line wrapped under the entry above it. An indented dated
+    line is an entry of its own, since `_log_entries` reads it as one."""
+    stripped = line.strip()
+    return line[:1] in (" ", "\t") and bool(stripped) and not _DATED_LOG_LINE.match(stripped)
+
+
+def _agreed_text(text: str) -> list[tuple[str, bool]]:
+    """The lines of `text` the user agreed to when they accepted the record.
+
+    Everything but the frontmatter `status` line and the `## Log` entries,
+    which change on every accept and supersede without changing the decision.
+    An entry is a dated line and the indented lines wrapped under it, since
+    hand-written entries wrap. Prose under `## Log` that isn't part of an entry
+    stays, so it can't be slipped in as a log (T13). Blank lines in the `Log`
+    and at the end of the file are dropped.
+
+    Each line is its text from `_normalized`, and whether a reader sees it as
+    prose. An editor that adds or removes a trailing U+00A0 changes no text a
+    reader sees (L5). But removing one from `<script` opens a block that
+    hides the lines below it, so that change still reads as an edit.
+
+    Not `decision_text`, which is the lead paragraph `wfctl arch context`
+    prints and would miss an edit to Consequences.
+    """
+    read = _as_read(text)
+    lines = _normalized(text)
+    prose = {i for i, _ in _unfenced(read)}
+    end = frontmatter_end(lines)
+    skip: set[int] = set()
+    if end is not None:
+        skip.update(
+            i for i in range(1, end)
+            if (pair := _key_value(lines[i])) is not None and pair[0] == "status"
+        )
+    bounds = _section_bounds(read, "## log")
+    if bounds is not None:
+        in_entry = False
+        for i in range(bounds[0] + 1, bounds[1]):
+            line = lines[i]
+            if not line.strip():
+                skip.add(i)
+                in_entry = False
+            elif _DATED_LOG_LINE.match(line.strip()):
+                skip.add(i)
+                in_entry = True
+            elif in_entry and _is_continuation(line):
+                skip.add(i)
+            else:
+                in_entry = False
+    kept = [(line, i in prose) for i, line in enumerate(lines) if i not in skip]
+    while kept and not kept[-1][0]:
+        kept.pop()
+    return kept
+
+
+def _log_lines(text: str) -> list[tuple[str, bool]]:
+    """Each non-blank line of the `## Log` section, with whether a `Log`
+    reader sees it: outside a fenced block and an HTML block, as
+    `_log_entries` reads them.
+
+    The section and the walk run on `_as_read`, the lines the accept reads,
+    and each line's text comes from `_normalized`, so trailing spaces don't
+    count as a rewritten `Log`. `amendment_problems` compares both halves of
+    each pair, since removing a trailing U+00A0 from `<pre` hides the entries
+    below it without changing any entry's text."""
+    read = _as_read(text)
+    bounds = _section_bounds(read, "## log")
+    if bounds is None:
+        return []
+    heading, end = bounds
+    shown = _normalized(text)
+    return [
+        (shown[heading + line.number], not (line.fence or line.inside))
+        for line in core.walk_markdown_lines(read[heading + 1 : end])
+        if shown[heading + line.number].strip()
+    ]
+
+
+def amendment_problems(base: str, head: str) -> tuple[str, ...]:
+    """What a branch did to an accepted record that the PR can't open with.
+
+    `base` is the record at the branch's merge base, and `head` the record at
+    the commit the PR opens from. Empty unless the record was accepted at the
+    base, since a proposed record's text isn't frozen. Otherwise, in order:
+
+    1. `log-rewritten`: the base's `Log` lines aren't the first lines of the
+       head's, unchanged and seen the same way, or the first line after them
+       is wrapped under the
+       base's last entry. Every line counts here, comments included, since the
+       `Log` only grows.
+    2. `edited-superseded`: the agreed text changed and the head marks the
+       record superseded, retired, or rejected, which an accept does without
+       editing it.
+    3. `unlogged`: the agreed text changed and the branch added no `amended`
+       line.
+    4. `awaiting`: the branch added an `amended` line and no `accepted` line
+       after it, read the way the accept reads them, so a commented one
+       doesn't count. Not for a record the head ends, since the accept refuses
+       an ended record and nothing would clear it.
+
+    A rewritten `Log` leaves no added lines to read, so 3 and 4 wait until the
+    `Log` is restored.
+    """
+    if parse_status(base) != IN_FORCE:
+        return ()
+    found: list[str] = []
+    base_log = _log_lines(base)
+    head_log = _log_lines(head)
+    added = head_log[len(base_log):]
+    rewritten = head_log[: len(base_log)] != base_log or bool(
+        base_log and added and _is_continuation(added[0][0])
+    )
+    if rewritten:
+        found.append(LOG_REWRITTEN)
+    edited = _agreed_text(base) != _agreed_text(head)
+    if edited and parse_status(head) in _ENDED:
+        found.append(EDITED_SUPERSEDED)
+    if rewritten:
+        return tuple(found)
+    words = [
+        m.group(1) for text, seen in added
+        if seen and (m := _DATED_LOG_LINE.match(text.strip()))
+    ]
+    ended = parse_status(head) in _ENDED
+    if edited and not ended and "amended" not in words:
+        found.append(UNLOGGED)
+    if not ended and _amended_since_accept(words):
+        found.append(AWAITING)
+    return tuple(found)
 
 
 def redraw_only(diff: str, text: str) -> bool:
