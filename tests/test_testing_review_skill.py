@@ -1051,13 +1051,17 @@ def test_step_5_says_what_a_blocker_after_the_cases_leads_to() -> None:
     assert "stop before the refactor" in step_5
 
 
-def test_design_passes_grants_the_tools_its_siblings_grant() -> None:
+def test_design_passes_grants_reading_and_no_file_writes() -> None:
     """A host that reads `allowed-tools` as the whole list would leave the
-    design passes able to run four commands and nothing else (code run 009,
-    c3)."""
+    design passes unable to read the plan (code run 009, c3). Granting
+    `Write` and `Edit` as well turned off the edit prompt for every file the
+    no-spec route touches, which nothing on this route needs (security run
+    010, s3)."""
     grants = _grants(_DESIGN_PASSES).split()
-    for tool in ("Read", "Glob", "Write", "Edit"):
+    for tool in ("Read", "Glob"):
         assert tool in grants
+    for tool in ("Write", "Edit"):
+        assert tool not in grants
 
 
 def test_the_reviewer_checks_every_disposition_the_contract_allows() -> None:
