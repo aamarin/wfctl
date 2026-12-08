@@ -28,9 +28,10 @@ threat-code check.
 - `wfctl/arch/_threat_codes.py`: `problems` returns `[]` when the record links
   no SVG drawing, so a rule placed inside it would skip every record drawn as a
   fenced block or not drawn at all.
-- `wfctl/arch/_threat_codes.py`: `read_items` returns every item under the
+- `wfctl/arch/_threat_codes.py`: `readings` returns every item under the
   three list headings, with the heading it sits under, whether or not the item
-  has a code.
+  has a code. It returns them once for each of the two ways #975 reads a
+  record, and a check reports what either reading finds.
 - `wfctl/agents/skills/architecture-decisions/references/threat-model.md`: "A
   change that removes a control leaves this list empty and says so."
 - Every record in `docs/architecture/` with a threat model lists at least 5
@@ -58,7 +59,7 @@ items are ordinary work, not threats. An item whose only text is a marker or an
 HTML comment, such as a lone `1.`, doesn't count either, since it names no
 form. A nested list under the marker counts as the item's text.
 
-The check is its own function in `_threat_codes.py`, beside `read_items`, and
+The check is its own function in `_threat_codes.py`, beside `readings`, and
 runs whether or not the record has a drawing. `validate` reports it as a
 `wfctl doctor` warning, and `accept_blockers` refuses for it, both on proposed
 records only.
@@ -75,7 +76,7 @@ records only.
         problems ── no SVG? stop          │   problems       │
              │                            │        │         │
              ▼                            └───┐    ▼    ┌────┘
-        read_items                            ▼ read_items ▼
+        readings                              ▼  readings  ▼
                                        names_no_threat (new)
 ```
 
