@@ -1069,6 +1069,44 @@ def test_who_runs_the_review_names_both_no_spec_steps() -> None:
     assert "Step 5 runs it again" in who
 
 
+@pytest.mark.parametrize(
+    ("path", "phrase"),
+    [
+        (_TEST_PLANNING / "SKILL.md", "step 4 or step 5 of the design passes runs this skill with the testing review's findings"),
+        (_TEST_PLANNING / "SKILL.md", "step 4 of the design passes runs it before the failing test is written, and step 5 runs it again"),
+        (_CONTRACT, "`/plan-review` or step 4 or step 5 of the design passes runs this skill to fix them"),
+    ],
+    ids=["read-findings", "when-to-run", "contract"],
+)
+def test_the_planner_knows_step_5_hands_it_findings(path: Path, phrase: str) -> None:
+    """Step 5 runs `/test-planning` once with the testing review's findings,
+    and the planner was told to read and check them only when step 4 ran it,
+    so step 5's one refinement could be spent without fixing the BLOCKER
+    (code run 011, c1, c2, c3)."""
+    assert phrase in _flat(path.read_text())
+
+
+def test_the_reviewer_says_step_5_runs_it_after_the_code() -> None:
+    """The description, the mode's opening, and `What it doesn't do` said the
+    pre-code review runs only before any code exists, and step 5 now runs it
+    after the code works (code run 011, c1, c3)."""
+    text = _SKILL.read_text()
+    description = _arch._frontmatter(text).get("description", "")
+    assert "steps 4 and 5 of the design passes run it" in description
+    assert "since there is none yet" not in text
+    mode = _flat(_section(text, "## Pre-code mode"))
+    assert "step 5 of the design passes runs it again" in mode
+
+
+def test_the_design_doc_counts_every_step_that_recomputes_the_planned_part() -> None:
+    """The design doc said three steps recompute the planned part and left out
+    step 5 of the design passes, which its own earlier section includes (code
+    run 011, c2)."""
+    design = _flat((_ARCH / "design" / "878-assessment-names-planned-part.md").read_text())
+    assert "Three steps recompute it" not in design
+    assert "Steps 4 and 5 of the design passes reassess on a mismatch" in design
+
+
 def test_design_passes_grants_reading_and_no_file_writes() -> None:
     """A host that reads `allowed-tools` as the whole list would leave the
     design passes unable to read the plan (code run 009, c3). Granting

@@ -1133,6 +1133,17 @@ def test_opening_a_change_names_every_open_question_the_plan_holds_after_code() 
         assert form in bullet, form
 
 
+def test_opening_a_change_names_unanswered_planning_questions() -> None:
+    """An `Escalations` entry written at planning time has no case, so no
+    `Case evidence` row points at it, and `Open clarifications` wasn't listed
+    either, so an unanswered planning question never reached the PR body
+    (code run 011, c1)."""
+    marker = "Name each open question the test plan and its testing review leave"
+    bullet = _flat(_OPENING).split(marker, 1)[1].split("- **", 1)[0]
+    assert "An `Escalations` entry nobody has answered" in bullet
+    assert "each item under `Open clarifications`" in bullet
+
+
 def test_opening_a_change_names_open_testing_review_findings() -> None:
     """Design-passes says the PR body names any MAJOR or MINOR testing-review
     finding left open, but `opening-a-change` writes the body and never read
