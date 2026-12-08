@@ -29,7 +29,7 @@ Each entry is a heading and at most 10 lines, and should take no more than 5 min
 - Method: wfctl 0.31.0, bundle 45ed91da4e76, installed 2026-12-08T22:23Z [tool]; trunk wfctl.json 3f1c0a9e2b71 [tool]; references read: reviewing-security/SKILL.md, testing-policy records [agent]
 - Model: claude-opus-5-5 [agent]
 - Trigger: 2 commits the last complete run didn't cover [tool]; started by the agent, as opening-a-change step 1 [agent]
-- Reviewers: s1 claude done, s2 claude done, s3 codex unavailable [tool]; each in its own fresh context [agent]
+- Reviewers: s1 claude reported, s2 claude reported, s3 relayed, s4 codex unavailable [tool]; each in its own fresh context [agent]
 - Time: 2026-12-09T09:51Z to 2026-12-09T10:12Z [tool]
 - Record: review notes on 4be81c0 [tool]
 - Feedback: none
@@ -70,13 +70,14 @@ Who started it is `the agent`, with the skill or step that sent it there, or `a 
 ### Reviewers
 
 1. Plan review: how many reviewers ran, and whether each had a context separate from the one that wrote the plan. `[agent]`.
-2. Code review: each reviewer's ID, model name, and state from the run's `run.json` in the state directory (`wfctl state-dir`, under `reviews/<group>/runs/<n>/`). `[tool]`. Whether each ran in a fresh context is `[agent]`.
+2. Code review: each reviewer's ID, model name, and state from the run's `run.json` in the state directory (`wfctl state-dir`, under `reviews/<group>/runs/<n>/`). The state there is `expected` or `unavailable`. An expected reviewer that left a `<id>.md` report in the same folder is `reported`, and one that didn't is `missing`. `[tool]`. Whether each ran in a fresh context is `[agent]`.
+3. Code review: check `events.jsonl` in the same state directory for a `review-relay` event with this group and run. `run.json` still lists a relayed reviewer under its configured model, so the event is the only record that another agent stood in for it. Write that reviewer as `relayed` instead of its model name. `[tool]`.
 
-Copy only the ID, the model name, and the state. Never copy a reviewer's command line or an unavailable reviewer's `reason`, since either one can carry a token or a private path.
+Copy only the ID, the model name, and the state. Never copy a reviewer's command line, an unavailable reviewer's `reason`, or a relay event's `reason`, since any of them can carry a token or a private path.
 
 ### Time
 
-1. Code review: `started_at` and `completed_at` from the same `run.json`. `[tool]`.
+1. Code review: `started_at` and `completed_at` from the same `run.json`. `[tool]`. wfctl sets `completed_at` and writes the `review-complete` event together, and only when it finds every expected report, so a run can end with both missing. In #1048, `completed_at` was empty in every `run.json`. If it's empty, write the stamp of the run's last `review-relay` event as the end and say so, or `end unknown (run never marked complete)` when there is none.
 2. Plan review: the start and end the agent took with `date -u`. `[agent]`. If it didn't take a start time, write the end time and `start unknown (not recorded)`.
 
 ### Record
