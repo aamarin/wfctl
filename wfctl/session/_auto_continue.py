@@ -42,7 +42,7 @@ import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from ._restart import _repo_root, occupancy, outstanding_children, threshold
+from ._restart import find_repo_root, occupancy, outstanding_children, threshold
 
 EVENT = "auto-continue"
 PROMPT_EVENT = "prompt"
@@ -147,7 +147,7 @@ def _malformed(payload: object) -> bool:
 def _state_dir(cwd: str) -> Path | None:
     from wfctl.core import resolve_agent_dir, resolve_branch
 
-    repo_root = _repo_root(cwd)
+    repo_root = find_repo_root(cwd)
     if repo_root is None:
         return None
     return resolve_agent_dir(repo_root, resolve_branch(repo_root), create=False)
@@ -185,7 +185,7 @@ def run_hook(
     assert isinstance(payload, dict)
     session: str = payload["session_id"]
 
-    repo_root = _repo_root(payload["cwd"])
+    repo_root = find_repo_root(payload["cwd"])
     state_dir = _state_dir(payload["cwd"])
     if repo_root is None or state_dir is None:
         return None

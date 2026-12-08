@@ -43,6 +43,7 @@ when this drawing stops matching it. See **Staleness** below.
    │ ┌ session/ ────────────────────────────────────────────────┐ │
    │ │ _session 247   _session_report 431   _archive 539        │ │
    │ │ _restart 751   _issue_check 295   _spec_copy 173         │ │
+   │ │ _auto_continue 271                                       │ │
    │ │ (_restart_send in surface, _copy_out in mechanism)       │ │
    │ └──────────────────────────────────────────────────────────┘ │
    │ ┌ evidence/ ───────────────────────────────────────────────┐ │
@@ -285,6 +286,9 @@ than surface because it holds the restart's whole decision, the way
 `guard._guard` holds the guard's. `session._restart_send` is surface: it is a
 process entry point that parses a plan off argv and decides nothing, started
 detached by `session._restart` and imported by nothing.
+`session._auto_continue` sits in domain beside `session._restart` for the
+same reason: it holds the auto-continue Stop hook's whole decision, and
+`_entry` reaches it through the `session` package (#1009).
 
 **What this costs.** `cli` is no longer the only surface module, so "does `wfctl
 --help` list it?" stops working as the band's membership test — it lists neither
@@ -346,7 +350,7 @@ red rather than stale.
 
 ```layers
 surface     cli _entry guard guard._hook session session._restart_send
-domain      _pipeline _evidence arch arch._records arch._drawing arch._threat_codes arch._contexts arch._views session._archive _spec_store session._state_store session._spec_copy guard._guard _verify tracker tracker._tracker session._issue_check _shape session._session session._session_report _change _sections _stall session._restart _declared _contract _plan_review _completion _review_config _review _review_gate _review_notes _design_exceptions _record_gate evidence evidence._events evidence._mode evidence._import_check evidence._pre_open evidence._prompted evidence._timings install install._bundle install._settings install._workmux install._bob_settings
+domain      _pipeline _evidence arch arch._records arch._drawing arch._threat_codes arch._contexts arch._views session._archive _spec_store session._state_store session._spec_copy guard._guard _verify tracker tracker._tracker session._issue_check _shape session._session session._session_report _change _sections _stall session._restart session._auto_continue _declared _contract _plan_review _completion _review_config _review _review_gate _review_notes _design_exceptions _record_gate evidence evidence._events evidence._mode evidence._import_check evidence._pre_open evidence._prompted evidence._timings install install._bundle install._settings install._workmux install._bob_settings
 resolution  core core._paths core._manifest install._provenance
 mechanism   core._io core._md session._copy_out
 ```
