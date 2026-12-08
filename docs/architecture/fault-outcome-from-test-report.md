@@ -203,3 +203,4 @@ threshold or a required run is a separate decision.
 - 2026-12-06  proposed    — drafted by /speckit.brainstorm for #880
 - 2026-12-07  accepted    — approved at the permission prompt
 - 2026-12-08  amended     — corrected four claims against the code: the copy isn't a sandbox, a run the system kills with no report is `invalid`, a probe with errors is `invalid`, and one command is shared per batch, not per branch
+- 2026-12-08  accepted    — approved at the permission prompt
