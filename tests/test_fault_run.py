@@ -620,11 +620,11 @@ class TestSecurityRun006:
         real = _faults.run_command
         calls: list[int] = []
 
-        def rewriting(argv: list[str], cwd: Path, *rest: Any) -> Any:
+        def rewriting(argv: list[str], cwd: Path, *rest: Any, **kw: Any) -> Any:
             if not calls:
                 (env.faults / "F1.patch").write_bytes(swap.read_bytes())
             calls.append(1)
-            return real(argv, cwd, *rest)
+            return real(argv, cwd, *rest, **kw)
 
         monkeypatch.setattr(_faults, "run_command", rewriting)
         p = env.patch("a", "src/mod.py", "return x * 2", "return x * 3")
@@ -644,11 +644,11 @@ class TestSecurityRun006:
         real = _faults.run_command
         calls: list[int] = []
 
-        def deleting(argv: list[str], cwd: Path, *rest: Any) -> Any:
+        def deleting(argv: list[str], cwd: Path, *rest: Any, **kw: Any) -> Any:
             if not calls:
                 (env.faults / "F1.patch").unlink()
             calls.append(1)
-            return real(argv, cwd, *rest)
+            return real(argv, cwd, *rest, **kw)
 
         monkeypatch.setattr(_faults, "run_command", deleting)
         p1 = env.patch("a", "src/mod.py", "return x * 2", "return x * 3")
@@ -701,8 +701,8 @@ class TestSecurityRun007:
         real = _faults.run_command
         calls: list[int] = []
 
-        def relinking(argv: list[str], cwd: Path, *rest: Any) -> Any:
-            ran = real(argv, cwd, *rest)
+        def relinking(argv: list[str], cwd: Path, *rest: Any, **kw: Any) -> Any:
+            ran = real(argv, cwd, *rest, **kw)
             if not calls:
                 git(env.repo, "commit", "-q", "--allow-empty", "-m", "after the run started")
                 (cwd / ".git").rename(cwd.parent / "moved-git")
@@ -792,8 +792,8 @@ class TestSecurityRun008:
         real = _faults.run_command
         calls: list[int] = []
 
-        def pointing(argv: list[str], cwd: Path, *rest: Any) -> Any:
-            ran = real(argv, cwd, *rest)
+        def pointing(argv: list[str], cwd: Path, *rest: Any, **kw: Any) -> Any:
+            ran = real(argv, cwd, *rest, **kw)
             if not calls:
                 git(env.repo, "commit", "-q", "--allow-empty", "-m", "after the run started")
                 (cwd / ".git" / "commondir").write_text(f"{env.repo / '.git'}\n")
@@ -885,8 +885,8 @@ class TestCodeRun004:
         real = _faults.run_command
         calls: list[int] = []
 
-        def relinking(argv: list[str], cwd: Path, *rest: Any) -> Any:
-            ran = real(argv, cwd, *rest)
+        def relinking(argv: list[str], cwd: Path, *rest: Any, **kw: Any) -> Any:
+            ran = real(argv, cwd, *rest, **kw)
             if not calls:
                 refs = cwd / ".git" / "refs"
                 refs.rename(cwd / ".git" / "refs-moved")
@@ -1564,8 +1564,8 @@ class TestCodeRabbitFindings:
         real = _faults.run_command
         calls: list[int] = []
 
-        def rewriting(argv: list[str], cwd: Path, *rest: Any) -> Any:
-            ran = real(argv, cwd, *rest)
+        def rewriting(argv: list[str], cwd: Path, *rest: Any, **kw: Any) -> Any:
+            ran = real(argv, cwd, *rest, **kw)
             if not calls:
                 (cwd / "src" / "other.py").write_text("broken\n")
                 git(cwd, "add", "src/other.py")
@@ -2006,7 +2006,7 @@ class TestIndependentReview:
         code, out = fault_cmd("run", str(p))
         assert code == 0, out
         assert out[0] == (
-            f"? F1 inconclusive: every selected test passed, but the run exited 3, "
+            "? F1 inconclusive: every selected test passed, but the run exited 3, "
             "so something outside the tests failed"
         )
 

@@ -62,6 +62,9 @@ class Copy:
         # so `HEAD` isn't it.
         self.sha = sha
         self.last_mtime = 0
+        # The ignored files the baseline left, by path, with each one's
+        # mtime and size. None until `keep_ignored` runs.
+        self.ignored: dict[str, tuple[int, int]] | None = None
 
     @classmethod
     def make(cls, repo_root: Path, path: Path, sha: str) -> Copy:
@@ -105,24 +108,55 @@ class Copy:
         return True
 
     def reset(self, created: Iterable[str], touched: Iterable[str]) -> None:
-        """Put the copy back at its commit and keep its ignored files.
+        """Put the copy back at its commit and keep the ignored files the
+        baseline left.
 
         `git clean -fd` without `-x` keeps the environment the baseline built,
         such as `.venv` or `node_modules`, but it also skips a file the patch
         created that `.gitignore` matches. So wfctl deletes the created paths
-        by name first.
+        by name first, and then every ignored file the run added or changed
+        since `keep_ignored`. A build tool that reuses its output whenever the
+        output exists would otherwise load the last fault's build (#1058).
         """
         for rel in created:
-            target = self.path / rel
-            if not self._inside(target):
-                continue
-            if target.is_dir() and not target.is_symlink():
-                shutil.rmtree(target, ignore_errors=True)
-            else:
-                target.unlink(missing_ok=True)
+            self._delete(rel)
+        if self.ignored is not None:
+            for rel, stamp in self._ignored_now().items():
+                if self.ignored.get(rel) != stamp:
+                    self._delete(rel)
         self.restore()
         self._git_or_raise("clean", "-q", "-fd")
         self.stamp(touched)
+
+    def keep_ignored(self) -> None:
+        """Record the ignored files as they are now, for `reset` to return
+        to. Called once, after the baseline built them."""
+        self.ignored = self._ignored_now()
+
+    def _ignored_now(self) -> dict[str, tuple[int, int]]:
+        done = _git(self.path, *self._pin(), "ls-files", "-z", "--others", "--ignored", "--exclude-standard")
+        if done.returncode != 0:
+            raise OSError(f"git ls-files failed: {done.stderr.decode(errors='replace').strip()}")
+        out = {}
+        for raw in done.stdout.split(b"\0"):
+            if not raw:
+                continue
+            rel = os.fsdecode(raw)
+            try:
+                st = os.lstat(self.path / rel)
+            except OSError:
+                continue
+            out[rel] = (st.st_mtime_ns, st.st_size)
+        return out
+
+    def _delete(self, rel: str) -> None:
+        target = self.path / rel
+        if not self._inside(target):
+            return
+        if target.is_dir() and not target.is_symlink():
+            shutil.rmtree(target, ignore_errors=True)
+        else:
+            target.unlink(missing_ok=True)
 
     def restore(self) -> None:
         """Put the index and the tracked files back at the commit. A test can
@@ -252,6 +286,7 @@ def run_command(
     log: Path,
     on_start: Callable[[int, str | None], None],
     on_end: Callable[[], None],
+    env: dict[str, str] | None = None,
 ) -> Ran:
     """Run `argv` in its own session and wait up to `timeout` seconds, or
     without a limit when it is None.
@@ -285,7 +320,7 @@ def run_command(
         try:
             proc = subprocess.Popen(
                 argv, cwd=cwd, stdout=out, stderr=subprocess.STDOUT,
-                stdin=subprocess.DEVNULL, start_new_session=True,
+                stdin=subprocess.DEVNULL, start_new_session=True, env=env,
             )
         except OSError as exc:
             try:

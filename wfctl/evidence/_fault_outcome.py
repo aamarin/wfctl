@@ -40,6 +40,10 @@ def _tests(n: int) -> str:
     return f"{n} test" if n == 1 else f"{n} tests"
 
 
+def _outside(code: int | None, which: str) -> str:
+    return f"{which} passed, but the run exited {code}, so something outside the tests failed"
+
+
 def _no_result(run: RunResult) -> Outcome | None:
     """The outcome of a run that left no result to read, shared by both rule
     sets. A missing report with exit 0 is inconclusive, since a command that
@@ -96,6 +100,12 @@ def classify_fault(baseline: Iterable[str], run: RunResult) -> Outcome:
             failed, errored,
         )
     if before and before <= passed:
+        # A runner can exit nonzero when the report holds no failure, such
+        # as when a coverage threshold or a session teardown fails. The fault
+        # may be what failed it, so the run can't say the tests let it
+        # through. A failure in the report already explains the exit.
+        if run.exit != 0 and not failed:
+            return Outcome("inconclusive", _outside(run.exit, "every selected test"), failed, errored)
         return Outcome(
             "survived", f"all {total} selected tests passed with the fault", failed, errored,
         )
@@ -109,17 +119,28 @@ def classify_fault(baseline: Iterable[str], run: RunResult) -> Outcome:
     )
 
 
-def classify_probe(run: RunResult) -> Outcome:
-    """The outcome of a probe. A probe has no baseline, so a probe that ran no
-    test is `inconclusive` and never reads as `passed`."""
+def classify_probe(run: RunResult, added: Iterable[str]) -> Outcome:
+    """The outcome of a probe, judged by the tests it adds.
+
+    A probe has no baseline, so a test that ran beside the probe's own tests
+    says nothing about the probe: it may have failed before the patch, or it
+    may be an existing test the patch edited. A probe's test is one whose name
+    appears as a whole word in a line the patch adds (`added_lines`). A probe
+    with none of its own tests in the report is `inconclusive`, never
+    `passed`.
+    """
     early = _no_result(run)
     if early is not None:
         return early
     cases = run.cases or []
-    failed = tuple(c.id for c in cases if c.status == "failed")
+    text = "\n".join(added)
+    own = {c.id for c in cases if _named_in(c.id, text)}
+    failed_own = tuple(c.id for c in cases if c.status == "failed" and c.id in own)
+    failed_other = tuple(c.id for c in cases if c.status == "failed" and c.id not in own)
+    failed = (*dict.fromkeys(failed_own), *dict.fromkeys(failed_other))
     errored = tuple(c.id for c in cases if c.status == "errored")
-    if failed:
-        n = len(failed)
+    if failed_own:
+        n = len(set(failed_own))
         return Outcome("failed", f"{n} probe test{'' if n == 1 else 's'} failed", failed, errored)
     if errored:
         return Outcome(
@@ -128,31 +149,55 @@ def classify_probe(run: RunResult) -> Outcome:
             "so the probe's tests couldn't run as written",
             failed, errored,
         )
-    passed = sum(1 for c in cases if c.status == "passed")
+    if failed_other:
+        return Outcome(
+            "inconclusive",
+            f"only tests the probe didn't add failed ({_tests(len(set(failed_other)))})",
+            failed, errored,
+        )
+    passed = len({c.id for c in cases if c.status == "passed" and c.id in own})
     if not passed:
-        return Outcome("inconclusive", "no probe test passed or failed, so the probe tested nothing")
+        return Outcome(
+            "inconclusive", "no test the probe adds passed or failed, so the probe tested nothing",
+        )
+    if run.exit != 0:
+        return Outcome("inconclusive", _outside(run.exit, "every probe test"), failed, errored)
     return Outcome("passed", f"the probe's {_tests(passed)} passed, so it found nothing")
+
+
+_PARAMS = re.compile(r"\[.*\]$")
+
+
+def _named_in(test_id: str, text: str) -> bool:
+    """Whether the test's name is a whole word in `text`. The name is the ID
+    after its last `::`, without pytest's parameter suffix such as `[1-2]`,
+    since the patch adds `def test_x` and the report says `test_x[1-2]`."""
+    name = _PARAMS.sub("", test_id.rsplit("::", 1)[-1])
+    if not name:
+        return False
+    return re.search(rf"(?<![\w]){re.escape(name)}(?![\w])", text) is not None
 
 
 _HUNK = re.compile(rb"@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@")
 
 
-def adds_lines(patch: bytes) -> bool:
-    """Whether a unified diff adds at least one line. A probe that only
-    deletes has nothing of its own to run.
+def added_lines(patch: bytes) -> list[str]:
+    """The text of each line a unified diff adds, without its `+`.
 
     A line is read as part of a hunk only while the hunk header's counts say
     lines remain, since an added line whose text starts with `++ ` looks the
     same as a `+++ ` file header.
     """
+    out: list[str] = []
     old = new = 0
     # Split on LF only. `splitlines` also splits on a bare CR, which a line's
     # text can hold, and that miscounts the hunk.
     for line in patch.split(b"\n"):
         if old or new:
             if line.startswith(b"+"):
-                return True
-            if line.startswith(b"-"):
+                out.append(line[1:].decode("utf-8", errors="replace"))
+                new -= 1
+            elif line.startswith(b"-"):
                 old -= 1
             elif not line.startswith(b"\\"):
                 old, new = old - 1, new - 1
@@ -161,7 +206,13 @@ def adds_lines(patch: bytes) -> bool:
         if hunk:
             old = int(hunk[1] or b"1")
             new = int(hunk[2] or b"1")
-    return False
+    return out
+
+
+def adds_lines(patch: bytes) -> bool:
+    """Whether a unified diff adds at least one line. A probe that only
+    deletes has nothing of its own to run."""
+    return bool(added_lines(patch))
 
 
 def parse_name_status(data: bytes) -> list[tuple[str, str]]:

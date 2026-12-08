@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import platform
 import re
 import signal
 import subprocess
@@ -43,7 +44,15 @@ from ._fault_copy import (
     sweep_orphans,
     usable_pgid,
 )
-from ._fault_outcome import Outcome, RunResult, adds_lines, classify_fault, classify_probe, test_paths
+from ._fault_outcome import (
+    Outcome,
+    RunResult,
+    added_lines,
+    adds_lines,
+    classify_fault,
+    classify_probe,
+    test_paths,
+)
 from ._junit import UnreadableReport, parse_report
 
 CONFIG_PATH = "wfctl.json"
@@ -213,6 +222,16 @@ def _wfctl_version() -> str:
         return "unknown"
 
 
+def _resolve(repo_root: Path, ref: str) -> str | None:
+    """The commit `ref` names now. A record keeps it beside the ref, since a
+    branch moves and a later reader needs the `faults` key the run used."""
+    done = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
+        cwd=repo_root, capture_output=True, text=True,
+    )
+    return done.stdout.strip() or None
+
+
 def _check_clean(repo_root: Path) -> None:
     if _git(repo_root, "status", "--porcelain", "--untracked-files=no").strip():
         raise Refused(
@@ -324,6 +343,10 @@ def _baseline_problem(run: RunResult) -> str | None:
         return f"the selected tests failed without the fault ({_plural(bad, 'failure')})"
     if not any(c.status == "passed" for c in run.cases):
         return "no selected test passed without the fault"
+    # A coverage threshold or a session teardown can fail after every test
+    # passed. The faults would then be judged against a run that failed.
+    if run.exit != 0:
+        return f"the selected tests passed without the fault, but the run exited {run.exit}"
     return None
 
 
@@ -395,6 +418,7 @@ class _Batch:
         self.content = {
             "pid": os.getpid(), "started": _now(), "run": self.run_id, "commit": sha,
             "command": list(self.config.command), "config_ref": self.ref,
+            "config_commit": _resolve(self.repo_root, self.ref),
             "pending": entries, "child_pgid": None, "child_started": None,
         }
         self.lock.write(self.content)
@@ -479,9 +503,11 @@ class _Batch:
             "tests": entry.get("tests", []),
             "command": [str(t).replace(REPORT_TOKEN, report) for t in command]
             if isinstance(command, list) else None,
-            "config_ref": content.get("config_ref"), "report_file": None, "failed": [],
-            "errored": [], "baseline": None, "exit": None, "seconds": None,
+            "config_ref": content.get("config_ref"), "config_commit": content.get("config_commit"),
+            "report_file": None, "failed": [], "errored": [], "baseline": None,
+            "baseline_report": None, "exit": None, "seconds": None,
             "started": content.get("started"), "finished": _now(), "wfctl": _wfctl_version(),
+            "platform": platform.platform(),
         }
 
     def _write(self, fid: str, record: dict) -> None:
@@ -506,7 +532,15 @@ class _Batch:
             self.content.update(child_pgid=None, child_started=None)
             self.lock.write(self.content)
 
-        return run_command(argv, self.copy.path, limit, log, started, ended)
+        # The command gets its own temp folder, emptied before each run, so a
+        # test that writes a fixed name under `/tmp` reaches neither another
+        # run's files nor the last fault's. `finish` removes it with the
+        # copy, since its name starts with the run's ID.
+        tmp = self.work / f"{self.run_id}.tmp"
+        remove_leftover(tmp)
+        tmp.mkdir()
+        env = {**os.environ, "TMPDIR": str(tmp), "TMP": str(tmp), "TEMP": str(tmp)}
+        return run_command(argv, self.copy.path, limit, log, started, ended, env=env)
 
     def record(self, entry: _Pending, outcome: Outcome, **fields: object) -> bool:
         """Write the record and drop the ID from the lock's content. A write
@@ -518,10 +552,11 @@ class _Batch:
             "reason": outcome.reason, "commit": self.sha, "patch": entry.patch,
             "patch_file": entry.patch_file.name, "patch_sha256": entry.sha256,
             "tests": pending.get("tests", []), "command": None, "config_ref": self.ref,
+            "config_commit": self.content.get("config_commit"),
             "report_file": None, "failed": list(outcome.failed), "errored": list(outcome.errored),
-            "baseline": None, "exit": None, "seconds": None,
+            "baseline": None, "baseline_report": None, "exit": None, "seconds": None,
             "started": fields.pop("started", self.content["started"]), "finished": _now(),
-            "wfctl": _wfctl_version(),
+            "wfctl": _wfctl_version(), "platform": platform.platform(),
         }
         record.update(fields)
         try:
@@ -741,16 +776,19 @@ def _run_batch(batch: _Batch, pending: list[_Pending], tests: list[str], emit: E
         else:
             runnable.append((entry, checked))
     if runnable:
-        report = batch.work / f"{batch.run_id}.baseline.xml"
+        # Kept beside the records, so a reviewer can check which tests each
+        # fault was judged against.
+        report = batch.faults / f"{batch.run_id}.baseline.xml"
         remove_leftover(report)
         log = batch.work / f"{batch.run_id}.baseline.log"
         ran = batch.run(_substitute(config.command, report) + tests, log, limit)
         base = _read_run(ran, report, limit)
         problem = _baseline_problem(base)
+        base_report = report.name if report.exists() else None
         if problem is not None:
             for entry, _ in runnable:
                 outcome = Outcome("inconclusive", problem)
-                tally(entry, outcome, batch.record(entry, outcome))
+                tally(entry, outcome, batch.record(entry, outcome, baseline_report=base_report))
             emit(_BASELINE_LINE)
             # Everything under `work/` goes with the copy. The output is the only
             # way to see which tests failed, such as after a mistyped `--tests`.
@@ -762,10 +800,14 @@ def _run_batch(batch: _Batch, pending: list[_Pending], tests: list[str], emit: E
         else:
             baseline = tuple(c.id for c in base.cases or [] if c.status == "passed")
             # A test can rewrite a tracked file, and the first fault must not
-            # start from that. Untracked build output stays for it.
+            # start from that. Untracked build output stays for it, and each
+            # reset puts the ignored files back to what the baseline left.
             copy.restore()
+            copy.keep_ignored()
             for entry, paths in runnable:
-                outcome, no_report, written = _run_one(batch, copy, entry, paths, baseline, tests, limit)
+                outcome, no_report, written = _run_one(
+                    batch, copy, entry, paths, baseline, tests, limit, base_report,
+                )
                 tally(entry, outcome, written, no_report)
     n = len(pending)
     emit(f"{_plural(n, 'fault')} at {sha7}: " + ", ".join(f"{counts[k]} {k}" for k in counts))
@@ -809,7 +851,7 @@ def _fault_paths(batch: _Batch, copy: Copy, entry: _Pending) -> list[tuple[str, 
 
 def _run_one(
     batch: _Batch, copy: Copy, entry: _Pending, paths: list[tuple[str, str]],
-    baseline: tuple[str, ...], tests: list[str], limit: int | None,
+    baseline: tuple[str, ...], tests: list[str], limit: int | None, baseline_report: str | None,
 ) -> tuple[Outcome, bool, bool]:
     """Run one fault `_fault_paths` passed and record it. Returns the
     outcome, whether the run wrote no report, which adds a line to the
@@ -844,7 +886,8 @@ def _run_one(
         written = batch.record(
             entry, outcome, command=argv, started=started,
             report_file=report.name if report.exists() else None,
-            baseline=len(baseline), exit=ran.exit, seconds=round(ran.seconds, 2),
+            baseline=len(baseline), baseline_report=baseline_report,
+            exit=ran.exit, seconds=round(ran.seconds, 2),
         )
     finally:
         if sys.exception() is None:
@@ -924,7 +967,7 @@ def _probe(
     remove_leftover(report)
     argv = _substitute(batch.config.command, report) + tests
     ran = batch.run(argv, batch.faults / f"{entry.id}.log", limit)
-    return classify_probe(_read_run(ran, report, limit)), {
+    return classify_probe(_read_run(ran, report, limit), added_lines(raw)), {
         "command": argv, "started": started,
         "report_file": report.name if report.exists() else None,
         "exit": ran.exit, "seconds": round(ran.seconds, 2),

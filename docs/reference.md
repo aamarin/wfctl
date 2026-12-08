@@ -406,9 +406,21 @@ the state directory, never in your worktree, and reads the outcome from the
 test runner's JUnit report. Nothing in the pipeline reads the results, and no
 threshold applies. A reviewer reads them.
 
-The copy keeps your files clear of the patch. It isn't a sandbox: the test
-command runs as you, so a test that writes to an absolute path can still reach
-your worktree.
+The copy keeps your files clear of the patch. It isn't a sandbox, since the
+test command runs as you with your environment:
+
+1. A test that writes to an absolute path can still change your worktree or
+   your home folder.
+2. A test sees your credentials and tokens, so it can reach the network, an
+   external service, or a shared database the same way your normal test runs
+   do. A fault can change what such a test sends.
+3. `TMPDIR`, `TMP`, and `TEMP` point at a folder inside the run, emptied
+   before each run and removed with the copy. A test that writes a fixed name
+   under `/tmp` without reading them still reaches the system folder.
+
+If your tests write test data to a shared service, point them at a throwaway
+one before running faults, or wrap the command in a sandbox, such as
+`bwrap` or a container, in `faults.command`.
 
 Faults are chosen after the code exists, from the risks the plan named, not
 generated in bulk. A tool such as mutmut can suggest one, and wfctl runs it the
@@ -484,48 +496,68 @@ since an interruption between the two leaves the fault behind.
 any fault, as the baseline, and then each patch in turn, resetting the copy
 between them. Each `--tests` value is appended to the command as one argument.
 The reset keeps the files `.gitignore` matches, such as `.venv` or
-`node_modules`, so the baseline's environment isn't rebuilt for each fault. If
+`node_modules`, so the baseline's environment isn't rebuilt for each fault. It
+deletes every ignored file a fault's run added or changed after the baseline,
+so the next fault rebuilds it instead of loading the last fault's build. If
 your build tool reuses its output whenever that output exists, rather than when
-the source is newer, every fault runs against the baseline's build and can come
-out `survived`. Running the fault in its own batch doesn't help, since that
-batch's baseline builds the output first. Make the test command delete or
-force a rebuild of that output on every run.
+the source is newer, every fault still runs against the baseline's own build
+and can come out `survived`. Running the fault in its own batch doesn't help,
+since that batch's baseline builds the output first. Make the test command
+delete or force a rebuild of that output on every run.
 
 Each fault gets one of four outcomes:
 
 1. `killed` means a test that passed in the baseline failed with the fault.
-2. `survived` means every test that passed in the baseline still passed. A
-   testing reviewer decides whether that is a gap in the tests, a fault that
-   changes no behavior, or a question for the maintainer.
+2. `survived` means every test that passed in the baseline still passed, and
+   the run exited 0. A testing reviewer decides whether that is a gap in the
+   tests, a fault that changes no behavior, or a question for the maintainer.
 3. `invalid` means the fault says nothing about the tests: it changed a test
    path, didn't apply, or broke the build so no test result came back.
 4. `inconclusive` means wfctl couldn't tell. For example, the run passed its
-   time limit, the report couldn't be read, or wfctl was stopped before the
-   fault finished.
+   time limit, the report couldn't be read, wfctl was stopped before the fault
+   finished, or every test passed but the run exited nonzero, as it does when a
+   coverage threshold or a session teardown fails.
 
 A failing baseline makes every fault in the batch `inconclusive`, because a
-fault can't be judged against tests that already fail. Its output is kept as
-`baseline.log` under `faults/` in the state directory, so you can see which
+fault can't be judged against tests that already fail. A baseline whose tests
+all pass but whose run exits nonzero counts as failing too. Its output is kept
+as `baseline.log` under `faults/` in the state directory, so you can see which
 tests failed. `fault run` exits 0 whatever the outcomes are. It exits 1 when it
 refuses to start, or when git fails in the copy, which records every fault
 still waiting as `inconclusive` with git's message.
 
 ### Running a probe
 
-A probe is a patch that changes only paths `faults.tests` matches, such as a
-new test or an edit to an existing one, and changes no source. Use one to try a
-test before adding it to the worktree. Select only the tests the probe adds, because
-a probe runs no baseline:
+A probe is a patch that changes only paths `faults.tests` matches and changes
+no source. Use one to try a new test before adding it to the worktree. Select
+only the tests the probe adds, because a probe runs no baseline:
 
 ```bash
 wfctl fault probe /tmp/P-readonly.patch \
   --tests tests/test_io.py::test_write_atomic_on_a_read_only_directory
 ```
 
-A probe is `passed`, `failed`, `invalid`, or `inconclusive`. A failed probe is a
-candidate finding until a committed test reproduces it, and a probe where no
-test ran is `inconclusive`, never `passed`. A probe that adds no line, such as
-one that only deletes a test, is `invalid`.
+A probe's outcome counts only its own tests, the ones whose name appears as a
+whole word in a line the patch adds. For example, a probe adding `def
+test_read_only(tmp_path):` owns `test_read_only` and `test_read_only[1-2]`. A
+test the probe didn't add may have failed before the patch, or be an existing
+test the patch edited, so it says nothing about the probe. If your runner
+reports a name the patch doesn't contain, such as Jest's default of the
+`describe` title joined to the test's, set its JUnit reporter to report the
+test's own title.
+
+A probe is `passed`, `failed`, `invalid`, or `inconclusive`:
+
+1. `failed` means one of its own tests failed. It is a candidate finding until
+   a committed test reproduces it.
+2. `passed` means its own tests passed, no other test failed, and the run
+   exited 0.
+3. `invalid` means a test reported an error and none of its own failed, or the
+   patch adds no line, such as one that only deletes a test.
+4. `inconclusive` means none of its own tests ran, only tests it didn't add
+   failed, or the run exited nonzero with every test passing. An edit to an
+   existing test reads as `inconclusive`, never `passed`, since that test's
+   name isn't in an added line.
 
 ### Reading the results
 
@@ -533,8 +565,12 @@ one that only deletes a test, is `invalid`.
 record from an earlier commit names that commit and `HEAD`, so you don't read
 it as a result about `HEAD`. Each record is a JSON file under `faults/` in the
 state directory (`wfctl state-dir` prints it), beside the patch's bytes, the
-JUnit report, and the run's output. A fault reruns from the kept patch, with
-the `--tests` values its record lists:
+JUnit report, and the run's output. Each fault's record names the baseline's
+JUnit report too, kept in the same folder, so you can check which tests the
+fault was judged against. A record also names the trunk commit its `faults`
+key came from, the wfctl version, and the platform. The repository's lock file
+at the recorded commit gives the dependency versions. A fault reruns from the
+kept patch, with the `--tests` values its record lists:
 
 ```bash
 wfctl fault run "$(wfctl state-dir)/faults/F1.patch" --tests tests/test_io.py

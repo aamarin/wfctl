@@ -13,8 +13,9 @@ source code on purpose, and handing it to wfctl. wfctl applies the patch in a
 throwaway copy of the branch's last commit, runs the selected tests there, and
 classifies the outcome from the test runner's report. wfctl never writes the
 fault into the production worktree. The copy isn't a sandbox, though. The test
-command runs as you, so a test that writes to an absolute path can still change
-files there. Agents choose which faults to try and judge what a surviving fault
+command runs as you with your environment, so a test that writes to an absolute
+path can still change files there, and a test that reaches an external service
+or a shared database still does. Agents choose which faults to try and judge what a surviving fault
 means, and wfctl never accepts an outcome from them.
 
 The same copy runs exploratory probes, which add tests and leave the source
@@ -121,7 +122,7 @@ separate, and none of them is a judgment:
 1. `killed`: at least one selected test passed without the fault and reported
    a test failure with it.
 2. `survived`: every selected test that passed without the fault still passed
-   with it.
+   with it, and the run exited 0.
 3. `invalid`: the fault couldn't be tested. The patch didn't apply, it changed
    a test file, the run exited nonzero and wrote no report, or the run produced
    errors and no test failure, such as an import or collection error. A run
@@ -129,8 +130,11 @@ separate, and none of them is a judgment:
    memory, is also `invalid`.
 4. `inconclusive`: the run couldn't decide. The tests failed without the fault,
    the run passed wfctl's time limit, the runner exited 0 and wrote no
-   report or wrote one wfctl can't parse, or the session was interrupted before
-   wfctl wrote the record.
+   report or wrote one wfctl can't parse, every test passed but the runner
+   exited nonzero, or the session was interrupted before wfctl wrote the
+   record. A runner exits nonzero with every test passing when something
+   outside the tests fails, such as a coverage threshold or a session
+   teardown, and the fault may have caused it.
 
 `equivalent` isn't an execution outcome. It is a reviewer's judgment on a
 `survived` fault, meaning the fault doesn't change any behavior a user can
@@ -139,10 +143,14 @@ and the commit, never in wfctl's record. A fault the maintainer accepts as a
 risk is recorded as accepted risk and never as equivalent.
 
 A probe records `passed`, `failed`, `invalid`, or `inconclusive`. It has no
-baseline, since its tests don't exist without the patch, so wfctl reads its
-report on its own: any failed test is `failed`. With no failed test, any test
-error is `invalid`. With neither, a run where no test passed is `inconclusive`,
-never `passed`. A `failed` probe is a candidate finding.
+baseline, since its tests don't exist without the patch. That's why wfctl
+counts only the probe's own tests, the ones whose name appears in a line the
+patch adds. Any other test in the report may have failed before the patch, or
+be an existing test the patch edited, so it says nothing about the probe. A
+failure of the probe's own test is `failed`. With none, any test error is
+`invalid`. With neither, a run where only other tests failed, where none of
+the probe's own tests passed, or that exited nonzero is `inconclusive`, never
+`passed`. A `failed` probe is a candidate finding.
 
 ## Considered
 
@@ -204,3 +212,4 @@ threshold or a required run is a separate decision.
 - 2026-12-07  accepted    — approved at the permission prompt
 - 2026-12-08  amended     — corrected four claims against the code: the copy isn't a sandbox, a run the system kills with no report is `invalid`, a probe with errors is `invalid`, and one command is shared per batch, not per branch
 - 2026-12-08  accepted    — approved at the permission prompt
+- 2026-12-08  amended     — from an independent source review: a run that exits nonzero with every test passing is `inconclusive`, not `survived` or `passed`; a probe's outcome counts only the tests whose names its patch adds; and the copy passes the user's environment to the tests
