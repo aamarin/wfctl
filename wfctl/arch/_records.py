@@ -2379,3 +2379,8 @@ def redraw_only(diff: str, text: str) -> bool:
         if line.splitlines() != [line] or not REDRAWN_LINE.fullmatch(line):
             return False
     return readded is None
+
+
+def agent_accept_blocker(record: Record, records: list[Record]) -> str | None:
+    """Stub for #1009's failing test."""
+    return None

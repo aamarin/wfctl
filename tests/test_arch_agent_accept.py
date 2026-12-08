@@ -988,3 +988,54 @@ def test_a_record_named_by_an_earlier_superseded_line_stays_the_users(repo: Repo
     _new(repo, "successor")
 
     _refused(repo, "successor", "successor supersedes another record, so the user accepts it.")
+
+
+# --- agent_accept_blocker, shared with status (#1009) ----------------------------
+
+def _plain(tmp_path: Path, slug: str, text: str) -> "_arch.Record":
+    path = tmp_path / f"{slug}.md"
+    path.write_text(text)
+    return _arch.parse_record(path)
+
+
+@pytest.mark.parametrize(
+    ("slug", "extra", "log", "supersedes", "expected"),
+    [
+        ("testing-policy-cli", "", "", "", "testing-policy"),
+        ("branch-decision", "", "- 2026-03-20  accepted    — approved at the prompt\n", "",
+         "person-accepted"),
+        ("branch-decision", "", "", "trunk-accepted", "supersedes"),
+        ("branch-decision", "## Threat Model\n\nx\n\n", "", "", "threat-model"),
+        ("branch-decision", "", "", "", None),
+    ],
+)
+def test_agent_accept_blocker_names_the_refusal_status_reads(
+    tmp_path: Path, slug: str, extra: str, log: str, supersedes: str, expected: str | None,
+) -> None:
+    """C28 (#1009). Status reports `approval` for a record the agent can't
+    accept, and it decides that from this function. If status kept its own copy
+    of these four checks, a fifth added to `agent-accept` would be one status
+    never reported, and the run would end at the guard with a vaguer message.
+    The trunk and grant checks read git and the state dir, so they aren't here.
+    """
+    text = _record_text(slug, extra=extra, log=log)
+    if supersedes:
+        text = text.replace("status: proposed\n", f"status: proposed\nsupersedes: {supersedes}\n")
+    record = _plain(tmp_path, slug, text)
+    replaced = _plain(tmp_path, "trunk-accepted", _record_text("trunk-accepted"))
+
+    assert _arch.agent_accept_blocker(record, [record, replaced]) == expected
+
+
+def test_agent_accept_blocker_reads_a_successor_named_on_another_records_log(
+    tmp_path: Path,
+) -> None:
+    """C28. A successor named only on the replaced record's Log line is still a
+    successor, as `agent-accept` reads it."""
+    record = _plain(tmp_path, "successor", _record_text("successor"))
+    replaced = _plain(
+        tmp_path, "trunk-accepted",
+        _record_text("trunk-accepted", log="- 2026-12-01  superseded  — by successor: x\n"),
+    )
+
+    assert _arch.agent_accept_blocker(record, [record, replaced]) == "supersedes"
