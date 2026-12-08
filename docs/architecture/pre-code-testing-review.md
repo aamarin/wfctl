@@ -178,3 +178,4 @@ removes none.
 - 2026-12-06  proposed    — #878 decides who assesses a test plan before code and how its findings reach the existing gates
 - 2026-12-06  accepted    — by the agent under auto-approve, with no person asked
 - 2026-12-08  amended     — the plan's author never runs its review, and an open testing question stops the agent sign-off (PR #1030 review)
+- 2026-12-08  accepted    — by the agent under auto-approve, with no person asked
