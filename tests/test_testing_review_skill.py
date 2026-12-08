@@ -1558,3 +1558,23 @@ def test_an_unattributed_issue_body_edit_doesnt_lift_the_stop() -> None:
     step_4 = _step_4()
     assert "such as the maintainer's edit to the issue body" not in step_4
     assert "An edit to the issue body doesn't count on its own" in step_4
+
+
+def test_a_persons_answer_to_the_step_4_stop_has_a_path_into_the_plan() -> None:
+    """1b6c0cd counted only an answer that shows who wrote it, such as an
+    issue comment, but no reader the pipeline names shows comments, and the
+    contract said a comment reaches the plan only through the issue body, so
+    nothing could lift the stop (code run 018, c1, c2, c3)."""
+    step_4 = _step_4()
+    assert "Record the answer under the plan's `Open clarifications` as an `answered:` line" in step_4
+    contract = _flat(_CONTRACT.read_text())
+    assert "the refinement through `/test-planning` cites that line as the outcome's source" in contract
+    assert "or recorded as an `answered:` line under `Open clarifications`" in contract
+
+
+def test_a_reviewed_plan_still_recomputes_its_inputs_in_step_4() -> None:
+    """Skipping `/test-planning` for a reviewed plan also skipped the
+    recompute of its `Inputs` rows, so a restarted session wrote the failing
+    test from a plan whose issue or records changed after its review (code
+    run 018, c2)."""
+    assert "unless a row of its `Inputs` table no longer matches" in _step_4()
