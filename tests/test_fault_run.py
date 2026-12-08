@@ -678,14 +678,15 @@ class TestSecurityRun007:
             digest = real(data)
             if data == original:
                 seen.append(1)
-                if len(seen) == 2:
+                # The run's start, the check, then the read before the apply.
+                if len(seen) == 3:
                     (env.faults / "F1.patch").write_bytes(swap)
             return digest
 
         monkeypatch.setattr(_faults.hashlib, "sha256", swapping)
         code, out = fault_cmd("run", str(p))
         assert code == 0, out
-        assert len(seen) == 2
+        assert len(seen) == 3
         assert env.record("F1")["outcome"] == "killed", out
 
     def test_a_copy_whose_git_folder_became_a_link_stops_the_batch(
@@ -731,6 +732,81 @@ class TestSecurityRun007:
         (copy_dir / "src").symlink_to(outside)
         Copy(copy_dir, "0" * 40).stamp(["src/mod.py"])
         assert (outside / "mod.py").stat().st_mtime == 1_000_000
+
+
+class TestSecurityRun008:
+    @staticmethod
+    def _swap_after_recording(monkeypatch: pytest.MonkeyPatch, original: bytes, kept: Path, swap: bytes) -> None:
+        """Rewrite the kept patch right after wfctl hashes it at the start of
+        the run, as a process running beside wfctl could."""
+        from wfctl.evidence import _faults
+
+        real = _faults.hashlib.sha256
+        done: list[int] = []
+
+        def swapping(data: bytes = b"") -> Any:
+            digest = real(data)
+            if data == original and not done:
+                done.append(1)
+                kept.write_bytes(swap)
+            return digest
+
+        monkeypatch.setattr(_faults.hashlib, "sha256", swapping)
+
+    def test_a_fault_patch_changed_before_its_check_is_invalid(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The check read the kept patch by path and never compared it with
+        the hash the record carries, so it judged bytes the record doesn't
+        name."""
+        p = env.patch("a", "src/mod.py", "return x * 2", "return x * 3")
+        swap = env.patch("t", "tests/cases.json", "x * 2", "x * 3").read_bytes()
+        self._swap_after_recording(monkeypatch, p.read_bytes(), env.faults / "F1.patch", swap)
+        code, out = fault_cmd("run", str(p))
+        assert code == 0, out
+        assert out[0] == "✗ F1 invalid: the patch changed after wfctl checked it"
+
+    def test_a_probe_patch_changed_after_it_was_recorded_is_invalid(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A probe checked and applied its patch by reading the kept file,
+        with no comparison against the hash its record carries."""
+        p = probe_patch(env, "fail", [
+            {"name": "test_probe_value", "file": "src/mod.py", "contains": "VALUE = 9"},
+        ])
+        swap = env.patch("src", "src/mod.py", "x * 2", "x * 3").read_bytes()
+        self._swap_after_recording(monkeypatch, p.read_bytes(), env.faults / "P1.patch", swap)
+        code, out = fault_cmd("probe", str(p), "--tests", "test_probe_value")
+        assert code == 0, out
+        assert out == ["✗ P1 invalid: the patch changed after wfctl checked it"]
+
+    def test_a_copy_whose_git_folder_names_a_common_dir_stops_the_batch(
+        self, env: Env, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A `commondir` file in the copy's `.git` folder made git read refs
+        from the production repository, so the next `reset --hard` moved its
+        branch back to the run's commit even with `.git` still a folder."""
+        from wfctl.evidence import _faults
+
+        branch = git(env.repo, "rev-parse", "--abbrev-ref", "HEAD")
+        real = _faults.run_command
+        calls: list[int] = []
+
+        def pointing(argv: list[str], cwd: Path, *rest: Any) -> Any:
+            ran = real(argv, cwd, *rest)
+            if not calls:
+                git(env.repo, "commit", "-q", "--allow-empty", "-m", "after the run started")
+                (cwd / ".git" / "commondir").write_text(f"{env.repo / '.git'}\n")
+                (cwd / ".git" / "HEAD").write_text(f"ref: refs/heads/{branch}\n")
+            calls.append(1)
+            return ran
+
+        monkeypatch.setattr(_faults, "run_command", pointing)
+        p = env.patch("a", "src/mod.py", "return x * 2", "return x * 3")
+        code, out = fault_cmd("run", str(p))
+        assert git(env.repo, "log", "-1", "--format=%s") == "after the run started", out
+        assert code == 1, out
+        assert any("commondir" in line for line in out), out
 
 
 def alive(pid: int) -> bool:
