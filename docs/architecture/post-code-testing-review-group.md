@@ -166,3 +166,6 @@ finding goes to a person. Under auto-approve, it goes in the PR body.
 
 - 2026-12-06  proposed    — #879 decides where the post-code testing review runs and who decides each result
 - 2026-12-06  accepted    — by the agent under auto-approve, with no person asked
+- 2026-12-06  amended     — #879 plan review: a refinement that rewrites an
+  expected outcome after the review reaches no person, and that gap stays
+  open until #873's check exists
