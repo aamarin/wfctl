@@ -9998,10 +9998,11 @@ def check_body_cmd(
     them.
 
     Two rules about the body itself. The first is the drawing rule, from
-    `opening-a-change`'s "Choosing a drawing" section. A PR body is built out of
-    headers, so there is no header rule for a check that only ever sees PR bodies
-    to carry. The template names that section's form-selection table as the
-    single owner of which drawing to use, and `wfctl/_shape.py` carries the rule.
+    `design-levels/references/choosing-a-drawing.md`, the drawing guide that
+    `opening-a-change` links. A PR body is built out of headers, so there is no
+    header rule for a check that only ever sees PR bodies to carry. The template
+    names that guide's form-selection table as the single owner of which drawing
+    to use, and `wfctl/_shape.py` carries the rule.
 
     The second is the sections a repository lists under `change_sections` in
     `wfctl.json`: each must be present, hold more than its template comment, and
