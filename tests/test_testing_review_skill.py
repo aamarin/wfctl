@@ -1051,6 +1051,24 @@ def test_step_5_says_what_a_blocker_after_the_cases_leads_to() -> None:
     assert "stop before the refactor" in step_5
 
 
+def test_step_5_tells_a_restarted_session_whether_its_refinement_ran() -> None:
+    """Step 5 got its own refinement and none of step 4's restart rules. A
+    session restarted between step 5's `/test-planning` and its reassessment
+    wrote no marker, and one restarted after the reassessment had no rule
+    reading it, so either refined twice (code run 010, c1, c2, c3)."""
+    step_5 = _flat(_section(_DESIGN_PASSES.read_text(), "### 5. Refactor"))
+    assert "doesn't match while the report holds an open BLOCKER" in step_5
+    assert "`after the refinement` means stop before the refactor" in step_5
+
+
+def test_who_runs_the_review_names_both_no_spec_steps() -> None:
+    """The reviewer's own account of who runs it named only step 4 on the
+    no-spec route, and step 5 runs it too once the cases change the plan
+    (code run 010, c1)."""
+    who = _flat(_section(_SKILL.read_text(), "### Who runs it"))
+    assert "Step 5 runs it again" in who
+
+
 def test_design_passes_grants_reading_and_no_file_writes() -> None:
     """A host that reads `allowed-tools` as the whole list would leave the
     design passes unable to read the plan (code run 009, c3). Granting
