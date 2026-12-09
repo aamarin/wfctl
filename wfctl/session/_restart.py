@@ -602,7 +602,7 @@ def spawn_worker(plan: dict) -> None:
     )
 
 
-def _repo_root(cwd: str) -> Path | None:
+def find_repo_root(cwd: str) -> Path | None:
     try:
         out = subprocess.run(
             ["git", "-C", cwd, "rev-parse", "--show-toplevel"],
@@ -648,7 +648,7 @@ def run_hook(
     if limit == 0 or tokens is None or tokens < limit:
         return None
 
-    repo_root = _repo_root(cwd)
+    repo_root = find_repo_root(cwd)
     if repo_root is None:
         return None
     state_dir = resolve_agent_dir(repo_root, resolve_branch(repo_root), create=False)

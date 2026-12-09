@@ -192,6 +192,31 @@ _STEPS: dict[str, Step] = {
 # Insertion order is pipeline order — derived, so it cannot disagree with the table.
 _STEP_NAMES = list(_STEPS)
 
+# Commands that start or resume a run without being a step or pass of their
+# own. `/start-session` is what the restart hook types into a cleared pane.
+_RUN_COMMANDS = ("/start-session", "/speckit.orchestrate")
+
+
+def pipeline_commands(repo_root: Path) -> frozenset[str]:
+    """Every command that moves the pipeline, as a person would type it.
+
+    The prompt hook compares a prompt's first word against these to record
+    whether a pipeline command started the turn (#1009, research R7). It holds
+    each step's command, each built-in pass's, each pass this repository
+    declares in `wfctl.json`, and the two in `_RUN_COMMANDS`. Read from the
+    table rather than kept as a list, so a declared pass is never missed.
+    """
+    from wfctl import _declared
+
+    commands = set(_RUN_COMMANDS)
+    for step in _STEPS.values():
+        commands.add(step.command)
+        commands.update(sub.command for sub in step.sub_steps if sub.command)
+    passes_by_step, _ = _declared.load(repo_root)
+    for passes in passes_by_step.values():
+        commands.update(sub.command for sub in passes if sub.command)
+    return frozenset(commands)
+
 # Two conditions hold over every reader, and both are facts about this walk
 # rather than about any one of them. `cascade` at the foot of the loop forces every
 # step after the first `pending` one to `pending` without calling its reader — so
@@ -310,7 +335,7 @@ MANUAL_PASS_WHY = "a person performs this pass"
 # that file, which `test_packaging.py` catches before release, cannot break a
 # caller that only ever asked the running command. The shipped file records
 # the same value; `test_status_contract.py` is what proves the two agree.
-STATUS_PAYLOAD_VERSION = "1.4"
+STATUS_PAYLOAD_VERSION = "1.5"
 
 # The annotation every spec row carries on a branch that recorded "no spec".
 # The reason itself is carried once, in the payload's `no_spec` key, rather
@@ -385,6 +410,14 @@ class _PipelineStep:
     # resolving it in a view is what left `status --json` carrying the reason
     # without the fix.
     remedy: str | None = None
+    # A count the step raises while it stays in progress, so a consumer can tell
+    # a step that moved from one that didn't without parsing `annotation`. Set
+    # only on a step whose reader ran (`_evidence.step_progress`).
+    progress: int | None = None
+    # The command a person runs to clear this step's hold, from the reader's
+    # `Assessment.approval`. Read by `_derive_attention`, never emitted on the
+    # step, since `attention` is where the payload says a person is needed.
+    approval: str | None = None
     # Always present, always complete — every pass this step has, including a
     # settled-away one (FR-020). Empty only for a step with no pass, built-in
     # or declared. A report built with no spec dir still lists every pass,
@@ -492,7 +525,8 @@ def _infer_steps(
 
         reading = step.reads(ev)
         step_state = _PipelineStep(
-            name, reading.state, reading.renders(), reading.reason
+            name, reading.state, reading.renders(), reading.reason,
+            progress=_evidence.step_progress(name, ev), approval=reading.approval,
         )
         step_state.sub_steps = _pass_states(
             name, passes_by_step.get(name, ()), ev, reading.state, claims,
@@ -689,6 +723,7 @@ def _derive_attention(
     block: "StandingBlock | None",
     outstanding: _PipelineSubStep | None,
     stall: "_stall.Stall | None",
+    approval: tuple[str, str] | None = None,
 ) -> Attention | None:
     """The one condition meaning a person is wanted, ranked blocked → manual →
     stalled — cause before symptom (FR-005, FR-006, data-model.md § Rank).
@@ -706,12 +741,55 @@ def _derive_attention(
     """
     if block is not None:
         return Attention("blocked", name, block.action)
+    if approval is not None:
+        return Attention("approval", *approval)
     if outstanding is not None and outstanding.command is None:
         return Attention("manual", name, f"{name}.{outstanding.name}")
     if stall is not None:
         return Attention(
             "stalled", stall.step,
             f"{stall.step} repeated {stall.passes} times with evidence unchanged",
+        )
+    return None
+
+
+def _approval(
+    name: str,
+    current: _PipelineStep | None,
+    spec_dir: Path | None,
+    repo_root: Path,
+    agent_dir: Path,
+    granted: bool,
+) -> tuple[str, str] | None:
+    """`(step, detail)` for a hold only a person can clear, or None
+    (`1009-hold-names-person-approval`, data-model.md § Attention kind).
+
+    Three sources, and the first that applies wins:
+
+    1. The current step's own approval, such as a review past its round cap
+       that the agent can't sign off. It applies in any mode.
+    2. A proposed record on the branch that the agent's accept would refuse.
+    3. An `Outstanding` row in the newest session of the clarify scan.
+
+    The last two apply only under auto-approve. In an attended session a
+    person answers each of them at the prompt, and the auto-continue hook lets
+    every stop through anyway.
+    """
+    if current is not None and current.approval:
+        return name, current.approval
+    if not granted:
+        return None
+    slug = _evidence.refused_record(repo_root, agent_dir)
+    if slug is not None:
+        return name, f"wfctl arch accept {slug}"
+    if spec_dir is None:
+        return None
+    outstanding = _evidence.scan_outstanding(spec_dir, "clarify")
+    if outstanding:
+        scan = _evidence.spec_scan(spec_dir, "clarify")
+        return "clarify", (
+            f"/speckit.clarify, run attended: {scan} leaves "
+            f"{', '.join(outstanding)} outstanding"
         )
     return None
 
@@ -1260,6 +1338,10 @@ def build_report(
                 # a file. Resolved here because the path is per-repo, which is
                 # exactly why it used to be computed in the console view.
                 "remedy": s.remedy,
+                # A number the step raises as it moves, such as implement's done
+                # tasks, so the auto-continue hook reads progress without the
+                # display text (#1009). Null on a step with no such count.
+                "progress": s.progress,
                 "is_current": s.name == name,
                 # Always present and always complete (FR-020) — every pass this
                 # step has, settled-away ones included. `--all` is a console
@@ -1289,7 +1371,10 @@ def build_report(
         session_holder=holder,
         auto_approve=granted,
         facts=_evidence.facts(ev, repo_root, verification),
-        attention=_derive_attention(name, block, outstanding, stall),
+        attention=_derive_attention(
+            name, block, outstanding, stall,
+            _approval(name, current, spec_dir, repo_root, agent_dir, granted),
+        ),
         # From `raw` after the hold, like everything else here: a step a host
         # block holds has not passed, so its reason is not a warning.
         warnings=collect_warnings(raw) + stale_no_spec_warning(ev, spec_dir),

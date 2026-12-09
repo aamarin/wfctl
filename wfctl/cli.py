@@ -3277,11 +3277,14 @@ def _accept_record(slug: str, agreed: str | None, dry_run: bool, *, agent: bool)
         console.print(_not_promotable(record))
         raise typer.Exit(1)
     if agent:
-        _refuse_testing_policy(record.slug)
+        # The testing-policy check reads only the slug, so it comes before the
+        # trunk check that reads git, as it always has. The rest follow it.
+        blocker = _arch.agent_accept_blocker(record, records)
+        if blocker == "testing-policy":
+            _refuse_agent_blocker(record.slug, blocker)
         _refuse_trunk_record(repo_root, branch, record.slug, record.path)
-        _refuse_person_accepted(record)
-        _refuse_successor(record, records)
-        _refuse_threat_model(record.slug, record.body)
+        if blocker:
+            _refuse_agent_blocker(record.slug, blocker)
 
     # With no terminal under a host that asks first, the user's yes at the
     # prompt is the agreement, so the citation is optional there
@@ -3726,99 +3729,41 @@ def _refuse_trunk_record(repo_root: Path, branch: str, slug: str, path: Path) ->
 
 
 def _successors(records: "list[Record]") -> set[str]:
-    """The slugs any record names as a successor: each record with a
-    `supersedes` key, and each slug a `superseded — by` Log line names.
-
-    A record names one predecessor in `supersedes`, so a decision that
-    replaced two marks the second on that record's Log line instead (#833),
-    and `validate` counts either one.
-    """
     from wfctl import arch as _arch
 
-    named = {slug for r in records for slug in _arch.successors_named(r)} - {""}
-    return named | {r.slug for r in records if r.supersedes.strip()}
+    return _arch.successors(records)
 
 
-def _refuse_successor(record: "Record", records: "list[Record]") -> None:
-    """Exit 1 for a record that supersedes another.
+# The sentence for each `agent_accept_blocker` answer, saying who accepts the
+# record instead:
+# - A testing policy is the bar the agent's own work is judged against, and
+#   the `testing-strategy` skill drafts it for the maintainer, who accepts it.
+# - A person's agreement covers the text they read, and an amendment can be
+#   the one that removes the threat model the last check reads.
+# - A successor replaces a decision someone else accepted, so the agent
+#   accepting it would overrule that decision with nobody asked.
+# - The user accepts every threat model (`security-change-needs-threat-model`),
+#   so the check reads any heading whose letters spell "threat model", where
+#   `wfctl status` reads only `## Threat model`.
+_AGENT_BLOCKER_TEXT = {
+    "testing-policy": "{slug} is a testing policy, so the maintainer accepts it.",
+    "person-accepted": "{slug} was accepted by a person, so the user accepts its amendments.",
+    "supersedes": "{slug} supersedes another record, so the user accepts it.",
+    "threat-model": "{slug} has a threat model, so the user accepts it.",
+}
 
-    A successor replaces a decision someone else accepted, so the agent
-    accepting it would overrule that decision with nobody asked.
-    """
+
+def _refuse_agent_blocker(slug: str, blocker: str) -> NoReturn:
+    """Exit 1 with the sentence for the check `agent_accept_blocker` named."""
     from rich.markup import escape
 
-    if record.slug in _successors(records):
-        slug = escape(record.slug)
-        console.print(
-            f"[red]✗[/red] {slug} supersedes another record, so the user accepts it.\n"
-            f"  Ask the user to run wfctl arch accept {slug}.",
-            soft_wrap=True,
-        )
-        raise typer.Exit(1)
-
-
-def _refuse_testing_policy(slug: str) -> None:
-    """Exit 1 for a testing-policy record, which the maintainer accepts.
-
-    The `testing-strategy` skill drafts these for the maintainer and never
-    accepts one, and the policy is the bar the agent's own work is judged
-    against, so an agent accepting it would be grading that work. The
-    `testing-policy` prefix is reserved for policy records
-    (`records-hold-testing-policy`), so the slug is enough to tell.
-    """
-    from rich.markup import escape
-
-    from wfctl import arch as _arch
-
-    if slug.startswith(_arch.POLICY_PREFIX):
-        console.print(
-            f"[red]✗[/red] {escape(slug)} is a testing policy, so the maintainer accepts it.\n"
-            f"  Ask the user to run wfctl arch accept {escape(slug)}.",
-            soft_wrap=True,
-        )
-        raise typer.Exit(1)
-
-
-def _refuse_person_accepted(record: "Record") -> None:
-    """Exit 1 when a person accepted any version of the record.
-
-    Their agreement covers the text they read. An amendment changes it, and
-    for a branch record with a threat model, the amendment could be the one
-    that removes the section the next check reads.
-    """
-    from rich.markup import escape
-
-    from wfctl import arch as _arch
-
-    if _arch.person_accepted(record):
-        slug = escape(record.slug)
-        console.print(
-            f"[red]✗[/red] {slug} was accepted by a person, so the user accepts its amendments.\n"
-            f"  Ask the user to run wfctl arch accept {slug}.",
-            soft_wrap=True,
-        )
-        raise typer.Exit(1)
-
-
-def _refuse_threat_model(slug: str, body: str) -> None:
-    """Exit 1 when the record has a threat model, however its heading is written.
-
-    The user accepts every threat model (`security-change-needs-threat-model`),
-    and a heading written another way is a slip the agent's accept shouldn't
-    let through, so this reads any heading whose letters spell "threat model",
-    where `wfctl status` reads only `## Threat model`.
-    """
-    from rich.markup import escape
-
-    from wfctl import arch as _arch
-
-    if _arch.has_threat_model(body, any_case=True):
-        console.print(
-            f"[red]✗[/red] {escape(slug)} has a threat model, so the user accepts it.\n"
-            f"  Ask the user to run wfctl arch accept {escape(slug)}.",
-            soft_wrap=True,
-        )
-        raise typer.Exit(1)
+    shown = escape(slug)
+    console.print(
+        f"[red]✗[/red] {_AGENT_BLOCKER_TEXT[blocker].format(slug=shown)}\n"
+        f"  Ask the user to run wfctl arch accept {shown}.",
+        soft_wrap=True,
+    )
+    raise typer.Exit(1)
 
 
 def _not_promotable(record: "Record") -> str:
@@ -4558,6 +4503,7 @@ PRETOOL_EVENT = "PreToolUse"
 _USER_PROMPT = "user-prompt"
 _WORKTREE_GUARD = "worktree-guard"
 _SESSION_RESTART = "session-restart"
+_AUTO_CONTINUE = "auto-continue"
 
 HOOK_COMMAND = f"{install.MANAGED_PREFIX}{_USER_PROMPT}"
 # `|| true`, unlike the `UserPromptSubmit` entry above: the events differ in
@@ -4569,6 +4515,11 @@ HOOK_COMMAND = f"{install.MANAGED_PREFIX}{_USER_PROMPT}"
 # its own; this covers the wfctl that cannot run.
 RESTART_HOOK_COMMAND = (
     f"{install.MANAGED_PREFIX}{_SESSION_RESTART} 2>/dev/null || true"
+)
+# `|| true` for the restart hook's reason: a wfctl too old to know the
+# subcommand would otherwise block every stop with its usage banner.
+AUTO_CONTINUE_HOOK_COMMAND = (
+    f"{install.MANAGED_PREFIX}{_AUTO_CONTINUE} 2>/dev/null || true"
 )
 # No `|| true` here, unlike `Stop`. A non-zero exit on `PreToolUse` is the guard
 # refusing the call, which is the entire feature; swallowing it would install a
@@ -4589,8 +4540,13 @@ GUARD_HOOK_COMMAND = f"{install.MANAGED_PREFIX}{_WORKTREE_GUARD}"
 MANAGED_HOOKS: tuple[tuple[str, str], ...] = (
     (SETTINGS_EVENT, HOOK_COMMAND),
     (STOP_EVENT, RESTART_HOOK_COMMAND),
+    (STOP_EVENT, AUTO_CONTINUE_HOOK_COMMAND),
     (PRETOOL_EVENT, GUARD_HOOK_COMMAND),
 )
+# The hooks only Claude Code gets. The auto-continue block is Claude Code's
+# output format, and nobody has checked how Bob Shell reads a Stop hook's
+# output, so one that read it differently could loop (research R6 for #1009).
+_CLAUDE_ONLY_HOOKS = frozenset({_AUTO_CONTINUE})
 
 
 def _shipped_subcommands(event: str) -> set[str]:
@@ -4672,6 +4628,7 @@ class _ManagedRule(NamedTuple):
 _HOOK_GONE = {
     _USER_PROMPT: "is gone — the skills it re-anchors decay again mid-session",
     _SESSION_RESTART: "is gone — a full window is compacted or cleared with no handoff written first",
+    _AUTO_CONTINUE: "is gone — an unattended run stops between steps until someone asks",
     _WORKTREE_GUARD: "is gone — nothing stops a Bash call reaching into a sibling worktree",
 }
 # `_merge_hooks` indexes this by subcommand for every hook it adds or updates;
@@ -5390,7 +5347,10 @@ def _merge_hooks(
     targets = (
         [(SETTINGS_PATH, e, c) for e, c in MANAGED_HOOKS]
         if agent == "claude"
-        else [(BOB_SETTINGS_PATH, e, c) for e, c in MANAGED_HOOKS]
+        else [
+            (BOB_SETTINGS_PATH, e, c) for e, c in MANAGED_HOOKS
+            if install.subcommand_of(c) not in _CLAUDE_ONLY_HOOKS
+        ]
         if agent == "bob"
         else []
     )
@@ -7538,6 +7498,64 @@ def _digest_text(skill_dir: Path, root: Path) -> str:
     return flat[:_DIGEST_MAX_CHARS].rstrip() + "…" if len(flat) > _DIGEST_MAX_CHARS else flat
 
 
+def _prompt_kind(prompt: str, commands: frozenset[str]) -> str:
+    """`pipeline` when the prompt's first word is a pipeline command, else `user`.
+
+    Compared exactly, so `/speckit.planx` and a sentence naming a command
+    partway through are the user's. The Claude layer ships each command as a
+    slash command and as a skill, `/speckit.plan` and `/speckit-plan`, and a
+    person can type either. A declared pass may name its command with no
+    slash, since `check config` looks it up by file name, so the slash is
+    added here rather than assumed.
+    """
+    words = prompt.split(maxsplit=1)
+    if not words:
+        return "user"
+    first = words[0]
+    for command in commands:
+        name = command.removeprefix("/")
+        if first in ("/" + name, "/" + name.replace(".", "-")):
+            return "pipeline"
+    return "user"
+
+
+def _record_prompt(repo_root: Path) -> None:
+    """Append a `prompt` event saying whether a pipeline command started this turn.
+
+    The auto-continue Stop hook reads it to tell a turn the pipeline started
+    from one the user started with a question (#1009,
+    `1009-turn-owner-from-prompt-hook`). It writes nothing on a terminal, on
+    input that isn't a JSON object with a `session_id` and a `prompt`. An
+    ordinary prompt on a branch with no state dir writes nothing, since a hook
+    that created one would leave a state dir in every repository a session is
+    opened in. A pipeline command creates it, because the command creates it
+    anyway, and a first `/start-session` that also turns auto-approve on would
+    otherwise leave the Stop hook no pipeline prompt to find. Any failure
+    writes nothing and leaves the digests to print, as before.
+    """
+    from wfctl._pipeline import pipeline_commands
+    from wfctl.core import append_event
+
+    try:
+        if sys.stdin.isatty():
+            return
+        payload = json.loads(sys.stdin.read() or "null")
+        if not isinstance(payload, dict):
+            return
+        session, prompt = payload.get("session_id"), payload.get("prompt")
+        if not isinstance(session, str) or not session or not isinstance(prompt, str):
+            return
+        kind = _prompt_kind(prompt, pipeline_commands(repo_root))
+        agent_dir = resolve_agent_dir(
+            repo_root, resolve_branch(repo_root), create=kind == "pipeline",
+        )
+        if not agent_dir.is_dir():
+            return
+        append_event(agent_dir, "prompt", session=session, kind=kind)
+    except Exception:
+        return
+
+
 def _hook_user_prompt() -> None:
     """Print what's active, for a hook re-injecting it on every turn.
 
@@ -7565,6 +7583,10 @@ def _hook_user_prompt() -> None:
     # sibling `worktree-guard` already handles and this one reached as a crash.
     try:
         repo_root = get_repo_root()
+    except (SystemExit, OSError):
+        return
+    _record_prompt(repo_root)
+    try:
         manifest = _load_manifest(repo_root)
     except (SystemExit, OSError, json.JSONDecodeError):
         return
@@ -10126,6 +10148,25 @@ def hook_worktree_guard_cmd() -> None:
     # guard's own `except`, not out here where it becomes a hook error.
     if code := worktree_guard(sys.stdin.buffer.read()):
         raise typer.Exit(code)
+
+
+@hook_app.command(_AUTO_CONTINUE)
+def hook_auto_continue_cmd() -> None:
+    """Stop. Under auto-approve, send an agent that stops early back to the next step.
+
+    Blocks the stop and names `next_command` from `wfctl status --json`, unless
+    a reason on the stop list lets it through: auto-approve off, a complete
+    story, a reason a person is needed, a turn the user started with an
+    ordinary message, running subagents, the restart threshold, or 3 sends with
+    the pipeline unmoved. Exits 0 on every path.
+
+    The decision is `wfctl/session/_auto_continue.py`. Like the restart hook,
+    `wfctl/_entry.py` dispatches the exact argv there without loading typer and
+    rich, and this command is what `wfctl hook --help` lists.
+    """
+    from wfctl.session import auto_continue_main
+
+    auto_continue_main()
 
 
 @hook_app.command(_SESSION_RESTART)

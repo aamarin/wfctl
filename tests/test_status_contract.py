@@ -265,3 +265,54 @@ def test_the_command_emits_the_same_version_with_the_shape_file_absent() -> None
         assert payload["version"] == STATUS_PAYLOAD_VERSION
     finally:
         target.write_bytes(original)
+
+
+# --- #1009: each step's progress number, and the 1.5 bump -------------------
+
+def test_the_payload_version_is_1_5_for_the_approval_kind_and_progress() -> None:
+    """C15 (#1009). The supervisory screen reads `attention.kind` from outside
+    wfctl, and the contract file lists types, not values, so the minor bump is
+    the only signal that a fourth kind can appear (FR-016, FR-018)."""
+    text = resources.files("wfctl").joinpath("contracts/status-payload.json").read_text()
+    assert STATUS_PAYLOAD_VERSION == "1.5"
+    assert json.loads(text)["version"] == "1.5"
+    assert _recorded_paths()["steps[].progress"] == "number | null"
+
+
+def _progress(storyctl_dir) -> dict:  # type: ignore[no-untyped-def]
+    from wfctl._pipeline import build_report
+
+    report = build_report(storyctl_dir.spec_dir, storyctl_dir.repo_root, storyctl_dir.agent_dir)
+    return {s["name"]: s.get("progress") for s in report.steps}
+
+
+def test_each_long_running_step_counts_its_own_progress(storyctl_dir) -> None:  # type: ignore[no-untyped-def]
+    """C15 (#1009). The auto-continue hook sends a stopped agent back at most 3
+    times while the pipeline doesn't move. Implement, review and plan-review stay
+    `in_progress` for many turns, and their progress showed only in display
+    text, so each one carries a count the hook can compare instead (FR-023)."""
+    storyctl_dir.stage_upstream_of(
+        "tasks",
+        tasks="- [x] T001 a\n- [x] T002 b\n- [x] T003 c\n- [ ] T004 d\n- [ ] T005 e\n",
+    )
+    scan = storyctl_dir.spec_dir / "scans" / "plan-review.md"
+    scan.parent.mkdir(parents=True, exist_ok=True)
+    scan.write_text(
+        "# Plan review scan\n\n## Review 2026-12-08T03:57Z\n\n- Verdict: satisfied\n\n"
+        "## Sign-off 2026-12-08T04:00Z\n\nx\n\n## Review 2026-12-08T05:10Z\n\n- Verdict: satisfied\n"
+    )
+    with (storyctl_dir.agent_dir / "events.jsonl").open("a") as f:
+        for run in (1, 2):
+            f.write(json.dumps({
+                "ts": "2026-12-08T06:00:00Z", "event": "review-complete",
+                "group": "security", "run": run, "head": "abc",
+            }) + "\n")
+
+    progress = _progress(storyctl_dir)
+
+    assert progress["implement"] == 3
+    assert progress["review"] == 2
+    assert progress["plan"] == 2
+    assert {name for name, n in progress.items() if n is not None} == {
+        "implement", "review", "plan",
+    }
