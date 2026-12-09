@@ -16,11 +16,11 @@ You need a Java runtime (11 or later), TLC, and the `tlc.sh` runner from opum-ai
 
 ```bash
 curl -fsSLo tla2tools.jar https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
-sha256sum tla2tools.jar   # 28db9aefb82351b746c3d87cfab58a9c82ae704ebcc9ee7544b79e68462d6f1b
+echo "28db9aefb82351b746c3d87cfab58a9c82ae704ebcc9ee7544b79e68462d6f1b  tla2tools.jar" | sha256sum -c -
 git clone https://github.com/opum-ai/proof-skills
 git -C proof-skills checkout 578749fd8baa6456d89d7a0037c88bc09a89213d
 TLA2TOOLS=$PWD/tla2tools.jar PYTHONSAFEPATH=1 bash proof-skills/skills/tlaplus-model/scripts/tlc.sh \
-  docs/architecture/scans/1079-experiment/ReviewRouting.tla --config cfg/RR_asis_P1.cfg --out /tmp/rr-asis-p1 -- -workers 4
+  docs/architecture/scans/1079-experiment/ReviewRouting.tla --config cfg/RR_asis_P1.cfg --out "$(mktemp -d)/rr-asis-p1" -- -workers 4
 ```
 
 `--config` is relative to this folder, since the runner changes into the spec's folder before it starts TLC. Keep the clone outside this repository, and read `tlc.sh` before running it.
