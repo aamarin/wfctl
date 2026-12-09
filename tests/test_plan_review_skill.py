@@ -465,3 +465,18 @@ def test_a_report_the_check_cannot_compare_counts_as_changed() -> None:
     ):
         assert kept in check, kept
     assert "only ever chooses review" not in check
+
+
+def test_an_owed_testing_review_is_defined_where_the_done_rows_read_it() -> None:
+    """Code review c2 on run 001. The `done` rows name "a testing review is
+    owed" and the text never said what that means in one place. A `done` pass
+    whose last `Testing adequacy` row says no reviewer could start, with an
+    older `testing-review.md` that still matches, read as the no-run, so the
+    testing review that never ran was skipped (FR-005)."""
+    check = _input_check()
+    assert "a testing review is owed when" in check
+    start = check.index("a testing review is owed when")
+    sentence = check[start : check.index(". ", start)]
+
+    assert "`testing-review.md` is missing" in sentence
+    assert "no reviewer could start" in sentence
