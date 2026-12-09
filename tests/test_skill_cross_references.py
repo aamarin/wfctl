@@ -1672,3 +1672,27 @@ def test_the_search_guidance_covers_no_results_closed_issues_and_regressions() -
     section = core.split("\n## 6. Search for an existing issue\n")[1].split("\n## ")[0]
     for phrase in ("search: none", "different words", "closed", "regression"):
         assert phrase in section, phrase
+
+
+def test_search_words_carry_no_quote_mark() -> None:
+    """Security run 003, s1. The rule said single quotes with "no backticks or
+    `$`", but inside single quotes those do nothing, and a `'` copied from
+    tracker text is what ends the quoting and lets the rest run as a
+    command."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    section = core.split("\n## 6. Search for an existing issue\n")[1].split("\n## ")[0]
+    assert "no backticks or `$`" not in section
+    assert "no quote marks" in section
+
+
+def test_a_caller_that_never_files_security_findings_gets_one_back_unfiled() -> None:
+    """Security run 003, s2 and s3. The round cap's filing path never passes
+    `--security`, and the issue skill told the agent to pass it whenever it
+    wasn't sure. In a repository that opted in, the skill would file a
+    finding the round cap must never file. Both skills now say the finding
+    goes back unfiled."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    section = core.split("\n## 5. Decide whether it's a security finding\n")[1].split("\n## ")[0]
+    assert "never files security findings" in section
+    fan_out = (_AGENTS / "skills" / "fanning-out-code-review" / "SKILL.md").read_text()
+    assert "back unfiled" in fan_out
