@@ -22,17 +22,17 @@ The verdict is `satisfied` because the dry run produced each part of the first d
 | C | A versioned rubric gives five separate answers per defect and allows several causes, unknown, and not a defect | Resolved: rubric v1, with two questions for v2 (finding 3) |
 | D | Two runs on the same frozen inputs give the same counts, and no defect is counted twice | Resolved (finding 4) |
 | E | A checkpoint records the last completed cycle, the next due cycle, and outstanding work, and a fresh session resumes from it alone | Resolved: a fresh agent given only the checkpoint's path reproduced the digest and chose the right next step (finding 5) |
-| F | An interrupted run keeps its unresolved findings and doesn't advance past unprocessed evidence | Resolved (finding 5) |
+| F | An interrupted run keeps its unresolved findings and doesn't advance past unprocessed evidence | Resolved for ledgers in the `ledger-json` format, which list the runs they read. R1-A's and R1-B's older ledgers declare their range, and the script says it can't check them (finding 5) |
 | G | A sample is attributed, challenged by a fresh-context agent, and both answers are kept | Resolved: 17 findings (finding 6) |
 | H | The sample shows an issue-definition defect, a downstream design or implementation defect, a defect a review fix introduced, and an inconclusive attribution, or a labeled fixture stands in | Resolved from history, with no fixture (finding 6) |
 | I | The "91 of 149 from earlier fixes" figure for #1030 is tested on a sample | Resolved for a sample of 4: the figure includes fixes that missed a sibling copy (finding 7) |
 | J | The smallest automation is recommended, not built | Resolved (finding 8) |
 | K | Effort and token use are reported against the #1062 pilot budget | Resolved: within one session (finding 9) |
-| L | No private evidence reaches this repository or an outside service, no production skill or `wfctl.json` changes, and the challenger is blinded | Clear: the repository gets counts, IDs, commits, and one-line descriptions of fixed code findings. The packets and attributions went to the state repository's private remote, which already holds the review records, and the agents ran on the same model API as every session. The diff touches only `docs/architecture/scans/` and `changes/` |
+| L | No private evidence reaches this repository or an outside service, no production skill or `wfctl.json` changes, and the challenger is blinded | Clear: the challenger saw neither the proposer's answers nor any earlier class (procedure steps 4 and 5). The repository gets counts, IDs, commits, and one-line descriptions of fixed code findings. The packets and attributions went to the state repository's private remote, which already holds the review records, and the agents ran on the same model API as every session. The diff touches only `docs/architecture/scans/` and `changes/` |
 
 ### Procedure, draft v0.1
 
-A retrospective cycle runs these steps from a fresh session. The checkpoint says which step the last cycle reached, and the script checks the frozen inputs.
+A retrospective cycle runs these steps from a fresh session. The checkpoint says which step the last cycle reached, and the script checks the frozen inputs. The paths and formats below are the dry run's, and they hold until the maintainer decides finding 8.
 
 1. Run `/start-session`, then `python3 docs/architecture/scans/1088-extraction.py`. Its first lines print the cycle, its status, the last completed cycle, the next due date, and the outstanding work. A cycle is due when today is on or after `next_due`, or when the checkpoint's status is `in-progress`.
 2. Freeze the inputs. Run `wfctl store state`, then add each new case to the checkpoint with its PR, issue, branch, PR head, merge commit, and spec folder commit. Each case's `processed` range covers only the runs a ledger already holds.
@@ -47,7 +47,7 @@ A retrospective cycle runs these steps from a fresh session. The checkpoint says
 
 #### 1. The inventory covers three cases and leaves PFMS out
 
-The inventory comment on #1088 names each case, its frozen revisions, and where its evidence is kept, so #881 and #1079 read cases from it instead of extracting their own. R1-C, PR #991, is the small ordinary change: 203 lines added, 3 code and 3 security runs, and the only case where a model other than Claude reviewed: Copilot stood in for both Codex slots in every run, as each relayed report and `events.jsonl` record. The inventory comment said its Codex reviewers ran, and the progress comment that closes this session corrects it.
+The inventory comment on #1088 names each case, its frozen revisions, and where its evidence is kept, so #881 and #1079 read cases from it instead of extracting their own. R1-C, PR #991, is the small ordinary change: 203 lines added, 3 code and 3 security runs, and the only case where a model other than Claude reviewed: Copilot stood in for both Codex slots in every run, as each relayed report and `events.jsonl` record. The inventory comment said its Codex reviewers ran, and a later progress comment on #1088 corrects it.
 
 PFMS #1462 and #1446 aren't in this round, since using them needs the maintainer's authorization and this workstream doesn't have it. Adding one later means a case entry in the checkpoint and a ledger kept in the PFMS state location, with only counts and IDs here.
 
@@ -84,7 +84,7 @@ The sample raised two questions the maintainer should settle before v2:
 
 #### 4. The extraction reproduces, and counts each finding once within a ledger
 
-[`1088-extraction.py`](1088-extraction.py) reads every input with `git show` at the checkpoint's state commit, so nothing it reads can change under it. Two runs at `0c11e395` printed identical output, ending in the digest `67e54b0b222511396d12498983589a6566a2f1bf51e6f6d8aaf1daaa661356d3`. It reuses `1055-extraction.py`'s approach: frozen commits, stated inclusion rules, and expected output in the docstring.
+[`1088-extraction.py`](1088-extraction.py) reads every input with `git show` at the checkpoint's state commit, so nothing it reads can change under it. Two runs at `0c11e395` printed identical output, ending in the digest `bf2d4f27261daad478c7156cdcc1a27680b03d2cc8156ca4ea7d44ecedd6bd93`. It reuses `1055-extraction.py`'s approach: frozen commits, stated inclusion rules, and expected output in the docstring.
 
 The script fails when an ID repeats in a ledger, and for R1-A's catalog it also fails when one reviewer's item sits in two findings. All 296 of R1-A's report items belong to exactly one finding. It doesn't match findings across groups, so a defect both groups reported counts in each, and the output says so. R1-B's ledgers and R1-C's carry no per-report item IDs, so the check stops at finding IDs there.
 
@@ -96,14 +96,14 @@ The counts it reproduces:
 
 R1-B's security ledger writes its severity column in five forms, such as `none (conf 2-3)`, and the script reports them as written instead of guessing a mapping. That is the same format drift #1055's finding 1 found in plan-review scans.
 
-#### 5. The checkpoint stops a cycle from advancing past what it hasn't read
+#### 5. The checkpoint stops a cycle from advancing past what it hasn't read, for ledgers that list their runs
 
 [`1088-checkpoint.json`](1088-checkpoint.json) records the cycle, its status, the last completed cycle, the next due date, the state commit, each case's processed run range, the sample strata, and the outstanding work. It holds IDs and counts and no finding text, so it can be committed.
 
 An interrupted cycle keeps its place in three ways:
 
-1. The script prints each case's runs kept against runs processed. R1-A shows code runs 23 - 27 and security runs 1 - 29 as unprocessed, which are runs that came after #1030's case study.
-2. The script fails when a ledger holds a finding from a run outside the processed range, so the checkpoint can't claim less than the ledgers hold.
+1. The script prints each case's runs kept against runs processed. R1-A shows code runs 23 - 27 as unprocessed, since they came after #1030's case study, and security runs 1 - 29, since the case study never extracted the security group.
+2. The script checks the processed range both ways. It fails when a ledger holds a finding from a run outside the range, so the checkpoint can't claim less than the ledgers hold. It also fails when a processed run isn't kept, or isn't in any ledger's list of runs read, so the checkpoint can't claim more. Only the `ledger-json` format lists those runs, which is why step 3 asks for it. For R1-A's and R1-B's older ledgers, the script prints that the range is declared and not checked. Widening R1-C's code range to run 4 in a copy of the checkpoint made the script stop with `processed runs 4 aren't kept`.
 3. An `unresolved` attribution stays in the attribution file and in `outstanding`, and the cycle's status stays `in-progress` until the maintainer's disposition.
 
 A fresh-context agent tested the resume path. It was given only the checkpoint's path and told to follow the procedure it names, and it read nothing from this session. It reported the cycle, its status, and the due date correctly. It reproduced the digest exactly, listed R1-A's unprocessed runs and the unresolved F23, and chose step 3, a ledger for R1-A's new runs, as the next step. It also named four gaps in the procedure: the ledger format, the ledger's folder, where the sampling strata are defined, and the interval for the next due date. Steps 3, 4, and 8 above now answer all four.
@@ -141,7 +141,7 @@ The sample shows each kind the acceptance criteria ask for, from history:
 3. **A review fix.** R1-B's C-92, where `b94f2bf8` asserted that a test can only narrow a folder's mode, and R1-C's C-11, a bullet `16fba3ca` added without the spec folder's location.
 4. **Inconclusive.** R1-A's F23. The agents disagree on its origin, and the plan as reviewed is lost, so the artifacts can't settle it.
 
-Of the 16 resolved findings, 10 had an earlier stage that could have caught them: implementation tests for 6, plan review for 2, and test planning for 2. All 17 were found by code review. A review fix introduced 7 of them, and for 6 of those 7, code review was the earliest stage that could catch them.
+Of the 16 findings not left unresolved, 10 had an earlier stage that could have caught them: implementation tests for 6, plan review for 2, and test planning for 2. All 17 were found by code review. A review fix introduced 7 of them, and for 6 of those 7, code review was the earliest stage that could catch them.
 
 #### 7. The "91 of 149" figure counts fixes that missed a sibling copy
 
@@ -157,7 +157,7 @@ The script is the smallest automation that meets the reproducibility criterion, 
 
 Three changes would make the next cycle cheaper, in this order:
 
-1. **Keep the checkpoint in the state repository, read with `git show` at a commit.** As a file in this repository, each cycle's update needs a PR. The worktree guard refuses running a script on a file in the spec folder, which sits outside the worktree, so the spec folder doesn't work either. The ledgers and attributions already live in the state repository, and the script already reads them at a commit. Moving it is a one-line change to the script.
+1. **Keep the checkpoint in the state repository, read with `git show` at a commit.** As a file in this repository, each cycle's update needs a PR. The worktree guard refuses running a script on a file in the spec folder, which sits outside the worktree, so the spec folder doesn't work either. The ledgers and attributions already live in the state repository, and the script already reads them at a commit. Moving the checkpoint there means the script takes the state commit as an argument, since a checkpoint stored at a commit can't name that commit itself. The script's other reads stay as they are.
 2. **Write ledgers in one format.** R1-A's catalog, R1-B's tables, and R1-C's JSON needed three parsers. If new ledgers use R1-C's `ledger-json` format, no new parser is needed. A parser for raw review reports isn't worth building, since report formats differ between groups and runs.
 3. **Leave "when is it due" in the checkpoint.** The script prints `next_due` and the status at the top, and #1062 already decides the monthly cadence. A reminder in `/start-session` or a scheduler would add a runtime contract the pilot hasn't earned.
 
@@ -172,7 +172,7 @@ The cycle ran in one session on 2026-12-09, from 15:22 to 16:17 UTC, which inclu
 | Coordinating session | 324 | 88k | 13.71M | 269k |
 | 8 subagents: 1 ledger, 6 attribution, 1 resume test | 548 | 107k | 8.67M | 876k |
 
-Counting input and output together, the 6 attribution agents used about 100,000 - 170,000 tokens each, and the ledger agent about 108,000. For comparison, #1030's review panels used 1.95M output tokens across 141 reviewer agents.
+Per subagent, that averages about 13,000 output tokens and 110,000 cache writes. For comparison, #1030's review panels used 1.95M output tokens across 141 reviewer agents.
 
 ### Follow-ups
 

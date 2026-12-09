@@ -7,7 +7,8 @@ names the commit of the private
 state repository that holds the review records and ledgers, and every path
 below is read from that commit with `git show`. Nothing is checked out, and
 nothing is written. Standard library only. --state-repo defaults to the
-checkpoint's `state_repo` value with `~` expanded.
+checkpoint's `state_repo` value with `~` expanded. On a machine that sets
+XDG_STATE_HOME, pass --state-repo "$XDG_STATE_HOME/wfctl".
 
 The script prints counts, finding identities, and the sample, never a
 finding's text, since the reports carry security review detail. It prints one
@@ -15,12 +16,16 @@ word from a ledger's origin column as the earlier class, and an attribution
 error names the field and not its value.
 
 What it does, in order
-1. Retained evidence. For each case and review group, it counts the run
+1. Retained evidence. For each case and review group, it reads the run
    folders under `reviews/<group>/runs/` at the frozen commit, compares them
    with the runs the checkpoint says were processed, and lists the rest as
-   unprocessed. A ledger finding whose first run is outside the processed
-   range is an error, since the checkpoint would then claim less than the
-   ledger holds.
+   unprocessed. It checks the processed range both ways. A ledger finding
+   whose first run is outside the range is an error, since the checkpoint
+   would then claim less than the ledger holds. A processed run that isn't
+   kept, or that no ledger lists in its `runs`, is an error too, since the
+   checkpoint would then claim more. Only the `ledger-json` format lists the
+   runs it read, so for the older formats the script prints that the range is
+   declared and not checked.
 2. Distinct findings. Each ledger is parsed by its declared format:
    - `catalog-json`: a JSON list with `id`, `first`, `sev`, `members` and
      `cls` (R1-A's case-study catalog).
@@ -28,7 +33,8 @@ What it does, in order
      an ID such as `C-01` or `S-01`. Columns are ID, first run, reporters,
      severity, area, claim, disposition, origin (R1-B's ledgers).
    - `ledger-json`: an object with a `findings` list carrying `id`, `first_run`,
-     `severity` and `reporters` (R1-C's ledger, built by this retrospective).
+     `severity` and `reporters`, and a `runs` object listing, per group, each
+     run the ledger read (R1-C's ledger, built by this retrospective).
    A finding counts once. The script fails when an ID repeats in a ledger, and
    for a catalog it also fails when one report item (`members`) sits in two
    findings. Ledgers in different groups aren't matched against each other, so
@@ -46,6 +52,15 @@ What it does, in order
 
 The last line is a sha256 of everything printed above it. Two runs over the
 same checkpoint print the same digest.
+
+Expected output at the committed checkpoint (state commit 0c11e395), with the
+per-case sample lines left out:
+  R1-A code: 27 runs kept, processed 1-22, unprocessed 23-27; 149 distinct
+  R1-A security: 29 runs kept, processed none
+  R1-B code: 11 runs, all processed; 104 distinct. security: 13 runs; 37 distinct
+  R1-C code and security: 3 runs each, all processed, checked against the ledger; 24 distinct
+  attributions: 17 of 17 sampled; status: agreed 9, resolved 7, unresolved 1
+  digest: bf2d4f27261daad478c7156cdcc1a27680b03d2cc8156ca4ea7d44ecedd6bd93
 """
 import argparse
 import hashlib
@@ -80,21 +95,45 @@ def show(repo, commit, path):
     return git(repo, "show", f"{commit}:{path}")
 
 
-def run_count(repo, commit, folder):
+def run_numbers(repo, commit, folder):
+    """The numbers of the run folders kept, as a set, so a gap stays a gap."""
     try:
         names = git(repo, "ls-tree", "--name-only", f"{commit}:{folder}").split()
     except subprocess.CalledProcessError:
-        return 0
-    return sum(n.isdigit() for n in names)
+        return set()
+    return {int(n) for n in names if n.isdigit()}
 
 
-def parse_ledger(fmt, text):
-    """Rows of (id, first_run, severity, earlier_class, members)."""
+def spans(numbers):
+    """1, 2, 3, 5 as "1-3, 5"."""
+    out, run = [], []
+    for n in sorted(numbers):
+        if run and n != run[-1] + 1:
+            out.append(f"{run[0]}-{run[-1]}" if len(run) > 1 else str(run[0]))
+            run = []
+        run.append(n)
+    if run:
+        out.append(f"{run[0]}-{run[-1]}" if len(run) > 1 else str(run[0]))
+    return ", ".join(out) or "none"
+
+
+def as_run(value, where):
+    """A run number from a ledger cell, failing without printing the cell."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        raise SystemExit(f"{where}: a run number in the ledger is not an integer") from None
+
+
+def parse_ledger(fmt, text, where):
+    """Rows of (id, first_run, severity, earlier_class, members), and the runs
+    the ledger says it read per group, or None when its format records none."""
     rows = []
+    covered = None
     if fmt == "catalog-json":
         for f in json.loads(text):
             m = re.match(r"\((iii-blame|iii-named|iii/ii|iii|ii|iv|i)\)", f["cls"])
-            rows.append((f["id"], int(f["first"]), f["sev"], m.group(1) if m else "?", f.get("members", [])))
+            rows.append((f["id"], as_run(f["first"], where), f["sev"], m.group(1) if m else "?", f.get("members", [])))
     elif fmt == "ledger-md":
         section = re.split(r"^## ", text, flags=re.M)
         table = next(s for s in section if s.startswith("1."))
@@ -102,13 +141,15 @@ def parse_ledger(fmt, text):
             cells = [c.strip() for c in line.strip().strip("|").split("|")]
             if len(cells) >= 8 and re.fullmatch(r"[CS]-\d+", cells[0]):
                 earlier = cells[7].split()[0].strip("(),:") if cells[7] else "?"
-                rows.append((cells[0], int(cells[1]), cells[3], earlier, []))
+                rows.append((cells[0], as_run(cells[1], where), cells[3], earlier, []))
     elif fmt == "ledger-json":
-        for f in json.loads(text)["findings"]:
-            rows.append((f["id"], int(f["first_run"]), f["severity"], None, []))
+        data = json.loads(text)
+        for f in data["findings"]:
+            rows.append((f["id"], as_run(f["first_run"], where), f["severity"], None, []))
+        covered = {g: {as_run(r["run"], where) for r in runs} for g, runs in data.get("runs", {}).items()}
     else:
         raise SystemExit(f"unknown ledger format '{fmt}'")
-    return rows
+    return rows, covered
 
 
 def order_key(case, fid):
@@ -127,9 +168,9 @@ def check_answers(item, who):
     if not origin or not all(o in ORIGINS or o.split(":")[0] == "not-a-defect" and o.split(":")[-1] in NOT_DEFECT for o in origin):
         errors.append("origin is not in the rubric's vocabulary")
     for key in ("should_detect", "detected"):
-        if a.get(key, "").split(":")[0] not in STAGES:
+        if (a.get(key) or "").split(":")[0] not in STAGES:
             errors.append(f"{key} is not a rubric stage")
-    if not re.fullmatch(r"yes:[0-9a-f]{7,40}|no|unknown", a.get("fix_introduced", "")):
+    if not re.fullmatch(r"yes:[0-9a-f]{7,40}|no|unknown", a.get("fix_introduced") or ""):
         errors.append("fix_introduced is not yes:<sha>, no, or unknown")
     if a.get("support") not in SUPPORT:
         errors.append("support is not in the rubric's vocabulary")
@@ -143,8 +184,8 @@ def main():
     ap.add_argument("--checkpoint", default="docs/architecture/scans/1088-checkpoint.json")
     ap.add_argument("--state-repo")
     a = ap.parse_args()
-    raw = open(a.checkpoint, "rb").read()
-    cp = json.loads(raw)
+    with open(a.checkpoint, "rb") as fh:
+        cp = json.load(fh)
     repo = os.path.expanduser(a.state_repo or cp["state_repo"])
     commit = cp["state_commit"]
     if subprocess.run(["git", "-C", repo, "cat-file", "-e", f"{commit}^{{commit}}"], capture_output=True).returncode:
@@ -153,20 +194,34 @@ def main():
     emit(f"last completed cycle: {cp.get('last_completed_cycle') or 'none'}; next due: {cp.get('next_due') or 'not set'}")
     for item in cp.get("outstanding", []):
         emit(f"  outstanding: {item}")
-    sampled = {}
+    sampled = set()
     sampled_class = {}
     for case in cp["cases"]:
         cid = case["id"]
         emit(f"\n{cid} PR #{case['pr']} (#{case['issue']}), branch {case['branch']}")
-        for group, done in case["processed"].items():
-            kept = run_count(repo, commit, f"wfctl/{case['branch']}/reviews/{group}/runs")
-            lo, hi = done if done else (0, 0)
-            todo = [n for n in range(1, kept + 1) if not lo <= n <= hi]
-            span = f"{lo}-{hi}" if done else "none"
-            rest = f"{todo[0]}-{todo[-1]}" if todo else "none"
-            emit(f"  {group}: {kept} runs kept, processed {span}, unprocessed {rest}")
+        parsed = []
+        covered = {}
         for led in case["ledgers"]:
-            rows = parse_ledger(led["format"], show(repo, commit, led["path"]))
+            rows, cov = parse_ledger(led["format"], show(repo, commit, led["path"]), f"{cid} {led['path']}")
+            parsed.append((led, rows))
+            if cov is not None:
+                for g, runs in cov.items():
+                    covered.setdefault(g, set()).update(runs)
+        for group, done in case["processed"].items():
+            kept = run_numbers(repo, commit, f"wfctl/{case['branch']}/reviews/{group}/runs")
+            claimed = set(range(done[0], done[1] + 1)) if done else set()
+            if claimed - kept:
+                raise SystemExit(f"{cid} {group}: processed runs {spans(claimed - kept)} aren't kept")
+            if group in covered:
+                if claimed - covered[group]:
+                    raise SystemExit(f"{cid} {group}: processed runs {spans(claimed - covered[group])} are in no ledger")
+                check = "checked against the ledger"
+            elif claimed:
+                check = "declared, not checked: the ledger's format records no runs"
+            else:
+                check = "nothing processed"
+            emit(f"  {group}: {len(kept)} runs kept, processed {spans(claimed)} ({check}), unprocessed {spans(kept - claimed)}")
+        for led, rows in parsed:
             ids = [r[0] for r in rows]
             dupes = [i for i, n in Counter(ids).items() if n > 1]
             if dupes:
@@ -193,7 +248,7 @@ def main():
                 pool.sort(key=lambda r: order_key(cid, r[0]))
                 take = pool if stratum["n"] == "all" else pool[:stratum["n"]]
                 for r in take:
-                    sampled[(cid, r[0])] = stratum["name"]
+                    sampled.add((cid, r[0]))
                     if r[3] is not None:
                         sampled_class[(cid, r[0])] = r[3]
                 emit(f"  sample {stratum['name']}: {len(take)} of {len(pool)}: " + " ".join(r[0] for r in take))
@@ -215,8 +270,8 @@ def main():
     for e in errors + [f"missing {c} {i}" for c, i in missing] + [f"not sampled {c} {i}" for c, i in extra]:
         emit(f"  ! {e}")
     challenged = [it for it in items if "challenge" in it]
-    fields = ("origin", "should_detect", "detected", "fix_introduced", "support")
     agree = Counter()
+    mislabeled = []
     for it in challenged:
         p, c = it["proposed"], it["challenge"]
         agree["origin"] += sorted(p["origin"]) == sorted(c["origin"])
@@ -226,8 +281,15 @@ def main():
         agree["fix_introduced"] += p["fix_introduced"] == c["fix_introduced"]
         agree["fix_introduced kind"] += p["fix_introduced"].split(":")[0] == c["fix_introduced"].split(":")[0]
         agree["support"] += p["support"] == c["support"]
-        agree["all five"] += it.get("status") == "agreed"
+        five = (sorted(p["origin"]) == sorted(c["origin"]) and p["should_detect"] == c["should_detect"]
+                and norm_detected(p["detected"]) == norm_detected(c["detected"])
+                and p["fix_introduced"] == c["fix_introduced"] and p["support"] == c["support"])
+        agree["all five"] += five
+        if (it.get("status") == "agreed") != five:
+            mislabeled.append(f"{it['case']} {it['id']}")
     emit(f"challenged: {len(challenged)}; agreement: " + ", ".join(f"{k} {v}/{len(challenged)}" for k, v in agree.items()))
+    for m in mislabeled:
+        emit(f"  ! {m}: status says agreed exactly when the five answers match, and here they don't")
     status = Counter(it.get("status", "proposed") for it in items)
     emit("status: " + ", ".join(f"{k} {v}" for k, v in sorted(status.items())))
     final = [it.get("final", it["proposed"]) for it in items if it.get("status") != "unresolved"]
