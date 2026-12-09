@@ -22,13 +22,13 @@ This folder holds the models, scripts, and results behind `../1108-evaluation.md
 1. `likec4-mutations.json` and `pilot-a-notes.md` for pilot A. The notes are the session's summary of every layer's result, including the two Structurizr `validate` runs.
 2. `structurizr-inspect.txt`, Structurizr's inspection output on the unseeded model.
 3. `syntax-layer.txt`, from `syntax_layer.mjs`.
-4. `build-b.txt` for pilot B. `build_b.py` leaves out the trust-boundary lines, so `check-threats-base.txt` holds `check_threats.py`'s full output on the unseeded model.
+4. `build-b.txt` for pilot B. `build_b.py` leaves out the trust-boundary lines but keeps them in each run's finding count, so the base run reads 4 findings beside an empty list. `check-threats-base.txt` holds `check_threats.py`'s full output on the unseeded model, with the four boundary lines.
 5. `pytm.txt`, a summary of pytm's JSON export.
 6. `inventory.txt`, from `c_inventory.py`.
 
 ## Running it
 
-Copy this folder outside the repository, so `node_modules` doesn't land in the working tree. Then install the pinned tools and build:
+Copy this folder outside the repository, so `node_modules` doesn't land in the working tree. Then install the tools at the versions `package.json` pins and build. There is no lockfile, and `docker pull` takes the latest image, so the evaluation records the digest it ran:
 
 ```bash
 npm install

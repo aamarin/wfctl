@@ -45,8 +45,8 @@ The table states what each project's own pages said on 2026-12-09. The sources a
 | Runs on | Java 21, or Docker. The image is 280 MB | Node 22.23.3 or later. The install pulls in Playwright and comes to 217 MB here | A system package, or the 1.32.1 WebAssembly build in Node with no browser | Node 22.13 or later, and headless Chromium through Puppeteer for any rendering |
 | Model | People, systems, containers, components, custom elements, deployment, groups, tags, and properties | User-defined element and relationship kinds, tags, metadata, nesting, and deployment | Nodes, edges, clusters, and attributes, with no meaning attached | A diagram, not a model. The C4 diagram has no automatic layout, and `architecture-beta` is beta |
 | Views from one model | Yes, with include and exclude expressions | Yes, with include predicates | No | No |
-| Rejects an undefined reference | Yes, with the line number | Yes | No, it creates the node | No, the parser accepts it |
-| Rejects a duplicate id | Yes, with the line number | Yes | No, it merges the two | No, the parser accepts it |
+| Rejects an undefined reference | Yes, with the line number | Yes | No, it creates the node | No, the `architecture-beta` parser accepts it, and a flowchart creates the node |
+| Rejects a duplicate id | Yes, with the line number | Yes | No, it merges the two | No, the `architecture-beta` parser accepts it |
 | Other built-in checks | `inspect` flags missing descriptions, missing technology, disconnected elements, and elements in no view. Custom inspectors are Java plugins | `validate` covers syntax, semantics, and layout drift. Custom rules are tests over its TypeScript model API | The `acyclic`, `tred`, `sccmap`, and `gvpr` tools | `mermaid.parse()` checks syntax only |
 | Machine-readable model | `export -format json` | `export json`, and a TypeScript API | `-Tjson` and `-Tdot_json` | No documented export of the parse tree |
 | SVG | Through Playwright and headless Chromium. The export page says the feature isn't in the Docker image, while the changelog says it shipped in 2026.04.19, and this evaluation didn't resolve the conflict | No SVG export. It generates DOT, D2, Mermaid, and PlantUML, and renders PNG through Playwright | Native, with no browser | Through mermaid-cli and Chromium |
@@ -96,9 +96,9 @@ The hand-drawn stability SVG matches the code today: its 11 arrows are the 11 im
 
 #### 4. In the security example, the model adds one check wfctl doesn't have, and a misplaced marker still needs a person
 
-Pilot B models the same data flow in LikeC4 (`b-security/model.c4`), with each threat code attached to its flow as metadata naming the control's response. `check_threats.py` reads the record's three lists with wfctl's own reader and compares them with the model.
+Pilot B models the same data flow in LikeC4 (`b-security/model.c4`), with each threat code attached to its flow as metadata naming the control's response. `check_threats.py` reads the record's three lists with wfctl's own reader and compares them with the model. The rule script's column comes from `results/build-b.txt`. The middle column comes from reading `wfctl/arch/_threat_codes.py`, since no mutation was run against the hand-drawn SVG:
 
-| Seeded error | wfctl's check today, on the hand-drawn SVG | Rule script on the model |
+| Seeded error | wfctl's check today, on the hand-drawn SVG (from the code) | Rule script on the model |
 | --- | --- | --- |
 | B1: an accepted threat drawn as caught | Missed, since `_threat_codes` compares the set of codes and not each marker's shape | Caught |
 | B2: a threat left off every flow | Caught | Caught |
@@ -120,7 +120,7 @@ Each generated view was rendered twice with the WebAssembly Graphviz build, and 
 
 `postprocess.py` (108 lines) fixes all four. It folds the transform into the `viewBox`, adds the style block with GitHub's light and dark colors, and puts a class on each text from the group around it. After it runs, `read_svg` reports no problem, reads 19 labels from the stability view, and reads all 11 threat markers from the security view (`1108-pilot/generated/`, with the reader's output in `results/pilot-a-notes.md` and `results/build-b.txt`).
 
-Two drawing conventions don't survive generation. Graphviz places boxes by rank with curved edges, while the style asks for boxes on a grid at coordinates the author chooses. And the generated files are larger: 12.5 KB for the stability view, against 6.9 KB for the hand-drawn one. Generation removes drift, since the SVG is rebuilt from the model on every change. However, nobody has looked at the two SVGs rendered, so row H stays Outstanding until a person compares them with the hand-drawn ones.
+Two drawing conventions don't survive generation. Graphviz places boxes by rank with curved edges, while the style asks for boxes on a grid at coordinates the author chooses. And the generated files are larger: 12.6 KB for the stability view, against 6.9 KB for the hand-drawn one. Generation removes drift, since the SVG is rebuilt from the model on every change. However, nobody has looked at the two SVGs rendered, so row H stays Outstanding until a person compares them with the hand-drawn ones.
 
 This bears on #1090 only in one way. A generated SVG passes the same reader as a hand-drawn one, so publishing it to an issue or a PR needs no separate path.
 
