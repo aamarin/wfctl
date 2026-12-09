@@ -221,7 +221,8 @@ The trail follows these rules:
 ## Step 6 — Act, then verify
 
 - **BLOCKER** → fix before proceeding. **WARNING** → fix, or defer only with written
-  justification (file a follow-up; "clean it up later" without a ticket doesn't count).
+  justification (file a follow-up through the `writing-an-issue` skill; "clean it up
+  later" without a ticket doesn't count).
   **NIT** → author's discretion.
 - Re-run the target's tests + build after fixes. Confirm BLOCKERs are gone.
 - Separate refactoring from feature work — if the review surfaces cleanup beyond the

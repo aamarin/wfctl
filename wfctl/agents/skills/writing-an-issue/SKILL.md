@@ -148,7 +148,7 @@ its words, and its outcome:
 | Duplicate | the existing issue and your question, or the comment's link |
 | Waiting | the draft and `File this? yes / change it / skip` |
 | Refused by the host | "Not filed: the permission prompt refused it", with the draft above it |
-| Held as a security finding | "Not filed" or "Not commented", the reason wfctl gave, and where to report it privately |
+| Held as a security finding | "Not filed", "Not commented", or "Not edited", the reason wfctl gave, and where to report it privately |
 | Unconfirmed | "wfctl returned no issue key, so I can't confirm it was filed" |
 | Already done | "Not filed: already done", with what you checked |
 

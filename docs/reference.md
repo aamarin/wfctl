@@ -1053,12 +1053,15 @@ wfctl issue close 71 --comment "Done in abc123"
 wfctl issue start                      # the branch's issue; work has begun
 ```
 
-Verbs: `list`, `view`, `close`, `comment`, `create`, `label`, `edit`, `labels`,
-`start`, `stop`.
+Verbs: `list`, `view`, `search`, `close`, `comment`, `create`, `label`, `edit`,
+`labels`, `start`, `stop`.
 
-**wfctl never refuses a tracker write.** `comment`, `create`, `label`, `edit`
-and `close` run when you run them; whether they *may* run is your coding agent's
-permission layer to decide, and it decides before wfctl starts. What wfctl does
+**wfctl refuses a tracker write only when it carries `--security`.** `comment`,
+`create`, `label`, `edit` and `close` run when you run them; whether they *may*
+run is your coding agent's permission layer to decide, and it decides before
+wfctl starts. The exception is a security finding: `create`, `comment`, and
+`edit` with `--security` exit 1 without calling the tracker unless the trunk's
+`wfctl.json` sets `"file_security_findings": true`. What wfctl does
 is record each one that succeeded, as `issue-comment`, `issue-create`,
 `issue-label`, `issue-edit` or `issue-close` — see [Outward actions](#outward-actions-report-action-report-block).
 
@@ -1070,6 +1073,14 @@ prints `✗ title write failed, body was not sent`. The id is never taken from t
 branch. If the backend's `edit` template leaves out `{id}`, `{field}`, or
 `{value}`, wfctl prints the invalid-config warning and sends nothing, since a
 template without `{field}` would write the body over the title.
+
+`search "<words>"` lists open and closed issues in this repository that match
+the words, one per line, and `--limit` sets how many it asks for (10 by
+default). Its last line says what happened: `matches`, `none`, or
+`incomplete` when the list may be cut off. When the search couldn't run, the
+last line names why (`no-tracker`, `unsupported`, `bad-config`, `failed`, or
+`timeout`) and the command exits 1, so a search that didn't run never reads as
+`none`.
 
 `labels` lists one issue's labels, one per line. A backend that cannot produce
 the list leaves the verb out.
