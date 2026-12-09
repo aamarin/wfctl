@@ -23,6 +23,9 @@ This command runs in one of three modes, and section 1 chooses which:
 3. A **scan** writes the scan file section the last review should have left,
    from that review's report, and runs no review.
 
+On a `done` pass where nothing changed since the last review, the run is none
+of the three. It reviews nothing, writes nothing, and hands back.
+
 The method lives in the `plan-review` skill and names no pipeline. Everything
 below is what this pipeline adds to it: which mode a run is in, where the files
 go, and the scan file. The split is `plan-review-boundaries`.
@@ -48,7 +51,8 @@ the entry in its `sub_steps` whose `name` is `plan-review`, and read that entry'
 | `in_progress`, annotation `N BLOCKER findings open`, and an open BLOCKER cites `test-plan.md` and not `plan.md` | review |
 | `in_progress`, annotation `N BLOCKER findings open`, and a checked input row does not match its file now | review |
 | `in_progress` with no annotation, or with `no review recorded`, `the review records no plan.md identity`, `stale; plan.md changed since the review`, or `the review records no BLOCKER count` | review |
-| `done` | review of the same plan, which the method runs as a re-review when the plan copy matches and in full otherwise |
+| `done` with no annotation, every checked input row matches its file now, the test plan's planned part matches, and no testing review is owed | none: say nothing changed since the last review, write nothing, and hand back |
+| `done` with no annotation, and a checked input row does not match its file now, the test plan's planned part changed, or a testing review is owed | review of the same plan, which the method runs as a re-review when the plan copy matches and in full otherwise |
 | `skipped`, `pending`, or no `plan-review` entry at all | review |
 
 `no review recorded` means `tasks.md` was written before any review of the
@@ -65,11 +69,20 @@ has, so the scan mode writes the section from `FEATURE_DIR/plan-review.md` as
 section 7 describes and goes to section 8. It makes no plan copy and edits no
 report.
 
-Only the second row revises. A person runs this command on a `done` pass to have
-the plan reviewed again, most often after `spec.md` changed, and on a `pending`
-one only by hand, since the pipeline names `/plan-review` only once `plan` has
-run. Neither is a reason to write nothing. A `pending` run most often finds
-`spec.md` or `plan.md` missing, and section 5 says what it writes then.
+Only the second row revises. A `done` pass reviews again only when the input
+check below finds something the last review didn't read: a changed input, a
+test plan refined since its testing review, or a testing review still owed. A
+restarted session replays this command from its handoff the same way a person
+types it, so the rule can't depend on who ran it. With nothing changed, the run
+starts no testing reviewer and no plan reviewer, and writes no report, no plan
+copy, no scan file section, and no `Assessment` section. It says in one line
+that nothing changed since the last review, and goes to section 8. The
+invocation's arguments don't change this, including a request to review again,
+since a handoff can quote them and a restart replays them.
+
+A `pending` run happens only by hand, since the pipeline names `/plan-review`
+only once `plan` has run. It most often finds `spec.md` or `plan.md` missing,
+and section 5 says what it writes then.
 
 ### The input check, before revising
 
@@ -78,12 +91,16 @@ A BLOCKER whose cause sits in `spec.md` or a design record is fixed there, and
 count. Without this check, the person who fixed that input and ran this command
 to have the fix reviewed would get an agent edit to `plan.md` instead.
 
-So on the first two rows, read `FEATURE_DIR/plan-review.md` and its
-`## Reviewed inputs` table before choosing. The checked rows are every row except
+On a `done` pass, the same check decides whether the last review missed
+anything. So on the three `N BLOCKER findings open` rows and the two `done`
+rows, read `FEATURE_DIR/plan-review.md` and its `## Reviewed inputs` table
+before choosing. The scan row never runs this check, since a scan reviews
+nothing, and a changed input mustn't turn writing a missing scan section into a
+review round. The checked rows are every row except
 four:
 
-1. `plan.md`. The pass has already compared it, and it matches, or the pass
-   would read stale.
+1. `plan.md`. The pass has already compared it. It matches the review, or a
+   sign-off accepted it, or the pass would read stale.
 2. `plan-review.plan.md`. A re-review records the copy it read as its base and
    then overwrites the copy with the plan it read, so this row never matches
    after a re-review.
@@ -105,6 +122,11 @@ The row does not match when any of these is true:
 2. The row recorded an identity, and the file is now gone.
 3. The second cell says `absent`, and the file now exists.
 4. The second cell is neither 40 lowercase hex characters nor `absent`.
+
+On the `done` rows, a report with no `## Reviewed inputs` table, or with no row
+left to check once the four above are skipped, counts as changed. A sign-off can
+leave a `done` pass over a report like that, and with nothing compared there's
+no evidence the inputs are unchanged.
 
 Then compare the test plan's planned part, its text above the first
 `## Assessment`, `## Open clarifications`, or `## Implementation` line, with
@@ -130,7 +152,8 @@ fail again, so the other rows decide, and revise can still fix the plan's own
 findings. A reviewer that couldn't start may start in this session, such as the
 new session a person started for it, so that reason chooses review. Section
 6 says when the session that wrote the plan stops instead. A match leaves the
-other rows to decide, so revise is still chosen when every row matches.
+other rows to decide, so revise, or on a `done` pass the no-run, is still chosen
+when every row matches.
 
 One row that does not match means review. Carry the paths of the inputs that did
 not match into the review, which names them in its review scope, re-reads each
@@ -146,8 +169,10 @@ stopped the pipeline. The review refines the test plan before it starts, as
 section 4 says, and the review cap stops a run whose refinement leaves the gap
 in place.
 
-A check that misfires only ever chooses review, and a review costs one more run
-where a revision was due. The check needs no grant beyond `cat`,
+On the `N BLOCKER findings open` rows, a check that misfires can only choose
+review, which costs one more run where a revision was due. On the `done` rows, a
+false match skips a review that was owed. That's why anything the check can't
+compare counts as changed there. The check needs no grant beyond `cat`,
 `git hash-object`, and the planned part's `sed`, and runs the same way
 attended or not.
 
@@ -465,7 +490,8 @@ Don't commit it. Check that wfctl read it as `writing-a-scan-file` says.
 ## 8. Hand back
 
 Invoke `speckit-orchestrate` once the scan file section is written, or, in the
-revise mode, once `plan.md` is edited. Whether the pipeline stops before `tasks`
+revise mode, once `plan.md` is edited. On a `done` pass where nothing changed
+since the last review, invoke it right away, once the run has said so. Whether the pipeline stops before `tasks`
 is the payload's answer, not this command's.
 
 ## What this command does not say
