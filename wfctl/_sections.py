@@ -115,6 +115,16 @@ def load_required(repo_root: Path) -> tuple[list[str], list[str]]:
     return ([], errs) if errs else (names, [])
 
 
+def _mask_fences(body: str) -> str:
+    """`body` with each `<` in fenced code replaced by `_MASK`, so a tag quoted
+    there matches no pattern. The caller puts the `<` back."""
+    return "\n".join(
+        line.text.replace("<", _MASK) if line.fence or (line.inside and not line.html)
+        else line.text
+        for line in core.walk_markdown(body)
+    )
+
+
 def _strip_comments(body: str) -> str:
     """`body` with its HTML comments removed, leaving fenced code alone.
 
@@ -123,12 +133,7 @@ def _strip_comments(body: str) -> str:
     in one hid every heading after it (#1109 plan review, PR-026). The fenced
     lines' `<` is masked for the match and put back after.
     """
-    masked = [
-        line.text.replace("<", _MASK) if line.fence or (line.inside and not line.html)
-        else line.text
-        for line in core.walk_markdown(body)
-    ]
-    return _COMMENT.sub("", "\n".join(masked)).replace(_MASK, "<")
+    return _COMMENT.sub("", _mask_fences(body)).replace(_MASK, "<")
 
 
 def visible(body: str) -> str:
@@ -143,14 +148,9 @@ def visible(body: str) -> str:
     template asks for required disclosures outside every block. The outermost
     block's `<summary>` text stays, since GitHub shows it.
 
-    Tags quoted in fenced code are masked the same way `_strip_comments` masks
-    them, so they open nothing.
+    Tags quoted in fenced code open nothing, as in `_strip_comments`.
     """
-    text = "\n".join(
-        line.text.replace("<", _MASK) if line.fence or (line.inside and not line.html)
-        else line.text
-        for line in core.walk_markdown(_strip_comments(body))
-    )
+    text = _mask_fences(_strip_comments(body))
     kept: list[str] = []
     depth = 0
     start = 0

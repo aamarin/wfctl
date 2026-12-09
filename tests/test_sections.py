@@ -461,3 +461,12 @@ def test_a_required_section_inside_details_is_missing() -> None:
         f"<details>\n<summary>More</summary>\n\n## {NAME}\nNo, small change.\n</details>\n"
     )
     assert _sections.body_findings(_sections.visible(body), [NAME]) == [MISSING]
+
+
+def test_a_stray_closing_details_tag_hides_nothing() -> None:
+    """Gap analysis on #1109. A `</details>` with no opener before it, such as
+    one left behind when an author deleted the block's first line, closes
+    nothing, so the text around it stays visible."""
+    body = "Before.\n</details>\nThe agent accepted `x`.\n"
+    assert "The agent accepted `x`." in _sections.visible(body)
+    assert "Before." in _sections.visible(body)
