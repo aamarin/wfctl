@@ -223,6 +223,37 @@ def test_the_report_contract_and_examples_show_every_status_and_the_rules_around
         assert defect in seeded, defect
 
 
+def test_an_accepted_risk_row_quotes_the_acceptance_the_reviewer_read() -> None:
+    """Only a person accepts a risk (`post-code-testing-review-group`), and the
+    plan's `accepted risk` disposition is text the implementing agent writes.
+    The form and every example once granted the status with "location not
+    checked", so a reviewer copying them closed an obligation on the agent's
+    word alone, and the PR body never named it either. The security panel's
+    first run on #879 found it (s1 and s2)."""
+    contract = _skill_text("testing-review/references/post-code-report.md")
+    reports = {"post-code-report.md": contract, **_examples()}
+    accepted = [
+        (name, row)
+        for name, text in reports.items()
+        for row in _rows(text)
+        if row["status"] == "accepted risk"
+    ]
+    assert accepted
+    for name, row in accepted:
+        assert "not checked" not in row["evidence"], (name, row["obligation"])
+        assert re.search(r'read: ".+"', row["evidence"]), (name, row["obligation"])
+
+    assert re.search(
+        r"can't read the acceptance[^.]*`unresolved`[^.]*`BLOCKER`[^.]*Decides",
+        _flat(contract),
+    )
+
+    skill = _skill_text("opening-a-change/SKILL.md")
+    start = skill.index("Name each open question the test plan")
+    rule = _flat(skill[start:skill.index("\n- **", start)])
+    assert re.search(r"marks `accepted risk`[^.]*where they accepted it", rule)
+
+
 def test_the_rubric_judges_survivors_recorded_results_and_open_questions_by_source() -> None:
     """Each of these rules is one a later issue owns the evidence for, so the
     rubric is the only place the reviewer learns what to do once that evidence
