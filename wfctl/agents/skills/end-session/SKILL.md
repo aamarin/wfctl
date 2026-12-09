@@ -250,8 +250,10 @@ same close as the hook; nothing here can tell the two apart, and it does not try
 
    # If work is only partially done, leave it open with a progress note. Its
    # state is not yours to set here: `wfctl issue start` and `stop` carry that,
-   # and a repo running the workmux lifecycle has already called them.
-   wfctl issue comment "$ISSUE" --body "Partial progress: <what remains>"
+   # and a repo running the workmux lifecycle has already called them. Write
+   # the note ("Partial progress: <what remains>") to a file first, since bash
+   # runs any backticks or $(...) typed between double quotes.
+   wfctl issue comment "$ISSUE" --body "$(cat <file>)"
 
    # Reconcile any secondary issues noted in step 2 the same way.
    ```

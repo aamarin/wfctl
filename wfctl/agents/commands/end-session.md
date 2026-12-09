@@ -1,7 +1,7 @@
 ---
 disable-model-invocation: true
 description: End a development session — summarize the work, close wfctl state, and surface anything uncommitted.
-allowed-tools: Read Write Bash(date*) Bash(git status*) Bash(git log*) Bash(git diff*) Bash(git symbolic-ref*) Bash(git rev-parse*) Bash(wfctl end*) Bash(wfctl status*) Bash(wfctl state-dir*) Bash(wfctl issue view*) Bash(wfctl issue close*) Bash(wfctl issue comment*) Bash(wfctl report-action*) Bash(wfctl report-block*) Bash(wfctl feature-paths*) Bash(wfctl issue search*) Bash(wfctl auto-approve) Bash(wfctl issue edit*) Bash(wfctl issue create*) Bash(wfctl issue content*)
+allowed-tools: Read Write Bash(date*) Bash(git status*) Bash(git log*) Bash(git diff*) Bash(git symbolic-ref*) Bash(git rev-parse*) Bash(wfctl end*) Bash(wfctl status*) Bash(wfctl state-dir*) Bash(wfctl issue view*) Bash(cat *) Bash(wfctl issue close*) Bash(wfctl issue comment*) Bash(wfctl report-action*) Bash(wfctl report-block*) Bash(wfctl feature-paths*) Bash(wfctl issue search*) Bash(wfctl auto-approve) Bash(wfctl issue edit*) Bash(wfctl issue create*) Bash(wfctl issue content*)
 ---
 
 ## User Input

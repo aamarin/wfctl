@@ -79,9 +79,10 @@ the finding with another client.
 ## 5. Search for an existing issue
 
 Search before you file, with the draft's 3 - 4 most distinctive words rather
-than its whole title, such as `wfctl issue search "design approval attended
-unattended"`. A tracker's search matches every word, so a long phrase misses an
-original worded differently.
+than its whole title, such as `wfctl issue search 'design approval attended
+unattended'`. A tracker's search matches every word, so a long phrase misses an
+original worded differently. Use plain words in single quotes, with no
+backticks or `$`, since bash doesn't expand anything inside single quotes.
 
 The last line says how the search ended, and the exit status says whether it
 ran:
@@ -125,13 +126,14 @@ user-requested.
 | user-requested | file it | file it |
 | agent-initiated | show the draft and ask `File this? yes / change it / skip` | file it |
 
-**Pass every body from a file.** Write the body to a file in your scratch
-folder, then pass it as `--body "$(cat <file>)"` on `wfctl issue create`,
-`comment`, or `edit`. Never type the body between quotes in the command. Inside
-double quotes, bash runs backticks and `$(...)`, so a Markdown code span in the
-body would run as a command, and a body copied from the tracker can carry one
-someone else planted. bash doesn't expand the output of `$(cat <file>)` again,
-so the body reaches the tracker as written.
+**Pass every title and body from a file.** Write each one to its own file in
+your scratch folder, then pass them as `--title "$(cat <file>)"` and
+`--body "$(cat <file>)"` on `wfctl issue create`, `comment`, or `edit`. Never
+type a title or body between quotes in the command. Inside double quotes, bash
+runs backticks and `$(...)`, so a title such as "`wfctl doctor` misses X"
+would run `wfctl doctor`, and a body copied from the tracker can carry a
+command someone else planted. bash doesn't expand the output of
+`$(cat <file>)` again, so the text reaches the tracker as written.
 
 **When a match covers the work, don't file a new issue.** In an attended
 session, name the match and ask whether to add the new detail to it as a

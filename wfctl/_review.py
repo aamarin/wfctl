@@ -607,8 +607,9 @@ def trunk_security_findings(
     too. It also refuses when origin's default branch is the branch checked
     out, whatever trunk that branch's `wfctl.json` declares: the agent wrote
     that file, so a `trunk` key there can name a local branch that turns the
-    setting on, and the trunk check alone would pass. The branch comes from git, not `WFCTL_BRANCH`, because the agent sets
-    that variable as easily as it runs `set-head`.
+    setting on, and the trunk check alone would pass. The branch comes from
+    git, not `WFCTL_BRANCH`, because the agent sets that variable as easily as
+    it runs `set-head`.
 
     `NoTrunk`, `ReviewError`, and a git failure are refusals too, each with
     its own message, since the caller has nothing better to do with them.
