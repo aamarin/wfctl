@@ -2,7 +2,7 @@
 
 This is an `evaluation`, the kind of scan file written when a branch runs no pipeline step. It runs the first retrospective of #1088 as a dry run on evidence that already exists: a rubric, a reproducible extraction and accounting, a checkpoint, and an attributed sample with an independent challenge. The coverage rows below were committed in `b364f626`, before the sample was attributed. They split the first deliverable in #1088's "First retrospective and coordination" section and its acceptance criteria into the questions they ask.
 
-Nothing here changes a skill, a command, `wfctl.json`, a review cap, an approval rule, or a retention policy. The private evidence stays in the state repository, and this file, the script, and the checkpoint carry only counts, finding IDs, and commits.
+Nothing here changes a skill, a command, `wfctl.json`, a review cap, an approval rule, or a retention policy. The review reports, ledgers, packets, and attributions stay in the state repository. This file, the script, and the checkpoint carry counts, finding IDs, and commits, and findings 3, 6, and 7 add a one-line description of some sampled code findings. Every one of those findings was fixed before its PR merged, F85 in the skill's text with a code check tracked in #1059, and none comes from a security group.
 
 ## Session 2026-12-09
 
@@ -28,7 +28,7 @@ The verdict is `satisfied` because the dry run produced each part of the first d
 | I | The "91 of 149 from earlier fixes" figure for #1030 is tested on a sample | Resolved for a sample of 4: the figure includes fixes that missed a sibling copy (finding 7) |
 | J | The smallest automation is recommended, not built | Resolved (finding 8) |
 | K | Effort and token use are reported against the #1062 pilot budget | Resolved: within one session (finding 9) |
-| L | No private evidence reaches this repository or an outside service, no production skill or `wfctl.json` changes, and the challenger is blinded | Clear: the repository gets counts, IDs, and commits; the agents ran locally; the diff touches only `docs/architecture/scans/` and `changes/` |
+| L | No private evidence reaches this repository or an outside service, no production skill or `wfctl.json` changes, and the challenger is blinded | Clear: the repository gets counts, IDs, commits, and one-line descriptions of fixed code findings. The packets and attributions went to the state repository's private remote, which already holds the review records, and the agents ran on the same model API as every session. The diff touches only `docs/architecture/scans/` and `changes/` |
 
 ### Procedure, draft v0.1
 
@@ -165,14 +165,14 @@ Further automation is justified only if a second cycle shows ledger building or 
 
 #### 9. Effort and token use
 
-The cycle ran in one session on 2026-12-09, from 15:22 to TIME_END UTC, apart from about 37 minutes waiting at a permission prompt. #1062's budget is one session per retrospective, so this cycle is within it. The token figures come from the session transcripts and are measured, not estimated.
+The cycle ran in one session on 2026-12-09, from 15:22 to 16:17 UTC, which includes about 37 minutes waiting at a permission prompt. #1062's budget is one session per retrospective, so this cycle is within it. The token figures come from the session transcripts and are measured, not estimated. They stop at 16:17, when this branch's own review panel started, since that panel is the cost of the change and not of the retrospective.
 
 | Part | API calls | Output tokens | Cache reads | Cache writes |
 | --- | --- | --- | --- | --- |
-| Coordinating session | TOK_MAIN |
-| 8 subagents: 1 ledger, 6 attribution, 1 resume test | TOK_SUB |
+| Coordinating session | 324 | 88k | 13.71M | 269k |
+| 8 subagents: 1 ledger, 6 attribution, 1 resume test | 548 | 107k | 8.67M | 876k |
 
-The 6 attribution agents used about 100,000 - 170,000 tokens each, and the ledger agent about 108,000. For comparison, #1030's review panels used 1.95M output tokens across 141 reviewer agents.
+Counting input and output together, the 6 attribution agents used about 100,000 - 170,000 tokens each, and the ledger agent about 108,000. For comparison, #1030's review panels used 1.95M output tokens across 141 reviewer agents.
 
 ### Follow-ups
 

@@ -10,7 +10,9 @@ nothing is written. Standard library only. --state-repo defaults to the
 checkpoint's `state_repo` value with `~` expanded.
 
 The script prints counts, finding identities, and the sample, never a
-finding's text, since the reports carry security review detail.
+finding's text, since the reports carry security review detail. It prints one
+word from a ledger's origin column as the earlier class, and an attribution
+error names the field and not its value.
 
 What it does, in order
 1. Retained evidence. For each case and review group, it counts the run
@@ -123,14 +125,14 @@ def check_answers(item, who):
     errors = []
     origin = a.get("origin", [])
     if not origin or not all(o in ORIGINS or o.split(":")[0] == "not-a-defect" and o.split(":")[-1] in NOT_DEFECT for o in origin):
-        errors.append(f"origin {origin}")
+        errors.append("origin is not in the rubric's vocabulary")
     for key in ("should_detect", "detected"):
         if a.get(key, "").split(":")[0] not in STAGES:
-            errors.append(f"{key} {a.get(key)!r}")
+            errors.append(f"{key} is not a rubric stage")
     if not re.fullmatch(r"yes:[0-9a-f]{7,40}|no|unknown", a.get("fix_introduced", "")):
-        errors.append(f"fix_introduced {a.get('fix_introduced')!r}")
+        errors.append("fix_introduced is not yes:<sha>, no, or unknown")
     if a.get("support") not in SUPPORT:
-        errors.append(f"support {a.get('support')!r}")
+        errors.append("support is not in the rubric's vocabulary")
     if not a.get("rationale"):
         errors.append("rationale missing")
     return [f"{item['case']} {item['id']} {who}: {e}" for e in errors]
