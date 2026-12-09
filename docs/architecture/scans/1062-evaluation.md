@@ -65,23 +65,37 @@ The trunk's blob doesn't identify the reviewers on its own. wfctl takes the comm
 The first revision read the end time and each reviewer's model from `run.json`. The #1048 case study on #1062 and this branch's own code review showed neither holds there:
 
 1. **End time.** wfctl sets `completed_at` only when `wfctl review check` finds every expected report. A run closed by a sign-off or replaced by the group's next run has none, and every run of #1048 ended that way. The first revision also wrote an entry only once a run completed, so those runs got no entry at all. Two of this branch's code reviewers counted 369 of the 958 `run.json` files in this repository's part of the state directory with no `completed_at`, and this session didn't recount them. So #1048 is not typical, but runs like its are the long review loops the pilot exists to study.
-2. **Stand-ins.** `wfctl relay` saves the report of a reviewer that couldn't write it, and every Codex reviewer is relayed because it runs in a read-only sandbox. The report's `Relayed` line, a `review-relay` event in `events.jsonl`, and the roster all record the relay, while `run.json` still lists the reviewer as `expected`. None of them records who wrote the report, and none of them records who wrote the report. When another model stands in, only the agent that dispatched it knows.
+2. **Stand-ins.** `wfctl relay` saves the report of a reviewer that couldn't write it, and every Codex reviewer is relayed because it runs in a read-only sandbox. The report's `Relayed` line, a `review-relay` event in `events.jsonl`, and the roster all record the relay, while `run.json` still lists the reviewer as `expected`. None of them records who wrote the report. When another model stands in, only the agent that dispatched it knows.
 
 The second revision, `668bd37d13bf081bae36c0824e79c5db8cf50351`, tried to fix both from the events and got both wrong: it took the last relay's time as the end, and it wrote `relayed` in place of the model, which would have erased every real Codex report. The fourth revision, `2bc4b92e39562ed077959cd27b9f2af8f916da93`, writes an entry for every run once it ends, records `end unknown` with the newest report's time beside it when `completed_at` is empty, keeps the model and adds `relayed` as its state, and records a stand-in as `[agent]`.
 
-Five more revisions followed from this branch's later review rounds:
+Six more revisions followed from this branch's later review rounds and the PR's review:
 
 1. The fifth, `97b820dcbc66a06e56815d89c21aa9f53aa5d032`, keeps tokens, command lines, and private paths out of every field, since the note is pushed to `specs-trunk`.
 2. The sixth, `2aa868ca4db92bd32e26e3c1e4eeedf633ec870c`, has the agent write a run's entry before starting the group's next run, because `wfctl review check` shows only the latest run.
 3. The seventh, `ef027a9e5915aa5cc9a5cb7c02b46a6fffcc5391`, gives the Record field a value for a run that never completed, says that a field explaining why part of it is missing doesn't count toward the stop rule, and takes the reviewer state from the check the review already ran, since a second check can complete the run and push its note.
 4. The eighth, `304739aa78496cb30ad70954db1c47e57fd3afdc`, makes the example entry follow those rules, says that only a person's sign-off or the group's next run ends an unfinished run, and marks a Feedback link `[tool]` and any words about it `[agent]`.
 5. The ninth, `a7c5c656f6f1df4c837c9f925fcaeacc894fe055`, records how an unfinished run ended, either replaced by the group's next run or approved by a person, with the time wfctl kept for it, instead of `end unknown`.
+6. The tenth, `6da40cacfc98c57fdc5a6ddfe6e30a7ff5ef3bdb`, copies the roster before the group's next run starts and finishes the entry after it, since the Time field needs that run's `started_at`. Finding 6 explains why it fixes one of the PR review's two findings and not the other.
 
 #### 5. This branch's own notes show what an unfinished run looks like
 
 This branch is in the cohort, so it wrote an entry for each of its review runs. As of `cd4e7fb5`, that was four security runs and four code runs, and none of them completed. Codex was out of credits and Copilot over its monthly quota, so one Claude reviewer stood in for one Codex slot in each group and the other slot stayed empty. With a slot always empty, no run can complete, so each round reviewed every commit since the branch started, from 6 commits in the first security run to 16 in the fourth code run.
 
 The first five entries were written after the fact, and each later one as its run ended, from `run.json`, the report files' times, and the commits. Every counted field has a value, so no entry hit the stop limit. Each took about 2 minutes, within the 5-minute budget. They show the case the second retrospective needs: the round cap counts these rounds, so a branch whose panel can never be full spends its rounds re-reviewing the same commits until a person approves it.
+
+#### 6. Nothing weighs a review finding against the review round its fix triggers
+
+This branch fixed every finding its reviewers raised except one nit. The convention went through ten revisions, and several of them corrected text an earlier revision wrote. For example, the second revision got both the end time and the stand-in fields wrong, and the fourth undid it. The [design reassessment comment](https://github.com/aamarin/wfctl/issues/1062#issuecomment-7531874379) reports the same pattern in #1030 and #1048, where more than half of the code findings trace to text that earlier fixes wrote.
+
+Each fix is a new commit, and each new commit sends both review groups around again to review the text the fix just wrote. As a result, a finding that is cheap to fix still costs a full review round. The agent weighs only the first cost when it decides to fix.
+
+The PR's review shows the difference. CodeRabbit raised two findings on the convention:
+
+1. An unfinished run's entry was due before the group's next run started, but its Time field needs that run's `started_at`. The convention contradicted itself, and every branch following it meets the contradiction the first time a run doesn't complete, so the tenth revision fixes it.
+2. The `wfctl.json` blob IDs are taken when the entry is written, so a fix committed between the run and the entry would name a configuration the run never used. We didn't fix this one. The case is rare, and the fix adds a step at the start of every review run, which works against the 5-minute budget. A retrospective can detect the case by comparing the run's `started_at` with the commit that changed `wfctl.json`.
+
+Retrospective 1 tests this under row H. For each fix in a participating branch, it records whether the finding would have caused a wrong note or a wrong decision, and how many review rounds the fix's commit triggered.
 
 ### Cohort
 
