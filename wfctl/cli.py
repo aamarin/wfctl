@@ -6488,20 +6488,21 @@ def _set_security_findings(repo_root: Path, value: bool) -> None:
     key = _SECURITY_FINDINGS_KEY
     literal = "true" if value else "false"
     path = repo_root / "wfctl.json"
-    if path.exists():
-        try:
+    try:
+        if path.exists():
             edited, problem = _with_security_findings(path.read_text(encoding="utf-8"), value)
-        except (OSError, UnicodeDecodeError) as e:
-            edited, problem = None, str(e)
-        if edited is None:
-            console.print(
-                f"[yellow]⚠[/yellow] left wfctl.json alone: {escape(problem or '')}",
-                soft_wrap=True,
-            )
-            return
-        path.write_text(edited, encoding="utf-8")
-    else:
-        path.write_text(f'{{\n  "{key}": {literal}\n}}\n', encoding="utf-8")
+        else:
+            edited, problem = f'{{\n  "{key}": {literal}\n}}\n', None
+        if edited is not None:
+            path.write_text(edited, encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        edited, problem = None, str(e)
+    if edited is None:
+        console.print(
+            f"[yellow]⚠[/yellow] left wfctl.json alone: {escape(problem or '')}",
+            soft_wrap=True,
+        )
+        return
     console.print(
         f"[green]✓[/green] wfctl.json: {key} is {literal}. "
         "It takes effect once this change merges into the trunk.",
