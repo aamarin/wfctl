@@ -16,7 +16,17 @@ The count is the number of paths deleted, backed up, or unlinked, and the noun i
 ℹ Backed up 1 pre-existing file(s) to .wf-skills-backup/ — restored by wfctl uninstall-skills
 ```
 
-A recorded path below a symlink prints install's existing `⚠ <path> is below a symlink — left alone`.
+The step leaves an item alone and keeps it on record when the copy's path runs through a symlinked folder. It does the same when the item's recorded backup does, and when an edited copy's backup destination does. The warning names the link:
+
+```
+⚠ .wf-skills-backup is a symlink, so .agents/trackers/github-board.sh was left alone
+```
+
+A recorded backup outside `.wf-skills-backup/` is never restored, since every backup wfctl makes is inside it:
+
+```
+⚠ its recorded backup src/app.py is outside .wf-skills-backup, so .agents/trackers/github.json was left alone
+```
 
 The first-install prompt changes from `No issue tracker configured. wf-skills ships a GitHub backend (.agents/trackers/github.json, via the \`gh\` CLI).` to `No issue tracker configured. wfctl has a GitHub backend built in (via the \`gh\` CLI).` The skip message's `GitHub   … install-skills --tracker github` line stays, and its last sentence drops "and your edits to its config", since the GitHub backend has no config in the repository.
 
@@ -44,6 +54,12 @@ The notice leaves the exit code unchanged. `doctor` no longer lists any `.agents
 ## `wfctl tracker-check github`
 
 Validates the built-in copy through the same loader dispatch uses, and names `<package>/tracker/backends/github/github.json` where it named `.agents/trackers/github.json`. A `{backend_dir}` token in any verb is valid.
+
+`tracker-check <name>` prints `Checking <path>` first for every backend, custom ones included, so the user sees which file was read.
+
+## `wfctl issue <verb>` with a broken built-in config
+
+The built-in GitHub config ships inside wfctl, so the notice for a missing or invalid one says `Reinstall or upgrade wfctl` where a custom backend's says `Fix it with the /scaffold-tracker skill`.
 
 ## `wfctl issue start|stop <n>` on a board with no such column
 
