@@ -119,7 +119,7 @@ authority that interprets that evidence as completion.
 | `/start-session` and `/end-session` handoff, and the restart hook | supporting | Q3/Q4: critical to continuity and unchanged in practice; they project derived state and carry the one thing that cannot be derived — the handoff prose | wfctl | A new host whose sessions end differently |
 | The dashboard TUI — rows, keys, refresh | supporting | Planned, nothing ships yet (#487). Q2: custom because nothing reads wfctl, but a plain build would do; it never certifies anything | wfctl | The attention question it renders |
 | Worktree discovery and lifecycle — workmux, tmux | generic | Q2: workmux is the only lifecycle authority; the planned dashboard hands requests to it | workmux | — |
-| Tracker adapters — GitHub, Jira, Gerrit | generic | Q2: nothing distinctive in talking to a tracker | the tracker's CLI | — |
+| Tracker and code review adapters. GitHub ships for both, while Jira for issues and Gerrit for code review are planned | generic | Q2: nothing distinctive in talking to a tracker or a code review tool | each tool's CLI | — |
 | Spec Kit step sequencing | generic | Q2: Spec Kit runs the steps; wfctl reads what they left | Spec Kit | — |
 
 ## Open questions
