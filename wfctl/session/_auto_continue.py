@@ -238,7 +238,7 @@ def _decide(
     if status.get("auto_approve") is False:
         return None
     # Status's answer rather than a comparison with `session`: the hook payload's
-    # id isn't the `CLAUDE_CODE_SESSION_ID` that `wfctl start` records, and
+    # id isn't the host session variable that `wfctl start` records, and
     # status reads the same variable the start did.
     if status.get("session_holder") == "other":
         return _message("Stopped: another conversation holds this branch.")
