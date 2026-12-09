@@ -70,7 +70,7 @@ observable outcome and ends with how it's verified, such as a test, a command
 and its expected output, or a walkthrough someone runs:
 
 ```
-- [ ] `wfctl issue search 'zzqx'` ends `search: none` and exits 0. Verified by `tests/test_tracker.py`.
+- [ ] When nothing matches, `wfctl issue search 'budget cents'` exits 0 and its last line is `search: none for "budget cents"`. Verified by `tests/test_tracker.py::test_search_sends_words_on_several_lines_as_one_line`.
 ```
 
 Mark an item `Should` when the issue can close without it, and leave the rest

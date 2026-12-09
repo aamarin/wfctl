@@ -278,6 +278,16 @@ attempt the create. Do not look for a way around a refusal — `gh` directly, or
 any other client — which is the one gate there is defeated by the run it
 constrains.
 
+**In an attended session, ask about filing only after `analysis-report.md` and the scan file are written.**
+Each finding here is agent-initiated, so when auto-approve is off the skill
+asks `File this?` before it files. A run nobody is watching would stop at that
+question with no report and no scan file. So write both first, with each
+finding still to file reading `Not filed: waiting on the user.` under its
+`→ Accepted:` line, then ask about all of them in one question. On a yes,
+file each one and replace that line with the filing line below. Under
+auto-approve the skill files without asking, so file each finding as it's
+settled.
+
 **Write each filing into `analysis-report.md` as soon as the create succeeds,**
 as a line `- **<cause>** — Filed as #<n>.` at the end of the report. If the run
 stops before the report is rewritten, that line is the only record a rerun can

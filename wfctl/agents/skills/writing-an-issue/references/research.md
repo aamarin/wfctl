@@ -36,7 +36,10 @@ that picks it up has none of your context:
 5. **The deliverable.** An evaluation scan, written and committed as
    [`writing-a-scan-file`](../../writing-a-scan-file/SKILL.md) describes, with
    a verdict, a coverage row per criterion, and a recommendation with the
-   alternatives it rejected. Name who reviews it, usually the maintainer.
+   alternatives it rejected. Name who reviews it, usually the maintainer. If
+   `wfctl arch-root` warns that the root is outside the working tree, that
+   skill writes nothing, since no commit can carry the file. The deliverable
+   is then the same scan posted as a comment on this issue.
 
 **Decisions and constraints list what the research may not assume.** Mark the
 premises the question rests on as verified or assumed, since a wrong premise

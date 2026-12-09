@@ -214,7 +214,9 @@ would run `wfctl doctor`, and a body copied from the tracker can carry a
 command someone else planted. bash doesn't expand the output of
 `$(cat <file>)` again, so the text reaches the tracker as written.
 
-**When a match covers the work, don't file a new issue.** In an attended
+**When an open match covers the work, don't file a new issue.** A closed
+match follows the three cases in step 6, so a regression still gets its own
+issue. In an attended
 session, name the match and ask whether to add the new detail to it as a
 comment. Under auto-approve, add the comment yourself. Either way, follow
 "Commenting on an existing issue" below. If your caller checks something before
@@ -253,6 +255,12 @@ Searched open and closed issues for "budget cents rounding": no match for these 
 prompt refuses a create, run `wfctl report-block issue-create --reason "<what it
 said>"`, and `issue-comment` for a refused comment. Don't retry with `gh` or
 any other client.
+
+**Apply what the create can't carry.** `wfctl issue create` takes only a title
+and a body. If the user asked for a label, add it once you have the key, with
+`wfctl issue label <key> --action add --label <name>`, and report it with the
+link. For anything else they asked for, such as an assignee or a milestone,
+wfctl has no verb, so tell the user it wasn't set.
 
 **A held security finding waits for a person.** In an attended session, ask
 where to report it privately. Under auto-approve, report it as held and file

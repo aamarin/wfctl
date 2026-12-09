@@ -122,8 +122,11 @@ forms, with the reason in the `Closes With` cell and never in the `Issue` cell,
 since wfctl reads any key in the `Issue` cell as this feature claiming it:
 
 1. The skill commented on an existing issue that covers the slice: the `Issue`
-   cell reads the key and `(existing)`, such as `#812 (existing)`, and `Closes
-   With` says the PR references that issue rather than closing it.
+   cell reads the key and `(existing)`, such as `#812 (existing)`. If the
+   existing issue asks for exactly this slice, `Closes With` gives the
+   tracker's closing keyword, such as `Closes #812`, since the PR resolves it.
+   If it covers more work, `Closes With` says the PR references that issue
+   rather than closing it, since the rest of its work is still open.
 2. The skill held a security finding: the `Issue` cell reads `_(TBD)_ held`,
    and `Closes With` holds the first line of the reason wfctl gave.
 3. The user declined both the comment and a new issue: the `Issue` cell reads
