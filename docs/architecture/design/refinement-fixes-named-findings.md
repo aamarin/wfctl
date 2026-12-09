@@ -35,7 +35,8 @@ Edit the sentence in `/test-planning` step 2 to read "each open BLOCKER in `plan
 `/test-planning` fixes only the findings its caller names, by ID, and reads the rest of the report for context only. Each caller states which findings it names:
 
 1. Plan review names the open BLOCKERs that cite `test-plan.md`, as section 4 item 6 already says.
-2. Design passes step 4 names the open BLOCKERs in `testing-review.md`, in both the first refinement and the one after a person lifts the stop.
+2. Design passes names the open BLOCKERs in `testing-review.md` by `TR` ID, at every point it runs a refinement: step 4's first refinement, the one after a person lifts the stop, and step 5's refinement after the cases are written. Step 4 already says "each open BLOCKER" in one place and "the findings" in another, and this makes them agree.
+3. Implement names the open BLOCKERs in `testing-review.md` by `TR` ID when a changed input sends it to `/test-planning`. It already names BLOCKERs, so only the ID is new.
 
 A run with no named findings, such as a refinement for a changed input with no BLOCKER open, fixes no finding. It still updates the plan for the changed input.
 
@@ -78,7 +79,7 @@ A caller that forgets to name its findings gets no fix. That failure is visible,
 
 ## Verification
 
-1. Tests in wfctl's suite pin that `/test-planning` step 2 fixes the named findings only, that plan review names its BLOCKERs by ID, and that design passes step 4 names its BLOCKERs in both places.
+1. Tests in wfctl's suite pin that `/test-planning` step 2 fixes the named findings only, and that plan review, design passes steps 4 and 5, and implement each name their BLOCKERs by ID.
 2. A walkthrough with one test plan BLOCKER and an open MAJOR and MINOR, both citing `test-plan.md`, shows the BLOCKER fixed and the MAJOR and MINOR text unchanged in `test-plan.md`.
 
 ## Log
