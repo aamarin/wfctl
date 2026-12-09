@@ -59,6 +59,12 @@ handoff rather than before the clear.
   passes, and the restart runs as it does today. A wrong bet loses the new hold,
   not a restart. A hook that finds no identity while the agent's `wfctl start`
   records one would disprove it.
+- **The identity the hook sees is the one the agent's commands see.** If the
+  hook saw an identity that was present but different, such as a stale
+  `WFCTL_SESSION_ID` exported in the shell that launched Claude Code, it would
+  read `"other"` and hold where `wfctl end` would pass. The fail-safe claim in
+  the first bet covers only a missing identity, not a stale one. The C9
+  walkthrough in a real pane is what checks this.
 - **A forked or resumed conversation gets its own session ID.** The 881 log
   shows one, since `707738c3…` differs from the `1cc60da9…` that started. If a
   host kept the ID across a fork, the hook would read `"self"`, and the restart
