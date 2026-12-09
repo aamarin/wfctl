@@ -645,7 +645,7 @@ def trunk_security_findings(
                 f"origin's default branch, {branch}, is the branch checked out; "
                 "file security findings from another branch",
             )
-        short, data, reason = _trunk_config(repo_root, timeout, branch)
+        short, _, data, reason = _trunk_config(repo_root, timeout, branch)
     except (ReviewError, subprocess.SubprocessError, OSError) as e:
         return TrunkSecurityFindings(False, str(e) or type(e).__name__)
     key = core.SECURITY_FINDINGS_KEY
