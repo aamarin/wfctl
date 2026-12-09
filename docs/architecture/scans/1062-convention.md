@@ -23,6 +23,8 @@ Each entry is a heading and at most 10 lines, and should take no more than 5 min
 2. `[agent]` for a value the agent states about its own run, which nobody can check.
 3. `unknown (<reason>)` for a value no record holds.
 
+`wfctl store specs` pushes the note to `specs-trunk`, which is as public as the repository. Name a reference by its file name or a link, never by its absolute path, and keep tokens, command lines, and private paths out of every field, the free-text ones included.
+
 ```markdown
 ## 2026-12-09T10:14Z code-review security run 2
 
