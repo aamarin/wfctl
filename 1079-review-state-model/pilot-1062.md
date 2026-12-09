@@ -87,3 +87,91 @@
 - Record: no completed run; the maintainer signed off through e6b17c6 at 2026-12-09T18:51Z [tool]
 - Feedback: e6b17c6 [tool] (1 warning raised by two reviewers and 3 nits applied; the warning was a defect in 7705376's own fix; 1 nit accepted for the PR body [agent])
 - Note cost: 2 min [agent]
+
+## 2026-12-09T19:46Z code-review security run 5
+
+- Method: convention 6248254f [agent]; wfctl 0.31.0, bundle 1b31f13503f4, installed 2026-12-09T15:29Z [tool]; trunk wfctl.json 47c31662a48c [tool]; branch wfctl.json at head 46e9b97d96b9 [tool], which this branch didn't edit [agent]; references read: AGENTS.md, others unknown [agent]
+- Model: claude-opus-5-5 for every Claude reviewer [agent]
+- Trigger: a fix commit on PR #1106 after CodeRabbit's review, run 1 of 4 since the user's sign-off at e6b17c6 [tool]; started by the agent [agent]
+- Reviewers: s1 claude reported, s2 claude reported, s3 codex relayed [tool] (Claude stand-in, since Codex was out of credits and Copilot over its monthly quota [agent]), s4 codex missing [tool]; each in its own fresh context [agent]
+- Time: 2026-12-09T19:16Z, replaced by run 6 at 2026-12-09T19:24Z, last report 2026-12-09T19:17Z [tool]
+- Record: no review note (run never completed), head 6344cc1 [tool]
+- Feedback: none; every reviewer approved with no findings [agent]
+- Note cost: 1 min [agent]
+
+## 2026-12-09T19:46Z code-review code run 5
+
+- Method: convention 6248254f [agent]; wfctl 0.31.0, bundle 1b31f13503f4, installed 2026-12-09T15:29Z [tool]; trunk wfctl.json 47c31662a48c [tool]; branch wfctl.json at head 46e9b97d96b9 [tool], which this branch didn't edit [agent]; references read: AGENTS.md, others unknown [agent]
+- Model: claude-opus-5-5 for every Claude reviewer [agent]
+- Trigger: a fix commit on PR #1106 after CodeRabbit's review, run 1 of 4 since the user's sign-off at e6b17c6 [tool]; started by the agent [agent]
+- Reviewers: c1 claude reported, c2 claude reported, c3 codex relayed [tool] (Claude stand-in, since Codex was out of credits and Copilot over its monthly quota [agent]), c4 codex missing [tool]; each in its own fresh context [agent]
+- Time: 2026-12-09T19:18Z, replaced by run 6 at 2026-12-09T19:25Z, last report 2026-12-09T19:24Z [tool]
+- Record: no review note (run never completed), head 6344cc1 [tool]
+- Feedback: 55cb94c (1 warning and 3 nits applied: the Decides wording in DesignPassStop, the Next label, the install time, and the exemption stated in a commit message) [agent]
+- Note cost: 1 min [agent]
+
+## 2026-12-09T19:46Z code-review security run 6
+
+- Method: convention 6248254f [agent]; wfctl 0.31.0, bundle 1b31f13503f4, installed 2026-12-09T15:29Z [tool]; trunk wfctl.json 47c31662a48c [tool]; branch wfctl.json at head 46e9b97d96b9 [tool], which this branch didn't edit [agent]; references read: AGENTS.md, others unknown [agent]
+- Model: claude-opus-5-5 for every Claude reviewer [agent]
+- Trigger: a fix commit on PR #1106 after CodeRabbit's review, run 2 of 4 since the user's sign-off at e6b17c6 [tool]; started by the agent [agent]
+- Reviewers: s1 claude reported, s2 claude reported, s3 codex relayed [tool] (Claude stand-in, since Codex was out of credits and Copilot over its monthly quota [agent]), s4 codex missing [tool]; each in its own fresh context [agent]
+- Time: 2026-12-09T19:24Z, replaced by run 7 at 2026-12-09T19:29Z, last report 2026-12-09T19:25Z [tool]
+- Record: no review note (run never completed), head 55cb94c [tool]
+- Feedback: none; every reviewer approved with no findings [agent]
+- Note cost: 1 min [agent]
+
+## 2026-12-09T19:46Z code-review code run 6
+
+- Method: convention 6248254f [agent]; wfctl 0.31.0, bundle 1b31f13503f4, installed 2026-12-09T15:29Z [tool]; trunk wfctl.json 47c31662a48c [tool]; branch wfctl.json at head 46e9b97d96b9 [tool], which this branch didn't edit [agent]; references read: AGENTS.md, others unknown [agent]
+- Model: claude-opus-5-5 for every Claude reviewer [agent]
+- Trigger: a fix commit on PR #1106 after CodeRabbit's review, run 2 of 4 since the user's sign-off at e6b17c6 [tool]; started by the agent [agent]
+- Reviewers: c1 claude reported, c2 claude reported, c3 codex relayed [tool] (Claude stand-in, since Codex was out of credits and Copilot over its monthly quota [agent]), c4 codex missing [tool]; each in its own fresh context [agent]
+- Time: 2026-12-09T19:25Z, replaced by run 7 at 2026-12-09T19:29Z, last report 2026-12-09T19:28Z [tool]
+- Record: no review note (run never completed), head 55cb94c [tool]
+- Feedback: f66a29b (all three reviewers found that 55cb94c's split comment moved the model's line numbers off its logs; a defect in the run 5 fix) [agent]
+- Note cost: 1 min [agent]
+
+## 2026-12-09T19:46Z code-review security run 7
+
+- Method: convention 6248254f [agent]; wfctl 0.31.0, bundle 1b31f13503f4, installed 2026-12-09T15:29Z [tool]; trunk wfctl.json 47c31662a48c [tool]; branch wfctl.json at head 46e9b97d96b9 [tool], which this branch didn't edit [agent]; references read: AGENTS.md, others unknown [agent]
+- Model: claude-opus-5-5 for every Claude reviewer [agent]
+- Trigger: a fix commit on PR #1106 after CodeRabbit's review, run 3 of 4 since the user's sign-off at e6b17c6 [tool]; started by the agent [agent]
+- Reviewers: s1 claude reported, s2 claude reported, s3 codex relayed [tool] (Claude stand-in, since Codex was out of credits and Copilot over its monthly quota [agent]), s4 codex missing [tool]; each in its own fresh context [agent]
+- Time: 2026-12-09T19:29Z, replaced by run 8 at 2026-12-09T19:36Z, last report 2026-12-09T19:30Z [tool]
+- Record: no review note (run never completed), head f66a29b [tool]
+- Feedback: none; every reviewer approved with no findings [agent]
+- Note cost: 1 min [agent]
+
+## 2026-12-09T19:46Z code-review code run 7
+
+- Method: convention 6248254f [agent]; wfctl 0.31.0, bundle 1b31f13503f4, installed 2026-12-09T15:29Z [tool]; trunk wfctl.json 47c31662a48c [tool]; branch wfctl.json at head 46e9b97d96b9 [tool], which this branch didn't edit [agent]; references read: AGENTS.md, others unknown [agent]
+- Model: claude-opus-5-5 for every Claude reviewer [agent]
+- Trigger: a fix commit on PR #1106 after CodeRabbit's review, run 3 of 4 since the user's sign-off at e6b17c6 [tool]; started by the agent [agent]
+- Reviewers: c1 claude reported, c2 claude reported, c3 codex relayed [tool] (Claude stand-in, since Codex was out of credits and Copilot over its monthly quota [agent]), c4 codex missing [tool]; each in its own fresh context [agent]
+- Time: 2026-12-09T19:30Z, replaced by run 8 at 2026-12-09T19:36Z, last report 2026-12-09T19:35Z [tool]
+- Record: no review note (run never completed), head f66a29b [tool]
+- Feedback: 97dd817 (3 wording nits applied) [agent]
+- Note cost: 1 min [agent]
+
+## 2026-12-09T19:46Z code-review security run 8
+
+- Method: convention 6248254f [agent]; wfctl 0.31.0, bundle 1b31f13503f4, installed 2026-12-09T15:29Z [tool]; trunk wfctl.json 47c31662a48c [tool]; branch wfctl.json at head 46e9b97d96b9 [tool], which this branch didn't edit [agent]; references read: AGENTS.md, others unknown [agent]
+- Model: claude-opus-5-5 for every Claude reviewer [agent]
+- Trigger: a fix commit on PR #1106 after CodeRabbit's review, run 4 of 4 since the user's sign-off at e6b17c6 [tool]; started by the agent [agent]
+- Reviewers: s1 claude reported, s2 claude reported, s3 codex relayed [tool] (Claude stand-in, since Codex was out of credits and Copilot over its monthly quota [agent]), s4 codex missing [tool]; each in its own fresh context [agent]
+- Time: 2026-12-09T19:36Z, last report 2026-12-09T19:37Z [tool]
+- Record: no completed run; the user signed off through 97dd817 at 2026-12-09T19:45Z, head 97dd817 [tool]
+- Feedback: none; every reviewer approved with no findings [agent]
+- Note cost: 1 min [agent]
+
+## 2026-12-09T19:46Z code-review code run 8
+
+- Method: convention 6248254f [agent]; wfctl 0.31.0, bundle 1b31f13503f4, installed 2026-12-09T15:29Z [tool]; trunk wfctl.json 47c31662a48c [tool]; branch wfctl.json at head 46e9b97d96b9 [tool], which this branch didn't edit [agent]; references read: AGENTS.md, others unknown [agent]
+- Model: claude-opus-5-5 for every Claude reviewer [agent]
+- Trigger: a fix commit on PR #1106 after CodeRabbit's review, run 4 of 4 since the user's sign-off at e6b17c6 [tool]; started by the agent [agent]
+- Reviewers: c1 claude reported, c2 claude reported, c3 codex relayed [tool] (Claude stand-in, since Codex was out of credits and Copilot over its monthly quota [agent]), c4 codex missing [tool]; each in its own fresh context [agent]
+- Time: 2026-12-09T19:37Z, last report 2026-12-09T19:41Z [tool]
+- Record: no completed run; the user signed off through 97dd817 at 2026-12-09T19:45Z, head 97dd817 [tool]
+- Feedback: none applied; 3 wording nits left at the round cap, and the user decides whether to fix them [agent]
+- Note cost: 1 min [agent]
