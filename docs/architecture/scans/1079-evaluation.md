@@ -23,7 +23,7 @@ The verdict is `inconclusive` because no test checks that the code or the skills
 | B | A decision table over #1065's states, written before any model ran | Resolved (finding 2) |
 | C | A TLA+ model of the same states, run by TLC through an upstream runner | Resolved (findings 3 to 5) |
 | D | Properties for unchanged inputs, a scan-only run, an open BLOCKER at implement, a stale sign-off, and a person's direction to refine | Resolved: nine properties, in the experiment README |
-| E | A failing run for each property, from `asis` or a deliberately broken variant, to show the check catches what it claims | Resolved (finding 6) |
+| E | A failing run for each property, from `asis` or a deliberately broken variant, to show the check catches what it claims | Resolved (findings 3 and 6) |
 | F | Whether the model finds a path the table didn't | Resolved (finding 7) |
 | G | Conformance: which existing tests pin the same rows | Outstanding (finding 8): the tests pin the skill text and the sign-off's binding, and none pins the sequences the model found |
 | H | Properties, assumptions, bounds, versions, results, and counterexamples delivered to #1065 as a comment | Resolved: posted on #1065 |
@@ -39,7 +39,7 @@ The verdict is `inconclusive` because no test checks that the code or the skills
 | Project | Pinned commit | License | Last push | Runs a verifier | Needs |
 | --- | --- | --- | --- | --- | --- |
 | opum-ai/proof-skills | `578749fd8baa` (2026-09-25) | MIT | 2026-09-25 | Yes. `tlaplus-model/scripts/tlc.sh` runs SANY and TLC and exits with TLC's code, and `lean-model/scripts/check_trust.sh` runs `lake build` | Java 11 or later and `tla2tools.jar`, or Lean 4 for the Lean skill |
-| tlaplus/AgentSkills | `f2adb5e4e2c6` (2026-02-03) | MIT | 2026-02-04 | No. Its three skills name TLA+ MCP tools and run nothing | An external TLA+ MCP server |
+| tlaplus/AgentSkills | `f2adb5e4e2c6` (2026-02-04) | MIT | 2026-02-04 | No. Its three skills name TLA+ MCP tools and run nothing | An external TLA+ MCP server |
 | leanprover/skills | `7d3da0282e7b` (2026-02-21) | Apache-2.0 | 2026-02-25 | Only in prose: a skill says to run `lake build` | Lean, elan, and Mathlib |
 | specula-org/Specula, now specular-org/Specular | `93155d6ff274` (2026-12-09) | Apache-2.0 | 2026-12-09 | Yes. `scripts/tlc/run_model_check.sh` runs TLC with a timeout | Java, Python, Maven, and an agent CLI with its own login |
 | quint-co/quint | `18a709556058` (2026-12-05) | Apache-2.0 | 2026-12-05 | `quint run` is a random simulator, and `quint verify` runs Apalache | Node 18 or later for `run`. Java 21 and an Apalache download for `verify` |

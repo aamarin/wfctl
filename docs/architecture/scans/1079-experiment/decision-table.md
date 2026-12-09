@@ -33,7 +33,7 @@ Rows 2 and 7 are #1065 items 2 and 1.
 | I3 | Planned part matches, no BLOCKER open | go on | go on | |
 | I4 | Planned part matches, a BLOCKER open, reached through the pipeline, and no sign-off reads the pass done (row I6) | not reached, since the plan review pass holds `tasks` | same | |
 | I5 | Planned part matches, a BLOCKER open, `/speckit.implement` run directly | go on | stop, unless a person's sign-off covers the plan as it is now | P3 |
-| I6 | A BLOCKER open, and a plan sign-off names the current `plan.md` | go on | go on only if a person signed off after the last review, on the current plan, spec and planned part | P4 |
+| I6 | Planned part matches, a BLOCKER open, and a plan sign-off names the current `plan.md` | go on | go on only if a person signed off after the last review, on the current plan, spec and planned part | P4 |
 
 Row I5 is #1065 item 4. Row I6 depends on what the sign-off binds, which the skill text doesn't say. `wfctl step sign-off` records only `plan.md`'s identity (`wfctl/cli.py`, `step_sign_off_cmd`), and `_evidence.plan_review` reads the pass done on any sign-off naming the current `plan.md`, before it reads the report. The table records the row, but it can't show whether a sequence of steps reaches it with a BLOCKER the person never saw.
 

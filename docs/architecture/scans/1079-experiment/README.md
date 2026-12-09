@@ -8,7 +8,7 @@ These two models check the plan review routing, the plan sign-off, implement's g
 2. `DesignPassStop.tla` models design passes step 4's stop on an open BLOCKER and how a person continues it (#1065 item 5).
 3. `decision-table.md` is the same rules as a decision table, written before either model ran.
 4. `cfg/` holds one TLC configuration per variant and property.
-5. `runs/` holds the TLC log of every run in the final sweep, and the counterexample trace of every run that found one. Local paths in the logs are replaced with `<tmp>` and `<scratchpad>`, and paths inside the repository are relative to its root. A trace of a liveness property ends by repeating its last row, marked ⚠, where TLC reports that the run stays in that state forever. In a trace of a safety property, the row marked ⚠ is the step that breaks the property, and TLC labels its action `Next`.
+5. `runs/` holds the TLC log of every run in the final sweep, and the counterexample trace of every run that found one. Local paths in the logs are replaced with `<tmp>` and `<scratchpad>`, and paths inside the repository are relative to its root. A trace of a liveness property ends by repeating its last row, marked ⚠, where TLC reports that the run stays in that state forever. In a trace of a safety property, the row marked ⚠ is the step that breaks the property. TLC names each step's action, except the implement step, which it labels `Next` because that step has no operator name of its own (`ReviewRouting.tla` line 211).
 
 ## Rerunning a check
 
