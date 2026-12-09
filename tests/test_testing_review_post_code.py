@@ -329,7 +329,7 @@ def test_an_answered_question_closes_in_the_rubric_and_the_mapping() -> None:
     never closed and the auto-approve stop never lifted (c1 and c2, code
     run 002)."""
     rubric = _flat(_skill_text("testing-review/references/post-code-rubric.md"))
-    assert rubric.count("unless an `answered:` line closes it (rule 21)") >= 3
+    assert rubric.count("unless an `answered:` line closes it (`post-code-report.md` rule 21)") >= 3
     contract = _flat(_skill_text("testing-review/references/post-code-report.md"))
     assert re.search(r"\| `escalated` \|[^|]*deferral[^|]*`accepted risk`", contract)
     reconciling = _flat(_reconciling())

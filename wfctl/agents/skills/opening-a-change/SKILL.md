@@ -385,7 +385,7 @@ block on it.
   6. Each finding still open in `testing-review.md`, with its ID and who
      decides it, where its `Decides` field names one.
   7. Each obligation the plan marks `escalated`, with its `Escalations` entry,
-     since the maintainer decides it.
+     since the person its `Decides` names decides it.
   8. Each obligation the plan marks `withdrawn`, with its reason, since the
      maintainer decides whether the reason holds.
   9. Each obligation the plan marks `accepted risk`, with the person and

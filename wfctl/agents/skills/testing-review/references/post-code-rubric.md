@@ -34,7 +34,8 @@ This dimension asks whether the plan covers what the sources state.
    3. An open pre-code finding with a `Decides` field stays with the person it
       names, whatever its priority. Carry it as an open finding at `WARNING`
       or above, with the same ` · Decides: <who>`, unless an `answered:` line
-      closes it (rule 21). The coordinator doesn't settle it.
+      closes it (`post-code-report.md` rule 21). The coordinator doesn't
+      settle it.
 5. **No pre-code review recorded.** If `testing-review.md` is missing, or
    `Assessment` is pending or carries only `/plan-review`'s
    `Reviewed: plan.md <id>` line, report one `WARNING` saying no pre-code
@@ -67,7 +68,7 @@ This dimension asks whether each obligation is met at the head.
    plan accounts for it.
 4. **Rows that wait on a person.** A `Case evidence` row carrying a `Decides`
    becomes an open finding with the same `Decides`, unless an `answered:` line
-   closes it (rule 21). That covers
+   closes it (`post-code-report.md` rule 21). That covers
    `not written: <why>. Decides: <who>`, a case or walkthrough that wasn't
    run, and a late case's `escalated: <why>. Decides: maintainer`. A case that
    wasn't written or run leaves its obligation `unresolved`. A late case keeps
@@ -87,8 +88,8 @@ in the changed lines.
    policy. A reason the policy doesn't support is a finding.
 3. **Escalated gaps.** An `escalated:` `Gaps` row stays open until the person
    its `Decides` names answers it. It isn't a justified exclusion. Carry it as
-   an open finding with the same `Decides`, unless an `answered:` line closes
-   it (rule 21).
+   an open finding with the same `Decides`, unless an `answered:` line
+   closes it (`post-code-report.md` rule 21).
 4. **No default threshold.** Apply no coverage percentage unless an accepted
    policy sets one, and say in the section which it was.
 

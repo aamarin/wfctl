@@ -19,7 +19,7 @@ Verification: full pass at 9f8e7d6c5b4a
 | O3 | verified | C3 tests/test_parse.py::test_parse_reads_the_version, failed at 1a2b3c4 (`AssertionError: assert None == 'v1'`, not replayed), passes at 9f8e7d6 | |
 | O4 | verified | C4 tests/test_parse.py::test_parse_strips_a_bom, failed before 2b3c4d5 (`AssertionError: assert '﻿v1' == 'v1'`, not replayed), passes at 9f8e7d6; the supplemental case C8 tests/test_parse.py::test_a_bom_only_file_is_empty, found in `Case evidence`, shows it too | 9 |
 | O5 | withdrawn | merged into O3, which is in the plan and verified | |
-| O6 | verified | C6 tests/test_parse.py::test_trailing_whitespace_is_kept, failed before 3c4d5e6 (`AssertionError: assert 'v1' == 'v1 '`, not replayed; the case came after its code), passes at 9f8e7d6 | 7 |
+| O6 | verified | C6 tests/test_parse.py::test_trailing_whitespace_is_kept, failed before 3c4d5e6 (`AssertionError: assert 'v1' == 'v1 '`, not replayed; the case came after its code, since the plan added O6 after review found the gap), passes at 9f8e7d6 | 7 |
 | O7 | unresolved | C7 not written: the plan's fixture needs a file larger than the repository allows. Decides: maintainer | 3 |
 | O8 | exempted | testing-policy.md, Exemptions: O8 asks only for the README.md edit, which has no runtime effect, and the policy exempts a docs edit inside a larger change | |
 | O9 | accepted risk | maintainer, issue comment on #1, read: "I accept O9 untested for this release" | |

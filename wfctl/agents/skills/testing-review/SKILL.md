@@ -312,7 +312,8 @@ Read these before judging anything:
    the `facts` list `wfctl status` prints with `--json`. The fact names the
    commit wfctl verified, which is the tree's current commit, and the
    coordinator may have committed since the run started. If the fact reads
-   `met` but the commit the fact names isn't the run's head, write `none recorded at <head>` and treat
+   `met` but the commit the fact names isn't the run's head, or it names no
+   commit, such as "passed on this tree", write `none recorded at <head>` and treat
    it as form 5 below. Otherwise read it as one of five forms, and write the
    form on the report's `Verification` line:
    1. `met`, passed at the head, in a repository with no light list:
@@ -416,7 +417,11 @@ recorded there each report carries a `WARNING` that costs a round.
    `BLOCKER`. Give that finding `escalated` again, citing the existing
    `Escalations` entry, with no new `/test-planning` run and no fix commit.
    Once the person records an `answered:` line, the reviewer reads the
-   obligation by `post-code-report.md`'s mapping table.
+   obligation by `post-code-report.md`'s mapping table. If the answer gives
+   the outcome, run `/test-planning` with the `answered:` line to add the
+   obligation whose `Source` cites it, as `plan-contract.md` says, then run
+   the pre-code mode again as item 2 does, since the new obligation is in
+   the planned part. A deferral needs neither run.
 4. **Reject a testing finding only with evidence.** The disposition table
    names the test and commits that verify the obligation, or the policy rule
    that exempts it. An implementing agent's equivalence claim for a surviving
@@ -437,13 +442,19 @@ recorded there each report carries a `WARNING` that costs a round.
    `escalated`, citing the row or finding, and don't run `/test-planning`
    for it, since `implementing-the-plan.md` keeps those questions out of
    `Escalations`. It stays open until that person answers.
+   A finding the reviewer raised with no plan row or pre-code finding behind
+   it, such as a policy departure from the rubric's defect-detection item,
+   has no place in the plan for an answer, so run `/test-planning` to add
+   an `Open clarifications` item naming the finding and its `Decides`, and
+   change nothing else. That section sits below the planned part, so it
+   needs no pre-code rerun, and `opening-a-change` names the item in the PR
+   body.
 
 An agent sign-off at the round cap doesn't resolve a testing obligation.
 Under auto-approve, once the round cap is reached, don't run
 `wfctl review agent-sign-off` while any obligation reads `unresolved` or
 is one the plan marks `escalated` with no `answered:` line, or any testing
-finding ends ` · Decides: <who>`. Stop and ask
-the user to sign off with `wfctl review sign-off --head <sha>`, the same
+finding ends ` · Decides: <who>`. Stop and ask the user to sign off with `wfctl review sign-off --head <sha>`, the same
 stop `opening-a-change` makes for an open question in the test plan or its
 pre-code review. Filing an issue doesn't answer the question, and the
 agent's sign-off would let the change merge with the question still open.

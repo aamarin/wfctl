@@ -90,7 +90,7 @@ what the reviewer found at the head.
 | `planned`, `reused` | `verified`, as above | `unresolved` |
 | `exemption claimed` | `exempted` | `unresolved` |
 | `accepted risk (<person>, <where>)` | `accepted risk`, when the row names a person and a place, and the place holds the acceptance where the reviewer can read it | `unresolved` |
-| `escalated` | once rule 21 reads its `answered:` line: for a deferral, `accepted risk`, quoting the line; for an answer that gives the outcome, the status of the obligation whose `Source` cites that line | `unresolved`, with Evidence naming the `Escalations` entry |
+| `escalated` | once rule 21 reads its `answered:` line: for a deferral, `accepted risk`, quoting the answer where rule 21 read it, as `read: "<words>"`; for an answer that gives the outcome, the status of the obligation whose `Source` cites that line | `unresolved`, with Evidence naming the `Escalations` entry |
 | `withdrawn (<reason>)` | the `withdrawn` marker, when the reason holds, such as an obligation merged into one still in the plan | `unresolved`, with a finding saying why the withdrawal doesn't hold |
 
 ## Rules
