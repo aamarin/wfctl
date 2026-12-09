@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: trackers, install-and-drift
 ---
@@ -101,3 +101,4 @@ As a result, wfctl also refuses a security finding filed from the trunk's own ch
 ## Log
 
 - 2026-12-08  proposed    — #1057: the issue skill needs a rule for security findings, and the maintainer wants private repositories to be able to file them
+- 2026-12-09  accepted    — approved at the permission prompt · drawing drawings/security-findings-filing-opt-in-data-flow.svg sha256:bdf1bf4797aa

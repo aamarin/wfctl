@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: trackers, design-method
 ---
@@ -81,3 +81,4 @@ The skill decides whether a match is a duplicate, and it picks new words when th
 ## Log
 
 - 2026-12-08  proposed    — #1057: the issue skill searches before filing, since the baseline found every duplicate could have been found
+- 2026-12-09  accepted    — approved at the permission prompt · drawing drawings/backend-tracker-searches-issues-data-flow.svg sha256:592b4c062fb8
