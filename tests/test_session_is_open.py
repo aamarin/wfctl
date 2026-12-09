@@ -406,7 +406,7 @@ def test_end_and_the_restart_hook_refuse_the_same_holder_states(
         "s", _restart.DEFAULT_THRESHOLD + 1, _restart.DEFAULT_THRESHOLD, [],
         lambda: "pane", lambda: (), lambda: relation,
     )
-    assert decision.kind == (_restart.HOLD_SESSION if refuses else _restart.END)
+    assert decision.kind == (_restart.HOLD_OWNER if refuses else _restart.END)
 
 
 @pytest.mark.parametrize(

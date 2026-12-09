@@ -80,7 +80,7 @@ END = "end"
 CLEAR = "clear"
 HOLD = "hold"
 HOLD_CHILDREN = "hold-children"
-HOLD_SESSION = "hold-session"
+HOLD_OWNER = "hold-session"
 SKIP = "skip"
 NOT_TAKEN = "not-taken"
 
@@ -454,7 +454,7 @@ def decide(
     from ._session import end_refuses
 
     if end_refuses(find_holder()):
-        return Decision(NOTHING) if decided(HOLD_SESSION) else Decision(HOLD_SESSION)
+        return Decision(NOTHING) if decided(HOLD_OWNER) else Decision(HOLD_OWNER)
 
     # Children next,
     # and only here: the restart is held before the handoff rather than before
@@ -513,7 +513,7 @@ def message(decision: Decision, repo_root: Path) -> str | None:
             "session restart held: /end-session restart recorded no stop — context "
             "not cleared; run /end-session restart then /clear yourself"
         )
-    if decision.kind == HOLD_SESSION:
+    if decision.kind == HOLD_OWNER:
         # The three commands in the order the user types them. The hook sends
         # none of them, since taking the branch over is the user's call and not
         # the restart's (`1107-restart-checks-end-refusal-first`).
