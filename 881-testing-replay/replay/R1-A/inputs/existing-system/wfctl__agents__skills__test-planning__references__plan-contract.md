@@ -1,0 +1,291 @@
+# The test plan's shape
+
+Every test plan is one file, `test-plan.md`, in the folder `wfctl
+feature-paths` prints as `FEATURE_DIR`. This page gives its header, its eleven
+sections in order, and what each pipeline step does with it. It's guidance an
+agent follows and a reviewer reads. wfctl's code doesn't parse the plan.
+
+## Header
+
+```markdown
+# Test plan: <feature or change title>
+
+Route: spec | no-spec
+Depth: exemption claim | light | full
+```
+
+The route is `no-spec` when `wfctl spec none` recorded that the change needs
+no spec, and `spec` otherwise. The depth follows from the route and the
+repository's testing policy:
+
+1. `exemption claim` only when an accepted testing policy grants an exemption
+   and the change meets its conditions. A policy can rule out parts of the
+   code, and a change there never claims the exemption.
+2. Otherwise `full` on the spec route and `light` on the no-spec route.
+
+A plan may go deeper than its route calls for, and never shallower.
+
+## Sections
+
+The eleven sections appear in this order, each as a `##` heading. The planning
+agent writes the first ten, except `Assessment`, and the implementing agent
+fills in the last. A light plan or
+an exemption claim writes "None." under a section with nothing in it, and keeps
+the heading.
+
+### Inputs
+
+```markdown
+| Input | Identity |
+| --- | --- |
+| spec.md | 3f1c9e… |
+| issue #42 | 691d84… |
+| docs/architecture/testing-policy.md | a07e51… |
+```
+
+One row for each file or issue the plan was derived from. A file is written
+relative to the spec folder when it's there, such as `spec.md` or
+`contracts/cli.md`, and relative to the repository root otherwise, such as
+`README.md` or `docs/architecture/testing-policy.md`. Every file row is looked
+up in the spec folder first and then under the repository root, as
+`/plan-review` does for its own inputs. An issue is written `issue #<n>`.
+
+A file the change will edit gets no row, since the plan states what that file
+must do and isn't derived from it. Implement recomputes the rows once the code
+is written, so a row for an edited file always mismatches and sends a finished
+change back to `/test-planning`. `plan-review.md` gets no row either, since
+each review replaces it, and the open findings it holds reach the plan when
+`/plan-review` runs this skill to fix them.
+
+Each identity is a git blob id:
+
+1. For a file, `cat <path> | git hash-object --stdin`, run from the repository
+   root, with the spec folder's path written out for a file there. The pipe
+   prints a hash even when `cat` finds no file, so read `cat`'s error, not the
+   hash, to tell whether the file is there before trying the repository root.
+2. For an issue, `wfctl issue content <n> | git hash-object --stdin`. The
+   `content` verb prints the issue's title and body and nothing else. The pipe
+   prints a hash even when the lookup fails, so read
+   `wfctl issue content`'s output, not the hash. An error, or a line saying
+   the tracker doesn't support `content`, is a failed lookup. A failed lookup
+   stops the step. Report it, and record no identity for that row,
+   since a refinement can't read an issue the lookup couldn't reach. Don't
+   hash `wfctl issue view` instead, because it prints links, labels, and the
+   comment count, which change while the issue's text stays the same.
+
+For a file, the first command prints the same id as `/plan-review` records
+for its own inputs, since it hashes them the same way.
+
+Every step that refines or reads the plan recomputes each row first. A row
+whose id differs means that input changed after the plan was written, and the
+step sends the agent to `/test-planning` to refine it. The issue's id changes
+only when someone edits its title or body. A new comment, a label, a project
+board move, or a linked issue leaves the id the same. A decision made in a
+comment reaches the plan once it's written into the issue body or the spec.
+
+A planning file in the spec folder with no row counts as changed. The planning
+files are `design.md`, `spec.md`, `plan.md`, `research.md`, `data-model.md`,
+`quickstart.md`, and each file under `contracts/`, wherever they exist. For
+example, a `contracts/` file added after the plan was written has no row, so
+the step sends the agent to `/test-planning`, which adds one. The issue and the
+records are checked only through the rows the plan already has, since which
+records apply is a judgment, and a sub-feature branch reads its parent's plan,
+which names the parent's issue.
+
+### Policy
+
+The accepted testing policy records that apply, by path, or the line "No
+accepted testing policy applies; the existing rules apply and no exemption is
+assumed."
+
+An exemption claim names the rule it relies on here and lists the existing
+checks that still run, such as the test suite and the linters.
+
+### Obligations
+
+```markdown
+| ID | Source | Expected outcome | Level | Disposition | Cases |
+| --- | --- | --- | --- | --- | --- |
+| O1 | FR-012 | Analyze reports an obligation with no task as HIGH | walkthrough | planned | C3 |
+| O2 | FR-008 | A plan for a change the policy rules out has no exemption | unit | planned | C1 |
+| O3 | issue #42 | A key containing `$(…)` is quoted | unit | withdrawn (merged into O1) | — |
+```
+
+1. **ID**: `O1`, `O2`, and so on. An ID is never reused, and a rerun never
+   renumbers one.
+2. **Source**: the requirement, record, policy rule, or issue that states the
+   behavior.
+3. **Expected outcome**: what a test observes. A source states it, never the
+   agent.
+4. **Level**: `unit`, `integration`, `end-to-end`, or `walkthrough` for a skill
+   a person exercises.
+5. **Disposition**: `planned`, `reused`, `exemption claimed`, `escalated`,
+   `accepted risk (<person>, <where>)`, or `withdrawn (<reason>)`. A withdrawn
+   obligation keeps its row with the reason. Only a person gives `accepted
+   risk`, and the row names them and where they accepted it, such as an issue
+   comment.
+6. **Cases**: the case IDs that show it, or the reason it has none.
+
+### Cases
+
+```markdown
+| ID | Test | Shows | Fails before |
+| --- | --- | --- | --- |
+| C1 | new: plan for a change the policy rules out has no exemption | O2 | |
+| C2 | tests/test_session_report.py::test_pointer_key_is_quoted | O1 | yes |
+| C3 | walkthrough: drop a task, run analyze | O1, O4 | |
+```
+
+A case is one test, new or existing. `Test` is `new: <what it does>` or an
+existing test as `path::name`. A case that shows several obligations is one row
+naming all of them. Case IDs follow the same rule as obligation IDs.
+
+`Fails before` is `yes` when the case is expected to fail on the code before
+the change, and blank otherwise. That covers a regression and every new case
+for behavior the change adds or fixes, and each of them has its test seen
+failing before the code, committed first where the testing policy asks for it.
+A case for behavior the change keeps, an existing test reused as it is, or a
+supplemental case the gap analysis adds after the code, is blank.
+
+### Failure families
+
+```markdown
+| Family | Applies |
+| --- | --- |
+| P1 text check misses alternate forms | C4 |
+| P2 silence reads as success | C5 |
+| P8 second host behaves like the first | no: the change runs on one host |
+```
+
+One row for each of P1 to P11 in `techniques-and-families.md`, and one for
+each family an accepted testing policy adds. `Applies` names the case that
+guards against the family, or says `no` with the reason. A light plan
+considers P1 to P4 and P7 first, and still gives the rest a row.
+
+### Escalations
+
+```markdown
+- E1  The spec doesn't say what decompose does with an obligation no
+      sub-feature delivers. Decides: maintainer. Held: decompose stops.
+```
+
+Each expected behavior that no input states, with who decides it and what the
+plan does until then. No obligation states an outcome for an escalated gap,
+since the agent would be inventing the rule its own tests then confirm.
+
+### Assumptions
+
+What the plan relies on that it didn't check, one bullet each.
+
+### Completion criteria
+
+What has to be true for the plan's obligations to count as met, such as every
+`planned` case passing and every escalation answered.
+
+### Assessment
+
+Only the assessor writes this section. The planning agent never does, since
+it would be judging its own plan.
+
+1. On the spec route, the `/plan-review` command writes it from the review's
+   findings: `adequate`, or `gaps` with one bullet per finding about the test
+   plan, and a line naming the plan and time it reviewed. Until the first
+   review, it reads "Pending: plan review hasn't assessed this plan yet."
+2. On the no-spec route, it reads "Pending: no assessor runs before code on
+   this route (#878)."
+
+A new plan starts with its route's pending line.
+
+### Open clarifications
+
+Questions raised while planning that a person still has to answer, each with
+where it was asked. #874's capture mechanism writes here once it ships.
+
+### Implementation
+
+The evidence the implementing agent records as it writes the tests, read by
+the post-code testing reviewer (#879) and the maintainer. Only the implementing
+agent fills it in, following `implementing-the-plan.md`. The planning agent
+writes only its pending line on a new plan and never changes or removes it.
+The implementing agent never writes `accepted risk` or calls its own tests
+adequate. Until implement starts, it reads
+"Pending: implementation hasn't started." A plan written before this section
+existed has no heading, and the implementing agent adds it at the end.
+
+It opens with a `Coverage` line, then two `###` subsections, `Case evidence`
+and `Gaps`, each holding one table. The example shows the line and both tables
+without their headings:
+
+```text
+Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against the changed lines
+
+| Case | Test | Evidence |
+| --- | --- | --- |
+| C1 | tests/test_status.py::test_stale_plan_stops_implement | failed at a1b2c3d: `AssertionError: 'stale' not in '...'`; passes at 9f8e7d6 |
+| C2 | tests/test_plan.py::test_inputs_rehash | reused, unchanged; passes at 9f8e7d6 |
+| C3 | tests/test_plan.py::test_inputs_rehash_marks_issue | reused, changed for O4: expected `ok` became `stale`; passes at 9f8e7d6 |
+| C4 | tests/test_cli.py::test_help_lists_new_flag | can't fail before: shows behavior the change keeps; passes at 9f8e7d6 |
+| C5 | tests/test_status.py::test_missing_plan_stops_implement | failed before 4e5f6a7: `AssertionError: 'missing' not in '...'`; passes at 9f8e7d6 |
+
+| Gap | Where | Disposition |
+| --- | --- | --- |
+| G1 | wfctl/_plan.py:88, the branch where the issue lookup times out | supplemental case C9 |
+| G2 | wfctl/_plan.py:120, `else` after an exhaustive match | no test: unreachable, the caller validates the route first |
+| G3 | wfctl/_plan.py:140, an unknown family name in the policy | escalated as E3 |
+```
+
+1. Every case gets a row in `Case evidence`, by its id. A case that wasn't
+   written says why, and its obligation goes to `Escalations`.
+2. A case marked `yes` under `Fails before` names the failure line, which is
+   an assertion about the behavior, and the commit it failed at. A test
+   committed failing is `failed at <commit>`, which a testing policy can
+   require. A test that shares a commit with its code is
+   `failed before <commit>`, and the reviewer checks out that commit's
+   parent, restores the test from the commit, and runs it. So is a case a
+   refinement adds after its code is committed, naming the commit that holds
+   the code, with the test taken from the branch and a note that the case came
+   after the code. A case for behavior the change keeps says "can't fail
+   before" and why.
+3. A reused test is `reused, unchanged` or `changed for <obligation>`, with the
+   old and new expectation.
+4. Every test row names the commit the test last passed at (`passes at`). A
+   walkthrough row names the commit it ran at and what it showed (`ran at`),
+   and a review row the commit it read (`read at`). A walkthrough or review
+   that wasn't run says why and where a person was asked to decide, such as
+   an `Escalations` entry or the PR body.
+5. A supplemental case the gap analysis adds tests code that's already
+   committed, so its row says "can't fail before" with that reason, and its
+   `Fails before` is blank.
+6. `Gaps` lists every decision in the changed lines with a branch no test
+   took, each with one choice: `supplemental case <id>`, `no test: <reason>`,
+   or `escalated as <E id>`. With
+   none, the table is replaced by "The analysis ran and found no uncovered
+   decision in the changed lines."
+7. The `Coverage` line says which coverage was read, branch or line, and the
+   command, or "none: no coverage tool; decisions read from the diff".
+8. After a rebase or an amend, the agent reruns each affected test at its new
+   commit and records the new ids. After a squash merge, the branch's commits
+   are fetched through the PR, such as GitHub's `refs/pull/<n>/head`.
+9. A sub-feature from decompose writes only the rows for the cases it delivers,
+   and stores the spec folder before the next wave starts.
+10. The section is complete before `wfctl step complete implement` on the spec
+    route, and before step 6 of the design passes on the no-spec route. A later
+    fix to production code, such as one after a failed verification or one for
+    a review finding, reruns the gap analysis over the lines it changed and
+    updates the rows it affects.
+
+## How each step uses the plan
+
+| Step | What it does |
+| --- | --- |
+| brainstorm | Seeds the plan once `design.md` is written |
+| specify, clarify, plan | Recompute the identities and refine the plan |
+| `/plan-review` | Recomputes the identities, refines the plan on a mismatch or a planning file with no row, then reads it as an input and writes `Assessment` |
+| tasks | Recomputes the identities, refines the plan on a mismatch or a planning file with no row, then puts the obligation IDs each test task carries in its line, as `[O1, O4]` |
+| analyze | Reports, as HIGH, a `planned` obligation with no task, and an input whose identity doesn't match or that has no row |
+| decompose | Recomputes the identities, refines the plan on a mismatch or a planning file with no row, then assigns each `planned` obligation to one sub-feature, gives a spanning one to the sub-feature that joins them and names it in both issue bodies, and stops on one no sub-feature delivers |
+| implement | Recomputes the identities, stops on a mismatch or a planning file with no row, writes each obligation's cases by `implementing-the-plan.md`, and writes `Implementation` |
+| design passes, steps 4 and 5 | Runs `/test-planning` before the failing test on the no-spec route, writes the cases by `implementing-the-plan.md`, and finishes `Implementation` before step 6 |
+
+A step that needs the plan and finds no `test-plan.md` stops and runs
+`/test-planning`. It doesn't read the missing file as nothing to test.
