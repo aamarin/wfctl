@@ -73,13 +73,14 @@ Only the `revise` row revises.
 
 A `done` pass reviews again only when the input check below finds something
 the last review didn't read: a changed input, or a test plan no testing
-reviewer has read in its current form. A restarted session replays this command from its handoff the same way a person
-types it, so the rule can't depend on who ran it. With nothing changed, the run
-starts no testing reviewer and no plan reviewer, and writes no report, no plan
-copy, no scan file section, and no `Assessment` section. It says in one line
-that nothing changed since the last review, and goes to section 8. The
-invocation's arguments don't change this, including a request to review again,
-since a handoff can quote them and a restart replays them.
+reviewer has read in its current form. A restarted session replays this
+command from its handoff the same way a person types it, so the rule can't
+depend on who ran it. With nothing changed, the run starts no testing reviewer
+and no plan reviewer, and writes no report, no plan copy, no scan file section,
+and no `Assessment` section. It says in one line that nothing changed since
+the last review, and goes to section 8. The invocation's arguments don't
+change this, including a request to review again, since a handoff can quote
+them and a restart replays them.
 
 A `pending` run happens only by hand, since the pipeline names `/plan-review`
 only once `plan` has run. It most often finds `spec.md` or `plan.md` missing,
@@ -128,9 +129,10 @@ left to check once the four above are skipped, counts as changed. A sign-off
 can leave a `done` pass over a report like that, and with nothing compared
 there's no evidence the inputs are unchanged.
 
-Then compare the test plan's planned part, its text above the first
-`## Assessment`, `## Open clarifications`, or `## Implementation` line, with
-the `test-plan.md (planned part)` row of `FEATURE_DIR/testing-review.md`.
+On the `N BLOCKER findings open` rows, compare the test plan's planned part,
+its text above the first `## Assessment`, `## Open clarifications`, or
+`## Implementation` line, with the `test-plan.md (planned part)` row of
+`FEATURE_DIR/testing-review.md`.
 Recompute it in `FEATURE_DIR` with:
 
 ```bash
@@ -154,9 +156,9 @@ new session a person started for it, so that reason chooses review. Section
 6 says when the session that wrote the plan stops instead. A match leaves the
 other rows to decide, so revise is still chosen when every row matches.
 
-On the `done` rows, a testing review is owed unless the last line of the test
-plan's `Assessment` section reads `Reviewed: test-plan.md (planned part) <id>
-on <timestamp>` and `<id>` equals the planned part recomputed as above. This is
+On the `done` rows, a testing review is owed unless the test plan's
+`Assessment` section has a `Reviewed: test-plan.md (planned part) <id> on
+<timestamp>` line and `<id>` equals the planned part, recomputed as above. This is
 the check `/speckit.implement` runs before its first task. Every other state
 means no testing reviewer has read the current test plan, and chooses review:
 a missing `test-plan.md` or `Assessment`, a pending line, the older
