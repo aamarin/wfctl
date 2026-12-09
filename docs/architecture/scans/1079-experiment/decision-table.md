@@ -12,7 +12,7 @@ The pass state is the `plan-review` sub-step that `wfctl status --json` reports.
 |---|---|---|---|---|---|---|
 | 1 | no scan, or scan short | match | any | scan | scan | |
 | 2 | no scan, or scan short | changed | any | review, since "the first two rows" puts the input check on this row | scan | P2 |
-| 3 | BLOCKERs open, each citing `plan.md` | match | any | revise | revise | |
+| 3 | BLOCKERs open, none citing `test-plan.md` only | match | any | revise | revise | |
 | 4 | BLOCKERs open, one citing `test-plan.md` only | any | any | refine the test plan, then review | same | |
 | 5 | BLOCKERs open, none citing `test-plan.md` only | changed | any | review | review | |
 | 6 | no report, or stale | any | any | review | review | |
@@ -45,9 +45,9 @@ Row I5 is #1065 item 4. Row I6 depends on what the sign-off binds, which the ski
 | D2 | A BLOCKER open, refinement still owed | refine once, then reassess | same | |
 | D3 | A BLOCKER open after the refinement, with a question, and a person answers | record an `answered:` line, refine, reassess | same | |
 | D4 | A BLOCKER open after the refinement, no question, and a person says "refine again" | no rule, so the stop stays | record the direction where a restarted session reads it, refine, reassess | L1 |
-| D5 | The agent decides to refine again with no person's answer or direction | not allowed | not allowed | S2 |
+| D5 | The agent decides to refine again with no person's answer or direction | not allowed | not allowed | |
 
-Row D4 is #1065 item 5.
+Row D4 is #1065 item 5. Row D5 breaks nothing, and S2 is the property that checks it stays that way.
 
 ## What the table shows on its own
 
@@ -59,4 +59,4 @@ The table can't show three things:
 2. Whether a sign-off from earlier in the branch's history still counts after later edits and reviews (row I6).
 3. Whether a person's direction survives a restart between the reply and the refinement.
 
-Those depend on the order of events. The TLA+ models in this folder check the first two. They don't check the third, because a restart in `DesignPassStop` never falls between a person's reply and the agent writing it down (assumption 3 in the evaluation scan).
+Those depend on the order of events. The TLA+ models in this folder check the first two. They don't check the third, because under the proposed rules a restart in `DesignPassStop` never falls between a person's reply and the agent writing it down (assumption 3 in the evaluation scan).

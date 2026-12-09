@@ -8,11 +8,11 @@ These two models check the plan review routing, the plan sign-off, implement's g
 2. `DesignPassStop.tla` models design passes step 4's stop on an open BLOCKER and how a person continues it (#1065 item 5).
 3. `decision-table.md` is the same rules as a decision table, written before either model ran.
 4. `cfg/` holds one TLC configuration per variant and property.
-5. `runs/` holds the TLC log of every run in the final sweep, and the counterexample trace of every run that found one. Local paths in the logs are replaced with `<tmp>` and `<scratchpad>`.
+5. `runs/` holds the TLC log of every run in the final sweep, and the counterexample trace of every run that found one. Local paths in the logs are replaced with `<tmp>` and `<scratchpad>`, and paths inside the repository are relative to its root. A trace of a liveness property ends by repeating its last row, marked ⚠, where TLC reports that the run stays in that state forever.
 
 ## Rerunning a check
 
-You need a Java runtime (11 or later), TLC, and the `tlc.sh` runner from opum-ai/proof-skills. The runner parses the spec with SANY, runs TLC, and exits with TLC's code: 0 when no property is violated, 12 for a violated invariant, and 13 for a violated temporal or action property.
+You need a Java runtime (11 or later), TLC, and the `tlc.sh` runner from opum-ai/proof-skills. The runner parses the spec with SANY, runs TLC, and exits with TLC's code: 0 when no property is violated, 12 for a violated invariant, and 13 for a violated temporal or action property. The steps below clone the runner and run it in one go, so read `tlc.sh` at the pinned commit on GitHub first.
 
 ```bash
 (
@@ -22,12 +22,12 @@ You need a Java runtime (11 or later), TLC, and the `tlc.sh` runner from opum-ai
   echo "28db9aefb82351b746c3d87cfab58a9c82ae704ebcc9ee7544b79e68462d6f1b  $T/tla2tools.jar" | sha256sum -c -
   git clone https://github.com/opum-ai/proof-skills "$T/proof-skills"
   git -C "$T/proof-skills" checkout 578749fd8baa6456d89d7a0037c88bc09a89213d
-  TLA2TOOLS="$T/tla2tools.jar" PYTHONSAFEPATH=1 bash "$T/proof-skills/skills/tlaplus-model/scripts/tlc.sh" \
+  TLA2TOOLS="$T/tla2tools.jar" PROOF_SKILLS_TOOLS="$T" PYTHONSAFEPATH=1 bash "$T/proof-skills/skills/tlaplus-model/scripts/tlc.sh" \
     docs/architecture/scans/1079-experiment/ReviewRouting.tla --config cfg/RR_asis_P1.cfg --out "$T/rr-asis-p1" -- -workers 4
 )
 ```
 
-Run it from the repository root. It downloads into a new temporary folder, outside the repository, and stops at the first step that fails, including a hash mismatch. `--config` is relative to this folder, since the runner changes into the spec's folder before it starts TLC. Read `tlc.sh` before running it.
+Run it from the repository root. It downloads into a new temporary folder, outside the repository, and stops at the first step that fails, including a hash mismatch. `PROOF_SKILLS_TOOLS` points the runner at the temporary folder, so it doesn't add a jar or a Java runtime from `~/.cache/proof-skills` to the run. `--config` is relative to this folder, since the runner changes into the spec's folder before it starts TLC.
 
 The `v1.8.0` release is a rolling release that GitHub rebuilds. The digest above matches the jar built on 2026-12-06, so the check fails after the next rebuild. To pin a jar, use the asset of a fixed tagged release and its digest.
 
@@ -42,7 +42,7 @@ The properties about what a person accepted read ghost variables. In `ReviewRout
 | P3 | Implement doesn't start past an open BLOCKER unless a person signed off. | 4 |
 | P4 | Whatever lets implement start covers the inputs on disk now: a clean review of them, or a person's sign-off made after the last review. | 4 |
 | P4b | A person's sign-off doesn't cover inputs that changed after it. This is P4 without the rule that a later review replaces a sign-off. | 4 |
-| P5 | When nothing waits on a person, the agent always has a step that isn't a no-op. | 1 |
+| P5 | Before implement starts, when no BLOCKER is open, rounds remain, and the mode table chooses no run, the agent can still refine the test plan or start implement. | 1 |
 | S1 | Code starts only on a planned part the testing reviewer read and left no BLOCKER on. | 5 |
 | S2 | After the one owed refinement, a refinement at a stop follows a person's answer or direction given at that stop. | 5 |
 | L1 | A person's "refine again" is acted on. | 5 |
@@ -61,10 +61,12 @@ The properties about what a person accepted read ghost variables. In `ReviewRout
 
 | Variant | P1 | P2 | P3 | P4 | P4b | P5 |
 |---|---|---|---|---|---|---|
-| `asis` (today) | **violated** ([trace](runs/RR_asis_P1.trace.md)) | **violated** ([trace](runs/RR_asis_P2.trace.md)) | **violated** ([trace](runs/RR_asis_P3.trace.md)) | **violated** ([trace](runs/RR_asis_P4.trace.md)) | **violated** ([trace](runs/RR_asis_P4b.trace.md)) | holds |
+| `asis` (today) | **violated** ([trace](runs/RR_asis_P1.trace.md)) | **violated** ([trace](runs/RR_asis_P2.trace.md)) | **violated** ([trace](runs/RR_asis_P3.trace.md)) | **violated** ([trace](runs/RR_asis_P4.trace.md)) | **violated** ([trace](runs/RR_asis_P4b.trace.md)) | holds, trivially |
 | `fixed` (proposed) | holds | holds | holds | holds | holds | holds |
 | `mut_rows` (broken: unchanged-input test skips the planned part) | holds | holds | holds | holds | holds | **violated** ([trace](runs/RR_mut_rows_P5.trace.md)) |
 | `mut_signplan` (broken: sign-off binds `plan.md` only) | **violated** ([trace](runs/RR_mut_signplan_P1.trace.md)) | holds | holds | **violated** ([trace](runs/RR_mut_signplan_P4.trace.md)) | **violated** ([trace](runs/RR_mut_signplan_P4b.trace.md)) | holds |
+
+`asis` holds P5 trivially, since its mode table never chooses "no run", and that is the only dead end P5 detects.
 
 The runs below restrict who can act, so a violation has to come through the pipeline or through a person's sign-off.
 

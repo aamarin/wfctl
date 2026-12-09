@@ -65,7 +65,7 @@ Each trace is in `docs/architecture/scans/1079-experiment/runs/`, and each was f
 
 1. P1 (`RR_asis_P1`): a review finds nothing, and a replay of `/plan-review` reviews the same inputs again and spends a second round.
 2. P2 (`RR_asis_P2`): a review leaves no scan section, the spec changes, and the next run reviews instead of writing the scan.
-3. P3 (`RR_asis_P3`): a review leaves a BLOCKER, and a direct `/speckit.implement` starts. Through the pipeline alone (`RR_asis_P3_pipeline`), the shortest path is the agent signing off its own plan, since nothing requires a person to run `wfctl step sign-off`. Who may run that command is the open question in #100. With only a person able to sign off, P3 holds on `main` (`RR_asis_P3_person`).
+3. P3 (`RR_asis_P3`): a review leaves a BLOCKER, and a direct `/speckit.implement` starts. Through the pipeline alone (`RR_asis_P3_pipeline`), the agent signs off its own plan and implement starts, since nothing requires a person to run `wfctl step sign-off`. Who may run that command is the open question in #100. With only a person able to sign off, P3 holds on `main` (`RR_asis_P3_person`), so at these bounds every pipeline-only path that breaks P3 goes through the agent's own sign-off.
 4. L1 (`DP_asis_L1`): after the one refinement, a BLOCKER with no question stays open, and the person's "refine again" never leads to a refinement.
 
 #### 4. On `main`, a sign-off keeps the plan review pass done after the spec changes and a new review finds a BLOCKER
@@ -80,7 +80,7 @@ TLC found this sequence with only a person able to sign off and implement reacha
 4. A replayed `/plan-review` reviews the plan against the new spec, refines the test plan, and finds a BLOCKER citing `plan.md`.
 5. The pass still reads `done`, since `plan.md` is unchanged and the sign-off names it, so the pipeline goes on to implement.
 
-This means a person's sign-off authorizes a BLOCKER the person never saw, found against a spec that didn't exist when they signed. The same holds when the test plan's planned part changes after a sign-off (`RR_mut_signplan_P4b`, which applies today's binding to the proposed fix).
+This means a person's sign-off authorizes a BLOCKER the person never saw, found against a spec that didn't exist when they signed. Binding the sign-off to `plan.md` alone also lets implement start after a person edits the test plan's planned part, with no review of the edit (`RR_mut_signplan_P4b`, which applies today's binding to the proposed rules and runs `/speckit.implement` directly).
 
 A stricter reading counts any later review as replacing a sign-off, even when the inputs are the same. TLC shows that reading is also broken today (`RR_asis_P4_person`): after a clean review, a person signs off, a replayed review of the same inputs finds a new BLOCKER the person never saw, and the pass stays `done`. Whether a re-review of the same inputs needs a new sign-off is a policy question for #1065.
 
@@ -143,9 +143,9 @@ proof-skills' `tlaplus-model` runner is the candidate worth evaluating for selec
 
 1. A file is a version number. The model doesn't see which lines changed, so any edit counts as a change.
 2. The reviewer's verdict is a free choice, so the model explores every outcome, including outcomes a real reviewer wouldn't reach.
-3. A restart happens only when the agent has stopped, since the restart hook runs at the end of a turn. In `DesignPassStop`, the agent always has a step left while a person's answer or direction is unwritten, so a restart never falls between the reply and the agent writing it down. That means the model doesn't check that a direction survives a restart, and by reading the rules, a variant that kept the direction only in the conversation would pass every property. No run tested that variant.
+3. A restart happens only when the agent has stopped, since the restart hook runs at the end of a turn. In the `fixed` variant of `DesignPassStop`, the agent always has a step left while a person's answer or direction is unwritten, so a restart never falls between the reply and the agent writing it down. That means the model doesn't check that a written direction survives a restart. In `asis`, which has no rule for a direction, a restart can fall there (`DP_asis_L1`).
 4. An explicit re-review is a request the current session holds. The model assumes #1065 adds a signal that tells it apart from a replayed handoff, since today a person typing `/plan-review` and a resumed session running it look the same.
-5. The review cap is a bound on rounds, not the auto-approve cap's revocation, and a sign-off doesn't change the round count. On `main`, `review_count` counts each sign-off toward the auto-approve cap like a review. Finding 4's sequence stays within the cap either way, so its result stands.
+5. The model's review cap bounds review rounds, and a sign-off doesn't use one. On `main`, `review_count` also counts each sign-off made under an auto-approve grant, and `_apply_review_cap` in `wfctl/cli.py` doesn't turn auto-approve off while the plan review pass reads `done`. Finding 4's pass reads `done`, so on `main` the cap doesn't stop its sequence.
 6. Refinement at the bound leaves the planned part unchanged, which can hide a path that needs more edits than the bound allows.
 7. The `fixed` variants let only a person sign off, which answers #100's open question one way. Their P3 and P4 results hold only if only a person may run `wfctl step sign-off`.
 
