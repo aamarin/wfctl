@@ -301,6 +301,41 @@ def test_an_escalation_runs_the_pre_code_review_again_before_the_next_testing_ru
     assert re.search(r"pre-code mode again[^.]*`Assessment`", rules)
 
 
+def test_the_coordinator_records_a_pass_at_the_head_before_the_first_testing_run() -> None:
+    """`wfctl verify --light` exits 1 and records nothing in a repository with
+    no light list, and the coordinator meets the reconciliation section only
+    at Step 5, after the run has started. Either way the first testing run
+    spent a round on a missing verification (c1 and c2, code run 002)."""
+    skill = _flat(_reconciling())
+    assert re.search(r"`wfctl verify --light`, or `wfctl verify`[^.]*no light list", skill)
+    panel = _skill_text("fanning-out-code-review/SKILL.md")
+    step1 = _flat(panel[panel.index("## Step 1:"):panel.index("## Step 2:")])
+    assert re.search(r"`testing-review`[^.]*### Reconciling post-code findings", step1)
+
+
+def test_the_escalation_rule_runs_the_pre_code_mode_in_the_same_item() -> None:
+    """The `/test-planning` run in item 2 is what leaves `Assessment` stale,
+    so the rerun has to follow it there. Under item 3 the first run after an
+    escalation still carried the stale-review `WARNING` (c1 and c2, code run
+    002)."""
+    item2 = _block_with(_reconciling(), "**To escalate, run `/test-planning`")
+    assert "pre-code mode again" in _flat(item2)
+
+
+def test_an_answered_question_closes_in_the_rubric_and_the_mapping() -> None:
+    """Rule 21 closes a question with a quoted `answered:` line, but the
+    rubric still carried every `Decides` question open, and an `escalated`
+    obligation mapped only to `unresolved`, so a deferral the person gave
+    never closed and the auto-approve stop never lifted (c1 and c2, code
+    run 002)."""
+    rubric = _flat(_skill_text("testing-review/references/post-code-rubric.md"))
+    assert rubric.count("unless an `answered:` line closes it (rule 21)") >= 3
+    contract = _flat(_skill_text("testing-review/references/post-code-report.md"))
+    assert re.search(r"`escalated`[^|]*deferral[^|]*`accepted risk`", contract)
+    reconciling = _flat(_reconciling())
+    assert re.search(r"marks `escalated` with no `answered:` line", reconciling)
+
+
 def test_the_rubric_judges_survivors_recorded_results_and_open_questions_by_source() -> None:
     """Each of these rules is one a later issue owns the evidence for, so the
     rubric is the only place the reviewer learns what to do once that evidence
