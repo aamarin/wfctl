@@ -122,7 +122,7 @@ if [[ "$ids" == NOCOL$'\x1f'* ]]; then
   if [[ -n "$guard_column" && "$current" != "$guard_column" ]]; then
     exit 0
   fi
-  echo "⚠ github board: no column \"$status\" on project '$title' — $issue left in ${current:-no column}."
+  echo "⚠ github board: no column \"$status\" on project '$title' — #$issue left in ${current:-no column}."
   exit 0
 fi
 

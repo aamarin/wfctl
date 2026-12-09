@@ -4855,9 +4855,10 @@ def _unsafe_backup(repo_root: Path, backup_rel: object) -> str | None:
     the repository and deletes it there. Every restore asks this, so the three
     of them refuse the same records. A value that isn't a path, or a path with
     no first folder such as `.`, is refused the same way rather than raising
-    partway through an unattended install.
+    partway through an unattended install. So is the backup folder itself,
+    which would move every backup in it onto one installed path.
     """
-    if not isinstance(backup_rel, str) or not Path(backup_rel).parts:
+    if not isinstance(backup_rel, str) or len(Path(backup_rel).parts) < 2:
         return f"its recorded backup {backup_rel!r} is not a path in {_BACKUP_DIR}"
     backup = _recorded_path(repo_root, backup_rel)
     if backup is None or Path(backup_rel).parts[0] != _BACKUP_DIR:
@@ -7140,7 +7141,7 @@ def install_skills_cmd(
 
     restored_originals = 0
     if prune:
-        for _, item in orphans:
+        for layer, item in orphans:
             path = _recorded_path(repo_root, item["path"])
             if path is None:
                 console.print(
@@ -7163,6 +7164,11 @@ def install_skills_cmd(
                     "was left alone",
                     soft_wrap=True,
                 )
+                # Kept on record, as the retirement step keeps one, so the
+                # file left on disk and its backup still have a record naming
+                # them.
+                items[layer].append({**item, "orphaned": True})
+                manifest[layer]["items"] = items[layer]
                 continue
             _remove_recorded(path)
 
@@ -7416,7 +7422,7 @@ def uninstall_skills_cmd(
         if item.get("retired") and os.path.lexists(path):
             console.print(
                 f"[yellow]⚠[/yellow] {escape(item['path'])} exists, so its backup "
-                f"{escape(item.get('backup', '?'))} was left in place",
+                f"{escape(str(item.get('backup', '?')))} was left in place",
                 soft_wrap=True,
             )
             continue
