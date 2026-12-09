@@ -7,7 +7,7 @@
 
 State: exploratory
 Person who knows the domain: Andre Marin
-Last checked against the code: 2026-09-24, 5dcf6fb
+Last checked against the code: 2026-12-09, c45d4750
 Records this model draws on: `session-state-is-re-derived`, `wfctl-runs-the-verification`, `a-run-cursor-is-execution-state-not-evidence`, `pipeline-state-is-one-payload`
 
 ## Domain vision statement
@@ -15,7 +15,7 @@ Records this model draws on: `session-state-is-re-derived`, `wfctl-runs-the-veri
 Others can run the work. wfctl answers: what does the durable evidence prove
 happened?
 
-wfctl's unique core is evidence-derived workflow truth. It reads durable
+wfctl's core is evidence-derived workflow truth. It reads durable
 feature artifacts, verification results, and architecture records to determine
 what obligations have actually been satisfied, what is still pending, what is
 inapplicable, and what needs human attention. It does not let an agent, runner
@@ -32,8 +32,7 @@ or shrink while the capability stays. `resume` belongs to the core only as a
 projection of derived state; if it ever owns a remembered execution position,
 it competes with Spec Kit and leaves the core.
 
-The second thing wfctl carries that nobody else does is the method around Spec
-Kit. Its purpose is to reduce AI slop: brainstorm the architecture and design
+The second thing wfctl carries is the method around Spec Kit. Its purpose is to reduce AI slop: brainstorm the architecture and design
 up front, and think the structure of the code through well enough before it is
 formalized into a spec, then carried through Spec Kit into implementation. It
 also has to leave enough detail and understanding behind, across sessions, that
@@ -53,6 +52,28 @@ runs over a finished implementation before `verify` (#463), and `model-the-domai
 as a second level-2 method (#464). Each one changes what an agent is told to do and what evidence it leaves,
 and the evidence is what connects this half to the first: a design decision
 that reaches disk is one wfctl can later hold the work to.
+
+The method is business-driven. Each change starts from the problem it solves,
+the value to the project and its stakeholders, its risks, and the outcome we
+want, and those answers decide the order of the work and the depth of each
+step. Value includes preserving value, reducing risk, and using resources
+responsibly, not only a financial return. Effort is proportional: a change
+that alters no behavior skips the spec steps, a test plan is written at the
+depth the change's risk calls for, and domain modeling runs only where the
+complexity is in the business rules. Tokens, context, time, the maintainer's
+attention, and maintenance are design constraints, and no budget waives
+verification, review independence, security, or the maintainer's authority.
+
+The method is shared, and the context is not. The skills are the same in every
+repository, while each repository keeps its own domain model, accepted
+records, testing policy, and `wfctl.json`, so agents reuse decisions the
+repository already approved instead of rediscovering them for each issue.
+
+Improving the method from evidence is planned rather than shipped. #1055
+tested what the artifacts wfctl already keeps can show and proposed a
+retrospective method, #1062 pilots it, #1038 measures review yield, rework,
+and token cost, and #873 researches a shared proportionality policy. A change
+to the method still lands only once the maintainer approves it.
 
 Across many worktrees, the same truth answers one more question: which of them
 needs a human now. That judgment is core; the screen that shows it is not.
