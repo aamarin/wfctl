@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 350" width="760" height="350" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" role="img"><title>Incremental workflow corrections</title><style>
+.bg{fill:#ffffff}.box{fill:#f6f8fa;stroke:#57606a;stroke-width:1.5}.active{fill:#dafbe1;stroke:#1a7f37;stroke-width:1.5}.name{fill:#1f2328;font-size:15px;font-weight:600}.label{fill:#1f2328;font-size:13px}.caption{fill:#59636e;font-size:13px}.edge{stroke:#57606a;stroke-width:1.5;fill:none}.later{stroke-dasharray:5 4}.head{fill:#57606a}.refused-edge{stroke:#cf222e;stroke-width:2;fill:none}.refused-label{fill:#cf222e;font-size:13px;font-weight:600}
+@media(prefers-color-scheme:dark){.bg{fill:#0d1117}.box{fill:#161b22;stroke:#8b949e}.active{fill:#04260f;stroke:#3fb950}.name,.label{fill:#e6edf3}.caption{fill:#9198a1}.edge{stroke:#8b949e}.head{fill:#8b949e}.refused-edge{stroke:#ff7b72}.refused-label{fill:#ff7b72}}
+</style><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="head"/></marker></defs><rect x="0" y="0" width="760" height="350" rx="8" class="bg"/><text x="20" y="28" class="name">Incremental workflow corrections</text>
+<rect x="25" y="52" width="300" height="52" rx="6" class="active"/>
+<text x="175" y="82.5" text-anchor="middle" class="name">1. Unnecessary review dispatch</text>
+<rect x="25" y="142" width="300" height="52" rx="6" class="box"/>
+<text x="175" y="172.5" text-anchor="middle" class="name">2. Refinement scope</text>
+<rect x="25" y="232" width="300" height="52" rx="6" class="box"/>
+<text x="175" y="262.5" text-anchor="middle" class="name">3. Blockers and human continuation</text>
+<rect x="440" y="52" width="290" height="52" rx="6" class="box"/>
+<text x="585" y="82.5" text-anchor="middle" class="name">Merge, install, and validate</text>
+<rect x="440" y="232" width="290" height="52" rx="6" class="box"/>
+<text x="585" y="262.5" text-anchor="middle" class="name">#1079: model states and authority</text>
+<path d="M325 78 H438" class="edge" marker-end="url(#arrow)"/>
+<text x="380" y="67" text-anchor="middle" class="label">first correction</text>
+<path d="M585 104 V123 H175 V140" class="edge" marker-end="url(#arrow)"/>
+<text x="465" y="119" text-anchor="middle" class="label">validated</text>
+<path d="M175 194 V230" class="edge" marker-end="url(#arrow)"/>
+<text x="188" y="215" text-anchor="start" class="label">validate before proceeding</text>
+<path d="M440 258 H327" class="edge later" marker-end="url(#arrow)"/>
+<text x="383" y="247" text-anchor="middle" class="label">model evidence</text>
+<text x="20" y="335" class="caption">Each correction is merged, installed, and validated before dependent work.</text></svg>
