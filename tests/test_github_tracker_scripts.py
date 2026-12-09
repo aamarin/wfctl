@@ -203,12 +203,20 @@ def test_a_failed_thread_page_exits_non_zero(tmp_path: Path) -> None:
 _REPO = json.dumps({"nameWithOwner": "acme/app"})
 
 
+_HERE = "https://api.github.com/repos/acme/app"
+
+
 def _response(*items: tuple[int, str, str], total: int | None = None,
-              incomplete: bool = False) -> str:
+              incomplete: bool = False, elsewhere: tuple[int, ...] = ()) -> str:
+    """A search answer. The numbers in `elsewhere` belong to another repository."""
     return json.dumps({
         "total_count": len(items) if total is None else total,
         "incomplete_results": incomplete,
-        "items": [{"number": n, "state": s, "title": t} for n, s, t in items],
+        "items": [
+            {"number": n, "state": s, "title": t,
+             "repository_url": "https://api.github.com/repos/other/x" if n in elsewhere else _HERE}
+            for n, s, t in items
+        ],
     })
 
 
@@ -269,10 +277,44 @@ def test_search_prints_nothing_when_nothing_matches(tmp_path: Path) -> None:
 def test_search_drops_words_that_would_search_another_repository(tmp_path: Path) -> None:
     """An agent that copies an issue's text into the search could carry a
     `repo:` word, and the answer would look like this repository's (R2)."""
-    _, calls = _search(tmp_path, "repo:other/x org:other user:someone budget", search=_response())
+    _, calls = _search(
+        tmp_path, "repo:other/x org:other user:someone owner:golang budget", search=_response(),
+    )
     assert "q=budget repo:acme/app is:issue" in calls[1]
     assert "other" not in calls[1]
     assert "someone" not in calls[1]
+    assert "golang" not in calls[1]
+
+
+@pytest.mark.parametrize("word", ["is:pr", "is:open", "state:open"])
+def test_search_drops_words_that_would_narrow_it_to_some_issues(
+    tmp_path: Path, word: str,
+) -> None:
+    """`is:pr` beside the script's own `is:issue` matches nothing, and a state
+    word drops the closed issues the search has to cover (FR-009)."""
+    _, calls = _search(tmp_path, f"{word} budget", search=_response())
+    assert "q=budget repo:acme/app is:issue" in calls[1]
+    assert word not in calls[1]
+
+
+def test_search_refuses_words_that_are_all_dropped(tmp_path: Path) -> None:
+    """With nothing left, the query is the bare repository, and every issue in
+    it would come back as a match."""
+    result, calls = _search(tmp_path, "repo:other/x is:open", search=_response())
+    assert result.returncode == 2
+    assert "search/issues" not in calls[1]
+
+
+def test_search_leaves_out_a_match_from_another_repository(tmp_path: Path) -> None:
+    """The printed lines carry no repository, so another repository's `#7`
+    would read as this one's. GitHub may honour a qualifier the script doesn't
+    drop, so the script checks each match's repository as well. The list is
+    then shorter than GitHub's count, so it reads as incomplete."""
+    result, _ = _search(tmp_path, "budget", search=_response(
+        (127, "closed", "Budget cents"), (7, "open", "Elsewhere"), elsewhere=(7,),
+    ))
+    assert result.stdout == "#127 closed Budget cents\n"
+    assert result.returncode == 3
 
 
 @pytest.mark.parametrize(("limit", "page"), [("25", "per_page=25"), ("250", "per_page=100")])

@@ -1768,12 +1768,26 @@ def test_search_hands_the_backend_the_limit_it_was_given(
     assert calls == [["fake-search", "budget cents", "--limit", "25"]]
 
 
-@pytest.mark.parametrize("limit", ["0", "-1", "ten"])
+def test_search_sends_words_on_several_lines_as_one_line(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The GitHub script reads only the first line of its words, and a `search:`
+    line holding a newline is no longer the last line the skill reads."""
+    _configure_tracker(agent_dir.parent, "fake", _search_config())
+    calls = _search_backend(monkeypatch)
+    result = runner.invoke(app, ["issue", "search", "budget\n  cents", "--limit", "25"])
+    assert result.exit_code == 0, result.output
+    assert calls == [["fake-search", "budget cents", "--limit", "25"]]
+    assert result.output.splitlines()[-1] == 'search: none for "budget cents"'
+
+
+@pytest.mark.parametrize("limit", ["0", "-1", "ten", "²"])
 def test_search_refuses_a_limit_that_is_not_a_positive_whole_number(
     agent_dir: Path, monkeypatch: pytest.MonkeyPatch, limit: str,
 ) -> None:
     """FR-002: refused before anything runs, so a typo never reaches the
-    tracker as a search for zero results that then reads as `none`."""
+    tracker as a search for zero results that then reads as `none`. `²` passes
+    `str.isdigit` and fails `int`, so it once ended in a traceback."""
     _configure_tracker(agent_dir.parent, "fake", _search_config())
     calls = _search_backend(monkeypatch)
     result = runner.invoke(app, ["issue", "search", "budget cents", "--limit", limit])

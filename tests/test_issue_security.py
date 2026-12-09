@@ -81,6 +81,28 @@ def _default_branch_is_the_branch(tmp_path: Path, repo: Path) -> None:
     git(repo, "remote", "set-head", "origin", "637-x")
 
 
+def _detached_on_the_branch(tmp_path: Path, repo: Path) -> None:
+    """E4 with HEAD detached, so `git branch --show-current` prints nothing and
+    there is no branch name to compare the trunk with."""
+    _default_branch_is_the_branch(tmp_path, repo)
+    git(repo, "checkout", "-q", "--detach")
+
+
+def _trunk_checkout(tmp_path: Path, repo: Path) -> None:
+    """The trunk turns the setting on, and the clone has `main` checked out.
+    That has the same shape as E4, so it's refused too."""
+    push_to_main(tmp_path, repo, "wfctl.json", '{"file_security_findings": true}')
+    git(repo, "checkout", "-q", "main")
+    git(repo, "merge", "-q", "--ff-only", "origin/main")
+
+
+def _narrow_fetch(tmp_path: Path, repo: Path) -> None:
+    """`origin/HEAD` is set, but `origin` fetches only `main`, so its default
+    branch isn't trusted, and `set-head --auto` wouldn't change that."""
+    push_to_main(tmp_path, repo, "wfctl.json", '{"file_security_findings": true}')
+    git(repo, "config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main")
+
+
 def _trunk_sets(value: object):  # type: ignore[no-untyped-def]
     def arrange(tmp_path: Path, repo: Path) -> None:
         push_to_main(tmp_path, repo, "wfctl.json", json.dumps({"file_security_findings": value}))
@@ -108,12 +130,23 @@ _REFUSED = [
     pytest.param(_no_origin_head,
                  "no default branch on origin to read the setting from; "
                  "run git remote set-head origin --auto", id="I3-no-origin-head"),
+    pytest.param(_narrow_fetch,
+                 "origin doesn't fetch every branch, so its default branch can't be trusted; "
+                 "run git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*' "
+                 "and git fetch", id="I3-narrow-fetch"),
     # E1: the branch turns it on, and the trunk doesn't.
     pytest.param(_branch_turns_it_on,
                  "file_security_findings isn't true on origin/main", id="E1-branch-on"),
-    # E4: the default branch is moved to the branch under review, which turns it on.
+    # E4: the default branch is moved to the branch checked out, which turns it on.
     pytest.param(_default_branch_is_the_branch,
-                 "the trunk branch is 637-x, the branch under review", id="E4-set-head-to-branch"),
+                 "the trunk, 637-x, is the branch checked out; "
+                 "file security findings from another branch", id="E4-set-head-to-branch"),
+    pytest.param(_detached_on_the_branch,
+                 "HEAD is detached; check out a branch to file a security finding",
+                 id="E4-detached"),
+    pytest.param(_trunk_checkout,
+                 "the trunk, main, is the branch checked out; "
+                 "file security findings from another branch", id="E4-trunk-checkout"),
 ]
 
 
