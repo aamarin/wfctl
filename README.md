@@ -23,7 +23,7 @@ Business value doesn't mean a financial return on every change. It includes crea
 
 Value and risk decide the order of the work. User-facing behavior and business risk usually set the delivery order. A technical prerequisite, a security fix, or reliability and maintenance work goes first when the reason is stated, such as a data migration that a feature can't ship without.
 
-wfctl doesn't rank work. You decide the order when you file and plan the work, and the `writing-an-issue` skill asks each issue it drafts to state its goal and why it matters before it proposes a fix, unless the repository has its own issue template. Within a feature, the plan and tasks put first what the risk says must come first. The decompose step keeps a feature in one PR by default, and asks you before it splits a large one.
+wfctl doesn't rank work. You decide the order when you file and plan the work, and the `writing-an-issue` skill asks each issue it drafts to state its goal and why it matters before it proposes a fix, unless the repository has its own issue template. Within a feature, the spec ranks its user stories by priority and says why each one matters, and the tasks follow that order and their dependencies. A risk moves work earlier only when the agent or you put it there. The decompose step keeps a feature in one PR by default, and asks you before it splits a large one.
 
 ### Proportional effort
 
@@ -66,7 +66,7 @@ The method works because five parties each do a different job:
 2. **The repository's own strategy** is its domain model, accepted records, testing policy, and `wfctl.json`. They belong to the repository that uses wfctl, so each project supplies its own stakeholders, constraints, and technology choices, and every agent reuses those approved decisions.
 3. **The agent** does the work. It runs each step and writes the artifacts and the code.
 4. **wfctl** checks the workflow evidence. It reads which steps left what on disk, and whether the verification verdict and the review cover the newest commit.
-5. **You**, the maintainer, decide. You accept records, sign off, answer the questions a plan escalates, and approve changes to the method. If you turn on auto-approve, the agent can accept a record its own branch adds, except one with a threat model, a testing policy, or one that replaces another record. It can also sign off once every review group that still owes commits has used its rounds, as long as no group's last round reported a blocker or a security finding. wfctl marks each of those, and the PR body names them, so you review them before you merge.
+5. **You**, the maintainer, decide. You accept records, sign off, answer the questions a plan escalates, and approve changes to the method. If you turn on auto-approve, the agent can accept a record its own branch adds, except one with a threat model, a testing policy, or one that replaces another record. It can also sign off once every review group that still owes commits has used its rounds, as long as each group's last round completed and reported no blocker or security finding, and only once between your own sign-offs. wfctl marks each of those, and the PR body names them, so you review them before you merge.
 
 A passing check means the evidence exists and is current. It doesn't prove that a change delivers its value or that the software is correct, and that judgment stays with you.
 
