@@ -1524,18 +1524,41 @@ def test_decompose_says_what_it_writes_when_the_skill_files_nothing() -> None:
 _GRANTS = {
     "speckit.analyze.md": (
         "Bash(wfctl issue search*)", "Bash(wfctl auto-approve)",
-        "Bash(wfctl issue comment*)", "Bash(wfctl issue edit*)",
+        "Bash(wfctl issue comment*)", "Bash(wfctl issue edit*)", "Bash(cat *)",
     ),
     "speckit.decompose.md": (
         "Bash(wfctl issue search*)", "Bash(wfctl auto-approve)",
-        "Bash(wfctl issue comment*)", "Bash(wfctl issue edit*)",
+        "Bash(wfctl issue comment*)", "Bash(wfctl issue edit*)", "Bash(cat *)",
     ),
     "end-session.md": (
         "Bash(wfctl issue search*)", "Bash(wfctl auto-approve)",
         "Bash(wfctl issue edit*)", "Bash(wfctl issue create*)",
-        "Bash(wfctl issue content*)",
+        "Bash(wfctl issue content*)", "Bash(cat *)",
     ),
 }
+
+# `wfctl issue create|comment|edit` with `--title` or `--body` followed by a
+# double quote and anything but `$(cat `.
+_INLINE_ISSUE_TEXT = re.compile(
+    r'wfctl issue (?:create|comment|edit)\b[^\n`]*--(?:title|body) "(?!\$\(cat )'
+)
+
+
+def test_no_shipped_skill_types_issue_text_between_double_quotes() -> None:
+    """#1057's second security round. Inside double quotes, bash runs
+    backticks and `$(...)`, so a title such as "`wfctl doctor` misses X" runs
+    `wfctl doctor`, and a body copied from the tracker can carry a command
+    someone else planted. `$(cat <file>)` passes the file's text without
+    expanding it again, which is why every filing command grants `cat`."""
+    offenders = [
+        f"{path.relative_to(_AGENTS)}:{n}"
+        for path in sorted(_AGENTS.rglob("*.md"))
+        for n, line in enumerate(path.read_text().splitlines(), 1)
+        if _INLINE_ISSUE_TEXT.search(line)
+    ]
+    assert offenders == []
+    skill = (_AGENTS / "skills" / "writing-an-issue" / "SKILL.md").read_text()
+    assert '--title "$(cat <file>)"' in skill
 
 
 @pytest.mark.parametrize(("command", "grants"), sorted(_GRANTS.items()))
