@@ -4628,6 +4628,28 @@ def test_the_security_flag_leaves_a_file_it_cannot_edit_safely_alone(
     assert (answered_repo / ".agents" / "skills").exists()
 
 
+@pytest.mark.skipif(os.name != "posix" or os.geteuid() == 0, reason="root writes a 0o444 file")
+def test_the_security_flag_warns_and_installs_when_wfctl_json_is_read_only(
+    answered_repo: Path,
+) -> None:
+    """CodeRabbit on #1085. A read-only `wfctl.json` parses, so the edit got as
+    far as the write, and the `PermissionError` there stopped the install
+    before any skill was copied. The setting is the one thing the rest of the
+    install doesn't depend on, so a failed write warns like a failed read."""
+    path = answered_repo / "wfctl.json"
+    path.write_text(_HAND_FORMATTED)
+    path.chmod(0o444)
+    try:
+        result = runner.invoke(app, ["install-skills", "--security-findings", "on"])
+    finally:
+        path.chmod(0o644)
+
+    assert result.exit_code == 0, result.output
+    assert path.read_text() == _HAND_FORMATTED
+    assert "left wfctl.json alone" in result.output
+    assert (answered_repo / ".agents" / "skills").exists()
+
+
 def test_install_without_the_flag_leaves_wfctl_json_unchanged(answered_repo: Path) -> None:
     """C30. The worktree hook and `/start-session` run install-skills with no
     terminal, so a run nobody answered writes nothing."""
