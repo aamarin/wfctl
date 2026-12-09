@@ -4544,6 +4544,10 @@ _REMOVED = "Removed 7 github tracker files wfctl installed"
 
 
 def _git_source(*args: str) -> str:
+    # Every `log` here passes `--full-history`. Without it, git drops a merge
+    # parent whose tree matches the merge at the path, and a branch that added
+    # a file at `wfctl/agents/trackers/` then merged the move away loses that
+    # file's whole history, so the blob test would pass with versions missing.
     return subprocess.run(
         ["git", "-C", str(_SOURCE), *args], capture_output=True, text=True, check=True,
     ).stdout
@@ -4553,7 +4557,7 @@ def _first_release_bytes(name: str) -> bytes:
     """The file as the commit that added it held it, which is an earlier release
     than the current one for every file that changed since."""
     added = _git_source(
-        "log", "--diff-filter=A", "--format=%H", "--", f"wfctl/agents/trackers/{name}",
+        "log", "--full-history", "--diff-filter=A", "--format=%H", "--", f"wfctl/agents/trackers/{name}",
     ).split()[-1]
     return subprocess.run(
         ["git", "-C", str(_SOURCE), "show", f"{added}:wfctl/agents/trackers/{name}"],
@@ -4606,14 +4610,14 @@ def test_the_shipped_versions_hold_every_committed_copy_of_the_github_backend() 
     committed = {
         line.rpartition("/")[2]
         for line in _git_source(
-            "log", "--format=", "--name-only", "--", "wfctl/agents/trackers/",
+            "log", "--full-history", "--format=", "--name-only", "--", "wfctl/agents/trackers/",
         ).splitlines()
         if line.rpartition("/")[2].startswith("github")
     }
     assert committed == set(_GITHUB_TRACKER_FILES)
     for name in _GITHUB_TRACKER_FILES:
         log = _git_source(
-            "log", "--format=", "--raw", "--no-abbrev", "--", f"wfctl/agents/trackers/{name}",
+            "log", "--full-history", "--format=", "--raw", "--no-abbrev", "--", f"wfctl/agents/trackers/{name}",
         )
         ids = {
             blob for line in log.splitlines() if line.startswith(":")
