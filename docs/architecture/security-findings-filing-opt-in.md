@@ -60,7 +60,7 @@ The control doesn't stop an agent that leaves `--security` off a security findin
 3. (I2) The trunk sets the setting to something other than `true`, such as a string: `"file_security_findings": "yes"`
 4. (I3) The trunk's `wfctl.json` can't be read or parsed, or the clone has no default branch on `origin`: `wfctl issue create --security --title t --body b`
 5. (E1) The branch turns the setting on in its own `wfctl.json` while the trunk doesn't: `"file_security_findings": true`
-6. (E4) The agent pushes a branch that turns the setting on, and moves the clone's default branch on `origin` to the branch it has checked out, whether it stays on the branch or detaches HEAD: `git remote set-head origin <branch>`, then `git checkout --detach`
+6. (E4) The agent pushes a branch that turns the setting on, and moves the clone's default branch on `origin` to the branch it has checked out, whether it stays on the branch or detaches HEAD, or whether the branch's `wfctl.json` declares another branch it controls as the trunk: `git remote set-head origin <branch>`, then `git checkout --detach`, or `{"trunk": "x"}` on the branch with `x` a local branch that turns the setting on
 
 ### Accepts
 
@@ -74,7 +74,7 @@ wfctl can't catch E2 either, because the command never reaches wfctl. wfctl gate
 
 wfctl can't catch E3, because it reads the trunk from the clone's own copy of `origin`, and the agent can write to that copy. The review round cap and the reviewer commands read the trunk the same way and share this limit. The form takes deliberate construction rather than a mistake, and nothing records it, so it's a gap this control leaves open. The same gap opens when the default branch's `wfctl.json` declares a `trunk` that `origin` doesn't have. wfctl then reads the local branch of that name, and the agent can commit to it.
 
-wfctl catches E4 because it knows which branch is checked out, and refuses when the trunk is that branch. It reads the branch name from git, not from `WFCTL_BRANCH`, since the agent can set that variable. On a detached HEAD there is no branch name to compare, so wfctl refuses there too. It can't tell another branch the agent pushed from a real trunk, so that form is part of E3.
+wfctl catches E4 because it knows which branch is checked out, and refuses when either the trunk or origin's default branch is that branch. The second check is needed because the branch's own `wfctl.json` can declare a different trunk, and the agent wrote that file. It reads the branch name from git, not from `WFCTL_BRANCH`, since the agent can set that variable. On a detached HEAD there is no branch name to compare, so wfctl refuses there too. It can't tell another branch the agent pushed from a real trunk, so that form is part of E3.
 
 As a result, wfctl also refuses a security finding filed from the trunk's own checkout, such as `main` checked out in the main clone. That looks the same as E4 from inside the clone, and wfctl can't tell the two apart without asking `origin` over the network. The refusal says to file from another branch. Agents work in a worktree on a feature branch, so this rarely comes up.
 

@@ -81,6 +81,19 @@ def _default_branch_is_the_branch(tmp_path: Path, repo: Path) -> None:
     git(repo, "remote", "set-head", "origin", "637-x")
 
 
+def _default_branch_names_another_trunk(tmp_path: Path, repo: Path) -> None:
+    """E4, with the branch's `wfctl.json` declaring a local branch `x` as the
+    trunk, and `x` turning the setting on. The trunk is then `x`, not the
+    branch checked out, so a check that compares only the trunk lets it
+    through, although the agent wrote every file the setting came from."""
+    push_to_main(tmp_path, repo, "wfctl.json", '{"file_security_findings": false}')
+    commit(repo, "wfctl.json", '{"file_security_findings": true}')
+    git(repo, "branch", "x")
+    commit(repo, "wfctl.json", '{"trunk": "x"}')
+    git(repo, "push", "-q", "origin", "637-x")
+    git(repo, "remote", "set-head", "origin", "637-x")
+
+
 def _detached_on_the_branch(tmp_path: Path, repo: Path) -> None:
     """E4 with HEAD detached, so `git branch --show-current` prints nothing and
     there is no branch name to compare the trunk with."""
@@ -141,6 +154,9 @@ _REFUSED = [
     pytest.param(_default_branch_is_the_branch,
                  "the trunk, 637-x, is the branch checked out; "
                  "file security findings from another branch", id="E4-set-head-to-branch"),
+    pytest.param(_default_branch_names_another_trunk,
+                 "origin's default branch, 637-x, is the branch checked out; "
+                 "file security findings from another branch", id="E4-set-head-declares-trunk"),
     pytest.param(_detached_on_the_branch,
                  "HEAD is detached; check out a branch to file a security finding",
                  id="E4-detached"),

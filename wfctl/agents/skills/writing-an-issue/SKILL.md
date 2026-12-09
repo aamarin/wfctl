@@ -125,6 +125,14 @@ user-requested.
 | user-requested | file it | file it |
 | agent-initiated | show the draft and ask `File this? yes / change it / skip` | file it |
 
+**Pass every body from a file.** Write the body to a file in your scratch
+folder, then pass it as `--body "$(cat <file>)"` on `wfctl issue create`,
+`comment`, or `edit`. Never type the body between quotes in the command. Inside
+double quotes, bash runs backticks and `$(...)`, so a Markdown code span in the
+body would run as a command, and a body copied from the tracker can carry one
+someone else planted. bash doesn't expand the output of `$(cat <file>)` again,
+so the body reaches the tracker as written.
+
 **When a match covers the work, don't file a new issue.** In an attended
 session, name the match and ask whether to add the new detail to it as a
 comment. Under auto-approve, add the comment yourself. Either way, follow
@@ -181,14 +189,17 @@ it, the user named it, or another skill sent you here.
 1. **Decide whether the comment carries a security finding**, the same way as
    step 4. If it does, pass `--security` on the comment and on any edit that
    follows.
-2. **Post the comment** with `wfctl issue comment <id> --body "<text>"`, and
-   keep the link it prints.
+2. **Post the comment** with `wfctl issue comment <id> --body "$(cat <file>)"`,
+   with the comment written to that file first, as step 6 says, and keep the
+   link it prints.
 3. **If the comment changes the issue's scope, a premise, its priority, or its
    dependencies, update the body in the same step.** Read the body with
    `wfctl issue content <id>`, whose first line is the title, add a dated line
    that links the comment under `## Changes since filing`, as
    `references/issue-format.md` shows, and write the body without the title
-   back with `wfctl issue edit <id> --body`. A reader who opens only the body
+   back from a file with `wfctl issue edit <id> --body "$(cat <file>)"`. Save
+   the body with your file tool, not by pasting it into a shell command, since
+   another person wrote it. A reader who opens only the body
    then sees the current direction. A progress note that changes none
    of the four gets no entry.
 4. **Edit only that issue.** Don't change another issue's body unless the user

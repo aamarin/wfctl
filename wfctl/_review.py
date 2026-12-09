@@ -604,7 +604,10 @@ def trunk_security_findings(
     HEAD, where there is no branch name to compare. Otherwise, `git remote
     set-head origin <branch>` after pushing the branch reads the branch's own
     setting (E4). The trunk's own checkout has the same shape, so it's refused
-    too. The branch comes from git, not `WFCTL_BRANCH`, because the agent sets
+    too. It also refuses when origin's default branch is the branch checked
+    out, whatever trunk that branch's `wfctl.json` declares: the agent wrote
+    that file, so a `trunk` key there can name a local branch that turns the
+    setting on, and the trunk check alone would pass. The branch comes from git, not `WFCTL_BRANCH`, because the agent sets
     that variable as easily as it runs `set-head`.
 
     `NoTrunk`, `ReviewError`, and a git failure are refusals too, each with
@@ -622,6 +625,12 @@ def trunk_security_findings(
             return TrunkSecurityFindings(
                 False,
                 f"the trunk, {branch}, is the branch checked out; "
+                "file security findings from another branch",
+            )
+        if found.source.removeprefix("origin/") == branch:
+            return TrunkSecurityFindings(
+                False,
+                f"origin's default branch, {branch}, is the branch checked out; "
                 "file security findings from another branch",
             )
         short, data, reason = _trunk_config(repo_root, timeout, branch)
