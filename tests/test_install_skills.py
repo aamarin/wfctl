@@ -4646,7 +4646,9 @@ def test_the_security_flag_warns_and_installs_when_wfctl_json_is_read_only(
 
     assert result.exit_code == 0, result.output
     assert path.read_text() == _HAND_FORMATTED
-    assert "left wfctl.json alone" in result.output
+    # Code run 004, c3: a write can fail after it truncates the file, so the
+    # warning can't promise the file was left alone.
+    assert "couldn't write wfctl.json" in " ".join(result.output.split())
     assert (answered_repo / ".agents" / "skills").exists()
 
 

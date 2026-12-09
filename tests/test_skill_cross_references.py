@@ -1526,22 +1526,26 @@ def test_decompose_says_what_it_writes_when_the_skill_files_nothing() -> None:
 # at a prompt nobody answers (code run 003, c2 and c3).
 _CONTEXT_READS = ("Bash(wfctl arch-root*)", "Bash(wfctl arch context*)")
 
+# The skill adds a label the user asked for after the create, since the create
+# takes only a title and a body (code run 004, c2 and c3).
+_LABEL = ("Bash(wfctl issue label*)",)
+
 _GRANTS = {
     "speckit.analyze.md": (
         "Bash(wfctl issue search*)", "Bash(wfctl auto-approve)",
         "Bash(wfctl issue comment*)", "Bash(wfctl issue edit*)", "Bash(cat *)",
-        *_CONTEXT_READS,
+        *_CONTEXT_READS, *_LABEL,
     ),
     "speckit.decompose.md": (
         "Bash(wfctl issue search*)", "Bash(wfctl auto-approve)",
         "Bash(wfctl issue comment*)", "Bash(wfctl issue edit*)", "Bash(cat *)",
-        *_CONTEXT_READS,
+        *_CONTEXT_READS, *_LABEL,
     ),
     "end-session.md": (
         "Bash(wfctl issue search*)", "Bash(wfctl auto-approve)",
         "Bash(wfctl issue edit*)", "Bash(wfctl issue create*)",
         "Bash(wfctl issue content*)", "Bash(cat *)",
-        *_CONTEXT_READS,
+        *_CONTEXT_READS, *_LABEL,
     ),
 }
 
@@ -1728,6 +1732,11 @@ def test_attended_analyze_asks_about_filing_only_after_its_report_and_scan() -> 
     section = analyze.split("### Filing, and the gate it meets")[1].split("\n### ")[0]
     assert "after `analysis-report.md` and the scan file are written" in section
     assert "Not filed: waiting on the user." in section
+    # Code run 004, c1, c2 and c3: a skip and a change-it had no outcome, and a
+    # session that ended before the answer left no draft behind.
+    assert "Not filed: the user declined" in section
+    assert "change it" in section
+    assert "title and body in `### Filing`" in section
 
 
 def test_the_example_criterion_shows_the_whole_line_search_prints() -> None:
@@ -1775,3 +1784,14 @@ def test_decompose_closes_an_existing_issue_that_asks_for_exactly_the_slice() ->
     step_7 = skill.split("**Step 7")[1].split("\n---\n")[0]
     assert "closing keyword" in step_7
     assert "asks for exactly this slice" in step_7
+
+
+def test_the_round_cap_in_opening_a_change_stops_on_a_finding_handed_back() -> None:
+    """Code run 004, c2 and c3. 647a5164 told `fanning-out-code-review` to stop
+    when the issue skill hands a security finding back unfiled, and left the
+    same round-cap procedure in `opening-a-change` without it, so a code-group
+    finding the skill judged a security finding was neither filed nor held."""
+    skill = (_AGENTS / "skills" / "opening-a-change" / "SKILL.md").read_text()
+    step_1 = skill.split("## Step 1")[1].split("\n## ")[0]
+    assert "hands the finding back unfiled" in step_1
+    assert "never passes\n   `--security`" in step_1 or "never passes `--security`" in step_1
