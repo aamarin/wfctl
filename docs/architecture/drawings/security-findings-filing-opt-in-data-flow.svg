@@ -102,6 +102,8 @@
   <text x="340" y="216" text-anchor="middle" class="refused-label">turns it on</text>
   <circle cx="300" cy="225" r="11" class="threat-caught"/>
   <text x="300" y="229" text-anchor="middle" class="threat-code">E1</text>
+  <circle cx="326" cy="225" r="11" class="threat-caught"/>
+  <text x="326" y="229" text-anchor="middle" class="threat-code">E4</text>
 
   <line x1="265" y1="305" x2="413" y2="305" class="edge" marker-end="url(#arrow)"/>
   <text x="340" y="296" text-anchor="middle" class="label">files as usual</text>

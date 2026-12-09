@@ -18,7 +18,7 @@ The `writing-an-issue` skill publishes every security finding with `--security`,
 
 ![The agent marks a security finding, wfctl reads the setting from the trunk, and files only when the trunk turns it on.](drawings/security-findings-filing-opt-in-data-flow.svg)
 
-The red edge is a branch that turns the setting on in its own `wfctl.json`. wfctl never reads that copy when it decides whether to file.
+The red edge is a branch that turns the setting on in its own `wfctl.json`, whether the trunk stays where it is (E1) or the clone's default branch is moved to that branch (E4). wfctl never reads that copy when it decides whether to file.
 
 ## Context
 
