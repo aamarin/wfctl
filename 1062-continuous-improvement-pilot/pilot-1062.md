@@ -87,3 +87,25 @@
 - Record: no review note (run never completed), head cd4e7fb [tool]
 - Feedback: a7c5c65, 48d1f8b [tool] (fix the run's findings, and no group reviewed them before the user signed off [agent])
 - Note cost: about 2 min [agent]
+
+## 2026-12-09T01:34Z code-review security run 5
+
+- Method: convention 6da40ca [agent]; wfctl 0.31.0, bundle 45ed91da4e76, installed 2026-12-09T00:02Z [tool]; trunk wfctl.json 46e9b97d96b9, branch's at ce7c96e matches [tool]; references read: none beyond the skill [agent]
+- Model: claude-opus-5-5 [agent]
+- Trigger: 20 commits since 60a3fbb [tool]; the first round after the sign-off at 48d1f8b, started by the agent at the user's request [agent]
+- Reviewers: s1 claude reported, s2 claude reported, s3 codex relayed [tool] (claude stand-in [agent]), s4 codex missing [tool]; each in its own fresh context [agent]
+- Time: 2026-12-09T01:17Z, signed off at 2026-12-09T01:34Z, last report 2026-12-09T01:19Z [tool]
+- Record: no review note (run never completed), head ce7c96e [tool]
+- Feedback: none
+- Note cost: about 2 min, written in the session after the restart [agent]
+
+## 2026-12-09T01:34Z code-review code run 5
+
+- Method: convention 6da40ca [agent]; wfctl 0.31.0, bundle 45ed91da4e76, installed 2026-12-09T00:02Z [tool]; trunk wfctl.json 46e9b97d96b9, branch's at ce7c96e matches [tool]; references read: none beyond the skill [agent]
+- Model: claude-opus-5-5 [agent]
+- Trigger: 20 commits since 60a3fbb [tool]; started by the agent after security run 5 [agent]
+- Reviewers: c1 claude reported, c2 claude reported, c3 codex relayed [tool] (claude stand-in [agent]), c4 codex missing [tool]; each in its own fresh context [agent]
+- Time: 2026-12-09T01:19Z, signed off at 2026-12-09T01:34Z, last report 2026-12-09T01:23Z [tool]
+- Record: no review note (run never completed), head ce7c96e [tool]
+- Feedback: 6248254, 3635b01 [tool] (fix the run's findings, and no group reviewed them before the user signed off [agent])
+- Note cost: about 2 min, written in the session after the restart [agent]
