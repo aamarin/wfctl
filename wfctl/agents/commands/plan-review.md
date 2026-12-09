@@ -154,6 +154,12 @@ new session a person started for it, so that reason chooses review. Section
 other rows to decide, so revise, or on a `done` pass the no-run, is still chosen
 when every row matches.
 
+On the `done` rows, a testing review is owed when `testing-review.md` is missing,
+unless the exception above applies, or when the last `## Review` section's
+`Testing adequacy` row reads `Deferred (testing review did not run: no reviewer
+could start)`, whatever the planned part comparison found. Either one chooses
+review, since no testing reviewer has read the current test plan.
+
 One row that does not match means review. Carry the paths of the inputs that did
 not match into the review, which names them in its review scope, re-reads each
 one in full, and reviews the whole of `plan.md` against it, since the plan diff
