@@ -10,10 +10,12 @@
 #
 # The search API rather than `gh search issues`, because only the API returns
 # `incomplete_results` and `total_count`, and without them a cut-off list reads
-# as complete. Words starting with `repo:`, `org:`, `user:`, or `owner:` are
-# dropped, so words copied from another issue can't send the search to another
-# repository. `is:` and `state:` words are dropped too, since they narrow a
-# search that has to cover open and closed issues.
+# as complete. Every word shaped like a search qualifier, such as `repo:x`,
+# `is:open`, `-state:closed`, or `type:pr`, is dropped. A `repo:` or `org:` word
+# copied from another issue would send the search to another repository. Any
+# other qualifier, negated or not, narrows a search that has to cover every
+# open and closed issue, so the search could end `none` while a duplicate
+# exists (#1082).
 #
 # Each match's repository is checked as well, because GitHub may honour a
 # qualifier this list misses, and a line carries no repository, so another
@@ -37,10 +39,9 @@ fi
 read -ra parts <<<"$words"
 kept=()
 for word in "${parts[@]}"; do
-  case "$word" in
-    repo:*|org:*|user:*|owner:*|is:*|state:*) ;;
-    *) kept+=("$word") ;;
-  esac
+  if [[ ! "$word" =~ ^-?[A-Za-z][A-Za-z_-]*: ]]; then
+    kept+=("$word")
+  fi
 done
 # With every word dropped, the query is the bare repository, and every issue
 # in it would come back as a match.
