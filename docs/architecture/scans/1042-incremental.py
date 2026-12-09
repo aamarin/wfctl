@@ -34,7 +34,7 @@ What it does, in order
    is `pending`. A run with no `completed_at` and no report is counted as
    unfinished on its merge's line, and doesn't make the merge pending.
 
-Each line carries an evidence fingerprint, the sha256 of each run's group,
+Each analyzed merge's line carries an evidence fingerprint, the sha256 of each run's group,
 number, head, time, and whether it reported. The script takes no earlier
 checkpoint as input and stores nothing. To find late review evidence, a later
 cycle reruns the merges it already processed against a newer state commit and
@@ -117,7 +117,7 @@ def runs_for(state_repo, state_commit, branch, prefix):
 
 def classify(repo, tip, commits, runs):
     """Label each branch commit by the last completed run whose head is a strict ancestor of it."""
-    kept = [r for r in runs if r["complete"] and is_ancestor(repo, r["head"], tip)]
+    kept = [r for r in runs if r["complete"]]
     by_head = {}
     for r in kept:
         by_head.setdefault(r["head"], []).append(r)
