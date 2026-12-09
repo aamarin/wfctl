@@ -41,6 +41,15 @@ CONFIG_KEY = "change_sections"
 # everything after it.
 _COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
 
+# A character no PR body carries, standing in for `<` on fenced lines so the
+# tag patterns below can't match text GitHub shows as code.
+_MASK = "\x00"
+
+# An opening tag with any attributes, or a closing one, in any case. Group 1 is
+# set on a closing tag.
+_DETAILS_TAG = re.compile(r"<(/)?details(?:\s[^>]*)?\s*>", re.IGNORECASE)
+_SUMMARY = re.compile(r"<summary(?:\s[^>]*)?>(.*?)</summary\s*>", re.IGNORECASE | re.DOTALL)
+
 # Up to three leading spaces, which is markdown's own limit. A closing run of `#`
 # is part of the syntax, not of the heading's text.
 _HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$")
@@ -106,9 +115,64 @@ def load_required(repo_root: Path) -> tuple[list[str], list[str]]:
     return ([], errs) if errs else (names, [])
 
 
+def _strip_comments(body: str) -> str:
+    """`body` with its HTML comments removed, leaving fenced code alone.
+
+    A fenced block shows `<!--` as code, so a comment opener quoted there hides
+    nothing. `_COMMENT` alone ran across fences, and an unclosed opener quoted
+    in one hid every heading after it (#1109 plan review, PR-026). The fenced
+    lines' `<` is masked for the match and put back after.
+    """
+    masked = [
+        line.text.replace("<", _MASK) if line.fence or (line.inside and not line.html)
+        else line.text
+        for line in core.walk_markdown(body)
+    ]
+    return _COMMENT.sub("", "\n".join(masked)).replace(_MASK, "<")
+
+
 def visible(body: str) -> str:
-    """The text of `body` a reader sees on GitHub without expanding anything."""
-    return body
+    """The text of `body` a reader sees on GitHub without expanding anything.
+
+    `check-body` looks for each required disclosure here and nowhere else, so
+    a disclosure an agent put only in a comment or a collapsed block reads as
+    missing, which is what the maintainer would see (#1109). Comments go first,
+    so a `<details>` inside one opens nothing. Then each `<details>` block goes,
+    nested blocks to the outermost close and an unclosed one to the end of the
+    body. `<details open>` goes too, since a reader can collapse it and the
+    template asks for required disclosures outside every block. The outermost
+    block's `<summary>` text stays, since GitHub shows it.
+
+    Tags quoted in fenced code are masked the same way `_strip_comments` masks
+    them, so they open nothing.
+    """
+    text = "\n".join(
+        line.text.replace("<", _MASK) if line.fence or (line.inside and not line.html)
+        else line.text
+        for line in core.walk_markdown(_strip_comments(body))
+    )
+    kept: list[str] = []
+    depth = 0
+    start = 0
+    for tag in _DETAILS_TAG.finditer(text):
+        if tag.group(1) is None:
+            if depth == 0:
+                kept.append(text[start:tag.start()])
+                start = tag.start()
+            depth += 1
+        elif depth:
+            depth -= 1
+            if depth == 0:
+                kept.append(_summary_of(text[start:tag.end()]))
+                start = tag.end()
+    kept.append(_summary_of(text[start:]) if depth else text[start:])
+    return "".join(kept).replace(_MASK, "<")
+
+
+def _summary_of(block: str) -> str:
+    """The text of a collapsed block's own `<summary>`, the part GitHub shows."""
+    summary = _SUMMARY.search(block)
+    return f"\n{summary.group(1)}\n" if summary else "\n"
 
 
 def _section(body: str, name: str) -> str | None:
@@ -126,7 +190,7 @@ def _section(body: str, name: str) -> str | None:
     wanted = name.strip().casefold()
     lines = [
         (line, _HEADING.match(line.text) if not line.inside and not line.fence else None)
-        for line in core.walk_markdown(_COMMENT.sub("", body))
+        for line in core.walk_markdown(_strip_comments(body))
     ]
 
     level = 0
