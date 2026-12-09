@@ -4804,6 +4804,11 @@ def test_prune_does_not_restore_a_backup_outside_the_backup_folder(
         "its recorded backup src/app.py is outside .wf-skills-backup, so "
         ".claude/commands/test-cmd.md was left alone"
     ) in " ".join(result.output.split())
+    kept = [i for i in _manifest(repo_root)["claude"]["items"]
+            if i["path"] == ".claude/commands/test-cmd.md"]
+    assert kept and kept[0].get("orphaned"), (
+        "a refused item stays on record, so the file it left isn't unrecorded"
+    )
 
 
 def test_uninstall_does_not_restore_a_backup_through_a_symlinked_folder(
@@ -4844,14 +4849,16 @@ def test_uninstall_does_not_restore_a_backup_outside_the_backup_folder(
     ) in " ".join(result.output.split())
 
 
-@pytest.mark.parametrize("backup", [".", 5])
+@pytest.mark.parametrize("backup", [".", 5, ".wf-skills-backup", ".wf-skills-backup/"])
 @pytest.mark.parametrize("command", ["prune", "uninstall"])
 def test_a_malformed_recorded_backup_is_left_alone_instead_of_crashing(
     bundle: Path, agent_dir: Path, backup: object, command: str,
 ) -> None:
     """A committed manifest reaches the unattended install `/start-session`
     runs. A `backup` of `.` has no first folder to compare, and a number isn't
-    a path, so both raised partway through instead of printing a warning."""
+    a path, so both raised partway through instead of printing a warning. The
+    backup folder itself passed the check and would have moved every backup in
+    it onto one installed path."""
     repo_root = agent_dir.parent
     _install_claude()
     with _edit_manifest(repo_root) as manifest:
@@ -4867,3 +4874,26 @@ def test_a_malformed_recorded_backup_is_left_alone_instead_of_crashing(
     assert result.exit_code == 0, result.output
     assert (repo_root / ".claude" / "commands" / "test-cmd.md").exists()
     assert "was left alone" in result.output
+
+
+def test_uninstall_warns_about_a_retired_record_whose_backup_is_not_a_path(
+    bundle: Path, agent_dir: Path,
+) -> None:
+    """Uninstall's warning for an occupied `retired` path printed the backup
+    before anything checked it, so a number in a committed manifest raised
+    partway through uninstall."""
+    repo_root = agent_dir.parent
+    runner.invoke(app, ["install-skills", "--yes"])
+    occupied = repo_root / _TRACKERS / "github-board.sh"
+    occupied.parent.mkdir(parents=True, exist_ok=True)
+    occupied.write_text("# ours\n")
+    with _edit_manifest(repo_root) as manifest:
+        manifest["base"]["items"].append(
+            {"path": f"{_TRACKERS}/github-board.sh", "backup": 5, "retired": True}
+        )
+
+    result = runner.invoke(app, ["uninstall-skills", "--agent", "base"])
+
+    assert result.exit_code == 0, result.output
+    assert occupied.read_text() == "# ours\n"
+    assert "was left in place" in result.output

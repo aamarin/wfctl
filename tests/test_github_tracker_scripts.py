@@ -250,7 +250,7 @@ def test_a_board_without_the_column_warns_on_stdout_and_exits_0(tmp_path: Path) 
 
     assert result.returncode == 0, result.stderr
     assert result.stdout == (
-        "⚠ github board: no column \"In Progress\" on project 'wfctl' — 266 left in Backlog.\n"
+        "⚠ github board: no column \"In Progress\" on project 'wfctl' — #266 left in Backlog.\n"
     )
 
 
@@ -258,7 +258,7 @@ def test_an_item_with_no_column_set_says_so_in_the_warning(tmp_path: Path) -> No
     result = _run_board(tmp_path, _board_response(current=None), "266", "In Progress")
 
     assert result.returncode == 0, result.stderr
-    assert result.stdout.endswith("— 266 left in no column.\n")
+    assert result.stdout.endswith("— #266 left in no column.\n")
 
 
 def test_an_issue_on_no_board_keeps_its_info_line(tmp_path: Path) -> None:
