@@ -102,8 +102,7 @@ AgentNext ==
   \/ Reassess \/ RefineOnce \/ RecordAnswer \/ LiftByAnswer
   \/ RecordDirection \/ LiftByDirection \/ WriteCode
 
-\* Only a BLOCKER that poses a question can be answered. A BLOCKER with no
-\* question is a planning gap, where the only reply is "refine again".
+\* Only a BLOCKER that poses a question can be answered, not a planning gap.
 PersonAnswers ==
   /\ Stopped /\ assess.q
   /\ saidAns' = tpV
