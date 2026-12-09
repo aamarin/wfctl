@@ -445,7 +445,8 @@ recorded there each report carries a `WARNING` that costs a round.
    A finding the reviewer raised with no plan row or pre-code finding behind
    it, such as a policy departure from the rubric's defect-detection item,
    has no place in the plan for an answer, so run `/test-planning` to add
-   an `Open clarifications` item naming the finding and its `Decides`, and
+   an `Open clarifications` item naming the finding, by its dimension and
+   what it says, and its `Decides`, and
    change nothing else. That section sits below the planned part, so it
    needs no pre-code rerun, and `opening-a-change` names the item in the PR
    body.

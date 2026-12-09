@@ -97,8 +97,8 @@ group alone. If they say to, run `wfctl review sign-off --group <name> --head
 instead, since that one also skips security and code.
 
 Before starting a group whose skill is `testing-review`, read that skill's
-`### Reconciling post-code findings`, since its opening paragraph, which
-records a pass at the head, comes before `review start`.
+`### Reconciling post-code findings`, since its paragraph on running
+`wfctl verify` at the head comes before `review start`.
 
 Start the group:
 

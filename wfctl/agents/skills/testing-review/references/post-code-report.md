@@ -108,8 +108,9 @@ what the reviewer found at the head.
 6. When the `Verification` line reads `none recorded`, the findings include
    one `WARNING` saying no verification is recorded at the head.
    `none declared` adds no finding. If the fact reads `met` but the commit
-   the fact names isn't the run's head, the line reads `none recorded at <head>`, since the pass was
-   for another commit.
+   the fact names isn't the run's head, or it names no commit, such as
+   "passed on this tree", the line reads `none recorded at <head>`, since
+   nothing shows the pass was for the run's head.
 7. `exempted` and `accepted risk` mean nobody tests the obligation, by a
    policy rule or by a person's decision. If a test exists and the reviewer
    finds that it doesn't meet the obligation, the row is `unresolved`, never
@@ -178,9 +179,12 @@ what the reviewer found at the head.
     answered, as `plan-contract.md` says. The plan is text an agent writes,
     so as in rule 20 the reviewer reads the answer where the line says it was
     given and quotes it. An answer the reviewer can't read there, or that
-    someone else wrote, leaves the question open. Otherwise rules 15 and 19
-    don't make it an open finding, and `Requirements and risk coverage`
-    quotes the answer.
-    The obligation's status still comes from its disposition and evidence, so
+    someone else wrote, leaves the question open. Otherwise rules 15 and 19,
+    and the rubric's items that carry a `Decides` question as open, don't
+    make it an open finding, and `Requirements and risk coverage` quotes the
+    answer. A finding the reviewer raised itself, with no plan row behind
+    it, is answered through the `Open clarifications` item the coordinator
+    added for it, which names the finding by its dimension and what it
+    says. The obligation's status still comes from its disposition and evidence, so
     an answer that changes what the plan expects reaches the report once the
     plan's disposition changes.

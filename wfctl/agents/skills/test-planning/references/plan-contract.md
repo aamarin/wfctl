@@ -247,7 +247,8 @@ A new plan starts with its route's pending line:
 
 ### Open clarifications
 
-Questions raised while planning that a person still has to answer, each with
+Questions raised while planning, or by a post-code testing finding with no
+plan row behind it, that a person still has to answer, each with
 where it was asked and who decides it, as `Decides: <who>`, numbered `Q1`,
 `Q2`, and so on, so an answer can name one. An item with no `Decides` is the
 maintainer's to decide. #874's capture mechanism writes here once it ships. A

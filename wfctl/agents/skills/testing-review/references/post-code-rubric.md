@@ -114,7 +114,8 @@ about.
    exemption for the case, a `failed before` claim of either form doesn't
    meet it. The claim still supports `verified` when it holds, and the
    departure from the policy is a `WARNING` naming the policy rule, ending
-   ` · Decides: maintainer`.
+   ` · Decides: maintainer`, unless an `answered:` line closes it
+   (`post-code-report.md` rule 21).
 2. **#961's recorded result.** Once #961's check has recorded a result for a
    failing-commit claim, use that result instead of `not replayed`.
 3. **Regression protection.** A regression case's failure line reproduces the
