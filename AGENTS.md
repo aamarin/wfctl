@@ -617,6 +617,12 @@ another client: that is the one gate there is. Report it instead, with
 is taken (`wfctl-records-outward-actions-and-never-gates-them`, #384 removed the
 grant that used to stand in front of these).
 
+There is one exception. wfctl refuses `issue create`, `comment`, and `edit`
+when they carry `--security`, unless the trunk's `wfctl.json` sets
+`"file_security_findings": true` (`security-findings-filing-opt-in`). That
+refusal comes from wfctl, not the host, so don't report it with `wfctl
+report-block`. The finding stays unfiled, and the user decides where it goes.
+
 **The review and record checks are the refusals wfctl makes.** The worktree
 guard is a hook wfctl installs. While a review group has commits it hasn't
 reviewed, the guard refuses `gh pr create` and `gh pr merge` and lists those

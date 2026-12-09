@@ -325,7 +325,7 @@ def test_a_change_to_the_built_in_github_backend_leaves_the_bundle_hash_alone(
 def test_every_github_backend_script_is_committed_executable() -> None:
     """The wheel keeps the mode git recorded, and the wheel check compares
     against git, so a script committed 100644 ships unexecutable and still
-    passes that check. Two of the five were committed that way before #266."""
+    passes that check. Two of the first five were committed that way before #266."""
     import subprocess
 
     repo_root = Path(__file__).resolve().parents[1]
@@ -338,5 +338,5 @@ def test_every_github_backend_script_is_committed_executable() -> None:
         for line in listing if line.split("\t")[1].endswith(".sh")
     }
 
-    assert len(modes) == 5, modes
+    assert len(modes) == 6, modes
     assert set(modes.values()) == {"100755"}, modes

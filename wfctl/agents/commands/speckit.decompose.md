@@ -4,7 +4,7 @@ handoffs:
   - label: Begin Implementation
     agent: speckit.implement
     prompt: Implement the delivery plan
-allowed-tools: Read Glob Write Edit Bash(wfctl status*) Bash(wfctl issue create*) Bash(wfctl report-block*) Bash(cat *) Bash(git hash-object*) Bash(wfctl issue view*) Bash(wfctl issue content*) Bash(wfctl feature-paths*)
+allowed-tools: Read Glob Write Edit Bash(wfctl status*) Bash(wfctl issue create*) Bash(wfctl report-block*) Bash(cat *) Bash(git hash-object*) Bash(wfctl issue view*) Bash(wfctl issue content*) Bash(wfctl feature-paths*) Bash(wfctl issue search*) Bash(wfctl auto-approve) Bash(wfctl issue comment*) Bash(wfctl issue edit*) Bash(wfctl issue label*) Bash(wfctl arch-root*) Bash(wfctl arch context*)
 ---
 
 ## User Input

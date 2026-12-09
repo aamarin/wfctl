@@ -1,6 +1,6 @@
 ---
 description: Perform a cross-artifact consistency and quality analysis across spec.md, plan.md, and tasks.md after task generation, then write a scan file into the spec folder recording what it covered.
-allowed-tools: Read Glob Write Edit Bash(.specify/scripts/bash/check-prerequisites.sh*) Bash(wfctl status*) Bash(wfctl feature-paths*) Bash(wfctl issue create*) Bash(wfctl report-block*) Bash(mkdir*) Bash(cat *) Bash(git hash-object*) Bash(wfctl issue view*) Bash(wfctl issue content*)
+allowed-tools: Read Glob Write Edit Bash(.specify/scripts/bash/check-prerequisites.sh*) Bash(wfctl status*) Bash(wfctl feature-paths*) Bash(wfctl issue create*) Bash(wfctl report-block*) Bash(mkdir*) Bash(cat *) Bash(git hash-object*) Bash(wfctl issue view*) Bash(wfctl issue content*) Bash(wfctl issue search*) Bash(wfctl auto-approve) Bash(wfctl issue comment*) Bash(wfctl issue edit*) Bash(wfctl issue label*) Bash(wfctl arch-root*) Bash(wfctl arch context*)
 ---
 
 ## User Input
@@ -269,18 +269,46 @@ and the finding gives its size as the reason.
 
 ### Filing, and the gate it meets
 
-**A filed finding is an issue, created with `wfctl issue create`.** wfctl does not
+**A filed finding is an issue, filed through the `writing-an-issue` skill as
+agent-initiated.** The skill searches for an issue that already covers the
+cause, drafts the body, and creates it with `wfctl issue create`. wfctl does not
 decide whether that may run — the host's permission layer does, and it refuses
 before wfctl starts (`wfctl-records-outward-actions-and-never-gates-them`). So
 attempt the create. Do not look for a way around a refusal — `gh` directly, or
 any other client — which is the one gate there is defeated by the run it
 constrains.
 
+**In an attended session, ask about filing only after `analysis-report.md` and the scan file are written.**
+Each finding here is agent-initiated, so when auto-approve is off the skill
+asks `File this?` before it files. A run nobody is watching would stop at that
+question with no report and no scan file. So write both first, with each
+finding still to file reading `Not filed: waiting on the user.` under its
+`→ Accepted:` line, and its title and body in `### Filing` the same way a
+refused create keeps them, so a session that ends before anyone answers
+leaves the drafts on disk. Decide first whether each one is a security
+finding, as step 5 of `writing-an-issue` says, because a security finding's
+draft never goes into `### Filing`. `wfctl store specs` pushes the scan file
+to `specs-trunk`, which can be public. Then ask about all of them in one question, and
+settle each finding by its answer:
+
+1. **yes**: file it, then add its line at the end of `analysis-report.md` as
+   the next paragraph says, and change `Not filed: waiting on the user.` to
+   `Filed as #<n>.`
+2. **change it**: redraft it as the user says and ask again for that one.
+3. **skip**: change the line to `Not filed: the user declined (<their
+   reason>).` and drop its title and body from `### Filing`.
+
+The step doesn't wait on the answer. A finding still waiting is written down
+for filing, so the report still ends `Remediation: settled`, and #1095 moves
+the reminder for unfiled findings to pre-open. Under auto-approve the skill
+files without asking, so file each finding as it's settled.
+
 **Write each filing into `analysis-report.md` as soon as the create succeeds,**
 as a line `- **<cause>** — Filed as #<n>.` at the end of the report. If the run
 stops before the report is rewritten, that line is the only record a rerun can
 read, and *When only the scan file is missing* above has the rerun cite it
-instead of filing the same cause twice.
+instead of filing the same cause twice. When the skill comments on an existing
+issue instead of creating one, the line reads `Filed as #<n> (existing).`
 
 **If the host refuses the create**, the finding is still `Accepted`, and its
 reason carries both halves — why it stands, and that nobody was told:
@@ -304,6 +332,22 @@ It holds `analyze` so the pipeline reads the scan as unfinished rather than
 complete with a filing nobody made. A later successful `wfctl issue create`
 lifts the hold by itself; a person who files the issue outside wfctl lifts it
 with `wfctl report-action issue-create`.
+
+**If wfctl holds a security finding**, because the trunk's `wfctl.json`
+doesn't set `file_security_findings` to `true`, the finding is still
+`Accepted`, and its second line gives the first line of wfctl's reason:
+
+```markdown
+→ Accepted: <why it stands>.
+  Not filed: held as a security finding ("<what wfctl said>").
+```
+
+Its title and body stay out of the scan file and `### Filing`, as above. The
+refusal is wfctl's, not the host's, so record it with nothing else,
+and not `wfctl report-block`, which holds the step for an action the host
+refused.
+Then stop and tell the user, even under auto-approve, since only they decide
+where to report it privately.
 
 **Here rather than in `speckit-analyze/SKILL.md`**, for the same reason pass G
 and the scan-file override above are: that skill is spec-kit-derived, and an

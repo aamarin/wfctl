@@ -19,6 +19,7 @@ from wfctl.core import MANIFEST_PATH as _MANIFEST_PATH
 from wfctl.core import load_manifest as _load_manifest
 from wfctl.core import save_manifest as _save_manifest
 from wfctl.core import BASE_SKILL_ROOT as _BASE_SKILL_ROOT
+from wfctl.core import SECURITY_FINDINGS_KEY as _SECURITY_FINDINGS_KEY
 from wfctl.core import (
     SPEC_DIR_OVERRIDE,
     SAVED_WORK_DIR,
@@ -52,6 +53,7 @@ if TYPE_CHECKING:
     from wfctl._pipeline import PipelineReport, StepWarning
     from wfctl._review_config import Group as _ReviewGroup
     from wfctl._review_notes import Rerun as _ReviewRerun
+    from wfctl.tracker import SearchResult as _SearchResult
 
 app = typer.Typer(no_args_is_help=True)
 # highlight=False: don't let rich auto-color numbers/paths — this output is parsed
@@ -4073,6 +4075,39 @@ def spec_root_cmd(
 # one.
 _BRANCH_SCOPED_VERBS = ("start", "stop")
 
+# The verbs that publish text the skill wrote, each with the word its refusal
+# uses. A finding found by a search is commented on, and a `Changes since
+# filing` entry is an edit, so all three reach the tracker the same way a new
+# issue does (`security-findings-filing-opt-in`, I5).
+_SECURITY_VERBS = {"create": "not filed", "comment": "not commented", "edit": "not edited"}
+_SECURITY_SETTING_LINE = (
+    "  Security findings are filed only where the trunk's wfctl.json sets "
+    '"file_security_findings": true.'
+)
+# A tracker read's budget, given to each git call the check makes, since the
+# check stands in front of one.
+_SECURITY_TIMEOUT = 15
+
+
+def _refuse_security_finding(repo_root: Path, verb: str) -> None:
+    """Exit 1 before any tracker call unless the trunk allows security findings.
+
+    One call stands in front of every field an `edit` writes, so a refusal
+    leaves the issue unchanged rather than half edited.
+    """
+    from rich.markup import escape
+
+    from wfctl import _review
+
+    found = _review.trunk_security_findings(repo_root, _SECURITY_TIMEOUT)
+    if found.allowed:
+        return
+    console.print(
+        f"[red]✗[/red] {_SECURITY_VERBS[verb]}: {escape(found.reason or '')}", soft_wrap=True,
+    )
+    console.print(escape(_SECURITY_SETTING_LINE), soft_wrap=True)
+    raise typer.Exit(1)
+
 
 def _issue_worked_elsewhere(repo_root: Path, branch: str, issue: str) -> bool:
     """Is `issue` checked out in some worktree other than `branch`'s?
@@ -4093,16 +4128,26 @@ def _issue_worked_elsewhere(repo_root: Path, branch: str, issue: str) -> bool:
 @app.command("issue")
 def issue_cmd(
     verb: str = typer.Argument(
-        ..., help="list | view | content | close | comment | create | label | edit | start | stop"
+        ...,
+        help="list | view | content | close | comment | create | label | edit | start | stop"
+        " | search",
     ),
     issue_id: str = typer.Argument(
-        None, help="Issue ID (view / content / close / comment / label / edit / start / stop)"
+        None,
+        help="Issue ID (view / content / close / comment / label / edit / start / stop),"
+        " or the words to search for (search)",
     ),
     comment: str = typer.Option(None, "--comment", help="Comment text (close)"),
     body: str = typer.Option(None, "--body", help="Body text (comment / create / edit)"),
     title: str = typer.Option(None, "--title", help="Title (create / edit)"),
     label: str = typer.Option(None, "--label", help="Label name (label)"),
     action: str = typer.Option(None, "--action", help="add | remove (label)"),
+    limit: str = typer.Option(None, "--limit", help="Most matches to return (search), default 10"),
+    security: bool = typer.Option(
+        False, "--security",
+        help="The text is a security finding (create / comment / edit). Filed only "
+        "where the trunk's wfctl.json sets file_security_findings to true",
+    ),
 ) -> None:
     """Run the active issue tracker's command for a standard verb.
 
@@ -4122,6 +4167,7 @@ def issue_cmd(
       start   [id]                                  work on it has begun
       stop    [id]                                  work on it has stopped
       state   <id>                                  open, closed, or missing
+      search  "<words>" [--limit N]                 find open and closed issues
 
     \b
     Examples:
@@ -4131,6 +4177,7 @@ def issue_cmd(
       wfctl issue label 71 --action add --label in-progress
       wfctl issue edit 71 --body "New body"
       wfctl issue start          # the branch's issue
+      wfctl issue search "budget cents" --limit 25
 
     `start` and `stop` report an event, not a value to write: a backend with a
     board moves a column, and one without simply does not declare the verb. They
@@ -4138,12 +4185,28 @@ def issue_cmd(
     fail loudly enough to matter — see the hooks in `.workmux.yaml`. Both take
     the branch's issue key when no id is given.
 
-    Degrades gracefully (exit 0) when no tracker is configured or the active
-    backend does not implement the verb.
+    `search` ends on one `search:` line naming how it ended, and exits 0 when
+    the search ran and 1 when it didn't, so "found nothing" never looks like
+    "couldn't search". Every other verb degrades gracefully (exit 0) when no
+    tracker is configured or the active backend does not implement the verb.
+
+    `--security` marks the text as a security finding. `create`, `comment`, and
+    `edit` then run only if `file_security_findings` is `true` in `wfctl.json`
+    on the trunk, and the branch's own copy doesn't count. Otherwise they exit 1
+    without calling the tracker.
     """
     from wfctl import tracker
 
+    if security and verb not in _SECURITY_VERBS:
+        console.print(
+            f"[red]✗[/red] --security applies to create, comment, and edit, not '{verb}'"
+        )
+        raise typer.Exit(2)
     agent_dir, repo_root, branch, issue = _resolve_context()
+    if security:
+        _refuse_security_finding(repo_root, verb)
+    if verb == "search":
+        raise typer.Exit(_issue_search(repo_root, issue_id, limit))
     # `start`/`stop` are wired into worktree create and remove, where the issue
     # is always the branch's. Taking it from there rather than from the caller
     # keeps the hook out of the business of parsing a branch name: the key shape
@@ -4197,6 +4260,77 @@ def issue_cmd(
     raise typer.Exit(tracker.dispatch(
         agent_dir, repo_root, verb, params, wrote=_issue_write_recorder(agent_dir, branch),
     ))
+
+
+def _issue_search(repo_root: Path, words: str | None, limit: str | None) -> int:
+    """`wfctl issue search`: print each match, then one `search:` line.
+
+    An agent reads the last line, so the outcome sits in one fixed place
+    whatever the backend printed (research R4). The exit status says whether
+    the search ran: 0 for `matches`, `none`, and `incomplete`, since the
+    matches an incomplete search printed are real answers, 1 for the five
+    codes where it didn't, and 2 for a usage error, which runs nothing.
+
+    `print` rather than `console.print`, so rich neither wraps a long match
+    line nor reads a bracket in an issue title as markup.
+    """
+    from wfctl import tracker
+
+    if words is None or not words.strip():
+        console.print("[red]✗ 'search' needs the words to search for[/red]")
+        return 2
+    # One line, since a backend may read only its first line, and the
+    # `search:` line has to stay the last line the agent reads.
+    words = " ".join(words.split())
+    count = 10
+    if limit is not None:
+        # Parsed here rather than typed as an int, so every malformed value
+        # gets the contract's one message instead of click's usage block.
+        # `isascii` because `isdigit` accepts digits such as `²` that `int`
+        # refuses.
+        if not (limit.isascii() and limit.isdigit()) or int(limit) < 1:
+            console.print("[red]✗ --limit must be a whole number of 1 or more[/red]")
+            return 2
+        count = int(limit)
+
+    result = tracker.search(repo_root, words, count)
+    for line in result.lines:
+        print(line)
+    if result.code == "matches":
+        print(f'search: matches ({len(result.lines)}) for "{words}"')
+    elif result.code == "none":
+        print(f'search: none for "{words}"')
+    elif result.code == "incomplete":
+        print(f'search: incomplete ({len(result.lines)} shown) for "{words}"')
+    else:
+        print(f"search: {result.code} — {_search_failure(repo_root, result)}")
+        return 1
+    return 0
+
+
+def _search_failure(repo_root: Path, result: "_SearchResult") -> str:
+    """Why a search didn't run, and the command that fixes it where there is one."""
+    name = result.tracker
+    # The running wfctl, since a bare `wfctl` from a working copy is the
+    # release on PATH, which may not ship the search verb at all.
+    program = _runner(repo_root)
+    if result.code == "no-tracker":
+        return "this repository has no tracker configured"
+    if result.code == "unsupported":
+        # Never `github`: that backend runs from wfctl's own package, which
+        # ships the verb, so only a repository's own backend can lack it.
+        return f"tracker '{name}' has no search verb; add one with /scaffold-tracker"
+    if result.code == "bad-config":
+        return (
+            f"{result.detail or f'tracker {name!r} config is missing or invalid'}; "
+            f"run {program} tracker-check {name}"
+        )
+    if result.code == "failed":
+        return (
+            result.detail.splitlines()[0] if result.detail
+            else "the backend exited non-zero with no message"
+        )
+    return "the backend gave no answer in 15 seconds"
 
 
 def _issue_write_recorder(agent_dir: Path, branch: str) -> Callable[[str], None]:
@@ -4683,6 +4817,7 @@ _GITHUB_SHIPPED_BLOBS: dict[str, frozenset[str]] = {
         "13fba131717e7e4d75b2a2cd6dcd62101cc894fb",
         "2c956fee40a2222fb135fb53411837efbf751e3c",
         "2d476816408fc3a726fada68e8ab23b1960f8304",
+        "34d60ced5a0101e8df13dd51b53a6f46c1f55d35",
         "4d88272110d474f0bd5f2a64bc013be5b3a5e27a",
         "4f90950aeeda26fde734a23769ce2f38e39ca26e",
         "6b2e3b1e0a68985c607e7a833ffb03ca57543f81",
@@ -4714,6 +4849,13 @@ _GITHUB_SHIPPED_BLOBS: dict[str, frozenset[str]] = {
     "github-change-branch.sh": frozenset({
         "4b645852e365151e5c5b499ba64300e719d8dabc",
         "dc1286119dcfef5c7cad18f57a20c9b40d721fca",
+    }),
+    "github-issue-search.sh": frozenset({
+        "2075034fa36fb5c524d91b9b415cd3da45a2817a",
+        "742e13d6fd4cee1fed1d410fb79e43f9f4e8e523",
+        "c885139d310b06c34c6e84a02dd19217c5c0bb56",
+        "db99de89c1745192f20231d0e56b8ec895c20194",
+        "e33cebdeecd499a4044b164b2202d6ed3e1c18b3",
     }),
 }
 
@@ -6394,6 +6536,112 @@ def _interactive() -> bool:
     return sys.stdin.isatty()
 
 
+def _security_findings_unset(repo_root: Path) -> bool:
+    """Has this repository never answered the security findings question?
+
+    A file that won't parse counts as answered, since the answer couldn't be
+    written there anyway.
+    """
+    path = repo_root / "wfctl.json"
+    if not path.exists():
+        return True
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return False
+    return isinstance(data, dict) and _SECURITY_FINDINGS_KEY not in data
+
+
+def _with_security_findings(text: str, value: bool) -> tuple[str | None, str | None]:
+    """`text` with the setting written in, or why it can't be.
+
+    An edit to the text rather than `json.dumps`, because a repository's
+    `wfctl.json` is often formatted by hand, and a rewrite would change every
+    line and hide the one that matters in the diff. A key already holding a
+    boolean has its value replaced. A missing key goes before the closing
+    brace, indented like the file's first key.
+    """
+    key = _SECURITY_FINDINGS_KEY
+    literal = "true" if value else "false"
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as e:
+        return None, f"it isn't valid JSON ({e.msg} at line {e.lineno})"
+    if not isinstance(data, dict):
+        return None, "its top level isn't an object"
+    if key in data:
+        if not isinstance(data[key], bool):
+            return None, f"{key} holds {json.dumps(data[key])}, not true or false"
+        edited, count = re.subn(
+            rf'("{key}"\s*:\s*)(?:true|false)', rf"\g<1>{literal}", text,
+        )
+        if count == 0:
+            return None, f"{key} is written in a form the edit can't find"
+        if count > 1:
+            return None, f"{key} appears more than once"
+    else:
+        close = text.rindex("}")
+        head = text[:close].rstrip()
+        first = re.search(r'\n([ \t]*)"', head)
+        indent = first.group(1) if first else "  "
+        comma = "" if head.endswith("{") else ","
+        edited = f'{head}{comma}\n{indent}"{key}": {literal}\n{text[close:]}'
+    # The check that the edit touched nothing else, since a regex over JSON
+    # text can match inside a string value.
+    try:
+        after = json.loads(edited)
+    except json.JSONDecodeError:
+        return None, "the edit wouldn't leave valid JSON"
+    if after != {**data, key: value}:
+        return None, "the edit would change another key"
+    return edited, None
+
+
+def _set_security_findings(repo_root: Path, value: bool) -> None:
+    """Write `file_security_findings` into `wfctl.json`, or say why not.
+
+    A file it can't edit safely is left byte for byte as it was, a write that
+    fails says so, and either way the install carries on, since the rest of it
+    doesn't depend on the setting.
+    """
+    from rich.markup import escape
+
+    key = _SECURITY_FINDINGS_KEY
+    literal = "true" if value else "false"
+    path = repo_root / "wfctl.json"
+    try:
+        if path.exists():
+            edited, problem = _with_security_findings(path.read_text(encoding="utf-8"), value)
+        else:
+            edited, problem = f'{{\n  "{key}": {literal}\n}}\n', None
+    except (OSError, UnicodeDecodeError) as e:
+        edited, problem = None, str(e)
+    if edited is not None:
+        try:
+            path.write_text(edited, encoding="utf-8")
+        except OSError as e:
+            # `write_text` truncates before it writes, so a write that fails
+            # partway can leave the file empty: the warning can't say it was
+            # left alone.
+            console.print(
+                f"[yellow]⚠[/yellow] couldn't write wfctl.json: {escape(str(e))}. "
+                f"Check it, and set {key} by hand if you still want it.",
+                soft_wrap=True,
+            )
+            return
+    if edited is None:
+        console.print(
+            f"[yellow]⚠[/yellow] left wfctl.json alone: {escape(problem or '')}",
+            soft_wrap=True,
+        )
+        return
+    console.print(
+        f"[green]✓[/green] wfctl.json: {key} is {literal}. "
+        "It takes effect once this change merges into the trunk.",
+        soft_wrap=True,
+    )
+
+
 _SPEC_ROOT_ASKED = "spec_root_asked"
 
 
@@ -6558,10 +6806,25 @@ def install_skills_cmd(
         help="Install from this bundle root instead of the running wfctl. "
         "Accepts a checkout root or the package directory inside it.",
     ),
+    security_findings: str = typer.Option(
+        None,
+        "--security-findings",
+        help="on | off: whether `wfctl issue --security` may file security findings "
+        "in this repository's tracker. Writes file_security_findings into "
+        "wfctl.json, which takes effect once the change merges into the trunk. "
+        "Omit to keep the current value; an attended first install asks.",
+    ),
 ) -> None:
     """Install wf-skills (skills + commands) into the current project."""
     import datetime
     import shutil
+
+    # Before anything else, so a mistyped value installs nothing.
+    if security_findings is not None and security_findings not in ("on", "off"):
+        console.print(
+            f"[red]✗[/red] --security-findings takes on or off, not '{security_findings}'"
+        )
+        raise typer.Exit(2)
 
     targets = _AGENT_TARGETS.get(agent)
     if targets is None:
@@ -6829,6 +7092,19 @@ def install_skills_cmd(
                 soft_wrap=True,
             )
 
+    # Same shape as the two questions above: asked once, at a terminal, never
+    # under --yes. The worktree hook and /start-session run with one or the
+    # other, so only a person installing by hand is asked.
+    if (
+        security_findings is None and not yes and _interactive()
+        and _security_findings_unset(repo_root)
+    ):
+        security_findings = "on" if typer.confirm(
+            "File security findings in this repository's tracker? "
+            "Only say yes if the tracker is private.",
+            default=False,
+        ) else "off"
+
     # Plan first: find every item that would overwrite a file we didn't
     # install ourselves, so the user can see the list before anything
     # is touched, rather than finding out from the summary afterward.
@@ -6892,6 +7168,13 @@ def install_skills_cmd(
     except FileNotFoundError as e:
         console.print(f"[red]✗ {e}[/red]")
         raise typer.Exit(1) from e
+
+    # Written only once the install is going ahead. The answer is asked for
+    # above, with the other questions, but a user who stops at `Proceed?` or
+    # an install that fails before copying would otherwise leave a changed
+    # `wfctl.json` behind, which looks like part of nothing (#1083).
+    if security_findings is not None:
+        _set_security_findings(repo_root, security_findings == "on")
 
     count = 0
     new_backups = 0
@@ -9560,9 +9843,9 @@ def _is_installed(repo_root: Path) -> Callable[[str], bool]:
 
 @check_app.command("config")
 def check_config_cmd() -> None:
-    """Validate this repository's own declared pipeline passes, trunk, saved folders, PR sections, reviewers, fault runs and design record checks.
+    """Validate this repository's own declared pipeline passes, trunk, saved folders, PR sections, reviewers, fault runs, design record checks and security findings setting.
 
-    Every rule `wfctl.json`'s `steps`, `trunk`, `save_on_remove`, `change_sections`, `review`, `faults` and `design_record_checks` keys must satisfy, in one run
+    Every rule `wfctl.json`'s `steps`, `trunk`, `save_on_remove`, `change_sections`, `review`, `faults`, `design_record_checks` and `file_security_findings` keys must satisfy, in one run
     (FR-022) — the repository's own configuration, never wfctl's installed
     state, which is `doctor`'s remit and not this one's (research.md R5).
     Nothing here is dropped silently: a declaration this command discards
@@ -9592,6 +9875,7 @@ def check_config_cmd() -> None:
 
     _, problems = _declared.load(repo_root, is_installed=_is_installed(repo_root))
     problems += core.declared_trunk_problems(repo_root)
+    problems += core.security_findings_problems(repo_root)
     problems += design_checks
     from wfctl import session as _session
 
@@ -10146,10 +10430,11 @@ def check_body_cmd(
     them.
 
     Two rules about the body itself. The first is the drawing rule, from
-    `opening-a-change`'s "Choosing a drawing" section. A PR body is built out of
-    headers, so there is no header rule for a check that only ever sees PR bodies
-    to carry. The template names that section's form-selection table as the
-    single owner of which drawing to use, and `wfctl/_shape.py` carries the rule.
+    `design-levels/references/choosing-a-drawing.md`, the drawing guide that
+    `opening-a-change` links. A PR body is built out of headers, so there is no
+    header rule for a check that only ever sees PR bodies to carry. The template
+    names that guide's form-selection table as the single owner of which drawing
+    to use, and `wfctl/_shape.py` carries the rule.
 
     The second is the sections a repository lists under `change_sections` in
     `wfctl.json`: each must be present, hold more than its template comment, and

@@ -43,14 +43,15 @@ def test_every_referenced_skill_ships() -> None:
 
 
 def test_the_form_selection_table_has_exactly_one_home() -> None:
-    """The pull request template and `check-body` both point at this table in
-    `opening-a-change` rather than restating it. A copy goes stale the first time
+    """The pull request template, `check-body`, and both skills that draw point
+    at this table rather than restating it. A copy goes stale the first time
     the table changes and then contradicts its owner silently, which
-    `knowledge-placement` calls the condition with no owner.
+    `knowledge-placement` calls the condition with no owner. Its home moved
+    from `opening-a-change` to a shared reference in #1057.
     """
     homes = [md for md in _AGENTS.rglob("*.md") if "| The material is |" in md.read_text()]
     assert [m.relative_to(_AGENTS).as_posix() for m in homes] == [
-        "skills/opening-a-change/SKILL.md"
+        "skills/design-levels/references/choosing-a-drawing.md"
     ]
 
 
@@ -64,6 +65,10 @@ def test_opening_a_change_routes_an_old_template_to_the_moved_table() -> None:
     step_4 = skill.split("## Step 4")[1].split("\n## ")[0]
     assert "`conversation-response-shape`" in step_4
     assert '"Choosing a drawing"' in step_4
+    # The section Step 4 names is now the short one, so the table is one link
+    # further on (#1057).
+    section = skill.split("\n## Choosing a drawing\n")[1].split("\n## ")[0]
+    assert "design-levels/references/choosing-a-drawing.md" in section
 
 
 def test_start_session_loads_the_in_force_set() -> None:
@@ -1408,3 +1413,407 @@ def test_no_shipped_file_sends_a_change_straight_to_implementation() -> None:
         if "straight to implementation" in " ".join(md.read_text().lower().split())
     ]
     assert not offenders, f"still send a change straight to implementation: {offenders}"
+
+
+# --- writing-an-issue (#1057) ---
+
+_ISSUE_SKILL = _AGENTS / "skills" / "writing-an-issue"
+_ISSUE_TYPES = ("bug", "enhancement", "research", "epic", "follow-up")
+_DRAWING_REF = "design-levels/references/choosing-a-drawing.md"
+
+
+def test_the_issue_skill_names_every_reference_file_it_loads() -> None:
+    """The core has to name each reference file and when to read it, or the
+    agent never loads it (`1057-issue-guidance-loads-by-type`, Consequences).
+    A name with no file behind it is a read that stops nothing."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    for name in ("issue-format", *_ISSUE_TYPES):
+        assert f"references/{name}.md" in core, name
+    # Its own folder only: the drawing guide sits under another skill's
+    # `references/`, and the cross-skill check above covers that link.
+    named = set(re.findall(r"(?<![/\w-])references/([a-z-]+\.md)", core))
+    missing = [n for n in sorted(named) if not (_ISSUE_SKILL / "references" / n).exists()]
+    assert missing == []
+
+
+def test_the_shared_issue_format_has_its_seven_sections_in_order() -> None:
+    """FR-018. The order is the reader's: what the issue is for, why, the
+    drawing, what it covers, what was decided and assumed, how to tell it's
+    done, and where to read more."""
+    text = (_ISSUE_SKILL / "references" / "issue-format.md").read_text()
+    headings = [
+        "## Goal", "## Context", "## Visualization", "## Scope",
+        "## Decisions and constraints", "## Acceptance criteria", "## References",
+    ]
+    positions = [text.find(f"\n{h}\n") for h in headings]
+    assert -1 not in positions, dict(zip(headings, positions))
+    assert positions == sorted(positions)
+    criteria = text.split("\n## Acceptance criteria\n")[1].split("\n## ")[0]
+    assert "how it's verified" in criteria
+
+
+def test_the_drawing_rules_live_in_one_file_both_skills_link() -> None:
+    """`1057-drawing-choice-shared-reference`: one edit changes how both issues
+    and PRs pick a drawing. Each shared drawing file opens by saying which
+    question it answers, since a reader now has two to choose from."""
+    shared = (_AGENTS / "skills" / _DRAWING_REF).read_text()
+    assert "| The material is |" in shared
+    assert "**Tabular content goes in a table.**" in shared
+    opening = next(line for line in shared.splitlines()[1:] if line.strip())
+    assert "which drawing" in opening.lower()
+    style = (_AGENTS / "skills" / "design-levels" / "references" / "drawing-style.md").read_text()
+    style_opening = next(line for line in style.splitlines()[1:] if line.strip())
+    assert "svg" in style_opening.lower()
+    for skill in ("opening-a-change", "writing-an-issue"):
+        text = (_AGENTS / "skills" / skill / "SKILL.md").read_text()
+        assert _DRAWING_REF in text, skill
+
+
+def test_opening_a_change_keeps_only_its_pr_rules_beside_the_link() -> None:
+    """The short section keeps the rule only a PR body needs, that a change
+    which only rewords text reads Before / After as `N/A`, and leaves every
+    general rule to the shared file."""
+    skill = (_AGENTS / "skills" / "opening-a-change" / "SKILL.md").read_text()
+    section = skill.split("\n## Choosing a drawing\n")[1].split("\n## ")[0]
+    assert _DRAWING_REF in section
+    assert "N/A" in section
+    assert "| The material is |" not in section
+
+
+_FILING_SITES = {
+    "commands/speckit.analyze.md": "agent-initiated",
+    "skills/end-session/SKILL.md": "agent-initiated",
+    "skills/fanning-out-code-review/SKILL.md": "agent-initiated",
+    "skills/opening-a-change/SKILL.md": "agent-initiated",
+    "skills/speckit-delivery-plan/SKILL.md": "user-requested",
+}
+
+
+@pytest.mark.parametrize(("site", "who"), sorted(_FILING_SITES.items()))
+def test_every_filing_site_files_through_the_issue_skill(site: str, who: str) -> None:
+    """One set of rules for every issue an agent files (#1057, US4). The skill
+    asks before an agent-initiated filing in an attended session, so each site
+    has to say which kind it is, or the skill can't tell."""
+    text = (_AGENTS / site).read_text()
+    assert "writing-an-issue" in text
+    assert who in text
+
+
+def test_decompose_says_what_it_writes_when_the_skill_files_nothing() -> None:
+    """Research R8. A reason in the `Issue` cell, such as "covered by #812",
+    would claim #812 for this feature, so each reason goes in `Closes With`.
+    A key another feature already claims breaks that feature's branch, so the
+    step checks before it writes one."""
+    skill = (_AGENTS / "skills" / "speckit-delivery-plan" / "SKILL.md").read_text()
+    step_7 = skill.split("**Step 7")[1].split("\n---\n")[0]
+    for phrase in (
+        "writing-an-issue", "user-requested", "parent", "(existing)",
+        "_(TBD)_ held", "_(TBD)_ declined", "`Closes With`", "`<key>-*`",
+        "None of these is a host refusal",
+    ):
+        assert phrase in step_7, phrase
+    patterns = (
+        _AGENTS / "skills" / "speckit-delivery-plan" / "references" / "issue-grouping-patterns.md"
+    ).read_text()
+    rules = patterns.split("## Issue Body Quality Rules")[1].split("\n## ")[0]
+    assert "writing-an-issue/references/issue-format.md" in rules
+    assert "Entry Points" in rules
+    assert "Estimate" in rules
+
+
+# The skill's step 3 reads the arch root and the accepted records, so a command
+# that files issues unattended needs those two reads granted too, or it stops
+# at a prompt nobody answers (code run 003, c2 and c3).
+_CONTEXT_READS = ("Bash(wfctl arch-root*)", "Bash(wfctl arch context*)")
+
+# The skill adds a label the user asked for after the create, since the create
+# takes only a title and a body (code run 004, c2 and c3).
+_LABEL = ("Bash(wfctl issue label*)",)
+
+_GRANTS = {
+    "speckit.analyze.md": (
+        "Bash(wfctl issue search*)", "Bash(wfctl auto-approve)",
+        "Bash(wfctl issue comment*)", "Bash(wfctl issue edit*)", "Bash(cat *)",
+        *_CONTEXT_READS, *_LABEL,
+    ),
+    "speckit.decompose.md": (
+        "Bash(wfctl issue search*)", "Bash(wfctl auto-approve)",
+        "Bash(wfctl issue comment*)", "Bash(wfctl issue edit*)", "Bash(cat *)",
+        *_CONTEXT_READS, *_LABEL,
+    ),
+    "end-session.md": (
+        "Bash(wfctl issue search*)", "Bash(wfctl auto-approve)",
+        "Bash(wfctl issue edit*)", "Bash(wfctl issue create*)",
+        "Bash(wfctl issue content*)", "Bash(cat *)",
+        *_CONTEXT_READS, *_LABEL,
+    ),
+}
+
+# `wfctl issue create|comment|edit` with `--title` or `--body` followed by a
+# double quote and anything but `$(cat `.
+_INLINE_ISSUE_TEXT = re.compile(
+    r'wfctl issue (?:create|comment|edit)\b[^\n`]*--(?:title|body) "(?!\$\(cat )'
+)
+
+
+def test_no_shipped_skill_types_issue_text_between_double_quotes() -> None:
+    """#1057's second security round. Inside double quotes, bash runs
+    backticks and `$(...)`, so a title such as "`wfctl doctor` misses X" runs
+    `wfctl doctor`, and a body copied from the tracker can carry a command
+    someone else planted. `$(cat <file>)` passes the file's text without
+    expanding it again, which is why every filing command grants `cat`."""
+    offenders = [
+        f"{path.relative_to(_AGENTS)}:{n}"
+        for path in sorted(_AGENTS.rglob("*.md"))
+        for n, line in enumerate(path.read_text().splitlines(), 1)
+        if _INLINE_ISSUE_TEXT.search(line)
+    ]
+    assert offenders == []
+    skill = (_AGENTS / "skills" / "writing-an-issue" / "SKILL.md").read_text()
+    assert '--title "$(cat <file>)"' in skill
+
+
+@pytest.mark.parametrize(("command", "grants"), sorted(_GRANTS.items()))
+def test_each_filing_command_grants_what_the_issue_skill_runs(
+    command: str, grants: tuple[str, ...],
+) -> None:
+    """Research R9. Analyze and decompose often run with nobody at the prompt,
+    and a search the host stops to ask about stops them before they file
+    anything. `auto-approve` is granted without a wildcard, because
+    `Bash(wfctl auto-approve*)` would also grant `wfctl auto-approve on`."""
+    text = (_AGENTS / "commands" / command).read_text()
+    line = next(line for line in text.splitlines() if line.startswith("allowed-tools:"))
+    # A grant can hold a space, as `Bash(wfctl status*)` does, so the line
+    # isn't split on whitespace.
+    tools = re.findall(r"\w+\([^)]*\)|\w+", line.split(":", 1)[1])
+    for grant in grants:
+        assert grant in tools, grant
+    assert "Bash(wfctl auto-approve*)" not in tools
+
+
+def test_the_issue_skill_covers_commenting_on_an_existing_issue() -> None:
+    """FR-024 and C41. Later direction often lands in comments, and the body a
+    reader opens first falls out of date. The skill's description has to
+    trigger on such a comment, the core has to say what to do, and
+    end-session's comment step has to send the agent there."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    description = core.split("description:")[1].split("\n")[0]
+    assert "comment" in description and "existing issue" in description
+    assert "\n## Commenting on an existing issue\n" in core
+    section = core.split("\n## Commenting on an existing issue\n")[1].split("\n## ")[0]
+    for phrase in ("## Changes since filing", "--security", "report-block issue-comment"):
+        assert phrase in section, phrase
+    end_session = (_AGENTS / "skills" / "end-session" / "SKILL.md").read_text()
+    assert "Commenting on an existing issue" in end_session
+
+
+def _issue_ref(name: str) -> str:
+    return (_ISSUE_SKILL / "references" / f"{name}.md").read_text()
+
+
+def test_the_issue_skill_reads_the_repository_context_in_proportion() -> None:
+    """#1057 review. Reading the consuming repository's goals, terms, product
+    boundaries, and accepted records was part of the reason for a first-party
+    skill, and the skill didn't ask for any of it. An issue written without
+    them uses words the domain doesn't, or asks for work an accepted record
+    already rules out. A one-line fix reads none of it, so the step says how
+    much each kind of issue reads."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    section = core.split("\n## 3. Read the repository's context\n")[1].split("\n## ")[0]
+    for phrase in ("vision.md", "Ubiquitous Language", "Bounded Contexts", "wfctl arch context",
+                   "wfctl arch-root", "| The issue |"):
+        assert phrase in section, phrase
+
+
+def test_the_issue_skill_prefers_svg_and_tracks_the_gap_instead_of_banning_it() -> None:
+    """#1057 review. SVG is the preferred drawing, and the skill said an
+    issue's drawing is "never an SVG". What's unresolved is getting a new SVG
+    onto the tracker, which #1090 tracks, so the fallback names that issue
+    rather than standing as a rule."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    form = _issue_ref("issue-format")
+    for text in (core, form):
+        assert "never an SVG" not in text
+        assert "drawing-style.md" in text
+        assert "#1090" in text
+
+
+def test_a_decision_after_filing_rewrites_the_sections_it_changes() -> None:
+    """#1057 review. A dated line appended under `## Changes since filing`
+    left the old scope or criteria standing above it, so the body gave two
+    directions. The sections the decision changes are rewritten, and the
+    dated line with its link keeps the history."""
+    form = _issue_ref("issue-format")
+    section = form.split("\n## Changes since filing\n")[1]
+    for phrase in ("acceptance criteria", "Scope", "rewrite", "link"):
+        assert phrase in section, phrase
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    commenting = core.split("\n## Commenting on an existing issue\n")[1]
+    assert "acceptance criteria" in commenting
+    assert "rewrite" in commenting
+
+
+def test_a_research_issue_names_its_inputs_and_delivers_a_scan_file() -> None:
+    """#1057 review. A research issue without the existing evidence, a
+    baseline, the criteria, and an effort limit sends the agent to redo work
+    or run without end. The deliverable is the evaluation scan
+    `writing-a-scan-file` already defines, not a second research method."""
+    text = _issue_ref("research")
+    assert "writing-a-scan-file" in text
+    for phrase in ("existing evidence", "baseline", "evaluation criteria", "effort", "deliverable"):
+        assert phrase in text.lower(), phrase
+
+
+def test_one_verifiable_outcome_sets_an_issues_boundary() -> None:
+    """#1057 review. "One finding per issue" split findings that share a root
+    cause into issues that each close with the same fix. The boundary is one
+    outcome someone can verify on its own."""
+    follow_up = _issue_ref("follow-up")
+    assert "file two issues" not in follow_up
+    assert "root cause" in follow_up
+    for text in (follow_up, _issue_ref("issue-format"), (_ISSUE_SKILL / "SKILL.md").read_text()):
+        assert "verifiable outcome" in text
+
+
+def test_the_search_guidance_covers_no_results_closed_issues_and_regressions() -> None:
+    """#1057 review, and SC-001: a run that didn't know the originals found 8
+    of 15. The guidance has to say what to do after `none`, and how a closed
+    match differs from an open one, including a closed issue whose problem
+    came back."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    section = core.split("\n## 6. Search for an existing issue\n")[1].split("\n## ")[0]
+    for phrase in ("search: none", "different words", "closed", "regression"):
+        assert phrase in section, phrase
+
+
+def test_search_words_carry_no_quote_mark() -> None:
+    """Security run 003, s1. The rule said single quotes with "no backticks or
+    `$`", but inside single quotes those do nothing, and a `'` copied from
+    tracker text is what ends the quoting and lets the rest run as a
+    command."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    section = core.split("\n## 6. Search for an existing issue\n")[1].split("\n## ")[0]
+    assert "no backticks or `$`" not in section
+    assert "no quote marks" in section
+
+
+def test_a_caller_that_never_files_security_findings_gets_one_back_unfiled() -> None:
+    """Security run 003, s2 and s3. The round cap's filing path never passes
+    `--security`, and the issue skill told the agent to pass it whenever it
+    wasn't sure. In a repository that opted in, the skill would file a
+    finding the round cap must never file. Both skills now say the finding
+    goes back unfiled."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    section = core.split("\n## 5. Decide whether it's a security finding\n")[1].split("\n## ")[0]
+    assert "never files security findings" in section
+    fan_out = (_AGENTS / "skills" / "fanning-out-code-review" / "SKILL.md").read_text()
+    assert "back unfiled" in fan_out
+
+
+def test_the_context_step_finds_records_without_relying_on_arch_context_output() -> None:
+    """Code run 003, c1 and c3. `wfctl arch context --all` doesn't print a
+    record's `governs` field, so "open the ones whose `governs` names the
+    context" couldn't be followed from its output. And wfctl treats a record
+    whose `governs` names something off the domain page as binding every
+    change, which the step left out."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    section = core.split("\n## 3. Read the repository's context\n")[1].split("\n## ")[0]
+    assert "front matter" in section
+    assert "domain page doesn't list" in section
+    assert 'wfctl issue search "' not in _issue_ref("issue-format")
+
+
+def test_attended_analyze_asks_about_filing_only_after_its_report_and_scan() -> None:
+    """CodeRabbit on #1085. Analyze settles every finding without waiting, and
+    the issue skill asks `File this?` before an agent-initiated filing when
+    auto-approve is off. An attended run nobody was watching stopped at that
+    question before it wrote its report or its scan file."""
+    analyze = (_AGENTS / "commands" / "speckit.analyze.md").read_text()
+    section = analyze.split("### Filing, and the gate it meets")[1].split("\n### ")[0]
+    assert "after `analysis-report.md` and the scan file are written" in section
+    assert "Not filed: waiting on the user." in section
+    # Code run 004, c1, c2 and c3: a skip and a change-it had no outcome, and a
+    # session that ended before the answer left no draft behind.
+    assert "Not filed: the user declined" in section
+    assert "change it" in section
+    assert "title and body in `### Filing`" in section
+
+
+def test_analyze_records_a_held_security_finding_and_keeps_its_draft_off_the_scan() -> None:
+    """Code run 005, c1 and s2. With `file_security_findings` off, wfctl holds
+    a security finding, and analyze had no line for it: no `Not filed:`
+    reason, and a refusal paragraph sending the agent to `report-block`,
+    which is for the host's refusals. The waiting draft also went into the
+    scan file, which `wfctl store specs` pushes to `specs-trunk`."""
+    analyze = (_AGENTS / "commands" / "speckit.analyze.md").read_text()
+    section = analyze.split("### Filing, and the gate it meets")[1].split("\n### ")[0]
+    assert "Not filed: held as a security finding" in section
+    assert "never goes into `### Filing`" in section
+    assert "not `wfctl report-block`" in section
+
+
+def test_search_words_never_start_with_a_dash() -> None:
+    """Code run 005, c1. `wfctl issue search '-x budget'` is read as an
+    option, so it exits 2 with no `search:` line, and the script's rule for a
+    leading dash never sees the word."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    section = core.split("\n## 6. Search for an existing issue\n")[1].split("\n## ")[0]
+    assert "starts with `-`" in section
+
+
+def test_the_example_criterion_shows_the_whole_line_search_prints() -> None:
+    """CodeRabbit on #1085. `wfctl issue search` ends `search: none for
+    "<words>"`, not `search: none`, and the cited test checks other words.
+    The example names the line and the test that asserts that exact line."""
+    example = _issue_ref("issue-format").split("## Acceptance criteria")[1].split("\n## ")[0]
+    assert "ends `search: none`" not in example
+    assert "search: none for \"budget cents\"" in example
+    assert "test_search_sends_words_on_several_lines_as_one_line" in example
+
+
+def test_a_research_issue_says_where_its_scan_goes_when_it_cannot_be_committed() -> None:
+    """CodeRabbit on #1085. `writing-a-scan-file` writes nothing when the
+    architecture root is outside the working tree, so a research issue in
+    that repository had no deliverable it could produce."""
+    text = _issue_ref("research")
+    deliverable = text.split("**The deliverable.**")[1].split("\n\n")[0]
+    assert "outside the working tree" in deliverable
+    assert "comment on this issue" in deliverable
+
+
+def test_only_an_open_match_turns_a_new_issue_into_a_comment() -> None:
+    """CodeRabbit on #1085. "When a match covers the work, don't file" also
+    caught a closed issue whose problem came back, which step 6 says gets a
+    new issue."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    assert "**When a match covers the work, don't file a new issue.**" not in core
+    assert "**When an open match covers the work, don't file a new issue.**" in core
+
+
+def test_the_issue_skill_applies_labels_the_create_cannot_carry() -> None:
+    """CodeRabbit on #1085. `wfctl issue create` takes a title and a body, so
+    a label the user asked for was dropped with nothing said."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    assert "wfctl issue label <key> --action add --label <name>" in core
+    assert "tell the user it wasn't set" in core
+
+
+def test_decompose_closes_an_existing_issue_that_asks_for_exactly_the_slice() -> None:
+    """CodeRabbit on #1085. Research R8 kept an existing issue open only
+    because it may cover more than the slice. One that asks for exactly the
+    slice stayed open after the PR resolved it."""
+    skill = (_AGENTS / "skills" / "speckit-delivery-plan" / "SKILL.md").read_text()
+    step_7 = skill.split("**Step 7")[1].split("\n---\n")[0]
+    assert "closing keyword" in step_7
+    assert "asks for exactly this slice" in step_7
+
+
+def test_the_round_cap_in_opening_a_change_stops_on_a_finding_handed_back() -> None:
+    """Code run 004, c2 and c3. 647a5164 told `fanning-out-code-review` to stop
+    when the issue skill hands a security finding back unfiled, and left the
+    same round-cap procedure in `opening-a-change` without it, so a code-group
+    finding the skill judged a security finding was neither filed nor held."""
+    skill = (_AGENTS / "skills" / "opening-a-change" / "SKILL.md").read_text()
+    step_1 = skill.split("## Step 1")[1].split("\n## ")[0]
+    assert "hands the finding back unfiled" in step_1
+    assert "never passes\n   `--security`" in step_1 or "never passes `--security`" in step_1

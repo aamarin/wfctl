@@ -207,3 +207,25 @@ def test_a_leftover_grant_file_changes_nothing(
     assert _issue("create", "418") == 0
     assert _ran(marker) == 1
     assert runner.invoke(app, ["status"]).output == before
+
+
+def test_a_search_that_finds_matches_records_no_action_and_no_event(
+    storyctl_dir: types.SimpleNamespace,
+) -> None:
+    """A search reads the tracker and changes nothing on it (FR-007). Recording
+    it would put every duplicate check into a restarted session's handoff as
+    if it had posted something, and a hold filed against a write could be
+    lifted by a read."""
+    root = storyctl_dir.repo_root
+    (root / ".wf-skills-manifest.json").write_text(json.dumps({"tracker": "fake"}))
+    trackers = root / ".agents" / "trackers"
+    trackers.mkdir(parents=True, exist_ok=True)
+    search = ["sh", "-c", "echo '#127 closed Budget cents'", "sh", "{query}", "{limit}"]
+    (trackers / "fake.json").write_text(json.dumps({"verbs": {"search": search}}))
+    result = CliRunner().invoke(app, ["issue", "search", "budget cents"])
+    assert result.exit_code == 0, result.output
+    assert "#127 closed Budget cents" in result.output
+    assert _actions(storyctl_dir.agent_dir) == []
+    log = storyctl_dir.agent_dir / "events.jsonl"
+    events = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+    assert [e for e in events if e.get("verb") == "search"] == []

@@ -146,7 +146,7 @@ def test_install_skills_prompts_for_tracker(bundle: Path,
         app, ["install-skills"],
         # "1" answers the spec-location question that follows: this test is about
         # the tracker, and option 1 records no spec_root, so it changes nothing here.
-        input=answer + "1\n",
+        input=answer + "1\nn\n",
     )
     assert result.exit_code == 0
     # Either way nothing is copied: the GitHub backend runs from wfctl's package.
@@ -2316,7 +2316,7 @@ def test_declining_the_tracker_is_not_asked_again(bundle: Path,
     repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
 
     first = runner.invoke(
-        app, ["install-skills"], input="n\n1\n"
+        app, ["install-skills"], input="n\n1\nn\n"
     )
     assert "No issue tracker configured" in first.output
 
@@ -2817,6 +2817,8 @@ def _manifest(repo_root: Path) -> dict:
 
 
 def _install(*extra: str, answers: str = "") -> object:
+    """Each `answers` string ends with `n` for the security findings question,
+    which an attended install asks last."""
     return runner.invoke(
         app, ["install-skills", *extra],
         input=answers,
@@ -2906,7 +2908,7 @@ def test_keeping_specs_in_the_repo_records_no_location(    agent_dir: Path, monk
     monkeypatch.setattr(cli, "_interactive", lambda: True)
     repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
 
-    assert _install(answers="n\n1\n").exit_code == 0
+    assert _install(answers="n\n1\nn\n").exit_code == 0
 
     m = _manifest(repo_root)
     assert "spec_root" not in m, "option 1 must record no location"
@@ -2925,7 +2927,7 @@ def test_choosing_a_durable_location_records_it_and_reports_the_files(
     repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
     target = tmp_path.parent / "nowhere-yet"
 
-    result = _install(answers=f"n\n3\n{target}\n")
+    result = _install(answers=f"n\n3\n{target}\nn\n")
 
     assert result.exit_code == 0
     m = _manifest(repo_root)
@@ -2942,7 +2944,7 @@ def test_the_question_is_asked_once(    agent_dir: Path, monkeypatch: pytest.Mon
     from wfctl import cli
     monkeypatch.setattr(cli, "_interactive", lambda: True)
 
-    first = _install(answers="n\n1\n")
+    first = _install(answers="n\n1\nn\n")
     assert "Where should this project's specs live?" in first.output
 
     second = _install(answers="")
@@ -2967,7 +2969,7 @@ def test_an_existing_spec_root_counts_as_already_answered(    agent_dir: Path, m
     )
 
     # No answer supplied: a re-prompt would abort on EOF rather than pass.
-    result = _install(answers="n\n")
+    result = _install(answers="n\nn\n")
 
     assert result.exit_code == 0
     assert "Where should this project's specs live?" not in result.output
@@ -2989,7 +2991,7 @@ def test_option_two_with_an_absolute_path_keeps_its_clone_guidance(
     repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
     target = tmp_path.parent / "abs-specs"
 
-    result = _install(answers=f"n\n2\n{target}\n")
+    result = _install(answers=f"n\n2\n{target}\nn\n")
 
     assert result.exit_code == 0
     assert "git clone" in result.output, "option 2 lost its guidance"
@@ -3002,7 +3004,7 @@ def test_option_three_with_a_relative_path_gets_no_clone_guidance(    agent_dir:
     from wfctl import cli
     monkeypatch.setattr(cli, "_interactive", lambda: True)
 
-    result = _install(answers="n\n3\n../elsewhere\n")
+    result = _install(answers="n\n3\n../elsewhere\nn\n")
 
     assert result.exit_code == 0
     assert "git clone" not in result.output
@@ -4287,14 +4289,265 @@ def test_install_ignores_the_threat_model_checkpoints(agent_dir: Path) -> None:
     assert ".threat-model-state/" in lines
 
 
+# --- file_security_findings (#1057) ------------------------------------------------
+
+_HAND_FORMATTED = '{\n  "verify": [\n    ["pytest", "-q"]\n  ],\n  "trunk": "main"\n}\n'
+_SECURITY_QUESTION = "File security findings in this repository's tracker?"
+
+
+@pytest.fixture
+def answered_repo(agent_dir: Path) -> Path:
+    """A repository that already answered the tracker and spec-location
+    questions, so the only question an attended install can ask is the
+    security one."""
+    repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
+    (repo_root / ".wf-skills-manifest.json").write_text(
+        json.dumps({"tracker": None, "spec_root_asked": True})
+    )
+    return repo_root
+
+
+@pytest.mark.parametrize(("flag", "value"), [("on", "true"), ("off", "false")])
+def test_the_security_flag_adds_one_line_to_a_hand_formatted_file(
+    answered_repo: Path, flag: str, value: str,
+) -> None:
+    """C30 and C36. `json.dumps` would rewrite every line of a file someone
+    formatted by hand, and the diff would hide the one line that changed. The
+    line before the new key gains the comma JSON needs, and nothing else
+    moves."""
+    (answered_repo / "wfctl.json").write_text(_HAND_FORMATTED)
+
+    result = runner.invoke(app, ["install-skills", "--security-findings", flag])
+
+    assert result.exit_code == 0, result.output
+    assert (answered_repo / "wfctl.json").read_text() == _HAND_FORMATTED.replace(
+        '"trunk": "main"\n', f'"trunk": "main",\n  "file_security_findings": {value}\n',
+    )
+    assert (
+        f"file_security_findings is {value}. It takes effect once this change "
+        "merges into the trunk."
+    ) in " ".join(result.output.split())
+
+
+def test_the_security_flag_replaces_a_value_already_there(answered_repo: Path) -> None:
+    """C36. Turning the setting on where it was off changes that one value."""
+    text = _HAND_FORMATTED.replace(
+        '"trunk": "main"\n', '"trunk": "main",\n  "file_security_findings": false\n',
+    )
+    (answered_repo / "wfctl.json").write_text(text)
+
+    result = runner.invoke(app, ["install-skills", "--security-findings", "on"])
+
+    assert result.exit_code == 0, result.output
+    assert (answered_repo / "wfctl.json").read_text() == text.replace(
+        '"file_security_findings": false', '"file_security_findings": true',
+    )
+
+
+def test_the_security_flag_creates_wfctl_json_when_there_is_none(answered_repo: Path) -> None:
+    result = runner.invoke(app, ["install-skills", "--security-findings", "off"])
+
+    assert result.exit_code == 0, result.output
+    path = answered_repo / "wfctl.json"
+    assert path.exists()
+    assert path.read_text() == '{\n  "file_security_findings": false\n}\n'
+
+
+@pytest.mark.parametrize("text", ["{not json\n", '{\n  "file_security_findings": "yes"\n}\n'])
+def test_the_security_flag_leaves_a_file_it_cannot_edit_safely_alone(
+    answered_repo: Path, text: str,
+) -> None:
+    """C36. A file that won't parse, or a value that isn't a boolean, needs a
+    person to look at it. Overwriting it would lose what they meant, so the
+    install warns and carries on."""
+    (answered_repo / "wfctl.json").write_text(text)
+
+    result = runner.invoke(app, ["install-skills", "--security-findings", "on"])
+
+    assert result.exit_code == 0, result.output
+    assert (answered_repo / "wfctl.json").read_text() == text
+    assert "left wfctl.json alone" in result.output
+    assert (answered_repo / ".agents" / "skills").exists()
+
+
+@pytest.mark.skipif(os.name != "posix" or os.geteuid() == 0, reason="root writes a 0o444 file")
+def test_the_security_flag_warns_and_installs_when_wfctl_json_is_read_only(
+    answered_repo: Path,
+) -> None:
+    """CodeRabbit on #1085. A read-only `wfctl.json` parses, so the edit got as
+    far as the write, and the `PermissionError` there stopped the install
+    before any skill was copied. The setting is the one thing the rest of the
+    install doesn't depend on, so a failed write warns like a failed read."""
+    path = answered_repo / "wfctl.json"
+    path.write_text(_HAND_FORMATTED)
+    path.chmod(0o444)
+    try:
+        result = runner.invoke(app, ["install-skills", "--security-findings", "on"])
+    finally:
+        path.chmod(0o644)
+
+    assert result.exit_code == 0, result.output
+    assert path.read_text() == _HAND_FORMATTED
+    # Code run 004, c3: a write can fail after it truncates the file, so the
+    # warning can't promise the file was left alone.
+    assert "couldn't write wfctl.json" in " ".join(result.output.split())
+    assert (answered_repo / ".agents" / "skills").exists()
+
+
+def test_install_without_the_flag_leaves_wfctl_json_unchanged(answered_repo: Path) -> None:
+    """C30. The worktree hook and `/start-session` run install-skills with no
+    terminal, so a run nobody answered writes nothing."""
+    (answered_repo / "wfctl.json").write_text(_HAND_FORMATTED)
+
+    result = runner.invoke(app, ["install-skills"])
+
+    assert result.exit_code == 0, result.output
+    assert (answered_repo / "wfctl.json").read_text() == _HAND_FORMATTED
+    assert _SECURITY_QUESTION not in result.output
+
+
+@pytest.mark.parametrize(("answer", "value"), [("n\n", "false"), ("\n", "false"), ("y\n", "true")])
+def test_an_attended_install_asks_once_and_writes_the_answer(
+    answered_repo: Path, monkeypatch: pytest.MonkeyPatch, answer: str, value: str,
+) -> None:
+    """C30. The question defaults to no, and either answer is written, so the
+    same repository isn't asked again."""
+    from wfctl import cli
+    monkeypatch.setattr(cli, "_interactive", lambda: True)
+
+    result = runner.invoke(app, ["install-skills"], input=answer)
+
+    assert result.exit_code == 0, result.output
+    assert _SECURITY_QUESTION in result.output
+    assert (answered_repo / "wfctl.json").exists()
+    data = json.loads((answered_repo / "wfctl.json").read_text())
+    assert data == {"file_security_findings": value == "true"}
+    again = runner.invoke(app, ["install-skills"], input="y\n")
+    assert _SECURITY_QUESTION not in again.output
+
+
+@pytest.mark.parametrize("before", [None, _HAND_FORMATTED])
+def test_answering_no_at_proceed_leaves_wfctl_json_as_it_was(
+    answered_repo: Path, monkeypatch: pytest.MonkeyPatch, before: str | None,
+) -> None:
+    """#1083. The answer to the security question was written before the
+    `Proceed?` prompt, so a user who stopped the install there had installed
+    nothing and still had a changed or new `wfctl.json`, which they could
+    commit without noticing."""
+    from wfctl import cli
+    monkeypatch.setattr(cli, "_interactive", lambda: True)
+    path = answered_repo / "wfctl.json"
+    if before is not None:
+        path.write_text(before)
+    mine = answered_repo / ".agents" / "commands" / "test-cmd.md"
+    mine.parent.mkdir(parents=True)
+    mine.write_text("# mine\n")
+
+    result = runner.invoke(app, ["install-skills"], input="y\nn\n")
+
+    assert _SECURITY_QUESTION in result.output
+    assert "Proceed?" in result.output
+    assert result.exit_code != 0
+    if before is None:
+        assert not path.exists()
+    else:
+        assert path.read_text() == before
+
+
+@pytest.mark.parametrize("args", [["--yes"], []])
+def test_the_security_question_is_never_asked_under_yes_or_with_the_key_set(
+    answered_repo: Path, monkeypatch: pytest.MonkeyPatch, args: list[str],
+) -> None:
+    """C36. `--yes` is what an agent passes, and a key already set is a
+    question the repository already answered."""
+    from wfctl import cli
+    monkeypatch.setattr(cli, "_interactive", lambda: True)
+    if not args:
+        (answered_repo / "wfctl.json").write_text('{"file_security_findings": false}\n')
+
+    result = runner.invoke(app, ["install-skills", *args], input="y\n")
+
+    assert result.exit_code == 0, result.output
+    assert _SECURITY_QUESTION not in result.output
+
+
+def test_an_unknown_security_value_stops_before_anything_is_installed(
+    answered_repo: Path,
+) -> None:
+    result = runner.invoke(app, ["install-skills", "--security-findings", "maybe"])
+
+    assert result.exit_code == 2, result.output
+    assert not (answered_repo / ".agents").exists()
+    assert not (answered_repo / "wfctl.json").exists()
+
+
+@pytest.mark.parametrize("text", [
+    "[1]\n",
+    '{"other": {"file_security_findings": false}, "file_security_findings": false}\n',
+    # The real key spelled with an escape: the edit finds nothing in the first
+    # file, and finds only the nested key in the second, which the check after
+    # the edit has to catch.
+    '{"file_security_finding\\u0073": false}\n',
+    '{"other": {"file_security_findings": false}, "file_security_finding\\u0073": false}\n',
+])
+def test_the_security_flag_leaves_an_odd_but_valid_file_alone(
+    answered_repo: Path, text: str,
+) -> None:
+    """A top level that isn't an object has nowhere to put the key, and a
+    nested object or a string holding the same key would let the text edit
+    change the wrong one. Each is left as it was, since a guess could rewrite
+    the file."""
+    (answered_repo / "wfctl.json").write_text(text)
+
+    result = runner.invoke(app, ["install-skills", "--security-findings", "on"])
+
+    assert result.exit_code == 0, result.output
+    assert (answered_repo / "wfctl.json").read_text() == text
+    assert "left wfctl.json alone" in result.output
+
+
+def test_a_file_that_wont_parse_is_never_asked_about(
+    answered_repo: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The answer couldn't be written there, so asking would waste the
+    person's yes."""
+    from wfctl import cli
+    monkeypatch.setattr(cli, "_interactive", lambda: True)
+    (answered_repo / "wfctl.json").write_text("{not json\n")
+
+    result = runner.invoke(app, ["install-skills"], input="y\n")
+
+    assert result.exit_code == 0, result.output
+    assert _SECURITY_QUESTION not in result.output
+
+
+@pytest.mark.parametrize("make", [
+    pytest.param(lambda p: p.mkdir(), id="a-directory"),
+    pytest.param(lambda p: p.write_bytes(b'{"x": "\xff"}\n'), id="not-utf-8"),
+])
+def test_a_wfctl_json_that_cannot_be_read_is_left_alone(answered_repo: Path, make) -> None:
+    """The install still finishes, since nothing else in it depends on the
+    setting, and the warning says why the setting wasn't written."""
+    path = answered_repo / "wfctl.json"
+    make(path)
+
+    result = runner.invoke(app, ["install-skills", "--security-findings", "on"])
+
+    assert result.exit_code == 0, result.output
+    assert "left wfctl.json alone" in result.output
+
 # --- retiring the GitHub backend copies an older install recorded (#266) ---
 
 _SOURCE = Path(__file__).resolve().parents[1]
 _TRACKERS = ".agents/trackers"
-_REMOVED = "Removed 6 github tracker files wfctl installed"
+_REMOVED = "Removed 7 github tracker files wfctl installed"
 
 
 def _git_source(*args: str) -> str:
+    # Every `log` here passes `--full-history`. Without it, git drops a merge
+    # parent whose tree matches the merge at the path, and a branch that added
+    # a file at `wfctl/agents/trackers/` then merged the move away loses that
+    # file's whole history, so the blob test would pass with versions missing.
     return subprocess.run(
         ["git", "-C", str(_SOURCE), *args], capture_output=True, text=True, check=True,
     ).stdout
@@ -4304,7 +4557,7 @@ def _first_release_bytes(name: str) -> bytes:
     """The file as the commit that added it held it, which is an earlier release
     than the current one for every file that changed since."""
     added = _git_source(
-        "log", "--diff-filter=A", "--format=%H", "--", f"wfctl/agents/trackers/{name}",
+        "log", "--full-history", "--diff-filter=A", "--format=%H", "--", f"wfctl/agents/trackers/{name}",
     ).split()[-1]
     return subprocess.run(
         ["git", "-C", str(_SOURCE), "show", f"{added}:wfctl/agents/trackers/{name}"],
@@ -4313,9 +4566,9 @@ def _first_release_bytes(name: str) -> bytes:
 
 
 def _an_older_github_install(repo_root: Path) -> list[str]:
-    """What an older wfctl left behind: the six files at `.agents/trackers/`,
+    """What an older wfctl left behind: the seven files at `.agents/trackers/`,
     each holding bytes wfctl once shipped, recorded in the base layer, with the
-    tracker set to `github`. Returns the six recorded paths."""
+    tracker set to `github`. Returns the seven recorded paths."""
     from wfctl.cli import _GITHUB_TRACKER_FILES
 
     assert runner.invoke(app, ["install-skills", "--yes"]).exit_code == 0
@@ -4357,14 +4610,14 @@ def test_the_shipped_versions_hold_every_committed_copy_of_the_github_backend() 
     committed = {
         line.rpartition("/")[2]
         for line in _git_source(
-            "log", "--format=", "--name-only", "--", "wfctl/agents/trackers/",
+            "log", "--full-history", "--format=", "--name-only", "--", "wfctl/agents/trackers/",
         ).splitlines()
         if line.rpartition("/")[2].startswith("github")
     }
     assert committed == set(_GITHUB_TRACKER_FILES)
     for name in _GITHUB_TRACKER_FILES:
         log = _git_source(
-            "log", "--format=", "--raw", "--no-abbrev", "--", f"wfctl/agents/trackers/{name}",
+            "log", "--full-history", "--format=", "--raw", "--no-abbrev", "--", f"wfctl/agents/trackers/{name}",
         )
         ids = {
             blob for line in log.splitlines() if line.startswith(":")
@@ -4488,7 +4741,7 @@ def test_a_symlinked_or_missing_github_copy_is_handled_without_a_backup(
     assert result.exit_code == 0, result.output
     assert not os.path.lexists(parent)
     assert target.exists()
-    assert "Removed 5 github tracker files" in " ".join(result.output.split())
+    assert "Removed 6 github tracker files" in " ".join(result.output.split())
     assert _tracker_items(repo_root) == []
     assert "Backed up" not in result.output
 

@@ -148,8 +148,12 @@ up in the last one. Stop and ask the same way, whatever its priority, for a
 question in the test plan only a person answers, or a finding that the change
 departs from the testing policy, as `opening-a-change` Step 1 lists them.
 Filing an issue doesn't answer one. Otherwise file an issue for
-each finding you accepted and didn't fix, with `wfctl issue create`, and link
-each issue in its finding's row of the disposition table. A finding you
+each finding you accepted and didn't fix, through the `writing-an-issue` skill
+as agent-initiated, and link each issue in its finding's row of the disposition
+table. A security finding stops the run before anything is filed, so this path
+never passes `--security`. If `writing-an-issue` judges a finding from any
+group to be a security finding, it hands the finding back unfiled. Stop and ask
+the user, the same as for a security group's finding. A finding you
 rejected isn't filed. Then run `wfctl review agent-sign-off --head <sha>` with
 the branch's head commit, as `opening-a-change` Step 1 says.
 

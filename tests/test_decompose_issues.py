@@ -334,3 +334,50 @@ def test_a_fully_keyed_plan_leaves_decompose_behind(
     assert (report.current, report.next_command, report.auto) == (
         "implement", "/speckit.implement", True,
     )
+
+
+# --- rows the issue skill writes when it files nothing (#1057) ---------------------
+
+
+def _rows(*rows: tuple[str, str]) -> str:
+    """A delivery plan whose rows each carry their own `Issue` and `Closes With`
+    cells, since the cases below differ in both."""
+    body = "".join(
+        f"| {issue} | T{n:03d}-T{n + 13:03d} | `[490] group {i}` | 3h | {closes} |\n"
+        for i, ((issue, closes), n) in enumerate(zip(rows, range(1, 100, 14)), start=1)
+    )
+    return _HEADER + body + _TRAILER
+
+
+def test_a_row_naming_an_existing_issue_counts_as_keyed(
+    spec_tree: Callable[..., Path], tmp_path: Path,
+) -> None:
+    """When a search finds an open issue that covers a slice, decompose comments
+    on it rather than filing a second one, and writes its key with
+    `(existing)`. That row is keyed, so decompose can finish."""
+    _use_tracker(tmp_path)
+    feature = _feature(spec_tree, _rows(
+        ("#812 (existing)", "references #812, which covers more than this slice"),
+        ("#252", "PR #2"),
+    ))
+
+    assert _states(feature, tmp_path)["decompose"] == "done"
+
+
+@pytest.mark.parametrize("held", ["_(TBD)_ held", "_(TBD)_ declined"])
+def test_a_held_or_declined_row_keeps_decompose_unfinished(
+    spec_tree: Callable[..., Path], tmp_path: Path, held: str,
+) -> None:
+    """A held security finding or a slice the user declined still needs a
+    person, so the row stays unkeyed. Its reason names #812 in `Closes With`,
+    where nothing reads a key, so the feature doesn't claim #812."""
+    from wfctl.core._paths import delivery_issue_keys
+
+    _use_tracker(tmp_path)
+    feature = _feature(spec_tree, _rows(
+        (held, "covered by #812; file_security_findings isn't true on origin/main"),
+        ("#252", "PR #2"),
+    ))
+
+    assert _states(feature, tmp_path)["decompose"] == "in_progress"
+    assert delivery_issue_keys(feature, r"\d+") == {"252"}

@@ -1,10 +1,12 @@
-"""The two GitHub scripts behind the session report's `Parent` and `PR` lines.
+"""The GitHub scripts behind the session report's `Parent` and `PR` lines, and
+behind `wfctl issue search`.
 
 Each runs against a fake `gh` on PATH, so the tests reach no network. The fake
 answers with a canned exit code, stdout, and stderr, and applies `--jq` with
 the real `jq`, which is what `gh` does with its built-in copy. A script that
 calls `gh` twice gets `FAKE_STDOUT_2` and `FAKE_EXIT_2` on its second call
-when they are set, and the first call's answer otherwise.
+when they are set, and the first call's answer otherwise. When `FAKE_ARGS`
+names a file, the fake appends each call's arguments to it as one line.
 """
 from __future__ import annotations
 
@@ -21,6 +23,7 @@ from wfctl.tracker import _tracker
 _SCRIPTS = _tracker.builtin_backend_dir()
 
 _FAKE_GH = r"""#!/usr/bin/env bash
+printf '%s\n' "$*" >> "${FAKE_ARGS:-/dev/null}"
 calls=$(( $(cat "$FAKE_CALLS" 2>/dev/null || echo 0) + 1 ))
 echo "$calls" > "$FAKE_CALLS"
 out_var="FAKE_STDOUT_$calls" exit_var="FAKE_EXIT_$calls"
@@ -194,6 +197,220 @@ def test_a_failed_thread_page_exits_non_zero(tmp_path: Path) -> None:
     assert result.returncode != 0
     assert result.stdout == ""
 
+
+# --- github-issue-search.sh ---
+
+_REPO = json.dumps({"nameWithOwner": "acme/app"})
+
+
+_HERE = "https://api.github.com/repos/acme/app"
+
+
+def _response(*items: tuple[int, str, str], total: int | None = None,
+              incomplete: bool = False, elsewhere: tuple[int, ...] = ()) -> str:
+    """A search answer. The numbers in `elsewhere` belong to another repository."""
+    return json.dumps({
+        "total_count": len(items) if total is None else total,
+        "incomplete_results": incomplete,
+        "items": [
+            {"number": n, "state": s, "title": t,
+             "repository_url": "https://api.github.com/repos/other/x" if n in elsewhere else _HERE}
+            for n, s, t in items
+        ],
+    })
+
+
+def _search(tmp_path: Path, words: str, limit: str = "10", *, search: str = "",
+            search_exit: str = "0", repo_exit: int = 0) -> tuple[subprocess.CompletedProcess, list[str]]:
+    """Run the search script against the fake `gh`: its first call answers the
+    repository lookup, and its second answers the search."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    gh = bin_dir / "gh"
+    gh.write_text(_FAKE_GH)
+    gh.chmod(0o755)
+    args_log = tmp_path / "args"
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+        "FAKE_EXIT": str(repo_exit), "FAKE_STDOUT": _REPO, "FAKE_STDERR": "",
+        "FAKE_CALLS": str(tmp_path / "calls"), "FAKE_ARGS": str(args_log),
+        "FAKE_STDOUT_2": search, "FAKE_EXIT_2": search_exit,
+    }
+    result = subprocess.run(
+        ["bash", str(_SCRIPTS / "github-issue-search.sh"), words, limit],
+        capture_output=True, text=True, env=env,
+    )
+    calls = args_log.read_text().splitlines() if args_log.exists() else []
+    # Padded, so a script that never called `gh` fails on the assertion that
+    # names the call rather than on an index.
+    return result, calls + [""] * (2 - len(calls))
+
+
+def test_search_asks_this_repository_for_open_and_closed_issues(tmp_path: Path) -> None:
+    """No `state:` qualifier, so GitHub returns both, and an original that was
+    closed is still found when its duplicate is filed (FR-009)."""
+    result, calls = _search(tmp_path, "budget cents", search=_response())
+    assert result.returncode == 0, result.stderr
+    assert "nameWithOwner" in calls[0]
+    assert "search/issues" in calls[1]
+    assert "q=budget cents repo:acme/app is:issue" in calls[1]
+    assert "state:" not in calls[1]
+
+
+def test_search_prints_one_line_per_match_with_number_state_and_title(tmp_path: Path) -> None:
+    result, _ = _search(tmp_path, "budget cents", search=_response(
+        (127, "closed", "Budget cents round down"), (131, "open", "Rounding cents in the budget view"),
+    ))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == (
+        "#127 closed Budget cents round down\n#131 open Rounding cents in the budget view\n"
+    )
+
+
+def test_search_prints_nothing_when_nothing_matches(tmp_path: Path) -> None:
+    result, _ = _search(tmp_path, "zzqx", search=_response())
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == ""
+
+
+def test_search_drops_words_that_would_search_another_repository(tmp_path: Path) -> None:
+    """An agent that copies an issue's text into the search could carry a
+    `repo:` word, and the answer would look like this repository's (R2)."""
+    _, calls = _search(
+        tmp_path, "repo:other/x org:other user:someone owner:golang budget", search=_response(),
+    )
+    assert "q=budget repo:acme/app is:issue" in calls[1]
+    assert "other" not in calls[1]
+    assert "someone" not in calls[1]
+    assert "golang" not in calls[1]
+
+
+@pytest.mark.parametrize("word", ["is:pr", "is:open", "state:open"])
+def test_search_drops_words_that_would_narrow_it_to_some_issues(
+    tmp_path: Path, word: str,
+) -> None:
+    """`is:pr` beside the script's own `is:issue` matches nothing, and a state
+    word drops the closed issues the search has to cover (FR-009)."""
+    _, calls = _search(tmp_path, f"{word} budget", search=_response())
+    assert "q=budget repo:acme/app is:issue" in calls[1]
+    assert word not in calls[1]
+
+
+@pytest.mark.parametrize(
+    "word", ["type:pr", "-is:issue", "-is:closed", "-state:closed", "-repo:other/x", "label:bug"],
+)
+def test_search_drops_every_qualifier_including_negated_ones(
+    tmp_path: Path, word: str,
+) -> None:
+    """#1082. The script dropped `is:` and `state:` but kept `-is:closed`,
+    `-state:closed`, and `type:pr`. Those hid every closed issue or
+    contradicted the script's own `is:issue`, so the search reported `none`
+    with exit 0 and the skill filed a duplicate. Any qualifier narrows which
+    issues match, so none of them is passed through."""
+    result, calls = _search(tmp_path, f"{word} budget", search=_response())
+    assert result.returncode == 0, result.stderr
+    assert "q=budget repo:acme/app is:issue" in calls[1]
+    assert word not in calls[1]
+
+
+@pytest.mark.parametrize(("words", "query"), [
+    ("doctor (is:closed)", "doctor"),
+    ("doctor (label:bug)", "doctor"),
+    ("doctor NOT review", "doctor review"),
+    ("doctor OR review AND drift", "doctor review drift"),
+    ("trunk --security", "trunk security"),
+    ("trunk -flaky", "trunk flaky"),
+    ('budget "cents', "budget cents"),
+    ("KeyError: budget", "KeyError budget"),
+])
+def test_search_strips_what_github_reads_as_an_operator(
+    tmp_path: Path, words: str, query: str,
+) -> None:
+    """Code run 003, c1 and c2, checked against GitHub: `doctor (is:closed)`
+    and `trunk --security` returned far fewer issues than the plain words, and
+    a stray `"` can swallow the script's own qualifiers. A word in parentheses
+    is still a qualifier, a leading `-` excludes the word, and `NOT`, `OR`,
+    and `AND` are operators, so each could end the search `none` while a
+    duplicate exists. An error name such as `KeyError:` isn't a qualifier, so
+    it is kept without its colon."""
+    result, calls = _search(tmp_path, words, search=_response())
+    assert result.returncode == 0, result.stderr
+    assert f"q={query} repo:acme/app is:issue" in calls[1]
+
+
+def test_search_leaves_out_a_pull_request_from_this_repository(tmp_path: Path) -> None:
+    """Code run 003, c3. The repository check stops another repository's
+    match, but a pull request in this one would print as an issue if the
+    words ever undid `is:issue`. It is left out, and the list reads as
+    incomplete."""
+    answer = json.loads(_response((7, "open", "Budget cents"), (8, "open", "A PR")))
+    answer["items"][1]["pull_request"] = {"url": "x"}
+    result, _ = _search(tmp_path, "budget", search=json.dumps(answer))
+    assert result.stdout == "#7 open Budget cents\n"
+    assert result.returncode == 3
+
+
+def test_search_refuses_words_that_are_all_dropped(tmp_path: Path) -> None:
+    """With nothing left, the query is the bare repository, and every issue in
+    it would come back as a match."""
+    result, calls = _search(tmp_path, "repo:other/x is:open", search=_response())
+    assert result.returncode == 2
+    assert "search/issues" not in calls[1]
+    # #1082: a query of negated qualifiers alone is the same bare repository.
+    result, calls = _search(tmp_path, "-is:closed type:pr", search=_response())
+    assert result.returncode == 2
+    assert "search/issues" not in calls[1]
+
+
+def test_search_leaves_out_a_match_from_another_repository(tmp_path: Path) -> None:
+    """The printed lines carry no repository, so another repository's `#7`
+    would read as this one's. GitHub may honour a qualifier the script doesn't
+    drop, so the script checks each match's repository as well. The list is
+    then shorter than GitHub's count, so it reads as incomplete."""
+    result, _ = _search(tmp_path, "budget", search=_response(
+        (127, "closed", "Budget cents"), (7, "open", "Elsewhere"), elsewhere=(7,),
+    ))
+    assert result.stdout == "#127 closed Budget cents\n"
+    assert result.returncode == 3
+
+
+@pytest.mark.parametrize(("limit", "page"), [("25", "per_page=25"), ("250", "per_page=100")])
+def test_search_caps_a_page_at_the_hundred_github_returns(
+    tmp_path: Path, limit: str, page: str,
+) -> None:
+    _, calls = _search(tmp_path, "budget", limit, search=_response())
+    assert page in calls[1]
+
+
+def test_search_exits_3_when_github_marks_the_results_incomplete(tmp_path: Path) -> None:
+    result, _ = _search(tmp_path, "budget", search=_response(
+        (127, "closed", "Budget cents"), incomplete=True,
+    ))
+    assert result.returncode == 3
+    assert result.stdout == "#127 closed Budget cents\n"
+
+
+def test_search_exits_3_when_more_matches_exist_than_it_printed(tmp_path: Path) -> None:
+    result, _ = _search(tmp_path, "budget", search=_response(
+        (1, "open", "a"), (2, "open", "b"), total=5,
+    ))
+    assert result.returncode == 3
+    assert result.stdout == "#1 open a\n#2 open b\n"
+
+
+@pytest.mark.parametrize("code", ["1", "3"])
+def test_search_exits_1_when_the_search_call_fails(tmp_path: Path, code: str) -> None:
+    """Exit 3 is kept for partial results, so a `gh` failure that happens to
+    exit 3 can't read as `incomplete` (R2)."""
+    result, _ = _search(tmp_path, "budget", search="", search_exit=code)
+    assert result.returncode == 1
+
+
+def test_search_exits_1_when_the_repository_lookup_fails(tmp_path: Path) -> None:
+    result, calls = _search(tmp_path, "budget", repo_exit=4)
+    assert result.returncode == 1
+    assert calls[1] == ""
 
 # --- github-board.sh: a board with no column of the requested name (#266) ---
 

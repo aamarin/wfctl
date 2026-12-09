@@ -850,3 +850,38 @@ def test_two_first_groups_on_the_branch_are_a_finding_even_though_only_the_trunk
         f"wfctl.json at {head[:7]}: review groups 'rabbit' and 'extra' are both "
         "first; only one group can run first"
     ]
+
+
+# --- file_security_findings (#1057) ------------------------------------------------
+
+
+@pytest.mark.parametrize("config", [
+    {"file_security_findings": True}, {"file_security_findings": False}, {},
+])
+def test_check_config_accepts_the_security_setting_on_off_or_absent(
+    storyctl_dir: object, monkeypatch: pytest.MonkeyPatch, config: object,
+) -> None:
+    """A missing key is the default, off, and adds nothing, so a repository that
+    never heard of the setting sees no change."""
+    monkeypatch.setenv("NO_COLOR", "1")
+    code, lines = _check_config(storyctl_dir.repo_root, config)  # type: ignore[attr-defined]
+
+    assert code == 0, lines
+    assert not any("file_security_findings" in line for line in lines)
+
+
+@pytest.mark.parametrize("value", ["yes", 1, [True]])
+def test_check_config_reports_a_security_setting_that_is_not_a_boolean(
+    storyctl_dir: object, monkeypatch: pytest.MonkeyPatch, value: object,
+) -> None:
+    """`wfctl issue --security` refuses every value but `true`, so a `"yes"`
+    the maintainer meant as on reads as off. `check config` is where they find
+    out, rather than from a refused filing."""
+    monkeypatch.setenv("NO_COLOR", "1")
+    code, lines = _check_config(
+        storyctl_dir.repo_root, {"file_security_findings": value},  # type: ignore[attr-defined]
+    )
+
+    assert code == 1, lines
+    assert lines[0] == "✗ wfctl.json:"
+    assert "  - file_security_findings must be true or false" in lines

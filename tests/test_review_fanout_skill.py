@@ -251,6 +251,9 @@ def test_the_panel_sends_its_reviewers_to_the_rubric_by_path(start: str, end: st
 
 
 _OPENING = _AGENTS / "skills" / "opening-a-change" / "SKILL.md"
+# Both skills file through the issue skill rather than naming
+# `wfctl issue create`, so the filing step is found by that pointer (#1057).
+_FILES_AN_ISSUE = "through the `writing-an-issue` skill"
 
 
 @pytest.mark.parametrize("skill", [_SKILL, _OPENING])
@@ -262,7 +265,7 @@ def test_the_skills_end_an_auto_approved_review_at_the_cap(skill: Path) -> None:
     prose = " ".join(skill.read_text().split())
 
     assert "wfctl review agent-sign-off --head <sha>" in prose
-    assert "wfctl issue create" in prose
+    assert _FILES_AN_ISSUE in prose
     assert "blocker" in prose and "security finding" in prose
     assert "3 by default" not in prose
 
@@ -277,7 +280,7 @@ def test_the_skills_stop_on_a_security_finding_before_filing_anything(skill: Pat
     at_cap = prose[prose.index("auto-approve"):]
 
     assert "without filing anything" in at_cap
-    assert at_cap.index("without filing anything") < at_cap.index("wfctl issue create")
+    assert at_cap.index("without filing anything") < at_cap.index(_FILES_AN_ISSUE)
 
 
 @pytest.mark.parametrize("skill", [_SKILL, _OPENING])
@@ -292,7 +295,7 @@ def test_the_skills_file_no_security_finding_from_any_round(skill: Path) -> None
 
     assert "any round since the user's last sign-off" in at_cap
     assert at_cap.index("any round since the user's last sign-off") < at_cap.index(
-        "wfctl issue create"
+        _FILES_AN_ISSUE
     )
 
 
@@ -307,7 +310,7 @@ def test_the_skills_fold_a_blocker_or_security_fix_into_the_branch(skill: Path) 
 
     assert "fix it on this branch" in at_cap
     assert "separate worktree" in at_cap
-    assert at_cap.index("separate worktree") < at_cap.index("wfctl issue create")
+    assert at_cap.index("separate worktree") < at_cap.index(_FILES_AN_ISSUE)
 
 
 @pytest.mark.parametrize("skill", [_SKILL, _OPENING])
@@ -321,7 +324,7 @@ def test_the_skills_file_only_accepted_findings_and_link_each_issue(skill: Path)
 
     assert "finding you accepted and didn't fix" in at_cap
     assert "A finding you rejected isn't filed" in at_cap
-    assert "link each issue in its finding's row of the disposition table" in at_cap
+    assert "link each issue in its finding's row of the disposition table" in at_cap.lower()
 
 
 def test_the_panel_applies_a_blocker_or_security_finding_in_the_same_round() -> None:

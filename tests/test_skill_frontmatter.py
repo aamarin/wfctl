@@ -8,9 +8,12 @@ the real validator is tracked as #60.
 
 from pathlib import Path
 
+import pytest
 import yaml
+from typer.testing import CliRunner
 
 import wfctl
+from wfctl.cli import app
 from wfctl.arch import _records as _arch
 
 # The Agent Skills spec's top-level frontmatter keys. A key outside this set
@@ -93,3 +96,20 @@ def test_every_shipped_frontmatter_parses_as_yaml() -> None:
             offenders[str(rel)] = "no description string"
 
     assert offenders == {}
+
+
+def test_the_issue_skill_ships_and_installs(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Issue #1057's first acceptance criterion. Installed from the real bundle
+    rather than the fixture's fake one, since the question is whether this
+    skill is in what wfctl ships."""
+    skill_md = SKILLS_ROOT / "writing-an-issue" / "SKILL.md"
+    assert skill_md.exists()
+    front = yaml.safe_load(skill_md.read_text().split("---")[1])
+    assert front["name"] == "writing-an-issue"
+    assert front["description"].strip()
+    monkeypatch.setattr("wfctl.install.BUNDLE_ROOT", SKILLS_ROOT.parents[1])
+    result = CliRunner().invoke(app, ["install-skills", "--yes"])
+    assert result.exit_code == 0, result.output
+    assert (agent_dir.parent / ".agents" / "skills" / "writing-an-issue" / "SKILL.md").exists()

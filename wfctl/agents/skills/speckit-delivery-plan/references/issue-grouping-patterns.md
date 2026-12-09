@@ -112,16 +112,17 @@ acceptance criteria are fully satisfied.
 
 ## Issue Body Quality Rules
 
-Regardless of pattern, every child issue must have:
+Every child issue follows the shared issue format in
+`writing-an-issue/references/issue-format.md`, or the repository's own issue
+template when it has one. The `writing-an-issue` skill drafts it. A child issue
+of a delivery plan adds two things to that format:
 
-1. **Summary sentence** — one human-scannable line
-2. **Context** — feature ID, task IDs, phase, story, why this matters
-3. **Entry Points** — specific files (not directories)
-4. **Acceptance Criteria** — measurable, from task + spec validation steps
-5. **Verification** — automated command or manual check for each criterion
-6. **Dependencies** — task IDs or issue numbers, explicit
-7. **References** — links to spec.md, plan.md, tasks.md
-8. **Estimate** — rough hours or t-shirt size
+1. **Entry Points**, in Scope: the specific files the work changes, not
+   directories.
+2. **Estimate**, at the end of Scope: rough hours or a t-shirt size.
+
+Its Context names the feature ID, task IDs, phase, and story, and its
+References link to spec.md, plan.md, and tasks.md.
 
 Never include: `Assigned To`, `Status`, `Deadline` in the body (use GitHub native fields).
 
