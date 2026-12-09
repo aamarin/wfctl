@@ -13,7 +13,7 @@ Nothing here changes a skill, a record, `wfctl.json`, the SVG conventions, or #7
 
 The verdict is `inconclusive` for two reasons. Nobody has looked at the generated SVGs rendered, so whether they read as well as the hand-drawn ones is unknown. And the maintainer hasn't decided whether to fund the pilot proposed in finding 10.
 
-**The checks that matter came from a short rule script over a model's JSON, not from the modeling tools. LikeC4 and Structurizr only reject syntax errors, such as an arrow to an element that doesn't exist, while Graphviz and Mermaid accept both syntax errors tried here.** The same 129-line script found every structural error seeded into the model, whichever tool exported it: a missing or invented import, a reversed arrow, a stable context importing a volatile one, two contexts claiming one package, an import with no Context Map arrow, and a threat drawn with the wrong response. No layer found a threat marker moved to the wrong flow. That one stays with a person. wfctl already keeps three of the models this needs as parseable blocks in its own docs, so the recommendation is to extend those rather than adopt a tool.
+**The checks that matter came from a short rule script over a model's JSON, not from the modeling tools. LikeC4 and Structurizr only reject syntax errors, such as an arrow to an element that doesn't exist, while Graphviz and Mermaid accept both syntax errors tried here.** The same 129-line script found every structural error seeded into the LikeC4 model, and it reported the same findings on both tools' exports of the unseeded model. The errors were a missing or invented import, a reversed arrow, a stable context importing a volatile one, two contexts claiming one package, an import with no Context Map arrow, and a threat drawn with the wrong response. No layer found a threat marker moved to the wrong flow. That one stays with a person. wfctl already keeps three of the models this needs as parseable blocks in its own docs, so the recommendation is to extend those rather than adopt a tool.
 
 ### Coverage
 
@@ -60,7 +60,7 @@ pytm 1.4.1 (2026-11-01, MIT plus MITRE's CAPEC data license) builds its model in
 
 The pilot modeled the `security-findings-filing-opt-in` data flow in pytm (`b-security/tm.py`), with its three sides as boundaries:
 
-1. pytm drew the data-flow diagram as DOT and reported 81 findings from its threat library, such as buffer overflow, CSRF, and argument injection. None of the 81 matches an item in the record's threat model, since the control is about whether wfctl files a finding, not about an attack on a network service.
+1. pytm drew the data-flow diagram as DOT and reported 81 findings from its threat library (`1108-pilot/results/pytm.txt`), such as buffer overflow, CSRF, and argument injection. None of the 81 matches an item in the record's threat model, since the control is about whether wfctl files a finding, not about an attack on a network service.
 2. pytm accepted the wfctl codes attached to each flow as an extra attribute, then dropped them from its `--json` export. A check that reads the export can't see them.
 3. Neither tool tags a threat with a STRIDE category, while wfctl's codes start with one (`threat-model.md`).
 
@@ -75,18 +75,18 @@ On the faithful model, `check_model.py` reported the same seven findings from bo
 1. The `core` and `tracker` packages import each other. This cycle is known and tracked in #901.
 2. Six import labels, such as `_io, _md, _paths`, name private modules that the code reaches through the package's re-exports. The import graph sees an import of `wfctl.core`, so it can't confirm these labels. The hand-drawn stability SVG carries the same six labels.
 
-The table shows which layer caught each seeded error, from `1108-pilot/results/likec4-mutations.json` and the Structurizr and syntax runs:
+The table shows which layer caught each seeded error, from `1108-pilot/results/likec4-mutations.json`, `results/pilot-a-notes.md`, and `results/syntax-layer.txt`. Only M1 and M2 were seeded into the Structurizr model. Its `validate` checks syntax only, so M3 to M8 would likely pass it too, but that wasn't run:
 
 | Seeded error | LikeC4 `validate` | Structurizr `validate` | Graphviz | Mermaid parser | Rule script |
 | --- | --- | --- | --- | --- | --- |
 | M1: an arrow to an element that doesn't exist | Caught | Caught, with the line | Missed | Missed | Caught as a missing import |
 | M2: a duplicate element id | Caught | Caught, with the line | Missed | Missed | Missed |
-| M3: an import left out of the model | Missed | Missed | n/a | n/a | Caught |
-| M4: an invented import from a stable context to a volatile one | Missed | Missed | n/a | n/a | Caught three ways: no such import, wrong direction, no map arrow |
-| M5: a shared package moved below the stability line | Missed | Missed | n/a | n/a | Caught, only because it makes an existing import point the wrong way |
-| M6: two contexts claiming one package | Missed | Missed | n/a | n/a | Caught |
-| M7: an import with no Context Map arrow behind it | Missed | Missed | n/a | n/a | Caught |
-| M8: an arrow drawn the wrong way round | Missed | Missed | n/a | n/a | Caught |
+| M3: an import left out of the model | Missed | Not run | n/a | n/a | Caught |
+| M4: an invented import from a stable context to a volatile one | Missed | Not run | n/a | n/a | Caught three ways: no such import, wrong direction, no map arrow |
+| M5: a shared package moved below the stability line | Missed | Not run | n/a | n/a | Caught, only because it makes an existing import point the wrong way |
+| M6: two contexts claiming one package | Missed | Not run | n/a | n/a | Caught |
+| M7: an import with no Context Map arrow behind it | Missed | Not run | n/a | n/a | Caught |
+| M8: an arrow drawn the wrong way round | Missed | Not run | n/a | n/a | Caught |
 
 `likec4 export json` still wrote a model after `validate` failed on M1, leaving out the broken arrow. A pipeline built on it has to stop on a failed `validate` before it exports.
 
@@ -107,7 +107,7 @@ Pilot B models the same data flow in LikeC4 (`b-security/model.c4`), with each t
 
 B4 is what `drawing-style.md` already leaves to the person looking at the drawing. A model makes the flow a threat sits on explicit, but nothing in the record says which flow each item targets, so no check has an answer to compare it with.
 
-A rule written from general threat-modeling practice, that a caught or accepted threat sits on a flow crossing a trust boundary, flagged I1, I2, I3, and I5 on the faithful model. The rule is wrong for wfctl, since the record draws a marker where the control responds, inside wfctl, and not where the request enters. A model check is only as right as the convention it encodes, so its rules have to come from wfctl's conventions (#947) rather than from a tool's defaults. That's why trust boundaries are marked unsupported as a mechanical check in row D. The model can say which zone each element is in, while whether a threat belongs on a crossing is a convention a person sets.
+A rule written from general threat-modeling practice, that a caught or accepted threat sits on a flow crossing a trust boundary, flagged I1, I2, I3, and I5 on the faithful model (`results/check-threats-base.txt`). The rule is wrong for wfctl, since the record draws a marker where the control responds, inside wfctl, and not where the request enters. A model check is only as right as the convention it encodes, so its rules have to come from wfctl's conventions (#947) rather than from a tool's defaults. That's why trust boundaries are marked unsupported as a mechanical check in row D. The model can say which zone each element is in, while whether a threat belongs on a crossing is a convention a person sets.
 
 #### 5. Graphviz output is deterministic, and it passes wfctl's SVG reader only after a post-processing step
 
@@ -118,7 +118,7 @@ Each generated view was rendered twice with the WebAssembly Graphviz build, and 
 3. It has no `<style>` block and no dark-mode colors.
 4. It can't put a class on a `<text>` element, so it can't mark a label as a `threat-code`.
 
-`postprocess.py` (108 lines) fixes all four. It folds the transform into the `viewBox`, adds the style block with GitHub's light and dark colors, and puts a class on each text from the group around it. After it runs, `read_svg` reports no problem, reads 19 labels from the stability view, and reads all 11 threat markers from the security view (`1108-pilot/generated/`).
+`postprocess.py` (108 lines) fixes all four. It folds the transform into the `viewBox`, adds the style block with GitHub's light and dark colors, and puts a class on each text from the group around it. After it runs, `read_svg` reports no problem, reads 19 labels from the stability view, and reads all 11 threat markers from the security view (`1108-pilot/generated/`, with the reader's output in `results/pilot-a-notes.md` and `results/build-b.txt`).
 
 Two drawing conventions don't survive generation. Graphviz places boxes by rank with curved edges, while the style asks for boxes on a grid at coordinates the author chooses. And the generated files are larger: 12.5 KB for the stability view, against 6.9 KB for the hand-drawn one. Generation removes drift, since the SVG is rebuilt from the model on every change. However, nobody has looked at the two SVGs rendered, so row H stays Outstanding until a person compares them with the hand-drawn ones.
 
@@ -136,9 +136,9 @@ The stability bands are the fact missing from all three. Today they exist only a
 
 #### 7. The low-complexity control gains nothing from a model
 
-`record-drawing-can-be-svg`'s drawing has four boxes, five edges, no threat model, and no box backed by code. Its LikeC4 model (`c-control/model.c4`) is 26 lines and validates. The only checks it makes possible are syntax checks. While the record is proposed, `wfctl doctor` already checks that every label shares a word with the record's prose, which covers the rest. As a result, the model is a second copy of the drawing to keep in step, with no check gained.
+`record-drawing-can-be-svg`'s drawing has four boxes, five edges, no threat model, and no box backed by code. Its LikeC4 model (`c-control/model.c4`) is 28 lines and validates. The only checks it makes possible are syntax checks. While the record is proposed, `wfctl doctor` already checks that every label shares a word with the record's prose, which covers the rest. As a result, the model is a second copy of the drawing to keep in step, with no check gained.
 
-This isn't a rare case. Of the 38 SVGs in the arch root, 14 have six boxes or fewer, six edges or fewer, and no threat markers (`c_inventory.py`). Only 3 carry threat markers, while 13 records have a threat model, since records accepted before the marker convention aren't required to draw them.
+This isn't a rare case. Of the 38 SVGs in the arch root, 14 have six boxes or fewer, six edges or fewer, and no threat markers (`c_inventory.py`, output in `results/inventory.txt`). Only 3 carry threat markers, while 13 records have a threat model, since records accepted before the marker convention aren't required to draw them.
 
 #### 8. Decision tables and TLA+ check behavior, and the static model checks structure, so neither stands in for the other
 
@@ -164,7 +164,7 @@ Installing the tools took a person's approval in this session. The host refused 
 
 #### 10. Recommendation
 
-We don't recommend adopting Structurizr or LikeC4. Every structural error in the pilot was caught by the rule script, and the script worked the same on both tools' exports. What the tools added over wfctl's existing Mermaid parser is one syntax check, a duplicate id. Against that, they bring a Node or Java dependency, image export through a headless browser, no SVG export at all in LikeC4, and a tool history that changed in 2026 when Structurizr archived its CLI. Mermaid and Graphviz alone can't be the model, since both accept an undefined reference.
+We don't recommend adopting Structurizr or LikeC4. The rule script caught every structural error seeded into the LikeC4 model, and it reported the same findings on both tools' exports of the unseeded model. What the tools added over wfctl's existing Mermaid parser is one syntax check, a duplicate id. Against that, they bring a Node or Java dependency, image export through a headless browser, no SVG export at all in LikeC4, and a tool history that changed in 2026 when Structurizr archived its CLI. Mermaid and Graphviz alone can't be the model, since both accept an undefined reference.
 
 The model wfctl needs is the one it already parses. #743 should keep its scope and its goal. One part of its approach should change before implementation: the checks read the facts from a parseable block beside each view, as `check_imports.py` and `test_architecture_view.py` already do, and not from where boxes and arrows sit in an SVG. Point 4 of #743 reads the stability line from the drawing alone. Finding 3 shows that matching arrows to boxes by coordinates works only by hand, so the bands belong in the block, and the SVG is either generated from it or checked against it. The container view's arrows need to say read or write before its single-writer check can run (finding 6).
 
@@ -186,7 +186,7 @@ Two changes would need separate approval. Generated views don't keep the grid la
 2. The import facts come from `check_imports.py`, so they inherit its rules, such as which modules count as wiring.
 3. The seeded errors are ones this evaluation chose. A real agent's mistakes may fall where no check looks, such as B4.
 4. Structurizr's SVG export wasn't run, since its documentation disagrees about whether the Docker image includes it.
-5. Mermaid was tested through `@mermaid-js/parser` only. Whether the full renderer rejects M1 or M2 wasn't tested.
+5. Mermaid was tested through `@mermaid-js/parser`'s `architecture-beta` grammar only. wfctl's Context Map is a flowchart, which creates a node for an undefined reference by design, the same as Graphviz. Whether the full renderer rejects M1 or M2 wasn't tested.
 6. Authoring times are the agent's estimates.
 
 ### Sources

@@ -1,0 +1,5 @@
+pytm 1.4.1, b-security/tm.py run with --json, 2026-12-09.
+
+findings: 81
+first threat ids: AA01, AA02, AC01, AC05, AC12
+wfctl_threats attribute present in the JSON export: no

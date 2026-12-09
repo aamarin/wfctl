@@ -17,7 +17,14 @@ This folder holds the models, scripts, and results behind `../1108-evaluation.md
 5. `svg_report.py` reports how an SVG fares against wfctl's SVG reader.
 6. `mutate_likec4.py`, `mutate_structurizr.py`, `build_a.py`, and `build_b.py` seed the errors and run every layer. `syntax_layer.mjs` asks Graphviz and Mermaid's parser about the same errors. `c_inventory.py` measures every drawing in the arch root.
 
-`generated/` holds the two SVGs the pipeline produced, and `results/` holds the mutation results and Structurizr's inspection output.
+`generated/` holds the two SVGs the pipeline produced. `results/` holds what each step printed:
+
+1. `likec4-mutations.json` and `pilot-a-notes.md` for pilot A. The notes are the session's summary of every layer's result, including the two Structurizr `validate` runs.
+2. `structurizr-inspect.txt`, Structurizr's inspection output on the unseeded model.
+3. `syntax-layer.txt`, from `syntax_layer.mjs`.
+4. `build-b.txt` for pilot B. `build_b.py` leaves out the trust-boundary lines, so `check-threats-base.txt` holds `check_threats.py`'s full output on the unseeded model.
+5. `pytm.txt`, a summary of pytm's JSON export.
+6. `inventory.txt`, from `c_inventory.py`.
 
 ## Running it
 

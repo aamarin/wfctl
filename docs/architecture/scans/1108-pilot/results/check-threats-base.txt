@@ -1,0 +1,5 @@
+boundary: I1 sits on wfctl.reads -> wfctl.refuses, which crosses no zone
+boundary: I2 sits on wfctl.reads -> wfctl.refuses, which crosses no zone
+boundary: I3 sits on wfctl.reads -> wfctl.refuses, which crosses no zone
+boundary: I5 sits on wfctl.reads -> wfctl.refuses, which crosses no zone
+11 codes in the record, 11 on flows, 4 finding(s)

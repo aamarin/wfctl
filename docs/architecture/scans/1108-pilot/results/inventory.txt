@@ -1,0 +1,41 @@
+drawing | bytes | boxes | edges | markers | threat model | linked by
+818-threat-baseline-layers-over-upstream.svg | 3860 | 7 | 5 | 0 | False | -
+905-agent-sign-off-own-file.svg | 4766 | 7 | 7 | 0 | False | -
+935-light-list-matches-test-names.svg | 4432 | 8 | 6 | 0 | False | -
+935-verify-kinds-in-separate-records.svg | 5442 | 11 | 8 | 0 | False | -
+945-first-group-rule-in-unreviewed.svg | 4710 | 9 | 10 | 0 | False | -
+945-first-group-run-order.svg | 3907 | 3 | 6 | 0 | False | -
+accept-check-threat-model-data-flow.svg | 3298 | 5 | 5 | 0 | True | accept-check-threat-model
+accept-supersedes-predecessor-data-flow.svg | 4341 | 6 | 5 | 0 | False | accept-supersedes-predecessor
+agent-accepts-own-records-data-flow.svg | 3864 | 5 | 5 | 0 | True | agent-accepts-own-records
+agent-facts-stay-per-context-component.svg | 3759 | 6 | 11 | 0 | False | agent-facts-stay-per-context
+agent-signs-off-at-round-cap-data-flow.svg | 10432 | 10 | 12 | 28 | True | agent-signs-off-at-round-cap
+amended-record-needs-new-accept-state.svg | 9719 | 7 | 11 | 26 | True | amended-record-needs-new-accept
+approval-mode-is-stored-intent-data-flow.svg | 4080 | 7 | 7 | 0 | True | approval-mode-is-stored-intent
+auto-approve-grant-asks-first-data-flow.svg | 3985 | 6 | 7 | 0 | True | auto-approve-grant-asks-first
+backend-tracker-searches-issues-data-flow.svg | 3987 | 5 | 6 | 0 | False | backend-tracker-searches-issues
+final-review-group-covers-later-commits-data-flow.svg | 4492 | 8 | 7 | 0 | True | final-review-group-covers-later-commits
+first-review-group-runs-once-data-flow.svg | 4502 | 8 | 7 | 0 | True | first-review-group-runs-once
+first-review-group-sign-off-data-flow.svg | 4902 | 9 | 8 | 0 | True | first-review-group-sign-off
+github-backend-is-built-in-data-flow.svg | 4317 | 7 | 5 | 0 | False | github-backend-is-built-in
+guard-catches-literal-accept-data-flow.svg | 4028 | 6 | 5 | 0 | False | guard-catches-literal-accept
+light-verify-between-review-rounds-data-flow.svg | 3864 | 6 | 6 | 0 | False | light-verify-between-review-rounds
+open-pr-ends-local-full-verify-data-flow.svg | 3730 | 5 | 6 | 0 | False | open-pr-ends-local-full-verify
+pattern-selection-routes-by-language-data-flow.svg | 4028 | 7 | 5 | 0 | False | pattern-selection-routes-by-language
+pre-open-is-pipeline-step-data-flow.svg | 4376 | 8 | 8 | 0 | False | pre-open-is-pipeline-step
+pre-open-runs-trunk-import-check-data-flow.svg | 4080 | 7 | 6 | 0 | False | pre-open-runs-trunk-import-check
+prompt-approves-person-commands-data-flow.svg | 4694 | 7 | 9 | 0 | True | prompt-approves-person-commands
+prompted-spellings-one-table.svg | 3910 | 8 | 5 | 0 | False | -
+record-drawing-can-be-svg-data-flow.svg | 2972 | 4 | 5 | 0 | False | record-drawing-can-be-svg
+records-hold-testing-policy-data-flow.svg | 4452 | 6 | 6 | 0 | False | records-hold-testing-policy
+security-change-needs-threat-model-data-flow.svg | 3622 | 6 | 6 | 0 | False | security-change-needs-threat-model
+security-findings-filing-opt-in-data-flow.svg | 6859 | 9 | 7 | 11 | True | security-findings-filing-opt-in
+security-record-needs-baseline-data-flow.svg | 3775 | 5 | 6 | 0 | False | security-record-needs-baseline
+settings-changes-ask-once.svg | 5673 | 10 | 11 | 0 | False | -
+settings-edit-asks-first-data-flow.svg | 3789 | 5 | 5 | 0 | True | settings-edit-asks-first
+state-commit-needs-own-repo-data-flow.svg | 4120 | 7 | 6 | 0 | False | state-commit-needs-own-repo
+test-plan-in-spec-folder-data-flow.svg | 5196 | 8 | 9 | 0 | False | test-plan-in-spec-folder
+wfctl-context-map-stability.svg | 6892 | 9 | 11 | 0 | False | -
+worktree-span-read-from-git-data-flow.svg | 3755 | 6 | 6 | 0 | False | worktree-span-read-from-git
+38 drawings; 3 with markers; 14 with <=6 boxes, <=6 edges and no markers
+records with a threat model: 13
