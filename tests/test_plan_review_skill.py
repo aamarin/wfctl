@@ -527,3 +527,25 @@ def test_the_revise_row_is_named_rather_than_counted() -> None:
     "Only the second row revises" opened the paragraph about them, so the
     reader had to count rows to find which one revises."""
     assert "Only the second row revises" not in _below_the_table()
+
+
+def test_the_refinement_gets_the_ids_of_the_test_plan_blockers() -> None:
+    """Plan review passed `/test-planning` its open BLOCKERs, and the skill
+    fixed every open finding citing the test plan. Passing IDs is what lets
+    the skill fix those and leave the MAJOR and MINOR findings for the next
+    review (#1065 item 3)."""
+    text = " ".join(_wrapper().split())
+    assert (
+        "pass `/test-planning` the IDs of the open BLOCKERs that cite `test-plan.md`, "
+        "so it fixes those and no other finding" in text
+    )
+    assert "pass `/test-planning` the open BLOCKERs that cite" not in text
+
+
+def test_the_revise_mode_passes_the_finding_id_for_the_test_plan_half() -> None:
+    """The revise mode runs `/test-planning` for a BLOCKER that cites both
+    plans, and passed "the finding" with no ID. Once the skill fixes only
+    named findings, that run would fix nothing (PR-001 on #1065)."""
+    revise = _flat("## 3. The revise mode", "## 4.")
+    assert "run `/test-planning` with that finding's ID for the test plan's half" in revise
+    assert "run `/test-planning` with the finding for" not in revise
