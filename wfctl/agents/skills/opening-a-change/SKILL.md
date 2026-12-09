@@ -388,6 +388,9 @@ block on it.
      since the maintainer decides it.
   8. Each obligation the plan marks `withdrawn`, with its reason, since the
      maintainer decides whether the reason holds.
+  9. Each obligation the plan marks `accepted risk`, with the person and
+     where they accepted it, since the implementing agent wrote the
+     disposition and the maintainer confirms the person accepted the risk.
 
   Put them under the template's test details section, such as `Test
   Details`, since the test plan's contract names that section, or under

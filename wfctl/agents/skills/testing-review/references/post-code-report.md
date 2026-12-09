@@ -25,7 +25,7 @@ Verification: <"full pass at <head>", "light pass at <head>", "none declared", o
 | O1 | verified | C1 tests/test_x.py::test_y, failed at a1b2c3d (`AssertionError: …`, not replayed), passes at 9f8e7d6 | |
 | O2 | unresolved | C2 asserts only the exit code | 1 |
 | O3 | exempted | testing-policy.md, Exemptions: a docs-only change | |
-| O4 | accepted risk | maintainer, issue comment on #42, location not checked | |
+| O4 | accepted risk | maintainer, issue comment on #42, read: "I accept O4 untested until #50 lands" | |
 | O5 | withdrawn | merged into O1 | |
 | O6 | verified | C6 tests/test_x.py::test_z, failed before 4c5d6e7 (`AssertionError: …`, not replayed; the case came after its code), passes at 9f8e7d6 | 3 |
 | O7 | unresolved | withdrawn as "merged into O12", which isn't in the plan | 2 |
@@ -72,7 +72,8 @@ Each obligation gets exactly one of four statuses:
 2. `exempted`: an accepted testing policy grants the exemption, and the change
    meets its conditions.
 3. `accepted risk`: the plan names a person, not an agent, and where they
-   accepted the risk.
+   accepted the risk, and the reviewer reads the acceptance there and quotes
+   it (rule 20).
 4. `unresolved`: anything else.
 
 `withdrawn` is a marker, not a fifth status. It goes in the Status cell of an
@@ -160,3 +161,10 @@ what the reviewer found at the head.
     written or run leaves its obligation `unresolved`. A late case keeps the
     status its evidence gives it. An `escalated:` `Gaps` row is never read as a
     justified exclusion.
+20. An `accepted risk` row's Evidence names the person and the place, and
+    quotes what the reviewer read there as `read: "<words>"`. If the reviewer
+    can't read the acceptance at the place the plan names, the row is
+    `unresolved`, with a `BLOCKER` ending ` · Decides: <person>`, located at
+    `test-plan.md`. The plan's disposition is text the implementing
+    agent writes, so the quote is the only evidence that a person accepted
+    the risk.

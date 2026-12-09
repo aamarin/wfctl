@@ -360,7 +360,7 @@ evidence on record and changes nothing:
    2. `exempted`: an accepted testing policy grants the exemption, and the
       change meets its conditions.
    3. `accepted risk`: the plan names a person, not an agent, and where they
-      accepted it.
+      accepted it, and the reviewer reads the acceptance there and quotes it.
    4. `unresolved`: anything else.
 
    An obligation the plan withdrew gets the marker `withdrawn` in its Status

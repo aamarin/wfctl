@@ -15,7 +15,7 @@ Verification: full pass at 5e6f7a8b9c0d
 | O1 | verified | C1 tests/test_report.py::test_a_key_with_a_space_is_quoted, failed at 4d5e6f7 (`AssertionError: assert 'a b' == "'a b'"`, not replayed), passes at 5e6f7a8 | |
 | O2 | verified | C2 tests/test_report.py::test_a_plain_key_is_left_alone, can't fail before: the change keeps this behavior, passes at 5e6f7a8 | |
 | O3 | exempted | testing-policy.md, Exemptions: a docs-only change; commit 5e6f7a8 changes docs/reference.md and nothing else | |
-| O4 | accepted risk | maintainer, review comment on PR #2, location not checked | |
+| O4 | accepted risk | maintainer, review comment on PR #2, read: "Windows paths stay untested; I accept that risk for now" | |
 
 ### Requirements and risk coverage
 

@@ -22,7 +22,7 @@ Verification: full pass at 9f8e7d6c5b4a
 | O6 | verified | C6 tests/test_parse.py::test_trailing_whitespace_is_kept, failed before 3c4d5e6 (`AssertionError: assert 'v1' == 'v1 '`, not replayed; the case came after its code), passes at 9f8e7d6 | 7 |
 | O7 | unresolved | C7 not written: the plan's fixture needs a file larger than the repository allows. Decides: maintainer | 3 |
 | O8 | exempted | testing-policy.md, Exemptions: a docs-only change; commit 4d5e6f7 changes README.md and nothing else | |
-| O9 | accepted risk | maintainer, issue comment on #1, location not checked | |
+| O9 | accepted risk | maintainer, issue comment on #1, read: "I accept O9 untested for this release" | |
 | O10 | unresolved | withdrawn as "merged into O12", which isn't in the plan | 4 |
 
 ### Requirements and risk coverage
