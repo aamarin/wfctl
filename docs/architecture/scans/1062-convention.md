@@ -28,13 +28,13 @@ Each entry is a heading and at most 10 lines, and should take no more than 5 min
 ```markdown
 ## 2026-12-09T10:14Z code-review security run 2
 
-- Method: convention 2aa868c [agent]; wfctl 0.31.0, bundle 45ed91da4e76, installed 2026-12-08T22:23Z [tool]; trunk wfctl.json 3f1c0a9e2b71 [tool]; references read: security-checklist.md, testing-policy records [agent]
+- Method: convention <commit from your link> [agent]; wfctl 0.31.0, bundle 45ed91da4e76, installed 2026-12-08T22:23Z [tool]; trunk wfctl.json 3f1c0a9e2b71 [tool]; references read: security-checklist.md, testing-policy records [agent]
 - Model: claude-opus-5-5 [agent]
-- Trigger: 2 commits the last complete run didn't cover [tool]; started by the agent, as opening-a-change step 1 [agent]
+- Trigger: 2 commits since 9d04a1e, the last complete run [tool]; started by the agent, as opening-a-change step 1 [agent]
 - Reviewers: s1 claude reported, s2 claude reported, s3 codex relayed [tool] (claude stand-in [agent]), s4 codex missing [tool]; each in its own fresh context [agent]
-- Time: 2026-12-09T09:51Z, end unknown (run never marked complete), last report 2026-12-09T10:12Z [tool]
+- Time: 2026-12-09T09:51Z, replaced by run 3 at 2026-12-09T10:20Z, last report 2026-12-09T10:12Z [tool]
 - Record: no review note (run never completed), head 4be81c0 [tool]
-- Feedback: fix commit 7c21e04 [tool]
+- Feedback: 7c21e04 [tool] (fixes the run's one finding [agent])
 - Note cost: 3 min [agent]
 ```
 
@@ -82,7 +82,7 @@ Copy only the ID, the model name, and the state. Never copy a reviewer's command
 
 ### Time
 
-1. Code review: `started_at` from the same `run.json`, and `completed_at` if wfctl set it. `[tool]`. wfctl sets `completed_at` only when `wfctl review check` finds every expected report, so a run closed by a sign-off or replaced by the group's next run has none, as with every run of #1048. For such a run, write `end unknown (run never marked complete)`, followed by the modification time of the newest report in the run's folder as `last report <time>`. `[tool]`.
+1. Code review: `started_at` from the same `run.json`, and `completed_at` if wfctl set it. `[tool]`. wfctl sets `completed_at` only when `wfctl review check` finds every expected report, so a run closed by a sign-off or replaced by the group's next run has none, as with every run of #1048. For such a run, write how it ended instead: `replaced by run <n+1> at <its started_at>`, or `signed off at <at>`, taking `at` from `reviews/sign-off.json` in the state directory. Then add the modification time of the newest report in the run's folder as `last report <time>`. `[tool]`.
 2. Plan review: the start and end the agent took with `date -u`. `[agent]`. If it didn't take a start time, write the end time and `start unknown (not recorded)`.
 
 ### Record
@@ -101,4 +101,4 @@ The minutes it took to write the entry. `[agent]`.
 
 ## When to stop
 
-The pilot stops early for a branch if an entry takes more than 5 minutes, or more than two of the six counted fields (Method, Model, Trigger, Reviewers, Time, Record) come back `unknown`. A field that states why part of it is missing from a record, such as Time's `end unknown (run never marked complete)` beside a known start, or Record's `no review note`, doesn't count, since a record shows why. Write the entry anyway, and say in its last line which limit it hit.
+The pilot stops early for a branch if an entry takes more than 5 minutes, or more than two of the six counted fields (Method, Model, Trigger, Reviewers, Time, Record) come back `unknown`. A field that states why part of it is missing from a record, such as Record's `no review note`, doesn't count, since a record shows why. Write the entry anyway, and say in its last line which limit it hit.
