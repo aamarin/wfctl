@@ -16,11 +16,15 @@ it through (`stop-hook-continues-autonomous-run`). The checks run in the order
 5. The user started this turn with an ordinary message: let through, so a
    question mid-run gets an answer and a stop.
 6. `wfctl status --json` can't be read: let through, saying why.
-7. The story is complete: let through.
-8. Status reports a reason a person is needed: let through, naming it.
-9. The agent was sent back 3 times and the pipeline didn't move: let through,
-   saying so.
-10. Otherwise block, and log the send.
+7. Status reports auto-approve off, since a person turned it off after step 2:
+   let through.
+8. Another conversation holds the branch: let through, saying so, since the
+   orchestrate skill refuses to run there.
+9. The story is complete: let through.
+10. Status reports a reason a person is needed: let through, naming it.
+11. The agent was sent back 3 times and the pipeline didn't move: let through,
+    saying so.
+12. Otherwise block, and log the send.
 
 Whether a person is needed is status's answer, read from the versioned payload
 the orchestrate skill reads too (`1009-hook-reads-status-output`), so this hook
@@ -230,6 +234,14 @@ def _decide(
         status = read_status(repo_root)
     except StatusUnreadable as e:
         return _message(f"Stopped: the auto-continue hook couldn't read wfctl status ({e}).")
+    # Status read the mode after this hook did, so its answer is the newer one.
+    if status.get("auto_approve") is False:
+        return None
+    # Status's answer rather than a comparison with `session`: the hook payload's
+    # id isn't the `CLAUDE_CODE_SESSION_ID` that `wfctl start` records, and
+    # status reads the same variable the start did.
+    if status.get("session_holder") == "other":
+        return _message("Stopped: another conversation holds this branch.")
     command = status.get("next_command")
     if not command:
         return None

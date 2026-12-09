@@ -28,6 +28,8 @@ The hook lets the stop through when any of these holds:
    the next turn.
 7. The hook has already sent the agent back 3 times in a row and the pipeline
    hasn't moved.
+8. Another conversation holds the branch, so the orchestrate skill refuses to
+   run there.
 
 The hook decides nothing about the pipeline. It reads whether a person is needed
 from `wfctl status --json`, and status gains a fourth `attention` kind,
@@ -49,8 +51,10 @@ sequenceDiagram
     alt no reason on the list holds
         H->>L: record a send
         H-->>A: block the stop, run next_command
-    else a reason on the list holds
+    else a person is needed, the cap is reached, or another conversation holds the branch
         H-->>A: let the stop through, and name the reason
+    else the story is complete, the user started the turn, subagents are running, or the context is full
+        H-->>A: let the stop through quietly
     end
     break status can't be read, or the hook fails
         H-->>A: let the stop through
@@ -157,8 +161,9 @@ three.
 A first review group that can't run, usually because of its own rate limit,
 isn't one of the three. #1049 decides it separately.
 
-The hook runs only in the `claude` layer, since installing hooks into a
-settings file is Claude-only (`install-modes.md`). It sits on Stop beside
+The hook runs only in the `claude` layer. Bob Shell gets wfctl's other managed
+hooks in `.bob/settings.json`, but nobody has checked how Bob Shell reads a Stop
+hook's output, and a hook it read differently could loop. It sits on Stop beside
 `wfctl hook session-restart`, as its own entry
 (`a-managed-hook-is-owned-by-its-subcommand.md`). The `codex` and base layers
 get the skill change alone.
@@ -173,3 +178,4 @@ worktree guard and Claude Code's `ask` rules (`prompt-approves-person-commands.m
 - 2026-12-08  revised     — #1009 clarify: a record the agent can't accept and a clarify question the repository can't answer stop the run too, and a first review group that can't run moves to #1049. Still proposed
 - 2026-12-08  revised     — #1009 plan review: the event log keeps the count through a compacted conversation, and a cleared one starts a new session at 0. Still proposed
 - 2026-12-08  accepted    — approved at the permission prompt
+- 2026-12-09  amended     — PR review: another conversation holding the branch lets the stop through, the diagram separates quiet stops from named ones, and the Claude-only reason names Bob Shell's unchecked Stop output

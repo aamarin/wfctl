@@ -323,6 +323,34 @@ def test_input_with_no_prompt_or_session_writes_no_event(
     assert _prompts(storyctl_dir.agent_dir) == []
 
 
+def test_a_pipeline_prompt_on_a_branch_with_no_state_dir_is_recorded(
+    storyctl_dir: types.SimpleNamespace,
+) -> None:
+    """A new worktree has no state dir until `/start-session` runs `wfctl
+    start`. If that first turn also turns auto-approve on, the Stop hook finds
+    no pipeline prompt and lets the run stop when it should continue. A
+    pipeline command creates the state dir in that turn anyway, so recording
+    its prompt adds nothing new to the repository."""
+    storyctl_dir.agent_dir.rmdir()
+
+    _submit(storyctl_dir.repo_root, _stdin(storyctl_dir.repo_root, "/start-session"))
+
+    assert [e["kind"] for e in _prompts(storyctl_dir.agent_dir)] == ["pipeline"]
+
+
+def test_an_ordinary_prompt_on_a_branch_with_no_state_dir_creates_none(
+    storyctl_dir: types.SimpleNamespace,
+) -> None:
+    """The hook runs on every message in every repository wfctl is installed
+    in, so a question typed on a branch with no state dir must not leave one
+    behind."""
+    storyctl_dir.agent_dir.rmdir()
+
+    _submit(storyctl_dir.repo_root, _stdin(storyctl_dir.repo_root, "what does this do?"))
+
+    assert not storyctl_dir.agent_dir.exists()
+
+
 def test_the_prompt_event_leaves_the_digest_output_unchanged(repo: Path) -> None:
     """C16 [O15]. The digests re-anchor the skills on every turn, and the
     event is written beside them, never in their place."""

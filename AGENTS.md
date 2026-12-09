@@ -123,8 +123,10 @@ running `wfctl status`. Under auto-approve it still lets the stop through when:
 4. Subagents are still running.
 5. The context is past the restart threshold, so only the restart hook acts.
 6. It sent the agent back 3 times and the pipeline didn't move.
+7. Another conversation holds the branch, since the orchestrate skill refuses
+   to run there.
 
-For items 2 and 6, and when the hook itself fails, it prints a line saying why
+For items 2, 6, and 7, and when the hook itself fails, it prints a line saying why
 it let the stop through. The checks run in the order the docstring of
 `wfctl/session/_auto_continue.py` gives.
 

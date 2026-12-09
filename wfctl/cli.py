@@ -7522,10 +7522,13 @@ def _record_prompt(repo_root: Path) -> None:
     The auto-continue Stop hook reads it to tell a turn the pipeline started
     from one the user started with a question (#1009,
     `1009-turn-owner-from-prompt-hook`). It writes nothing on a terminal, on
-    input that isn't a JSON object with a `session_id` and a `prompt`, or in a
-    branch with no state dir, since a hook that creates one would leave a
-    state dir in every repository a session is opened in. Any failure writes
-    nothing and leaves the digests to print, as before.
+    input that isn't a JSON object with a `session_id` and a `prompt`. An
+    ordinary prompt on a branch with no state dir writes nothing, since a hook
+    that created one would leave a state dir in every repository a session is
+    opened in. A pipeline command creates it, because the command creates it
+    anyway, and a first `/start-session` that also turns auto-approve on would
+    otherwise leave the Stop hook no pipeline prompt to find. Any failure
+    writes nothing and leaves the digests to print, as before.
     """
     from wfctl._pipeline import pipeline_commands
     from wfctl.core import append_event
@@ -7539,10 +7542,12 @@ def _record_prompt(repo_root: Path) -> None:
         session, prompt = payload.get("session_id"), payload.get("prompt")
         if not isinstance(session, str) or not session or not isinstance(prompt, str):
             return
-        agent_dir = resolve_agent_dir(repo_root, resolve_branch(repo_root), create=False)
+        kind = _prompt_kind(prompt, pipeline_commands(repo_root))
+        agent_dir = resolve_agent_dir(
+            repo_root, resolve_branch(repo_root), create=kind == "pipeline",
+        )
         if not agent_dir.is_dir():
             return
-        kind = _prompt_kind(prompt, pipeline_commands(repo_root))
         append_event(agent_dir, "prompt", session=session, kind=kind)
     except Exception:
         return

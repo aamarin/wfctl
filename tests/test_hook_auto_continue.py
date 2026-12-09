@@ -146,6 +146,32 @@ def test_attention_of_any_kind_lets_the_stop_through_and_names_it(
     assert _sends(repo.agent_dir) == []
 
 
+def test_a_branch_another_conversation_holds_lets_the_stop_through(
+    repo: types.SimpleNamespace,
+) -> None:
+    """The orchestrate skill refuses to run when another conversation holds the
+    branch. Blocking that stop would send the agent back into the same refusal
+    until the cap ends it with "didn't move", which names the wrong reason. The
+    holder is status's answer rather than a comparison with the hook's
+    `session_id`, since Claude Code's hook payload and `CLAUDE_CODE_SESSION_ID`,
+    the identity `wfctl start` records, carry different ids."""
+    out = _run(repo.repo_root, _status(_payload(session_holder="other")))
+
+    assert out is not None and "decision" not in out
+    assert out["systemMessage"] == "Stopped: another conversation holds this branch."
+    assert _sends(repo.agent_dir) == []
+
+
+def test_auto_approve_off_in_the_status_read_lets_the_stop_through(
+    repo: types.SimpleNamespace,
+) -> None:
+    """A person can turn auto-approve off between the hook's mode read and its
+    status run. The status payload is the newer answer, so the hook follows it
+    rather than sending the agent on once more."""
+    assert _run(repo.repo_root, _status(_payload(auto_approve=False))) is None
+    assert _sends(repo.agent_dir) == []
+
+
 # --- C4, C23: who started the turn --------------------------------------------
 
 @pytest.mark.parametrize("prompts", [["user"], [], ["pipeline", "user"]])
