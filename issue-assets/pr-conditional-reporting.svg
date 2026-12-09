@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 400" width="760" height="400" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" role="img" aria-labelledby="title desc">
+  <title id="title">PR reporting responsibilities</title>
+  <desc id="desc">Testing, architecture, and research supply applicable evidence. The PR creation skill summarizes existing results for the maintainer without adding engineering obligations.</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
+    .name { fill: #1f2328; font-weight: 600; font-size: 14px; }
+    .label { fill: #1f2328; }
+    .caption { fill: #59636e; font-size: 13px; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .head { fill: #57606a; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .box { fill: #161b22; stroke: #8b949e; }
+      .name, .label { fill: #e6edf3; }
+      .caption { fill: #9198a1; }
+      .edge { stroke: #8b949e; }
+      .head { fill: #8b949e; }
+    }
+  </style>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="head"/></marker></defs>
+  <rect x="0" y="0" width="760" height="400" rx="8" class="bg"/>
+  <rect x="20" y="22" width="220" height="50" rx="6" class="box"/>
+  <text x="130" y="52" text-anchor="middle" class="name">Testing strategy</text>
+  <rect x="270" y="22" width="220" height="50" rx="6" class="box"/>
+  <text x="380" y="43" text-anchor="middle" class="name">Architecture and<tspan x="380" dy="1.3em">formal verification</tspan></text>
+  <rect x="520" y="22" width="220" height="50" rx="6" class="box"/>
+  <text x="630" y="52" text-anchor="middle" class="name">Research and evaluation</text>
+  <line x1="130" y1="72" x2="130" y2="118" class="edge" marker-end="url(#arrow)"/>
+  <text x="142" y="97" class="label">test results</text>
+  <line x1="380" y1="72" x2="380" y2="118" class="edge" marker-end="url(#arrow)"/>
+  <text x="392" y="97" class="label">verified properties</text>
+  <line x1="630" y1="72" x2="630" y2="118" class="edge" marker-end="url(#arrow)"/>
+  <text x="642" y="97" class="label">findings</text>
+  <rect x="20" y="118" width="720" height="48" rx="6" class="box"/>
+  <text x="380" y="147" text-anchor="middle" class="name">Applicable verification and evaluation evidence</text>
+  <rect x="20" y="220" width="210" height="50" rx="6" class="box"/>
+  <text x="125" y="250" text-anchor="middle" class="name">PR creation skill</text>
+  <line x1="230" y1="245" x2="330" y2="245" class="edge" marker-end="url(#arrow)"/>
+  <text x="280" y="235" text-anchor="middle" class="label">writes body</text>
+  <line x1="535" y1="166" x2="535" y2="220" class="edge" marker-end="url(#arrow)"/>
+  <text x="547" y="195" class="label">reports relevant results</text>
+  <rect x="330" y="220" width="410" height="50" rx="6" class="box"/>
+  <text x="535" y="250" text-anchor="middle" class="name">Standard PR description</text>
+  <line x1="535" y1="270" x2="535" y2="315" class="edge" marker-end="url(#arrow)"/>
+  <text x="547" y="295" class="label">presents delivery</text>
+  <rect x="330" y="315" width="410" height="45" rx="6" class="box"/>
+  <text x="535" y="342" text-anchor="middle" class="name">Maintainer review</text>
+  <text x="20" y="386" class="caption">The PR reports existing evidence without adding engineering obligations.</text>
+</svg>
