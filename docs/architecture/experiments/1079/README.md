@@ -1,0 +1,88 @@
+# TLA+ models of #1065's review states
+
+These two models check the plan review routing, the plan sign-off, implement's gate, and the design passes step 4 stop, as they read at `main` 02b536ee and as #1079's evaluation proposes to change them for #1065. They are an experiment, not part of wfctl. Nothing in wfctl reads them, and the findings are in `docs/architecture/scans/1079-evaluation.md`.
+
+## What's here
+
+1. `ReviewRouting.tla` models `/plan-review`'s mode table, the plan sign-off, and implement's test plan check (#1065 items 1, 2 and 4).
+2. `DesignPassStop.tla` models design passes step 4's stop on an open BLOCKER and how a person continues it (#1065 item 5).
+3. `decision-table.md` is the same rules as a decision table, written before either model ran.
+4. `cfg/` holds one TLC configuration per variant and property.
+5. `runs/` holds the TLC log of every run in the final sweep, and the counterexample trace of every run that found one.
+
+## Rerunning a check
+
+You need a Java runtime (11 or later), TLC, and the `tlc.sh` runner from opum-ai/proof-skills. The runner parses the spec with SANY, runs TLC, and exits with TLC's code: 0 when no property is violated, 12 for a violated invariant, and 13 for a violated temporal or action property.
+
+```bash
+curl -fsSLo tla2tools.jar https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
+sha256sum tla2tools.jar   # 28db9aefb82351b746c3d87cfab58a9c82ae704ebcc9ee7544b79e68462d6f1b
+git clone https://github.com/opum-ai/proof-skills
+git -C proof-skills checkout 578749fd8baa6456d89d7a0037c88bc09a89213d
+TLA2TOOLS=$PWD/tla2tools.jar PYTHONSAFEPATH=1 bash proof-skills/skills/tlaplus-model/scripts/tlc.sh \
+  docs/architecture/experiments/1079/ReviewRouting.tla --config cfg/RR_asis_P1.cfg --out /tmp/rr-asis-p1 -- -workers 4
+```
+
+`--config` is relative to this folder, since the runner changes into the spec's folder before it starts TLC. Keep the clone outside this repository, and read `tlc.sh` before running it.
+
+## Properties
+
+Each property is stated over what happened, using ghost variables that no variant's rules read, so a variant can't satisfy a property by redefining it.
+
+| ID | Property | #1065 item |
+|---|---|---|
+| P1 | A run nobody asked for spends no review round on inputs that the last review, or a person's sign-off, already covered. | 1 |
+| P2 | A pass whose only gap is the scan file gets its scan, not a review. | 2 |
+| P3 | Implement doesn't start past an open BLOCKER unless a person signed off. | 4 |
+| P4 | Whatever lets implement start covers the inputs on disk now: a clean review of them, or a person's sign-off made after the last review. | 4 |
+| P4b | A person's sign-off doesn't cover inputs that changed after it. This is P4 without the rule that a later review replaces a sign-off. | 4 |
+| P5 | When nothing waits on a person, the agent always has a step that isn't a no-op. | 1 |
+| S1 | Code starts only on a planned part the testing reviewer read and left no BLOCKER on. | 5 |
+| S2 | After the one owed refinement, a refinement at a stop follows a person's answer or direction given at that stop. | 5 |
+| L1 | A person's "refine again" is acted on. | 5 |
+
+## Variants
+
+1. `asis` is `main` at 02b536ee, with the mode table read literally.
+2. `fixed` is the set of corrections the evaluation proposes.
+3. Every `mut_` variant is `fixed` with one rule deliberately broken, to show the property aimed at it fails.
+
+## Bounds
+
+`ReviewRouting` lets each input change at most twice (`MaxEdit = 2`) and allows 3 review rounds (`Cap = 3`). `DesignPassStop` lets the planned part change 3 times and the session restart once. A pass at these bounds says nothing about longer histories.
+
+## Results of the final sweep
+
+| Variant | P1 | P2 | P3 | P4 | P4b | P5 |
+|---|---|---|---|---|---|---|
+| `asis` (today) | **violated** ([trace](runs/RR_asis_P1.trace.md)) | **violated** ([trace](runs/RR_asis_P2.trace.md)) | **violated** ([trace](runs/RR_asis_P3.trace.md)) | **violated** ([trace](runs/RR_asis_P4.trace.md)) | **violated** ([trace](runs/RR_asis_P4b.trace.md)) | holds |
+| `fixed` (proposed) | holds | holds | holds | holds | holds | holds |
+| `mut_rows` (broken: unchanged-input test skips the planned part) | holds | holds | holds | holds | holds | **violated** ([trace](runs/RR_mut_rows_P5.trace.md)) |
+| `mut_signplan` (broken: sign-off binds `plan.md` only) | **violated** ([trace](runs/RR_mut_signplan_P1.trace.md)) | holds | holds | **violated** ([trace](runs/RR_mut_signplan_P4.trace.md)) | **violated** ([trace](runs/RR_mut_signplan_P4b.trace.md)) | holds |
+
+The runs below restrict who can act, so a violation has to come through the pipeline or through a person's sign-off.
+
+| Run | Settings | Result |
+|---|---|---|
+| `RR_asis_P3_pipeline` | pipeline only | **violated** ([trace](runs/RR_asis_P3_pipeline.trace.md)) |
+| `RR_asis_P4_pipeline` | pipeline only | **violated** ([trace](runs/RR_asis_P4_pipeline.trace.md)) |
+| `RR_asis_P3_person` | pipeline only, only a person signs off | holds |
+| `RR_asis_P4_person` | pipeline only, only a person signs off | **violated** ([trace](runs/RR_asis_P4_person.trace.md)) |
+| `RR_asis_P4b_person` | pipeline only, only a person signs off | **violated** ([trace](runs/RR_asis_P4b_person.trace.md)) |
+| `RR_fixed_P3_pipeline` | pipeline only | holds |
+| `RR_fixed_P4_pipeline` | pipeline only | holds |
+
+| Variant | S1 | S2 | L1 |
+|---|---|---|---|
+| `asis` (today) | holds | holds | **violated** ([trace](runs/DP_asis_L1.trace.md)) |
+| `fixed` (proposed) | holds | holds | holds |
+| `mut_unbound` (broken: written direction not bound to its stop) | holds | **violated** ([trace](runs/DP_mut_unbound_S2.trace.md)) | holds |
+| `mut_self` (broken: agent writes a direction nobody gave) | holds | **violated** ([trace](runs/DP_mut_self_S2.trace.md)) | holds |
+| `mut_code` (broken: code starts with a BLOCKER open) | **violated** ([trace](runs/DP_mut_code_S1.trace.md)) | holds | holds |
+
+| Model | Distinct states (largest run) | Depth | TLC time |
+|---|---|---|---|
+| `ReviewRouting` | 4,769,535 | 20 | 50 s |
+| `DesignPassStop` | 570 | 20 | 1 s |
+
+Every run that found no violation explored its whole state graph, with 0 states left on the queue. A run that found one stopped at the first counterexample, which TLC reaches by breadth-first search, so its trace is a shortest one. TLC's estimate that a fingerprint collision hid a state is at most 1.4E-5 for any run.
