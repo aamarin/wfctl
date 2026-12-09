@@ -564,11 +564,10 @@ def trunk_rounds(
 
 @dataclass(frozen=True)
 class TrunkSecurityFindings:
-    """Whether the trunk allows filing a security finding, the short name of
-    the ref the setting was read from, and why not when it doesn't."""
+    """Whether the trunk allows filing a security finding, and why not when it
+    doesn't."""
 
     allowed: bool
-    ref: str | None
     reason: str | None
 
 
@@ -576,6 +575,11 @@ NO_DEFAULT_BRANCH = (
     "no default branch on origin to read the setting from; "
     "run git remote set-head origin --auto"
 )
+NARROW_FETCH = (
+    "origin doesn't fetch every branch, so its default branch can't be trusted; "
+    "run git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*' and git fetch"
+)
+DETACHED = "HEAD is detached; check out a branch to file a security finding"
 
 
 def trunk_security_findings(
@@ -590,41 +594,52 @@ def trunk_security_findings(
 
     It refuses when `review_trunk` has no `source`, unlike `trunk_rounds`,
     which falls back to a default. No source means the clone has no default
-    branch on `origin`, so the trunk came from the working tree's resolution,
-    and a branch can name its own trunk there. A refusal is the safe answer
-    for a gate, where a default would be a guess.
+    branch on `origin`, or `origin` doesn't fetch every branch, so the trunk
+    came from the working tree's resolution, and a branch can name its own
+    trunk there. A refusal is the safe answer for a gate, where a default
+    would be a guess. The two causes get their own message, since
+    `set-head --auto` fixes only the first.
+
+    It refuses when the trunk is the branch checked out, and on a detached
+    HEAD, where there is no branch name to compare. Otherwise, `git remote
+    set-head origin <branch>` after pushing the branch reads the branch's own
+    setting (E4). The trunk's own checkout has the same shape, so it's refused
+    too. The branch comes from git, not `WFCTL_BRANCH`, because the agent sets
+    that variable as easily as it runs `set-head`.
 
     `NoTrunk`, `ReviewError`, and a git failure are refusals too, each with
     its own message, since the caller has nothing better to do with them.
-
-    The checked-out branch is passed in so that `trunk_refs` refuses a trunk
-    that is that branch. Without it, `git remote set-head origin <branch>`
-    after pushing the branch reads the branch's own setting (E4). It comes from
-    git, not `WFCTL_BRANCH`, because the agent sets that variable as easily as
-    it runs `set-head`.
     """
     try:
-        branch = _git(
-            repo_root, "branch", "--show-current", timeout=timeout,
-        ).stdout.strip() or None
-        if review_trunk(repo_root, timeout, branch=branch).source is None:
-            return TrunkSecurityFindings(False, None, NO_DEFAULT_BRANCH)
+        branch = _git(repo_root, "branch", "--show-current", timeout=timeout).stdout.strip()
+        if not branch:
+            return TrunkSecurityFindings(False, DETACHED)
+        found = review_trunk(repo_root, timeout, branch=branch)
+        if found.source is None:
+            fetches_all = _origin_fetches_every_branch(repo_root, timeout)[0]
+            return TrunkSecurityFindings(False, NO_DEFAULT_BRANCH if fetches_all else NARROW_FETCH)
+        if found.name.removeprefix("origin/") == branch:
+            return TrunkSecurityFindings(
+                False,
+                f"the trunk, {branch}, is the branch checked out; "
+                "file security findings from another branch",
+            )
         short, data, reason = _trunk_config(repo_root, timeout, branch)
     except (ReviewError, subprocess.SubprocessError, OSError) as e:
-        return TrunkSecurityFindings(False, None, str(e) or type(e).__name__)
+        return TrunkSecurityFindings(False, str(e) or type(e).__name__)
     key = core.SECURITY_FINDINGS_KEY
     if reason is not None:
         return TrunkSecurityFindings(
-            False, short, f"can't read {_review_config.CONFIG_PATH} on {short} ({reason})",
+            False, f"can't read {_review_config.CONFIG_PATH} on {short} ({reason})",
         )
     if data is None or key not in data:
-        return TrunkSecurityFindings(False, short, f"{key} isn't true on {short}")
+        return TrunkSecurityFindings(False, f"{key} isn't true on {short}")
     value, problem = core.parse_security_findings(data[key])
     if problem is not None:
-        return TrunkSecurityFindings(False, short, f"{key} on {short} must be true or false")
+        return TrunkSecurityFindings(False, f"{key} on {short} must be true or false")
     if not value:
-        return TrunkSecurityFindings(False, short, f"{key} isn't true on {short}")
-    return TrunkSecurityFindings(True, short, None)
+        return TrunkSecurityFindings(False, f"{key} isn't true on {short}")
+    return TrunkSecurityFindings(True, None)
 
 
 @dataclass(frozen=True)

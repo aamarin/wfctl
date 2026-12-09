@@ -10,8 +10,15 @@
 #
 # The search API rather than `gh search issues`, because only the API returns
 # `incomplete_results` and `total_count`, and without them a cut-off list reads
-# as complete. Words starting with `repo:`, `org:`, or `user:` are dropped, so
-# words copied from another issue can't send the search to another repository.
+# as complete. Words starting with `repo:`, `org:`, `user:`, or `owner:` are
+# dropped, so words copied from another issue can't send the search to another
+# repository. `is:` and `state:` words are dropped too, since they narrow a
+# search that has to cover open and closed issues.
+#
+# Each match's repository is checked as well, because GitHub may honour a
+# qualifier this list misses, and a line carries no repository, so another
+# repository's `#7` would read as this one's. A match left out that way makes
+# the list shorter than GitHub's count, so the search reads as incomplete.
 set -uo pipefail
 
 words=${1:-}
@@ -31,10 +38,16 @@ read -ra parts <<<"$words"
 kept=()
 for word in "${parts[@]}"; do
   case "$word" in
-    repo:*|org:*|user:*) ;;
+    repo:*|org:*|user:*|owner:*|is:*|state:*) ;;
     *) kept+=("$word") ;;
   esac
 done
+# With every word dropped, the query is the bare repository, and every issue
+# in it would come back as a match.
+if [[ ${#kept[@]} -eq 0 ]]; then
+  echo "github-issue-search.sh: no words left to search for" >&2
+  exit 2
+fi
 
 page=$(( limit > 100 ? 100 : limit ))
 
@@ -42,7 +55,9 @@ page=$(( limit > 100 ? 100 : limit ))
 # after it is one match.
 if ! out=$(gh api search/issues --method GET \
       -f q="${kept[*]} repo:$repo is:issue" -f per_page="$page" \
-      --jq '"\(.incomplete_results) \(.total_count)", (.items[] | "#\(.number) \(.state) \(.title)")'); then
+      --jq '"\(.incomplete_results) \(.total_count)", (.items[]
+        | select(.repository_url | endswith("/repos/'"$repo"'"))
+        | "#\(.number) \(.state) \(.title)")'); then
   exit 1
 fi
 

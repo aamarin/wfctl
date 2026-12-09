@@ -4139,7 +4139,8 @@ _SECURITY_SETTING_LINE = (
     "  Security findings are filed only where the trunk's wfctl.json sets "
     '"file_security_findings": true.'
 )
-# The same budget a tracker read gets, since the check stands in front of one.
+# A tracker read's budget, given to each git call the check makes, since the
+# check stands in front of one.
 _SECURITY_TIMEOUT = 15
 
 
@@ -4332,11 +4333,16 @@ def _issue_search(repo_root: Path, words: str | None, limit: str | None) -> int:
     if words is None or not words.strip():
         console.print("[red]✗ 'search' needs the words to search for[/red]")
         return 2
+    # One line, since a backend may read only its first line, and the
+    # `search:` line has to stay the last line the agent reads.
+    words = " ".join(words.split())
     count = 10
     if limit is not None:
         # Parsed here rather than typed as an int, so every malformed value
         # gets the contract's one message instead of click's usage block.
-        if not limit.isdigit() or int(limit) < 1:
+        # `isascii` because `isdigit` accepts digits such as `²` that `int`
+        # refuses.
+        if not (limit.isascii() and limit.isdigit()) or int(limit) < 1:
             console.print("[red]✗ --limit must be a whole number of 1 or more[/red]")
             return 2
         count = int(limit)
@@ -4365,7 +4371,11 @@ def _search_failure(repo_root: Path, result: "_SearchResult") -> str:
     if result.code == "no-tracker":
         return "this repository has no tracker configured"
     if result.code == "unsupported":
-        return f"tracker '{name}' has no search verb; run {program} install-skills --tracker {name}"
+        # `github` by name, as in the install-skills copy loop: it is the one
+        # backend the bundle ships, so `--tracker <other>` would install nothing.
+        if name == "github":
+            return f"tracker '{name}' has no search verb; run {program} install-skills --tracker {name}"
+        return f"tracker '{name}' has no search verb; add one with /scaffold-tracker"
     if result.code == "bad-config":
         return (
             f"{result.detail or f'tracker {name!r} config is missing or invalid'}; "
