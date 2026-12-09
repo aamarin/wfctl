@@ -9,7 +9,7 @@ Nothing here changes a skill, `wfctl.json`, or who approves what. The correction
 - Verdict: inconclusive
 - Scope: `/plan-review` section 1 (the mode table and the input check), `/speckit.implement`'s test plan check, design passes step 4, the plan sign-off in `wfctl/cli.py` (`step_sign_off_cmd`), and the plan review pass in `wfctl/_evidence.py` (`plan_review`), all at `main` 02b536ee. Five upstream projects, each at a pinned commit.
 - Ran against: wfctl 0.31.0, with skills installed from this working copy at 02b536ee (bundle `1b31f13503f4`, installed 2026-12-09T15:24Z). TLC 2026.12.06.053005 (rev ee917f6) from the `tla2tools.jar` v1.8.0 release asset, sha256 `28db9aefb82351b746c3d87cfab58a9c82ae704ebcc9ee7544b79e68462d6f1b`, matching the digest GitHub publishes. OpenJDK 21.0.13.1 from Ubuntu's `openjdk-21-jre-headless` package. The `tlc.sh` runner from opum-ai/proof-skills at `578749fd8baa6456d89d7a0037c88bc09a89213d`.
-- Detail: `docs/architecture/experiments/1079/`, holding both models, the decision table, every TLC configuration, and the log and trace of every run in the final sweep.
+- Detail: `docs/architecture/scans/1079-experiment/`, holding both models, the decision table, every TLC configuration, and the log and trace of every run in the final sweep.
 
 The verdict is `inconclusive` because no test checks that the code or the skills conform to the model, #1065 hasn't taken up the proposals yet, and the maintainer hasn't decided on the method.
 
@@ -61,7 +61,7 @@ The table also lists row I6, a BLOCKER open while a sign-off names the current `
 
 #### 3. TLC confirms the four items on `main`, each with a shortest counterexample
 
-Each trace is in `docs/architecture/experiments/1079/runs/`, and each was found in about 1 second.
+Each trace is in `docs/architecture/scans/1079-experiment/runs/`, and each was found in about 1 second.
 
 1. P1 (`RR_asis_P1`): a review finds nothing, and a replay of `/plan-review` reviews the same inputs again and spends a second round.
 2. P2 (`RR_asis_P2`): a review leaves no scan section, the spec changes, and the next run reviews instead of writing the scan.

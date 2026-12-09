@@ -1,0 +1,91 @@
+TLC2 Version 2026.12.06.053005 (rev: ee917f6)
+Running breadth-first search Model-Checking with fp 58 and seed -3030324310761232427 with 4 workers on 16 cores with 7131MB heap and 64MB offheap memory  (Linux 7.0.0-1018-gcp amd64, Ubuntu 21.0.13.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Parsing file docs/architecture/scans/1079-experiment/ReviewRouting.tla
+Parsing file <tmp>/Integers.tla (jar:file:<scratchpad>/tools/tla2tools.jar!/tla2sany/StandardModules/Integers.tla)
+Parsing file <tmp>/_JsonTrace.tla (jar:file:<scratchpad>/tools/tla2tools.jar!/tla2sany/StandardModules/_JsonTrace.tla)
+Parsing file <tmp>/_TLCTrace.tla (jar:file:<scratchpad>/tools/tla2tools.jar!/tla2sany/StandardModules/_TLCTrace.tla)
+Parsing file <tmp>/Naturals.tla (jar:file:<scratchpad>/tools/tla2tools.jar!/tla2sany/StandardModules/Naturals.tla)
+Parsing file <tmp>/TLC.tla (jar:file:<scratchpad>/tools/tla2tools.jar!/tla2sany/StandardModules/TLC.tla)
+Parsing file <tmp>/TLCExt.tla (jar:file:<scratchpad>/tools/tla2tools.jar!/tla2sany/StandardModules/TLCExt.tla)
+Parsing file <tmp>/Json.tla (jar:file:<scratchpad>/tools/tla2tools.jar!/tla2sany/StandardModules/Json.tla)
+Parsing file <tmp>/Sequences.tla (jar:file:<scratchpad>/tools/tla2tools.jar!/tla2sany/StandardModules/Sequences.tla)
+Parsing file <tmp>/FiniteSets.tla (jar:file:<scratchpad>/tools/tla2tools.jar!/tla2sany/StandardModules/FiniteSets.tla)
+Semantic processing of module Naturals
+Semantic processing of module Integers
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module TLC
+Semantic processing of module TLCExt
+Semantic processing of module Json
+Semantic processing of module _JsonTrace
+Semantic processing of module _TLCTrace
+Semantic processing of module ReviewRouting
+Linting of module TLCExt
+Linting of module Json
+Linting of module _JsonTrace
+Linting of module _TLCTrace
+Linting of module ReviewRouting
+Starting... (2026-12-09 16:02:45)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-09 16:02:45.
+Error: Action property P4_NoStaleAuthority is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ tpIn = <<0, 0>>
+/\ impl = FALSE
+/\ signedPlans = {}
+/\ signBy = "none"
+/\ tpV = 0
+/\ lastPS = <<-1, -1, -1>>
+/\ personSigned = FALSE
+/\ rep = [has |-> FALSE, plan |-> 0, spec |-> 0, tp |-> 0, blk |-> {}]
+/\ signTriple = <<-1, -1, -1>>
+/\ planV = 0
+/\ act = <<"init", "-", "-">>
+/\ pAuth = <<-1, -1, -1>>
+/\ specV = 0
+/\ scanOK = FALSE
+/\ mem = {}
+/\ rounds = 0
+
+State 2: <RunPlanReview("replay") line 123, col 3 to line 128, col 47 of module ReviewRouting>
+/\ tpIn = <<0, 0>>
+/\ impl = FALSE
+/\ signedPlans = {}
+/\ signBy = "none"
+/\ tpV = 0
+/\ lastPS = <<-1, -1, -1>>
+/\ personSigned = FALSE
+/\ rep = [has |-> TRUE, plan |-> 0, spec |-> 0, tp |-> 0, blk |-> {"plan"}]
+/\ signTriple = <<-1, -1, -1>>
+/\ planV = 0
+/\ act = <<"plan-review", "replay", "review">>
+/\ pAuth = <<-1, -1, -1>>
+/\ specV = 0
+/\ scanOK = FALSE
+/\ mem = {}
+/\ rounds = 1
+
+State 3: <Next line 211, col 25 to line 211, col 62 of module ReviewRouting>
+/\ tpIn = <<0, 0>>
+/\ impl = TRUE
+/\ signedPlans = {}
+/\ signBy = "none"
+/\ tpV = 0
+/\ lastPS = <<-1, -1, -1>>
+/\ personSigned = FALSE
+/\ rep = [has |-> TRUE, plan |-> 0, spec |-> 0, tp |-> 0, blk |-> {"plan"}]
+/\ signTriple = <<-1, -1, -1>>
+/\ planV = 0
+/\ act = <<"implement", "direct", "start">>
+/\ pAuth = <<-1, -1, -1>>
+/\ specV = 0
+/\ scanOK = FALSE
+/\ mem = {}
+/\ rounds = 1
+
+"CounterExample written: <scratchpad>/tlc-out/RR_asis_P4/cex.json"
+106 states generated, 79 distinct states found, 65 states left on queue.
+The depth of the complete state graph search is 4.
+Finished in 00s at (2026-12-09 16:02:45)
+Trace exploration spec path: ./ReviewRouting_TTrace_1796832164.tla
