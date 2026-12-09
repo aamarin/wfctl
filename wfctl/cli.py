@@ -10447,7 +10447,10 @@ def check_body_cmd(
     A fourth names each record the agent accepted on the branch, so the
     reviewer knows which decisions nobody approved in the session
     (`_agent_accept_findings`). A fifth asks for the commit auto-approve signed
-    off on, for the same reason (`_agent_sign_off_findings`).
+    off on, for the same reason (`_agent_sign_off_findings`). Each of these
+    disclosures, and each listed section, counts only in the text a reader sees
+    without expanding anything, outside HTML comments and `<details>` blocks
+    (`_sections.visible`).
 
     **A rule this cannot settle does not belong here.** The review panel's
     disposition table was checked here until #347, and what ended it is that the
@@ -10472,17 +10475,22 @@ def check_body_cmd(
         console.print(f"[red]Can't read {path}:[/red] {exc}")
         raise typer.Exit(1)
 
-    from wfctl import _shape
+    from wfctl import _sections, _shape
     from rich.markup import escape
 
+    # The drawing rule judges what the author drew, collapsed or not, so it
+    # reads the raw body. Every disclosure counts only where the reader sees it
+    # (#1109): a slug or a reason inside a comment or a collapsed block passes
+    # a check the maintainer never reads.
+    shown = _sections.visible(body)
     found = (
         _shape.body_findings(body)
-        + _section_findings(body)
-        + _exception_findings(body)
-        + _agent_accept_findings(body)
-        + _agent_sign_off_findings(body)
+        + _section_findings(shown)
+        + _exception_findings(shown)
+        + _agent_accept_findings(shown)
+        + _agent_sign_off_findings(shown)
         + _verification_finding()
-        + _pre_open_findings(body)
+        + _pre_open_findings(shown)
     )
     if not found:
         console.print(f"[green]✓[/green] {path}: the body looks right", soft_wrap=True)
