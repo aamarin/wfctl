@@ -123,7 +123,8 @@ skills ship and cross-reference.
 - Every case marked as a test passes in `uv run pytest -q`, and C8 and C17
   hold.
 - Every walkthrough case has been run on the installed skill and its result
-  recorded in the PR body's Test Details.
+  recorded in the PR body's Validation section, or Test Details on an older
+  template.
 - E1 and E2 are answered, or the maintainer, who decides both, defers each
   to its own issue.
 
