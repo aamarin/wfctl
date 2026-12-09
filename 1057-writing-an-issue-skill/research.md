@@ -176,7 +176,7 @@ Decision: The commands that file issues grant what the skill runs, in their `all
 | --- | --- |
 | `speckit.analyze.md` | `Bash(wfctl issue search*)`, `Bash(wfctl auto-approve)`, `Bash(wfctl issue comment*)`, `Bash(wfctl issue edit*)` |
 | `speckit.decompose.md` | the same four |
-| `end-session.md` | `Bash(wfctl issue search*)`, `Bash(wfctl auto-approve)`, `Bash(wfctl issue edit*)`, and `Bash(wfctl issue create*)`, which its filing step already runs without a grant |
+| `end-session.md` | `Bash(wfctl issue search*)`, `Bash(wfctl auto-approve)`, `Bash(wfctl issue edit*)`, `Bash(wfctl issue content*)`, which reads the body before an edit and writes nothing, and `Bash(wfctl issue create*)`, which its filing step already runs without a grant |
 
 `wfctl auto-approve` is granted with no wildcard. `Bash(wfctl auto-approve*)` would also grant `wfctl auto-approve on`, which the installed settings ask the user about. The other two filing sites, `fanning-out-code-review` and `opening-a-change`, have command files with no `allowed-tools` line, so they gain nothing.
 
