@@ -11825,6 +11825,28 @@ def _report_unused_github_copy(repo_root: Path, manifest: dict) -> None:
     )
 
 
+def _report_stock_pr_template(repo_root: Path) -> None:
+    """Name an unedited PR template that an older wfctl seeded (#1109).
+
+    `install-config` writes the template once and never again, so without this
+    line a repository seeded before the template changed keeps the old sections
+    with no sign a newer one exists. Only a byte-identical copy is named, since
+    an edited file is the project's own. A note, never a finding: the old
+    template still works, and replacing it is the project's choice.
+    """
+    from rich.markup import escape
+
+    releases = install.stock_pr_template_release(repo_root)
+    if releases is None:
+        return
+    console.print(
+        f"[dim]ℹ .github/pull_request_template.md is the PR template wfctl {releases} shipped, unedited.\n"
+        "  A newer one leads with value and evidence.\n"
+        f"  update: {escape(_runner(repo_root))} install-config github --force[/dim]",
+        soft_wrap=True,
+    )
+
+
 @app.command("doctor")
 def doctor_cmd(
     session: bool = typer.Option(
@@ -11855,8 +11877,8 @@ def doctor_cmd(
     the rest are integrity (the teardown hook, the spec-root move, the definition
     of done, the record set, record placement, abandoned entries and managed
     hooks) — `npm outdated` and `npm doctor` under one name.
-    `_warn_missing_bootstrap`, the double-claimed-key report and the
-    missing-agent-layer notice are in neither, because none of them ever
+    `_warn_missing_bootstrap`, the double-claimed-key report, the stock PR
+    template note, and the missing-agent-layer notice are in neither, because none of them ever
     becomes a finding. Named rather than counted: a numeral here has gone stale
     three times, and one that has to agree with the list beside it is a second
     place to be wrong.
@@ -11906,6 +11928,7 @@ def doctor_cmd(
     # Not in the list above, and deliberately: these warn without ever
     # becoming a finding, so they have no bearing on the exit code to contribute.
     _warn_missing_bootstrap(repo_root)
+    _report_stock_pr_template(repo_root)
     _report_double_claimed_keys(
         repo_root,
         only=extract_issue_key(resolve_branch(repo_root), tracker.load_key_pattern(repo_root))
