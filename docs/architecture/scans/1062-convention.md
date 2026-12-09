@@ -11,7 +11,7 @@ One file per branch, `pilot-1062.md` in the branch's spec folder. Ask `wfctl fea
 Append one entry after each review run ends:
 
 1. A plan review: one entry per `/plan-review` run in review mode, after its scan file section is written. A run in revise or scan mode reviews nothing, so it gets no entry.
-2. A code review: one entry per review group run, once the run ends. A run ends when `wfctl review check` reports it complete, or, if it never completes, when a person signs off on the branch or the group's next run starts. The agent's own approval at the round cap can't end one, since wfctl refuses it while a group's latest run is incomplete. Write an entry for a run that never completed too, since long review loops are the runs the pilot most needs to see. Write it before you run `wfctl review start` for the group again, because `wfctl review check` shows only the group's latest run.
+2. A code review: one entry per review group run, once the run ends. A run ends when `wfctl review check` reports it complete, or, if it never completes, when a person signs off on the branch or the group's next run starts. The agent's own approval at the round cap can't end one, since wfctl refuses it while a group's latest run is incomplete. Write an entry for a run that never completed too, since long review loops are the runs the pilot most needs to see. Copy each reviewer's state from the roster before you run `wfctl review start` for the group again, because `wfctl review check` shows only the group's latest run. Then finish the entry once the next run has started, since its Time field needs that run's number and `started_at`.
 
 Nothing in wfctl reads this file. Plan review and test planning hash only the inputs their own tables name, so the note doesn't make a review stale. `wfctl store specs` commits the whole spec folder to `specs-trunk`, so the note is kept the same way the scan files are.
 
@@ -26,7 +26,7 @@ Each entry is a heading and at most 10 lines, and should take no more than 5 min
 `wfctl store specs` pushes the note to `specs-trunk`, which is as public as the repository. Name a reference by its file name or a link, never by its absolute path, and keep tokens, command lines, and private paths out of every field, the free-text ones included.
 
 ```markdown
-## 2026-12-09T10:14Z code-review security run 2
+## 2026-12-09T10:21Z code-review security run 2
 
 - Method: convention <commit from your link> [agent]; wfctl 0.31.0, bundle 45ed91da4e76, installed 2026-12-08T22:23Z [tool]; trunk wfctl.json 3f1c0a9e2b71 [tool]; references read: security-checklist.md, testing-policy records [agent]
 - Model: claude-opus-5-5 [agent]
