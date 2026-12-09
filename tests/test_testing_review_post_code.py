@@ -254,6 +254,49 @@ def test_an_accepted_risk_row_quotes_the_acceptance_the_reviewer_read() -> None:
     assert re.search(r"marks `accepted risk`[^.]*where they accepted it", rule)
 
 
+def test_a_pass_recorded_at_another_commit_is_no_verification_at_the_head() -> None:
+    """The `definition of done` fact names the commit wfctl verified, which
+    is the tree's current HEAD and not the run's head. A coordinator still
+    committing after the run started would otherwise have a later pass read
+    as a pass at the reviewed commit. The code panel's first run on #879
+    found it (c1 and c2)."""
+    skill = _flat(_skill_text("testing-review/SKILL.md"))
+    contract = _flat(_skill_text("testing-review/references/post-code-report.md"))
+    for text in (skill, contract):
+        assert re.search(r"commit the fact names isn't the run's head", text)
+    assert re.search(r"`wfctl verify --light`[^.]*before[^.]*testing group", skill)
+
+
+def test_an_answered_question_and_its_answerer_are_read_from_the_plan() -> None:
+    """A person answers a `Decides` question with an `answered:` line under
+    `Open clarifications`, and `plan-contract` and `opening-a-change` accept
+    only the named person or the maintainer. A post-code report that ignored
+    the line kept an answered question open on every run, and one that took
+    any quote as an acceptance let an agent's own words close a risk (c1,
+    code run 001)."""
+    contract = _flat(_skill_text("testing-review/references/post-code-report.md"))
+    assert re.search(r"`answered:` line[^.]*named person or the maintainer", contract)
+    assert re.search(r"words of the person the row names, or the maintainer", contract)
+
+
+def test_the_pr_body_names_each_exemption_claim_for_the_maintainer() -> None:
+    """The testing policy has the maintainer confirm an exemption claim at
+    the PR, and the reviewer reads only the body (c1, code run 001)."""
+    skill = _skill_text("opening-a-change/SKILL.md")
+    start = skill.index("Name each open question the test plan")
+    rule = _flat(skill[start:skill.index("\n- **", start)])
+    assert re.search(r"marks `exemption claimed`[^.]*maintainer confirms", rule)
+
+
+def test_an_escalation_runs_the_pre_code_review_again_before_the_next_testing_run() -> None:
+    """Escalating edits `Obligations` and `Escalations`, both in the planned
+    part, so `Assessment` names an identity the plan no longer has. Every
+    later report then carried a stale-review `WARNING` nobody could close,
+    and the verdict stayed `Request changes` (c2, code run 001)."""
+    rules = _flat(_reconciling())
+    assert re.search(r"pre-code mode again[^.]*`Assessment`", rules)
+
+
 def test_the_rubric_judges_survivors_recorded_results_and_open_questions_by_source() -> None:
     """Each of these rules is one a later issue owns the evidence for, so the
     rubric is the only place the reviewer learns what to do once that evidence
