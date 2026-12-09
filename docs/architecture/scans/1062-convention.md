@@ -43,7 +43,7 @@ The heading is the time the entry was written, in UTC, then the step, then the g
 The installed instructions, and the configuration and references the run used.
 
 1. The wfctl version, `content_hash` (first 12 characters), and `installed_at` from `.wf-skills-manifest.json`, under the layer this session loaded its skills from (`claude` in Claude Code, otherwise `base`). `[tool]`.
-2. Code review only: the blob ID of the trunk's `wfctl.json`, which holds the review groups and reviewers wfctl ran. Run `git rev-parse origin/main:wfctl.json` and keep the first 12 characters. `[tool]`.
+2. Code review only: the blob ID of the trunk's `wfctl.json`, which holds the review groups and reviewers wfctl ran. Run `git rev-parse origin/HEAD:wfctl.json` and keep the first 12 characters. `origin/HEAD` names the default branch, which is where wfctl reads the review settings from. `[tool]`.
 3. The reference files and records the review read beyond its skill and command, such as `review-rubric.md` or a testing-policy record. `[agent]`.
 
 If `wfctl install-skills` ran during the session after the review's skill was loaded, say so, since the manifest then describes a newer install than the one that ran.
