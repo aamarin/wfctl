@@ -4738,3 +4738,107 @@ def test_an_edited_copy_beside_an_earlier_backup_keeps_both_files(
         f"{_TRACKERS}/github.json exists, so its backup "
         f".wf-skills-backup/{_TRACKERS}/github.json.2 was left in place"
     ) in output
+
+
+def _point_the_commands_backup_at(repo_root: Path, backup: str) -> None:
+    """Rewrite the record of `.claude/commands/test-cmd.md` to name `backup`,
+    as a committed or hand-edited manifest can."""
+    with _edit_manifest(repo_root) as manifest:
+        for item in manifest["claude"]["items"]:
+            if item["path"] == ".claude/commands/test-cmd.md":
+                item["backup"] = backup
+
+
+def _a_backup_through_a_symlink(repo_root: Path, tmp_path: Path) -> Path:
+    """Put the user's file outside the repository and a symlinked folder inside
+    `.wf-skills-backup/` that reaches it. Returns the file outside."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    victim = outside / "test-cmd.md"
+    victim.write_text("# not yours\n")
+    (repo_root / ".wf-skills-backup").mkdir(exist_ok=True)
+    (repo_root / ".wf-skills-backup" / "lnk").symlink_to(outside, target_is_directory=True)
+    _point_the_commands_backup_at(repo_root, ".wf-skills-backup/lnk/test-cmd.md")
+    return victim
+
+
+def test_prune_does_not_restore_a_backup_through_a_symlinked_folder(
+    bundle: Path, agent_dir: Path, tmp_path: Path,
+) -> None:
+    """The retirement step refused this move, and `--prune` made it. Restoring
+    through the link moves a file from outside the repository into it and
+    deletes it where it was."""
+    repo_root = agent_dir.parent
+    _install_claude()
+    victim = _a_backup_through_a_symlink(repo_root, tmp_path)
+    _rename_shipped_command(bundle, "test-cmd.md", "speckit.test-cmd.md")
+
+    result = _install_claude("--prune")
+
+    assert result.exit_code == 0, result.output
+    assert victim.read_text() == "# not yours\n"
+    assert (
+        ".wf-skills-backup/lnk is a symlink, so .claude/commands/test-cmd.md was left alone"
+    ) in " ".join(result.output.split())
+
+
+def test_prune_does_not_restore_a_backup_outside_the_backup_folder(
+    bundle: Path, agent_dir: Path,
+) -> None:
+    """Every backup wfctl makes is under `.wf-skills-backup/`, so a record
+    naming `src/app.py` would move a file of the repository's own into
+    `.claude/commands/` on an unattended install."""
+    repo_root = agent_dir.parent
+    _install_claude()
+    app_file = repo_root / "src" / "app.py"
+    app_file.parent.mkdir()
+    app_file.write_text("print('ours')\n")
+    _point_the_commands_backup_at(repo_root, "src/app.py")
+    _rename_shipped_command(bundle, "test-cmd.md", "speckit.test-cmd.md")
+
+    result = _install_claude("--prune")
+
+    assert result.exit_code == 0, result.output
+    assert app_file.read_text() == "print('ours')\n"
+    assert (
+        "its recorded backup src/app.py is outside .wf-skills-backup, so "
+        ".claude/commands/test-cmd.md was left alone"
+    ) in " ".join(result.output.split())
+
+
+def test_uninstall_does_not_restore_a_backup_through_a_symlinked_folder(
+    bundle: Path, agent_dir: Path, tmp_path: Path,
+) -> None:
+    """The same move on the teardown path, which reads the same record."""
+    repo_root = agent_dir.parent
+    _install_claude()
+    victim = _a_backup_through_a_symlink(repo_root, tmp_path)
+
+    result = runner.invoke(app, ["uninstall-skills", "--agent", "claude"])
+
+    assert result.exit_code == 0, result.output
+    assert victim.read_text() == "# not yours\n"
+    assert (
+        ".wf-skills-backup/lnk is a symlink, so .claude/commands/test-cmd.md was left alone"
+    ) in " ".join(result.output.split())
+
+
+def test_uninstall_does_not_restore_a_backup_outside_the_backup_folder(
+    bundle: Path, agent_dir: Path,
+) -> None:
+    """The same hand-edited record on the teardown path."""
+    repo_root = agent_dir.parent
+    _install_claude()
+    app_file = repo_root / "src" / "app.py"
+    app_file.parent.mkdir()
+    app_file.write_text("print('ours')\n")
+    _point_the_commands_backup_at(repo_root, "src/app.py")
+
+    result = runner.invoke(app, ["uninstall-skills", "--agent", "claude"])
+
+    assert result.exit_code == 0, result.output
+    assert app_file.read_text() == "print('ours')\n"
+    assert (
+        "its recorded backup src/app.py is outside .wf-skills-backup, so "
+        ".claude/commands/test-cmd.md was left alone"
+    ) in " ".join(result.output.split())

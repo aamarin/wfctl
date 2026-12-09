@@ -4845,6 +4845,24 @@ def _link_above(repo_root: Path, path: Path) -> Path | None:
         None,
     )
 
+def _unsafe_backup(repo_root: Path, backup_rel: str) -> str | None:
+    """Why a recorded backup may not be moved back into place, or None.
+
+    A repository can commit a manifest, so the `backup` it names is checked
+    before anything moves it. Every backup wfctl makes is under the backup
+    folder, so one anywhere else would move a file of the repository's own over
+    an installed path. A symlinked folder on the way takes a file from outside
+    the repository and deletes it there. Every restore asks this, so the three
+    of them refuse the same records.
+    """
+    backup = _recorded_path(repo_root, backup_rel)
+    if backup is None or Path(backup_rel).parts[0] != _BACKUP_DIR:
+        return f"its recorded backup {backup_rel} is outside {_BACKUP_DIR}"
+    link = _link_above(repo_root, backup)
+    if link is not None:
+        return f"{link.relative_to(repo_root)} is a symlink"
+    return None
+
 
 def _remove_recorded(path: Path) -> None:
     """Remove a path wfctl recorded, whatever kind it turns out to be.
@@ -4920,22 +4938,16 @@ def _retire_github_copies(
         # file there, so it is backed up like an edited copy.
         edited = os.path.lexists(path) and not path.is_symlink() and not shipped
 
-        # A repository can commit a manifest naming the backup, so the backup
-        # paths are checked as well as the copy's own. A move through a
-        # symlinked folder takes a file out of the repository, or brings one in
-        # and deletes it where it was, and a backup outside the backup folder
-        # would move any file in the repository into `.agents/trackers/`. The
-        # backup folder is checked only for an edited copy, the one move that
-        # goes into it.
+        # The copy's own path and its new backup are checked here, and the
+        # earlier backup by `_unsafe_backup`. A move through a symlinked folder
+        # takes a file out of the repository, or brings one in and deletes it
+        # where it was. The backup folder is checked only for an edited copy,
+        # the one move that goes into it.
         earlier_rel = item.get("backup")
         earlier = _recorded_path(repo_root, earlier_rel) if earlier_rel else None
-        reason = None
-        if earlier_rel and (earlier is None or Path(earlier_rel).parts[0] != _BACKUP_DIR):
-            reason = f"its recorded backup {earlier_rel} is outside {_BACKUP_DIR}"
-        else:
+        reason = _unsafe_backup(repo_root, earlier_rel) if earlier_rel else None
+        if reason is None:
             link = _link_above(repo_root, path)
-            if link is None and earlier is not None:
-                link = _link_above(repo_root, earlier)
             if link is None and edited:
                 link = _link_above(repo_root, repo_root / _BACKUP_DIR / rel)
             if link is not None:
@@ -7139,6 +7151,15 @@ def install_skills_cmd(
                     soft_wrap=True,
                 )
                 continue
+            backup_rel = item.get("backup")
+            reason = _unsafe_backup(repo_root, backup_rel) if backup_rel else None
+            if reason is not None:
+                console.print(
+                    f"[yellow]⚠[/yellow] {escape(reason)}, so {escape(item['path'])} "
+                    "was left alone",
+                    soft_wrap=True,
+                )
+                continue
             _remove_recorded(path)
 
             # The same undo `uninstall-skills` performs on a recorded item, for
@@ -7147,7 +7168,6 @@ def install_skills_cmd(
             # strands it under `.wf-skills-backup/` with its record gone and
             # nothing left that would ever restore it — the defect this flag
             # exists to fix, one directory over.
-            backup_rel = item.get("backup")
             backup = _recorded_path(repo_root, backup_rel) if backup_rel else None
             if backup is not None and backup.exists():
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -7396,9 +7416,16 @@ def uninstall_skills_cmd(
                 soft_wrap=True,
             )
             continue
+        backup_rel = item.get("backup")
+        reason = _unsafe_backup(repo_root, backup_rel) if backup_rel else None
+        if reason is not None:
+            console.print(
+                f"[yellow]⚠[/yellow] {escape(reason)}, so {escape(item['path'])} was left alone",
+                soft_wrap=True,
+            )
+            continue
         _remove_recorded(path)
 
-        backup_rel = item.get("backup")
         backup_path = _recorded_path(repo_root, backup_rel) if backup_rel else None
         if backup_path is not None and backup_path.exists():
             path.parent.mkdir(parents=True, exist_ok=True)
