@@ -4845,7 +4845,7 @@ def _link_above(repo_root: Path, path: Path) -> Path | None:
         None,
     )
 
-def _unsafe_backup(repo_root: Path, backup_rel: str) -> str | None:
+def _unsafe_backup(repo_root: Path, backup_rel: object) -> str | None:
     """Why a recorded backup may not be moved back into place, or None.
 
     A repository can commit a manifest, so the `backup` it names is checked
@@ -4853,8 +4853,12 @@ def _unsafe_backup(repo_root: Path, backup_rel: str) -> str | None:
     folder, so one anywhere else would move a file of the repository's own over
     an installed path. A symlinked folder on the way takes a file from outside
     the repository and deletes it there. Every restore asks this, so the three
-    of them refuse the same records.
+    of them refuse the same records. A value that isn't a path, or a path with
+    no first folder such as `.`, is refused the same way rather than raising
+    partway through an unattended install.
     """
+    if not isinstance(backup_rel, str) or not Path(backup_rel).parts:
+        return f"its recorded backup {backup_rel!r} is not a path in {_BACKUP_DIR}"
     backup = _recorded_path(repo_root, backup_rel)
     if backup is None or Path(backup_rel).parts[0] != _BACKUP_DIR:
         return f"its recorded backup {backup_rel} is outside {_BACKUP_DIR}"
@@ -4944,8 +4948,8 @@ def _retire_github_copies(
         # where it was. The backup folder is checked only for an edited copy,
         # the one move that goes into it.
         earlier_rel = item.get("backup")
-        earlier = _recorded_path(repo_root, earlier_rel) if earlier_rel else None
         reason = _unsafe_backup(repo_root, earlier_rel) if earlier_rel else None
+        earlier = _recorded_path(repo_root, earlier_rel) if earlier_rel and reason is None else None
         if reason is None:
             link = _link_above(repo_root, path)
             if link is None and edited:

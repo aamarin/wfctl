@@ -4842,3 +4842,28 @@ def test_uninstall_does_not_restore_a_backup_outside_the_backup_folder(
         "its recorded backup src/app.py is outside .wf-skills-backup, so "
         ".claude/commands/test-cmd.md was left alone"
     ) in " ".join(result.output.split())
+
+
+@pytest.mark.parametrize("backup", [".", 5])
+@pytest.mark.parametrize("command", ["prune", "uninstall"])
+def test_a_malformed_recorded_backup_is_left_alone_instead_of_crashing(
+    bundle: Path, agent_dir: Path, backup: object, command: str,
+) -> None:
+    """A committed manifest reaches the unattended install `/start-session`
+    runs. A `backup` of `.` has no first folder to compare, and a number isn't
+    a path, so both raised partway through instead of printing a warning."""
+    repo_root = agent_dir.parent
+    _install_claude()
+    with _edit_manifest(repo_root) as manifest:
+        for item in manifest["claude"]["items"]:
+            if item["path"] == ".claude/commands/test-cmd.md":
+                item["backup"] = backup
+    if command == "prune":
+        _rename_shipped_command(bundle, "test-cmd.md", "speckit.test-cmd.md")
+        result = _install_claude("--prune")
+    else:
+        result = runner.invoke(app, ["uninstall-skills", "--agent", "claude"])
+
+    assert result.exit_code == 0, result.output
+    assert (repo_root / ".claude" / "commands" / "test-cmd.md").exists()
+    assert "was left alone" in result.output
