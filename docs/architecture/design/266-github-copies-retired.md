@@ -41,6 +41,8 @@ The set is fixed because wfctl never copies these files again, so no later relea
 
 The step runs on every install, with or without `--prune`, since these paths have one known fate. The orphan diff never sees them. A copy at one of those paths that the manifest doesn't record is left alone, and `doctor` reports it as unused.
 
+Before step 3 moves a backup, the step checks that its recorded path is a path inside `.wf-skills-backup/` with no symlinked folder above it. If it isn't, the step leaves the item alone and prints why. `install-skills --prune` and `uninstall-skills` restore backups from the same manifest, so they make the same check through the same function, `_unsafe_backup`. Without it, a committed manifest could move a file from outside the repository, or any file in it, over an installed path. This gap predates #266, and it is fixed here because review round 1 found it beside this step's check.
+
 `uninstall-skills` moves a `retired` record's backup back only when nothing sits at its path. When something does, such as the original that step 3 restored, uninstall leaves both files and prints a warning naming the backup.
 
 ## Diagram
@@ -85,6 +87,7 @@ The step is one more place that knows the six GitHub file names, and the set of 
 - A test restores an original over a `retired` record's path, runs `uninstall-skills`, and asserts both files survive and the warning prints.
 - A test records an edited `github-board.sh` and asserts it moves to `.wf-skills-backup/` on an install without `--prune`.
 - A test records a `github.json` with a prior `backup` and asserts the original file is restored.
+- Tests give `--prune` and `uninstall-skills` a recorded backup through a symlinked folder, one outside `.wf-skills-backup/`, one of `.`, and one that isn't a string, and assert each is left alone with a warning and nothing outside the backup folder moves.
 - A test leaves an unrecorded `github.json` in place and asserts install keeps it and `doctor` reports it with ℹ and exit 0.
 
 ## Log
@@ -92,3 +95,4 @@ The step is one more place that knows the six GitHub file names, and the set of 
 - 2026-12-08  proposed  — #266: the GitHub backend moves into the `tracker` package, so the copies older installs recorded need removing
 - 2026-12-08  revised   — plan review PR-001 and PR-002: compare against every committed version rather than the current copy, and keep uninstall from removing a restored original
 - 2026-12-08  revised   — review round 1: name the copies from before #47 as an assumption, and check the backup paths for a symlink and for a location outside `.wf-skills-backup/`
+- 2026-12-09  revised   — review round 2: `--prune` and `uninstall-skills` make the same backup check, and a malformed backup is refused instead of crashing
