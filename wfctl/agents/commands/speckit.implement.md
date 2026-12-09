@@ -37,7 +37,8 @@ each row of its `Inputs` table as its contract says.
 
 1. If a row doesn't match, or a planning file has no row, stop. Print the
    input that changed and run `/test-planning` to refine the plan, and pass it
-   each open BLOCKER in `testing-review.md`, so the refinement fixes them too.
+   the ID of each open BLOCKER in `testing-review.md`, so the refinement fixes
+   them too and no other finding.
    Then come back. An input that changed after the plan was written may have
    changed what the code must do, and code written against the old plan would
    pass tests that no longer show it.
