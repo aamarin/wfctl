@@ -6,7 +6,7 @@
 (*                                                                         *)
 (* tpV is the test plan's planned part. assess is the testing reviewer's   *)
 (* Assessment: the planned part it read, whether a BLOCKER is open, whether *)
-(* that BLOCKER asks a person a question (has a Decides), and whether the  *)
+(* that BLOCKER poses a question a person can answer, and whether the      *)
 (* run followed the one refinement ("after the refinement").               *)
 (*                                                                         *)
 (* A person's answer or "refine again" is held in two places: the          *)
@@ -102,7 +102,8 @@ AgentNext ==
   \/ Reassess \/ RefineOnce \/ RecordAnswer \/ LiftByAnswer
   \/ RecordDirection \/ LiftByDirection \/ WriteCode
 
-\* Only a BLOCKER that asks a question can be answered.
+\* Only a BLOCKER that poses a question can be answered. A BLOCKER with no
+\* question is a planning gap, where the only reply is "refine again".
 PersonAnswers ==
   /\ Stopped /\ assess.q
   /\ saidAns' = tpV

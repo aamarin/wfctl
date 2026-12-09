@@ -8,7 +8,7 @@ These two models check the plan review routing, the plan sign-off, implement's g
 2. `DesignPassStop.tla` models design passes step 4's stop on an open BLOCKER and how a person continues it (#1065 item 5).
 3. `decision-table.md` is the same rules as a decision table, written before either model ran.
 4. `cfg/` holds one TLC configuration per variant and property.
-5. `runs/` holds the TLC log of every run in the final sweep, and the counterexample trace of every run that found one. Local paths in the logs are replaced with `<tmp>` and `<scratchpad>`, and paths inside the repository are relative to its root. A trace of a liveness property ends by repeating its last row, marked ⚠, where TLC reports that the run stays in that state forever. In a trace of a safety property, the row marked ⚠ is the step that breaks the property. TLC names each step's action, except the implement step, which it labels `Next` because that step has no operator name of its own (`ReviewRouting.tla` line 211). The upstream parser prints a TLA+ set with sequence brackets, so the set values in the traces (`signedPlans`, `mem`, and `rep.blk`) were rewritten with braces to match the logs.
+5. `runs/` holds the TLC log of every run in the final sweep, and the counterexample trace of every run that found one. Local paths in the logs are replaced with `<tmp>` and `<scratchpad>`, and paths inside the repository are relative to its root. A trace of a liveness property ends by repeating its last row, marked ⚠, where TLC reports that the run stays in that state forever. In a trace of a safety property, the row marked ⚠ is the step that breaks the property. TLC names each step's action, except the implement step, which it labels `Next` because line 211 of `ReviewRouting.tla` guards `Implement(d)` with a conjunction, so the step isn't a bare operator call. The upstream parser prints a TLA+ set with sequence brackets, so the set values in the traces (`signedPlans`, `mem`, and `rep.blk`) were rewritten with braces to match the logs.
 
 ## Rerunning a check
 
@@ -57,6 +57,8 @@ The properties about what a person accepted read ghost variables. In `ReviewRout
 ## Bounds
 
 `ReviewRouting` lets each input change at most twice (`MaxEdit = 2`) and allows 3 review rounds (`Cap = 3`). `DesignPassStop` lets the planned part change 3 times and the session restart once. A pass at these bounds says nothing about longer histories.
+
+`DesignPassStop` lets a person answer only a BLOCKER that poses a question. On `main`, design passes step 4 also lets the maintainer decide a finding that has no `Decides` field, and the model leaves that path out. Adding it gives a person one more way to lift the stop, and no run with it was made.
 
 ## Results of the final sweep
 
