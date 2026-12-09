@@ -179,3 +179,4 @@ worktree guard and Claude Code's `ask` rules (`prompt-approves-person-commands.m
 - 2026-12-08  revised     — #1009 plan review: the event log keeps the count through a compacted conversation, and a cleared one starts a new session at 0. Still proposed
 - 2026-12-08  accepted    — approved at the permission prompt
 - 2026-12-09  amended     — PR review: another conversation holding the branch lets the stop through, the diagram separates quiet stops from named ones, and the Claude-only reason names Bob Shell's unchecked Stop output
+- 2026-12-09  accepted    — approved at the permission prompt
