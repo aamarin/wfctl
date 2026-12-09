@@ -8,7 +8,7 @@ Nothing here changes a skill, a command, a gate, a review cap, an approval rule,
 
 - Verdict: inconclusive
 - Scope: setup only. The `/plan-review` command and its input check, the test plan's contract for planning files, wfctl's code that lists a spec folder's files, `wfctl store specs`, the install manifest, and code review's `run.json` and review events, all on `main` at `60a3fbb7`. The maintainer's [comment on #1062](https://github.com/aamarin/wfctl/issues/1062#issuecomment-7520659384) and the [methodology review on PR #1060](https://github.com/aamarin/wfctl/pull/1060#issuecomment-7520649761).
-- Ran against: no observation yet. The pilot starts at `c6df6f4f`, the commit that added `1062-convention.md`.
+- Ran against: this branch's own five code-review entries in its `pilot-1062.md`, written under the seventh revision. The pilot starts at `c6df6f4f`, the commit that added `1062-convention.md`.
 - Detail: this branch ran no pipeline step, so everything the pilot establishes is in this file.
 
 The verdict is `inconclusive` because no branch has recorded a note yet. This session settled where the note goes and committed the convention, and every row that needs a note is still `Outstanding`.
@@ -21,7 +21,7 @@ The verdict is `inconclusive` because no branch has recorded a note yet. This se
 | B | The convention is committed, and its commit marks the pilot start and method revision | Resolved (finding 2) |
 | C | The maintainer accepts the pilot scope and the cohort, recorded on #1062 | Resolved: approved in the `main` session on 2026-12-08, and recorded on #1062 in [this comment](https://github.com/aamarin/wfctl/issues/1062#issuecomment-7533563550), which an agent posted on the maintainer's instruction |
 | D | A current worktree and a new one each use the convention at their next review step, with no extra review run and no approval change | Outstanding: #1057 and #1009 received the convention on 2026-12-08, and no note has come back yet |
-| E | At least one code-review entry exists in cycle 1 | Outstanding |
+| E | At least one code-review entry exists in cycle 1 | Resolved for this branch: five entries, one for each of its own security and code runs (finding 5). An entry from another worktree is still outstanding under row D |
 | F | A sample shows method identity, trigger, reviewer context, and feedback links can be recovered from kept records, with each `unknown` and its reason stated | Outstanding |
 | G | `1055-extraction.py` reads the notes, with its input commit and expected output stated | Outstanding |
 | H | Retrospective 1 reruns from the script over frozen evidence, separates legitimate re-review from unnecessary iteration, and compares cost with value | Outstanding |
@@ -35,7 +35,7 @@ The verdict is `inconclusive` because no branch has recorded a note yet. This se
 
 The note needs a place that survives worktree removal, isn't on one machine only, and doesn't change anything a review hashes. The spec folder meets all three:
 
-1. **No review reads it.** `/plan-review` checks only the rows of its own `Reviewed inputs` table, and the test plan treats a file as a planning input only if it is one of `design.md`, `spec.md`, `plan.md`, `research.md`, `data-model.md`, `quickstart.md`, or a file under `contracts/` (`test-planning/references/plan-contract.md`). In wfctl's code, the only reader that picks spec-folder files by name or pattern is `_design_exceptions.py`, which globs `*.*.md` inside `exceptions/`, so `pilot-1062.md` matches nothing. The other two listings take every file: `wfctl store specs`, below, and the copy-out that saves the folder when a worktree is removed (`session/_copy_out.py`), so both carry the note along.
+1. **No review reads it.** `/plan-review` checks only the rows of its own `Reviewed inputs` table, and the test plan treats a file as a planning input only if it is one of `design.md`, `spec.md`, `plan.md`, `research.md`, `data-model.md`, `quickstart.md`, or a file under `contracts/` (`test-planning/references/plan-contract.md`). In wfctl's code, the files read from a spec folder by name, such as the scan files and `plan-review.md`, have other names, and the one pattern is in `_design_exceptions.py`, which globs `*.*.md` inside `exceptions/`. So nothing picks up `pilot-1062.md`. The other two listings take every file: `wfctl store specs`, below, and the copy-out that saves the folder when a worktree is removed (`session/_copy_out.py`), so both carry the note along.
 2. **It's kept.** `wfctl store specs` runs `git add -A -- <dir>` over the branch's whole folder (`_spec_store.py`), so the note reaches `specs-trunk` the same way the scan files do.
 3. **Every branch has one.** A branch on the no-spec route still has a spec folder, since `wfctl spec none` writes its answer to `exceptions/spec.md` there. This branch's folder was created that way in this session.
 
@@ -58,7 +58,7 @@ This session met the same gap from another direction. The branch was created fro
 
 The `wfctl.json` blob changes when any key changes, not only `review`, so it can report a configuration change that didn't touch review. We chose it over a hash of the `review` key alone because it takes one git command and no script. A retrospective that sees two blobs differ diffs them to check what changed. The convention's third revision, `26bff8d34fdcf9839489c20d7122fdc9f156b998`, reads the blob from `origin/HEAD` instead of `origin/main`. In this repository the two name the same branch, so notes from either revision compare directly.
 
-The trunk's blob doesn't identify the reviewers on its own. wfctl takes the command that starts each model, the round cap, and the first group from the trunk's `wfctl.json`, and each group's skill and reviewers from the branch's own copy when it lists the group (`_review_groups_or_exit` in `cli.py`). The fourth revision records the branch's blob too whenever it differs from the trunk's, so a branch that edits its own reviewer list doesn't look unchanged.
+The trunk's blob doesn't identify the reviewers on its own. wfctl takes the command that starts each model, the round cap, and the first group from the trunk's `wfctl.json`, and each group's skill and reviewers from the working tree's copy when it lists the group, committed or not (`_review_groups_or_exit` in `cli.py`). The fourth revision records the working tree's blob too whenever it differs from the trunk's, so a branch that edits its own reviewer list doesn't look unchanged.
 
 #### 4. A code-review note needs entries for runs that never complete, and its stand-ins are the agent's word
 
@@ -68,6 +68,18 @@ The first revision read the end time and each reviewer's model from `run.json`. 
 2. **Stand-ins.** `wfctl relay` saves the report of a reviewer that couldn't write it, and every Codex reviewer is relayed because it runs in a read-only sandbox. `run.json`, `events.jsonl`, and the roster all record the relay, and none of them records who wrote the report. When another model stands in, only the agent that dispatched it knows.
 
 The second revision, `668bd37d13bf081bae36c0824e79c5db8cf50351`, tried to fix both from the events and got both wrong: it took the last relay's time as the end, and it wrote `relayed` in place of the model, which would have erased every real Codex report. The fourth revision, `2bc4b92e39562ed077959cd27b9f2af8f916da93`, writes an entry for every run once it ends, records `end unknown` with the newest report's time beside it when `completed_at` is empty, keeps the model and adds `relayed` as its state, and records a stand-in as `[agent]`.
+
+Three more revisions followed from this branch's later review rounds:
+
+1. The fifth, `97b820dcbc66a06e56815d89c21aa9f53aa5d032`, keeps tokens, command lines, and private paths out of every field, since the note is pushed to `specs-trunk`.
+2. The sixth, `2aa868ca4db92bd32e26e3c1e4eeedf633ec870c`, has the agent write a run's entry before starting the group's next run, because `wfctl review check` shows only the latest run.
+3. The seventh, `ef027a9e5915aa5cc9a5cb7c02b46a6fffcc5391`, gives the Record field a value for a run that never completed, says that a field explaining why part of it is missing doesn't count toward the stop rule, and takes the reviewer state from the check the review already ran, since a second check can complete the run and push its note.
+
+#### 5. This branch's own notes show what an unfinished run looks like
+
+This branch is in the cohort, so it wrote an entry for each of its five review runs, security runs 1 to 3 and code runs 1 and 2. None of them completed. Codex was out of credits and Copilot over its monthly quota, so one Claude reviewer stood in for one Codex slot in each group and the other slot stayed empty. With a slot always empty, no run can complete, so each round reviewed every commit since the branch started, from 6 commits in the first to 12 in the fifth.
+
+The entries were written after the fact, under the seventh revision, from `run.json`, the report files' times, and the commits. Every counted field has a value, and none came back `unknown`. Each took about 2 minutes, within the 5-minute budget. They show the case the second retrospective needs: the round cap counts these rounds, so a branch whose panel can never be full spends its rounds re-reviewing the same commits until a person approves it.
 
 ### Cohort
 
