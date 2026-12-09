@@ -96,8 +96,7 @@ anything. So on the three `N BLOCKER findings open` rows and the two `done`
 rows, read `FEATURE_DIR/plan-review.md` and its `## Reviewed inputs` table
 before choosing. The scan row never runs this check, since a scan reviews
 nothing, and a changed input mustn't turn writing a missing scan section into a
-review round. The checked rows are every row except
-four:
+review round. The checked rows are every row except four:
 
 1. `plan.md`. The pass has already compared it. It matches the review, or a
    sign-off accepted it, or the pass would read stale.
@@ -491,8 +490,8 @@ Don't commit it. Check that wfctl read it as `writing-a-scan-file` says.
 
 Invoke `speckit-orchestrate` once the scan file section is written, or, in the
 revise mode, once `plan.md` is edited. On a `done` pass where nothing changed
-since the last review, invoke it right away, once the run has said so. Whether the pipeline stops before `tasks`
-is the payload's answer, not this command's.
+since the last review, invoke it right away, once the run has said so. Whether
+the pipeline stops before `tasks` is the payload's answer, not this command's.
 
 ## What this command does not say
 
