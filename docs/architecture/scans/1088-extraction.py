@@ -53,13 +53,23 @@ What it does, in order
 The last line is a sha256 of everything printed above it. Two runs over the
 same checkpoint print the same digest.
 
-Expected output at the committed checkpoint (state commit 0c11e395), with the
-per-case sample lines left out:
-  R1-A code: 27 runs kept, processed 1-22, unprocessed 23-27; 149 distinct
-  R1-A security: 29 runs kept, processed none
-  R1-B code: 11 runs, all processed; 104 distinct. security: 13 runs; 37 distinct
-  R1-C code and security: 3 runs each, all processed, checked against the ledger; 24 distinct
-  attributions: 17 of 17 sampled; status: agreed 9, resolved 7, unresolved 1
+Expected output at the committed checkpoint (state commit 0c11e395), quoting
+the coverage, ledger, and attribution lines and leaving the rest out:
+  R1-A PR #1030 (#878), branch 878-pre-code-testing-review
+    code: 27 runs kept, processed 1-22 (declared, not checked: the ledger's format records no runs), unprocessed 23-27
+    security: 29 runs kept, processed none (nothing processed), unprocessed 1-29
+    code ledger: 149 distinct (BLOCKER 7, WARNING 72, NIT 70); IDs unique; report items checked: 296
+  R1-B PR #1048 (#880), branch 880-isolated-mutation-design
+    code: 11 runs kept, processed 1-11 (declared, not checked: the ledger's format records no runs), unprocessed none
+    security: 13 runs kept, processed 1-13 (declared, not checked: the ledger's format records no runs), unprocessed none
+    code ledger: 104 distinct (BLOCKER 1, WARNING 42, NIT 60, gap (ungraded) 1); IDs unique; report items checked: none recorded
+    security ledger: 37 distinct (Medium 4, Low 17, Medium (part of r1:s2 F1) 1, none 13, none (conf 2-3) 2); IDs unique; report items checked: none recorded
+  R1-C PR #991 (#988), branch 988-late-test-plan-case-escalation
+    code: 3 runs kept, processed 1-3 (checked against the ledger), unprocessed none
+    security: 3 runs kept, processed 1-3 (checked against the ledger), unprocessed none
+    code ledger: 24 distinct (WARNING 7, NIT 17); IDs unique; report items checked: none recorded
+  attributions: 17 of 17 sampled; missing 0; not in sample 0; vocabulary errors 0
+  status: agreed 9, resolved 7, unresolved 1
   digest: bf2d4f27261daad478c7156cdcc1a27680b03d2cc8156ca4ea7d44ecedd6bd93
 """
 import argparse
@@ -100,7 +110,7 @@ def run_numbers(repo, commit, folder):
     try:
         names = git(repo, "ls-tree", "--name-only", f"{commit}:{folder}").split()
     except subprocess.CalledProcessError:
-        return set()
+        return None
     return {int(n) for n in names if n.isdigit()}
 
 
@@ -125,9 +135,11 @@ def as_run(value, where):
         raise SystemExit(f"{where}: a run number in the ledger is not an integer") from None
 
 
-def parse_ledger(fmt, text, where):
+def parse_ledger(fmt, text, where, group):
     """Rows of (id, first_run, severity, earlier_class, members), and the runs
-    the ledger says it read per group, or None when its format records none."""
+    the ledger says it read per group, or None when its format records none.
+    A ledger-json file can hold both groups, so only the findings whose
+    `group` is the checkpoint entry's group are returned."""
     rows = []
     covered = None
     if fmt == "catalog-json":
@@ -136,7 +148,9 @@ def parse_ledger(fmt, text, where):
             rows.append((f["id"], as_run(f["first"], where), f["sev"], m.group(1) if m else "?", f.get("members", [])))
     elif fmt == "ledger-md":
         section = re.split(r"^## ", text, flags=re.M)
-        table = next(s for s in section if s.startswith("1."))
+        table = next((s for s in section if s.startswith("1.")), None)
+        if table is None:
+            raise SystemExit(f"{where}: no '## 1.' section")
         for line in table.splitlines():
             cells = [c.strip() for c in line.strip().strip("|").split("|")]
             if len(cells) >= 8 and re.fullmatch(r"[CS]-\d+", cells[0]):
@@ -145,6 +159,8 @@ def parse_ledger(fmt, text, where):
     elif fmt == "ledger-json":
         data = json.loads(text)
         for f in data["findings"]:
+            if f.get("group", group) != group:
+                continue
             rows.append((f["id"], as_run(f["first_run"], where), f["severity"], None, []))
         covered = {g: {as_run(r["run"], where) for r in runs} for g, runs in data.get("runs", {}).items()}
     else:
@@ -202,25 +218,32 @@ def main():
         parsed = []
         covered = {}
         for led in case["ledgers"]:
-            rows, cov = parse_ledger(led["format"], show(repo, commit, led["path"]), f"{cid} {led['path']}")
+            rows, cov = parse_ledger(led["format"], show(repo, commit, led["path"]), f"{cid} {led['path']}", led["group"])
             parsed.append((led, rows))
             if cov is not None:
                 for g, runs in cov.items():
                     covered.setdefault(g, set()).update(runs)
+        ledger_groups = {led["group"] for led in case["ledgers"]}
         for group, done in case["processed"].items():
-            kept = run_numbers(repo, commit, f"wfctl/{case['branch']}/reviews/{group}/runs")
+            found = run_numbers(repo, commit, f"wfctl/{case['branch']}/reviews/{group}/runs")
+            kept = found or set()
             claimed = set(range(done[0], done[1] + 1)) if done else set()
             if claimed - kept:
                 raise SystemExit(f"{cid} {group}: processed runs {spans(claimed - kept)} aren't kept")
             if group in covered:
                 if claimed - covered[group]:
                     raise SystemExit(f"{cid} {group}: processed runs {spans(claimed - covered[group])} are in no ledger")
+                if covered[group] - kept:
+                    raise SystemExit(f"{cid} {group}: the ledger lists runs {spans(covered[group] - kept)} that aren't kept")
                 check = "checked against the ledger"
+            elif claimed and group not in ledger_groups:
+                raise SystemExit(f"{cid} {group}: processed runs {spans(claimed)} have no ledger")
             elif claimed:
                 check = "declared, not checked: the ledger's format records no runs"
             else:
                 check = "nothing processed"
-            emit(f"  {group}: {len(kept)} runs kept, processed {spans(claimed)} ({check}), unprocessed {spans(kept - claimed)}")
+            where = "no runs folder at this commit" if found is None else f"{len(kept)} runs kept"
+            emit(f"  {group}: {where}, processed {spans(claimed)} ({check}), unprocessed {spans(kept - claimed)}")
         for led, rows in parsed:
             ids = [r[0] for r in rows]
             dupes = [i for i, n in Counter(ids).items() if n > 1]
@@ -243,6 +266,9 @@ def main():
             if earlier:
                 emit(f"  {led['group']} earlier class as recorded: " + ", ".join(f"{k} {v}" for k, v in sorted(earlier.items())))
             for stratum in led.get("sample", []):
+                n = stratum["n"]
+                if n != "all" and not (isinstance(n, int) and not isinstance(n, bool) and n >= 0):
+                    raise SystemExit(f"{cid} sample {stratum['name']}: n is neither a count nor \"all\"")
                 pool = [r for r in rows if r[2] in stratum["severity"]
                         and (stratum.get("earlier") is None or r[3] in stratum["earlier"])]
                 pool.sort(key=lambda r: order_key(cid, r[0]))
@@ -259,9 +285,11 @@ def main():
     items = json.loads(show(repo, commit, path))["items"] if path else []
     errors = []
     for it in items:
-        for who in ("proposed", "challenge"):
+        if it.get("status") == "resolved" and "final" not in it:
+            errors.append(f"{it['case']} {it['id']}: resolved with no final answer")
+        for who in ("proposed", "challenge", "final"):
             if who in it:
-                errors += check_answers(it, who)
+                errors += [f"{it['case']} {it['id']} {who}: {e}" for e in check_answers(it, who)]
     have = {(it["case"], it["id"]) for it in items}
     missing = sorted(set(sampled) - have)
     extra = sorted(have - set(sampled))
