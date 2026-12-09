@@ -175,8 +175,12 @@ what the reviewer found at the head.
     quote is the only evidence that a person accepted the risk.
 21. A question with an `answered:` line under the plan's
     `Open clarifications`, written by the named person or the maintainer, is
-    answered, as `plan-contract.md` says. Rules 15 and 19 don't make it
-    an open finding, and `Requirements and risk coverage` names the answer.
+    answered, as `plan-contract.md` says. The plan is text an agent writes,
+    so as in rule 20 the reviewer reads the answer where the line says it was
+    given and quotes it. An answer the reviewer can't read there, or that
+    someone else wrote, leaves the question open. Otherwise rules 15 and 19
+    don't make it an open finding, and `Requirements and risk coverage`
+    quotes the answer.
     The obligation's status still comes from its disposition and evidence, so
     an answer that changes what the plan expects reaches the report once the
     plan's disposition changes.
