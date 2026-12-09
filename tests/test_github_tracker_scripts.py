@@ -297,10 +297,31 @@ def test_search_drops_words_that_would_narrow_it_to_some_issues(
     assert word not in calls[1]
 
 
+@pytest.mark.parametrize(
+    "word", ["type:pr", "-is:issue", "-is:closed", "-state:closed", "-repo:other/x", "label:bug"],
+)
+def test_search_drops_every_qualifier_including_negated_ones(
+    tmp_path: Path, word: str,
+) -> None:
+    """#1082. The script dropped `is:` and `state:` but kept `-is:closed`,
+    `-state:closed`, and `type:pr`. Those hid every closed issue or
+    contradicted the script's own `is:issue`, so the search reported `none`
+    with exit 0 and the skill filed a duplicate. Any qualifier narrows which
+    issues match, so none of them is passed through."""
+    result, calls = _search(tmp_path, f"{word} budget", search=_response())
+    assert result.returncode == 0, result.stderr
+    assert "q=budget repo:acme/app is:issue" in calls[1]
+    assert word not in calls[1]
+
+
 def test_search_refuses_words_that_are_all_dropped(tmp_path: Path) -> None:
     """With nothing left, the query is the bare repository, and every issue in
     it would come back as a match."""
     result, calls = _search(tmp_path, "repo:other/x is:open", search=_response())
+    assert result.returncode == 2
+    assert "search/issues" not in calls[1]
+    # #1082: a query of negated qualifiers alone is the same bare repository.
+    result, calls = _search(tmp_path, "-is:closed type:pr", search=_response())
     assert result.returncode == 2
     assert "search/issues" not in calls[1]
 
