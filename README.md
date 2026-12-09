@@ -23,7 +23,7 @@ Business value doesn't mean a financial return on every change. It includes crea
 
 Value and risk decide the order of the work. User-facing behavior and business risk usually set the delivery order. A technical prerequisite, a security fix, or reliability and maintenance work goes first when the reason is stated, such as a data migration that a feature can't ship without.
 
-wfctl doesn't rank work. You decide the order when you file and plan the work, and the `writing-an-issue` skill asks each issue it drafts to state its goal and why it matters before it proposes a fix. Within a feature, the plan and tasks put first what the risk says must come first. The decompose step keeps a feature in one PR by default, and asks you before it splits a large one.
+wfctl doesn't rank work. You decide the order when you file and plan the work, and the `writing-an-issue` skill asks each issue it drafts to state its goal and why it matters before it proposes a fix, unless the repository has its own issue template. Within a feature, the plan and tasks put first what the risk says must come first. The decompose step keeps a feature in one PR by default, and asks you before it splits a large one.
 
 ### Proportional effort
 
@@ -66,7 +66,7 @@ The method works because five parties each do a different job:
 2. **The repository's own strategy** is its domain model, accepted records, testing policy, and `wfctl.json`. They belong to the repository that uses wfctl, so each project supplies its own stakeholders, constraints, and technology choices, and every agent reuses those approved decisions.
 3. **The agent** does the work. It runs each step and writes the artifacts and the code.
 4. **wfctl** checks the workflow evidence. It reads which steps left what on disk, and whether the verification verdict and the review cover the newest commit.
-5. **You**, the maintainer, decide. You accept records, sign off, answer the questions a plan escalates, and approve changes to the method. If you turn on auto-approve, the agent can accept a record its own branch adds, except one with a threat model, a testing policy, or one that replaces another record. It can also sign off once every review group has used its rounds, as long as no blocker or security finding is open. wfctl marks each of those, and the PR body names them, so you review them before you merge.
+5. **You**, the maintainer, decide. You accept records, sign off, answer the questions a plan escalates, and approve changes to the method. If you turn on auto-approve, the agent can accept a record its own branch adds, except one with a threat model, a testing policy, or one that replaces another record. It can also sign off once every review group that still owes commits has used its rounds, as long as no group's last round reported a blocker or a security finding. wfctl marks each of those, and the PR body names them, so you review them before you merge.
 
 A passing check means the evidence exists and is current. It doesn't prove that a change delivers its value or that the software is correct, and that judgment stays with you.
 
@@ -178,7 +178,7 @@ The objective is that members can trust their balances. Today a cash purchase ne
 5. The tasks build the matching before the entry form, because the form shouldn't reach members before the match that protects their balances. That order is the agent's judgment from the risk, and you can check it in the tasks. Decompose keeps the feature in one PR, since it's small enough not to split.
 6. Implement builds the tasks, and the agent refactors the result. `wfctl verify` runs the repository's checks, including the new tests, and records a verdict against that tree. If the context window fills partway, the restart hook has the agent write a handoff and starts a new session, which re-derives where things stand from the files.
 7. The review panel runs on the branch. If the agent commits again, `wfctl status` shows review as pending, because no review covers the new commit. The worktree guard blocks `gh pr create` and `gh pr merge` until every review group has covered the newest commit or you've signed off. You accept the record with `wfctl arch accept` and sign off with `wfctl review sign-off`.
-8. After the PR merges, the tests show that a matching import leaves the balance unchanged. They don't show that members trust their balances. You judge that from use, such as fewer reports of balances that don't match the bank, and a defect found there becomes evidence for the next change to the work or the method.
+8. After the PR merges, the tests show that a matching import leaves the balance unchanged. They don't show that members trust their balances. You judge that from use, such as fewer reports of balances that don't match the bank, and a defect found there can become evidence for the next change to the work or the method.
 
 ## Install and quick start
 
@@ -229,7 +229,7 @@ A small change, such as a bug fix or a copy edit, takes a shorter route. Run `/s
 3. The review panel runs each group up to 4 times between sign-offs by default (`review.rounds` in `wfctl.json`). That caps how many runs happen, not how many tokens they use.
 4. The restart hook works only in the Claude layer. Other agent hosts are untested.
 5. wfctl gates one outward action, opening or merging a PR. Your agent's permission layer decides everything else, and wfctl records those actions without blocking them.
-6. The guard refuses `wfctl review sign-off` and `wfctl arch approve-imports` when an agent runs them. It doesn't refuse `wfctl arch accept`, so accepting a record relies on the agent leaving it to you (#756).
+6. `wfctl arch accept`, `wfctl review sign-off`, and `wfctl arch approve-imports` wait on you. The guard lets an agent run one only in its plain form and only where Claude Code asks you first. In Claude Code's auto mode, or a host that can't ask, you run them in your own terminal.
 7. The ten steps are fixed. A repository can add its own passes under any step except review and pre-open.
 8. The method is language-agnostic, and wfctl has been used on C++, firmware, and full-stack web apps. The pattern-selection skill has a reference for Python, TypeScript, and C++, and any other language gets only the skill's core.
 

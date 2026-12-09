@@ -85,10 +85,10 @@
   <text x="238" y="318" text-anchor="middle" class="label">merged change</text>
 
   <!-- Testing obligations -->
-  <line x1="350" y1="94" x2="350" y2="168" class="edge later" marker-end="url(#arrow)"/>
+  <line x1="350" y1="94" x2="350" y2="168" class="edge" marker-end="url(#arrow)"/>
   <text x="342" y="137" text-anchor="end" class="label">risks</text>
 
-  <path d="M620,94 V128 H410 V168" class="edge later" marker-end="url(#arrow)"/>
+  <path d="M620,94 V128 H410 V168" class="edge" marker-end="url(#arrow)"/>
   <text x="515" y="121" text-anchor="middle" class="label">requirements</text>
 
   <line x1="455" y1="197" x2="588" y2="197" class="edge" marker-end="url(#arrow)"/>
@@ -103,6 +103,8 @@
 
   <line x1="95" y1="170" x2="95" y2="96" class="edge later" marker-end="url(#arrow)"/>
   <text x="103" y="137" class="label">approved changes</text>
+
+  <text x="740" y="374" text-anchor="end" class="caption">dashed: planned feedback loop</text>
 
   <!-- Who carries what, across every step -->
   <rect x="20" y="384" width="720" height="26" rx="4" class="band"/>

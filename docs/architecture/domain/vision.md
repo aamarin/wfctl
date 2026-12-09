@@ -33,8 +33,9 @@ projection of derived state; if it ever owns a remembered execution position,
 it competes with Spec Kit and leaves the core.
 
 The second thing wfctl carries is the method around Spec Kit. Its purpose is
-to reduce AI slop: brainstorm the architecture and design up front, and think the structure of the code through well enough before it is
-formalized into a spec, then carried through Spec Kit into implementation. It
+to reduce AI slop: brainstorm the architecture and design up front, and think
+the structure of the code through well enough before it is formalized into a
+spec, then carried through Spec Kit into implementation. It
 also has to leave enough detail and understanding behind, across sessions, that
 the agent does not go off the rails. The design passes before Spec Kit
 (issue intake, brainstorm, the four design levels, domain modeling), the test
@@ -62,9 +63,10 @@ responsibly, not only a financial return. Effort is proportional. A change
 that alters no behavior, makes no significant design decision, and moves no
 ownership skips the spec steps. A test plan's depth follows the route and the
 testing policy, and the agent can plan deeper when the risk calls for it.
-Domain modeling runs only where the complexity is in the business rules. Tokens, context, time, the maintainer's
-attention, and maintenance are design constraints, and no budget waives
-verification, review independence, security, or the maintainer's authority.
+Domain modeling runs only where the complexity is in the business rules.
+Tokens, context, time, the maintainer's attention, and maintenance are design
+constraints, and no budget waives verification, review independence,
+security, or the maintainer's authority.
 
 The method is shared, and the context is not. The skills are the same in every
 repository, while each repository keeps its own domain model, accepted
