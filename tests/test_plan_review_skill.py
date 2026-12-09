@@ -480,3 +480,16 @@ def test_an_owed_testing_review_is_defined_where_the_done_rows_read_it() -> None
 
     assert "`testing-review.md` is missing" in sentence
     assert "no reviewer could start" in sentence
+
+
+def test_an_unreadable_planned_part_row_counts_as_changed() -> None:
+    """Code review c1 and c2 on run 002. The no-run row needs the planned
+    part to match, and the "counts as changed" rule named only the
+    `## Reviewed inputs` table. A `testing-review.md` with no planned part row,
+    or one that isn't a hash, could read as a match and skip the testing
+    review. The owed-review sentence also named a section without its file."""
+    check = _input_check()
+
+    assert "`test-plan.md (planned part)` row, or one that isn't 40 lowercase hex characters" in check
+    owed = check[check.index("a testing review is owed when") :]
+    assert "`scans/plan-review.md`" in owed[: owed.index("Either one chooses")]
