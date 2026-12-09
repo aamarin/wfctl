@@ -6,8 +6,8 @@ repository's template always wins, and `SKILL.md` says where to look for one.
 Write each section for a reader who has none of your context: a person
 deciding whether to take the issue, or an agent starting it in a fresh session.
 Keep a sentence only if removing it would change what that reader decides or
-does. Size the issue so one fresh session can finish it, and split it when it
-can't.
+does. An issue covers one verifiable outcome, so its acceptance criteria all
+check the same result. Findings that share a root cause belong in one issue.
 
 The seven sections come in this order, each as a `##` heading. A section with
 nothing to say keeps its heading and says why in one line.
@@ -27,9 +27,15 @@ it.
 
 ## Visualization
 
-A Markdown table, mermaid, or ASCII drawing that adds information the prose
-doesn't, sized to the issue. Pick its form with
+A drawing that adds information the prose doesn't, sized to the issue. Pick
+its form with
 [`choosing-a-drawing.md`](../../design-levels/references/choosing-a-drawing.md).
+SVG is the preferred format, drawn by
+[`drawing-style.md`](../../design-levels/references/drawing-style.md). An SVG
+already committed and pushed is linked by its commit URL. wfctl can't attach a
+new SVG to an issue yet (#1090), so a new drawing is a Markdown table, mermaid,
+or ASCII for now, with a line under it saying an SVG is pending.
+
 A one-line fix gets one small drawing or none. When there's none, write one
 line giving the reason:
 
@@ -77,16 +83,21 @@ words on why it matters. Leave out anything the sections above already link.
 
 ## Changes since filing
 
-This section is added only after filing, when a later comment changes the
-issue's scope, a premise, its priority, or its dependencies. Each entry is one
-dated line linking the comment that changed it, newest last:
+This section is added only after filing, when a decision recorded in a later
+comment changes the issue's scope, a premise, its priority, its dependencies,
+or its acceptance criteria.
+
+First rewrite each section the decision changes, such as Scope or the
+acceptance criteria, so the body states only the current direction. A dropped
+criterion is removed, not left open beside its replacement. Then add one dated
+line here that says what changed and links the comment, newest last:
 
 ```
 ## Changes since filing
 
-2026-12-07: priority moved from freshness to cost (<link to the comment>).
+2026-12-07: priority moved from freshness to cost; criterion 3 dropped (<link to the comment>).
 ```
 
-A reader who opens only the body then sees the current direction. Add the
-entry in the same step as the comment, and never to an issue you aren't
-commenting on unless someone asks.
+A reader who opens only the body sees the current direction, and this section
+keeps the history. Add the entry in the same step as the comment, and never to
+an issue you aren't commenting on unless someone asks.
