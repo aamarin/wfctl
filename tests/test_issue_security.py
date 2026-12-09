@@ -72,6 +72,15 @@ def _branch_turns_it_on(tmp_path: Path, repo: Path) -> None:
     commit(repo, "wfctl.json", '{"file_security_findings": true}')
 
 
+def _default_branch_is_the_branch(tmp_path: Path, repo: Path) -> None:
+    """The branch turns the setting on, is pushed, and `origin/HEAD` is moved to
+    it. `origin` still fetches every branch, so only the branch check refuses."""
+    push_to_main(tmp_path, repo, "wfctl.json", '{"file_security_findings": false}')
+    commit(repo, "wfctl.json", '{"file_security_findings": true}')
+    git(repo, "push", "-q", "origin", "637-x")
+    git(repo, "remote", "set-head", "origin", "637-x")
+
+
 def _trunk_sets(value: object):  # type: ignore[no-untyped-def]
     def arrange(tmp_path: Path, repo: Path) -> None:
         push_to_main(tmp_path, repo, "wfctl.json", json.dumps({"file_security_findings": value}))
@@ -102,6 +111,9 @@ _REFUSED = [
     # E1: the branch turns it on, and the trunk doesn't.
     pytest.param(_branch_turns_it_on,
                  "file_security_findings isn't true on origin/main", id="E1-branch-on"),
+    # E4: the default branch is moved to the branch under review, which turns it on.
+    pytest.param(_default_branch_is_the_branch,
+                 "the trunk branch is 637-x, the branch under review", id="E4-set-head-to-branch"),
 ]
 
 
@@ -110,7 +122,7 @@ _REFUSED = [
 def test_a_security_finding_is_refused_unless_the_trunk_allows_it(
     tmp_path: Path, repo: Path, arrange: object, reason: str, verb: str,
 ) -> None:
-    """I1, I2, I3, I5, and E1. The `comment` and `edit` cases are I5, since a
+    """I1, I2, I3, I5, E1, and E4. The `comment` and `edit` cases are I5, since a
     finding posted on the issue a search found reaches the tracker the same way
     a new issue does. The refusal names its own verb, and a refused `edit`
     writes neither field."""
