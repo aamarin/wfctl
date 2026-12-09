@@ -32,12 +32,13 @@ or shrink while the capability stays. `resume` belongs to the core only as a
 projection of derived state; if it ever owns a remembered execution position,
 it competes with Spec Kit and leaves the core.
 
-The second thing wfctl carries is the method around Spec Kit. Its purpose is to reduce AI slop: brainstorm the architecture and design
-up front, and think the structure of the code through well enough before it is
+The second thing wfctl carries is the method around Spec Kit. Its purpose is
+to reduce AI slop: brainstorm the architecture and design up front, and think the structure of the code through well enough before it is
 formalized into a spec, then carried through Spec Kit into implementation. It
 also has to leave enough detail and understanding behind, across sessions, that
 the agent does not go off the rails. The design passes before Spec Kit
-(brainstorm, the four design levels, domain modeling) and the passes after it
+(issue intake, brainstorm, the four design levels, domain modeling), the test
+plan and its independent review before code, and the passes after Spec Kit
 (decompose, and the refactor pass inside implement) are that method today.
 
 The method is opinionated on purpose. It scales one developer's preferred
@@ -55,12 +56,13 @@ that reaches disk is one wfctl can later hold the work to.
 
 The method is business-driven. Each change starts from the problem it solves,
 the value to the project and its stakeholders, its risks, and the outcome we
-want, and those answers decide the order of the work and the depth of each
-step. Value includes preserving value, reducing risk, and using resources
-responsibly, not only a financial return. Effort is proportional: a change
-that alters no behavior skips the spec steps, a test plan is written at the
-depth the change's risk calls for, and domain modeling runs only where the
-complexity is in the business rules. Tokens, context, time, the maintainer's
+want. Those answers decide the order of the work and how deep each step
+goes. Value includes preserving value, reducing risk, and using resources
+responsibly, not only a financial return. Effort is proportional. A change
+that alters no behavior, makes no significant design decision, and moves no
+ownership skips the spec steps. A test plan's depth follows the route and the
+testing policy, and the agent can plan deeper when the risk calls for it.
+Domain modeling runs only where the complexity is in the business rules. Tokens, context, time, the maintainer's
 attention, and maintenance are design constraints, and no budget waives
 verification, review independence, security, or the maintainer's authority.
 
@@ -71,7 +73,7 @@ repository already approved instead of rediscovering them for each issue.
 
 Improving the method from evidence is planned rather than shipped. #1055
 tested what the artifacts wfctl already keeps can show and proposed a
-retrospective method, #1062 pilots it, #1038 measures review yield, rework,
+retrospective method, #1062 is piloting it, #1038 measures review yield, rework,
 and token cost, and #873 researches a shared proportionality policy. A change
 to the method still lands only once the maintainer approves it.
 
@@ -108,12 +110,12 @@ authority that interprets that evidence as completion.
 | Status and gate derivation — done, pending, not applicable, attention | core | Q1: the distinctive answer; nothing bought off the shelf computes it | wfctl | A new kind of evidence, or a new state a step can be in |
 | `verify` and its recorded verdict | core | Q1: the agent never certifies its own completion | wfctl | A repo's verification shape wfctl cannot run |
 | Architecture records read as obligations — `arch context`, `arch none`, placement | core | Q1: obligations are among the states it names | wfctl | A new kind of record, or a new reader of the arch root |
-| Attention across worktrees — which one needs a human, and why | core | Q2: the derived truth applied to N worktrees; #424 | wfctl | A new reason a worktree can need a human |
+| Attention across worktrees — which one needs a human, and why | core | Q2: the derived truth applied to N worktrees; #424. Today `wfctl status --json` reports `attention` for one branch, and the view across worktrees is planned (#487) | wfctl | A new reason a worktree can need a human |
 | The design method around Spec Kit — brainstorm and the design levels before it, decompose and refactor after it | core | Q4: still evolving as gaps in the design process are found (#463, #464) | wfctl's skills | A gap found in the process, the decisions or the agent's output |
 | install-skills and doctor drift | supporting | Q3: important because the method ships through it, but a plain build loses nothing distinctive; Q4: stable once every agent discovers skills correctly | wfctl | A new agent host, or a change in how agents discover skills |
 | `/start-session` and `/end-session` handoff, and the restart hook | supporting | Q3/Q4: critical to continuity and unchanged in practice; they project derived state and carry the one thing that cannot be derived — the handoff prose | wfctl | A new host whose sessions end differently |
-| The dashboard TUI — rows, keys, refresh | supporting | Q2: custom because nothing reads wfctl, but a plain build would do; it never certifies anything | wfctl | The attention question it renders |
-| Worktree discovery and lifecycle — workmux, tmux | generic | Q2: workmux is the only lifecycle authority; the dashboard hands requests to it | workmux | — |
+| The dashboard TUI — rows, keys, refresh | supporting | Planned, nothing ships yet (#487). Q2: custom because nothing reads wfctl, but a plain build would do; it never certifies anything | wfctl | The attention question it renders |
+| Worktree discovery and lifecycle — workmux, tmux | generic | Q2: workmux is the only lifecycle authority; the planned dashboard hands requests to it | workmux | — |
 | Tracker adapters — GitHub, Jira, Gerrit | generic | Q2: nothing distinctive in talking to a tracker | the tracker's CLI | — |
 | Spec Kit step sequencing | generic | Q2: Spec Kit runs the steps; wfctl reads what they left | Spec Kit | — |
 

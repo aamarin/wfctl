@@ -42,7 +42,7 @@
   <!-- Row 2 -->
   <rect x="20" y="170" width="150" height="54" rx="6" class="box"/>
   <text x="95" y="193" text-anchor="middle" class="name">Evaluate</text>
-  <text x="95" y="212" text-anchor="middle" class="label">proposed changes</text>
+  <text x="95" y="212" text-anchor="middle" class="label">planned (#1062)</text>
 
   <rect x="305" y="170" width="150" height="54" rx="6" class="box"/>
   <text x="380" y="193" text-anchor="middle" class="name">Test plan</text>
@@ -108,7 +108,7 @@
   <rect x="20" y="384" width="720" height="26" rx="4" class="band"/>
   <text x="32" y="402" class="label"><tspan class="name">Skills</tspan>  carry the shared method into every step</text>
   <rect x="20" y="416" width="720" height="26" rx="4" class="band"/>
-  <text x="32" y="434" class="label"><tspan class="name">wfctl</tspan>  checks the evidence each step leaves in the repository</text>
+  <text x="32" y="434" class="label"><tspan class="name">wfctl</tspan>  checks the evidence each step leaves on disk</text>
   <rect x="20" y="448" width="720" height="26" rx="4" class="band"/>
   <text x="32" y="466" class="label"><tspan class="name">Maintainer</tspan>  accepts decisions, signs off, and approves changes to the method</text>
 

@@ -2,7 +2,7 @@
 
 An opinionated software engineering system for CLI coding agents.
 
-It starts each change from the problem it solves, the value it brings, and the risks it carries, and then holds the design, tests, and review to those decisions. It combines structured development practices, evidence-based progress, and human oversight that carry across sessions and parallel worktrees.
+It starts each change from the problem it solves, the value it brings, and the risks it carries, and then carries those decisions into the design, tests, and review. It combines structured development practices, evidence-based progress, and human oversight that carry across sessions and parallel worktrees.
 
 *The agent can produce evidence, but it doesn't get to certify what that evidence proves.*
 
@@ -23,21 +23,21 @@ Business value doesn't mean a financial return on every change. It includes crea
 
 Value and risk decide the order of the work. User-facing behavior and business risk usually set the delivery order. A technical prerequisite, a security fix, or reliability and maintenance work goes first when the reason is stated, such as a data migration that a feature can't ship without.
 
-wfctl doesn't rank work. You decide the order when you file and plan the work, and the `writing-an-issue` skill asks every issue to state its goal and why it matters before it proposes a fix. The decompose step then splits a feature into PRs by their dependencies.
+wfctl doesn't rank work. You decide the order when you file and plan the work, and the `writing-an-issue` skill asks each issue it drafts to state its goal and why it matters before it proposes a fix. Within a feature, the plan and tasks put first what the risk says must come first. The decompose step keeps a feature in one PR by default, and asks you before it splits a large one.
 
 ### Proportional effort
 
 Effort scales with the value, uncertainty, complexity, and risk of the change. We start with the simplest approach that's enough and go deeper when the evidence calls for it. Tokens, context, elapsed time, your attention, and maintenance are design constraints from the start, not costs we count afterwards. Today that shows up in five places:
 
 1. A change that alters no behavior, makes no significant design decision, and moves no ownership skips the spec steps, after recording why (using `wfctl spec none`). It still runs the design passes, review, and verification.
-2. Each change gets a test plan at the depth its risk calls for: a full plan, a light plan for a localized fix, or an exemption claim for a change with nothing to run, such as this README.
+2. Each change gets a test plan before its code. Its depth follows the route and the testing policy: a full plan on the spec route, a light plan on the shorter route for a small change, and an exemption claim only when the policy grants one, such as for this README. The agent can plan deeper when the risk calls for it.
 3. Domain modeling runs only where a capability's complexity is in its business rules, and a generic subdomain is bought or kept simple.
 4. Skills keep their core instructions short and load references only when a step needs them. Each session reads the accepted records and the artifacts already written instead of rediscovering them.
 5. Mechanical obligations are deterministic checks, such as `wfctl verify` and the import check. Agent and human judgment go where they add value, and review rounds are capped.
 
 A budget never waives a safeguard. Required verification, reviewer independence, current evidence, security, and your authority apply to every change.
 
-Whether this lowers the total cost of a change is measured, not assumed. #873 researches a shared proportionality policy for review and verification, #1038 measures review yield, rework, and token cost, and #1062 pilots collecting that evidence during development. All three are planned work.
+Whether this lowers the total cost of a change is measured, not assumed. [#873](https://github.com/aamarin/wfctl/issues/873) researches a shared proportionality policy for review and verification, [#1038](https://github.com/aamarin/wfctl/issues/1038) measures review yield, rework, and token cost, and [#1062](https://github.com/aamarin/wfctl/issues/1062) pilots collecting that evidence during development. All three are planned work.
 
 ### Through the lifecycle
 
@@ -45,18 +45,18 @@ Each stage asks a question about value or risk, and a skill or a check carries i
 
 | Stage | What the method asks | What carries it today |
 |-------|----------------------|-----------------------|
-| Issue intake | State the problem, the motivation, the scope, and the expected outcome before prescribing a fix. | The `writing-an-issue` skill drafts issues in that shape, after searching for one that already covers the work. |
+| Issue intake | State the problem, the motivation, the scope, and the expected outcome before prescribing a fix. | The `writing-an-issue` skill drafts issues in that shape, or in the repository's own issue template, and searches for an existing issue before filing. |
 | Brainstorming and domain modeling | Work out what the business concepts mean, who owns them, and what must stay true. | `/speckit.brainstorm` runs four design levels, and `model-the-domain` builds the shared vocabulary and contexts where the rules are complex. |
-| Architecture and software design | Decide who owns each piece of truth and how the code is structured, against the qualities the change has to keep. | Architecture and design records. Once you accept one, it binds later work through `wfctl arch context`. |
+| Architecture and software design | Decide who owns each piece of truth and how the code is structured, against the qualities the change has to keep. | Architecture records, which bind later work through `wfctl arch context` once you accept them. Design records explain structural choices and don't bind. |
 | Specification | Turn the design into requirements and acceptance scenarios. | Spec Kit's specify and clarify. Clarify writes a scan file recording what it covered. |
 | Planning and decomposition | Plan the implementation and split it into PRs. | Plan, plan review, tasks, analyze, and decompose. |
 | Testing | Start from stakeholder value, critical behavior, and risk, and refine the obligations as the design firms up. | `testing-strategy`, `test-planning`, and `testing-review`, described below. |
 | Implementation and refactoring | Build to the plan, then improve the structure without changing behavior. | `/speckit.implement`, then a `clean-code` refactor pass before verification. |
 | Independent review | Have reviewers who didn't write the change read it. | The review panel runs its groups in fresh contexts, and a new commit reopens the review. |
 | Verification | Run the repository's own checks against the final tree. | `wfctl verify` records a verdict against that tree. |
-| Continuous improvement | Use retained evidence and past defects to propose changes to the method, and change it only once they're approved. | Planned. #1055 tested what the existing artifacts can show and proposed a retrospective method, #1062 pilots it, and #1042 keeps defect evidence after a worktree is removed. |
+| Continuous improvement | Use retained evidence and past defects to propose changes to the method, and change it only once they're approved. | Planned. [#1055](docs/architecture/scans/1055-evaluation.md) tested what the existing artifacts can show and proposed a retrospective method, [#1062](https://github.com/aamarin/wfctl/issues/1062) is piloting it, and [#1042](https://github.com/aamarin/wfctl/issues/1042) would keep defect evidence after a worktree is removed. |
 
-Testing shows the whole method in one place (#623). A repository's testing strategy starts from its stakeholders, its critical behavior, and its risks, and it becomes accepted records you approve. Before any code, each change gets a test plan listing the behaviors it must show and where each one comes from, and an independent reviewer assesses that plan. The plan's obligations become implementation tasks, and the tests are checked against the resulting behavior. Only you can accept a risk the plan leaves untested.
+Testing shows the whole method in one place ([#623](https://github.com/aamarin/wfctl/issues/623)). A repository's testing strategy starts from its stakeholders, its critical behavior, and its risks, and it becomes accepted records you approve. Before any code, each change gets a test plan listing the behaviors it must show and where each one comes from, and an independent reviewer assesses that plan. The plan's obligations become implementation tasks, and the implementing agent records which tests failed before the change and pass after it. A repository can add a testing review group that checks the finished tests against the plan. Only you can accept a risk the plan leaves untested.
 
 ### Who does what
 
@@ -174,8 +174,8 @@ The objective is that members can trust their balances. Today a cash purchase ne
 1. `workmux add 42-manual-entry --base main` creates the worktree and installs the skills into it. In the worktree, `/start-session` loads the accepted architecture records and reports where the branch stands.
 2. `/speckit.brainstorm` runs the design levels. Domain modeling separates a manual entry from an imported transaction, and the agent proposes an architecture record saying the import owns matching one to the other. The record stays `proposed` until you accept it.
 3. Spec Kit writes the spec, with a requirement that an imported transaction matching a manual entry's amount and date is offered as a match instead of being added again. Clarify writes a scan file, and wfctl keeps the step open until the scan has a verdict line and a coverage row with a status.
-4. The test plan turns the double-counting risk into obligations, such as "importing a matching transaction leaves the balance unchanged". An independent reviewer assesses the plan before any code.
-5. The plan and tasks follow, and decompose puts the matching in the first PR and the entry form in the second, because the form shouldn't reach members before the match that protects their balances. That order is the agent's judgment from the risk, and you review it in the plan.
+4. The test plan turns the double-counting risk into obligations, such as "importing a matching transaction leaves the balance unchanged", and it's refined as the spec and plan firm up. Plan review has an independent reviewer assess the test plan before any code.
+5. The tasks build the matching before the entry form, because the form shouldn't reach members before the match that protects their balances. That order is the agent's judgment from the risk, and you can check it in the tasks. Decompose keeps the feature in one PR, since it's small enough not to split.
 6. Implement builds the tasks, and the agent refactors the result. `wfctl verify` runs the repository's checks, including the new tests, and records a verdict against that tree. If the context window fills partway, the restart hook has the agent write a handoff and starts a new session, which re-derives where things stand from the files.
 7. The review panel runs on the branch. If the agent commits again, `wfctl status` shows review as pending, because no review covers the new commit. The worktree guard blocks `gh pr create` and `gh pr merge` until every review group has covered the newest commit or you've signed off. You accept the record with `wfctl arch accept` and sign off with `wfctl review sign-off`.
 8. After the PR merges, the tests show that a matching import leaves the balance unchanged. They don't show that members trust their balances. You judge that from use, such as fewer reports of balances that don't match the bank, and a defect found there becomes evidence for the next change to the work or the method.
