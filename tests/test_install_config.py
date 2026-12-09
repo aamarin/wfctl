@@ -248,6 +248,23 @@ def test_nested_config_merges_into_a_directory_the_repo_already_has(
     assert workflow.read_text() == "name: CI\n"
 
 
+def test_install_skills_leaves_an_edited_pr_template_as_it_was(
+    bundle: Path, agent_dir: Path
+) -> None:
+    """C22, #1109. A repository picks up the new template only by running
+    `install-config github --force` itself, so the skills install, which every
+    session start can run, must never touch the file."""
+    repo_root = agent_dir.parent
+    existing = repo_root / ".github" / "pull_request_template.md"
+    existing.parent.mkdir(parents=True)
+    existing.write_bytes(b"# Ours\n\n## Summary\n")
+    _seed_github(bundle)
+
+    result = runner.invoke(app, ["install-skills", "--yes"])
+    assert result.exit_code == 0, result.output
+    assert existing.read_bytes() == b"# Ours\n\n## Summary\n"
+
+
 def test_nested_config_refuses_an_existing_file_by_its_repo_path(
     bundle: Path, agent_dir: Path
 ) -> None:
