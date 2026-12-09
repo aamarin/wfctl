@@ -8,7 +8,7 @@ These two models check the plan review routing, the plan sign-off, implement's g
 2. `DesignPassStop.tla` models design passes step 4's stop on an open BLOCKER and how a person continues it (#1065 item 5).
 3. `decision-table.md` is the same rules as a decision table, written before either model ran.
 4. `cfg/` holds one TLC configuration per variant and property.
-5. `runs/` holds the TLC log of every run in the final sweep, and the counterexample trace of every run that found one. Local paths in the logs are replaced with `<tmp>` and `<scratchpad>`, and paths inside the repository are relative to its root. A trace of a liveness property ends by repeating its last row, marked ⚠, where TLC reports that the run stays in that state forever. In a trace of a safety property, the row marked ⚠ is the step that breaks the property. TLC names each step's action, except the implement step, which it labels `Next` because that step has no operator name of its own (`ReviewRouting.tla` line 211).
+5. `runs/` holds the TLC log of every run in the final sweep, and the counterexample trace of every run that found one. Local paths in the logs are replaced with `<tmp>` and `<scratchpad>`, and paths inside the repository are relative to its root. A trace of a liveness property ends by repeating its last row, marked ⚠, where TLC reports that the run stays in that state forever. In a trace of a safety property, the row marked ⚠ is the step that breaks the property. TLC names each step's action, except the implement step, which it labels `Next` because that step has no operator name of its own (`ReviewRouting.tla` line 211). The upstream parser prints a TLA+ set with sequence brackets, so the set values in the traces (`signedPlans`, `mem`, and `rep.blk`) were rewritten with braces to match the logs.
 
 ## Rerunning a check
 
@@ -28,7 +28,7 @@ You need a Java runtime (11 or later), TLC, and the `tlc.sh` runner from opum-ai
 )
 ```
 
-Run it from the repository root. It downloads into a new temporary folder, outside the repository, and stops at the first step that fails, including a hash mismatch. The TLC output goes to the same folder, so delete it once you've read the results. While it runs, the runner writes `.sany.log` into this folder, and TLC can leave `ReviewRouting_TTrace_*` files here. The runner deletes both when it finishes. `PROOF_SKILLS_TOOLS` points the runner at the temporary folder, so it doesn't add a jar or a Java runtime from `~/.cache/proof-skills` to the run. `--config` is relative to this folder, since the runner changes into the spec's folder before it starts TLC.
+Run it from the repository root. It downloads into a new temporary folder, outside the repository, and stops at the first step that fails, including a hash mismatch. The TLC output goes to the same folder, so delete it once you've read the results. While it runs, the runner writes `.sany.log` into this folder, and TLC can leave `ReviewRouting_TTrace_*` files here. The runner deletes both when it finishes. If a run is interrupted, delete them from this folder yourself. `PROOF_SKILLS_TOOLS` points the runner at the temporary folder, so it doesn't add a jar or a Java runtime from `~/.cache/proof-skills` to the run. `--config` is relative to this folder, since the runner changes into the spec's folder before it starts TLC.
 
 The `v1.8.0` release is a rolling release that GitHub rebuilds. The digest above matches the jar built on 2026-12-06, so the check fails after the next rebuild. To pin a jar, use the asset of a fixed tagged release and its digest.
 

@@ -34,7 +34,7 @@ The verdict is `inconclusive` because no test checks that the code or the skills
 
 ### Findings
 
-#### 1. One upstream project runs a real model checker, and none is ready to adopt unchanged
+#### 1. Two upstream projects run a real model checker, and none is ready to adopt unchanged
 
 | Project | Pinned commit | License | Last push | Runs a verifier | Needs |
 | --- | --- | --- | --- | --- | --- |
@@ -46,7 +46,7 @@ The verdict is `inconclusive` because no test checks that the code or the skills
 
 Every installer here downloads its tools without checking a hash. proof-skills' `setup_tla.sh` fetches `tla2tools.jar` v1.8.0, and Specula's `setup.sh` fetches the same jar and writes into agent configuration. This evaluation ran no installer. It used proof-skills' `tlc.sh` and `parse_tlc_trace.py` after reading both, from a clone outside the repository, and it fetched the jar separately and checked its hash against the release's published digest. The parser imports only the standard library and reads local files.
 
-proof-skills is the only candidate whose runner both executes TLC and reports its exit code, so it is the one this evaluation used.
+proof-skills and Specula both have a runner that executes TLC and exits with its code. This evaluation used proof-skills' runner, since Specula's setup also needs Maven and an agent CLI with its own login.
 
 #### 2. The decision table found #1065's items 1, 2, 4 and 5 by inspection
 
