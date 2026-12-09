@@ -134,11 +134,15 @@ Coverage: none applies. The change is Markdown the agent reads plus tests that r
 | C15 | tests/test_plan_review_skill.py::test_a_report_the_check_cannot_compare_counts_as_changed | failed at d8a5d97f: `AssertionError: assert 'no `## Reviewed inputs` table' in '### The input check, before revising ...'`; passes at 50679bfb |
 | C16 | tests/test_plan_review_skill.py::test_the_blocker_rows_still_revise_on_a_match_and_review_on_a_change | can't fail before: shows the open BLOCKER rows this change keeps; passed at d8a5d97f and passes at 50679bfb |
 | C17 | walkthrough | ran at ba3eb380. With `testing-review.md` removed, the agent matched the review row because a testing review is owed. With the last `Testing adequacy` row set to `Deferred (testing review did not run: test-plan.md missing)`, every row and the planned part matched, and it took the no-run; the five hashes were unchanged |
+| C18 | tests/test_plan_review_skill.py::test_an_owed_testing_review_is_defined_where_the_done_rows_read_it, for O3 | supplemental, from code review c2 on run 001: failed at db2e1e73: `AssertionError: assert 'a testing review is owed when' in '### The input check, before revising ...'`; passes at d39b4dcb |
+| C19 | tests/test_plan_review_skill.py::test_an_unreadable_planned_part_row_counts_as_changed, for O14 | supplemental, from code review c1 and c2 on run 002: failed at 35c04a76: `assert "`test-plan.md (planned part)` row, or one that isn't 40 lowercase hex characters" in '### The input check, before revising ...'`; passes at b57dd1e6 |
 | P7 | tests/test_plan_review_skill.py::test_the_command_is_granted_every_command_it_tells_the_agent_to_run | reused, unchanged; passes at 50679bfb |
 
 ### Gaps
 
 | Gap | Where | Disposition |
 | --- | --- | --- |
+| G4 | `wfctl/agents/commands/plan-review.md`, a `testing-review.md` with no readable planned part row on the `done` rows (code review c1, c2) | supplemental case C19, and the fix at b57dd1e6 counts it as changed |
+| G3 | `wfctl/agents/commands/plan-review.md`, the `done` rows' "a testing review is owed" with no definition in one place (code review c2) | supplemental case C18, and the fix at d39b4dcb defines it |
 | G1 | `wfctl/agents/commands/plan-review.md`, the sentence after the list of three modes saying a `done` pass with nothing changed is none of them | no test: it restates the mode table's no-run row, which C2 reads, and section 8's hand back, which C14 reads |
 | G2 | the same file, the reworded misfire sentence for the `N BLOCKER findings open` rows ("can only choose review") | no test: C15 shows the old sentence is gone, and the new one changes no routing; C16 holds the rows it describes |
