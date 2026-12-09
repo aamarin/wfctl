@@ -4660,6 +4660,34 @@ def test_an_attended_install_asks_once_and_writes_the_answer(
     assert _SECURITY_QUESTION not in again.output
 
 
+@pytest.mark.parametrize("before", [None, _HAND_FORMATTED])
+def test_answering_no_at_proceed_leaves_wfctl_json_as_it_was(
+    answered_repo: Path, monkeypatch: pytest.MonkeyPatch, before: str | None,
+) -> None:
+    """#1083. The answer to the security question was written before the
+    `Proceed?` prompt, so a user who stopped the install there had installed
+    nothing and still had a changed or new `wfctl.json`, which they could
+    commit without noticing."""
+    from wfctl import cli
+    monkeypatch.setattr(cli, "_interactive", lambda: True)
+    path = answered_repo / "wfctl.json"
+    if before is not None:
+        path.write_text(before)
+    mine = answered_repo / ".agents" / "commands" / "test-cmd.md"
+    mine.parent.mkdir(parents=True)
+    mine.write_text("# mine\n")
+
+    result = runner.invoke(app, ["install-skills"], input="y\nn\n")
+
+    assert _SECURITY_QUESTION in result.output
+    assert "Proceed?" in result.output
+    assert result.exit_code != 0
+    if before is None:
+        assert not path.exists()
+    else:
+        assert path.read_text() == before
+
+
 @pytest.mark.parametrize("args", [["--yes"], []])
 def test_the_security_question_is_never_asked_under_yes_or_with_the_key_set(
     answered_repo: Path, monkeypatch: pytest.MonkeyPatch, args: list[str],
