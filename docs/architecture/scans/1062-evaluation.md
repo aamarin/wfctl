@@ -35,7 +35,7 @@ The verdict is `inconclusive` because no branch has recorded a note yet. This se
 
 The note needs a place that survives worktree removal, isn't on one machine only, and doesn't change anything a review hashes. The spec folder meets all three:
 
-1. **No review reads it.** `/plan-review` checks only the rows of its own `Reviewed inputs` table, and the test plan treats a file as a planning input only if it is one of `design.md`, `spec.md`, `plan.md`, `research.md`, `data-model.md`, `quickstart.md`, or a file under `contracts/` (`test-planning/references/plan-contract.md`). In wfctl's code, the only listing of a spec folder's files is `_design_exceptions.py`, which globs `*.*.md` inside `exceptions/`, so `pilot-1062.md` matches nothing.
+1. **No review reads it.** `/plan-review` checks only the rows of its own `Reviewed inputs` table, and the test plan treats a file as a planning input only if it is one of `design.md`, `spec.md`, `plan.md`, `research.md`, `data-model.md`, `quickstart.md`, or a file under `contracts/` (`test-planning/references/plan-contract.md`). In wfctl's code, the only reader that picks spec-folder files by name or pattern is `_design_exceptions.py`, which globs `*.*.md` inside `exceptions/`, so `pilot-1062.md` matches nothing. The other two listings take every file: `wfctl store specs`, below, and the copy-out that saves the folder when a worktree is removed (`session/_copy_out.py`), so both carry the note along.
 2. **It's kept.** `wfctl store specs` runs `git add -A -- <dir>` over the branch's whole folder (`_spec_store.py`), so the note reaches `specs-trunk` the same way the scan files do.
 3. **Every branch has one.** A branch on the no-spec route still has a spec folder, since `wfctl spec none` writes its answer to `exceptions/spec.md` there. This branch's folder was created that way in this session.
 
@@ -46,9 +46,9 @@ We didn't choose two other places:
 
 #### 2. The pilot starts at the convention's commit, against #1055's frozen baseline
 
-The pilot start and the convention's first revision are `c6df6f4fe9ee90cf8dcf6220108bfbd0dc7e4b2b`, the commit on this branch that added `1062-convention.md`. Until this branch merges, a participating worktree reads the convention at that commit's link. The baseline is #1055's data at `specs-trunk` `97d91f67b4d90c0caa7773bb8a61858cbdba4db5`, read with `1055-extraction.py`, so the retrospectives compare runs before and after the start with one script.
+The pilot start and the convention's first revision are `c6df6f4fe9ee90cf8dcf6220108bfbd0dc7e4b2b`, the commit on this branch that added `1062-convention.md`. Until this branch merges, a participating worktree reads the convention at the commit in the link it was sent. The baseline is #1055's data at `specs-trunk` `97d91f67b4d90c0caa7773bb8a61858cbdba4db5`, read with `1055-extraction.py`, so the retrospectives compare runs before and after the start with one script.
 
-A note written against a later revision of the convention names that revision's commit in its Method line, so a retrospective can tell which version of the convention each note followed.
+From the fourth revision on, each note names the revision it followed in its Method line, so a retrospective can tell which version of the convention each note used. #1057 and #1009 were sent the first revision, so their notes won't carry that line. A retrospective reads them against `c6df6f4f`, and checks their Reviewers and Time fields against the state directory, since finding 4 shows the first revision gets both wrong.
 
 #### 3. Method identity needs the bundle hash, not only the version
 
@@ -56,16 +56,18 @@ The Method field copies the wfctl version, `content_hash`, and `installed_at` fr
 
 This session met the same gap from another direction. The branch was created from a local `main` 315 commits behind `origin/main`, missing #1060, so its first install was of an older bundle under the same version. The branch had no commits of its own and was fast-forwarded before any work. A note written before that would have carried the older `content_hash`, which is the case the field exists for.
 
-The `wfctl.json` blob changes when any key changes, not only `review`, so it can report a configuration change that didn't touch review. We chose it over a hash of the `review` key alone because it takes one git command and no script. A retrospective that sees two blobs differ diffs them to check what changed. The convention's third revision, `26bff8d34fdcf9839489c20d7122fdc9f156b998`, reads the blob from `origin/HEAD` instead of `origin/main`, since wfctl reads the review settings from the default branch and a repository can give it another name. In this repository the two name the same branch, so notes from either revision compare directly.
+The `wfctl.json` blob changes when any key changes, not only `review`, so it can report a configuration change that didn't touch review. We chose it over a hash of the `review` key alone because it takes one git command and no script. A retrospective that sees two blobs differ diffs them to check what changed. The convention's third revision, `26bff8d34fdcf9839489c20d7122fdc9f156b998`, reads the blob from `origin/HEAD` instead of `origin/main`. In this repository the two name the same branch, so notes from either revision compare directly.
 
-#### 4. Code review's end time and stand-in reviewers come from the events, not `run.json`
+The trunk's blob doesn't identify the reviewers on its own. wfctl takes the command that starts each model, the round cap, and the first group from the trunk's `wfctl.json`, and each group's skill and reviewers from the branch's own copy when it lists the group (`_review_groups_or_exit` in `cli.py`). The fourth revision records the branch's blob too whenever it differs from the trunk's, so a branch that edits its own reviewer list doesn't look unchanged.
 
-The first revision read both from `run.json`, and the #1048 case study on #1062 showed neither holds there:
+#### 4. A code-review note needs entries for runs that never complete, and its stand-ins are the agent's word
 
-1. **End time.** wfctl sets `completed_at` and writes the `review-complete` event together, and only when it finds every expected report. `completed_at` was empty in every run of #1048, so the case study took its times from event stamps.
-2. **Stand-ins.** When another agent stands in for an unavailable reviewer, `run.json` still names the configured model. Only the `review-relay` event in `events.jsonl` records the stand-in.
+The first revision read the end time and each reviewer's model from `run.json`. The #1048 case study on #1062 and this branch's own code review showed neither holds there:
 
-The convention's second revision, `668bd37d13bf081bae36c0824e79c5db8cf50351`, takes the end time from the last `review-relay` event when `completed_at` is empty, and marks a stand-in as `relayed`. A note written before that commit can name the wrong model for a stand-in, so a retrospective checks it against the events. The claim that `completed_at` is empty rests on the #1048 case study, and this session didn't check it against other branches' state directories.
+1. **End time.** wfctl sets `completed_at` only when `wfctl review check` finds every expected report. A run closed by a sign-off or replaced by the group's next run has none, and every run of #1048 ended that way. The first revision also wrote an entry only once a run completed, so those runs got no entry at all. Two of this branch's code reviewers counted 369 of the 958 `run.json` files in this machine's state directory with no `completed_at`, and this session didn't recount them. So #1048 is not typical, but runs like its are the long review loops the pilot exists to study.
+2. **Stand-ins.** `wfctl relay` saves the report of a reviewer that couldn't write it, and every Codex reviewer is relayed because it runs in a read-only sandbox. `run.json`, `events.jsonl`, and the roster all record the relay, and none of them records who wrote the report. When another model stands in, only the agent that dispatched it knows.
+
+The second revision, `668bd37d13bf081bae36c0824e79c5db8cf50351`, tried to fix both from the events and got both wrong: it took the last relay's time as the end, and it wrote `relayed` in place of the model, which would have erased every real Codex report. The fourth revision, `2bc4b92e39562ed077959cd27b9f2af8f916da93`, writes an entry for every run once it ends, records `end unknown` with the newest report's time beside it when `completed_at` is empty, keeps the model and adds `relayed` as its state, and records a stand-in as `[agent]`.
 
 ### Cohort
 
