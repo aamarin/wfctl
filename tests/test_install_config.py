@@ -420,13 +420,15 @@ def test_shipped_github_config_matches_this_repos_own_copy() -> None:
     Scoped to `github` because it is the only config that seeds verbatim:
     `workmux` is a template whose keys are substituted per repo.
 
-    Three sections are exempt, in one file. This repository's pull request
+    Two sections are exempt, in one file. This repository's pull request
     template drops "Type of Change" because the release note carries that
     information here, and the template wfctl ships keeps it for the projects it
-    seeds. It also adds "Needs a spec?" and "Moves a boundary?", which the repo
-    opts into through `change_sections` in `wfctl.json` and the shipped template
-    leaves out, since a section no project asked for would be one more for every
-    new repository's PRs to fill. Comparing the two with those sections removed from each keeps
+    seeds. This repository's "Engineering details" holds "Needs a spec?" and
+    "Moves a boundary?", which the repo opts into through `change_sections` in
+    `wfctl.json`, and carries no omit marker, since a section holding a required
+    answer can't be left out (#1109). The shipped one leaves both answers out,
+    since a section no project asked for would be one more for every new
+    repository's PRs to fill, and keeps the marker. Comparing the two with those sections removed from each keeps
     the guard on every other line, which is where the drift it was written for
     can still happen.
     """
@@ -461,7 +463,7 @@ def _without_section(template: str, heading: str) -> str:
 
 
 def _without_exempt_sections(template: str) -> str:
-    for heading in ("Type of Change", "Needs a spec?", "Moves a boundary?"):
+    for heading in ("Type of Change", "Engineering details"):
         template = _without_section(template, heading)
     return template
 
