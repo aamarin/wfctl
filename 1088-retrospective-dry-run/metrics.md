@@ -29,6 +29,18 @@ Counts are per report, so a finding two reviewers raised counts twice. After mer
 
 Every code round after the first found a gap in the previous round's fix. Run 2 found that the group filter added in 234339f ignored each finding's group. Run 3 found that 70aa19d's filter could drop security findings. Run 4 found that 59bbe60's second checkpoint entry could count a finding with no group twice.
 
+## Run 4's open findings
+
+Code run 4 found five gaps in `1088-extraction.py`. None of them changes today's counts, since all three run 4 reviewers ran the script and got the scan's digest. They matter only once the next cycle adds a second ledger for a case:
+
+1. A `ledger-json` finding with no `group` counts in both the code and the security group.
+2. Two ledgers for the same case and group aren't checked against each other for overlapping runs or reused IDs.
+3. A ledger that lists runs outside the processed range isn't flagged, so the next cycle could read those runs again.
+4. A repeated attribution item isn't rejected, so it inflates the totals.
+5. A digit character such as "²" stops the script with a traceback instead of a message.
+
+The maintainer decided on 2026-12-09 to leave them unfixed and unfiled. Each round's fix had caused the next round's finding, and the checks guard a ledger layout that finding 8 hasn't settled. If the next cycle uses only `ledger-json`, findings 2 and 3 no longer apply. They stay here as evidence of the fix-introduced pattern this retrospective measures.
+
 ## Time
 
 Phase 1 took 55 minutes, 37 of them waiting at a permission prompt. Phase 2 took 44 minutes, including a 9-minute full verify.
