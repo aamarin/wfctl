@@ -1533,6 +1533,7 @@ _GRANTS = {
     "end-session.md": (
         "Bash(wfctl issue search*)", "Bash(wfctl auto-approve)",
         "Bash(wfctl issue edit*)", "Bash(wfctl issue create*)",
+        "Bash(wfctl issue content*)",
     ),
 }
 

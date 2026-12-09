@@ -1931,6 +1931,23 @@ def test_an_unsupported_search_names_the_install_that_adds_the_verb(
     assert calls == []
 
 
+def test_an_unsupported_search_on_a_tracker_wfctl_doesnt_ship_names_scaffold_tracker(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`install-skills --tracker jira` has no jira config to install, so it
+    would leave the verb missing. A hand-authored backend gets its search
+    verb from `/scaffold-tracker`."""
+    _configure_tracker(agent_dir.parent, "jira", _GITHUB_VERBS)
+    calls = _search_backend(monkeypatch)
+    result = runner.invoke(app, ["issue", "search", "budget cents"])
+    assert result.exit_code == 1
+    assert result.output.strip().splitlines()[-1] == (
+        "search: unsupported — tracker 'jira' has no search verb; "
+        "add one with /scaffold-tracker"
+    )
+    assert calls == []
+
+
 def test_a_bad_search_config_names_tracker_check(
     agent_dir: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
