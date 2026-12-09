@@ -314,7 +314,7 @@ def _plan_review() -> str:
 
 def _input_check() -> str:
     text = _plan_review()
-    start = text.index("### The input check, before revising\n")
+    start = text.index("### The input check, before choosing\n")
     return _flat(text[start : text.index("\n## ", start)])
 
 
