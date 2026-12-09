@@ -314,6 +314,43 @@ def test_search_drops_every_qualifier_including_negated_ones(
     assert word not in calls[1]
 
 
+@pytest.mark.parametrize(("words", "query"), [
+    ("doctor (is:closed)", "doctor"),
+    ("doctor (label:bug)", "doctor"),
+    ("doctor NOT review", "doctor review"),
+    ("doctor OR review AND drift", "doctor review drift"),
+    ("trunk --security", "trunk security"),
+    ("trunk -flaky", "trunk flaky"),
+    ('budget "cents', "budget cents"),
+    ("KeyError: budget", "KeyError budget"),
+])
+def test_search_strips_what_github_reads_as_an_operator(
+    tmp_path: Path, words: str, query: str,
+) -> None:
+    """Code run 003, c1 and c2, checked against GitHub: `doctor (is:closed)`
+    and `trunk --security` returned far fewer issues than the plain words, and
+    a stray `"` can swallow the script's own qualifiers. A word in parentheses
+    is still a qualifier, a leading `-` excludes the word, and `NOT`, `OR`,
+    and `AND` are operators, so each could end the search `none` while a
+    duplicate exists. An error name such as `KeyError:` isn't a qualifier, so
+    it is kept without its colon."""
+    result, calls = _search(tmp_path, words, search=_response())
+    assert result.returncode == 0, result.stderr
+    assert f"q={query} repo:acme/app is:issue" in calls[1]
+
+
+def test_search_leaves_out_a_pull_request_from_this_repository(tmp_path: Path) -> None:
+    """Code run 003, c3. The repository check stops another repository's
+    match, but a pull request in this one would print as an issue if the
+    words ever undid `is:issue`. It is left out, and the list reads as
+    incomplete."""
+    answer = json.loads(_response((7, "open", "Budget cents"), (8, "open", "A PR")))
+    answer["items"][1]["pull_request"] = {"url": "x"}
+    result, _ = _search(tmp_path, "budget", search=json.dumps(answer))
+    assert result.stdout == "#7 open Budget cents\n"
+    assert result.returncode == 3
+
+
 def test_search_refuses_words_that_are_all_dropped(tmp_path: Path) -> None:
     """With nothing left, the query is the bare repository, and every issue in
     it would come back as a match."""

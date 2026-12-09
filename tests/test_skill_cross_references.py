@@ -1521,19 +1521,27 @@ def test_decompose_says_what_it_writes_when_the_skill_files_nothing() -> None:
     assert "Estimate" in rules
 
 
+# The skill's step 3 reads the arch root and the accepted records, so a command
+# that files issues unattended needs those two reads granted too, or it stops
+# at a prompt nobody answers (code run 003, c2 and c3).
+_CONTEXT_READS = ("Bash(wfctl arch-root*)", "Bash(wfctl arch context*)")
+
 _GRANTS = {
     "speckit.analyze.md": (
         "Bash(wfctl issue search*)", "Bash(wfctl auto-approve)",
         "Bash(wfctl issue comment*)", "Bash(wfctl issue edit*)", "Bash(cat *)",
+        *_CONTEXT_READS,
     ),
     "speckit.decompose.md": (
         "Bash(wfctl issue search*)", "Bash(wfctl auto-approve)",
         "Bash(wfctl issue comment*)", "Bash(wfctl issue edit*)", "Bash(cat *)",
+        *_CONTEXT_READS,
     ),
     "end-session.md": (
         "Bash(wfctl issue search*)", "Bash(wfctl auto-approve)",
         "Bash(wfctl issue edit*)", "Bash(wfctl issue create*)",
         "Bash(wfctl issue content*)", "Bash(cat *)",
+        *_CONTEXT_READS,
     ),
 }
 
@@ -1696,3 +1704,16 @@ def test_a_caller_that_never_files_security_findings_gets_one_back_unfiled() -> 
     assert "never files security findings" in section
     fan_out = (_AGENTS / "skills" / "fanning-out-code-review" / "SKILL.md").read_text()
     assert "back unfiled" in fan_out
+
+
+def test_the_context_step_finds_records_without_relying_on_arch_context_output() -> None:
+    """Code run 003, c1 and c3. `wfctl arch context --all` doesn't print a
+    record's `governs` field, so "open the ones whose `governs` names the
+    context" couldn't be followed from its output. And wfctl treats a record
+    whose `governs` names something off the domain page as binding every
+    change, which the step left out."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    section = core.split("\n## 3. Read the repository's context\n")[1].split("\n## ")[0]
+    assert "front matter" in section
+    assert "domain page doesn't list" in section
+    assert 'wfctl issue search "' not in _issue_ref("issue-format")
