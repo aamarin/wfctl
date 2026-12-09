@@ -86,7 +86,7 @@ A `pending` run happens only by hand, since the pipeline names `/plan-review`
 only once `plan` has run. It most often finds `spec.md` or `plan.md` missing,
 and section 5 says what it writes then.
 
-### The input check, before revising
+### The input check, before choosing
 
 A BLOCKER whose cause sits in `spec.md` or a design record is fixed there, and
 `plan.md` stays as the review read it, so the pass still reads its BLOCKER
@@ -109,8 +109,9 @@ review round. The checked rows are every row except four:
    file it sits in can never match. Skip one if an older report carries it.
 4. `test-plan.md`. The review records it as an input, and the testing
    reviewer then writes its `Assessment` section (section 6), so the row never
-   matches afterwards. The planned part comparison below is what catches a
-   test plan refined since the review.
+   matches afterwards. The planned part comparison below catches a test plan
+   refined since the review, and on the `done` rows the `Assessment` check
+   does.
 
 For each checked row, run `cat <path> | git hash-object --stdin` with the path
 in its first cell resolved against `FEATURE_DIR`, and, when `cat` reports no
