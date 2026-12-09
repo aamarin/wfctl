@@ -81,8 +81,9 @@ _no_children.calls = []  # type: ignore[attr-defined]
 
 
 def run(events: list[dict], tokens: int | None = OVER, limit: int = DEFAULT_THRESHOLD,
-        handle: str | None = "371-x", children: tuple[str, ...] = ()) -> Decision:
-    return decide(S, tokens, limit, events, pane(handle), lambda: children)
+        handle: str | None = "371-x", children: tuple[str, ...] = (),
+        holder: str = "self") -> Decision:
+    return decide(S, tokens, limit, events, pane(handle), lambda: children, lambda: holder)
 
 
 # --- US1: restart, hand off, clear -------------------------------------------
@@ -92,7 +93,8 @@ def test_under_the_threshold_decides_nothing_and_never_asks_workmux() -> None:
     would put a subprocess on every one of them."""
     find = pane()
     assert decide(
-        S, DEFAULT_THRESHOLD - 1, DEFAULT_THRESHOLD, [], find, _no_children
+        S, DEFAULT_THRESHOLD - 1, DEFAULT_THRESHOLD, [], find, _no_children,
+        lambda: "self",
     ).kind == NOTHING
     assert find.calls == []  # type: ignore[attr-defined]
     assert _no_children.calls == []  # type: ignore[attr-defined]
@@ -104,7 +106,7 @@ def test_an_unreadable_window_decides_nothing() -> None:
 
 def test_reaching_the_threshold_with_no_restart_under_way_sends_end() -> None:
     """At the threshold, not only past it — "reaches" is the spec's word."""
-    d = decide(S, DEFAULT_THRESHOLD, DEFAULT_THRESHOLD, [], pane("371-x"), lambda: [])
+    d = decide(S, DEFAULT_THRESHOLD, DEFAULT_THRESHOLD, [], pane("371-x"), lambda: [], lambda: "self")
     assert d == Decision(END, handle="371-x")
     assert d.texts == [END_TEXT]
 
@@ -221,7 +223,7 @@ def test_outstanding_children_hold_the_restart_and_never_ask_workmux() -> None:
 
     workmux is not asked because nothing is going to be sent either way."""
     find = pane()
-    d = decide(S, OVER, DEFAULT_THRESHOLD, [], find, lambda: ["reviewer r1", "reviewer r2"])
+    d = decide(S, OVER, DEFAULT_THRESHOLD, [], find, lambda: ["reviewer r1", "reviewer r2"], lambda: "self")
     assert d == Decision(HOLD_CHILDREN, children=("reviewer r1", "reviewer r2"))
     assert d.texts == []
     assert find.calls == []  # type: ignore[attr-defined]
@@ -318,7 +320,8 @@ def test_each_reporting_decision_has_its_contract_text() -> None:
     """The strings in `contracts/hook-session-restart.md`. Pinned because a
     person reads them in the pane with no other context."""
     assert message(Decision(HOLD), ROOT) == (
-        "session restart held: /end-session recorded no stop — context not cleared"
+        "session restart held: /end-session restart recorded no stop — context not "
+        "cleared; run /end-session restart then /clear yourself"
     )
     assert message(Decision(SKIP), ROOT) == (
         "session restart skipped: no workmux pane for /work/371-x"
@@ -395,3 +398,61 @@ def test_the_threshold_reads_digits_and_nothing_else(raw: str | None, expected: 
 
 def test_off_decides_nothing_at_any_size() -> None:
     assert run([], tokens=10_000_000, limit=0).kind == NOTHING
+
+
+# --- #1107: a restart `wfctl end` would refuse never begins --------------------
+
+# The decision kind as the event log spells it, since the log is the contract a
+# later reply end reads back.
+HOLD_SESSION = "hold-session"
+
+HOLD_SESSION_TEXT = (
+    "session restart held: this conversation has no wfctl session open on this "
+    "branch — context not cleared; run /start-session to take it over, then "
+    "/end-session restart and /clear"
+)
+
+
+@pytest.mark.parametrize("holder", ["other", "none"])
+def test_a_conversation_end_would_refuse_gets_a_notice_and_nothing_typed(holder: str) -> None:
+    """C1. On `881-testing-replay` the hook typed `/end-session restart` into a
+    conversation that didn't hold the branch, `wfctl end` refused, and the pane
+    stayed full until a person noticed. `other` covers both another holder and
+    this conversation after its own `end`; `none` is a branch nobody started.
+    The notice is the only report anyone gets, so it names every command the
+    user has to type, since the hook sends none of them."""
+    d = run([], holder=holder)
+    assert d.kind == HOLD_SESSION
+    assert d.texts == []
+    assert message(d, ROOT) == HOLD_SESSION_TEXT
+
+
+@pytest.mark.parametrize("holder", ["self", "unknown"])
+def test_a_conversation_end_would_accept_restarts_as_before(holder: str) -> None:
+    """C2. `unknown` is a host with no session variable, where `wfctl end`
+    passes. Holding there would stop every restart on a host nobody wired up,
+    which is the opposite of failing safe."""
+    d = run([], holder=holder)
+    assert d.kind == END
+    assert d.texts == [END_TEXT]
+
+
+def test_the_session_hold_is_said_once_while_end_still_refuses() -> None:
+    """C3. Every reply end over the threshold reaches this branch again, and a
+    notice on each would bury the one that mattered."""
+    assert run([planned(HOLD_SESSION)], holder="other").kind == NOTHING
+
+
+def test_the_session_hold_comes_before_the_children_hold() -> None:
+    """C11. The children notice tells the user to run `/end-session restart`,
+    which `wfctl end` refuses for this conversation, so it would send them to a
+    command that fails."""
+    assert run([], holder="other", children=("reviewer r1",)).kind == HOLD_SESSION
+
+
+def test_taking_the_branch_over_after_the_hold_lets_the_restart_begin() -> None:
+    """C12. The notice tells the user to run `/start-session`. Once they have,
+    the earlier hold must not keep the restart from ever starting."""
+    d = run([planned(HOLD_SESSION)], holder="self")
+    assert d.kind == END
+    assert d.texts == [END_TEXT]

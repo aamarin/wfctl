@@ -337,7 +337,8 @@ def test_amend_with_no_summary_file_is_a_silent_no_op(tmp_path: Path) -> None:
             [{"event": "session-restart", "session": "S", "decision": "end"},
              {"event": "session-restart-send", "session": "S", "text": END_TEXT, "exit": 0}],
             "371-x",
-            "session restart held: /end-session recorded no stop — context not cleared",
+            "session restart held: /end-session restart recorded no stop — context not "
+            "cleared; run /end-session restart then /clear yourself",
         ),
         ([], None, "session restart skipped: no workmux pane for {repo}"),
         (
@@ -522,3 +523,70 @@ def test_run_by_hand_on_a_terminal_prints_usage_instead_of_hanging() -> None:
         os.close(secondary)
     assert result.returncode == 0
     assert b"reads a Claude Code Stop payload on stdin" in result.stderr
+
+
+# --- #1107: the hook asks `wfctl end`'s question with `end`'s identity ---------
+
+_HOLD_SESSION_TEXT = (
+    "session restart held: this conversation has no wfctl session open on this "
+    "branch — context not cleared; run /start-session to take it over, then "
+    "/end-session restart and /clear"
+)
+
+
+@pytest.mark.parametrize(
+    "events, env, held",
+    [
+        ([{"event": "start", "session_id": "A"}], {"WFCTL_SESSION_ID": "B"}, True),
+        ([], {"WFCTL_SESSION_ID": "B"}, True),
+        ([{"event": "start", "session_id": "B"}, {"event": "end", "continued": True}],
+         {"WFCTL_SESSION_ID": "B"}, True),
+        ([{"event": "start", "session_id": "B"}], {"WFCTL_SESSION_ID": "B"}, False),
+        ([{"event": "start", "session_id": "B"}], {}, False),
+        ([{"event": "start", "session_id": "B"}],
+         {"WFCTL_AGENT": "claude", "CLAUDE_CODE_SESSION_ID": "B"}, False),
+    ],
+    ids=["another-holder", "no-start", "own-end", "holder", "no-identity", "claude-variable"],
+)
+def test_the_hook_reads_the_holder_the_way_end_will_and_holds_once(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    events: list[dict], env: dict[str, str], held: bool,
+) -> None:
+    """C5. `decide` takes the holder as a callable, so its tests can't show the
+    hook builds it from the identity `wfctl end` compares. The payload's
+    `session_id` is "A" in every row, and it decides nothing: in the first row it
+    matches the holder and the hook still holds, because `end` would refuse "B".
+
+    Two reply ends in a row: the notice is printed once, and the second appends
+    no second decision. Every row also checks the hook took nothing over. It
+    appends no `start` or `end`, and runs nothing but its own `git rev-parse`."""
+    for name in ("WFCTL_SESSION_ID", "WFCTL_AGENT", "CLAUDE_CODE_SESSION_ID"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    state = _state(tmp_path, monkeypatch, events)
+    t = _transcript(tmp_path / "t.jsonl", DEFAULT_THRESHOLD + 5)
+    ran: list[list[str]] = []
+    real_run = subprocess.run
+
+    def recording_run(argv, *args, **kwargs):  # type: ignore[no-untyped-def]
+        ran.append(list(argv))
+        return real_run(argv, *args, **kwargs)
+
+    monkeypatch.setattr(_restart.subprocess, "run", recording_run)
+    spawned: list[dict] = []
+
+    first = run_hook(_payload(repo, t, session="A"), os.environ, spawned.append, lambda _: "371-x")
+    second = run_hook(_payload(repo, t, session="A"), os.environ, spawned.append, lambda _: "371-x")
+
+    added = _events(state)[len(events):]
+    if held:
+        assert first is not None
+        assert json.loads(first) == {"systemMessage": _HOLD_SESSION_TEXT}
+        assert second is None
+        assert [e["decision"] for e in added] == ["hold-session"]
+        assert spawned == []
+    else:
+        assert spawned and spawned[0]["texts"] == [END_TEXT]
+    assert {e["event"] for e in added} <= {"session-restart"}
+    assert all(argv[:2] == ["git", "-C"] for argv in ran), ran
