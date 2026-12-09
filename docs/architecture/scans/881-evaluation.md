@@ -11,7 +11,7 @@ Nothing here changes a skill, a command, a review group, or a gate. The result d
 - Ran against: R1-A's spec folder at `specs-trunk` `e9ca275e`, its base `52631a4f`, and the head its first code review read, `d2e233bb`. The plan-first method came from the skills installed from this branch at `02b536ee` (wfctl 0.31.0). The current method is the `plan-review` skill and command at `52631a4f`, before #878 changed them.
 - Detail: the inputs, both methods' reports, the old method's files, and the grader's scores are in this branch's spec folder under `replay/R1-A/`, stored on `specs-trunk`.
 
-The verdict is `inconclusive` because #1088 hasn't published its defect classifications, so the scoring uses the four material themes from the [#1030 case study](https://github.com/aamarin/wfctl/issues/1062#issuecomment-7528129153) as an interim key. Against that key, the plan-first method found 3 of the 4 themes and part of the fourth, and rated 2 of them as blocking. The current method found 1 and part of another, and rated none as blocking. The plan-first method cost about 1.5 times as much, and both cost under a sixth of what #1030's code review spent.
+The verdict is `inconclusive` because #1088 hasn't published its defect classifications, so the scoring uses the four material themes from the [#1030 case study](https://github.com/aamarin/wfctl/issues/1062#issuecomment-7528129153) as an interim key. Against that key, the plan-first method found 3 of the 4 themes and part of the fourth, and rated 2 of them as blocking. The current method found 1 and part of another, and rated none as blocking. The plan-first method used at most 1.5 times the current method's tokens, and 1.7 times its time before code. Either run is a small fraction of what #1030's review panels spent.
 
 ### Coverage
 
@@ -54,42 +54,42 @@ The current method's report had 0 BLOCKERs, 5 MAJORs, and 5 MINORs. A MAJOR does
 
 Outside the key, the grader judged 12 of the plan-first method's other findings and 3 of the current method's as material, meaning they would change behavior or let a defect through. Whether each one is real waits on #1088's classifications.
 
-The last session's scan scored theme 4 as missed by the plan-first method. That was wrong: O-33 and phase 2's MAJOR 11 say an agent under auto-approve can run `wfctl step none plan.plan-review` and write the exception it then reads as a person's decision.
+The scan at `e6f6ba16` scored themes 3 and 4 as missed by the plan-first method. The blind grader scored theme 3 as partial and theme 4 as found. For theme 4, O-33 and phase 2's MAJOR 11 say an agent under auto-approve can run `wfctl step none plan.plan-review` and write the exception it then reads as a person's decision.
 
-#### 2. Neither method caught theme 3, because the design states the wrong rule
+#### 2. Neither method caught theme 3 in full, because the spec contradicts the design
 
-The approved design allows the plan's author to review the plan in the same session when no subagent is available. The plan-first method derives its obligations from the design, so it took that fallback as intended behavior. The current method reviews the plan against the design and didn't question it either. It took a person reading the design to name it.
+The approved spec's Edge Cases allow the reviewer to run in the same session when the host can't start a fresh-context reviewer, and FR-010 and FR-014 ask for a fresh context only "where the host allows one". The design and the accepted record `pre-code-testing-review` both say the testing reviewer runs in a fresh context, with no fallback. The plan-first method took the spec's fallback as intended behavior (O-16). The current method reviews the plan against the spec and didn't question it either.
 
-This means planning up front doesn't help when the design itself is wrong. A check of the design against the accepted records would be the place to catch it, and neither method does that.
+This means neither method checks the spec against the design and the accepted records, and that contradiction is where theme 3 came from. Planning up front from the spec inherits the spec's mistakes.
 
 After code, at the first review head, the plan-first method judged 5 of its 38 obligations `verified`, 23 `weak`, and 10 `unresolved`. Most weak ones are the same pattern: a test checks one sentence in one file while the rule has to hold in four or five. The current method has no after-code step, so it has no figure to compare. No fault was replayed, so these are analysis and not evidence.
 
-#### 3. The plan-first method cost about 1.5 times as much as the current method
+#### 3. The plan-first method used at most 1.5 times the current method's tokens
 
 | Run | Tokens | Tool calls | Time | Source |
 | --- | --- | --- | --- | --- |
-| Current method | 168,247 | 86 | 4.8 min | [tool] the harness's subagent usage |
+| Current method | 168,247 | 86 | 4.8 min | [tool] the harness's subagent usage, in `replay/R1-A/usage.md` |
 | Plan-first, before code (derive, then review the test plan) | not reported separately | not reported separately | 8.3 min | [tool] the reports' start and end lines |
-| Plan-first, all three phases | 250,326 | 115 | 13.3 min | [tool] the harness's subagent usage |
-| Blind grader | 82,332 | 15 | 1.0 min | [tool] the harness's subagent usage |
+| Plan-first, all three phases | 250,326 | 115 | 13.3 min (12.9 min by the reports' start and end lines) | [tool] the harness's subagent usage, in `replay/R1-A/usage.md` |
+| Blind grader | 82,332 | 15 | 1.0 min | [tool] the harness's subagent usage, in `replay/R1-A/usage.md` |
 
-The harness reports one figure for the whole plan-first run, so its before-code share is somewhere under 250,326 tokens. Against that, #1030's review panels spent 1.95M output tokens across 141 reviewer agents, according to the case study. The two figures aren't the same unit, since the harness counts all tokens and the case study counts output only. Even so, either method's run is a small fraction of what the late review rounds cost, so the question is which method stops the change before code. #1038 is where this measurement belongs.
+The harness reports one figure for the whole plan-first run, so its before-code share is somewhere under 250,326 tokens, and 1.5 times is an upper bound. By time, the plan-first method took 1.7 times as long before code and 2.8 times as long overall. Against that, #1030's security and code review panels spent 1.95M output tokens across 141 reviewer agents, according to the case study. The two figures aren't the same unit, since the harness counts all tokens and the case study counts output only. Even so, either method's run is a small fraction of what the late review rounds cost, so the question is which method stops the change before code. #1038 is where this measurement belongs.
 
 #### 4. Limits on the comparison
 
 1. **One run per method.** The same model can rate the same theme differently on another run. #878's own plan review at the time rated theme 2 MINOR, where today's run of the same method rated it MAJOR.
 2. **The method postdates the case.** The plan-first rubric comes from the install at `02b536ee`, and #1030 wrote parts of it. For example, its rule that an agent-accepted record doesn't close an exemption finding came out of #1030's review, which may help it on theme 4.
-3. **The test plan is the stored copy.** The spec folder has one commit on `specs-trunk`, made during implementation, so both methods read the test plan as #878's testing review left it at 20:11Z and not the version planned before code.
+3. **Every input is the stored copy.** The spec folder has one commit on `specs-trunk`, made during implementation, so no earlier copy exists. The spec and plan already carry the fixes from #878's own plan review (PR-001 to PR-011), and the test plan carries the fixes from its testing review, including C44's fresh context and the rewritten C18. Both methods read the same copies, so the comparison between them holds. But both reviewed a plan already revised against findings like theme 1's and theme 3's, and the current method re-reviewed a plan fixed against its own earlier findings.
 4. **The case is named in the inputs.** An evaluator could have looked the change up. Each was told to read only its input folder, and that was an instruction, not a sandbox.
 5. **The key is a theme list.** #1088's defect identities may split or merge these themes.
 
 #### 5. R1-C is dropped from this round
 
-R1-C's stored test plan names "code panel run 001" and "run 002" as the source of obligations O8 to O13. Its stored no-spec reason was also revised after review. Both evaluator inputs therefore carried findings from the code review they were meant to predict, so no result from R1-C counts as blinded evidence. The staging was mine. R1-C has to be rerun with those rows removed before it can measure proportionality.
+R1-C's stored test plan names "code panel run 001" and "run 002" as the source of obligations O8 to O13. Its stored no-spec reason was also revised after review. Both evaluator inputs therefore carried findings from the code review they were meant to predict, so no result from R1-C counts as blinded evidence. The test plan is in R1-C's spec folder on `specs-trunk` at `054f75d2`. The three R1-C reports stay under `replay/R1-C/` as a record of the run, and none of their results count. The staging was mine. R1-C has to be rerun with those rows removed before it can measure proportionality.
 
 #### 6. What the replay does and doesn't show
 
-The replay shows that, for #1030, the plan-first method raised more of the themes that drove the late review rounds, and rated two of them high enough to stop the change before code. The current method raised fewer and stopped nothing. The plan-first method cost about 1.5 times as much to do so.
+The replay shows that, for #1030, the plan-first method raised more of the themes that drove the late review rounds, and rated two of them high enough to stop the change before code. The current method raised fewer and stopped nothing. To do so, the plan-first method used at most 1.5 times the tokens and 1.7 times the time before code.
 
 It doesn't show that the methodology will shorten the next change's review. One case ran once per method, and the scoring key is interim. A claim about future changes needs a prospective run under #1062's pilot, with the gap rated before code and the review rounds counted after.
 
