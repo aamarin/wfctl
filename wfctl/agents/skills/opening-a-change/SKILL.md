@@ -312,7 +312,10 @@ block on it.
   out to meet a success criterion and missed it, name each unmet success
   criterion in one line there too, such as "Duplicate detection found 8 of 15,
   short of the 13 of 15 target", so the shortfall is the first thing the
-  reader meets. The section for limitations and decisions gives the detail.
+  reader meets. An acceptance criterion the change deferred to another issue
+  counts as unmet, so name it there with the issue. The section for
+  limitations and decisions gives the detail. A change that set no target,
+  such as an evaluation answering a question, says what it found instead.
 - **Report the evidence the change produced, and nothing collected to fill a
   section.** The methods the change applied, such as its tests, its test plan,
   or a formal verification it ran, decide what evidence exists. The body
