@@ -60,7 +60,7 @@ pytm 1.4.1 (2026-11-01, MIT plus MITRE's CAPEC data license) builds its model in
 
 The pilot modeled the `security-findings-filing-opt-in` data flow in pytm (`b-security/tm.py`), with its three sides as boundaries:
 
-1. pytm drew the data-flow diagram as DOT and reported 81 findings from its threat library (`1108-pilot/results/pytm.txt`), such as buffer overflow, CSRF, and argument injection. None of the 81 matches an item in the record's threat model, since the control is about whether wfctl files a finding, not about an attack on a network service.
+1. pytm drew the data-flow diagram as DOT and reported 81 findings from its threat library (`1108-pilot/results/pytm.txt`), such as buffer overflow, CSRF, and argument injection. The 81 come from 41 distinct threats, listed in that file. Read beside the record's threat model, none of them matches an item, since the control is about whether wfctl files a finding, not about an attack on a network service.
 2. pytm accepted the wfctl codes attached to each flow as an extra attribute, then dropped them from its `--json` export. A check that reads the export can't see them.
 3. Neither tool tags a threat with a STRIDE category, while wfctl's codes start with one (`threat-model.md`).
 
