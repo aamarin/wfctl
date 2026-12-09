@@ -336,6 +336,26 @@ def test_an_answered_question_closes_in_the_rubric_and_the_mapping() -> None:
     assert re.search(r"marks `escalated` with no `answered:` line", reconciling)
 
 
+def test_every_question_for_a_person_gets_a_place_in_the_plan_and_an_answer_closes_it() -> None:
+    """Three paths left a person's question with nowhere to land (code run
+    003). An answer giving an escalated obligation's outcome had no
+    `/test-planning` run to add the obligation that tests it (c2). A deferral
+    was quoted from the plan's own `answered:` line, which an agent writes
+    (c2). A `Decides` finding the reviewer raised itself had no plan row, so
+    it never reached the PR body and no answer could close it (c1)."""
+    reconciling = _flat(_reconciling())
+    assert re.search(r"answer gives the outcome[^.]*run `/test-planning`", reconciling)
+    assert re.search(r"no plan row or pre-code finding behind it[^.]*`Open clarifications`", reconciling)
+
+    planning = _skill_text("test-planning/SKILL.md")
+    when = _flat(planning[planning.index("## When to run it"):planning.index("## Steps")])
+    assert re.search(r"answer[^.]*gives an escalated obligation's outcome", when)
+    assert re.search(r"`Open clarifications` item", when)
+
+    contract = _flat(_skill_text("testing-review/references/post-code-report.md"))
+    assert re.search(r"deferral, `accepted risk`, quoting the answer where rule 21 read it", contract)
+
+
 def test_the_rubric_judges_survivors_recorded_results_and_open_questions_by_source() -> None:
     """Each of these rules is one a later issue owns the evidence for, so the
     rubric is the only place the reviewer learns what to do once that evidence
