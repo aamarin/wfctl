@@ -74,16 +74,26 @@ def _payload(repo: Path, transcript: Path, session: str = "S") -> bytes:
     }).encode()
 
 
-def _state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, events: list[dict] = ()) -> Path:  # type: ignore[assignment]
+# The `start` a running session has recorded. It carries no identity, so the
+# holder reads as unknown whatever the test's environment presents, and the
+# restart runs as it did before #1107 made it ask who holds the branch.
+_STARTED = {"event": "start"}
+
+
+def _state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, events: list[dict] = (),  # type: ignore[assignment]
+           started: bool = True) -> Path:
     state = tmp_path / "state"
     state.mkdir(exist_ok=True)
-    (state / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events))
+    lines = ([_STARTED] if started else []) + list(events)
+    (state / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in lines))
     monkeypatch.setenv("WFCTL_STATE_DIR", str(state))
     return state
 
 
 def _events(state: Path) -> list[dict]:
-    return [json.loads(line) for line in (state / "events.jsonl").read_text().splitlines()]
+    """The log as the test wrote and the hook added to it, without `_STARTED`."""
+    lines = (state / "events.jsonl").read_text().splitlines()
+    return [e for e in map(json.loads, lines) if e != _STARTED]
 
 
 # --- in-process: the path from payload to effect ------------------------------
@@ -564,7 +574,7 @@ def test_the_hook_reads_the_holder_the_way_end_will_and_holds_once(
         monkeypatch.delenv(name, raising=False)
     for name, value in env.items():
         monkeypatch.setenv(name, value)
-    state = _state(tmp_path, monkeypatch, events)
+    state = _state(tmp_path, monkeypatch, events, started=False)
     t = _transcript(tmp_path / "t.jsonl", DEFAULT_THRESHOLD + 5)
     ran: list[list[str]] = []
     real_run = subprocess.run

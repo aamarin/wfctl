@@ -1638,7 +1638,12 @@ def end_cmd(
     # runs `/start-session` and takes it back. Ending a session someone else
     # opened writes *their* handoff, and `end` writes `session-summary.md` once
     # and never again, so the prose they would have written has nowhere to go.
-    if report.session_holder == "other":
+    #
+    # Through `end_refuses` because the session restart asks the same question
+    # before it types `/end-session restart` (#1107). `"none"` was answered by
+    # `session_started` above, with its own message, so what reaches here is
+    # `"other"`.
+    if _session.end_refuses(report.session_holder):
         console.print(_HELD_ELSEWHERE)
         raise typer.Exit(1)
 

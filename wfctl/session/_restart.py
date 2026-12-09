@@ -20,6 +20,11 @@ Three shapes here are level-3 records under `docs/architecture/design/371-*`:
 - the threshold is `WFCTL_RESTART_THRESHOLD`, because it follows the model a
   person runs rather than the repo.
 
+A fifth, under `1107-*`, has the restart ask `wfctl end`'s ownership question
+before it begins. If `end` would refuse this conversation, typing
+`/end-session restart` only stalls the pane, so the hook holds and says so
+instead.
+
 A fourth sits under `425-*`: the restart does not begin while this session still
 has children out. A pane cleared mid-fan-out loses their results with no trace —
 a panel that found six problems and one that never ran leave the same absence —
@@ -35,8 +40,9 @@ time a write lands in one and not the other.
 send and a short turn's `end` can share one. Append order is the order things
 happened for every writer on one machine.
 
-Imports stay stdlib plus `wfctl.core._paths`, `wfctl.core._io`, and the event
-log's reader in `wfctl.evidence`: `_entry.py` reaches this on every reply end
+Imports stay stdlib plus `wfctl.core._paths`, `wfctl.core._io`, the event
+log's reader in `wfctl.evidence`, and `wfctl.session._session` for the holder
+question `wfctl end` asks: `_entry.py` reaches this on every reply end
 without loading the CLI, the same fast path the worktree guard takes, and for
 the same measured reason (`guard/_hook.py`).
 """
@@ -74,6 +80,7 @@ END = "end"
 CLEAR = "clear"
 HOLD = "hold"
 HOLD_CHILDREN = "hold-children"
+HOLD_SESSION = "hold-session"
 SKIP = "skip"
 NOT_TAKEN = "not-taken"
 
@@ -359,12 +366,14 @@ def decide(
     events: Sequence[dict],
     find_handle: Callable[[], str | None],
     find_children: Callable[[], Sequence[str]],
+    find_holder: Callable[[], str],
 ) -> Decision:
     """The restart's whole decision, as a pure function of what the hook read.
 
-    `find_handle` and `find_children` are callables rather than values because
-    one is a subprocess and the other a second pass over the transcript, and only
-    the reply ends that would begin a restart need either — most decide nothing
+    `find_handle`, `find_children` and `find_holder` are callables rather than
+    values because one is a subprocess and the others are passes over the
+    transcript and the event log, and only the reply ends that would begin a
+    restart need any of them — most decide nothing
     and should not pay for them. Neither has a default: a correctness condition
     that a caller can omit is one that new callers will omit.
 
@@ -431,7 +440,23 @@ def decide(
             return Decision(NOTHING) if decided(SKIP, pos) else Decision(SKIP)
         return Decision(NOTHING) if decided(HOLD, pos) else Decision(HOLD)
 
-    # Nothing is under way, so this reply end would begin one. Children first,
+    # Nothing is under way, so this reply end would begin one. Ownership first,
+    # because `END` asks for a turn whose stop `wfctl end` records, and when `end`
+    # refuses this conversation no stop ever comes: the pane holds full with
+    # `/clear` unsent (#1107). Ahead of the children too, whose notice tells the
+    # user to run `/end-session restart`, a command `end` would refuse here.
+    #
+    # The earlier hold silences the notice only while `end` still refuses. Once
+    # the user runs `/start-session`, as the notice says, this check passes and
+    # the restart begins, so a takeover isn't held by a hold it already cleared.
+    # Imported here, the one branch that needs it, so a reply end under the
+    # threshold still loads nothing past this module.
+    from ._session import end_refuses
+
+    if end_refuses(find_holder()):
+        return Decision(NOTHING) if decided(HOLD_SESSION) else Decision(HOLD_SESSION)
+
+    # Children next,
     # and only here: the restart is held before the handoff rather than before
     # the clear, because the handoff is the artifact their results have to reach
     # and it is written by the turn `END` asks for. Holding the clear instead
@@ -481,7 +506,22 @@ def message(decision: Decision, repo_root: Path) -> str | None:
     the agent to act on the pane itself, which is the act it is refused.
     """
     if decision.kind == HOLD:
-        return "session restart held: /end-session recorded no stop — context not cleared"
+        # Both commands, for the reason the children hold below names both: a
+        # hand-typed `/end-session restart` records no planned end, so the hook
+        # never sends the clear after it.
+        return (
+            "session restart held: /end-session restart recorded no stop — context "
+            "not cleared; run /end-session restart then /clear yourself"
+        )
+    if decision.kind == HOLD_SESSION:
+        # The three commands in the order the user types them. The hook sends
+        # none of them, since taking the branch over is the user's call and not
+        # the restart's (`1107-restart-checks-end-refusal-first`).
+        return (
+            "session restart held: this conversation has no wfctl session open on "
+            "this branch — context not cleared; run /start-session to take it "
+            "over, then /end-session restart and /clear"
+        )
     if decision.kind == HOLD_CHILDREN:
         count = len(decision.children)
         noun = "subagent" if count == 1 else "subagents"
@@ -627,7 +667,7 @@ def run_hook(
     """
     from wfctl.core import append_event
     from wfctl.core import resolve_agent_dir, resolve_branch
-    from wfctl.evidence import read_events
+    from wfctl.evidence import read_events, session_open_for
 
     try:
         payload = json.loads(stdin or "{}")
@@ -651,12 +691,17 @@ def run_hook(
     repo_root = find_repo_root(cwd)
     if repo_root is None:
         return None
-    state_dir = resolve_agent_dir(repo_root, resolve_branch(repo_root), create=False)
+    branch = resolve_branch(repo_root)
+    state_dir = resolve_agent_dir(repo_root, branch, create=False)
     # A branch wfctl never ran on has no log to remember a decision in, so every
     # reply end over the threshold would plan the restart afresh. Nothing is the
     # only answer that cannot repeat.
     if not state_dir.is_dir():
         return None
+
+    # Past the threshold check, so a reply end that decides nothing loads only
+    # this module and the event reader.
+    from ._session import presented_identity
 
     events = read_events(state_dir)
     decision = decide(
@@ -666,6 +711,12 @@ def run_hook(
         events,
         lambda: handle_for(repo_root),
         lambda: outstanding_children(transcript_file),
+        # The identity `wfctl end` will compare, read from the same variables,
+        # and not the payload's `session_id`. The two can differ, and only
+        # `end`'s answer decides whether the restart can finish.
+        lambda: session_open_for(
+            state_dir, presented_identity(environ.get("WFCTL_SESSION_ID"), environ), branch,
+        ),
     )
     if decision.kind == NOTHING:
         return None

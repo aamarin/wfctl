@@ -49,6 +49,21 @@ AGENT_SESSION_VARIABLES = {
 }
 
 
+def end_refuses(holder: str) -> bool:
+    """Whether `wfctl end` refuses a caller in this holder relation.
+
+    One answer for the two places that need it: `end` itself, and the session
+    restart, which asks before it types `/end-session restart` so it never starts
+    a sequence `end` will stop partway (#1107). Two copies of the rule would drift
+    the first time `end` learned a new state, and the restart would go back to
+    typing into a refusal it couldn't see coming.
+
+    `"none"` and `"other"` refuse. `"unknown"` passes, so a host with no session
+    variable keeps the behaviour it had before identities existed.
+    """
+    return holder in ("none", "other")
+
+
 def presented_identity(
     presented: str | None, environ: Mapping[str, str]
 ) -> str | None:

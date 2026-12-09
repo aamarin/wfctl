@@ -23,9 +23,11 @@ has recorded its stop. Nobody is at the prompt, and the context is about to be
 discarded — so this turn is the handoff, and the only one. Three steps change:
 
 **Unless you typed the command yourself, in which case nothing follows it.** A
-pane held for outstanding subagents says to run `/end-session restart` and then
-`/clear`, and it says both because the hook sends neither: it records the hold,
-not a planned end, so the branch that would send the clear is never reached. Write
+pane the hook held says to run `/end-session restart` and then `/clear`, whether
+it held for outstanding subagents, for a stop that never came, or because this
+conversation had no wfctl session open, in which case `/start-session` comes
+first. It names both because the hook sends neither: it records the hold, not a
+planned end, so the branch that would send the clear is never reached. Write
 the handoff exactly as below — it is still the last thing this context holds — and
 then run `/clear` yourself.
 
