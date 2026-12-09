@@ -35,7 +35,9 @@ What it does, in order
    unfinished on its merge's line, and doesn't make the merge pending.
 
 Each analyzed merge's line carries an evidence fingerprint, the sha256 of each run's group,
-number, head, time, and whether it reported. The script takes no earlier
+number, head, time, whether it reported, and the names of its report files.
+A report that arrives late on a run that already had one changes the
+fingerprint, even though it changes no commit's sort. The script takes no earlier
 checkpoint as input and stores nothing. To find late review evidence, a later
 cycle reruns the merges it already processed against a newer state commit and
 compares their fingerprints with the earlier output. A merge is named by its
@@ -57,7 +59,7 @@ quoting the totals and leaving the per-merge lines and the head list out:
   recovered: #899 recovered from d281533a^, the commit before its deletion; #923 ...; #922 ...
   pending: none
   checkpoint: next --from c45d4750, pending carried: 0
-  digest: 392151efbcae295f2978490b8400b6e1b12a3301ca1ef6fe886bfb7b361c409b
+  digest: d56011f9b37b549ff18a8cea4bc34e8b2c67561b640c3177f2990f3638adfc69
 The digest holds in the clone this ran in. A clone without the 23 local
 objects, or after `git gc` prunes them, prints a different digest.
 """
@@ -110,12 +112,13 @@ def runs_for(state_repo, state_commit, branch, prefix):
             wanted = {r["id"] for r in data.get("reviewers", [])}
             data["complete"] = bool(data.get("completed_at")) or bool(reports)
             data["short"] = bool(wanted - reports)
+            data["reports"] = sorted(reports)
             data["order"] = data.get("completed_at") or data.get("started_at") or ""
             runs.append(data)
     return runs
 
 
-def classify(repo, tip, commits, runs):
+def classify(repo, commits, runs):
     """Label each branch commit by the last completed run whose head is a strict ancestor of it."""
     kept = [r for r in runs if r["complete"]]
     by_head = {}
@@ -181,14 +184,14 @@ def main():
         unfinished = sum(1 for r in runs if not r["complete"])
         totals["runs"] += len(runs)
         totals["runs missing a report"] += sum(1 for r in runs if r["complete"] and r["short"])
-        labels = classify(repo, tip, commits, runs)
+        labels = classify(repo, commits, runs)
         groups = Counter(r["group"] for r in runs)
         lost = sorted({r["head"] for r in runs if not is_ancestor(repo, r["head"], tip)})
         local = [h for h in lost if git(repo, "cat-file", "-e", h, check=False).returncode == 0]
         discarded.extend(f"#{pr} {h[:8]}" for h in local)
         totals["discarded heads, object missing"] += len(lost) - len(local)
         totals["discarded heads, object in this clone only"] += len(local)
-        fp = hashlib.sha256(json.dumps(sorted((r["group"], r["run"], r["head"], r["order"], r["complete"]) for r in runs)).encode()).hexdigest()[:12]
+        fp = hashlib.sha256(json.dumps(sorted((r["group"], r["run"], r["head"], r["order"], r["complete"], r["reports"]) for r in runs)).encode()).hexdigest()[:12]
         runtext = ", ".join(f"{g} {n}" for g, n in sorted(groups.items())) or "none"
         labtext = ", ".join(f"{k} {v}" for k, v in sorted(labels.items()))
         totals["unfinished runs"] += unfinished
