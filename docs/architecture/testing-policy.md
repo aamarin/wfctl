@@ -159,3 +159,4 @@ that lands, the coverage rule has nothing to report.
 - 2026-11-28  proposed    — drafted by /testing-strategy
 - 2026-11-28  accepted    — approved at the permission prompt
 - 2026-12-09  amended     — #1109: an exemption claim goes in the PR body's validation or testing section instead of a section named Test Details, and Owns truth says the policy sets what is disclosed while the skill and the template set where
+- 2026-12-09  accepted    — approved at the permission prompt
