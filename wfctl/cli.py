@@ -6480,8 +6480,9 @@ def _with_security_findings(text: str, value: bool) -> tuple[str | None, str | N
 def _set_security_findings(repo_root: Path, value: bool) -> None:
     """Write `file_security_findings` into `wfctl.json`, or say why not.
 
-    A file it can't edit safely is left byte for byte as it was, and the
-    install carries on, since the rest of it doesn't depend on the setting.
+    A file it can't edit safely is left byte for byte as it was, a write that
+    fails says so, and either way the install carries on, since the rest of it
+    doesn't depend on the setting.
     """
     from rich.markup import escape
 
@@ -6493,10 +6494,21 @@ def _set_security_findings(repo_root: Path, value: bool) -> None:
             edited, problem = _with_security_findings(path.read_text(encoding="utf-8"), value)
         else:
             edited, problem = f'{{\n  "{key}": {literal}\n}}\n', None
-        if edited is not None:
-            path.write_text(edited, encoding="utf-8")
     except (OSError, UnicodeDecodeError) as e:
         edited, problem = None, str(e)
+    if edited is not None:
+        try:
+            path.write_text(edited, encoding="utf-8")
+        except OSError as e:
+            # `write_text` truncates before it writes, so a write that fails
+            # partway can leave the file empty: the warning can't say it was
+            # left alone.
+            console.print(
+                f"[yellow]⚠[/yellow] couldn't write wfctl.json: {escape(str(e))}. "
+                f"Check it, and set {key} by hand if you still want it.",
+                soft_wrap=True,
+            )
+            return
     if edited is None:
         console.print(
             f"[yellow]⚠[/yellow] left wfctl.json alone: {escape(problem or '')}",

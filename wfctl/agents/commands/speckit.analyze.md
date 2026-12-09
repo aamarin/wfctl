@@ -1,6 +1,6 @@
 ---
 description: Perform a cross-artifact consistency and quality analysis across spec.md, plan.md, and tasks.md after task generation, then write a scan file into the spec folder recording what it covered.
-allowed-tools: Read Glob Write Edit Bash(.specify/scripts/bash/check-prerequisites.sh*) Bash(wfctl status*) Bash(wfctl feature-paths*) Bash(wfctl issue create*) Bash(wfctl report-block*) Bash(mkdir*) Bash(cat *) Bash(git hash-object*) Bash(wfctl issue view*) Bash(wfctl issue content*) Bash(wfctl issue search*) Bash(wfctl auto-approve) Bash(wfctl issue comment*) Bash(wfctl issue edit*) Bash(wfctl arch-root*) Bash(wfctl arch context*)
+allowed-tools: Read Glob Write Edit Bash(.specify/scripts/bash/check-prerequisites.sh*) Bash(wfctl status*) Bash(wfctl feature-paths*) Bash(wfctl issue create*) Bash(wfctl report-block*) Bash(mkdir*) Bash(cat *) Bash(git hash-object*) Bash(wfctl issue view*) Bash(wfctl issue content*) Bash(wfctl issue search*) Bash(wfctl auto-approve) Bash(wfctl issue comment*) Bash(wfctl issue edit*) Bash(wfctl issue label*) Bash(wfctl arch-root*) Bash(wfctl arch context*)
 ---
 
 ## User Input
@@ -283,10 +283,22 @@ Each finding here is agent-initiated, so when auto-approve is off the skill
 asks `File this?` before it files. A run nobody is watching would stop at that
 question with no report and no scan file. So write both first, with each
 finding still to file reading `Not filed: waiting on the user.` under its
-`→ Accepted:` line, then ask about all of them in one question. On a yes,
-file each one and replace that line with the filing line below. Under
-auto-approve the skill files without asking, so file each finding as it's
-settled.
+`→ Accepted:` line, and its title and body in `### Filing` the same way a
+refused create keeps them, so a session that ends before anyone answers
+leaves the drafts on disk. Then ask about all of them in one question, and
+settle each finding by its answer:
+
+1. **yes**: file it, then add its line at the end of `analysis-report.md` as
+   the next paragraph says, and change `Not filed: waiting on the user.` to
+   `Filed as #<n>.`
+2. **change it**: redraft it as the user says and ask again for that one.
+3. **skip**: change the line to `Not filed: the user declined (<their
+   reason>).` and drop its title and body from `### Filing`.
+
+The step doesn't wait on the answer. A finding still waiting is written down
+for filing, so the report still ends `Remediation: settled`, and #1095 moves
+the reminder for unfiled findings to pre-open. Under auto-approve the skill
+files without asking, so file each finding as it's settled.
 
 **Write each filing into `analysis-report.md` as soon as the create succeeds,**
 as a line `- **<cause>** — Filed as #<n>.` at the end of the report. If the run

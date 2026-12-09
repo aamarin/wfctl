@@ -151,7 +151,10 @@ line names `wfctl review agent-sign-off`, do these steps instead:
    the security group, through the `writing-an-issue` skill as
    agent-initiated. A finding you rejected isn't filed. The skill drafts the
    body from the repository's issue template or the shared format. Link each
-   issue in its finding's row of the disposition table.
+   issue in its finding's row of the disposition table. This path never passes
+   `--security`. If `writing-an-issue` judges a finding from any group to be a
+   security finding, it hands the finding back unfiled. Stop and ask the user,
+   and don't sign off.
 3. Run `wfctl review agent-sign-off --head <sha>` with the branch's head
    commit.
 4. Name the sign-off's commit and the issues you filed in the PR body.
