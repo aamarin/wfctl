@@ -44,3 +44,35 @@ The maintainer decided on 2026-12-09 to leave them unfixed and unfiled. Each rou
 ## Time
 
 Phase 1 took 55 minutes, 37 of them waiting at a permission prompt. Phase 2 took 44 minutes, including a 9-minute full verify.
+
+## Round after the PR opened (2026-12-09)
+
+CodeRabbit left 3 comments on PR #1101. Two were about the procedure: no step marks a new cycle as started, and step 4 reads as one evidence packet per finding when the dry run wrote one per case. The third was the repeated attribution item already listed above.
+
+I fixed the two procedure comments in commit 0f30e3ab and ran one round of each group on it: 3 security and 3 code reviewers, all Claude, since Codex was out of credits and Copilot over its monthly quota. Security found nothing. Two of the three code reviewers found that the new step 2 starts a new cycle even when the current one is still in progress. R1 is in progress until the maintainer decides findings 3 and 8, so a session after `next_due` would rename R1 to R2 and lose which cycle the outstanding work belongs to. The fix had introduced the defect.
+
+The reviewers also raised 7 other findings. Three were gaps already listed above. The other four were new: a second cycle's attributions would report R1's 17 items as missing, an attribution with no proposed answer stops with a traceback, no step says where the checkpoint edit is saved, and "one month later" in step 8 doesn't say later than what.
+
+The maintainer decided to stop. Commit 0f30e3ab was dropped before it was pushed, so the branch stays at the signed-off 59bbe603, and the three CodeRabbit comments were answered without a change.
+
+| | Reviewers | Tokens (harness total per agent) |
+|---|---|---|
+| Security run 5 | 3 | 242,558 |
+| Code run 5 | 3 | 272,794 |
+| Total | 6 | 515,352 |
+
+These totals are the harness's per-agent token counts, which include cache reads, so they aren't comparable with the output-token column in the table above. The main session's share wasn't measured.
+
+### Attribution of the step 2 defect
+
+1. Origin: design. The procedure doesn't say how one cycle hands off to the next, because the checkpoint's location and the ledger format (finding 8) aren't decided.
+2. Where it should have been detected: before the fix was written, when the review comment was read. The comment asked for a change to cycle handling, which depends on that open decision.
+3. Where it was detected: the code review group, run 5, by 2 of 3 reviewers.
+4. Introduced by an earlier fix: yes, commit 0f30e3ab, which answered a CodeRabbit comment.
+5. Evidence: commit 0f30e3ab's diff, and reports c1 and c2 of code run 5 in the state repository.
+
+Every other finding in the round traces to the same open decision. Fixing more wording wouldn't settle it, so each round would find the next symptom.
+
+### Proposal
+
+When a review comment asks for a change that depends on a decision the maintainer hasn't made, the agent replies that it waits on that decision instead of fixing it. This belongs with the skills for receiving and reconciling review comments, so its owner is #1065. The maintainer approves it before any skill changes.
