@@ -75,10 +75,11 @@ The skill decides whether a match is a duplicate, and it picks new words when th
 ## Consequences
 
 - The verb contract gains `search`, taking the `{query}` and `{limit}` placeholders. The GitHub config runs a new `github-issue-search.sh`, and the `scaffold-tracker` skill's verb table lists `search` and tells a backend author to pass `{limit}` through.
-- A repository installed before this change gets the verb only after `wfctl install-skills --tracker github`. Until then, its searches report `unsupported`, and the skill says so in its report instead of skipping the check.
+- A GitHub repository gets the verb when it upgrades wfctl, since the GitHub backend runs from wfctl's own package (`github-backend-is-built-in.md`). A repository with its own backend reports `unsupported` until its author adds the verb, and the skill says so in its report instead of skipping the check.
 - A search is a read, so wfctl doesn't log it as an action.
 
 ## Log
 
 - 2026-12-08  proposed    — #1057: the issue skill searches before filing, since the baseline found every duplicate could have been found
 - 2026-12-09  accepted    — approved at the permission prompt · drawing drawings/backend-tracker-searches-issues-data-flow.svg sha256:592b4c062fb8
+- 2026-12-09  amended     — #1057 merge of #266: a GitHub repository gets `search` by upgrading wfctl, since the backend now runs from wfctl's package; only a repository's own backend can lack the verb
