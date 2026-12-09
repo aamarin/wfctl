@@ -11,7 +11,7 @@ One file per branch, `pilot-1062.md` in the branch's spec folder. Ask `wfctl fea
 Append one entry after each review run ends:
 
 1. A plan review: one entry per `/plan-review` run in review mode, after its scan file section is written. A run in revise or scan mode reviews nothing, so it gets no entry.
-2. A code review: one entry per review group run, once the run ends. A run ends when `wfctl review check` reports it complete, or, if it never completes, when the user signs off or the group's next run starts. Write an entry for a run that never completed too, since long review loops are the runs the pilot most needs to see.
+2. A code review: one entry per review group run, once the run ends. A run ends when `wfctl review check` reports it complete, or, if it never completes, when the user signs off or the group's next run starts. Write an entry for a run that never completed too, since long review loops are the runs the pilot most needs to see. Write it before you run `wfctl review start` for the group again, because `wfctl review check` shows only the group's latest run.
 
 Nothing in wfctl reads this file. Plan review and test planning hash only the inputs their own tables name, so the note doesn't make a review stale. `wfctl store specs` commits the whole spec folder to `specs-trunk`, so the note is kept the same way the scan files are.
 
