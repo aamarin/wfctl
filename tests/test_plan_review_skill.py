@@ -467,29 +467,38 @@ def test_a_report_the_check_cannot_compare_counts_as_changed() -> None:
     assert "only ever chooses review" not in check
 
 
-def test_an_owed_testing_review_is_defined_where_the_done_rows_read_it() -> None:
-    """Code review c2 on run 001. The `done` rows name "a testing review is
-    owed" and the text never said what that means in one place. A `done` pass
-    whose last `Testing adequacy` row says no reviewer could start, with an
-    older `testing-review.md` that still matches, read as the no-run, so the
-    testing review that never ran was skipped (FR-005)."""
+def test_an_owed_testing_review_is_the_check_implement_runs() -> None:
+    """Code review c3 on run 003. The `done` rows read three conditions for an
+    owed testing review, none of which looked at the test plan's `Assessment`.
+    A pending or unrecognized `Assessment` over a matching `testing-review.md`
+    read as the no-run, and `/speckit.implement` then stopped and named
+    `/plan-review` again, so neither command moved the pipeline. One rule,
+    the one implement runs, keeps the two commands in step."""
     check = _input_check()
-    assert "a testing review is owed when" in check
-    start = check.index("a testing review is owed when")
-    sentence = check[start : check.index(". ", start)]
+    assert "a testing review is owed unless" in check
+    start = check.index("a testing review is owed unless")
+    rule = check[start:]
+    sentence = rule[: rule.index(". ")]
 
-    assert "`testing-review.md` is missing" in sentence
-    assert "no reviewer could start" in sentence
+    assert "`Assessment`" in sentence
+    assert "`Reviewed: test-plan.md (planned part)" in sentence
+    assert "`/speckit.implement`" in rule[: rule.index("One row that does not match")]
+    assert "a testing review is owed when" not in check
+    assert "`test-plan.md (planned part)` row, or one that isn't 40 lowercase hex characters" not in check
 
 
-def test_an_unreadable_planned_part_row_counts_as_changed() -> None:
-    """Code review c1 and c2 on run 002. The no-run row needs the planned
-    part to match, and the "counts as changed" rule named only the
-    `## Reviewed inputs` table. A `testing-review.md` with no planned part row,
-    or one that isn't a hash, could read as a match and skip the testing
-    review. The owed-review sentence also named a section without its file."""
-    check = _input_check()
+def test_the_done_rows_read_only_the_inputs_and_the_owed_review() -> None:
+    """The `done` rows named the planned part comparison beside the owed
+    review, and that comparison read `testing-review.md`, which can match
+    while `Assessment` names an older plan. The owed review covers a refined
+    test plan, so the rows name only the two conditions."""
+    rows = [r for r in _mode_rows() if r.startswith("| `done` ")]
 
-    assert "`test-plan.md (planned part)` row, or one that isn't 40 lowercase hex characters" in check
-    owed = check[check.index("a testing review is owed when") :]
-    assert "`scans/plan-review.md`" in owed[: owed.index("Either one chooses")]
+    assert rows and all("planned part" not in r for r in rows), rows
+
+
+def test_the_revise_row_is_named_rather_than_counted() -> None:
+    """Code review c3 on run 003 (NIT). The table now has two `done` rows, and
+    "Only the second row revises" opened the paragraph about them, so the
+    reader had to count rows to find which one revises."""
+    assert "Only the second row revises" not in _below_the_table()
