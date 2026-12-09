@@ -60,18 +60,21 @@ The control doesn't stop an agent that leaves `--security` off a security findin
 3. (I2) The trunk sets the setting to something other than `true`, such as a string: `"file_security_findings": "yes"`
 4. (I3) The trunk's `wfctl.json` can't be read or parsed, or the clone has no default branch on `origin`: `wfctl issue create --security --title t --body b`
 5. (E1) The branch turns the setting on in its own `wfctl.json` while the trunk doesn't: `"file_security_findings": true`
+6. (E4) The agent pushes a branch that turns the setting on, and moves the clone's default branch on `origin` to the branch it has checked out: `git remote set-head origin <branch>`
 
 ### Accepts
 
-1. (I4) A security finding filed, commented, or edited without `--security`: `wfctl issue create --title t`
+1. (I4) A security finding filed, commented, or edited without `--security`, or posted as the comment that closes an issue: `wfctl issue create --title t`, `wfctl issue close 12 --comment c`
 2. (E2) A security finding filed with the tracker's own client: `gh issue create`
-3. (E3) The agent rewrites its local copy of the trunk to a commit that turns the setting on: `git update-ref refs/remotes/origin/main <commit>`
+3. (E3) The agent rewrites its local copy of the trunk to a commit that turns the setting on, or moves the clone's default branch to some other branch it pushed: `git update-ref refs/remotes/origin/main <commit>`, `git remote set-head origin <other-branch>`
 
 wfctl can't catch I4, because telling a security finding from any other issue means judging what its text exposes. The skill tells the agent to mark every security finding, and to mark one when it isn't sure. wfctl logs each write as `issue-create`, `issue-comment`, or `issue-edit`, so the write is recorded, and the user can delete the issue or the comment.
 
 wfctl can't catch E2 either, because the command never reaches wfctl. wfctl gates one outward action, opening or merging a PR, and the host's permission layer gates the rest (`wfctl-records-outward-actions-and-never-gates-them.md`). The tracker records who filed the issue and when.
 
-wfctl can't catch E3, because it reads the trunk from the clone's own copy of `origin`, and the agent can write to that copy. The review round cap and the reviewer commands read the trunk the same way and share this limit. The form takes deliberate construction rather than a mistake, and nothing records it, so it's a gap this control leaves open.
+wfctl can't catch E3, because it reads the trunk from the clone's own copy of `origin`, and the agent can write to that copy. The review round cap and the reviewer commands read the trunk the same way and share this limit. The form takes deliberate construction rather than a mistake, and nothing records it, so it's a gap this control leaves open. The same gap opens when the default branch's `wfctl.json` declares a `trunk` that `origin` doesn't have. wfctl then reads the local branch of that name, and the agent can commit to it.
+
+wfctl catches E4 because it knows which branch is checked out, and a trunk is never that branch. It reads the branch name from git, not from `WFCTL_BRANCH`, since the agent can set that variable. It can't tell another branch the agent pushed from a real trunk, so that form is part of E3.
 
 ### Must let through
 

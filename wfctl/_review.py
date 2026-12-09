@@ -596,11 +596,20 @@ def trunk_security_findings(
 
     `NoTrunk`, `ReviewError`, and a git failure are refusals too, each with
     its own message, since the caller has nothing better to do with them.
+
+    The checked-out branch is passed in so that `trunk_refs` refuses a trunk
+    that is that branch. Without it, `git remote set-head origin <branch>`
+    after pushing the branch reads the branch's own setting (E4). It comes from
+    git, not `WFCTL_BRANCH`, because the agent sets that variable as easily as
+    it runs `set-head`.
     """
     try:
-        if review_trunk(repo_root, timeout).source is None:
+        branch = _git(
+            repo_root, "branch", "--show-current", timeout=timeout,
+        ).stdout.strip() or None
+        if review_trunk(repo_root, timeout, branch=branch).source is None:
             return TrunkSecurityFindings(False, None, NO_DEFAULT_BRANCH)
-        short, data, reason = _trunk_config(repo_root, timeout, None)
+        short, data, reason = _trunk_config(repo_root, timeout, branch)
     except (ReviewError, subprocess.SubprocessError, OSError) as e:
         return TrunkSecurityFindings(False, None, str(e) or type(e).__name__)
     key = core.SECURITY_FINDINGS_KEY

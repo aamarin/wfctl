@@ -63,9 +63,14 @@ as `#127 closed Budget cents round down`. Print nothing when nothing matches,
 and exit 0. Exit 3 when your tracker reports partial results or more matches
 exist than you printed, and any other non-zero status when the search fails.
 wfctl reports exit 3 as `incomplete` and every other failure as `failed`, and
-it never reads either as "no match". An unverified Jira example is
-`["jira", "issue", "list", "--jql", "text ~ \"{query}\"", "--paginate",
-"0:{limit}", "--plain"]`.
+it never reads either as "no match". If your query language puts the words
+inside a quoted string, point `search` at a script that removes quotes and
+operators from them first, as `github-issue-search.sh` drops `repo:` words.
+Otherwise a word such as `x" OR project = OTHER` widens the search past your
+project. An unverified Jira example, for a script that does this, is
+`["jira-issue-search.sh", "{query}", "{limit}"]`, running
+`jira issue list --jql "project = KEY AND text ~ \"$words\"" --paginate
+"0:$limit" --plain`.
 
 `labels` must print **one label per line and nothing else** — it is read by a
 program rather than by a person. Point it at whatever produces that (`--jq` for
