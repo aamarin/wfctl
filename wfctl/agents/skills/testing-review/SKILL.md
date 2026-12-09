@@ -1,6 +1,6 @@
 ---
 name: testing-review
-description: "Review whether a change's testing is adequate, as a reviewer who didn't write it. The pre-code mode reads test-plan.md before any code: on the spec route `/plan-review` runs it first, and on the no-spec route steps 4 and 5 of the design passes run it, after `/test-planning` and again when writing the cases changes the plan. The post-code mode, which reads the tests and the implementation evidence after the code, is added by #879. Writes testing-review.md and the plan's Assessment section, and never edits the plan."
+description: "Review whether a change's testing is adequate, as a reviewer who didn't write it. The pre-code mode reads test-plan.md before any code: on the spec route `/plan-review` runs it first, and on the no-spec route steps 4 and 5 of the design passes run it, after `/test-planning` and again when writing the cases changes the plan, and it writes testing-review.md and the plan's Assessment section. The post-code mode runs as a review group once the code is committed, reads the tests, the run's commits, and the plan's Implementation evidence, and writes one report to the run's reports folder. Neither mode edits the plan."
 ---
 
 # Testing review
@@ -15,12 +15,16 @@ next (`pre-code-testing-review`).
 The skill has two modes:
 
 1. **Pre-code**, below, reads the test plan before any code is written.
-2. **Post-code** reads the tests and the plan's `Implementation` evidence after
-   the code. #879 adds it.
+2. **Post-code**, further down, runs as a review group once the code is
+   committed. It reads the tests, the run's commits, and the plan's
+   `Implementation` evidence, and writes one report to the run's reports
+   folder.
 
-Both modes share the inputs, the finding fields, the dispositions, and the
-limits on what the reviewer decides. Those are in `## Both modes`, and each
-mode's section adds only what differs.
+Both modes share the limits on what the reviewer decides, the inputs, and the
+dispositions. Those are in `## Both modes`, and each mode's section adds only
+what differs. The finding fields there are the pre-code mode's, and a rule in
+that section that holds for one mode alone says so and names the other mode's
+rule.
 
 ## Both modes
 
@@ -29,10 +33,12 @@ mode's section adds only what differs.
 The reviewer reports. A finding says what is missing and why it matters, and a
 person or another step decides what to do about it.
 
-1. The reviewer never edits the reviewed plan, its sources, or the code. It
-   writes two things, on both routes: `testing-review.md` in the spec folder,
-   and the plan's `Assessment` section. The planning agent and the
-   implementing agent never write `Assessment`.
+1. The reviewer never edits the reviewed plan, its sources, or the code. The
+   pre-code reviewer writes two things, on both routes:
+   `testing-review.md` in the spec folder, and the plan's `Assessment` section. The planning agent
+   and the implementing agent never write `Assessment`. The post-code reviewer
+   writes only its report in the run's reports folder, and leaves both files
+   as the pre-code review left them, since it reads them as input.
 2. The reviewer never states an expected behavior no source states. When the
    plan needs an outcome the sources don't give, that is a finding, and the
    finding names who decides it.
@@ -83,15 +89,20 @@ on disk.
    skipped the spec. A file looked for and not found is `absent`.
 
 A plan whose `Inputs` table doesn't match the files on disk was written
-against something else. Report that as a BLOCKER rather than reviewing the
-plan against inputs it never read, since tests written from that plan can show
-the wrong behavior.
+against something else. Report that as a BLOCKER in the pre-code mode, rather
+than reviewing the plan against inputs it never read, since tests written from
+that plan can show the wrong behavior. In the post-code mode, the code already
+exists and the reviewer still judges it, so the mismatch is a `WARNING` naming
+the input (`references/post-code-report.md`, rule 12).
 
 ### Findings
 
-Each finding is one gap in the plan, and it carries these fields:
+Each pre-code finding is one gap in the plan, and it carries these fields:
 
-1. An ID, `TR-001` onwards. A reassessment carries every earlier finding
+1. An ID, `TR-001` onwards, in the pre-code mode. A post-code finding has no
+   ID and no MAJOR or MINOR. It is one line with a `code-review` severity, and
+   the report's table cites it by its position, as
+   `references/post-code-report.md` shows. A reassessment carries every earlier finding
    forward under its ID, marked `open` or `fixed`, so `plan-review.md` and the
    PR body can cite it. A new finding takes the next number.
 2. A priority, BLOCKER, MAJOR, or MINOR:
@@ -259,16 +270,192 @@ The two shipped examples show the two shapes the no-spec route meets most:
 
 ### What it doesn't do
 
-It doesn't read the change's code, since it judges the plan, even when step 5
-of the design passes runs it after the code exists. The one exception
+The pre-code reviewer doesn't read the change's code, since it judges the
+plan, even when step 5 of the design passes runs it after the code exists. The one exception
 is a test a `reused` case names: the reviewer opens that test to confirm it
 exists and shows the outcome, and reads nothing else in the file. It doesn't
 run the tests, and it doesn't mutate anything to see whether a test would
 catch it. #880 designs that
-for the post-code mode.
+for the post-code mode. The post-code reviewer reads the run's commits, as its
+section below says, and runs nothing either.
 
 ## Post-code mode
 
-#879 adds this mode after the pre-code mode ships. It reads the tests the
-change added and the plan's `Implementation` evidence, and it uses the shared
-section above. Until it lands, nothing runs this mode.
+The post-code review checks whether the tests a change added show what the
+test plan promised. A repository turns it on by adding a review group whose
+`skill` is `testing-review`. The review panel runs that group after `security`
+and `code`, so it reads the tests once their fixes are committed.
+`docs/reference.md` shows the block to add, under "Adding a testing review
+group". Each reviewer writes one report, and wfctl counts it the same way it
+counts any other group's report.
+
+### Inputs
+
+Read these before judging anything:
+
+1. **The run record**, `<reports folder>/run.json`, which names the run's head
+   and the commits it covers. The report's `Reviewed` line names that head.
+2. **The test plan**, `test-plan.md` in the folder `wfctl feature-paths`
+   prints. Read all of it: `Inputs`, `Policy`, `Obligations`, `Cases`,
+   `Failure families`, `Escalations`, `Assessment`, and `Implementation`.
+   Compute its identity for the report's `Plan` line, from the repository
+   root, with `cat <spec folder>/test-plan.md | git hash-object --stdin`.
+3. **The testing policy**, every accepted record whose name starts with
+   `testing-policy`, as `wfctl arch context` lists them. The report's
+   `Policy` line names each one applied, or reads `none`.
+4. **The commits**, with `git show <sha>` for each commit `run.json` lists.
+   They show the tests and code the change adds, and the order they came in.
+5. **The pre-code review**, `testing-review.md` beside the plan, and the
+   plan's `Assessment` section. An open finding there can keep an obligation
+   unresolved, as the rubric's first dimension says.
+6. **The suite's result at the head**, from the `definition of done` entry in
+   the `facts` list `wfctl status` prints with `--json`. The fact names the
+   commit wfctl verified, which is the tree's current commit, and the
+   coordinator may have committed since the run started. If the fact reads
+   `met` but the commit the fact names isn't the run's head, or it names no
+   commit, such as "passed on this tree", write `none recorded at <head>` and treat
+   it as form 5 below. Otherwise read it as one of five forms, and write the
+   form on the report's `Verification` line:
+   1. `met`, passed at the head, in a repository with no light list:
+      `full pass at <head>`.
+   2. `met` with a full pass at the head, in a repository with a light list:
+      `full pass at <head>`.
+   3. `met` with only a light pass at the head: `light pass at <head>`. Only
+      the tests the light list picks ran, so rely on each case's own
+      `passes at` row for the rest, and say so in the evidence.
+   4. `n/a`, no definition of done declared: `none declared`. There is no
+      run to wait for, so this adds no finding.
+   5. `unmet`: `none recorded at <head>`. Report one `WARNING` saying no
+      verification is recorded at the head, and judge each obligation on its
+      other evidence without changing its status for this.
+
+If `test-plan.md` is missing, there is nothing to judge the tests against.
+Write the report with an empty table, one `BLOCKER` against `test-plan.md`,
+and `Request changes`, as `examples/post-code-missing-plan.md` shows.
+
+### What the post-code reviewer may not do
+
+The post-code reviewer works in the same tree as the agent that implemented
+the change, and that agent may still be working there. So it judges the
+evidence on record and changes nothing:
+
+1. It doesn't edit the plan, the tree, or any file the project reads back as
+   evidence. Its report is the one file it writes.
+2. It doesn't check out another commit in the shared tree, and it doesn't run
+   tests or coverage tools there. Every failing-commit claim is marked
+   `not replayed` until #880's isolated execution can replay it, and
+   `references/post-code-rubric.md` says when such a claim still supports
+   `verified`.
+3. It doesn't grant an exemption, accept a risk, or settle a question the plan
+   or a pre-code finding leaves to a person. Those reach the report as open
+   findings ending ` · Decides: <who>`.
+
+### Steps
+
+1. Read the inputs above, and compute the plan's identity.
+2. Run the four dimensions in `references/post-code-rubric.md`: requirements
+   and risk coverage, plan fulfillment, structural coverage, and defect
+   detection.
+3. Give every obligation in the plan one row, in the plan's order, with
+   exactly one status. Read it from the obligation's disposition by the
+   mapping in `references/post-code-report.md`, so an `exemption claimed`
+   obligation reads `exempted` or `unresolved` and never `verified`:
+   1. `verified`: a named test shows the expected outcome at the head, and a
+      case marked `Fails before` has a failure claim that holds.
+   2. `exempted`: an accepted testing policy grants the exemption, and the
+      change meets its conditions.
+   3. `accepted risk`: the plan names a person, not an agent, and where they
+      accepted it, and the reviewer reads the acceptance there and quotes it.
+   4. `unresolved`: anything else.
+
+   An obligation the plan withdrew gets the marker `withdrawn` in its Status
+   cell and its reason in Evidence. The marker isn't a fifth status. If the
+   reason doesn't hold, such as an obligation merged into one the plan
+   doesn't have, the row reads `unresolved` with a finding. While the plan's
+   `Implementation` section reads pending, every row reads `unresolved`, a
+   withdrawn one included.
+4. Write the report to `<reports folder>/<id>.md`, in the form and by the
+   rules in `references/post-code-report.md`. The verdict is
+   `Request changes` while any row reads `unresolved`, or any `BLOCKER` or
+   `WARNING` stands. Otherwise it's `Approve`.
+
+The examples show the shapes a reviewer meets most:
+`examples/post-code-seeded-defects.md` for a change with gaps,
+`examples/post-code-clean.md` for one with none,
+`examples/post-code-warning-only.md` for one whose only finding is a
+`WARNING`, and `examples/post-code-missing-plan.md` for a change with no
+test plan.
+
+### Reconciling post-code findings
+
+This section is for the agent running the panel, not the reviewer. It
+reconciles the testing group's findings at `fanning-out-code-review` Step 5,
+and a testing finding has one more disposition than a code finding,
+`escalated`, since some obligations only a person can close.
+
+Before starting the testing group, run `wfctl verify --light`, or
+`wfctl verify` if the repository declares no light list, at the head. The
+reviewers read the suite's result at the run's head, and with no pass
+recorded there each report carries a `WARNING` that costs a round.
+
+1. **An unresolved obligation is fixed or escalated.** A fix is a commit
+   that adds or strengthens the test, and updates the plan's
+   `Implementation` row. The next run reviews that commit.
+2. **To escalate, run `/test-planning` with the finding.** That run sets the
+   obligation's disposition to `escalated` and adds its `Escalations` entry,
+   since the plan's contract gives those two sections to the planning skill.
+   It changes nothing else. It doesn't withdraw the obligation or change its
+   expected outcome, since either edit would remove the reason for the
+   finding with no reviewer reading the change. The finding's disposition in
+   the panel's table is `escalated`. Both sections sit in the planned part,
+   so run the pre-code mode again before the next testing run, the way the
+   route runs it, so its `Assessment` names the planned part as it now
+   reads. Without it, every later report carries a `WARNING` that the
+   pre-code review is out of date.
+3. **An obligation the plan already marks `escalated` stays escalated until
+   its person answers.** On a later run it still reads `unresolved` with its
+   `BLOCKER`. Give that finding `escalated` again, citing the existing
+   `Escalations` entry, with no new `/test-planning` run and no fix commit.
+   Once the person records an `answered:` line, the reviewer reads the
+   obligation by `post-code-report.md`'s mapping table. If the answer gives
+   the outcome, run `/test-planning` with the `answered:` line to add the
+   obligation whose `Source` cites it, as `plan-contract.md` says, then run
+   the pre-code mode again as item 2 does, since the new obligation is in
+   the planned part. A deferral needs neither run.
+4. **Reject a testing finding only with evidence.** The disposition table
+   names the test and commits that verify the obligation, or the policy rule
+   that exempts it. An implementing agent's equivalence claim for a surviving
+   mutant doesn't support a rejection, since the reviewer has to confirm
+   equivalence from the code.
+5. **Only a person accepts a risk.** The coordinator never gives a testing
+   finding the disposition `accepted` on a person's behalf. When the plan
+   names the person and where they accepted it, the next run reads
+   `accepted risk`.
+6. **A disagreement between testing reviewers is a finding.** When one
+   reviewer reads an obligation `verified` and another reads it
+   `unresolved`, don't pick the majority. Check the evidence yourself, and
+   fix or escalate unless the evidence shows it verified.
+7. **A question that already names its person waits for that person.** A
+   finding ending ` · Decides: <who>` on an obligation that isn't
+   unresolved, such as a late case's escalation, an `escalated:` `Gaps` row,
+   or an open pre-code finding, already says who answers it. Give it
+   `escalated`, citing the row or finding, and don't run `/test-planning`
+   for it, since `implementing-the-plan.md` keeps those questions out of
+   `Escalations`. It stays open until that person answers.
+   A finding the reviewer raised with no plan row or pre-code finding behind
+   it, such as a policy departure from the rubric's defect-detection item,
+   has no place in the plan for an answer, so run `/test-planning` to add
+   an `Open clarifications` item naming the finding, by its dimension and
+   what it says, and its `Decides`, and
+   change nothing else. That section sits below the planned part, so it
+   needs no pre-code rerun, and `opening-a-change` names the item in the PR
+   body.
+
+An agent sign-off at the round cap doesn't resolve a testing obligation.
+Under auto-approve, once the round cap is reached, don't run
+`wfctl review agent-sign-off` while any obligation reads `unresolved` or
+is one the plan marks `escalated` with no `answered:` line, or any testing
+finding ends ` · Decides: <who>`. Stop and ask the user to sign off with `wfctl review sign-off --head <sha>`, the same
+stop `opening-a-change` makes for an open question in the test plan or its
+pre-code review. Filing an issue doesn't answer the question, and the
+agent's sign-off would let the change merge with the question still open.

@@ -102,13 +102,16 @@ failing test also gets its own commit is the repository's choice, and the
 plan's `Policy` section says which testing policy applies. wfctl's own policy
 requires the separate commit, and a repository with no testing policy doesn't.
 
-The separate commit is the stronger evidence, because a reviewer can check it
-out and see the failure. For `failed before <commit>`, the reviewer instead
-checks out that commit's parent, restores the test from the commit, and runs
-it, taking the test from the branch for a case that came after its code. That
-shows the failure only when the code under test already existed there, so a
-failure seen against a stub that was never committed can't be replayed, and
-the row says so. In #947, a
+The separate commit is the stronger evidence, because the commit holds the
+failing test on its own and anyone can see the failure there. For
+`failed before <commit>`, a replay runs at the commit's parent with the test
+restored from the commit, taking the test from the branch for a case that came
+after its code. That replay shows the failure only when the code under test already
+existed there, so a failure seen against a stub that was never committed can't
+be replayed, and the row says so. The post-code reviewer doesn't replay either
+form in the shared tree. It judges the failure line against `git show` on the
+commit and marks the claim not replayed, until #880's isolated execution can
+run it. In #947, a
 test and its code shared one commit in wfctl, and splitting it later would
 only have shown the test failing on a missing module.
 

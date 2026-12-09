@@ -967,7 +967,7 @@ def test_no_summary_of_the_reference_drops_the_policy_condition() -> None:
     assert "`failed at <commit>` or `failed before <commit>`" in design
 
 
-_REPLAY = "checks out that commit's parent, restores the test from the commit, and runs it"
+_REPLAY = "replay runs at the commit's parent with the test restored from the commit"
 
 
 def test_a_shared_commit_failure_is_replayed_with_the_test_restored() -> None:

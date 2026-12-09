@@ -397,6 +397,36 @@ would pass a PR nobody reviewed. `wfctl check reviews --base <branch>` lists
 the unreviewed commits from the git notes and exits 1 while any remain, so a CI
 job can fail the PR on it. wfctl's own `review` CI job does that.
 
+### Adding a testing review group
+
+The testing review checks the tests a change adds against its test plan, once
+the code is written. It reports what a passing suite can hide, such as a
+critical case with no test, an assertion too weak to fail, or a case left out
+with no reason. To turn it on, add a group that runs the `testing-review`
+skill to the `wfctl.json` on your trunk:
+
+```json
+{
+  "review": {
+    "groups": [
+      { "group": "testing", "skill": "testing-review",
+        "reviewers": [ { "name": "claude", "count": 3 } ] }
+    ]
+  }
+}
+```
+
+wfctl needs no other change. The group runs after `security` and `code`, so it
+reviews the tests after both groups commit their fixes. Its reviewers get the
+ids `t1` to `t3`, and it has the same round cap and sign-offs as every other
+group. If your repository already has a group whose name starts with `t`, give
+the testing group a different name, since no two groups can share a first
+letter.
+
+The group is opt-in. A repository that doesn't add it keeps `security` and
+`code` only, and wfctl's own `wfctl.json` doesn't list it yet. The pilot in
+#881 decides whether wfctl turns it on for itself and with how many reviewers.
+
 ## Challenging the tests with a fault (`faults`, `wfctl fault`)
 
 A fault is a small, deliberate bug in the source, such as `<` changed to `<=`

@@ -423,7 +423,10 @@ run first, in that order, whether or not the list names them. The code group
 reviews the security group's fixes. Every other group follows in list order and
 reviews the result of both. By default, the `security` group runs the
 `reviewing-security` skill and every other group runs `code-review`. Any group
-can name its own skill with `skill`.
+can name its own skill with `skill`. A repository can add a testing group that
+runs the `testing-review` skill to check the tests against the test plan, and
+`docs/reference.md` shows the block to add under "Adding a testing review
+group".
 
 One group can carry `"when": "first"`, such as a CodeRabbit group with an
 hourly limit. It runs ahead of `security` and `code`, and it reviews once per
