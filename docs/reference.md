@@ -1065,6 +1065,16 @@ wfctl starts. The exception is a security finding: `create`, `comment`, and
 is record each one that succeeded, as `issue-comment`, `issue-create`,
 `issue-label`, `issue-edit` or `issue-close` — see [Outward actions](#outward-actions-report-action-report-block).
 
+To turn the setting on or off, run `wfctl install-skills --security-findings
+on` or `off`, which writes the key into this repository's `wfctl.json` and
+changes no other line. If you run `install-skills` at a terminal without the
+flag, and without `--yes`, it asks "File security findings in this
+repository's tracker?" once, defaulting to no, and writes either answer so it
+doesn't ask again. Say yes only if the tracker is private. The answer is
+written only once the install goes ahead, so answering no at `Proceed?` leaves
+`wfctl.json` unchanged. The setting takes effect once the change merges to the
+trunk, since wfctl reads the trunk's copy, not the branch's.
+
 `edit <id>` takes `--title`, `--body`, or both, and calls the backend once per
 field, title first. Each call that succeeds is recorded as its own `issue-edit`.
 If the body write fails after the title landed, wfctl prints `✗ title changed,
