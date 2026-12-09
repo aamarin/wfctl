@@ -62,6 +62,7 @@ The baseline spreads the upload over every write entry, and a PR still needs a f
 ## Consequences
 
 - An issue filed with `--attach` exists for a moment with the local reference in its body. If the attach then fails, the issue stays that way until the agent runs the attach again, and wfctl prints the command with the issue's id.
+- `attach` relies on `create` printing the new item's reference as its first line, in a form the backend's own `attach` takes as its id. The GitHub script already prints the issue URL there, and the `scaffold-tracker` skill tells a custom backend's author to do the same.
 - `create --attach` makes two backend calls instead of one, so it takes longer and logs two actions, `issue-create` and `issue-attach`.
 
 ## Verification
