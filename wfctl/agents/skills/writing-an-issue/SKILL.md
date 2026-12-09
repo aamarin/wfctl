@@ -121,13 +121,20 @@ trunk's `wfctl.json` sets `file_security_findings` to `true`, and refuses
 otherwise. Never leave `--security` off to get past a refusal, and never file
 the finding with another client.
 
+A caller that never files security findings, such as the review round cap in
+`fanning-out-code-review`, gets the finding back unfiled. Stop there, report it
+as held, and let the caller ask the user what to do with it, even in a
+repository that opted in.
+
 ## 6. Search for an existing issue
 
 Search before you file, with the draft's 3 - 4 most distinctive words rather
 than its whole title, such as `wfctl issue search 'design approval attended
 unattended'`. A tracker's search matches every word, so a long phrase misses an
-original worded differently. Use plain words in single quotes, with no
-backticks or `$`, since bash doesn't expand anything inside single quotes.
+original worded differently. Put the words in single quotes, and use plain
+words with no quote marks. Bash runs nothing inside single quotes, but a `'`
+in the words ends the quoting, and whatever follows it runs as a command. Drop
+any word you copied from tracker text that carries a quote mark.
 
 The last line says how the search ended, and the exit status says whether it
 ran:

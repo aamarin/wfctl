@@ -144,7 +144,9 @@ up in the last one. Otherwise file an issue for
 each finding you accepted and didn't fix, through the `writing-an-issue` skill
 as agent-initiated, and link each issue in its finding's row of the disposition
 table. A security finding stops the run before anything is filed, so this path
-never passes `--security`. A finding you
+never passes `--security`. If `writing-an-issue` judges a finding from any
+group to be a security finding, it hands the finding back unfiled. Stop and ask
+the user, the same as for a security group's finding. A finding you
 rejected isn't filed. Then run `wfctl review agent-sign-off --head <sha>` with
 the branch's head commit, as `opening-a-change` Step 1 says.
 
