@@ -14,7 +14,7 @@ The pass state is the `plan-review` sub-step that `wfctl status --json` reports.
 | 2 | no scan, or scan short | changed | any | review, since "the first two rows" puts the input check on this row | scan | P2 |
 | 3 | BLOCKERs open, each citing `plan.md` | match | any | revise | revise | |
 | 4 | BLOCKERs open, one citing `test-plan.md` only | any | any | refine the test plan, then review | same | |
-| 5 | BLOCKERs open | changed | any | review | review | |
+| 5 | BLOCKERs open, none citing `test-plan.md` only | changed | any | review | review | |
 | 6 | no report, or stale | any | any | review | review | |
 | 7 | done | match | replay | review | no run | P1 |
 | 8 | done | match | explicit | review | review | |
@@ -59,4 +59,4 @@ The table can't show three things:
 2. Whether a sign-off from earlier in the branch's history still counts after later edits and reviews (row I6).
 3. Whether a person's direction survives a restart between the reply and the refinement.
 
-Those depend on the order of events, which is what the TLA+ models in this folder check.
+Those depend on the order of events. The TLA+ models in this folder check the first two. They don't check the third, because a restart in `DesignPassStop` never falls between a person's reply and the agent writing it down (assumption 3 in the evaluation scan).

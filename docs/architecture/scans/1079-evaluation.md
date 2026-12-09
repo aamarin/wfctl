@@ -8,7 +8,7 @@ Nothing here changes a skill, `wfctl.json`, or who approves what. The correction
 
 - Verdict: inconclusive
 - Scope: `/plan-review` section 1 (the mode table and the input check), `/speckit.implement`'s test plan check, design passes step 4, the plan sign-off in `wfctl/cli.py` (`step_sign_off_cmd`), and the plan review pass in `wfctl/_evidence.py` (`plan_review`), all at `main` 02b536ee. Five upstream projects, each at a pinned commit.
-- Ran against: wfctl 0.31.0, with skills installed from this working copy at 02b536ee (bundle `1b31f13503f4`, installed 2026-12-09T15:24Z). TLC 2026.12.06.053005 (rev ee917f6) from the `tla2tools.jar` v1.8.0 release asset, sha256 `28db9aefb82351b746c3d87cfab58a9c82ae704ebcc9ee7544b79e68462d6f1b`, matching the digest GitHub publishes. OpenJDK 21.0.13.1 from Ubuntu's `openjdk-21-jre-headless` package. The `tlc.sh` runner from opum-ai/proof-skills at `578749fd8baa6456d89d7a0037c88bc09a89213d`.
+- Ran against: wfctl 0.31.0, with skills installed from this working copy at 02b536ee (bundle `1b31f13503f4`, installed 2026-12-09T15:24Z). TLC 2026.12.06.053005 (rev ee917f6) from the `tla2tools.jar` asset of the `v1.8.0` rolling release, built 2026-12-06, sha256 `28db9aefb82351b746c3d87cfab58a9c82ae704ebcc9ee7544b79e68462d6f1b`, matching the digest GitHub publishes. OpenJDK 21.0.13.1 from Ubuntu's `openjdk-21-jre-headless` package. The `tlc.sh` runner from opum-ai/proof-skills at `578749fd8baa6456d89d7a0037c88bc09a89213d`.
 - Detail: `docs/architecture/scans/1079-experiment/`, holding both models, the decision table, every TLC configuration, and the log and trace of every run in the final sweep.
 
 The verdict is `inconclusive` because no test checks that the code or the skills conform to the model, #1065 hasn't taken up the proposals yet, and the maintainer hasn't decided on the method.
@@ -28,7 +28,7 @@ The verdict is `inconclusive` because no test checks that the code or the skills
 | G | Conformance: which existing tests pin the same rows | Outstanding (finding 8): the tests pin the skill text and the sign-off's binding, and none pins the sequences the model found |
 | H | Properties, assumptions, bounds, versions, results, and counterexamples delivered to #1065 as a comment | Resolved: posted on #1065 |
 | I | Model effort, runtime, and token use where observable | Resolved (finding 9) |
-| J | A #1062 pilot note for each review run | Deferred (this branch ran no plan review, and its code review hasn't started) |
+| J | A #1062 pilot note for each review run | Resolved: one entry per code review run in the spec folder's `pilot-1062.md`, and no plan review ran |
 | K | Models of the historical #1030 and #1048 cases | Deferred (the handoff holds them until this round shows modeling is worth it, and finding 10 says it does for authority changes) |
 | L | The maintainer's decision on the method and on any upstream skill | Outstanding (finding 10 recommends, and nothing is adopted) |
 
@@ -59,7 +59,7 @@ proof-skills is the only candidate whose runner both executes TLC and reports it
 
 The table also lists row I6, a BLOCKER open while a sign-off names the current `plan.md`, but it can't show whether a sequence of steps reaches that row with a BLOCKER the person never saw.
 
-#### 3. TLC confirms the four items on `main`, each with a shortest counterexample
+#### 3. TLC confirms the four items on `main`, each with a counterexample
 
 Each trace is in `docs/architecture/scans/1079-experiment/runs/`, and each was found in about 1 second.
 
@@ -82,7 +82,7 @@ TLC found this sequence with only a person able to sign off and implement reacha
 
 This means a person's sign-off authorizes a BLOCKER the person never saw, found against a spec that didn't exist when they signed. The same holds when the test plan's planned part changes after a sign-off (`RR_mut_signplan_P4b`, which applies today's binding to the proposed fix).
 
-A stricter reading counts any later review as replacing a sign-off, even when the inputs are the same. TLC shows that reading is also broken today (`RR_asis_P4_person`): a re-review of unchanged inputs finds the BLOCKER the person accepted, and the pass stays `done`. Whether a re-review of the same inputs needs a new sign-off is a policy question for #1065.
+A stricter reading counts any later review as replacing a sign-off, even when the inputs are the same. TLC shows that reading is also broken today (`RR_asis_P4_person`): after a clean review, a person signs off, a replayed review of the same inputs finds a new BLOCKER the person never saw, and the pass stays `done`. Whether a re-review of the same inputs needs a new sign-off is a policy question for #1065.
 
 #### 5. TLC found two gaps in the fix this evaluation proposed for item 5
 
@@ -104,7 +104,7 @@ The proposal that passes every property writes the person's answer or direction 
 
 #### 7. The model found paths the table didn't, and every one involved a sequence of steps
 
-The table found the four listed items, and on those the model added only shortest traces. The model found three things the table didn't: the sign-off sequence in finding 4, and the two gaps in finding 5. Each needs at least four steps in a particular order, which a table row can't express. The `mut_rows` dead end in finding 6 was planted deliberately, so it shows the check works rather than finding something new.
+The table found the four listed items, and on those the model added only counterexample traces. The model found three things the table didn't: the sign-off sequence in finding 4, and the two gaps in finding 5. Each needs at least four steps in a particular order, which a table row can't express. The `mut_rows` dead end in finding 6 was planted deliberately, so it shows the check works rather than finding something new.
 
 The model also found one error in itself. In round 1, the model let a person say "refine again" while a reassessment was still pending, so L1 failed on a direction that no longer applied. The guard now requires the stop to be current.
 
@@ -117,7 +117,7 @@ The four sweeps, as they ran:
 | 3 | 41 | written answers and directions bound to the planned part; runs with only a person signing off | `DP_fixed_L1` failed (finding 5's second gap), and `RR_asis_P4_person` failed on a re-review of the same inputs |
 | 4 | 46 | a newer line replaces an older one; P4b added | none: every `fixed` run holds, and every `mut_` variant fails its property |
 
-Only round 4's logs are kept in `runs/`, since each sweep replaced the last. The rounds above are copied from the session's output.
+The logs in `runs/` come from rerunning round 4's 46 configurations after the experiment folder moved, with every result unchanged, so their timings are the rerun's. The rounds above are copied from the session's output.
 
 #### 8. The existing tests pin the rules as text, not the sequences
 
@@ -125,9 +125,9 @@ Only round 4's logs are kept in `runs/`, since each sweep replaced the last. The
 
 A checked model says the proposed rules are consistent at these bounds. It says nothing about whether the requirements are right or whether wfctl and the skills follow the model. For #1065, the conformance cases are finding 4's sequence as a test against `_evidence.plan_review`, and the four routing outcomes in finding 3 as regression cases for the skill text.
 
-#### 9. The modeling cost about 30 minutes and 4 minutes of checker time per sweep
+#### 9. The modeling cost about 30 minutes and 5 minutes of checker time per sweep
 
-Writing the decision table and both models took about 30 minutes of agent time, including the three rounds of corrections [agent-stated estimate]. `ReviewRouting.tla` is 265 lines and `DesignPassStop.tla` is 156. The largest run explored 4,769,535 distinct states in 50 seconds, and a full sweep of 46 runs took between 198 and 297 seconds.
+Writing the decision table and both models took about 30 minutes of agent time, including the three rounds of corrections [agent-stated estimate]. `ReviewRouting.tla` is 265 lines and `DesignPassStop.tla` is 156. The largest run explored 4,769,535 distinct states in 51 seconds, and the committed sweep of 46 runs took about 307 seconds.
 
 The upstream survey ran in a separate subagent, which reported 43,842 tokens for a first attempt that a permission refusal stopped and 88,946 tokens for the survey. This session's own token use isn't visible from inside the session.
 
@@ -135,18 +135,19 @@ Installing Java took a person's approval. A download of a Java runtime into the 
 
 #### 10. Recommendation
 
-A decision table is enough for a change to a routing table, such as #1065 items 1 and 2, provided P5 is checked beside it. A TLA+ model is worth its cost for a change to who may continue past a BLOCKER, such as items 4 and 5, since every defect the table missed came from a sequence of steps involving a sign-off, an edit, a restart, or a second stop.
+A decision table is enough for a change to a routing table, such as #1065 items 1 and 2, provided P5 is checked beside it. A TLA+ model is worth its cost for a change to who may continue past a BLOCKER, such as items 4 and 5, since every defect the table missed came from a sequence of steps involving a sign-off, an edit, or a second stop.
 
-proof-skills' `tlaplus-model` runner is the candidate worth evaluating for selective vendoring, since it runs TLC and reports its exit code. Vendoring it would mean a pinned commit, a hash-checked jar, and no use of its installer. Adopting any of it is the maintainer's decision, and the historical #1030 and #1048 models should wait until #1065 shows whether these properties prevent rework.
+proof-skills' `tlaplus-model` runner is the candidate worth evaluating for selective vendoring, since it runs TLC and reports its exit code. Vendoring it would mean a pinned commit, a jar from a fixed release checked against its hash, and no use of its installer. The `v1.8.0` release this evaluation used is a rolling release that GitHub rebuilds, so its digest stops matching after the next rebuild. Adopting any of it is the maintainer's decision, and the historical #1030 and #1048 models should wait until #1065 shows whether these properties prevent rework.
 
 ### Assumptions and limits
 
 1. A file is a version number. The model doesn't see which lines changed, so any edit counts as a change.
 2. The reviewer's verdict is a free choice, so the model explores every outcome, including outcomes a real reviewer wouldn't reach.
-3. A restart happens only when the agent has stopped, since the restart hook runs at the end of a turn.
+3. A restart happens only when the agent has stopped, since the restart hook runs at the end of a turn. In `DesignPassStop`, the agent always has a step left while a person's answer or direction is unwritten, so a restart never falls between the reply and the agent writing it down. That means the model doesn't check that a direction survives a restart, and by reading the rules, a variant that kept the direction only in the conversation would pass every property. No run tested that variant.
 4. An explicit re-review is a request the current session holds. The model assumes #1065 adds a signal that tells it apart from a replayed handoff, since today a person typing `/plan-review` and a resumed session running it look the same.
-5. The review cap is a bound on rounds, not the auto-approve cap's revocation, and a sign-off doesn't change the round count.
+5. The review cap is a bound on rounds, not the auto-approve cap's revocation, and a sign-off doesn't change the round count. On `main`, `review_count` counts each sign-off toward the auto-approve cap like a review. Finding 4's sequence stays within the cap either way, so its result stands.
 6. Refinement at the bound leaves the planned part unchanged, which can hide a path that needs more edits than the bound allows.
+7. The `fixed` variants let only a person sign off, which answers #100's open question one way. Their P3 and P4 results hold only if only a person may run `wfctl step sign-off`.
 
 ### What waits on the maintainer
 

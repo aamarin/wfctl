@@ -8,26 +8,32 @@ These two models check the plan review routing, the plan sign-off, implement's g
 2. `DesignPassStop.tla` models design passes step 4's stop on an open BLOCKER and how a person continues it (#1065 item 5).
 3. `decision-table.md` is the same rules as a decision table, written before either model ran.
 4. `cfg/` holds one TLC configuration per variant and property.
-5. `runs/` holds the TLC log of every run in the final sweep, and the counterexample trace of every run that found one.
+5. `runs/` holds the TLC log of every run in the final sweep, and the counterexample trace of every run that found one. Local paths in the logs are replaced with `<tmp>` and `<scratchpad>`.
 
 ## Rerunning a check
 
 You need a Java runtime (11 or later), TLC, and the `tlc.sh` runner from opum-ai/proof-skills. The runner parses the spec with SANY, runs TLC, and exits with TLC's code: 0 when no property is violated, 12 for a violated invariant, and 13 for a violated temporal or action property.
 
 ```bash
-curl -fsSLo tla2tools.jar https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
-echo "28db9aefb82351b746c3d87cfab58a9c82ae704ebcc9ee7544b79e68462d6f1b  tla2tools.jar" | sha256sum -c -
-git clone https://github.com/opum-ai/proof-skills
-git -C proof-skills checkout 578749fd8baa6456d89d7a0037c88bc09a89213d
-TLA2TOOLS=$PWD/tla2tools.jar PYTHONSAFEPATH=1 bash proof-skills/skills/tlaplus-model/scripts/tlc.sh \
-  docs/architecture/scans/1079-experiment/ReviewRouting.tla --config cfg/RR_asis_P1.cfg --out "$(mktemp -d)/rr-asis-p1" -- -workers 4
+(
+  set -euo pipefail
+  T=$(mktemp -d)
+  curl -fsSLo "$T/tla2tools.jar" https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
+  echo "28db9aefb82351b746c3d87cfab58a9c82ae704ebcc9ee7544b79e68462d6f1b  $T/tla2tools.jar" | sha256sum -c -
+  git clone https://github.com/opum-ai/proof-skills "$T/proof-skills"
+  git -C "$T/proof-skills" checkout 578749fd8baa6456d89d7a0037c88bc09a89213d
+  TLA2TOOLS="$T/tla2tools.jar" PYTHONSAFEPATH=1 bash "$T/proof-skills/skills/tlaplus-model/scripts/tlc.sh" \
+    docs/architecture/scans/1079-experiment/ReviewRouting.tla --config cfg/RR_asis_P1.cfg --out "$T/rr-asis-p1" -- -workers 4
+)
 ```
 
-`--config` is relative to this folder, since the runner changes into the spec's folder before it starts TLC. Keep the clone outside this repository, and read `tlc.sh` before running it.
+Run it from the repository root. It downloads into a new temporary folder, outside the repository, and stops at the first step that fails, including a hash mismatch. `--config` is relative to this folder, since the runner changes into the spec's folder before it starts TLC. Read `tlc.sh` before running it.
+
+The `v1.8.0` release is a rolling release that GitHub rebuilds. The digest above matches the jar built on 2026-12-06, so the check fails after the next rebuild. To pin a jar, use the asset of a fixed tagged release and its digest.
 
 ## Properties
 
-Each property is stated over what happened, using ghost variables that no variant's rules read, so a variant can't satisfy a property by redefining it.
+The properties about what a person accepted read ghost variables. In `ReviewRouting`, `pAuth`, `personSigned` and `lastPS` record what a person signed off on, and no rule reads them, so a variant can't satisfy P3, P4 or P4b by changing what counts as a sign-off. The other properties also read state that the variants' rules write. P2 and P5 read the pass state and the mode table, which differ by variant. S2's answer half reads the `answered:` line the agent writes, so a variant whose agent writes an answer nobody gave would still pass S2, and `mut_self` checks only a direction nobody gave.
 
 | ID | Property | #1065 item |
 |---|---|---|
@@ -80,9 +86,9 @@ The runs below restrict who can act, so a violation has to come through the pipe
 | `mut_self` (broken: agent writes a direction nobody gave) | holds | **violated** ([trace](runs/DP_mut_self_S2.trace.md)) | holds |
 | `mut_code` (broken: code starts with a BLOCKER open) | **violated** ([trace](runs/DP_mut_code_S1.trace.md)) | holds | holds |
 
-| Model | Distinct states (largest run) | Depth | TLC time |
-|---|---|---|---|
-| `ReviewRouting` | 4,769,535 | 20 | 50 s |
-| `DesignPassStop` | 570 | 20 | 1 s |
+| Model | Largest run | Distinct states | Depth | TLC time |
+|---|---|---|---|---|
+| `ReviewRouting` | `RR_asis_P5` | 4,769,535 | 17 | 51 s |
+| `DesignPassStop` | `DP_mut_code_L1` | 570 | 20 | under 1 s |
 
-Every run that found no violation explored its whole state graph, with 0 states left on the queue. A run that found one stopped at the first counterexample, which TLC reaches by breadth-first search, so its trace is a shortest one. TLC's estimate that a fingerprint collision hid a state is at most 1.4E-5 for any run.
+Every run that found no violation explored its whole state graph, with 0 states left on the queue. A run that found one stopped at the first counterexample TLC reached by breadth-first search with 4 workers. That keeps a trace short, but not always the shortest, and a rerun can find a different one: `RR_asis_P4_person`'s trace has 6 states here and had 5 in the first sweep that was committed. TLC's estimate that a fingerprint collision hid a state is at most 1.4E-5 for any run.
