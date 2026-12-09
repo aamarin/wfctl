@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 ---
 
@@ -46,7 +46,10 @@ wfctl derives `attention` where the payload is built, as one answer or none: the
 highest-ranked condition that currently wants a person, carrying the step it
 applies to, its kind, and a detail. It is `null` when nothing wants a person.
 
-The rank is `blocked`, then `manual`, then `stalled` — cause before symptom. A
+The rank is `blocked`, then `approval`, then `manual`, then `stalled` — cause
+before symptom. `approval` is a step held until a person approves something,
+such as a review sign-off or a record accept. It ranks after `blocked` and
+before `manual`, since like a block it is a cause the loop can't clear. A
 worktree that is both blocked and stalled is usually stalled *because* it is
 blocked: the loop retries a step the host is holding, and the evidence does not
 move. Reporting the block reports what to do about it; reporting the stall
@@ -55,7 +58,11 @@ reports what the block is doing.
 The raw conditions stay in the payload unchanged. `attention` is a verdict over
 material a consumer can still read directly, not a replacement for it — which is
 what keeps the single answer from being lossy in the way that matters: the
-second condition is still there for a consumer that wants it.
+second condition is still there for a consumer that wants it. Two of the
+`approval` sources are read from outside the payload, and an outranked one stays
+readable there instead. A proposed record stays listed in the `architecture
+accepted` fact, and an open clarify question stays in the feature's clarify scan
+file.
 
 ## Owns truth
 
@@ -176,3 +183,5 @@ again.
 - 2026-09-20  proposed    — #423's level-2 gate; the first programmatic consumer (#424) is unstarted, so the contract is being written before anything is held to it
 - 2026-09-20  revised     — `attention` carries one ranked condition rather than every applicable one; the list moves to `Considered` with the causal argument that displaced it. Still proposed, so the body was revised rather than superseded
 - 2026-09-20  revised     — the rank was named as "the one contract change the shape check cannot see"; #423's clarify scan widened it to the class, a fourth kind and a re-meant `detail` being the same hole. Still proposed
+- 2026-12-08  revised     — #1009 adds the `approval` kind, ranked second, so a Stop hook can tell a hold that needs a person from one the agent clears (`stop-hook-continues-autonomous-run.md`). Still proposed
+- 2026-12-08  accepted    — approved at the permission prompt

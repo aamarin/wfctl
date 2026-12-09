@@ -112,6 +112,24 @@ nowhere to land once the pane is cleared, so the restart waits for the last one
 rather than handing off without them. A pane that has stopped restarting and
 says so is usually that, and the line names the two commands that take it back.
 
+A second managed Stop hook, `wfctl hook auto-continue`, sends an unattended
+agent that ends its turn between steps back to the next command. It acts only
+under auto-approve, and with auto-approve off it lets every stop through without
+running `wfctl status`. Under auto-approve it still lets the stop through when:
+
+1. The story is complete.
+2. `wfctl status --json` reports `attention`, a hold only a person can clear.
+3. You started the turn with an ordinary message rather than a pipeline command.
+4. Subagents are still running.
+5. The context is past the restart threshold, so only the restart hook acts.
+6. It sent the agent back 3 times and the pipeline didn't move.
+7. Another conversation holds the branch, since the orchestrate skill refuses
+   to run there.
+
+For items 2, 6, and 7, and when the hook itself fails, it prints a line saying why
+it let the stop through. The checks run in the order the docstring of
+`wfctl/session/_auto_continue.py` gives.
+
 `specs/` is gitignored, and this repo records a `spec_root` *outside* the working
 tree. `<repo>/specs` is the default, not the truth: resolution is
 `WFCTL_SPEC_DIR`, then this repo's manifest, then the main checkout's manifest,
@@ -333,12 +351,14 @@ It lives in `wfctl.json` for the same reason `change_check` does. `wfctl check
 config` validates it, including that every PR template in the repo carries each
 listed heading, since a template without one produces a PR that can never pass.
 
-**An in-place change to a tracker config travels by `--tracker <name>`.** A bare
-`install-skills` fills a missing tracker file and never refreshes a present one,
-deliberately — it cannot tell a stale copy from one the project edited, and the
-copy loop takes no backup for a path already on record. So a verb added upstream
-sits unreachable until `wfctl install-skills --tracker github` is run, and
-`tracker-check` printing a short verb list is the tell.
+**The GitHub tracker backend runs from the package, not from
+`.agents/trackers/`.** Its config and scripts are in
+`wfctl/tracker/backends/github/`, and a change there reaches every worktree on
+the next `uv run`, with no install. The folder is outside the bundle's content
+hash, so an edit there doesn't make `doctor` report the skills as stale. A
+custom backend's `.agents/trackers/<name>.json` is the project's file, and no
+install refreshes it. A `github.json` in that folder is never read, and
+`doctor` says so (#266).
 
 ## Declaring a stage of your own
 
@@ -423,7 +443,10 @@ run first, in that order, whether or not the list names them. The code group
 reviews the security group's fixes. Every other group follows in list order and
 reviews the result of both. By default, the `security` group runs the
 `reviewing-security` skill and every other group runs `code-review`. Any group
-can name its own skill with `skill`.
+can name its own skill with `skill`. A repository can add a testing group that
+runs the `testing-review` skill to check the tests against the test plan, and
+`docs/reference.md` shows the block to add under "Adding a testing review
+group".
 
 One group can carry `"when": "first"`, such as a CodeRabbit group with an
 hourly limit. It runs ahead of `security` and `code`, and it reviews once per

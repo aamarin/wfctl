@@ -388,10 +388,22 @@ block on it.
      only the body.
   6. Each finding still open in `testing-review.md`, with its ID and who
      decides it, where its `Decides` field names one.
+  7. Each obligation the plan marks `escalated`, with its `Escalations` entry,
+     since the person its `Decides` names decides it.
+  8. Each obligation the plan marks `withdrawn`, with its reason, since the
+     maintainer decides whether the reason holds.
+  9. Each obligation the plan marks `accepted risk`, with the person and
+     where they accepted it, since an agent wrote the disposition and the
+     maintainer confirms the person accepted the risk.
+  10. Each obligation the plan marks `exemption claimed`, with the policy
+      rule it claims, since the maintainer confirms the claim at the PR, as
+      the testing policy says.
 
   Put them under the template's test details section, such as `Test
   Details`, since the test plan's contract names that section, or under
-  Additional Context when the template has none.
+  Additional Context when the template has none, or under the template's
+  last section when it has neither. These come from the plan, not from the
+  review panel, so they belong in the description.
 - **Copy each problem that needs a person into the body.** `wfctl pre-open`
   lists them under `needs a person`, such as a record nobody has accepted.
   Under auto-approve the run doesn't stop for them, so the body is where the
@@ -691,19 +703,18 @@ This exists because the paragraph above it was skipped across several worktrees
 observable state, so nothing disagreed. Now something does.
 
 **`ℹ No \`fields\` verb for changes` is not a pass, and it is the answer you
-should expect first.** It means the tracker config in this repo predates the
-verb, so the check read nothing and exited 0 — and *no ordinary command tells
-you*. A bare `install-skills` fills a missing tracker file and never refreshes a
-present one; `doctor` does not look inside `.agents/trackers/`; `tracker-check`
-prints the `verbs` section only, never `changes`, which is the half this reads
-first. The refresh is explicit:
+should expect first.** It means the tracker's backend declares no `fields` verb
+for changes, so the check read nothing and exited 0 — and *no ordinary command
+tells you*. The GitHub backend is built into wfctl and declares it, so on GitHub
+the line means the wfctl you ran is older than the verb, and upgrading wfctl
+fixes it. A custom backend's `.agents/trackers/<name>.json` is the repository's
+file, and nothing refreshes it: `doctor` does not look inside it, and
+`tracker-check` prints the `verbs` section only, never `changes`, which is the
+half this reads first. Add the verb to that file and run
+`wfctl tracker-check <name>`.
 
-```bash
-wfctl install-skills --tracker <name>     # `github` for the shipped backend
-```
-
-Until that has been run, and in any repo whose backend declines the verb, do the
-read-back by hand. This is the instruction the check replaces, not one it
+Until then, and in any repo whose backend declines the verb, do the read-back
+by hand. This is the instruction the check replaces, not one it
 retired:
 
 ```bash

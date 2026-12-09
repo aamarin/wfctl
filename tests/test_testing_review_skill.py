@@ -115,9 +115,10 @@ def test_every_reference_and_example_the_skill_names_ships() -> None:
 
 
 def test_the_skill_has_a_shared_section_and_one_section_per_mode() -> None:
-    """#879 adds the post-code mode to this file after the branch merges. The
-    shared section is what both modes read, so a part missing from it is one
-    #879 would write a second time in its own section (FR-001, FR-002)."""
+    """The shared section is what both modes read, so a part missing from it is
+    one the post-code section would write a second time (FR-001, FR-002). The
+    post-code section points at its own rubric and report references rather
+    than the pre-code ones, since the two modes grade different things."""
     text = _SKILL.read_text()
     shared = _section(text, "## Both modes")
     for part in (
@@ -129,8 +130,8 @@ def test_the_skill_has_a_shared_section_and_one_section_per_mode() -> None:
         assert part + "\n" in shared, part
     assert "## Pre-code mode\n" in text
     post = _section(text, "## Post-code mode")
-    assert "#879" in post
-    assert "###" not in post, "the post-code section holds a rubric #879 hasn't written"
+    assert "references/post-code-rubric.md" in post
+    assert "references/post-code-report.md" in post
     assert text.index("## Both modes") < text.index("## Pre-code mode") < text.index("## Post-code mode")
 
 
@@ -788,9 +789,12 @@ def test_plan_review_grants_every_wfctl_command_the_testing_reviewer_runs() -> N
     """The reviewer runs under its host's grants, and the skill tells it to
     list the policy records with `wfctl arch context`, which `/plan-review`
     didn't grant, so every unattended review stopped at a prompt (code review
-    run 002, c1)."""
+    run 002, c1). `/plan-review` runs only the pre-code mode, so the post-code
+    section, whose commands the panel's coordinator runs, is left out."""
     grants = _grants(_PLAN_REVIEW)
-    for verb in set(re.findall(r"`(wfctl [a-z-]+ [a-z-]+)", _SKILL.read_text())):
+    text = _SKILL.read_text()
+    pre_code = text[:text.index("\n## Post-code mode\n")]
+    for verb in set(re.findall(r"`(wfctl [a-z-]+ [a-z-]+)", pre_code)):
         assert f"Bash({verb}*)" in grants, verb
 
 

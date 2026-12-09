@@ -5,13 +5,14 @@ import json
 import os
 import shlex
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
 
 import wfctl.tracker._tracker as _tracker
-from wfctl.cli import _GITHUB_TRACKER_FILES, app
+from wfctl.cli import app
 
 runner = CliRunner()
 
@@ -121,7 +122,7 @@ def test_a_write_spawn_permission_error_is_reported_as_a_failure(
 
 def test_close_builds_expected_argv(agent_dir: Path, captured_argv: list) -> None:
     repo_root = agent_dir.parent
-    _configure_tracker(repo_root, "github", _GITHUB_VERBS)
+    _configure_tracker(repo_root, "hub", _GITHUB_VERBS)
     result = runner.invoke(app, ["issue", "close", "71", "--comment", "Done in abc"])
     assert result.exit_code == 0
     assert captured_argv == [["gh", "issue", "close", "71", "--comment", "Done in abc"]]
@@ -129,7 +130,7 @@ def test_close_builds_expected_argv(agent_dir: Path, captured_argv: list) -> Non
 
 def test_free_text_lands_as_single_inert_argv_token(agent_dir: Path, captured_argv: list) -> None:
     repo_root = agent_dir.parent
-    _configure_tracker(repo_root, "github", _GITHUB_VERBS)
+    _configure_tracker(repo_root, "hub", _GITHUB_VERBS)
     payload = '$(rm -rf /); "quoted" & backtick`x`'
     runner.invoke(app, ["issue", "comment", "9", "--body", payload])
     # The dangerous string is exactly one argv element, never shell-interpreted.
@@ -143,7 +144,7 @@ def test_free_text_lands_as_single_inert_argv_token(agent_dir: Path, captured_ar
 
 def test_within_token_substitution_for_label(agent_dir: Path, captured_argv: list) -> None:
     repo_root = agent_dir.parent
-    _configure_tracker(repo_root, "github", _GITHUB_VERBS)
+    _configure_tracker(repo_root, "hub", _GITHUB_VERBS)
     runner.invoke(app, ["issue", "label", "5", "--action", "add", "--label", "in-progress"])
     assert captured_argv[-1] == ["gh", "issue", "edit", "5", "--add-label", "in-progress"]
 
@@ -174,6 +175,22 @@ def test_missing_config_file_degrades(agent_dir: Path, captured_argv: list) -> N
     assert captured_argv == []
 
 
+def test_a_broken_built_in_github_config_says_to_reinstall_wfctl(
+    agent_dir: Path, captured_argv: list, stub_github_backend: Callable[..., Path],
+) -> None:
+    """The GitHub config ships inside wfctl, so a broken one means a broken
+    install. Sending the user to /scaffold-tracker would have them author a
+    `github` config, which that skill says never to do."""
+    repo_root = agent_dir.parent
+    stub_github_backend([{"list": ["gh", "issue", "list"]}])
+    (repo_root / ".wf-skills-manifest.json").write_text(json.dumps({"tracker": "github"}))
+    result = runner.invoke(app, ["issue", "view", "1"])
+    assert result.exit_code == 0
+    assert "Reinstall or upgrade wfctl" in result.output
+    assert "scaffold-tracker" not in result.output
+    assert captured_argv == []
+
+
 def test_non_object_config_degrades(agent_dir: Path, captured_argv: list) -> None:
     """A config whose top level is not an object degrades like a missing one.
 
@@ -192,7 +209,7 @@ def test_non_object_config_degrades(agent_dir: Path, captured_argv: list) -> Non
 
 def test_missing_placeholder_errors(agent_dir: Path, captured_argv: list) -> None:
     repo_root = agent_dir.parent
-    _configure_tracker(repo_root, "github", _GITHUB_VERBS)
+    _configure_tracker(repo_root, "hub", _GITHUB_VERBS)
     result = runner.invoke(app, ["issue", "close", "71"])  # no --comment
     assert result.exit_code == 1
     assert "requires --comment" in result.output
@@ -201,7 +218,7 @@ def test_missing_placeholder_errors(agent_dir: Path, captured_argv: list) -> Non
 
 def test_nonzero_subprocess_propagates_exit_code(agent_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     repo_root = agent_dir.parent
-    _configure_tracker(repo_root, "github", _GITHUB_VERBS)
+    _configure_tracker(repo_root, "hub", _GITHUB_VERBS)
 
     def fail_run(argv, **kwargs):
         return subprocess.CompletedProcess(argv, 3, stdout="", stderr="boom")
@@ -213,7 +230,7 @@ def test_nonzero_subprocess_propagates_exit_code(agent_dir: Path, monkeypatch: p
 
 def test_successful_dispatch_logs_event(agent_dir: Path, captured_argv: list) -> None:
     repo_root = agent_dir.parent
-    _configure_tracker(repo_root, "github", _GITHUB_VERBS)
+    _configure_tracker(repo_root, "hub", _GITHUB_VERBS)
     runner.invoke(app, ["issue", "view", "1"])
     events = (agent_dir / "events.jsonl").read_text()
     assert '"event": "issue"' in events
@@ -232,7 +249,7 @@ def test_edit_with_only_a_title_makes_one_call_with_the_title_flag(
     """A title-only edit must not touch the body. A template carrying both
     fields would need the current body passed back in, and an empty one would
     blank it, which is why the verb writes one field per call."""
-    _configure_tracker(agent_dir.parent, "github", _EDIT_VERBS)
+    _configure_tracker(agent_dir.parent, "hub", _EDIT_VERBS)
     result = runner.invoke(app, ["issue", "edit", "445", "--title", "New title"])
     assert result.exit_code == 0
     assert captured_argv == [["gh", "issue", "edit", "445", "--title", "New title"]]
@@ -241,7 +258,7 @@ def test_edit_with_only_a_title_makes_one_call_with_the_title_flag(
 def test_edit_with_only_a_body_makes_one_call_with_the_body_flag(
     agent_dir: Path, captured_argv: list
 ) -> None:
-    _configure_tracker(agent_dir.parent, "github", _EDIT_VERBS)
+    _configure_tracker(agent_dir.parent, "hub", _EDIT_VERBS)
     result = runner.invoke(app, ["issue", "edit", "445", "--body", "New body"])
     assert result.exit_code == 0
     assert captured_argv == [["gh", "issue", "edit", "445", "--body", "New body"]]
@@ -252,7 +269,7 @@ def test_edit_with_both_fields_writes_the_title_first(
 ) -> None:
     """The order is fixed so the failure lines can say which half landed. With
     the body first, `✗ title write failed, body was not sent` would be false."""
-    _configure_tracker(agent_dir.parent, "github", _EDIT_VERBS)
+    _configure_tracker(agent_dir.parent, "hub", _EDIT_VERBS)
     result = runner.invoke(
         app, ["issue", "edit", "445", "--body", "B", "--title", "T"]
     )
@@ -269,7 +286,7 @@ def test_edit_passes_a_body_with_shell_characters_as_one_unchanged_token(
     """An issue body is markdown, so it carries backticks, quotes, and code
     blocks as a matter of course. Splitting or quoting it anywhere would
     change the issue's text."""
-    _configure_tracker(agent_dir.parent, "github", _EDIT_VERBS)
+    _configure_tracker(agent_dir.parent, "hub", _EDIT_VERBS)
     body = 'Line one\n\n```sh\necho "$(whoami)"\n```\nIt\'s `done`.'
     result = runner.invoke(app, ["issue", "edit", "445", "--body", body])
     assert result.exit_code == 0
@@ -282,7 +299,7 @@ def test_edit_sends_an_empty_title_instead_of_calling_it_missing(
     """An empty value is still a value the caller passed. A truthiness check
     would read `--title ""` as no field and exit 2, so the tracker would never
     get to refuse it."""
-    _configure_tracker(agent_dir.parent, "github", _EDIT_VERBS)
+    _configure_tracker(agent_dir.parent, "hub", _EDIT_VERBS)
     result = runner.invoke(app, ["issue", "edit", "445", "--title", ""])
     assert result.exit_code == 0
     assert "needs --title" not in result.output
@@ -320,7 +337,7 @@ def test_edit_whose_body_write_fails_says_the_title_changed(
     """Without the line, an agent reading only the backend's error would retry
     both fields, or assume neither landed and leave a title it already
     changed. Only the title's write is recorded, because only it succeeded."""
-    _configure_tracker(agent_dir.parent, "github", _EDIT_VERBS)
+    _configure_tracker(agent_dir.parent, "hub", _EDIT_VERBS)
     calls = _fail_on(monkeypatch, "--body")
     result = runner.invoke(app, ["issue", "edit", "445", "--title", "T", "--body", "B"])
     assert result.exit_code == 4
@@ -337,7 +354,7 @@ def test_edit_whose_title_write_fails_never_sends_the_body(
     """The line says the title write failed rather than that nothing changed,
     because a write that times out can still land and wfctl sees only the
     exit code."""
-    _configure_tracker(agent_dir.parent, "github", _EDIT_VERBS)
+    _configure_tracker(agent_dir.parent, "hub", _EDIT_VERBS)
     calls = _fail_on(monkeypatch, "--title")
     result = runner.invoke(app, ["issue", "edit", "445", "--title", "T", "--body", "B"])
     assert result.exit_code == 4
@@ -353,7 +370,7 @@ def test_edit_of_one_field_that_fails_prints_only_the_backends_error(
 ) -> None:
     """With one field there is nothing else to account for, so a summary line
     would only repeat the backend's error."""
-    _configure_tracker(agent_dir.parent, "github", _EDIT_VERBS)
+    _configure_tracker(agent_dir.parent, "hub", _EDIT_VERBS)
     _fail_on(monkeypatch, "--body")
     result = runner.invoke(app, ["issue", "edit", "445", "--body", "B"])
     assert result.exit_code == 4
@@ -364,7 +381,7 @@ def test_edit_of_one_field_that_fails_prints_only_the_backends_error(
 def test_edit_with_no_field_is_a_usage_error_that_sends_nothing(
     agent_dir: Path, captured_argv: list
 ) -> None:
-    _configure_tracker(agent_dir.parent, "github", _EDIT_VERBS)
+    _configure_tracker(agent_dir.parent, "hub", _EDIT_VERBS)
     result = runner.invoke(app, ["issue", "edit", "445"])
     assert result.exit_code == 2
     assert "✗ 'edit' needs --title, --body, or both" in result.output
@@ -378,7 +395,7 @@ def test_edit_with_no_id_does_not_take_the_branchs_issue(
     would rewrite the body of the issue the session is working on whenever the
     id was left off by mistake."""
     monkeypatch.setattr("wfctl.cli.resolve_branch", lambda _: "445-slug")
-    _configure_tracker(agent_dir.parent, "github", _EDIT_VERBS)
+    _configure_tracker(agent_dir.parent, "hub", _EDIT_VERBS)
     result = runner.invoke(app, ["issue", "edit", "--body", "B"])
     assert result.exit_code == 2
     assert "✗ 'edit' requires an issue id" in result.output
@@ -402,10 +419,10 @@ def test_edit_that_cannot_run_prints_its_notice_once(
     if config is None:
         pass
     elif isinstance(config, str):
-        _configure_tracker(repo_root, "github", {})
-        (repo_root / ".agents" / "trackers" / "github.json").write_text(config)
+        _configure_tracker(repo_root, "hub", {})
+        (repo_root / ".agents" / "trackers" / "hub.json").write_text(config)
     else:
-        _configure_tracker(repo_root, "github", config)
+        _configure_tracker(repo_root, "hub", config)
     result = runner.invoke(app, ["issue", "edit", "445", "--title", "T", "--body", "B"])
     assert result.exit_code == 0
     assert result.output.count(notice) == 1
@@ -438,7 +455,7 @@ def test_edit_whose_template_is_not_a_list_sends_nothing(
     """`_run_write` indexes the template token by token, so a string there
     would be sent one character per argument."""
     _configure_tracker(
-        agent_dir.parent, "github",
+        agent_dir.parent, "hub",
         {"verbs": {**_GITHUB_VERBS["verbs"], "edit": "gh issue edit {id}"}},
     )
     result = runner.invoke(app, ["issue", "edit", "445", "--body", "B"])
@@ -455,7 +472,7 @@ def test_a_write_verb_with_a_malformed_template_sends_nothing(
     list reached `subprocess.run([])` and raised IndexError, and a string was
     sent one character per argument."""
     _configure_tracker(
-        agent_dir.parent, "github",
+        agent_dir.parent, "hub",
         {"verbs": {**_GITHUB_VERBS["verbs"], "comment": template}},
     )
     result = runner.invoke(app, ["issue", "comment", "71", "--body", "B"])
@@ -482,7 +499,7 @@ def test_a_write_verb_tracker_check_refuses_is_skipped_not_run(
     shape check. Both of these templates ran before #445, and the release note
     says they now stop, so a check narrowed back to shape alone fails here."""
     _configure_tracker(
-        agent_dir.parent, "github",
+        agent_dir.parent, "hub",
         {"verbs": {**_GITHUB_VERBS["verbs"], verb: template}},
     )
     result = runner.invoke(app, ["issue", verb, "71", "--body", "B"])
@@ -499,7 +516,7 @@ def test_a_write_verb_using_me_with_no_identity_is_skipped_not_failed(
     the template through and failed it later with exit 1. The spec gives every
     template `tracker-check` refuses the invalid-config warning and exit 0."""
     _configure_tracker(
-        agent_dir.parent, "github",
+        agent_dir.parent, "hub",
         {"verbs": {**_GITHUB_VERBS["verbs"],
                    "comment": ["gh", "issue", "comment", "{id}", "--body", "{body}",
                                "--assignee", "{me}"]}},
@@ -518,7 +535,7 @@ def test_edit_with_a_null_verbs_map_prints_a_notice_instead_of_crashing(
     """`config.get("verbs", {})` hands back None when the key is present and
     null, and the membership test then raised TypeError. The reading verbs
     already guarded this shape."""
-    _configure_tracker(agent_dir.parent, "github", {"verbs": None})
+    _configure_tracker(agent_dir.parent, "hub", {"verbs": None})
     result = runner.invoke(app, ["issue", "edit", "445", "--body", "B"])
     assert result.exit_code == 0
     assert "does not support 'edit'" in result.output
@@ -538,20 +555,20 @@ _CHANGES_CFG = {
 
 
 def test_change_list_dispatches_changes_section(agent_dir: Path, captured_argv: list) -> None:
-    _configure_tracker(agent_dir.parent, "github", _CHANGES_CFG)
+    _configure_tracker(agent_dir.parent, "hub", _CHANGES_CFG)
     result = runner.invoke(app, ["change", "list"])
     assert result.exit_code == 0
     assert captured_argv == [["gh", "pr", "list", "--state", "open", "--author", "@me"]]
 
 
 def test_change_view_substitutes_id(agent_dir: Path, captured_argv: list) -> None:
-    _configure_tracker(agent_dir.parent, "github", _CHANGES_CFG)
+    _configure_tracker(agent_dir.parent, "hub", _CHANGES_CFG)
     runner.invoke(app, ["change", "view", "128"])
     assert captured_argv == [["gh", "pr", "view", "128"]]
 
 
 def test_issue_and_change_read_different_sections(agent_dir: Path, captured_argv: list) -> None:
-    _configure_tracker(agent_dir.parent, "github", _CHANGES_CFG)
+    _configure_tracker(agent_dir.parent, "hub", _CHANGES_CFG)
     runner.invoke(app, ["issue", "list"])
     runner.invoke(app, ["change", "list"])
     assert captured_argv == [
@@ -562,7 +579,7 @@ def test_issue_and_change_read_different_sections(agent_dir: Path, captured_argv
 
 def test_me_placeholder_filled_from_identity(agent_dir: Path, captured_argv: list) -> None:
     cfg = {"identity": "@me", "verbs": {"list": ["gh", "issue", "list", "--assignee", "{me}"]}}
-    _configure_tracker(agent_dir.parent, "github", cfg)
+    _configure_tracker(agent_dir.parent, "hub", cfg)
     runner.invoke(app, ["issue", "list"])
     assert captured_argv == [["gh", "issue", "list", "--assignee", "@me"]]
 
@@ -573,7 +590,7 @@ def test_me_without_identity_is_skipped_with_the_invalid_config_warning(
     """`list` runs through the same path as the writes, so it gets the same
     warning and exit 0 as any other template `tracker-check` refuses."""
     cfg = {"verbs": {"list": ["gh", "issue", "list", "--assignee", "{me}"]}}  # no identity
-    _configure_tracker(agent_dir.parent, "github", cfg)
+    _configure_tracker(agent_dir.parent, "hub", cfg)
     result = runner.invoke(app, ["issue", "list"])
     assert result.exit_code == 0
     assert "identity" in result.output
@@ -581,7 +598,7 @@ def test_me_without_identity_is_skipped_with_the_invalid_config_warning(
 
 
 def test_change_unsupported_verb_skips_gracefully(agent_dir: Path, captured_argv: list) -> None:
-    _configure_tracker(agent_dir.parent, "github", {"verbs": {"list": ["gh", "issue", "list"]}})
+    _configure_tracker(agent_dir.parent, "hub", {"verbs": {"list": ["gh", "issue", "list"]}})
     result = runner.invoke(app, ["change", "list"])  # no 'changes' section
     assert result.exit_code == 0
     assert "does not support 'list'" in result.output
@@ -589,7 +606,7 @@ def test_change_unsupported_verb_skips_gracefully(agent_dir: Path, captured_argv
 
 
 def test_change_logs_change_event(agent_dir: Path, captured_argv: list) -> None:
-    _configure_tracker(agent_dir.parent, "github", _CHANGES_CFG)
+    _configure_tracker(agent_dir.parent, "hub", _CHANGES_CFG)
     runner.invoke(app, ["change", "list"])
     events = (agent_dir / "events.jsonl").read_text()
     assert '"event": "change"' in events
@@ -600,8 +617,8 @@ def test_change_logs_change_event(agent_dir: Path, captured_argv: list) -> None:
 
 def test_tracker_check_ok(agent_dir: Path) -> None:
     repo_root = agent_dir.parent
-    _configure_tracker(repo_root, "github", _GITHUB_VERBS)
-    result = runner.invoke(app, ["tracker-check", "github"])
+    _configure_tracker(repo_root, "hub", _GITHUB_VERBS)
+    result = runner.invoke(app, ["tracker-check", "hub"])
     assert result.exit_code == 0
     assert "OK:" in result.output
 
@@ -674,42 +691,33 @@ def test_tracker_check_reports_a_non_object_document(agent_dir: Path) -> None:
 
 def test_tracker_check_accepts_identity_me_and_changes(agent_dir: Path) -> None:
     """A config using {me} (with identity) + a changes section validates OK."""
-    _configure_tracker(agent_dir.parent, "github", _CHANGES_CFG)
-    result = runner.invoke(app, ["tracker-check", "github"])
+    _configure_tracker(agent_dir.parent, "hub", _CHANGES_CFG)
+    result = runner.invoke(app, ["tracker-check", "hub"])
     assert result.exit_code == 0
     assert "OK" in result.output
 
 
 def test_tracker_check_me_without_identity_is_invalid(agent_dir: Path) -> None:
     cfg = {"verbs": {"list": ["gh", "issue", "list", "--assignee", "{me}"]}}  # {me}, no identity
-    _configure_tracker(agent_dir.parent, "github", cfg)
-    result = runner.invoke(app, ["tracker-check", "github"])
+    _configure_tracker(agent_dir.parent, "hub", cfg)
+    result = runner.invoke(app, ["tracker-check", "hub"])
     assert result.exit_code == 1
     assert "identity" in result.output
 
 
 def test_tracker_check_rejects_bad_changes_verb(agent_dir: Path) -> None:
     cfg = {"verbs": {"list": ["gh", "issue", "list"]}, "changes": {"merge": ["gh", "pr", "merge"]}}
-    _configure_tracker(agent_dir.parent, "github", cfg)
-    result = runner.invoke(app, ["tracker-check", "github"])
+    _configure_tracker(agent_dir.parent, "hub", cfg)
+    result = runner.invoke(app, ["tracker-check", "hub"])
     assert result.exit_code == 1
     assert "changes" in result.output and "merge" in result.output
 
 
 # --- install-skills --tracker ---
 
-def _add_tracker_and_runtime(bundle: Path) -> None:
-    """Add what the shared `bundle` fixture leaves out of the fake bundle.
-
-    Skills and commands come from the fixture; the tracker config and the
-    speckit runtime are absent there so their own warning branches stay
-    reachable, and these tests are the ones that need them present.
-    """
-    trackers = bundle / "agents" / "trackers"
-    trackers.mkdir(parents=True)
-    (trackers / "github.json").write_text(json.dumps(_GITHUB_VERBS))
-    for script in (f for f in _GITHUB_TRACKER_FILES if f.endswith(".sh")):
-        (trackers / script).write_text("#!/usr/bin/env bash\nexit 0\n")
+def _add_runtime(bundle: Path) -> None:
+    """Add the speckit runtime, which the shared `bundle` fixture leaves out of
+    the fake bundle so its own warning branch stays reachable."""
     # Speckit runtime — installed as a repo-level managed mirror alongside skills.
     scripts = bundle / "specify" / "scripts" / "bash"
     scripts.mkdir(parents=True)
@@ -722,47 +730,49 @@ def _add_tracker_and_runtime(bundle: Path) -> None:
 def test_install_copies_specify_runtime(bundle: Path, agent_dir: Path) -> None:
     """install-skills provisions the .specify/ runtime (scripts + templates)."""
     repo_root = agent_dir.parent
-    _add_tracker_and_runtime(bundle)
+    _add_runtime(bundle)
     result = runner.invoke(app, ["install-skills"])
     assert result.exit_code == 0
     assert (repo_root / ".specify" / "scripts" / "bash" / "setup-plan.sh").exists()
     assert (repo_root / ".specify" / "templates" / "plan-template.md").exists()
 
 
-def test_install_tracker_github_copies_config_and_sets_manifest(
+def test_install_tracker_github_records_the_choice_and_copies_nothing(
     bundle: Path, agent_dir: Path
 ) -> None:
+    """The GitHub backend runs from wfctl's package, so install only records it.
+
+    A copy under `.agents/trackers/` is what went stale in #266: a bare install
+    never refreshed one already there, so a fixed verb stayed unreachable.
+    """
     repo_root = agent_dir.parent
-    _add_tracker_and_runtime(bundle)
+    _add_runtime(bundle)
     result = runner.invoke(
         app, ["install-skills", "--tracker", "github"]
     )
     assert result.exit_code == 0
-    assert (repo_root / ".agents" / "trackers" / "github.json").exists()
+    assert not (repo_root / ".agents" / "trackers").exists()
     manifest = json.loads((repo_root / ".wf-skills-manifest.json").read_text())
     assert manifest["tracker"] == "github"
 
 
-def test_install_tracker_github_copies_the_script_its_verbs_invoke(
-    bundle: Path, agent_dir: Path
+def test_first_install_offers_the_built_in_github_backend(
+    bundle: Path, agent_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A board write is two API calls, so three verbs invoke a script by path.
+    """The prompt used to name `.agents/trackers/github.json`, a file install no
+    longer writes, which would send a user looking for a config that isn't there."""
+    from wfctl import cli
 
-    Installing the config without them is the failure this guards: the verbs are
-    declared, `tracker-check` passes, and every call dies on a missing file.
-    Asserted over `_GITHUB_TRACKER_FILES` rather than over names written here,
-    because a second copy of that tuple is what goes stale — `create` joined
-    `start`/`stop` in naming a script and this test would not have noticed.
-    """
-    repo_root = agent_dir.parent
-    _add_tracker_and_runtime(bundle)
-    result = runner.invoke(app, ["install-skills", "--tracker", "github"])
-    assert result.exit_code == 0
-    missing = [
-        f for f in _GITHUB_TRACKER_FILES
-        if not (repo_root / ".agents" / "trackers" / f).exists()
-    ]
-    assert missing == []
+    monkeypatch.setattr(cli, "_interactive", lambda: True)
+    _add_runtime(bundle)
+    # "y" takes the backend, "1" answers the spec-location question after it,
+    # and "n" answers the security-findings question.
+    result = runner.invoke(app, ["install-skills"], input="y\n1\nn\n")
+    assert result.exit_code == 0, result.output
+    # Joined, because rich wraps the line at the terminal width.
+    output = " ".join(result.output.split())
+    assert "wfctl has a GitHub backend built in (via the `gh` CLI)." in output
+    assert ".agents/trackers/github.json" not in output
 
 
 def test_shipped_github_config_is_valid_and_its_argv_paths_exist() -> None:
@@ -772,16 +782,23 @@ def test_shipped_github_config_is_valid_and_its_argv_paths_exist() -> None:
     `ALLOWED` learning it, and an argv naming a helper that never entered the
     bundle. Both read as fine in a diff.
     """
-    trackers = Path(_tracker.__file__).parents[1] / "agents" / "trackers"
-    config = json.loads((trackers / "github.json").read_text())
+    backend = _tracker.builtin_backend_dir()
+    assert (backend / "github.json").is_file(), backend
+    config = json.loads((backend / "github.json").read_text())
     assert _tracker.validate_config(config) == []
     # Pinned so a later edit to the template can't drop `{field}`, which
     # would send the body to the title flag.
     assert config["verbs"]["edit"] == _EDIT_ARGV
-    for argv in config["verbs"].values():
-        for token in argv:
-            if token.startswith(".agents/trackers/"):
-                assert (trackers / Path(token).name).exists(), token
+    scripts = [
+        token for section in ("verbs", "changes")
+        for argv in config.get(section, {}).values() for token in argv
+        if token.endswith(".sh")
+    ]
+    # Every script is named through `{backend_dir}`, since a repository-relative
+    # path names a copy the repository no longer holds.
+    assert scripts and all(t.startswith("{backend_dir}/") for t in scripts), scripts
+    for token in scripts:
+        assert (backend / Path(token).name).is_file(), token
 
 
 def test_the_github_content_verb_reads_only_the_title_and_body() -> None:
@@ -791,7 +808,7 @@ def test_the_github_content_verb_reads_only_the_title_and_body() -> None:
     including links, labels, and the comment count. Asking `gh` for the title
     and body alone, as raw text from `--jq`, keeps every other field and any
     change to `gh`'s JSON formatting out of the hash."""
-    trackers = Path(_tracker.__file__).parents[1] / "agents" / "trackers"
+    trackers = _tracker.builtin_backend_dir()
     config = json.loads((trackers / "github.json").read_text())
     argv = config["verbs"]["content"]
     assert argv[:4] == ["gh", "issue", "view", "{id}"]
@@ -809,7 +826,7 @@ def test_board_script_refuses_an_issue_key_that_is_not_a_number(tmp_path: Path) 
     as nothing-to-do, rather than passing it to `gh` and surfacing an API error
     from a worktree create.
     """
-    script = Path(_tracker.__file__).parents[1] / "agents" / "trackers" / "github-board.sh"
+    script = _tracker.builtin_backend_dir() / "github-board.sh"
     canary = tmp_path / "pwned"
     result = subprocess.run(
         ["bash", str(script), f"$(touch {canary})", "In Progress"],
@@ -870,7 +887,7 @@ def test_stop_is_silent_while_another_worktree_holds_the_same_issue(
     monkeypatch.setattr(
         "wfctl.cli.worktree_branches", lambda _: ["main", "175-fix-a", "175-fix-b"]
     )
-    _configure_tracker(repo_root, "github", _BOARD_VERBS)
+    _configure_tracker(repo_root, "hub", _BOARD_VERBS)
     result = runner.invoke(app, ["issue", "stop"])
     assert result.exit_code == 0
     assert "still checked out in another worktree" in result.output
@@ -886,7 +903,7 @@ def test_stop_fires_when_it_is_the_last_worktree_on_the_issue(
     monkeypatch.setattr(
         "wfctl.cli.worktree_branches", lambda _: ["main", "175-fix-a", "42-other"]
     )
-    _configure_tracker(repo_root, "github", _BOARD_VERBS)
+    _configure_tracker(repo_root, "hub", _BOARD_VERBS)
     assert runner.invoke(app, ["issue", "stop"]).exit_code == 0
     assert captured_argv == [["gh", "board", "stop", "175"]]
 
@@ -904,7 +921,7 @@ def test_an_explicit_id_is_not_second_guessed(
     monkeypatch.setattr(
         "wfctl.cli.worktree_branches", lambda _: ["175-fix-a", "175-fix-b"]
     )
-    _configure_tracker(repo_root, "github", _BOARD_VERBS)
+    _configure_tracker(repo_root, "hub", _BOARD_VERBS)
     assert runner.invoke(app, ["issue", "stop", "175"]).exit_code == 0
     assert captured_argv == [["gh", "board", "stop", "175"]]
 
@@ -931,7 +948,7 @@ def test_start_takes_the_issue_key_off_the_branch(
     # `captured_argv` patches subprocess.run for the whole module, so a real
     # `git checkout` here would be swallowed by the same fake.
     monkeypatch.setattr("wfctl.cli.resolve_branch", lambda _: "71-slug")
-    _configure_tracker(repo_root, "github", _BOARD_VERBS)
+    _configure_tracker(repo_root, "hub", _BOARD_VERBS)
     result = runner.invoke(app, ["issue", "start"])
     assert result.exit_code == 0
     assert captured_argv == [["gh", "board", "start", "71"]]
@@ -948,7 +965,7 @@ def test_start_on_a_branch_with_no_issue_key_reports_and_does_nothing(
     """
     repo_root = agent_dir.parent
     monkeypatch.setattr("wfctl.cli.resolve_branch", lambda _: "spike-no-key")
-    _configure_tracker(repo_root, "github", _BOARD_VERBS)
+    _configure_tracker(repo_root, "hub", _BOARD_VERBS)
     result = runner.invoke(app, ["issue", "start"])
     assert result.exit_code == 0
     assert "No issue key in branch" in result.output
@@ -966,7 +983,7 @@ def test_view_does_not_default_its_id_to_the_branch(
     """
     repo_root = agent_dir.parent
     monkeypatch.setattr("wfctl.cli.resolve_branch", lambda _: "71-slug")
-    _configure_tracker(repo_root, "github", _BOARD_VERBS)
+    _configure_tracker(repo_root, "hub", _BOARD_VERBS)
     result = runner.invoke(app, ["issue", "view"])
     assert result.exit_code == 1
     assert "requires --id" in result.output
@@ -1000,7 +1017,7 @@ def _run_board_script(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                       *args: str) -> list[str]:
     """Run the shipped script against the stub; return the mutation calls."""
     monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
-    script = Path(_tracker.__file__).parents[1] / "agents" / "trackers" / "github-board.sh"
+    script = _tracker.builtin_backend_dir() / "github-board.sh"
     result = subprocess.run(
         ["bash", str(script), *args], capture_output=True, text=True
     )
@@ -1075,7 +1092,7 @@ def test_board_script_survives_an_item_whose_status_is_unset(
     fake_gh.chmod(0o755)
     monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
 
-    script = Path(_tracker.__file__).parents[1] / "agents" / "trackers" / "github-board.sh"
+    script = _tracker.builtin_backend_dir() / "github-board.sh"
     result = subprocess.run(
         ["bash", str(script), "175", "In Progress"], capture_output=True, text=True
     )
@@ -1122,7 +1139,7 @@ def test_install_custom_tracker_warns_when_config_absent(
     bundle: Path, agent_dir: Path
 ) -> None:
     repo_root = agent_dir.parent
-    _add_tracker_and_runtime(bundle)
+    _add_runtime(bundle)
     result = runner.invoke(
         app, ["install-skills", "--tracker", "jira"]
     )
@@ -1216,10 +1233,7 @@ def _run_create_script(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *args: str
 ) -> subprocess.CompletedProcess:
     monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
-    script = (
-        Path(_tracker.__file__).parents[1]
-        / "agents" / "trackers" / "github-issue-create.sh"
-    )
+    script = _tracker.builtin_backend_dir() / "github-issue-create.sh"
     return subprocess.run(
         ["bash", str(script), *args], capture_output=True, text=True
     )
@@ -1341,21 +1355,21 @@ def test_every_shipped_tracker_script_is_named_by_a_verb() -> None:
     `test_shipped_github_config_is_valid_and_its_argv_paths_exist` checks the
     other direction — that a path named by a verb exists — and passes just as
     well when `create` is reverted to a bare `gh issue create`, which un-fixes
-    #232 while leaving the whole suite green. Checked against
-    `_GITHUB_TRACKER_FILES` so that shipping a script no verb invokes is the same
+    #232 while leaving the whole suite green. Checked against the scripts in
+    the backend's folder so that shipping a script no verb invokes is the same
     failure as invoking a script nothing ships. Both sections count, since
     `branch` invokes its script from `changes`.
     """
-    trackers = Path(_tracker.__file__).parents[1] / "agents" / "trackers"
-    config = json.loads((trackers / "github.json").read_text())
+    backend = _tracker.builtin_backend_dir()
+    assert (backend / "github.json").is_file(), backend
+    config = json.loads((backend / "github.json").read_text())
     named = {
         tok for section in ("verbs", "changes")
         for argv in config.get(section, {}).values() for tok in argv
     }
-    missing = [
-        f for f in _GITHUB_TRACKER_FILES
-        if f.endswith(".sh") and f".agents/trackers/{f}" not in named
-    ]
+    shipped = sorted(p.name for p in backend.glob("*.sh"))
+    assert shipped, backend
+    missing = [f for f in shipped if f"{{backend_dir}}/{f}" not in named]
     assert missing == []
 
 
@@ -1407,7 +1421,7 @@ def test_check_is_never_a_backend_verb(agent_dir: Path) -> None:
 
 
 def test_read_fields_parses_the_payload(agent_dir: Path, monkeypatch) -> None:
-    _configure_tracker(agent_dir.parent, "github", _FIELDS_CONFIG)
+    _configure_tracker(agent_dir.parent, "hub", _FIELDS_CONFIG)
     _stub_run(monkeypatch, stdout='{"labels":["P1"],"milestone":null}')
     payload, detail = _tracker.read_fields(agent_dir.parent, "changes", "301")
     assert payload == {"labels": ["P1"], "milestone": None}
@@ -1425,7 +1439,7 @@ def test_read_fields_separates_nobody_asked_from_no_answer(agent_dir: Path, monk
     payload, detail = _tracker.read_fields(agent_dir.parent, "verbs", "7")
     assert (payload, detail) == (None, None)
 
-    _configure_tracker(agent_dir.parent, "github", _FIELDS_CONFIG)
+    _configure_tracker(agent_dir.parent, "hub", _FIELDS_CONFIG)
     _stub_run(monkeypatch, code=1)
     payload, detail = _tracker.read_fields(agent_dir.parent, "verbs", "7")
     assert payload is None and detail == "boom"
@@ -1433,7 +1447,7 @@ def test_read_fields_separates_nobody_asked_from_no_answer(agent_dir: Path, monk
 
 def test_read_fields_reports_a_timeout_as_a_detail(agent_dir: Path, monkeypatch) -> None:
     """Bounded because a skill invokes this with nobody watching."""
-    _configure_tracker(agent_dir.parent, "github", _FIELDS_CONFIG)
+    _configure_tracker(agent_dir.parent, "hub", _FIELDS_CONFIG)
     _stub_run(monkeypatch, raises=subprocess.TimeoutExpired(["gh"], 15))
     payload, detail = _tracker.read_fields(agent_dir.parent, "changes", "301")
     assert payload is None and detail is not None
@@ -1442,7 +1456,7 @@ def test_read_fields_reports_a_timeout_as_a_detail(agent_dir: Path, monkeypatch)
 def test_read_fields_rejects_output_that_is_not_a_json_object(
     agent_dir: Path, monkeypatch
 ) -> None:
-    _configure_tracker(agent_dir.parent, "github", _FIELDS_CONFIG)
+    _configure_tracker(agent_dir.parent, "hub", _FIELDS_CONFIG)
     for stdout in ("not json at all", "[1, 2]"):
         _stub_run(monkeypatch, stdout=stdout)
         payload, detail = _tracker.read_fields(agent_dir.parent, "changes", "301")
@@ -1459,7 +1473,7 @@ def test_read_fields_names_the_key_whose_value_was_not_flattened(
     part that matters — so the reader is sent to the config, by key name, rather
     than to a traceback out of a comparison that names nothing.
     """
-    _configure_tracker(agent_dir.parent, "github", _FIELDS_CONFIG)
+    _configure_tracker(agent_dir.parent, "hub", _FIELDS_CONFIG)
     _stub_run(monkeypatch, stdout='{"labels":[{"name":"P1","color":"red"}]}')
     payload, detail = _tracker.read_fields(agent_dir.parent, "changes", "301")
     assert payload is None
@@ -1489,7 +1503,7 @@ def test_state_is_a_verb_that_takes_only_an_id(agent_dir: Path) -> None:
 def test_read_state_returns_each_word_of_the_contract(
     agent_dir: Path, monkeypatch, word: str
 ) -> None:
-    _configure_tracker(agent_dir.parent, "github", _STATE_CONFIG)
+    _configure_tracker(agent_dir.parent, "hub", _STATE_CONFIG)
     _stub_run(monkeypatch, stdout=f"{word}\n")
     assert _tracker.read_state(agent_dir.parent, "497") == (word, None)
 
@@ -1505,14 +1519,14 @@ def test_read_state_separates_a_declined_verb_from_no_answer(
     _configure_tracker(agent_dir.parent, "jira", {"verbs": {"list": ["j", "ls"]}})
     assert _tracker.read_state(agent_dir.parent, "7") == (None, None)
 
-    _configure_tracker(agent_dir.parent, "github", _STATE_CONFIG)
+    _configure_tracker(agent_dir.parent, "hub", _STATE_CONFIG)
     _stub_run(monkeypatch, code=1)
     assert _tracker.read_state(agent_dir.parent, "7") == (None, "boom")
 
 
 def test_read_state_reports_a_timeout_as_no_answer(agent_dir: Path, monkeypatch) -> None:
     """A tracker that never answers must not hold `wfctl start` open."""
-    _configure_tracker(agent_dir.parent, "github", _STATE_CONFIG)
+    _configure_tracker(agent_dir.parent, "hub", _STATE_CONFIG)
     _stub_run(monkeypatch, raises=subprocess.TimeoutExpired(["gh"], 15))
     state, detail = _tracker.read_state(agent_dir.parent, "497")
     assert state is None and detail is not None
@@ -1527,7 +1541,7 @@ def test_read_state_reads_output_outside_the_contract_as_no_answer(
     `OPEN` is what `gh issue view --json state` prints, and is the likeliest
     thing a hand-written config returns by mistake.
     """
-    _configure_tracker(agent_dir.parent, "github", _STATE_CONFIG)
+    _configure_tracker(agent_dir.parent, "hub", _STATE_CONFIG)
     _stub_run(monkeypatch, stdout=stdout)
     state, detail = _tracker.read_state(agent_dir.parent, "497")
     assert state is None
@@ -1571,7 +1585,7 @@ def _run_state_script(
     )
     fake_gh.chmod(0o755)
     monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
-    script = Path(_tracker.__file__).parents[1] / "agents" / "trackers" / "github-issue-state.sh"
+    script = _tracker.builtin_backend_dir() / "github-issue-state.sh"
     return subprocess.run(["bash", str(script), "497"], capture_output=True, text=True)
 
 
@@ -1914,23 +1928,6 @@ def test_a_search_with_no_tracker_ends_on_its_own_line(agent_dir: Path) -> None:
     )
 
 
-def test_an_unsupported_search_names_the_install_that_adds_the_verb(
-    agent_dir: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A tracker config installed before `search` existed is the common case,
-    and a bare `install-skills` never refreshes it, so the line names the one
-    command that does."""
-    _configure_tracker(agent_dir.parent, "github", _GITHUB_VERBS)
-    calls = _search_backend(monkeypatch)
-    result = runner.invoke(app, ["issue", "search", "budget cents"])
-    assert result.exit_code == 1
-    assert result.output.strip().splitlines()[-1] == (
-        "search: unsupported — tracker 'github' has no search verb; "
-        "run wfctl install-skills --tracker github"
-    )
-    assert calls == []
-
-
 def test_an_unsupported_search_on_a_tracker_wfctl_doesnt_ship_names_scaffold_tracker(
     agent_dir: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -1982,25 +1979,16 @@ def test_a_parent_backend_that_exits_3_still_reads_as_failed(
     assert _tracker.read_text(agent_dir.parent, "verbs", "parent", {"id": "1"}) == (None, "failed")
 
 
-def test_the_shipped_github_search_runs_its_script_with_the_words_and_limit(
-    bundle: Path, agent_dir: Path,
-) -> None:
-    """The verb, the script it names, and the install that copies the script
-    have to land together. A config naming a script the install leaves out
-    passes `tracker-check` and fails every search on a missing file."""
-    trackers = Path(_tracker.__file__).parents[1] / "agents" / "trackers"
-    config = json.loads((trackers / "github.json").read_text())
+def test_the_shipped_github_search_runs_its_script_with_the_words_and_limit() -> None:
+    """The verb and the script it names have to ship together. A config naming
+    a script the package leaves out passes `tracker-check` and fails every
+    search on a missing file."""
+    backend = _tracker.builtin_backend_dir()
+    config = json.loads((backend / "github.json").read_text())
     assert config["verbs"].get("search") == [
-        "bash", ".agents/trackers/github-issue-search.sh", "{query}", "{limit}",
+        "bash", "{backend_dir}/github-issue-search.sh", "{query}", "{limit}",
     ]
-    named = {
-        Path(token).name for argv in [*config["verbs"].values(), *config["changes"].values()]
-        for token in argv if token.startswith(".agents/trackers/")
-    }
-    assert named <= set(_GITHUB_TRACKER_FILES)
-    _add_tracker_and_runtime(bundle)
-    assert runner.invoke(app, ["install-skills", "--tracker", "github"]).exit_code == 0
-    assert (agent_dir.parent / ".agents" / "trackers" / "github-issue-search.sh").exists()
+    assert (backend / "github-issue-search.sh").is_file()
 
 
 def test_scaffold_skill_gives_search_its_placeholders_and_the_exit_3_rule() -> None:
@@ -2015,3 +2003,134 @@ def test_scaffold_skill_gives_search_its_placeholders_and_the_exit_3_rule() -> N
     assert "`{query}`" in row
     assert "`{limit}`" in row
     assert "exit 3" in row.lower()
+
+# --- the built-in GitHub backend (#266) ---
+
+_BUILTIN_STUB = {
+    "key_pattern": r"\d{1,6}",
+    "verbs": {
+        "view": ["gh", "issue", "view", "{id}"],
+        "start": ["bash", "{backend_dir}/github-board.sh", "{id}", "In Progress"],
+    },
+}
+
+
+def test_a_github_repo_with_no_trackers_folder_runs_the_built_in_backend(
+    agent_dir: Path, captured_argv: list, monkeypatch: pytest.MonkeyPatch,
+    stub_github_backend,
+) -> None:
+    """Before #266, a repository on `github` ran whatever `.agents/trackers/`
+    held, so deleting the folder, or never refreshing it, left every verb
+    skipped or stale. The backend now comes from wfctl's package, and the key
+    pattern comes from the same place, so dispatch and branch parsing agree."""
+    repo_root = agent_dir.parent
+    folder = stub_github_backend(_BUILTIN_STUB)
+    (repo_root / ".wf-skills-manifest.json").write_text(json.dumps({"tracker": "github"}))
+    monkeypatch.setattr("wfctl.cli.resolve_branch", lambda _: "71-slug")
+
+    result = runner.invoke(app, ["issue", "start"])
+
+    assert result.exit_code == 0, result.output
+    assert captured_argv == [["bash", f"{folder}/github-board.sh", "71", "In Progress"]]
+    assert _tracker.load_key_pattern(repo_root) == r"\d{1,6}"
+
+
+def test_a_repos_own_github_json_is_never_read(
+    agent_dir: Path, captured_argv: list, stub_github_backend,
+) -> None:
+    """A copy left in the repository must not stand in for the built-in backend,
+    or an old copy goes on running after the upgrade that was meant to fix it."""
+    repo_root = agent_dir.parent
+    stub_github_backend(_BUILTIN_STUB)
+    _configure_tracker(repo_root, "github", {"verbs": {"view": ["false"]}})
+
+    result = runner.invoke(app, ["issue", "view", "5"])
+
+    assert result.exit_code == 0, result.output
+    assert captured_argv == [["gh", "issue", "view", "5"]]
+
+
+def test_backend_dir_names_a_custom_backends_own_folder(
+    agent_dir: Path, captured_argv: list,
+) -> None:
+    """A custom backend keeps scripts beside its config. `{backend_dir}` names
+    that folder as an absolute path, so the verb still runs from the repository
+    root, where `gh` and its kin find the repository."""
+    repo_root = agent_dir.parent
+    _configure_tracker(repo_root, "hub", {"verbs": {"view": ["bash", "{backend_dir}/x.sh", "{id}"]}})
+
+    result = runner.invoke(app, ["issue", "view", "5"])
+
+    assert result.exit_code == 0, result.output
+    assert captured_argv == [["bash", str(repo_root / ".agents" / "trackers" / "x.sh"), "5"]]
+
+
+def test_a_caller_cannot_replace_backend_dir(agent_dir: Path, captured_argv: list) -> None:
+    """A caller's `{me}` wins over the config's identity, which is harmless.
+    A caller's `backend_dir` winning would run a script from anywhere, so the
+    backend's own folder is filled last."""
+    repo_root = agent_dir.parent
+    _configure_tracker(repo_root, "hub", {"verbs": {"view": ["bash", "{backend_dir}/x.sh", "{id}"]}})
+
+    code = _tracker.dispatch(
+        agent_dir, repo_root, "view", {"id": "5", "backend_dir": "/tmp/evil"},
+        wrote=lambda _verb: None,
+    )
+
+    assert code == 0
+    assert captured_argv == [["bash", str(repo_root / ".agents" / "trackers" / "x.sh"), "5"]]
+
+
+def test_a_title_spelling_the_placeholder_reaches_the_command_unchanged(
+    agent_dir: Path, captured_argv: list,
+) -> None:
+    """Placeholders are filled in the config's template only. A value that
+    spells one, such as an issue titled `{backend_dir}`, is text."""
+    repo_root = agent_dir.parent
+    _configure_tracker(repo_root, "hub", _GITHUB_VERBS)
+
+    result = runner.invoke(app, ["issue", "create", "--title", "{backend_dir}", "--body", "b"])
+
+    assert result.exit_code == 0, result.output
+    assert captured_argv == [["gh", "issue", "create", "--title", "{backend_dir}", "--body", "b"]]
+
+
+def test_validate_config_accepts_backend_dir_in_any_verb() -> None:
+    """`view` takes only `{id}`, and `{backend_dir}` is still valid there, since
+    any verb may run a script kept beside its config."""
+    config = {"verbs": {"view": ["bash", "{backend_dir}/x.sh", "{id}"]}}
+    assert _tracker.validate_config(config) == []
+
+
+def test_tracker_check_github_validates_the_built_in_copy(agent_dir: Path) -> None:
+    """With no `.agents/trackers/`, `tracker-check github` used to report the
+    config missing, although every verb runs. It now checks the config that
+    runs, and names where it is."""
+    repo_root = agent_dir.parent
+    assert not (repo_root / ".agents" / "trackers").exists()
+
+    result = runner.invoke(app, ["tracker-check", "github"])
+
+    assert result.exit_code == 0, result.output
+    assert "tracker/backends/github/github.json" in result.output.replace("\n", "")
+
+
+def test_a_board_warning_reaches_the_output_of_wfctl_issue_start(
+    agent_dir: Path, monkeypatch: pytest.MonkeyPatch, stub_github_backend,
+) -> None:
+    """The board script warns on stdout because `wfctl issue` passes a verb's
+    stdout through and shows its stderr only when the verb fails. A warning on
+    stderr from a verb that exits 0 would reach nobody."""
+    repo_root = agent_dir.parent
+    folder = stub_github_backend(_BUILTIN_STUB)
+    warning = "⚠ github board: no column \"In Progress\" on project 'wfctl' — 71 left in Backlog."
+    (folder / "github-board.sh").write_text(
+        f"#!/usr/bin/env bash\ncat <<'EOF'\n{warning}\nEOF\n"
+    )
+    (repo_root / ".wf-skills-manifest.json").write_text(json.dumps({"tracker": "github"}))
+    monkeypatch.setattr("wfctl.cli.resolve_branch", lambda _: "71-slug")
+
+    result = runner.invoke(app, ["issue", "start"])
+
+    assert result.exit_code == 0, result.output
+    assert warning in result.output

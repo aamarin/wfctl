@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from ._issue_check import decide as decide_issue_check
     from ._issue_check import gather as gather_issue_facts
     from ._issue_check import names_no_issue
+    from ._auto_continue import hook_main as auto_continue_main
     from ._restart import hook_main
     from ._session import (
         Observations,
@@ -56,6 +57,7 @@ _LAZY = {
     "gather_issue_facts": ("._issue_check", "gather"),
     "names_no_issue": ("._issue_check", "names_no_issue"),
     "hook_main": ("._restart", "hook_main"),
+    "auto_continue_main": ("._auto_continue", "hook_main"),
     "Observations": ("._session", "Observations"),
     "end_session": ("._session", "end"),
     "in_flight_unfilled": ("._session", "in_flight_unfilled"),
@@ -84,6 +86,7 @@ __all__ = [
     "gather_issue_facts",
     "names_no_issue",
     "hook_main",
+    "auto_continue_main",
     "Observations",
     "end_session",
     "in_flight_unfilled",

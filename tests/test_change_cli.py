@@ -36,8 +36,8 @@ _CONFIG = {
 def _configure(repo_root: Path, config: object = _CONFIG) -> None:
     tdir = repo_root / ".agents" / "trackers"
     tdir.mkdir(parents=True, exist_ok=True)
-    (tdir / "github.json").write_text(json.dumps(config))
-    (repo_root / ".wf-skills-manifest.json").write_text(json.dumps({"tracker": "github"}))
+    (tdir / "hub.json").write_text(json.dumps(config))
+    (repo_root / ".wf-skills-manifest.json").write_text(json.dumps({"tracker": "hub"}))
 
 
 def _answers(monkeypatch: pytest.MonkeyPatch, change: object, issue: object) -> list:
@@ -117,17 +117,20 @@ def test_a_backend_that_declines_fields_is_skipped_and_says_how_to_fix_it(
     """Exit 0, because a session must not fail on a tracker step that could not
     run — but the reason is the one a reader cannot otherwise discover.
 
-    A bare `install-skills` never refreshes a tracker file already present,
-    `doctor` does not look inside `.agents/trackers/`, and `tracker-check`
-    prints the `verbs` section only. So a repo whose config predates this verb
-    gets a silent skip from every command that would normally tell it, and this
-    line is the only place the remedy appears.
+    No install refreshes a custom backend's config, `doctor` does not look
+    inside `.agents/trackers/`, and `tracker-check` prints the `verbs` section
+    only. So a repo whose config lacks this verb gets a silent skip from every
+    command that would normally tell it, and this line is the only place the
+    remedy appears. It used to name `install-skills --tracker`, which refreshes
+    nothing since the GitHub backend became built in (#266).
     """
     _configure(agent_dir.parent, {"verbs": {"list": ["gh"]}, "changes": {"list": ["gh"]}})
     result = runner.invoke(app, ["change", "check", "301"])
     assert result.exit_code == 0
     assert "skipping" in result.output
-    assert "--tracker" in result.output
+    assert "upgrade wfctl" in result.output
+    assert "tracker-check <name>" in result.output
+    assert "--tracker" not in result.output
 
 
 def test_no_tracker_at_all_is_skipped_not_failed(agent_dir: Path) -> None:

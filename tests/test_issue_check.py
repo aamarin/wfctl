@@ -253,7 +253,10 @@ def test_gather_reads_a_linked_worktree_as_linked_when_its_path_has_a_space(
     assert gather(wt, "7-x", "wfctl").linked is True
 
 
-def test_gather_reads_the_tracker_from_this_checkouts_own_manifest(tmp_path: Path) -> None:
+def test_gather_reads_the_tracker_from_this_checkouts_own_manifest(
+    tmp_path: Path, stub_github_backend,
+) -> None:
+    stub_github_backend()
     main = git_repo(tmp_path / "main")
     wt = _add_worktree(main, "wt", "-b", "7-x")
     _install(main, tracker="github")
@@ -424,7 +427,10 @@ def test_gather_asks_git_whether_head_is_detached(tmp_path: Path, monkeypatch) -
     assert gather(wt, "7-x", "wfctl").detached is False
 
 
-def test_gather_reads_the_key_through_the_trackers_pattern(tmp_path: Path) -> None:
+def test_gather_reads_the_key_through_the_trackers_pattern(
+    tmp_path: Path, stub_github_backend,
+) -> None:
+    stub_github_backend()
     main = git_repo(tmp_path / "main")
     wt = _add_worktree(main, "wt", "-b", "497-x")
     _install(wt, tracker="github")

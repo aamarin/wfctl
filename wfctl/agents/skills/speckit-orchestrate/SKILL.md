@@ -135,9 +135,9 @@ allowed-tools: Read Bash(wfctl status*) Bash(wfctl resume*) Bash(gh pr list*)
    would refuse. `resume` and `status` are two renderings of one inference, so
    there is no answer step 3 has that step 4 lacks.
 
-4. Run `wfctl status --json` and read `next_command`, `auto`, `stall` and
-   `warnings` off the payload, and the current step's `reason` and `remedy` with
-   them.
+4. Run `wfctl status --json` and read `next_command`, `auto`, `stall`,
+   `attention`, and `warnings` off the payload, and the current step's `reason`
+   and `remedy` with them.
    Not `$(wfctl state-dir)/next-step.md`: that file is written once per
    `resume`/`next` and holds whatever was true then, observed 2.5 hours stale
    during #114. `--json` re-derives from the artifacts on disk at the moment
@@ -202,9 +202,25 @@ allowed-tools: Read Bash(wfctl status*) Bash(wfctl resume*) Bash(gh pr list*)
    changed nothing. Both stop the loop, and only one of them is worth trying
    again after a person looks.
 
+   **`attention` is not `null`**, after the stall branch and before `auto`:
+   - Display: "Stopped: `{attention.kind}` at `{attention.step}`: `{attention.detail}`"
+   - Stop. Do not emit `EXECUTE_COMMAND`.
+
+   `attention` names a hold that only a person can clear, such as a review
+   past its round cap or a record the agent can't accept. Some of these leave
+   `auto` set to `true`, so reading `auto` first would send the agent straight
+   into a step it can't finish. The stall branch comes first because a stall
+   explains why the run stopped moving, and `attention` reports the same stall
+   with less detail.
+
    **`auto` is `true`**:
    - Strip the leading `/` from `next_command` (e.g. `/speckit.plan` → `speckit.plan`)
    - Output on its own line: `EXECUTE_COMMAND: {command-without-slash}`
+   - Then invoke that command's skill in the same turn, before you end it.
+     Printing the line and ending the turn leaves the run idle until someone
+     asks whether it paused (#1009). Under auto-approve, the auto-continue Stop
+     hook sends you back if you stop here, but starting the command yourself
+     saves the round trip.
 
    **`auto` is `false`**:
    - Display: "Next: run `{next_command}` when ready."

@@ -3279,11 +3279,14 @@ def _accept_record(slug: str, agreed: str | None, dry_run: bool, *, agent: bool)
         console.print(_not_promotable(record))
         raise typer.Exit(1)
     if agent:
-        _refuse_testing_policy(record.slug)
+        # The testing-policy check reads only the slug, so it comes before the
+        # trunk check that reads git, as it always has. The rest follow it.
+        blocker = _arch.agent_accept_blocker(record, records)
+        if blocker == "testing-policy":
+            _refuse_agent_blocker(record.slug, blocker)
         _refuse_trunk_record(repo_root, branch, record.slug, record.path)
-        _refuse_person_accepted(record)
-        _refuse_successor(record, records)
-        _refuse_threat_model(record.slug, record.body)
+        if blocker:
+            _refuse_agent_blocker(record.slug, blocker)
 
     # With no terminal under a host that asks first, the user's yes at the
     # prompt is the agreement, so the citation is optional there
@@ -3728,99 +3731,41 @@ def _refuse_trunk_record(repo_root: Path, branch: str, slug: str, path: Path) ->
 
 
 def _successors(records: "list[Record]") -> set[str]:
-    """The slugs any record names as a successor: each record with a
-    `supersedes` key, and each slug a `superseded — by` Log line names.
-
-    A record names one predecessor in `supersedes`, so a decision that
-    replaced two marks the second on that record's Log line instead (#833),
-    and `validate` counts either one.
-    """
     from wfctl import arch as _arch
 
-    named = {slug for r in records for slug in _arch.successors_named(r)} - {""}
-    return named | {r.slug for r in records if r.supersedes.strip()}
+    return _arch.successors(records)
 
 
-def _refuse_successor(record: "Record", records: "list[Record]") -> None:
-    """Exit 1 for a record that supersedes another.
+# The sentence for each `agent_accept_blocker` answer, saying who accepts the
+# record instead:
+# - A testing policy is the bar the agent's own work is judged against, and
+#   the `testing-strategy` skill drafts it for the maintainer, who accepts it.
+# - A person's agreement covers the text they read, and an amendment can be
+#   the one that removes the threat model the last check reads.
+# - A successor replaces a decision someone else accepted, so the agent
+#   accepting it would overrule that decision with nobody asked.
+# - The user accepts every threat model (`security-change-needs-threat-model`),
+#   so the check reads any heading whose letters spell "threat model", where
+#   `wfctl status` reads only `## Threat model`.
+_AGENT_BLOCKER_TEXT = {
+    "testing-policy": "{slug} is a testing policy, so the maintainer accepts it.",
+    "person-accepted": "{slug} was accepted by a person, so the user accepts its amendments.",
+    "supersedes": "{slug} supersedes another record, so the user accepts it.",
+    "threat-model": "{slug} has a threat model, so the user accepts it.",
+}
 
-    A successor replaces a decision someone else accepted, so the agent
-    accepting it would overrule that decision with nobody asked.
-    """
+
+def _refuse_agent_blocker(slug: str, blocker: str) -> NoReturn:
+    """Exit 1 with the sentence for the check `agent_accept_blocker` named."""
     from rich.markup import escape
 
-    if record.slug in _successors(records):
-        slug = escape(record.slug)
-        console.print(
-            f"[red]✗[/red] {slug} supersedes another record, so the user accepts it.\n"
-            f"  Ask the user to run wfctl arch accept {slug}.",
-            soft_wrap=True,
-        )
-        raise typer.Exit(1)
-
-
-def _refuse_testing_policy(slug: str) -> None:
-    """Exit 1 for a testing-policy record, which the maintainer accepts.
-
-    The `testing-strategy` skill drafts these for the maintainer and never
-    accepts one, and the policy is the bar the agent's own work is judged
-    against, so an agent accepting it would be grading that work. The
-    `testing-policy` prefix is reserved for policy records
-    (`records-hold-testing-policy`), so the slug is enough to tell.
-    """
-    from rich.markup import escape
-
-    from wfctl import arch as _arch
-
-    if slug.startswith(_arch.POLICY_PREFIX):
-        console.print(
-            f"[red]✗[/red] {escape(slug)} is a testing policy, so the maintainer accepts it.\n"
-            f"  Ask the user to run wfctl arch accept {escape(slug)}.",
-            soft_wrap=True,
-        )
-        raise typer.Exit(1)
-
-
-def _refuse_person_accepted(record: "Record") -> None:
-    """Exit 1 when a person accepted any version of the record.
-
-    Their agreement covers the text they read. An amendment changes it, and
-    for a branch record with a threat model, the amendment could be the one
-    that removes the section the next check reads.
-    """
-    from rich.markup import escape
-
-    from wfctl import arch as _arch
-
-    if _arch.person_accepted(record):
-        slug = escape(record.slug)
-        console.print(
-            f"[red]✗[/red] {slug} was accepted by a person, so the user accepts its amendments.\n"
-            f"  Ask the user to run wfctl arch accept {slug}.",
-            soft_wrap=True,
-        )
-        raise typer.Exit(1)
-
-
-def _refuse_threat_model(slug: str, body: str) -> None:
-    """Exit 1 when the record has a threat model, however its heading is written.
-
-    The user accepts every threat model (`security-change-needs-threat-model`),
-    and a heading written another way is a slip the agent's accept shouldn't
-    let through, so this reads any heading whose letters spell "threat model",
-    where `wfctl status` reads only `## Threat model`.
-    """
-    from rich.markup import escape
-
-    from wfctl import arch as _arch
-
-    if _arch.has_threat_model(body, any_case=True):
-        console.print(
-            f"[red]✗[/red] {escape(slug)} has a threat model, so the user accepts it.\n"
-            f"  Ask the user to run wfctl arch accept {escape(slug)}.",
-            soft_wrap=True,
-        )
-        raise typer.Exit(1)
+    shown = escape(slug)
+    console.print(
+        f"[red]✗[/red] {_AGENT_BLOCKER_TEXT[blocker].format(slug=shown)}\n"
+        f"  Ask the user to run wfctl arch accept {shown}.",
+        soft_wrap=True,
+    )
+    raise typer.Exit(1)
 
 
 def _not_promotable(record: "Record") -> str:
@@ -4206,8 +4151,9 @@ def issue_cmd(
 ) -> None:
     """Run the active issue tracker's command for a standard verb.
 
-    The backend is chosen at install time (`wfctl install-skills --tracker <name>`)
-    and defined by `.agents/trackers/<name>.json`. Each verb and its arguments:
+    The backend is chosen at install time (`wfctl install-skills --tracker <name>`).
+    `github` is built into wfctl, and any other backend is defined by
+    `.agents/trackers/<name>.json`. Each verb and its arguments:
 
     \b
       list                                          list open issues
@@ -4371,10 +4317,8 @@ def _search_failure(repo_root: Path, result: "_SearchResult") -> str:
     if result.code == "no-tracker":
         return "this repository has no tracker configured"
     if result.code == "unsupported":
-        # `github` by name, as in the install-skills copy loop: it is the one
-        # backend the bundle ships, so `--tracker <other>` would install nothing.
-        if name == "github":
-            return f"tracker '{name}' has no search verb; run {program} install-skills --tracker {name}"
+        # Never `github`: that backend runs from wfctl's own package, which
+        # ships the verb, so only a repository's own backend can lack it.
         return f"tracker '{name}' has no search verb; add one with /scaffold-tracker"
     if result.code == "bad-config":
         return (
@@ -4450,8 +4394,8 @@ def _render_change_check(
             console.print(
                 f"ℹ No `fields` verb for changes — skipping check of "
                 f"{escape(change_id)}.\n"
-                "  A tracker config that predates this verb is refreshed with "
-                f"`{escape(_runner(repo_root))} install-skills --tracker <name>`."
+                "  On GitHub, upgrade wfctl. On a custom backend, add the verb to "
+                f"its config and run `{escape(_runner(repo_root))} tracker-check <name>`."
             )
             return 0
         console.print(f"[red]✗[/red] could not read {escape(change_id)}: {escape(detail)}")
@@ -4532,7 +4476,8 @@ def change_cmd(
     """List, view, or check code changes — GitHub PRs, Gerrit patchsets, etc.
 
     The changes backend is defined by the `changes` section of the active
-    tracker config (`.agents/trackers/<name>.json`), parallel to `issue`'s
+    tracker config. `github` is built into wfctl, and any other backend's
+    `changes` section is in `.agents/trackers/<name>.json`, parallel to `issue`'s
     `verbs`. A `{me}` in a command is filled from the config's `identity`, so
     `list` can be scoped to you:
 
@@ -4694,6 +4639,7 @@ PRETOOL_EVENT = "PreToolUse"
 _USER_PROMPT = "user-prompt"
 _WORKTREE_GUARD = "worktree-guard"
 _SESSION_RESTART = "session-restart"
+_AUTO_CONTINUE = "auto-continue"
 
 HOOK_COMMAND = f"{install.MANAGED_PREFIX}{_USER_PROMPT}"
 # `|| true`, unlike the `UserPromptSubmit` entry above: the events differ in
@@ -4705,6 +4651,11 @@ HOOK_COMMAND = f"{install.MANAGED_PREFIX}{_USER_PROMPT}"
 # its own; this covers the wfctl that cannot run.
 RESTART_HOOK_COMMAND = (
     f"{install.MANAGED_PREFIX}{_SESSION_RESTART} 2>/dev/null || true"
+)
+# `|| true` for the restart hook's reason: a wfctl too old to know the
+# subcommand would otherwise block every stop with its usage banner.
+AUTO_CONTINUE_HOOK_COMMAND = (
+    f"{install.MANAGED_PREFIX}{_AUTO_CONTINUE} 2>/dev/null || true"
 )
 # No `|| true` here, unlike `Stop`. A non-zero exit on `PreToolUse` is the guard
 # refusing the call, which is the entire feature; swallowing it would install a
@@ -4725,8 +4676,13 @@ GUARD_HOOK_COMMAND = f"{install.MANAGED_PREFIX}{_WORKTREE_GUARD}"
 MANAGED_HOOKS: tuple[tuple[str, str], ...] = (
     (SETTINGS_EVENT, HOOK_COMMAND),
     (STOP_EVENT, RESTART_HOOK_COMMAND),
+    (STOP_EVENT, AUTO_CONTINUE_HOOK_COMMAND),
     (PRETOOL_EVENT, GUARD_HOOK_COMMAND),
 )
+# The hooks only Claude Code gets. The auto-continue block is Claude Code's
+# output format, and nobody has checked how Bob Shell reads a Stop hook's
+# output, so one that read it differently could loop (research R6 for #1009).
+_CLAUDE_ONLY_HOOKS = frozenset({_AUTO_CONTINUE})
 
 
 def _shipped_subcommands(event: str) -> set[str]:
@@ -4808,6 +4764,7 @@ class _ManagedRule(NamedTuple):
 _HOOK_GONE = {
     _USER_PROMPT: "is gone — the skills it re-anchors decay again mid-session",
     _SESSION_RESTART: "is gone — a full window is compacted or cleared with no handoff written first",
+    _AUTO_CONTINUE: "is gone — an unattended run stops between steps until someone asks",
     _WORKTREE_GUARD: "is gone — nothing stops a Bash call reaching into a sibling worktree",
 }
 # `_merge_hooks` indexes this by subcommand for every hook it adds or updates;
@@ -4845,38 +4802,69 @@ def _free_backup_path(backup: Path) -> Path:
     return candidate
 
 
-# What `--tracker github` installs. The scripts are not optional extras: the
-# config's `start`/`stop`, `create`, `state`, `parent` and `branch` verbs invoke
-# them by path, so the set travels together or those verbs are declared and
-# broken.
-_GITHUB_TRACKER_FILES = (
-    "github.json", "github-board.sh", "github-issue-create.sh", "github-issue-state.sh",
-    "github-issue-parent.sh", "github-change-branch.sh", "github-issue-search.sh",
-)
+# Every version of each GitHub backend file wfctl ever committed at
+# `wfctl/agents/trackers/`, as git blob ids, which is the only place install ever
+# copied them from. The retirement step deletes a recorded copy whose bytes match
+# one of these and backs up any other as the repository's edit. The manifest kept
+# no hash of what wfctl wrote, and three of the files changed in the release that
+# moved them, so comparing against the current copy would back up wfctl's own
+# stale files on every upgrade. The set never grows, since nothing copies these
+# files any more. A test rebuilds it from `git log` and fails if a version is
+# missing (`docs/architecture/design/266-github-copies-retired.md`).
+_GITHUB_SHIPPED_BLOBS: dict[str, frozenset[str]] = {
+    "github.json": frozenset({
+        "10f1c45ad3a359e5079a366802cd079e86b4f123",
+        "13fba131717e7e4d75b2a2cd6dcd62101cc894fb",
+        "2c956fee40a2222fb135fb53411837efbf751e3c",
+        "2d476816408fc3a726fada68e8ab23b1960f8304",
+        "34d60ced5a0101e8df13dd51b53a6f46c1f55d35",
+        "4d88272110d474f0bd5f2a64bc013be5b3a5e27a",
+        "4f90950aeeda26fde734a23769ce2f38e39ca26e",
+        "6b2e3b1e0a68985c607e7a833ffb03ca57543f81",
+        "6d53ffc0f047499365a8f8fd673ecbabbb89da78",
+        "8bf56dfc9ab23ae593e855f8182f931d98818c71",
+        "9fa54afd89257fd46fa7f82d89140dfd5a59a88d",
+        "c557c306e0bca6b8046d30cc84337b64758107d6",
+        "d4e1ab5e44b60f6429e71cd35e6e58691f6e4221",
+        "e8f149beb002cbef4dc68c4da2ef6c03f2fbb8a6",
+    }),
+    "github-board.sh": frozenset({
+        "29eb8c8347d5e0d6669969dc073632654d2ac832",
+        "30613c49dfd47b2967d5649e49d765207a6ab9bb",
+        "3587cc3daae9ee95c2aef6c9c0baec31582a20b6",
+        "3cb598e31bb11d9a538bdd9ff956e8a2a0de509e",
+        "59898cd48672865b5eb12fb833316021d5ed9bdb",
+    }),
+    "github-issue-create.sh": frozenset({
+        "9d73a9efa7a668136892c03f8aeab7615102e88e",
+        "e7ed369e8262b0af560d2dc7c35bb594249cccbc",
+    }),
+    "github-issue-state.sh": frozenset({
+        "4f88f6e46616623cbb4ad0605eb30680c24973a9",
+        "e44438bef5b91c4dd07a7cd5ff94f9f11ae120e1",
+    }),
+    "github-issue-parent.sh": frozenset({
+        "c09fc186f568ed5b3a3687c949683763d241e551",
+    }),
+    "github-change-branch.sh": frozenset({
+        "4b645852e365151e5c5b499ba64300e719d8dabc",
+        "dc1286119dcfef5c7cad18f57a20c9b40d721fca",
+    }),
+    "github-issue-search.sh": frozenset({
+        "2075034fa36fb5c524d91b9b415cd3da45a2817a",
+        "742e13d6fd4cee1fed1d410fb79e43f9f4e8e523",
+        "c885139d310b06c34c6e84a02dd19217c5c0bb56",
+        "db99de89c1745192f20231d0e56b8ec895c20194",
+        "e33cebdeecd499a4044b164b2202d6ed3e1c18b3",
+    }),
+}
 
+# The files an older `--tracker github` copied into `.agents/trackers/`. Nothing
+# copies them now, since the backend runs from the `tracker` package, so the
+# names remain only for the retirement step, which removes the copies an older
+# install recorded.
+_GITHUB_TRACKER_FILES = tuple(_GITHUB_SHIPPED_BLOBS)
 
-def _tracker_file_present(path: Path) -> bool:
-    """Is something already at `path` that the installer must not write over?
-
-    `Path.exists()` follows symlinks, so a dangling one reads as absent — and
-    `shutil.copy2` then follows it the other way and creates its target, which
-    for an absolute link means writing outside the repository with no prompt and
-    no backup. The two together turn a broken link into a silent write to
-    somewhere else, on the unattended `--yes` path `/start-session` runs.
-
-    A link is a placement, not an absence: someone pointed this path somewhere on
-    purpose, which is the same reason a committed config is left alone.
-    """
-    return os.path.lexists(path)
-
-
-def _tracker_files(name: str) -> tuple[str, ...]:
-    """Every file backend `name` is made of, config first.
-
-    Only the bundled backend has more than one; a hand-authored tracker is its
-    config and nothing else, because nothing else is shipped for it to name.
-    """
-    return _GITHUB_TRACKER_FILES if name == "github" else (f"{name}.json",)
 
 _BASE_LAYER = "base"
 # `tracker` and `spec_root` are bare strings, not installed layers — they hold
@@ -4939,11 +4927,45 @@ def _below_a_link(repo_root: Path, path: Path) -> bool:
     deletes the file in the checkout the link points at. The link itself is not
     named by any entry, so the files below it are left for whoever owns the target.
     """
-    return any(
-        parent != repo_root and parent.is_symlink()
-        for parent in path.parents
-        if repo_root in parent.parents or parent == repo_root
+    return _link_above(repo_root, path) is not None
+
+
+def _link_above(repo_root: Path, path: Path) -> Path | None:
+    """The outermost symlinked directory between the repo and a path, if any.
+
+    Separate from `_below_a_link` so a warning can name the link a user has
+    to look at, rather than the file below it.
+    """
+    return next(
+        (
+            parent for parent in reversed(path.parents)
+            if repo_root in parent.parents and parent.is_symlink()
+        ),
+        None,
     )
+
+def _unsafe_backup(repo_root: Path, backup_rel: object) -> str | None:
+    """Why a recorded backup may not be moved back into place, or None.
+
+    A repository can commit a manifest, so the `backup` it names is checked
+    before anything moves it. Every backup wfctl makes is under the backup
+    folder, so one anywhere else would move a file of the repository's own over
+    an installed path. A symlinked folder on the way takes a file from outside
+    the repository and deletes it there. Every restore asks this, so the three
+    of them refuse the same records. A value that isn't a path, or a path with
+    no first folder such as `.`, is refused the same way rather than raising
+    partway through an unattended install. So is the backup folder itself,
+    which would move every backup in it onto one installed path.
+    """
+    if not isinstance(backup_rel, str) or len(Path(backup_rel).parts) < 2:
+        return f"its recorded backup {backup_rel!r} is not a path in {_BACKUP_DIR}"
+    backup = _recorded_path(repo_root, backup_rel)
+    if backup is None or Path(backup_rel).parts[0] != _BACKUP_DIR:
+        return f"its recorded backup {backup_rel} is outside {_BACKUP_DIR}"
+    link = _link_above(repo_root, backup)
+    if link is not None:
+        return f"{link.relative_to(repo_root)} is a symlink"
+    return None
 
 
 def _remove_recorded(path: Path) -> None:
@@ -4967,6 +4989,112 @@ def _remove_recorded(path: Path) -> None:
         path.unlink()
     elif path.is_dir():
         shutil.rmtree(path)
+
+
+def _git_blob_id(data: bytes) -> str:
+    """The id git gives a file with these bytes, without asking git."""
+    import hashlib
+
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def _retire_github_copies(
+    repo_root: Path, prior: list[dict],
+) -> tuple[list[dict], list[dict], int, int]:
+    """Remove the GitHub backend copies an older install recorded in `prior`.
+
+    Returns `(rest, keep, removed, backed_up)`. `rest` is every item this step
+    doesn't handle, for the orphan diff. `keep` is what goes back on record: a
+    `retired` item for each edited copy it backed up, every `retired` item
+    already there, and any item it left alone. `removed` counts the paths it
+    deleted, backed up, or unlinked, and `backed_up` the edited copies among
+    them.
+
+    It runs on every install, with or without `--prune`, because these paths
+    have one fate. The orphan diff would delete an edited copy with no backup
+    under `--prune` and mark every copy `orphaned` without it
+    (`docs/architecture/design/266-github-copies-retired.md`).
+    """
+    import shutil
+
+    from rich.markup import escape
+
+    rest: list[dict] = []
+    keep: list[dict] = []
+    removed = backed_up = 0
+    for item in prior:
+        rel = item["path"]
+        folder, _, name = rel.rpartition("/")
+        if folder != _TRACKER_DIR or name not in _GITHUB_TRACKER_FILES:
+            rest.append(item)
+            continue
+        # The record of a backup this step made on an earlier run. Nothing at
+        # its path is wfctl's, so it's carried as it is, only for uninstall.
+        if item.get("retired"):
+            keep.append(item)
+            continue
+        path = repo_root / rel
+        shipped = (
+            path.is_file() and not path.is_symlink()
+            and _git_blob_id(path.read_bytes()) in _GITHUB_SHIPPED_BLOBS.get(name, ())
+        )
+        # A folder at a recorded path isn't wfctl's, since wfctl recorded a
+        # file there, so it is backed up like an edited copy.
+        edited = os.path.lexists(path) and not path.is_symlink() and not shipped
+
+        # The copy's own path and its new backup are checked here, and the
+        # earlier backup by `_unsafe_backup`. A move through a symlinked folder
+        # takes a file out of the repository, or brings one in and deletes it
+        # where it was. The backup folder is checked only for an edited copy,
+        # the one move that goes into it.
+        earlier_rel = item.get("backup")
+        reason = _unsafe_backup(repo_root, earlier_rel) if earlier_rel else None
+        earlier = _recorded_path(repo_root, earlier_rel) if earlier_rel and reason is None else None
+        if reason is None:
+            link = _link_above(repo_root, path)
+            if link is None and edited:
+                link = _link_above(repo_root, repo_root / _BACKUP_DIR / rel)
+            if link is not None:
+                reason = f"{link.relative_to(repo_root)} is a symlink"
+        if reason is not None:
+            # Kept on record without `orphaned`, so the next install tries
+            # again and `doctor` doesn't report it as dropped.
+            console.print(
+                f"[yellow]⚠[/yellow] {escape(reason)}, so {escape(rel)} was left alone",
+                soft_wrap=True,
+            )
+            keep.append({k: v for k, v in item.items() if k != "orphaned"})
+            continue
+
+        new_backup: Path | None = None
+        if os.path.lexists(path):
+            if edited:
+                new_backup = _free_backup_path(repo_root / _BACKUP_DIR / rel)
+                new_backup.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(path), str(new_backup))
+                backed_up += 1
+            elif path.is_symlink():
+                _remove_recorded(path)
+            else:
+                path.unlink()
+            removed += 1
+
+        # The repository's own file from before an older install wrote over
+        # this path. Dropping the item without putting it back would leave it in
+        # the backup folder with nothing that restores it, the same reason
+        # `--prune` restores one. It goes back even when the copy was already
+        # missing, since the path is empty either way.
+        if earlier is not None and earlier.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(earlier), str(path))
+
+        if new_backup is not None:
+            keep.append({
+                "path": rel,
+                "backup": str(new_backup.relative_to(repo_root)),
+                "retired": True,
+            })
+    return rest, keep, removed, backed_up
 
 
 def _recorded_items(manifest: dict) -> list[dict]:
@@ -5333,11 +5461,7 @@ def _installer_destinations(repo_root: Path, manifest: dict) -> dict[str, set[st
 
     One plan per recorded agent plus one for base alone, since a layer's rows
     depend on which agent the run names (the mirror and its suppression rule are
-    per agent). Tracker files are added to base by name: they are copied by a
-    branch of `install_skills_cmd` outside the target tables, and the set it
-    carries forward for a recorded backend is `_GITHUB_TRACKER_FILES`, not what
-    the bundle holds, so a file the bundle lost while the constant still names it
-    is a broken bundle the installer warns about and not a path it dropped.
+    per agent). No tracker file is among them, since install copies none.
     """
     bundle_root = install.BUNDLE_ROOT
     agents = [k for k in _layer_keys(manifest) if k != _BASE_LAYER and k in _AGENT_TARGETS]
@@ -5351,13 +5475,6 @@ def _installer_destinations(repo_root: Path, manifest: dict) -> dict[str, set[st
                 repo_root, layer, agent, src_rel, dst_rel, src
             ):
                 out.setdefault(row_layer, set()).add(rel_dest)
-    # Only the recorded backend's files: the installer carries forward
-    # `_tracker_files(manifest["tracker"])` and nothing else, so another
-    # backend's recorded file is not one it would write, whatever the constant says.
-    tracker = manifest.get("tracker")
-    out.setdefault(_BASE_LAYER, set()).update(
-        f"{_TRACKER_DIR}/{f}" for f in (_tracker_files(tracker) if tracker else ())
-    )
     return out
 
 
@@ -5526,7 +5643,10 @@ def _merge_hooks(
     targets = (
         [(SETTINGS_PATH, e, c) for e, c in MANAGED_HOOKS]
         if agent == "claude"
-        else [(BOB_SETTINGS_PATH, e, c) for e, c in MANAGED_HOOKS]
+        else [
+            (BOB_SETTINGS_PATH, e, c) for e, c in MANAGED_HOOKS
+            if install.subcommand_of(c) not in _CLAUDE_ONLY_HOOKS
+        ]
         if agent == "bob"
         else []
     )
@@ -6665,10 +6785,9 @@ def install_skills_cmd(
     tracker: str = typer.Option(
         None,
         "--tracker",
-        help="Issue-tracker backend: 'github' (ships), 'none' to clear, or a "
-        "custom name whose .agents/trackers/<name>.json you author. Omit to keep "
-        "the recorded choice and your edits to its config; a bare install still "
-        "delivers a file of that backend the repo is missing.",
+        help="Issue-tracker backend: 'github' (built into wfctl, and updated "
+        "with it), 'none' to clear, or a custom name whose "
+        ".agents/trackers/<name>.json you author. Omit to keep the recorded choice.",
     ),
     force: bool = typer.Option(
         False,
@@ -6857,10 +6976,6 @@ def install_skills_cmd(
     # alternative — resolving the backend at dispatch time — would have
     # `_tracker.py` execute argv out of a config file belonging to a different
     # checkout. `spec_root` inherits a path; this would inherit a command.
-    # A recorded tracker fills what is missing; an explicit `--tracker` refreshes
-    # the lot. The difference matters only where a project committed part of a
-    # backend by hand — see the fill branch below.
-    tracker_skip_existing = False
     if tracker is None and "tracker" not in manifest:
         main = main_checkout(repo_root)
         inherited = _load_manifest(main) if main is not None else {}
@@ -6880,47 +6995,13 @@ def install_skills_cmd(
                     soft_wrap=True,
                 )
 
-    # `tracker` is not the choice — it is "this run installs the backend", and it
-    # is what plans the copy below. A run that named no tracker sets it here when
-    # the recorded backend is missing a file, which is the only way a change to a
-    # backend reaches a repo that already installed one: the copy is gated on this
-    # variable, and `/start-session` runs the bare form (#260).
-    #
-    # `github` by name, matching the copy loop, rather than whatever is recorded.
-    # For a hand-authored backend there is nothing in the bundle to fill from, so
-    # a wider gate would set `tracker` and install nothing — and a set `tracker`
-    # is read further down as "the caller selected this", which prints `selected
-    # tracker '<name>' but no config found` on a run that selected nothing. Once
-    # per session start, forever, with no repair the fill can perform.
-    #
-    # Missing files only. `.agents/trackers/` is deliberately not gitignored, so a
-    # project can commit and hand-edit its backend, and planning a write over that
-    # classifies a tracked file as a foreign overwrite — which aborts the whole
-    # install on the TTY-less hook this exists to serve, and replaces the
-    # project's config under --yes. Every file, not just the config: a repo
-    # holding `github.json` and not the script it names has a tracker whose
-    # `start` runs a path that never arrives.
-    #
-    # The ceiling that buys: a backend file that changed *in place* still does not
-    # reach a repo that has one. Refreshing by presence alone cannot be the fix —
-    # the copy loop takes no backup for a path already on record (it carries the
-    # prior pointer forward, assuming its own output), so a project's edit to an
-    # installed config would go with no way back. Telling a stale copy from an
-    # edited one needs a per-file hash the manifest does not record; until it
-    # does, an in-place change travels by `--tracker <name>`.
-    if tracker is None and manifest.get("tracker") == "github":
-        trackers_dir = repo_root / ".agents" / "trackers"
-        if any(not _tracker_file_present(trackers_dir / f) for f in _tracker_files("github")):
-            tracker = "github"
-            tracker_skip_existing = True
-
     # First install in a repo that has never chosen a tracker: ask, since the
     # right backend differs per repo. Non-interactive runs (piped, CI, --yes)
     # leave it unset rather than committing a config nobody asked for.
     if tracker is None and "tracker" not in manifest and not yes and _interactive():
         console.print(
-            "No issue tracker configured. wf-skills ships a GitHub backend "
-            "(.agents/trackers/github.json, via the `gh` CLI)."
+            "No issue tracker configured. wfctl has a GitHub backend built in "
+            "(via the `gh` CLI)."
         )
         if typer.confirm("Install it?", default=True):
             tracker = "github"
@@ -6939,8 +7020,7 @@ def install_skills_cmd(
                 "  Custom   /scaffold-tracker writes .agents/trackers/<name>.json\n"
                 "           wfctl tracker-check <name>\n"
                 f"           {program} install-skills --tracker <name>\n"
-                "Once set, later installs leave that choice — and your edits to its "
-                "config — alone.[/dim]"
+                "Once set, later installs leave that choice alone.[/dim]"
             )
 
     # Same shape as the tracker question above, and asked in the same breath:
@@ -7067,33 +7147,6 @@ def install_skills_cmd(
             gitignore_targets.append(row_rel)
             if row_dest.exists() and row_rel not in prior_items:
                 foreign_overwrites.append((row_layer, row_rel))
-
-    # 'github' is the only tracker the bundle ships; copy the files it is made
-    # of. More than the config, because a board write is two API calls and a
-    # verb is one argv — `github.json` points `start`/`stop` and `create` at
-    # scripts, so a config installed without them declares verbs that cannot run.
-    if tracker == "github":
-        for fname in _GITHUB_TRACKER_FILES:
-            if tracker_skip_existing and _tracker_file_present(
-                repo_root / ".agents" / "trackers" / fname
-            ):
-                continue
-            tsrc = bundle_root / "agents" / "trackers" / fname
-            if not tsrc.exists():
-                # Names the backend, not the flag: since #260 this loop also runs
-                # on a bare install filling a gap, where "--tracker github" would
-                # quote an argument nobody passed.
-                console.print(
-                    f"[yellow]⚠[/yellow] the github backend needs "
-                    f"agents/trackers/{fname}, which is missing from "
-                    f"{origin_label} — nothing installed for it"
-                )
-                continue
-            tdest = repo_root / ".agents" / "trackers" / fname
-            trel = str(tdest.relative_to(repo_root))
-            plan.append((_BASE_LAYER, "tracker", trel, tdest, tsrc))
-            if tdest.exists() and trel not in prior_items:
-                foreign_overwrites.append((_BASE_LAYER, trel))
 
     if foreign_overwrites and not yes:
         console.print(
@@ -7283,43 +7336,24 @@ def install_skills_cmd(
                     f".agents/trackers/{escape(tracker)}.json found — author it with /scaffold-tracker"
                 )
 
-    # The active backend's files stay on record on a run that did not name a
-    # tracker. The copy loop above runs only when this run selected one, so
-    # without this every later bare install drops them from the record and then
-    # diffs them as dropped upstream — which `--prune` acts on. That mis-read is
-    # #209 and predates a two-file backend.
-    #
-    # Carried rather than merely un-diffed: silencing the orphan report alone
-    # loses the record, and an unrecorded file is one a genuine `--tracker none`
-    # can no longer clean up. Only paths a previous install actually recorded are
-    # carried, so a config the project committed itself is still none of wfctl's
-    # business.
-    #
-    # A second file is what makes it urgent rather than untidy. `github.json`
-    # names `github-board.sh` in its `start` argv, and a project that commits the
-    # config leaves only the script on record — so a prune takes the half wfctl
-    # owns and leaves a committed config pointing at a path that is gone: exit
-    # 127 inside a hook that swallows it, where losing the whole backend is the
-    # designed no-op with a message.
-    active_tracker = manifest.get("tracker")
-    if active_tracker:
-        already = {i["path"] for i in items.get(_BASE_LAYER, ())}
-        for name in _tracker_files(active_tracker):
-            backend_rel = f".agents/trackers/{name}"
-            prior = prior_items.get(backend_rel)
-            # `lexists`, for the reason `_tracker_file_present` gives: a dangling
-            # link reads as absent to `exists()`, so the record would be dropped
-            # and the orphan check below would then report a path that is still
-            # shipped as no longer shipped — and offer `--prune`, which deletes
-            # the link.
-            if (
-                backend_rel not in already
-                and prior is not None
-                and _tracker_file_present(repo_root / backend_rel)
-            ):
-                items.setdefault(_BASE_LAYER, []).append(
-                    {k: v for k, v in prior.items() if k != "orphaned"}
-                )
+    # Before the orphan diff, which would otherwise see these paths and either
+    # mark them `orphaned` or, under `--prune`, delete an edited copy with no
+    # backup. The step takes them out of `prior_layer_items` so it never does.
+    if _BASE_LAYER in items:
+        rest, keep, retired, retired_backups = _retire_github_copies(
+            repo_root, prior_layer_items.get(_BASE_LAYER, []),
+        )
+        prior_layer_items[_BASE_LAYER] = rest
+        items[_BASE_LAYER].extend(keep)
+        if retired:
+            noun = "file" if retired == 1 else "files"
+            console.print(
+                f"[yellow]ℹ[/yellow] Removed {retired} github tracker {noun} wfctl "
+                "installed — it now uses the copy built into wfctl"
+            )
+        if retired_backups:
+            new_backups += retired_backups
+            backup_layers.add(_BASE_LAYER)
 
     # Paths a previous install recorded under a layer this install rewrote, and
     # that this install did not write. What makes removal defensible here and
@@ -7350,7 +7384,7 @@ def install_skills_cmd(
 
     restored_originals = 0
     if prune:
-        for _, item in orphans:
+        for layer, item in orphans:
             path = _recorded_path(repo_root, item["path"])
             if path is None:
                 console.print(
@@ -7365,6 +7399,20 @@ def install_skills_cmd(
                     soft_wrap=True,
                 )
                 continue
+            backup_rel = item.get("backup")
+            reason = _unsafe_backup(repo_root, backup_rel) if backup_rel else None
+            if reason is not None:
+                console.print(
+                    f"[yellow]⚠[/yellow] {escape(reason)}, so {escape(item['path'])} "
+                    "was left alone",
+                    soft_wrap=True,
+                )
+                # Kept on record, as the retirement step keeps one, so the
+                # file left on disk and its backup still have a record naming
+                # them.
+                items[layer].append({**item, "orphaned": True})
+                manifest[layer]["items"] = items[layer]
+                continue
             _remove_recorded(path)
 
             # The same undo `uninstall-skills` performs on a recorded item, for
@@ -7373,7 +7421,6 @@ def install_skills_cmd(
             # strands it under `.wf-skills-backup/` with its record gone and
             # nothing left that would ever restore it — the defect this flag
             # exists to fix, one directory over.
-            backup_rel = item.get("backup")
             backup = _recorded_path(repo_root, backup_rel) if backup_rel else None
             if backup is not None and backup.exists():
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -7612,9 +7659,26 @@ def uninstall_skills_cmd(
                 soft_wrap=True,
             )
             continue
+        # Nothing at a retired record's path is wfctl's: install either left it
+        # empty or restored the repository's original there. So the backup goes
+        # back only into an empty path, and an occupied one keeps both files.
+        if item.get("retired") and os.path.lexists(path):
+            console.print(
+                f"[yellow]⚠[/yellow] {escape(item['path'])} exists, so its backup "
+                f"{escape(str(item.get('backup', '?')))} was left in place",
+                soft_wrap=True,
+            )
+            continue
+        backup_rel = item.get("backup")
+        reason = _unsafe_backup(repo_root, backup_rel) if backup_rel else None
+        if reason is not None:
+            console.print(
+                f"[yellow]⚠[/yellow] {escape(reason)}, so {escape(item['path'])} was left alone",
+                soft_wrap=True,
+            )
+            continue
         _remove_recorded(path)
 
-        backup_rel = item.get("backup")
         backup_path = _recorded_path(repo_root, backup_rel) if backup_rel else None
         if backup_path is not None and backup_path.exists():
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -7815,6 +7879,64 @@ def _digest_text(skill_dir: Path, root: Path) -> str:
     return flat[:_DIGEST_MAX_CHARS].rstrip() + "…" if len(flat) > _DIGEST_MAX_CHARS else flat
 
 
+def _prompt_kind(prompt: str, commands: frozenset[str]) -> str:
+    """`pipeline` when the prompt's first word is a pipeline command, else `user`.
+
+    Compared exactly, so `/speckit.planx` and a sentence naming a command
+    partway through are the user's. The Claude layer ships each command as a
+    slash command and as a skill, `/speckit.plan` and `/speckit-plan`, and a
+    person can type either. A declared pass may name its command with no
+    slash, since `check config` looks it up by file name, so the slash is
+    added here rather than assumed.
+    """
+    words = prompt.split(maxsplit=1)
+    if not words:
+        return "user"
+    first = words[0]
+    for command in commands:
+        name = command.removeprefix("/")
+        if first in ("/" + name, "/" + name.replace(".", "-")):
+            return "pipeline"
+    return "user"
+
+
+def _record_prompt(repo_root: Path) -> None:
+    """Append a `prompt` event saying whether a pipeline command started this turn.
+
+    The auto-continue Stop hook reads it to tell a turn the pipeline started
+    from one the user started with a question (#1009,
+    `1009-turn-owner-from-prompt-hook`). It writes nothing on a terminal, on
+    input that isn't a JSON object with a `session_id` and a `prompt`. An
+    ordinary prompt on a branch with no state dir writes nothing, since a hook
+    that created one would leave a state dir in every repository a session is
+    opened in. A pipeline command creates it, because the command creates it
+    anyway, and a first `/start-session` that also turns auto-approve on would
+    otherwise leave the Stop hook no pipeline prompt to find. Any failure
+    writes nothing and leaves the digests to print, as before.
+    """
+    from wfctl._pipeline import pipeline_commands
+    from wfctl.core import append_event
+
+    try:
+        if sys.stdin.isatty():
+            return
+        payload = json.loads(sys.stdin.read() or "null")
+        if not isinstance(payload, dict):
+            return
+        session, prompt = payload.get("session_id"), payload.get("prompt")
+        if not isinstance(session, str) or not session or not isinstance(prompt, str):
+            return
+        kind = _prompt_kind(prompt, pipeline_commands(repo_root))
+        agent_dir = resolve_agent_dir(
+            repo_root, resolve_branch(repo_root), create=kind == "pipeline",
+        )
+        if not agent_dir.is_dir():
+            return
+        append_event(agent_dir, "prompt", session=session, kind=kind)
+    except Exception:
+        return
+
+
 def _hook_user_prompt() -> None:
     """Print what's active, for a hook re-injecting it on every turn.
 
@@ -7842,6 +7964,10 @@ def _hook_user_prompt() -> None:
     # sibling `worktree-guard` already handles and this one reached as a crash.
     try:
         repo_root = get_repo_root()
+    except (SystemExit, OSError):
+        return
+    _record_prompt(repo_root)
+    try:
         manifest = _load_manifest(repo_root)
     except (SystemExit, OSError, json.JSONDecodeError):
         return
@@ -8051,16 +8177,27 @@ def install_config_cmd(
 
 @app.command("tracker-check")
 def tracker_check_cmd(
-    name: str = typer.Argument(..., help="Tracker name — validates .agents/trackers/<name>.json"),
+    name: str = typer.Argument(
+        ...,
+        help="Tracker name — validates .agents/trackers/<name>.json, or the "
+        "built-in config for github",
+    ),
 ) -> None:
     """Validate a tracker config; exit non-zero with the specific problems if bad.
 
     A malformed config doesn't crash `wfctl issue` — it silently disables the
     tracker. This catches the problem instead. Prints `OK: <verbs>` when valid;
     re-run after each fix until it passes.
+
+    The path comes from `tracker.config_path`, the function dispatch reads
+    through, so `github` checks the config that runs rather than a copy in the
+    repository. The parse stays here because dispatch's loader folds a missing
+    file, bad JSON and a non-object document into one "no config", and this
+    command exists to say which.
     """
     repo_root = get_repo_root()
-    path = repo_root / ".agents" / "trackers" / f"{name}.json"
+    path = tracker.config_path(repo_root, name)
+    console.print(f"Checking {path}", markup=False)
     if not path.exists():
         console.print(f"[red]INVALID:[/red] {path} not found")
         raise typer.Exit(1)
@@ -10407,6 +10544,25 @@ def hook_worktree_guard_cmd() -> None:
         raise typer.Exit(code)
 
 
+@hook_app.command(_AUTO_CONTINUE)
+def hook_auto_continue_cmd() -> None:
+    """Stop. Under auto-approve, send an agent that stops early back to the next step.
+
+    Blocks the stop and names `next_command` from `wfctl status --json`, unless
+    a reason on the stop list lets it through: auto-approve off, a complete
+    story, a reason a person is needed, a turn the user started with an
+    ordinary message, running subagents, the restart threshold, or 3 sends with
+    the pipeline unmoved. Exits 0 on every path.
+
+    The decision is `wfctl/session/_auto_continue.py`. Like the restart hook,
+    `wfctl/_entry.py` dispatches the exact argv there without loading typer and
+    rich, and this command is what `wfctl hook --help` lists.
+    """
+    from wfctl.session import auto_continue_main
+
+    auto_continue_main()
+
+
 @hook_app.command(_SESSION_RESTART)
 def hook_session_restart_cmd() -> None:
     """Stop. Restart a full pane — but only after it has written its handoff.
@@ -10889,15 +11045,12 @@ def _scanned_dirs(manifest: dict) -> tuple[str, ...]:
     *did* install for claude, `.claude/skills/` is still shared ground, and
     `_scan_owns` is what keeps the user's own skills out of the report.
 
-    `.agents/trackers/` stays out: `install-skills --tracker github` records
-    `github.json` there, but `/scaffold-tracker` documents the same directory as
-    the place to hand-author `<name>.json` for any other tracker. Scanning it
-    would report a repo's own Jira config as abandoned and, under this contract,
-    fail its build over a file wfctl never wrote. It is shared ground wearing an
-    owned tree's prefix, and it stays out by not being a target — no special case
-    to keep in sync. Splitting installed from hand-authored configs would be
-    tidier and buys nothing: every other access is by exact filename, so this
-    scan was the only thing that ever enumerated the directory.
+    `.agents/trackers/` stays out, since `/scaffold-tracker` documents it as the
+    place to hand-author `<name>.json` for a custom tracker, and install writes
+    nothing there. Scanning it would report a repo's own Jira config as abandoned
+    and, under this contract, fail its build over a file wfctl never wrote. It is
+    shared ground wearing an owned tree's prefix, and it stays out by not being a
+    target — no special case to keep in sync.
     """
     return (
         *(dest for _, dest in (*_BASE_TARGETS, *_RUNTIME_TARGETS)),
@@ -11516,7 +11669,6 @@ def _check_abandoned_entries(repo_root: Path, manifest: dict) -> bool:
     planned_anywhere = set().union(*would_install.values())
     planned_dirs = _planned_dirs() | _RETIRED_DIRS
     not_in_bundle: dict[str, str] = {}  # dest_path -> layer
-    dropped_trackers: dict[str, str] = {}
     for layer in _layer_keys(manifest):
         sourced = bool(manifest[layer].get("source"))
         for item in manifest[layer].get("items", ()):
@@ -11531,13 +11683,13 @@ def _check_abandoned_entries(repo_root: Path, manifest: dict) -> bool:
             # need walking to judge it.
             if sourced and str(Path(dest).parent) not in _RETIRED_DIRS:
                 continue
+            # Install copies no tracker file, and its retirement step removes
+            # the GitHub copies an older install recorded. What's left on record
+            # there is a backup's record, or a path below a symlink the next
+            # install tries again, and neither is dropped output.
             if str(Path(dest).parent) == _TRACKER_DIR:
-                # Not in any target table: `install_skills_cmd` copies these from
-                # their own branch, and only when a tracker is chosen. Their
-                # repair differs too, so they are kept apart below.
-                if dest not in would_install.get(_BASE_LAYER, ()):
-                    dropped_trackers[dest] = layer
-            elif str(Path(dest).parent) in planned_dirs:
+                continue
+            if str(Path(dest).parent) in planned_dirs:
                 if dest not in planned_anywhere:
                     not_in_bundle[dest] = layer
 
@@ -11592,10 +11744,9 @@ def _check_abandoned_entries(repo_root: Path, manifest: dict) -> bool:
     # Only paths wfctl can show are its own return a finding. Exiting 1 on the
     # rest meant a repo keeping one skill of its own could never have a green
     # `doctor`, and the remedy offered for that was to delete the skill.
-    # `not_in_bundle` and `dropped_trackers` join here: they are equally proven —
-    # the manifest says wfctl installed them, and the installer's plan says it
-    # would not write them today.
-    abandoned = sorted({*flagged, *proven, *not_in_bundle, *dropped_trackers})
+    # `not_in_bundle` joins here: it is equally proven — the manifest says wfctl
+    # installed it, and the installer's plan says it would not write it today.
+    abandoned = sorted({*flagged, *proven, *not_in_bundle})
     if not abandoned:
         return False
 
@@ -11620,12 +11771,7 @@ def _check_abandoned_entries(repo_root: Path, manifest: dict) -> bool:
     # source path holding a space printed as two arguments.
     import shlex
 
-    # A dropped tracker file takes the same line as any other path. `--tracker
-    # github` would be wrong here: it rewrites all four files and takes no backup
-    # for a path already on record, so a hand-edited `github.json` would go with
-    # no way back. A plain prune is enough, because the installer carries forward
-    # only the recorded backend's current files and orphans the rest.
-    all_flagged_layers = {**flagged, **not_in_bundle, **dropped_trackers}
+    all_flagged_layers = {**flagged, **not_in_bundle}
     for layer in sorted(set(all_flagged_layers.values())):
         source = manifest[layer].get("source")
         frm = f" --from {escape(shlex.quote(source))}" if source else ""
@@ -11644,6 +11790,31 @@ def _check_abandoned_entries(repo_root: Path, manifest: dict) -> bool:
             f"checked nothing needs {'it' if one else 'them'}."
         )
     return True
+
+
+def _report_unused_github_copy(repo_root: Path, manifest: dict) -> None:
+    """Say that `.agents/trackers/github.json` does nothing, when nothing of
+    wfctl's is at that path.
+
+    The repository's file, so never deleted (`deletion-follows-recorded-files`),
+    and never a finding, since it breaks nothing. Without the line a user goes on
+    editing a config wfctl no longer reads. A recorded copy gets no line, since
+    the next install removes it. A `retired` record doesn't count as recording
+    the path: it records only a backup, and the file now at the path is the
+    repository's.
+    """
+    if manifest.get("tracker") != "github":
+        return
+    rel = f"{_TRACKER_DIR}/github.json"
+    if not os.path.lexists(repo_root / rel):
+        return
+    if any(i["path"] == rel and not i.get("retired") for i in _recorded_items(manifest)):
+        return
+    console.print(
+        f"[dim]ℹ {rel} isn't used — wfctl's built-in github backend is.\n"
+        "  Delete it, or rename it to use it as a custom backend.[/dim]",
+        soft_wrap=True,
+    )
 
 
 @app.command("doctor")
@@ -11756,6 +11927,7 @@ def doctor_cmd(
     # `doctor` run red, and `/start-session` and CI both read the code.
     _check_pending_settings(repo_root, manifest)
     _check_managed_permissions(repo_root, manifest)
+    _report_unused_github_copy(repo_root, manifest)
 
     # Used only by the recorded-source branch below, which prints a path into a
     # shell-shaped line.

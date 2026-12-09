@@ -58,10 +58,11 @@ def content_hash(root: Path) -> str:
     one tree's bytes could impersonate another tree's boundary; a length prefix
     closes it for two lines.
 
-    One value for the whole bundle, not one per layer. `agents/trackers/github.json`
-    is copied inline and belongs to no target list, so a per-layer hash would
-    never see it. The cost is over-reporting — an edit under `specify/templates/`
-    marks every layer stale — and the remedy is `wfctl install-skills` either way.
+    One value for the whole bundle, not one per layer. The cost is
+    over-reporting — an edit under `specify/templates/` marks every layer stale —
+    and the remedy is `wfctl install-skills` either way. The GitHub tracker
+    backend is outside `TREES`, in `tracker/backends/`, because wfctl runs it from
+    the package and no install copies it, so an edit there leaves nothing stale.
 
     Raises `FileNotFoundError` when no tree resolves at all. A missing bundle would
     otherwise hash to `sha256(b"")` — a well-formed, stable fingerprint meaning

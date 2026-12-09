@@ -23,6 +23,9 @@ _GUARD_ARGV = ["hook", "worktree-guard"]
 # The same exact-argv rule. This one fires on every reply end rather than every
 # Bash call, and decides nothing on nearly all of them.
 _RESTART_ARGV = ["hook", "session-restart"]
+# The same again. Under auto-approve it reads status once per reply end, and
+# with it off it reads one small file and returns.
+_AUTO_CONTINUE_ARGV = ["hook", "auto-continue"]
 
 
 def main() -> None:
@@ -37,6 +40,11 @@ def main() -> None:
         from wfctl.session import hook_main
 
         raise SystemExit(hook_main())
+
+    if sys.argv[1:] == _AUTO_CONTINUE_ARGV:
+        from wfctl.session import auto_continue_main
+
+        raise SystemExit(auto_continue_main())
 
     from wfctl.cli import app
 

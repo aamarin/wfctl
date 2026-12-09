@@ -128,9 +128,10 @@ The reasoning behind each rule in `SKILL.md`. Running a session needs none of it
 
    A line with no answer prints one reason code instead: `none`, `unsupported`,
    `no-tracker`, `bad-config`, `failed`, `timeout`, or `not-applicable`. Report
-   it as printed. `unsupported` on `Parent` or `PR` usually means the tracker
-   config predates those verbs, and `wfctl install-skills --tracker <name>`
-   refreshes it; that is the user's to run.
+   it as printed. `unsupported` on `Parent` or `PR` usually means the backend
+   predates those verbs. The GitHub backend is built into wfctl, so upgrading
+   wfctl adds them. A custom backend's config is the repository's file, so
+   adding them there is the user's to do.
 
 6. **Check alignment.** Report the commits step 4 marked as untracked, so the
    user decides: open an issue, fold them into this one, or leave them (infra or

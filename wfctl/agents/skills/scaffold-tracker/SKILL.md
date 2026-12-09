@@ -5,10 +5,11 @@ description: Author a new issue-tracker backend for `wfctl issue` by generating 
 
 # Scaffold an issue-tracker backend
 
-`wfctl issue <verb>` delegates issue operations to a per-repo backend defined by
-`.agents/trackers/<name>.json`. GitHub ships as `github.json`. This skill authors
-a config for any other tracker (a private Jira CLI, Linear, a custom script) so
-the session skills work unchanged.
+`wfctl issue <verb>` delegates issue operations to a backend. The GitHub backend
+is built into wfctl and updates with it. Any other backend is defined per repo by
+`.agents/trackers/<name>.json`, and this skill authors one for any other tracker
+(a private Jira CLI, Linear, a custom script) so the session skills work
+unchanged.
 
 ## The verb contract
 
@@ -214,7 +215,8 @@ numeric tracker; an invalid or missing value falls back to `\d+`.
 ## Steps
 
 1. **Ask for the tracker name** (lowercase, e.g. `jira`, `linear`). The file will
-   be `.agents/trackers/<name>.json`.
+   be `.agents/trackers/<name>.json`. Don't use `github`: that name always runs
+   the backend built into wfctl, so a `github.json` here is never read.
 
 2. **Ask which of the verbs in the table above this backend supports** — every
    row, not the ones that look familiar. Only include verbs the backend can

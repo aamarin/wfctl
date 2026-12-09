@@ -112,6 +112,13 @@ class Assessment(NamedTuple):
     person or a grant has to allow, so only that reading sets
     `review_required` (#946). A step reader's value is never read, since the
     step's own row decides that.
+
+    `approval` is the command a person runs to clear a hold the agent can't,
+    such as the review group's sign-off past its round cap. Status reports it
+    as `attention` kind `approval`, which stops an unattended run
+    (`1009-hold-names-person-approval`). A reader that sets it also sets
+    `reason`. A hold the agent clears by itself, such as brainstorm waiting on
+    a record, leaves it None.
     """
 
     state: State
@@ -119,6 +126,7 @@ class Assessment(NamedTuple):
     display: str | None = None
     remedy: str | None = None
     on_finish: Continuation | None = None
+    approval: str | None = None
 
     def renders(self) -> str | None:
         """What a view shows for this step."""
@@ -1508,6 +1516,83 @@ def branch_records(
     return {r.slug: r for r in _arch.load_records(arch) if r.slug in slugs}
 
 
+def refused_record(repo_root: Path, agent_dir: Path) -> str | None:
+    """The first proposed record on this branch, by slug, that the agent's
+    accept would refuse, or None when the agent can accept every one.
+
+    Status reads this under auto-approve to report an approval at the current
+    step (#1009). Without it, an unattended run goes on to pre-open, where the
+    worktree guard refuses the PR while any branch record is proposed, and
+    stops there with nothing saying why.
+
+    It asks the same three questions the agent's accept asks, in a form that
+    needs no network:
+
+    1. Whether the branch base had the record. The agent's accept refuses any
+       record that was on the trunk, and a record the base has is one the
+       branch edits rather than adds.
+    2. Whether a grant stands behind the mode. With the mode on and no grant,
+       the agent's accept refuses every record.
+    3. Whether `agent_accept_blocker` names a reason, such as a threat model,
+       a testing policy, or a record it supersedes.
+
+    The base is read from git here, while the agent's accept reads the
+    trunk's remote ref. A clone with no `origin/HEAD` can make the two
+    disagree, and the guard's refusal before the PR remains the backstop.
+    """
+    from wfctl import arch as _arch
+    from wfctl.core import is_in_tree
+    from wfctl.evidence import newest_is_grant
+
+    arch = arch_root(repo_root)
+    if not is_in_tree(arch, repo_root):
+        return None
+    proposed = {
+        slug: r for slug, r in branch_records(repo_root, arch).items() if r.status == "proposed"
+    }
+    if not proposed:
+        return None
+    granted = newest_is_grant(agent_dir)
+    added = branch_records(repo_root, arch, added_only=True)
+    every = _arch.load_records(arch)
+    for slug in sorted(proposed):
+        if (
+            not granted or slug not in added
+            or _arch.agent_accept_blocker(proposed[slug], every) is not None
+        ):
+            return slug
+    return None
+
+
+# A `## Session` heading in a scan file, one per scan session
+# (`writing-a-scan-file`).
+_SCAN_SESSION = re.compile(r"^## Session\b", re.MULTILINE)
+# A coverage row whose status cell is `Outstanding`, with its first cell, the
+# category, captured.
+_SCAN_OUTSTANDING = re.compile(
+    r"^\|[ \t]*([^|]*?)[ \t]*\|(?:.*\|)?[ \t]*Outstanding\b[^|]*\|[ \t]*$", re.MULTILINE
+)
+
+
+def scan_outstanding(spec_dir: Path, step: str) -> list[str]:
+    """The category of every `Outstanding` row in the newest session of the
+    step's scan file, in file order.
+
+    Only the newest session counts, since a later session can settle a
+    question an earlier one left open, and `writing-a-scan-file` appends
+    sessions rather than replacing them. A missing or unreadable scan file
+    reads as nothing outstanding, since `scan_reason` already reports it.
+    """
+    scan = spec_scan(spec_dir, step)
+    try:
+        text = scan.read_text(errors="replace")
+    except OSError:
+        return []
+    starts = [m.start() for m in _SCAN_SESSION.finditer(text)]
+    newest = text[starts[-1]:] if starts else text
+    return [m.group(1) for m in _SCAN_OUTSTANDING.finditer(newest)]
+
+
 def fact_architecture_accepted(repo_root: Path) -> Fact:
     """Has a human ruled on what this branch decided? Owner: the record's `status`.
 
@@ -2667,6 +2752,41 @@ def full_verify(ev: Evidence) -> Assessment:
     return Assessment("in_progress", None, display=needs_full_pass_text(ev.light_at_head))
 
 
+def step_progress(step: str, ev: Evidence) -> int | None:
+    """A count that rises while `step` stays in progress, or None for a step
+    that has none.
+
+    The auto-continue hook compares the payload across the agent's stops to
+    tell a run that moved from one that didn't (#1009). It leaves out every
+    step's reason and annotation, since a failed verify names its commit there
+    and each fix commit would read as movement. So the three steps that take
+    many turns without changing state each give a number instead:
+
+    1. `implement` counts the done tasks in `tasks.md`.
+    2. `review` counts the review runs finished on the branch, one
+       `review-complete` event per run, which `_review.check` appends once when
+       the run's last expected report arrives. A started run doesn't count,
+       since the agent waits on its reviewers with the stop let through.
+    3. `plan` counts the plan reviews finished, one `## Review` section per
+       review in `scans/plan-review.md`. A sign-off section doesn't count.
+    """
+    if step == "implement":
+        return ev.tasks_done
+    if step == "review":
+        from wfctl.evidence import read_events
+
+        agent_dir = ev.agent_dir if ev.agent_dir is not None else _branch_agent_dir(ev.repo_root)
+        return sum(1 for e in read_events(agent_dir) if e.get("event") == "review-complete")
+    if step == "plan":
+        scan = ev.spec_dir / "scans" / "plan-review.md"
+        try:
+            text = scan.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return 0
+        return sum(1 for line in text.splitlines() if line.startswith("## Review "))
+    return None
+
+
 def review(ev: Evidence) -> Assessment:
     """Every required review group has reviewed HEAD, or a person's sign-off
     covers it, read from the guard's own function so the two can't disagree.
@@ -2704,7 +2824,7 @@ def review(ev: Evidence) -> Assessment:
     if coverage.capped:
         return Assessment(
             "in_progress", _capped_reason(coverage, ev.auto_approve),
-            remedy=_capped_remedy(coverage),
+            remedy=_capped_remedy(coverage), approval=_capped_sign_off(coverage),
         )
     if not coverage.pending:
         return Assessment("done")
@@ -2719,9 +2839,27 @@ def _capped_remedy(coverage: _review.HeadCoverage) -> str:
     the only group owed, which is the case the guard names the same sign-off
     for.
     """
-    if coverage.first is not None and coverage.capped == (coverage.first,):
-        return f"  {_review.first_sign_off_hint(coverage.first)}"
+    if first := _first_capped_alone(coverage):
+        return f"  {_review.first_sign_off_hint(first)}"
     return REVIEW_CAPPED_REMEDY
+
+
+def _first_capped_alone(coverage: _review.HeadCoverage) -> str | None:
+    """The first group's name when it is the only capped group, else None."""
+    if coverage.first is not None and coverage.capped == (coverage.first,):
+        return coverage.first
+    return None
+
+
+def _capped_sign_off(coverage: _review.HeadCoverage) -> str:
+    """The sign-off command `_capped_remedy` names, without its sentence.
+
+    Both ask `_first_capped_alone`, so the approval and the remedy never name
+    different commands.
+    """
+    if first := _first_capped_alone(coverage):
+        return _review.first_sign_off_command(first)
+    return "wfctl review sign-off"
 
 
 def _capped_by_auto_approve(coverage: _review.HeadCoverage) -> str:

@@ -362,6 +362,35 @@ def bundle(
 
 
 @pytest.fixture
+def stub_github_backend(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> Callable[..., Path]:
+    """Stand a stub config in for the GitHub backend wfctl ships.
+
+    A repository on `github` reads the backend from the `tracker` package, so a
+    stub written to `.agents/trackers/github.json` is ignored and the real
+    scripts call `gh`. This points `builtin_backend_dir` at a folder holding the
+    stub instead. Call the returned function with the config to write; it
+    returns the folder, which is also what `{backend_dir}` fills to.
+
+    The module function is the one patch. `wfctl.tracker` doesn't re-export
+    it, so no caller can reach a cached copy through the package.
+
+    No environment variable does this instead: one would let any shell redirect
+    the GitHub backend's scripts outside a test.
+    """
+    folder = tmp_path_factory.mktemp("github-backend")
+    monkeypatch.setattr("wfctl.tracker._tracker.builtin_backend_dir", lambda: folder)
+
+    def write(config: object | None = None) -> Path:
+        stub = {"key_pattern": r"\d+", "verbs": {"list": ["true"]}} if config is None else config
+        (folder / "github.json").write_text(json.dumps(stub))
+        return folder
+
+    return write
+
+
+@pytest.fixture
 def agent_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Isolated state dir backed by a real git repo — wfctl resolves the branch
     and repo root by shelling out to git."""

@@ -129,6 +129,7 @@ def test_a_held_step_adds_no_new_state_name_and_no_new_payload_key(
     assert held["state"] in ("done", "in_progress", "pending", "skipped")
     assert set(held.keys()) == {
         "name", "state", "annotation", "reason", "remedy", "is_current", "sub_steps",
+        "progress",
     }
 
 
