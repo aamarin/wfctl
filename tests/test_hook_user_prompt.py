@@ -312,6 +312,23 @@ def test_each_prompt_is_recorded_as_pipeline_or_user(
     assert [(e["session"], e["kind"]) for e in events] == [("s1", kind)]
 
 
+@pytest.mark.parametrize("prompt", ["/ui-design", "/ui-design with args"])
+def test_a_pass_declared_without_a_slash_is_still_a_pipeline_command(
+    storyctl_dir: types.SimpleNamespace, prompt: str,
+) -> None:
+    """`check config` accepts `"command": "ui-design"` with no slash, since it
+    looks the command up by file name. The prompt check cut the first character
+    off as if it were the slash, compared `/ui-design` against `/i-design`, and
+    recorded the turn as the user's, so the Stop hook let the agent stop."""
+    (storyctl_dir.repo_root / "wfctl.json").write_text(json.dumps({"steps": {"brainstorm": [
+        {"name": "ui-design", "command": "ui-design", "evidence": "ui.md"},
+    ]}}))
+
+    _submit(storyctl_dir.repo_root, _stdin(storyctl_dir.repo_root, prompt))
+
+    assert [e["kind"] for e in _prompts(storyctl_dir.agent_dir)] == ["pipeline"]
+
+
 @pytest.mark.parametrize("stdin", ["", "not json", "[]", '{"prompt": "/speckit.plan"}'])
 def test_input_with_no_prompt_or_session_writes_no_event(
     storyctl_dir: types.SimpleNamespace, stdin: str,

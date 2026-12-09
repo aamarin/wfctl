@@ -7504,14 +7504,17 @@ def _prompt_kind(prompt: str, commands: frozenset[str]) -> str:
     Compared exactly, so `/speckit.planx` and a sentence naming a command
     partway through are the user's. The Claude layer ships each command as a
     slash command and as a skill, `/speckit.plan` and `/speckit-plan`, and a
-    person can type either.
+    person can type either. A declared pass may name its command with no
+    slash, since `check config` looks it up by file name, so the slash is
+    added here rather than assumed.
     """
     words = prompt.split(maxsplit=1)
     if not words:
         return "user"
     first = words[0]
     for command in commands:
-        if first == command or first == "/" + command[1:].replace(".", "-"):
+        name = command.removeprefix("/")
+        if first in ("/" + name, "/" + name.replace(".", "-")):
             return "pipeline"
     return "user"
 
