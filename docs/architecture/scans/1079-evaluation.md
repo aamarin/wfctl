@@ -52,7 +52,7 @@ proof-skills and Specula both have a runner that executes TLC and exits with its
 
 `decision-table.md` lists every combination of pass state, input change, and trigger for `/plan-review`, six cases for implement's gate, and five for the design passes stop. Four rows break a property:
 
-1. Row 7: a `done` pass with unchanged inputs runs a full review when a resumed session replays the command (#1065 item 1).
+1. Row 7: a `done` pass with unchanged inputs runs a review, a re-review since the plan copy matches, and spends a round when a resumed session replays the command (#1065 item 1).
 2. Row 2: read literally, "the first two rows" puts the input check on the scan row, so a changed input turns a scan-file write into a review (#1065 item 2).
 3. Row I5: a direct `/speckit.implement` goes on with a BLOCKER open, as long as the planned part matches (#1065 item 4).
 4. Row D4: when a person says "refine again" after the one refinement, no rule lets the stop lift (#1065 item 5).
@@ -70,7 +70,7 @@ Each trace is in `docs/architecture/scans/1079-experiment/runs/`, and each was f
 
 #### 4. On `main`, a sign-off keeps the plan review pass done after the spec changes and a new review finds a BLOCKER
 
-The plan sign-off records only the identity of `plan.md` (`step_sign_off_cmd` in `wfctl/cli.py`). The plan review pass checks for a sign-off naming the current `plan.md` before it reads the report, and reads `done` when it finds one (`plan_review` in `wfctl/_evidence.py`). A later review doesn't replace the sign-off.
+The plan sign-off records only the identity of `plan.md` (`step_sign_off_cmd` in `wfctl/cli.py`). The plan review pass checks for a sign-off naming the current `plan.md` before it reads the report, and reads `done` when it finds one and the scan section is there (`plan_review` in `wfctl/_evidence.py`). A later review doesn't replace the sign-off.
 
 TLC found this sequence with only a person able to sign off and implement reachable only through the pipeline (`RR_asis_P4b_person`):
 
