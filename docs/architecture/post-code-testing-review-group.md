@@ -169,3 +169,4 @@ finding goes to a person. Under auto-approve, it goes in the PR body.
 - 2026-12-06  amended     — #879 plan review: a refinement that rewrites an
   expected outcome after the review reaches no person, and that gap stays
   open until #873's check exists
+- 2026-12-09  accepted    — approved at the permission prompt
