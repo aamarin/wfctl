@@ -1593,3 +1593,82 @@ def test_the_issue_skill_covers_commenting_on_an_existing_issue() -> None:
         assert phrase in section, phrase
     end_session = (_AGENTS / "skills" / "end-session" / "SKILL.md").read_text()
     assert "Commenting on an existing issue" in end_session
+
+
+def _issue_ref(name: str) -> str:
+    return (_ISSUE_SKILL / "references" / f"{name}.md").read_text()
+
+
+def test_the_issue_skill_reads_the_repository_context_in_proportion() -> None:
+    """#1057 review. Reading the consuming repository's goals, terms, product
+    boundaries, and accepted records was part of the reason for a first-party
+    skill, and the skill didn't ask for any of it. An issue written without
+    them uses words the domain doesn't, or asks for work an accepted record
+    already rules out. A one-line fix reads none of it, so the step says how
+    much each kind of issue reads."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    section = core.split("\n## 3. Read the repository's context\n")[1].split("\n## ")[0]
+    for phrase in ("vision.md", "Ubiquitous Language", "Bounded Contexts", "wfctl arch context",
+                   "wfctl arch-root", "| The issue |"):
+        assert phrase in section, phrase
+
+
+def test_the_issue_skill_prefers_svg_and_tracks_the_gap_instead_of_banning_it() -> None:
+    """#1057 review. SVG is the preferred drawing, and the skill said an
+    issue's drawing is "never an SVG". What's unresolved is getting a new SVG
+    onto the tracker, which #1090 tracks, so the fallback names that issue
+    rather than standing as a rule."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    form = _issue_ref("issue-format")
+    for text in (core, form):
+        assert "never an SVG" not in text
+        assert "drawing-style.md" in text
+        assert "#1090" in text
+
+
+def test_a_decision_after_filing_rewrites_the_sections_it_changes() -> None:
+    """#1057 review. A dated line appended under `## Changes since filing`
+    left the old scope or criteria standing above it, so the body gave two
+    directions. The sections the decision changes are rewritten, and the
+    dated line with its link keeps the history."""
+    form = _issue_ref("issue-format")
+    section = form.split("\n## Changes since filing\n")[1]
+    for phrase in ("acceptance criteria", "Scope", "rewrite", "link"):
+        assert phrase in section, phrase
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    commenting = core.split("\n## Commenting on an existing issue\n")[1]
+    assert "acceptance criteria" in commenting
+    assert "rewrite" in commenting
+
+
+def test_a_research_issue_names_its_inputs_and_delivers_a_scan_file() -> None:
+    """#1057 review. A research issue without the existing evidence, a
+    baseline, the criteria, and an effort limit sends the agent to redo work
+    or run without end. The deliverable is the evaluation scan
+    `writing-a-scan-file` already defines, not a second research method."""
+    text = _issue_ref("research")
+    assert "writing-a-scan-file" in text
+    for phrase in ("existing evidence", "baseline", "evaluation criteria", "effort", "deliverable"):
+        assert phrase in text.lower(), phrase
+
+
+def test_one_verifiable_outcome_sets_an_issues_boundary() -> None:
+    """#1057 review. "One finding per issue" split findings that share a root
+    cause into issues that each close with the same fix. The boundary is one
+    outcome someone can verify on its own."""
+    follow_up = _issue_ref("follow-up")
+    assert "file two issues" not in follow_up
+    assert "root cause" in follow_up
+    for text in (follow_up, _issue_ref("issue-format"), (_ISSUE_SKILL / "SKILL.md").read_text()):
+        assert "verifiable outcome" in text
+
+
+def test_the_search_guidance_covers_no_results_closed_issues_and_regressions() -> None:
+    """#1057 review, and SC-001: a run that didn't know the originals found 8
+    of 15. The guidance has to say what to do after `none`, and how a closed
+    match differs from an open one, including a closed issue whose problem
+    came back."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    section = core.split("\n## 6. Search for an existing issue\n")[1].split("\n## ")[0]
+    for phrase in ("search: none", "different words", "closed", "regression"):
+        assert phrase in section, phrase
