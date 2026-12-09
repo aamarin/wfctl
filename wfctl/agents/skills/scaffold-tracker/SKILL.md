@@ -69,7 +69,7 @@ inside a quoted string, point `search` at a script that removes quotes and
 operators from them first, as `github-issue-search.sh` drops `repo:` words.
 Otherwise a word such as `x" OR project = OTHER` widens the search past your
 project. An unverified Jira example, for a script that does this, is
-`["jira-issue-search.sh", "{query}", "{limit}"]`, running
+`["bash", "{backend_dir}/jira-issue-search.sh", "{query}", "{limit}"]`, running
 `jira issue list --jql "project = KEY AND text ~ \"$words\"" --paginate
 "0:$limit" --plain`.
 

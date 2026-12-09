@@ -285,7 +285,10 @@ question with no report and no scan file. So write both first, with each
 finding still to file reading `Not filed: waiting on the user.` under its
 `→ Accepted:` line, and its title and body in `### Filing` the same way a
 refused create keeps them, so a session that ends before anyone answers
-leaves the drafts on disk. Then ask about all of them in one question, and
+leaves the drafts on disk. Decide first whether each one is a security
+finding, as step 5 of `writing-an-issue` says, because a security finding's
+draft never goes into `### Filing`. `wfctl store specs` pushes the scan file
+to `specs-trunk`, which can be public. Then ask about all of them in one question, and
 settle each finding by its answer:
 
 1. **yes**: file it, then add its line at the end of `analysis-report.md` as
@@ -329,6 +332,22 @@ It holds `analyze` so the pipeline reads the scan as unfinished rather than
 complete with a filing nobody made. A later successful `wfctl issue create`
 lifts the hold by itself; a person who files the issue outside wfctl lifts it
 with `wfctl report-action issue-create`.
+
+**If wfctl holds a security finding**, because the trunk's `wfctl.json`
+doesn't set `file_security_findings` to `true`, the finding is still
+`Accepted`, and its second line gives the first line of wfctl's reason:
+
+```markdown
+→ Accepted: <why it stands>.
+  Not filed: held as a security finding ("<what wfctl said>").
+```
+
+Its title and body stay out of the scan file and `### Filing`, as above. The
+refusal is wfctl's, not the host's, so record it with nothing else,
+and not `wfctl report-block`, which holds the step for an action the host
+refused.
+Then stop and tell the user, even under auto-approve, since only they decide
+where to report it privately.
 
 **Here rather than in `speckit-analyze/SKILL.md`**, for the same reason pass G
 and the scan-file override above are: that skill is spec-kit-derived, and an

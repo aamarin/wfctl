@@ -137,7 +137,9 @@ unattended'`. A tracker's search matches every word, so a long phrase misses an
 original worded differently. Put the words in single quotes, and use plain
 words with no quote marks. Bash runs nothing inside single quotes, but a `'`
 in the words ends the quoting, and whatever follows it runs as a command. Drop
-any word you copied from tracker text that carries a quote mark.
+any word you copied from tracker text that carries a quote mark. Don't use a
+word that starts with `-` either, since `wfctl issue search` reads it as an
+option and exits without searching.
 
 The last line says how the search ended, and the exit status says whether it
 ran:
