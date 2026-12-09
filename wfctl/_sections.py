@@ -106,6 +106,11 @@ def load_required(repo_root: Path) -> tuple[list[str], list[str]]:
     return ([], errs) if errs else (names, [])
 
 
+def visible(body: str) -> str:
+    """The text of `body` a reader sees on GitHub without expanding anything."""
+    return body
+
+
 def _section(body: str, name: str) -> str | None:
     """The text under the heading called `name`, or None when no such heading.
 

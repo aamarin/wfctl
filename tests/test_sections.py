@@ -388,3 +388,76 @@ def test_an_unreadable_template_is_a_finding(tmp_path: Path) -> None:
         "wfctl.json: 'change_sections' lists sections, but "
         ".github/pull_request_template.md can't be read as UTF-8 text"
     ]
+
+
+# --- visible ------------------------------------------------------------------
+#
+# `check-body` looks for each required disclosure in this text only, so a
+# disclosure an agent tucked into a comment or a collapsed block doesn't pass
+# (#1109). Each case below is a form GitHub hides, or one it shows that a
+# careless strip would hide.
+
+SLUG = "decision-x"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"<!-- {SLUG} -->",
+        f"intro\n<!--\n{SLUG}\n-->\n",
+        f"intro\n<!-- never closed\n{SLUG}\n",
+        f"<details>\n<summary>More</summary>\n\n{SLUG}\n</details>\n",
+        f"<details open>\n<summary>More</summary>\n\n{SLUG}\n</details>\n",
+        f'<DETAILS class="x">\n<SUMMARY>More</SUMMARY>\n\n{SLUG}\n</DETAILS>\n',
+        f"<details>\n<summary>More</summary>\n\n{SLUG}\n",
+        "<details>\n<summary>Outer</summary>\n<details>\n<summary>Inner</summary>\n"
+        f"</details>\n{SLUG}\n</details>\n",
+    ],
+    ids=[
+        "one-line-comment", "comment", "unclosed-comment", "details",
+        "details-open", "uppercase-with-attribute", "unclosed-details", "nested",
+    ],
+)
+def test_hidden_text_is_not_visible(body: str) -> None:
+    """Each form GitHub hides from the reader, or collapses by default, so a
+    disclosure placed there alone isn't one the maintainer reads."""
+    assert SLUG not in _sections.visible(body)
+
+
+def test_text_after_a_closed_details_block_is_visible() -> None:
+    body = f"<details>\n<summary>More</summary>\n\nhidden\n</details>\n\n{SLUG}\n"
+    assert SLUG in _sections.visible(body)
+
+
+def test_a_summary_line_stays_visible() -> None:
+    """GitHub shows a collapsed block's summary, so a disclosure written there is
+    in front of the reader."""
+    body = f"<details>\n<summary>Accepted {SLUG}</summary>\n\nhidden\n</details>\n"
+    shown = _sections.visible(body)
+    assert SLUG in shown
+    assert "hidden" not in shown
+
+
+@pytest.mark.parametrize(
+    "quoted", ["<details>", "<!-- never closed"], ids=["details", "comment"],
+)
+def test_a_tag_quoted_in_a_fence_hides_nothing(quoted: str) -> None:
+    """A fenced block shows its text as code, so a `<details>` or `<!--` quoted
+    there opens nothing, and the text after the fence is still in view."""
+    body = f"```\n{quoted}\n```\n\n{SLUG}\n"
+    assert SLUG in _sections.visible(body)
+
+
+def test_a_commented_heading_after_a_fenced_comment_opener_still_counts() -> None:
+    """Plan review PR-026: `_section` stripped comments across fences, so an
+    unclosed `<!--` quoted in a fence hid every heading after it, and a body
+    that answered the section read as missing it."""
+    body = _body(f"```\n<!-- never closed\n```\n\n## {NAME}\nNo, small change.\n")
+    assert _sections.body_findings(body, [NAME]) == []
+
+
+def test_a_required_section_inside_details_is_missing() -> None:
+    body = _body(
+        f"<details>\n<summary>More</summary>\n\n## {NAME}\nNo, small change.\n</details>\n"
+    )
+    assert _sections.body_findings(_sections.visible(body), [NAME]) == [MISSING]
