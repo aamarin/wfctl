@@ -1,0 +1,76 @@
+{
+ "base": [
+  "label: arch -> core says ['_io', '_md', '_paths'], code reaches ['core']",
+  "label: core -> tracker says ['_tracker'], code reaches ['tracker']",
+  "label: evidence -> core says ['_io', '_md', '_paths'], code reaches ['core']",
+  "label: evidence -> tracker says ['_tracker'], code reaches ['tracker']",
+  "label: guard -> core says ['_paths'], code reaches ['core']",
+  "label: session -> tracker says ['_tracker'], code reaches ['tracker']",
+  "cycle: core <-> tracker"
+ ],
+ "mutations": {
+  "M1 arrow to an undefined element": {
+   "validate_exit": 1,
+   "validate_says": [
+    "22:12:24.571 ERROR likec4.c4:validate \u2717 Invalid (1 files, 2 errors)"
+   ],
+   "check_new": [
+    "conformance: code imports guard -> evidence (wfctl/guard/_hook.py:125 -> wfctl._spec_store), the model has no arrow"
+   ]
+  },
+  "M2 duplicate element id": {
+   "validate_exit": 1,
+   "validate_says": [
+    "22:12:26.621 ERROR likec4.c4:validate \u2717 Invalid (1 files, 2 errors)"
+   ],
+   "check_new": []
+  },
+  "M3 import left out of the model": {
+   "validate_exit": 0,
+   "validate_says": [],
+   "check_new": [
+    "conformance: code imports session -> tracker (wfctl/session/_issue_check.py:22 -> wfctl.tracker), the model has no arrow"
+   ]
+  },
+  "M4 import the code doesn't have, stable to volatile": {
+   "validate_exit": 0,
+   "validate_says": [],
+   "check_new": [
+    "conformance: model draws install -> evidence, the code has no such import",
+    "direction: install (stable) imports evidence (volatile)",
+    "map: install imports evidence with no map arrow evidence -> install"
+   ]
+  },
+  "M5 element in the wrong band": {
+   "validate_exit": 0,
+   "validate_says": [],
+   "check_new": [
+    "direction: core (stable) imports tracker (volatile)"
+   ]
+  },
+  "M6 two contexts claim one package": {
+   "validate_exit": 0,
+   "validate_says": [],
+   "check_new": [
+    "cardinality: package session is owned by session, attention",
+    "domain page: package attention has no element in the model"
+   ]
+  },
+  "M7 context imports another with no map arrow": {
+   "validate_exit": 0,
+   "validate_says": [],
+   "check_new": [
+    "map: guard imports evidence with no map arrow evidence -> guard"
+   ]
+  },
+  "M8 arrow drawn the wrong way round": {
+   "validate_exit": 0,
+   "validate_says": [],
+   "check_new": [
+    "conformance: model draws evidence -> guard, the code has no such import",
+    "conformance: code imports guard -> evidence (wfctl/guard/_hook.py:125 -> wfctl._spec_store), the model has no arrow",
+    "map: evidence imports guard with no map arrow guard -> evidence"
+   ]
+  }
+ }
+}

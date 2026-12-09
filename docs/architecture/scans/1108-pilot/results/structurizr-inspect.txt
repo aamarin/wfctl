@@ -1,0 +1,49 @@
+ERROR  | workspace.scope                  | This workspace has no defined scope. It is recommended that the workspace scope is set to "Landscape" or "SoftwareSystem".
+ERROR  | model.softwaresystem.description | The software system "Architecture records" is missing a description.
+ERROR  | model.relationship.technology    | The relationship between the software system "Architecture records" and the software system "core (shared)" is missing a technology.
+ERROR  | model.relationship.technology    | The relationship between the software system "Architecture records" and the software system "Evidence and derivation" is missing a technology.
+ERROR  | model.softwaresystem.description | The software system "core (shared)" is missing a description.
+ERROR  | model.relationship.technology    | The relationship between the software system "core (shared)" and the software system "tracker (shared)" is missing a technology.
+ERROR  | model.softwaresystem.description | The software system "tracker (shared)" is missing a description.
+ERROR  | model.relationship.description   | The relationship between the software system "tracker (shared)" and the software system "core (shared)" is missing a description.
+ERROR  | model.relationship.technology    | The relationship between the software system "tracker (shared)" and the software system "core (shared)" is missing a technology.
+ERROR  | model.softwaresystem.description | The software system "Install and drift" is missing a description.
+ERROR  | model.relationship.technology    | The relationship between the software system "Install and drift" and the software system "Consumer repo" is missing a technology.
+ERROR  | model.softwaresystem.description | The software system "Worktree guard" is missing a description.
+ERROR  | model.relationship.technology    | The relationship between the software system "Worktree guard" and the software system "core (shared)" is missing a technology.
+ERROR  | model.relationship.description   | The relationship between the software system "Worktree guard" and the software system "Evidence and derivation" is missing a description.
+ERROR  | model.relationship.technology    | The relationship between the software system "Worktree guard" and the software system "Evidence and derivation" is missing a technology.
+ERROR  | model.softwaresystem.description | The software system "Evidence and derivation" is missing a description.
+ERROR  | model.relationship.technology    | The relationship between the software system "Evidence and derivation" and the software system "Architecture records" is missing a technology.
+ERROR  | model.relationship.technology    | The relationship between the software system "Evidence and derivation" and the software system "core (shared)" is missing a technology.
+ERROR  | model.relationship.technology    | The relationship between the software system "Evidence and derivation" and the software system "tracker (shared)" is missing a technology.
+ERROR  | model.relationship.technology    | The relationship between the software system "Evidence and derivation" and the software system "Session continuity" is missing a technology.
+ERROR  | model.relationship.technology    | The relationship between the software system "Evidence and derivation" and the software system "Attention" is missing a technology.
+ERROR  | model.relationship.technology    | The relationship between the software system "Evidence and derivation" and the software system "Worktree guard" is missing a technology.
+ERROR  | model.softwaresystem.description | The software system "Session continuity" is missing a description.
+ERROR  | model.relationship.description   | The relationship between the software system "Session continuity" and the software system "core (shared)" is missing a description.
+ERROR  | model.relationship.technology    | The relationship between the software system "Session continuity" and the software system "core (shared)" is missing a technology.
+ERROR  | model.relationship.description   | The relationship between the software system "Session continuity" and the software system "Evidence and derivation" is missing a description.
+ERROR  | model.relationship.technology    | The relationship between the software system "Session continuity" and the software system "Evidence and derivation" is missing a technology.
+ERROR  | model.relationship.technology    | The relationship between the software system "Session continuity" and the software system "tracker (shared)" is missing a technology.
+ERROR  | model.softwaresystem.description | The software system "Design method" is missing a description.
+ERROR  | model.relationship.technology    | The relationship between the software system "Design method" and the software system "Spec Kit" is missing a technology.
+ERROR  | model.relationship.technology    | The relationship between the software system "Design method" and the software system "Architecture records" is missing a technology.
+ERROR  | model.relationship.technology    | The relationship between the software system "Design method" and the software system "Install and drift" is missing a technology.
+ERROR  | model.softwaresystem.description | The software system "Attention" is missing a description.
+ERROR  | model.softwaresystem.description | The software system "Spec Kit" is missing a description.
+ERROR  | model.relationship.technology    | The relationship between the software system "Spec Kit" and the software system "Evidence and derivation" is missing a technology.
+ERROR  | model.softwaresystem.description | The software system "workmux" is missing a description.
+ERROR  | model.relationship.technology    | The relationship between the software system "workmux" and the software system "Session continuity" is missing a technology.
+ERROR  | model.relationship.technology    | The relationship between the software system "workmux" and the software system "Install and drift" is missing a technology.
+ERROR  | model.relationship.technology    | The relationship between the software system "workmux" and the software system "Attention" is missing a technology.
+ERROR  | model.relationship.technology    | The relationship between the software system "workmux" and the software system "Worktree guard" is missing a technology.
+ERROR  | model.softwaresystem.description | The software system "Agent host" is missing a description.
+ERROR  | model.relationship.technology    | The relationship between the software system "Agent host" and the software system "Session continuity" is missing a technology.
+ERROR  | model.relationship.technology    | The relationship between the software system "Agent host" and the software system "Worktree guard" is missing a technology.
+ERROR  | model.softwaresystem.description | The software system "Consumer repo" is missing a description.
+ERROR  | model.relationship.technology    | The relationship between the software system "Consumer repo" and the software system "Evidence and derivation" is missing a technology.
+ERROR  | model.softwaresystem.description | The software system "Trackers" is missing a description.
+ERROR  | model.relationship.technology    | The relationship between the software system "Trackers" and the software system "Attention" is missing a technology.
+ERROR  | model.softwaresystem.description | The software system "Upstream projects" is missing a description.
+ERROR  | model.relationship.technology    | The relationship between the software system "Upstream projects" and the software system "Design method" is missing a technology.

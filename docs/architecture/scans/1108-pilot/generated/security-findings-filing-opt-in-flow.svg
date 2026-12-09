@@ -1,0 +1,276 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1256" height="374" viewBox="-4 -369.6 1256 374">
+<style>
+.bg { fill: #ffffff; }
+.box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
+.nocode { fill: none; stroke: #8c959f; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.group { fill: none; stroke: #8c959f; stroke-dasharray: 4 3; }
+.edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+.head { fill: #57606a; stroke: #57606a; }
+.wrong-way { stroke: #cf222e; stroke-width: 2; fill: none; }
+.head-red { fill: #cf222e; stroke: #cf222e; }
+.name { fill: #1f2328; font-weight: 600; }
+.label { fill: #1f2328; }
+.refused-label { fill: #cf222e; font-weight: 600; }
+.caption { fill: #59636e; }
+.boundary { fill: none; stroke: #cf222e; stroke-dasharray: 6 4; }
+.threat-caught { fill: #dafbe1; stroke: #1a7f37; }
+.threat-accepted { fill: #fff8c5; stroke: #9a6700; stroke-dasharray: 3 2; }
+.threat-let-through { fill: #ddf4ff; stroke: #0969da; }
+.threat-code { fill: #1f2328; font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+  .bg { fill: #0d1117; }
+  .box { fill: #161b22; stroke: #8b949e; }
+  .nocode, .group { stroke: #6e7681; }
+  .edge { stroke: #8b949e; }
+  .head { fill: #8b949e; stroke: #8b949e; }
+  .wrong-way { stroke: #ff7b72; }
+  .head-red, .refused-label { fill: #ff7b72; stroke: #ff7b72; }
+  .name, .label, .threat-code { fill: #e6edf3; }
+  .caption { fill: #9198a1; }
+  .boundary { stroke: #ff7b72; }
+}
+</style><g id="graph0" class="graph">
+<rect x="-4" y="-369.6" width="1256" height="374" class="bg" /><title>flow</title>
+<text xml:space="preserve" text-anchor="middle" x="624.19" y="-7.9" font-family="Helvetica,sans-Serif" font-size="13.00" class="caption">wfctl files a security finding only where the trunk opts in.</text>
+<g id="clust1" class="cluster group">
+<title>cluster_agent</title>
+<polygon points="8,-31.6 8,-302.6 249.41,-302.6 249.41,-31.6 8,-31.6" class="group" />
+<text xml:space="preserve" text-anchor="middle" x="128.7" y="-39.5" font-family="Helvetica,sans-Serif" font-size="13.00" class="caption">agent (skill)</text>
+</g>
+<g id="clust2" class="cluster group">
+<title>cluster_wfctl</title>
+<polygon points="568.35,-151.6 568.35,-357.6 745.75,-357.6 745.75,-151.6 568.35,-151.6" class="group" />
+<text xml:space="preserve" text-anchor="middle" x="657.05" y="-159.5" font-family="Helvetica,sans-Serif" font-size="13.00" class="caption">wfctl</text>
+</g>
+<g id="clust3" class="cluster group">
+<title>cluster_trunk</title>
+<polygon points="905.76,-31.6 905.76,-172.6 1123.19,-172.6 1123.19,-31.6 905.76,-31.6" class="group" />
+<text xml:space="preserve" text-anchor="middle" x="1014.47" y="-39.5" font-family="Helvetica,sans-Serif" font-size="13.00" class="caption">main's wfctl.json</text>
+</g>
+
+<g id="node1" class="node box">
+<title>agent__marks</title>
+<path d="M187.73,-229.6C187.73,-229.6 69.68,-229.6 69.68,-229.6 63.68,-229.6 57.68,-223.6 57.68,-217.6 57.68,-217.6 57.68,-205.6 57.68,-205.6 57.68,-199.6 63.68,-193.6 69.68,-193.6 69.68,-193.6 187.73,-193.6 187.73,-193.6 193.73,-193.6 199.73,-199.6 199.73,-205.6 199.73,-205.6 199.73,-217.6 199.73,-217.6 199.73,-223.6 193.73,-229.6 187.73,-229.6" class="box" />
+<text xml:space="preserve" text-anchor="middle" x="128.7" y="-208" font-family="Helvetica,sans-Serif" font-size="12.00" class="name">marks a security finding</text>
+</g>
+
+<g id="node5" class="node box">
+<title>wfctl__reads</title>
+<path d="M725.75,-219.6C725.75,-219.6 588.35,-219.6 588.35,-219.6 582.35,-219.6 576.35,-213.6 576.35,-207.6 576.35,-207.6 576.35,-195.6 576.35,-195.6 576.35,-189.6 582.35,-183.6 588.35,-183.6 588.35,-183.6 725.75,-183.6 725.75,-183.6 731.75,-183.6 737.75,-189.6 737.75,-195.6 737.75,-195.6 737.75,-207.6 737.75,-207.6 737.75,-213.6 731.75,-219.6 725.75,-219.6" class="box" />
+<text xml:space="preserve" text-anchor="middle" x="657.05" y="-198" font-family="Helvetica,sans-Serif" font-size="12.00" class="name">reads the setting from main</text>
+</g>
+
+<g id="edge1" class="edge edge">
+<title>agent__marks-&gt;wfctl__reads</title>
+<path fill="none" stroke="black" d="M200.14,-210.26C294.24,-208.47 461.1,-205.3 564.75,-203.33" />
+<polygon fill="black" stroke="black" points="564.69,-206.84 574.62,-203.15 564.56,-199.84 564.69,-206.84" />
+<text xml:space="preserve" text-anchor="middle" x="415.21" y="-209.9" font-family="Helvetica,sans-Serif" font-size="11.00" class="label">--security</text>
+</g>
+
+<g id="node2" class="node box">
+<title>agent__editsBranch</title>
+<path d="M199.74,-164.6C199.74,-164.6 57.67,-164.6 57.67,-164.6 51.67,-164.6 45.67,-158.6 45.67,-152.6 45.67,-152.6 45.67,-140.6 45.67,-140.6 45.67,-134.6 51.67,-128.6 57.67,-128.6 57.67,-128.6 199.74,-128.6 199.74,-128.6 205.74,-128.6 211.74,-134.6 211.74,-140.6 211.74,-140.6 211.74,-152.6 211.74,-152.6 211.74,-158.6 205.74,-164.6 199.74,-164.6" class="box" />
+<text xml:space="preserve" text-anchor="middle" x="128.7" y="-143" font-family="Helvetica,sans-Serif" font-size="12.00" class="name">edits wfctl.json on its branch</text>
+</g>
+
+<g id="node16" class="node threat-caught">
+<title>m7_E1</title>
+<ellipse cx="359.8" cy="-150.6" rx="10.8" ry="10.8" class="threat-caught" />
+<text xml:space="preserve" text-anchor="middle" x="359.8" y="-147.6" font-family="Helvetica,sans-Serif" font-size="10.00" class="threat-code">E1</text>
+</g>
+
+<g id="edge11" class="edge refused-edge">
+<title>agent__editsBranch-&gt;m7_E1</title>
+<path d="M212.09,-148.04C263.66,-148.94 324.69,-150 348.53,-150.42" class="refused-edge" />
+<text xml:space="preserve" text-anchor="middle" x="295.2" y="-153.32" font-family="Helvetica,sans-Serif" font-size="11.00" class="label">turns it on</text>
+</g>
+
+<g id="node3" class="node box">
+<title>agent__withoutFlag</title>
+<path d="M229.41,-294.6C229.41,-294.6 28,-294.6 28,-294.6 22,-294.6 16,-288.6 16,-282.6 16,-282.6 16,-270.6 16,-270.6 16,-264.6 22,-258.6 28,-258.6 28,-258.6 229.41,-258.6 229.41,-258.6 235.41,-258.6 241.41,-264.6 241.41,-270.6 241.41,-270.6 241.41,-282.6 241.41,-282.6 241.41,-288.6 235.41,-294.6 229.41,-294.6" class="box" />
+<text xml:space="preserve" text-anchor="middle" x="128.7" y="-273" font-family="Helvetica,sans-Serif" font-size="12.00" class="name">create, comment, edit without --security</text>
+</g>
+
+<g id="node18" class="node threat-accepted">
+<title>m9_I4</title>
+<ellipse cx="359.8" cy="-270.6" rx="10.8" ry="10.8" class="threat-accepted" />
+<text xml:space="preserve" text-anchor="middle" x="359.8" y="-267.6" font-family="Helvetica,sans-Serif" font-size="10.00" class="threat-code">I4</text>
+</g>
+
+<g id="edge14" class="edge edge">
+<title>agent__withoutFlag-&gt;m9_I4</title>
+<path fill="none" stroke="black" d="M241.9,-273.66C285.44,-272.52 329.42,-271.37 348.69,-270.86" />
+<text xml:space="preserve" text-anchor="middle" x="295.2" y="-276.36" font-family="Helvetica,sans-Serif" font-size="11.00" class="label">files as usual</text>
+</g>
+
+<g id="node4" class="node box">
+<title>agent__viaGh</title>
+<path d="M176.72,-99.6C176.72,-99.6 80.68,-99.6 80.68,-99.6 74.68,-99.6 68.68,-93.6 68.68,-87.6 68.68,-87.6 68.68,-75.6 68.68,-75.6 68.68,-69.6 74.68,-63.6 80.68,-63.6 80.68,-63.6 176.72,-63.6 176.72,-63.6 182.72,-63.6 188.72,-69.6 188.72,-75.6 188.72,-75.6 188.72,-87.6 188.72,-87.6 188.72,-93.6 182.72,-99.6 176.72,-99.6" class="box" />
+<text xml:space="preserve" text-anchor="middle" x="128.7" y="-78" font-family="Helvetica,sans-Serif" font-size="12.00" class="name">files with gh directly</text>
+</g>
+
+<g id="node20" class="node threat-accepted">
+<title>m11_E2</title>
+<ellipse cx="857.96" cy="-81.6" rx="10.8" ry="10.8" class="threat-accepted" />
+<text xml:space="preserve" text-anchor="middle" x="857.96" y="-78.6" font-family="Helvetica,sans-Serif" font-size="10.00" class="threat-code">E2</text>
+</g>
+
+<g id="edge17" class="edge edge">
+<title>agent__viaGh-&gt;m11_E2</title>
+<path fill="none" stroke="black" d="M189.04,-81.6C235.29,-81.6 301.13,-81.6 358.8,-81.6 358.8,-81.6 358.8,-81.6 658.05,-81.6 730.57,-81.6 817.96,-81.6 847.02,-81.6" />
+<text xml:space="preserve" text-anchor="middle" x="495.58" y="-84.9" font-family="Helvetica,sans-Serif" font-size="11.00" class="label">bypasses wfctl</text>
+</g>
+
+<g id="node10" class="node threat-accepted">
+<title>m1_E3</title>
+<ellipse cx="857.96" cy="-150.6" rx="10.8" ry="10.8" class="threat-accepted" />
+<text xml:space="preserve" text-anchor="middle" x="857.96" y="-147.6" font-family="Helvetica,sans-Serif" font-size="10.00" class="threat-code">E3</text>
+</g>
+
+<g id="edge2" class="edge edge">
+<title>wfctl__reads-&gt;m1_E3</title>
+<path fill="none" stroke="black" d="M714.79,-183.13C729.36,-178.68 745.07,-174.14 759.75,-170.4 791.29,-162.37 829.25,-155.4 846.95,-152.31" />
+<text xml:space="preserve" text-anchor="middle" x="792.45" y="-173.7" font-family="Helvetica,sans-Serif" font-size="11.00" class="label">reads main</text>
+</g>
+
+<g id="node11" class="node threat-caught">
+<title>m2_I1</title>
+<ellipse cx="857.96" cy="-212.6" rx="10.8" ry="10.8" class="threat-caught" />
+<text xml:space="preserve" text-anchor="middle" x="857.96" y="-209.6" font-family="Helvetica,sans-Serif" font-size="10.00" class="threat-code">I1</text>
+</g>
+
+<g id="edge4" class="edge edge">
+<title>wfctl__reads-&gt;m2_I1</title>
+<path fill="none" stroke="black" d="M737.9,-191.63C765.8,-190.24 797.14,-191.05 825.16,-197.4 833.39,-199.27 841.99,-203.54 848.17,-207.08" />
+<text xml:space="preserve" text-anchor="middle" x="792.45" y="-200.7" font-family="Helvetica,sans-Serif" font-size="11.00" class="label">off or missing</text>
+</g>
+
+<g id="node15" class="node threat-let-through">
+<title>m6_L2</title>
+<path d="M861.56,-276.4C861.56,-276.4 854.36,-276.4 854.36,-276.4 850.76,-276.4 847.16,-272.8 847.16,-269.2 847.16,-269.2 847.16,-262 847.16,-262 847.16,-258.4 850.76,-254.8 854.36,-254.8 854.36,-254.8 861.56,-254.8 861.56,-254.8 865.16,-254.8 868.76,-258.4 868.76,-262 868.76,-262 868.76,-269.2 868.76,-269.2 868.76,-272.8 865.16,-276.4 861.56,-276.4" class="threat-let-through" />
+<text xml:space="preserve" text-anchor="middle" x="857.96" y="-262.6" font-family="Helvetica,sans-Serif" font-size="10.00" class="threat-code">L2</text>
+</g>
+
+<g id="edge9" class="edge edge">
+<title>wfctl__reads-&gt;m6_L2</title>
+<path fill="none" stroke="black" d="M737.95,-217.22C766.15,-224.11 797.66,-233.41 825.16,-245.4 832.83,-248.75 840.78,-253.8 846.81,-258.01" />
+<text xml:space="preserve" text-anchor="middle" x="792.45" y="-248.7" font-family="Helvetica,sans-Serif" font-size="11.00" class="label">on</text>
+</g>
+
+<g id="node6" class="node box">
+<title>wfctl__refuses</title>
+<path d="M708.08,-349.6C708.08,-349.6 606.02,-349.6 606.02,-349.6 600.02,-349.6 594.02,-343.6 594.02,-337.6 594.02,-337.6 594.02,-325.6 594.02,-325.6 594.02,-319.6 600.02,-313.6 606.02,-313.6 606.02,-313.6 708.08,-313.6 708.08,-313.6 714.08,-313.6 720.08,-319.6 720.08,-325.6 720.08,-325.6 720.08,-337.6 720.08,-337.6 720.08,-343.6 714.08,-349.6 708.08,-349.6" class="box" />
+<text xml:space="preserve" text-anchor="middle" x="657.05" y="-328" font-family="Helvetica,sans-Serif" font-size="12.00" class="name">refuses, files nothing</text>
+</g>
+
+<g id="node7" class="node box">
+<title>wfctl__files</title>
+<path d="M689.4,-284.6C689.4,-284.6 624.7,-284.6 624.7,-284.6 618.7,-284.6 612.7,-278.6 612.7,-272.6 612.7,-272.6 612.7,-260.6 612.7,-260.6 612.7,-254.6 618.7,-248.6 624.7,-248.6 624.7,-248.6 689.4,-248.6 689.4,-248.6 695.4,-248.6 701.4,-254.6 701.4,-260.6 701.4,-260.6 701.4,-272.6 701.4,-272.6 701.4,-278.6 695.4,-284.6 689.4,-284.6" class="box" />
+<text xml:space="preserve" text-anchor="middle" x="657.05" y="-263" font-family="Helvetica,sans-Serif" font-size="12.00" class="name">files the issue</text>
+</g>
+
+<g id="node8" class="node box">
+<title>trunk__setting</title>
+<path d="M1103.19,-164.6C1103.19,-164.6 925.76,-164.6 925.76,-164.6 919.76,-164.6 913.76,-158.6 913.76,-152.6 913.76,-152.6 913.76,-140.6 913.76,-140.6 913.76,-134.6 919.76,-128.6 925.76,-128.6 925.76,-128.6 1103.19,-128.6 1103.19,-128.6 1109.19,-128.6 1115.19,-134.6 1115.19,-140.6 1115.19,-140.6 1115.19,-152.6 1115.19,-152.6 1115.19,-158.6 1109.19,-164.6 1103.19,-164.6" class="box" />
+<text xml:space="preserve" text-anchor="middle" x="1014.47" y="-143" font-family="Helvetica,sans-Serif" font-size="12.00" class="name">file_security_findings off unless set</text>
+</g>
+
+<g id="node9" class="node box">
+<title>trunk__tracker</title>
+<path d="M1029.47,-99.6C1029.47,-99.6 999.47,-99.6 999.47,-99.6 993.47,-99.6 987.47,-93.6 987.47,-87.6 987.47,-87.6 987.47,-75.6 987.47,-75.6 987.47,-69.6 993.47,-63.6 999.47,-63.6 999.47,-63.6 1029.47,-63.6 1029.47,-63.6 1035.47,-63.6 1041.47,-69.6 1041.47,-75.6 1041.47,-75.6 1041.47,-87.6 1041.47,-87.6 1041.47,-93.6 1035.47,-99.6 1029.47,-99.6" class="box" />
+<text xml:space="preserve" text-anchor="middle" x="1014.47" y="-78" font-family="Helvetica,sans-Serif" font-size="12.00" class="name">tracker</text>
+</g>
+
+<g id="edge3" class="edge edge">
+<title>m1_E3-&gt;trunk__setting</title>
+<path fill="none" stroke="black" d="M869.1,-150.34C876.94,-150.13 888.71,-149.83 902.22,-149.48" />
+<polygon fill="black" stroke="black" points="901.96,-152.99 911.87,-149.23 901.78,-145.99 901.96,-152.99" />
+</g>
+
+<g id="node12" class="node threat-caught">
+<title>m3_I2</title>
+<ellipse cx="1014.47" cy="-219.6" rx="10.8" ry="10.8" class="threat-caught" />
+<text xml:space="preserve" text-anchor="middle" x="1014.47" y="-216.6" font-family="Helvetica,sans-Serif" font-size="10.00" class="threat-code">I2</text>
+</g>
+
+<g id="edge5" class="edge edge">
+<title>m2_I1-&gt;m3_I2</title>
+<path fill="none" stroke="black" d="M869.1,-213.06C897.16,-214.33 975.63,-217.89 1003.5,-219.15" />
+</g>
+
+<g id="node13" class="node threat-caught">
+<title>m4_I3</title>
+<ellipse cx="1170.99" cy="-259.6" rx="10.8" ry="10.8" class="threat-caught" />
+<text xml:space="preserve" text-anchor="middle" x="1170.99" y="-256.6" font-family="Helvetica,sans-Serif" font-size="10.00" class="threat-code">I3</text>
+</g>
+
+<g id="edge6" class="edge edge">
+<title>m3_I2-&gt;m4_I3</title>
+<path fill="none" stroke="black" d="M1025.14,-222.1C1052.89,-229.29 1132.58,-249.92 1160.33,-257.1" />
+</g>
+
+<g id="node14" class="node threat-caught">
+<title>m5_I5</title>
+<ellipse cx="1237.59" cy="-290.6" rx="10.8" ry="10.8" class="threat-caught" />
+<text xml:space="preserve" text-anchor="middle" x="1237.59" y="-287.6" font-family="Helvetica,sans-Serif" font-size="10.00" class="threat-code">I5</text>
+</g>
+
+<g id="edge7" class="edge edge">
+<title>m4_I3-&gt;m5_I5</title>
+<path fill="none" stroke="black" d="M1181.24,-264.04C1193.53,-269.93 1215.08,-280.28 1227.35,-286.17" />
+</g>
+
+<g id="edge8" class="edge edge">
+<title>m5_I5-&gt;wfctl__refuses</title>
+<path fill="none" stroke="black" d="M1228.81,-297.17C1217.22,-306.27 1194.38,-321.6 1171.99,-321.6 856.96,-321.6 856.96,-321.6 856.96,-321.6 815.44,-321.6 769.11,-323.8 731.61,-326.14" />
+<polygon fill="black" stroke="black" points="731.54,-322.63 721.78,-326.77 731.99,-329.62 731.54,-322.63" />
+</g>
+
+<g id="edge10" class="edge edge">
+<title>m6_L2-&gt;wfctl__files</title>
+<path fill="none" stroke="black" d="M846.9,-265.65C822.69,-265.77 759.76,-266.09 713.16,-266.32" />
+<polygon fill="black" stroke="black" points="713.2,-262.82 703.21,-266.37 713.23,-269.82 713.2,-262.82" />
+</g>
+
+<g id="node17" class="node threat-caught">
+<title>m8_E4</title>
+<ellipse cx="495.58" cy="-152.6" rx="10.8" ry="10.8" class="threat-caught" />
+<text xml:space="preserve" text-anchor="middle" x="495.58" y="-149.6" font-family="Helvetica,sans-Serif" font-size="10.00" class="threat-code">E4</text>
+</g>
+
+<g id="edge12" class="edge refused-edge">
+<title>m7_E1-&gt;m8_E4</title>
+<path d="M370.85,-150.75C395.65,-151.12 459.5,-152.08 484.41,-152.45" class="refused-edge" />
+</g>
+
+<g id="edge13" class="edge refused-edge">
+<title>m8_E4-&gt;wfctl__reads</title>
+<path d="M506.08,-155.52C522.76,-160.64 558.64,-171.67 591.11,-181.65" class="refused-edge" />
+<polygon points="596.39,-178.04 593.45,-187.6 591.54,-187.01 594.48,-177.45 596.39,-178.04" class="head" />
+<polyline fill="none" stroke="black" points="595.88,-183.11 591.1,-181.64" />
+</g>
+
+<g id="node19" class="node threat-let-through">
+<title>m10_L1</title>
+<path d="M499.18,-278.4C499.18,-278.4 491.98,-278.4 491.98,-278.4 488.38,-278.4 484.78,-274.8 484.78,-271.2 484.78,-271.2 484.78,-264 484.78,-264 484.78,-260.4 488.38,-256.8 491.98,-256.8 491.98,-256.8 499.18,-256.8 499.18,-256.8 502.78,-256.8 506.38,-260.4 506.38,-264 506.38,-264 506.38,-271.2 506.38,-271.2 506.38,-274.8 502.78,-278.4 499.18,-278.4" class="threat-let-through" />
+<text xml:space="preserve" text-anchor="middle" x="495.58" y="-264.6" font-family="Helvetica,sans-Serif" font-size="10.00" class="threat-code">L1</text>
+</g>
+
+<g id="edge15" class="edge edge">
+<title>m9_I4-&gt;m10_L1</title>
+<path fill="none" stroke="black" d="M370.85,-270.37C395.65,-269.82 459.5,-268.39 484.41,-267.83" />
+</g>
+
+<g id="edge16" class="edge edge">
+<title>m10_L1-&gt;wfctl__files</title>
+<path fill="none" stroke="black" d="M506.56,-267.54C525.18,-267.42 566.48,-267.16 600.95,-266.95" />
+<polygon fill="black" stroke="black" points="600.85,-270.45 610.83,-266.88 600.81,-263.45 600.85,-270.45" />
+</g>
+
+<g id="edge18" class="edge edge">
+<title>m11_E2-&gt;trunk__tracker</title>
+<path fill="none" stroke="black" d="M869.1,-81.6C890.39,-81.6 940.7,-81.6 975.91,-81.6" />
+<polygon fill="black" stroke="black" points="975.69,-85.1 985.69,-81.6 975.69,-78.1 975.69,-85.1" />
+</g>
+</g>
+</svg>
