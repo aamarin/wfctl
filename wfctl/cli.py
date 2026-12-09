@@ -7011,8 +7011,6 @@ def install_skills_cmd(
             "Only say yes if the tracker is private.",
             default=False,
         ) else "off"
-    if security_findings is not None:
-        _set_security_findings(repo_root, security_findings == "on")
 
     # Plan first: find every item that would overwrite a file we didn't
     # install ourselves, so the user can see the list before anything
@@ -7104,6 +7102,13 @@ def install_skills_cmd(
     except FileNotFoundError as e:
         console.print(f"[red]✗ {e}[/red]")
         raise typer.Exit(1) from e
+
+    # Written only once the install is going ahead. The answer is asked for
+    # above, with the other questions, but a user who stops at `Proceed?` or
+    # an install that fails before copying would otherwise leave a changed
+    # `wfctl.json` behind, which looks like part of nothing (#1083).
+    if security_findings is not None:
+        _set_security_findings(repo_root, security_findings == "on")
 
     count = 0
     new_backups = 0
