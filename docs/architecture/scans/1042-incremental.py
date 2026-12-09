@@ -1,0 +1,206 @@
+"""Sort each merged branch's commits by the review run they followed, for a range of `main` (#1042).
+
+Usage: python3 docs/architecture/scans/1042-incremental.py --from <commit> --to <commit>
+           --state-commit <commit> [--state-repo <dir>] [--repo <dir>] [--state-prefix <folder>]
+
+The range is the first-parent history of `main` after --from, up to and
+including --to. --from is the checkpoint: the last merge an earlier run
+processed. The state repository is read at --state-commit with `git show`, so
+nothing it reads can change under it, and nothing is written. Standard library
+only. --state-repo defaults to ~/.local/state/wfctl. The state repository keeps
+one folder per branch under a folder named for the repository, `wfctl/` by
+default and set with --state-prefix, and this script reads only the
+`run.json` file of each review run, which holds the run's group, head commit,
+and times. It never reads a report.
+
+What it does, in order
+1. It refuses a range whose --from isn't an ancestor of --to, since a rewritten
+   `main` means the checkpoint no longer names a point in its history.
+2. For each first-parent commit in the range, oldest first, it reads the PR
+   number and branch from a "Merge pull request #N from owner/branch" subject.
+   Any other commit is listed as `direct` and not analyzed.
+3. It lists the branch's own commits, `merge^1..merge^2`, leaving out merges
+   from the trunk into the branch.
+4. It reads every review run the state repository holds for the branch. A run
+   whose head isn't in the merged branch is a discarded head, and the script
+   says whether this clone still has the commit object.
+5. It sorts each branch commit by the last completed run whose head is a
+   strict ancestor of the commit. No such run means `implementation`. A run
+   found means a fix made after that run, labeled by every group that reviewed
+   the same head, such as `after security+code`. A commit made after the last
+   run and before the merge is still sorted this way, since the sign-off covers
+   it.
+6. A merge whose branch has no state folder, or whose run has no
+   `completed_at`, is `pending`. A later run with a newer state commit picks it
+   up, so the checkpoint can move past it without losing it.
+
+Each line carries an evidence fingerprint, the sha256 of the sorted run heads
+and times. A later run whose fingerprint differs for the same merge has found
+review evidence that arrived after the first pass.
+
+The last line is a sha256 of everything printed above it, except the timing
+line. Two runs over the same arguments print the same digest.
+
+Expected output for --from ef0f26be --to c45d4750 --state-commit 0f3f23f3,
+quoting the totals and leaving the per-merge lines and the head list out:
+  merges 47; commits 960: implementation 327, after code 157, after code+security 307, after security 169, no state folder 0
+  runs 607: missing a report 371, unfinished 8
+  discarded heads: object missing 45, object in this clone only 23: ...
+  recovered: #899 recovered from d281533a^, the commit before its deletion; #923 ...; #922 ...
+  pending: none
+  checkpoint: next --from c45d4750, pending carried: 0
+  digest: 392151efbcae295f2978490b8400b6e1b12a3301ca1ef6fe886bfb7b361c409b
+The digest holds in the clone this ran in. A clone without the 23 local
+objects, or after `git gc` prunes them, prints a different digest.
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from collections import Counter
+
+SUBJECT = re.compile(r"^Merge pull request #(\d+) from [^/]+/(\S+)$")
+
+
+def git(repo, *args, check=True):
+    out = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True)
+    if check and out.returncode != 0:
+        sys.exit(f"git {' '.join(args)} failed: {out.stderr.strip()}")
+    return out
+
+
+def is_ancestor(repo, a, b):
+    return git(repo, "merge-base", "--is-ancestor", a, b, check=False).returncode == 0
+
+
+def locate(state_repo, state_commit, branch, prefix):
+    """The state commit to read the branch's folder at, and how it was found, or (None, None)."""
+    if git(state_repo, "ls-tree", "--name-only", state_commit, "--", f"{prefix}/{branch}").stdout.strip():
+        return state_commit, "at the state commit"
+    gone = git(state_repo, "log", "--diff-filter=D", "--format=%H", "-1", state_commit, "--", f"{prefix}/{branch}").stdout.strip()
+    if gone:
+        return f"{gone}^", f"recovered from {gone[:8]}^, the commit before its deletion"
+    return None, None
+
+
+def runs_for(state_repo, state_commit, branch, prefix):
+    """Every run.json the state repository holds for the branch, or None without a folder."""
+    tree = git(state_repo, "ls-tree", "-r", "--name-only", state_commit, "--", f"{prefix}/{branch}/reviews/", check=False)
+    if tree.returncode != 0:
+        sys.exit(f"cannot read the state repository at {state_commit}")
+    paths = tree.stdout.split()
+    runs = []
+    for path in paths:
+        if path.endswith("/run.json"):
+            data = json.loads(git(state_repo, "show", f"{state_commit}:{path}").stdout)
+            folder = path[: -len("run.json")]
+            reports = {p[len(folder):-3] for p in paths if p.startswith(folder) and p.endswith(".md")}
+            wanted = {r["id"] for r in data.get("reviewers", [])}
+            data["complete"] = bool(data.get("completed_at")) or bool(reports)
+            data["short"] = bool(wanted - reports)
+            data["order"] = data.get("completed_at") or data.get("started_at") or ""
+            runs.append(data)
+    return runs
+
+
+def classify(repo, tip, commits, runs):
+    """Label each branch commit by the last completed run whose head is a strict ancestor of it."""
+    kept = [r for r in runs if r["complete"] and is_ancestor(repo, r["head"], tip)]
+    by_head = {}
+    for r in kept:
+        by_head.setdefault(r["head"], []).append(r)
+    labels = Counter()
+    for c in commits:
+        best = None
+        for head, rs in by_head.items():
+            if head != c and is_ancestor(repo, head, c):
+                done = max(r["order"] for r in rs)
+                if best is None or done > best[0]:
+                    best = (done, head)
+        if best is None:
+            labels["implementation"] += 1
+        else:
+            groups = "+".join(sorted({r["group"] for r in by_head[best[1]]}))
+            labels[f"after {groups}"] += 1
+    return labels
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--from", dest="start", required=True)
+    ap.add_argument("--to", dest="end", required=True)
+    ap.add_argument("--state-commit", required=True)
+    ap.add_argument("--state-repo", default=os.path.expanduser("~/.local/state/wfctl"))
+    ap.add_argument("--repo", default=".")
+    ap.add_argument("--state-prefix", default="wfctl")
+    a = ap.parse_args()
+    began = time.monotonic()
+    repo, state = a.repo, a.state_repo
+    start = git(repo, "rev-parse", a.start).stdout.strip()
+    end = git(repo, "rev-parse", a.end).stdout.strip()
+    state_commit = git(state, "rev-parse", a.state_commit).stdout.strip()
+    if not is_ancestor(repo, start, end):
+        sys.exit(f"--from {start[:8]} isn't an ancestor of --to {end[:8]}: the history was rewritten, so start from a commit on the new history")
+
+    lines = [f"range {start[:8]}..{end[:8]} (first-parent), state commit {state_commit[:8]}"]
+    totals, pending, discarded, recovered, prs = Counter(), [], [], [], 0
+    log = git(repo, "log", "--first-parent", "--reverse", "--format=%H%x09%P%x09%s", f"{start}..{end}").stdout
+    for row in log.splitlines():
+        sha, parents, subject = row.split("\t", 2)
+        parents = parents.split()
+        m = SUBJECT.match(subject)
+        if len(parents) != 2 or not m:
+            lines.append(f"{sha[:8]} direct")
+            continue
+        prs += 1
+        pr, branch = m.group(1), m.group(2)
+        tip = parents[1]
+        commits = git(repo, "rev-list", "--no-merges", f"{parents[0]}..{tip}").stdout.split()
+        at, source = locate(state, state_commit, branch, a.state_prefix)
+        if at is None:
+            pending.append(f"#{pr}")
+            lines.append(f"{sha[:8]} #{pr} {branch}: {len(commits)} commits, pending: no state folder")
+            totals["commits"] += len(commits)
+            totals["no state folder"] += len(commits)
+            continue
+        if at != state_commit:
+            recovered.append(f"#{pr} {source}")
+        runs = runs_for(state, at, branch, a.state_prefix)
+        unfinished = sum(1 for r in runs if not r["complete"])
+        totals["runs"] += len(runs)
+        totals["runs missing a report"] += sum(1 for r in runs if r["complete"] and r["short"])
+        labels = classify(repo, tip, commits, runs)
+        groups = Counter(r["group"] for r in runs)
+        lost = sorted({r["head"] for r in runs if not is_ancestor(repo, r["head"], tip)})
+        local = [h for h in lost if git(repo, "cat-file", "-e", h, check=False).returncode == 0]
+        discarded.extend(f"#{pr} {h[:8]}" for h in local)
+        totals["discarded heads, object missing"] += len(lost) - len(local)
+        totals["discarded heads, object in this clone only"] += len(local)
+        fp = hashlib.sha256(json.dumps(sorted((r["group"], r["run"], r["head"], r["order"], r["complete"]) for r in runs)).encode()).hexdigest()[:12]
+        runtext = ", ".join(f"{g} {n}" for g, n in sorted(groups.items())) or "none"
+        labtext = ", ".join(f"{k} {v}" for k, v in sorted(labels.items()))
+        totals["unfinished runs"] += unfinished
+        lines.append(f"{sha[:8]} #{pr} {branch}: {len(commits)} commits ({labtext}); runs {runtext}, unfinished {unfinished}; discarded heads {len(lost)} ({len(local)} in this clone); evidence {fp}")
+        totals["commits"] += len(commits)
+        for k, v in labels.items():
+            totals[k] += v
+
+    sorts = ("implementation", "after code", "after code+security", "after security", "no state folder")
+    lines.append(f"merges {prs}; commits {totals['commits']}: " + ", ".join(f"{k} {totals[k]}" for k in sorts))
+    lines.append(f"runs {totals['runs']}: missing a report {totals['runs missing a report']}, unfinished {totals['unfinished runs']}")
+    lines.append(f"discarded heads: object missing {totals['discarded heads, object missing']}, object in this clone only {totals['discarded heads, object in this clone only']}: " + (", ".join(discarded) or "none"))
+    lines.append("recovered: " + ("; ".join(recovered) or "none"))
+    lines.append("pending: " + (", ".join(pending) or "none"))
+    lines.append(f"checkpoint: next --from {end[:8]}, pending carried: {len(pending)}")
+    out = "\n".join(lines)
+    print(out)
+    print(f"elapsed: {time.monotonic() - began:.1f}s")
+    print("digest:", hashlib.sha256(out.encode()).hexdigest())
+
+
+if __name__ == "__main__":
+    main()
