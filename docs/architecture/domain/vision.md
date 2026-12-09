@@ -65,8 +65,9 @@ ownership skips the spec steps. A test plan's depth follows the route and the
 testing policy, and the agent can plan deeper when the risk calls for it.
 Domain modeling runs only where the complexity is in the business rules.
 Tokens, context, time, the maintainer's attention, and maintenance are design
-constraints, and no budget waives verification, review independence,
-security, or the maintainer's authority.
+constraints, and no budget waives verification, security, or the
+maintainer's authority. The review round cap ends a review, and a sign-off
+covers what the last round didn't read.
 
 The method is shared, and the context is not. The skills are the same in every
 repository, while each repository keeps its own domain model, accepted

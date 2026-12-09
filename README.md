@@ -35,9 +35,9 @@ Effort scales with the value, uncertainty, complexity, and risk of the change. W
 4. Skills keep their core instructions short and load references only when a step needs them. Each session reads the accepted records and the artifacts already written instead of rediscovering them.
 5. Mechanical obligations are deterministic checks, such as `wfctl verify` and the import check. Agent and human judgment go where they add value, and review rounds are capped.
 
-A budget never waives a safeguard. Required verification, reviewer independence, current evidence, security, and your authority apply to every change.
+A budget never waives verification, security, or your authority. The review round cap is a budget, so once it's reached the review ends and a sign-off covers whatever the last round didn't read. You give that sign-off, or the agent does under auto-approve when no blocker or security finding is open, as Who does what below says.
 
-Whether this lowers the total cost of a change is measured, not assumed. [#873](https://github.com/aamarin/wfctl/issues/873) researches a shared proportionality policy for review and verification, [#1038](https://github.com/aamarin/wfctl/issues/1038) measures review yield, rework, and token cost, and [#1062](https://github.com/aamarin/wfctl/issues/1062) pilots collecting that evidence during development. All three are planned work.
+Whether this lowers the total cost of a change is measured, not assumed. [#873](https://github.com/aamarin/wfctl/issues/873) researches a shared proportionality policy for review and verification, [#1038](https://github.com/aamarin/wfctl/issues/1038) measures review yield, rework, and token cost, and [#1062](https://github.com/aamarin/wfctl/issues/1062) pilots collecting that evidence during development. The first two are planned, and the #1062 pilot is running.
 
 ### Through the lifecycle
 
@@ -50,13 +50,13 @@ Each stage asks a question about value or risk, and a skill or a check carries i
 | Architecture and software design | Decide who owns each piece of truth and how the code is structured, against the qualities the change has to keep. | Architecture records, which bind later work through `wfctl arch context` once you accept them. Design records explain structural choices and don't bind. |
 | Specification | Turn the design into requirements and acceptance scenarios. | Spec Kit's specify and clarify. Clarify writes a scan file recording what it covered. |
 | Planning and decomposition | Plan the implementation and split it into PRs. | Plan, plan review, tasks, analyze, and decompose. |
-| Testing | Start from stakeholder value, critical behavior, and risk, and refine the obligations as the design firms up. | `testing-strategy`, `test-planning`, and `testing-review`, described below. |
+| Testing | Start from stakeholder value, critical behavior, and risk, and refine the obligations as the design firms up. | `testing-strategy`, `test-planning`, and `testing-review`, described below. Starting the strategy from stakeholders is planned. |
 | Implementation and refactoring | Build to the plan, then improve the structure without changing behavior. | `/speckit.implement`, then a `clean-code` refactor pass before verification. |
 | Independent review | Have reviewers who didn't write the change read it. | The review panel runs its groups in fresh contexts, and a new commit reopens the review. |
 | Verification | Run the repository's own checks against the final tree. | `wfctl verify` records a verdict against that tree. |
 | Continuous improvement | Use retained evidence and past defects to propose changes to the method, and change it only once they're approved. | Planned. [#1055](docs/architecture/scans/1055-evaluation.md) tested what the existing artifacts can show and proposed a retrospective method, [#1062](https://github.com/aamarin/wfctl/issues/1062) is piloting it, and [#1042](https://github.com/aamarin/wfctl/issues/1042) would keep defect evidence after a worktree is removed. |
 
-Testing shows the whole method in one place ([#623](https://github.com/aamarin/wfctl/issues/623)). A repository's testing strategy starts from its stakeholders, its critical behavior, and its risks, and it becomes accepted records you approve. Before any code, each change gets a test plan listing the behaviors it must show and where each one comes from, and an independent reviewer assesses that plan. The plan's obligations become implementation tasks, and the implementing agent records which tests failed before the change and pass after it. A repository can add a testing review group that checks the finished tests against the plan. Only you can accept a risk the plan leaves untested.
+Testing shows the whole method in one place ([#623](https://github.com/aamarin/wfctl/issues/623)). Today the `testing-strategy` skill drafts a repository's testing policy from what the repository already states and an interview with you, and the policy becomes accepted records you approve. Starting that strategy from the stakeholders, the critical behavior, and the risks is #623's direction and still planned. Before any code, each change gets a test plan listing the behaviors it must show and where each one comes from, and an independent reviewer assesses that plan. The plan's obligations become implementation tasks, and the implementing agent records which tests failed before the change and pass after it. A repository can add a testing review group that checks the finished tests against the plan. Only a person can accept a risk the plan leaves untested.
 
 ### Who does what
 
@@ -229,7 +229,7 @@ A small change, such as a bug fix or a copy edit, takes a shorter route. Run `/s
 3. The review panel runs each group up to 4 times between sign-offs by default (`review.rounds` in `wfctl.json`). That caps how many runs happen, not how many tokens they use.
 4. The restart hook works only in the Claude layer. Other agent hosts are untested.
 5. wfctl gates one outward action, opening or merging a PR. Your agent's permission layer decides everything else, and wfctl records those actions without blocking them.
-6. `wfctl arch accept`, `wfctl review sign-off`, and `wfctl arch approve-imports` wait on you. The guard lets an agent run one only in its plain form and only where Claude Code asks you first. In Claude Code's auto mode, or a host that can't ask, you run them in your own terminal.
+6. `wfctl arch accept`, `wfctl review sign-off`, and `wfctl arch approve-imports` wait on you. The guard lets an agent run one only in its plain form and only where Claude Code asks you first. In a Claude Code mode that doesn't ask first, such as auto mode, or a host that can't ask, you run them in your own terminal.
 7. The ten steps are fixed. A repository can add its own passes under any step except review and pre-open.
 8. The method is language-agnostic, and wfctl has been used on C++, firmware, and full-stack web apps. The pattern-selection skill has a reference for Python, TypeScript, and C++, and any other language gets only the skill's core.
 
