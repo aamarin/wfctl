@@ -1739,6 +1739,28 @@ def test_attended_analyze_asks_about_filing_only_after_its_report_and_scan() -> 
     assert "title and body in `### Filing`" in section
 
 
+def test_analyze_records_a_held_security_finding_and_keeps_its_draft_off_the_scan() -> None:
+    """Code run 005, c1 and s2. With `file_security_findings` off, wfctl holds
+    a security finding, and analyze had no line for it: no `Not filed:`
+    reason, and a refusal paragraph sending the agent to `report-block`,
+    which is for the host's refusals. The waiting draft also went into the
+    scan file, which `wfctl store specs` pushes to `specs-trunk`."""
+    analyze = (_AGENTS / "commands" / "speckit.analyze.md").read_text()
+    section = analyze.split("### Filing, and the gate it meets")[1].split("\n### ")[0]
+    assert "Not filed: held as a security finding" in section
+    assert "never goes into `### Filing`" in section
+    assert "not `wfctl report-block`" in section
+
+
+def test_search_words_never_start_with_a_dash() -> None:
+    """Code run 005, c1. `wfctl issue search '-x budget'` is read as an
+    option, so it exits 2 with no `search:` line, and the script's rule for a
+    leading dash never sees the word."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    section = core.split("\n## 6. Search for an existing issue\n")[1].split("\n## ")[0]
+    assert "starts with `-`" in section
+
+
 def test_the_example_criterion_shows_the_whole_line_search_prints() -> None:
     """CodeRabbit on #1085. `wfctl issue search` ends `search: none for
     "<words>"`, not `search: none`, and the cited test checks other words.

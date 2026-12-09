@@ -1979,7 +1979,7 @@ def test_a_parent_backend_that_exits_3_still_reads_as_failed(
     assert _tracker.read_text(agent_dir.parent, "verbs", "parent", {"id": "1"}) == (None, "failed")
 
 
-def test_the_shipped_github_search_runs_its_script_with_the_words_and_limit() -> None:
+def test_the_shipped_github_search_names_a_script_that_ships_beside_it() -> None:
     """The verb and the script it names have to ship together. A config naming
     a script the package leaves out passes `tracker-check` and fails every
     search on a missing file."""
@@ -1989,6 +1989,18 @@ def test_the_shipped_github_search_runs_its_script_with_the_words_and_limit() ->
         "bash", "{backend_dir}/github-issue-search.sh", "{query}", "{limit}",
     ]
     assert (backend / "github-issue-search.sh").is_file()
+
+
+def test_scaffold_skills_search_example_names_a_script_wfctl_can_run() -> None:
+    """Code run 005, c1, c2 and c3. The Jira example's argv started with a
+    bare script name, which `subprocess.run` looks up on PATH only, so a
+    backend copied from it failed every search."""
+    skill = (
+        Path(_tracker.__file__).parents[1]
+        / "agents" / "skills" / "scaffold-tracker" / "SKILL.md"
+    ).read_text()
+    assert '["jira-issue-search.sh"' not in skill
+    assert '["bash", "{backend_dir}/jira-issue-search.sh", "{query}", "{limit}"]' in skill
 
 
 def test_scaffold_skill_gives_search_its_placeholders_and_the_exit_3_rule() -> None:
