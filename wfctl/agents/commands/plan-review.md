@@ -123,8 +123,10 @@ The row does not match when any of these is true:
 4. The second cell is neither 40 lowercase hex characters nor `absent`.
 
 On the `done` rows, a report with no `## Reviewed inputs` table, or with no row
-left to check once the four above are skipped, counts as changed. A sign-off can
-leave a `done` pass over a report like that, and with nothing compared there's
+left to check once the four above are skipped, counts as changed. So does a
+`testing-review.md` with no `test-plan.md (planned part)` row, or one that isn't
+40 lowercase hex characters, which leaves the planned part comparison below
+nothing to compare. A sign-off can leave a `done` pass over a report like that, and with nothing compared there's
 no evidence the inputs are unchanged.
 
 Then compare the test plan's planned part, its text above the first
@@ -155,10 +157,11 @@ other rows to decide, so revise, or on a `done` pass the no-run, is still chosen
 when every row matches.
 
 On the `done` rows, a testing review is owed when `testing-review.md` is missing,
-unless the exception above applies, or when the last `## Review` section's
-`Testing adequacy` row reads `Deferred (testing review did not run: no reviewer
-could start)`, whatever the planned part comparison found. Either one chooses
-review, since no testing reviewer has read the current test plan.
+unless the exception above applies, or when the `Testing adequacy` row in the
+last `## Review` section of `scans/plan-review.md` in `FEATURE_DIR` reads
+`Deferred (testing review did not run: no reviewer could start)`, whatever the
+planned part comparison found. Either one chooses review, since no testing
+reviewer has read the current test plan.
 
 One row that does not match means review. Carry the paths of the inputs that did
 not match into the review, which names them in its review scope, re-reads each
