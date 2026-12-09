@@ -96,6 +96,10 @@ group alone. If they say to, run `wfctl review sign-off --group <name> --head
 <sha>` with the branch's head commit. Never ask for an ordinary sign-off
 instead, since that one also skips security and code.
 
+Before starting a group whose skill is `testing-review`, read that skill's
+`### Reconciling post-code findings`, since its first step comes before
+`review start`.
+
 Start the group:
 
 ```bash

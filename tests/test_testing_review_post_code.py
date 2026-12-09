@@ -264,7 +264,7 @@ def test_a_pass_recorded_at_another_commit_is_no_verification_at_the_head() -> N
     contract = _flat(_skill_text("testing-review/references/post-code-report.md"))
     for text in (skill, contract):
         assert re.search(r"commit the fact names isn't the run's head", text)
-    assert re.search(r"`wfctl verify --light`[^.]*before[^.]*testing group", skill)
+    assert re.search(r"Before starting the testing group, run `wfctl verify --light`", skill)
 
 
 def test_an_answered_question_and_its_answerer_are_read_from_the_plan() -> None:
@@ -331,7 +331,7 @@ def test_an_answered_question_closes_in_the_rubric_and_the_mapping() -> None:
     rubric = _flat(_skill_text("testing-review/references/post-code-rubric.md"))
     assert rubric.count("unless an `answered:` line closes it (rule 21)") >= 3
     contract = _flat(_skill_text("testing-review/references/post-code-report.md"))
-    assert re.search(r"`escalated`[^|]*deferral[^|]*`accepted risk`", contract)
+    assert re.search(r"\| `escalated` \|[^|]*deferral[^|]*`accepted risk`", contract)
     reconciling = _flat(_reconciling())
     assert re.search(r"marks `escalated` with no `answered:` line", reconciling)
 

@@ -90,7 +90,7 @@ what the reviewer found at the head.
 | `planned`, `reused` | `verified`, as above | `unresolved` |
 | `exemption claimed` | `exempted` | `unresolved` |
 | `accepted risk (<person>, <where>)` | `accepted risk`, when the row names a person and a place, and the place holds the acceptance where the reviewer can read it | `unresolved` |
-| `escalated` | none, since an escalation waits on a person | `unresolved`, with Evidence naming the `Escalations` entry |
+| `escalated` | once rule 21 reads its `answered:` line: for a deferral, `accepted risk`, quoting the line; for an answer that gives the outcome, the status of the obligation whose `Source` cites that line | `unresolved`, with Evidence naming the `Escalations` entry |
 | `withdrawn (<reason>)` | the `withdrawn` marker, when the reason holds, such as an obligation merged into one still in the plan | `unresolved`, with a finding saying why the withdrawal doesn't hold |
 
 ## Rules
@@ -107,8 +107,8 @@ what the reviewer found at the head.
    instead.
 6. When the `Verification` line reads `none recorded`, the findings include
    one `WARNING` saying no verification is recorded at the head.
-   `none declared` adds no finding. If the commit the fact names isn't the
-   run's head, the line reads `none recorded at <head>`, since the pass was
+   `none declared` adds no finding. If the fact reads `met` but the commit
+   the fact names isn't the run's head, the line reads `none recorded at <head>`, since the pass was
    for another commit.
 7. `exempted` and `accepted risk` mean nobody tests the obligation, by a
    policy rule or by a person's decision. If a test exists and the reviewer
