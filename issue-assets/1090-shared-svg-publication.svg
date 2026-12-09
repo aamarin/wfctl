@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 460" width="760" height="460" role="img" aria-labelledby="title desc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14">
+  <title id="title">Shared SVG publication for issues and pull requests</title>
+  <desc id="desc">The issue-writing and pull-request skills use the same drawing guidance. A proposed publication capability makes the SVG visible through the destination's supported interface.</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
+    .guidance { fill: #ddf4ff; stroke: #0969da; stroke-width: 1.5; }
+    .proposal { fill: #dafbe1; stroke: #1a7f37; stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .name { fill: #1f2328; font-weight: 600; font-size: 16px; }
+    .label { fill: #1f2328; }
+    .caption { fill: #59636e; font-size: 13px; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .head { fill: #57606a; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .box { fill: #161b22; stroke: #8b949e; }
+      .guidance { fill: #12263d; stroke: #58a6ff; }
+      .proposal { fill: #102a1b; stroke: #3fb950; }
+      .name, .label { fill: #e6edf3; }
+      .caption { fill: #8b949e; }
+      .edge { stroke: #8b949e; }
+      .head { fill: #8b949e; }
+    }
+  </style>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" class="head"/></marker></defs>
+  <rect width="760" height="460" class="bg"/>
+  <text x="380" y="28" text-anchor="middle" class="name">Shared SVG publication</text>
+  <rect x="30" y="46" width="330" height="56" rx="8" class="box"/>
+  <text x="195" y="70" text-anchor="middle" class="name">writing-an-issue</text>
+  <text x="195" y="88" text-anchor="middle" class="caption">Issue authoring</text>
+  <rect x="400" y="46" width="330" height="56" rx="8" class="box"/>
+  <text x="565" y="70" text-anchor="middle" class="name">opening-a-change</text>
+  <text x="565" y="88" text-anchor="middle" class="caption">PR authoring</text>
+  <path d="M195 102 V135 H290 V157" class="edge" marker-end="url(#arrow)"/>
+  <text x="205" y="124" class="caption">uses guidance</text>
+  <path d="M565 102 V135 H470 V157" class="edge" marker-end="url(#arrow)"/>
+  <text x="485" y="124" class="caption">uses guidance</text>
+  <rect x="130" y="158" width="500" height="61" rx="8" class="guidance"/>
+  <text x="380" y="181" text-anchor="middle" class="name">Shared SVG guidance</text>
+  <text x="380" y="201" text-anchor="middle" class="label">drawing-style.md</text>
+  <path d="M380 219 V260" class="edge" marker-end="url(#arrow)"/>
+  <text x="392" y="244" class="caption">authored SVG</text>
+  <rect x="130" y="261" width="500" height="64" rx="8" class="proposal"/>
+  <text x="380" y="285" text-anchor="middle" class="name">Shared publication capability</text>
+  <text x="380" y="306" text-anchor="middle" class="caption">Proposed: upload or durable image link</text>
+  <path d="M290 325 V350 H195 V378" class="edge" marker-end="url(#arrow)"/>
+  <text x="207" y="344" class="caption">publish drawing</text>
+  <path d="M470 325 V350 H565 V378" class="edge" marker-end="url(#arrow)"/>
+  <text x="479" y="344" class="caption">publish drawing</text>
+  <rect x="30" y="379" width="330" height="44" rx="7" class="box"/>
+  <text x="195" y="406" text-anchor="middle" class="name">GitHub issues / PRs</text>
+  <rect x="400" y="379" width="330" height="44" rx="7" class="box"/>
+  <text x="565" y="406" text-anchor="middle" class="name">Jira / other destinations</text>
+  <text x="380" y="447" text-anchor="middle" class="caption">Evaluate shared publication for issues and PRs; keep destination-specific behavior separate.</text>
+</svg>
