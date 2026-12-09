@@ -1717,3 +1717,61 @@ def test_the_context_step_finds_records_without_relying_on_arch_context_output()
     assert "front matter" in section
     assert "domain page doesn't list" in section
     assert 'wfctl issue search "' not in _issue_ref("issue-format")
+
+
+def test_attended_analyze_asks_about_filing_only_after_its_report_and_scan() -> None:
+    """CodeRabbit on #1085. Analyze settles every finding without waiting, and
+    the issue skill asks `File this?` before an agent-initiated filing when
+    auto-approve is off. An attended run nobody was watching stopped at that
+    question before it wrote its report or its scan file."""
+    analyze = (_AGENTS / "commands" / "speckit.analyze.md").read_text()
+    section = analyze.split("### Filing, and the gate it meets")[1].split("\n### ")[0]
+    assert "after `analysis-report.md` and the scan file are written" in section
+    assert "Not filed: waiting on the user." in section
+
+
+def test_the_example_criterion_shows_the_whole_line_search_prints() -> None:
+    """CodeRabbit on #1085. `wfctl issue search` ends `search: none for
+    "<words>"`, not `search: none`, and the cited test checks other words.
+    The example names the line and the test that asserts that exact line."""
+    example = _issue_ref("issue-format").split("## Acceptance criteria")[1].split("\n## ")[0]
+    assert "ends `search: none`" not in example
+    assert "search: none for \"budget cents\"" in example
+    assert "test_search_sends_words_on_several_lines_as_one_line" in example
+
+
+def test_a_research_issue_says_where_its_scan_goes_when_it_cannot_be_committed() -> None:
+    """CodeRabbit on #1085. `writing-a-scan-file` writes nothing when the
+    architecture root is outside the working tree, so a research issue in
+    that repository had no deliverable it could produce."""
+    text = _issue_ref("research")
+    deliverable = text.split("**The deliverable.**")[1].split("\n\n")[0]
+    assert "outside the working tree" in deliverable
+    assert "comment on this issue" in deliverable
+
+
+def test_only_an_open_match_turns_a_new_issue_into_a_comment() -> None:
+    """CodeRabbit on #1085. "When a match covers the work, don't file" also
+    caught a closed issue whose problem came back, which step 6 says gets a
+    new issue."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    assert "**When a match covers the work, don't file a new issue.**" not in core
+    assert "**When an open match covers the work, don't file a new issue.**" in core
+
+
+def test_the_issue_skill_applies_labels_the_create_cannot_carry() -> None:
+    """CodeRabbit on #1085. `wfctl issue create` takes a title and a body, so
+    a label the user asked for was dropped with nothing said."""
+    core = (_ISSUE_SKILL / "SKILL.md").read_text()
+    assert "wfctl issue label <key> --action add --label <name>" in core
+    assert "tell the user it wasn't set" in core
+
+
+def test_decompose_closes_an_existing_issue_that_asks_for_exactly_the_slice() -> None:
+    """CodeRabbit on #1085. Research R8 kept an existing issue open only
+    because it may cover more than the slice. One that asks for exactly the
+    slice stayed open after the PR resolved it."""
+    skill = (_AGENTS / "skills" / "speckit-delivery-plan" / "SKILL.md").read_text()
+    step_7 = skill.split("**Step 7")[1].split("\n---\n")[0]
+    assert "closing keyword" in step_7
+    assert "asks for exactly this slice" in step_7
