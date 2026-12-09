@@ -86,9 +86,9 @@ Each concern in the issue was run against [`1042-incremental.py`](1042-increment
 
 1. **Parallel merges.** The first-parent history of `main` puts merges in one order, however the branches overlapped. A merge's own commits are `merge^1..merge^2`, so a branch merged later doesn't change an earlier merge's commits.
 2. **A partly processed range.** Splitting the range at `02b536ee` and running both halves gave the same 47 merge lines as one pass, with no merge in both.
-3. **Retries.** Two runs with the same arguments printed the same digest. A merge is identified by its merge commit, so processing it again replaces its line rather than adding a second one.
+3. **Retries.** Two runs with the same arguments printed the same digest. A merge is identified by its merge commit, so a cycle that processes it again keeps one line for it. The script stores no lines, so the cycle that combines two outputs does this.
 4. **History rewrites.** Given `0f30e3ab` as the start, which `main` doesn't contain, the script stops and says to start from a commit on the new history. A checkpoint that stores only a timestamp couldn't tell a rewrite from a gap.
-5. **Late review evidence.** Running the second half against an earlier state commit, `ef603f4d` (16:56Z), changed the fingerprint of four merges. #1101, #1106, and #1110 each had fewer runs recorded, and #1111 had none. A checkpoint holding only the merge commit would have counted #1111 as unreviewed and never looked again. That's why each merge carries a fingerprint, and a later run rereads a merge whose fingerprint changed.
+5. **Late review evidence.** Running the second half against an earlier state commit, `ef603f4d` (16:56Z), changed the fingerprint of four merges. #1101, #1106, and #1110 each had fewer runs recorded, and #1111 had none. A checkpoint holding only the merge commit would have counted #1111 as unreviewed and never looked again. That's why each merge carries a fingerprint. The script takes no earlier checkpoint as input, so each cycle reruns the merges it already processed against the newer state commit and compares their fingerprints with the earlier output. The test above did that by hand, and a rerun of all 47 merges takes about 30 seconds.
 6. **A missing state folder.** The script reads a deleted folder from the commit before its deletion, as with #932's three branches. A folder that never existed leaves the merge pending, and the checkpoint keeps it in a pending list rather than holding back the whole range.
 
 Within one branch the script orders runs by time, since all of them belong to one review sequence. Across branches it uses commit identity only.
@@ -103,13 +103,14 @@ Over the 47 merges, the script sorted each branch commit by the last review run 
 | After a security run | 169 | 53 |
 | After a code run | 157 | 59 |
 | After a head both groups reviewed | 307 | 72 |
+| No state folder (pending) | 0 | 5 |
 | Total commits / merges | 960 / 47 | 331 / 30 |
 
 These are candidates, as #871 defines them, and not defects. A commit after a review can be a release note or a rewrap, and the script reads no report. On #991, the only branch checked against a known history, the split matches #1088's ledger: four commits before code run 1, including `05879690`, and five after it.
 
 Three gaps surfaced:
 
-1. 371 of wfctl's 607 runs list a reviewer with no report kept, mostly Codex slots that no reviewer filled. PFMS has none. A `run.json` file doesn't say whether a run completed, and only the review note on the commit records that, so the script counts a run with any report as reviewed.
+1. 371 of wfctl's 607 runs list a reviewer with no report kept, mostly Codex slots that no reviewer filled. PFMS has none. wfctl writes `completed_at` into `run.json` only when every expected reviewer has reported, so a run with an empty Codex slot never gets one. The script counts a run with any report as reviewed, since its reviewers did read that head.
 2. 8 runs have no report at all.
 3. 2 PFMS merges have no state folder in any commit, so they stay pending.
 
@@ -132,7 +133,7 @@ Collection belongs to cleanup, and analysis runs on its own schedule. Neither ne
 1. **At worktree removal**, the hook that already stores the spec folder also keeps every review head the branch no longer contains, as a Git bundle in the branch's state folder. The state repository is already private and synced, so no new store is needed. This keeps commits like `0f30e3ab` after `git gc`.
 2. **When a review starts**, the plan review, analyze, and testing review steps run `wfctl store specs`, so `specs-trunk` keeps each version a review read. The blob IDs plan-review scans already record then point at text that exists. This would have kept #1101's and #1110's inputs without transcripts.
 3. **#932's cleanup** keeps its check that the state repository is pushed before a state folder is deleted. Finding 3 shows that check is what makes deletion recoverable, so #932 needs no extra retention step for defect evidence.
-4. **The periodic analysis** in #871 and #1088 records the checkpoint from finding 4 in #1088's existing checkpoint file: the last processed merge, the state commit, the fingerprints, and the pending list. It doesn't need a second file. Each cycle runs the extraction from that merge, rereads merges whose fingerprint changed, and gives only the commits after a review to the classifier.
+4. **The periodic analysis** in #871 and #1088 records the checkpoint from finding 4 in #1088's existing checkpoint file: the last processed merge, the state commit, the fingerprints, and the pending list. It doesn't need a second file. Each cycle runs the extraction from that merge, reruns the merges it already processed to find any whose fingerprint changed, and gives only the commits after a review to the classifier.
 5. **Transcripts stay local.** Whether to lengthen their retention on this machine is the maintainer's choice and outside this issue. A transcript is a fallback for recovery, not a store.
 
 Items 1 and 2 change behavior, so each needs its own issue and design pass, and item 4 belongs to #1088's next cycle. This evaluation opens none of them, since the issue authorizes a recommendation only. The one action with a deadline is keeping `0f30e3ab` before 2026-12-23, and that waits for the maintainer too.

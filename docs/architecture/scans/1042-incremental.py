@@ -30,13 +30,21 @@ What it does, in order
    the same head, such as `after security+code`. A commit made after the last
    run and before the merge is still sorted this way, since the sign-off covers
    it.
-6. A merge whose branch has no state folder, or whose run has no
-   `completed_at`, is `pending`. A later run with a newer state commit picks it
-   up, so the checkpoint can move past it without losing it.
+6. A merge whose branch has no state folder at the state commit or before it
+   is `pending`. A run with no `completed_at` and no report is counted as
+   unfinished on its merge's line, and doesn't make the merge pending.
 
-Each line carries an evidence fingerprint, the sha256 of the sorted run heads
-and times. A later run whose fingerprint differs for the same merge has found
-review evidence that arrived after the first pass.
+Each line carries an evidence fingerprint, the sha256 of each run's group,
+number, head, time, and whether it reported. The script takes no earlier
+checkpoint as input and stores nothing. To find late review evidence, a later
+cycle reruns the merges it already processed against a newer state commit and
+compares their fingerprints with the earlier output. A merge is named by its
+merge commit, so the cycle keeps one line per merge. The pending line lists
+the merges the next cycle has to read again.
+
+State folders are named by branch alone, so two PRs merged from the same
+branch name would read one folder and mix their runs. The sample range has no
+such pair.
 
 The last line is a sha256 of everything printed above it, except the timing
 line. Two runs over the same arguments print the same digest.
@@ -89,10 +97,10 @@ def locate(state_repo, state_commit, branch, prefix):
 
 def runs_for(state_repo, state_commit, branch, prefix):
     """Every run.json the state repository holds for the branch, or None without a folder."""
-    tree = git(state_repo, "ls-tree", "-r", "--name-only", state_commit, "--", f"{prefix}/{branch}/reviews/", check=False)
+    tree = git(state_repo, "ls-tree", "-r", "-z", "--name-only", state_commit, "--", f"{prefix}/{branch}/reviews/", check=False)
     if tree.returncode != 0:
         sys.exit(f"cannot read the state repository at {state_commit}")
-    paths = tree.stdout.split()
+    paths = [p for p in tree.stdout.split("\0") if p]
     runs = []
     for path in paths:
         if path.endswith("/run.json"):
@@ -190,6 +198,9 @@ def main():
             totals[k] += v
 
     sorts = ("implementation", "after code", "after code+security", "after security", "no state folder")
+    # A repository with another review group produces labels the fixed list
+    # doesn't name, and the breakdown has to add up to the commit count.
+    sorts += tuple(sorted(k for k in totals if k.startswith("after ") and k not in sorts))
     lines.append(f"merges {prs}; commits {totals['commits']}: " + ", ".join(f"{k} {totals[k]}" for k in sorts))
     lines.append(f"runs {totals['runs']}: missing a report {totals['runs missing a report']}, unfinished {totals['unfinished runs']}")
     lines.append(f"discarded heads: object missing {totals['discarded heads, object missing']}, object in this clone only {totals['discarded heads, object in this clone only']}: " + (", ".join(discarded) or "none"))
