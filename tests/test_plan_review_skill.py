@@ -424,8 +424,7 @@ def test_the_arguments_start_no_review_on_an_unchanged_done_pass() -> None:
     out of this change (test plan E1, answered)."""
     text = _below_the_table()
 
-    assert "arguments" in text
-    assert re.search(r"request to review (?:it )?again", text), text
+    assert "arguments don't change this, including a request to review again" in text
 
 
 def test_the_hand_back_covers_a_run_that_reviewed_nothing() -> None:
