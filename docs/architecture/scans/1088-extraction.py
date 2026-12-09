@@ -1,0 +1,261 @@
+"""Reproduce the first retrospective's extraction and accounting (#1088) from frozen inputs.
+
+Usage: python3 docs/architecture/scans/1088-extraction.py [--checkpoint docs/architecture/scans/1088-checkpoint.json] [--state-repo <dir>]
+
+The checkpoint is the JSON file the retrospective keeps beside this script. It
+names the commit of the private
+state repository that holds the review records and ledgers, and every path
+below is read from that commit with `git show`. Nothing is checked out, and
+nothing is written. Standard library only. --state-repo defaults to the
+checkpoint's `state_repo` value with `~` expanded.
+
+The script prints counts, finding identities, and the sample, never a
+finding's text, since the reports carry security review detail.
+
+What it does, in order
+1. Retained evidence. For each case and review group, it counts the run
+   folders under `reviews/<group>/runs/` at the frozen commit, compares them
+   with the runs the checkpoint says were processed, and lists the rest as
+   unprocessed. A ledger finding whose first run is outside the processed
+   range is an error, since the checkpoint would then claim less than the
+   ledger holds.
+2. Distinct findings. Each ledger is parsed by its declared format:
+   - `catalog-json`: a JSON list with `id`, `first`, `sev`, `members` and
+     `cls` (R1-A's case-study catalog).
+   - `ledger-md`: the rows of the first table under `## 1.` whose first cell is
+     an ID such as `C-01` or `S-01`. Columns are ID, first run, reporters,
+     severity, area, claim, disposition, origin (R1-B's ledgers).
+   - `ledger-json`: an object with a `findings` list carrying `id`, `first_run`,
+     `severity` and `reporters` (R1-C's ledger, built by this retrospective).
+   A finding counts once. The script fails when an ID repeats in a ledger, and
+   for a catalog it also fails when one report item (`members`) sits in two
+   findings. Ledgers in different groups aren't matched against each other, so
+   a defect both groups reported is counted in each, and the output says so.
+3. The earlier heuristic. Where a ledger carries an earlier extraction's
+   text-provenance class (R1-A's `cls`, R1-B's origin column), the script
+   tallies it as recorded. Those classes are unchallenged inputs, not results.
+4. The sample. Within each stratum the checkpoint names, findings are ordered
+   by sha256 of "<case>:<id>" and the first n are taken. The order depends on
+   the IDs alone, so a second run over the same ledgers draws the same sample.
+5. Attributions. The attribution file holds the five answers per sampled
+   finding, proposed and challenged. The script checks each answer against the
+   rubric's vocabulary, checks that the sampled IDs and the attributed IDs are
+   the same set, and counts agreement and each origin stage.
+
+The last line is a sha256 of everything printed above it. Two runs over the
+same checkpoint print the same digest.
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+from collections import Counter
+
+ORIGINS = {"issue-definition", "discovery", "specification", "architecture-design",
+           "planning-test-planning", "implementation", "review-fix", "unknown"}
+NOT_DEFECT = {"new-requirement", "invalid", "duplicate"}
+STAGES = {"issue-writing", "brainstorm-design", "specify-clarify", "plan-review",
+          "test-planning", "testing-review", "analyze", "implement-tests", "code-review",
+          "security-review", "external-review", "maintainer", "after-merge", "unknown"}
+SUPPORT = {"supported", "partial", "insufficient"}
+SEVERITY_ORDER = ["BLOCKER", "WARNING", "NIT", "High", "Medium", "Low", "ungraded"]
+
+out_lines = []
+
+
+def emit(line=""):
+    out_lines.append(line)
+    print(line)
+
+
+def git(repo, *args):
+    return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, check=True).stdout
+
+
+def show(repo, commit, path):
+    return git(repo, "show", f"{commit}:{path}")
+
+
+def run_count(repo, commit, folder):
+    try:
+        names = git(repo, "ls-tree", "--name-only", f"{commit}:{folder}").split()
+    except subprocess.CalledProcessError:
+        return 0
+    return sum(n.isdigit() for n in names)
+
+
+def parse_ledger(fmt, text):
+    """Rows of (id, first_run, severity, earlier_class, members)."""
+    rows = []
+    if fmt == "catalog-json":
+        for f in json.loads(text):
+            m = re.match(r"\((iii-blame|iii-named|iii/ii|iii|ii|iv|i)\)", f["cls"])
+            rows.append((f["id"], int(f["first"]), f["sev"], m.group(1) if m else "?", f.get("members", [])))
+    elif fmt == "ledger-md":
+        section = re.split(r"^## ", text, flags=re.M)
+        table = next(s for s in section if s.startswith("1."))
+        for line in table.splitlines():
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if len(cells) >= 8 and re.fullmatch(r"[CS]-\d+", cells[0]):
+                earlier = cells[7].split()[0].strip("(),:") if cells[7] else "?"
+                rows.append((cells[0], int(cells[1]), cells[3], earlier, []))
+    elif fmt == "ledger-json":
+        for f in json.loads(text)["findings"]:
+            rows.append((f["id"], int(f["first_run"]), f["severity"], None, []))
+    else:
+        raise SystemExit(f"unknown ledger format '{fmt}'")
+    return rows
+
+
+def order_key(case, fid):
+    return hashlib.sha256(f"{case}:{fid}".encode()).hexdigest()
+
+
+def norm_detected(value):
+    """code-review:run-001 and code-review:run-1 name the same run."""
+    return re.sub(r"run-0+(\d)", r"run-\1", value or "")
+
+
+def check_answers(item, who):
+    a = item[who]
+    errors = []
+    origin = a.get("origin", [])
+    if not origin or not all(o in ORIGINS or o.split(":")[0] == "not-a-defect" and o.split(":")[-1] in NOT_DEFECT for o in origin):
+        errors.append(f"origin {origin}")
+    for key in ("should_detect", "detected"):
+        if a.get(key, "").split(":")[0] not in STAGES:
+            errors.append(f"{key} {a.get(key)!r}")
+    if not re.fullmatch(r"yes:[0-9a-f]{7,40}|no|unknown", a.get("fix_introduced", "")):
+        errors.append(f"fix_introduced {a.get('fix_introduced')!r}")
+    if a.get("support") not in SUPPORT:
+        errors.append(f"support {a.get('support')!r}")
+    if not a.get("rationale"):
+        errors.append("rationale missing")
+    return [f"{item['case']} {item['id']} {who}: {e}" for e in errors]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--checkpoint", default="docs/architecture/scans/1088-checkpoint.json")
+    ap.add_argument("--state-repo")
+    a = ap.parse_args()
+    raw = open(a.checkpoint, "rb").read()
+    cp = json.loads(raw)
+    repo = os.path.expanduser(a.state_repo or cp["state_repo"])
+    commit = cp["state_commit"]
+    if subprocess.run(["git", "-C", repo, "cat-file", "-e", f"{commit}^{{commit}}"], capture_output=True).returncode:
+        ap.error(f"no commit '{commit}' in {repo}")
+    emit(f"retrospective {cp['cycle']}: rubric v{cp['rubric_version']}, state commit {commit[:8]}, status {cp['status']}")
+    emit(f"last completed cycle: {cp.get('last_completed_cycle') or 'none'}; next due: {cp.get('next_due') or 'not set'}")
+    for item in cp.get("outstanding", []):
+        emit(f"  outstanding: {item}")
+    sampled = {}
+    sampled_class = {}
+    for case in cp["cases"]:
+        cid = case["id"]
+        emit(f"\n{cid} PR #{case['pr']} (#{case['issue']}), branch {case['branch']}")
+        for group, done in case["processed"].items():
+            kept = run_count(repo, commit, f"wfctl/{case['branch']}/reviews/{group}/runs")
+            lo, hi = done if done else (0, 0)
+            todo = [n for n in range(1, kept + 1) if not lo <= n <= hi]
+            span = f"{lo}-{hi}" if done else "none"
+            rest = f"{todo[0]}-{todo[-1]}" if todo else "none"
+            emit(f"  {group}: {kept} runs kept, processed {span}, unprocessed {rest}")
+        for led in case["ledgers"]:
+            rows = parse_ledger(led["format"], show(repo, commit, led["path"]))
+            ids = [r[0] for r in rows]
+            dupes = [i for i, n in Counter(ids).items() if n > 1]
+            if dupes:
+                raise SystemExit(f"{cid} {led['group']}: IDs repeat: {dupes}")
+            members = Counter(m for r in rows for m in r[4])
+            shared = [m for m, n in members.items() if n > 1]
+            if shared:
+                raise SystemExit(f"{cid} {led['group']}: report items in two findings: {shared}")
+            done = case["processed"].get(led["group"])
+            outside = [r[0] for r in rows if not done or not done[0] <= r[1] <= done[1]]
+            if outside:
+                raise SystemExit(f"{cid} {led['group']}: findings outside the processed runs: {outside}")
+            sev = Counter(r[2] for r in rows)
+            order = [k for k in SEVERITY_ORDER if sev[k]] + sorted(k for k in sev if k not in SEVERITY_ORDER)
+            sev_text = ", ".join(f"{k} {sev[k]}" for k in order)
+            emit(f"  {led['group']} ledger: {len(rows)} distinct ({sev_text}); IDs unique; "
+                 f"report items checked: {sum(members.values()) if members else 'none recorded'}")
+            earlier = Counter(r[3] for r in rows if r[3] is not None)
+            if earlier:
+                emit(f"  {led['group']} earlier class as recorded: " + ", ".join(f"{k} {v}" for k, v in sorted(earlier.items())))
+            for stratum in led.get("sample", []):
+                pool = [r for r in rows if r[2] in stratum["severity"]
+                        and (stratum.get("earlier") is None or r[3] in stratum["earlier"])]
+                pool.sort(key=lambda r: order_key(cid, r[0]))
+                take = pool if stratum["n"] == "all" else pool[:stratum["n"]]
+                for r in take:
+                    sampled[(cid, r[0])] = stratum["name"]
+                    if r[3] is not None:
+                        sampled_class[(cid, r[0])] = r[3]
+                emit(f"  sample {stratum['name']}: {len(take)} of {len(pool)}: " + " ".join(r[0] for r in take))
+        emit("  cross-group duplicates: not matched, so a defect both groups reported counts in each")
+
+    emit("")
+    path = cp.get("attributions")
+    items = json.loads(show(repo, commit, path))["items"] if path else []
+    errors = []
+    for it in items:
+        for who in ("proposed", "challenge"):
+            if who in it:
+                errors += check_answers(it, who)
+    have = {(it["case"], it["id"]) for it in items}
+    missing = sorted(set(sampled) - have)
+    extra = sorted(have - set(sampled))
+    emit(f"attributions: {len(items)} of {len(sampled)} sampled; missing {len(missing)}; not in sample {len(extra)}; "
+         f"vocabulary errors {len(errors)}")
+    for e in errors + [f"missing {c} {i}" for c, i in missing] + [f"not sampled {c} {i}" for c, i in extra]:
+        emit(f"  ! {e}")
+    challenged = [it for it in items if "challenge" in it]
+    fields = ("origin", "should_detect", "detected", "fix_introduced", "support")
+    agree = Counter()
+    for it in challenged:
+        p, c = it["proposed"], it["challenge"]
+        agree["origin"] += sorted(p["origin"]) == sorted(c["origin"])
+        agree["origin overlaps"] += bool(set(p["origin"]) & set(c["origin"]))
+        agree["should_detect"] += p["should_detect"] == c["should_detect"]
+        agree["detected"] += norm_detected(p["detected"]) == norm_detected(c["detected"])
+        agree["fix_introduced"] += p["fix_introduced"] == c["fix_introduced"]
+        agree["fix_introduced kind"] += p["fix_introduced"].split(":")[0] == c["fix_introduced"].split(":")[0]
+        agree["support"] += p["support"] == c["support"]
+        agree["all five"] += it.get("status") == "agreed"
+    emit(f"challenged: {len(challenged)}; agreement: " + ", ".join(f"{k} {v}/{len(challenged)}" for k, v in agree.items()))
+    status = Counter(it.get("status", "proposed") for it in items)
+    emit("status: " + ", ".join(f"{k} {v}" for k, v in sorted(status.items())))
+    final = [it.get("final", it["proposed"]) for it in items if it.get("status") != "unresolved"]
+    stages = Counter(o.split(":")[0] if o.startswith("not-a-defect") else o for f in final for o in f["origin"])
+    emit("origin stages, unresolved left out: " + ", ".join(f"{k} {v}" for k, v in sorted(stages.items())))
+    fixes = Counter(f["fix_introduced"].split(":")[0] for f in final)
+    emit("introduced by an earlier fix: " + ", ".join(f"{k} {v}" for k, v in sorted(fixes.items())))
+    need = {"issue-definition": any("issue-definition" in f["origin"] for f in final),
+            "downstream design or implementation": any({"architecture-design", "implementation", "planning-test-planning", "specification"} & set(f["origin"]) for f in final),
+            "review fix": any("review-fix" in f["origin"] for f in final),
+            "inconclusive": any(it.get("status") == "unresolved" or it.get("final", it["proposed"])["support"] == "insufficient" for it in items)}
+    fix_classes = {"iii-blame", "iii-named", "iii/ii", "fix-introduced"}
+    versus = Counter()
+    for it in items:
+        earlier = sampled_class.get((it["case"], it["id"]))
+        if earlier is None:
+            continue
+        said = "fix" if earlier in fix_classes else "not fix"
+        if it.get("status") == "unresolved":
+            p, c = it["proposed"]["fix_introduced"], it["challenge"]["fix_introduced"]
+            found = p.split(":")[0] if p.split(":")[0] == c.split(":")[0] else "unknown"
+        else:
+            found = it.get("final", it["proposed"])["fix_introduced"].split(":")[0]
+        versus[(said, found)] += 1
+    emit("earlier heuristic against attribution (earlier class, introduced by a fix): " +
+         ", ".join(f"{s} -> {f} {n}" for (s, f), n in sorted(versus.items())))
+    emit("required kinds shown: " + ", ".join(f"{k} {'yes' if v else 'no'}" for k, v in need.items()))
+    digest = hashlib.sha256("\n".join(out_lines).encode()).hexdigest()
+    print(f"\ndigest: {digest}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,173 @@
+{
+  "about": "Checkpoint of the #1088 retrospective procedure (draft, rubric v1). Read only by docs/architecture/scans/1088-extraction.py. Holds identities and counts, never finding text.",
+  "cycle": "R1 (dry run)",
+  "rubric_version": 1,
+  "procedure": "docs/architecture/scans/1088-evaluation.md, section 'Procedure'",
+  "status": "in-progress",
+  "started": "2026-12-09",
+  "last_completed_cycle": null,
+  "next_due": "2027-01-09",
+  "next_due_basis": "#1062 budget: two monthly retrospectives; this dry run is the first",
+  "state_repo": "~/.local/state/wfctl",
+  "state_commit": "0c11e39521adcc63fd8740f02ecbb0578ad19b39",
+  "attributions": "wfctl/1088-retrospective-dry-run/retrospective/attributions.json",
+  "cases": [
+    {
+      "id": "R1-A",
+      "pr": 1030,
+      "issue": 878,
+      "branch": "878-pre-code-testing-review",
+      "pr_head": "d2c50eff939985c9bff6aaf90b959e3d5ce1ac2e",
+      "merge": "79dc05018b57d5c5ae83935fd0bcf78e0890e34f",
+      "specs_trunk": "e9ca275e",
+      "processed": {
+        "code": [
+          1,
+          22
+        ],
+        "security": null
+      },
+      "ledgers": [
+        {
+          "group": "code",
+          "format": "catalog-json",
+          "path": "wfctl/878-pre-code-testing-review/case-study/catalog.json",
+          "sample": [
+            {
+              "name": "A-fix-written",
+              "severity": [
+                "BLOCKER",
+                "WARNING"
+              ],
+              "earlier": [
+                "iii-blame",
+                "iii-named",
+                "iii/ii"
+              ],
+              "n": 4
+            },
+            {
+              "name": "A-earlier-run-missed",
+              "severity": [
+                "BLOCKER",
+                "WARNING"
+              ],
+              "earlier": [
+                "ii"
+              ],
+              "n": 1
+            },
+            {
+              "name": "A-new-code",
+              "severity": [
+                "BLOCKER",
+                "WARNING"
+              ],
+              "earlier": [
+                "i"
+              ],
+              "n": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R1-B",
+      "pr": 1048,
+      "issue": 880,
+      "branch": "880-isolated-mutation-design",
+      "pr_head": "e01616da5873ddb9dc53f357675a16e5a25c0648",
+      "merge": "60a3fbb76f2f410bf760c463bc298e4c9dca8fc7",
+      "specs_trunk": "c8a71ea2",
+      "processed": {
+        "code": [
+          1,
+          11
+        ],
+        "security": [
+          1,
+          13
+        ]
+      },
+      "ledgers": [
+        {
+          "group": "code",
+          "format": "ledger-md",
+          "path": "wfctl/880-isolated-mutation-design/retrospective/code-ledger.md",
+          "sample": [
+            {
+              "name": "B-fix-introduced",
+              "severity": [
+                "BLOCKER",
+                "WARNING"
+              ],
+              "earlier": [
+                "fix-introduced"
+              ],
+              "n": 2
+            },
+            {
+              "name": "B-initial",
+              "severity": [
+                "BLOCKER",
+                "WARNING"
+              ],
+              "earlier": [
+                "initial"
+              ],
+              "n": 2
+            }
+          ]
+        },
+        {
+          "group": "security",
+          "format": "ledger-md",
+          "path": "wfctl/880-isolated-mutation-design/retrospective/security-ledger.md"
+        }
+      ]
+    },
+    {
+      "id": "R1-C",
+      "pr": 991,
+      "issue": 988,
+      "branch": "988-late-test-plan-case-escalation",
+      "pr_head": "39965fda82fb5a0bc7451fed018f1626d24b143c",
+      "merge": "d8470e4d61cedd1daf679b861f517f222d00edea",
+      "specs_trunk": "054f75d2",
+      "processed": {
+        "code": [
+          1,
+          3
+        ],
+        "security": [
+          1,
+          3
+        ]
+      },
+      "ledgers": [
+        {
+          "group": "code",
+          "format": "ledger-json",
+          "path": "wfctl/1088-retrospective-dry-run/retrospective/r1c-ledger.json",
+          "sample": [
+            {
+              "name": "C-material",
+              "severity": [
+                "BLOCKER",
+                "WARNING"
+              ],
+              "earlier": null,
+              "n": "all"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "outstanding": [
+    "R1-A code runs 23-27 and security runs 1-29 have no ledger, so their findings are unprocessed",
+    "R1-A F23: attribution unresolved (origin disputed)",
+    "Maintainer disposition of the rubric questions and the recommendation in 1088-evaluation.md"
+  ]
+}
