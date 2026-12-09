@@ -11,7 +11,7 @@ One file per branch, `pilot-1062.md` in the branch's spec folder. Ask `wfctl fea
 Append one entry after each review run ends:
 
 1. A plan review: one entry per `/plan-review` run in review mode, after its scan file section is written. A run in revise or scan mode reviews nothing, so it gets no entry.
-2. A code review: one entry per review group run, once the run ends. A run ends when `wfctl review check` reports it complete, or, if it never completes, when anyone signs off on the branch, the agent included, or the group's next run starts. Write an entry for a run that never completed too, since long review loops are the runs the pilot most needs to see. Write it before you run `wfctl review start` for the group again, because `wfctl review check` shows only the group's latest run.
+2. A code review: one entry per review group run, once the run ends. A run ends when `wfctl review check` reports it complete, or, if it never completes, when a person signs off on the branch or the group's next run starts. The agent's own approval at the round cap can't end one, since wfctl refuses it while a group's latest run is incomplete. Write an entry for a run that never completed too, since long review loops are the runs the pilot most needs to see. Write it before you run `wfctl review start` for the group again, because `wfctl review check` shows only the group's latest run.
 
 Nothing in wfctl reads this file. Plan review and test planning hash only the inputs their own tables name, so the note doesn't make a review stale. `wfctl store specs` commits the whole spec folder to `specs-trunk`, so the note is kept the same way the scan files are.
 
@@ -19,7 +19,7 @@ Nothing in wfctl reads this file. Plan review and test planning hash only the in
 
 Each entry is a heading and at most 10 lines, and should take no more than 5 minutes. Mark every value with where it came from:
 
-1. `[tool]` for a value copied from a record wfctl or git wrote.
+1. `[tool]` for a value copied from a record wfctl or git wrote, or from a file's modification time.
 2. `[agent]` for a value the agent states about its own run, which nobody can check.
 3. `unknown (<reason>)` for a value no record holds.
 
@@ -32,9 +32,9 @@ Each entry is a heading and at most 10 lines, and should take no more than 5 min
 - Model: claude-opus-5-5 [agent]
 - Trigger: 2 commits the last complete run didn't cover [tool]; started by the agent, as opening-a-change step 1 [agent]
 - Reviewers: s1 claude reported, s2 claude reported, s3 codex relayed [tool] (claude stand-in [agent]), s4 codex missing [tool]; each in its own fresh context [agent]
-- Time: 2026-12-09T09:51Z to 2026-12-09T10:12Z [tool]
-- Record: review notes on 4be81c0 [tool]
-- Feedback: none
+- Time: 2026-12-09T09:51Z, end unknown (run never marked complete), last report 2026-12-09T10:12Z [tool]
+- Record: no review note (run never completed), head 4be81c0 [tool]
+- Feedback: fix commit 7c21e04 [tool]
 - Note cost: 3 min [agent]
 ```
 
@@ -44,7 +44,7 @@ The heading is the time the entry was written, in UTC, then the step, then the g
 
 The installed instructions, and the configuration and references the run used.
 
-1. The wfctl version, `content_hash` (first 12 characters), and `installed_at` from `.wf-skills-manifest.json`, under the layer this session loaded its skills from (`claude` in Claude Code, otherwise `base`). `[tool]`.
+1. The wfctl version, `content_hash` (first 12 characters), and `installed_at` from `.wf-skills-manifest.json`, under the layer this session loaded its skills from. That's the agent's own layer, such as `claude` in Claude Code, or `base` if the agent has none. `[tool]`.
 2. Code review only: the blob ID of the trunk's `wfctl.json`, which sets the command that starts each model, the round cap, and the first group. Run `git rev-parse origin/HEAD:wfctl.json` and keep the first 12 characters. `origin/HEAD` names the default branch, which is wfctl's trunk unless the default branch's `wfctl.json` declares another `trunk`, and this repository declares none. `[tool]`.
 3. Code review only: each group's skill and reviewers come from the working tree's `wfctl.json` when it lists the group, committed or not. If `git diff --quiet origin/HEAD -- wfctl.json` exits 1, the working tree's copy differs, so add its blob ID too (`git hash-object wfctl.json`, first 12 characters). `[tool]`.
 4. The reference files and records the review read beyond its skill and command, such as `review-rubric.md` or a testing-policy record. `[agent]`.
@@ -91,7 +91,7 @@ A link to what the run left behind: the scan file section's heading for a plan r
 
 ### Feedback
 
-Links to any discussion, decision, or follow-up issue the run produced or answered, such as a PR comment, an issue comment, or an issue filed for a finding left unfixed. Link, never copy. Write `none` if there's nothing.
+Links to any discussion, decision, or follow-up issue the run produced or answered, such as a PR comment, an issue comment, or an issue filed for a finding left unfixed. Link, never copy. Write `none` if there's nothing. A link to a commit, comment, or issue is `[tool]`, and any words describing it are `[agent]`.
 
 Keep these out: walkthrough answers, security finding details, and anything from a repository other than wfctl. They stay where they were written.
 
