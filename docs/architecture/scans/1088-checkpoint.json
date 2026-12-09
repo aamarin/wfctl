@@ -161,6 +161,11 @@
               "n": "all"
             }
           ]
+        },
+        {
+          "group": "security",
+          "format": "ledger-json",
+          "path": "wfctl/1088-retrospective-dry-run/retrospective/r1c-ledger.json"
         }
       ]
     }

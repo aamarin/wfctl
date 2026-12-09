@@ -11,9 +11,11 @@ checkpoint's `state_repo` value with `~` expanded. On a machine that sets
 XDG_STATE_HOME, pass --state-repo "$XDG_STATE_HOME/wfctl".
 
 The script prints counts, finding identities, and the sample, never a
-finding's text, since the reports carry security review detail. It prints one
-word from a ledger's origin column as the earlier class, and an attribution
-error names the field and not its value.
+finding's claim or rationale, since the reports carry security review detail.
+It prints each ledger's severity cells as written, which in R1-B's security
+ledger include a short note such as "part of r1:s2 F1", and one word from a
+ledger's origin column as the earlier class. An attribution error names the
+field and not its value.
 
 What it does, in order
 1. Retained evidence. For each case and review group, it reads the run
@@ -24,8 +26,9 @@ What it does, in order
    would then claim less than the ledger holds. A processed run that isn't
    kept, or that no ledger lists in its `runs`, is an error too, since the
    checkpoint would then claim more. Only the `ledger-json` format lists the
-   runs it read, so for the older formats the script prints that the range is
-   declared and not checked.
+   runs it read. When a group has an older ledger as well, the runs no
+   ledger-json lists are printed as declared and not checked, and when it has
+   no ledger at all, a processed range is an error.
 2. Distinct findings. Each ledger is parsed by its declared format:
    - `catalog-json`: a JSON list with `id`, `first`, `sev`, `members` and
      `cls` (R1-A's case-study catalog).
@@ -33,8 +36,11 @@ What it does, in order
      an ID such as `C-01` or `S-01`. Columns are ID, first run, reporters,
      severity, area, claim, disposition, origin (R1-B's ledgers).
    - `ledger-json`: an object with a `findings` list carrying `id`, `first_run`,
-     `severity` and `reporters`, and a `runs` object listing, per group, each
-     run the ledger read (R1-C's ledger, built by this retrospective).
+     `severity`, `group` and `reporters`, and a `runs` object listing, per
+     group, each run the ledger read (R1-C's ledger, built by this
+     retrospective). One file can hold both groups, so the checkpoint lists it
+     once per group, and each entry reads only its own group's findings and
+     runs. A group the file holds that no entry reads is an error.
    A finding counts once. The script fails when an ID repeats in a ledger, and
    for a catalog it also fails when one report item (`members`) sits in two
    findings. Ledgers in different groups aren't matched against each other, so
@@ -47,8 +53,10 @@ What it does, in order
    the IDs alone, so a second run over the same ledgers draws the same sample.
 5. Attributions. The attribution file holds the five answers per sampled
    finding, proposed and challenged. The script checks each answer against the
-   rubric's vocabulary, checks that the sampled IDs and the attributed IDs are
-   the same set, and counts agreement and each origin stage.
+   rubric's vocabulary, including a resolved item's final answer, checks that
+   the sampled IDs and the attributed IDs are the same set, and counts
+   agreement and each origin stage. A vocabulary error stops the script
+   before the counts, since they read the same answers.
 
 The last line is a sha256 of everything printed above it. Two runs over the
 same checkpoint print the same digest.
@@ -68,9 +76,10 @@ the coverage, ledger, and attribution lines and leaving the rest out:
     code: 3 runs kept, processed 1-3 (checked against the ledger), unprocessed none
     security: 3 runs kept, processed 1-3 (checked against the ledger), unprocessed none
     code ledger: 24 distinct (WARNING 7, NIT 17); IDs unique; report items checked: none recorded
+    security ledger: 0 distinct (none); IDs unique; report items checked: none recorded
   attributions: 17 of 17 sampled; missing 0; not in sample 0; vocabulary errors 0
   status: agreed 9, resolved 7, unresolved 1
-  digest: bf2d4f27261daad478c7156cdcc1a27680b03d2cc8156ca4ea7d44ecedd6bd93
+  digest: f0eae60a8190850a582283f407f90588656e76e37f9a2680539d28c59257b7d1
 """
 import argparse
 import hashlib
@@ -102,7 +111,10 @@ def git(repo, *args):
 
 
 def show(repo, commit, path):
-    return git(repo, "show", f"{commit}:{path}")
+    try:
+        return git(repo, "show", f"{commit}:{path}")
+    except subprocess.CalledProcessError:
+        raise SystemExit(f"the checkpoint names '{path}', which isn't at state commit {commit[:8]}") from None
 
 
 def run_numbers(repo, commit, folder):
@@ -129,19 +141,22 @@ def spans(numbers):
 
 def as_run(value, where):
     """A run number from a ledger cell, failing without printing the cell."""
-    try:
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    if isinstance(value, str) and value.isdigit():
         return int(value)
-    except (TypeError, ValueError):
-        raise SystemExit(f"{where}: a run number in the ledger is not an integer") from None
+    raise SystemExit(f"{where}: a run number in the ledger is not an integer")
 
 
 def parse_ledger(fmt, text, where, group):
-    """Rows of (id, first_run, severity, earlier_class, members), and the runs
-    the ledger says it read per group, or None when its format records none.
-    A ledger-json file can hold both groups, so only the findings whose
-    `group` is the checkpoint entry's group are returned."""
+    """Rows of (id, first_run, severity, earlier_class, members), the runs the
+    ledger says it read per group, and the groups the file holds. The last two
+    are None for the older formats, which record neither. A ledger-json file
+    can hold both groups, so only the findings whose `group` is the checkpoint
+    entry's group are returned."""
     rows = []
     covered = None
+    file_groups = None
     if fmt == "catalog-json":
         for f in json.loads(text):
             m = re.match(r"\((iii-blame|iii-named|iii/ii|iii|ii|iv|i)\)", f["cls"])
@@ -158,6 +173,7 @@ def parse_ledger(fmt, text, where, group):
                 rows.append((cells[0], as_run(cells[1], where), cells[3], earlier, []))
     elif fmt == "ledger-json":
         data = json.loads(text)
+        file_groups = set(data.get("runs", {})) | {f.get("group", group) for f in data["findings"]}
         for f in data["findings"]:
             if f.get("group", group) != group:
                 continue
@@ -165,7 +181,7 @@ def parse_ledger(fmt, text, where, group):
         covered = {g: {as_run(r["run"], where) for r in runs} for g, runs in data.get("runs", {}).items()}
     else:
         raise SystemExit(f"unknown ledger format '{fmt}'")
-    return rows, covered
+    return rows, covered, file_groups
 
 
 def order_key(case, fid):
@@ -217,31 +233,45 @@ def main():
         emit(f"\n{cid} PR #{case['pr']} (#{case['issue']}), branch {case['branch']}")
         parsed = []
         covered = {}
+        older = set()
         for led in case["ledgers"]:
-            rows, cov = parse_ledger(led["format"], show(repo, commit, led["path"]), f"{cid} {led['path']}", led["group"])
+            rows, cov, file_groups = parse_ledger(led["format"], show(repo, commit, led["path"]),
+                                                  f"{cid} {led['path']}", led["group"])
             parsed.append((led, rows))
-            if cov is not None:
-                for g, runs in cov.items():
-                    covered.setdefault(g, set()).update(runs)
-        ledger_groups = {led["group"] for led in case["ledgers"]}
+            if cov is None:
+                older.add(led["group"])
+            else:
+                covered.setdefault(led["group"], set()).update(cov.get(led["group"], set()))
+                unnamed = file_groups - {e["group"] for e in case["ledgers"] if e["path"] == led["path"]}
+                if unnamed:
+                    raise SystemExit(f"{cid} {led['path']}: holds the {', '.join(sorted(unnamed))} group, "
+                                     "and no checkpoint entry reads it")
         for group, done in case["processed"].items():
+            if done is not None and not (isinstance(done, list) and len(done) == 2
+                                         and all(isinstance(n, int) and not isinstance(n, bool) for n in done)
+                                         and 1 <= done[0] <= done[1]):
+                raise SystemExit(f"{cid} {group}: processed is neither null nor [first, last] run numbers")
             found = run_numbers(repo, commit, f"wfctl/{case['branch']}/reviews/{group}/runs")
             kept = found or set()
             claimed = set(range(done[0], done[1] + 1)) if done else set()
+            checked = covered.get(group, set())
             if claimed - kept:
                 raise SystemExit(f"{cid} {group}: processed runs {spans(claimed - kept)} aren't kept")
-            if group in covered:
-                if claimed - covered[group]:
-                    raise SystemExit(f"{cid} {group}: processed runs {spans(claimed - covered[group])} are in no ledger")
-                if covered[group] - kept:
-                    raise SystemExit(f"{cid} {group}: the ledger lists runs {spans(covered[group] - kept)} that aren't kept")
+            if checked - kept:
+                raise SystemExit(f"{cid} {group}: a ledger lists runs {spans(checked - kept)} that aren't kept")
+            unchecked = claimed - checked
+            if unchecked and group not in older:
+                label = "are in no ledger" if group in covered else "have no ledger"
+                raise SystemExit(f"{cid} {group}: processed runs {spans(unchecked)} {label}")
+            if not claimed:
+                check = "nothing processed"
+            elif not unchecked:
                 check = "checked against the ledger"
-            elif claimed and group not in ledger_groups:
-                raise SystemExit(f"{cid} {group}: processed runs {spans(claimed)} have no ledger")
-            elif claimed:
+            elif unchecked == claimed:
                 check = "declared, not checked: the ledger's format records no runs"
             else:
-                check = "nothing processed"
+                check = (f"{spans(claimed - unchecked)} checked against the ledger, {spans(unchecked)} declared, "
+                         "not checked: the older ledger's format records no runs")
             where = "no runs folder at this commit" if found is None else f"{len(kept)} runs kept"
             emit(f"  {group}: {where}, processed {spans(claimed)} ({check}), unprocessed {spans(kept - claimed)}")
         for led, rows in parsed:
@@ -259,7 +289,7 @@ def main():
                 raise SystemExit(f"{cid} {led['group']}: findings outside the processed runs: {outside}")
             sev = Counter(r[2] for r in rows)
             order = [k for k in SEVERITY_ORDER if sev[k]] + sorted(k for k in sev if k not in SEVERITY_ORDER)
-            sev_text = ", ".join(f"{k} {sev[k]}" for k in order)
+            sev_text = ", ".join(f"{k} {sev[k]}" for k in order) or "none"
             emit(f"  {led['group']} ledger: {len(rows)} distinct ({sev_text}); IDs unique; "
                  f"report items checked: {sum(members.values()) if members else 'none recorded'}")
             earlier = Counter(r[3] for r in rows if r[3] is not None)
@@ -289,7 +319,7 @@ def main():
             errors.append(f"{it['case']} {it['id']}: resolved with no final answer")
         for who in ("proposed", "challenge", "final"):
             if who in it:
-                errors += [f"{it['case']} {it['id']} {who}: {e}" for e in check_answers(it, who)]
+                errors += check_answers(it, who)
     have = {(it["case"], it["id"]) for it in items}
     missing = sorted(set(sampled) - have)
     extra = sorted(have - set(sampled))
@@ -297,6 +327,8 @@ def main():
          f"vocabulary errors {len(errors)}")
     for e in errors + [f"missing {c} {i}" for c, i in missing] + [f"not sampled {c} {i}" for c, i in extra]:
         emit(f"  ! {e}")
+    if errors:
+        raise SystemExit("the counts below read these answers, so fix the attributions first")
     challenged = [it for it in items if "challenge" in it]
     agree = Counter()
     mislabeled = []
