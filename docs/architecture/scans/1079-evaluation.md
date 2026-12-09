@@ -23,7 +23,7 @@ The verdict is `inconclusive` because no test checks that the code or the skills
 | B | A decision table over #1065's states, written before any model ran | Resolved (finding 2) |
 | C | A TLA+ model of the same states, run by TLC through an upstream runner | Resolved (findings 3 to 5) |
 | D | Properties for unchanged inputs, a scan-only run, an open BLOCKER at implement, a stale sign-off, and a person's direction to refine | Resolved: nine properties, in the experiment README |
-| E | A deliberately broken variant for each property, to show the check catches what it claims | Resolved (finding 6) |
+| E | A failing run for each property, from `asis` or a deliberately broken variant, to show the check catches what it claims | Resolved (finding 6) |
 | F | Whether the model finds a path the table didn't | Resolved (finding 7) |
 | G | Conformance: which existing tests pin the same rows | Outstanding (finding 8): the tests pin the skill text and the sign-off's binding, and none pins the sequences the model found |
 | H | Properties, assumptions, bounds, versions, results, and counterexamples delivered to #1065 as a comment | Resolved: posted on #1065 |
@@ -65,7 +65,7 @@ Each trace is in `docs/architecture/scans/1079-experiment/runs/`, and each was f
 
 1. P1 (`RR_asis_P1`): a review finds nothing, and a replay of `/plan-review` reviews the same inputs again and spends a second round.
 2. P2 (`RR_asis_P2`): a review leaves no scan section, the spec changes, and the next run reviews instead of writing the scan.
-3. P3 (`RR_asis_P3`): a review leaves a BLOCKER, and a direct `/speckit.implement` starts. Through the pipeline alone (`RR_asis_P3_pipeline`), the agent signs off its own plan and implement starts, since nothing requires a person to run `wfctl step sign-off`. Who may run that command is the open question in #100. With only a person able to sign off, P3 holds on `main` (`RR_asis_P3_person`), so at these bounds every pipeline-only path that breaks P3 goes through the agent's own sign-off.
+3. P3 (`RR_asis_P3`): a review leaves a BLOCKER, and a direct `/speckit.implement` starts. Through the pipeline alone (`RR_asis_P3_pipeline`), the agent signs off its own plan and implement starts, since nothing requires a person to run `wfctl step sign-off`. Who may run that command is the open question in #100. With only a person able to sign off, P3 holds on `main` through the pipeline alone (`RR_asis_P3_person`). That result follows from how P3 is stated, not from the search. P3 accepts any sign-off a person made earlier on the branch, so it holds even in finding 4's sequence, where implement starts past a BLOCKER no person saw. P4b is the property that checks what the sign-off covered.
 4. L1 (`DP_asis_L1`): after the one refinement, a BLOCKER with no question stays open, and the person's "refine again" never leads to a refinement.
 
 #### 4. On `main`, a sign-off keeps the plan review pass done after the spec changes and a new review finds a BLOCKER
@@ -86,7 +86,7 @@ A stricter reading counts any later review as replacing a sign-off, even when th
 
 #### 5. TLC found two gaps in the fix this evaluation proposed for item 5
 
-The first proposal let the agent act on a "refine again" the person said in the conversation. TLC found that a direction given at one stop stayed in the conversation and was applied at the next BLOCKER, after another refinement (round 1, S2). Writing the direction down didn't fix it, because the written line wasn't bound to a stop either (round 2, S2, kept as the `mut_unbound` variant). Binding it to the planned part it was given for then exposed the second gap: a written direction left over from an earlier stop blocked the agent from writing a new one, and the run stalled (round 3, L1).
+The first proposal let the agent act on a "refine again" the person said in the conversation. TLC found that a direction given at one stop stayed in the conversation and was applied at the next BLOCKER, after another refinement (round 1, S2). Writing the direction down didn't fix it, because the written line wasn't bound to a stop either (round 2, S2, kept as the `mut_unbound` variant). Binding it to the planned part it was given for then exposed the second gap: a written direction left over from an earlier stop blocked the agent from writing a new one, and the run stalled (round 3, L1). Only the round 2 gap can be rerun from the committed files, as `mut_unbound`. The logs in `runs/` come from the final sweep, so the round 1 and round 3 traces aren't committed.
 
 The proposal that passes every property writes the person's answer or direction as a line naming the planned part it was given for. The line lifts only that stop, and a newer line replaces an older one. This is the same rule finding 4 asks of the plan sign-off: a person's authority covers the inputs they saw.
 

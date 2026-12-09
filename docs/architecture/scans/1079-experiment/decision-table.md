@@ -31,7 +31,7 @@ Rows 2 and 7 are #1065 items 2 and 1.
 | I1 | A test plan `Inputs` row changed | refine the test plan, then stop for `/plan-review` | same | |
 | I2 | Planned part doesn't match | stop for `/plan-review` | same | |
 | I3 | Planned part matches, no BLOCKER open | go on | go on | |
-| I4 | Planned part matches, a BLOCKER open, reached through the pipeline | not reached, since the plan review pass holds `tasks` | same | |
+| I4 | Planned part matches, a BLOCKER open, reached through the pipeline, and no sign-off reads the pass done (row I6) | not reached, since the plan review pass holds `tasks` | same | |
 | I5 | Planned part matches, a BLOCKER open, `/speckit.implement` run directly | go on | stop, unless a person's sign-off covers the plan as it is now | P3 |
 | I6 | A BLOCKER open, and a plan sign-off names the current `plan.md` | go on | go on only if a person signed off after the last review, on the current plan, spec and planned part | P4 |
 

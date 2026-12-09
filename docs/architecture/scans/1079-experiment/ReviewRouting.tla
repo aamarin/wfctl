@@ -97,7 +97,7 @@ Review ==
   /\ tpIn' = <<planV, specV>>
   /\ scanOK' \in BOOLEAN          \* the wrapper can skip its scan, which is how "noscan" arises
   /\ rounds' = rounds + 1
-  /\ signTriple' = NoSign         \* read only by the fixed variants
+  /\ signTriple' = NoSign         \* read only by the fixed and mut_rows variants
   /\ pAuth' = NoSign              \* a person's acceptance covers the report they saw
   /\ mem' = mem \ {"explicit"}
   /\ UNCHANGED <<planV, specV, signedPlans, signBy, impl, personSigned, lastPS>>

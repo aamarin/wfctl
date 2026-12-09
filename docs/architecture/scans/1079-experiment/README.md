@@ -8,16 +8,17 @@ These two models check the plan review routing, the plan sign-off, implement's g
 2. `DesignPassStop.tla` models design passes step 4's stop on an open BLOCKER and how a person continues it (#1065 item 5).
 3. `decision-table.md` is the same rules as a decision table, written before either model ran.
 4. `cfg/` holds one TLC configuration per variant and property.
-5. `runs/` holds the TLC log of every run in the final sweep, and the counterexample trace of every run that found one. Local paths in the logs are replaced with `<tmp>` and `<scratchpad>`, and paths inside the repository are relative to its root. A trace of a liveness property ends by repeating its last row, marked ⚠, where TLC reports that the run stays in that state forever.
+5. `runs/` holds the TLC log of every run in the final sweep, and the counterexample trace of every run that found one. Local paths in the logs are replaced with `<tmp>` and `<scratchpad>`, and paths inside the repository are relative to its root. A trace of a liveness property ends by repeating its last row, marked ⚠, where TLC reports that the run stays in that state forever. In a trace of a safety property, the row marked ⚠ is the step that breaks the property, and TLC labels its action `Next`.
 
 ## Rerunning a check
 
-You need a Java runtime (11 or later), TLC, and the `tlc.sh` runner from opum-ai/proof-skills. The runner parses the spec with SANY, runs TLC, and exits with TLC's code: 0 when no property is violated, 12 for a violated invariant, and 13 for a violated temporal or action property. The steps below clone the runner and run it in one go, so read `tlc.sh` at the pinned commit on GitHub first.
+You need a Java runtime (11 or later), TLC, and the `tlc.sh` runner from opum-ai/proof-skills. The runner parses the spec with SANY, runs TLC, and exits with TLC's code: 0 when no property is violated, 12 for a violated invariant, and 13 for a violated temporal or action property. The steps below clone the runner and run it in one go, so read `tlc.sh` and `parse_tlc_trace.py` at the pinned commit on GitHub first. `tlc.sh` runs the parser after TLC finishes.
 
 ```bash
 (
   set -euo pipefail
   T=$(mktemp -d)
+  echo "Working folder: $T (delete it when you're done)"
   curl -fsSLo "$T/tla2tools.jar" https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
   echo "28db9aefb82351b746c3d87cfab58a9c82ae704ebcc9ee7544b79e68462d6f1b  $T/tla2tools.jar" | sha256sum -c -
   git clone https://github.com/opum-ai/proof-skills "$T/proof-skills"
@@ -27,7 +28,7 @@ You need a Java runtime (11 or later), TLC, and the `tlc.sh` runner from opum-ai
 )
 ```
 
-Run it from the repository root. It downloads into a new temporary folder, outside the repository, and stops at the first step that fails, including a hash mismatch. `PROOF_SKILLS_TOOLS` points the runner at the temporary folder, so it doesn't add a jar or a Java runtime from `~/.cache/proof-skills` to the run. `--config` is relative to this folder, since the runner changes into the spec's folder before it starts TLC.
+Run it from the repository root. It downloads into a new temporary folder, outside the repository, and stops at the first step that fails, including a hash mismatch. The TLC output goes to the same folder, so delete it once you've read the results. While it runs, the runner writes `.sany.log` into this folder, and TLC can leave `ReviewRouting_TTrace_*` files here. The runner deletes both when it finishes. `PROOF_SKILLS_TOOLS` points the runner at the temporary folder, so it doesn't add a jar or a Java runtime from `~/.cache/proof-skills` to the run. `--config` is relative to this folder, since the runner changes into the spec's folder before it starts TLC.
 
 The `v1.8.0` release is a rolling release that GitHub rebuilds. The digest above matches the jar built on 2026-12-06, so the check fails after the next rebuild. To pin a jar, use the asset of a fixed tagged release and its digest.
 
@@ -37,9 +38,9 @@ The properties about what a person accepted read ghost variables. In `ReviewRout
 
 | ID | Property | #1065 item |
 |---|---|---|
-| P1 | A run nobody asked for spends no review round on inputs that the last review, or a person's sign-off, already covered. | 1 |
+| P1 | A run nobody asked for spends no review round on inputs that the last review, or a person's sign-off, already covered, except to review the refinement an open test-plan BLOCKER is owed. | 1 |
 | P2 | A pass whose only gap is the scan file gets its scan, not a review. | 2 |
-| P3 | Implement doesn't start past an open BLOCKER unless a person signed off. | 4 |
+| P3 | Implement doesn't start past an open BLOCKER unless a person has signed off at some point on the branch. P4 and P4b check what the sign-off covered. | 4 |
 | P4 | Whatever lets implement start covers the inputs on disk now: a clean review of them, or a person's sign-off made after the last review. | 4 |
 | P4b | A person's sign-off doesn't cover inputs that changed after it. This is P4 without the rule that a later review replaces a sign-off. | 4 |
 | P5 | Before implement starts, when no BLOCKER is open, rounds remain, and the mode table chooses no run, the agent can still refine the test plan or start implement. | 1 |
