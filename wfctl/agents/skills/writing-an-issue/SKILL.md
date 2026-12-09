@@ -66,9 +66,12 @@ The `domain/` files sit under the folder `wfctl arch-root` prints:
    Ubiquitous Language section. Use its word for each thing the issue names.
    Its Bounded Contexts section says which context the issue changes.
 3. **Accepted records.** `wfctl arch context --all` lists every accepted record
-   with a short summary. Open the ones whose `governs` field names the context
-   the issue changes, and the ones with no `governs` field, since those bind
-   every change.
+   by its slug, with a short summary. The list doesn't show which context a
+   record governs, so read the front matter at the top of each
+   `<slug>.md` under the arch root. Open the records whose `governs` field
+   names the context the issue changes, and every record that binds all
+   changes: one with no `governs` field, or one whose `governs` names
+   something the domain page doesn't list.
 
 Use what you read in the draft:
 
