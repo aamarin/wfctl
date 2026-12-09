@@ -14,7 +14,7 @@ Verification: none recorded at 1b2c3d4e5f6a
 | Obligation | Status | Evidence | Finding |
 | --- | --- | --- | --- |
 | O1 | verified | C1 tests/test_summary.py::test_a_long_summary_is_trimmed, failed at 0a1b2c3 (`AssertionError: assert 412 == 200`, not replayed), passes at 1b2c3d4 | |
-| O2 | exempted | testing-policy.md, Exemptions: a docs-only change; commit 1b2c3d4 changes CHANGELOG.md and nothing else | |
+| O2 | exempted | testing-policy.md, Exemptions: O2 asks only for the CHANGELOG.md edit, which has no runtime effect, and the policy exempts a docs edit inside a larger change | |
 | O3 | accepted risk | maintainer, issue comment on #4, read: "Fine to ship O3 without a test, I accept the risk" | |
 
 ### Requirements and risk coverage

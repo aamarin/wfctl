@@ -309,8 +309,12 @@ Read these before judging anything:
    plan's `Assessment` section. An open finding there can keep an obligation
    unresolved, as the rubric's first dimension says.
 6. **The suite's result at the head**, from the `definition of done` entry in
-   the `facts` list `wfctl status` prints with `--json`. Read it as one of five forms,
-   and write the form on the report's `Verification` line:
+   the `facts` list `wfctl status` prints with `--json`. The fact names the
+   commit wfctl verified, which is the tree's current commit, and the
+   coordinator may have committed since the run started. If the commit the
+   fact names isn't the run's head, write `none recorded at <head>` and treat
+   it as form 5 below. Otherwise read it as one of five forms, and write the
+   form on the report's `Verification` line:
    1. `met`, passed at the head, in a repository with no light list:
       `full pass at <head>`.
    2. `met` with a full pass at the head, in a repository with a light list:
@@ -388,6 +392,10 @@ reconciles the testing group's findings at `fanning-out-code-review` Step 5,
 and a testing finding has one more disposition than a code finding,
 `escalated`, since some obligations only a person can close.
 
+Run `wfctl verify --light` at the head before starting the testing group.
+The reviewers read the suite's result at the run's head, and with no pass
+recorded there each report carries a `WARNING` that costs a round.
+
 1. **An unresolved obligation is fixed or escalated.** A fix is a commit
    that adds or strengthens the test, and updates the plan's
    `Implementation` row. The next run reviews that commit.
@@ -402,6 +410,11 @@ and a testing finding has one more disposition than a code finding,
    later run it still reads `unresolved` with its `BLOCKER`, since only a
    person closes it. Give that finding `escalated` again, citing the existing
    `Escalations` entry, with no new `/test-planning` run and no fix commit.
+   The escalation run edits `Obligations` and `Escalations`, both in the
+   planned part, so run the pre-code mode again before the next testing
+   run, the way the route runs it, so its `Assessment` names the planned
+   part as it now reads. Without it, every later report carries a `WARNING`
+   that the pre-code review is out of date.
 4. **Reject a testing finding only with evidence.** The disposition table
    names the test and commits that verify the obligation, or the policy rule
    that exempts it. An implementing agent's equivalence claim for a surviving
@@ -425,8 +438,8 @@ and a testing finding has one more disposition than a code finding,
 
 An agent sign-off at the round cap doesn't resolve a testing obligation.
 Under auto-approve, once the round cap is reached, don't run
-`wfctl review agent-sign-off` while any obligation reads `unresolved` or
-`escalated`, or any testing finding ends ` · Decides: <who>`. Stop and ask
+`wfctl review agent-sign-off` while any obligation reads `unresolved`, the
+plan marks any obligation `escalated`, or any testing finding ends ` · Decides: <who>`. Stop and ask
 the user to sign off with `wfctl review sign-off --head <sha>`, the same
 stop `opening-a-change` makes for an open question in the test plan or its
 pre-code review. Filing an issue doesn't answer the question, and the

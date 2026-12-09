@@ -107,7 +107,7 @@ def test_the_test_planning_references_no_longer_send_the_reviewer_to_replay_a_co
 
 
 _STATUSES = ("verified", "exempted", "accepted risk", "unresolved")
-_SEVERITIES = ("BLOCKER", "WARNING", "SUGGESTION", "NIT")
+_SEVERITIES = ("BLOCKER", "WARNING")
 _DIMENSIONS = (
     "### Requirements and risk coverage",
     "### Plan fulfillment",

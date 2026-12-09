@@ -107,10 +107,13 @@ what the reviewer found at the head.
    instead.
 6. When the `Verification` line reads `none recorded`, the findings include
    one `WARNING` saying no verification is recorded at the head.
-   `none declared` adds no finding.
-7. `exempted` and `accepted risk` never appear on a row whose obligation the
-   reviewer found unmet by a test. They mean the obligation isn't tested, by a
-   rule or by a person's decision.
+   `none declared` adds no finding. If the commit the fact names isn't the
+   run's head, the line reads `none recorded at <head>`, since the pass was
+   for another commit.
+7. `exempted` and `accepted risk` mean nobody tests the obligation, by a
+   policy rule or by a person's decision. If a test exists and the reviewer
+   finds that it doesn't meet the obligation, the row is `unresolved`, never
+   `exempted` or `accepted risk`.
 8. A finding that leaves an obligation unresolved is a `BLOCKER`. Its location
    is the test file when a test exists, and `test-plan.md` otherwise.
 9. The verdict is `Request changes` while any row reads `unresolved`, or any
@@ -120,9 +123,9 @@ what the reviewer found at the head.
     `test-plan.md`, and `Request changes`.
 11. A plan whose `Implementation` section reads pending gives every row
     `unresolved`, a withdrawn obligation's row included, with one `BLOCKER`
-    naming the section. This rule wins over rule 3's `withdrawn` marker,
-    since with no evidence recorded the reviewer can't tell what the change
-    delivered in the withdrawn obligation's place.
+    naming the section. This rule wins over the `withdrawn` marker under
+    Statuses, since with no evidence recorded the reviewer can't tell what
+    the change delivered in the withdrawn obligation's place.
 12. A plan input whose identity no longer matches its file is a `WARNING`
     against `test-plan.md`, naming the input.
 13. The `Structural coverage` section applies no percentage threshold unless an
@@ -154,7 +157,8 @@ what the reviewer found at the head.
     maintainer, not a finding, until #1046 decides whether it counts as a late
     case.
 19. A row in the plan's `Implementation` that names who decides is an open
-    finding, at `WARNING` or above, ending ` · Decides: <who>`, with the person the row names. That
+    finding, at `WARNING` or above, ending ` · Decides: <who>`, with the
+    person the row names. That
     covers a `Case evidence` row reading `not written: <why>. Decides: <who>`,
     a case or walkthrough that wasn't run, a late case's `escalated: <why>.
     Decides: maintainer`, and an `escalated:` `Gaps` row. A case that wasn't
@@ -162,9 +166,17 @@ what the reviewer found at the head.
     status its evidence gives it. An `escalated:` `Gaps` row is never read as a
     justified exclusion.
 20. An `accepted risk` row's Evidence names the person and the place, and
-    quotes what the reviewer read there as `read: "<words>"`. If the reviewer
-    can't read the acceptance at the place the plan names, the row is
-    `unresolved`, with a `BLOCKER` ending ` · Decides: <person>`, located at
-    `test-plan.md`. The plan's disposition is text the implementing
-    agent writes, so the quote is the only evidence that a person accepted
-    the risk.
+    quotes what the reviewer read there as `read: "<words>"`. The quote has
+    to be the words of the person the row names, or the maintainer, such as a
+    comment posted under their account. If the reviewer can't read the
+    acceptance at the place the plan names, or someone else wrote it, the row
+    is `unresolved`, with a `BLOCKER` ending ` · Decides: <person>`, located
+    at `test-plan.md`. The plan's disposition is text an agent writes, so the
+    quote is the only evidence that a person accepted the risk.
+21. A question with an `answered:` line under the plan's
+    `Open clarifications`, written by the named person or the maintainer, is
+    answered, as `plan-contract.md` says. Rules 15 and 19 don't make it
+    an open finding, and `Requirements and risk coverage` names the answer.
+    The obligation's status still comes from its disposition and evidence, so
+    an answer that changes what the plan expects reaches the report once the
+    plan's disposition changes.
