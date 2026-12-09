@@ -315,3 +315,153 @@ def test_the_mode_list_says_a_revision_can_refine_the_test_plan() -> None:
     head = " ".join(text.split("The method lives in")[0].split())
     assert "writes nothing else" not in head
     assert "/test-planning" in head
+
+
+# #1065 items 1 and 2: a `done` pass with nothing changed reviews nothing, and
+# the input check names the rows it runs on. The helpers read the shipped
+# wrapper rather than a fixture, since the wrapper is what the agent follows.
+
+
+def _mode_rows() -> list[str]:
+    """Every data row of section 1's mode table, as written."""
+    text = _wrapper()
+    table = text[text.index("| The pass reads | Mode |") : text.index("### The input check")]
+    return [line for line in table.splitlines() if line.startswith("| `")]
+
+
+def _outcome(row: str) -> str:
+    """The mode cell, the row's last."""
+    return row.rstrip().rstrip("|").split("|")[-1].strip()
+
+
+def _flat(start: str, end: str) -> str:
+    """The wrapper's text from `start` to `end`, whitespace collapsed, so a
+    phrase wrapped across lines still matches."""
+    text = " ".join(_wrapper().split())
+    begin = text.index(start)
+    return text[begin : text.index(end, begin)]
+
+
+def _input_check() -> str:
+    return _flat("### The input check, before revising", "## 2. The method")
+
+
+def _below_the_table() -> str:
+    return _flat("`no review recorded` means", "### The input check")
+
+
+def test_the_input_check_names_its_rows_and_never_the_scan_row() -> None:
+    """#1065 item 2 (C1). The check ran "on the first two rows", which read
+    literally are the scan row and the revise row, so a scan run with a changed
+    input could turn writing a missing scan section into a review round."""
+    check = _input_check()
+
+    assert "first two rows" not in check
+    assert "`N BLOCKER findings open` rows" in check
+    assert "`done` rows" in check
+    assert "scan row never runs" in check
+
+
+def test_a_done_pass_with_nothing_changed_reviews_nothing() -> None:
+    """#1065 item 1 (C2). The one `done` row chose review on every run, so a
+    restarted session replaying `/plan-review` from its handoff spent a review
+    round, and under auto-approve one of the cap's three, re-reading a plan
+    nothing had changed."""
+    rows = [r for r in _mode_rows() if r.startswith("| `done` ")]
+
+    assert any(
+        "every checked input row matches" in r and _outcome(r).startswith("none:")
+        for r in rows
+    ), rows
+
+
+def test_a_done_pass_with_something_new_still_reviews() -> None:
+    """C3. Splitting the `done` row must not lose a review that's owed: a
+    changed input, a refined test plan, or a testing review that never ran.
+    Without this row, the no-run row would let a changed `spec.md` through
+    unreviewed, which `plan-edit-requires-new-review` forbids."""
+    rows = [r for r in _mode_rows() if r.startswith("| `done` ")]
+
+    assert any(
+        "does not match" in r
+        and "testing review is owed" in r
+        and _outcome(r).startswith("review of the same plan")
+        for r in rows
+    ), rows
+
+
+def test_the_blocker_rows_still_revise_on_a_match_and_review_on_a_change() -> None:
+    """C16, a guard that passes before and after. The change edits the
+    sentence that names which rows run the input check, and a rewrite there
+    could drop the revise row's condition with C10 and C11 still green, since
+    those two read only the test plan BLOCKER routing."""
+    rows = [r for r in _mode_rows() if "`N BLOCKER findings open`" in r]
+
+    assert any(
+        "every checked input row matches" in r and _outcome(r) == "revise" for r in rows
+    ), rows
+    assert any("does not match" in r and _outcome(r) == "review" for r in rows), rows
+
+
+def test_the_no_run_writes_nothing_and_the_old_done_reason_is_gone() -> None:
+    """C5. The paragraph under the table said a person runs the command on a
+    `done` pass to have the plan reviewed again, and that this is no reason to
+    write nothing. A restart replays the command the same way, so that reason
+    sent every replay to review."""
+    text = _below_the_table()
+
+    assert "A person runs this command on a `done` pass to have the plan reviewed again" not in text
+    assert "Neither is a reason to write nothing" not in text
+    assert "starts no testing reviewer" in text
+    assert "no plan copy" in text
+    assert "no scan file section" in text
+
+
+def test_the_arguments_start_no_review_on_an_unchanged_done_pass() -> None:
+    """C13. A handoff can quote `/plan-review` with arguments and a restart
+    replays them, so an argument that started a review would let a restart
+    spend a round with nothing to review. The maintainer left a forced review
+    out of this change (test plan E1, answered)."""
+    text = _below_the_table()
+
+    assert "arguments" in text
+    assert re.search(r"request to review (?:it )?again", text), text
+
+
+def test_the_hand_back_covers_a_run_that_reviewed_nothing() -> None:
+    """C14. Section 8 handed back once the scan section was written or
+    `plan.md` edited, and the no-run does neither, so it had no way out."""
+    hand_back = _flat("## 8. Hand back", "## What this command does not say")
+
+    assert "`done`" in hand_back
+    assert "nothing changed" in hand_back
+
+
+def test_the_plan_md_exclusion_covers_a_sign_off() -> None:
+    """C6. A sign-off can leave a `done` pass over a `plan.md` edited since
+    the report, and the exclusion's reason (the plan matches the review) is
+    false there. The `done` rows need the reason that holds for both."""
+    check = _input_check()
+    item = check[check.index("1. `plan.md`.") : check.index("2. `plan-review.plan.md`.")]
+
+    assert "sign-off" in item
+
+
+def test_a_report_the_check_cannot_compare_counts_as_changed() -> None:
+    """C15. On the `done` rows a false match skips a review that was owed,
+    where before it only chose review over revise. A sign-off can leave a
+    `done` pass over a report with no `## Reviewed inputs` table, and
+    "every row matches" holds trivially when there are no rows."""
+    check = _input_check()
+
+    assert "no `## Reviewed inputs` table" in check
+    assert "no row left to check" in check
+    assert "counts as changed" in check
+    for kept in (
+        "The hash differs from the row's second cell",
+        "the file is now gone",
+        "says `absent`, and the file now exists",
+        "neither 40 lowercase hex characters nor `absent`",
+    ):
+        assert kept in check, kept
+    assert "only ever chooses review" not in check
