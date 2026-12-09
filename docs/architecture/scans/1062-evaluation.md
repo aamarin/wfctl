@@ -7,11 +7,11 @@ Nothing here changes a skill, a command, a gate, a review cap, an approval rule,
 ## Session 2026-12-08
 
 - Verdict: inconclusive
-- Scope: setup only. The `/plan-review` command and its input check, the test plan's contract for planning files, wfctl's code that lists a spec folder's files, `wfctl store specs`, the install manifest, and code review's `run.json` and review events, all on `main` at `60a3fbb7`. The maintainer's [comment on #1062](https://github.com/aamarin/wfctl/issues/1062#issuecomment-7520659384) and the [methodology review on PR #1060](https://github.com/aamarin/wfctl/pull/1060#issuecomment-7520649761).
+- Scope: setup, and this branch's own code review. The `/plan-review` command and its input check, the test plan's contract for planning files, wfctl's code that lists a spec folder's files, `wfctl store specs`, the install manifest, and code review's `run.json` and review events, all on `main` at `60a3fbb7`. The maintainer's [comment on #1062](https://github.com/aamarin/wfctl/issues/1062#issuecomment-7520659384) and the [methodology review on PR #1060](https://github.com/aamarin/wfctl/pull/1060#issuecomment-7520649761). This branch's security and code runs, from their `run.json` files and reports in the state directory.
 - Ran against: this branch's own five code-review entries in its `pilot-1062.md`, written under the seventh revision. The pilot starts at `c6df6f4f`, the commit that added `1062-convention.md`.
 - Detail: this branch ran no pipeline step, so everything the pilot establishes is in this file.
 
-The verdict is `inconclusive` because no branch has recorded a note yet. This session settled where the note goes and committed the convention, and every row that needs a note is still `Outstanding`.
+The verdict is `inconclusive` because no other worktree has recorded a note yet. This branch settled where the note goes, committed the convention, and wrote notes for its own review runs, so row E is resolved for it. Rows D and F to J still need notes from other worktrees and the two retrospectives.
 
 ### Coverage
 
@@ -64,7 +64,7 @@ The trunk's blob doesn't identify the reviewers on its own. wfctl takes the comm
 
 The first revision read the end time and each reviewer's model from `run.json`. The #1048 case study on #1062 and this branch's own code review showed neither holds there:
 
-1. **End time.** wfctl sets `completed_at` only when `wfctl review check` finds every expected report. A run closed by a sign-off or replaced by the group's next run has none, and every run of #1048 ended that way. The first revision also wrote an entry only once a run completed, so those runs got no entry at all. Two of this branch's code reviewers counted 369 of the 958 `run.json` files in this machine's state directory with no `completed_at`, and this session didn't recount them. So #1048 is not typical, but runs like its are the long review loops the pilot exists to study.
+1. **End time.** wfctl sets `completed_at` only when `wfctl review check` finds every expected report. A run closed by a sign-off or replaced by the group's next run has none, and every run of #1048 ended that way. The first revision also wrote an entry only once a run completed, so those runs got no entry at all. Two of this branch's code reviewers counted 369 of the 958 `run.json` files in this repository's part of the state directory with no `completed_at`, and this session didn't recount them. So #1048 is not typical, but runs like its are the long review loops the pilot exists to study.
 2. **Stand-ins.** `wfctl relay` saves the report of a reviewer that couldn't write it, and every Codex reviewer is relayed because it runs in a read-only sandbox. `run.json`, `events.jsonl`, and the roster all record the relay, and none of them records who wrote the report. When another model stands in, only the agent that dispatched it knows.
 
 The second revision, `668bd37d13bf081bae36c0824e79c5db8cf50351`, tried to fix both from the events and got both wrong: it took the last relay's time as the end, and it wrote `relayed` in place of the model, which would have erased every real Codex report. The fourth revision, `2bc4b92e39562ed077959cd27b9f2af8f916da93`, writes an entry for every run once it ends, records `end unknown` with the newest report's time beside it when `completed_at` is empty, keeps the model and adds `relayed` as its state, and records a stand-in as `[agent]`.
@@ -74,12 +74,13 @@ Three more revisions followed from this branch's later review rounds:
 1. The fifth, `97b820dcbc66a06e56815d89c21aa9f53aa5d032`, keeps tokens, command lines, and private paths out of every field, since the note is pushed to `specs-trunk`.
 2. The sixth, `2aa868ca4db92bd32e26e3c1e4eeedf633ec870c`, has the agent write a run's entry before starting the group's next run, because `wfctl review check` shows only the latest run.
 3. The seventh, `ef027a9e5915aa5cc9a5cb7c02b46a6fffcc5391`, gives the Record field a value for a run that never completed, says that a field explaining why part of it is missing doesn't count toward the stop rule, and takes the reviewer state from the check the review already ran, since a second check can complete the run and push its note.
+4. The eighth, `304739aa78496cb30ad70954db1c47e57fd3afdc`, makes the example entry follow those rules, says that only a person's sign-off or the group's next run ends an unfinished run, and marks a Feedback link `[tool]` and any words about it `[agent]`.
 
 #### 5. This branch's own notes show what an unfinished run looks like
 
 This branch is in the cohort, so it wrote an entry for each of its five review runs, security runs 1 to 3 and code runs 1 and 2. None of them completed. Codex was out of credits and Copilot over its monthly quota, so one Claude reviewer stood in for one Codex slot in each group and the other slot stayed empty. With a slot always empty, no run can complete, so each round reviewed every commit since the branch started, from 6 commits in the first to 12 in the fifth.
 
-The entries were written after the fact, under the seventh revision, from `run.json`, the report files' times, and the commits. Every counted field has a value, and none came back `unknown`. Each took about 2 minutes, within the 5-minute budget. They show the case the second retrospective needs: the round cap counts these rounds, so a branch whose panel can never be full spends its rounds re-reviewing the same commits until a person approves it.
+The entries were written after the fact, under the seventh revision, from `run.json`, the report files' times, and the commits. Every counted field has a value. Each Time field reads `end unknown` beside a known start, which the stop rule doesn't count, so no entry hit the limit. Each took about 2 minutes, within the 5-minute budget. They show the case the second retrospective needs: the round cap counts these rounds, so a branch whose panel can never be full spends its rounds re-reviewing the same commits until a person approves it.
 
 ### Cohort
 
@@ -108,4 +109,4 @@ One session to set up, at most 5 minutes and about 10 lines per note, and one se
 
 ### Follow-ups
 
-The approval comment on #1062 lists #879 and #880 in the cohort and a budget of 20 merged features or 4 weeks, and [this comment](https://github.com/aamarin/wfctl/issues/1062#issuecomment-7534255099) corrects both. Rows D to J stay `Outstanding` until notes arrive, and retrospective 1 extends `1055-extraction.py` to read them.
+The approval comment on #1062 lists #879 and #880 in the cohort and a budget of 20 merged features or 4 weeks, and [this comment](https://github.com/aamarin/wfctl/issues/1062#issuecomment-7534255099) corrects both. Rows D and F to J stay `Outstanding` until other worktrees' notes arrive, and retrospective 1 extends `1055-extraction.py` to read them.
