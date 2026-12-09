@@ -105,7 +105,8 @@ go on with what you have.
 
 **`none` means only that nothing matched these words.** Say "no match for these
 words", never "no duplicate exists". Every other outcome reads as the search
-being incomplete or not running, never as "no match".
+being incomplete or not running, never as "no match". Output with no `search:`
+last line means the search didn't run, such as on a wfctl older than the skill.
 
 ## 6. Decide whether to file
 
