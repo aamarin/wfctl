@@ -277,6 +277,10 @@ def test_an_answered_question_and_its_answerer_are_read_from_the_plan() -> None:
     contract = _flat(_skill_text("testing-review/references/post-code-report.md"))
     assert re.search(r"`answered:` line[^.]*named person or the maintainer", contract)
     assert re.search(r"words of the person the row names, or the maintainer", contract)
+    # An answered question stops holding back `agent-sign-off`, so its
+    # answer gets the same read-and-quote check as an acceptance (s2,
+    # security run 002).
+    assert re.search(r"reads the answer where the line says it was given[^.]*quotes it", contract)
 
 
 def test_the_pr_body_names_each_exemption_claim_for_the_maintainer() -> None:
