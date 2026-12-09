@@ -269,7 +269,7 @@ def test_an_open_test_plan_blocker_sends_the_next_run_to_review() -> None:
     found on PR #924. Routing such a finding to review lets a refined test plan
     clear it."""
     text = _WRAPPER.read_text()
-    start = text.index("### The input check, before revising\n")
+    start = text.index("### The input check, before choosing\n")
     check = " ".join(text[start : text.index("\n## ", start)].split())
     assert "cites `test-plan.md`" in check
 
@@ -343,7 +343,7 @@ def _flat(start: str, end: str) -> str:
 
 
 def _input_check() -> str:
-    return _flat("### The input check, before revising", "## 2. The method")
+    return _flat("### The input check, before choosing", "## 2. The method")
 
 
 def _below_the_table() -> str:
@@ -510,6 +510,17 @@ def test_the_testing_review_md_comparison_names_its_rows() -> None:
     assert "On the `N BLOCKER findings open` rows, compare the test plan's planned part" in check
     owed = check[check.index("a testing review is owed unless") :]
     assert "last line" not in owed[: owed.index(". ")]
+
+
+def test_the_test_plan_exclusion_names_both_checks_that_catch_a_refinement() -> None:
+    """Code review c1 on run 005. Once the planned part comparison applied
+    only to the `N BLOCKER findings open` rows, the `test-plan.md`
+    exclusion still named it as what catches a refined test plan, which is
+    false on the `done` rows."""
+    check = _input_check()
+    item = check[check.index("4. `test-plan.md`.") : check.index("For each checked row")]
+
+    assert "`Assessment` check" in item
 
 
 def test_the_revise_row_is_named_rather_than_counted() -> None:
