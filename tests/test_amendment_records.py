@@ -126,6 +126,63 @@ def test_an_accepted_line_inside_a_comment_does_not_clear_the_amendment() -> Non
     assert amendment_problems(BASE, head) == ("awaiting",)
 
 
+@pytest.mark.parametrize("hider", [
+    pytest.param(("<pre\u00a0", "<!--", "</pre>"), id="pre with a no-break space"),
+    pytest.param(("<div>", "\u00a0", "<pre>", "", "<!--", "</pre>"), id="no-break space line in a div"),
+    pytest.param(("<pre\x0c<!--", "</pre>"), id="pre ended by a form feed"),
+    pytest.param(("<pre\u2028<!--", "</pre>"), id="pre ended by a line separator"),
+    pytest.param(("<div>", "\x0c<pre>", "<!--", "</pre>"), id="form feed line in a div"),
+    pytest.param(("<div>", "\u2028<pre>", "<!--", "</pre>"), id="line separator line in a div"),
+])
+def test_an_accepted_line_hidden_from_the_accept_by_a_line_ending_does_not_clear_the_amendment(
+    hider: tuple[str, ...], tmp_path: Path,
+) -> None:
+    """T11, security runs 017 and 018 on #975, s1 and s3. The gate walked the
+    `Log` with each line's trailing Unicode space and line break removed, and
+    the accept walks the lines as written. `<pre` followed by U+00A0, a form
+    feed, or U+2028 is prose to the accept and was a `<pre>` opener to the gate
+    alone. A line holding only one of them was blank to the gate alone, so it
+    ended a `<div>`. The gate then read the comment's `accepted` line as
+    outside it, and cleared a record the accept still reads as amended."""
+    head = logged(
+        edited(BASE), amended(), *hider,
+        "- 2026-02-02  accepted    — approved at the permission prompt", "-->",
+    )
+    assert amendment_problems(BASE, head) == ("awaiting",)
+    path = tmp_path / "r.md"
+    path.write_text(head)
+    assert _arch.needs_reaccept(_arch.parse_record(path))
+
+
+@pytest.mark.parametrize("ending", ["\u00a0", "\x0c", "\u2028"])
+def test_a_real_accept_after_a_pre_line_the_accept_reads_as_prose_clears_the_amendment(
+    ending: str, tmp_path: Path,
+) -> None:
+    """L2, security runs 017 and 018 on #975, s1 and s3. `<pre` followed by
+    one of these is prose to the accept, which writes its `accepted` line
+    below it. The gate read it as a `<pre>` opener and hid that line, so the
+    user's accept never cleared the record."""
+    head = logged(edited(BASE), amended(), f"<pre{ending}", ACCEPTED)
+    assert amendment_problems(BASE, head) == ()
+    path = tmp_path / "r.md"
+    path.write_text(head)
+    assert not _arch.needs_reaccept(_arch.parse_record(path))
+
+
+def test_an_accepted_line_under_an_empty_heading_does_not_clear_the_amendment(
+    tmp_path: Path,
+) -> None:
+    """T11, security run 018 on #975, s1. `## ` with a trailing space is an
+    empty heading that ends the `Log` for the accept, and the gate stripped
+    the space and read on. An `accepted` line under it then cleared the gate
+    for a record the accept still reads as amended."""
+    head = logged(edited(BASE), amended(), "## ", ACCEPTED)
+    assert amendment_problems(BASE, head) == ("awaiting",)
+    path = tmp_path / "r.md"
+    path.write_text(head)
+    assert _arch.needs_reaccept(_arch.parse_record(path))
+
+
 def test_prose_added_under_the_log_is_an_edit() -> None:
     """T13. Text under `## Log` that is neither a dated line nor wrapped under
     one is part of what the user agreed to, so it can't slip in as a log."""
@@ -193,6 +250,103 @@ def test_line_endings_and_trailing_spaces_are_not_an_edit() -> None:
     """L5. Editor noise would otherwise refuse every PR from a CRLF checkout."""
     head = "\r\n".join(f"{line}  " for line in BASE.split("\n"))
     assert amendment_problems(BASE, head) == ()
+
+
+@pytest.mark.parametrize(("before", "after"), [("##", "## "), ("## ", "##")])
+def test_a_trailing_space_on_an_empty_heading_below_the_log_is_not_an_edit(
+    before: str, after: str,
+) -> None:
+    """L5, security run 019 on #975, s1, s2 and s3. GitHub reads `##` and
+    `## ` as the same empty heading, which ends the `Log`. The gate read only
+    `## ` as a heading, so adding or removing the space moved the end of the
+    `Log`, and the gate refused the record as a rewritten one."""
+    base = logged(BASE, before, "A note.")
+    head = logged(BASE, after, "A note.")
+
+    assert amendment_problems(base, head) == ()
+
+
+@pytest.mark.parametrize(("before", "after"), [("\u00a0", ""), ("", "\u00a0")])
+def test_a_trailing_no_break_space_on_a_log_entry_is_not_a_rewritten_log(
+    before: str, after: str,
+) -> None:
+    """L5, code run 007 on #975, c2 and c3. The gate compared the `Log` with
+    only spaces and tabs stripped, so an editor that added or removed a
+    trailing U+00A0 on a trunk entry rewrote the `Log` as far as the gate
+    could tell, while the same change in the Decision passed."""
+    base = BASE.replace("by the user\n", f"by the user{before}\n")
+    head = BASE.replace("by the user\n", f"by the user{after}\n")
+
+    assert amendment_problems(base, head) == ()
+
+
+@pytest.mark.parametrize("line", ["  #1024", "  2026", "  ..."])
+def test_a_trailing_no_break_space_on_a_wrapped_line_of_digits_is_not_a_rewritten_log(
+    line: str,
+) -> None:
+    """L5, code run 008 on #975, c3. A line of `#`, digits, and dots isn't a
+    heading or a list item, so a trailing U+00A0 changes nothing GitHub
+    shows. The gate kept the U+00A0 on any line made of those characters,
+    and refused the change as a rewritten `Log`, which only restoring the
+    trunk's `Log` clears."""
+    base = logged(BASE, IMPLEMENTED, f"{line}\u00a0")
+    head = logged(BASE, IMPLEMENTED, line)
+
+    assert amendment_problems(base, head) == ()
+
+
+def test_removing_a_no_break_space_that_opens_a_block_in_the_log_rewrites_it() -> None:
+    """T6. `<pre` followed by U+00A0 is text, and `<pre` alone opens a block
+    that hides every entry below it. Each entry's text is unchanged, so the
+    gate has to compare whether each one is seen as well."""
+    base = logged(BASE, "<pre\u00a0", IMPLEMENTED)
+    head = logged(BASE, "<pre", IMPLEMENTED)
+
+    assert amendment_problems(base, head) == (_arch.LOG_REWRITTEN,)
+
+
+@pytest.mark.parametrize(("before", "after"), [("\u00a0", ""), ("", "\u00a0")])
+def test_a_trailing_no_break_space_on_agreed_text_is_not_an_edit(
+    before: str, after: str,
+) -> None:
+    """L5, security run 019 on #975, s1, s2 and s3. The gate stripped only
+    trailing spaces and tabs before comparing the agreed text. If an editor
+    added or removed a trailing U+00A0 in the Decision, the gate read it as
+    an edit with no `amended` line."""
+    base = BASE.replace("four modes.", f"four modes.{before}")
+    head = BASE.replace("four modes.", f"four modes.{after}")
+
+    assert amendment_problems(base, head) == ()
+
+
+@pytest.mark.parametrize("lines", [
+    pytest.param(("<script\u00a0", "The installer never writes outside the project.",
+                  "</script>"), id="script opens a block"),
+    pytest.param(("##\u00a0",), id="hash marks become a heading"),
+    pytest.param(("#\u00a0",), id="one hash mark becomes a heading"),
+    pytest.param(("###\u00a0",), id="three hash marks become a heading"),
+    pytest.param(("We do X.", "---\u00a0"), id="dashes underline a heading"),
+    pytest.param(("| Mode | Use |", "|---|---|\u00a0"), id="a delimiter row makes a table"),
+    pytest.param(("> We do X.", "> ---\u00a0"), id="quoted dashes underline a heading"),
+    pytest.param(("> #\u00a0",), id="a quoted hash mark becomes a heading"),
+    pytest.param(("- #\u00a0",), id="a hash mark in a list item becomes a heading"),
+    pytest.param(("1. ---\u00a0",), id="dashes in a numbered item become a rule"),
+])
+def test_a_trailing_no_break_space_that_changes_how_a_line_reads_is_an_edit(
+    lines: tuple[str, ...],
+) -> None:
+    """T1, and code run 007 on #975, c1 and c2. `<script` followed by U+00A0
+    is text, and `<script` alone opens a block that GitHub hides up to
+    `</script>`. A line of only `#` marks or `---` followed by U+00A0 is text,
+    and without it the line is a heading or turns the line above into one. In
+    a threat model, an `#` heading ends the list above it, so the checks lose
+    its items. If the gate stripped the space and compared text alone,
+    removing it would hide or split text the user agreed to with no `amended`
+    line."""
+    base = BASE.replace("four modes.\n", "four modes.\n\n" + "\n".join(lines) + "\n")
+    head = base.replace("\u00a0", "")
+
+    assert amendment_problems(base, head) == (_arch.UNLOGGED,)
 
 
 @pytest.mark.parametrize("separator", [" ", " ", "\x0b", "\x0c", "\x1c", "\x85"])

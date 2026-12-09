@@ -19,8 +19,10 @@ no spec, and `spec` otherwise. The depth follows from the route and the
 repository's testing policy:
 
 1. `exemption claim` only when an accepted testing policy grants an exemption
-   and the change meets its conditions. A policy can rule out parts of the
-   code, and a change there never claims the exemption.
+   and the change meets its conditions, or the plan cites, under `Policy`, an
+   accepted record holding the maintainer's exception for this change. A
+   policy can rule out parts of the code, and a change there claims the
+   exemption only through such a record.
 2. Otherwise `full` on the spec route and `light` on the no-spec route.
 
 A plan may go deeper than its route calls for, and never shallower.
@@ -53,9 +55,10 @@ up in the spec folder first and then under the repository root, as
 A file the change will edit gets no row, since the plan states what that file
 must do and isn't derived from it. Implement recomputes the rows once the code
 is written, so a row for an edited file always mismatches and sends a finished
-change back to `/test-planning`. `plan-review.md` gets no row either, since
-each review replaces it, and the open findings it holds reach the plan when
-`/plan-review` runs this skill to fix them.
+change back to `/test-planning`. `plan-review.md` and `testing-review.md` get
+no row either, since each review replaces them. The open findings they hold
+reach the plan when `/plan-review` or step 4 or step 5 of the design passes
+runs this skill to fix them.
 
 Each identity is a git blob id:
 
@@ -81,7 +84,9 @@ whose id differs means that input changed after the plan was written, and the
 step sends the agent to `/test-planning` to refine it. The issue's id changes
 only when someone edits its title or body. A new comment, a label, a project
 board move, or a linked issue leaves the id the same. A decision made in a
-comment reaches the plan once it's written into the issue body or the spec.
+comment reaches the plan once it's written into the issue body or the spec,
+or recorded as an `answered:` line under `Open clarifications` with who made
+it and where.
 
 A planning file in the spec folder with no row counts as changed. The planning
 files are `design.md`, `spec.md`, `plan.md`, `research.md`, `data-model.md`,
@@ -99,7 +104,9 @@ accepted testing policy applies; the existing rules apply and no exemption is
 assumed."
 
 An exemption claim names the rule it relies on here and lists the existing
-checks that still run, such as the test suite and the linters.
+checks that still run, such as the test suite and the linters. An exemption
+outside the policy's conditions cites here, by path, the accepted record
+holding the maintainer's exception, since only that record grants it.
 
 ### Obligations
 
@@ -113,8 +120,13 @@ checks that still run, such as the test suite and the linters.
 
 1. **ID**: `O1`, `O2`, and so on. An ID is never reused, and a rerun never
    renumbers one.
-2. **Source**: the requirement, record, policy rule, or issue that states the
-   behavior.
+2. **Source**: the requirement, record, policy rule, issue, or `answered:`
+   line that states the behavior. An `answered:` line counts only when it's
+   from the person the `Decides` of the question it closes names, or the
+   maintainer, as `Open clarifications` says. A source that cites one names
+   its id, the person, and where they said it, such as `E1 answered
+   (maintainer, issue #42 comment)`, so the reviewed part keeps who answered
+   even if the line below it is edited later.
 3. **Expected outcome**: what a test observes. A source states it, never the
    agent.
 4. **Level**: `unit`, `integration`, `end-to-end`, or `walkthrough` for a skill
@@ -123,7 +135,8 @@ checks that still run, such as the test suite and the linters.
    `accepted risk (<person>, <where>)`, or `withdrawn (<reason>)`. A withdrawn
    obligation keeps its row with the reason. Only a person gives `accepted
    risk`, and the row names them and where they accepted it, such as an issue
-   comment.
+   comment. `accepted risk` names the person the escalation's `Decides` named, or the
+   maintainer.
 6. **Cases**: the case IDs that show it, or the reason it has none.
 
 ### Cases
@@ -138,14 +151,17 @@ checks that still run, such as the test suite and the linters.
 
 A case is one test, new or existing. `Test` is `new: <what it does>` or an
 existing test as `path::name`. A case that shows several obligations is one row
-naming all of them. Case IDs follow the same rule as obligation IDs.
+naming all of them. Case IDs follow the same rule as obligation IDs, and a new
+one comes after the highest id in both `Cases` and `Implementation`'s `Case
+evidence`, since a supplemental case has a row only in the second.
 
 `Fails before` is `yes` when the case is expected to fail on the code before
 the change, and blank otherwise. That covers a regression and every new case
 for behavior the change adds or fixes, and each of them has its test seen
 failing before the code, committed first where the testing policy asks for it.
-A case for behavior the change keeps, an existing test reused as it is, or a
-supplemental case the gap analysis adds after the code, is blank.
+A case for behavior the change keeps, or an existing test reused as it is, is
+blank. A supplemental case the gap analysis adds after the code isn't listed
+here. It's recorded under `Implementation`, as that section says.
 
 ### Failure families
 
@@ -170,11 +186,21 @@ considers P1 to P4 and P7 first, and still gives the rest a row.
 ```
 
 Each expected behavior that no input states, with who decides it and what the
-plan does until then. No obligation states an outcome for an escalated gap,
-since the agent would be inventing the rule its own tests then confirm.
+plan does until then. No obligation states an outcome for an escalated gap
+while it's open, since the agent would be inventing the rule its own tests then
+confirm.
+
+An entry stays open until the person its `Decides` names, or the maintainer,
+answers it. Filing an issue tracks the question, but it doesn't answer it. A
+person can answer by deferring the question to an issue they name, or by
+giving the outcome. Record either answer under `## Open clarifications`, as
+the section below says, and leave the entry as it is. An answer that gives the
+outcome also gets an obligation, whose `Source` cites the `answered:` line, so
+the answered outcome has a test.
 
 A late case whose replay shows no failure about the behavior, or that the
-testing policy can't take, gets an entry here too, as
+testing policy can't take, doesn't get an entry here. Its question comes after
+the code, so its own row under `Implementation` holds it, as
 `implementing-the-plan.md` says.
 
 ### Assumptions
@@ -188,22 +214,64 @@ What has to be true for the plan's obligations to count as met, such as every
 
 ### Assessment
 
-Only the assessor writes this section. The planning agent never does, since
-it would be judging its own plan.
+Only the testing reviewer writes this section, on both routes, as
+`.agents/skills/testing-review/SKILL.md` says. The planning agent never does,
+since it would be judging its own plan.
 
-1. On the spec route, the `/plan-review` command writes it from the review's
-   findings: `adequate`, or `gaps` with one bullet per finding about the test
-   plan, and a line naming the plan and time it reviewed. Until the first
-   review, it reads "Pending: plan review hasn't assessed this plan yet."
-2. On the no-spec route, it reads "Pending: no assessor runs before code on
-   this route (#878)."
+The section reads `Verdict: adequate`, or `Verdict: gaps` with one bullet per
+open `TR` finding, and its last line is `Reviewed: test-plan.md (planned part)
+<id> on <timestamp>`.
 
-A new plan starts with its route's pending line.
+The planned part is the plan's text above the first line reading
+`## Assessment`, `## Open clarifications`, or `## Implementation`. The review's
+own write and the later `Implementation` write don't change it, so its identity
+says whether the plan changed since the review. A step recomputes it in the
+spec folder with:
+
+```bash
+cat test-plan.md | sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e '/^## Implementation$/,$d' | git hash-object --stdin
+```
+
+and compares it with the `Reviewed` line. Where you can't `cd` into the spec
+folder, give `cat` the plan's full path instead. The bytes are the same, so
+the id is too. A different id means the plan was refined after its review. A
+plan reviewed before the testing review shipped reads `Reviewed: plan.md <id>
+on <timestamp>`, which names no planned part, so a reader treats it as not yet
+assessed by a testing review rather than as stale.
+
+A new plan starts with its route's pending line:
+
+1. On the spec route, "Pending: plan review hasn't assessed this plan yet."
+2. On the no-spec route, "Pending: the testing review hasn't assessed this
+   plan yet."
 
 ### Open clarifications
 
 Questions raised while planning that a person still has to answer, each with
-where it was asked. #874's capture mechanism writes here once it ships.
+where it was asked and who decides it, as `Decides: <who>`, numbered `Q1`,
+`Q2`, and so on, so an answer can name one. An item with no `Decides` is the
+maintainer's to decide. #874's capture mechanism writes here once it ships. A
+rerun keeps every `E` and `Q` id and every `answered:` line, and gives a new
+question the next id, since an `answered:` line closes a question by id.
+
+A person's answer that changes nothing the plan shows, such as deferring the
+question to an issue, is recorded here too, one line per question: `- <id>
+answered: <person> deferred to #<n> (<where they said it>)`. The id is the
+`Escalations` entry, the `Implementation` row, the item in this section, or the
+testing review finding (`TR`) that the answer closes. An exemption outside the
+policy closes only once the plan cites the maintainer's accepted record, as the
+testing policy requires. A record doesn't close it while the last `accepted`
+line in its `Log` is the agent's, which reads `by the agent under auto-approve,
+with no person asked`, since no person has accepted it yet. This section sits
+below the reviewed part, so recording an answer doesn't read as a refinement.
+An answer that changes what the plan must show, such as an expected outcome, is
+recorded the same way, as `- <id> answered: <person>: <the answer> (<where they
+said it>)`, and the refinement through `/test-planning` cites that line as the
+outcome's source. A question with an `answered:` line here counts as answered.
+An `answered:` line isn't itself an open item. The person who answers is the
+person the `Decides` of that entry, row, item, or finding names, or the
+maintainer, and anyone else's words don't answer it, such as a comment from
+someone else on a public issue.
 
 ### Implementation
 
@@ -230,17 +298,21 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
 | C3 | tests/test_plan.py::test_inputs_rehash_marks_issue | reused, changed for O4: expected `ok` became `stale`; passes at 9f8e7d6 |
 | C4 | tests/test_cli.py::test_help_lists_new_flag | can't fail before: shows behavior the change keeps; passes at 9f8e7d6 |
 | C5 | tests/test_status.py::test_missing_plan_stops_implement | failed before 4e5f6a7: `AssertionError: 'missing' not in '...'`; passes at 9f8e7d6 |
-| C6 | tests/test_status.py::test_stale_tasks_stop_implement | failed before 2b3c4d5: `AssertionError: 'stale' not in '...'`; came after its code when a refinement added it; escalated as E4; passes at 9f8e7d6 |
+| C6 | tests/test_status.py::test_stale_tasks_stop_implement | failed before 2b3c4d5: `AssertionError: 'stale' not in '...'`; came after its code when a refinement added it; escalated: the testing policy asks for a failing commit and grants no exemption for a late case. Decides: maintainer; passes at 9f8e7d6 |
+| C9 | tests/test_plan.py::test_issue_lookup_timeout_is_reported, for O4 | can't fail before: the gap analysis added it after the code was committed; passes at 9f8e7d6 |
 
 | Gap | Where | Disposition |
 | --- | --- | --- |
 | G1 | wfctl/_plan.py:88, the branch where the issue lookup times out | supplemental case C9 |
 | G2 | wfctl/_plan.py:120, `else` after an exhaustive match | no test: unreachable, the caller validates the route first |
-| G3 | wfctl/_plan.py:140, an unknown family name in the policy | escalated as E3 |
+| G3 | wfctl/_plan.py:140, an unknown family name in the policy | escalated: no source says whether an unknown family is a finding or ignored. Decides: maintainer |
 ```
 
 1. Every case gets a row in `Case evidence`, by its id. A case that wasn't
-   written says why, and its obligation goes to `Escalations`.
+   written says why in its row: `escalated as <E id>` when `Escalations`
+   already holds its question, or `not written: <why>. Decides: <who>`. A
+   row also gives the reason its obligation's `Level` changed, when writing
+   the case changed it.
 2. A case marked `yes` under `Fails before` names the failure line, which is
    an assertion about the behavior, and the commit it failed at. A test
    committed failing is `failed at <commit>`, which a testing policy can
@@ -251,11 +323,12 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
    that code, with the test taken from the branch and a note that the case
    came after the code. A case for behavior the change keeps says "can't fail
    before" and why.
-3. A late case gets an `Escalations` entry for the maintainer in two
-   situations, and its row's evidence names it as `escalated as <E id>`,
-   before `passes at`. In either situation, name the entry in the PR body so
-   the maintainer sees it before the merge. A case in both gets one entry that
-   says both.
+3. A late case goes to the maintainer in two situations. Its row's evidence
+   says so as `escalated: <why>. Decides: maintainer`, before `passes at`,
+   rather than adding an `Escalations` entry, since the question comes after
+   the code. In either situation, name the case in the PR body so the
+   maintainer sees it before the merge. A case in both gets one escalation
+   that says both.
    1. If the replay fails on a missing import, name, file, or fixture instead
       of an assertion, the row records
       `no failure about the behavior before <commit>: <error>`, since that
@@ -267,24 +340,42 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
 5. Every test row names the commit the test last passed at (`passes at`). A
    walkthrough row names the commit it ran at and what it showed (`ran at`),
    and a review row the commit it read (`read at`). A walkthrough or review
-   that wasn't run says why and where a person was asked to decide, such as
-   an `Escalations` entry or the PR body.
+   that wasn't run says why in its row and who decides, and the PR body's
+   `Test Details` names it.
 6. A supplemental case the gap analysis adds tests code that's already
-   committed, so its row says "can't fail before" with that reason, and its
-   `Fails before` is blank.
+   committed. It has a row here and no row in `Cases`, so its row names the
+   obligation it shows at the end of its `Test` cell, such as `, for O4`, and
+   says "can't fail before" with that reason.
 7. `Gaps` lists every decision in the changed lines with a branch no test
    took, each with one choice: `supplemental case <id>`, `no test: <reason>`,
-   or `escalated as <E id>`. With
-   none, the table is replaced by "The analysis ran and found no uncovered
-   decision in the changed lines."
-8. The `Coverage` line says which coverage was read, branch or line, and the
+   `escalated as <E id>` when `Escalations` already holds the question, or
+   `escalated: <what no source states>. Decides: <who>` for one the analysis
+   found. An `escalated:` row stays open until the person its `Decides` names, or the maintainer, answers it, the same
+   as an `Escalations` entry, and the PR body's `Test Details` names it.
+   Filing an issue tracks the question, but it doesn't answer it. With none, the table is replaced by "The analysis
+   ran and found no uncovered decision in the changed lines." A later
+   analysis, such as one after a fix or in a later wave, keeps every row
+   already there and adds its own. It writes the no-gap sentence only when
+   the table is still empty, since a row it dropped could hold an open
+   question.
+8. Nothing written while filling in this section goes above `## Assessment`,
+   whether the gap analysis found it, a late case needs the maintainer, or a
+   case or walkthrough didn't run. The section is filled in once the code
+   exists, and the testing review recorded the part above that heading, so a
+   row added there would read as a refinement to every later check. The rule
+   holds for everything except two edits made while writing a case: an
+   `Escalations` entry for an outcome no source states, and a change to
+   an obligation's `Level`. Each is a refinement, as `implementing-the-plan.md`
+   says. On the spec route implement sends the plan back to `/plan-review`, and
+   on the no-spec route the testing reviewer reassesses it.
+9. The `Coverage` line says which coverage was read, branch or line, and the
    command, or "none: no coverage tool; decisions read from the diff".
-9. After a rebase or an amend, the agent reruns each affected test at its new
-   commit and records the new ids. After a squash merge, the branch's commits
-   are fetched through the PR, such as GitHub's `refs/pull/<n>/head`.
-10. A sub-feature from decompose writes only the rows for the cases it
+10. After a rebase or an amend, the agent reruns each affected test at its new
+    commit and records the new ids. After a squash merge, the branch's commits
+    are fetched through the PR, such as GitHub's `refs/pull/<n>/head`.
+11. A sub-feature from decompose writes only the rows for the cases it
     delivers, and stores the spec folder before the next wave starts.
-11. The section is complete before `wfctl step complete implement` on the spec
+12. The section is complete before `wfctl step complete implement` on the spec
     route, and before step 6 of the design passes on the no-spec route. A later
     fix to production code, such as one after a failed verification or one for
     a review finding, reruns the gap analysis over the lines it changed and
@@ -296,12 +387,12 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
 | --- | --- |
 | brainstorm | Seeds the plan once `design.md` is written |
 | specify, clarify, plan | Recompute the identities and refine the plan |
-| `/plan-review` | Recomputes the identities, refines the plan on a mismatch or a planning file with no row, then reads it as an input and writes `Assessment` |
+| `/plan-review` | Recomputes the identities, refines the plan on a mismatch or a planning file with no row, compares the planned part with the last testing review, then runs the testing review, whose reviewer fills in `Assessment`, and reads the plan as an input |
 | tasks | Recomputes the identities, refines the plan on a mismatch or a planning file with no row, then puts the obligation IDs each test task carries in its line, as `[O1, O4]` |
 | analyze | Reports, as HIGH, a `planned` obligation with no task, and an input whose identity doesn't match or that has no row |
 | decompose | Recomputes the identities, refines the plan on a mismatch or a planning file with no row, then assigns each `planned` obligation to one sub-feature, gives a spanning one to the sub-feature that joins them and names it in both issue bodies, and stops on one no sub-feature delivers |
-| implement | Recomputes the identities, stops on a mismatch or a planning file with no row, writes each obligation's cases by `implementing-the-plan.md`, and writes `Implementation` |
-| design passes, steps 4 and 5 | Runs `/test-planning` before the failing test on the no-spec route, writes the cases by `implementing-the-plan.md`, and finishes `Implementation` before step 6 |
+| implement | Recomputes the identities, stops on a mismatch or a planning file with no row, checks the planned part against `Assessment` and stops naming `/plan-review` when the planned part changed, when `Assessment` is in no named state, and when it reads a pending line or the older `Reviewed: plan.md` line with no plan-review skip recorded, writes each obligation's cases by `implementing-the-plan.md`, and writes `Implementation` |
+| design passes, steps 4 and 5 | Runs `/test-planning` and then the testing review before the failing test on the no-spec route, holds while an open BLOCKER's `Reviewed` line matches the planned part, writes the cases by `implementing-the-plan.md`, and finishes `Implementation` before step 6 |
 
 A step that needs the plan and finds no `test-plan.md` stops and runs
 `/test-planning`. It doesn't read the missing file as nothing to test.

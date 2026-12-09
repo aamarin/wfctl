@@ -127,7 +127,26 @@ line names `wfctl review agent-sign-off`, do these steps instead:
    since the user's last sign-off, since each round reviews only the commits
    since the round before, and a deferred finding doesn't show up in the last
    one. An issue on a public tracker can describe an exploit before its fix
-   ships, so a security finding is never filed on this path.
+   ships, so a security finding is never filed on this path. Stop the same way
+   when `test-plan.md` or `testing-review.md` holds a question only a person
+   answers, whatever its priority. That's each open question Step 4 asks the
+   body to name and no `answered:` line closes: an open `Escalations` entry, an
+   `escalated:` row or a `not written:` row under `Implementation`, a
+   walkthrough or review that wasn't run, an item under `Open clarifications`,
+   or an open testing review finding whose `Decides` field names who decides,
+   such as an `exemption claimed` outside the policy. An `answered:` line
+   closes a question only when it names the person the `Decides` of the
+   question it closes names, or the maintainer, as the test plan contract says,
+   so a line naming anyone else leaves the question open. An exemption outside
+   the policy closes only once the plan cites the maintainer's accepted record,
+   as the testing policy requires. A record doesn't close it while the last
+   `accepted` line in its `Log` is the agent's, which reads `by the agent under
+   auto-approve, with no person asked`, since no person has accepted it yet. A
+   review finding that the change departs from the testing policy stops it too.
+   Filing an issue for one of these doesn't answer it, and the agent's sign-off
+   would let the change merge with the question still open. For an open
+   question, ask the person who decides it for their answer, since a sign-off
+   doesn't answer it.
 2. File an issue for each other finding you accepted and didn't fix, outside
    the security group, through the `writing-an-issue` skill as
    agent-initiated. A finding you rejected isn't filed. The skill drafts the
@@ -343,15 +362,33 @@ block on it.
   file, which a reviewer can't see, so the body is where a person reads why.
   The command prints each reason when it runs, and `check-body` names any
   reason the body is missing, word for word.
-- **Name each test-plan `Escalations` entry for a late case in the body.** A
-  case the test plan adds after its code is committed can't always show the
-  evidence its row needs, and `implementing-the-plan.md` in the test-planning
-  skill sends it to the maintainer as an entry in `test-plan.md`, which a
-  reviewer can't see. Run `wfctl feature-paths` and read `test-plan.md` in the
-  `FEATURE_DIR` it prints. For each row of its `Case evidence` table that says
-  `escalated as <E id>`, name the entry and say what it asks. Put them in the
-  section the template offers for decisions left to the reviewer, or under
-  Additional Context when it has none.
+- **Name each open question the test plan and its testing review leave in
+  the body.** The implementing agent records its open questions in
+  `test-plan.md`, and the testing reviewer records its open findings in
+  `testing-review.md`. A reviewer can't see either file. Run `wfctl
+  feature-paths` and read both in the `FEATURE_DIR` it prints. Name each of
+  these and say what it asks:
+  1. A `Case evidence` row that says `escalated:`, such as a late case the
+     testing policy can't take.
+  2. A `Case evidence` row that says `not written:`, or a walkthrough or
+     review that wasn't run.
+  3. A `Gaps` row that says `escalated:`.
+  4. A row in either table that says `escalated as <E id>`, with the plan's
+     `Escalations` entry it points to.
+  5. An `Escalations` entry nobody has answered, even when no row points to it,
+     such as one written at planning time, and each item under `Open
+     clarifications` that isn't itself an `answered:` line. A question with an
+     `answered:` line under `Open clarifications` from the person the `Decides`
+     of the question it closes names, or the maintainer, is answered, and the
+     body copies each `answered:` line whole, with the person and where they
+     said it, since nothing checks who wrote the line and the reviewer reads
+     only the body.
+  6. Each finding still open in `testing-review.md`, with its ID and who
+     decides it, where its `Decides` field names one.
+
+  Put them under the template's test details section, such as `Test
+  Details`, since the test plan's contract names that section, or under
+  Additional Context when the template has none.
 - **Copy each problem that needs a person into the body.** `wfctl pre-open`
   lists them under `needs a person`, such as a record nobody has accepted.
   Under auto-approve the run doesn't stop for them, so the body is where the

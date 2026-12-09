@@ -140,7 +140,10 @@ ask the user, without filing anything. An issue on a public tracker can
 describe an exploit before its fix ships, and a PR signed off over a blocker
 is one the user shouldn't merge. Each round reviews only the commits since
 the round before, so a finding you deferred in an early round doesn't show
-up in the last one. Otherwise file an issue for
+up in the last one. Stop and ask the same way, whatever its priority, for a
+question in the test plan only a person answers, or a finding that the change
+departs from the testing policy, as `opening-a-change` Step 1 lists them.
+Filing an issue doesn't answer one. Otherwise file an issue for
 each finding you accepted and didn't fix, through the `writing-an-issue` skill
 as agent-initiated, and link each issue in its finding's row of the disposition
 table. A security finding stops the run before anything is filed, so this path

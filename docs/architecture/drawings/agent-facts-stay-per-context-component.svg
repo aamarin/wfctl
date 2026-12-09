@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 430" width="760" height="430" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
+    .name { fill: #1f2328; font-weight: 600; font-size: 12.5px; }
+    .label { fill: #1f2328; font-weight: 400; font-size: 13px; }
+    .caption { fill: #59636e; font-size: 13px; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .later { stroke-dasharray: 5 4; }
+    .head { fill: #57606a; }
+    .head-red { fill: #cf222e; }
+    .refused-edge { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .refused-label { fill: #cf222e; font-weight: 600; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .box { fill: #161b22; stroke: #8b949e; }
+      .name, .label { fill: #e6edf3; }
+      .caption { fill: #9198a1; }
+      .edge { stroke: #8b949e; }
+      .head { fill: #8b949e; }
+      .refused-edge { stroke: #ff7b72; }
+      .refused-label, .head-red { fill: #ff7b72; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="760" height="430" rx="8" class="bg"/>
+
+  <rect x="280" y="30" width="200" height="50" rx="6" class="box"/>
+  <text x="380" y="60" text-anchor="middle" class="name">install's agent list</text>
+
+  <path d="M380,80 V115" class="edge"/>
+  <path d="M102.5,115 H657.5" class="edge"/>
+  <path d="M102.5,115 V148" class="edge" marker-end="url(#arrow)"/>
+  <path d="M287.5,115 V148" class="edge" marker-end="url(#arrow)"/>
+  <path d="M472.5,115 V148" class="edge" marker-end="url(#arrow)"/>
+  <path d="M657.5,115 V148" class="edge" marker-end="url(#arrow)"/>
+  <text x="390" y="104" class="label">every agent has an entry</text>
+
+  <rect x="20" y="150" width="165" height="60" rx="6" class="box"/>
+  <text x="102.5" y="174" text-anchor="middle" class="name">install and drift<tspan x="102.5" dy="1.3em" class="label">where files go</tspan></text>
+
+  <rect x="205" y="150" width="165" height="60" rx="6" class="box"/>
+  <text x="287.5" y="174" text-anchor="middle" class="name">session continuity<tspan x="287.5" dy="1.3em" class="label">session variable</tspan></text>
+
+  <rect x="390" y="150" width="165" height="60" rx="6" class="box"/>
+  <text x="472.5" y="174" text-anchor="middle" class="name">worktree guard<tspan x="472.5" dy="1.3em" class="label">can the host ask</tspan></text>
+
+  <rect x="575" y="150" width="165" height="60" rx="6" class="box"/>
+  <text x="657.5" y="174" text-anchor="middle" class="name">evidence and derivation<tspan x="657.5" dy="1.3em" class="label">which host is running</tspan></text>
+
+  <path d="M102.5,210 V325 H278" class="edge later" marker-end="url(#arrow)"/>
+  <path d="M287.5,210 V298" class="edge later" marker-end="url(#arrow)"/>
+  <path d="M472.5,210 V298" class="edge later" marker-end="url(#arrow)"/>
+  <path d="M657.5,210 V325 H482" class="edge later" marker-end="url(#arrow)"/>
+  <text x="488" y="262" class="label">reads every table</text>
+
+  <path d="M480,55 H750 V374 H380 V356" class="refused-edge"/>
+  <text x="380" y="366" text-anchor="middle" class="refused-label">✗</text>
+  <text x="420" y="394" class="refused-label">missing entry means needs nothing</text>
+
+  <rect x="280" y="300" width="200" height="50" rx="6" class="box"/>
+  <text x="380" y="330" text-anchor="middle" class="name">completeness test</text>
+
+  <text x="20" y="418" class="caption">Each of the four contexts keeps its own agent table, and a missing entry fails the test</text>
+</svg>

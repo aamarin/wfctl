@@ -1,6 +1,6 @@
 ---
 description: Review the feature's plan.md against its spec and design records before tasks, or revise plan.md against the BLOCKER findings the last review left open, and record each review in a scan file in the spec folder.
-allowed-tools: Read Glob Write Edit Bash(wfctl status*) Bash(wfctl feature-paths*) Bash(git hash-object*) Bash(git diff --no-index*) Bash(cp*) Bash(mkdir*) Bash(date -u*) Bash(cat *) Bash(wfctl issue view*) Bash(wfctl issue content*)
+allowed-tools: Read Glob Write Edit Bash(wfctl status*) Bash(wfctl feature-paths*) Bash(git hash-object*) Bash(git diff --no-index*) Bash(cp*) Bash(mkdir*) Bash(date -u*) Bash(cat *) Bash(wfctl issue view*) Bash(wfctl issue content*) Bash(wfctl arch context*) Bash(sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e '/^## Implementation$/,$d')
 ---
 
 ## User Input
@@ -13,9 +13,10 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 This command runs in one of three modes, and section 1 chooses which:
 
-1. A **review** reads the plan with the `plan-review` method and writes four
-   things: the report, a byte copy of the plan it read, the test plan's
-   `Assessment` section, and one section of the scan file.
+1. A **review** first runs the testing review, which reads the test plan and
+   writes `testing-review.md` and the test plan's `Assessment` section. It then
+   reads the plan with the `plan-review` method and writes three things: the
+   report, a byte copy of the plan it read, and one section of the scan file.
 2. A **revision** edits `plan.md` against the BLOCKER findings the last review
    left open. When a BLOCKER also cites `test-plan.md`, it runs
    `/test-planning` for that half.
@@ -88,9 +89,10 @@ four:
    after a re-review.
 3. `plan-review.md`. A report records no row for itself, and a row naming the
    file it sits in can never match. Skip one if an older report carries it.
-4. `test-plan.md`. The review records it as an input and then writes its
-   `Assessment` section (section 5), so the row never matches afterwards. A
-   test plan refined since the review is a separate gap, tracked in #912.
+4. `test-plan.md`. The review records it as an input, and the testing
+   reviewer then writes its `Assessment` section (section 6), so the row never
+   matches afterwards. The planned part comparison below is what catches a
+   test plan refined since the review.
 
 For each checked row, run `cat <path> | git hash-object --stdin` with the path
 in its first cell resolved against `FEATURE_DIR`, and, when `cat` reports no
@@ -104,12 +106,40 @@ The row does not match when any of these is true:
 3. The second cell says `absent`, and the file now exists.
 4. The second cell is neither 40 lowercase hex characters nor `absent`.
 
+Then compare the test plan's planned part, its text above the first
+`## Assessment`, `## Open clarifications`, or `## Implementation` line, with
+the `test-plan.md (planned part)` row of `FEATURE_DIR/testing-review.md`.
+Recompute it in `FEATURE_DIR` with:
+
+```bash
+cat test-plan.md | sed -e '/^## Assessment$/,$d' -e '/^## Open clarifications$/,$d' -e '/^## Implementation$/,$d' | git hash-object --stdin
+```
+
+Where you can't `cd` into `FEATURE_DIR`, give `cat` the plan's full path
+instead. The bytes are the same, so the id is too.
+
+A different id means the test plan was refined after the testing review read
+it, and that chooses review. When `testing-review.md` is missing, as for a
+feature reviewed before the testing review shipped, there is nothing to
+compare, and that also chooses review, so the first run after the upgrade gets
+a testing review. The exception is a `FEATURE_DIR/scans/plan-review.md` whose
+`Testing adequacy` row in the file's last `## Review` section reads
+`Deferred (testing review did not run: …)`, unless its reason is that no
+reviewer could start. The testing reviewer couldn't run last time and would
+fail again, so the other rows decide, and revise can still fix the plan's own
+findings. A reviewer that couldn't start may start in this session, such as the
+new session a person started for it, so that reason chooses review. Section
+6 says when the session that wrote the plan stops instead. A match leaves the
+other rows to decide, so revise is still chosen when every row matches.
+
 One row that does not match means review. Carry the paths of the inputs that did
 not match into the review, which names them in its review scope, re-reads each
 one in full, and reviews the whole of `plan.md` against it, since the plan diff
 may be empty.
 
 An open BLOCKER that cites `test-plan.md` and not `plan.md` also means review.
+A finding carried from the testing review cites `test-plan.md` in its
+evidence (section 4), so an open one routes the same way.
 Revise mode edits only `plan.md`, and the `test-plan.md` row is never checked, so without this
 rule a revise run would repeat with nothing to change until the stall count
 stopped the pipeline. The review refines the test plan before it starts, as
@@ -117,8 +147,9 @@ section 4 says, and the review cap stops a run whose refinement leaves the gap
 in place.
 
 A check that misfires only ever chooses review, and a review costs one more run
-where a revision was due. The check needs no grant beyond `cat` and
-`git hash-object`, and runs the same way attended or not.
+where a revision was due. The check needs no grant beyond `cat`,
+`git hash-object`, and the planned part's `sed`, and runs the same way
+attended or not.
 
 The bytes go through `cat` because the spec folder can be another worktree,
 and the worktree guard refuses `git hash-object <path>` on a file there.
@@ -196,14 +227,34 @@ The method names no pipeline, so the review run supplies these to it:
    each gap in it as a finding like any other: an obligation with no case, a
    requirement no obligation traces, or an outcome no source states. If the
    file is missing, run `/test-planning` in the session that invoked this
-   command before the review starts, then go on. Do the same when a row of
-   its `Inputs` table doesn't match or a planning file has no row, recomputed
-   as its contract says, since a revise changes `plan.md` and the review
-   would otherwise grade the test plan against the old one. Do the same when
-   the last report has an open BLOCKER that cites `test-plan.md`, and pass
-   those findings to `/test-planning` so it fixes them. Section 6 still starts
-   the review in a fresh context where the host allows one, so the session
-   that wrote the test plan doesn't judge it.
+   command before the review starts, then go on. Do the same when a row of its
+   `Inputs` table doesn't match or a planning file has no row, recomputed as
+   its contract says, since a revise changes `plan.md` and the review would
+   otherwise grade the test plan against the old one. Do the same when the
+   last plan review report has an open BLOCKER that cites `test-plan.md` and
+   the planned part still matches the `test-plan.md (planned part)` row of
+   `testing-review.md`. The method's own BLOCKER counts as it is, and a
+   BLOCKER carried from a `TR` finding counts only while that finding is still
+   open in `testing-review.md`. For a changed input or an open BLOCKER, pass
+   `/test-planning` the open BLOCKERs that cite `test-plan.md`, so it fixes
+   them. A planned part that no longer matches means the refinement already
+   ran and only its review is owed, so don't refine it again. Section 6 still
+   starts the testing reviewer in a fresh context, so the session that wrote
+   the test plan doesn't judge it.
+7. The testing review's report, `FEATURE_DIR/testing-review.md`, with the role
+   `testing review`. The testing reviewer writes it before the method starts
+   (section 6). The method reviewer carries each open `TR` finding into
+   `plan-review.md` as a finding with its own `PR` ID, the `TR` ID in its
+   summary, the category `Verification Gap`, and the `test-plan.md` evidence
+   in its evidence. It's carried at the same priority the testing review gave
+   it, which overrides the method's own grading, since the testing reviewer read
+   the plan against the rubric that sets it. A `fixed` one is not carried as
+   a new finding. On a re-review, an earlier carried finding whose `TR`
+   finding is now `fixed` is marked `fixed` like any other earlier finding. A
+   gap the testing review already reports isn't reported a second time under
+   the method's own ID. The `testing-review.md` row changes on every review,
+   since the testing reviewer rewrites the file first, so a changed row there
+   is expected and isn't a finding.
 
 ## 5. Where the review writes
 
@@ -228,35 +279,78 @@ The method names no pipeline, so the review run supplies these to it:
 5. When `spec.md` or `plan.md` is missing, the review cannot run. The method
    still writes its report for a review that could not run, and this command
    makes no plan copy. Write the scan file section with the verdict
-   `inconclusive`, naming the missing input, and stop. This is the
-   one exit that does not hand back.
-6. After the plan copy, and before the scan file, replace the `## Assessment`
-   section of `FEATURE_DIR/test-plan.md`, or add it before `## Open clarifications`
-   when the heading is missing, so it stays ahead of `Implementation`. If
-   `Open clarifications` is missing too, add `Assessment` before
-   `## Implementation`, or at the end when the plan has neither. The verdict is `gaps` when an open finding cites `test-plan.md`,
-   with one bullet per such finding giving its ID and summary, and `adequate`
-   otherwise. The last line reads `Reviewed: plan.md <id> on <timestamp>`,
-   from the report's `plan.md` row and `date -u +%Y-%m-%dT%H:%MZ`. The verdict
-   follows from the findings the same way the scan file's does, so no judgment
-   moves out of the method. Only a review writes this section. The revise and
-   scan modes leave it alone, since neither reviewed anything, and the planning
-   agent never writes it, since it would be judging its own plan.
+   `inconclusive`, naming the missing input, and stop. This exit and section
+   6's stop when this session wrote the test plan and no reviewer could start
+   are the two that don't hand back.
+6. The testing reviewer writes the test plan's `Assessment` section, as
+   `.agents/skills/testing-review/SKILL.md` says, and this review doesn't. A
+   plan review finding that cites `test-plan.md` and carries no `TR` ID stays
+   in `plan-review.md`, and reaches the test plan through `/test-planning`
+   when section 1 sends it there. The revise and scan modes leave
+   `Assessment` alone, since neither reviewed anything, and the planning agent
+   never writes it, since it would be judging its own plan. A report's
+   existence isn't a pass, and `adequate` doesn't mean the tests pass. Both
+   say what a reviewer found, and the verdict rule in section 7 is what the
+   pipeline reads.
 
 ## 6. Independence
 
-Where the host can start a reviewer with a fresh context, such as a subagent,
-run the review in one. Give it sections 2, 4, and 5 of this file and the inputs
-section 1 found changed. Have it run the method, which writes the report and
-the plan copy, and then write the test plan's `Assessment` section as section
-5.6 says. That write is this command's step, not the method's, so the method
-stays read-only toward what it reviews. Write the scan file here from the
-report it leaves. The `Assessment` stays with the fresh reviewer, since this
-session may have written the test plan it grades.
+A review runs two reviewers in order, each in a fresh context, such as a
+subagent. The plan review reviewer can fall back to this session, and the
+testing reviewer can't, as the end of this section says.
+
+If this session wrote or refined `test-plan.md`, the last `## Review`'s
+`Testing adequacy` row reads `Deferred (testing review did not run: no
+reviewer could start)`, and this session still can't start a fresh context,
+stop before the round, whichever row of the mode table chose it. Tell the
+person no reviewer could start, and ask them to start a new session that runs
+`/plan-review`. Another round would defer the testing review again and use up
+a round of the review cap. That stop writes no scan file section and doesn't
+hand back, since no review ran and the last section already says why. If
+this session can start a subagent now, it runs the round as usual.
+
+A testing reviewer waiting for a person's answer hasn't failed to run, so the
+whole round waits, the plan review included, and no `Deferred` row is written
+for it. That's the case for the in-place reviewer in a session the restart
+hook started that can't start a subagent, as the testing review skill's
+`### Independence` says.
+
+The two reviewers run in this order:
+
+1. Start the testing reviewer first. After any `/test-planning` run section 4
+   calls for has refined the plan, give it
+   `.agents/skills/testing-review/SKILL.md` (or
+   `../skills/testing-review/SKILL.md` relative to this file, if
+   `.agents/skills` isn't present) and tell it to run the pre-code mode on
+   `FEATURE_DIR`. It writes `testing-review.md` and the test plan's
+   `Assessment` section. That write is the testing reviewer's, not the
+   method's, so the method stays read-only toward what it reviews.
+2. Once it has written both, start the plan review reviewer. Give it sections
+   2, 4, and 5 of this file, the inputs section 1 found changed, and
+   `testing-review.md`. It runs the method, which writes the report and the
+   plan copy.
+
+Write the scan file here from the report the second reviewer leaves. Both
+reviewers run inside one `/plan-review` run, which is one round under the
+review cap, so the testing review spends no round of its own. If the testing
+reviewer can't run, such as when `test-plan.md` is still missing after
+`/test-planning`, the plan review still runs, and the scan file's `Testing
+adequacy` row says why.
 
 This matters most after a revise run, when the conversation now reviewing has
 just written the changes the review is about to judge. Where the host cannot
-start one, run the review here.
+start one, run the plan review here. A session that wrote or refined
+`test-plan.md` never runs the testing reviewer, as the testing review skill's
+`### Independence` says. If it can't start one, the testing review is
+unavailable: leave `Assessment` as it is, and write the scan file's `Testing
+adequacy` row as `Deferred (testing review did not run: no reviewer could
+start)`, word for word, since section 1 matches that reason. Then tell the
+person no reviewer could start, and ask them to start a new session that runs
+`/plan-review`. Implement stops on the unreviewed plan until that session
+reviews it. A session that didn't write or refine `test-plan.md` runs the
+testing reviewer in place once a person in it asks for it, as `###
+Independence` says. A `/test-planning` run that section 4 calls for makes this
+session the plan's author, so the testing review is unavailable again.
 
 ## 7. Write the scan file
 
@@ -267,11 +361,12 @@ wfctl read the file. What it does not own is what this pass reviewed, which is
 below.
 
 **The scan file is written on every exit path of the review mode, including a
-run that stops because `spec.md` or `plan.md` is missing.** A review that could
-not run and a review nobody started must not look the same. wfctl holds the pass
-until the file is there, and a revise run writes no section, since it reviewed
-nothing. The scan mode writes one section from the last report, with the
-timestamp of this run.
+run that stops because `spec.md` or `plan.md` is missing,** except section 6's
+stop when this session wrote the test plan and no reviewer could start, whose
+last section already says why. A review that could not run and a review nobody
+started must not look the same. wfctl holds the pass until the file is there,
+and a revise run writes no section, since it reviewed nothing. The scan mode
+writes one section from the last report, with the timestamp of this run.
 
 **File**: `FEATURE_DIR/scans/plan-review.md`.
 **Detail**: `FEATURE_DIR/plan-review.md`.
@@ -293,13 +388,19 @@ Deterministic checks
 Requirements and traceability
 Architecture and boundaries
 Adversarial implementation and verification
+Testing adequacy
 Security and reliability
 ```
 
 A row with any finding still open is `Outstanding`, and one whose findings are
 all fixed is `Resolved`. The rubric's other lenses report under these rows:
 verification and risk under `Adversarial implementation and verification`,
-dependency and scope under `Architecture and boundaries`. The first four always
+dependency and scope under `Architecture and boundaries`. A plan review
+finding about the test plan with no `TR` ID reports under `Adversarial
+implementation and verification`. `Testing adequacy` follows the `TR` findings
+carried into `plan-review.md`: `Outstanding` with any open, `Resolved` when
+all are fixed, `Clear` with none, and `Deferred (testing review did not run:
+<why>)` when the testing reviewer couldn't run. The first four always
 ran on a review that ran. `Security and reliability` is
 `Deferred` with its reason when the lens did not apply. On a review that could
 not run, every row is `Deferred (spec.md missing)` or `Deferred (plan.md
@@ -337,6 +438,7 @@ one says what fixed it.
 | Requirements and traceability | Outstanding (PR-003) |
 | Architecture and boundaries | Clear |
 | Adversarial implementation and verification | Resolved (PR-001 fixed) |
+| Testing adequacy | Clear |
 | Security and reliability | Deferred (no trust boundary is touched) |
 
 ### Findings

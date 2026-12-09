@@ -9030,8 +9030,10 @@ def _cap_line_under_auto_approve(
     except _review.ReviewError:
         return _ASK_FOR_SIGN_OFF
     return (
-        "  Auto-approve is on: on a blocker or any security finding, ask the user and "
-        "file nothing. Otherwise file the unfixed findings, then run "
+        "  Auto-approve is on: on a blocker, any security finding, an open "
+        "test-plan question, or a testing policy departure opening-a-change Step 1 "
+        "lists, ask the user and file nothing. Otherwise file the unfixed findings, "
+        "then run "
         f"wfctl review agent-sign-off --head {head[:7]}."
     )
 
@@ -9276,6 +9278,86 @@ store_app = typer.Typer(
 # is the action and the object follows, so a later `store` of something other
 # than specs has a place to go without a new top-level verb.
 app.add_typer(store_app, name="store")
+
+
+fault_app = typer.Typer(
+    no_args_is_help=True,
+    help="Run a patch against the tests in a copy of HEAD, and record what the tests did.",
+)
+app.add_typer(fault_app, name="fault")
+
+
+@fault_app.command("run")
+def fault_run_cmd(
+    patches: list[Path] = typer.Argument(..., help="Unified diffs, as `git diff` writes them."),
+    tests: list[str] = typer.Option(
+        [], "--tests", help="A test selection token appended to the declared command. Repeatable.",
+    ),
+) -> None:
+    """Run each patch as a fault against unchanged tests, in one copy of HEAD.
+
+    It exits 0 whatever the outcomes are, since an outcome isn't an error. It
+    exits 1 when it refuses to start, or when git fails in the copy partway,
+    which records every fault still waiting as inconclusive. No option sets an
+    outcome: wfctl reads each one from the test report.
+    """
+    from wfctl.evidence import run_faults
+
+    agent_dir, repo_root, _, _ = _resolve_context()
+    raise typer.Exit(run_faults(repo_root, agent_dir, patches, tests, _fault_emit))
+
+
+@fault_app.command("probe")
+def fault_probe_cmd(
+    patch: Path = typer.Argument(..., help="A unified diff that adds tests."),
+    tests: list[str] = typer.Option(
+        [], "--tests", help="A test selection token appended to the declared command. Repeatable.",
+    ),
+) -> None:
+    """Run one patch that adds tests as a probe, with no baseline.
+
+    A failed probe is a candidate finding, not a confirmed defect. No option
+    sets an outcome: wfctl reads it from the test report.
+    """
+    from wfctl.evidence import run_probe
+
+    agent_dir, repo_root, _, _ = _resolve_context()
+    raise typer.Exit(run_probe(repo_root, agent_dir, patch, tests, _fault_emit))
+
+
+@fault_app.command("list")
+def fault_list_cmd() -> None:
+    """List this branch's fault and probe records. It writes nothing."""
+    from wfctl.evidence import list_faults
+
+    # Not `_resolve_context`, which creates the state directory and removes
+    # old session files before anything is read.
+    repo_root = _get_repo_root_or_exit()
+    agent_dir = resolve_agent_dir(repo_root, resolve_branch(repo_root), create=False)
+    for line in list_faults(repo_root, agent_dir):
+        _fault_emit(line)
+
+
+def _fault_emit(line: str) -> None:
+    """Print one `fault` line as written, never wrapped, since the agent
+    reading it matches whole lines.
+
+    Plain `print` rather than the console: rich turns a broken pipe into
+    `SystemExit`, and after SIGHUP closes the terminal that would stop a
+    stopped batch before it records every reserved fault. Here the
+    `BrokenPipeError` reaches the batch, which drops the line and goes on.
+    stdout is pointed at /dev/null first, as rich does, so the flush at exit
+    doesn't fail again.
+    """
+    import os
+    import sys
+
+    try:
+        print(line, flush=True)
+    except BrokenPipeError:
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, sys.stdout.fileno())
+        raise
 
 
 def _print_plain(lines: Iterable[str]) -> None:
@@ -9611,9 +9693,9 @@ def _is_installed(repo_root: Path) -> Callable[[str], bool]:
 
 @check_app.command("config")
 def check_config_cmd() -> None:
-    """Validate this repository's own declared pipeline passes, trunk, saved folders, PR sections, reviewers, design record checks and security findings setting.
+    """Validate this repository's own declared pipeline passes, trunk, saved folders, PR sections, reviewers, fault runs, design record checks and security findings setting.
 
-    Every rule `wfctl.json`'s `steps`, `trunk`, `save_on_remove`, `change_sections`, `review`, `design_record_checks` and `file_security_findings` keys must satisfy, in one run
+    Every rule `wfctl.json`'s `steps`, `trunk`, `save_on_remove`, `change_sections`, `review`, `faults`, `design_record_checks` and `file_security_findings` keys must satisfy, in one run
     (FR-022) — the repository's own configuration, never wfctl's installed
     state, which is `doctor`'s remit and not this one's (research.md R5).
     Nothing here is dropped silently: a declaration this command discards
@@ -9655,6 +9737,9 @@ def check_config_cmd() -> None:
     from wfctl import _review_config
 
     problems += _review_config.load(repo_root)[1]
+    from wfctl.evidence import faults_config_problems
+
+    problems += faults_config_problems(repo_root)
     from wfctl import _verify
 
     light_notice, light_problems = _verify.light_notice(repo_root)
