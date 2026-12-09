@@ -497,6 +497,21 @@ def test_the_done_rows_read_only_the_inputs_and_the_owed_review() -> None:
     assert rows and all("planned part" not in r for r in rows), rows
 
 
+def test_the_testing_review_md_comparison_names_its_rows() -> None:
+    """Code review c1, c2 and c3 on run 004. The paragraph that compares the
+    planned part with `testing-review.md` named no rows, so an agent on a
+    `done` pass followed its "chooses review" rules before reaching the
+    sentence saying the `done` rows read neither file. The owed-review rule
+    also asked for the "last line" of `Assessment`, which is blank once
+    another section follows, where implement accepts the line anywhere in
+    the section."""
+    check = _input_check()
+
+    assert "On the `N BLOCKER findings open` rows, compare the test plan's planned part" in check
+    owed = check[check.index("a testing review is owed unless") :]
+    assert "last line" not in owed[: owed.index(". ")]
+
+
 def test_the_revise_row_is_named_rather_than_counted() -> None:
     """Code review c3 on run 003 (NIT). The table now has two `done` rows, and
     "Only the second row revises" opened the paragraph about them, so the
