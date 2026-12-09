@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: install-and-drift, consumer-repo
 ---
@@ -96,3 +96,4 @@ stale stock template breaks nothing.
 ## Log
 
 - 2026-12-09  proposed    — the level-2 gate for #1109
+- 2026-12-09  accepted    — by the agent under auto-approve, with no person asked

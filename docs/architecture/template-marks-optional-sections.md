@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: design-method, consumer-repo
 ---
@@ -102,3 +102,4 @@ markers, so it answers every section, as it does now.
 ## Log
 
 - 2026-12-09  proposed    — the level-2 gate for #1109
+- 2026-12-09  accepted    — by the agent under auto-approve, with no person asked
