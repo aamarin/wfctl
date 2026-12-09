@@ -264,6 +264,9 @@ def test_a_pass_recorded_at_another_commit_is_no_verification_at_the_head() -> N
     contract = _flat(_skill_text("testing-review/references/post-code-report.md"))
     for text in (skill, contract):
         assert re.search(r"commit the fact names isn't the run's head", text)
+        # A fact reading "passed on this tree" names no commit at all
+        # (c1, code run 004).
+        assert re.search(r"names no commit", text)
     assert re.search(r"Before starting the testing group, run `wfctl verify --light`", skill)
 
 
@@ -329,8 +332,13 @@ def test_an_answered_question_closes_in_the_rubric_and_the_mapping() -> None:
     never closed and the auto-approve stop never lifted (c1 and c2, code
     run 002)."""
     rubric = _flat(_skill_text("testing-review/references/post-code-rubric.md"))
-    assert rubric.count("unless an `answered:` line closes it (`post-code-report.md` rule 21)") >= 3
+    assert rubric.count("unless an `answered:` line closes it (`post-code-report.md` rule 21)") >= 4
     contract = _flat(_skill_text("testing-review/references/post-code-report.md"))
+    # A finding the reviewer raised itself closes through the
+    # `Open clarifications` item the coordinator added for it (c2, code run
+    # 004).
+    assert re.search(r"`Open clarifications` item[^.]*names the finding", contract)
+    assert re.search(r"rules 15 and 19, and the rubric's", contract)
     assert re.search(r"\| `escalated` \|[^|]*deferral[^|]*`accepted risk`", contract)
     reconciling = _flat(_reconciling())
     assert re.search(r"marks `escalated` with no `answered:` line", reconciling)
