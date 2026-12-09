@@ -732,19 +732,18 @@ This exists because the paragraph above it was skipped across several worktrees
 observable state, so nothing disagreed. Now something does.
 
 **`ℹ No \`fields\` verb for changes` is not a pass, and it is the answer you
-should expect first.** It means the tracker config in this repo predates the
-verb, so the check read nothing and exited 0 — and *no ordinary command tells
-you*. A bare `install-skills` fills a missing tracker file and never refreshes a
-present one; `doctor` does not look inside `.agents/trackers/`; `tracker-check`
-prints the `verbs` section only, never `changes`, which is the half this reads
-first. The refresh is explicit:
+should expect first.** It means the tracker's backend declares no `fields` verb
+for changes, so the check read nothing and exited 0 — and *no ordinary command
+tells you*. The GitHub backend is built into wfctl and declares it, so on GitHub
+the line means the wfctl you ran is older than the verb, and upgrading wfctl
+fixes it. A custom backend's `.agents/trackers/<name>.json` is the repository's
+file, and nothing refreshes it: `doctor` does not look inside it, and
+`tracker-check` prints the `verbs` section only, never `changes`, which is the
+half this reads first. Add the verb to that file and run
+`wfctl tracker-check <name>`.
 
-```bash
-wfctl install-skills --tracker <name>     # `github` for the shipped backend
-```
-
-Until that has been run, and in any repo whose backend declines the verb, do the
-read-back by hand. This is the instruction the check replaces, not one it
+Until then, and in any repo whose backend declines the verb, do the read-back
+by hand. This is the instruction the check replaces, not one it
 retired:
 
 ```bash

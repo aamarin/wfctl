@@ -16,7 +16,6 @@ import pytest
 from typer.testing import CliRunner
 
 from wfctl.cli import (
-    _GITHUB_TRACKER_FILES,
     _MIRRORED_SKILLS,
     _free_backup_path,
     _recorded_items,
@@ -72,18 +71,20 @@ def test_install_skills_gitignores_installed_paths(agent_dir: Path) -> None:
 def test_install_skills_does_not_gitignore_tracker_config(
     bundle: Path, agent_dir: Path
 ) -> None:
-    """Tracker config is project-owned and meant to be committed, not managed
-    as install-skills output — must not end up in .gitignore."""
+    """A custom backend's config is project-owned and meant to be committed, not
+    managed as install-skills output — must not end up in .gitignore."""
     import os
-    _add_tracker(bundle, "{}\n")
 
     repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
+    trackers = repo_root / ".agents" / "trackers"
+    trackers.mkdir(parents=True)
+    (trackers / "hub.json").write_text('{"verbs": {"list": ["true"]}}\n')
     result = runner.invoke(
-        app, ["install-skills", "--tracker", "github"]
+        app, ["install-skills", "--tracker", "hub"]
     )
     assert result.exit_code == 0
     gitignore = (repo_root / ".gitignore").read_text() if (repo_root / ".gitignore").exists() else ""
-    assert ".agents/trackers/github.json" not in gitignore.splitlines()
+    assert ".agents/trackers/hub.json" not in gitignore.splitlines()
 
 
 def test_install_skills_does_not_gitignore_the_definition_of_done(agent_dir: Path) -> None:
@@ -114,29 +115,10 @@ def test_install_skills_does_not_gitignore_the_definition_of_done(agent_dir: Pat
     assert tracked.returncode != 0, "wfctl.json is ignored by some rule"
 
 
-def _add_tracker(bundle: Path, body: str = '{"verbs": {}}\n') -> None:
-    """Give the `bundle` fixture the tracker config it deliberately omits.
-
-    Absent by default so the tracker prompt and its warning branch are both
-    reachable; every test that wants the config present asks for it here.
-    """
-    tracker_dir = bundle / "agents" / "trackers"
-    tracker_dir.mkdir(parents=True, exist_ok=True)
-    (tracker_dir / "github.json").write_text(body)
-    # Omitting a script here leaves every caller testing a github backend that
-    # cannot run the verbs naming it — and worse, testing the missing-from-bundle
-    # branch while believing it tested the copy. Read off `_GITHUB_TRACKER_FILES`
-    # rather than named, because this fixture is the second copy of that tuple
-    # and it went stale the first time a verb grew a script.
-    for script in (f for f in _GITHUB_TRACKER_FILES if f.endswith(".sh")):
-        (tracker_dir / script).write_text("#!/usr/bin/env bash\nexit 0\n")
-
-
 def test_install_skills_no_tracker_without_a_human(bundle: Path, agent_dir: Path) -> None:
     """A non-interactive install never commits a tracker config nobody asked for."""
     import json
     import os
-    _add_tracker(bundle)
     repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
     result = runner.invoke(app, ["install-skills"])
     assert result.exit_code == 0
@@ -149,7 +131,7 @@ def test_install_skills_no_tracker_without_a_human(bundle: Path, agent_dir: Path
 def test_install_skills_prompts_for_tracker(bundle: Path, 
     agent_dir: Path, monkeypatch: pytest.MonkeyPatch, answer: str, expected: bool
 ) -> None:
-    """First interactive install offers the GitHub tracker; declining installs nothing.
+    """First interactive install offers the GitHub tracker, and records the answer.
 
     Either answer is a choice, so both are recorded — see
     test_declining_the_tracker_is_not_asked_again for why declining writes a
@@ -159,7 +141,6 @@ def test_install_skills_prompts_for_tracker(bundle: Path,
     import os
     from wfctl import cli
     monkeypatch.setattr(cli, "_interactive", lambda: True)
-    _add_tracker(bundle)
     repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
     result = runner.invoke(
         app, ["install-skills"],
@@ -168,7 +149,8 @@ def test_install_skills_prompts_for_tracker(bundle: Path,
         input=answer + "1\n",
     )
     assert result.exit_code == 0
-    assert (repo_root / ".agents" / "trackers" / "github.json").exists() is expected
+    # Either way nothing is copied: the GitHub backend runs from wfctl's package.
+    assert not (repo_root / ".agents" / "trackers").exists()
     manifest = json.loads((repo_root / ".wf-skills-manifest.json").read_text())
     assert manifest["tracker"] == ("github" if expected else None)
     if not expected:  # declining points at both ways back in
@@ -177,17 +159,18 @@ def test_install_skills_prompts_for_tracker(bundle: Path,
 
 
 def test_install_skills_keeps_existing_tracker_config(bundle: Path, agent_dir: Path) -> None:
-    """Once a tracker is chosen, a plain re-install leaves the config alone —
-    local edits to it survive."""
+    """Once a custom tracker is chosen, a plain re-install leaves its config
+    alone — local edits to it survive."""
     import os
-    _add_tracker(bundle)
     repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
+    cfg = repo_root / ".agents" / "trackers" / "hub.json"
+    cfg.parent.mkdir(parents=True)
+    cfg.write_text('{"verbs": {"list": ["gh", "issue", "list"]}}\n')
     runner.invoke(
         app,
-        ["install-skills", "--tracker", "github"],
+        ["install-skills", "--tracker", "hub"],
     )
 
-    cfg = repo_root / ".agents" / "trackers" / "github.json"
     cfg.write_text('{"verbs": {"list": ["gh", "issue", "list", "--limit", "30"]}}\n')
     result = runner.invoke(app, ["install-skills"])
     assert result.exit_code == 0
@@ -198,7 +181,6 @@ def test_install_skills_tracker_none_opts_out(bundle: Path, agent_dir: Path) -> 
     """--tracker none opts out without a prompt."""
     import json
     import os
-    _add_tracker(bundle)
     repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
     result = runner.invoke(
         app, ["install-skills", "--tracker", "none"]
@@ -730,7 +712,6 @@ def test_uninstall_removes_only_the_named_layer(bundle: Path, agent_dir: Path) -
     """
     import json
     import os
-    _add_tracker(bundle)
     repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
     runner.invoke(
         app,
@@ -1283,31 +1264,19 @@ def test_doctor_does_not_report_a_hand_authored_tracker_config(
 ) -> None:
     """`.agents/trackers/` is shared ground wearing an owned tree's prefix.
 
-    The real deployment, not a simplified one: `github.json` recorded by
-    `install-skills --tracker github`, and a Jira config hand-authored beside it
-    the way `/scaffold-tracker` documents. That pairing is what makes the
-    directory a candidate at all — with nothing recorded there, a scan derived
-    from the record would skip it for the wrong reason and the test would pass
-    without proving anything.
-
-    Scanning it would call the repo's own Jira config abandoned and, under this
-    contract, fail its build over a file wfctl never wrote.
+    A Jira config hand-authored there, the way `/scaffold-tracker` documents, is
+    the repository's. Scanning it would call the repo's own config abandoned and
+    fail its build over a file wfctl never wrote.
     """
     repo_root = agent_dir.parent
-    trackers_src = bundle / "agents" / "trackers"
-    trackers_src.mkdir(parents=True, exist_ok=True)
-    (trackers_src / "github.json").write_text(json.dumps({"verbs": {}}))
-    runner.invoke(app, ["install-skills", "--agent", "claude", "--tracker", "github"])
-
-    recorded = {i["path"] for i in _recorded_items(_manifest(repo_root))}
-    assert ".agents/trackers/github.json" in recorded, "fixture must record a tracker"
-
     mine = repo_root / ".agents" / "trackers" / "jira.json"
+    mine.parent.mkdir(parents=True)
     mine.write_text('{"verbs": {"list": "jira issue list"}}\n')
+    runner.invoke(app, ["install-skills", "--agent", "claude", "--tracker", "jira"])
 
     result = runner.invoke(app, ["doctor"])
 
-    assert "jira" not in result.output
+    assert "jira.json" not in result.output
     assert result.exit_code == 0
     assert mine.exists(), "report-only, and this one is not wfctl's file at all"
 
@@ -1405,7 +1374,6 @@ def test_a_skill_dropped_from_the_bundle_leaves_an_existing_install_on_prune(
     read the config as dropped and `--prune` would have deleted it.
     """
     repo_root = agent_dir.parent
-    _add_tracker(bundle)
     name = "gone-skill"
     skill = bundle / "agents" / "skills" / name
     skill.mkdir(parents=True)
@@ -1413,7 +1381,10 @@ def test_a_skill_dropped_from_the_bundle_leaves_an_existing_install_on_prune(
     wrapper = bundle / "agents" / "commands" / f"{name}.md"
     wrapper.write_text(f"Read `.agents/skills/{name}/SKILL.md`.\n")
     monkeypatch.setattr("wfctl.cli._MIRRORED_SKILLS", frozenset({*_MIRRORED_SKILLS, name}))
-    runner.invoke(app, ["install-skills", "--agent", "claude", "--tracker", "github", "--yes"])
+    config = repo_root / ".agents" / "trackers" / "hub.json"
+    config.parent.mkdir(parents=True)
+    config.write_text('{"verbs": {"list": ["true"]}}\n')
+    runner.invoke(app, ["install-skills", "--agent", "claude", "--tracker", "hub", "--yes"])
     own = repo_root / ".claude" / "skills" / "my-own"
     own.mkdir(parents=True)
     (own / "SKILL.md").write_text("# my-own\n")
@@ -1436,7 +1407,7 @@ def test_a_skill_dropped_from_the_bundle_leaves_an_existing_install_on_prune(
 
     assert not any(p.exists() for p in dropped)
     assert (own / "SKILL.md").exists()
-    assert (repo_root / ".agents" / "trackers" / "github.json").exists()
+    assert config.exists()
 
 
 def test_an_unmirrored_skill_keeps_its_agents_copy_and_gains_its_wrapper(
@@ -1834,102 +1805,6 @@ def test_doctor_is_silent_on_a_pre_layer_manifest(
 
     assert "no longer shipped" not in result.output, result.output
     assert ".agents/commands/test-cmd.md" not in result.output
-
-
-def test_doctor_reports_a_tracker_file_the_backend_no_longer_ships(
-    bundle: Path, agent_dir: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Tracker files are copied by their own branch of the installer, in none of
-    the target tables, so a check built from the tables skips them without a word.
-
-    The remedy is the second half. The line has to be a plain prune, not
-    `--tracker github`: that rewrites every tracker file and takes no backup for a
-    path already on record, so a hand-edited `github.json` would be lost. The
-    installer carries forward only the recorded backend's current files, so a
-    prune alone orphans the dropped one and leaves the edit in place.
-    """
-    repo_root = agent_dir.parent
-    trackers_src = bundle / "agents" / "trackers"
-    trackers_src.mkdir(parents=True, exist_ok=True)
-    (trackers_src / "github.json").write_text(json.dumps({"verbs": {}}))
-    (trackers_src / "github-board.sh").write_text("#!/bin/sh\n")
-    monkeypatch.setattr(
-        "wfctl.cli._GITHUB_TRACKER_FILES", ("github.json", "github-board.sh")
-    )
-    runner.invoke(app, ["install-skills", "--tracker", "github", "--yes"])
-    recorded = {i["path"] for i in _recorded_items(_manifest(repo_root))}
-    assert ".agents/trackers/github-board.sh" in recorded, "fixture must record it"
-    monkeypatch.setattr("wfctl.cli._GITHUB_TRACKER_FILES", ("github.json",))
-    (trackers_src / "github-board.sh").unlink()
-
-    result = runner.invoke(app, ["doctor"])
-
-    assert ".agents/trackers/github-board.sh" in result.output
-    assert ".agents/trackers/github.json" not in result.output, "still shipped"
-    assert "no longer shipped" in result.output
-    assert "install-skills --prune" in result.output
-    assert "--tracker" not in result.output
-    assert result.exit_code == 1
-
-    edited = repo_root / ".agents" / "trackers" / "github.json"
-    edited.write_text(json.dumps({"verbs": {}, "hand_edited": True}))
-    runner.invoke(app, ["install-skills", "--prune", "--yes"])
-
-    assert "hand_edited" in edited.read_text(), "the repair must not overwrite an edit"
-
-    assert not (repo_root / ".agents" / "trackers" / "github-board.sh").exists()
-    assert (repo_root / ".agents" / "trackers" / "github.json").exists()
-    assert runner.invoke(app, ["doctor"]).exit_code == 0, "the printed repair clears it"
-
-
-def test_doctor_is_silent_when_the_bundle_loses_a_tracker_file_the_constant_names(
-    bundle: Path, agent_dir: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A tracker file missing from the bundle while the installer still names it is
-    a broken bundle, which the installer warns about, and not a path it dropped.
-
-    Reporting it as dropped would offer a prune that deletes a file wfctl still
-    ships.
-    """
-    repo_root = agent_dir.parent
-    trackers_src = bundle / "agents" / "trackers"
-    trackers_src.mkdir(parents=True, exist_ok=True)
-    (trackers_src / "github.json").write_text(json.dumps({"verbs": {}}))
-    (trackers_src / "github-board.sh").write_text("#!/bin/sh\n")
-    monkeypatch.setattr(
-        "wfctl.cli._GITHUB_TRACKER_FILES", ("github.json", "github-board.sh")
-    )
-    runner.invoke(app, ["install-skills", "--tracker", "github", "--yes"])
-    (trackers_src / "github-board.sh").unlink()
-
-    result = runner.invoke(app, ["doctor"])
-
-    assert "no longer shipped" not in result.output, result.output
-    assert (repo_root / ".agents" / "trackers" / "github-board.sh").exists()
-
-
-def test_doctor_reports_a_tracker_file_of_a_backend_that_is_no_longer_recorded(
-    bundle: Path, agent_dir: Path
-) -> None:
-    """The installer carries forward only the recorded backend's files, so a
-    github file left on record after the manifest names another backend is one it
-    would no longer write, and the plain prune repairs it.
-    """
-    repo_root = agent_dir.parent
-    trackers_src = bundle / "agents" / "trackers"
-    trackers_src.mkdir(parents=True, exist_ok=True)
-    (trackers_src / "github.json").write_text(json.dumps({"verbs": {}}))
-    runner.invoke(app, ["install-skills", "--tracker", "github", "--yes"])
-    manifest_file = repo_root / ".wf-skills-manifest.json"
-    manifest = json.loads(manifest_file.read_text())
-    manifest["tracker"] = "jira"
-    manifest_file.write_text(json.dumps(manifest))
-
-    result = runner.invoke(app, ["doctor"])
-
-    assert ".agents/trackers/github.json" in result.output
-    assert "--tracker" not in result.output
-    assert result.exit_code == 1
 
 
 def test_doctor_skips_bundle_check_for_from_source_layers(
@@ -2438,7 +2313,6 @@ def test_declining_the_tracker_is_not_asked_again(bundle: Path,
     import os
     from wfctl import cli
     monkeypatch.setattr(cli, "_interactive", lambda: True)
-    _add_tracker(bundle)
     repo_root = Path(os.environ["WFCTL_REPO_ROOT"])
 
     first = runner.invoke(
@@ -3755,10 +3629,10 @@ def test_the_replacement_notice_is_future_tense(
     assert f"Will replace an install from {source.resolve()}" in result.output
 
 
-@pytest.mark.parametrize("chosen,installs", [("github", True), (None, False)])
+@pytest.mark.parametrize("chosen", ["github", None])
 def test_install_skills_inherits_the_tracker_from_the_main_checkout(
     bundle: Path, agent_dir: Path, tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch, chosen: str | None, installs: bool,
+    monkeypatch: pytest.MonkeyPatch, chosen: str | None,
 ) -> None:
     """A worktree comes up with the project's tracker without anyone answering.
 
@@ -3771,7 +3645,6 @@ def test_install_skills_inherits_the_tracker_from_the_main_checkout(
     import json
     import os
     import subprocess
-    _add_tracker(bundle)
     main = Path(os.environ["WFCTL_REPO_ROOT"])
     (main / ".wf-skills-manifest.json").write_text(json.dumps({"tracker": chosen}))
     wt = tmp_path / "wt" / "184-tracker"
@@ -3786,39 +3659,8 @@ def test_install_skills_inherits_the_tracker_from_the_main_checkout(
     assert result.exit_code == 0, result.output
     manifest = json.loads((wt / ".wf-skills-manifest.json").read_text())
     assert manifest["tracker"] == chosen
-    assert (wt / ".agents" / "trackers" / "github.json").exists() is installs
-
-
-def test_a_bare_install_delivers_a_backend_file_the_repo_is_missing(
-    bundle: Path, agent_dir: Path
-) -> None:
-    """A new file in a tracker backend reaches a repo that already installed one.
-
-    #260: the copy loop ran only when the run itself selected a tracker, and the
-    branch that notices a missing file was gated on the manifest having no
-    tracker key — so every repo that had ever installed one fell between the two.
-    A backend gaining a file (`github-issue-create.sh`, #232) reached only the
-    worktree that happened to run the explicit `--tracker` form, and `doctor`
-    reported green in the ones it had not.
-
-    `/start-session` runs the bare form, so this is the path the fix has to work
-    on; one that needs a flag has not fixed it.
-    """
-    repo_root = agent_dir.parent
-    _add_tracker(bundle)
-    assert runner.invoke(app, ["install-skills", "--tracker", "github"]).exit_code == 0
-    (repo_root / ".agents" / "trackers" / "github-issue-create.sh").unlink()
-
-    result = runner.invoke(app, ["install-skills", "--yes"])
-
-    assert result.exit_code == 0, result.output
-    assert (repo_root / ".agents" / "trackers" / "github-issue-create.sh").exists()
-    recorded = {
-        i["path"]
-        for i in json.loads((repo_root / ".wf-skills-manifest.json").read_text())
-        ["base"]["items"]
-    }
-    assert ".agents/trackers/github-issue-create.sh" in recorded
+    # The GitHub backend runs from wfctl's package, so inheriting it copies nothing.
+    assert not (wt / ".agents" / "trackers").exists()
 
 
 def test_a_bare_install_says_nothing_about_a_backend_it_cannot_fill(
@@ -3834,7 +3676,6 @@ def test_a_bare_install_says_nothing_about_a_backend_it_cannot_fill(
     is once per session start with no repair the fill can perform.
     """
     repo_root = agent_dir.parent
-    _add_tracker(bundle)
     assert runner.invoke(app, ["install-skills", "--yes"]).exit_code == 0
     manifest_path = repo_root / ".wf-skills-manifest.json"
     manifest = json.loads(manifest_path.read_text())
@@ -3850,104 +3691,10 @@ def test_a_bare_install_says_nothing_about_a_backend_it_cannot_fill(
     assert json.loads(manifest_path.read_text())["tracker"] == "acme"
 
 
-def test_a_bare_install_does_not_write_through_a_dangling_backend_symlink(
-    bundle: Path, agent_dir: Path, tmp_path: Path
-) -> None:
-    """A broken link in the backend is a placement, not a gap to fill.
-
-    `Path.exists()` follows symlinks, so a dangling one reads as absent and the
-    fill plans a copy. `shutil.copy2` then follows the link the other way and
-    creates its target — for an absolute link, a file written outside the
-    repository, with no foreign-overwrite prompt (the destination "does not
-    exist") and no backup. Both halves are silent, and the fill is what puts
-    `.agents/trackers/` on the unattended `--yes` path in the first place.
-    """
-    repo_root = agent_dir.parent
-    _add_tracker(bundle)
-    assert runner.invoke(app, ["install-skills", "--tracker", "github"]).exit_code == 0
-    outside = tmp_path / "outside" / "gone.sh"
-    outside.parent.mkdir(parents=True)
-    link = repo_root / ".agents" / "trackers" / "github-issue-create.sh"
-    link.unlink()
-    link.symlink_to(outside)
-
-    result = runner.invoke(app, ["install-skills", "--yes"])
-
-    assert result.exit_code == 0, result.output
-    assert not outside.exists(), "the install wrote through the link"
-    assert link.is_symlink(), "the link itself was replaced"
-    # And it stays on record. The same `exists()` in the #209 carry-forward drops
-    # a dangling link, after which the orphan check calls a path wfctl still
-    # ships "no longer shipped" and offers `--prune` — which deletes the link.
-    assert "no longer shipped" not in result.output, result.output
-
-
-def test_a_bare_install_leaves_a_hand_edited_backend_file_alone(
-    bundle: Path, agent_dir: Path
-) -> None:
-    """Filling one missing file does not rewrite the ones already there.
-
-    The fill above is what makes `--yes` reach `.agents/trackers/` at all, and
-    that directory is not gitignored — a project may commit and hand-edit its
-    backend. Copying the whole set would replace that edit with the bundle's
-    stock file and report success, which is the trade #260 refused: delivery is
-    worth having, silently overwriting someone's config is not.
-    """
-    repo_root = agent_dir.parent
-    _add_tracker(bundle)
-    assert runner.invoke(app, ["install-skills", "--tracker", "github"]).exit_code == 0
-    config = repo_root / ".agents" / "trackers" / "github.json"
-    mine = '{"verbs": {"list": ["gh", "issue", "list", "--limit", "99"]}}\n'
-    config.write_text(mine)
-    (repo_root / ".agents" / "trackers" / "github-issue-create.sh").unlink()
-
-    result = runner.invoke(app, ["install-skills", "--yes"])
-
-    assert result.exit_code == 0, result.output
-    assert config.read_text() == mine
-    assert (repo_root / ".agents" / "trackers" / "github-issue-create.sh").exists()
-
-
-def test_a_later_bare_install_keeps_the_backend_on_record(
-    bundle: Path, agent_dir: Path
-) -> None:
-    """The tracker's files survive installs that do not name a tracker.
-
-    The copy loop runs only on a run that selected one, so without the carry
-    forward every later `install-skills` drops the backend from the record and
-    then diffs it as dropped upstream — and `--prune` acts on that. Two files
-    make it a break rather than a mess: `github.json` names `github-board.sh` in
-    its `start` argv, so losing half the pair leaves a config pointing at a path
-    that is gone.
-
-    The deselect at the end is the other half of the same rule: this must keep
-    the record alive, not make it permanent.
-    """
-    import json
-    repo_root = agent_dir.parent
-    _add_tracker(bundle)
-    assert runner.invoke(app, ["install-skills", "--tracker", "github"]).exit_code == 0
-
-    result = runner.invoke(app, ["install-skills"])
-    assert result.exit_code == 0
-    assert "no longer shipped" not in result.output, result.output
-    recorded = {
-        i["path"]
-        for i in json.loads((repo_root / ".wf-skills-manifest.json").read_text())
-        ["base"]["items"]
-    }
-    assert ".agents/trackers/github.json" in recorded
-    assert ".agents/trackers/github-board.sh" in recorded
-
-    deselected = runner.invoke(app, ["install-skills", "--tracker", "none"])
-    assert "no longer shipped" in deselected.output
-    assert "github-board.sh" in deselected.output
-
-
 def test_inherited_tracker_leaves_a_committed_config_alone(
     bundle: Path, agent_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A project that commits its backend config gets it back untouched.
+    """A project that commits its custom backend's config gets it back untouched.
 
     `.agents/trackers/` is deliberately not gitignored — see
     test_install_skills_does_not_gitignore_tracker_config — so a worktree checks
@@ -3961,9 +3708,8 @@ def test_inherited_tracker_leaves_a_committed_config_alone(
     import json
     import os
     import subprocess
-    _add_tracker(bundle)
     main = Path(os.environ["WFCTL_REPO_ROOT"])
-    committed = main / ".agents" / "trackers" / "github.json"
+    committed = main / ".agents" / "trackers" / "hub.json"
     committed.parent.mkdir(parents=True)
     mine = '{"verbs": {"list": ["gh", "issue", "list", "--limit", "99"]}}\n'
     committed.write_text(mine)
@@ -3976,7 +3722,7 @@ def test_inherited_tracker_leaves_a_committed_config_alone(
     # a worktree that checked one out would have the key already and inherit
     # nothing — the shape that made an earlier draft of this test pass against
     # the very bug it exists to catch.
-    (main / ".wf-skills-manifest.json").write_text(json.dumps({"tracker": "github"}))
+    (main / ".wf-skills-manifest.json").write_text(json.dumps({"tracker": "hub"}))
     wt = tmp_path / "wt" / "184-committed"
     subprocess.run(
         ["git", "-C", str(main), "worktree", "add", "-b", "184-committed", str(wt)],
@@ -3989,15 +3735,11 @@ def test_inherited_tracker_leaves_a_committed_config_alone(
 
     assert result.exit_code == 0, result.output
     assert "Proceed?" not in result.output, "a tracked config is not a foreign overwrite"
-    assert (wt / ".agents" / "trackers" / "github.json").read_text() == mine
+    assert (wt / ".agents" / "trackers" / "hub.json").read_text() == mine
     manifest = json.loads((wt / ".wf-skills-manifest.json").read_text())
-    assert manifest["tracker"] == "github"
-    # The install ran to completion rather than aborting before the copy loop.
+    assert manifest["tracker"] == "hub"
+    # The install ran to completion rather than aborting partway.
     assert (wt / ".agents" / "skills" / "test-skill" / "SKILL.md").exists()
-    # And the half the project did not commit still arrives: `github.json`
-    # names the script in its `start` argv, so a config kept without it declares
-    # a verb that exits 127.
-    assert (wt / ".agents" / "trackers" / "github-board.sh").exists()
 
 
 # --- doctor: a key two features both claim (#271)
@@ -4543,3 +4285,615 @@ def test_install_ignores_the_threat_model_checkpoints(agent_dir: Path) -> None:
 
     lines = (repo_root / ".gitignore").read_text().splitlines()
     assert ".threat-model-state/" in lines
+
+
+# --- retiring the GitHub backend copies an older install recorded (#266) ---
+
+_SOURCE = Path(__file__).resolve().parents[1]
+_TRACKERS = ".agents/trackers"
+_REMOVED = "Removed 6 github tracker files wfctl installed"
+
+
+def _git_source(*args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(_SOURCE), *args], capture_output=True, text=True, check=True,
+    ).stdout
+
+
+def _first_release_bytes(name: str) -> bytes:
+    """The file as the commit that added it held it, which is an earlier release
+    than the current one for every file that changed since."""
+    added = _git_source(
+        "log", "--diff-filter=A", "--format=%H", "--", f"wfctl/agents/trackers/{name}",
+    ).split()[-1]
+    return subprocess.run(
+        ["git", "-C", str(_SOURCE), "show", f"{added}:wfctl/agents/trackers/{name}"],
+        capture_output=True, check=True,
+    ).stdout
+
+
+def _an_older_github_install(repo_root: Path) -> list[str]:
+    """What an older wfctl left behind: the six files at `.agents/trackers/`,
+    each holding bytes wfctl once shipped, recorded in the base layer, with the
+    tracker set to `github`. Returns the six recorded paths."""
+    from wfctl.cli import _GITHUB_TRACKER_FILES
+
+    assert runner.invoke(app, ["install-skills", "--yes"]).exit_code == 0
+    folder = repo_root / _TRACKERS
+    folder.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for name in _GITHUB_TRACKER_FILES:
+        (folder / name).write_bytes(_first_release_bytes(name))
+        paths.append(f"{_TRACKERS}/{name}")
+    manifest = _manifest(repo_root)
+    manifest["base"]["items"].extend({"path": p} for p in paths)
+    manifest["tracker"] = "github"
+    (repo_root / ".wf-skills-manifest.json").write_text(json.dumps(manifest))
+    return paths
+
+
+def _tracker_items(repo_root: Path) -> list[dict]:
+    return [
+        i for i in _manifest(repo_root)["base"]["items"]
+        if i["path"].startswith(f"{_TRACKERS}/")
+    ]
+
+
+def test_the_shipped_versions_hold_every_committed_copy_of_the_github_backend() -> None:
+    """Install tells a past release's copy from an edit by its blob id, so a
+    version missing from the set would be backed up as if someone edited it,
+    and the backup would come back on the next uninstall. The set is rebuilt
+    from history here so a missed version fails CI instead of a user's install."""
+    from wfctl.cli import _GITHUB_SHIPPED_BLOBS, _GITHUB_TRACKER_FILES
+
+    shallow = _git_source("rev-parse", "--is-shallow-repository").strip()
+    assert shallow == "false", (
+        "this test reads every committed version of the GitHub backend, so it "
+        "needs full history: set `fetch-depth: 0` on the CI checkout"
+    )
+    # A backend file the list doesn't name would never be retired, and doctor
+    # wouldn't report its record either, so a name added at the old path by a
+    # branch that merges later fails here.
+    committed = {
+        line.rpartition("/")[2]
+        for line in _git_source(
+            "log", "--format=", "--name-only", "--", "wfctl/agents/trackers/",
+        ).splitlines()
+        if line.rpartition("/")[2].startswith("github")
+    }
+    assert committed == set(_GITHUB_TRACKER_FILES)
+    for name in _GITHUB_TRACKER_FILES:
+        log = _git_source(
+            "log", "--format=", "--raw", "--no-abbrev", "--", f"wfctl/agents/trackers/{name}",
+        )
+        ids = {
+            blob for line in log.splitlines() if line.startswith(":")
+            for blob in line.split()[2:4]
+        } - {"0" * 40}
+        assert _GITHUB_SHIPPED_BLOBS.get(name, frozenset()) == frozenset(ids), name
+
+
+def test_a_bare_install_removes_the_github_copies_an_older_install_recorded(
+    bundle: Path, agent_dir: Path,
+) -> None:
+    """Without `--prune` these copies used to stay on disk marked `orphaned`,
+    looking live while wfctl ran its own backend, and `doctor` reported them on
+    every run. They hold bytes wfctl shipped, so they go with no backup."""
+    repo_root = agent_dir.parent
+    paths = _an_older_github_install(repo_root)
+
+    result = runner.invoke(app, ["install-skills", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert _REMOVED in " ".join(result.output.split())
+    assert not any((repo_root / p).exists() for p in paths)
+    assert _tracker_items(repo_root) == []
+    assert not (repo_root / ".wf-skills-backup" / _TRACKERS).exists()
+    assert "Backed up" not in result.output
+
+
+@pytest.mark.parametrize("flags", [[], ["--prune"]])
+def test_an_edited_github_copy_is_backed_up_and_recorded_before_it_goes(
+    bundle: Path, agent_dir: Path, flags: list[str],
+) -> None:
+    """A repository may have edited a copy, such as its board column names.
+    Deleting it would lose that work, so install moves it to the backup folder
+    and keeps a record that `uninstall-skills` restores from. `--prune` used to
+    delete an orphan with no backup, so it gets the same treatment here."""
+    repo_root = agent_dir.parent
+    _an_older_github_install(repo_root)
+    board = repo_root / _TRACKERS / "github-board.sh"
+    edited = board.read_bytes() + b"# our columns\n"
+    board.write_bytes(edited)
+
+    result = runner.invoke(app, ["install-skills", "--yes", *flags])
+
+    assert result.exit_code == 0, result.output
+    backup = repo_root / ".wf-skills-backup" / _TRACKERS / "github-board.sh"
+    assert not board.exists()
+    assert backup.exists()
+    assert backup.read_bytes() == edited
+    assert _tracker_items(repo_root) == [{
+        "path": f"{_TRACKERS}/github-board.sh",
+        "backup": f".wf-skills-backup/{_TRACKERS}/github-board.sh",
+        "retired": True,
+    }]
+    output = " ".join(result.output.split())
+    assert "Backed up 1 pre-existing file(s)" in output
+    assert _REMOVED in output
+
+
+def test_a_github_copy_that_replaced_an_original_puts_the_original_back(
+    bundle: Path, agent_dir: Path,
+) -> None:
+    """An older install that wrote over the repository's own `github.json` kept
+    it as a backup. Dropping the record without restoring it would strand the
+    repository's file in the backup folder with nothing left to restore it."""
+    repo_root = agent_dir.parent
+    _an_older_github_install(repo_root)
+    backup = repo_root / ".wf-skills-backup" / _TRACKERS / "github.json"
+    backup.parent.mkdir(parents=True)
+    backup.write_text('{"ours": true}\n')
+    manifest = _manifest(repo_root)
+    for item in manifest["base"]["items"]:
+        if item["path"] == f"{_TRACKERS}/github.json":
+            item["backup"] = f".wf-skills-backup/{_TRACKERS}/github.json"
+    (repo_root / ".wf-skills-manifest.json").write_text(json.dumps(manifest))
+
+    result = runner.invoke(app, ["install-skills", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert (repo_root / _TRACKERS / "github.json").read_text() == '{"ours": true}\n'
+    assert not backup.exists()
+    assert _tracker_items(repo_root) == []
+
+
+def test_a_second_install_after_the_cleanup_changes_nothing(
+    bundle: Path, agent_dir: Path,
+) -> None:
+    """The cleanup runs once. A repeat that printed the lines again would read
+    as wfctl deleting something new on every session start."""
+    repo_root = agent_dir.parent
+    _an_older_github_install(repo_root)
+    runner.invoke(app, ["install-skills", "--yes"])
+    before = _manifest(repo_root)["base"]["items"]
+
+    again = runner.invoke(app, ["install-skills", "--yes"])
+    doctor = runner.invoke(app, ["doctor"])
+
+    assert again.exit_code == 0, again.output
+    assert "github tracker" not in again.output
+    assert "Backed up" not in again.output
+    assert _manifest(repo_root)["base"]["items"] == before
+    assert _TRACKERS not in doctor.output
+
+
+def test_a_symlinked_or_missing_github_copy_is_handled_without_a_backup(
+    bundle: Path, agent_dir: Path, tmp_path: Path,
+) -> None:
+    """A recorded path that is a link has the link removed and never its target,
+    as `--prune` does, since the link is what wfctl recorded. A recorded path
+    already gone has its record dropped and isn't counted."""
+    repo_root = agent_dir.parent
+    _an_older_github_install(repo_root)
+    target = tmp_path / "elsewhere.sh"
+    target.write_text("#!/usr/bin/env bash\n")
+    parent = repo_root / _TRACKERS / "github-issue-parent.sh"
+    parent.unlink()
+    parent.symlink_to(target)
+    (repo_root / _TRACKERS / "github-change-branch.sh").unlink()
+
+    result = runner.invoke(app, ["install-skills", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert not os.path.lexists(parent)
+    assert target.exists()
+    assert "Removed 5 github tracker files" in " ".join(result.output.split())
+    assert _tracker_items(repo_root) == []
+    assert "Backed up" not in result.output
+
+
+def test_github_copies_below_a_symlink_are_left_and_kept_on_record(
+    bundle: Path, agent_dir: Path, tmp_path: Path,
+) -> None:
+    """A path below a symlink may sit outside the repository, so install leaves
+    it, as `--prune` does, and keeps its record unchanged so the next install
+    tries again. Marking it `orphaned` would have `doctor` report it forever."""
+    repo_root = agent_dir.parent
+    _an_older_github_install(repo_root)
+    real = tmp_path / "real-trackers"
+    shutil.move(str(repo_root / _TRACKERS), str(real))
+    (repo_root / _TRACKERS).symlink_to(real, target_is_directory=True)
+    before = _tracker_items(repo_root)
+
+    result = runner.invoke(app, ["install-skills", "--yes"])
+    doctor = runner.invoke(app, ["doctor"])
+
+    assert result.exit_code == 0, result.output
+    assert f"{_TRACKERS} is a symlink, so {_TRACKERS}/github.json was left alone" in " ".join(result.output.split())
+    assert "github tracker" not in result.output
+    assert all((real / p.split("/")[-1]).exists() for p in (i["path"] for i in before))
+    assert _tracker_items(repo_root) == before
+    assert _TRACKERS not in doctor.output
+
+
+def test_an_edited_github_copy_stays_when_the_backup_folder_is_a_symlink(
+    bundle: Path, agent_dir: Path, tmp_path: Path,
+) -> None:
+    """Moving an edited copy into a symlinked backup folder would move it out of
+    the repository. A repository can commit that link, and this step runs on
+    every unattended install, so the copy stays where it is and keeps its record.
+    The unedited copies never move into the backup folder, so they still go."""
+    repo_root = agent_dir.parent
+    _an_older_github_install(repo_root)
+    board = repo_root / _TRACKERS / "github-board.sh"
+    edited = board.read_bytes() + b"# our columns\n"
+    board.write_bytes(edited)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (repo_root / ".wf-skills-backup").symlink_to(outside, target_is_directory=True)
+
+    result = runner.invoke(app, ["install-skills", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert board.read_bytes() == edited
+    assert not (outside / _TRACKERS / "github-board.sh").exists()
+    output = " ".join(result.output.split())
+    assert f".wf-skills-backup is a symlink, so {_TRACKERS}/github-board.sh was left alone" in output
+    assert [i["path"] for i in _tracker_items(repo_root)] == [f"{_TRACKERS}/github-board.sh"]
+    assert not any(i.get("orphaned") for i in _tracker_items(repo_root))
+
+
+def test_a_folder_at_a_recorded_github_path_is_backed_up_not_deleted(
+    bundle: Path, agent_dir: Path,
+) -> None:
+    """wfctl recorded a file at the path, so a folder found there is the
+    repository's own. Deleting it would lose its contents with no backup,
+    where an edited file at the same path is kept."""
+    repo_root = agent_dir.parent
+    _an_older_github_install(repo_root)
+    board = repo_root / _TRACKERS / "github-board.sh"
+    board.unlink()
+    board.mkdir()
+    (board / "notes.txt").write_text("ours\n")
+
+    result = runner.invoke(app, ["install-skills", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    backup = repo_root / ".wf-skills-backup" / _TRACKERS / "github-board.sh"
+    assert (backup / "notes.txt").read_text() == "ours\n"
+    assert not board.exists()
+
+
+def test_a_recorded_backup_below_a_symlink_is_not_moved_into_the_repository(
+    bundle: Path, agent_dir: Path, tmp_path: Path,
+) -> None:
+    """A manifest names the backup it restores, and a repository can commit both
+    the manifest and a symlinked folder on that path. Restoring through the link
+    would move a file from outside the repository and delete it there."""
+    repo_root = agent_dir.parent
+    _an_older_github_install(repo_root)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    victim = outside / "github.json"
+    victim.write_text('{"not": "yours"}\n')
+    (repo_root / ".wf-skills-backup").mkdir()
+    (repo_root / ".wf-skills-backup" / "lnk").symlink_to(outside, target_is_directory=True)
+    manifest = _manifest(repo_root)
+    for item in manifest["base"]["items"]:
+        if item["path"] == f"{_TRACKERS}/github.json":
+            item["backup"] = ".wf-skills-backup/lnk/github.json"
+    (repo_root / ".wf-skills-manifest.json").write_text(json.dumps(manifest))
+
+    result = runner.invoke(app, ["install-skills", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert victim.read_text() == '{"not": "yours"}\n'
+    assert (repo_root / _TRACKERS / "github.json").read_text() != victim.read_text()
+    assert f".wf-skills-backup/lnk is a symlink, so {_TRACKERS}/github.json was left alone" in " ".join(result.output.split())
+
+
+def test_a_recorded_backup_outside_the_backup_folder_is_not_restored(
+    bundle: Path, agent_dir: Path,
+) -> None:
+    """Every backup wfctl makes is under `.wf-skills-backup/`, so a manifest
+    naming one anywhere else was written by hand or committed. Restoring it
+    would move any file in the repository into `.agents/trackers/` on an
+    unattended install."""
+    repo_root = agent_dir.parent
+    _an_older_github_install(repo_root)
+    app_file = repo_root / "src" / "app.py"
+    app_file.parent.mkdir()
+    app_file.write_text("print('ours')\n")
+    manifest = _manifest(repo_root)
+    for item in manifest["base"]["items"]:
+        if item["path"] == f"{_TRACKERS}/github.json":
+            item["backup"] = "src/app.py"
+    (repo_root / ".wf-skills-manifest.json").write_text(json.dumps(manifest))
+
+    result = runner.invoke(app, ["install-skills", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert app_file.read_text() == "print('ours')\n"
+    assert (
+        f"its recorded backup src/app.py is outside .wf-skills-backup, so "
+        f"{_TRACKERS}/github.json was left alone"
+    ) in " ".join(result.output.split())
+
+
+def test_uninstall_restores_a_retired_github_copy_and_installs_leave_its_record(
+    bundle: Path, agent_dir: Path,
+) -> None:
+    """The record of a backed-up copy exists only so uninstall can put the
+    copy back. Later installs must carry it as it is: treating it as a copy to
+    remove, or as an orphan, would lose the backup's only pointer. Nothing is
+    written at its path, so it gets no ignore entry either."""
+    repo_root = agent_dir.parent
+    _an_older_github_install(repo_root)
+    board = repo_root / _TRACKERS / "github-board.sh"
+    edited = board.read_bytes() + b"# our columns\n"
+    board.write_bytes(edited)
+    runner.invoke(app, ["install-skills", "--yes"])
+    retired = _tracker_items(repo_root)
+
+    again = runner.invoke(app, ["install-skills", "--yes"])
+    doctor = runner.invoke(app, ["doctor"])
+
+    assert _tracker_items(repo_root) == retired
+    assert "github" not in again.output
+    assert "github-board.sh" not in doctor.output
+    gitignore = (repo_root / ".gitignore").read_text().splitlines()
+    assert f"{_TRACKERS}/github-board.sh" not in gitignore
+
+    result = runner.invoke(app, ["uninstall-skills", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert board.read_bytes() == edited
+
+
+# --- an unrecorded github.json is reported, not deleted (#266) ---
+
+_UNUSED = ".agents/trackers/github.json isn't used — wfctl's built-in github backend is."
+
+
+def test_an_unrecorded_github_json_is_kept_and_reported_as_unused(
+    bundle: Path, agent_dir: Path,
+) -> None:
+    """A `github.json` wfctl has no record of may be one the repository
+    committed, so install never deletes it. Since nothing reads it any more,
+    `doctor` says so, or the user keeps editing a file that does nothing. The
+    notice leaves the exit code alone, since the file breaks nothing."""
+    repo_root = agent_dir.parent
+    runner.invoke(app, ["install-skills", "--tracker", "github", "--yes"])
+    mine = repo_root / _TRACKERS / "github.json"
+    mine.parent.mkdir(parents=True)
+    mine.write_text('{"verbs": {}}\n')
+
+    install = runner.invoke(app, ["install-skills", "--yes"])
+    doctor = runner.invoke(app, ["doctor"])
+
+    assert install.exit_code == 0, install.output
+    assert mine.read_text() == '{"verbs": {}}\n'
+    output = " ".join(doctor.output.split())
+    assert _UNUSED in output
+    assert "Delete it, or rename it to use it as a custom backend." in output
+    assert doctor.exit_code == 0, doctor.output
+
+
+def test_a_github_json_beside_another_backend_gets_no_notice(
+    bundle: Path, agent_dir: Path,
+) -> None:
+    """On a custom backend, a file named `github.json` is the repository's
+    business, and wfctl isn't running any GitHub backend it could be confused
+    with."""
+    repo_root = agent_dir.parent
+    folder = repo_root / _TRACKERS
+    folder.mkdir(parents=True)
+    (folder / "jira.json").write_text('{"verbs": {"list": ["true"]}}\n')
+    (folder / "github.json").write_text('{"verbs": {}}\n')
+    runner.invoke(app, ["install-skills", "--tracker", "jira", "--yes"])
+
+    doctor = runner.invoke(app, ["doctor"])
+
+    assert "isn't used" not in doctor.output
+
+
+def test_an_edited_copy_beside_an_earlier_backup_keeps_both_files(
+    bundle: Path, agent_dir: Path,
+) -> None:
+    """The case the user decided at specify: a recorded `github.json` the
+    repository edited, whose item also holds a backup of the repository's own
+    file from before an older install wrote over it. Install backs up the edit
+    beside the earlier backup and restores the original, so neither is lost.
+    `doctor` then reports the restored file as unused, and uninstall leaves both
+    files where they are and names the backup, rather than writing the edit
+    over the original."""
+    repo_root = agent_dir.parent
+    _an_older_github_install(repo_root)
+    config = repo_root / _TRACKERS / "github.json"
+    config.write_text('{"edited": true}\n')
+    earlier = repo_root / ".wf-skills-backup" / _TRACKERS / "github.json"
+    earlier.parent.mkdir(parents=True)
+    earlier.write_text('{"original": true}\n')
+    manifest = _manifest(repo_root)
+    for item in manifest["base"]["items"]:
+        if item["path"] == f"{_TRACKERS}/github.json":
+            item["backup"] = f".wf-skills-backup/{_TRACKERS}/github.json"
+    (repo_root / ".wf-skills-manifest.json").write_text(json.dumps(manifest))
+
+    runner.invoke(app, ["install-skills", "--yes"])
+    doctor = runner.invoke(app, ["doctor"])
+
+    second = earlier.with_name("github.json.2")
+    assert config.read_text() == '{"original": true}\n'
+    assert second.read_text() == '{"edited": true}\n'
+    assert _UNUSED in " ".join(doctor.output.split())
+
+    result = runner.invoke(app, ["uninstall-skills", "--yes"])
+
+    assert config.read_text() == '{"original": true}\n'
+    assert second.read_text() == '{"edited": true}\n'
+    output = " ".join(result.output.split())
+    assert (
+        f"{_TRACKERS}/github.json exists, so its backup "
+        f".wf-skills-backup/{_TRACKERS}/github.json.2 was left in place"
+    ) in output
+
+
+def _point_the_commands_backup_at(repo_root: Path, backup: str) -> None:
+    """Rewrite the record of `.claude/commands/test-cmd.md` to name `backup`,
+    as a committed or hand-edited manifest can."""
+    with _edit_manifest(repo_root) as manifest:
+        for item in manifest["claude"]["items"]:
+            if item["path"] == ".claude/commands/test-cmd.md":
+                item["backup"] = backup
+
+
+def _a_backup_through_a_symlink(repo_root: Path, tmp_path: Path) -> Path:
+    """Put the user's file outside the repository and a symlinked folder inside
+    `.wf-skills-backup/` that reaches it. Returns the file outside."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    victim = outside / "test-cmd.md"
+    victim.write_text("# not yours\n")
+    (repo_root / ".wf-skills-backup").mkdir(exist_ok=True)
+    (repo_root / ".wf-skills-backup" / "lnk").symlink_to(outside, target_is_directory=True)
+    _point_the_commands_backup_at(repo_root, ".wf-skills-backup/lnk/test-cmd.md")
+    return victim
+
+
+def test_prune_does_not_restore_a_backup_through_a_symlinked_folder(
+    bundle: Path, agent_dir: Path, tmp_path: Path,
+) -> None:
+    """The retirement step refused this move, and `--prune` made it. Restoring
+    through the link moves a file from outside the repository into it and
+    deletes it where it was."""
+    repo_root = agent_dir.parent
+    _install_claude()
+    victim = _a_backup_through_a_symlink(repo_root, tmp_path)
+    _rename_shipped_command(bundle, "test-cmd.md", "speckit.test-cmd.md")
+
+    result = _install_claude("--prune")
+
+    assert result.exit_code == 0, result.output
+    assert victim.read_text() == "# not yours\n"
+    assert (
+        ".wf-skills-backup/lnk is a symlink, so .claude/commands/test-cmd.md was left alone"
+    ) in " ".join(result.output.split())
+
+
+def test_prune_does_not_restore_a_backup_outside_the_backup_folder(
+    bundle: Path, agent_dir: Path,
+) -> None:
+    """Every backup wfctl makes is under `.wf-skills-backup/`, so a record
+    naming `src/app.py` would move a file of the repository's own into
+    `.claude/commands/` on an unattended install."""
+    repo_root = agent_dir.parent
+    _install_claude()
+    app_file = repo_root / "src" / "app.py"
+    app_file.parent.mkdir()
+    app_file.write_text("print('ours')\n")
+    _point_the_commands_backup_at(repo_root, "src/app.py")
+    _rename_shipped_command(bundle, "test-cmd.md", "speckit.test-cmd.md")
+
+    result = _install_claude("--prune")
+
+    assert result.exit_code == 0, result.output
+    assert app_file.read_text() == "print('ours')\n"
+    assert (
+        "its recorded backup src/app.py is outside .wf-skills-backup, so "
+        ".claude/commands/test-cmd.md was left alone"
+    ) in " ".join(result.output.split())
+    kept = [i for i in _manifest(repo_root)["claude"]["items"]
+            if i["path"] == ".claude/commands/test-cmd.md"]
+    assert kept and kept[0].get("orphaned"), (
+        "a refused item stays on record, so the file it left isn't unrecorded"
+    )
+
+
+def test_uninstall_does_not_restore_a_backup_through_a_symlinked_folder(
+    bundle: Path, agent_dir: Path, tmp_path: Path,
+) -> None:
+    """The same move on the teardown path, which reads the same record."""
+    repo_root = agent_dir.parent
+    _install_claude()
+    victim = _a_backup_through_a_symlink(repo_root, tmp_path)
+
+    result = runner.invoke(app, ["uninstall-skills", "--agent", "claude"])
+
+    assert result.exit_code == 0, result.output
+    assert victim.read_text() == "# not yours\n"
+    assert (
+        ".wf-skills-backup/lnk is a symlink, so .claude/commands/test-cmd.md was left alone"
+    ) in " ".join(result.output.split())
+
+
+def test_uninstall_does_not_restore_a_backup_outside_the_backup_folder(
+    bundle: Path, agent_dir: Path,
+) -> None:
+    """The same hand-edited record on the teardown path."""
+    repo_root = agent_dir.parent
+    _install_claude()
+    app_file = repo_root / "src" / "app.py"
+    app_file.parent.mkdir()
+    app_file.write_text("print('ours')\n")
+    _point_the_commands_backup_at(repo_root, "src/app.py")
+
+    result = runner.invoke(app, ["uninstall-skills", "--agent", "claude"])
+
+    assert result.exit_code == 0, result.output
+    assert app_file.read_text() == "print('ours')\n"
+    assert (
+        "its recorded backup src/app.py is outside .wf-skills-backup, so "
+        ".claude/commands/test-cmd.md was left alone"
+    ) in " ".join(result.output.split())
+
+
+@pytest.mark.parametrize("backup", [".", 5, ".wf-skills-backup", ".wf-skills-backup/"])
+@pytest.mark.parametrize("command", ["prune", "uninstall"])
+def test_a_malformed_recorded_backup_is_left_alone_instead_of_crashing(
+    bundle: Path, agent_dir: Path, backup: object, command: str,
+) -> None:
+    """A committed manifest reaches the unattended install `/start-session`
+    runs. A `backup` of `.` has no first folder to compare, and a number isn't
+    a path, so both raised partway through instead of printing a warning. The
+    backup folder itself passed the check and would have moved every backup in
+    it onto one installed path."""
+    repo_root = agent_dir.parent
+    _install_claude()
+    with _edit_manifest(repo_root) as manifest:
+        for item in manifest["claude"]["items"]:
+            if item["path"] == ".claude/commands/test-cmd.md":
+                item["backup"] = backup
+    if command == "prune":
+        _rename_shipped_command(bundle, "test-cmd.md", "speckit.test-cmd.md")
+        result = _install_claude("--prune")
+    else:
+        result = runner.invoke(app, ["uninstall-skills", "--agent", "claude"])
+
+    assert result.exit_code == 0, result.output
+    assert (repo_root / ".claude" / "commands" / "test-cmd.md").exists()
+    assert "was left alone" in result.output
+
+
+def test_uninstall_warns_about_a_retired_record_whose_backup_is_not_a_path(
+    bundle: Path, agent_dir: Path,
+) -> None:
+    """Uninstall's warning for an occupied `retired` path printed the backup
+    before anything checked it, so a number in a committed manifest raised
+    partway through uninstall."""
+    repo_root = agent_dir.parent
+    runner.invoke(app, ["install-skills", "--yes"])
+    occupied = repo_root / _TRACKERS / "github-board.sh"
+    occupied.parent.mkdir(parents=True, exist_ok=True)
+    occupied.write_text("# ours\n")
+    with _edit_manifest(repo_root) as manifest:
+        manifest["base"]["items"].append(
+            {"path": f"{_TRACKERS}/github-board.sh", "backup": 5, "retired": True}
+        )
+
+    result = runner.invoke(app, ["uninstall-skills", "--agent", "base"])
+
+    assert result.exit_code == 0, result.output
+    assert occupied.read_text() == "# ours\n"
+    assert "was left in place" in result.output

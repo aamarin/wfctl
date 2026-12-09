@@ -24,3 +24,10 @@ graft wfctl/specify
 # ships by one mechanism in this repo rather than two (research.md § 4,
 # 423-the-promised-shape-is-a-shipped-data-file.md).
 graft wfctl/contracts
+
+# The GitHub tracker backend, which every GitHub verb runs from the installed
+# package. Outside `wfctl/agents` so install never copies it and a backend fix
+# doesn't change the bundle hash `doctor` reads as skills drift. Grafted for the
+# same one-mechanism reason as `wfctl/contracts`, and the wheel check compares it
+# against git, modes included.
+graft wfctl/tracker/backends

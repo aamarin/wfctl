@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from ._tracker import (
+        config_path,
         configured_key_pattern,
         dispatch,
         edit,
@@ -30,6 +31,7 @@ if TYPE_CHECKING:
 
 # Each public name, and the module and attribute it comes from.
 _LAZY = {
+    "config_path": ("._tracker", "config_path"),
     "configured_key_pattern": ("._tracker", "configured_key_pattern"),
     "dispatch": ("._tracker", "dispatch"),
     "edit": ("._tracker", "edit"),
@@ -41,6 +43,7 @@ _LAZY = {
 }
 
 __all__ = [
+    "config_path",
     "configured_key_pattern",
     "dispatch",
     "edit",

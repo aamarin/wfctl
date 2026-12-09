@@ -1,7 +1,9 @@
 """Issue-tracker dispatch — run the active backend's command for a verb.
 
 The active backend is named by the ``tracker`` key in ``.wf-skills-manifest.json``
-and defined by ``.agents/trackers/<name>.json``, a map of verb -> argv template.
+and defined by a map of verb -> argv template. ``github`` is read from this
+package's ``backends/github/``, and any other name from the repository's
+``.agents/trackers/<name>.json``.
 The supported-verb set IS the map's keys, so a backend cannot misdeclare its
 capabilities. Substitution builds argv *tokens* (never a shell string), so a
 ``{comment}`` containing ``$(...)`` or quotes is inert.
@@ -81,6 +83,11 @@ ALLOWED = {
 # branch and not the number of the change opened from it.
 ALLOWED_CHANGES = {"list": set(), "view": {"id"}, "fields": {"id"}, "branch": {"branch"}}
 
+# Placeholders any verb may use. `{me}` is the config's `identity`, and
+# `{backend_dir}` is the folder the config was read from, so a verb can name a
+# script kept beside its config and still run from the repository root.
+_ANYWHERE = frozenset({"me", "backend_dir"})
+
 # Placeholders a verb's template must use, keyed by section and verb. Only `edit`
 # needs this. It's called once per field, so a template without `{field}`, such
 # as `["jira", "edit", "{id}", "--summary", "{value}"]`, writes the body over
@@ -128,11 +135,11 @@ def _check_section(label: str, verbs: dict, allowed: dict, errs: list[str]) -> b
             continue
         used = {m for tok in argv for m in _PLACEHOLDER.findall(tok)}
         uses_me |= "me" in used
-        bad = used - allowed[verb] - {"me"}  # {me} is allowed everywhere
+        bad = used - allowed[verb] - _ANYWHERE
         if bad:
             errs.append(
                 f"{label} '{verb}': placeholder(s) {sorted(bad)} not allowed "
-                f"(allowed: {sorted(allowed[verb] | {'me'})})"
+                f"(allowed: {sorted(allowed[verb] | _ANYWHERE)})"
             )
         missing = _REQUIRED.get((label, verb), set()) - used
         if missing:
@@ -200,8 +207,48 @@ class _MissingParam(Exception):
         self.key = key
 
 
-def _load_tracker_config(repo_root: Path, name: str) -> dict | None:
-    path = repo_root / ".agents" / "trackers" / f"{name}.json"
+def builtin_backend_dir() -> Path:
+    """The folder holding the GitHub backend wfctl ships, inside this package.
+
+    `importlib.resources.files` rather than `__file__`, because it's how the
+    install bundle finds its own package data, so the repository keeps one way
+    to do that. The wheel is never zipped, so the result is a real folder whose
+    scripts a subprocess can run. Under `uv run` it's the working tree, which is
+    what lets a branch test its own change to a backend script.
+
+    A module-level function rather than a constant, so a test can patch the one
+    name every reader goes through (`stub_github_backend` in the test suite).
+    """
+    from importlib.resources import files
+
+    return Path(str(files("wfctl.tracker") / "backends" / "github"))
+
+
+def backend_dir(repo_root: Path, name: str) -> Path:
+    """The folder a backend's config is read from, and `{backend_dir}`'s value.
+
+    `github` is always wfctl's own copy, whatever the repository holds, since a
+    copy in the repository goes stale with every release
+    (`docs/architecture/github-backend-is-built-in.md`). Every other name is the
+    repository's, under `.agents/trackers/`.
+    """
+    if name == "github":
+        return builtin_backend_dir()
+    return repo_root / ".agents" / "trackers"
+
+
+def config_path(repo_root: Path, name: str) -> Path:
+    """Where the named backend's config is read from."""
+    return backend_dir(repo_root, name) / f"{name}.json"
+
+
+def _load_backend(repo_root: Path, name: str) -> tuple[dict, Path] | None:
+    """The named backend's config and the folder it came from, or None.
+
+    Every reader goes through here, so dispatch, `load_key_pattern` and
+    `tracker-check` can't disagree about which config a name means.
+    """
+    path = config_path(repo_root, name)
     if not path.exists():
         return None
     try:
@@ -211,9 +258,13 @@ def _load_tracker_config(repo_root: Path, name: str) -> dict | None:
     # A parse that succeeded says the file is JSON, not that it is a config.
     # A verb map written without its enclosing object parses fine and arrives
     # as a list, which every caller then calls `.get` on. Deciding it here is
-    # what makes the `dict | None` above true for the two callers rather than
-    # once per caller.
-    return config if isinstance(config, dict) else None
+    # what makes the return type true for every caller rather than once per
+    # caller.
+    if not isinstance(config, dict):
+        return None
+    # Absolute, because `{backend_dir}` names a script the verb runs from the
+    # repository root, and a relative folder would resolve against that root.
+    return config, path.parent.absolute()
 
 
 def load_key_pattern(repo_root: Path) -> str:
@@ -228,8 +279,8 @@ def load_key_pattern(repo_root: Path) -> str:
     name = load_manifest(repo_root).get("tracker")
     if not name:
         return DEFAULT_KEY_PATTERN
-    config = _load_tracker_config(repo_root, name)
-    pattern = (config or {}).get("key_pattern")
+    loaded = _load_backend(repo_root, name)
+    pattern = (loaded[0] if loaded else {}).get("key_pattern")
     # A config is JSON, so this is whatever the author typed. `re.compile`
     # answers a non-string with TypeError, not re.error, so the type is checked
     # here rather than caught below — the same shape `validate_config` reports.
@@ -299,12 +350,16 @@ def dispatch(
     resolved = _resolve_verb(repo_root, verb, section)
     if resolved is None:
         return 0
-    name, config = resolved
-    return _run_write(agent_dir, repo_root, name, config, verb, params, section, event, wrote)
+    name, config, folder = resolved
+    return _run_write(
+        agent_dir, repo_root, name, config, folder, verb, params, section, event, wrote,
+    )
 
 
-def _resolve_verb(repo_root: Path, verb: str, section: str) -> tuple[str, dict] | None:
-    """The active tracker's name and config when it declares verb, else None.
+def _resolve_verb(
+    repo_root: Path, verb: str, section: str,
+) -> tuple[str, dict, Path] | None:
+    """The active tracker's name, config and folder when it declares verb, else None.
 
     None means one of the four notices below was printed and the caller exits
     0. Kept apart from running the write so `edit`, which writes up to two
@@ -319,15 +374,22 @@ def _resolve_verb(repo_root: Path, verb: str, section: str) -> tuple[str, dict] 
         )
         return None
 
-    config = _load_tracker_config(repo_root, name)
-    if config is None:
+    loaded = _load_backend(repo_root, name)
+    if loaded is None:
+        # The built-in config ships inside wfctl, so a broken one is a broken
+        # install, and scaffold-tracker says not to author a `github` config.
+        remedy = (
+            "Reinstall or upgrade wfctl"
+            if name == "github"
+            else "Fix it with the /scaffold-tracker skill"
+        )
         console.print(
             f"[yellow]⚠[/yellow] Tracker '{name}' config missing or invalid "
-            f"(.agents/trackers/{name}.json) — skipping '{verb}'. "
-            "Fix it with the /scaffold-tracker skill (or `wfctl tracker-check "
-            f"{name}` to see what's wrong)."
+            f"({escape(_shown_path(repo_root, name))}) — skipping '{verb}'. "
+            f"{remedy} (or `wfctl tracker-check {name}` to see what's wrong)."
         )
         return None
+    config, folder = loaded
 
     # `.get(section)` and the isinstance test, not `.get(section, {})`, for the
     # reason `_run_verb` gives: a config carrying `"verbs": null` would raise
@@ -353,11 +415,35 @@ def _resolve_verb(repo_root: Path, verb: str, section: str) -> tuple[str, dict] 
     if problems:
         console.print(
             f"[yellow]⚠[/yellow] Tracker '{name}' config invalid "
-            f"(.agents/trackers/{name}.json): {escape(problems[0])} — skipping "
+            f"({escape(_shown_path(repo_root, name))}): {escape(problems[0])} — skipping "
             f"'{verb}'. Run `wfctl tracker-check {name}` to see what's wrong."
         )
         return None
-    return name, config
+    return name, config, folder
+
+
+def _shown_path(repo_root: Path, name: str) -> str:
+    """A config's path as a notice prints it: repository-relative when it's the
+    repository's, absolute when it's wfctl's own."""
+    path = config_path(repo_root, name)
+    try:
+        return str(path.relative_to(repo_root))
+    except ValueError:
+        return str(path)
+
+
+def _fill_params(config: dict, folder: Path, params: dict) -> dict:
+    """The values a verb's template is filled from.
+
+    `{me}` goes first, so a caller's value wins, since a wrong `{me}` changes
+    only whose issues a list shows. `{backend_dir}` goes last, so no caller
+    value replaces it, since a wrong one runs a different script
+    (`docs/architecture/design/266-backend-dir-placeholder.md`).
+    """
+    identity = config.get("identity")
+    if identity is not None:
+        params = {"me": identity, **params}
+    return {**params, "backend_dir": str(folder)}
 
 
 def _run_write(
@@ -365,6 +451,7 @@ def _run_write(
     repo_root: Path,
     name: str,
     config: dict,
+    folder: Path,
     verb: str,
     params: dict,
     section: str,
@@ -379,9 +466,7 @@ def _run_write(
     """
     # {me} comes from the config's identity, not a CLI flag — inject it so a
     # backend can filter a list to the current user.
-    identity = config.get("identity")
-    if identity is not None:
-        params = {"me": identity, **params}
+    params = _fill_params(config, folder, params)
 
     try:
         argv = [_substitute(tok, params) for tok in config[section][verb]]
@@ -435,12 +520,12 @@ def edit(
     resolved = _resolve_verb(repo_root, "edit", "verbs")
     if resolved is None:
         return 0
-    name, config = resolved
+    name, config, folder = resolved
 
     fields = [(f, v) for f, v in (("title", title), ("body", body)) if v is not None]
     for field, value in fields:
         code = _run_write(
-            agent_dir, repo_root, name, config, "edit",
+            agent_dir, repo_root, name, config, folder, "edit",
             {"id": issue_id, "field": field, "value": value},
             section="verbs", event="issue", wrote=wrote,
         )
@@ -469,9 +554,10 @@ def _run_verb(
     name = load_manifest(repo_root).get("tracker")
     if not name:
         return "no-tracker", None, None
-    config = _load_tracker_config(repo_root, name)
-    if config is None:
+    loaded = _load_backend(repo_root, name)
+    if loaded is None:
         return "bad-config", None, None
+    config, folder = loaded
     # `.get(section, {})` returns the value when the key is present, so a config
     # carrying `"verbs": null` hands back None and the membership test below
     # raises. Nothing validates a hand-edited config at load, so the crash lands
@@ -491,9 +577,7 @@ def _run_verb(
             or not all(isinstance(t, str) for t in template)):
         return "bad-config", None, f"'{verb}' must be a non-empty list of strings"
 
-    identity = config.get("identity")
-    if identity is not None:
-        params = {"me": identity, **params}
+    params = _fill_params(config, folder, params)
     try:
         argv = [_substitute(tok, params) for tok in template]
     except _MissingParam as e:

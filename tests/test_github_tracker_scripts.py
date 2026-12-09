@@ -18,7 +18,7 @@ import pytest
 
 from wfctl.tracker import _tracker
 
-_SCRIPTS = Path(_tracker.__file__).parents[1] / "agents" / "trackers"
+_SCRIPTS = _tracker.builtin_backend_dir()
 
 _FAKE_GH = r"""#!/usr/bin/env bash
 calls=$(( $(cat "$FAKE_CALLS" 2>/dev/null || echo 0) + 1 ))
@@ -193,3 +193,96 @@ def test_a_failed_thread_page_exits_non_zero(tmp_path: Path) -> None:
                   second={"exit": "1", "stdout": ""})
     assert result.returncode != 0
     assert result.stdout == ""
+
+
+# --- github-board.sh: a board with no column of the requested name (#266) ---
+
+
+def _board_response(*, state: str = "OPEN", current: str | None = "Backlog",
+                    options: tuple[str, ...] = ("Backlog", "Todo"),
+                    on_board: bool = True) -> str:
+    """The GraphQL answer the board query gets, before `--jq` reduces it."""
+    nodes = [{
+        "id": "PVTI_item",
+        "fieldValueByName": {"name": current} if current else None,
+        "project": {
+            "id": "PVT_proj", "title": "wfctl",
+            "field": {"id": "PVTSSF_field",
+                      "options": [{"id": f"opt-{o}", "name": o} for o in options]},
+        },
+    }] if on_board else []
+    return json.dumps({"data": {"repository": {"issue": {
+        "state": state, "projectItems": {"nodes": nodes},
+    }}}})
+
+
+def _run_board(tmp_path: Path, response: str, *args: str) -> subprocess.CompletedProcess:
+    """The board script against the fake `gh`: the first call answers the
+    repository lookup, the second the board query. A third call would be the
+    write, and every case here expects none, so it fails."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    fake = bin_dir / "gh"
+    fake.write_text(_FAKE_GH)
+    fake.chmod(0o755)
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+        "FAKE_EXIT": "0", "FAKE_STDERR": "",
+        "FAKE_STDOUT": json.dumps({"owner": {"login": "aamarin"}, "name": "wfctl"}),
+        "FAKE_STDOUT_2": response,
+        "FAKE_STDOUT_3": "", "FAKE_EXIT_3": "97",
+        "FAKE_CALLS": str(tmp_path / "calls"),
+    }
+    return subprocess.run(
+        ["bash", str(_SCRIPTS / "github-board.sh"), *args],
+        capture_output=True, text=True, env=env,
+    )
+
+
+def test_a_board_without_the_column_warns_on_stdout_and_exits_0(tmp_path: Path) -> None:
+    """Board column names are fixed, so a board that names its columns
+    differently would otherwise see a card that never moves and an ℹ line that
+    reads like a normal skip. Stdout, because `wfctl issue` shows a verb's
+    stderr only when it fails, and exit 0, because the worktree hooks treat a
+    failure as a broken setup."""
+    result = _run_board(tmp_path, _board_response(), "266", "In Progress")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == (
+        "⚠ github board: no column \"In Progress\" on project 'wfctl' — #266 left in Backlog.\n"
+    )
+
+
+def test_an_item_with_no_column_set_says_so_in_the_warning(tmp_path: Path) -> None:
+    result = _run_board(tmp_path, _board_response(current=None), "266", "In Progress")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.endswith("— #266 left in no column.\n")
+
+
+def test_an_issue_on_no_board_keeps_its_info_line(tmp_path: Path) -> None:
+    """Being on no board is the normal case for most issues, so it stays a
+    quiet ℹ line and never becomes the warning."""
+    result = _run_board(tmp_path, _board_response(on_board=False), "266", "In Progress")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "ℹ #266 is on no board carrying a 'In Progress' status — nothing set\n"
+
+
+@pytest.mark.parametrize("state,current,expected", [
+    ("CLOSED", "Done", "ℹ #266 is closed — leaving its column alone\n"),
+    ("OPEN", "Code Review", ""),
+])
+def test_stop_checks_closed_and_its_guard_before_it_warns(
+    tmp_path: Path, state: str, current: str, expected: str,
+) -> None:
+    """`stop` runs on every worktree removal. A closed issue, or one moved past
+    the column `start` set, is one `stop` leaves alone, so a missing column
+    there is nothing the user has to fix and gets no warning."""
+    response = _board_response(state=state, current=current, options=("Backlog", "Done"))
+
+    result = _run_board(tmp_path, response, "266", "Todo", "--only-from", "In Progress")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == expected

@@ -351,12 +351,14 @@ It lives in `wfctl.json` for the same reason `change_check` does. `wfctl check
 config` validates it, including that every PR template in the repo carries each
 listed heading, since a template without one produces a PR that can never pass.
 
-**An in-place change to a tracker config travels by `--tracker <name>`.** A bare
-`install-skills` fills a missing tracker file and never refreshes a present one,
-deliberately — it cannot tell a stale copy from one the project edited, and the
-copy loop takes no backup for a path already on record. So a verb added upstream
-sits unreachable until `wfctl install-skills --tracker github` is run, and
-`tracker-check` printing a short verb list is the tell.
+**The GitHub tracker backend runs from the package, not from
+`.agents/trackers/`.** Its config and scripts are in
+`wfctl/tracker/backends/github/`, and a change there reaches every worktree on
+the next `uv run`, with no install. The folder is outside the bundle's content
+hash, so an edit there doesn't make `doctor` report the skills as stale. A
+custom backend's `.agents/trackers/<name>.json` is the project's file, and no
+install refreshes it. A `github.json` in that folder is never read, and
+`doctor` says so (#266).
 
 ## Declaring a stage of your own
 
