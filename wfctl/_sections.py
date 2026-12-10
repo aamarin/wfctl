@@ -54,17 +54,20 @@ _CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 # set on a closing tag.
 _DETAILS_TAG = re.compile(r"<(/)?details(?:\s[^>]*)?\s*/?>", re.IGNORECASE)
 
+# The `<` of a `</details>` after an odd run of backslashes, which CommonMark
+# escapes, so `_mask_code` masks it.
+_ESCAPED_CLOSER = re.compile(r"((?<!\\)\\(?:\\\\)*)<(?=/details)", re.IGNORECASE)
+
 # A fence indented four spaces or more, such as one under a nested list item.
 # The walk's own fence rule stops at three spaces, which is markdown's limit at
 # the top level, so `_fenced` finds these itself.
 _DEEP_FENCE = re.compile(r"^ {4,}(`{3,}|~{3,})(.*)$")
-# The `<` of a closing `</details>` tag, which `_mask_code` masks on a line
-# GitHub may show as code, and after an odd run of backslashes.
-_CLOSER = re.compile(r"<(?=/details)", re.IGNORECASE)
-_ESCAPED_CLOSER = re.compile(r"((?<!\\)\\(?:\\\\)*)<(?=/details)", re.IGNORECASE)
-
 # A blockquote line. The walk doesn't see a fence behind its `>`.
 _QUOTED = re.compile(r"^ {0,3}>")
+
+# A list item's marker and the spaces after it. Its length is the column the
+# item's content starts at.
+_LIST_ITEM = re.compile(r"^ *(?:[-*+]|\d{1,9}[.)])[ \t]+")
 _SUMMARY = re.compile(r"<summary(?:\s[^>]*)?>(.*?)</summary\s*>", re.IGNORECASE | re.DOTALL)
 
 # Up to three leading spaces, which is markdown's own limit. A closing run of `#`
@@ -148,39 +151,98 @@ def _mask_code(body: str) -> str:
     stays live, so a disclosure after it reads as missing rather than a hidden
     one counting. A `</details>` closes nothing, since a closer read as live
     when GitHub shows it as text ends a collapsed block early (#1109 code
-    review). The lines in doubt are those `_in_doubt` names, and a closer after
-    an odd run of backslashes, which CommonMark escapes.
+    review). The lines in doubt are those `_in_doubt` names and a line with a
+    backtick left unpaired. A closer after an odd run of backslashes is
+    masked on every line, since CommonMark escapes it.
 
     A NUL the author wrote becomes U+FFFD first, as GitHub reads it. Left as
     it was, the caller would turn it into a `<`, and deleted, it would join
     the halves of a `-->` or a slug that GitHub shows broken.
     """
-    lines = list(core.walk_markdown(body.replace(_MASK, "�")))
+    lines = list(core.walk_markdown(body.replace(_MASK, "\ufffd")))
     code = _fenced(lines)
+    columns = _list_columns(lines)
     masked = []
     for i, line in enumerate(lines):
         if i in code:
             masked.append(line.text.replace("<", _MASK))
             continue
         text = line.text
+        doubt = _in_doubt(line, columns[i])
         if not (line.inside or line.fence or line.raw):
             text = _mask_spans(text)
-        if _in_doubt(line):
-            text = _CLOSER.sub(_MASK, text)
+            # A backtick left unpaired may open a span that GitHub continues
+            # onto the next line, so a closer on either line may be code.
+            doubt = doubt or "`" in _CODE_SPAN.sub("", line.text)
+        if doubt:
+            text = _mask_closers(text)
         masked.append(_ESCAPED_CLOSER.sub(lambda m: m.group(1) + _MASK, text))
     return "\n".join(masked)
 
 
-def _in_doubt(line: core.MarkdownLine) -> bool:
+def _in_doubt(line: core.MarkdownLine, column: int | None) -> bool:
     """Whether GitHub may show this line as code although `_fenced` didn't
-    count it: a fence line, a line inside a fence, a line indented four spaces
-    or more, or a line in a blockquote, whose fences the walk doesn't see."""
+    count it: a fence line, a line inside a fence, a line in a blockquote,
+    whose fences the walk doesn't see, or a line indented four spaces or more
+    past `column`, the content column of the list item it continues. A line
+    in a `<div>`-style block isn't, since GitHub reads it as raw HTML."""
+    if line.raw:
+        return False
+    indent = _indent(line.text)
     return (
         line.fence
         or (line.inside and not line.html)
-        or _indent(line.text) >= 4
+        or indent - (column or 0) >= 4
         or _QUOTED.match(line.text) is not None
     )
+
+
+def _mask_closers(text: str) -> str:
+    """`text` with each `</details>` masked, except one closing an opener
+    earlier on the same line. GitHub reads the pair the same way whether the
+    line is code or not, and a masked closer would leave its opener hiding the
+    rest of the body (#1109 code review)."""
+    out: list[str] = []
+    pos = 0
+    opened = 0
+    for tag in _DETAILS_TAG.finditer(text):
+        if tag.group(1) is None:
+            opened += 1
+        elif opened:
+            opened -= 1
+        else:
+            out.append(text[pos:tag.start()] + _MASK)
+            pos = tag.start() + 1
+    out.append(text[pos:])
+    return "".join(out)
+
+
+def _list_columns(lines: list[core.MarkdownLine]) -> list[int | None]:
+    """For each line, the content column of the list item it continues, or
+    None outside a list.
+
+    A line continues the nearest earlier line indented less than it, so a
+    stack of open indents finds it in one pass. A list item sets the column
+    its own content starts at, and any other line keeps its parent's when it
+    is indented at least that far.
+    """
+    stack: list[tuple[int, int | None]] = []
+    columns: list[int | None] = []
+    for line in lines:
+        if not line.text.strip():
+            columns.append(None)
+            continue
+        indent = _indent(line.text)
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        parent = stack[-1][1] if stack else None
+        columns.append(parent)
+        item = _LIST_ITEM.match(line.text.expandtabs(4))
+        if item:
+            stack.append((indent, len(item.group(0))))
+        else:
+            stack.append((indent, parent if parent is not None and indent >= parent else None))
+    return columns
 
 
 def _fenced(lines: list[core.MarkdownLine]) -> set[int]:
@@ -203,15 +265,15 @@ def _fenced(lines: list[core.MarkdownLine]) -> set[int]:
     i = 0
     while i < len(lines):
         line = lines[i]
-        if line.fence and not line.raw:
+        if line.fence:
             end = next((j for j in range(i + 1, len(lines)) if lines[j].fence), None)
             depth = _indent(line.text)
-            if end is not None and all(
+            if not line.raw and end is not None and all(
                 _indent(inner.text) >= depth for inner in lines[i + 1:end] if inner.text.strip()
             ):
                 code.update(range(i, end + 1))
-            # A walk fence that doesn't count is skipped whole, so its closing
-            # line isn't read as an opener.
+            # A walk fence that doesn't count, one in a `<div>` block included,
+            # is skipped whole, so its closing line isn't read as an opener.
             i = len(lines) if end is None else end + 1
         elif (
             not (line.inside or line.fence or line.raw)
@@ -250,7 +312,10 @@ def _deep_close(
 
 
 def _indent(text: str) -> int:
-    return len(text) - len(text.lstrip(" "))
+    """The width of the line's indent, a tab reaching the next multiple of
+    four as CommonMark expands it."""
+    expanded = text.expandtabs(4)
+    return len(expanded) - len(expanded.lstrip(" "))
 
 
 def _mask_spans(text: str) -> str:
