@@ -17,6 +17,12 @@ Each value says where it came from:
 
 Run it again with the transcript folder, the branch's `events.jsonl`, and an output path. Since the counting is by message ID, a second run over the same transcripts gives the same totals.
 
+## Setup
+
+- wfctl 0.32.0 installed both skill layers, `base` and `claude`, at 2026-12-09T21:19:41Z, one second after the worktree was created. Both layers have bundle content hash `6e52978e8133071ace8defe2a38abe9e71e5bab4339c9e300d6243d456c341de`. Both values come from the worktree's `.wf-skills-manifest.json`. `[tool]`
+- Every session and subagent ran `claude-opus-5-5`. The harness cost record also lists `claude-haiku-5-5` calls, described under Tokens. `[tool]`
+- Auto-approve was on from 21:19:43Z, according to the event log. `[tool]`
+
 ## Tokens
 
 Every session and subagent ran `claude-opus-5-5`. Input tokens outside the cache stayed under 200 in every row, so the tables leave them out. `metrics-data.json` keeps them.
@@ -94,6 +100,28 @@ External reviewers on PR #1120: CodeRabbit posted one review with 2 inline comme
 2. Four corrective commits, each after a code run: 56a5415 after run 1, 1eadce7 after run 2, 1c9d014 after run 3, and 42fb3b6 after run 4. No commit followed a security run. `[tool]`
 3. One fix introduced the next round's finding: 1c9d014 made the fingerprint hash report names, and run 4 found it still missed a report rewritten under the same name, which 42fb3b6 fixed. Finding 11 was raised in run 2 and again in run 3. `[agent]`
 4. Every verify passed on the first try: full at e8aa57b, 1c9d014, and 42fb3b6 (569.6, 548.7, and 545.2 s), and light at 56a5415, 1eadce7, and 1c9d014 (1.0 s each). `[tool]`
+
+## Human interventions
+
+The user typed 6 turns after the launch prompt, up to extraction. The count comes from the two coordinating transcripts. It counts user entries with typed text and leaves out task notifications, command echoes, the compaction summary, and the `/clear` and `/start-session` commands the restart hook sent. The event log can't give this count, since it records subagent notifications as user prompts too. No question was asked through the question picker. `[tool]`
+
+| Time | What the user did |
+|---|---|
+| 21:19:44Z | Launch prompt: the handoff written from `main` before the branch existed. Not counted. |
+| 23:59:57Z | Agreed to fix findings 17 and 18, after 18m. |
+| 00:12:12Z | Asked for the sign-off. |
+| 00:12:32Z | Asked to retry the sign-off. |
+| 00:16:04Z | Picked which follow-ups to do first. |
+| 00:18:46Z | Asked about the follow-up that the board write blocked. |
+| 01:18:43Z | Asked for this metrics recovery, 59m 57s after the previous turn. |
+
+Approvals given at a Claude Code permission prompt aren't in the transcripts, so their count is missing.
+
+Unresolved at extraction:
+
+1. One code finding was accepted and not fixed, since the sample holds no case of it.
+2. CodeRabbit's 2 inline comments on PR #1120 were unanswered.
+3. The pipeline was held on `issue-create`, because the host refused to add #1121 and #1122 to the project board.
 
 ## Missing measurements
 
