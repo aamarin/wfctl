@@ -998,14 +998,39 @@ def test_a_block_opened_and_closed_in_one_cell_hides_only_that_cell() -> None:
     assert SLUG in _sections.visible(body)
 
 
-@pytest.mark.parametrize("tag", ["script", "textarea", "style", "title", "xmp"])
-def test_a_closer_inside_a_raw_text_element_closes_nothing(tag: str) -> None:
-    """Security review run 010 (s3): a browser reads everything inside a
-    `<script>`, `<textarea>`, `<style>`, `<title>`, or `<xmp>` as text up to
-    its own closer, so a `</details>` there ends no block. It ended the block
-    here, and a disclosure GitHub keeps collapsed counted."""
-    body = f"<details>\n<{tag}></details></{tag}>\n\n{SLUG}\n</details>\n"
+_FILTERED = ["script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes", "plaintext"]
+
+
+@pytest.mark.parametrize("closed", [True, False], ids=["closed", "unclosed"])
+@pytest.mark.parametrize("tag", _FILTERED)
+def test_a_comment_or_block_after_a_filtered_tag_stays_hidden(tag: str, closed: bool) -> None:
+    """Security review run 011 (s1, s2, s3): GitHub's tagfilter escapes these
+    nine tags, so they show as text and a comment or `<details>` after one
+    still hides what it wraps. Run 010 read them as a browser's raw-text
+    elements and skipped to their closer, so the hidden text counted."""
+    closer = f"</{tag}>" if closed else ""
+    comment = f"Use a <{tag}> here. <!-- {SLUG} --> {closer}\n"
+    block = f"The form uses a <{tag}> field.\n\n<details><summary>R</summary>\n\n{SLUG}\n\n</details>\n{closer}\n"
+    assert SLUG not in _sections.visible(comment)
+    assert SLUG not in _sections.visible(block)
+
+
+@pytest.mark.parametrize("tag", _FILTERED)
+def test_a_comment_in_a_filtered_tags_attribute_stays_hidden(tag: str) -> None:
+    """GitHub escapes only the filtered tag's `<`, so a comment quoted in its
+    attribute reaches the browser as a comment. Read as a tag, the comment
+    sat inside an attribute value and counted."""
+    body = f'A <{tag} title="<!-- {SLUG} -->"> field.\n'
     assert SLUG not in _sections.visible(body)
+
+
+@pytest.mark.parametrize("tag", ["script", "textarea", "style", "title", "xmp"])
+def test_a_closer_after_a_filtered_tag_still_closes_its_block(tag: str) -> None:
+    """GitHub shows a filtered tag as text, so a `</details>` after it ends
+    the block. Run 010 kept the block open, which refused a body whose
+    disclosure a reader can see."""
+    body = f"<details>\n<{tag}></details></{tag}>\n\n{SLUG}\n"
+    assert SLUG in _sections.visible(body)
 
 
 def test_a_lowercase_declaration_before_an_opener_hides_no_opener() -> None:
@@ -1019,12 +1044,13 @@ def test_a_lowercase_declaration_before_an_opener_hides_no_opener() -> None:
 
 @pytest.mark.parametrize(
     "inner",
-    ["<svg><desc>", "<svg><foreignObject>", "<svg><title>", "<math><mi>", "<math><mtext>"],
+    ["<svg><desc>", "<svg><foreignObject>", "<math><mi>", "<math><mtext>"],
 )
 def test_a_closer_inside_an_open_svg_or_math_text_element_closes_nothing(inner: str) -> None:
-    """Security review run 010 (s1, s2): SVG's `<desc>`, `<foreignObject>`, and
-    `<title>`, and MathML's text elements, bound a browser's search for an open
-    `<details>` the way a table cell does, so the closer is ignored."""
+    """Security review run 010 (s1, s2): SVG's `<desc>` and `<foreignObject>`,
+    and MathML's text elements, bound a browser's search for an open
+    `<details>` the way a table cell does, so the closer is ignored. SVG's
+    `<title>` would too, but GitHub escapes every `<title>` as text."""
     body = f"<details>{inner}</details>{SLUG}\n"
     assert SLUG not in _sections.visible(body)
 
