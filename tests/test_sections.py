@@ -448,6 +448,29 @@ def test_a_tag_quoted_in_a_fence_hides_nothing(quoted: str) -> None:
     assert SLUG in _sections.visible(body)
 
 
+@pytest.mark.parametrize(
+    "quoted",
+    ["`<details>`", "`<!--`", "``a `<details>` tag``"],
+    ids=["details", "comment", "double-backtick"],
+)
+def test_a_tag_quoted_in_inline_code_hides_nothing(quoted: str) -> None:
+    """Security review run 001 on #1109 (s1, s2): an inline code span shows its
+    text as code too, and the skill itself writes `` `<details>` `` in running
+    text. Before the fix, `visible` read the span as an opener that never
+    closed and dropped the rest of the body, so a correct body failed."""
+    body = f"Use a {quoted} block for method notes.\n\n{SLUG}\n"
+    shown = _sections.visible(body)
+    assert SLUG in shown
+    assert quoted in shown
+
+
+def test_a_required_heading_after_an_inline_comment_opener_still_counts() -> None:
+    """The same span ahead of a `change_sections` heading left `_section`
+    finding no heading at all."""
+    body = "Quote `<!--` here.\n\n## Needs a spec?\nNo, it moves no boundary.\n"
+    assert _sections._section(body, "Needs a spec?") is not None
+
+
 def test_a_commented_heading_after_a_fenced_comment_opener_still_counts() -> None:
     """Plan review PR-026: `_section` stripped comments across fences, so an
     unclosed `<!--` quoted in a fence hid every heading after it, and a body
