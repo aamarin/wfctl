@@ -187,12 +187,6 @@ class Line(NamedTuple):
     `_threat_codes` keeps a comment's closing line, since the text after its
     `-->` renders, and no other HTML block's (#960)."""
 
-    raw: bool = False
-    """This line is prose inside a `<div>`-style HTML block, which ends at a
-    blank line, its opening line included. GitHub reads it as raw HTML, so
-    backticks there are plain text. `_sections` reads it to leave a tag between
-    backticks live."""
-
 
 def walk_lines(lines: Iterable[str], *, comments_only: bool = False) -> Iterator[Line]:
     """`walk`, over lines that are already split.
@@ -256,7 +250,7 @@ def walk_lines(lines: Iterable[str], *, comments_only: bool = False) -> Iterator
             blank_ended = blank_ended or _opens_blank_ended(line)
             yield Line(
                 number, line, inside=False, opened=None, fence=opener is not None,
-                html=False, comment=False, raw=blank_ended,
+                html=False, comment=False,
             )
             if opener is not None:
                 marker, opened = opener, number

@@ -136,10 +136,14 @@ class _Lines:
     A token's text is its source lines with each line's container markers,
     such as a quote's `>` or a list item's indent, taken off the front. So
     each line of the text sits at the end of its source line, except in a
-    table, where each cell sits somewhere along its row.
+    table, where each cell sits somewhere along its row, after the cell
+    before it. `floor` is where the cell before it ended, so a cell's text
+    isn't found inside an earlier cell that quotes it.
     """
 
-    def __init__(self, body: str, starts: list[int], first: int, text: str, cell: bool) -> None:
+    def __init__(
+        self, body: str, starts: list[int], first: int, text: str, cell: bool, floor: int = 0
+    ) -> None:
         self.pieces: list[tuple[int, int, int]] = []
         offset = 0
         for k, piece in enumerate(text.split("\n")):
@@ -147,7 +151,9 @@ class _Lines:
             line = body[starts[n]:starts[n + 1]].rstrip("\n")
             core_text = piece.strip()
             lead = len(piece) - len(piece.lstrip())
-            if cell or not line.rstrip().endswith(core_text):
+            if cell:
+                at = line.find(core_text, max(floor - starts[n], 0))
+            elif not line.rstrip().endswith(core_text):
                 at = line.find(core_text)
             else:
                 at = len(line.rstrip()) - len(core_text)
@@ -173,6 +179,9 @@ class _Segment(NamedTuple):
     shift: int
     block: bool
     owner: int
+    # The inline token of the table cell the piece sits in, or None outside
+    # a table.
+    cell: int | None
 
 
 def _segments(body: str) -> list[_Segment]:
@@ -186,6 +195,7 @@ def _segments(body: str) -> list[_Segment]:
     starts = [0] + [i + 1 for i, ch in enumerate(body) if ch == "\n"] + [len(body) + 1]
     found: list[_Segment] = []
     cell = False
+    floor = 0
     for index, token in enumerate(_parser().parse(body)):
         if token.type in ("th_open", "td_open"):
             cell = True
@@ -195,13 +205,17 @@ def _segments(body: str) -> list[_Segment]:
             continue
         if token.type == "html_block":
             where = _Lines(body, starts, token.map[0], token.content, False)
-            found.append(_Segment(token.content, where, 0, True, index))
+            found.append(_Segment(token.content, where, 0, True, index, None))
         elif token.type == "inline":
-            where = _Lines(body, starts, token.map[0], token.content, cell)
+            where = _Lines(body, starts, token.map[0], token.content, cell, floor)
+            if cell:
+                floor = where.pieces[0][2] + len(token.content.strip())
             for child in token.children or []:
                 span = child.meta.get("span") if child.type == "html_inline" else None
                 if span:
-                    found.append(_Segment(child.content, where, span[0], False, index))
+                    found.append(
+                        _Segment(child.content, where, span[0], False, index, index if cell else None)
+                    )
     return found
 
 
@@ -344,28 +358,54 @@ def visible(body: str) -> str:
     reading errs toward reporting a disclosure missing: only `</details>`
     closes a block, though a browser also closes one at the end of the
     element around it.
+
+    A browser ignores `</details>` while an element that bounds its search,
+    such as a table or a cell, is still open inside the block, so that
+    closer closes nothing here either. A closer in a markdown table cell
+    closes only a block opened in the same cell (security review run 009).
     """
     body, events, segments = _read(body)
     ranges = [(e.start, e.end, "") for e in events if not e.name]
     tags = [e for e in events if e.name in ("details", "summary")]
-    depth = 0
-    opener: _Event | None = None
+    # Each open block, with the cell it opened in and how many bounding
+    # elements were open when it did.
+    open_blocks: list[tuple[_Event, int | None, int]] = []
+    bounds: list[str] = []
     shown = "\n"
-    for index, tag in enumerate(tags):
-        if tag.name != "details":
+    for event in events:
+        if event.name in _BOUNDS:
+            if not event.closing:
+                bounds.append(event.name)
+            elif event.name in bounds:
+                del bounds[len(bounds) - 1 - bounds[::-1].index(event.name):]
             continue
-        if not tag.closing:
-            if depth == 0:
-                opener = tag
-                shown = _summary_of(body, tags[index + 1:], tag, segments)
-            depth += 1
-        elif depth:
-            depth -= 1
-            if depth == 0 and opener is not None:
-                ranges.append((opener.start, tag.end, shown))
-    if depth and opener is not None:
-        ranges.append((opener.start, len(body), shown))
+        if event.name != "details":
+            continue
+        cell = segments[event.segment].cell
+        if not event.closing:
+            if not open_blocks:
+                shown = _summary_of(body, tags[tags.index(event) + 1:], event, segments)
+            open_blocks.append((event, cell, len(bounds)))
+            continue
+        if not open_blocks:
+            continue
+        opener, opened_in, depth = open_blocks[-1]
+        if len(bounds) > depth or (cell is not None and cell != opened_in):
+            continue
+        open_blocks.pop()
+        if not open_blocks:
+            ranges.append((opener.start, event.end, shown))
+    if open_blocks:
+        ranges.append((open_blocks[0][0].start, len(body), shown))
     return _cut(body, ranges)
+
+
+# The elements that bound a browser's search for an open `<details>`. While
+# one opened inside the block is still open, `</details>` is ignored.
+# `<select>` isn't one, but a browser ignores the closer inside it too.
+_BOUNDS = frozenset(
+    {"table", "td", "th", "caption", "template", "object", "applet", "marquee", "select"}
+)
 
 
 # Space between a block's opener and its `<summary>`, and a quote's `>` on the

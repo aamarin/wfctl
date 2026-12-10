@@ -192,11 +192,11 @@ counts. This record defends against an agent that leaves the sign-off out by
 mistake, and neither the template nor the review skill produces any of these
 forms.
 
-The same reading refuses some correct bodies. Where `check-body` can't tell
-whether GitHub shows a line as code, such as a line in a blockquote or after
-an unpaired backtick, it reads an opening `<details>` as live and a closing
-one as code. A sign-off that GitHub shows can then read as missing. The agent
-fixes that body by moving the line out of the block.
+The same reading refuses some correct bodies. A browser also closes a
+`<details>` block at the end of the element around it, such as a list item
+or a table cell, but `check-body` closes one only at a `</details>` it can
+match. A sign-off that GitHub shows after such a block can then read as
+missing. The agent fixes that body by closing the block with `</details>`.
 
 E17 has two routes. Branches for different issues each have their own state
 dir and round count, so each can use its rounds and sign off with no edit.
