@@ -80,7 +80,7 @@ The proposed checkpoint has three parts:
 
 1. The last merge on `main` that a run processed, taken from first-parent history.
 2. The state repository commit the run read.
-3. For each merge processed, a fingerprint of its review runs: the sha256 of each run's group, number, head, time, whether it reported, and the names of its report files. A report that arrives late on a run with an empty Codex slot changes no commit's sort, but it is new evidence for the classifier, so it changes the fingerprint.
+3. For each merge processed, a fingerprint of its review runs: the sha256 of each run's group, number, head, time, whether it reported, and each report file's name and blob ID. A report that arrives late on a run with an empty Codex slot, or one rewritten under the same name, changes no commit's sort, but it is new evidence for the classifier, so it changes the fingerprint.
 
 Each concern in the issue was run against [`1042-incremental.py`](1042-incremental.py):
 

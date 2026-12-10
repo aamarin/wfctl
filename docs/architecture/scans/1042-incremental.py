@@ -35,9 +35,10 @@ What it does, in order
    unfinished on its merge's line, and doesn't make the merge pending.
 
 Each analyzed merge's line carries an evidence fingerprint, the sha256 of each run's group,
-number, head, time, whether it reported, and the names of its report files.
-A report that arrives late on a run that already had one changes the
-fingerprint, even though it changes no commit's sort. The script takes no earlier
+number, head, time, whether it reported, and each report file's name and
+blob ID. A report that arrives late on a run that already had one, or one
+rewritten under the same name, changes the fingerprint, even though it
+changes no commit's sort. The script takes no earlier
 checkpoint as input and stores nothing. To find late review evidence, a later
 cycle reruns the merges it already processed against a newer state commit and
 compares their fingerprints with the earlier output. A merge is named by its
@@ -59,7 +60,7 @@ quoting the totals and leaving the per-merge lines and the head list out:
   recovered: #899 recovered from d281533a^, the commit before its deletion; #923 ...; #922 ...
   pending: none
   checkpoint: next --from c45d4750, pending carried: 0
-  digest: d56011f9b37b549ff18a8cea4bc34e8b2c67561b640c3177f2990f3638adfc69
+  digest: 12f0840d2e183e66662e5030036168f9233aa210d38af567c94fdc481a22d4f5
 The digest holds in the clone this ran in. A clone without the 23 local
 objects, or after `git gc` prunes them, prints a different digest.
 """
@@ -99,20 +100,29 @@ def locate(state_repo, state_commit, branch, prefix):
 
 def runs_for(state_repo, state_commit, branch, prefix):
     """Every run.json the state repository holds for the branch, or None without a folder."""
-    tree = git(state_repo, "ls-tree", "-r", "-z", "--name-only", state_commit, "--", f"{prefix}/{branch}/reviews/", check=False)
+    tree = git(state_repo, "ls-tree", "-r", "-z", state_commit, "--", f"{prefix}/{branch}/reviews/", check=False)
     if tree.returncode != 0:
         sys.exit(f"cannot read the state repository at {state_commit}")
-    paths = [p for p in tree.stdout.split("\0") if p]
+    # Each entry is "<mode> <type> <blob>\t<path>". The blob ID goes into the
+    # fingerprint, so a report rewritten under the same name still changes it.
+    blobs = {}
+    for entry in tree.stdout.split("\0"):
+        if entry:
+            meta, path = entry.split("\t", 1)
+            blobs[path] = meta.split()[2]
+    paths = list(blobs)
     runs = []
     for path in paths:
         if path.endswith("/run.json"):
             data = json.loads(git(state_repo, "show", f"{state_commit}:{path}").stdout)
             folder = path[: -len("run.json")]
-            reports = {p[len(folder):-3] for p in paths if p.startswith(folder) and p.endswith(".md")}
-            wanted = {r["id"] for r in data.get("reviewers", [])}
+            reports = {p[len(folder):-3]: blobs[p] for p in paths if p.startswith(folder) and p.endswith(".md")}
+            # wfctl leaves a reviewer whose model couldn't run out of the run,
+            # so it isn't counted as missing a report.
+            wanted = {r["id"] for r in data.get("reviewers", []) if r.get("state") != "unavailable"}
             data["complete"] = bool(data.get("completed_at")) or bool(reports)
-            data["short"] = bool(wanted - reports)
-            data["reports"] = sorted(reports)
+            data["short"] = bool(wanted - reports.keys())
+            data["reports"] = sorted(reports.items())
             data["order"] = data.get("completed_at") or data.get("started_at") or ""
             runs.append(data)
     return runs
