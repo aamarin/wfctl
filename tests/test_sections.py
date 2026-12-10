@@ -427,6 +427,9 @@ def test_hidden_text_is_not_visible(body: str) -> None:
 
 
 def test_text_after_a_closed_details_block_is_visible() -> None:
+    """Hiding a collapsed block must stop at its closing tag. If it ran past
+    `</details>`, a disclosure written in plain view below the block would read
+    as hidden, and check-body would report a body that answered it."""
     body = f"<details>\n<summary>More</summary>\n\nhidden\n</details>\n\n{SLUG}\n"
     assert SLUG in _sections.visible(body)
 
@@ -846,6 +849,10 @@ def test_a_commented_heading_after_a_fenced_comment_opener_still_counts() -> Non
 
 
 def test_a_required_section_inside_details_is_missing() -> None:
+    """The issue asks that no required answer sit in a collapsed block, since
+    the maintainer doesn't see it without expanding the block. A heading there
+    has to read as missing, or check-body passes a body whose answer is
+    hidden."""
     body = _body(
         f"<details>\n<summary>More</summary>\n\n## {NAME}\nNo, small change.\n</details>\n"
     )

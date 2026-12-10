@@ -448,11 +448,16 @@ block on it.
       rule it claims, since the maintainer confirms the claim at the PR, as
       the testing policy says.
 
-  Put them under the template's section for validation, such as Validation,
-  or Test Details in an older template. Without either, put them under
-  Limitations and decisions, or Additional Context in an older template, and
-  under the template's last section when it has none of these. These come from the plan, not from the
-  review panel, so they belong in the description.
+  Item 2 says what wasn't verified, and item 10 is a testing exemption
+  claim, so both go under the template's section for validation, such as
+  Validation, or Test Details in an older template. Every other item waits on
+  a person's decision, so it goes under the section for limitations and
+  decisions with the other open questions, following the routing rule above.
+  Name each item once, in one section. Without a validation section, item 2
+  and item 10 go under Limitations and decisions too, or Additional Context in
+  an older template, and under the template's last section when it has none
+  of these. These come from the plan, not from the review panel, so they
+  belong in the description.
 - **Copy each problem that needs a person into the body.** `wfctl pre-open`
   lists them under `needs a person`, such as a record nobody has accepted.
   Under auto-approve the run doesn't stop for them, so the body is where the

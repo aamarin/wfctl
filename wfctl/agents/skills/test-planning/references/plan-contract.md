@@ -355,8 +355,9 @@ Coverage: branch, `pytest --cov --cov-branch` on the tests below, read against t
    `escalated as <E id>` when `Escalations` already holds the question, or
    `escalated: <what no source states>. Decides: <who>` for one the analysis
    found. An `escalated:` row stays open until the person its `Decides` names, or the maintainer, answers it, the same
-   as an `Escalations` entry, and the PR body's validation section,
-   `Validation` or `Test Details` on an older template, names it.
+   as an `Escalations` entry, and the PR body's section for limitations and
+   decisions, `Limitations and decisions` or `Additional Context` on an older
+   template, names it.
    Filing an issue tracks the question, but it doesn't answer it. With none, the table is replaced by "The analysis
    ran and found no uncovered decision in the changed lines." A later
    analysis, such as one after a fix or in a later wave, keeps every row
