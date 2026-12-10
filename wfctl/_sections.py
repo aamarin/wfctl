@@ -41,9 +41,13 @@ CONFIG_KEY = "change_sections"
 # everything after it.
 _COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
 
-# A character no PR body carries, standing in for `<` on fenced lines so the
-# tag patterns below can't match text GitHub shows as code.
+# A character no PR body carries, standing in for `<` in code so the tag
+# patterns below can't match text GitHub shows as code.
 _MASK = "\x00"
+
+# An inline code span: a run of backticks, then text, then a run of the same
+# length, as CommonMark matches them.
+_CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 
 # An opening tag with any attributes, or a closing one, in any case. Group 1 is
 # set on a closing tag.
@@ -116,11 +120,19 @@ def load_required(repo_root: Path) -> tuple[list[str], list[str]]:
 
 
 def _mask_fences(body: str) -> str:
-    """`body` with each `<` in fenced code replaced by `_MASK`, so a tag quoted
-    there matches no pattern. The caller puts the `<` back."""
+    """`body` with each `<` in code replaced by `_MASK`, so a tag quoted there
+    matches no pattern. The caller puts the `<` back.
+
+    Code is a fenced block or an inline code span. A span counts too because
+    the skill writes `` `<details>` `` in running text, and an unmasked one read
+    as an opener that never closed and hid the rest of the body (#1109 security
+    review). A span is matched within one line, which is how PR bodies write
+    them. An indented code block isn't masked, since the walk doesn't track
+    one.
+    """
     return "\n".join(
         line.text.replace("<", _MASK) if line.fence or (line.inside and not line.html)
-        else line.text
+        else _CODE_SPAN.sub(lambda span: span.group(0).replace("<", _MASK), line.text)
         for line in core.walk_markdown(body)
     )
 
