@@ -291,8 +291,11 @@ def attach(
     R2). A tracker such as GitHub can write the body even when the upload
     fails, and a path into the user's own folders would then publish their
     username. The folder is private to the user and removed whatever happens
-    (research R11). `wrote` is called with `attach` only when the drawing
-    shows, so the event log never records an upload nobody can see. Spaces in
+    (research R11). Once the backend has run, `wrote` is called with
+    `attach` when the drawing shows and `attach-unconfirmed` otherwise. Any
+    run can have rewritten the body, so each one is logged, but only a shown
+    drawing counts as the attach done, since that entry can lift a hold on
+    the step. An upload that never started logs nothing. Spaces in
     the copy's name become hyphens, so its reference needs no `<>` form.
     """
     try:
@@ -328,23 +331,25 @@ def attach(
                 argv, capture_output=True, text=True, cwd=repo_root, timeout=timeout,
             )
         except subprocess.TimeoutExpired:
+            wrote("attach-unconfirmed")
             return AttachResult("timeout", item, f"attach gave no answer in {timeout} seconds")
         except OSError as error:
             return AttachResult("failed", item, str(error))
         if result.returncode != 0:
             message = (result.stderr or result.stdout or "").strip()
             line = message.splitlines()[0] if message else f"attach exited {result.returncode}"
+            wrote("attach-unconfirmed")
             return AttachResult("failed", item, line)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
 
     shown_body, stopped = read_body(repo_root, section, item)
     if stopped is not None:
+        wrote("attach-unconfirmed")
         return stopped
     assert shown_body is not None
     outcome = _verdict(item, drawing, copy, shown_body, body_dir)
-    if outcome.code == "shown":
-        wrote("attach")
+    wrote("attach" if outcome.code == "shown" else "attach-unconfirmed")
     return outcome
 
 

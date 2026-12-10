@@ -699,7 +699,7 @@ def test_a_shown_drawing_is_recorded_as_an_attach_and_any_other_upload_as_unconf
     _create(body, "drawing.svg")
     assert _actions(fake.agent_dir)[3:] == ["issue-create", "issue-attach-unconfirmed"]
 
-    fake.behave(**{"pr-attach": {"how": "ignore"}})
+    fake.behave(**{"pr-attach": {"how": "keep"}})
     _wfctl("change", "attach", "88", "drawing.svg", "--alt", "Flow", "--body-file", str(body))
     assert _actions(fake.agent_dir)[5:] == ["change-attach-unconfirmed"]
 
