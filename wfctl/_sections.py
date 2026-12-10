@@ -132,11 +132,12 @@ def _mask_fences(body: str) -> str:
     one, and neither is a span inside an HTML block such as `<pre>`, since
     GitHub reads that as raw HTML and the backticks as plain text.
 
-    A NUL the author wrote is dropped first, since the caller would turn it
-    into a `<` and it could close a block GitHub keeps open.
+    A NUL the author wrote becomes U+FFFD first, as GitHub reads it. Left as
+    it was, the caller would turn it into a `<`, and deleted, it would join
+    the halves of a `-->` or a slug that GitHub shows broken.
     """
     lines = []
-    for line in core.walk_markdown(body.replace(_MASK, "")):
+    for line in core.walk_markdown(body.replace(_MASK, "�")):
         if line.fence or (line.inside and not line.html):
             lines.append(line.text.replace("<", _MASK))
         elif line.inside:

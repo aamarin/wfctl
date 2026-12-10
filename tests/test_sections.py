@@ -497,7 +497,7 @@ def test_a_nul_byte_in_the_body_closes_no_block() -> None:
     [
         f"<!-- hidden -\x00->\n{SLUG}\n",
         f"<details>\n</det\x00ails>\n{SLUG}\n</details>\nAfter.\n",
-        f"Accepted `decision\x00-x`.\n",
+        "Accepted `decision\x00-x`.\n",
     ],
     ids=["comment closer", "details closer", "split slug"],
 )
