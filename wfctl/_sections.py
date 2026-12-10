@@ -118,6 +118,32 @@ _LOWER_DECLARATION = re.compile(r"<![a-z]")
 # section in the same paragraph as text (code review run 010).
 _AFTER_OPEN_COMMENT = re.compile(r"<!(?:[A-Za-z]|\[CDATA\[)")
 
+# Each opener whose closer markdown-it-py searches the rest of the text for,
+# with the closer and the earliest offset past the opener where it can start.
+# `<!-->` and `<!--->` close themselves, so they are left to the library.
+_CLOSERS = (("<!--", "-->", 4), ("<?", "?>", 2), ("<![CDATA[", "]]>", 9))
+
+
+def _closer_missing(state: StateInline, start: int) -> bool:
+    """Whether the opener at `start` has no closer anywhere after it.
+
+    markdown-it-py searches the rest of the text at every opener, so a
+    paragraph of openers that never close took quadratic time (code review
+    run 012). The library can't match such an opener, so skipping it changes
+    no result. The last offset of each closer is found once per state, since
+    the text a state reads never changes.
+    """
+    src = state.src
+    for opener, closer, gap in _CLOSERS:
+        if not src.startswith(opener, start) or src.startswith(("<!-->", "<!--->"), start):
+            continue
+        last = getattr(state, "wfctl_last_closer", None)
+        if last is None:
+            last = {c: src.rfind(c) for _, c, _ in _CLOSERS}
+            state.wfctl_last_closer = last  # type: ignore[attr-defined]
+        return last[closer] < start + gap
+    return False
+
 
 @functools.cache
 def _parser() -> MarkdownIt:
@@ -139,7 +165,7 @@ def _parser() -> MarkdownIt:
         open_comment = getattr(state, "wfctl_open_comment", False)
         if open_comment and _AFTER_OPEN_COMMENT.match(state.src, start):
             return False
-        found = _html_inline_rule(state, silent)
+        found = not _closer_missing(state, start) and _html_inline_rule(state, silent)
         # markdown-it-py makes a new state for each paragraph and table cell,
         # so the mark ends where GitHub's does. A silent call scans a link's
         # text ahead of reading it with the same state, so it marks nothing
@@ -624,7 +650,8 @@ class _Comments:
     def window(self, body: str, start: int, end: int) -> str:
         """`body[start:end]` without the comments found in the whole body."""
         clipped = []
-        for s, e, _ in self.ranges[bisect.bisect_right(self.ends, start):]:
+        for i in range(bisect.bisect_right(self.ends, start), len(self.ranges)):
+            s, e, _ = self.ranges[i]
             if s >= end:
                 break
             clipped.append((max(s, start) - start, min(len(body) if e == -1 else e, end) - start, ""))
