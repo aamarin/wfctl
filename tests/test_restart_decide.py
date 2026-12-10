@@ -409,8 +409,8 @@ HOLD_SESSION = "hold-session"
 
 HOLD_SESSION_TEXT = (
     "session restart held: this conversation has no wfctl session open on this "
-    "branch — context not cleared; run /start-session, and the restart "
-    "continues on its own"
+    "branch — context not cleared; run /start-session to let the restart go "
+    "ahead"
 )
 
 
@@ -480,3 +480,14 @@ def test_a_hand_typed_stop_after_the_children_hold_says_nothing_more() -> None:
     `/start-session` when only `/clear` was left to type."""
     events = [planned(HOLD_CHILDREN, children=("r1",)), stop()]
     assert run(events, holder="other", children=("r1",)).kind == NOTHING
+
+
+def test_a_stop_after_someone_took_the_branch_over_still_gets_the_notice() -> None:
+    """The quiet path after a children hold is for this conversation's own
+    stop. A `start` between the hold and the `end` means another conversation
+    took the branch over and ended it, and staying silent there left this one
+    with only the children notice, whose `/end-session restart` the end command
+    refuses."""
+    took_over = {"ts": "2026-09-15T12:00:30Z", "event": "start", "session_id": "other"}
+    events = [planned(HOLD_CHILDREN, children=("r1",)), took_over, stop()]
+    assert run(events, holder="other", children=("r1",)).kind == HOLD_SESSION

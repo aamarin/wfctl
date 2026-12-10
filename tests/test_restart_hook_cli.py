@@ -540,8 +540,8 @@ def test_run_by_hand_on_a_terminal_prints_usage_instead_of_hanging() -> None:
 
 _HOLD_SESSION_TEXT = (
     "session restart held: this conversation has no wfctl session open on this "
-    "branch — context not cleared; run /start-session, and the restart "
-    "continues on its own"
+    "branch — context not cleared; run /start-session to let the restart go "
+    "ahead"
 )
 
 
