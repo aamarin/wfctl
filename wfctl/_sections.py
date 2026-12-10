@@ -58,8 +58,14 @@ _TAG_START = re.compile(
 _INNER_CLOSER = re.compile(r"<(?=/details)", re.IGNORECASE)
 
 # An opening tag with any attributes, or a closing one, in any case. Group 1 is
-# set on a closing tag.
-_DETAILS_TAG = re.compile(r"<(/)?details(?:\s[^>]*)?\s*/?>", re.IGNORECASE)
+# set on a closing tag. A closer takes no attribute and no slash, as CommonMark
+# rules, since GitHub shows `</details foo>` as text, and an opener in doubt
+# stays loose.
+_DETAILS_TAG = re.compile(
+    r"<(?:(/)details\s*|details(?:\s[^>]*)?\s*/?)>", re.IGNORECASE
+)
+# A link reference definition, which GitHub hides whole.
+_REFERENCE = re.compile(r"^ {0,3}\[[^\]]+\]:")
 
 # The `<` of a `</details>` after an odd run of backslashes, which CommonMark
 # escapes, so `_mask_code` masks it.
@@ -77,6 +83,10 @@ _QUOTED = re.compile(r"^ {0,3}>")
 # A tag right after a list or quote marker, which may open an HTML block the
 # walk doesn't see, since it reads block tags only at the line's start.
 _MARKED_TAG = re.compile(r"^ *(?:[-*+]|\d{1,9}[.)]|>)[ \t]*<[A-Za-z/!]")
+# A tag indented four spaces or more. Under a list item whose content starts
+# at column 4, GitHub opens an HTML block there, and the walk, which reads
+# block tags only within three spaces of the margin, doesn't.
+_INDENTED_TAG = re.compile(r"^ {4,}<[A-Za-z/!]")
 
 # A list item's marker and the spaces after it. Its length is the column the
 # item's content starts at.
@@ -188,19 +198,29 @@ def _mask_code(body: str) -> str:
     # open a span that GitHub continues onto later lines, and by a tag after a
     # list or quote marker, which may open an HTML block the walk doesn't see.
     loose = False
+    # Set up to the paragraph's end by a tag indented four spaces or more.
+    raw_below = False
     for i, line in enumerate(lines):
         if not line.text.strip():
-            loose = False
+            loose = raw_below = False
         if i in code:
             masked.append(line.text.replace("<", _MASK))
             continue
         prose = not (line.inside or line.fence or line.raw)
-        doubt = _in_doubt(line, columns[i]) or loose or i >= drift or _MARKED_TAG.match(line.text)
+        marked = _MARKED_TAG.match(line.text) is not None
+        if _INDENTED_TAG.match(line.text.expandtabs(4)):
+            raw_below = True
+        doubt = (
+            _in_doubt(line, columns[i]) or loose or i >= drift or marked
+            or _REFERENCE.match(line.text) is not None
+        )
         # On a raw line, GitHub may read the backticks as plain text, or as a
         # span where the tag line only continues a paragraph. Inside a fence
-        # the walk counts, they may be code.
-        text, unpaired = _mask_inline(line.text, doubt=bool(doubt) or not prose)
-        if _MARKED_TAG.match(line.text) or (prose and unpaired):
+        # the walk counts, they may be code. Below an indented tag, a span's
+        # opener stays live, but a bare closer still closes, since GitHub
+        # reads one in that HTML block as a tag.
+        text, unpaired = _mask_inline(line.text, doubt=doubt or raw_below or not prose)
+        if marked or (prose and unpaired):
             loose = doubt = True
         if doubt:
             text = _mask_closers(text)
