@@ -54,7 +54,6 @@ if TYPE_CHECKING:
     from wfctl._review_config import Group as _ReviewGroup
     from wfctl._review_notes import Rerun as _ReviewRerun
     from wfctl.tracker import AttachResult as _AttachResult
-    from wfctl.tracker import Drawing as _Drawing
     from wfctl.tracker import SearchResult as _SearchResult
 
 app = typer.Typer(no_args_is_help=True)
@@ -4208,7 +4207,7 @@ def issue_cmd(
     without calling the tracker.
 
     `--attach` uploads an SVG, PNG, GIF, or JPEG file that the body references
-    as `![alt](file)`, after `create` or `edit` writes the body, and `attach`
+    in a Markdown image, after `create` or `edit` writes the body, and `attach`
     does the same for an issue that exists. Each ends on one `attach:` line
     saying whether the drawing shows, and exits 0 only when it does. Without
     `--body-file`, `attach` uploads against the issue's current body.
@@ -4371,18 +4370,6 @@ def _report_attach(
     return 0 if result.code == "shown" else 1
 
 
-def _check_before_write(
-    repo_root: Path, body: str, body_file: str | None, attach: str, alt: str,
-) -> "_Drawing | _AttachResult":
-    """The drawing and tracker checks a write runs before it writes anything."""
-    from wfctl import tracker
-
-    drawing = tracker.check_drawing(attach, alt, body, _body_dir(body_file))
-    if isinstance(drawing, tracker.AttachResult):
-        return drawing
-    return tracker.preflight(repo_root, "verbs") or drawing
-
-
 def _create_and_attach(
     agent_dir: Path, repo_root: Path, branch: str, params: dict,
     body_file: str | None, attach: str, alt: str,
@@ -4396,7 +4383,7 @@ def _create_and_attach(
     from wfctl import tracker
 
     body = params.get("body", "")
-    checked = _check_before_write(repo_root, body, body_file, attach, alt)
+    checked = tracker.prepare(repo_root, "verbs", attach, alt, body, _body_dir(body_file))
     if isinstance(checked, tracker.AttachResult):
         return _report_attach(checked, "issue", attach, alt, body_file)
     recorder = _issue_write_recorder(agent_dir, branch)
@@ -4432,7 +4419,7 @@ def _edit_and_attach(
     """
     from wfctl import tracker
 
-    checked = _check_before_write(repo_root, body, body_file, attach, alt)
+    checked = tracker.prepare(repo_root, "verbs", attach, alt, body, _body_dir(body_file))
     if isinstance(checked, tracker.AttachResult):
         return _report_attach(checked, "issue", attach, alt, body_file)
     recorder = _issue_write_recorder(agent_dir, branch)

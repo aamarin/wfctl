@@ -17,7 +17,15 @@ from importlib import import_module
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ._attach import AttachResult, Drawing, attach, attach_to, check_drawing, preflight
+    from ._attach import (
+        AttachResult,
+        Drawing,
+        attach,
+        attach_to,
+        check_drawing,
+        preflight,
+        prepare,
+    )
     from ._tracker import (
         SearchResult,
         config_path,
@@ -41,6 +49,7 @@ _LAZY = {
     "attach_to": ("._attach", "attach_to"),
     "check_drawing": ("._attach", "check_drawing"),
     "preflight": ("._attach", "preflight"),
+    "prepare": ("._attach", "prepare"),
     "SearchResult": ("._tracker", "SearchResult"),
     "config_path": ("._tracker", "config_path"),
     "configured_key_pattern": ("._tracker", "configured_key_pattern"),
@@ -69,6 +78,7 @@ __all__ = [
     "edit",
     "load_key_pattern",
     "preflight",
+    "prepare",
     "read_fields",
     "read_state",
     "read_text",

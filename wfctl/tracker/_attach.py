@@ -189,6 +189,20 @@ def preflight(repo_root: Path, section: str) -> AttachResult | None:
     return None
 
 
+def prepare(
+    repo_root: Path, section: str, file: str, alt: str, body: str, body_dir: Path,
+) -> Drawing | AttachResult:
+    """Both checks a command runs before it writes anything: the drawing, then the tracker.
+
+    The drawing goes first (data-model.md, Order of a `create --attach`), so a
+    bad file is reported as `invalid` whatever the tracker's state.
+    """
+    drawing = check_drawing(file, alt, body, body_dir)
+    if isinstance(drawing, AttachResult):
+        return drawing
+    return preflight(repo_root, section) or drawing
+
+
 def _body_of(content: str) -> str | None:
     """The body in `content`'s output: everything after the first blank line.
 
@@ -279,10 +293,7 @@ def attach(
             line = message.splitlines()[0] if message else f"attach exited {result.returncode}"
             return AttachResult("failed", item, line)
     finally:
-        try:
-            os.unlink(temporary)
-        except FileNotFoundError:
-            pass
+        Path(temporary).unlink(missing_ok=True)
 
     shown_body, stopped = read_body(repo_root, section, item)
     if stopped is not None:
@@ -312,12 +323,9 @@ def attach_to(
     check, so a drawing is checked against the body it's attached to (PR-031).
     """
     if body is not None:
-        drawing = check_drawing(file, alt, body, body_dir)
+        drawing = prepare(repo_root, section, file, alt, body, body_dir)
         if isinstance(drawing, AttachResult):
             return drawing
-        stopped = preflight(repo_root, section)
-        if stopped is not None:
-            return stopped
         return attach(repo_root, section, item, drawing, body, body_dir, wrote=wrote)
 
     stopped = preflight(repo_root, section)

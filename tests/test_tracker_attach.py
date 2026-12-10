@@ -755,3 +755,110 @@ def test_every_outcome_but_shown_exits_non_zero(
                        "--body-file", str(body))
     assert _last(out).startswith(f"attach: {outcome}"), out
     assert code == 1
+
+
+# --- supplemental cases from the gap analysis -----------------------------
+
+
+def test_a_failed_edit_uploads_nothing_and_names_the_retry(fake: types.SimpleNamespace) -> None:
+    """If `edit` fails, the body may not hold the reference yet, so the retry
+    sends the body again with the upload."""
+    fake.behave(edit={"exit": 1, "stderr": "edit refused"})
+    drawing = _drawing(fake.work)
+    body = _body(fake.work, "![Flow](drawing.svg)")
+    code, out = _wfctl("issue", "edit", "12", "--body-file", str(body),
+                       "--attach", "drawing.svg", "--alt", "Flow")
+    assert code != 0
+    assert _verbs(fake) == ["edit"]
+    assert _last(out) == "attach: failed 12 — 'edit' exited 1"
+    assert _retry(out)[3:5] == ["12", str(drawing)]
+
+
+def test_a_create_that_fails_silently_reports_nothing_to_retry(
+    fake: types.SimpleNamespace,
+) -> None:
+    """With no first line there's no issue to name, so the command exits with
+    `create`'s own status, as a plain `create` does."""
+    fake.behave(create={"out": "", "exit": 3})
+    _drawing(fake.work)
+    body = _body(fake.work, "![Flow](drawing.svg)")
+    code, out = _create(body, "drawing.svg")
+    assert code == 3
+    assert "retry:" not in out
+    assert _verbs(fake) == ["create"]
+
+
+def test_a_create_that_prints_no_reference_has_nothing_to_attach_to(
+    fake: types.SimpleNamespace,
+) -> None:
+    fake.behave(create={"out": ""})
+    _drawing(fake.work)
+    body = _body(fake.work, "![Flow](drawing.svg)")
+    code, out = _create(body, "drawing.svg")
+    assert code != 0
+    assert _last(out) == "attach: failed — 'create' printed no issue reference"
+    assert _verbs(fake) == ["create"]
+
+
+@pytest.mark.parametrize("args", [
+    ["issue", "create", "--title", "T", "--body-file", "missing.md"],
+    ["issue", "comment", "4", "--body-file", "body.md"],
+    ["issue", "attach", "4", "drawing.svg", "--alt", "Flow", "--body", "b"],
+    ["issue", "view", "4", "drawing.svg"],
+])
+def test_more_usage_errors_exit_2_and_call_nothing(
+    fake: types.SimpleNamespace, args: list[str],
+) -> None:
+    _drawing(fake.work)
+    _body(fake.work, "![Flow](drawing.svg)")
+    code, out = _wfctl(*args)
+    assert code == 2, out
+    assert fake.calls() == []
+
+
+def test_without_a_body_file_a_missing_content_verb_stops_before_the_read(
+    fake: types.SimpleNamespace,
+) -> None:
+    fake.configure(verbs={k: v for k, v in fake.full_verbs.items() if k != "content"})
+    _drawing(fake.work)
+    code, out = _wfctl("issue", "attach", "31", "drawing.svg", "--alt", "Flow")
+    assert code != 0
+    assert _last(out).startswith("attach: unsupported")
+    assert fake.calls() == []
+
+
+def test_without_a_body_file_a_body_missing_the_reference_uploads_nothing(
+    fake: types.SimpleNamespace,
+) -> None:
+    _drawing(fake.work)
+    (fake.state / "body").write_text("No drawing here.\n")
+    code, out = _wfctl("issue", "attach", "31", "drawing.svg", "--alt", "Flow")
+    assert code != 0
+    assert _last(out).startswith("attach: invalid — ")
+    assert _verbs(fake) == ["content"]
+
+
+def test_a_backend_that_cannot_start_is_a_failed_attach(fake: types.SimpleNamespace) -> None:
+    fake.configure(verbs={**fake.full_verbs, "attach": ["/nonexistent/uploader", "{id}",
+                                                         "{body_file}", "{file}#{alt}"]})
+    _drawing(fake.work)
+    body = _body(fake.work, "![Flow](drawing.svg)")
+    code, out = _wfctl("issue", "attach", "7", "drawing.svg", "--alt", "Flow",
+                       "--body-file", str(body))
+    assert code != 0
+    assert _last(out).startswith("attach: failed 7 — ")
+
+
+def test_a_body_that_still_holds_the_absolute_path_as_text_is_not_shown(
+    fake: types.SimpleNamespace,
+) -> None:
+    """A tracker that turned the image into a plain link still points readers
+    at a file on the agent's disk."""
+    drawing = _drawing(fake.work)
+    fake.behave(attach={"how": "ignore"},
+                content={"out": f"T\n\n![Flow](https://u.test/x.svg) see [file]({drawing})"})
+    body = _body(fake.work, "![Flow](drawing.svg)")
+    code, out = _wfctl("issue", "attach", "7", "drawing.svg", "--alt", "Flow",
+                       "--body-file", str(body))
+    assert code != 0
+    assert _last(out).startswith("attach: not-shown 7 — "), out
