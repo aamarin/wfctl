@@ -108,6 +108,9 @@ def load_required(repo_root: Path) -> tuple[list[str], list[str]]:
     return ([], errs) if errs else (names, [])
 
 
+_LOWER_DECLARATION = re.compile(r"<![a-z]")
+
+
 @functools.cache
 def _parser() -> MarkdownIt:
     """A CommonMark parser with GitHub's tables, which records where each piece
@@ -121,6 +124,10 @@ def _parser() -> MarkdownIt:
 
     def html_inline(state: StateInline, silent: bool) -> bool:
         start = state.pos
+        # CommonMark 0.31 lets a declaration start with any letter. GitHub
+        # still needs an uppercase one, and shows `<!x` as text.
+        if _LOWER_DECLARATION.match(state.src, start):
+            return False
         found = _html_inline_rule(state, silent)
         if found and not silent:
             state.tokens[-1].meta["span"] = (start, state.pos)
@@ -138,35 +145,39 @@ class _Lines:
     each line of the text sits at the end of its source line, except in a
     table, where each cell sits somewhere along its row, after the cell
     before it. `floor` is where the cell before it ended, so a cell's text
-    isn't found inside an earlier cell that quotes it.
+    isn't found inside an earlier cell that quotes it. A cell's text has each
+    `\\|` of its source turned into `|`, so the search puts the backslash
+    back, and an offset past a pipe moves one further along the source.
     """
 
     def __init__(
         self, body: str, starts: list[int], first: int, text: str, cell: bool, floor: int = 0
     ) -> None:
-        self.pieces: list[tuple[int, int, int]] = []
+        self.pieces: list[tuple[int, int, int, list[int]]] = []
         offset = 0
         for k, piece in enumerate(text.split("\n")):
             n = min(first + k, len(starts) - 2)
             line = body[starts[n]:starts[n + 1]].rstrip("\n")
             core_text = piece.strip()
             lead = len(piece) - len(piece.lstrip())
+            pipes = [i for i, ch in enumerate(piece) if ch == "|"] if cell else []
             if cell:
-                at = line.find(core_text, max(floor - starts[n], 0))
+                at = line.find(core_text.replace("|", "\\|"), max(floor - starts[n], 0))
             elif not line.rstrip().endswith(core_text):
                 at = line.find(core_text)
             else:
                 at = len(line.rstrip()) - len(core_text)
-            self.pieces.append((offset, lead, starts[n] + max(at, 0)))
+            self.pieces.append((offset, lead, starts[n] + max(at, 0), pipes))
             offset += len(piece) + 1
 
     def __call__(self, offset: int) -> int:
-        start, lead, source = self.pieces[0]
+        start, lead, source, pipes = self.pieces[0]
         for piece in self.pieces:
             if piece[0] > offset:
                 break
-            start, lead, source = piece
-        return source + max(offset - start - lead, 0)
+            start, lead, source, pipes = piece
+        moved = sum(1 for at in pipes if at < offset - start)
+        return source + max(offset - start - lead, 0) + moved
 
 
 class _Segment(NamedTuple):
@@ -209,7 +220,8 @@ def _segments(body: str) -> list[_Segment]:
         elif token.type == "inline":
             where = _Lines(body, starts, token.map[0], token.content, cell, floor)
             if cell:
-                floor = where.pieces[0][2] + len(token.content.strip())
+                content = token.content.strip()
+                floor = where.pieces[0][2] + len(content) + content.count("|")
             for child in token.children or []:
                 span = child.meta.get("span") if child.type == "html_inline" else None
                 if span:
@@ -296,6 +308,9 @@ def _events(segments: list[_Segment]) -> list[_Event]:
                 j = attribute.end()
             end = j + 1 if html.startswith(">", j) else len(html)
             add(i, end, name.group().lower(), closing)
+            if not closing and name.group().lower() in _RAW_TEXT:
+                closer = re.compile(rf"</{name.group()}[\t\n\f />]", re.IGNORECASE).search(html, end)
+                end = closer.start() if closer and name.group().lower() != "plaintext" else len(html)
         else:
             end = i + 1
         i = html.find("<", end)
@@ -400,12 +415,19 @@ def visible(body: str) -> str:
     return _cut(body, ranges)
 
 
-# The elements that bound a browser's search for an open `<details>`. While
-# one opened inside the block is still open, `</details>` is ignored.
-# `<select>` isn't one, but a browser ignores the closer inside it too.
-_BOUNDS = frozenset(
-    {"table", "td", "th", "caption", "template", "object", "applet", "marquee", "select"}
-)
+# The elements that bound a browser's search for an open `<details>`,
+# SVG's and MathML's text elements included. While one opened inside the
+# block is still open, `</details>` is ignored. `<select>` isn't one, but a
+# browser ignores the closer inside it too.
+_BOUNDS = frozenset({
+    "table", "td", "th", "caption", "template", "object", "applet", "marquee", "select",
+    "foreignobject", "desc", "title", "mi", "mo", "mn", "ms", "mtext", "annotation-xml",
+})
+# A browser reads everything inside these as text up to the element's own
+# closer, so no tag or comment there opens or closes anything.
+_RAW_TEXT = frozenset({
+    "script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes", "plaintext",
+})
 
 
 # Space between a block's opener and its `<summary>`, and a quote's `>` on the
