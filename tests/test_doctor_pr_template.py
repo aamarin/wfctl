@@ -58,12 +58,15 @@ def test_an_unedited_older_template_is_named_with_its_releases_and_the_repair(
     storyctl_dir: types.SimpleNamespace, v031: bytes,
 ) -> None:
     """C12. The line names the releases that shipped the file and the command
-    that replaces it, with the program doctor's other repair lines name."""
+    that replaces it, with the program doctor's other repair lines name. Its
+    label isn't `update:`, which an unattended session runs (code review run
+    002, c2), since replacing the template is the project's choice."""
     without_code, _ = _doctor()
     _write(storyctl_dir.repo_root, v031)
     code, out = _doctor()
     assert ".github/pull_request_template.md is the PR template wfctl 0.28.0 - 0.31.0 shipped, unedited." in out
-    assert f"update: {_runner(storyctl_dir.repo_root)} install-config github --force" in out
+    assert f"to replace it: {_runner(storyctl_dir.repo_root)} install-config github --force" in out
+    assert "update: " not in out.split("unedited.", 1)[1].split("\n\n", 1)[0]
     assert code == without_code
 
 
