@@ -280,3 +280,108 @@ The smallest design that meets the acceptance list is the label and the script, 
 If the method outlives the pilot or spreads to another repository, the next step is a `wfctl measure` command that reads the selection through the tracker backend. It would come with tests over fixture transcripts covering repeated records, forked copies, synthetic records, and missing usage. That is a new command and a persisted contract, so it needs its own issue and the maintainer's approval, and this evaluation doesn't build it.
 
 The maintainer decides under row L. Until then, the `measure` label exists on GitHub with no issue carrying it, and the script stays here as the pilot's tool.
+
+## Session 2026-12-10, shared extractor
+
+- Verdict: satisfied
+- Scope: #1114's updated baseline on `specs-trunk` at `1118e52a`, with its `metrics-extract.py` (version `1065-2`) and `metrics-data.json`. The earlier approaches it builds on: `tok3.py` from #1101 and #1115's `metrics.md`, whose script stayed local. Every Claude Code transcript on the maintainer's machine, read on 2026-12-10, and the evaluations on `main` and the summaries on `specs-trunk` that cite a subagent's token figure.
+- Ran against: `1062-measure.py` version 2, run as a recovery over #1114's and #1115's branches, and on this branch while it carries the `measure` label.
+- Detail: the corrections went to #1038 in [this comment](https://github.com/aamarin/wfctl/issues/1038#issuecomment-7572248205), and the install record is #1125.
+
+The maintainer asked for one extractor that every worktree uses, rather than a new script per branch, with a record format that doesn't depend on Claude Code. This session merges #1114's additions into `1062-measure.py`, checks #1114's finding about subagent totals, and measures what the first version left out: compaction, the skills in use, people's time, and the cost of measuring. The verdict is `satisfied` because each row ran and gave the expected result. Row D's remaining part is #1125, and the previous session's row L is still open.
+
+### Coverage
+
+| Row | What is checked | Status |
+| --- | --- | --- |
+| A | #1114's updated baseline, script, and data are read beside #1101's and #1115's approaches | Resolved (finding 1) |
+| B | A subagent's reported token total is checked against its transcript, and the documents that relied on it are found and sent to #1038 | Resolved (finding 2) |
+| C | Compaction usage is counted | Resolved (finding 3) |
+| D | The skill bundle in use before a reinstall is kept | Reported, not kept (finding 4). Keeping it is #1125 |
+| E | Prompts from people, waiting time, and agent time are kept apart, and a person's active effort isn't estimated | Resolved (finding 5) |
+| F | The cost of measuring is counted on its own | Resolved, with the limit in finding 6 |
+| G | Extraction makes no model call and gives the same result twice | Resolved (finding 7) |
+| H | One extractor serves every worktree, through a record format another agent's reader can write | Resolved (finding 7) |
+| I | No change to review caps, approval authority, or private evidence exposure | Clear: this session changes the script and this file, and the records hold counts and flags only |
+
+### Findings
+
+#### 1. #1114's script adds four readers, and its stage boundaries only fit one branch
+
+`metrics-extract.py` version `1065-2` derives from `tok3.py` and counts calls the same way `1062-measure.py` does, once per message ID. It adds four things version 1 of this script didn't read:
+
+1. The compaction call's usage, from the session's `subagents/model-calls/*.record` files.
+2. Claude Code's token figure for each finished subagent, from the notification the coordinator receives.
+3. Each prompt, whether the restart hook sent it, and the wait before it.
+4. The install lines and the Claude Code version from the transcripts.
+
+Its stages after 21:57Z come from seven timestamps written into the script for that branch. We didn't keep that part, because no other branch can use those timestamps, and finding 6 of the previous session already chose shared rules for the same reason. Version 2 of `1062-measure.py` takes the four readers and keeps its own stage rules. #1042's and #1108's scripts derive from the same two sources and add nothing the merge lacks.
+
+Over #1114's branch from 20:46:48Z to 01:31:00Z, version 2 counts 458 calls, of which 110 are subagent calls, and one compaction with 6,088 output tokens. That matches #1114's tables for the subagents and the compaction exactly. The coordinator count is 6 lower than #1114's, from calls just after 01:31:00Z, which #1114's last row includes. Over #1115's branch from 21:19:48Z to 01:19:37Z, version 2 gives the same totals as #1115's `metrics.md` to the token: 759 calls, 331,887 output tokens, and 75,827,445 cache reads, with 1h 05m 21s waiting on the maintainer.
+
+#### 2. A subagent's reported total is its last call, and six documents read it as usage
+
+When a subagent finishes, Claude Code reports a token figure for it. #1114 found that the figure equals the token count of the subagent's last call. This session checked every notification on the machine: all 2,196 equal the last call exactly, and none equals the sum of the subagent's calls. The figure is the size of the subagent's final context plus its reply, so it understates usage by a factor of 4 - 18 in the cases checked.
+
+Six documents read it as usage:
+
+1. **#881's evaluation, finding 3.** It says the plan-first method used at most 1.5 times the current method's tokens. Counted from the transcripts, plan-first used 87,715 output tokens and 5,265,086 in all, and the current method 32,125 and 1,730,105. That's about 2.7 times the output and 3.0 times all tokens. This changes a conclusion, not only a number.
+2. **#1101's `metrics.md`.** Security and code run 5 are reported as 515,352 tokens. Not recomputed yet.
+3. **#1115's `metrics.md`.** Its 25 subagents are reported as 2,296,974 tokens, and they used 42,466,935.
+4. **#1040's evaluation.** It cites #696's 67,000 - 70,000 tokens per code reviewer, probably the same figure.
+5. **#1079's and #150's evaluations.** Each says a subagent "used" the figure. #150's transcripts are gone, so its usage stays unknown.
+
+#1088's evaluation and #1114's and #1120's baselines count from transcripts and need no change. #1038 owns the comparisons that would use these numbers, so the list went there, and #1038 decides how each document is corrected. Version 2 prints the figure as final context size beside the counted usage and never adds the two.
+
+#### 3. Compaction usage is recorded from 2026-12-08 on
+
+Claude Code writes a compaction call's usage to the session's model-call records. On this machine, those records start at 2026-12-08T01:50Z and hold 201 compactions. The transcripts hold 538 compaction summaries from 2026-12-04 on, so most older compactions have no recorded usage. Version 2 counts a recorded compaction in its own row. It reports a compaction with only a summary as unknown usage, and matches the two records of one compaction when they fall within a minute of each other in the same session.
+
+#### 4. The skills in use before a reinstall are lost, and the summary says so
+
+`install-skills` overwrites `.wf-skills-manifest.json` on every install, and the install output prints the version and where the skills came from, but not the content hash. Version 2 reads the manifest and lists every install the transcripts show in the interval. When the manifest's install time falls inside the interval, it reports the hash of the earlier bundle as unknown. On #1114's branch, it lists the 20:49Z and 01:22Z installs, both from the working copy, and reports the earlier bundle's hash as unknown.
+
+Keeping the earlier hash needs wfctl to record each install where a later one can't overwrite it. That's a code change, so it is #1125, not part of this evaluation.
+
+#### 5. People's prompts, waiting, and agent time are counted apart
+
+Claude Code marks a typed prompt with `origin.kind` set to `human`, and a message from another session with a `body` in its origin. Version 2 sorts each turn's opening message by sender:
+
+1. **Person.** A typed prompt, unless it arrived within 3 seconds of wfctl's restart hook typing into the pane.
+2. **Hook.** The restart hook's prompts, and the auto-continue hook's "Stop hook feedback" messages.
+3. **Agent.** A message another session sent.
+
+Records written before Claude Code recorded an origin are sorted by their shape, and the summary says how many were.
+
+It then reports three times:
+
+1. **Agent time** runs from each prompt to the coordinator's last call before the next prompt. It includes tool runs and permission prompts.
+2. **Waiting on the person** runs from the agent's last message to the person's next prompt. It includes the time the person spent reading.
+3. **Idle until a hook** is the waiting before a hook's prompt, when nobody was at the prompt.
+
+On #1114's branch, that's 22 prompts from the person and 4 from hooks, 56m 19s of agent time on the delivery, and 3h 40m 14s waiting on the person over 17 of the 22 prompts. The other 5 each opened a session, so no earlier message marks when the wait began.
+
+No log records when a person was reading or working, so a person's active effort stays unknown. Waiting time is an upper bound on it, and the summary says so. This replaces version 1's active minutes, which counted every gap of up to 5 minutes as active and didn't say whose time it was.
+
+#### 6. The cost of measuring has its own row, counted by turn
+
+A coordinator turn that runs the extractor, or one of the per-branch scripts written before it, is a measurement turn. Its calls are left out of the delivery stages and reported in their own row, and the summary prints how long the script itself ran. On #1114's branch, 61 calls fall in measurement turns, against the 82 that #1114 counted by hand across its three measurement rows. The difference comes from turns that wrote or stored the summary without running a script.
+
+The script can't split a turn, so a turn that also did other work counts as measurement in full. This session's own turn built the extractor and ran it in the same turn, so this branch's summary counts that work as measurement. An enrolled branch runs the script at pre-open in a turn of its own, which keeps the row exact.
+
+#### 7. One extractor and one record format
+
+Version 2 has two layers:
+
+1. **A reader** turns one agent's logs into measurement records, one JSON object per line. Each record is a model call, a prompt, a compaction, a subagent's final context size, an install, or the agent's version. A record holds counts, timestamps, and flags, such as whether a call ran a verify or a commit, and no message text, command, path, or subagent description.
+2. **The summary** reads only those records and wfctl's event log.
+
+Claude Code's reader is the only one today. Another agent needs a reader that writes the same records, and `--from-records` summarizes them with no change to the summary. `--records` writes the Claude Code reader's output, and its header line names the format and counts what the reader skipped.
+
+The script makes no model call. Three runs over #1114's branch gave the same summary and the same digest: one from the transcripts, one that also wrote the records, and one from the records file. The extraction took 0.36 s.
+
+Every worktree runs the same script by branch name, so no branch needs its own copy. The previous session's finding 7 counted the per-branch scripts this replaces: four PRs, three stored scripts of 103 - 150 lines each, and one kept local.
+
+### Recommendation
+
+The previous session's recommendation stands, with version 2 of the script in place of version 1. An enrolled branch runs `1062-measure.py <branch> --out <spec folder>/measurement.md` at pre-open, in a turn of its own. #1038 decides how the six documents in finding 2 are corrected, and the script can recompute #1101's rows when it does. #1125 keeps the skill bundle's hash across reinstalls. Until #1125 lands, the summary reports that hash as unknown whenever a reinstall falls inside the interval.
