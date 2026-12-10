@@ -476,6 +476,29 @@ def test_an_escaped_backtick_opens_no_code_span(opener: str) -> None:
     assert SLUG not in _sections.visible(body)
 
 
+@pytest.mark.parametrize("slashes", [1, 3], ids=["one", "three"])
+def test_an_odd_run_of_backslashes_escapes_the_backtick(slashes: int) -> None:
+    """Security review run 003 (s1, s2): CommonMark escapes a backtick after
+    an odd run of backslashes, so the comment after it is live."""
+    escape = "\\" * slashes
+    body = f"Text {escape}`<!--{escape}` x\n{SLUG}\n-->\nAfter.\n"
+    assert SLUG not in _sections.visible(body)
+
+
+def test_a_nul_byte_in_the_body_closes_no_block() -> None:
+    """Security review run 003 (s3): the mask character is NUL, so a NUL the
+    author wrote came back as `<` and `\\x00/details>` closed the block."""
+    body = f"<details>\n\x00/details>\n{SLUG}\n</details>\nAfter.\n"
+    assert SLUG not in _sections.visible(body)
+
+
+def test_a_code_span_inside_a_pre_block_is_raw_html() -> None:
+    """Security review run 003 (s3): GitHub reads a `<pre>` block as raw HTML,
+    so backticks there are literal and the tag between them is live."""
+    body = f"<pre>`<!--` x\n{SLUG}\n--> y</pre>\n\nAfter.\n"
+    assert SLUG not in _sections.visible(body)
+
+
 def test_only_the_outer_blocks_own_summary_stays_visible() -> None:
     """Security review run 002 (s3): GitHub shows only the outer block's
     summary, so a `<summary>` belonging to a nested block stays hidden."""
