@@ -22,10 +22,21 @@ def run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(cmd, capture_output=True, text=True, timeout=300)
 
 
+def need(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+    """Stop on failure, so no later step reads an earlier run's output."""
+    r = run(cmd)
+    if r.returncode:
+        sys.exit(r.stdout + r.stderr)
+    return r
+
+
 def build(d: Path) -> tuple[int, list[str]]:
     v = run([LIKEC4, "validate", str(d)])
-    run([LIKEC4, "export", "json", str(d), "-o", str(d / "out" / "model.json")])
+    need([LIKEC4, "export", "json", str(d), "-o", str(d / "out" / "model.json")])
     c = run([PY, str(PILOT / "check_threats.py"), str(repo), str(RECORD), str(d / "out" / "model.json")])
+    # The checker exits with its finding count, so only its summary line shows it finished.
+    if "codes in the record" not in c.stdout:
+        sys.exit(c.stdout + c.stderr)
     return v.returncode, [line for line in c.stdout.splitlines() if not line.startswith("boundary:")]
 
 
@@ -53,9 +64,9 @@ for name, (old, new) in MUTATIONS.items():
 print(json.dumps(results, indent=1))
 
 out = PILOT / "b-security" / "out"
-run([PY, str(PILOT / "gen_dot_flow.py"), str(out / "model.json"), str(out / "flow.dot")])
+need([PY, str(PILOT / "gen_dot_flow.py"), str(out / "model.json"), str(out / "flow.dot")])
 for n in (1, 2):
-    run(["node", str(PILOT / "render.mjs"), str(out / "flow.dot"), str(out / f"flow-raw-{n}.svg")])
-run([PY, str(PILOT / "postprocess.py"), str(out / "flow-raw-1.svg"), str(out / "flow.svg")])
-print(run([PY, str(PILOT / "svg_report.py"), str(repo), str(out / "flow-raw-1.svg"), str(out / "flow-raw-2.svg")]).stdout)
-print(run([PY, str(PILOT / "svg_report.py"), str(repo), str(out / "flow.svg")]).stdout)
+    need(["node", str(PILOT / "render.mjs"), str(out / "flow.dot"), str(out / f"flow-raw-{n}.svg")])
+need([PY, str(PILOT / "postprocess.py"), str(out / "flow-raw-1.svg"), str(out / "flow.svg")])
+print(need([PY, str(PILOT / "svg_report.py"), str(repo), str(out / "flow-raw-1.svg"), str(out / "flow-raw-2.svg")]).stdout)
+print(need([PY, str(PILOT / "svg_report.py"), str(repo), str(out / "flow.svg")]).stdout)

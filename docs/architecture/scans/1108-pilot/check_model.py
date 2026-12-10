@@ -114,6 +114,23 @@ for a in list(graph):
             seen_cycles.add(frozenset((a, b)))
             findings.append(f"cycle: {a} <-> {b}")
 
+
+def reaches(start: str) -> set[str]:
+    found: set[str] = set()
+    todo = [start]
+    while todo:
+        for nxt in graph.get(todo.pop(), set()) - found:
+            found.add(nxt)
+            todo.append(nxt)
+    return found
+
+
+# Longer cycles: elements that all reach each other.
+reach = {a: reaches(a) for a in list(graph)}
+for group in sorted({tuple(sorted({a} | {b for b in reach[a] if a in reach.get(b, ())})) for a in reach}):
+    if len(group) > 2:
+        findings.append(f"cycle: {', '.join(group)}")
+
 # 6. The Context Map rule the import check enforces: a context imports another
 #    only along a map arrow from the imported context to the importer.
 title = {k: e["title"] for k, e in elements.items()}

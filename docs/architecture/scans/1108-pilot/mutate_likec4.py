@@ -41,6 +41,9 @@ def check(workdir: Path) -> tuple[int, str, list[str]]:
     if e.returncode != 0 or not out.exists():
         return v.returncode, (v.stdout + v.stderr), ["(export failed)"]
     c = run([PY, str(PILOT / "check_model.py"), str(out), str(FACTS)])
+    # The checker exits with its finding count, so only its summary line shows it finished.
+    if "finding(s)" not in c.stdout:
+        sys.exit(c.stdout + c.stderr)
     lines = [line for line in c.stdout.splitlines() if not line.endswith("finding(s)")]
     return v.returncode, (v.stdout + v.stderr), lines
 

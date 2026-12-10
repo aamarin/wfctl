@@ -49,8 +49,8 @@ wfctl read_svg labels: ()
 wfctl read_svg markers: ()
 wfctl read_svg past_edge: ()
 
-bytes: 17553
-classes: {'graph': 1, 'bg': 1, 'caption': 4, 'cluster group': 3, 'group': 3, 'node box': 9, 'box': 9, 'name': 9, 'edge edge': 15, 'edge': 15, 'head': 6, 'label': 6, 'node threat-caught': 6, 'threat-caught': 6, 'threat-code': 11, 'edge refused-edge': 3, 'refused-edge': 3, 'refused-label': 1, 'node threat-accepted': 3, 'threat-accepted': 3, 'node threat-let-through': 2, 'threat-let-through': 2, 'head-red': 1}
+bytes: 17543
+classes: {'graph': 1, 'bg': 1, 'caption': 4, 'cluster group': 3, 'group': 3, 'node box': 9, 'box': 9, 'name': 9, 'edge edge': 15, 'edge': 15, 'head': 6, 'label': 6, 'node threat-caught': 6, 'threat-caught': 6, 'threat-code': 11, 'edge refused-edge': 3, 'refused-edge': 3, 'refused-label': 1, 'node threat-accepted': 3, 'threat-accepted': 3, 'node threat-let-through': 2, 'threat-let-through': 2, 'head-red': 2}
 transform attributes: 0
 first transform: 
 <style> block: True

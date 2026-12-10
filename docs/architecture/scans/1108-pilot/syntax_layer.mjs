@@ -15,13 +15,13 @@ const tryDot = (name, src) => {
 tryDot("M1", 'digraph { guard [label="Worktree guard"]; evidence [label="Evidence"]; guard -> evidance; }');
 tryDot("M2", 'digraph { speckit [label="Spec Kit"]; speckit [label="Spec Kit again"]; }');
 
-const tryMermaid = (name, src) => {
+const tryMermaid = async (name, src) => {
   try {
-    const ast = parse("architecture", src);
+    const ast = await parse("architecture", src);
     console.log(`mermaid architecture-beta ${name}: accepted, ${ast.services?.length ?? "?"} services, ${ast.edges?.length ?? "?"} edges`);
   } catch (e) {
     console.log(`mermaid architecture-beta ${name}: rejected: ${String(e.message ?? e).slice(0, 160)}`);
   }
 };
-tryMermaid("M1", "architecture-beta\n  service guard(server)[Worktree guard]\n  service evidence(server)[Evidence]\n  guard:R --> L:evidance\n");
-tryMermaid("M2", "architecture-beta\n  service speckit(server)[Spec Kit]\n  service speckit(server)[Spec Kit again]\n");
+await tryMermaid("M1", "architecture-beta\n  service guard(server)[Worktree guard]\n  service evidence(server)[Evidence]\n  guard:R --> L:evidance\n");
+await tryMermaid("M2", "architecture-beta\n  service speckit(server)[Spec Kit]\n  service speckit(server)[Spec Kit again]\n");

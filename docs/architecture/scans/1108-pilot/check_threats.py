@@ -22,8 +22,10 @@ sys.path.insert(0, str(repo))
 from wfctl.arch import _threat_codes as tc  # noqa: E402
 
 LIST_OF = {tc.CATCH: "caught", tc.ACCEPTS: "accepted", tc.LET_THROUGH: "let_through"}
-_, items = tc.readings(record.read_text())[0]
-record_codes = {i.code: LIST_OF[i.heading] for i in items if i.code}
+# Each reading loses items its own way, so each is checked on its own.
+READINGS = [{i.code: LIST_OF[i.heading] for i in items if i.code}
+            for _, items in tc.readings(record.read_text())]
+record_codes = {code: response for codes in READINGS for code, response in codes.items()}
 
 d = json.loads(model.read_text())
 on_flows: dict[str, list[tuple[str, str]]] = {}
@@ -38,14 +40,19 @@ for r in d["relations"].values():
             if response != "let_through" and zone_a == zone_b and r.get("kind") != "refused":
                 findings.append(f"boundary: {code} sits on {src} -> {dst}, which crosses no zone")
 
-for code, response in sorted(record_codes.items()):
-    if code not in on_flows:
-        findings.append(f"coverage: {code} ({response}) is on no flow")
-    for got, where in on_flows.get(code, []):
-        if got != response:
-            findings.append(f"response: {code} is {response} in the record but {got} on {where}")
-for code in sorted(set(on_flows) - set(record_codes)):
-    findings.append(f"unknown: {code} is on {on_flows[code][0][1]} but in none of the record's lists")
+seen = set(findings)
+for codes in READINGS:
+    found = []
+    for code, response in sorted(codes.items()):
+        if code not in on_flows:
+            found.append(f"coverage: {code} ({response}) is on no flow")
+        for got, where in on_flows.get(code, []):
+            if got != response:
+                found.append(f"response: {code} is {response} in the record but {got} on {where}")
+    for code in sorted(set(on_flows) - set(codes)):
+        found.append(f"unknown: {code} is on {on_flows[code][0][1]} but in none of the record's lists")
+    findings += [f for f in found if f not in seen]
+    seen.update(found)
 
 for f in findings:
     print(f)

@@ -253,7 +253,7 @@
 <title>m8_E4-&gt;wfctl__reads</title>
 <path d="M506.08,-155.52C522.76,-160.64 558.64,-171.67 591.11,-181.65" class="refused-edge" />
 <polygon points="596.39,-178.04 593.45,-187.6 591.54,-187.01 594.48,-177.45 596.39,-178.04" class="head-red" />
-<polyline fill="none" stroke="black" points="595.88,-183.11 591.1,-181.64" />
+<polyline points="595.88,-183.11 591.1,-181.64" class="head-red" />
 </g>
 
 <g id="node19" class="node threat-let-through">

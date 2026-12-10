@@ -16,7 +16,9 @@ import check_imports as ci  # noqa: E402
 
 domain = ci.read_domain(repo / ci.PAGE)
 baseline = ci.read_baseline(repo, domain.packages())
-owners, _ = ci.module_contexts(repo, domain, baseline)
+owners, failures = ci.module_contexts(repo, domain, baseline)
+if failures:  # an unplaced module's imports would silently drop out of the facts
+    sys.exit(f"unplaced modules: {failures}")
 
 
 def name(owner: ci.Owner) -> str | None:

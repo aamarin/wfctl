@@ -102,9 +102,9 @@ for g in root.iter(q("g")):
                 child.set("class", "caption")
             child.attrib.pop("fill", None)
         # A plain import edge has no class of its own, only Graphviz's `edge`.
-        elif child.tag in (q("path"), q("polygon"), q("ellipse"), q("rect")) and (own or "edge" in classes):
+        elif child.tag in (q("path"), q("polygon"), q("polyline"), q("ellipse"), q("rect")) and (own or "edge" in classes):
             cls = own[0] if own else "edge"
-            if "edge" in classes and child.tag == q("polygon"):
+            if "edge" in classes and child.tag in (q("polygon"), q("polyline")):
                 cls = "head-red" if {"wrong-way", "refused-edge"} & set(own) else "head"
             child.set("class", cls)
             child.attrib.pop("fill", None)
