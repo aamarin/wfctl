@@ -294,7 +294,9 @@ def _events(segments: list[_Segment]) -> list[_Event]:
             close = html.find(">", i + 1)
             end = len(html) if close == -1 else close + 1
             add(i, end, "", False)
-        elif rest.isalpha() or (rest == "/" and html[i + 2:i + 3].isalpha()):
+        elif (rest.isalpha() or (rest == "/" and html[i + 2:i + 3].isalpha())) and (
+            _tag_name(html, i) not in _FILTERED
+        ):
             closing = rest == "/"
             name_at = i + 1 + closing
             name = _NAME.match(html, name_at)
@@ -308,13 +310,16 @@ def _events(segments: list[_Segment]) -> list[_Event]:
                 j = attribute.end()
             end = j + 1 if html.startswith(">", j) else len(html)
             add(i, end, name.group().lower(), closing)
-            if not closing and name.group().lower() in _RAW_TEXT:
-                closer = re.compile(rf"</{name.group()}[\t\n\f />]", re.IGNORECASE).search(html, end)
-                end = closer.start() if closer and name.group().lower() != "plaintext" else len(html)
         else:
             end = i + 1
         i = html.find("<", end)
     return events
+
+
+def _tag_name(html: str, i: int) -> str:
+    """The lowercased name of the tag opening or closing at `html[i]`."""
+    name = _NAME.match(html, i + 2 if html.startswith("</", i) else i + 1)
+    return name.group().lower() if name else ""
 
 
 def _read(body: str) -> tuple[str, list[_Event], list[_Segment]]:
@@ -421,11 +426,14 @@ def visible(body: str) -> str:
 # browser ignores the closer inside it too.
 _BOUNDS = frozenset({
     "table", "td", "th", "caption", "template", "object", "applet", "marquee", "select",
-    "foreignobject", "desc", "title", "mi", "mo", "mn", "ms", "mtext", "annotation-xml",
+    "foreignobject", "desc", "mi", "mo", "mn", "ms", "mtext", "annotation-xml",
 })
-# A browser reads everything inside these as text up to the element's own
-# closer, so no tag or comment there opens or closes anything.
-_RAW_TEXT = frozenset({
+# GitHub's tagfilter (GFM spec section 6.11) escapes the `<` of these tags,
+# opener and closer alike, so they reach the browser as text. A browser's
+# raw-text reading of `<script>` or `<textarea>` never applies, and a comment
+# or `<details>` after one, or quoted in its attributes, is live. SVG's
+# `<title>` is one of them, which is why `_BOUNDS` leaves it out.
+_FILTERED = frozenset({
     "script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes", "plaintext",
 })
 
