@@ -1,0 +1,4 @@
+graphviz M1: accepted, 3 nodes, 1 edges
+graphviz M2: accepted, 1 nodes, 0 edges
+mermaid architecture-beta M1: accepted, 2 services, 1 edges
+mermaid architecture-beta M2: accepted, 2 services, 0 edges

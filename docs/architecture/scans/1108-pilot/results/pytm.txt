@@ -1,0 +1,47 @@
+pytm 1.4.1, b-security/tm.py run with --json, 2026-12-09.
+
+findings: 81, from 41 distinct threats
+wfctl_threats attribute present in the JSON export: no
+
+threat id | description | findings
+AA01 | Authentication Abuse/ByPass | 1
+AA02 | Principal Spoof | 1
+AC01 | Privilege Abuse | 4
+AC05 | Content Spoofing | 7
+AC12 | Privilege Escalation | 1
+AC13 | Hijacking a privileged process | 1
+AC14 | Catching exception throw/signal from privileged block | 1
+AC15 | Schema Poisoning | 1
+AC18 | Session Hijacking - ClientSide | 1
+AC20 | Reusing Session IDs (aka Session Replay) - ClientSide | 1
+AC21 | Cross Site Request Forgery | 1
+CR03 | Dictionary-based Password Attack | 1
+CR05 | Encryption Brute Forcing | 3
+CR06 | Communication Channel Manipulation | 7
+CR08 | Client-Server Protocol Manipulation | 7
+DE01 | Interception | 7
+DE02 | Double Encoding | 1
+DE03 | Sniffing Attacks | 7
+DE04 | Audit Log Manipulation | 3
+DO01 | Flooding | 1
+DO02 | Excessive Allocation | 4
+INP02 | Overflow Buffers | 1
+INP07 | Buffer Manipulation | 1
+INP08 | Format String Injection | 1
+INP12 | Client-side Injection-induced Buffer Overflow | 1
+INP13 | Command Delimiters | 1
+INP14 | Input Data Manipulation | 1
+INP20 | iFrame Overlay | 1
+INP23 | File Content Injection | 1
+INP24 | Filter Failure through Buffer Overflow | 1
+INP25 | Resource Injection | 1
+INP26 | Code Injection | 1
+INP27 | XSS Targeting HTML Attributes | 1
+INP28 | XSS Targeting URI Placeholders | 1
+INP29 | XSS Using Doubled Characters | 1
+INP30 | XSS Using Invalid Characters | 1
+INP31 | Command Injection | 1
+INP32 | XML Injection | 1
+INP33 | Remote Code Inclusion | 1
+INP35 | Leverage Alternate Encoding | 1
+INP41 | Argument Injection | 1

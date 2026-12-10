@@ -1,0 +1,64 @@
+{
+ "base": [
+  0,
+  [
+   "11 codes in the record, 11 on flows, 4 finding(s)"
+  ]
+ ],
+ "mutations": {
+  "B1 accepted threat drawn as caught": [
+   0,
+   [
+    "response: I4 is accepted in the record but caught on agent.withoutFlag -> wfctl.files",
+    "11 codes in the record, 11 on flows, 5 finding(s)"
+   ]
+  ],
+  "B2 a threat left off every flow": [
+   0,
+   [
+    "coverage: E2 (accepted) is on no flow",
+    "11 codes in the record, 10 on flows, 5 finding(s)"
+   ]
+  ],
+  "B3 a code the record doesn't have": [
+   0,
+   [
+    "unknown: E9 is on agent.editsBranch -> wfctl.reads but in none of the record's lists",
+    "11 codes in the record, 12 on flows, 5 finding(s)"
+   ]
+  ],
+  "B4 a threat on the wrong flow": [
+   0,
+   [
+    "11 codes in the record, 11 on flows, 3 finding(s)"
+   ]
+  ]
+ }
+}
+byte-identical to second render: True
+bytes: 17453
+classes: {'graph': 1, 'cluster group': 3, 'node box': 9, 'edge edge': 15, 'node threat&#45;caught': 6, 'edge refused&#45;edge': 3, 'node threat&#45;accepted': 3, 'node threat&#45;let&#45;through': 2}
+transform attributes: 1
+first transform: transform="scale(1 1) rotate(0) translate(4 369.6)"
+<style> block: False
+prefers-color-scheme: False
+hard-coded fill/stroke attributes: 0
+wfctl read_svg format: svg
+wfctl read_svg problem: Problem(problem='drawing drawings/flow-raw-1.svg declares a DOCTYPE', fix='remove it, since a drawing needs none.')
+wfctl read_svg labels: ()
+wfctl read_svg markers: ()
+wfctl read_svg past_edge: ()
+
+bytes: 17543
+classes: {'graph': 1, 'bg': 1, 'caption': 4, 'cluster group': 3, 'group': 3, 'node box': 9, 'box': 9, 'name': 9, 'edge edge': 15, 'edge': 15, 'head': 6, 'label': 6, 'node threat-caught': 6, 'threat-caught': 6, 'threat-code': 11, 'edge refused-edge': 3, 'refused-edge': 3, 'refused-label': 1, 'node threat-accepted': 3, 'threat-accepted': 3, 'node threat-let-through': 2, 'threat-let-through': 2, 'head-red': 2}
+transform attributes: 0
+first transform: 
+<style> block: True
+prefers-color-scheme: True
+hard-coded fill/stroke attributes: 0
+wfctl read_svg format: svg
+wfctl read_svg problem: None
+wfctl read_svg labels: 31 items, first: ['wfctl files a security finding only where the trunk opts in.', 'agent (skill)', 'wfctl', "main's wfctl.json", 'marks a security finding', 'reads the setting from main', '--security', 'edits wfctl.json on its branch']
+wfctl read_svg markers: 11 items, first: ['E1', 'I4', 'E2', 'E3', 'I1', 'L2', 'I2', 'I3']
+wfctl read_svg past_edge: ()
+

@@ -1,0 +1,28 @@
+// Pilot C for #1108, the low-complexity control: `record-drawing-can-be-svg`'s data-flow drawing.
+// Four boxes and five edges, no code module behind any box, and no threat model.
+specification {
+  element actor
+  element folder
+  element command
+  element outcome
+  relationship flow
+  relationship refused
+}
+model {
+  author = actor 'record author'
+  drawings = folder 'drawings/'
+  accept = command 'wfctl arch accept'
+  refusal = outcome 'refuses: no drawing'
+
+  author -[flow]-> accept 'links the SVG under ## Boundary'
+  author -[flow]-> drawings 'writes the SVG'
+  accept -[flow]-> drawings 'reads labels'
+  accept -[flow]-> refusal 'file missing'
+  drawings -[refused]-> accept 'answers the boundary question'
+}
+views {
+  view dataFlow {
+    title "wfctl reads a record's SVG for its drawing, but a file in drawings/ never counts as a record."
+    include *
+  }
+}

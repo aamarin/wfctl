@@ -1,0 +1,37 @@
+%%{init: {"theme": "base", "themeVariables": {"background": "#ffffff", "primaryColor": "#f6f8fa", "primaryBorderColor": "#57606a", "primaryTextColor": "#1f2328", "lineColor": "#1f2328", "textColor": "#1f2328", "clusterBkg": "#ffffff", "clusterBorder": "#8c959f", "edgeLabelBackground": "#eaeef2"}}}%%
+%% Each arrow runs from the context that imports to the context it imports.
+%% Counts are commits since 2026-09-29.
+flowchart BT
+    subgraph stable["Rarely change"]
+        AR["Architecture records<br/>16 commits"]
+        CORE["core (shared)<br/>24 commits, all to _paths"]
+        TR["tracker (shared)<br/>4 commits"]
+        IN["Install and drift<br/>10 commits"]
+    end
+
+    subgraph volatile["Change often"]
+        WG["Worktree guard<br/>32 commits"]
+        EV["Evidence and derivation<br/>148 commits"]
+        SC["Session continuity<br/>34 commits"]
+        DM["Design method<br/>76 skill commits"]
+        AT["Attention<br/>no code yet"]
+    end
+
+    AR -->|"_io, _md, _paths"| CORE
+    CORE -->|"_tracker"| TR
+    TR -->|"_io, _manifest, _paths"| CORE
+
+    WG -->|"_paths"| CORE
+    WG -->|"_review_gate, _spec_store"| EV
+    EV -->|"_io, _md, _paths"| CORE
+    EV -->|"arch"| AR
+    EV -->|"_tracker"| TR
+    SC -->|"_io, _manifest, _paths"| CORE
+    SC -->|"_tracker"| TR
+    SC -->|"evidence, _evidence, _review, _spec_store"| EV
+
+    DM ~~~ IN
+    AT ~~~ IN
+
+    classDef nocode stroke-dasharray: 5 4,fill:#ffffff
+    class DM,AT nocode

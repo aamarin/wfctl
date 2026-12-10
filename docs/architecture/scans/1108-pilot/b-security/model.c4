@@ -1,0 +1,57 @@
+// Pilot B for #1108: the data-flow view of `security-findings-filing-opt-in`, in LikeC4.
+// Each flow names the threat codes on it, by how the control responds, as metadata.
+// The three sides of the record's drawing are trust zones.
+
+specification {
+  element zone
+  element step
+  element store
+  relationship flow
+  relationship refused
+}
+
+model {
+  agent = zone 'agent (skill)' {
+    marks = step 'marks a security finding'
+    editsBranch = step 'edits wfctl.json on its branch'
+    withoutFlag = step 'create, comment, edit without --security'
+    viaGh = step 'files with gh directly'
+  }
+  wfctl = zone 'wfctl' {
+    reads = step 'reads the setting from main'
+    refuses = step 'refuses, files nothing'
+    files = step 'files the issue'
+  }
+  trunk = zone "main's wfctl.json" {
+    setting = store 'file_security_findings off unless set'
+    tracker = store 'tracker'
+  }
+
+  agent.marks -[flow]-> wfctl.reads '--security'
+  wfctl.reads -[flow]-> trunk.setting 'reads main' {
+    metadata { accepted 'E3' }
+  }
+  wfctl.reads -[flow]-> wfctl.refuses 'off or missing' {
+    metadata { caught 'I1,I2,I3,I5' }
+  }
+  wfctl.reads -[flow]-> wfctl.files 'on' {
+    metadata { let_through 'L2' }
+  }
+  agent.editsBranch -[refused]-> wfctl.reads 'turns it on' {
+    metadata { caught 'E1,E4' }
+  }
+  agent.withoutFlag -[flow]-> wfctl.files 'files as usual' {
+    metadata { accepted 'I4'
+      let_through 'L1' }
+  }
+  agent.viaGh -[flow]-> trunk.tracker 'bypasses wfctl' {
+    metadata { accepted 'E2' }
+  }
+}
+
+views {
+  view dataFlow {
+    title 'wfctl files a security finding only where the trunk opts in'
+    include *, agent.*, wfctl.*, trunk.*
+  }
+}

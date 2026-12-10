@@ -1,0 +1,106 @@
+// Pilot A for #1108: wfctl's Context Map and its stability view, from one model.
+// Contexts and shared packages come from docs/architecture/domain/wfctl.md.
+// `imports` relationships come from the code (code_facts.py); `flow` ones from the map.
+
+specification {
+  element context
+  element shared
+  element outside
+  relationship imports
+  relationship flow
+  tag stable
+  tag volatile
+  tag nocode
+}
+
+model {
+  arch = context 'Architecture records' {
+    #stable
+    metadata { package 'arch' }
+  }
+  core = shared 'core (shared)' {
+    #stable
+    metadata { package 'core' }
+  }
+  tracker = shared 'tracker (shared)' {
+    #stable
+    metadata { package 'tracker' }
+  }
+  install = context 'Install and drift' {
+    #stable
+    metadata { package 'install' }
+  }
+  guard = context 'Worktree guard' {
+    #volatile
+    metadata { package 'guard' }
+  }
+  evidence = context 'Evidence and derivation' {
+    #volatile
+    metadata { package 'evidence' }
+  }
+  session = context 'Session continuity' {
+    #volatile
+    metadata { package 'session' }
+  }
+  design = context 'Design method' {
+    #volatile #nocode
+    metadata { package 'design' }
+  }
+  attention = context 'Attention' {
+    #volatile #nocode
+    metadata { package 'attention' }
+  }
+
+  speckit = outside 'Spec Kit'
+  workmux = outside 'workmux'
+  host = outside 'Agent host'
+  repo = outside 'Consumer repo'
+  trackers = outside 'Trackers'
+  upstream = outside 'Upstream projects'
+
+  // Imports, importer -> imported, as the code has them today.
+  arch -[imports]-> core '_io, _md, _paths'
+  core -[imports]-> tracker '_tracker'
+  evidence -[imports]-> arch 'arch'
+  evidence -[imports]-> core '_io, _md, _paths'
+  evidence -[imports]-> tracker '_tracker'
+  guard -[imports]-> core '_paths'
+  guard -[imports]-> evidence
+  session -[imports]-> core
+  session -[imports]-> evidence
+  session -[imports]-> tracker '_tracker'
+  tracker -[imports]-> core
+
+  // The Context Map's flows, tail -> head, as the domain page draws them.
+  speckit -[flow]-> evidence 'steps and templates'
+  design -[flow]-> speckit 'design.md, reviews around its steps'
+  design -[flow]-> arch 'proposes records'
+  arch -[flow]-> evidence 'obligations'
+  design -[flow]-> install 'skill source'
+  evidence -[flow]-> session 'status payload'
+  evidence -[flow]-> attention 'status payload'
+  workmux -[flow]-> session 'lifecycle hooks'
+  workmux -[flow]-> install 'post_create'
+  workmux -[flow]-> attention 'agent state'
+  host -[flow]-> session 'session id'
+  repo -[flow]-> evidence 'verify command'
+  install -[flow]-> repo 'writes files'
+  trackers -[flow]-> attention 'issue and pull request state'
+  upstream -[flow]-> design 'derived skills and scripts'
+  host -[flow]-> guard 'each shell command, before it runs'
+  workmux -[flow]-> guard 'the worktrees git knows about'
+  evidence -[flow]-> guard 'the checks a PR must pass'
+}
+
+views {
+  view contextMap {
+    title 'Context Map'
+    include *
+    exclude * -[imports]-> *
+  }
+  view stability {
+    title 'Which way the imports point'
+    include element.kind = context, element.kind = shared
+    exclude * -[flow]-> *
+  }
+}

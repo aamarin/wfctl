@@ -1,0 +1,5 @@
+start 76 {'crossings': 1, 'through_box': 0, 'label_hits': 2, 'length': 3996, 'width': 927, 'height': 1111, 'group_gap': 8}
+v145 34 {'crossings': 0, 'through_box': 0, 'label_hits': 0, 'length': 7206, 'width': 1219, 'height': 1407, 'group_gap': 149}
+v553 34 {'crossings': 0, 'through_box': 0, 'label_hits': 0, 'length': 7110, 'width': 1381, 'height': 1407, 'group_gap': 149}
+v230 40 {'crossings': 0, 'through_box': 0, 'label_hits': 0, 'length': 6258, 'width': 1381, 'height': 1257, 'group_gap': 99}
+v123 41 {'crossings': 0, 'through_box': 0, 'label_hits': 1, 'length': 7011, 'width': 1159, 'height': 1407, 'group_gap': 149}

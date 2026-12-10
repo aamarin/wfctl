@@ -1,0 +1,5 @@
+start 59 {'crossings': 3, 'through_box': 0, 'label_hits': 0, 'length': 6335, 'width': 1200, 'height': 1236}
+v93 32 {'crossings': 1, 'through_box': 0, 'label_hits': 0, 'length': 5072, 'width': 1254, 'height': 1006}
+v27 33 {'crossings': 1, 'through_box': 0, 'label_hits': 0, 'length': 5255, 'width': 1241, 'height': 1006}
+v386 33 {'crossings': 1, 'through_box': 0, 'label_hits': 0, 'length': 4857, 'width': 1191, 'height': 1068}
+v473 33 {'crossings': 1, 'through_box': 0, 'label_hits': 0, 'length': 5514, 'width': 1390, 'height': 1006}
