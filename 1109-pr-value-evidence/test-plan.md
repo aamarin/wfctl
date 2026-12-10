@@ -254,6 +254,9 @@ Coverage: branch, `uv run pytest -q --cov=wfctl --cov-branch --cov-report=term-m
 | C62 | tests/test_sections.py::test_an_opener_in_a_span_on_a_line_in_doubt_stays_live (list-item-html-block, blockquote, wrapped-span), for O23 | security review run 006 (s2); failed at 957c7b32: `AssertionError: assert 'decision-x' not in` all three bodies; passes at c10f2ad5 |
 | C63 | tests/test_sections.py::test_a_closer_in_a_span_on_a_lone_tag_line_closes_nothing, for O23 | security review run 006 (s3); failed at 957c7b32: `AssertionError: assert 'decision-x' not in`; passes at c10f2ad5 |
 | C64 | tests/test_sections.py::test_a_closer_in_a_quoted_attribute_closes_nothing, for O23 | security review run 006 (s1); failed at 957c7b32: `AssertionError: assert 'decision-x' not in`; passes at c10f2ad5 |
+| C65 | tests/test_sections.py::test_a_backtick_in_a_fences_info_string_opens_no_fence (top-level, deep), for O23 | code review run 006 (c1, c2); top-level failed at 1a3cb127: `AssertionError: assert 'decision-x' not in`; deep already passed there and pins the sibling; both pass at a95f9e0b |
+| C66 | tests/test_sections.py::test_a_summary_inside_another_element_stays_hidden, for O23 | code review run 006 (c1); failed at 1a3cb127: `AssertionError: assert 'decision-x' not in '\ndecision-x\n'`; passes at a95f9e0b |
+| C67 | tests/test_sections.py::test_a_long_line_of_spans_after_an_open_tag_reads_in_linear_time, for O23 | code review run 006 (c1, c3); failed at 1a3cb127: `assert 5.9 < 1` (about 6 s); passes at a95f9e0b |
 
 ### Gaps
 
