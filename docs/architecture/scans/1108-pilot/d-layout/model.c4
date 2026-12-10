@@ -1,5 +1,6 @@
 // Pilot A's model for #1108 with commit counts, every import label, and the stability
-// view styled and laid out as search_layouts.py picked it (layout v473).
+// view styled and laid out as `search_layouts.py --ortho` picked it (layout v145),
+// with right-angle arrows and the longest label set one module per line.
 // The counts and labels are typed by hand from the hand-drawn SVG.
 // Contexts and shared packages come from docs/architecture/domain/wfctl.md.
 // `imports` relationships come from the code (code_facts.py); `flow` ones from the map.
@@ -81,7 +82,10 @@ model {
   guard -[imports]-> core '_paths'
   guard -[imports]-> evidence '_review_gate, _spec_store'
   session -[imports]-> core '_io, _manifest, _paths'
-  session -[imports]-> evidence 'evidence, _evidence, _review, _spec_store'
+  session -[imports]-> evidence 'evidence
+_evidence
+_review
+_spec_store'
   session -[imports]-> tracker '_tracker'
   tracker -[imports]-> core '_io, _manifest, _paths'
 
@@ -112,19 +116,19 @@ views {
     group 'Change often' {
       color slate
       opacity 8%
-      include evidence
-      include design
       include guard
       include attention
       include session
+      include design
+      include evidence
     }
     group 'Rarely change' {
       color slate
       opacity 8%
-      include install
       include tracker
-      include arch
+      include install
       include core
+      include arch
     }
     exclude * -[flow]-> *
     style guard, evidence, session, design, attention, arch, core, tracker, install {
@@ -135,6 +139,6 @@ views {
     style design, attention { color muted
       border dashed }
     style core, tracker { color slate }
-    autoLayout TopBottom 70 60
+    autoLayout TopBottom 250 100 ortho
   }
 }

@@ -11,7 +11,7 @@ Nothing here changes a skill, a record, `wfctl.json`, the SVG conventions, or #7
 - Ran against: LikeC4 1.61.1 from npm. Structurizr 2026.10.26 with library 6.2.4, from the `structurizr/structurizr` Docker image (digest `sha256:8aebde645a7c`, Java 21.0.13 Temurin). `@hpcc-js/wasm-graphviz` 1.32.1, which reports Graphviz 16.1.2. `@mermaid-js/parser` 2.0.1. pytm 1.4.1 on Python 3.12.3. Threagile wasn't run.
 - Detail: `docs/architecture/scans/1108-pilot/`, holding the models, the check, generation, and layout scripts, the two generated SVGs, one LikeC4 render, and the results.
 
-The verdict is `inconclusive` because the maintainer hasn't decided how to draw the stability view. On 2026-12-10 they looked at renders of it and liked a styled LikeC4 one, but LikeC4 can't write the SVG wfctl commits (finding 11). The generated Graphviz SVG they judged had a bug that smeared its text, and they haven't seen the fixed one (finding 5).
+The verdict is `inconclusive` because the maintainer hasn't decided how to draw the stability view. On 2026-12-10 they looked at renders of it and approved a styled LikeC4 one with right-angle arrows, but LikeC4 can't write the SVG wfctl commits (finding 11). The generated Graphviz SVG they judged had a bug that smeared its text, and they haven't seen the fixed one (finding 5).
 
 **The checks that matter came from short rule scripts over a model's JSON, not from the modeling tools. LikeC4 and Structurizr only reject syntax errors, such as an arrow to an element that doesn't exist, while Graphviz and Mermaid accept both syntax errors tried here.** A 146-line script found every structural error seeded into the LikeC4 dependency model, and it reported the same findings on both tools' exports of the unseeded model. The errors were a missing or invented import, a reversed arrow, a stable context importing a volatile one, two contexts claiming one package, and an import with no Context Map arrow. A second, 60-line script found a threat drawn with the wrong response in the LikeC4 data-flow model. No layer found a threat marker moved to the wrong flow. That one stays with a person. wfctl already keeps three of the models this needs as parseable blocks in its own docs, so the recommendation is to extend those rather than adopt a tool.
 
@@ -166,7 +166,7 @@ Installing the tools took a person's approval in this session. The host refused 
 
 We don't recommend adopting Structurizr or LikeC4. The rule scripts caught every seeded error the modeling tools missed, except a threat marker moved to the wrong flow, which no layer caught. The dependency script also reported the same findings on both tools' exports of the unseeded model. What the tools added over wfctl's existing Mermaid parser is one syntax check, a duplicate id. Against that, they bring a Node or Java dependency, image export through a headless browser, no SVG export at all in LikeC4, and a tool history that changed in 2026 when Structurizr archived its CLI. Mermaid and Graphviz alone can't be the model, since both accept an undefined reference.
 
-The maintainer liked the styled LikeC4 view in finding 11. That is a reason to consider it for pictures people read, not for the checks.
+The maintainer approved the styled LikeC4 view in finding 11. That is a reason to consider it for pictures people read, not for the checks.
 
 The model wfctl needs is the one it already parses. #743 should keep its scope and its goal. One part of its approach should change before implementation: the checks read the facts from a parseable block beside each view, as `check_imports.py` and `test_architecture_view.py` already do, and not from where boxes and arrows sit in an SVG. Point 4 of #743 reads the stability line from the drawing alone. Finding 3 shows that matching arrows to boxes by coordinates works only by hand, so the bands belong in the block, and the SVG is either generated from it or checked against it. The container view's arrows need to say read or write before its single-writer check can run (finding 6).
 
@@ -182,7 +182,7 @@ If the maintainer finds the generated layout unreadable, the alternative is to k
 
 Two changes would need separate approval. Generated views don't keep the grid layout that `drawing-style.md` asks for, which is a change to the #770 and #783 conventions. And a check that a threat sits on the right flow needs each threat model item to name its flow, which is a change to #947's record format. #739's set of required views doesn't change.
 
-#### 11. The maintainer liked a styled LikeC4 view, and a script can shortlist its layouts
+#### 11. The maintainer approved a styled LikeC4 view, and a script can shortlist its layouts
 
 This finding came from rendering the stability view in more tools after the findings above, with the maintainer judging each render on 2026-12-10:
 
@@ -190,10 +190,14 @@ This finding came from rendering the stability view in more tools after the find
 2. A hand-written Mermaid flowchart (`d-layout/hand-written.mmd`) was "much better", though its light arrows were hard to read. The saved source has the darker arrows, and its viewer wasn't recorded.
 3. LikeC4 with both groups, the commit counts, and every import label was "not horrible".
 4. The same LikeC4 view with larger text, grey shared packages, and dashed boxes for the two contexts with no code package was "significantly better".
+5. The same view with right-angle arrows was "much better", and the maintainer asked for more space between the two groups.
+6. The layout the search picked for that view, with the longest label set one module per line, is the one the maintainer approved.
 
 LikeC4 lets the model set color, shape, size, text size, border, and spacing, but its automatic layout still decides where the boxes and lines go. `search_layouts.py` tries 600 layouts by changing the direction, the spacing, and the order of the boxes and groups. It then ranks them using the positions in LikeC4's JSON export, penalizing crossed lines, lines through boxes, overlapping labels, long lines, and an awkward page shape (`results/layout-search.txt`).
 
-Against the styled view it started from, the layout we picked (`d-layout/model.c4`, rendered in `generated/context-map-stability-likec4.png`) has one crossing instead of three and lines about 13% shorter, and the script finds no label overlapping a box, another line, or another label in either. It doesn't check the group borders, and one label in the picked layout sits across one. The renders in items 3 and 4 weren't saved. The agent picked it from the top four by eye, because the score can't tell a crowded layout from a clear one. The maintainer hasn't judged this layout.
+The first search used LikeC4's default curved arrows. Against the styled view it started from, its pick had one crossing instead of three and lines about 13% shorter. The maintainer never judged it.
+
+LikeC4 also draws right-angle arrows (`autoLayout TopBottom 250 100 ortho`), and `search_layouts.py --ortho` searches with them. That mode also widens the spacing it tries and penalizes a gap under 150 pixels between the two groups (`results/layout-search-ortho.txt`). Its pick, now in `d-layout/model.c4` and rendered in `generated/context-map-stability-likec4.png`, has no crossings and no label overlapping a box, a line, or another label, and puts 149 pixels between the groups. The view it started from had one crossing, two label overlaps, and 8 pixels between the groups. With right-angle arrows, LikeC4 places each label beside its line rather than on it, so the longest label is set one module per line to keep it clear of the next line. The agent picked the layout from the top two by eye, because the score can't tell a crowded layout from a clear one. The renders in items 3 and 4 weren't saved, and item 4 was rebuilt from the search's starting settings for items 5 and 6.
 
 Three limits keep this from changing the recommendation:
 

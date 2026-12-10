@@ -18,7 +18,7 @@ This folder holds the models, scripts, and results behind `../1108-evaluation.md
 4. `gen_dot.py` and `gen_dot_flow.py` write DOT from a model's JSON. `render.mjs` renders it with Graphviz compiled to WebAssembly, and `postprocess.py` turns the result into an SVG that meets `drawing-style.md`.
 5. `svg_report.py` reports how an SVG fares against wfctl's SVG reader.
 6. `mutate_likec4.py`, `mutate_structurizr.py`, `build_a.py`, and `build_b.py` seed the errors and run every layer. `syntax_layer.mjs` asks Graphviz and Mermaid's parser about the same errors. `c_inventory.py` measures every drawing in the arch root.
-7. `search_layouts.py` tries many layouts of the view in `d-layout/` and prints the starting view and the four best-scoring distinct layouts. It needs only `npm install`.
+7. `search_layouts.py` tries many layouts of the view in `d-layout/` and prints the starting view and the four best-scoring distinct layouts. `--ortho` draws right-angle arrows and asks for a wider gap between the groups. It needs only `npm install`.
 
 `generated/` holds the two SVGs the pipeline produced and a LikeC4 render of the stability view on a white background. `results/` holds what each step printed:
 
@@ -28,7 +28,7 @@ This folder holds the models, scripts, and results behind `../1108-evaluation.md
 4. `build-b.txt` for pilot B. `build_b.py` leaves out the trust-boundary lines but keeps them in each run's finding count, so the base run reads 4 findings beside an empty list. `check-threats-base.txt` holds `check_threats.py`'s full output on the unseeded model, with the four boundary lines.
 5. `pytm.txt`, a summary of pytm's JSON export.
 6. `inventory.txt`, from `c_inventory.py`.
-7. `layout-search.txt`, from `search_layouts.py`. `start` is the styled view before the search, and `v473` is the layout in `d-layout/`.
+7. `layout-search.txt`, from `search_layouts.py` with curved arrows, before the long label was split. `layout-search-ortho.txt`, from `search_layouts.py --ortho`. In both, `start` is the styled view before the search. `v145` in the second is the layout in `d-layout/`.
 
 ## Running it
 

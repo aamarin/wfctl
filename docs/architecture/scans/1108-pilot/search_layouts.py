@@ -5,7 +5,10 @@ group, and the order of the two groups. The score reads the positions LikeC4's
 JSON export reports. It only shortlists: a person or an agent still looks at the
 top renders, since the score can't tell crowded from clear.
 
-Usage: python search_layouts.py [count]
+Usage: python search_layouts.py [count] [--ortho]
+
+`--ortho` draws every arrow with right-angle bends, which also sets each label
+beside its line rather than on it, and asks for a wider gap between the groups.
 """
 from __future__ import annotations
 
@@ -45,8 +48,9 @@ def group(title: str, ids: list[str]) -> str:
     return f"    group '{title}' {{\n      color slate\n      opacity 8%\n{includes}    }}\n"
 
 
-def view(name: str, groups: list[str], direction: str, ranksep: int, nodesep: int) -> str:
-    return f"  view {name} {{\n{''.join(groups)}{STYLE}    autoLayout {direction} {ranksep} {nodesep}\n  }}\n"
+def view(name: str, groups: list[str], direction: str, ranksep: int, nodesep: int, routing: str = "") -> str:
+    layout = f"{direction} {ranksep} {nodesep} {routing}".rstrip()
+    return f"  view {name} {{\n{''.join(groups)}{STYLE}    autoLayout {layout}\n  }}\n"
 
 
 def curve(points: list[list[float]]) -> list[Point]:
@@ -86,9 +90,17 @@ def overlaps(a: Box, b: Box) -> bool:
     )
 
 
-def score(layout: dict[str, Any]) -> tuple[float, dict[str, int]]:
+def gap(a: Box, b: Box) -> float:
+    """The space between two boxes, negative when they overlap."""
+    return max(b["x"] - a["x"] - a["width"], a["x"] - b["x"] - b["width"],
+               b["y"] - a["y"] - a["height"], a["y"] - b["y"] - b["height"])
+
+
+def score(layout: dict[str, Any], min_gap: float = 0) -> tuple[float, dict[str, int]]:
     """Return the penalty, lower being better, and the counts behind it."""
     boxes = {n["id"]: n for n in layout["nodes"] if not n["id"].startswith("@")}
+    groups = [n for n in layout["nodes"] if n["id"].startswith("@")]
+    group_gap = gap(*groups) if len(groups) == 2 else 0
     edges = [(e, curve(e["points"])) for e in layout["edges"]]
     crossings = through_box = label_hits = 0
     length = 0.0
@@ -120,6 +132,7 @@ def score(layout: dict[str, Any]) -> tuple[float, dict[str, int]]:
         + length / 400
         + width * height / 150000
         + 8 * abs(width / height - 1.4)
+        + max(0, min_gap - group_gap) / 5
     )
     counts = {
         "crossings": crossings,
@@ -128,33 +141,38 @@ def score(layout: dict[str, Any]) -> tuple[float, dict[str, int]]:
         "length": round(length),
         "width": width,
         "height": height,
+        "group_gap": round(group_gap),
     }
     return total, counts
 
 
 def main() -> None:
-    count = int(sys.argv[1]) if len(sys.argv) > 1 else 600
+    args = [a for a in sys.argv[1:] if a != "--ortho"]
+    ortho = "--ortho" in sys.argv[1:]
+    count = int(args[0]) if args else 600
+    routing, min_gap = ("ortho", 150) if ortho else ("", 0)
     model = SRC.read_text().split("\nviews {")[0]
     rng = random.Random(1)
     # The starting point: the styled view before any search.
-    views = [view("start", [group("Change often", OFTEN), group("Rarely change", RARELY)], "TopBottom", 70, 40)]
+    views = [view("start", [group("Change often", OFTEN), group("Rarely change", RARELY)], "TopBottom", 70, 40, routing)]
     for i in range(count):
         often = rng.sample(OFTEN, len(OFTEN))
         rarely = rng.sample(RARELY, len(RARELY))
         direction = rng.choice(["TopBottom", "TopBottom", "LeftRight", "RightLeft"])
-        ranksep, nodesep = rng.choice([50, 70, 100, 130]), rng.choice([30, 60, 100, 150])
+        ranksep = rng.choice([160, 200, 250] if ortho else [50, 70, 100, 130])
+        nodesep = rng.choice([30, 60, 100, 150])
         groups = [group("Change often", often), group("Rarely change", rarely)]
         if rng.random() < 0.5:
             groups.reverse()
-        views.append(view(f"v{i}", groups, direction, ranksep, nodesep))
+        views.append(view(f"v{i}", groups, direction, ranksep, nodesep, routing))
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "model.c4").write_text(model + "\nviews {\n" + "".join(views) + "}\n")
         out = Path(tmp) / "all.json"
         subprocess.run([str(LIKEC4), "export", "json", tmp, "-o", str(out)], check=True, capture_output=True)
         layouts = json.loads(out.read_text())["views"]
-    total, counts = score(layouts["start"])
+    total, counts = score(layouts["start"], min_gap)
     print("start", round(total), counts)
-    ranked = sorted((*score(layouts[f"v{i}"]), f"v{i}") for i in range(count))
+    ranked = sorted((*score(layouts[f"v{i}"], min_gap), f"v{i}") for i in range(count))
     seen: set[tuple[int, int, int]] = set()
     for total, counts, name in ranked:
         key = (counts["width"], counts["height"], counts["crossings"])
