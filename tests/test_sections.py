@@ -464,6 +464,25 @@ def test_a_tag_quoted_in_inline_code_hides_nothing(quoted: str) -> None:
     assert quoted in shown
 
 
+@pytest.mark.parametrize(
+    "opener", ["<!--", "<details>"], ids=["comment", "details"],
+)
+def test_an_escaped_backtick_opens_no_code_span(opener: str) -> None:
+    """Security review run 002 (s2, s3): GitHub shows `` \\` `` as a literal
+    backtick, so the tag after it is live and hides what follows. Reading it
+    as a code span kept the hidden text visible to `check-body`."""
+    closer = "-->" if opener == "<!--" else "</details>"
+    body = f"Text \\`{opener}\\` x\n{SLUG}\n{closer}\nAfter.\n"
+    assert SLUG not in _sections.visible(body)
+
+
+def test_only_the_outer_blocks_own_summary_stays_visible() -> None:
+    """Security review run 002 (s3): GitHub shows only the outer block's
+    summary, so a `<summary>` belonging to a nested block stays hidden."""
+    body = f"<details>\n<details><summary>{SLUG}</summary>\nx\n</details>\n</details>\nAfter.\n"
+    assert SLUG not in _sections.visible(body)
+
+
 def test_a_required_heading_after_an_inline_comment_opener_still_counts() -> None:
     """The same span ahead of a `change_sections` heading left `_section`
     finding no heading at all."""
