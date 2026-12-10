@@ -11842,7 +11842,7 @@ def _report_stock_pr_template(repo_root: Path) -> None:
     console.print(
         f"[dim]ℹ .github/pull_request_template.md is the PR template wfctl {releases} shipped, unedited.\n"
         "  A newer one leads with value and evidence.\n"
-        f"  update: {escape(_runner(repo_root))} install-config github --force[/dim]",
+        f"  to replace it: {escape(_runner(repo_root))} install-config github --force[/dim]",
         soft_wrap=True,
     )
 

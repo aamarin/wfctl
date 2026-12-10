@@ -73,7 +73,7 @@ own line says wfctl is leaving the path alone.
 
 `ℹ .github/pull_request_template.md is the PR template wfctl … shipped,
 unedited` says the repository still has a template an older release seeded, and
-its `update:` line names `install-config github --force`. **Don't run it.** The
+its `to replace it` line names `install-config github --force`. **Don't run it.** The
 command overwrites the project's own template, and whether to take the new
 sections is the project's choice. Report the line to the user in step 7.
 
