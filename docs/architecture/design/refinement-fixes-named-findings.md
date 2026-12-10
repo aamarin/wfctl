@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 governs: design-method
 ---
 
@@ -85,3 +85,4 @@ A caller that forgets to name its findings gets no fix. That failure is visible,
 ## Log
 
 - 2026-12-09  proposed  — #1065 item 3, level 3. The maintainer chose to cover both the spec and the no-spec route.
+- 2026-12-10  accepted  — Andre, in the #1065 session after PR #1114 merged.
