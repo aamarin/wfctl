@@ -1625,17 +1625,21 @@ def test_the_issue_skill_reads_the_repository_context_in_proportion() -> None:
         assert phrase in section, phrase
 
 
-def test_the_issue_skill_prefers_svg_and_tracks_the_gap_instead_of_banning_it() -> None:
-    """#1057 review. SVG is the preferred drawing, and the skill said an
-    issue's drawing is "never an SVG". What's unresolved is getting a new SVG
-    onto the tracker, which #1090 tracks, so the fallback names that issue
-    rather than standing as a rule."""
+def test_the_issue_skill_sends_a_new_svg_to_attach_instead_of_a_fallback() -> None:
+    """#1057 review, then #1090. SVG is the preferred drawing, and the skill
+    once said an issue's drawing is "never an SVG". While wfctl couldn't put a
+    new SVG on the tracker, the skill drew one as a table, mermaid, or ASCII
+    and named #1090 as the gap. #1090 adds `--attach`, so the drawing rule
+    sends a new SVG there and names neither the gap nor a stand-in form."""
     core = (_ISSUE_SKILL / "SKILL.md").read_text()
     form = _issue_ref("issue-format")
     for text in (core, form):
         assert "never an SVG" not in text
         assert "drawing-style.md" in text
-        assert "#1090" in text
+        assert "--attach" in text
+        assert "#1090" not in text
+        assert "SVG is pending" not in text
+        assert "mermaid, or ASCII" not in text
 
 
 def test_a_decision_after_filing_rewrites_the_sections_it_changes() -> None:
@@ -1817,3 +1821,18 @@ def test_the_round_cap_in_opening_a_change_stops_on_a_finding_handed_back() -> N
     step_1 = skill.split("## Step 1")[1].split("\n## ")[0]
     assert "hands the finding back unfiled" in step_1
     assert "never passes\n   `--security`" in step_1 or "never passes `--security`" in step_1
+
+
+def test_the_tracker_scaffold_documents_attach_and_what_it_relies_on() -> None:
+    """#1090. A custom backend that maps `attach` needs `content` to read the
+    body back, and `create` printing the new item first so the attach knows
+    which item to upload to. The skill's verb tables are the only place an
+    author learns either."""
+    text = (_AGENTS / "skills" / "scaffold-tracker" / "SKILL.md").read_text()
+    issues, changes = text.split("\n## The verb contract\n")[1].split("| `list`   | list open changes")
+    assert "| `attach`" in issues
+    assert "{body_file}" in issues
+    assert "| `attach`" in changes
+    assert "| `content`" in changes
+    assert "first line" in text
+    assert "blank line" in text

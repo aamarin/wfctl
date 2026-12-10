@@ -83,11 +83,21 @@ ALLOWED = {
     # wfctl reads a full page as incomplete either way
     # (`backend-tracker-searches-issues`).
     "search": {"query", "limit"},
+    # `attach` uploads a drawing and rewrites the body's reference to it. It
+    # sends the whole body from `{body_file}`, because a tracker such as GitHub
+    # rewrites only a reference in the body it was handed, and wfctl reads the
+    # body back through `content` to see whether the drawing shows
+    # (`backend-tracker-attaches-drawings`).
+    "attach": {"id", "file", "alt", "body_file"},
 }
 # The `changes` section (PRs / patchsets) supports a smaller verb set. `branch`
 # takes a branch name rather than a change id, because a session knows its
 # branch and not the number of the change opened from it.
-ALLOWED_CHANGES = {"list": set(), "view": {"id"}, "fields": {"id"}, "branch": {"branch"}}
+ALLOWED_CHANGES = {
+    "list": set(), "view": {"id"}, "fields": {"id"}, "branch": {"branch"},
+    # The two verbs an attach needs, with the same contract as for issues.
+    "attach": {"id", "file", "alt", "body_file"}, "content": {"id"},
+}
 
 # Placeholders any verb may use. `{me}` is the config's `identity`, and
 # `{backend_dir}` is the folder the config was read from, so a verb can name a
@@ -103,6 +113,10 @@ _ANYWHERE = frozenset({"me", "backend_dir"})
 _REQUIRED = {
     ("verbs", "edit"): {"id", "field", "value"},
     ("verbs", "search"): {"query"},
+    # Each value goes somewhere the upload needs it, so a template that leaves
+    # one out uploads nothing, or uploads to the wrong item.
+    ("verbs", "attach"): {"id", "file", "alt", "body_file"},
+    ("changes", "attach"): {"id", "file", "alt", "body_file"},
 }
 
 # What `read_text` reports beside its answer. `ok` carries the answer; each of
@@ -363,6 +377,30 @@ def dispatch(
     name, config, folder = resolved
     return _run_write(
         agent_dir, repo_root, name, config, folder, verb, params, section, event, wrote,
+    )[0]
+
+
+def dispatch_output(
+    agent_dir: Path,
+    repo_root: Path,
+    verb: str,
+    params: dict,
+    *,
+    wrote: Callable[[str], None],
+) -> tuple[int, str]:
+    """`dispatch` for an issue verb, also returning what the backend printed.
+
+    `create --attach` needs the reference `create` prints as its first line,
+    since that's the item the drawing is attached to. The output is still
+    printed as `dispatch` prints it. A verb that didn't run returns 0 and no
+    output, as `dispatch` does.
+    """
+    resolved = _resolve_verb(repo_root, verb, "verbs")
+    if resolved is None:
+        return 0, ""
+    name, config, folder = resolved
+    return _run_write(
+        agent_dir, repo_root, name, config, folder, verb, params, "verbs", "issue", wrote,
     )
 
 
@@ -402,7 +440,7 @@ def _resolve_verb(
     config, folder = loaded
 
     # `.get(section)` and the isinstance test, not `.get(section, {})`, for the
-    # reason `_run_verb` gives: a config carrying `"verbs": null` would raise
+    # reason `run_verb` gives: a config carrying `"verbs": null` would raise
     # out of the membership test.
     verbs = config.get(section)
     if not isinstance(verbs, dict) or verb not in verbs:
@@ -467,9 +505,9 @@ def _run_write(
     section: str,
     event: str,
     wrote: Callable[[str], None],
-) -> int:
+) -> tuple[int, str]:
     """Run one call of a verb `_resolve_verb` found, and report it to `wrote`
-    if it succeeded.
+    if it succeeded. Returns the exit code and what the backend printed.
 
     The one place that decides a write succeeded, so `dispatch` and `edit`
     can't disagree about which calls get recorded.
@@ -483,18 +521,18 @@ def _run_write(
     except _MissingParam as e:
         # `{me}` can't land here: `_resolve_verb` refuses it with no identity.
         console.print(f"[red]✗ '{verb}' requires --{e.key}[/red]")
-        return 1
+        return 1, ""
 
     try:
         result = subprocess.run(argv, capture_output=True, text=True, cwd=repo_root)
     except OSError as e:
         console.print(f"✗ Could not run {argv[0]!r}: {e}", style="red", markup=False)
-        return 1
+        return 1, ""
     if result.stdout:
         print(result.stdout, end="")  # passthrough; no rich markup/reflow
     if result.returncode != 0:
         console.print((result.stderr or "").rstrip(), style="red", markup=False)
-        return result.returncode
+        return result.returncode, result.stdout or ""
 
     append_event(agent_dir, event, verb=verb, tracker=name)
     if section == "verbs" and verb in _RECORDED_VERBS:
@@ -503,7 +541,7 @@ def _run_write(
         # caller holding only the edit's exit code couldn't tell that the title
         # landed when the body failed.
         wrote(verb)
-    return 0
+    return 0, result.stdout or ""
 
 
 def edit(
@@ -534,7 +572,7 @@ def edit(
 
     fields = [(f, v) for f, v in (("title", title), ("body", body)) if v is not None]
     for field, value in fields:
-        code = _run_write(
+        code, _out = _run_write(
             agent_dir, repo_root, name, config, folder, "edit",
             {"id": issue_id, "field": field, "value": value},
             section="verbs", event="issue", wrote=wrote,
@@ -554,18 +592,18 @@ def edit(
 # How long a reading verb may take. Bounded because its callers run unattended:
 # `fields` is invoked by a skill nobody watches, and unbounded it hangs forever.
 # A timeout gets the verdict an unreachable tracker gets.
-_READ_TIMEOUT = 15
+READ_TIMEOUT = 15
 
 
-def _resolve_read(
+def resolve_read(
     repo_root: Path, section: str, verb: str, params: dict,
 ) -> tuple[str | None, list[str] | None, str, str | None]:
     """Find the argv for one reading verb, or the code that stops it.
 
     Returns `(tracker, argv, code, detail)`. With an argv, `code` is `ok` and
     the caller runs it. Without one, `code` is `no-tracker`, `bad-config`, or
-    `unsupported`. Split out of `_run_verb` because `search` needs stdout on
-    exit 3, which `_run_verb` discards, and a second copy of this resolution
+    `unsupported`. Split out of `run_verb` because `search` needs stdout on
+    exit 3, which `run_verb` discards, and a second copy of this resolution
     would drift from the one the session report uses (research R3). Never
     raises.
     """
@@ -613,7 +651,7 @@ def _resolve_read(
     return name, argv, "ok", None
 
 
-def _run_verb(
+def run_verb(
     repo_root: Path, section: str, verb: str, params: dict,
 ) -> tuple[str, str | None, str | None]:
     """Run one reading verb and say what happened: `(code, stdout, detail)`.
@@ -623,12 +661,13 @@ def _run_verb(
     `READ_CODES`, with `ok` meaning the verb exited 0, whatever it printed;
     `read_text` is what turns empty output into `none`. Never raises.
     """
-    _name, argv, code, detail = _resolve_read(repo_root, section, verb, params)
+    _name, argv, code, detail = resolve_read(repo_root, section, verb, params)
     if argv is None:
         return code, None, detail
     try:
         result = subprocess.run(
-            argv, capture_output=True, text=True, cwd=repo_root, timeout=_READ_TIMEOUT,
+            argv, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=repo_root, timeout=READ_TIMEOUT,
         )
     except subprocess.TimeoutExpired as e:
         return "timeout", None, str(e)
@@ -674,14 +713,15 @@ def search(repo_root: Path, query: str, limit: int) -> SearchResult:
     is `incomplete` too, because more matches may exist past it, and a backend
     whose template leaves out `{limit}` can't say so itself. Never raises.
     """
-    name, argv, code, detail = _resolve_read(
+    name, argv, code, detail = resolve_read(
         repo_root, "verbs", "search", {"query": query, "limit": str(limit)},
     )
     if argv is None:
         return SearchResult(code, detail=detail, tracker=name)
     try:
         result = subprocess.run(
-            argv, capture_output=True, text=True, cwd=repo_root, timeout=_READ_TIMEOUT,
+            argv, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=repo_root, timeout=READ_TIMEOUT,
         )
     except subprocess.TimeoutExpired as e:
         return SearchResult("timeout", detail=str(e), tracker=name)
@@ -710,7 +750,7 @@ def read_text(
     loses only its trailing newlines, because the session report prints it as
     written. Never raises.
     """
-    code, out, _detail = _run_verb(repo_root, section, verb, params)
+    code, out, _detail = run_verb(repo_root, section, verb, params)
     if code != "ok":
         return None, code
     if out is None or not out.strip():
@@ -734,7 +774,7 @@ def _read_verb(
     out. `(None, detail)` is the answer did not arrive, which decides the run
     that asked. A caller that collapses them reports a silence as a pass.
     """
-    code, out, detail = _run_verb(repo_root, section, verb, {"id": item_id})
+    code, out, detail = run_verb(repo_root, section, verb, {"id": item_id})
     if code == "ok":
         return out, None
     if code in ("no-tracker", "unsupported") or (code == "bad-config" and detail is None):

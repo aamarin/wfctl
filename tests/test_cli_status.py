@@ -338,7 +338,7 @@ def _fail_if_tracker_called(monkeypatch) -> None:
         raise AssertionError("status reached the tracker")
 
     monkeypatch.setattr(wfctl.tracker, "read_text", refuse)
-    monkeypatch.setattr(_tracker, "_run_verb", refuse)
+    monkeypatch.setattr(_tracker, "run_verb", refuse)
 
 
 def _state_snapshot(storyctl_dir: types.SimpleNamespace) -> dict:

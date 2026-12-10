@@ -53,6 +53,7 @@ if TYPE_CHECKING:
     from wfctl._pipeline import PipelineReport, StepWarning
     from wfctl._review_config import Group as _ReviewGroup
     from wfctl._review_notes import Rerun as _ReviewRerun
+    from wfctl.tracker import AttachResult as _AttachResult
     from wfctl.tracker import SearchResult as _SearchResult
 
 app = typer.Typer(no_args_is_help=True)
@@ -4079,7 +4080,10 @@ _BRANCH_SCOPED_VERBS = ("start", "stop")
 # uses. A finding found by a search is commented on, and a `Changes since
 # filing` entry is an edit, so all three reach the tracker the same way a new
 # issue does (`security-findings-filing-opt-in`, I5).
-_SECURITY_VERBS = {"create": "not filed", "comment": "not commented", "edit": "not edited"}
+_SECURITY_VERBS = {
+    "create": "not filed", "comment": "not commented", "edit": "not edited",
+    "attach": "not attached",
+}
 _SECURITY_SETTING_LINE = (
     "  Security findings are filed only where the trunk's wfctl.json sets "
     '"file_security_findings": true.'
@@ -4130,22 +4134,30 @@ def issue_cmd(
     verb: str = typer.Argument(
         ...,
         help="list | view | content | close | comment | create | label | edit | start | stop"
-        " | search",
+        " | search | attach",
     ),
     issue_id: str = typer.Argument(
         None,
-        help="Issue ID (view / content / close / comment / label / edit / start / stop),"
-        " or the words to search for (search)",
+        help="Issue ID (view / content / close / comment / label / edit / start / stop /"
+        " attach), or the words to search for (search)",
     ),
+    file: str = typer.Argument(None, help="The drawing to attach (attach)"),
     comment: str = typer.Option(None, "--comment", help="Comment text (close)"),
     body: str = typer.Option(None, "--body", help="Body text (comment / create / edit)"),
+    body_file: str = typer.Option(
+        None, "--body-file", help="Read the body from this file (create / edit / attach; edit --attach needs it)",
+    ),
+    attach: str = typer.Option(
+        None, "--attach", help="A drawing the body references, to upload (create / edit)",
+    ),
+    alt: str = typer.Option(None, "--alt", help="The drawing's alt text (create / edit / attach)"),
     title: str = typer.Option(None, "--title", help="Title (create / edit)"),
     label: str = typer.Option(None, "--label", help="Label name (label)"),
     action: str = typer.Option(None, "--action", help="add | remove (label)"),
     limit: str = typer.Option(None, "--limit", help="Most matches to return (search), default 10"),
     security: bool = typer.Option(
         False, "--security",
-        help="The text is a security finding (create / comment / edit). Filed only "
+        help="The text is a security finding (create / comment / edit / attach). Filed only "
         "where the trunk's wfctl.json sets file_security_findings to true",
     ),
 ) -> None:
@@ -4164,6 +4176,7 @@ def issue_cmd(
       create       --title T --body TEXT            open a new issue
       label   <id> --action add|remove --label NAME add/remove a label
       edit    <id> --title T --body TEXT            change title or body
+      attach  <id> FILE --alt TEXT                  upload a drawing the body references
       start   [id]                                  work on it has begun
       stop    [id]                                  work on it has stopped
       state   <id>                                  open, closed, or missing
@@ -4178,6 +4191,7 @@ def issue_cmd(
       wfctl issue edit 71 --body "New body"
       wfctl issue start          # the branch's issue
       wfctl issue search "budget cents" --limit 25
+      wfctl issue create --title T --body-file body.md --attach flow.svg --alt "Flow"
 
     `start` and `stop` report an event, not a value to write: a backend with a
     board moves a column, and one without simply does not declare the verb. They
@@ -4194,12 +4208,24 @@ def issue_cmd(
     `edit` then run only if `file_security_findings` is `true` in `wfctl.json`
     on the trunk, and the branch's own copy doesn't count. Otherwise they exit 1
     without calling the tracker.
+
+    `--attach` uploads an SVG, PNG, GIF, or JPEG file that the body references
+    in a Markdown image, after `create` or `edit` writes the body, and `attach`
+    does the same for an issue that exists. Each ends on one `attach:` line
+    saying whether the drawing shows, and exits 0 only when it does. Without
+    `--body-file`, `attach` uploads against the issue's current body.
     """
     from wfctl import tracker
 
+    usage = _attach_usage(verb, issue_id, file, body, body_file, attach, alt)
+    if usage is not None:
+        console.print(f"[red]✗ {usage}[/red]")
+        raise typer.Exit(2)
+    if body_file is not None:
+        body = _read_body_file(body_file)
     if security and verb not in _SECURITY_VERBS:
         console.print(
-            f"[red]✗[/red] --security applies to create, comment, and edit, not '{verb}'"
+            f"[red]✗[/red] --security applies to create, comment, edit, and attach, not '{verb}'"
         )
         raise typer.Exit(2)
     agent_dir, repo_root, branch, issue = _resolve_context()
@@ -4246,20 +4272,222 @@ def issue_cmd(
         if title is None and body is None:
             console.print("[red]✗ 'edit' needs --title, --body, or both[/red]")
             raise typer.Exit(2)
+        if attach is not None:
+            raise typer.Exit(_edit_and_attach(
+                agent_dir, repo_root, branch, issue_id, title, body or "", body_file,
+                attach, alt, security,
+            ))
         raise typer.Exit(
             tracker.edit(
                 agent_dir, repo_root, issue_id, title, body,
                 wrote=_issue_write_recorder(agent_dir, branch),
             )
         )
+    if verb == "attach":
+        raise typer.Exit(_attach_existing(
+            agent_dir, repo_root, branch, "issue", issue_id, file, alt, body, body_file,
+            security,
+        ))
     params = {
         "id": issue_id, "comment": comment, "body": body,
         "title": title, "label": label, "action": action,
     }
     params = {k: v for k, v in params.items() if v is not None}
+    if verb == "create" and attach is not None:
+        raise typer.Exit(_create_and_attach(
+            agent_dir, repo_root, branch, params, body_file, attach, alt, security,
+        ))
     raise typer.Exit(tracker.dispatch(
         agent_dir, repo_root, verb, params, wrote=_issue_write_recorder(agent_dir, branch),
     ))
+
+
+def _attach_usage(
+    verb: str, item: str | None, file: str | None, body: str | None,
+    body_file: str | None, attach: str | None, alt: str | None,
+) -> str | None:
+    """Why the attach options don't fit together, or None when they do.
+
+    Checked before any tracker call, so a usage error sends nothing and exits
+    2, as the other usage errors do.
+    """
+    if body is not None and body_file is not None:
+        return "--body and --body-file can't be used together"
+    if body_file is not None and verb not in ("create", "edit", "attach"):
+        return "--body-file applies to create, edit, and attach"
+    if verb == "attach":
+        if attach is not None or body is not None:
+            return "'attach' takes the drawing as an argument and the body as --body-file"
+        if item is None or file is None or alt is None:
+            return "'attach' needs an id, a file, and --alt"
+        return None
+    if file is not None:
+        return f"'{verb}' takes no file argument"
+    if alt is not None and attach is None:
+        return "--alt needs a drawing to describe, given with --attach or the 'attach' verb"
+    if attach is not None and alt is None:
+        return "--attach needs --alt, the drawing's alt text"
+    if attach is not None and verb not in ("create", "edit"):
+        return "--attach applies to create and edit"
+    if attach is not None and verb == "edit" and body_file is None:
+        return ("'edit --attach' needs --body-file, since the body references the drawing, "
+                "and a failed edit's retry sends that file again")
+    return None
+
+
+def _read_body_file(path: str) -> str:
+    """The body in a `--body-file`, or exit 2 when it can't be read."""
+    try:
+        return Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        console.print(f"✗ can't read --body-file {path}: {error}", style="red", markup=False)
+        raise typer.Exit(2) from error
+
+
+def _body_dir(body_file: str | None) -> Path:
+    """The folder a relative drawing reference in the body resolves against."""
+    return Path(os.path.abspath(body_file)).parent if body_file else Path.cwd()
+
+
+def _report_attach(
+    result: "_AttachResult", group: str, file: str, alt: str, body_file: str | None,
+    security: bool = False, retry: list[str] | None = None,
+) -> int:
+    """Print how an attach ended, as an agent reads it, and return the exit code.
+
+    The last line is always `attach: <code>`. When the item exists and the
+    drawing doesn't show, a `retry:` line before it gives the command that
+    tries the upload again, with absolute paths so it runs from any folder.
+    Without a body file, the retry finds the drawing in the tracker's body by
+    its file name, which is all the body `create` and `edit` sent names. A
+    security finding's retry keeps `--security`, so it meets the trunk check
+    again. A caller whose retry has to do more than upload passes it as
+    `retry`.
+    `print` rather than `console.print`, so rich neither wraps the line nor
+    reads a bracket in the detail as markup.
+    """
+    import shlex
+
+    if result.item is not None and result.code != "shown":
+        if retry is None:
+            retry = ["wfctl", group, "attach", result.item,
+                     os.path.abspath(os.path.expanduser(file)), "--alt", alt]
+            if body_file is not None:
+                retry += ["--body-file", os.path.abspath(body_file)]
+            if security:
+                retry.append("--security")
+        print(f"retry: {shlex.join(retry)}")
+    line = f"attach: {result.code}"
+    if result.item is not None:
+        line += f" {result.item}"
+    if result.detail:
+        line += f" — {result.detail}"
+    print(line)
+    return 0 if result.code == "shown" else 1
+
+
+def _create_and_attach(
+    agent_dir: Path, repo_root: Path, branch: str, params: dict,
+    body_file: str | None, attach: str, alt: str, security: bool = False,
+) -> int:
+    """`wfctl issue create --attach`: check, file the issue, then attach to it.
+
+    The issue is the first non-blank line `create` prints (research R4). A
+    `create` that exits non-zero after printing that line may still have filed
+    the issue (research R9), so it gets a `retry:` line and no upload.
+    """
+    from wfctl import tracker
+
+    body = params.get("body", "")
+    stopped = tracker.preflight(repo_root, "verbs", ("create",))
+    if stopped is not None:
+        return _report_attach(stopped, "issue", attach, alt, body_file, security)
+    checked = tracker.prepare(repo_root, "verbs", attach, alt, body, _body_dir(body_file))
+    if isinstance(checked, tracker.AttachResult):
+        return _report_attach(checked, "issue", attach, alt, body_file, security)
+    recorder = _issue_write_recorder(agent_dir, branch)
+    params = {**params, "body": tracker.placeholder(checked, body)}
+    code, out = tracker.dispatch_output(agent_dir, repo_root, "create", params, wrote=recorder)
+    item = next((line.strip() for line in out.splitlines() if line.strip()), None)
+    if code != 0:
+        if item is None:
+            return code
+        stopped = tracker.AttachResult(
+            "failed", item, f"'create' exited {code}, so the issue may have been filed",
+        )
+        _report_attach(stopped, "issue", attach, alt, body_file, security)
+        return code
+    if item is None:
+        return _report_attach(
+            tracker.AttachResult(
+                "failed",
+                detail="'create' printed no issue reference, so the issue may have been filed; "
+                "check the tracker before filing it again",
+            ),
+            "issue", attach, alt, body_file,
+        )
+    result = tracker.attach(
+        repo_root, "verbs", item, checked, body, _body_dir(body_file), wrote=recorder,
+    )
+    return _report_attach(result, "issue", attach, alt, body_file, security)
+
+
+def _edit_and_attach(
+    agent_dir: Path, repo_root: Path, branch: str, issue_id: str, title: str | None,
+    body: str, body_file: str | None, attach: str, alt: str, security: bool = False,
+) -> int:
+    """`wfctl issue edit --attach`: check, write the body, then attach to the same issue.
+
+    A failed `edit` prints the same `failed` and `retry:` lines as a failed
+    `create` (PR-028). The tracker never got the body that references the
+    drawing, so that retry runs the whole edit again rather than only the
+    upload. The body comes from `--body-file`, which keeps the retry on one
+    line.
+    """
+    from wfctl import tracker
+
+    checked = tracker.prepare(repo_root, "verbs", attach, alt, body, _body_dir(body_file))
+    if isinstance(checked, tracker.AttachResult):
+        return _report_attach(checked, "issue", attach, alt, body_file, security)
+    recorder = _issue_write_recorder(agent_dir, branch)
+    code = tracker.edit(
+        agent_dir, repo_root, issue_id, title, tracker.placeholder(checked, body), wrote=recorder,
+    )
+    if code != 0:
+        stopped = tracker.AttachResult("failed", issue_id, f"'edit' exited {code}")
+        again = ["wfctl", "issue", "edit", issue_id]
+        if title is not None:
+            again += ["--title", title]
+        if body_file is not None:
+            again += ["--body-file", os.path.abspath(body_file)]
+        again += ["--attach", str(checked.path), "--alt", alt]
+        if security:
+            again.append("--security")
+        _report_attach(stopped, "issue", attach, alt, body_file, security, retry=again)
+        return code
+    result = tracker.attach(
+        repo_root, "verbs", issue_id, checked, body, _body_dir(body_file), wrote=recorder,
+    )
+    return _report_attach(result, "issue", attach, alt, body_file, security)
+
+
+def _attach_existing(
+    agent_dir: Path, repo_root: Path, branch: str, group: str,
+    item: str, file: str, alt: str, body: str | None, body_file: str | None,
+    security: bool = False,
+) -> int:
+    """`wfctl issue attach` and `wfctl change attach`: upload to an item that exists."""
+    from wfctl import tracker
+    from wfctl.evidence import record_outward_action
+
+    def wrote(verb: str) -> None:
+        record_outward_action(agent_dir, branch, f"{group}-{verb}")
+
+    section = "verbs" if group == "issue" else "changes"
+    result = tracker.attach_to(
+        repo_root, section, item, file, alt, body, _body_dir(body_file), wrote=wrote,
+    )
+    return _report_attach(result, group, file, alt, body_file, security)
 
 
 def _issue_search(repo_root: Path, words: str | None, limit: str | None) -> int:
@@ -4470,8 +4698,13 @@ def _render_change_check(
 
 @app.command("change")
 def change_cmd(
-    verb: str = typer.Argument(..., help="list | view | check"),
-    change_id: str = typer.Argument(None, help="Change / PR ID (view, check)"),
+    verb: str = typer.Argument(..., help="list | view | check | attach"),
+    change_id: str = typer.Argument(None, help="Change / PR ID (view, check, attach)"),
+    file: str = typer.Argument(None, help="The drawing to attach (attach)"),
+    alt: str = typer.Option(None, "--alt", help="The drawing's alt text (attach)"),
+    body_file: str = typer.Option(
+        None, "--body-file", help="The body to write with the drawing (attach)",
+    ),
 ) -> None:
     """List, view, or check code changes — GitHub PRs, Gerrit patchsets, etc.
 
@@ -4485,12 +4718,15 @@ def change_cmd(
       list        list your open changes
       view  <id>  show one change
       check <id>  report the fields something expected and the change lacks
+      attach <id> FILE --alt TEXT [--body-file PATH]
+                  upload a drawing the body references
 
     \b
     Examples:
       wfctl change list
       wfctl change view 128
       wfctl change check 128
+      wfctl change attach 128 flow.svg --alt "Flow" --body-file pr-body.md
 
     `check` is wfctl's own verb, not one the backend implements — it composes
     the backend's `fields` reads with a comparison wfctl owns. `ALLOWED_CHANGES`
@@ -4501,7 +4737,17 @@ def change_cmd(
     """
     from wfctl import tracker
 
+    usage = _attach_usage(verb, change_id, file, None, body_file, None, alt)
+    if usage is not None:
+        console.print(f"[red]✗ {usage}[/red]")
+        raise typer.Exit(2)
     agent_dir, repo_root, branch, issue = _resolve_context()
+
+    if verb == "attach":
+        body = _read_body_file(body_file) if body_file is not None else None
+        raise typer.Exit(_attach_existing(
+            agent_dir, repo_root, branch, "change", change_id, file, alt, body, body_file,
+        ))
 
     if verb == "check":
         if change_id is None:

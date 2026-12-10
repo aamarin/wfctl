@@ -21,7 +21,9 @@
     "stop": ["bash", "{backend_dir}/github-board.sh", "{id}", "Todo",
              "--only-from", "In Progress"],
     "parent": ["bash", "{backend_dir}/github-issue-parent.sh", "{id}"],
-    "search": ["bash", "{backend_dir}/github-issue-search.sh", "{query}", "{limit}"]
+    "search": ["bash", "{backend_dir}/github-issue-search.sh", "{query}", "{limit}"],
+    "attach": ["gh", "issue", "edit", "{id}", "--body-file", "{body_file}",
+               "--attach", "{file}#{alt}"]
   },
   "changes": {
     "list": ["gh", "pr", "list", "--state", "open", "--author", "{me}"],
@@ -29,6 +31,10 @@
     "fields": ["gh", "pr", "view", "{id}", "--json",
                "labels,assignees,milestone,projectItems,reviewRequests",
                "--jq", "{labels:[.labels[].name],assignees:[.assignees[].login],milestone:(.milestone.title//null),projectItems:[.projectItems[].title],reviewRequests:[.reviewRequests[]|.login//.slug]}"],
-    "branch": ["bash", "{backend_dir}/github-change-branch.sh", "{branch}"]
+    "branch": ["bash", "{backend_dir}/github-change-branch.sh", "{branch}"],
+    "attach": ["gh", "pr", "edit", "{id}", "--body-file", "{body_file}",
+               "--attach", "{file}#{alt}"],
+    "content": ["gh", "pr", "view", "{id}", "--json", "title,body",
+                "--jq", ".title + \"\\n\\n\" + .body"]
   }
 }

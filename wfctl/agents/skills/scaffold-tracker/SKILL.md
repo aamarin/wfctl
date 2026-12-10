@@ -38,6 +38,7 @@ stale — which it did, one release after `start` and `stop` were added.
 | `stop`    | work on an issue has stopped| `{id}`                                     |
 | `parent`  | one issue's parent, one line | `{id}`                                    |
 | `search`  | find open and closed issues matching some words, one line per match | `{query}` (required), `{limit}`; exit 3 for partial results |
+| `attach`  | upload a drawing and write the body that references it | `{id}`, `{file}`, `{alt}`, `{body_file}` (all required) |
 
 Each verb maps to an **argv list** (never a shell string). `{name}` placeholders
 are substituted per-token from the CLI options, so free text like a comment body
@@ -118,6 +119,27 @@ JSON, so an upgrade to the tracker's client doesn't change the hash by
 reformatting it. A tracker that can't print the two fields alone leaves the
 verb out.
 
+`attach` uploads one drawing, an SVG, PNG, GIF, or JPEG file, to an issue
+that exists. It writes the body in `{body_file}` to the issue, with the
+body's reference to `{file}` rewritten to the uploaded copy's full URL,
+such as `https://...`, and `{alt}` as the alt text. wfctl reads a reference
+with no URL scheme as a local file that didn't upload, so a path such as
+`/uploads/flow.svg` reports `not-shown`. The GitHub backend does both with `gh issue edit {id}
+--body-file {body_file} --attach {file}#{alt}`. wfctl checks the file and the
+reference before it calls `attach`, and afterward reads the body back through
+`content` to see whether the drawing shows. A backend that maps `attach`
+without `content` is refused as unsupported, since wfctl can't tell whether
+the upload worked. Exit non-zero when the upload fails.
+
+`wfctl issue create --attach` files the issue first and then attaches to it,
+so it relies on two things from your other verbs:
+
+1. `create` prints the new issue's reference as its first line, in a form
+   your `attach` and `content` take as `{id}`, such as its URL or its key.
+   Print anything else, such as a board notice, after that line.
+2. `content` prints the title, a blank line, and then the body, as above.
+   wfctl reads everything after the first blank line as the body.
+
 `parent` prints **one line naming the issue's parent**, such as an epic, or
 nothing and exit 0 when the issue has none. `wfctl status --session` prints the
 line as written and never parses it, so the words are the backend's own. Exit
@@ -147,7 +169,7 @@ wrong thing.
 
 `wfctl change` lists/views code changes through a **parallel `changes` section**,
 so PRs (GitHub) and patchsets (Gerrit) share one abstraction. Same argv-list
-rules; four verbs:
+rules; these verbs:
 
 | Verb     | Meaning                          | Params |
 |----------|----------------------------------|--------|
@@ -155,6 +177,8 @@ rules; four verbs:
 | `view`   | show one change                  | `{id}` |
 | `fields` | one change's attributes, as JSON | `{id}` |
 | `branch` | the branch's open change, one line | `{branch}` |
+| `content` | one change's title and body, as text | `{id}` |
+| `attach` | upload a drawing and write the body that references it | `{id}`, `{file}`, `{alt}`, `{body_file}` (all required) |
 
 ```json
 "changes": {
@@ -178,6 +202,11 @@ this repository, not from a fork whose branch has the same name, and print the
 most recently updated one when more than one counts. `wfctl status --session`
 prints the line as written, so the backend chooses the words, such as
 `#712 Session report · checks: failing · 2 unresolved review threads`.
+
+`attach` and `content` follow the same rules as the issue verbs, and
+`wfctl change attach` needs both. `content` prints the change's title, a
+blank line, and its body, and the attach reads the body back from it.
+GitHub maps them to `gh pr edit` and `gh pr view {id} --json title,body`.
 
 `check` is **not** a verb you declare. `wfctl change check` is wfctl's own, and a
 config naming it is rejected.
