@@ -140,7 +140,11 @@ def _parser() -> MarkdownIt:
         if open_comment and _AFTER_OPEN_COMMENT.match(state.src, start):
             return False
         found = _html_inline_rule(state, silent)
-        if not found and state.src.startswith("<!--", start):
+        # markdown-it-py makes a new state for each paragraph and table cell,
+        # so the mark ends where GitHub's does. A silent call scans a link's
+        # text ahead of reading it with the same state, so it marks nothing
+        # (code review run 011).
+        if not found and not silent and state.src.startswith("<!--", start):
             state.wfctl_open_comment = True  # type: ignore[attr-defined]
         if found and not silent:
             state.tokens[-1].meta["span"] = (start, state.pos)
@@ -337,11 +341,15 @@ def _events(segments: list[_Segment]) -> list[_Event]:
     tag cut off by a blank line, runs to the end of the body, which errs toward
     reporting a disclosure missing.
     """
-    html = ""
+    pieces: list[str] = []
     bounds: list[int] = []
+    length = 0
     for k, segment in enumerate(segments):
-        bounds.append(len(html))
-        html += segment.html + _between(segment, segments[k + 1] if k + 1 < len(segments) else None)
+        bounds.append(length)
+        piece = segment.html + _between(segment, segments[k + 1] if k + 1 < len(segments) else None)
+        pieces.append(piece)
+        length += len(piece)
+    html = "".join(pieces)
 
     def at(offset: int) -> tuple[int, int]:
         index = max(bisect.bisect_right(bounds, offset) - 1, 0)
@@ -356,6 +364,16 @@ def _events(segments: list[_Segment]) -> list[_Event]:
         _, last = at(end) if end < len(html) else (segment, -1)
         events.append(_Event(first, last, name, closing, segment))
 
+    # Where each comment closer next occurs. The search only moves forward,
+    # so a closer missing from the rest of the body isn't searched for again
+    # at every `<!--` (code review run 011).
+    closer_at = {"-->": -2, "--!>": -2}
+
+    def closer(text: str, start: int) -> int:
+        if -1 < closer_at[text] < start or closer_at[text] == -2:
+            closer_at[text] = html.find(text, start)
+        return closer_at[text]
+
     i = html.find("<")
     while i != -1:
         rest = html[i + 1:i + 2]
@@ -364,7 +382,7 @@ def _events(segments: list[_Segment]) -> list[_Event]:
             if html.startswith(">", i + 4) or html.startswith("->", i + 4):
                 end = html.index(">", i + 4) + 1
             else:
-                closers = [c for c in (html.find("-->", i + 4), html.find("--!>", i + 4)) if c != -1]
+                closers = [c for c in (closer("-->", i + 4), closer("--!>", i + 4)) if c != -1]
                 close = min(closers) if closers else -1
                 end = len(html) if close == -1 else html.index(">", close) + 1
             add(i, end, "", False)
@@ -511,7 +529,7 @@ def visible(body: str) -> str:
         cell = segments[event.segment].cell
         if not event.closing:
             if not open_blocks:
-                shown = _summary_of(body, tags[place[id(event)] + 1:], event, segments, comments)
+                shown = _summary_of(body, tags[place[id(event)] + 1:place[id(event)] + 3], event, segments, comments)
             open_blocks.append((event, cell, len(bounds)))
             continue
         if not open_blocks:

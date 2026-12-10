@@ -157,7 +157,8 @@ line names `wfctl review agent-sign-off`, do these steps instead:
    and don't sign off.
 3. Run `wfctl review agent-sign-off --head <sha>` with the branch's head
    commit.
-4. Name the sign-off's commit and the issues you filed in the PR body.
+4. Name the sign-off's commit and the issues you filed in the PR body, in the
+   section Step 4's routing rule names.
    `wfctl check-body` reports a body with no line naming the sign-off and its
    commit together. It can't tell which issues you filed, so listing them is
    yours to check.
@@ -316,6 +317,14 @@ block on it.
   counts as unmet, so name it there with the issue. The section for
   limitations and decisions gives the detail. A change that set no target,
   such as an evaluation answering a question, says what it found instead.
+- **Route every disclosure a reviewer decides on to one section.** That means
+  each unmet success criterion, each material risk, each decision made under
+  auto-approve, such as the agent sign-off and each record the agent accepted,
+  each problem `wfctl pre-open` lists as needing a person, and each open
+  question. Put them under the template's section for limitations and
+  decisions, such as Limitations and decisions. In an older template without
+  one, use Additional Context, and in a template with neither, use its last
+  section. The summary still names each unmet success criterion in one line.
 - **Report the evidence the change produced, and nothing collected to fill a
   section.** The methods the change applied, such as its tests, its test plan,
   or a formal verification it ran, decide what evidence exists. The body
@@ -450,14 +459,16 @@ block on it.
   user meets them. Name each problem by its subject, the first word of its
   line, such as the record's slug. Put them in the section the template offers
   for decisions left to the reviewer, such as Limitations and decisions, or
-  under Additional Context in an older template that has none. `check-body`
-  reports a subject the body doesn't mention.
+  under Additional Context in an older template that has none, and under the
+  template's last section when it has neither. `check-body` reports a subject
+  the body doesn't mention.
 - **Name each record the agent accepted.** Under auto-approve, the agent
   accepts the records its branch adds with `wfctl arch agent-accept`, and
   nobody approves them during the session. The record's `Log` line says so in
   the diff, and the body is where the reviewer reads it first. Name each slug
-  anywhere in the body, for example "The agent accepted
-  `decision-x` under auto-approve." `check-body` reports any it leaves out.
+  in the section the routing rule above names, for example "The agent
+  accepted `decision-x` under auto-approve." `check-body` reports any it
+  leaves out.
 - **Name the issue in the form the tracker parses** — GitHub `Closes #123`,
   Jira `Fixes PROJ-45` — not the key written into a sentence. This is the one
   attribute Step 6 cannot set: it lives in the body or nowhere, and it is what
