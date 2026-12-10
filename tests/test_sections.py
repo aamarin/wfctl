@@ -947,3 +947,52 @@ def test_text_after_a_closed_indented_block_stays_visible(body: str) -> None:
     as code, so a collapsed block under a list item, or one GitHub reads as
     HTML, never closed and every disclosure after it read as missing."""
     assert SLUG in _sections.visible(body)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"<details><summary>Notes</summary>\n<table><tr><td>x</td></tr>\n</details>\n\nRecords: {SLUG}\n",
+        f"<details>\n<summary>s</summary>\n<table><tr><td>\n</details>\n\n{SLUG}\n",
+        f"<details>\n<summary>s</summary>\n<object>\n</details>\n\n{SLUG}\n",
+        f"<details>\n<summary>s</summary>\n<template>\n</details>\n\n{SLUG}\n",
+        f"<details>\n<summary>s</summary>\n<select>\n</details>\n\n{SLUG}\n",
+    ],
+    ids=["unclosed table", "unclosed cell", "object", "template", "select"],
+)
+def test_a_closer_inside_an_unclosed_table_or_object_closes_nothing(body: str) -> None:
+    """Security review run 009 (s2): a browser ignores `</details>` while a
+    table, a cell, an `<object>`, a `<template>`, or a `<select>` opened inside
+    the block is still open, so the text after it stays collapsed. Every
+    closer ended the block, and a disclosure GitHub hides counted."""
+    assert SLUG not in _sections.visible(body)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"<details>\n\n| a | b |\n|---|---|\n| x | </details> |\n\n{SLUG}\n",
+        f"| <details>`</details>` {SLUG} | </details> |\n|---|---|\n",
+    ],
+    ids=["closer in a cell", "closer quoted in an earlier cell"],
+)
+def test_a_closer_in_a_table_cell_closes_only_its_own_cells_block(body: str) -> None:
+    """Security review run 009 (s1): a `</details>` in a markdown table cell
+    ended a block opened outside the table, though GitHub keeps the text after
+    it collapsed. A later cell was also placed at the first match in its row,
+    so its closer could land on a quoted one in an earlier cell's code span."""
+    assert SLUG not in _sections.visible(body)
+
+
+def test_a_closed_table_inside_a_block_lets_its_closer_through() -> None:
+    """The fix for run 009 must not keep a block open past an ordinary closed
+    table, or every disclosure after a collapsed table reads as missing."""
+    body = f"<details>\n<summary>s</summary>\n<table><tr><td>x</td></tr></table>\n</details>\n\n{SLUG}\n"
+    assert SLUG in _sections.visible(body)
+
+
+def test_a_block_opened_and_closed_in_one_cell_hides_only_that_cell() -> None:
+    """A `<details>` that opens and closes inside one cell is an ordinary
+    collapsed block, so the text after the table stays visible."""
+    body = f"| <details>hid</details> | b |\n|---|---|\n\n{SLUG}\n"
+    assert SLUG in _sections.visible(body)
