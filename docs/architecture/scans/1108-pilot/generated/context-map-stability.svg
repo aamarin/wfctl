@@ -25,9 +25,9 @@
   .edge { stroke: #8b949e; }
   .head { fill: #8b949e; stroke: #8b949e; }
   .wrong-way, .refused-edge { stroke: #ff7b72; }
-  .threat-caught { fill: #12261e; stroke: #3fb950; }
-  .threat-accepted { fill: #272115; stroke: #d29922; }
-  .threat-let-through { fill: #121d2f; stroke: #4493f8; }
+  .threat-caught { fill: #04260f; stroke: #3fb950; }
+  .threat-accepted { fill: #2e2205; stroke: #d29922; }
+  .threat-let-through { fill: #0c2d6b; stroke: #58a6ff; }
   .head-red, .refused-label { fill: #ff7b72; stroke: #ff7b72; }
   .name, .label, .threat-code { fill: #e6edf3; }
   .caption { fill: #9198a1; }
