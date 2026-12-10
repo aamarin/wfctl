@@ -7,7 +7,8 @@ The range is the first-parent history of `main` after --from, up to and
 including --to. --from is the checkpoint: the last merge an earlier run
 processed. The state repository is read at --state-commit with `git show`, so
 nothing it reads can change under it, and nothing is written. Standard library
-only. --state-repo defaults to ~/.local/state/wfctl. The state repository keeps
+only. --state-repo defaults to $XDG_STATE_HOME/wfctl, or ~/.local/state/wfctl
+when XDG_STATE_HOME is unset. The state repository keeps
 one folder per branch under a folder named for the repository, `wfctl/` by
 default and set with --state-prefix, and this script reads only the
 `run.json` file of each review run, which holds the run's group, head commit,
@@ -112,15 +113,21 @@ def runs_for(state_repo, state_commit, branch, prefix):
         if entry:
             meta, path = entry.split("\t", 1)
             blobs[path] = meta.split()[2]
-    paths = list(blobs)
     runs = []
-    for path in paths:
+    for path in blobs:
         if path.endswith("/run.json"):
             data = json.loads(git(state_repo, "show", f"{state_commit}:{path}").stdout)
             folder = path[: -len("run.json")]
-            reports = {p[len(folder):-3]: blobs[p] for p in paths if p.startswith(folder) and p.endswith(".md")}
-            # wfctl leaves a reviewer whose model couldn't run out of the run,
-            # so it isn't counted as missing a report.
+            # Only a file named for one of the run's reviewers is a report, as
+            # wfctl counts them. Unlike wfctl, the script doesn't check the
+            # report's head or verdict.
+            ids = {r["id"] for r in data.get("reviewers", [])}
+            reports = {
+                p[len(folder):-3]: blobs[p] for p in blobs
+                if p.startswith(folder) and p.endswith(".md") and p[len(folder):-3] in ids
+            }
+            # wfctl marks a reviewer whose model couldn't run as `unavailable`
+            # and doesn't wait for its report, so it isn't counted as missing.
             wanted = {r["id"] for r in data.get("reviewers", []) if r.get("state") != "unavailable"}
             data["complete"] = bool(data.get("completed_at")) or bool(reports)
             data["short"] = bool(wanted - reports.keys())
@@ -157,20 +164,23 @@ def main():
     ap.add_argument("--from", dest="start", required=True)
     ap.add_argument("--to", dest="end", required=True)
     ap.add_argument("--state-commit", required=True)
-    ap.add_argument("--state-repo", default=os.path.expanduser("~/.local/state/wfctl"))
+    state_home = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
+    ap.add_argument("--state-repo", default=os.path.join(state_home, "wfctl"))
     ap.add_argument("--repo", default=".")
     ap.add_argument("--state-prefix", default="wfctl")
     a = ap.parse_args()
     began = time.monotonic()
     repo, state = a.repo, a.state_repo
-    start = git(repo, "rev-parse", a.start).stdout.strip()
-    end = git(repo, "rev-parse", a.end).stdout.strip()
-    state_commit = git(state, "rev-parse", a.state_commit).stdout.strip()
+    # `^{commit}` peels an annotated tag such as a release tag, so the
+    # checkpoint printed at the end is a commit the next run accepts.
+    start = git(repo, "rev-parse", "--verify", f"{a.start}^{{commit}}").stdout.strip()
+    end = git(repo, "rev-parse", "--verify", f"{a.end}^{{commit}}").stdout.strip()
+    state_commit = git(state, "rev-parse", "--verify", f"{a.state_commit}^{{commit}}").stdout.strip()
     # An ancestor reached only through a merge's second parent is a branch
     # commit, not a merge this script processed, and the range from it would
     # repeat merges already processed.
     if start not in git(repo, "rev-list", "--first-parent", end).stdout.split():
-        sys.exit(f"--from {start[:8]} isn't on the first-parent history of --to {end[:8]}: either the history was rewritten or --from is a branch commit, so start from a merge on `main`")
+        sys.exit(f"--from {start[:8]} isn't on the first-parent history of --to {end[:8]}: the history was rewritten, --from is a branch commit, or --from comes after --to. Start from a merge on `main` before --to")
 
     lines = [f"range {start[:8]}..{end[:8]} (first-parent), state commit {state_commit[:8]}"]
     totals, pending, discarded, recovered, prs = Counter(), [], [], [], 0

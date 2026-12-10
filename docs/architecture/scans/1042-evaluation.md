@@ -89,7 +89,7 @@ Each concern in the issue was run against [`1042-incremental.py`](1042-increment
 3. **Retries.** Two runs with the same arguments printed the same digest. A merge is identified by its merge commit, so a cycle that processes it again keeps one line for it. The script stores no lines, so the cycle that combines two outputs does this.
 4. **History rewrites.** Given `0f30e3ab` as the start, which `main` doesn't contain, the script stops and says to start from a commit on the new history. It also stops when the start is a commit from a merged branch, since the range from it would process the merges after the branch's fork point again. A checkpoint that stores only a timestamp couldn't tell a rewrite from a gap.
 5. **Late review evidence.** Running the second half against an earlier state commit, `ef603f4d` (16:56Z), changed the fingerprint of four merges. #1101, #1106, and #1110 each had fewer runs recorded, and #1111 had none. A checkpoint holding only the merge commit would have counted #1111 as unreviewed and never looked again. That's why each merge carries a fingerprint. The script takes no earlier checkpoint as input, so each cycle reruns the merges it already processed against the newer state commit and compares their fingerprints with the earlier output. The test above did that by hand. A rerun of all 47 merges takes about 30 seconds, and the cost grows with the number of merges processed, at about 0.6 seconds each.
-6. **A missing state folder.** The script reads a deleted folder from the commit before its deletion, as with #932's three branches. A folder that never existed leaves the merge pending, and the checkpoint keeps it in a pending list rather than holding back the whole range.
+6. **A missing state folder.** The script reads a deleted folder from the commit before its deletion, as with #932's three branches. It looks only at the last commit that deleted files there, so a folder emptied over several commits comes back partial. Each of the three sample folders was deleted in one commit. A folder that never existed leaves the merge pending, and the checkpoint keeps it in a pending list rather than holding back the whole range.
 
 Within one branch the script orders runs by time, since all of them belong to one review sequence. Across branches it uses commit identity only.
 
@@ -110,7 +110,7 @@ These are candidates, as #871 defines them, and not defects. A commit after a re
 
 Three gaps surfaced:
 
-1. 371 of wfctl's 607 runs list a reviewer with no report kept, mostly Codex slots that no reviewer filled. PFMS has none. wfctl writes `completed_at` into `run.json` only when every expected reviewer has reported, so a run with an empty Codex slot never gets one. The script counts a run with any report as reviewed, since its reviewers did read that head.
+1. 371 of wfctl's 607 runs list a reviewer with no report kept, mostly Codex slots that no reviewer filled. PFMS has none. wfctl writes `completed_at` into `run.json` only when every expected reviewer has reported, so a run with an empty Codex slot never gets one. The script counts a run as reviewed when any of its reviewers left a report. It doesn't check that report's head or verdict the way wfctl does, so it shows that a reviewer wrote about the run, not that wfctl would count the report.
 2. 8 runs have no report at all.
 3. 2 PFMS merges have no state folder in any commit, so they stay pending.
 
