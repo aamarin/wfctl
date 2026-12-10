@@ -52,7 +52,12 @@ _CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 
 # An opening tag with any attributes, or a closing one, in any case. Group 1 is
 # set on a closing tag.
-_DETAILS_TAG = re.compile(r"<(/)?details(?:\s[^>]*)?\s*>", re.IGNORECASE)
+_DETAILS_TAG = re.compile(r"<(/)?details(?:\s[^>]*)?\s*/?>", re.IGNORECASE)
+
+# A fence indented four spaces or more, such as one under a nested list item.
+# The walk's own fence rule stops at three spaces, which is markdown's limit at
+# the top level, so `_mask_fences` tracks these itself.
+_DEEP_FENCE = re.compile(r"^ {4,}(`{3,}|~{3,})(.*)$")
 _SUMMARY = re.compile(r"<summary(?:\s[^>]*)?>(.*?)</summary\s*>", re.IGNORECASE | re.DOTALL)
 
 # Up to three leading spaces, which is markdown's own limit. A closing run of `#`
@@ -137,14 +142,31 @@ def _mask_fences(body: str) -> str:
     the halves of a `-->` or a slug that GitHub shows broken.
     """
     lines = []
+    deep: str | None = None
     for line in core.walk_markdown(body.replace(_MASK, "�")):
         if line.fence or (line.inside and not line.html):
             lines.append(line.text.replace("<", _MASK))
         elif line.inside:
             lines.append(line.text)
+        elif deep is not None:
+            # A fence nested in a list is code on GitHub, and so is an indented
+            # block holding the same lines, so masking is right either way.
+            if (closer := _DEEP_FENCE.match(line.text)) and _closes(closer, deep):
+                deep = None
+            lines.append(line.text.replace("<", _MASK))
+        elif opener := _DEEP_FENCE.match(line.text):
+            deep = opener.group(1)
+            lines.append(line.text.replace("<", _MASK))
         else:
             lines.append(_mask_spans(line.text))
     return "\n".join(lines)
+
+
+def _closes(fence: re.Match[str], marker: str) -> bool:
+    """Whether `fence` closes a deep fence opened with `marker`: the same
+    character, a run at least as long, and nothing after it."""
+    run = fence.group(1)
+    return run[0] == marker[0] and len(run) >= len(marker) and not fence.group(2).strip()
 
 
 def _mask_spans(text: str) -> str:
