@@ -103,3 +103,4 @@ As a result, wfctl also refuses a security finding filed from the trunk's own ch
 - 2026-12-08  proposed    — #1057: the issue skill needs a rule for security findings, and the maintainer wants private repositories to be able to file them
 - 2026-12-09  accepted    — approved at the permission prompt · drawing drawings/security-findings-filing-opt-in-data-flow.svg sha256:bdf1bf4797aa
 - 2026-12-10  amended     — #1090: `wfctl issue attach` takes `--security`, so I5 and L2 name it, and I4 names the attach writes and `wfctl change attach`
+- 2026-12-10  accepted    — approved at the permission prompt · drawing drawings/security-findings-filing-opt-in-data-flow.svg sha256:bdf1bf4797aa
