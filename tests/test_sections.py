@@ -1242,10 +1242,23 @@ def _growth(make: "Callable[[int], str]", n: int) -> float:
 def test_many_summaries_read_in_linear_time() -> None:
     """Code review run 011 (c2, c3): each outermost block copied the rest of
     the tag list, and the HTML pieces were joined one append at a time."""
-    assert _growth(lambda n: "<details><summary>s</summary></details>\n<!-- c -->\n" * n, 2000) < 8
+    assert _growth(lambda n: "<details><summary>s</summary></details>\n<!-- c -->\n" * n, 4000) < 8
 
 
 def test_comments_closed_by_the_bang_closer_read_in_linear_time() -> None:
     """Code review run 011 (c2): each `<!--` searched to the end of the body
     for a `-->` that never came, when every comment closed with `--!>`."""
     assert _growth(lambda n: "<!-- a --!>\n" * n, 4000) < 8
+
+
+@pytest.mark.parametrize(
+    "piece",
+    ["x <!-- a ", "[<!--x](y) ", "x <? a ", "x <![CDATA[ a "],
+    ids=["comment", "comment-in-link-text", "processing", "cdata"],
+)
+def test_many_unclosed_openers_in_one_paragraph_read_in_linear_time(piece: str) -> None:
+    """Code review run 012 (c1, c2, c3): markdown-it-py's inline HTML rule
+    searched the rest of the body for a closer at each opener that never
+    closed, so a body four times as long took about 15 times as long. A local
+    file passed to check-body has no length cap."""
+    assert _growth(lambda n: piece * n, 1500) < 8
