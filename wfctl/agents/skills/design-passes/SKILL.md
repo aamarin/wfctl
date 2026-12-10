@@ -171,7 +171,7 @@ Run `/test-planning` first when the change has no test plan yet. A plan that
 already has a `Reviewed: test-plan.md (planned part)` line was planned already,
 so skip `/test-planning` unless a row of its `Inputs` table no longer matches,
 recomputed as the plan contract says. A changed input means the plan needs
-refining first, and that refinement gets each open BLOCKER in
+refining first, and that refinement gets the ID of each open BLOCKER in
 `testing-review.md`, as item 2 below says, since it spends the plan's one
 refinement, whether or not a BLOCKER is open. Otherwise follow the paragraphs
 on a restarted session and on recomputing the planned part below, which say
@@ -205,8 +205,9 @@ BLOCKER findings:
    MINOR findings stay open in the report and the PR body names them. Tell
    the person about any open finding that names who decides it before you
    write the failing test, since its answer can change what the test shows.
-2. With an open BLOCKER, run `/test-planning` once with the findings, then have
-   the testing reviewer reassess, and tell it this run follows the refinement. A
+2. With an open BLOCKER, run `/test-planning` once with the IDs of the open
+   BLOCKERs, then have the testing reviewer reassess, and tell it this run
+   follows the refinement. A
    reassessment with no BLOCKER open, counting any it found for the first time,
    goes on to the failing test. A MAJOR it leaves open gets no second refinement
    here, since each refinement needs its own review, and the PR body names it.
@@ -224,7 +225,7 @@ as an `answered:` line with the person, the answer, and where they said it, as
 the plan contract says, since the reviewer can't read the conversation. An edit
 to the issue body doesn't count on its own, since `wfctl issue view` doesn't
 show who edited the body, and anyone who filed a public issue can edit it. Then
-run `/test-planning` with the person's answer and each open BLOCKER in
+run `/test-planning` with the person's answer and the ID of each open BLOCKER in
 `testing-review.md`, and have the testing reviewer reassess. When a person
 lifts the stop, tell the reviewer the run follows the refinement, since the
 answer is what that refinement used. An answer doesn't lift the stop for an
@@ -241,8 +242,8 @@ earlier report exists, and writing the cases changes the planned part too, so
 neither the label nor a changed planned part id shows that a refinement ran.
 The refinement is spent only when the line ends `after the refinement`, which
 the reviewer writes when it's told the run follows one. Otherwise the
-refinement is still owed, so run `/test-planning` once and then the
-reassessment, as item 2 says.
+refinement is still owed, so run `/test-planning` once with the IDs of the
+open BLOCKERs and then the reassessment, as item 2 says.
 
 Before writing the failing test, recompute the planned part, as the plan
 contract's `Assessment` subsection says, and compare it with the `Reviewed`
@@ -277,8 +278,8 @@ the `Reviewed` line. Writing the cases can change the plan above `Assessment`,
 such as an escalation for an outcome no source states, or a change to an
 obligation's `Level`. A planned part that doesn't match means the testing
 reviewer reassesses it before the refactor. With no BLOCKER open, go on to the
-refactor. With an open BLOCKER, run `/test-planning` once with the findings and
-have the reviewer reassess, telling it the run follows the refinement. With a
+refactor. With an open BLOCKER, run `/test-planning` once with the IDs of the
+open BLOCKERs and have the reviewer reassess, telling it the run follows the refinement. With a
 BLOCKER still open after that, stop before the refactor and tell the person
 each open finding and who decides it, as item 3 of step 4 says.
 
@@ -288,7 +289,8 @@ without one. So a planned part that doesn't match while the report holds an open
 BLOCKER means step 5's refinement ran, and the reassessment is told it follows
 the refinement. With the planned part matching and a BLOCKER open, read the
 `Review type` line as step 4 says: `after the refinement` means stop before the
-refactor, and no marker means run `/test-planning` once first.
+refactor, and no marker means run `/test-planning` once first, with the IDs of
+the open BLOCKERs.
 
 Then make one behavior-preserving pass over the diff with
 `.agents/skills/clean-code`. Add `.agents/skills/pattern-selection` when a

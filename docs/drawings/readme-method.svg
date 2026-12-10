@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 520" width="760" height="520" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
+    .band { fill: #f6f8fa; stroke: #d0d7de; stroke-width: 1; }
+    .name { fill: #1f2328; font-weight: 600; font-size: 14px; }
+    .label { fill: #1f2328; }
+    .caption { fill: #59636e; font-size: 13px; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .later { stroke-dasharray: 5 4; }
+    .head { fill: #57606a; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .box { fill: #161b22; stroke: #8b949e; }
+      .band { fill: #161b22; stroke: #30363d; }
+      .name, .label { fill: #e6edf3; }
+      .caption { fill: #9198a1; }
+      .edge { stroke: #8b949e; }
+      .head { fill: #8b949e; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="760" height="520" rx="8" class="bg"/>
+
+  <!-- Row 1: why the work exists -->
+  <rect x="20" y="40" width="150" height="54" rx="6" class="box"/>
+  <text x="95" y="63" text-anchor="middle" class="name">Objectives</text>
+  <text x="95" y="82" text-anchor="middle" class="label">project, stakeholders</text>
+
+  <rect x="305" y="40" width="150" height="54" rx="6" class="box"/>
+  <text x="380" y="63" text-anchor="middle" class="name">Problem and risks</text>
+  <text x="380" y="82" text-anchor="middle" class="label">value, constraints</text>
+
+  <rect x="590" y="40" width="150" height="54" rx="6" class="box"/>
+  <text x="665" y="63" text-anchor="middle" class="name">Domain and design</text>
+  <text x="665" y="82" text-anchor="middle" class="label">spec, architecture</text>
+
+  <!-- Row 2 -->
+  <rect x="20" y="170" width="150" height="54" rx="6" class="box"/>
+  <text x="95" y="193" text-anchor="middle" class="name">Evaluate</text>
+  <text x="95" y="212" text-anchor="middle" class="label">planned (#1062)</text>
+
+  <rect x="305" y="170" width="150" height="54" rx="6" class="box"/>
+  <text x="380" y="193" text-anchor="middle" class="name">Test plan</text>
+  <text x="380" y="212" text-anchor="middle" class="label">by risk, before code</text>
+
+  <rect x="590" y="170" width="150" height="54" rx="6" class="box"/>
+  <text x="665" y="193" text-anchor="middle" class="name">Plan</text>
+  <text x="665" y="212" text-anchor="middle" class="label">delivery order, tasks</text>
+
+  <!-- Row 3 -->
+  <rect x="20" y="300" width="150" height="54" rx="6" class="box"/>
+  <text x="95" y="323" text-anchor="middle" class="name">Outcomes</text>
+  <text x="95" y="342" text-anchor="middle" class="label">seen after merge</text>
+
+  <rect x="305" y="300" width="150" height="54" rx="6" class="box"/>
+  <text x="380" y="323" text-anchor="middle" class="name">Review and verify</text>
+  <text x="380" y="342" text-anchor="middle" class="label">independent, recorded</text>
+
+  <rect x="590" y="300" width="150" height="54" rx="6" class="box"/>
+  <text x="665" y="323" text-anchor="middle" class="name">Implement</text>
+  <text x="665" y="342" text-anchor="middle" class="label">then refactor</text>
+
+  <!-- Forward flow -->
+  <line x1="170" y1="67" x2="303" y2="67" class="edge" marker-end="url(#arrow)"/>
+  <text x="237" y="58" text-anchor="middle" class="label">set priorities</text>
+
+  <line x1="455" y1="67" x2="588" y2="67" class="edge" marker-end="url(#arrow)"/>
+  <text x="521" y="58" text-anchor="middle" class="label">shape the design</text>
+
+  <line x1="665" y1="94" x2="665" y2="168" class="edge" marker-end="url(#arrow)"/>
+  <text x="673" y="150" class="label">plan it</text>
+
+  <line x1="665" y1="224" x2="665" y2="298" class="edge" marker-end="url(#arrow)"/>
+  <text x="673" y="265" class="label">build it</text>
+
+  <line x1="590" y1="327" x2="457" y2="327" class="edge" marker-end="url(#arrow)"/>
+  <text x="523" y="318" text-anchor="middle" class="label">every commit</text>
+
+  <line x1="305" y1="327" x2="172" y2="327" class="edge" marker-end="url(#arrow)"/>
+  <text x="238" y="318" text-anchor="middle" class="label">merged change</text>
+
+  <!-- Testing obligations -->
+  <line x1="350" y1="94" x2="350" y2="168" class="edge" marker-end="url(#arrow)"/>
+  <text x="342" y="137" text-anchor="end" class="label">risks</text>
+
+  <path d="M620,94 V128 H410 V168" class="edge" marker-end="url(#arrow)"/>
+  <text x="515" y="121" text-anchor="middle" class="label">requirements</text>
+
+  <line x1="455" y1="197" x2="588" y2="197" class="edge" marker-end="url(#arrow)"/>
+  <text x="521" y="188" text-anchor="middle" class="label">test tasks</text>
+
+  <line x1="380" y1="224" x2="380" y2="298" class="edge" marker-end="url(#arrow)"/>
+  <text x="388" y="265" class="label">obligations to check</text>
+
+  <!-- Feedback loop -->
+  <line x1="95" y1="300" x2="95" y2="226" class="edge later" marker-end="url(#arrow)"/>
+  <text x="103" y="265" class="label">lessons, defects</text>
+
+  <line x1="95" y1="170" x2="95" y2="96" class="edge later" marker-end="url(#arrow)"/>
+  <text x="103" y="137" class="label">approved changes</text>
+
+  <text x="740" y="374" text-anchor="end" class="caption">dashed: planned feedback loop</text>
+
+  <!-- Who carries what, across every step -->
+  <rect x="20" y="384" width="720" height="26" rx="4" class="band"/>
+  <text x="32" y="402" class="label"><tspan class="name">Skills</tspan>  carry the shared method into every step</text>
+  <rect x="20" y="416" width="720" height="26" rx="4" class="band"/>
+  <text x="32" y="434" class="label"><tspan class="name">wfctl</tspan>  checks the evidence each step leaves on disk</text>
+  <rect x="20" y="448" width="720" height="26" rx="4" class="band"/>
+  <text x="32" y="466" class="label"><tspan class="name">Maintainer</tspan>  accepts decisions, signs off, and approves changes to the method</text>
+
+  <text x="20" y="502" class="caption">Objectives and risk shape every step, and lessons change the work or the method only once the maintainer approves them.</text>
+</svg>

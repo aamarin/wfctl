@@ -221,8 +221,8 @@ Reached only when section 1 chose it.
    file, `spec.md`, `design.md`, the design records, and every other planning
    artifact exactly as they are.
    A BLOCKER that cites both `plan.md` and `test-plan.md` is the one exception:
-   edit `plan.md` for its `plan.md` half, and run `/test-planning` with the
-   finding for the test plan's half.
+   edit `plan.md` for its `plan.md` half, and run `/test-planning` with that
+   finding's ID for the test plan's half.
 4. Do not run `setup-plan.sh`, and do not run `/speckit.plan`. `setup-plan.sh`
    copies the plan template over `plan.md`, which deletes the plan this run is
    revising.
@@ -277,8 +277,8 @@ The method names no pipeline, so the review run supplies these to it:
    `testing-review.md`. The method's own BLOCKER counts as it is, and a
    BLOCKER carried from a `TR` finding counts only while that finding is still
    open in `testing-review.md`. For a changed input or an open BLOCKER, pass
-   `/test-planning` the open BLOCKERs that cite `test-plan.md`, so it fixes
-   them. A planned part that no longer matches means the refinement already
+   `/test-planning` the IDs of the open BLOCKERs that cite `test-plan.md`, so
+   it fixes those and no other finding. A planned part that no longer matches means the refinement already
    ran and only its review is owed, so don't refine it again. Section 6 still
    starts the testing reviewer in a fresh context, so the session that wrote
    the test plan doesn't judge it.

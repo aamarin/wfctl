@@ -2,7 +2,7 @@
 
 An opinionated software engineering system for CLI coding agents.
 
-It combines structured development practices, evidence-based progress, and human oversight that carry across sessions and parallel worktrees.
+It starts each change from the problem it solves, the value it brings, and the risks it carries, and then carries those decisions into the design, tests, and review. It combines structured development practices, evidence-based progress, and human oversight that carry across sessions and parallel worktrees.
 
 *The agent can produce evidence, but it doesn't get to certify what that evidence proves.*
 
@@ -10,6 +10,67 @@ wfctl doesn't run your agents. It builds on [Spec Kit](https://github.com/github
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
+
+## The method: business-driven engineering
+
+wfctl carries a business-driven software engineering method into each project. Before we choose a technical solution, we establish the problem, the value to the project and its stakeholders, the risks, and the outcome we want. Those answers carry through requirements, architecture, planning, implementation, testing, and review.
+
+Business value doesn't mean a financial return on every change. It includes creating or preserving value, reducing risk, and using resources responsibly. That's why the method applies to internal tools, infrastructure, and open-source projects as much as to commercial software.
+
+![Objectives and risk shape every step, and lessons change the work or the method only once the maintainer approves them.](docs/drawings/readme-method.svg)
+
+### What comes first
+
+Value and risk decide the order of the work. User-facing behavior and business risk usually set the delivery order. A technical prerequisite, a security fix, or reliability and maintenance work goes first when the reason is stated, such as a data migration that a feature can't ship without.
+
+wfctl doesn't rank work. You decide the order when you file and plan the work, and the `writing-an-issue` skill asks each issue it drafts to state its goal and why it matters before it proposes a fix, unless the repository has its own issue template. Within a feature, the spec ranks its user stories by priority and says why each one matters, and the tasks follow that order and their dependencies. A risk moves work earlier only when the agent or you put it there. The decompose step keeps a feature in one PR by default, and asks you before it splits a large one.
+
+### Proportional effort
+
+Effort scales with the value, uncertainty, complexity, and risk of the change. We start with the simplest approach that's enough and go deeper when the evidence calls for it. Tokens, context, elapsed time, your attention, and maintenance are design constraints from the start, not costs we count afterwards. Today that shows up in five places:
+
+1. A change that alters no behavior, makes no significant design decision, and moves no ownership skips the spec steps, after recording why (using `wfctl spec none`). It still runs the design passes, review, and verification.
+2. Each change gets a test plan before its code. Its depth follows the route and the testing policy: a full plan on the spec route, a light plan on the shorter route for a small change, and an exemption claim only when the policy grants one, such as for this README. The agent can plan deeper when the risk calls for it.
+3. Domain modeling runs only where a capability's complexity is in its business rules, and a generic subdomain is bought or kept simple.
+4. Skills keep their core instructions short and load references only when a step needs them. Each session reads the accepted records and the artifacts already written instead of rediscovering them.
+5. Mechanical obligations are deterministic checks, such as `wfctl verify` and the import check. Agent and human judgment go where they add value, and review rounds are capped.
+
+A budget never waives verification, security, or your authority. The review round cap is a budget, so once it's reached the review ends and a sign-off covers whatever the last round didn't read. You give that sign-off, or the agent does under auto-approve when no blocker or security finding is open, as Who does what below says.
+
+Whether this lowers the total cost of a change is measured, not assumed. [#873](https://github.com/aamarin/wfctl/issues/873) researches a shared proportionality policy for review and verification, [#1038](https://github.com/aamarin/wfctl/issues/1038) measures review yield, rework, and token cost, and [#1062](https://github.com/aamarin/wfctl/issues/1062) pilots collecting that evidence during development. The first two are planned, and the #1062 pilot is running.
+
+### Through the lifecycle
+
+Each stage asks a question about value or risk, and a skill or a check carries it today, except where the table says planned.
+
+| Stage | What the method asks | What carries it today |
+|-------|----------------------|-----------------------|
+| Issue intake | State the problem, the motivation, the scope, and the expected outcome before prescribing a fix. | The `writing-an-issue` skill drafts issues in that shape, or in the repository's own issue template, and searches for an existing issue before filing. |
+| Brainstorming and domain modeling | Work out what the business concepts mean, who owns them, and what must stay true. | `/speckit.brainstorm` runs four design levels, and `model-the-domain` builds the shared vocabulary and contexts where the rules are complex. |
+| Architecture and software design | Decide who owns each piece of truth and how the code is structured, against the qualities the change has to keep. | Architecture records, which bind later work through `wfctl arch context` once you accept them. Design records explain structural choices and don't bind. |
+| Specification | Turn the design into requirements and acceptance scenarios. | Spec Kit's specify and clarify. Clarify writes a scan file recording what it covered. |
+| Planning and decomposition | Plan the implementation and split it into PRs. | Plan, plan review, tasks, analyze, and decompose. |
+| Testing | Start from stakeholder value, critical behavior, and risk, and refine the obligations as the design firms up. | `testing-strategy`, `test-planning`, and `testing-review`, described below. Starting the strategy from stakeholders is planned. |
+| Implementation and refactoring | Build to the plan, then improve the structure without changing behavior. | `/speckit.implement`, then a `clean-code` refactor pass before verification. |
+| Independent review | Have reviewers who didn't write the change read it. | The review panel runs its groups in fresh contexts, and a new commit reopens the review. |
+| Verification | Run the repository's own checks against the final tree. | `wfctl verify` records a verdict against that tree. |
+| Continuous improvement | Use retained evidence and past defects to propose changes to the method, and change it only once they're approved. | Planned. [#1055](docs/architecture/scans/1055-evaluation.md) tested what the existing artifacts can show and proposed a retrospective method, [#1062](https://github.com/aamarin/wfctl/issues/1062) is piloting it, and [#1042](https://github.com/aamarin/wfctl/issues/1042) would keep defect evidence after a worktree is removed. |
+
+Testing shows the whole method in one place ([#623](https://github.com/aamarin/wfctl/issues/623)). Today the `testing-strategy` skill drafts a repository's testing policy from what the repository already states and an interview with you, and the policy becomes accepted records you approve. Starting that strategy from the stakeholders, the critical behavior, and the risks is #623's direction and still planned. Before any code, each change gets a test plan listing the behaviors it must show and where each one comes from, and an independent reviewer assesses that plan. The plan's obligations become implementation tasks, and the implementing agent records which tests failed before the change and pass after it. A repository can add a testing review group that checks the finished tests against the plan. Only a person can accept a risk the plan leaves untested.
+
+### Who does what
+
+The method works because five parties each do a different job:
+
+1. **The shared method** is the skills. They're the same in every repository, and wfctl installs and updates them.
+2. **The repository's own strategy** is its domain model, accepted records, testing policy, and `wfctl.json`. They belong to the repository that uses wfctl, so each project supplies its own stakeholders, constraints, and technology choices, and every agent reuses those approved decisions.
+3. **The agent** does the work. It runs each step and writes the artifacts and the code.
+4. **wfctl** checks the workflow evidence. It reads which steps left what on disk, and whether the verification verdict and the review cover the newest commit.
+5. **You**, the maintainer, decide. You accept records, sign off, answer the questions a plan escalates, and approve changes to the method. If you turn on auto-approve, the agent can accept a record its own branch adds, except one with a threat model, a testing policy, or one that replaces another record. It can also sign off once every review group that still owes commits has used its rounds, as long as each group's last round completed and reported no blocker or security finding, and only once between your own sign-offs. wfctl marks each of those, and the PR body names them, so you review them before you merge.
+
+A passing check means the evidence exists and is current. It doesn't prove that a change delivers its value or that the software is correct, and that judgment stays with you.
+
+Decisions and open questions travel in files, so any agent in any session or worktree reads the same ones. Accepted records and `design.md` hold the decisions, scan files hold what each review covered and found, a test plan's open clarifications hold the questions only a person can answer, and the session handoff holds what the files don't.
 
 ## What wfctl is
 
@@ -106,15 +167,18 @@ Spec Kit runs the steps in the lower row. The steps in the upper row are wfctl's
 
 ## A feature from start to finish
 
-This follows one feature on issue 42.
+This follows one feature in a personal finance app, from its objective to what you can observe after it ships.
 
-1. `workmux add 42-manual-entry --base main` creates the worktree and installs the skills into it.
-2. In the worktree, `/start-session` loads the accepted architecture records and reports where the branch stands. `/speckit.brainstorm` runs the design levels and proposes an architecture record. The record stays `proposed` until you accept it.
-3. Spec Kit writes the spec, plan, and tasks. Clarify, plan review, and analyze each write a scan file recording what they covered and found. wfctl keeps a step open until its scan has a verdict line and a coverage row with a status.
-4. Implement builds the tasks, and the agent refactors the result. `wfctl verify` then runs the repository's own checks and records a verdict against that tree.
-5. When the context window fills, the restart hook has the agent write a handoff, clears the pane, and starts a new session. The new session re-derives where things stand from the files and reads the handoff for anything the files don't record.
-6. The review panel runs on the branch. If the agent then commits again, `wfctl status` shows review as pending, because the new commit has no review covering it.
-7. The worktree guard blocks `gh pr create` and `gh pr merge` until every review group has covered the newest commit or you've signed off. You accept the record with `wfctl arch accept`, sign off with `wfctl review sign-off`, or act on a block the agent reported with `wfctl report-block`.
+The objective is that members can trust their balances. Today a cash purchase never reaches the ledger, because the app only imports transactions from the bank, so balances drift from what the member spent. Issue 42 asks for manual transaction entry. Its value is an accurate balance, and its main risk is that the bank later imports the same purchase and the balance counts it twice.
+
+1. `workmux add 42-manual-entry --base main` creates the worktree and installs the skills into it. In the worktree, `/start-session` loads the accepted architecture records and reports where the branch stands.
+2. `/speckit.brainstorm` runs the design levels. Domain modeling separates a manual entry from an imported transaction, and the agent proposes an architecture record saying the import owns matching one to the other. The record stays `proposed` until you accept it.
+3. Spec Kit writes the spec, with a requirement that an imported transaction matching a manual entry's amount and date is offered as a match instead of being added again. Clarify writes a scan file, and wfctl keeps the step open until the scan has a verdict line and a coverage row with a status.
+4. The test plan turns the double-counting risk into obligations, such as "importing a matching transaction leaves the balance unchanged", and it's refined as the spec and plan firm up. Plan review has an independent reviewer assess the test plan before any code.
+5. The tasks build the matching before the entry form, because the form shouldn't reach members before the match that protects their balances. That order is the agent's judgment from the risk, and you can check it in the tasks. Decompose keeps the feature in one PR, since it's small enough not to split.
+6. Implement builds the tasks, and the agent refactors the result. `wfctl verify` runs the repository's checks, including the new tests, and records a verdict against that tree. If the context window fills partway, the restart hook has the agent write a handoff and starts a new session, which re-derives where things stand from the files.
+7. The review panel runs on the branch. If the agent commits again, `wfctl status` shows review as pending, because no review covers the new commit. The worktree guard blocks `gh pr create` and `gh pr merge` until every review group has covered the newest commit or you've signed off. You accept the record with `wfctl arch accept` and sign off with `wfctl review sign-off`.
+8. After the PR merges, the tests show that a matching import leaves the balance unchanged. They don't show that members trust their balances. You judge that from use, such as fewer reports of balances that don't match the bank, and a defect found there can become evidence for the next change to the work or the method.
 
 ## Install and quick start
 
@@ -160,12 +224,12 @@ A small change, such as a bug fix or a copy edit, takes a shorter route. Run `/s
 
 ## Limits
 
-1. wfctl checks files. Some checks prove only that an artifact exists or is current, and none proves the software is correct. Qualitative judgment comes from the agent reviewers and from you.
+1. wfctl checks files. Some checks prove only that an artifact exists or is current, and none proves the software is correct or that a change delivered its value. Qualitative judgment comes from the agent reviewers and from you.
 2. `wfctl status` shows one branch. There's no view across worktrees yet, so finding the one that needs you means checking each (#487).
-3. The review panel runs each group up to 3 times between sign-offs by default (`review.rounds` in `wfctl.json`). That caps how many runs happen, not how many tokens they use.
+3. The review panel runs each group up to 4 times between sign-offs by default (`review.rounds` in `wfctl.json`). That caps how many runs happen, not how many tokens they use.
 4. The restart hook works only in the Claude layer. Other agent hosts are untested.
 5. wfctl gates one outward action, opening or merging a PR. Your agent's permission layer decides everything else, and wfctl records those actions without blocking them.
-6. The guard refuses `wfctl review sign-off` and `wfctl arch approve-imports` when an agent runs them. It doesn't refuse `wfctl arch accept`, so accepting a record relies on the agent leaving it to you (#756).
+6. `wfctl arch accept`, `wfctl review sign-off`, and `wfctl arch approve-imports` wait on you. The guard lets an agent run one only in its plain form and only where Claude Code asks you first. In a Claude Code mode that doesn't ask first, such as auto mode, or a host that can't ask, you run them in your own terminal.
 7. The ten steps are fixed. A repository can add its own passes under any step except review and pre-open.
 8. The method is language-agnostic, and wfctl has been used on C++, firmware, and full-stack web apps. The pattern-selection skill has a reference for Python, TypeScript, and C++, and any other language gets only the skill's core.
 
