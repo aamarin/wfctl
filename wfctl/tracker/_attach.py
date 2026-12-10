@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 from collections.abc import Callable
@@ -233,14 +234,23 @@ def read_body(repo_root: Path, section: str, item: str) -> tuple[str | None, Att
     return body, None
 
 
-def _verdict(item: str, drawing: Drawing, body: str, body_dir: Path) -> AttachResult:
+def _verdict(
+    item: str, drawing: Drawing, sent: str, body: str, body_dir: Path,
+) -> AttachResult:
+    """Does the body read back show the drawing?
+
+    Not when it still points at the drawing on disk, as the body first named
+    it or as the path of the copy wfctl sent, and not when it lost the alt
+    text.
+    """
     left = _references(body, body_dir, drawing.path)
     if left:
         return AttachResult(
             "not-shown", item, f"the body still references {left[0].group(2).strip('<>')}",
         )
-    if str(drawing.path) in body:
-        return AttachResult("not-shown", item, f"the body still references {drawing.path}")
+    for path in (str(drawing.path), sent):
+        if path in body:
+            return AttachResult("not-shown", item, f"the body still references {path}")
     if not any(m.group(1) == drawing.alt for m in _IMAGE.finditer(body)):
         return AttachResult("not-shown", item, f"the body lost the alt text {drawing.alt!r}")
     return AttachResult("shown", item)
@@ -258,24 +268,28 @@ def attach(
 ) -> AttachResult:
     """Upload the drawing to `item`, then read the body back and say whether it shows.
 
-    The body goes to the backend in a temporary file, with the drawing's
-    reference rewritten to its absolute path and the alt text the agent gave
-    (research R2). The file is private to the user and removed whatever
-    happens (research R11). `wrote` is called with `attach` only when the
-    drawing shows, so the event log never records an upload nobody can see.
+    The upload goes from a private temporary folder holding a copy of the
+    drawing, under its own name, and the body with the reference rewritten
+    to that copy's absolute path and the alt text the agent gave (research
+    R2). A tracker such as GitHub can write the body even when the upload
+    fails, and a path into the user's own folders would then publish their
+    username. The folder is private to the user and removed whatever happens
+    (research R11). `wrote` is called with `attach` only when the drawing
+    shows, so the event log never records an upload nobody can see.
     """
-    target = str(drawing.path)
-    if any(c.isspace() for c in target):
-        target = f"<{target}>"
-    sent = body.replace(drawing.reference, f"![{drawing.alt}]({target})", 1)
-
-    handle, temporary = tempfile.mkstemp(prefix="wfctl-attach-", suffix=".md")
+    folder = Path(tempfile.mkdtemp(prefix="wfctl-attach-"))
     try:
+        copy = folder / drawing.path.name
+        shutil.copyfile(drawing.path, copy)
+        target = f"<{copy}>" if any(c.isspace() for c in str(copy)) else str(copy)
+        sent = body.replace(drawing.reference, f"![{drawing.alt}]({target})", 1)
+        body_file = folder / "body.md"
+        handle = os.open(body_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(handle, "w") as out:
             out.write(sent)
         _name, argv, code, detail = _tracker._resolve_read(
             repo_root, section, "attach",
-            {"id": item, "file": str(drawing.path), "alt": drawing.alt, "body_file": temporary},
+            {"id": item, "file": str(copy), "alt": drawing.alt, "body_file": str(body_file)},
         )
         if argv is None:
             return AttachResult(code, item, detail)
@@ -293,13 +307,13 @@ def attach(
             line = message.splitlines()[0] if message else f"attach exited {result.returncode}"
             return AttachResult("failed", item, line)
     finally:
-        Path(temporary).unlink(missing_ok=True)
+        shutil.rmtree(folder, ignore_errors=True)
 
     shown_body, stopped = read_body(repo_root, section, item)
     if stopped is not None:
         return stopped
     assert shown_body is not None
-    outcome = _verdict(item, drawing, shown_body, body_dir)
+    outcome = _verdict(item, drawing, str(copy), shown_body, body_dir)
     if outcome.code == "shown":
         wrote("attach")
     return outcome

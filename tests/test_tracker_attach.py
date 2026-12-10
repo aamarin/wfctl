@@ -874,7 +874,7 @@ def test_the_body_sent_names_no_folder_of_the_users(fake: types.SimpleNamespace)
     body = _body(fake.work, "![Flow](drawing.svg)")
     _wfctl("issue", "attach", "7", "drawing.svg", "--alt", "Flow", "--body-file", str(body))
     call = next(call for call in fake.calls() if call[0] == "attach")
-    uploaded = call[2].partition("#")[0]
+    uploaded = call[3].partition("#")[0]
     assert str(fake.work) not in call[-1]["body"]
     assert not uploaded.startswith(str(fake.work))
     assert Path(uploaded).name == "drawing.svg"
