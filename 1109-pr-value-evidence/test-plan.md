@@ -245,6 +245,12 @@ Coverage: branch, `uv run pytest -q --cov=wfctl --cov-branch --cov-report=term-m
 | C53 | tests/test_sections.py::test_a_template_whose_listed_section_sits_in_a_collapsed_block_is_named, for O17 | code review run 003 (c2); failed at 8dbecdff: `assert [] == ["wfctl.json:...doesn't have"]`; passes at adc8c7a1 |
 | C54 | tests/test_sections.py::test_a_hidden_disclosure_found_in_round_four_stays_hidden (3 bodies), for O23 | code review run 004 (c1, c3); failed at 3cad2554: `AssertionError: assert 'decision-x' not in '<div>\n\`\`\`\...\`\ncode\n\`\`\`'` and two more; passes at 893d372a |
 | C55 | tests/test_sections.py::test_text_after_a_closed_indented_block_stays_visible (3 bodies), for O23 | code review run 004 (c1, c2); failed at 3cad2554: `AssertionError: assert 'decision-x' in '- a\n\n    \ns\n'` and two more; passes at 893d372a |
+| C56 | tests/test_sections.py::test_a_backtick_in_an_html_attribute_opens_no_code_span (comment, details), for O23 | security review run 005 (s2, s3); failed at 06e40fe7: `AssertionError: assert 'decision-x' not in` both bodies; passes at 221e39d5 |
+| C57 | tests/test_sections.py::test_a_tag_with_backticks_in_two_attributes_opens_no_code_span (comment, details), for O23 | code review run 005 (c2); failed at f8400aa8: `AssertionError: assert 'decision-x' not in` both bodies; passes at ab5c5695 |
+| C58 | tests/test_sections.py::test_a_closer_after_an_open_tag_closes_nothing (incomplete-tag, quoted-attribute), for O23 | code review run 005 (c1, c2); failed at f8400aa8: `AssertionError: assert 'decision-x' not in` both bodies; passes at ab5c5695 |
+| C59 | tests/test_sections.py::test_a_closer_on_the_middle_line_of_a_wrapped_span_closes_nothing, for O23 | code review run 005 (c3); failed at f8400aa8: `AssertionError: assert 'decision-x' not in '\n\nb\`\n\ndecision-x'`; passes at ab5c5695 |
+| C60 | tests/test_sections.py::test_a_tab_indented_fence_under_a_list_item_is_code, for O23 | code review run 005 (c1); failed at f8400aa8: `AssertionError: assert 'decision-x' not in`; passes at ab5c5695 |
+| C61 | tests/test_sections.py::test_a_list_item_with_five_spaces_after_its_marker_starts_code, for O23 | code review run 005 (c2); failed at f8400aa8: `AssertionError: assert 'decision-x' not in`; passes at ab5c5695 |
 
 ### Gaps
 
