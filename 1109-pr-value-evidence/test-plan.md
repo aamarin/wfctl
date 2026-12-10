@@ -251,6 +251,9 @@ Coverage: branch, `uv run pytest -q --cov=wfctl --cov-branch --cov-report=term-m
 | C59 | tests/test_sections.py::test_a_closer_on_the_middle_line_of_a_wrapped_span_closes_nothing, for O23 | code review run 005 (c3); failed at f8400aa8: `AssertionError: assert 'decision-x' not in '\n\nb\`\n\ndecision-x'`; passes at ab5c5695 |
 | C60 | tests/test_sections.py::test_a_tab_indented_fence_under_a_list_item_is_code, for O23 | code review run 005 (c1); failed at f8400aa8: `AssertionError: assert 'decision-x' not in`; passes at ab5c5695 |
 | C61 | tests/test_sections.py::test_a_list_item_with_five_spaces_after_its_marker_starts_code, for O23 | code review run 005 (c2); failed at f8400aa8: `AssertionError: assert 'decision-x' not in`; passes at ab5c5695 |
+| C62 | tests/test_sections.py::test_an_opener_in_a_span_on_a_line_in_doubt_stays_live (list-item-html-block, blockquote, wrapped-span), for O23 | security review run 006 (s2); failed at 957c7b32: `AssertionError: assert 'decision-x' not in` all three bodies; passes at c10f2ad5 |
+| C63 | tests/test_sections.py::test_a_closer_in_a_span_on_a_lone_tag_line_closes_nothing, for O23 | security review run 006 (s3); failed at 957c7b32: `AssertionError: assert 'decision-x' not in`; passes at c10f2ad5 |
+| C64 | tests/test_sections.py::test_a_closer_in_a_quoted_attribute_closes_nothing, for O23 | security review run 006 (s1); failed at 957c7b32: `AssertionError: assert 'decision-x' not in`; passes at c10f2ad5 |
 
 ### Gaps
 
