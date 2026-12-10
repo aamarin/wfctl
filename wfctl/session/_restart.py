@@ -26,6 +26,11 @@ a panel that found six problems and one that never ran leave the same absence �
 so `decide` reads the transcript for launches nothing has reported back and holds
 before the handoff rather than before the clear.
 
+A fifth, under `1107-*`, has the restart ask `wfctl end`'s ownership question
+before it begins. If `end` would refuse this conversation, typing
+`/end-session restart` only stalls the pane, so the hook holds and says so
+instead.
+
 **Every state is re-derived from `events.jsonl` on every reply end**
 (`session-state-is-re-derived`). The personal script kept marker files; a marker
 is a second copy of a fact the log already holds, and the two disagree the first
@@ -35,8 +40,9 @@ time a write lands in one and not the other.
 send and a short turn's `end` can share one. Append order is the order things
 happened for every writer on one machine.
 
-Imports stay stdlib plus `wfctl.core._paths`, `wfctl.core._io`, and the event
-log's reader in `wfctl.evidence`: `_entry.py` reaches this on every reply end
+Imports stay stdlib plus `wfctl.core._paths`, `wfctl.core._io`, the event
+log's reader in `wfctl.evidence`, and `wfctl.session._session` for the holder
+question `wfctl end` asks: `_entry.py` reaches this on every reply end
 without loading the CLI, the same fast path the worktree guard takes, and for
 the same measured reason (`guard/_hook.py`).
 """
@@ -74,6 +80,10 @@ END = "end"
 CLEAR = "clear"
 HOLD = "hold"
 HOLD_CHILDREN = "hold-children"
+# Logged as `hold-session`, the name the spec uses and `decide` reads back. The
+# constant is named for the owner, not the session, because the identity rules
+# test reads any constant whose name ends in "session" as a host variable.
+HOLD_OWNER = "hold-session"
 SKIP = "skip"
 NOT_TAKEN = "not-taken"
 
@@ -334,6 +344,10 @@ class Decision:
     `children` is set only on `HOLD_CHILDREN`, and carries descriptions rather
     than a count so the event log says *which* children held the restart. A
     tuple because the dataclass is frozen and tests compare whole decisions.
+
+    `end_refused` is set only on `HOLD`, when `wfctl end` would now refuse this
+    conversation. It changes the notice and nothing logged: the event still
+    reads `hold`, which is what keeps the hold to one notice either way.
     """
 
     kind: str
@@ -341,6 +355,7 @@ class Decision:
     send: dict | None = None
     end_pos: int | None = None
     children: tuple[str, ...] = ()
+    end_refused: bool = False
 
     @property
     def texts(self) -> list[str]:
@@ -359,18 +374,21 @@ def decide(
     events: Sequence[dict],
     find_handle: Callable[[], str | None],
     find_children: Callable[[], Sequence[str]],
+    find_holder: Callable[[], str],
 ) -> Decision:
     """The restart's whole decision, as a pure function of what the hook read.
 
-    `find_handle` and `find_children` are callables rather than values because
-    one is a subprocess and the other a second pass over the transcript, and only
-    the reply ends that would begin a restart need either — most decide nothing
-    and should not pay for them. Neither has a default: a correctness condition
-    that a caller can omit is one that new callers will omit.
+    `find_handle`, `find_children` and `find_holder` are callables rather than
+    values because one is a subprocess and the others are passes over the
+    transcript and the event log, and only the reply ends that would begin a
+    restart need any of them — most decide nothing and should not pay for them.
+    None of them has a default: a correctness condition that a caller can omit is
+    one that new callers will omit.
 
-    The rules, first match wins, are `data-model.md`'s table, with one exception:
-    the children hold is #425's and that table is #371's, so `hold-children` has
-    no row there and the decision tree it draws has no branch for it. The comments
+    The rules, first match wins, are `data-model.md`'s table, with two exceptions:
+    the children hold is #425's and the ownership hold is #1107's, while that
+    table is #371's, so neither `hold-children` nor `hold-session` has a row there
+    and the decision tree it draws has no branch for either. The comments
     below carry why each rule sits where it does.
     """
     # Off, and under the threshold, first. A restart in progress is always over
@@ -396,6 +414,10 @@ def decide(
             lambda e: e.get("text") == text and isinstance(e.get("exit"), int),
             after,
         )
+
+    # Imported past the threshold check, so a reply end under it still loads
+    # nothing past this module.
+    from ._session import end_refuses
 
     planned_clear = decided(CLEAR)
     if planned_clear:
@@ -429,14 +451,48 @@ def decide(
             if handle:
                 return Decision(CLEAR, handle=handle, end_pos=end_after[0])
             return Decision(NOTHING) if decided(SKIP, pos) else Decision(SKIP)
-        return Decision(NOTHING) if decided(HOLD, pos) else Decision(HOLD)
+        if decided(HOLD, pos):
+            return Decision(NOTHING)
+        # The notice sends the user to `/end-session restart`. The check before
+        # `END` passed, but another conversation can take the branch over
+        # between the send and the stop, and `wfctl end` then refuses that
+        # command too, with no later notice to say why.
+        return Decision(HOLD, end_refused=end_refuses(find_holder()))
 
-    # Nothing is under way, so this reply end would begin one. Children first,
-    # and only here: the restart is held before the handoff rather than before
-    # the clear, because the handoff is the artifact their results have to reach
-    # and it is written by the turn `END` asks for. Holding the clear instead
-    # would write the handoff while they were still out, and `END` is never
-    # planned twice (#425) — so there would be no second turn to fold them into.
+    # Nothing is under way, so this reply end would begin one. Ownership first,
+    # because `END` asks for a turn whose stop `wfctl end` records, and when `end`
+    # refuses this conversation no stop ever comes: the pane holds full with
+    # `/clear` unsent (#1107). Ahead of the children too, whose notice tells the
+    # user to run `/end-session restart`, a command `end` would refuse here.
+    #
+    # The earlier hold silences the notice only while `end` still refuses. Once
+    # the user runs `/start-session`, as the notice says, this check passes and
+    # the restart begins, so a takeover isn't held by a hold it already cleared.
+    if end_refuses(find_holder()):
+        # A stop after this session's children hold is the user taking that
+        # notice's escape hatch. Their own `end` makes the holder read `other`,
+        # and the hold-session notice would send them back to `/start-session`
+        # when only the `/clear` that notice named is left to type. A `start`
+        # before that `end` is another conversation taking the branch over, and
+        # this one still needs the notice.
+        held = decided(HOLD_CHILDREN)
+        if held:
+            later = [e.get("event") for e in events[held[0] + 1:]]
+            if "end" in later and "start" not in later[: later.index("end")]:
+                return Decision(NOTHING)
+        # With no pane the restart can't go ahead, so the notice's
+        # `/start-session` would take the branch from the conversation holding
+        # it for nothing. The skip notice says what is missing instead.
+        if find_handle() is None:
+            return Decision(NOTHING) if decided(SKIP) else Decision(SKIP)
+        return Decision(NOTHING) if decided(HOLD_OWNER) else Decision(HOLD_OWNER)
+
+    # Children next, and only here: the restart is held before the handoff
+    # rather than before the clear, because the handoff is the artifact their
+    # results have to reach and it is written by the turn `END` asks for.
+    # Holding the clear instead would write the handoff while they were still
+    # out, and `END` is never planned twice (#425) — so there would be no second
+    # turn to fold them into.
     children = tuple(find_children())
     if children:
         held = decided(HOLD_CHILDREN)
@@ -480,8 +536,37 @@ def message(decision: Decision, repo_root: Path) -> str | None:
     Code prints under `Stop hook feedback:` (#298). The model channel would invite
     the agent to act on the pane itself, which is the act it is refused.
     """
+    if decision.kind == HOLD and decision.end_refused:
+        # `/start-session` first, since `wfctl end` refuses this conversation
+        # until it holds the branch again. Its stop then lands after the planned
+        # end, so the hook still sends the clear.
+        return (
+            "session restart held: /end-session restart recorded no stop, and this "
+            "conversation no longer holds the branch — context not cleared; run "
+            "/start-session, then /end-session restart, and the hook sends /clear "
+            "once the stop is recorded"
+        )
     if decision.kind == HOLD:
-        return "session restart held: /end-session recorded no stop — context not cleared"
+        # Only the stop. The hook already sent `/end-session restart`, so a stop
+        # typed by hand lands after a planned end and the next reply end sends
+        # `/clear` and `/start-session`. A `/clear` from the user as well would
+        # wipe that `/start-session`.
+        return (
+            "session restart held: /end-session restart recorded no stop — context "
+            "not cleared; run /end-session restart yourself, and the hook sends "
+            "/clear once the stop is recorded"
+        )
+    if decision.kind == HOLD_OWNER:
+        # Only `/start-session`, since taking the branch over is the user's call
+        # and not the restart's (`1107-restart-checks-end-refusal-first`). Once
+        # they have run it, `end` accepts this conversation and the next reply
+        # end begins the restart, so naming the other two commands had the user
+        # race the hook's own sends.
+        return (
+            "session restart held: this conversation has no wfctl session open on "
+            "this branch — context not cleared; run /start-session to let the "
+            "restart go ahead"
+        )
     if decision.kind == HOLD_CHILDREN:
         count = len(decision.children)
         noun = "subagent" if count == 1 else "subagents"
@@ -492,9 +577,10 @@ def message(decision: Decision, repo_root: Path) -> str | None:
         #
         # Both commands, because the hook will not supply the second. A hand-typed
         # `/end-session restart` records a stop but no *planned* end, so `decide`
-        # never reaches the branch that sends the clear — it falls back here,
-        # finds the hold already recorded and decides nothing. Naming one command
-        # left the person holding half a sequence with nothing to say so.
+        # never reaches the branch that sends the clear. It decides nothing
+        # instead, here or in the ownership check above, which that stop now
+        # trips. Naming one command left the person holding half a sequence
+        # with nothing to say so.
         return (
             f"session restart held: {count} {noun} still running — context not "
             "cleared; run /end-session restart then /clear yourself if they "
@@ -627,7 +713,7 @@ def run_hook(
     """
     from wfctl.core import append_event
     from wfctl.core import resolve_agent_dir, resolve_branch
-    from wfctl.evidence import read_events
+    from wfctl.evidence import read_events, session_open_for
 
     try:
         payload = json.loads(stdin or "{}")
@@ -651,12 +737,18 @@ def run_hook(
     repo_root = find_repo_root(cwd)
     if repo_root is None:
         return None
-    state_dir = resolve_agent_dir(repo_root, resolve_branch(repo_root), create=False)
+    branch = resolve_branch(repo_root)
+    state_dir = resolve_agent_dir(repo_root, branch, create=False)
     # A branch wfctl never ran on has no log to remember a decision in, so every
     # reply end over the threshold would plan the restart afresh. Nothing is the
     # only answer that cannot repeat.
     if not state_dir.is_dir():
         return None
+
+    # Past the threshold check, so a reply end under it loads none of these.
+    # One over it loads the event reader and `_session`, whose own imports are
+    # already loaded here.
+    from ._session import presented_identity
 
     events = read_events(state_dir)
     decision = decide(
@@ -666,6 +758,12 @@ def run_hook(
         events,
         lambda: handle_for(repo_root),
         lambda: outstanding_children(transcript_file),
+        # The identity `wfctl end` will compare, read from the same variables,
+        # and not the payload's `session_id`. The two can differ, and only
+        # `end`'s answer decides whether the restart can finish.
+        lambda: session_open_for(
+            state_dir, presented_identity(environ.get("WFCTL_SESSION_ID"), environ), branch,
+        ),
     )
     if decision.kind == NOTHING:
         return None

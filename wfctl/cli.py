@@ -1639,7 +1639,12 @@ def end_cmd(
     # runs `/start-session` and takes it back. Ending a session someone else
     # opened writes *their* handoff, and `end` writes `session-summary.md` once
     # and never again, so the prose they would have written has nowhere to go.
-    if report.session_holder == "other":
+    #
+    # Through `end_refuses` because the session restart asks the same question
+    # before it types `/end-session restart` (#1107). `"none"` was answered by
+    # `session_started` above, with its own message, so what reaches here is
+    # `"other"`.
+    if _session.end_refuses(report.session_holder):
         console.print(_HELD_ELSEWHERE)
         raise typer.Exit(1)
 
@@ -10816,8 +10821,9 @@ def hook_session_restart_cmd() -> None:
     Over `WFCTL_RESTART_THRESHOLD` tokens (`_restart.DEFAULT_THRESHOLD` when unset, `0` for off), types
     `/end-session restart` into the pane; once a stop lands after that, types
     `/clear` and `/start-session`. A restart that cannot finish safely — no stop
-    recorded, no workmux pane, a `/clear` that did not take — says so once in the
-    pane instead. Exits 0 on every path.
+    recorded, no workmux pane, a `/clear` that did not take, or a conversation
+    with no wfctl session open on the branch — says so once in the pane instead.
+    Exits 0 on every path.
 
     The decision is `wfctl/session/_restart.py`, and like the guard this
     function does not run in practice: `wfctl/_entry.py` dispatches the exact

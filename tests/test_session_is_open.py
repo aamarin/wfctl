@@ -353,3 +353,84 @@ def test_an_unwired_start_at_a_sitting_boundary_keeps_the_wired_holder(
     monkeypatch.setenv("WFCTL_SESSION_ID", "mine")
     still_mine = runner.invoke(app, ["status", "--json"])
     assert json.loads(still_mine.output)["session_holder"] == "self"
+
+
+# ─── One answer to "would `end` refuse?" (#1107) ─────────────────────────────
+
+def _seed_holder(
+    relation: str, agent_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Leave the event log and the caller's identity in `relation`'s state.
+
+    Written as the log a real run leaves rather than through `wfctl start`, so
+    `unknown` can be the case the issue left unexercised: a recorded `start`
+    carrying no identity, which a branch recorded before identities still has.
+    """
+    monkeypatch.setenv("WFCTL_SESSION_ID", "mine")
+    if relation == "other":
+        append_event(agent_dir, "start", session_id="theirs")
+    elif relation == "self":
+        append_event(agent_dir, "start", session_id="mine")
+    elif relation == "unknown":
+        append_event(agent_dir, "start")
+
+
+@pytest.mark.parametrize(
+    ("relation", "refuses"),
+    [("none", True), ("other", True), ("self", False), ("unknown", False)],
+)
+def test_end_and_the_restart_hook_refuse_the_same_holder_states(
+    relation: str,
+    refuses: bool,
+    storyctl_dir: types.SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C4: the hook asks `end`'s question before it types `/end-session restart`.
+
+    The expected values are the table in data-model.md, not the predicate read
+    back to itself. A predicate that refused `unknown` would hold the restart on
+    every host with no session variable, and comparing it with itself would
+    pass. So the two callers are driven against the same log, each checked
+    against the table.
+    """
+    from wfctl.session import _restart, end_refuses
+
+    _seed_holder(relation, storyctl_dir.agent_dir, monkeypatch)
+
+    assert end_refuses(relation) is refuses
+
+    result = runner.invoke(app, ["end"])
+    assert (result.exit_code == 1) is refuses, result.output
+
+    decision = _restart.decide(
+        "s", _restart.DEFAULT_THRESHOLD + 1, _restart.DEFAULT_THRESHOLD, [],
+        lambda: "pane", lambda: (), lambda: relation,
+    )
+    assert decision.kind == (_restart.HOLD_OWNER if refuses else _restart.END)
+
+
+@pytest.mark.parametrize(
+    ("relation", "printed"),
+    [("none", "No session found for this branch"),
+     ("other", "No wfctl session for this conversation")],
+)
+def test_end_keeps_a_separate_refusal_for_each_state_it_refuses(
+    relation: str,
+    printed: str,
+    storyctl_dir: types.SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C14: routing the refusal through one predicate keeps both messages.
+
+    The two states have different remedies (FR-007 of #200): nothing ever ran
+    here, or something runs here and it isn't you. Moving `end_cmd` onto the
+    shared predicate is the edit that could merge them, and no other test reads
+    either message off `end`.
+    """
+    _seed_holder(relation, storyctl_dir.agent_dir, monkeypatch)
+
+    result = runner.invoke(app, ["end"])
+
+    assert result.exit_code == 1
+    assert printed in result.output
+    assert not (storyctl_dir.agent_dir / "session-summary.md").exists()

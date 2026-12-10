@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from ._restart import hook_main
     from ._session import (
         Observations,
+        end_refuses,
         in_flight_unfilled,
         names_no_first_action,
         presented_identity,
@@ -60,6 +61,7 @@ _LAZY = {
     "auto_continue_main": ("._auto_continue", "hook_main"),
     "Observations": ("._session", "Observations"),
     "end_session": ("._session", "end"),
+    "end_refuses": ("._session", "end_refuses"),
     "in_flight_unfilled": ("._session", "in_flight_unfilled"),
     "names_no_first_action": ("._session", "names_no_first_action"),
     "presented_identity": ("._session", "presented_identity"),
@@ -89,6 +91,7 @@ __all__ = [
     "auto_continue_main",
     "Observations",
     "end_session",
+    "end_refuses",
     "in_flight_unfilled",
     "names_no_first_action",
     "presented_identity",
