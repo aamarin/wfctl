@@ -983,3 +983,35 @@ def test_a_temporary_folder_holding_a_hash_uploads_nothing(
     assert code == 1
     assert "attach" not in _verbs(fake)
     assert list(odd.iterdir()) == []
+
+
+def test_attach_with_a_body_file_takes_security_and_is_held_like_edit(
+    fake: types.SimpleNamespace,
+) -> None:
+    """Security review, run 002 (s3). `issue attach --body-file` replaces the
+    issue's body, the same write `edit --body` makes, so a security finding
+    sent through it meets the same trunk check. Refusing the flag outright
+    left an agent that marked its finding one way to send it: drop the mark."""
+    _drawing(fake.work)
+    body = _body(fake.work, "![Flow](drawing.svg)")
+    code, out = _wfctl("issue", "attach", "7", "drawing.svg", "--alt", "Flow",
+                       "--body-file", str(body), "--security")
+    assert code == 1, out
+    assert "not attached" in out, out
+    assert fake.calls() == []
+
+
+def test_a_drawing_with_a_space_in_its_name_left_in_the_body_is_not_shown(
+    fake: types.SimpleNamespace,
+) -> None:
+    """Security review, run 002 (s1). The copy wfctl uploads has its spaces
+    turned into hyphens, so a body that still names the copy has a file name
+    the drawing doesn't, and the read-back reported `shown` for a reference
+    that never uploaded."""
+    _drawing(fake.work, "my drawing.svg")
+    body = _body(fake.work, "![Flow](<my drawing.svg>)")
+    fake.behave(attach={"how": "keep"})
+    code, out = _wfctl("issue", "attach", "7", "my drawing.svg", "--alt", "Flow",
+                       "--body-file", str(body))
+    assert _last(out).startswith("attach: not-shown 7"), out
+    assert code == 1
