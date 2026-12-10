@@ -80,6 +80,9 @@ END = "end"
 CLEAR = "clear"
 HOLD = "hold"
 HOLD_CHILDREN = "hold-children"
+# Logged as `hold-session`, the name the spec and the log readers use. The
+# constant is named for the owner, not the session, because the identity rules
+# test reads any constant whose name ends in "session" as a host variable.
 HOLD_OWNER = "hold-session"
 SKIP = "skip"
 NOT_TAKEN = "not-taken"
@@ -459,10 +462,14 @@ def decide(
         # A stop after this session's children hold is the user taking that
         # notice's escape hatch. Their own `end` makes the holder read `other`,
         # and the hold-session notice would send them back to `/start-session`
-        # when only the `/clear` that notice named is left to type.
+        # when only the `/clear` that notice named is left to type. A `start`
+        # before that `end` is another conversation taking the branch over, and
+        # this one still needs the notice.
         held = decided(HOLD_CHILDREN)
-        if held and any(e.get("event") == "end" for e in events[held[0] + 1:]):
-            return Decision(NOTHING)
+        if held:
+            later = [e.get("event") for e in events[held[0] + 1:]]
+            if "end" in later and "start" not in later[: later.index("end")]:
+                return Decision(NOTHING)
         return Decision(NOTHING) if decided(HOLD_OWNER) else Decision(HOLD_OWNER)
 
     # Children next, and only here: the restart is held before the handoff rather than before
@@ -531,8 +538,8 @@ def message(decision: Decision, repo_root: Path) -> str | None:
         # race the hook's own sends.
         return (
             "session restart held: this conversation has no wfctl session open on "
-            "this branch — context not cleared; run /start-session, and the "
-            "restart continues on its own"
+            "this branch — context not cleared; run /start-session to let the "
+            "restart go ahead"
         )
     if decision.kind == HOLD_CHILDREN:
         count = len(decision.children)
@@ -544,8 +551,9 @@ def message(decision: Decision, repo_root: Path) -> str | None:
         #
         # Both commands, because the hook will not supply the second. A hand-typed
         # `/end-session restart` records a stop but no *planned* end, so `decide`
-        # never reaches the branch that sends the clear — it falls back here,
-        # finds the hold already recorded and decides nothing. Naming one command
+        # never reaches the branch that sends the clear. It decides nothing
+        # instead, here or in the ownership check above, which that stop now
+        # trips. Naming one command
         # left the person holding half a sequence with nothing to say so.
         return (
             f"session restart held: {count} {noun} still running — context not "

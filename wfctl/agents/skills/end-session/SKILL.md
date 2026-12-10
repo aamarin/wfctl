@@ -22,12 +22,16 @@ context window is full, and types `/clear` and `/start-session` once this turn
 has recorded its stop. Nobody is at the prompt, and the context is about to be
 discarded — so this turn is the handoff, and the only one. Three steps change:
 
-**Unless you typed the command yourself, in which case nothing follows it.** A
-pane held for outstanding subagents says to run `/end-session restart` and then
-`/clear`, and it says both because the hook sends neither: it records the hold,
-not a planned end, so the branch that would send the clear is never reached. Write
-the handoff exactly as below — it is still the last thing this context holds — and
-then run `/clear` yourself.
+**Unless the user typed the command, in which case whether the hook clears
+after it depends on the notice they saw.** A pane held for outstanding subagents says to run
+`/end-session restart` and then `/clear`, and it says both because the hook sends
+neither: it records the hold, not a planned end, so the branch that would send the
+clear is never reached. Write the handoff exactly as below — it is still the last
+thing this context holds — and then tell the user which of two cases they're in,
+since only they saw the notice. If it said subagents were still running, they
+run `/clear` themselves. If it said `/end-session restart` recorded no stop, the
+hook sends `/clear` and `/start-session` once this stop is recorded, and a
+`/clear` from the user as well can wipe that `/start-session`.
 
 - **Step 3 runs `wfctl end --continued`**, not bare `wfctl end`. A restarted
   session is one the next session carries on without being asked, and
