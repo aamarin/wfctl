@@ -1073,3 +1073,57 @@ def test_the_private_copy_names_no_folder_from_tmpdir(
     _wfctl("issue", "attach", "7", str(drawing), "--alt", "Flow", "--body-file", str(body))
     call = next(call for call in fake.calls() if call[0] == "attach")
     assert call[3].startswith("/tmp/wfctl-attach-"), call
+
+
+def test_the_retry_without_a_body_file_finds_a_drawing_whose_name_has_a_space(
+    fake: types.SimpleNamespace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Code review, run 002 (c1, c2). The copy wfctl uploads has a name made
+    safe for a Markdown target, and a body the tracker kept after a failed
+    upload names that copy. The retry has to match it by the same safe name,
+    or a drawing called `my drawing.svg` can never be retried."""
+    _drawing(fake.work, "my drawing.svg")
+    fake.behave(attach={"how": "keep", "exit": 1})
+    code, out = _wfctl("issue", "create", "--title", "T", "--body",
+                       "See ![Flow](<my drawing.svg>)", "--attach", "my drawing.svg",
+                       "--alt", "Flow")
+    assert code == 1, out
+    retry = _retry(out)
+    fake.behave()
+    monkeypatch.chdir(tmp_path)
+    code, out = _wfctl(*retry[1:])
+    assert _last(out).startswith("attach: shown"), out
+
+
+def test_a_drawing_whose_name_has_parentheses_left_in_the_body_is_not_shown(
+    fake: types.SimpleNamespace,
+) -> None:
+    """Code review, run 002 (c3). A bare Markdown target ends at the first
+    `)`, so a body naming `flow(1).svg` without `<>` read back as a reference
+    to `flow(1`, which matched nothing, and the drawing was reported shown."""
+    _drawing(fake.work, "flow(1).svg")
+    body = _body(fake.work, "![Flow](<flow(1).svg>)")
+    fake.behave(attach={"how": "keep"})
+    code, out = _wfctl("issue", "attach", "7", "flow(1).svg", "--alt", "Flow",
+                       "--body-file", str(body))
+    assert _last(out).startswith("attach: not-shown 7"), out
+    assert code == 1
+
+
+def test_the_retry_after_a_failed_edit_with_an_inline_body_runs_the_edit_again(
+    fake: types.SimpleNamespace,
+) -> None:
+    """Code review, run 002 (c1, c2, c3). When the edit itself fails, the
+    tracker never got the body that references the drawing, so a retry that
+    only uploads reads the old body and ends `invalid`. The retry runs the
+    edit again, with the body it was given."""
+    _drawing(fake.work)
+    fake.behave(edit={"exit": 1})
+    code, out = _wfctl("issue", "edit", "12", "--body", "See ![Flow](drawing.svg)",
+                       "--attach", "drawing.svg", "--alt", "Flow")
+    assert code == 1, out
+    retry = _retry(out)
+    assert retry[:4] == ["wfctl", "issue", "edit", "12"], retry
+    fake.behave()
+    code, out = _wfctl(*retry[1:])
+    assert _last(out) == "attach: shown 12", out
