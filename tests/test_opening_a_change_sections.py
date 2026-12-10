@@ -137,3 +137,25 @@ def test_start_session_leaves_the_stock_template_note_for_the_user() -> None:
     text = " ".join(guide.split())
     assert "is the PR template wfctl" in text
     assert "**Don't run it.**" in text
+
+
+def test_one_rule_routes_every_kind_of_disclosure_with_its_fallbacks() -> None:
+    """Code review run 011 (c2): FR-008 sends five kinds of disclosure to the
+    section for limitations and decisions, then Additional Context, then the
+    last section. The skill gave the agent's sign-off and the records it
+    accepted no section, and gave unmet criteria and material risks no
+    fallback, so each could land anywhere in the body."""
+    rule = next(
+        (p for p in _paragraphs(_step(_skill(), 4)) if "Route every disclosure a reviewer decides on" in p),
+        "",
+    )
+    for kind in (
+        "unmet success criterion",
+        "material risk",
+        "agent sign-off",
+        "record the agent accepted",
+        "problem `wfctl pre-open` lists as needing a person",
+        "open question",
+    ):
+        assert kind in rule, kind
+    assert rule.index("Limitations and decisions") < rule.index("Additional Context") < rule.index("last section")

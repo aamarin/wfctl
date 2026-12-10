@@ -8,6 +8,8 @@ CLI run would reach. The CLI wiring is asserted in `test_shape.py` and
 """
 from __future__ import annotations
 
+from typing import Callable
+
 import json
 from pathlib import Path
 
@@ -1209,3 +1211,41 @@ def test_a_declaration_after_an_open_comment_is_text(piece: str) -> None:
     contents counted."""
     body = f"a <!--{piece}<details>\n{SLUG}\n"
     assert SLUG not in _sections.visible(body)
+
+
+def test_a_declaration_before_an_open_comment_in_link_text_stays_hidden() -> None:
+    """Code review run 011 (c1): markdown-it-py scans a link's text once to
+    find its end and then reads it again with the same state. The scan marked
+    the paragraph at the open `<!--`, so on the second read the declaration
+    before it was text, while GitHub hides it."""
+    assert SLUG not in _sections.visible(f"[<!X {SLUG}> <!-- z](u)\n")
+
+
+def _growth(make: "Callable[[int], str]", n: int) -> float:
+    """How much longer `visible` takes on a body four times as long.
+
+    A fixed time limit passed a quadratic reader at the size tested (code
+    review run 011, c2 and c3), so these tests compare two sizes instead. A
+    linear reader takes about 4 times as long, and a quadratic one about 16.
+    """
+    import time
+
+    def timed(size: int) -> float:
+        body = make(size)
+        started = time.perf_counter()
+        _sections.visible(body)
+        return time.perf_counter() - started
+
+    return timed(4 * n) / max(timed(n), 1e-3)
+
+
+def test_many_summaries_read_in_linear_time() -> None:
+    """Code review run 011 (c2, c3): each outermost block copied the rest of
+    the tag list, and the HTML pieces were joined one append at a time."""
+    assert _growth(lambda n: "<details><summary>s</summary></details>\n<!-- c -->\n" * n, 2000) < 8
+
+
+def test_comments_closed_by_the_bang_closer_read_in_linear_time() -> None:
+    """Code review run 011 (c2): each `<!--` searched to the end of the body
+    for a `-->` that never came, when every comment closed with `--!>`."""
+    assert _growth(lambda n: "<!-- a --!>\n" * n, 4000) < 8
