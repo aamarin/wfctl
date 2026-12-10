@@ -141,4 +141,31 @@ Reviewed: test-plan.md (planned part) 64a4f3196dc42cd9fa0f635133db7da3e76e7e7f o
 
 ## Implementation
 
-Pending: implementation hasn't started.
+Coverage: branch, `pytest --cov=wfctl.session._restart --cov=wfctl.session._session --cov-branch` on `tests/test_restart_decide.py`, `tests/test_restart_hook_cli.py`, `tests/test_session_is_open.py`, and `tests/test_restart_send.py`, read against `git diff -U0` of `wfctl/` from the merge base
+
+### Case evidence
+
+| Case | Test | Evidence |
+| --- | --- | --- |
+| C1 | tests/test_restart_decide.py::test_a_conversation_end_would_refuse_gets_a_notice_and_nothing_typed | failed at 0ce1bfa5: `TypeError` from the new `find_holder` argument, not an assertion; no failure about the behavior at 0ce1bfa5; escalated: the test was written first and committed failing, but no stub let it fail on the decision. C5 shows the same `other` and `none` holds failing on an assertion through `run_hook`. Decides: maintainer; passes at c331c057 |
+| C2 | tests/test_restart_decide.py::test_a_conversation_end_would_accept_restarts_as_before | can't fail before: shows behavior the change keeps for `self` and `unknown`; it failed at 0ce1bfa5 only on the `TypeError` C1 names; passes at c331c057 |
+| C3 | tests/test_restart_decide.py::test_the_session_hold_is_said_once_while_end_still_refuses | failed at 0ce1bfa5: `TypeError` from the new argument, not an assertion; escalated as for C1. C5's second reply end shows the once-only notice failing on an assertion. Decides: maintainer; passes at c331c057 |
+| C4 | tests/test_session_is_open.py::test_end_and_the_restart_hook_refuse_the_same_holder_states | failed at 0ce1bfa5: `ImportError: cannot import name 'end_refuses' from 'wfctl.session'`, not an assertion; no failure about the behavior at 0ce1bfa5; escalated: no stub was committed for `end_refuses`. Decides: maintainer. Its `unknown` row is a recorded `start` with no identity, which answers TR-013; passes at c331c057 |
+| C5 | tests/test_restart_hook_cli.py::test_the_hook_reads_the_holder_the_way_end_will_and_holds_once | failed at 0ce1bfa5: `assert None is not None` on the first reply end for the `another-holder`, `no-start`, and `own-end` rows; passes at c331c057. Its subprocess check allows only `git -C`, which answers TR-012 |
+| C6 | tests/test_restart_decide.py::test_each_reporting_decision_has_its_contract_text and tests/test_restart_hook_cli.py::test_each_report_is_one_system_message_and_starts_nothing[hold] | reused, changed for O8: the `hold` string `session restart held: /end-session recorded no stop — context not cleared` became the state 3 string; the hook row failed at 0ce1bfa5 on the string assertion; passes at c331c057 |
+| C7 | not written: no delivery passed C8, so there are no new send arguments to pin (E2). Deferred to #1123 with T019 and T020. Decides: maintainer |
+| C8 | walkthrough at 81067649, Claude Code 2.1.341, workmux 0.1.286 | With an empty input box, the plain `workmux send <handle> "/end-session restart"` ran `/end-session restart` 5 out of 5 times. With `/st` already in the box, the plain send and `workmux send --skill end-session restart` each arrived as `/st/end-session restart`. After an interrupt put the command back in the box, the next send arrived as `/end-session restart/end-session restart`. `workmux send` has no option to clear the box. No candidate keeps the box's earlier text out, so O10 isn't met and the delivery is filed as #1123 (E2). Each send was interrupted after the pane showed what it ran, so no `/clear` or `/start-session` cycle was run |
+| C9 | walkthrough at 81067649, same pane | A conversation with no `start` on the branch crossed the threshold at 44916 tokens. The pane showed the state 2 notice word for word, `events.jsonl` recorded one `session-restart` with `decision: hold-session`, and no `session-restart-send` followed. This was the `none` relation; the `other` relation is covered by C5 |
+| C10 | tests/test_restart_send.py::test_each_send_is_recorded_in_order_with_its_exit | reused, unchanged; passes at c331c057 |
+| C11 | tests/test_restart_decide.py::test_the_session_hold_comes_before_the_children_hold | failed at 0ce1bfa5: `TypeError` from the new argument, not an assertion; escalated as for C1. Decides: maintainer; passes at c331c057 |
+| C12 | tests/test_restart_decide.py::test_taking_the_branch_over_after_the_hold_lets_the_restart_begin | failed at 0ce1bfa5: `TypeError` from the new argument, not an assertion; escalated as for C1. Decides: maintainer; passes at c331c057 |
+| C13 | tests/test_session_is_open.py::test_end_refuses_rather_than_taking_over | reused, unchanged; passes at c331c057 |
+| C14 | tests/test_session_is_open.py::test_end_keeps_a_separate_refusal_for_each_state_it_refuses | can't fail before: pins both `wfctl end` messages, which the change keeps; passed at 0ce1bfa5 and passes at c331c057 |
+| C15 | tests/test_restart_decide.py::test_the_children_hold_names_the_escape_hatch_and_no_agent_id | reused, unchanged; passes at c331c057 |
+| C16 | walkthrough at 81067649 | The branch edits `end-session`'s restart section to name all three holds. `uv run wfctl install-skills` installed it, and `/end-session restart` sent to the scratch pane loaded the edited skill. The section agrees with the state 2 and state 3 strings in `contracts/restart-notices.md` |
+
+### Gaps
+
+| Gap | Where | Disposition |
+| --- | --- | --- |
+| — | changed lines in `wfctl/session/_restart.py`, `wfctl/session/_session.py`, `wfctl/cli.py` | The analysis ran and found no changed line or branch without a test. Line 694 (`repo_root is None`) is uncovered but unchanged |

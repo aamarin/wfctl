@@ -50,7 +50,7 @@
 - [x] T012 [US1] Add `HOLD_SESSION = "hold-session"` and the `find_holder` parameter to `decide` in `wfctl/session/_restart.py`. Put the check first on the begin branch, before `find_children`: if `end_refuses(find_holder())`, return nothing when a `hold-session` is already decided for the session, else `hold-session`. Verify with T004 to T009
 - [x] T013 [US1] Add the `hold-session` notice to `message` in `wfctl/session/_restart.py`, word for word from `contracts/restart-notices.md`. Verify with T004
 - [x] T014 [US1] In `run_hook` in `wfctl/session/_restart.py`, build `find_holder` from `session_open_for(state_dir, presented_identity(environ.get("WFCTL_SESSION_ID"), environ), branch)`, and add `wfctl.session._session` to the module docstring's import list. Verify with T010 and `uv run python .github/scripts/check_imports.py`
-- [ ] T015 [US1] [O11] Run walkthrough C9 from `quickstart.md` in a scratch pane, or ask the user to if the host refuses to start one, and record the result under `Implementation` in `test-plan.md`
+- [x] T015 [US1] [O11] Run walkthrough C9 from `quickstart.md` in a scratch pane, or ask the user to if the host refuses to start one, and record the result under `Implementation` in `test-plan.md`
 
 **Checkpoint**: User Story 1 works on its own and is the MVP.
 
@@ -80,15 +80,15 @@
 - Automated: `uv run pytest -q tests/test_restart_send.py`
 - Evidence: what the pane ran in each cycle, recorded under `Implementation` in `test-plan.md`
 
-- [ ] T018 [US2] [O10] Run walkthrough C8 from `quickstart.md` for the candidates in `research.md` R3, in order, and record what the pane ran for each cycle. If the host refuses to start a pane, ask the user to run it. If no candidate passes 5 out of 5, stop this phase, and file the gap as a follow-up issue (spec Clarifications)
-- [ ] T019 [US2] [O9] Write failing test C7 in `tests/test_restart_send.py`: a plan with the three texts produces three `workmux` calls with the delivery T018 picked, each starting `send <handle>` and carrying its text, and nothing else runs. If the delivery moves the text from `argv[2]`, update `test_each_send_is_recorded_in_order_with_its_exit` to find it in the arguments
-- [ ] T020 [US2] Change `_send` in `wfctl/session/_restart_send.py` to the delivery T018 picked. Verify with T019 and `tests/test_restart_send.py`
+- [x] T018 [US2] [O10] Run walkthrough C8 from `quickstart.md` for the candidates in `research.md` R3, in order, and record what the pane ran for each cycle. If the host refuses to start a pane, ask the user to run it. If no candidate passes 5 out of 5, stop this phase, and file the gap as a follow-up issue (spec Clarifications)
+- [x] T019 [US2] [O9] Deferred to #1123, since no delivery passed C8. Write failing test C7 in `tests/test_restart_send.py`: a plan with the three texts produces three `workmux` calls with the delivery T018 picked, each starting `send <handle>` and carrying its text, and nothing else runs. If the delivery moves the text from `argv[2]`, update `test_each_send_is_recorded_in_order_with_its_exit` to find it in the arguments
+- [x] T020 [US2] Deferred to #1123, since no delivery passed C8. Change `_send` in `wfctl/session/_restart_send.py` to the delivery T018 picked. Verify with T019 and `tests/test_restart_send.py`
 
 ## Phase 6: Polish
 
 - [x] T021 [P] [O18] Read `wfctl/agents/skills/end-session/SKILL.md` § "When the input is `restart`" against `contracts/restart-notices.md` and the delivery T018 picked (C16). If it needs an edit, make it, run `uv run wfctl install-skills`, and exercise `/end-session restart`
 - [x] T022 [P] Add the `hold-session` notice to the Stop hook row in `docs/reference.md`, verified by reading the row against `contracts/restart-notices.md`
-- [ ] T023 Run `wfctl verify --light`, then fill the `Implementation` section of `test-plan.md` with the coverage gap analysis from `.agents/skills/test-planning/references/implementing-the-plan.md`
+- [x] T023 Run `wfctl verify --light`, then fill the `Implementation` section of `test-plan.md` with the coverage gap analysis from `.agents/skills/test-planning/references/implementing-the-plan.md`
 
 ## Dependencies & Execution Order
 
