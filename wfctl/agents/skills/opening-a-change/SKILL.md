@@ -346,9 +346,9 @@ block on it.
   Step 1 overrules that comment. Deleting the section would read as an answer,
   and filling it would put the panel in the description; "N/A" does neither.
   The template is the project's file to change, not yours. The same goes for a
-  checklist item or a comment block elsewhere in an older template that asks for
-  findings under Limitations and decisions, or under Additional Context in an
-  older template: leave the item unticked and write nothing from the panel.
+  checklist item or a comment block that asks for findings under Limitations
+  and decisions, or under Additional Context in an older template: leave the
+  item unticked and write nothing from the panel.
 - **A comment naming `conversation-response-shape` as the owner of the
   form-selection table is an older template too.** That skill no longer ships
   with wfctl, and the seed-once rule above means the pointer was never updated.
