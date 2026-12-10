@@ -31,12 +31,16 @@ What it does, in order
 5. It sorts each branch commit by the last completed run whose head is a
    strict ancestor of the commit. No such run means `implementation`. A run
    found means a fix made after that run, labeled by every group that reviewed
-   the same head, such as `after security+code`. A commit made after the last
+   the same head, such as `after code+security`. A commit made after the last
    run and before the merge is still sorted this way, since the sign-off covers
-   it. When a branch has completed runs and the merged branch contains none of
-   their heads, as when it was squashed before merging, a commit no run comes
-   before is `reviewed, heads discarded`, since it followed review but no
-   kept head says which run.
+   it. A commit no kept head comes before is `reviewed, heads discarded`
+   rather than `implementation` in two cases, since it followed review but no
+   kept head says which run:
+   a. The merged branch contains none of the completed runs' heads, as when it
+      was squashed before merging.
+   b. The commit's author date is after a completed run whose head is gone,
+      as when the branch was rebased partway through review. A rebase keeps
+      author dates.
 6. A merge whose branch has no state folder at the state commit or before it
    is `pending`. A run with no `completed_at` and no report is counted as
    unfinished on its merge's line, and doesn't make the merge pending.
@@ -62,13 +66,13 @@ line. Two runs over the same arguments print the same digest.
 
 Expected output for --from ef0f26be --to c45d4750 --state-commit 0f3f23f3,
 quoting the totals and leaving the per-merge lines and the head list out:
-  merges 47; commits 960: implementation 318, after code 157, after code+security 307, after security 169, reviewed, heads discarded 9, no state folder 0
+  merges 47; commits 960: implementation 297, after code 157, after code+security 307, after security 169, reviewed, heads discarded 30, no state folder 0
   runs 607: missing a report 371, unfinished 8
   discarded heads: object missing 45, object in this clone only 23: ...
   recovered: #899 recovered from d281533a^, the commit before its deletion; #923 ...; #922 ...
   pending: none
   checkpoint: next --from c45d475051cb8c91412cd516d794c25ca498025f, pending carried: 0
-  digest: c44e1e8e52ea542191b48d2aabe2390054f92e6cb2e7b01a5adda820780b2731
+  digest: 936be6f1206bb8f34f1f1cea7703b5e6de4098070162d3cbce9135c1c89636e0
 The digest holds in the clone this ran in. A clone without the 23 local
 objects, or after `git gc` prunes them, prints a different digest.
 """
@@ -81,6 +85,7 @@ import subprocess
 import sys
 import time
 from collections import Counter
+from datetime import datetime
 
 SUBJECT = re.compile(r"^Merge pull request #(\d+) from [^/]+/(\S+)$")
 
@@ -139,6 +144,11 @@ def runs_for(state_repo, state_commit, branch, prefix):
     return runs
 
 
+def epoch(stamp):
+    """Seconds since the epoch for one of wfctl's ISO 8601 timestamps."""
+    return int(datetime.fromisoformat(stamp).timestamp())
+
+
 def fingerprint(runs):
     """The first 12 hex digits of a sha256 over the fields of every run that a later cycle compares."""
     fields = sorted((r["group"], r["run"], r["head"], r["order"], r["complete"], r["reports"]) for r in runs)
@@ -152,7 +162,19 @@ def classify(repo, commits, runs, lost):
     # no run comes before its commit even though the commit followed every
     # run. Calling it `implementation` would hide those fixes from the
     # classifier, and nothing left says which run each change followed.
+    # A squash can keep the first commit's author date, so the author date
+    # can't decide this case.
     squashed = bool(kept) and all(r["head"] in lost for r in kept)
+    # A branch rebased partway through review loses only the heads before
+    # the rebase. A rebase keeps author dates, so a commit authored after a
+    # discarded run finished followed that run, even though no kept head
+    # comes before it.
+    lost_done = [epoch(r["order"]) for r in kept if r["head"] in lost and r["order"]]
+    first_lost = min(lost_done) if lost_done else None
+    authored = {}
+    if first_lost is not None and commits:
+        out = git(repo, "show", "-s", "--format=%H %at", *commits).stdout
+        authored = {h: int(t) for h, t in (line.split() for line in out.splitlines() if line)}
     by_head = {}
     for r in kept:
         by_head.setdefault(r["head"], []).append(r)
@@ -165,7 +187,8 @@ def classify(repo, commits, runs, lost):
                 if best is None or done > best[0]:
                     best = (done, head)
         if best is None:
-            labels["reviewed, heads discarded" if squashed else "implementation"] += 1
+            after_lost = first_lost is not None and authored.get(c, 0) > first_lost
+            labels["reviewed, heads discarded" if squashed or after_lost else "implementation"] += 1
         else:
             groups = "+".join(sorted({r["group"] for r in by_head[best[1]]}))
             labels[f"after {groups}"] += 1

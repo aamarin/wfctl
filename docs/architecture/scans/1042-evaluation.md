@@ -99,17 +99,22 @@ Over the 47 merges, the script sorted each branch commit by the last review run 
 
 | Commit sort | wfctl | PFMS (same dates) |
 | --- | --- | --- |
-| Before any review (implementation) | 318 | 132 |
+| Before any review (implementation) | 297 | 132 |
 | After a security run | 169 | 53 |
 | After a code run | 157 | 59 |
 | After a head both groups reviewed | 307 | 72 |
-| After review, on a branch whose reviewed heads were all discarded | 9 | 10 |
+| After review, with the reviewed heads discarded | 30 | 10 |
 | No state folder (pending) | 0 | 5 |
 | Total commits / merges | 960 / 47 | 331 / 30 |
 
 These are candidates, as #871 defines them, and not defects. A commit after a review can be a release note or a rewrap, and the script reads no report. On #991, the only branch checked against a known history, the split matches #1088's ledger: four commits before code run 1, including `05879690`, and five after it.
 
-The 9 wfctl commits whose reviewed heads were all discarded each come from a branch squashed to one commit before merging, such as #907, which had 22 runs. The commit followed every run, but no reviewed head is left to say which run each change came after.
+The 30 wfctl commits after review with their reviewed heads discarded come from two cases:
+
+1. Nine branches were squashed to one commit before merging, such as #907, which had 22 runs. The commit followed every run, and no reviewed head is left.
+2. #1000 was rebased partway through review, which discarded the heads of its first five runs in each group. 21 of its commits were authored after one of those runs finished, so they followed review. A rebase keeps author dates, which is how the script tells them apart from the 10 commits written before any review.
+
+In both cases no reviewed head is left to say which run each change came after.
 
 Three gaps surfaced:
 
@@ -128,7 +133,7 @@ Collection and analysis cost very different amounts, so they're measured separat
 3. Files written outside the spec folder, such as #1106's model-checker output. A step that writes its output into the spec folder gets it stored by item 2 at no extra cost.
 4. Transcripts. Copying them would cost 14 - 239 MB per branch and would publish private material to a remote, so this isn't proposed.
 
-**Analysis.** The extraction reads only Git and the state repository and uses no model. It took 29 seconds for wfctl's 47 merges and 15 seconds for PFMS's 30. The expensive part is validating and classifying candidates, which #871 measured at about 10 agent runs and two hours of coordination for its baseline, and estimated at one classifier run and one validation run a month after that. This script narrows that work to the commits after a review, 642 of 960 here, before any agent reads a report.
+**Analysis.** The extraction reads only Git and the state repository and uses no model. It took 29 seconds for wfctl's 47 merges and 15 seconds for PFMS's 30. The expensive part is validating and classifying candidates, which #871 measured at about 10 agent runs and two hours of coordination for its baseline, and estimated at one classifier run and one validation run a month after that. This script narrows that work to the commits after a review, 663 of 960 here, before any agent reads a report.
 
 #### 7. Recommendation
 
