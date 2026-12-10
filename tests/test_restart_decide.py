@@ -491,3 +491,36 @@ def test_a_stop_after_someone_took_the_branch_over_still_gets_the_notice() -> No
     took_over = {"ts": "2026-09-15T12:00:30Z", "event": "start", "session_id": "other"}
     events = [planned(HOLD_CHILDREN, children=("r1",)), took_over, stop()]
     assert run(events, holder="other", children=("r1",)).kind == HOLD_SESSION
+
+
+HOLD_REFUSED_TEXT = (
+    "session restart held: /end-session restart recorded no stop, and this "
+    "conversation no longer holds the branch — context not cleared; run "
+    "/start-session, then /end-session restart, and the hook sends /clear once "
+    "the stop is recorded"
+)
+
+
+@pytest.mark.parametrize("holder", ["other", "none"])
+def test_a_hold_where_end_now_refuses_names_start_session_first(holder: str) -> None:
+    """The hold notice tells the user to run `/end-session restart` themselves.
+    When another conversation took the branch over between the hook's send and
+    its stop, `wfctl end` refuses that command, and the hook says nothing after
+    its one hold, so the user was sent to a command that fails with nothing
+    after it to say why."""
+    d = run([planned(END), sent(END_TEXT)], holder=holder)
+    assert d.kind == HOLD
+    assert message(d, ROOT) == HOLD_REFUSED_TEXT
+
+
+def test_a_hold_where_end_still_accepts_keeps_its_notice() -> None:
+    d = run([planned(END), sent(END_TEXT)], holder="self")
+    assert d == Decision(HOLD)
+
+
+def test_start_session_then_a_stop_after_the_refused_hold_clears() -> None:
+    """The refused notice's two commands are enough: the user's `start` and then
+    their stop land after the planned end, so the next reply end clears."""
+    mine = {"ts": "2026-09-15T12:00:40Z", "event": "start", "session_id": S}
+    events = [planned(END), sent(END_TEXT), planned(HOLD), mine, stop()]
+    assert run(events, holder="other").kind == CLEAR
