@@ -56,7 +56,7 @@ _DETAILS_TAG = re.compile(r"<(/)?details(?:\s[^>]*)?\s*/?>", re.IGNORECASE)
 
 # A fence indented four spaces or more, such as one under a nested list item.
 # The walk's own fence rule stops at three spaces, which is markdown's limit at
-# the top level, so `_mask_fences` tracks these itself.
+# the top level, so `_fenced` finds these itself.
 _DEEP_FENCE = re.compile(r"^ {4,}(`{3,}|~{3,})(.*)$")
 _SUMMARY = re.compile(r"<summary(?:\s[^>]*)?>(.*?)</summary\s*>", re.IGNORECASE | re.DOTALL)
 
@@ -125,7 +125,7 @@ def load_required(repo_root: Path) -> tuple[list[str], list[str]]:
     return ([], errs) if errs else (names, [])
 
 
-def _mask_fences(body: str) -> str:
+def _mask_code(body: str) -> str:
     """`body` with each `<` in code replaced by `_MASK`, so a tag quoted there
     matches no pattern. The caller puts the `<` back.
 
@@ -133,40 +133,74 @@ def _mask_fences(body: str) -> str:
     the skill writes `` `<details>` `` in running text, and an unmasked one read
     as an opener that never closed and hid the rest of the body (#1109 security
     review). A span is matched within one line, which is how PR bodies write
-    them. An indented code block isn't masked, since the walk doesn't track
-    one, and neither is a span inside an HTML block such as `<pre>`, since
-    GitHub reads that as raw HTML and the backticks as plain text.
+    them. A span isn't masked inside an HTML block, such as `<pre>` or `<div>`,
+    since GitHub reads that as raw HTML and the backticks as plain text.
+
+    A fence counts only where `_fenced` finds it closed. Where this reading and
+    GitHub's could differ, the tags stay live, so a disclosure reads as missing
+    rather than a hidden one counting. An indented code block isn't masked, for
+    the same reason.
 
     A NUL the author wrote becomes U+FFFD first, as GitHub reads it. Left as
     it was, the caller would turn it into a `<`, and deleted, it would join
     the halves of a `-->` or a slug that GitHub shows broken.
     """
-    lines = []
-    deep: str | None = None
-    for line in core.walk_markdown(body.replace(_MASK, "�")):
-        if line.fence or (line.inside and not line.html):
-            lines.append(line.text.replace("<", _MASK))
-        elif line.inside:
-            lines.append(line.text)
-        elif deep is not None:
-            # A fence nested in a list is code on GitHub, and so is an indented
-            # block holding the same lines, so masking is right either way.
-            if (closer := _DEEP_FENCE.match(line.text)) and _closes(closer, deep):
-                deep = None
-            lines.append(line.text.replace("<", _MASK))
-        elif opener := _DEEP_FENCE.match(line.text):
-            deep = opener.group(1)
-            lines.append(line.text.replace("<", _MASK))
+    lines = list(core.walk_markdown(body.replace(_MASK, "�")))
+    code = _fenced(lines)
+    masked = []
+    for i, line in enumerate(lines):
+        if i in code:
+            masked.append(line.text.replace("<", _MASK))
+        elif line.inside or line.fence or line.raw:
+            masked.append(line.text)
         else:
-            lines.append(_mask_spans(line.text))
-    return "\n".join(lines)
+            masked.append(_mask_spans(line.text))
+    return "\n".join(masked)
 
 
-def _closes(fence: re.Match[str], marker: str) -> bool:
-    """Whether `fence` closes a deep fence opened with `marker`: the same
-    character, a run at least as long, and nothing after it."""
-    run = fence.group(1)
-    return run[0] == marker[0] and len(run) >= len(marker) and not fence.group(2).strip()
+def _fenced(lines: list[core.MarkdownLine]) -> set[int]:
+    """The indexes of the lines GitHub shows as fenced code, delimiters
+    included.
+
+    A fence counts only when it closes, and no line inside it is indented less
+    than its opening line. GitHub ends a fence nested in a list when the list
+    item ends, which the walk doesn't track, so a fence read past that point
+    masked a live `<details>` after it (#1109 code review). A fence indented
+    four spaces or more, such as one under a nested list item, is found here,
+    since the walk's fence rule stops at three spaces.
+    """
+    code: set[int] = set()
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if line.fence:
+            end = next((j for j in range(i + 1, len(lines)) if lines[j].fence), None)
+        elif not line.inside and (deep := _DEEP_FENCE.match(line.text)):
+            end = next(
+                (
+                    j for j in range(i + 1, len(lines))
+                    if not (lines[j].inside or lines[j].fence)
+                    and _DEEP_FENCE.match(lines[j].text)
+                    and core.closes_fence(lines[j].text.lstrip(" "), deep.group(1))
+                ),
+                None,
+            )
+        else:
+            i += 1
+            continue
+        depth = _indent(line.text)
+        if end is not None and all(
+            _indent(inner.text) >= depth for inner in lines[i + 1:end] if inner.text.strip()
+        ):
+            code.update(range(i, end + 1))
+        # A walk fence that doesn't count is skipped whole, so its closing
+        # line isn't read as an opener.
+        i = (end if line.fence and end is not None else i) + 1
+    return code
+
+
+def _indent(text: str) -> int:
+    return len(text) - len(text.lstrip(" "))
 
 
 def _mask_spans(text: str) -> str:
@@ -199,7 +233,7 @@ def _strip_comments(body: str) -> str:
     in one hid every heading after it (#1109 plan review, PR-026). The fenced
     lines' `<` is masked for the match and put back after.
     """
-    return _COMMENT.sub("", _mask_fences(body)).replace(_MASK, "<")
+    return _COMMENT.sub("", _mask_code(body)).replace(_MASK, "<")
 
 
 def visible(body: str) -> str:
@@ -214,9 +248,9 @@ def visible(body: str) -> str:
     template asks for required disclosures outside every block. The outermost
     block's `<summary>` text stays, since GitHub shows it.
 
-    Tags quoted in fenced code open nothing, as in `_strip_comments`.
+    Tags quoted in code open nothing, as `_mask_code` says.
     """
-    text = _mask_fences(_strip_comments(body))
+    text = _mask_code(_strip_comments(body))
     kept: list[str] = []
     depth = 0
     start = 0
