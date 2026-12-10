@@ -263,6 +263,9 @@ Coverage: branch, `uv run pytest -q --cov=wfctl --cov-branch --cov-report=term-m
 | C71 | tests/test_sections.py::test_a_backtick_in_a_link_or_instruction_opens_no_span (link-destination, processing-instruction), for O23 | code review run 007 (c2); failed at 6e399117: `AssertionError: assert 'decision-x' not in` both; passes at e7337137 |
 | C72 | tests/test_sections.py::test_a_malformed_or_hidden_closer_closes_nothing (attribute, slash, reference-definition), for O23 | security review run 008 (s1); failed at 4526a984: `AssertionError: assert 'decision-x' not in` all three; passes at fb303c03 |
 | C73 | tests/test_sections.py::test_an_html_block_indented_under_a_list_item_keeps_its_opener_live (nested-item, wide-marker), for O23 | security review run 008 (s2); failed at 4526a984: `AssertionError: assert 'decision-x' not in` both; passes at fb303c03 |
+| C74 | tests/test_sections.py::test_a_backtick_in_an_autolink_cdata_or_declaration_opens_no_span (uri-autolink, email-autolink, cdata, declaration), for O23 | code review run 008 (c2, c3); failed at 6b9e16f6: `AssertionError: assert 'decision-x' not in` all four; passes at 899e0d6b, where markdown-it-py replaced the hand-written reader |
+| C75 | tests/test_sections.py::test_a_comment_ends_where_github_ends_it (stray-opener, escaped-opener, empty-comment, empty-comment-dash, bang-closer), for O23 | code review run 008 (c1); failed at 6b9e16f6: `AssertionError: assert 'decision-x' not in` all five; passes at 899e0d6b |
+| C76 | tests/test_sections.py::test_a_summary_on_the_openers_own_line_stays_visible, for O23 | found by a spot check of the markdown-it-py reader before commit; passes at 899e0d6b. Every earlier `visible()` test (C33-C73) passes unchanged at 899e0d6b |
 
 ### Gaps
 
