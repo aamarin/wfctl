@@ -1,6 +1,6 @@
 """Sort each merged branch's commits by the review run they followed, for a range of `main` (#1042).
 
-Usage: python3 docs/architecture/scans/1042-incremental.py --from <commit> --to <commit>
+Usage (Python 3.11 or later): python3 docs/architecture/scans/1042-incremental.py --from <commit> --to <commit>
            --state-commit <commit> [--state-repo <dir>] [--repo <dir>] [--state-prefix <folder>]
 
 The range is the first-parent history of `main` after --from, up to and
@@ -11,9 +11,9 @@ nothing it reads can change under it, and nothing is written. Standard library
 only. --state-repo defaults to $XDG_STATE_HOME/wfctl, or ~/.local/state/wfctl
 when XDG_STATE_HOME is unset. The state repository keeps
 one folder per branch under a folder named for the repository, `wfctl/` by
-default and set with --state-prefix, and this script reads only the
-`run.json` file of each review run, which holds the run's group, head commit,
-and times. It never reads a report.
+default and set with --state-prefix. This script reads the `run.json` file
+of each review run, which holds the run's group, head commit, and times, and
+lists the run's report files by name and blob ID. It never reads a report.
 
 What it does, in order
 1. It refuses a range whose --from isn't on the first-parent history of --to.
@@ -40,7 +40,13 @@ What it does, in order
       was squashed before merging.
    b. The commit's author date is after a completed run whose head is gone,
       as when the branch was rebased partway through review. A rebase keeps
-      author dates.
+      author dates. A run's time is its `completed_at`, or its `started_at`
+      when a reviewer slot stayed empty and wfctl never wrote `completed_at`.
+   Case a applies only to a branch merged as one commit. A branch with more
+   commits whose heads were all discarded is sorted by case b, so commits
+   written before the first review stay `implementation`. A review fix folded
+   into an earlier commit during a rebase, or a rebase with
+   --reset-author-date, still sorts as `implementation`.
 6. A merge whose branch has no state folder at the state commit or before it
    is `pending`. A run with no `completed_at` and no report is counted as
    unfinished on its merge's line, and doesn't make the merge pending.
@@ -164,11 +170,12 @@ def classify(repo, commits, runs, lost):
     # classifier, and nothing left says which run each change followed.
     # A squash can keep the first commit's author date, so the author date
     # can't decide this case.
-    squashed = bool(kept) and all(r["head"] in lost for r in kept)
+    squashed = len(commits) == 1 and bool(kept) and all(r["head"] in lost for r in kept)
     # A branch rebased partway through review loses only the heads before
     # the rebase. A rebase keeps author dates, so a commit authored after a
-    # discarded run finished followed that run, even though no kept head
-    # comes before it.
+    # discarded run followed that run, even though no kept head comes before
+    # it. A run's time is its finish, or its start when wfctl never wrote
+    # `completed_at` because a reviewer slot stayed empty.
     lost_done = [epoch(r["order"]) for r in kept if r["head"] in lost and r["order"]]
     first_lost = min(lost_done) if lost_done else None
     authored = {}

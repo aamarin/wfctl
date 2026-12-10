@@ -112,7 +112,7 @@ These are candidates, as #871 defines them, and not defects. A commit after a re
 The 30 wfctl commits after review with their reviewed heads discarded come from two cases:
 
 1. Nine branches were squashed to one commit before merging, such as #907, which had 22 runs. The commit followed every run, and no reviewed head is left.
-2. #1000 was rebased partway through review, which discarded the heads of its first five runs in each group. 21 of its commits were authored after one of those runs finished, so they followed review. A rebase keeps author dates, which is how the script tells them apart from the 10 commits written before any review.
+2. #1000 was rebased partway through review, which discarded the heads of its first five runs in each group. 21 of its commits were authored after one of those runs, so they followed review. A run is timed by its finish, or by its start when an empty reviewer slot left it without `completed_at`. No commit in #1000 falls between a run's start and its last report. A rebase keeps author dates, which is how the script tells them apart from the 10 commits written before any review.
 
 In both cases no reviewed head is left to say which run each change came after.
 
@@ -128,7 +128,7 @@ Collection and analysis cost very different amounts, so they're measured separat
 
 **Collection.** The state repository sync and `wfctl store specs` already collect everything in finding 1's "Kept" cells, at no extra cost per branch. The gaps in finding 3, and the spec inputs finding 1 lists as lost, would cost the following to close:
 
-1. A durable copy of each discarded review head. 23 commits in the sample range, each a small diff.
+1. A durable copy of each discarded review head. The sample range discarded 68 heads, each a small diff, and only 23 of them could still be saved today.
 2. The spec folder stored each time a review starts. One `specs-trunk` commit per review, instead of the 1 - 5 per branch today.
 3. Files written outside the spec folder, such as #1106's model-checker output. A step that writes its output into the spec folder gets it stored by item 2 at no extra cost.
 4. Transcripts. Copying them would cost 14 - 239 MB per branch and would publish private material to a remote, so this isn't proposed.
