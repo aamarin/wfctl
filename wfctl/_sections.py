@@ -50,11 +50,6 @@ _MASK = "\x00"
 # backtick is escaped, which a fixed-width lookbehind can't count.
 _CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 
-# An HTML tag opened and not yet closed at the end of the text. A backtick after
-# one may sit in the tag's attributes, since CommonMark reads the tag first when
-# its `<` comes first.
-_OPEN_TAG = re.compile(r"<[A-Za-z][^<>]*\Z")
-
 # An opening tag with any attributes, or a closing one, in any case. Group 1 is
 # set on a closing tag.
 _DETAILS_TAG = re.compile(r"<(/)?details(?:\s[^>]*)?\s*/?>", re.IGNORECASE)
@@ -66,7 +61,10 @@ _ESCAPED_CLOSER = re.compile(r"((?<!\\)\\(?:\\\\)*)<(?=/details)", re.IGNORECASE
 # A fence indented four spaces or more, such as one under a nested list item.
 # The walk's own fence rule stops at three spaces, which is markdown's limit at
 # the top level, so `_fenced` finds these itself.
-_DEEP_FENCE = re.compile(r"^ {4,}(`{3,}|~{3,})(.*)$")
+_DEEP_FENCE = re.compile(r"^ {4,}(`{3,}(?!`)(?=[^`]*$)|~{3,})(.*)$")
+# A backtick fence whose info string holds a backtick. CommonMark refuses it,
+# since "``` aa ```" is a code span in a paragraph, and the walk opens one.
+_FALSE_FENCE = re.compile(r"^ {0,3}`{3,}(?!`)[^`]*`")
 # A blockquote line. The walk doesn't see a fence behind its `>`.
 _QUOTED = re.compile(r"^ {0,3}>")
 # A tag right after a list or quote marker, which may open an HTML block the
@@ -169,7 +167,14 @@ def _mask_code(body: str) -> str:
     the halves of a `-->` or a slug that GitHub shows broken.
     """
     lines = list(core.walk_markdown(body.replace(_MASK, "\ufffd")))
-    code = _fenced(lines)
+    # From a fence the walk opens and GitHub doesn't, the walk's fences can
+    # drift from GitHub's to the end of the body, so every line after it is
+    # in doubt and no fence after it counts (#1109 code review).
+    drift = next(
+        (i for i, line in enumerate(lines) if line.fence and _FALSE_FENCE.match(line.text)),
+        len(lines),
+    )
+    code = {i for i in _fenced(lines) if i < drift}
     columns = _list_columns(lines)
     masked = []
     # Set up to the paragraph's end by a backtick left unpaired, which may
@@ -186,7 +191,7 @@ def _mask_code(body: str) -> str:
         prose = not (line.inside or line.fence or line.raw)
         if _MARKED_TAG.match(text) or (prose and "`" in _CODE_SPAN.sub("", text)):
             loose = True
-        doubt = _in_doubt(line, columns[i]) or loose
+        doubt = _in_doubt(line, columns[i]) or loose or i >= drift
         if not (line.inside or line.fence):
             # On a raw line, GitHub may read the backticks as plain text, or
             # as a span where the tag line only continues a paragraph.
@@ -235,14 +240,37 @@ def _mask_closers(text: str) -> str:
     return "".join(out)
 
 
+def _in_tag(text: str) -> list[bool]:
+    """For each position in `text`, and its end, whether an HTML tag opened
+    before it with `<` and a letter and hasn't closed with `>`.
+
+    A backtick there may sit in the tag's attributes, since CommonMark reads
+    the tag first when its `<` comes first. One pass, because a search from
+    the line's start for each span made a long line take seconds (#1109 code
+    review).
+    """
+    out: list[bool] = []
+    open_ = False
+    for i, ch in enumerate(text):
+        out.append(open_)
+        if ch == "<":
+            following = text[i + 1:i + 2]
+            open_ = following.isascii() and following.isalpha()
+        elif ch == ">":
+            open_ = False
+    out.append(open_)
+    return out
+
+
 def _mask_attribute_closers(text: str) -> str:
     """`text` with each `</details>` masked that follows an unclosed `<x`. In
     a tag's attribute value, GitHub shows the closer as text, and where the
     `<x` is text itself, the closer is in doubt."""
     out: list[str] = []
     pos = 0
+    in_tag = _in_tag(text)
     for tag in _DETAILS_TAG.finditer(text):
-        if tag.group(1) and _OPEN_TAG.search(text, 0, tag.start()):
+        if tag.group(1) and in_tag[tag.start()]:
             out.append(text[pos:tag.start()] + _MASK)
             pos = tag.start() + 1
     out.append(text[pos:])
@@ -366,11 +394,12 @@ def _mask_spans(text: str, doubt: bool = False) -> str:
     may sit in a tag's attributes, where it opens no span, or the `<x` may be
     text, as it is when no `>` follows. A span in doubt is read as `_mask_code`
     reads every line in doubt: its openers stay live and its closers are
-    masked. The search for the tag starts at the line's start, since a tag
-    with backticks in two attributes spans more than one match.
+    masked. The tag is looked for from the line's start, since a tag with
+    backticks in two attributes spans more than one match.
     """
     out: list[str] = []
     pos = 0
+    in_tag = _in_tag(text)
     while (span := _CODE_SPAN.search(text, pos)) is not None:
         start = span.start()
         slashes = len(text[:start]) - len(text[:start].rstrip("\\"))
@@ -379,7 +408,7 @@ def _mask_spans(text: str, doubt: bool = False) -> str:
             pos = start + 1
             continue
         out.append(text[pos:start])
-        if doubt or _OPEN_TAG.search(text, 0, start):
+        if doubt or in_tag[start]:
             out.append(_mask_closers(span.group(0)))
         else:
             out.append(span.group(0).replace("<", _MASK))
@@ -439,12 +468,16 @@ def _summary_of(block: str) -> str:
 
     Only a `<summary>` before the first nested `<details>` belongs to the outer
     block. One further in belongs to a nested block, which GitHub keeps hidden
-    (#1109 security review).
+    (#1109 security review). So does one with any other tag before it, since a
+    browser shows the block's `<summary>` only as its own child (#1109 code
+    review).
     """
     opener = _DETAILS_TAG.match(block)
     nested = _DETAILS_TAG.search(block, opener.end()) if opener else None
     summary = _SUMMARY.search(block, 0, nested.start() if nested else len(block))
-    return f"\n{summary.group(1)}\n" if summary else "\n"
+    if summary is None or "<" in block[opener.end() if opener else 0:summary.start()]:
+        return "\n"
+    return f"\n{summary.group(1)}\n"
 
 
 def _section(body: str, name: str) -> str | None:

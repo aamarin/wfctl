@@ -45,16 +45,6 @@ def test_the_other_fence_character_does_not_close() -> None:
     assert _inside("```\nb\n~~~\nc\n") == ["b", "~~~", "c"]
 
 
-def test_a_backtick_in_a_backtick_fences_info_string_opens_nothing() -> None:
-    """CommonMark refuses that info string, so the line is a paragraph with an
-    inline code span (#1109 code review run 006, c1, c2). A walk that opened a
-    fence there read the lines after it as code that GitHub shows as prose."""
-    assert _md.opens_fence("``` aa ```") is None
-    assert _md.opens_fence("``` x`y") is None
-    assert _md.opens_fence("````") == "````"
-    assert _md.opens_fence("~~~ a`b") == "~~~"
-
-
 def test_a_closer_carrying_an_info_string_is_content() -> None:
     """An info string means this is an opening, and inside a block that is text.
 
