@@ -241,13 +241,14 @@ def _mask_closers(text: str) -> str:
 
 
 def _in_tag(text: str) -> list[bool]:
-    """For each position in `text`, and its end, whether an HTML tag opened
-    before it with `<` and a letter and hasn't closed with `>`.
+    """For each position in `text`, and its end, whether an HTML tag or
+    comment opened before it with `<` and a letter or `!` and hasn't closed
+    with `>`.
 
-    A backtick there may sit in the tag's attributes, since CommonMark reads
-    the tag first when its `<` comes first. One pass, because a search from
-    the line's start for each span made a long line take seconds (#1109 code
-    review).
+    A backtick there may sit in the tag's attributes or the comment's text,
+    since CommonMark reads the construct whose `<` comes first. One pass,
+    because a search from the line's start for each span made a long line
+    take seconds (#1109 code review).
     """
     out: list[bool] = []
     open_ = False
@@ -255,7 +256,7 @@ def _in_tag(text: str) -> list[bool]:
         out.append(open_)
         if ch == "<":
             following = text[i + 1:i + 2]
-            open_ = following.isascii() and following.isalpha()
+            open_ = following == "!" or (following.isascii() and following.isalpha())
         elif ch == ">":
             open_ = False
     out.append(open_)
