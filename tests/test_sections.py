@@ -1104,3 +1104,42 @@ def test_a_back_quoted_closer_after_a_search_tag_closes_nothing() -> None:
     back-quoted `</details>` is code and the slug stays collapsed."""
     body = f"<details>\n\n<search> `</details>` {SLUG}\n"
     assert SLUG not in _sections.visible(body)
+
+
+def test_a_comment_line_over_a_delimiter_row_stays_a_comment() -> None:
+    """Code review run 009 (c1): GitHub reads a table header only from a
+    paragraph line, but the table rule ran before the HTML block rule, so a
+    `<!--` line with a pipe became a table cell and the text after it
+    counted."""
+    body = f"Intro\n\n<!-- note | x\n|---|---|\n\n## Spec\n{SLUG}\n"
+    assert SLUG not in _sections.visible(body)
+
+
+@pytest.mark.parametrize("opener", ["<div><?", "<div><!x", "<div x"], ids=["processing", "declaration", "tag"])
+def test_a_piece_left_open_ends_at_the_markup_github_adds_after_it(opener: str) -> None:
+    """Code review run 009 (c1): GitHub writes `<p>` and other markup between
+    blocks, and a bogus comment or a tag left open ends at its `>`. Read as
+    one text, the open piece ran into the next block and swallowed its
+    `<details>` opener, so the block's contents counted."""
+    body = f"{opener}\n\nText\n\n<details>\n\n{SLUG}\n\n</details>\n"
+    assert SLUG not in _sections.visible(body)
+
+
+def test_a_comment_opened_in_a_summary_runs_past_it() -> None:
+    """Code review run 009 (c1): the summary was cleaned by reading its slice
+    on its own, which closed a comment GitHub keeps open to the end of the
+    body."""
+    body = f"<details><summary>a <!-- x\n\n{SLUG}\n"
+    assert SLUG not in _sections.visible(body)
+
+
+def test_a_body_of_many_inline_tags_reads_in_linear_time() -> None:
+    """Code review run 009 (c1, c2, c3): each tag looked up its piece by
+    scanning every piece before it, so a body of inline tags at GitHub's
+    65,536-character cap took about 19 seconds."""
+    import time
+
+    body = "<b>x</b> " * 7000
+    started = time.perf_counter()
+    _sections.visible(body)
+    assert time.perf_counter() - started < 3
