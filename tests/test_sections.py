@@ -691,6 +691,39 @@ def test_an_html_block_indented_under_a_list_item_keeps_its_opener_live(lead: st
     assert SLUG not in _sections.visible(body)
 
 
+@pytest.mark.parametrize(
+    "lead",
+    ["See <http://a`b>", "Mail <a`b@c.d>", "See <![CDATA[`]]>", "See <!X `>"],
+    ids=["uri-autolink", "email-autolink", "cdata", "declaration"],
+)
+def test_a_backtick_in_an_autolink_cdata_or_declaration_opens_no_span(lead: str) -> None:
+    """Code review run 008 (c2, c3): GitHub reads each of these first, so its
+    backtick opens no span and the `<details>` after it is live."""
+    body = f"{lead} <details> `x`\n\n{SLUG}\n"
+    assert SLUG not in _sections.visible(body)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Dropped the stray <!-- from the template.\n\n<details>\n<summary>Log</summary>\n\n"
+        f"noise\n\n<!-- end -->\n\n{SLUG}\n",
+        "Escaped \\<!-- here.\n\n<details>\n<summary>Log</summary>\n\n"
+        f"noise\n\n<!-- end -->\n\n{SLUG}\n",
+        f"Note <!--> <details> --> {SLUG}\n",
+        f"Note <!---> <details> --> {SLUG}\n",
+        f"<!-- a --!> <details> b -->\n\n{SLUG}\n",
+    ],
+    ids=["stray-opener", "escaped-opener", "empty-comment", "empty-comment-dash", "bang-closer"],
+)
+def test_a_comment_ends_where_github_ends_it(body: str) -> None:
+    """Code review run 008 (c1): an inline `<!--` with no `-->` before the
+    paragraph ends is text, and so is an escaped one, so a later `-->` closes
+    nothing. `<!-->` and `<!--->` are whole comments, and `--!>` ends one.
+    Each paired with a later `-->` and removed a live `<details>`."""
+    assert SLUG not in _sections.visible(body)
+
+
 def test_a_nul_byte_in_the_body_closes_no_block() -> None:
     """Security review run 003 (s3): the mask character is NUL, so a NUL the
     author wrote came back as `<` and `\\x00/details>` closed the block."""
