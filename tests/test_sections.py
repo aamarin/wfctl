@@ -630,6 +630,42 @@ def test_a_span_starting_inside_a_comment_hides_nothing_after_it() -> None:
     assert SLUG not in _sections.visible(body)
 
 
+def test_quoting_a_comment_opener_in_running_text_hides_nothing() -> None:
+    """Code review run 007 (c3): e8bcf009 read every position after a quoted
+    `` `<!--` `` as inside a comment, so each later span's `<details>` stayed
+    live and the rest of the body read as hidden. GitHub reads the span
+    first, since its backtick comes before the `<`."""
+    body = f"Use `<!--` to open a comment and `<details>` to fold one.\n\n{SLUG}\n"
+    assert SLUG in _sections.visible(body)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"Note <!-- a > `b --> x <!-- c` {SLUG} -->\n",
+        f'Note <a title="x>y `b"> x <!-- c` {SLUG} -->\n',
+        f'<details>\n<a title="a>b </details>"> {SLUG}\n</details>\n',
+    ],
+    ids=["gt-in-comment", "gt-in-attribute-span", "gt-in-attribute-closer"],
+)
+def test_a_gt_inside_a_comment_or_quoted_attribute_ends_nothing(body: str) -> None:
+    """Code review run 007 (c1): any `>` ended the open tag or comment, but a
+    comment ends only at `-->` and a quoted attribute value can hold `>`."""
+    assert SLUG not in _sections.visible(body)
+
+
+@pytest.mark.parametrize(
+    "lead",
+    ["See [log](https://x/y`z) for details", "See <?x `y ?> for details"],
+    ids=["link-destination", "processing-instruction"],
+)
+def test_a_backtick_in_a_link_or_instruction_opens_no_span(lead: str) -> None:
+    """Code review run 007 (c2): GitHub reads the link or `<?…?>` first, so
+    its backtick opens no span and the `<details>` after it is live."""
+    body = f"{lead} <details><summary>More</summary> `\n\n{SLUG}\n"
+    assert SLUG not in _sections.visible(body)
+
+
 def test_a_nul_byte_in_the_body_closes_no_block() -> None:
     """Security review run 003 (s3): the mask character is NUL, so a NUL the
     author wrote came back as `<` and `\\x00/details>` closed the block."""
