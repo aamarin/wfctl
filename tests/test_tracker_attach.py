@@ -1193,3 +1193,38 @@ def test_a_create_that_prints_no_reference_says_the_issue_may_exist(
     code, out = _create(body, "drawing.svg")
     assert code == 1
     assert "may have been filed" in _last(out), out
+
+
+def test_a_body_read_back_with_bytes_that_arent_utf8_doesnt_crash(
+    fake: types.SimpleNamespace,
+) -> None:
+    """Code review, run 004 (c1, c3). Reads decode as UTF-8, and a strict
+    decode raised on a stray byte after the upload had run, so the agent got
+    a traceback with no `attach:` line and nothing was logged."""
+    _drawing(fake.work)
+    body = _body(fake.work, "![Flow](drawing.svg)")
+    fake.configure(verbs={**fake.full_verbs, "content": [
+        sys.executable, "-c",
+        "import sys; sys.stdout.buffer.write(b'T\\n\\nbad \\xff ![Flow](https://u.test/x.svg)\\n')",
+    ]})
+    code, out = _wfctl("issue", "attach", "7", "drawing.svg", "--alt", "Flow",
+                       "--body-file", str(body))
+    assert out.strip(), "the command printed nothing, so it raised"
+    assert _last(out) == "attach: shown 7", out
+
+
+def test_create_with_a_drawing_refuses_up_front_when_create_isnt_mapped(
+    fake: types.SimpleNamespace,
+) -> None:
+    """Code review, run 004 (c2). Without a `create` verb nothing runs, yet the
+    command said the issue may have been filed."""
+    verbs = dict(fake.full_verbs)
+    del verbs["create"]
+    fake.configure(verbs=verbs)
+    _drawing(fake.work)
+    body = _body(fake.work, "![Flow](drawing.svg)")
+    code, out = _create(body, "drawing.svg")
+    assert code == 1, out
+    assert "may have been filed" not in out, out
+    assert _last(out).startswith("attach: unsupported"), out
+    assert fake.calls() == []
