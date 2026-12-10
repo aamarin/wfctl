@@ -80,3 +80,4 @@ The skill decides what to draw, writes the alt text, and places the reference. I
 - 2026-12-09  proposed    — #1090: an issue drawn with a new SVG can't carry it, and the maintainer chose attachments owned by wfctl over commit-and-link
 - 2026-12-09  accepted    — by the agent under auto-approve, with no person asked · drawing drawings/backend-tracker-attaches-drawings-data-flow.svg sha256:e916aa79160c
 - 2026-12-10  amended     — security review: an upload that doesn't show can still rewrite the body, so the maintainer chose to log it as attach-unconfirmed
+- 2026-12-10  accepted    — by the agent under auto-approve, with no person asked · drawing drawings/backend-tracker-attaches-drawings-data-flow.svg sha256:e916aa79160c
