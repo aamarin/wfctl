@@ -666,6 +666,31 @@ def test_a_backtick_in_a_link_or_instruction_opens_no_span(lead: str) -> None:
     assert SLUG not in _sections.visible(body)
 
 
+@pytest.mark.parametrize(
+    "line",
+    [f"text </details foo> {SLUG}", f"see </details/> {SLUG}", f"[r]: </details>\n{SLUG}"],
+    ids=["attribute", "slash", "reference-definition"],
+)
+def test_a_malformed_or_hidden_closer_closes_nothing(line: str) -> None:
+    """Security review run 008 (s1): CommonMark allows no attribute and no
+    slash on a closing tag, so GitHub shows those as text, and it hides a
+    link reference definition whole. Each read as a closer."""
+    body = f"<details>\n<summary>x</summary>\n\n{line}\n\n</details>\n"
+    assert SLUG not in _sections.visible(body)
+
+
+@pytest.mark.parametrize(
+    "lead", ["- a\n  - b\n\n", "1.  item\n\n"], ids=["nested-item", "wide-marker"],
+)
+def test_an_html_block_indented_under_a_list_item_keeps_its_opener_live(lead: str) -> None:
+    """Security review run 008 (s2): a `<div>` indented four spaces under a
+    list item whose content starts at column 4 opens an HTML block on GitHub,
+    so the backticks after it are text and the `<details>` is live. The walk
+    reads block tags only within three spaces of the margin."""
+    body = f"{lead}    <div>\n    `<details>` {SLUG}\n    </div>\n"
+    assert SLUG not in _sections.visible(body)
+
+
 def test_a_nul_byte_in_the_body_closes_no_block() -> None:
     """Security review run 003 (s3): the mask character is NUL, so a NUL the
     author wrote came back as `<` and `\\x00/details>` closed the block."""
