@@ -1070,3 +1070,37 @@ def test_text_after_escaped_pipes_and_a_closed_block_stays_visible() -> None:
     a disclosure after a closed block in the same cell counts."""
     body = "| a \\| b <details>hid</details> " + SLUG + " | z |\n|---|---|\n"
     assert SLUG in _sections.visible(body)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"> > > > > > > > \x00 <!--{SLUG}-->\n",
+        f"- - - - - - \x00 <!--{SLUG}-->\n",
+        "para\n" + " " * 40 + f"\x00 <!-- {SLUG} -->\n",
+        "> > > > > > \x00 <details>\n>\n> " + SLUG + "\n",
+    ],
+    ids=["nested quote", "nested list", "indented continuation", "block in a quote"],
+)
+def test_a_nul_byte_after_container_markers_keeps_hidden_text_hidden(body: str) -> None:
+    """Security review run 012 (s1, s3): markdown-it-py reads a NUL as U+FFFD
+    before it parses, but the body kept the NUL, so the line's text wasn't
+    found in its source and every cut on it landed left by the width of the
+    quote markers or indent. A comment narrower than that stayed visible."""
+    assert SLUG not in _sections.visible(body)
+
+
+def test_a_comment_after_a_source_tag_stays_hidden() -> None:
+    """Security review run 012 (s2): GitHub's list of tags that start an HTML
+    block has `source`, which CommonMark 0.31 dropped. On GitHub the line is
+    raw HTML and the back-quoted comment is live, so it hides the slug."""
+    body = f"<source> `<!--` {SLUG} `-->`\n"
+    assert SLUG not in _sections.visible(body)
+
+
+def test_a_back_quoted_closer_after_a_search_tag_closes_nothing() -> None:
+    """Security review run 012 (s2): CommonMark 0.31 added `search` to its
+    block tags and GitHub didn't. On GitHub the line is a paragraph, so the
+    back-quoted `</details>` is code and the slug stays collapsed."""
+    body = f"<details>\n\n<search> `</details>` {SLUG}\n"
+    assert SLUG not in _sections.visible(body)
