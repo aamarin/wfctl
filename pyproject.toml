@@ -16,6 +16,7 @@ classifiers = [
 dependencies = [
     "typer>=0.12",
     "rich>=13",
+    "markdown-it-py>=4.0",
 ]
 
 [project.optional-dependencies]

@@ -27,71 +27,21 @@ that reads it.
 """
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
 from pathlib import Path
+from typing import NamedTuple
+
+from markdown_it import MarkdownIt
+from markdown_it.rules_inline import StateInline
+from markdown_it.rules_inline import html_inline as _html_inline_rule
 
 from wfctl import core
 from wfctl._verify import CONFIG_PATH
 
 CONFIG_KEY = "change_sections"
-
-# An unclosed comment runs to the end of the body, because GitHub hides
-# everything after it.
-_COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
-
-# A character no PR body carries, standing in for `<` in code so the tag
-# patterns below can't match text GitHub shows as code.
-_MASK = "\x00"
-
-# The start of an inline HTML tag, as CommonMark reads one: a name, then
-# attributes whose quoted values may hold `>` or a backtick. `_mask_inline`
-# matches it from a `<` and checks where it stopped.
-_TAG_START = re.compile(
-    r"</?[A-Za-z][A-Za-z0-9-]*"
-    r"(?:\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:\"[^\"]*(?:\"|$)|'[^']*(?:'|$)|[^\s\"'=<>`]+))?)*"
-    r"\s*/?(>)?"
-)
-# A `</details>` inside a construct GitHub reads as one piece, such as a
-# comment or a tag's attribute value, where it closes nothing.
-_INNER_CLOSER = re.compile(r"<(?=/details)", re.IGNORECASE)
-
-# An opening tag with any attributes, or a closing one, in any case. Group 1 is
-# set on a closing tag. A closer takes no attribute and no slash, as CommonMark
-# rules, since GitHub shows `</details foo>` as text, and an opener in doubt
-# stays loose.
-_DETAILS_TAG = re.compile(
-    r"<(?:(/)details\s*|details(?:\s[^>]*)?\s*/?)>", re.IGNORECASE
-)
-# A link reference definition, which GitHub hides whole.
-_REFERENCE = re.compile(r"^ {0,3}\[[^\]]+\]:")
-
-# The `<` of a `</details>` after an odd run of backslashes, which CommonMark
-# escapes, so `_mask_code` masks it.
-_ESCAPED_CLOSER = re.compile(r"((?<!\\)\\(?:\\\\)*)<(?=/details)", re.IGNORECASE)
-
-# A fence indented four spaces or more, such as one under a nested list item.
-# The walk's own fence rule stops at three spaces, which is markdown's limit at
-# the top level, so `_fenced` finds these itself.
-_DEEP_FENCE = re.compile(r"^ {4,}(`{3,}(?!`)(?=[^`]*$)|~{3,})(.*)$")
-# A backtick fence whose info string holds a backtick. CommonMark refuses it,
-# since "``` aa ```" is a code span in a paragraph, and the walk opens one.
-_FALSE_FENCE = re.compile(r"^ {0,3}`{3,}(?!`)[^`]*`")
-# A blockquote line. The walk doesn't see a fence behind its `>`.
-_QUOTED = re.compile(r"^ {0,3}>")
-# A tag right after a list or quote marker, which may open an HTML block the
-# walk doesn't see, since it reads block tags only at the line's start.
-_MARKED_TAG = re.compile(r"^ *(?:[-*+]|\d{1,9}[.)]|>)[ \t]*<[A-Za-z/!]")
-# A tag indented four spaces or more. Under a list item whose content starts
-# at column 4, GitHub opens an HTML block there, and the walk, which reads
-# block tags only within three spaces of the margin, doesn't.
-_INDENTED_TAG = re.compile(r"^ {4,}<[A-Za-z/!]")
-
-# A list item's marker and the spaces after it. Its length is the column the
-# item's content starts at.
-_LIST_ITEM = re.compile(r"^ *(?:[-*+]|\d{1,9}[.)])[ \t]+")
-_SUMMARY = re.compile(r"<summary(?:\s[^>]*)?>(.*?)</summary\s*>", re.IGNORECASE | re.DOTALL)
 
 # Up to three leading spaces, which is markdown's own limit. A closing run of `#`
 # is part of the syntax, not of the heading's text.
@@ -158,307 +108,221 @@ def load_required(repo_root: Path) -> tuple[list[str], list[str]]:
     return ([], errs) if errs else (names, [])
 
 
-def _mask_code(body: str) -> str:
-    """`body` with each `<` in code replaced by `_MASK`, so a tag quoted there
-    matches no pattern. The caller puts the `<` back.
+@functools.cache
+def _parser() -> MarkdownIt:
+    """A CommonMark parser with GitHub's tables, which records where each piece
+    of inline HTML sits in its paragraph's text.
 
-    Code is a fenced block or an inline code span. A span counts too because
-    the skill writes `` `<details>` `` in running text, and an unmasked one read
-    as an opener that never closed and hid the rest of the body (#1109 security
-    review). A span is matched within one line, which is how PR bodies write
-    them. A span isn't masked inside an HTML block, such as `<pre>` or `<div>`,
-    since GitHub reads that as raw HTML and the backticks as plain text.
-
-    A fence counts only where `_fenced` finds it. Where this reading and
-    GitHub's could differ, the safe reading depends on the tag. An opener
-    stays live, so a disclosure after it reads as missing rather than a hidden
-    one counting. A `</details>` closes nothing, since a closer read as live
-    when GitHub shows it as text ends a collapsed block early (#1109 code
-    review). The lines in doubt are those `_in_doubt` names, a line with a
-    backtick left unpaired, and every line after it up to the paragraph's
-    end. A closer after an odd run of backslashes is
-    masked on every line, since CommonMark escapes it.
-
-    A NUL the author wrote becomes U+FFFD first, as GitHub reads it. Left as
-    it was, the caller would turn it into a `<`, and deleted, it would join
-    the halves of a `-->` or a slug that GitHub shows broken.
+    markdown-it-py gives block tokens their source lines but inline tokens no
+    position, and the hidden ranges have to be cut out of the source. The
+    wrapped rule writes the span it consumed into the token's `meta`.
     """
-    lines = list(core.walk_markdown(body.replace(_MASK, "\ufffd")))
-    # From a fence the walk opens and GitHub doesn't, the walk's fences can
-    # drift from GitHub's to the end of the body, so every line after it is
-    # in doubt and no fence after it counts (#1109 code review).
-    drift = next(
-        (i for i, line in enumerate(lines) if line.fence and _FALSE_FENCE.match(line.text)),
-        len(lines),
-    )
-    code = {i for i in _fenced(lines) if i < drift}
-    columns = _list_columns(lines)
-    masked = []
-    # Set up to the paragraph's end by a backtick left unpaired, which may
-    # open a span that GitHub continues onto later lines, and by a tag after a
-    # list or quote marker, which may open an HTML block the walk doesn't see.
-    loose = False
-    # Set up to the paragraph's end by a tag indented four spaces or more.
-    raw_below = False
-    for i, line in enumerate(lines):
-        if not line.text.strip():
-            loose = raw_below = False
-        if i in code:
-            masked.append(line.text.replace("<", _MASK))
-            continue
-        prose = not (line.inside or line.fence or line.raw)
-        marked = _MARKED_TAG.match(line.text) is not None
-        if _INDENTED_TAG.match(line.text.expandtabs(4)):
-            raw_below = True
-        doubt = (
-            _in_doubt(line, columns[i]) or loose or i >= drift or marked
-            or _REFERENCE.match(line.text) is not None
-        )
-        # On a raw line, GitHub may read the backticks as plain text, or as a
-        # span where the tag line only continues a paragraph. Inside a fence
-        # the walk counts, they may be code. Below an indented tag, a span's
-        # opener stays live, but a bare closer still closes, since GitHub
-        # reads one in that HTML block as a tag.
-        text, unpaired = _mask_inline(line.text, doubt=doubt or raw_below or not prose)
-        if marked or (prose and unpaired):
-            loose = doubt = True
-        if doubt:
-            text = _mask_closers(text)
-        masked.append(_ESCAPED_CLOSER.sub(lambda m: m.group(1) + _MASK, text))
-    return "\n".join(masked)
+    md = MarkdownIt("commonmark").enable(["table", "strikethrough"])
+
+    def html_inline(state: StateInline, silent: bool) -> bool:
+        start = state.pos
+        found = _html_inline_rule(state, silent)
+        if found and not silent:
+            state.tokens[-1].meta["span"] = (start, state.pos)
+        return found
+
+    md.inline.ruler.at("html_inline", html_inline)
+    return md
 
 
-def _in_doubt(line: core.MarkdownLine, column: int | None) -> bool:
-    """Whether GitHub may show this line as code although `_fenced` didn't
-    count it: a fence line, a line inside a fence, a line in a blockquote,
-    whose fences the walk doesn't see, or a line indented four spaces or more
-    past `column`, the content column of the list item it continues. A line
-    in a `<div>`-style block isn't, since GitHub reads it as raw HTML."""
-    if line.raw:
-        return False
-    indent = _indent(line.text)
-    return (
-        line.fence
-        or (line.inside and not line.html)
-        or indent - (column or 0) >= 4
-        or _QUOTED.match(line.text) is not None
-    )
+class _Lines:
+    """Maps an offset in a token's text back to an offset in the body.
 
-
-def _mask_closers(text: str) -> str:
-    """`text` with each `</details>` masked, except one closing an opener
-    earlier on the same line. GitHub reads the pair the same way whether the
-    line is code or not, and a masked closer would leave its opener hiding the
-    rest of the body (#1109 code review)."""
-    out: list[str] = []
-    pos = 0
-    opened = 0
-    for tag in _DETAILS_TAG.finditer(text):
-        if tag.group(1) is None:
-            opened += 1
-        elif opened:
-            opened -= 1
-        else:
-            out.append(text[pos:tag.start()] + _MASK)
-            pos = tag.start() + 1
-    out.append(text[pos:])
-    return "".join(out)
-
-
-def _list_columns(lines: list[core.MarkdownLine]) -> list[int | None]:
-    """For each line, the content column of the list item it continues, or
-    None outside a list.
-
-    A line continues the nearest earlier line indented less than it, so a
-    stack of open indents finds it in one pass. A list item sets the column
-    its own content starts at, and any other line keeps its parent's when it
-    is indented at least that far.
+    A token's text is its source lines with each line's container markers,
+    such as a quote's `>` or a list item's indent, taken off the front. So
+    each line of the text sits at the end of its source line, except in a
+    table, where each cell sits somewhere along its row.
     """
-    stack: list[tuple[int, int | None]] = []
-    columns: list[int | None] = []
-    for line in lines:
-        if not line.text.strip():
-            columns.append(None)
-            continue
-        indent = _indent(line.text)
-        while stack and stack[-1][0] >= indent:
-            stack.pop()
-        parent = stack[-1][1] if stack else None
-        columns.append(parent)
-        item = _LIST_ITEM.match(line.text.expandtabs(4))
-        if item:
-            # Five spaces or more after the marker start indented code, and
-            # CommonMark puts the content one column past the marker.
-            marker = len(item.group(0).rstrip(" \t"))
-            spaces = len(item.group(0)) - marker
-            stack.append((indent, marker + 1 if spaces >= 5 else marker + spaces))
-        else:
-            stack.append((indent, parent if parent is not None and indent >= parent else None))
-    return columns
 
-
-def _fenced(lines: list[core.MarkdownLine]) -> set[int]:
-    """The indexes of the lines GitHub shows as fenced code, delimiters
-    included.
-
-    A fence counts only when it closes, and no line inside it is indented less
-    than its opening line. GitHub ends a fence nested in a list when the list
-    item ends, which the walk doesn't track, so a fence read past that point
-    masked a live `<details>` after it (#1109 code review). A fence in a
-    `<div>`-style block doesn't count, since GitHub reads the block as raw
-    HTML.
-
-    A fence indented four spaces or more, such as one under a nested list item,
-    is found here, since the walk's fence rule stops at three spaces. It counts
-    only after a blank line, since GitHub reads one right after a paragraph
-    line as more of the paragraph.
-    """
-    code: set[int] = set()
-    i = 0
-    while i < len(lines):
-        line = lines[i]
-        if line.fence:
-            end = next((j for j in range(i + 1, len(lines)) if lines[j].fence), None)
-            depth = _indent(line.text)
-            if not line.raw and end is not None and all(
-                _indent(inner.text) >= depth for inner in lines[i + 1:end] if inner.text.strip()
-            ):
-                code.update(range(i, end + 1))
-            # A walk fence that doesn't count, one in a `<div>` block included,
-            # is skipped whole, so its closing line isn't read as an opener.
-            i = len(lines) if end is None else end + 1
-        elif (
-            not (line.inside or line.fence or line.raw)
-            and (i == 0 or not lines[i - 1].text.strip())
-            and (deep := _DEEP_FENCE.match(line.text.expandtabs(4)))
-        ):
-            end, stop = _deep_close(lines, i, deep.group(1))
-            if end is not None:
-                code.update(range(i, end + 1))
-                i = end + 1
+    def __init__(self, body: str, starts: list[int], first: int, text: str, cell: bool) -> None:
+        self.pieces: list[tuple[int, int, int]] = []
+        offset = 0
+        for k, piece in enumerate(text.split("\n")):
+            n = min(first + k, len(starts) - 2)
+            line = body[starts[n]:starts[n + 1]].rstrip("\n")
+            core_text = piece.strip()
+            lead = len(piece) - len(piece.lstrip())
+            if cell or not line.rstrip().endswith(core_text):
+                at = line.find(core_text)
             else:
-                # The lines up to `stop` can hold no closer for this fence, and
-                # any fence they open is in doubt anyway. Skipping them keeps
-                # the walk linear (#1109 code review).
-                i = max(stop, i + 1)
-        else:
-            i += 1
-    return code
+                at = len(line.rstrip()) - len(core_text)
+            self.pieces.append((offset, lead, starts[n] + max(at, 0)))
+            offset += len(piece) + 1
+
+    def __call__(self, offset: int) -> int:
+        start, lead, source = self.pieces[0]
+        for piece in self.pieces:
+            if piece[0] > offset:
+                break
+            start, lead, source = piece
+        return source + max(offset - start - lead, 0)
 
 
-def _deep_close(
-    lines: list[core.MarkdownLine], i: int, marker: str,
-) -> tuple[int | None, int]:
-    """The index of the line closing the deep fence `lines[i]` opens, or None,
-    and where the search stopped: at the closer, at the first line indented
-    less than the opener, at a line the walk reads as a fence or a block, or at
-    the end."""
-    depth = _indent(lines[i].text)
-    for j in range(i + 1, len(lines)):
-        inner = lines[j]
-        if inner.inside or inner.fence or (inner.text.strip() and _indent(inner.text) < depth):
-            return None, j
-        expanded = inner.text.expandtabs(4)
-        if _DEEP_FENCE.match(expanded) and core.closes_fence(expanded.lstrip(" "), marker):
-            return j, j
-    return None, len(lines)
+class _Segment(NamedTuple):
+    """A piece of raw HTML that GitHub passes through to the browser."""
+
+    html: str
+    where: _Lines
+    # Where `html` starts in the text `where` maps, which for inline HTML is
+    # its paragraph's text.
+    shift: int
+    block: bool
+    owner: int
 
 
-def _indent(text: str) -> int:
-    """The width of the line's indent, a tab reaching the next multiple of
-    four as CommonMark expands it."""
-    expanded = text.expandtabs(4)
-    return len(expanded) - len(expanded.lstrip(" "))
+def _segments(body: str) -> list[_Segment]:
+    """Every piece of raw HTML in `body`, in order, each with its source map.
 
-
-def _mask_inline(text: str, doubt: bool = False) -> tuple[str, bool]:
-    """`text` with each `<` inside an inline code span masked, and whether a
-    backtick on the line was left unpaired.
-
-    The line is read left to right, as CommonMark reads it, so the construct
-    that starts first wins and a backtick inside it opens no span. A comment,
-    a processing instruction, an HTML tag, and a link's destination each read
-    as one piece, and a `</details>` inside one closes nothing, while an
-    opener inside one stays live. A piece left open at the line's end runs to
-    it, since its end may be on a later line. A `<x` that can't start a tag,
-    such as `n<k ` before a backtick, is text.
-
-    When `doubt` is set, a span is read the same way, since GitHub may not
-    show it as code. A backslash escapes the character after it.
+    Everything else GitHub renders as escaped text or as markup it makes
+    itself, so no tag or comment can start or end outside these pieces. That
+    is the whole of what markdown-it-py settles here: which `<` in the body
+    is HTML and which is text or code.
     """
-    out: list[str] = []
-    unpaired = False
-    i = 0
-    n = len(text)
-    while i < n:
-        ch = text[i]
-        end = None
-        if ch == "\\":
-            out.append(text[i:i + 2])
-            i += 2
+    starts = [0] + [i + 1 for i, ch in enumerate(body) if ch == "\n"] + [len(body) + 1]
+    found: list[_Segment] = []
+    cell = False
+    for index, token in enumerate(_parser().parse(body)):
+        if token.type in ("th_open", "td_open"):
+            cell = True
+        elif token.type in ("th_close", "td_close"):
+            cell = False
+        if token.map is None:
             continue
-        if ch == "`":
-            run = n - i - len(text[i:].lstrip("`"))
-            close = re.compile(rf"(?<!`)`{{{run}}}(?!`)").search(text, i + run)
-            if close is None:
-                unpaired = True
-                out.append(text[i:i + run])
-                i += run
-                continue
-            span = text[i:close.end()]
-            out.append(_INNER_CLOSER.sub(_MASK, span) if doubt else span.replace("<", _MASK))
-            i = close.end()
-            continue
-        if text.startswith("<!--", i):
-            found = text.find("-->", i + 4)
-            end = n if found < 0 else found + 3
-        elif text.startswith("<?", i):
-            found = text.find("?>", i + 2)
-            end = n if found < 0 else found + 2
-        elif ch == "<" and (tag := _TAG_START.match(text, i)):
-            if tag.group(1) or tag.end() == n:
-                end = tag.end()
-        elif text.startswith("](", i):
-            end = _link_end(text, i + 2)
-        if end is None:
-            out.append(ch)
-            i += 1
-            continue
-        out.append(ch + _INNER_CLOSER.sub(_MASK, text[i + 1:end]))
-        i = end
-    return "".join(out), unpaired
+        if token.type == "html_block":
+            where = _Lines(body, starts, token.map[0], token.content, False)
+            found.append(_Segment(token.content, where, 0, True, index))
+        elif token.type == "inline":
+            where = _Lines(body, starts, token.map[0], token.content, cell)
+            for child in token.children or []:
+                span = child.meta.get("span") if child.type == "html_inline" else None
+                if span:
+                    found.append(_Segment(child.content, where, span[0], False, index))
+    return found
 
 
-def _link_end(text: str, start: int) -> int:
-    """Where a link's destination and title, starting at `start`, end: past
-    the `)` that balances the `(` before `start`, or the line's end."""
-    depth = 1
-    quote = None
-    for k in range(start, len(text)):
-        ch = text[k]
-        if quote:
-            if ch == quote:
-                quote = None
-        elif ch in "\"'" and text[k - 1] in " \t":
-            quote = ch
-        elif ch == "(":
-            depth += 1
-        elif ch == ")":
-            depth -= 1
-            if depth == 0:
-                return k + 1
-    return len(text)
+class _Event(NamedTuple):
+    """A comment or a tag the browser reads, by its range in the body."""
+
+    start: int
+    end: int
+    name: str
+    closing: bool
+    segment: int
+
+
+# A tag's name runs to the first space, slash, or `>`, as the browser reads it.
+_NAME = re.compile(r"[^\t\n\f />]*")
+# An attribute name, then an optional value, quoted or not.
+_ATTRIBUTE = re.compile(r"""[\t\n\f /]*(?:[^\t\n\f />][^\t\n\f />=]*(?:[\t\n\f ]*=[\t\n\f ]*(?:"[^"]*"?|'[^']*'?|[^\t\n\f >]*))?)?""")
+
+
+def _events(segments: list[_Segment]) -> list[_Event]:
+    """The comments and tags in `segments`, read the way a browser reads HTML.
+
+    The pieces are read as one text, since a comment opened in one can run on
+    through the rest of the body, and the escaped text between them can't end
+    it. A comment ends at `-->` or `--!>`, and `<!-->` and `<!--->` are whole
+    comments. `<!` and `<?` open a bogus comment that ends at the first `>`, so
+    a CDATA section or a declaration is one too. A tag's quoted attribute value
+    can hold a `>`. A piece left unfinished, such as an unclosed comment or a
+    tag cut off by a blank line, runs to the end of the body, which errs toward
+    reporting a disclosure missing.
+    """
+    html = ""
+    bounds: list[int] = []
+    for segment in segments:
+        bounds.append(len(html))
+        html += segment.html + "\n"
+
+    def at(offset: int) -> tuple[int, int]:
+        index = max(i for i, b in enumerate(bounds) if b <= offset) if bounds else 0
+        piece = segments[index]
+        inside = min(offset - bounds[index], len(piece.html))
+        return index, piece.where(piece.shift + inside)
+
+    events: list[_Event] = []
+
+    def add(start: int, end: int, name: str, closing: bool) -> None:
+        segment, first = at(start)
+        _, last = at(end) if end < len(html) else (segment, -1)
+        events.append(_Event(first, last, name, closing, segment))
+
+    i = html.find("<")
+    while i != -1:
+        rest = html[i + 1:i + 2]
+        end: int
+        if html.startswith("<!--", i):
+            if html.startswith(">", i + 4) or html.startswith("->", i + 4):
+                end = html.index(">", i + 4) + 1
+            else:
+                closers = [c for c in (html.find("-->", i + 4), html.find("--!>", i + 4)) if c != -1]
+                close = min(closers) if closers else -1
+                end = len(html) if close == -1 else html.index(">", close) + 1
+            add(i, end, "", False)
+        elif rest in ("!", "?") or (rest == "/" and not html[i + 2:i + 3].isalpha()):
+            close = html.find(">", i + 1)
+            end = len(html) if close == -1 else close + 1
+            add(i, end, "", False)
+        elif rest.isalpha() or (rest == "/" and html[i + 2:i + 3].isalpha()):
+            closing = rest == "/"
+            name_at = i + 1 + closing
+            name = _NAME.match(html, name_at)
+            assert name is not None
+            j = name.end()
+            while True:
+                attribute = _ATTRIBUTE.match(html, j)
+                assert attribute is not None
+                if attribute.end() == j:
+                    break
+                j = attribute.end()
+            end = j + 1 if html.startswith(">", j) else len(html)
+            add(i, end, name.group().lower(), closing)
+        else:
+            end = i + 1
+        i = html.find("<", end)
+    return events
+
+
+def _read(body: str) -> tuple[str, list[_Event], list[_Segment]]:
+    """`body` with its line endings made `\\n`, and the comments and tags in it.
+
+    markdown-it-py makes the same change before it parses, so the offsets it
+    gives back match this text and not one with `\\r\\n` in it.
+    """
+    body = body.replace("\r\n", "\n").replace("\r", "\n")
+    segments = _segments(body)
+    return body, _events(segments), segments
+
+
+def _cut(body: str, ranges: list[tuple[int, int, str]]) -> str:
+    """`body` with each range replaced, skipping one that starts inside another."""
+    kept: list[str] = []
+    done = 0
+    for start, end, replacement in sorted(ranges, key=lambda r: r[0]):
+        if start < done:
+            continue
+        end = len(body) if end == -1 else end
+        kept.append(body[done:start] + replacement)
+        done = end
+    kept.append(body[done:])
+    return "".join(kept)
 
 
 def _strip_comments(body: str) -> str:
-    """`body` with its HTML comments removed, leaving fenced code alone.
+    """`body` with its HTML comments removed, wherever GitHub reads one.
 
-    A fenced block shows `<!--` as code, so a comment opener quoted there hides
-    nothing. `_COMMENT` alone ran across fences, and an unclosed opener quoted
-    in one hid every heading after it (#1109 plan review, PR-026). The fenced
-    lines' `<` is masked for the match and put back after.
+    A `<!--` in a code span or a fence is text, and so is one markdown reads
+    as text, such as an escaped one or one with no `-->` before its paragraph
+    ends. An unclosed comment that GitHub does read runs to the end of the
+    body, because GitHub hides everything after it.
     """
-    return _COMMENT.sub("", _mask_code(body)).replace(_MASK, "<")
+    body, events, _ = _read(body)
+    return _cut(body, [(e.start, e.end, "") for e in events if not e.name])
 
 
 def visible(body: str) -> str:
@@ -466,53 +330,69 @@ def visible(body: str) -> str:
 
     `check-body` looks for each required disclosure here and nowhere else, so
     a disclosure an agent put only in a comment or a collapsed block reads as
-    missing, which is what the maintainer would see (#1109). Comments go first,
-    so a `<details>` inside one opens nothing. Then each `<details>` block goes,
-    nested blocks to the outermost close and an unclosed one to the end of the
-    body. `<details open>` goes too, since a reader can collapse it and the
-    template asks for required disclosures outside every block. The outermost
-    block's `<summary>` text stays, since GitHub shows it.
+    missing, which is what the maintainer would see (#1109). Each comment goes,
+    and each `<details>` block goes, nested blocks to the outermost close and
+    an unclosed one to the end of the body. `<details open>` goes too, since a
+    reader can collapse it and the template asks for required disclosures
+    outside every block. The outermost block's `<summary>` text stays, since
+    GitHub shows it.
 
-    Tags quoted in code open nothing, as `_mask_code` says.
+    markdown-it-py decides which `<` is HTML, by the CommonMark rules GitHub
+    builds on, and `_events` reads that HTML as a browser does. Earlier this
+    was a hand-written reader, and eight review rounds each found a form it
+    read differently from GitHub (#1109). Where the two still differ, the
+    reading errs toward reporting a disclosure missing: only `</details>`
+    closes a block, though a browser also closes one at the end of the
+    element around it.
     """
-    # Masked again after the comments go, since removing one can change
-    # which lines the walk reads as code.
-    text = _mask_code(_strip_comments(body))
-    kept: list[str] = []
+    body, events, segments = _read(body)
+    ranges = [(e.start, e.end, "") for e in events if not e.name]
+    tags = [e for e in events if e.name in ("details", "summary")]
     depth = 0
-    start = 0
-    for tag in _DETAILS_TAG.finditer(text):
-        if tag.group(1) is None:
+    opener: _Event | None = None
+    shown = "\n"
+    for index, tag in enumerate(tags):
+        if tag.name != "details":
+            continue
+        if not tag.closing:
             if depth == 0:
-                kept.append(text[start:tag.start()])
-                start = tag.start()
+                opener = tag
+                shown = _summary_of(body, tags[index + 1:], tag, segments)
             depth += 1
         elif depth:
             depth -= 1
-            if depth == 0:
-                kept.append(_summary_of(text[start:tag.end()]))
-                start = tag.end()
-    kept.append(_summary_of(text[start:]) if depth else text[start:])
-    return "".join(kept).replace(_MASK, "<")
+            if depth == 0 and opener is not None:
+                ranges.append((opener.start, tag.end, shown))
+    if depth and opener is not None:
+        ranges.append((opener.start, len(body), shown))
+    return _cut(body, ranges)
 
 
-def _summary_of(block: str) -> str:
+# Space between a block's opener and its `<summary>`, and a quote's `>` on the
+# line before, which belongs to markdown and reaches no browser.
+_BETWEEN = re.compile(r"[\s>]*")
+
+
+def _summary_of(body: str, after: list[_Event], opener: _Event, segments: list[_Segment]) -> str:
     """The text of a collapsed block's own `<summary>`, the part GitHub shows.
 
-    Only a `<summary>` before the first nested `<details>` belongs to the outer
-    block. One further in belongs to a nested block, which GitHub keeps hidden
-    (#1109 security review). So does one with any other tag before it, since a
-    browser shows the block's `<summary>` only as its own child (#1109 code
-    review).
+    A browser shows the `<summary>` that is the block's first child. Only
+    space may sit between the two, so a `<summary>` after other text, or one
+    inside a paragraph of its own, belongs to no block, and a `<summary>`
+    after a nested `<details>` belongs to the nested block (#1109 security and
+    code reviews).
     """
-    opener = _DETAILS_TAG.match(block)
-    nested = _DETAILS_TAG.search(block, opener.end()) if opener else None
-    summary = _SUMMARY.search(block, 0, nested.start() if nested else len(block))
-    if summary is None or "<" in block[opener.end() if opener else 0:summary.start()]:
+    first = after[0] if after else None
+    if opener.end == -1 or first is None or first.name != "summary" or first.closing:
         return "\n"
-    return f"\n{summary.group(1)}\n"
-
-
+    same = segments[first.segment].owner == segments[opener.segment].owner
+    if not same and not segments[first.segment].block:
+        return "\n"
+    if not _BETWEEN.fullmatch(_strip_comments(body[opener.end:first.start])):
+        return "\n"
+    close = after[1] if len(after) > 1 else None
+    end = close.start if close is not None else len(body)
+    return f"\n{_strip_comments(body[first.end:end])}\n"
 def _section(body: str, name: str) -> str | None:
     """The text under the heading called `name`, or None when no such heading.
 

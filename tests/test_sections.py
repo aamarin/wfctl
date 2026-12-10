@@ -724,6 +724,16 @@ def test_a_comment_ends_where_github_ends_it(body: str) -> None:
     assert SLUG not in _sections.visible(body)
 
 
+def test_a_summary_on_the_openers_own_line_stays_visible() -> None:
+    """A `<details>` in running text closes its paragraph in the browser, so
+    the `<summary>` after it is the block's first child and shows. The first
+    cut of the markdown-it-py reader compared the two tags' HTML pieces rather
+    than the paragraph they share, and dropped the summary."""
+    shown = _sections.visible(f"text <details><summary>{SLUG}</summary> hid </details> after\n")
+    assert SLUG in shown
+    assert "hid" not in shown
+
+
 def test_a_nul_byte_in_the_body_closes_no_block() -> None:
     """Security review run 003 (s3): the mask character is NUL, so a NUL the
     author wrote came back as `<` and `\\x00/details>` closed the block."""
