@@ -1143,3 +1143,59 @@ def test_a_body_of_many_inline_tags_reads_in_linear_time() -> None:
     started = time.perf_counter()
     _sections.visible(body)
     assert time.perf_counter() - started < 3
+
+
+@pytest.mark.parametrize("underline", ["---", "==="])
+def test_a_table_above_a_setext_underline_stays_a_table(underline: str) -> None:
+    """Code review run 010 (c2, c3): the table rule ran after the setext
+    heading rule, so a table with a `---` or `===` line below it read as a
+    heading. A `</details>` in one of its cells then closed the block, while
+    GitHub renders a table and keeps the text after the closer collapsed."""
+    body = f"<details>\n\n| a |\n|---|\n| </details> |\n{underline}\n\n{SLUG}\n</details>\n"
+    assert SLUG not in _sections.visible(body)
+
+
+def test_a_closer_in_a_header_cell_above_a_rule_closes_nothing() -> None:
+    """Code review run 010 (c3): the same reorder made a header row with a
+    closer in it, followed later by a `---` line, read as a heading."""
+    body = f"<details>\n\nx | </details> {SLUG}\n--|--\nfoo\n---\n"
+    assert SLUG not in _sections.visible(body)
+
+
+def test_a_summary_after_space_inside_bold_text_is_hidden() -> None:
+    """Code review run 010 (c1): a browser rebuilds an open `<strong>` inside
+    the block, and with any text before `<summary>` the summary lands inside
+    it. GitHub then shows its default "Details" label, not the summary."""
+    body = f"**Note <details> <summary>{SLUG}</summary>body</details>**\n"
+    assert SLUG not in _sections.visible(body)
+
+
+def test_an_unclosed_summary_tag_shows_no_text() -> None:
+    """Code review run 010 (c2): a `<summary` with no `>` was read as a
+    summary that ran to the body's last character, which then counted."""
+    body = "<details><summary title='a\n\nhidden text Z"
+    assert "Z" not in _sections.visible(body)
+
+
+def test_a_cell_of_many_escaped_pipes_reads_in_linear_time() -> None:
+    """Code review run 010 (c2): each inline tag in a table cell counted the
+    escaped pipes before it one at a time, so a 65,000-character cell took
+    about 11 seconds."""
+    import time
+
+    body = "| a |\n|---|\n| " + "\\|<b>" * 13000 + " |\n"
+    started = time.perf_counter()
+    _sections.visible(body)
+    assert time.perf_counter() - started < 3
+
+
+def test_many_summaries_between_comments_read_in_linear_time() -> None:
+    """Code review run 010 (c3): each block's summary scanned every comment in
+    the body, so doubling a body of blocks and comments took four times as
+    long. A local file passed to check-body has no length cap."""
+    import time
+
+    body = "<details><summary>s</summary></details>\n<!-- c -->\n" * 8000
+    started = time.perf_counter()
+    _sections.visible(body)
+    assert time.perf_counter() - started < 3
