@@ -415,6 +415,10 @@ def decide(
             after,
         )
 
+    # Imported past the threshold check, so a reply end under it still loads
+    # nothing past this module.
+    from ._session import end_refuses
+
     planned_clear = decided(CLEAR)
     if planned_clear:
         pos = planned_clear[0]
@@ -453,8 +457,6 @@ def decide(
         # `END` passed, but another conversation can take the branch over
         # between the send and the stop, and `wfctl end` then refuses that
         # command too, with no later notice to say why.
-        from ._session import end_refuses
-
         return Decision(HOLD, end_refused=end_refuses(find_holder()))
 
     # Nothing is under way, so this reply end would begin one. Ownership first,
@@ -466,11 +468,6 @@ def decide(
     # The earlier hold silences the notice only while `end` still refuses. Once
     # the user runs `/start-session`, as the notice says, this check passes and
     # the restart begins, so a takeover isn't held by a hold it already cleared.
-    #
-    # Imported here, the one branch that needs it, so a reply end under the
-    # threshold still loads nothing past this module.
-    from ._session import end_refuses
-
     if end_refuses(find_holder()):
         # A stop after this session's children hold is the user taking that
         # notice's escape hatch. Their own `end` makes the holder read `other`,
@@ -483,13 +480,19 @@ def decide(
             later = [e.get("event") for e in events[held[0] + 1:]]
             if "end" in later and "start" not in later[: later.index("end")]:
                 return Decision(NOTHING)
+        # With no pane the restart can't go ahead, so the notice's
+        # `/start-session` would take the branch from the conversation holding
+        # it for nothing. The skip notice says what is missing instead.
+        if find_handle() is None:
+            return Decision(NOTHING) if decided(SKIP) else Decision(SKIP)
         return Decision(NOTHING) if decided(HOLD_OWNER) else Decision(HOLD_OWNER)
 
-    # Children next, and only here: the restart is held before the handoff rather than before
-    # the clear, because the handoff is the artifact their results have to reach
-    # and it is written by the turn `END` asks for. Holding the clear instead
-    # would write the handoff while they were still out, and `END` is never
-    # planned twice (#425) — so there would be no second turn to fold them into.
+    # Children next, and only here: the restart is held before the handoff
+    # rather than before the clear, because the handoff is the artifact their
+    # results have to reach and it is written by the turn `END` asks for.
+    # Holding the clear instead would write the handoff while they were still
+    # out, and `END` is never planned twice (#425) — so there would be no second
+    # turn to fold them into.
     children = tuple(find_children())
     if children:
         held = decided(HOLD_CHILDREN)
@@ -576,8 +579,8 @@ def message(decision: Decision, repo_root: Path) -> str | None:
         # `/end-session restart` records a stop but no *planned* end, so `decide`
         # never reaches the branch that sends the clear. It decides nothing
         # instead, here or in the ownership check above, which that stop now
-        # trips. Naming one command
-        # left the person holding half a sequence with nothing to say so.
+        # trips. Naming one command left the person holding half a sequence
+        # with nothing to say so.
         return (
             f"session restart held: {count} {noun} still running — context not "
             "cleared; run /end-session restart then /clear yourself if they "
