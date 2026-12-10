@@ -321,7 +321,8 @@ def test_each_reporting_decision_has_its_contract_text() -> None:
     person reads them in the pane with no other context."""
     assert message(Decision(HOLD), ROOT) == (
         "session restart held: /end-session restart recorded no stop — context not "
-        "cleared; run /end-session restart then /clear yourself"
+        "cleared; run /end-session restart yourself, and the hook sends /clear once "
+        "the stop is recorded"
     )
     assert message(Decision(SKIP), ROOT) == (
         "session restart skipped: no workmux pane for /work/371-x"
@@ -408,8 +409,8 @@ HOLD_SESSION = "hold-session"
 
 HOLD_SESSION_TEXT = (
     "session restart held: this conversation has no wfctl session open on this "
-    "branch — context not cleared; run /start-session to take it over, then "
-    "/end-session restart and /clear"
+    "branch — context not cleared; run /start-session, and the restart "
+    "continues on its own"
 )
 
 
@@ -419,8 +420,9 @@ def test_a_conversation_end_would_refuse_gets_a_notice_and_nothing_typed(holder:
     conversation that didn't hold the branch, `wfctl end` refused, and the pane
     stayed full until a person noticed. `other` covers both another holder and
     this conversation after its own `end`; `none` is a branch nobody started.
-    The notice is the only report anyone gets, so it names every command the
-    user has to type, since the hook sends none of them."""
+    The notice names only `/start-session`, since once the user has run it the
+    hook types `/end-session restart` and `/clear` itself (C12), and a user who
+    typed them too would race the hook's own sends."""
     d = run([], holder=holder)
     assert d.kind == HOLD_SESSION
     assert d.texts == []
@@ -456,3 +458,25 @@ def test_taking_the_branch_over_after_the_hold_lets_the_restart_begin() -> None:
     d = run([planned(HOLD_SESSION)], holder="self")
     assert d.kind == END
     assert d.texts == [END_TEXT]
+
+
+def test_a_hold_tells_the_user_the_hook_sends_the_clear() -> None:
+    """`hold` is reached only after the hook sent `/end-session restart`, so a
+    stop the user types by hand lands after a planned end and the next reply end
+    decides `CLEAR`. A notice telling them to `/clear` as well sent a second
+    clear, which wiped the `/start-session` the hook had just typed."""
+    events = [planned(END), sent(END_TEXT)]
+    assert run(events).kind == HOLD
+    assert run([*events, planned(HOLD), stop()]).kind == CLEAR
+    text = message(Decision(HOLD), ROOT)
+    assert text is not None
+    assert "/clear yourself" not in text
+
+
+def test_a_hand_typed_stop_after_the_children_hold_says_nothing_more() -> None:
+    """The children notice tells the user to run `/end-session restart` and then
+    `/clear`. Their own stop makes the holder read `other`, and the ownership
+    check ran first and printed the `hold-session` notice, sending them back to
+    `/start-session` when only `/clear` was left to type."""
+    events = [planned(HOLD_CHILDREN, children=("r1",)), stop()]
+    assert run(events, holder="other", children=("r1",)).kind == NOTHING

@@ -348,7 +348,8 @@ def test_amend_with_no_summary_file_is_a_silent_no_op(tmp_path: Path) -> None:
              {"event": "session-restart-send", "session": "S", "text": END_TEXT, "exit": 0}],
             "371-x",
             "session restart held: /end-session restart recorded no stop — context not "
-            "cleared; run /end-session restart then /clear yourself",
+            "cleared; run /end-session restart yourself, and the hook sends /clear once "
+            "the stop is recorded",
         ),
         ([], None, "session restart skipped: no workmux pane for {repo}"),
         (
@@ -539,8 +540,8 @@ def test_run_by_hand_on_a_terminal_prints_usage_instead_of_hanging() -> None:
 
 _HOLD_SESSION_TEXT = (
     "session restart held: this conversation has no wfctl session open on this "
-    "branch — context not cleared; run /start-session to take it over, then "
-    "/end-session restart and /clear"
+    "branch — context not cleared; run /start-session, and the restart "
+    "continues on its own"
 )
 
 
