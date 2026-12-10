@@ -42,7 +42,7 @@ command.
    crosses the threshold with no restart under way, **Then** nothing is typed
    into the pane, and the pane shows "session restart held: this conversation
    has no wfctl session open on this branch — context not cleared; run
-   /start-session to take it over, then /end-session restart and /clear".
+   /start-session, and the restart continues on its own".
 2. **Given** nobody has run `wfctl start` on the branch, **When** a
    conversation crosses the threshold, **Then** the same notice shows and
    nothing is typed.
@@ -89,8 +89,9 @@ ran each time.
 If `/end-session restart` was sent and no stop followed it, the restart holds.
 Previously, its notice read "session restart held: /end-session recorded no
 stop — context not cleared", which names no next step. Now the notice names
-both commands the user has to type, since the restart sends neither after a
-hold.
+`/end-session restart` as the command the user types. The hook already sent
+that command once, so a stop the user types by hand lands after the planned
+end, and the hook sends `/clear` and `/start-session` itself.
 
 **Why this priority**: The notice already shows. This change adds the next
 step to it.
@@ -103,7 +104,8 @@ it, and read the notice the next reply end shows.
 1. **Given** `/end-session restart` was sent and no stop was recorded, **When**
    the next reply end crosses the threshold, **Then** the pane shows "session
    restart held: /end-session restart recorded no stop — context not cleared;
-   run /end-session restart then /clear yourself".
+   run /end-session restart yourself, and the hook sends /clear once the stop
+   is recorded".
 
 ### Edge Cases
 
@@ -116,7 +118,12 @@ it, and read the notice the next reply end shows.
   scenario 5 says.
 - If the user runs `/start-session` after the User Story 1 notice, the
   conversation holds the branch, and the next reply end over the threshold
-  starts the restart normally.
+  starts the restart normally. The hook types `/end-session restart` and
+  `/clear` itself, so the notice names only `/start-session`.
+- If the user types `/end-session restart` by hand after the subagent hold,
+  their own stop makes `wfctl end` refuse this conversation. The hook then
+  shows nothing more, since the subagent notice already named the `/clear`
+  that's left to type.
 - If no delivery inside `workmux send` keeps the menu out, User Story 2 doesn't
   ship on this branch. The PR references #1107 instead of closing it, and a
   follow-up issue tracks the gap, filed upstream to workmux if the gap is
@@ -141,7 +148,8 @@ it, and read the notice the next reply end shows.
   form its slash-command menu can't change, and MUST still go through `workmux
   send`.
 - **FR-007**: The hold notice for a missing stop MUST name `/end-session
-  restart` and `/clear` as the commands the user types.
+  restart` as the command the user types, and MUST NOT ask the user to type
+  `/clear`, since the hook sends it once the stop is recorded.
 - **FR-008**: The hook MUST NOT end or take over a branch on the user's behalf.
 - **FR-009**: The hook MUST NOT check what the pane ran after a send, since the
   existing stop check already catches a misfire that skips the end.
