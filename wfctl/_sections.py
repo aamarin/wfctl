@@ -45,10 +45,17 @@ _COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
 # patterns below can't match text GitHub shows as code.
 _MASK = "\x00"
 
-# An inline code span: a run of backticks, then text, then a run of the same
-# length, as CommonMark matches them. `_mask_spans` drops a match whose opening
-# backtick is escaped, which a fixed-width lookbehind can't count.
-_CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
+# The start of an inline HTML tag, as CommonMark reads one: a name, then
+# attributes whose quoted values may hold `>` or a backtick. `_mask_inline`
+# matches it from a `<` and checks where it stopped.
+_TAG_START = re.compile(
+    r"</?[A-Za-z][A-Za-z0-9-]*"
+    r"(?:\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:\"[^\"]*(?:\"|$)|'[^']*(?:'|$)|[^\s\"'=<>`]+))?)*"
+    r"\s*/?(>)?"
+)
+# A `</details>` inside a construct GitHub reads as one piece, such as a
+# comment or a tag's attribute value, where it closes nothing.
+_INNER_CLOSER = re.compile(r"<(?=/details)", re.IGNORECASE)
 
 # An opening tag with any attributes, or a closing one, in any case. Group 1 is
 # set on a closing tag.
@@ -187,18 +194,16 @@ def _mask_code(body: str) -> str:
         if i in code:
             masked.append(line.text.replace("<", _MASK))
             continue
-        text = line.text
         prose = not (line.inside or line.fence or line.raw)
-        if _MARKED_TAG.match(text) or (prose and "`" in _CODE_SPAN.sub("", text)):
-            loose = True
-        doubt = _in_doubt(line, columns[i]) or loose or i >= drift
-        if not (line.inside or line.fence):
-            # On a raw line, GitHub may read the backticks as plain text, or
-            # as a span where the tag line only continues a paragraph.
-            text = _mask_spans(text, doubt=doubt or line.raw)
+        doubt = _in_doubt(line, columns[i]) or loose or i >= drift or _MARKED_TAG.match(line.text)
+        # On a raw line, GitHub may read the backticks as plain text, or as a
+        # span where the tag line only continues a paragraph. Inside a fence
+        # the walk counts, they may be code.
+        text, unpaired = _mask_inline(line.text, doubt=bool(doubt) or not prose)
+        if _MARKED_TAG.match(line.text) or (prose and unpaired):
+            loose = doubt = True
         if doubt:
             text = _mask_closers(text)
-        text = _mask_attribute_closers(text)
         masked.append(_ESCAPED_CLOSER.sub(lambda m: m.group(1) + _MASK, text))
     return "\n".join(masked)
 
@@ -234,44 +239,6 @@ def _mask_closers(text: str) -> str:
         elif opened:
             opened -= 1
         else:
-            out.append(text[pos:tag.start()] + _MASK)
-            pos = tag.start() + 1
-    out.append(text[pos:])
-    return "".join(out)
-
-
-def _in_tag(text: str) -> list[bool]:
-    """For each position in `text`, and its end, whether an HTML tag or
-    comment opened before it with `<` and a letter or `!` and hasn't closed
-    with `>`.
-
-    A backtick there may sit in the tag's attributes or the comment's text,
-    since CommonMark reads the construct whose `<` comes first. One pass,
-    because a search from the line's start for each span made a long line
-    take seconds (#1109 code review).
-    """
-    out: list[bool] = []
-    open_ = False
-    for i, ch in enumerate(text):
-        out.append(open_)
-        if ch == "<":
-            following = text[i + 1:i + 2]
-            open_ = following == "!" or (following.isascii() and following.isalpha())
-        elif ch == ">":
-            open_ = False
-    out.append(open_)
-    return out
-
-
-def _mask_attribute_closers(text: str) -> str:
-    """`text` with each `</details>` masked that follows an unclosed `<x`. In
-    a tag's attribute value, GitHub shows the closer as text, and where the
-    `<x` is text itself, the closer is in doubt."""
-    out: list[str] = []
-    pos = 0
-    in_tag = _in_tag(text)
-    for tag in _DETAILS_TAG.finditer(text):
-        if tag.group(1) and in_tag[tag.start()]:
             out.append(text[pos:tag.start()] + _MASK)
             pos = tag.start() + 1
     out.append(text[pos:])
@@ -384,38 +351,83 @@ def _indent(text: str) -> int:
     return len(expanded) - len(expanded.lstrip(" "))
 
 
-def _mask_spans(text: str, doubt: bool = False) -> str:
-    """`text` with each `<` inside an inline code span masked, or with only
-    each span's closers masked when `doubt` is set.
+def _mask_inline(text: str, doubt: bool = False) -> tuple[str, bool]:
+    """`text` with each `<` inside an inline code span masked, and whether a
+    backtick on the line was left unpaired.
 
-    A backtick after an odd run of backslashes is escaped and opens nothing,
-    as CommonMark reads it, so the search moves past it.
+    The line is read left to right, as CommonMark reads it, so the construct
+    that starts first wins and a backtick inside it opens no span. A comment,
+    a processing instruction, an HTML tag, and a link's destination each read
+    as one piece, and a `</details>` inside one closes nothing, while an
+    opener inside one stays live. A piece left open at the line's end runs to
+    it, since its end may be on a later line. A `<x` that can't start a tag,
+    such as `n<k ` before a backtick, is text.
 
-    A span that starts after an unclosed `<x` is in doubt too. The backtick
-    may sit in a tag's attributes, where it opens no span, or the `<x` may be
-    text, as it is when no `>` follows. A span in doubt is read as `_mask_code`
-    reads every line in doubt: its openers stay live and its closers are
-    masked. The tag is looked for from the line's start, since a tag with
-    backticks in two attributes spans more than one match.
+    When `doubt` is set, a span is read the same way, since GitHub may not
+    show it as code. A backslash escapes the character after it.
     """
     out: list[str] = []
-    pos = 0
-    in_tag = _in_tag(text)
-    while (span := _CODE_SPAN.search(text, pos)) is not None:
-        start = span.start()
-        slashes = len(text[:start]) - len(text[:start].rstrip("\\"))
-        if slashes % 2:
-            out.append(text[pos:start + 1])
-            pos = start + 1
+    unpaired = False
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        end = None
+        if ch == "\\":
+            out.append(text[i:i + 2])
+            i += 2
             continue
-        out.append(text[pos:start])
-        if doubt or in_tag[start]:
-            out.append(_mask_closers(span.group(0)))
-        else:
-            out.append(span.group(0).replace("<", _MASK))
-        pos = span.end()
-    out.append(text[pos:])
-    return "".join(out)
+        if ch == "`":
+            run = n - i - len(text[i:].lstrip("`"))
+            close = re.compile(rf"(?<!`)`{{{run}}}(?!`)").search(text, i + run)
+            if close is None:
+                unpaired = True
+                out.append(text[i:i + run])
+                i += run
+                continue
+            span = text[i:close.end()]
+            out.append(_INNER_CLOSER.sub(_MASK, span) if doubt else span.replace("<", _MASK))
+            i = close.end()
+            continue
+        if text.startswith("<!--", i):
+            found = text.find("-->", i + 4)
+            end = n if found < 0 else found + 3
+        elif text.startswith("<?", i):
+            found = text.find("?>", i + 2)
+            end = n if found < 0 else found + 2
+        elif ch == "<" and (tag := _TAG_START.match(text, i)):
+            if tag.group(1) or tag.end() == n:
+                end = tag.end()
+        elif text.startswith("](", i):
+            end = _link_end(text, i + 2)
+        if end is None:
+            out.append(ch)
+            i += 1
+            continue
+        out.append(ch + _INNER_CLOSER.sub(_MASK, text[i + 1:end]))
+        i = end
+    return "".join(out), unpaired
+
+
+def _link_end(text: str, start: int) -> int:
+    """Where a link's destination and title, starting at `start`, end: past
+    the `)` that balances the `(` before `start`, or the line's end."""
+    depth = 1
+    quote = None
+    for k in range(start, len(text)):
+        ch = text[k]
+        if quote:
+            if ch == quote:
+                quote = None
+        elif ch in "\"'" and text[k - 1] in " \t":
+            quote = ch
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                return k + 1
+    return len(text)
 
 
 def _strip_comments(body: str) -> str:
