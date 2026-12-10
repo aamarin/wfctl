@@ -621,6 +621,15 @@ def test_a_long_line_of_spans_after_an_open_tag_reads_in_linear_time() -> None:
     assert time.perf_counter() - started < 1
 
 
+def test_a_span_starting_inside_a_comment_hides_nothing_after_it() -> None:
+    """Security review run 007 (s1): a backtick inside one comment paired with
+    one inside a later comment, and masking that span hid the second
+    comment's opener from the strip. GitHub reads the first comment first, so
+    both comments render as nothing."""
+    body = f"Note <!-- a `b --> x <!-- c` {SLUG} -->\n"
+    assert SLUG not in _sections.visible(body)
+
+
 def test_a_nul_byte_in_the_body_closes_no_block() -> None:
     """Security review run 003 (s3): the mask character is NUL, so a NUL the
     author wrote came back as `<` and `\\x00/details>` closed the block."""
