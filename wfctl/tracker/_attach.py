@@ -95,35 +95,49 @@ def _is_url(target: str) -> bool:
     return re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", target) is not None
 
 
-def _points_at(target: str, base: Path, drawing: Path) -> bool:
+def _points_at(target: str, base: Path, drawing: Path, by_name: bool = False) -> bool:
     """Does an image target name the drawing on disk?
 
     A relative target resolves against `base`, the folder the body was written
     in. Comparing resolved paths catches `drawing.svg`, `./drawing.svg`, and
     the absolute path alike (failure family P1), and a URL never matches, even
     one ending in the same file name.
+
+    With `by_name`, any local target with the drawing's file name matches. A
+    body read back from the tracker was written from another folder, or names
+    the private copy an earlier attempt sent, so its folder can't be resolved
+    and only the name still identifies the drawing.
     """
     target = target.strip("<>")
     if not target or _is_url(target):
         return False
+    if by_name:
+        return Path(target).name == drawing.name
     path = Path(target).expanduser()
     if not path.is_absolute():
         path = base / path
     return path.resolve() == drawing.resolve()
 
 
-def _references(body: str, base: Path, drawing: Path) -> list[re.Match[str]]:
-    return [m for m in _IMAGE.finditer(body) if _points_at(m.group(2), base, drawing)]
+def _references(
+    body: str, base: Path, drawing: Path, by_name: bool = False,
+) -> list[re.Match[str]]:
+    return [
+        m for m in _IMAGE.finditer(body) if _points_at(m.group(2), base, drawing, by_name)
+    ]
 
 
-def check_drawing(file: str, alt: str, body: str, body_dir: Path) -> Drawing | AttachResult:
+def check_drawing(
+    file: str, alt: str, body: str, body_dir: Path, *, by_name: bool = False,
+) -> Drawing | AttachResult:
     """Check a drawing and the body that references it, before any backend call.
 
     Returns the `Drawing` to attach, or an `invalid` result naming the rule
     that failed (data-model.md, Drawing). `file` resolves against the current
     folder, and a relative reference in `body` against `body_dir`. Every
     attaching command calls this one function, so a file one command refuses
-    is refused by all of them (failure family P4).
+    is refused by all of them (failure family P4). `by_name` is for a body
+    read back from the tracker, as `_points_at` says.
     """
     def invalid(rule: str) -> AttachResult:
         return AttachResult("invalid", detail=rule)
@@ -135,8 +149,10 @@ def check_drawing(file: str, alt: str, body: str, body_dir: Path) -> Drawing | A
         return invalid("the alt text is empty")
     if "\n" in alt or "\r" in alt:
         return invalid("the alt text holds a line break")
-    if "]" in alt:
-        return invalid("the alt text holds ']', which ends a Markdown image's alt text")
+    if "[" in alt or "]" in alt:
+        return invalid("the alt text holds a square bracket, which breaks the Markdown image")
+    if "\\" in alt:
+        return invalid("the alt text holds a backslash, which can escape the closing ']'")
     if "#" in alt:
         return invalid("the alt text holds '#', which the tracker reads as a separator")
 
@@ -160,7 +176,7 @@ def check_drawing(file: str, alt: str, body: str, body_dir: Path) -> Drawing | A
     elif not head.startswith(signatures):
         return invalid(f"{path.name} isn't a {suffix.lstrip('.').upper()} file")
 
-    found = _references(body, body_dir, path)
+    found = _references(body, body_dir, path, by_name)
     if len(found) != 1:
         return invalid(
             f"the body has {len(found)} image references to {path.name}, and needs exactly one, "
@@ -234,23 +250,20 @@ def read_body(repo_root: Path, section: str, item: str) -> tuple[str | None, Att
     return body, None
 
 
-def _verdict(
-    item: str, drawing: Drawing, sent: str, body: str, body_dir: Path,
-) -> AttachResult:
+def _verdict(item: str, drawing: Drawing, body: str, body_dir: Path) -> AttachResult:
     """Does the body read back show the drawing?
 
-    Not when it still points at the drawing on disk, as the body first named
-    it or as the path of the copy wfctl sent, and not when it lost the alt
-    text.
+    Not when any local reference still has the drawing's file name, whether
+    the body names the drawing on disk or the copy wfctl sent, and not when
+    it lost the alt text.
     """
-    left = _references(body, body_dir, drawing.path)
+    left = _references(body, body_dir, drawing.path, by_name=True)
     if left:
         return AttachResult(
             "not-shown", item, f"the body still references {left[0].group(2).strip('<>')}",
         )
-    for path in (str(drawing.path), sent):
-        if path in body:
-            return AttachResult("not-shown", item, f"the body still references {path}")
+    if str(drawing.path) in body:
+        return AttachResult("not-shown", item, f"the body still references {drawing.path}")
     if not any(m.group(1) == drawing.alt for m in _IMAGE.finditer(body)):
         return AttachResult("not-shown", item, f"the body lost the alt text {drawing.alt!r}")
     return AttachResult("shown", item)
@@ -275,18 +288,30 @@ def attach(
     fails, and a path into the user's own folders would then publish their
     username. The folder is private to the user and removed whatever happens
     (research R11). `wrote` is called with `attach` only when the drawing
-    shows, so the event log never records an upload nobody can see.
+    shows, so the event log never records an upload nobody can see. Spaces in
+    the copy's name become hyphens, so its reference needs no `<>` form.
     """
-    folder = Path(tempfile.mkdtemp(prefix="wfctl-attach-"))
     try:
-        copy = folder / drawing.path.name
-        shutil.copyfile(drawing.path, copy)
+        folder = Path(tempfile.mkdtemp(prefix="wfctl-attach-"))
+    except OSError as error:
+        return AttachResult("failed", item, f"can't make a private copy: {error}")
+    try:
+        copy = folder / re.sub(r"\s+", "-", drawing.path.name)
+        if "#" in str(copy):
+            return AttachResult(
+                "failed", item, f"the temporary folder {folder} holds '#', which the tracker "
+                "reads as the start of the alt text",
+            )
         target = f"<{copy}>" if any(c.isspace() for c in str(copy)) else str(copy)
         sent = body.replace(drawing.reference, f"![{drawing.alt}]({target})", 1)
         body_file = folder / "body.md"
-        handle = os.open(body_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(handle, "w") as out:
-            out.write(sent)
+        try:
+            shutil.copyfile(drawing.path, copy)
+            handle = os.open(body_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(handle, "w") as out:
+                out.write(sent)
+        except OSError as error:
+            return AttachResult("failed", item, f"can't make a private copy: {error}")
         _name, argv, code, detail = _tracker._resolve_read(
             repo_root, section, "attach",
             {"id": item, "file": str(copy), "alt": drawing.alt, "body_file": str(body_file)},
@@ -313,10 +338,22 @@ def attach(
     if stopped is not None:
         return stopped
     assert shown_body is not None
-    outcome = _verdict(item, drawing, str(copy), shown_body, body_dir)
+    outcome = _verdict(item, drawing, shown_body, body_dir)
     if outcome.code == "shown":
         wrote("attach")
     return outcome
+
+
+def placeholder(drawing: Drawing, body: str) -> str:
+    """The body with the drawing's reference reduced to its file name.
+
+    `create` and `edit` write the body before the upload, and a tracker keeps
+    every version of it, so the body they send names no folder of the
+    user's. A retry with no body file still finds the reference by name.
+    """
+    name = drawing.path.name
+    target = f"<{name}>" if any(c.isspace() for c in name) else name
+    return body.replace(drawing.reference, f"![{drawing.alt}]({target})", 1)
 
 
 def attach_to(
@@ -349,7 +386,7 @@ def attach_to(
     if stopped is not None:
         return stopped
     assert current is not None
-    drawing = check_drawing(file, alt, current, body_dir)
+    drawing = check_drawing(file, alt, current, body_dir, by_name=True)
     if isinstance(drawing, AttachResult):
         return drawing
     return attach(repo_root, section, item, drawing, current, body_dir, wrote=wrote)

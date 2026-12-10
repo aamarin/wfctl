@@ -23,6 +23,7 @@ if TYPE_CHECKING:
         attach,
         attach_to,
         check_drawing,
+        placeholder,
         preflight,
         prepare,
     )
@@ -48,6 +49,7 @@ _LAZY = {
     "attach": ("._attach", "attach"),
     "attach_to": ("._attach", "attach_to"),
     "check_drawing": ("._attach", "check_drawing"),
+    "placeholder": ("._attach", "placeholder"),
     "preflight": ("._attach", "preflight"),
     "prepare": ("._attach", "prepare"),
     "SearchResult": ("._tracker", "SearchResult"),
@@ -77,6 +79,7 @@ __all__ = [
     "dispatch_output",
     "edit",
     "load_key_pattern",
+    "placeholder",
     "preflight",
     "prepare",
     "read_fields",

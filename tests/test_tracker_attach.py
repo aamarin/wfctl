@@ -964,3 +964,22 @@ def test_alt_without_an_attach_names_the_verb_change_has(fake: types.SimpleNames
     code, out = _wfctl("change", "content", "5", "--alt", "Flow")
     assert code == 2
     assert "attach" in out and "--attach and --alt go together" not in out, out
+
+
+def test_a_temporary_folder_holding_a_hash_uploads_nothing(
+    fake: types.SimpleNamespace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Code review, run 001 (c2). The tracker splits `{file}#{alt}` at the
+    first `#`, and the copy's path starts with the system's temporary folder,
+    which no earlier check sees."""
+    drawing = _drawing(fake.work)
+    body = _body(fake.work, "![Flow](drawing.svg)")
+    odd = tmp_path / "tmp#1"
+    odd.mkdir()
+    monkeypatch.setattr("tempfile.tempdir", str(odd))
+    code, out = _wfctl("issue", "attach", "7", str(drawing), "--alt", "Flow",
+                       "--body-file", str(body))
+    assert _last(out).startswith("attach: failed 7"), out
+    assert code == 1
+    assert "attach" not in _verbs(fake)
+    assert list(odd.iterdir()) == []

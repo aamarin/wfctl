@@ -4319,8 +4319,10 @@ def _attach_usage(
         return None
     if file is not None:
         return f"'{verb}' takes no file argument"
-    if (attach is None) != (alt is None):
-        return "--attach and --alt go together"
+    if alt is not None and attach is None:
+        return "--alt goes with --attach on create and edit, or with the 'attach' verb"
+    if attach is not None and alt is None:
+        return "--attach needs --alt, the drawing's alt text"
     if attach is not None and verb not in ("create", "edit"):
         return "--attach applies to create and edit"
     if attach is not None and verb == "edit" and body is None and body_file is None:
@@ -4350,6 +4352,8 @@ def _report_attach(
     The last line is always `attach: <code>`. When the item exists and the
     drawing doesn't show, a `retry:` line before it gives the command that
     tries the upload again, with absolute paths so it runs from any folder.
+    Without a body file, the retry finds the drawing in the tracker's body by
+    its file name, which is all the body `create` and `edit` sent names.
     `print` rather than `console.print`, so rich neither wraps the line nor
     reads a bracket in the detail as markup.
     """
@@ -4387,6 +4391,7 @@ def _create_and_attach(
     if isinstance(checked, tracker.AttachResult):
         return _report_attach(checked, "issue", attach, alt, body_file)
     recorder = _issue_write_recorder(agent_dir, branch)
+    params = {**params, "body": tracker.placeholder(checked, body)}
     code, out = tracker.dispatch_output(agent_dir, repo_root, "create", params, wrote=recorder)
     item = next((line.strip() for line in out.splitlines() if line.strip()), None)
     if code != 0:
@@ -4423,7 +4428,9 @@ def _edit_and_attach(
     if isinstance(checked, tracker.AttachResult):
         return _report_attach(checked, "issue", attach, alt, body_file)
     recorder = _issue_write_recorder(agent_dir, branch)
-    code = tracker.edit(agent_dir, repo_root, issue_id, title, body, wrote=recorder)
+    code = tracker.edit(
+        agent_dir, repo_root, issue_id, title, tracker.placeholder(checked, body), wrote=recorder,
+    )
     if code != 0:
         stopped = tracker.AttachResult("failed", issue_id, f"'edit' exited {code}")
         _report_attach(stopped, "issue", attach, alt, body_file)
