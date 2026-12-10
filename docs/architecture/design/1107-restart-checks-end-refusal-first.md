@@ -156,6 +156,11 @@ stay in step.
 - The notice prints once per session, like `hold`. If a conversation takes the
   branch over and later loses it again, it isn't told a second time, because
   `decide` finds the earlier `hold-session` and returns nothing.
+- The `hold` after a restart already under way asks the same question. Its
+  notice tells the user to run `/end-session restart`, and if another
+  conversation took the branch over after the hook sent that command, `wfctl
+  end` would refuse it. So that notice then names `/start-session` first. The
+  event still reads `hold`, so the notice still prints once.
 
 ## Verification
 

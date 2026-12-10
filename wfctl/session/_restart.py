@@ -80,7 +80,7 @@ END = "end"
 CLEAR = "clear"
 HOLD = "hold"
 HOLD_CHILDREN = "hold-children"
-# Logged as `hold-session`, the name the spec and the log readers use. The
+# Logged as `hold-session`, the name the spec uses and `decide` reads back. The
 # constant is named for the owner, not the session, because the identity rules
 # test reads any constant whose name ends in "session" as a host variable.
 HOLD_OWNER = "hold-session"
@@ -344,6 +344,10 @@ class Decision:
     `children` is set only on `HOLD_CHILDREN`, and carries descriptions rather
     than a count so the event log says *which* children held the restart. A
     tuple because the dataclass is frozen and tests compare whole decisions.
+
+    `end_refused` is set only on `HOLD`, when `wfctl end` would now refuse this
+    conversation. It changes the notice and nothing logged: the event still
+    reads `hold`, which is what keeps the hold to one notice either way.
     """
 
     kind: str
@@ -351,6 +355,7 @@ class Decision:
     send: dict | None = None
     end_pos: int | None = None
     children: tuple[str, ...] = ()
+    end_refused: bool = False
 
     @property
     def texts(self) -> list[str]:
@@ -376,9 +381,9 @@ def decide(
     `find_handle`, `find_children` and `find_holder` are callables rather than
     values because one is a subprocess and the others are passes over the
     transcript and the event log, and only the reply ends that would begin a
-    restart need any of them — most decide nothing
-    and should not pay for them. None of them has a default: a correctness condition
-    that a caller can omit is one that new callers will omit.
+    restart need any of them — most decide nothing and should not pay for them.
+    None of them has a default: a correctness condition that a caller can omit is
+    one that new callers will omit.
 
     The rules, first match wins, are `data-model.md`'s table, with two exceptions:
     the children hold is #425's and the ownership hold is #1107's, while that
@@ -442,7 +447,15 @@ def decide(
             if handle:
                 return Decision(CLEAR, handle=handle, end_pos=end_after[0])
             return Decision(NOTHING) if decided(SKIP, pos) else Decision(SKIP)
-        return Decision(NOTHING) if decided(HOLD, pos) else Decision(HOLD)
+        if decided(HOLD, pos):
+            return Decision(NOTHING)
+        # The notice sends the user to `/end-session restart`. The check before
+        # `END` passed, but another conversation can take the branch over
+        # between the send and the stop, and `wfctl end` then refuses that
+        # command too, with no later notice to say why.
+        from ._session import end_refuses
+
+        return Decision(HOLD, end_refused=end_refuses(find_holder()))
 
     # Nothing is under way, so this reply end would begin one. Ownership first,
     # because `END` asks for a turn whose stop `wfctl end` records, and when `end`
@@ -520,6 +533,16 @@ def message(decision: Decision, repo_root: Path) -> str | None:
     Code prints under `Stop hook feedback:` (#298). The model channel would invite
     the agent to act on the pane itself, which is the act it is refused.
     """
+    if decision.kind == HOLD and decision.end_refused:
+        # `/start-session` first, since `wfctl end` refuses this conversation
+        # until it holds the branch again. Its stop then lands after the planned
+        # end, so the hook still sends the clear.
+        return (
+            "session restart held: /end-session restart recorded no stop, and this "
+            "conversation no longer holds the branch — context not cleared; run "
+            "/start-session, then /end-session restart, and the hook sends /clear "
+            "once the stop is recorded"
+        )
     if decision.kind == HOLD:
         # Only the stop. The hook already sent `/end-session restart`, so a stop
         # typed by hand lands after a planned end and the next reply end sends
@@ -719,8 +742,9 @@ def run_hook(
     if not state_dir.is_dir():
         return None
 
-    # Past the threshold check, so a reply end that decides nothing loads only
-    # this module and the event reader.
+    # Past the threshold check, so a reply end under it loads none of these.
+    # One over it loads the event reader and `_session`, whose own imports are
+    # already loaded here.
     from ._session import presented_identity
 
     events = read_events(state_dir)
