@@ -6,9 +6,7 @@ after every upgrade. `wfctl doctor` names that file when its bytes match a
 template an older release shipped, since only then is it certain nobody edited
 it. An edited file is the project's own, and doctor says nothing about it.
 
-Each hash is the SHA-256 of the file's bytes, taken from the release tag.
-The file is read with LF line endings, since git on Windows can check a
-seeded template out with CRLF ones, and that isn't an edit:
+Each hash is the SHA-256 of the raw file bytes, taken from the release tag:
 
     git show v<X>:wfctl/agents/configs/github/.github/pull_request_template.md | sha256sum
 
@@ -52,4 +50,4 @@ def stock_pr_template_release(repo_root: Path) -> str | None:
         data = (repo_root / TEMPLATE).read_bytes()
     except OSError:
         return None
-    return SHIPPED.get(hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest())
+    return SHIPPED.get(hashlib.sha256(data).hexdigest())

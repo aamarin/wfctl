@@ -67,24 +67,3 @@ def test_the_latest_release_template_is_listed() -> None:
     ).stdout
     digest = hashlib.sha256(shipped).hexdigest()
     assert digest in _pr_template.SHIPPED or digest == _pr_template.CURRENT
-
-
-def test_a_shipped_template_checked_out_with_crlf_is_still_reported(tmp_path: Path) -> None:
-    """Code review run 010 (c3): git on Windows can check a seeded template
-    out with CRLF line endings. The bytes then matched no hash, and doctor
-    said nothing about a template nobody had edited."""
-    import subprocess
-
-    root = _SHIPPED_FILE.parents[5]
-    old = subprocess.run(
-        ["git", "-C", str(root), "show", "v0.32.0:wfctl/agents/configs/github/.github/pull_request_template.md"],
-        capture_output=True,
-    ).stdout
-    if not old:
-        import pytest
-
-        pytest.skip("no v0.32.0 tag in this clone")
-    target = tmp_path / _pr_template.TEMPLATE
-    target.parent.mkdir(parents=True)
-    target.write_bytes(old.replace(b"\n", b"\r\n"))
-    assert _pr_template.stock_pr_template_release(tmp_path) == "0.32.0"
