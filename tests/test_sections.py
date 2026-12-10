@@ -996,3 +996,51 @@ def test_a_block_opened_and_closed_in_one_cell_hides_only_that_cell() -> None:
     collapsed block, so the text after the table stays visible."""
     body = f"| <details>hid</details> | b |\n|---|---|\n\n{SLUG}\n"
     assert SLUG in _sections.visible(body)
+
+
+@pytest.mark.parametrize("tag", ["script", "textarea", "style", "title", "xmp"])
+def test_a_closer_inside_a_raw_text_element_closes_nothing(tag: str) -> None:
+    """Security review run 010 (s3): a browser reads everything inside a
+    `<script>`, `<textarea>`, `<style>`, `<title>`, or `<xmp>` as text up to
+    its own closer, so a `</details>` there ends no block. It ended the block
+    here, and a disclosure GitHub keeps collapsed counted."""
+    body = f"<details>\n<{tag}></details></{tag}>\n\n{SLUG}\n</details>\n"
+    assert SLUG not in _sections.visible(body)
+
+
+def test_a_lowercase_declaration_before_an_opener_hides_no_opener() -> None:
+    """Security review run 010 (s1): markdown-it-py follows CommonMark 0.31,
+    which reads `<!x ...>` as one declaration, but GitHub shows `<!x` as text
+    and opens the `<details>` after it. The opener was lost, so the block's
+    contents counted."""
+    body = f"Note <!x <details><summary>Review</summary>\n\n{SLUG}\n\n</details>\n"
+    assert SLUG not in _sections.visible(body)
+
+
+@pytest.mark.parametrize(
+    "inner",
+    ["<svg><desc>", "<svg><foreignObject>", "<svg><title>", "<math><mi>", "<math><mtext>"],
+)
+def test_a_closer_inside_an_open_svg_or_math_text_element_closes_nothing(inner: str) -> None:
+    """Security review run 010 (s1, s2): SVG's `<desc>`, `<foreignObject>`, and
+    `<title>`, and MathML's text elements, bound a browser's search for an open
+    `<details>` the way a table cell does, so the closer is ignored."""
+    body = f"<details>{inner}</details>{SLUG}\n"
+    assert SLUG not in _sections.visible(body)
+
+
+@pytest.mark.parametrize("pipes", [1, 40])
+def test_escaped_pipes_in_a_cell_keep_its_block_hidden(pipes: int) -> None:
+    """Security review run 010 (s2): markdown-it-py gives a cell's text with
+    each `\\|` turned into `|`, so the cell wasn't found in its row and every
+    cut landed to the left of where it belonged. The end of a collapsed block
+    then stayed in the visible text."""
+    body = "| a " + "\\|" * pipes + f" <details>{SLUG}</details> | z |\n|---|---|\n"
+    assert SLUG not in _sections.visible(body)
+
+
+def test_text_after_escaped_pipes_and_a_closed_block_stays_visible() -> None:
+    """The fix for run 010 must still place a cell's later text correctly, so
+    a disclosure after a closed block in the same cell counts."""
+    body = "| a \\| b <details>hid</details> " + SLUG + " | z |\n|---|---|\n"
+    assert SLUG in _sections.visible(body)
