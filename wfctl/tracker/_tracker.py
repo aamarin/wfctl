@@ -666,8 +666,8 @@ def run_verb(
         return code, None, detail
     try:
         result = subprocess.run(
-            argv, capture_output=True, text=True, encoding="utf-8", cwd=repo_root,
-            timeout=READ_TIMEOUT,
+            argv, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=repo_root, timeout=READ_TIMEOUT,
         )
     except subprocess.TimeoutExpired as e:
         return "timeout", None, str(e)
@@ -720,8 +720,8 @@ def search(repo_root: Path, query: str, limit: int) -> SearchResult:
         return SearchResult(code, detail=detail, tracker=name)
     try:
         result = subprocess.run(
-            argv, capture_output=True, text=True, encoding="utf-8", cwd=repo_root,
-            timeout=READ_TIMEOUT,
+            argv, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=repo_root, timeout=READ_TIMEOUT,
         )
     except subprocess.TimeoutExpired as e:
         return SearchResult("timeout", detail=str(e), tracker=name)

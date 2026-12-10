@@ -51,7 +51,9 @@ _SVG_PREAMBLE = re.compile(
 
 # Every placeholder `attach` takes, filled with stand-ins so `preflight` can
 # check the template before there's an item or a body to fill it with.
-_STAND_INS = {"id": "-", "file": "-", "alt": "-", "body_file": "-"}
+_STAND_INS = {
+    "id": "-", "file": "-", "alt": "-", "body_file": "-", "title": "-", "body": "-",
+}
 
 
 @dataclass(frozen=True)
@@ -211,14 +213,18 @@ def check_drawing(
     return Drawing(path, alt.strip(), found[0].group(0))
 
 
-def preflight(repo_root: Path, section: str) -> AttachResult | None:
-    """None when the section maps both `attach` and `content`, else why not.
+def preflight(
+    repo_root: Path, section: str, also: tuple[str, ...] = (),
+) -> AttachResult | None:
+    """None when the section maps `attach`, `content`, and each verb in
+    `also`, else why not.
 
     Runs before anything is filed or uploaded. Without `content`, wfctl can't
     read the body back, so a backend that maps only `attach` is `unsupported`
-    too, as the maintainer decided for E1.
+    too, as the maintainer decided for E1. `create --attach` passes `create`
+    in `also`, so a backend without it is refused before anything runs.
     """
-    for verb in ("attach", "content"):
+    for verb in ("attach", "content", *also):
         name, argv, code, detail = _tracker.resolve_read(repo_root, section, verb, _STAND_INS)
         if argv is not None:
             continue
@@ -360,7 +366,8 @@ def attach(
         timeout = _ATTACH_TIMEOUT
         try:
             result = subprocess.run(
-                argv, capture_output=True, text=True, cwd=repo_root, timeout=timeout,
+                argv, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                cwd=repo_root, timeout=timeout,
             )
         except subprocess.TimeoutExpired:
             wrote("attach-unconfirmed")

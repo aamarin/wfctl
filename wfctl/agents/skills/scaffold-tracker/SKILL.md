@@ -121,8 +121,10 @@ verb out.
 
 `attach` uploads one drawing, an SVG, PNG, GIF, or JPEG file, to an issue
 that exists. It writes the body in `{body_file}` to the issue, with the
-body's reference to `{file}` rewritten to the uploaded copy and `{alt}` as
-the alt text. The GitHub backend does both with `gh issue edit {id}
+body's reference to `{file}` rewritten to the uploaded copy's full URL,
+such as `https://...`, and `{alt}` as the alt text. wfctl reads a reference
+with no URL scheme as a local file that didn't upload, so a path such as
+`/uploads/flow.svg` reports `not-shown`. The GitHub backend does both with `gh issue edit {id}
 --body-file {body_file} --attach {file}#{alt}`. wfctl checks the file and the
 reference before it calls `attach`, and afterward reads the body back through
 `content` to see whether the drawing shows. A backend that maps `attach`

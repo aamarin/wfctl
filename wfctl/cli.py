@@ -4145,7 +4145,7 @@ def issue_cmd(
     comment: str = typer.Option(None, "--comment", help="Comment text (close)"),
     body: str = typer.Option(None, "--body", help="Body text (comment / create / edit)"),
     body_file: str = typer.Option(
-        None, "--body-file", help="Read the body from this file (create / edit / attach)",
+        None, "--body-file", help="Read the body from this file (create / edit / attach; edit --attach needs it)",
     ),
     attach: str = typer.Option(
         None, "--attach", help="A drawing the body references, to upload (create / edit)",
@@ -4324,7 +4324,7 @@ def _attach_usage(
     if file is not None:
         return f"'{verb}' takes no file argument"
     if alt is not None and attach is None:
-        return "--alt goes with --attach on create and edit, or with the 'attach' verb"
+        return "--alt needs a drawing to describe, given with --attach or the 'attach' verb"
     if attach is not None and alt is None:
         return "--attach needs --alt, the drawing's alt text"
     if attach is not None and verb not in ("create", "edit"):
@@ -4399,6 +4399,9 @@ def _create_and_attach(
     from wfctl import tracker
 
     body = params.get("body", "")
+    stopped = tracker.preflight(repo_root, "verbs", ("create",))
+    if stopped is not None:
+        return _report_attach(stopped, "issue", attach, alt, body_file, security)
     checked = tracker.prepare(repo_root, "verbs", attach, alt, body, _body_dir(body_file))
     if isinstance(checked, tracker.AttachResult):
         return _report_attach(checked, "issue", attach, alt, body_file, security)
