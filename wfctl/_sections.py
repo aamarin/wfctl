@@ -50,6 +50,11 @@ _MASK = "\x00"
 # backtick is escaped, which a fixed-width lookbehind can't count.
 _CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 
+# An HTML tag opened and not yet closed at the end of the text. A backtick after
+# one sits in the tag's attributes, since CommonMark reads the tag first when its
+# `<` comes first.
+_OPEN_TAG = re.compile(r"<[A-Za-z][^<>]*\Z")
+
 # An opening tag with any attributes, or a closing one, in any case. Group 1 is
 # set on a closing tag.
 _DETAILS_TAG = re.compile(r"<(/)?details(?:\s[^>]*)?\s*/?>", re.IGNORECASE)
@@ -322,14 +327,16 @@ def _mask_spans(text: str) -> str:
     """`text` with each `<` inside an inline code span masked.
 
     A backtick after an odd run of backslashes is escaped and opens nothing,
-    as CommonMark reads it, so the search moves past it.
+    as CommonMark reads it, so the search moves past it. So does a backtick
+    inside an HTML tag's attributes. A tag whose `>` never comes is still read
+    as a tag, since leaving a tag live can only hide more text from the check.
     """
     out: list[str] = []
     pos = 0
     while (span := _CODE_SPAN.search(text, pos)) is not None:
         start = span.start()
         slashes = len(text[:start]) - len(text[:start].rstrip("\\"))
-        if slashes % 2:
+        if slashes % 2 or _OPEN_TAG.search(text, pos, start):
             out.append(text[pos:start + 1])
             pos = start + 1
             continue
