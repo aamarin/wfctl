@@ -14,7 +14,9 @@ Each hash is the SHA-256 of the raw file bytes, taken from the release tag:
 its release isn't cut yet, and a repo holding it has nothing newer to take.
 When the shipped template changes, move the old `CURRENT` into `SHIPPED` under
 the releases that shipped it, and set `CURRENT` to the new file's hash.
-`tests/test_pr_template_hashes.py` fails until both are done.
+`tests/test_pr_template_hashes.py` fails until both are done: one test reads
+the shipped file, and another reads the template at the latest release tag,
+which runs wherever the clone has tags.
 """
 from __future__ import annotations
 
