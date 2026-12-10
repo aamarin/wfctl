@@ -36,7 +36,7 @@ SHIPPED: dict[str, str] = {
     "dbdcfe08cbd18eb745afb30548b0fa4d3fc09ed2eab24b1da77ef8c497fd935b": "0.32.0",
 }
 
-CURRENT = "5f6e98560dc10d304475190456b7154956c8b64084b4a2fbf9c9abe960691afb"
+CURRENT = "524f5c9e71fde640fa591bfc82567344eb0c880c943634d856c748992a463889"
 
 
 def stock_pr_template_release(repo_root: Path) -> str | None:

@@ -55,7 +55,7 @@ Not a file inventory: the diff already lists the files.
 ## Limitations and decisions
 <!--
 Omit this section when nothing is unmet, no material risk remains, and no
-decision waits on the reviewer.
+decision waits on the reviewer or was made without their approval.
 
 List each unmet success criterion with its result and target, each material
 risk, each decision made without a person's approval, such as a record the
@@ -81,10 +81,10 @@ A testing exemption claim goes here, as the testing policy asks.
 ## Engineering details
 <!--
 Give the consequential decisions, the alternatives you weighed and why each
-lost, and any disclosure a check requires. Keep every required disclosure
-visible, outside comments and collapsed blocks, including the two answers
-below. Collapse only supporting detail, such as method notes, tables, or long
-output:
+lost, and the two answers below. A decision that waits on the reviewer, or that
+you made without their approval, goes under Limitations and decisions. Keep
+every required disclosure visible, outside comments and collapsed blocks.
+Collapse only supporting detail, such as method notes, tables, or long output:
 
 <details>
 <summary>Supporting detail</summary>
