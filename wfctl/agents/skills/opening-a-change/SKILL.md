@@ -476,8 +476,9 @@ section keeps the one rule that applies only to a PR body.
 paragraph has no set, location, count, or branch for the reader to hold, and the
 diff already is the before and after. The only thing left to draw is a
 paraphrase of the new text, which repeats what the summary already says.
-So Before / After reads `N/A`, or at most one high-level line naming the new
-order when a document was reorganized. A text edit that changes a rule the text
+So leave Before / After out when the template's omit line allows it, or write
+`N/A` in an older template that has none. At most, write one high-level line
+naming the new order when a document was reorganized. A text edit that changes a rule the text
 states, such as a skill's branching instruction, is not this case; the rule has
 a before and after, and it is drawn like any other. The test is what the change
 does and not how much of it there is, so a one-line code change that flips a
