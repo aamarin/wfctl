@@ -1199,3 +1199,13 @@ def test_many_summaries_between_comments_read_in_linear_time() -> None:
     started = time.perf_counter()
     _sections.visible(body)
     assert time.perf_counter() - started < 3
+
+
+@pytest.mark.parametrize("piece", ["<!X  ", "<![CDATA[ "], ids=["declaration", "cdata"])
+def test_a_declaration_after_an_open_comment_is_text(piece: str) -> None:
+    """Code review run 010 (c1): after a `<!--` that never closes, GitHub shows
+    a later declaration or CDATA section in the same paragraph as text. Read
+    as markup, it swallowed the `<details>` opener after it, and the block's
+    contents counted."""
+    body = f"a <!--{piece}<details>\n{SLUG}\n"
+    assert SLUG not in _sections.visible(body)
