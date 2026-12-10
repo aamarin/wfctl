@@ -682,9 +682,13 @@ def test_the_retry_after_a_failed_change_attach_names_change_attach(
 # --- what gets recorded ---------------------------------------------------
 
 
-def test_a_shown_drawing_is_recorded_and_a_failed_one_is_not(
+def test_a_shown_drawing_is_recorded_as_an_attach_and_any_other_upload_as_unconfirmed(
     fake: types.SimpleNamespace,
 ) -> None:
+    """Security review, run 002 (s3). An upload that fails or doesn't show can
+    still have rewritten the body, and every write wfctl makes is logged. Only
+    a shown drawing is logged as the attach, since that entry counts as the
+    attach done and can lift a hold on the step."""
     _drawing(fake.work)
     body = _body(fake.work, "![Flow](drawing.svg)")
     _create(body, "drawing.svg")
@@ -693,7 +697,22 @@ def test_a_shown_drawing_is_recorded_and_a_failed_one_is_not(
 
     fake.behave(attach={"exit": 1})
     _create(body, "drawing.svg")
-    assert _actions(fake.agent_dir)[3:] == ["issue-create"]
+    assert _actions(fake.agent_dir)[3:] == ["issue-create", "issue-attach-unconfirmed"]
+
+    fake.behave(**{"pr-attach": {"how": "ignore"}})
+    _wfctl("change", "attach", "88", "drawing.svg", "--alt", "Flow", "--body-file", str(body))
+    assert _actions(fake.agent_dir)[5:] == ["change-attach-unconfirmed"]
+
+
+def test_an_upload_that_never_started_records_nothing(fake: types.SimpleNamespace) -> None:
+    """Nothing reached the tracker, so there is no write to log."""
+    _drawing(fake.work)
+    body = _body(fake.work, "![Flow](drawing.svg)")
+    attach = list(fake.full_verbs["attach"])
+    attach[0] = "/no/such/program"
+    fake.configure(verbs={**fake.full_verbs, "attach": attach})
+    _wfctl("issue", "attach", "7", "drawing.svg", "--alt", "Flow", "--body-file", str(body))
+    assert _actions(fake.agent_dir) == []
 
 
 # --- usage ----------------------------------------------------------------
