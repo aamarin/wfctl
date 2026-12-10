@@ -9,9 +9,9 @@ Nothing here changes a skill, a record, `wfctl.json`, the SVG conventions, or #7
 - Verdict: inconclusive
 - Scope: Structurizr, LikeC4, Graphviz, and Mermaid, plus pytm and Threagile, checked against their primary sources on 2026-12-09. wfctl's Context Map and stability drawing, the container view, the data-flow drawing of `security-findings-filing-opt-in`, the drawing of `record-drawing-can-be-svg`, `wfctl/arch/_drawing.py`, `wfctl/arch/_threat_codes.py`, `.github/scripts/check_imports.py`, and `tests/test_architecture_view.py`, all at `main` c45d4750.
 - Ran against: LikeC4 1.61.1 from npm. Structurizr 2026.10.26 with library 6.2.4, from the `structurizr/structurizr` Docker image (digest `sha256:8aebde645a7c`, Java 21.0.13 Temurin). `@hpcc-js/wasm-graphviz` 1.32.1, which reports Graphviz 16.1.2. `@mermaid-js/parser` 2.0.1. pytm 1.4.1 on Python 3.12.3. Threagile wasn't run.
-- Detail: `docs/architecture/scans/1108-pilot/`, holding the models, the check and generation scripts, the two generated SVGs, and the mutation results.
+- Detail: `docs/architecture/scans/1108-pilot/`, holding the models, the check, generation, and layout scripts, the two generated SVGs, one LikeC4 render, and the results.
 
-The verdict is `inconclusive` for two reasons. Nobody has looked at the generated SVGs rendered, so whether they read as well as the hand-drawn ones is unknown. And the maintainer hasn't decided whether to fund the pilot proposed in finding 10.
+The verdict is `inconclusive` because the maintainer hasn't decided how to draw the stability view. On 2026-12-10 they looked at renders of it and didn't like the generated Graphviz SVG that the pilot in finding 10 builds on. A styled LikeC4 render did much better, and LikeC4 can't write the SVG wfctl commits (finding 11).
 
 **The checks that matter came from short rule scripts over a model's JSON, not from the modeling tools. LikeC4 and Structurizr only reject syntax errors, such as an arrow to an element that doesn't exist, while Graphviz and Mermaid accept both syntax errors tried here.** A 129-line script found every structural error seeded into the LikeC4 dependency model, and it reported the same findings on both tools' exports of the unseeded model. The errors were a missing or invented import, a reversed arrow, a stable context importing a volatile one, two contexts claiming one package, and an import with no Context Map arrow. A second, 53-line script found a threat drawn with the wrong response in the LikeC4 data-flow model. No layer found a threat marker moved to the wrong flow. That one stays with a person. wfctl already keeps three of the models this needs as parseable blocks in its own docs, so the recommendation is to extend those rather than adopt a tool.
 
@@ -26,7 +26,7 @@ The verdict is `inconclusive` for two reasons. Nobody has looked at the generate
 | E | Model-to-code conformance for #743's component and container views | Resolved for the component view (finding 3). Outstanding for the container view: its arrows don't say whether a process reads or writes a store, so the single-writer check had nothing to read (finding 6) |
 | F | A component-dependency example, a security example, and a low-complexity control, with the errors each candidate catches and what stays with a person | Resolved (findings 3, 4 and 7) |
 | G | Maintenance cost against the current SVG guidance: agent effort, review, setup, and drift | Resolved (finding 9), with the session's token use not observable from inside it |
-| H | Deterministic, readable SVGs that keep the drawing conventions and can't drift from the model | Outstanding (finding 5): output is deterministic and passes wfctl's SVG reader after post-processing, and nobody has looked at it rendered |
+| H | Deterministic, readable SVGs that keep the drawing conventions and can't drift from the model | Outstanding (findings 5 and 11): output is deterministic and passes wfctl's SVG reader after post-processing, and the maintainer found the rendered stability view not good enough |
 | I | How #743 should relate, and any change to #739 or #947 that needs approval | Resolved (finding 10) |
 | J | One bounded pilot, or why the evidence doesn't justify one | Resolved (finding 10) |
 | K | The maintainer reviews the findings before any issue is filed | Outstanding: proposed follow-ups are listed at the end and none is filed |
@@ -120,7 +120,7 @@ Each generated view was rendered twice with the WebAssembly Graphviz build, and 
 
 `postprocess.py` (108 lines) fixes all four. It folds the transform into the `viewBox`, adds the style block with GitHub's light and dark colors, and puts a class on each text from the group around it. After it runs, `read_svg` reports no problem, reads 19 labels from the stability view, and reads all 11 threat markers from the security view (`1108-pilot/generated/`, with the reader's output in `results/pilot-a-notes.md` and `results/build-b.txt`).
 
-Two drawing conventions don't survive generation. Graphviz places boxes by rank with curved edges, while the style asks for boxes on a grid at coordinates the author chooses. And the generated files are larger: 12.6 KB for the stability view, against 6.9 KB for the hand-drawn one. Generation removes drift, since the SVG is rebuilt from the model on every change. However, nobody has looked at the two SVGs rendered, so row H stays Outstanding until a person compares them with the hand-drawn ones.
+Two drawing conventions don't survive generation. Graphviz places boxes by rank with curved edges, while the style asks for boxes on a grid at coordinates the author chooses. And the generated files are larger: 12.6 KB for the stability view, against 6.9 KB for the hand-drawn one. Generation removes drift, since the SVG is rebuilt from the model on every change. However, the maintainer found the rendered stability view "not looking great", so row H stays Outstanding. Nobody has looked at the security view rendered.
 
 This bears on #1090 only in one way. A generated SVG passes the same reader as a hand-drawn one, so publishing it to an issue or a PR needs no separate path.
 
@@ -166,6 +166,8 @@ Installing the tools took a person's approval in this session. The host refused 
 
 We don't recommend adopting Structurizr or LikeC4. The rule scripts caught every seeded error the modeling tools missed, except a threat marker moved to the wrong flow, which no layer caught. The dependency script also reported the same findings on both tools' exports of the unseeded model. What the tools added over wfctl's existing Mermaid parser is one syntax check, a duplicate id. Against that, they bring a Node or Java dependency, image export through a headless browser, no SVG export at all in LikeC4, and a tool history that changed in 2026 when Structurizr archived its CLI. Mermaid and Graphviz alone can't be the model, since both accept an undefined reference.
 
+Finding 11 shows LikeC4 drawing a more readable stability view than the generated SVG. That is a reason to consider it for pictures people read, not for the checks.
+
 The model wfctl needs is the one it already parses. #743 should keep its scope and its goal. One part of its approach should change before implementation: the checks read the facts from a parseable block beside each view, as `check_imports.py` and `test_architecture_view.py` already do, and not from where boxes and arrows sit in an SVG. Point 4 of #743 reads the stability line from the drawing alone. Finding 3 shows that matching arrows to boxes by coordinates works only by hand, so the bands belong in the block, and the SVG is either generated from it or checked against it. The container view's arrows need to say read or write before its single-writer check can run (finding 6).
 
 The smallest useful pilot generates one view from the model wfctl already checks:
@@ -179,6 +181,25 @@ The smallest useful pilot generates one view from the model wfctl already checks
 If the maintainer finds the generated layout unreadable, the alternative is to keep hand-drawn SVGs and give each edge and marker data attributes naming the elements it joins, so a test can compare the SVG with the model without reading coordinates. We didn't choose this as the pilot, because it leaves the author keeping two copies in step and the check only reports drift after it happens.
 
 Two changes would need separate approval. Generated views don't keep the grid layout that `drawing-style.md` asks for, which is a change to the #770 and #783 conventions. And a check that a threat sits on the right flow needs each threat model item to name its flow, which is a change to #947's record format. #739's set of required views doesn't change.
+
+#### 11. A styled LikeC4 view reads much better than the generated SVG, and a script can shortlist its layouts
+
+This finding came from rendering the stability view in more tools after the findings above, with the maintainer judging each render on 2026-12-10:
+
+1. The pilot's generated Graphviz SVG was "not looking great".
+2. A hand-written Mermaid flowchart was "much better", though its light arrows were hard to read.
+3. LikeC4 with both groups, the commit counts, and every import label was "not horrible".
+4. The same LikeC4 view with larger text, grey shared packages, and dashed boxes for the two contexts with no code package was "significantly better".
+
+LikeC4 lets the model set color, shape, size, text size, border, and spacing, but its automatic layout still decides where the boxes and lines go. `search_layouts.py` tries 600 layouts by changing the direction, the spacing, and the order of the boxes and groups. It then ranks them using the positions in LikeC4's JSON export, penalizing crossed lines, lines through boxes, overlapping labels, long lines, and an awkward page shape (`results/layout-search.txt`).
+
+Against the styled view it started from, the layout we picked (`d-layout/model.c4`, rendered in `generated/context-map-stability-likec4.png`) has one crossing instead of three and lines about 13% shorter, with no label overlapping a box, a line, or another label in either. The agent picked it from the top four by eye, because the score can't tell a crowded layout from a clear one. The maintainer hasn't judged this layout.
+
+Three limits keep this from changing the recommendation:
+
+1. LikeC4 has no SVG export, so the render is a PNG and can't replace the committed drawing, which wfctl's SVG reader checks.
+2. The commit counts and import labels in the model are typed by hand, so nothing stops them drifting from the code.
+3. The score's weights are the agent's choice and were tried on this one view.
 
 ### Assumptions and limits
 
@@ -202,7 +223,7 @@ Each page or API response was read on 2026-12-09.
 
 ### What waits on the maintainer
 
-1. Whether to fund the stability-view pilot in finding 10, after looking at `1108-pilot/generated/context-map-stability.svg` beside the hand-drawn one.
+1. Whether to fund the stability-view pilot in finding 10, given that they didn't like its generated SVG.
 2. Whether #743 takes the revision in finding 10: facts from a parseable block beside each view, bands in that block, and read or write on each container arrow.
 3. Which of these proposed follow-ups to file:
    1. Revise #743's approach as finding 10 describes.
@@ -211,3 +232,4 @@ Each page or API response was read on 2026-12-09.
    4. Make `check_imports.py` refuse a duplicate node id in the Context Map.
    5. Add read or write to the container view's arrows, and a check that reads them.
    6. A check that a threat marker's shape matches the list its item is in (B1), which wfctl's marker check could add without any model.
+   7. Consider LikeC4, with the layout search from finding 11, for rendered pictures of a view that sit beside the committed SVG.

@@ -1,0 +1,140 @@
+// Pilot A's model for #1108 with commit counts, every import label, and the stability
+// view styled and laid out as search_layouts.py picked it (layout v473).
+// The counts and labels are typed by hand from the hand-drawn SVG.
+// Contexts and shared packages come from docs/architecture/domain/wfctl.md.
+// `imports` relationships come from the code (code_facts.py); `flow` ones from the map.
+
+specification {
+  element context
+  element shared
+  element outside
+  relationship imports {
+    color slate
+    line solid
+  }
+  relationship flow
+  tag stable
+  tag volatile
+  tag nocode
+}
+
+model {
+  arch = context 'Architecture records' {
+    #stable
+    description '16 commits'
+    metadata { package 'arch' }
+  }
+  core = shared 'core (shared)' {
+    #stable
+    description '24 commits, all to _paths'
+    metadata { package 'core' }
+  }
+  tracker = shared 'tracker (shared)' {
+    #stable
+    description '4 commits'
+    metadata { package 'tracker' }
+  }
+  install = context 'Install and drift' {
+    #stable
+    description '10 commits'
+    metadata { package 'install' }
+  }
+  guard = context 'Worktree guard' {
+    #volatile
+    description '32 commits'
+    metadata { package 'guard' }
+  }
+  evidence = context 'Evidence and derivation' {
+    #volatile
+    description '148 commits'
+    metadata { package 'evidence' }
+  }
+  session = context 'Session continuity' {
+    #volatile
+    description '34 commits'
+    metadata { package 'session' }
+  }
+  design = context 'Design method' {
+    #volatile #nocode
+    description '76 skill commits'
+    metadata { package 'design' }
+  }
+  attention = context 'Attention' {
+    #volatile #nocode
+    description 'no code yet'
+    metadata { package 'attention' }
+  }
+
+  speckit = outside 'Spec Kit'
+  workmux = outside 'workmux'
+  host = outside 'Agent host'
+  repo = outside 'Consumer repo'
+  trackers = outside 'Trackers'
+  upstream = outside 'Upstream projects'
+
+  // Imports, importer -> imported, as the code has them today.
+  arch -[imports]-> core '_io, _md, _paths'
+  core -[imports]-> tracker '_tracker'
+  evidence -[imports]-> arch 'arch'
+  evidence -[imports]-> core '_io, _md, _paths'
+  evidence -[imports]-> tracker '_tracker'
+  guard -[imports]-> core '_paths'
+  guard -[imports]-> evidence '_review_gate, _spec_store'
+  session -[imports]-> core '_io, _manifest, _paths'
+  session -[imports]-> evidence 'evidence, _evidence, _review, _spec_store'
+  session -[imports]-> tracker '_tracker'
+  tracker -[imports]-> core '_io, _manifest, _paths'
+
+  // The Context Map's flows, tail -> head, as the domain page draws them.
+  speckit -[flow]-> evidence 'steps and templates'
+  design -[flow]-> speckit 'design.md, reviews around its steps'
+  design -[flow]-> arch 'proposes records'
+  arch -[flow]-> evidence 'obligations'
+  design -[flow]-> install 'skill source'
+  evidence -[flow]-> session 'status payload'
+  evidence -[flow]-> attention 'status payload'
+  workmux -[flow]-> session 'lifecycle hooks'
+  workmux -[flow]-> install 'post_create'
+  workmux -[flow]-> attention 'agent state'
+  host -[flow]-> session 'session id'
+  repo -[flow]-> evidence 'verify command'
+  install -[flow]-> repo 'writes files'
+  trackers -[flow]-> attention 'issue and pull request state'
+  upstream -[flow]-> design 'derived skills and scripts'
+  host -[flow]-> guard 'each shell command, before it runs'
+  workmux -[flow]-> guard 'the worktrees git knows about'
+  evidence -[flow]-> guard 'the checks a PR must pass'
+}
+
+views {
+  view stability {
+    title 'Which way the imports point (commits since 2026-09-29)'
+    group 'Change often' {
+      color slate
+      opacity 8%
+      include evidence
+      include design
+      include guard
+      include attention
+      include session
+    }
+    group 'Rarely change' {
+      color slate
+      opacity 8%
+      include install
+      include tracker
+      include arch
+      include core
+    }
+    exclude * -[flow]-> *
+    style guard, evidence, session, design, attention, arch, core, tracker, install {
+      size sm
+      textSize lg
+      padding sm
+    }
+    style design, attention { color muted
+      border dashed }
+    style core, tracker { color slate }
+    autoLayout TopBottom 70 60
+  }
+}
