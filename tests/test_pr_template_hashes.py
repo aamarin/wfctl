@@ -43,3 +43,27 @@ def test_the_current_template_is_never_reported_as_an_older_one() -> None:
     """C14. A repo seeded by this wheel has nothing newer to take."""
     assert _pr_template.CURRENT
     assert _pr_template.CURRENT not in _pr_template.SHIPPED
+
+
+def test_the_latest_release_template_is_listed() -> None:
+    """Code review run 001 (c1): resetting `CURRENT` for a new template without
+    moving the old hash into `SHIPPED` passed every other test, and repos
+    seeded by that release would never get the note. CI clones without tags,
+    so this runs where `wfctl verify` does."""
+    import subprocess
+
+    root = _SHIPPED_FILE.parents[5]
+    tags = subprocess.run(
+        ["git", "-C", str(root), "tag", "--list", "v*", "--sort=-v:refname"],
+        capture_output=True, text=True,
+    ).stdout.split()
+    if not tags:
+        import pytest
+
+        pytest.skip("this clone has no release tags")
+    shipped = subprocess.run(
+        ["git", "-C", str(root), "show", f"{tags[0]}:wfctl/agents/configs/github/.github/pull_request_template.md"],
+        capture_output=True,
+    ).stdout
+    digest = hashlib.sha256(shipped).hexdigest()
+    assert digest in _pr_template.SHIPPED or digest == _pr_template.CURRENT

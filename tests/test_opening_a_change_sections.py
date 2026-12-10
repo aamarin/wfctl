@@ -110,3 +110,30 @@ def test_the_new_section_comes_before_the_old_name_as_a_fallback(
     for paragraph in _paragraphs(path.read_text()):
         if old in paragraph:
             assert new in paragraph and paragraph.index(new) < paragraph.index(old), paragraph
+
+
+def test_a_text_only_change_leaves_before_after_out() -> None:
+    """Code review run 001 (c2): the template's omit line drops Before / After
+    for a text-only edit, and the drawing section still told the agent to
+    write `N/A` there, so one case had two instructions."""
+    start = _skill().index("**A change that only rewords or reorders text takes no drawing.**")
+    paragraph = " ".join(_skill()[start:].split("\n\n", 1)[0].split())
+    assert "reads `N/A`" not in paragraph
+    assert "leave Before / After out" in paragraph
+
+
+def test_a_deferred_acceptance_criterion_counts_as_unmet() -> None:
+    """Late case, from the #1085 walkthrough: a criterion deferred to another
+    issue is a shortfall the reader should meet in the summary."""
+    text = " ".join(_skill().split())
+    assert "An acceptance criterion the change deferred to another issue counts as unmet" in text
+
+
+def test_start_session_leaves_the_stock_template_note_for_the_user() -> None:
+    """Late case, from security review run 003 (s1): doctor's note prints an
+    `install-config github --force` line, which overwrites the project's
+    template, so an unattended session must report it rather than run it."""
+    guide = (_AGENTS / "skills" / "start-session" / "references" / "doctor-repair.md").read_text()
+    text = " ".join(guide.split())
+    assert "is the PR template wfctl" in text
+    assert "**Don't run it.**" in text

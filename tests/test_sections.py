@@ -508,6 +508,24 @@ def test_a_nul_byte_joins_nothing(body: str) -> None:
     assert SLUG not in _sections.visible(body)
 
 
+def test_a_self_closing_details_tag_still_opens_a_block() -> None:
+    """Code review run 001 (c1, c2, c3): a browser opens `<details/>` as a
+    collapsed block, so the text after it stays hidden on GitHub."""
+    body = f"<details/>\n{SLUG}\n</details>\nAfter.\n"
+    assert SLUG not in _sections.visible(body)
+
+
+def test_a_fence_nested_in_a_list_hides_nothing() -> None:
+    """Code review run 001 (c3): a fence indented four spaces under a nested
+    list item is code on GitHub, so a `<details>` quoted in it opens nothing.
+    Before the fix, every disclosure after it read as missing."""
+    body = (
+        "- item\n\n  - nested\n\n    ```html\n    <details>\n    ```\n\n"
+        f"{SLUG}\n"
+    )
+    assert SLUG in _sections.visible(body)
+
+
 def test_a_code_span_inside_a_pre_block_is_raw_html() -> None:
     """Security review run 003 (s3): GitHub reads a `<pre>` block as raw HTML,
     so backticks there are literal and the tag between them is live."""
