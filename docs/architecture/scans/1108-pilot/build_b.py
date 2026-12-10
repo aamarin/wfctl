@@ -26,7 +26,7 @@ def build(d: Path) -> tuple[int, list[str]]:
     v = run([LIKEC4, "validate", str(d)])
     run([LIKEC4, "export", "json", str(d), "-o", str(d / "out" / "model.json")])
     c = run([PY, str(PILOT / "check_threats.py"), str(repo), str(RECORD), str(d / "out" / "model.json")])
-    return v.returncode, [l for l in c.stdout.splitlines() if not l.startswith("boundary:")]
+    return v.returncode, [line for line in c.stdout.splitlines() if not line.startswith("boundary:")]
 
 
 MUTATIONS = {

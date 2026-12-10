@@ -21,6 +21,6 @@ for name, (old, new) in MUTATIONS.items():
     r = subprocess.run(["docker", "run", "--rm", "-v", f"{d}:/usr/local/structurizr",
                         "structurizr/structurizr", "validate", "-workspace", "workspace.dsl"],
                        capture_output=True, text=True, timeout=300)
-    said = [l for l in (r.stdout + r.stderr).splitlines()
-            if "Exception" in l or "ERROR" in l or "does not exist" in l or "already" in l][:2]
+    said = [line for line in (r.stdout + r.stderr).splitlines()
+            if "Exception" in line or "ERROR" in line or "does not exist" in line or "already" in line][:2]
     print(f"structurizr validate {name}: exit {r.returncode}: {said}")

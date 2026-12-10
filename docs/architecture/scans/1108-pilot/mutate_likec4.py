@@ -41,7 +41,7 @@ def check(workdir: Path) -> tuple[int, str, list[str]]:
     if e.returncode != 0 or not out.exists():
         return v.returncode, (v.stdout + v.stderr), ["(export failed)"]
     c = run([PY, str(PILOT / "check_model.py"), str(out), str(FACTS)])
-    lines = [l for l in c.stdout.splitlines() if not l.endswith("finding(s)")]
+    lines = [line for line in c.stdout.splitlines() if not line.endswith("finding(s)")]
     return v.returncode, (v.stdout + v.stderr), lines
 
 
@@ -60,11 +60,11 @@ def main() -> None:
         d.mkdir(parents=True)
         (d / "model.c4").write_text(text.replace(old, new))
         code, vout, lines = check(d)
-        errs = [l.strip() for l in vout.splitlines() if "rror" in l or "arning" in l][:4]
+        errs = [line.strip() for line in vout.splitlines() if "rror" in line or "arning" in line][:4]
         results["mutations"][name] = {
             "validate_exit": code,
             "validate_says": errs,
-            "check_new": [l for l in lines if l not in base],
+            "check_new": [line for line in lines if line not in base],
         }
     print(json.dumps(results, indent=1))
 
