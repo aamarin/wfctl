@@ -608,3 +608,60 @@ def test_a_stray_closing_details_tag_hides_nothing() -> None:
     body = "Before.\n</details>\nThe agent accepted `x`.\n"
     assert "The agent accepted `x`." in _sections.visible(body)
     assert "Before." in _sections.visible(body)
+
+
+def test_a_template_whose_listed_section_sits_in_a_collapsed_block_is_named(
+    tmp_path: Path,
+) -> None:
+    """Code review run 003 (c2): `check-body` reads a body's visible text, so a
+    listed heading the template keeps inside `<details>` fails every PR written
+    from it. `check config` now reads the template the same way."""
+    _template(
+        tmp_path, ".github/pull_request_template.md",
+        f"<details>\n<summary>More</summary>\n\n## {NAME}\n\n</details>\n",
+    )
+    assert _sections.template_problems(tmp_path, [NAME]) == [
+        f"wfctl.json: 'change_sections' lists \"{NAME}\", which "
+        ".github/pull_request_template.md doesn't have"
+    ]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"<div>\n{_F}\n<details>\n{SLUG}\n</details>\n{_F}\n</div>\n",
+        f"<div>\n    {_F}\n    <details>\n    {_F}\n{SLUG}\n</div>\n",
+        f"Para\n    ~~~\n    <details>\n    ~~~\n\n{SLUG}\n\n</details>\n",
+    ],
+    ids=["fence in a div block", "deep fence in a div block", "deep fence after a paragraph"],
+)
+def test_a_fence_github_reads_as_html_or_text_masks_nothing(body: str) -> None:
+    """Code review run 003 (c1, c2): GitHub reads a `<div>` block as raw HTML,
+    and a deep fence line right after a paragraph as more of the paragraph, so
+    a `<details>` in either is live. Masked as code, it let a hidden disclosure
+    count."""
+    assert SLUG not in _sections.visible(body)
+
+
+@pytest.mark.parametrize(
+    "closer",
+    ["    </details>", "\\</details>", f"> {_F}\n> </details>\n> {_F}"],
+    ids=["indented", "escaped", "fenced in a blockquote"],
+)
+def test_a_closer_github_may_show_as_text_closes_nothing(closer: str) -> None:
+    """Code review run 003 (c3): leaving a tag live is the safe reading only for
+    an opener. A `</details>` GitHub shows as text, read as live, ended the
+    collapsed block early, so a disclosure GitHub hides counted."""
+    body = f"<details>\n<summary>s</summary>\n\n{closer}\n\n{SLUG}\n</details>\n"
+    assert SLUG not in _sections.visible(body)
+
+
+def test_a_body_of_unclosed_deep_fences_reads_in_linear_time() -> None:
+    """Code review run 003 (c1, c3): each unclosed deep fence searched to the end
+    of the body for a closer, so a 64 KB body of them took about a minute."""
+    import time
+
+    body = "    ```a\n" * 7000
+    start = time.monotonic()
+    _sections.visible(body)
+    assert time.monotonic() - start < 5
