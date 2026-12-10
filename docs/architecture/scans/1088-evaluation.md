@@ -182,24 +182,108 @@ Per subagent, that averages about 13,000 output tokens and 110,000 cache writes.
 
 ## Session 2026-12-10
 
-This session runs the bounded retrospective of two correction cycles that #1088's 2026-12-10 comment asks for:
+- Verdict: satisfied
+- Scope: R2-A is PR #1146 (issue #1109), the PR body reader that #1145 follows up. R2-B is branch `937-guard-substitution-false-refusals` (PR #997), part of the worktree guard history that issue #1128 describes. #1128 is an issue and has no PR of its own.
+- Ran against: [`1088-extraction.py`](1088-extraction.py) and [`1088-checkpoint.json`](1088-checkpoint.json), digest `71281593497dbf11f384a445ba174ec1130b0fd451adc1e12bfaad11d1c95697` on two runs.
+- Detail: the ledgers, rubric v2, packets, both attributions per finding, and the merged `attributions.json` are in the state repository under `wfctl/1088-correction-cycle-retro/retrospective/`.
 
-1. R2-A is PR #1146 (issue #1109), which added the PR body reader that #1145 follows up.
-2. R2-B is branch `937-guard-substitution-false-refusals` (PR #997), part of the worktree guard history that issue #1128 describes. #1128 is an issue and has no PR of its own.
+The verdict is `satisfied` because each of the 12 sampled findings has an attribution or a recorded unknown, and the findings that point at a method change are named. It doesn't settle anything the maintainer still has to decide.
 
-The inputs are frozen at state repository commit `f2f909aa`, which holds 12 code and 12 security runs for R2-A, and 8 code and 19 security runs for R2-B. R2-A's PR was open at head `a2a9b95d` when the inputs were frozen. R2-B merged at head `45ea327a`.
-
-We committed the coverage rows and the sample rule before attributing any finding. For each case and review group, the sample is 3 findings graded above a nit, or all of them if there are fewer, taken in the order of the sha256 of `<case>:<id>`. The draw ignores what any reviewer said about where a finding came from.
+We committed the coverage rows and the sample rule in `42fedd73`, before attributing any finding. For each case and review group, the sample is 3 findings graded above a nit (above a note for security), in the order of the sha256 of `<case>:<id>`. The draw ignores what any reviewer said about where a finding came from.
 
 ### Coverage
 
 | Row | What is checked | Status |
 | --- | --- | --- |
-| A | Both cases' evidence is frozen where worktree cleanup can't remove it, and anything only one machine holds is named | Not yet checked |
-| B | Each sampled finding is traced from requirement to finding, correction, verification, and the next review | Not yet checked |
-| C | Each sampled finding has a rubric v2 attribution or a recorded unknown | Not yet checked |
-| D | Missing guidance, noncompliance, weak verification, design gaps, incomplete corrections, regressions, and review scope are answered separately, and each noncompliance answer quotes the instruction | Not yet checked |
-| E | A fresh agent challenges each material attribution without seeing the proposal | Not yet checked |
-| F | The assessment says which findings point at a method change and who owns each | Not yet checked |
-| G | Model, role, stage, and token use are reported for #1038 where observable | Not yet checked |
-| H | No delivery review panel is rerun, no skill or configuration changes, and private evidence stays private | Not yet checked |
+| A | Both cases' evidence is frozen where worktree cleanup can't remove it, and anything only one machine holds is named | Resolved: review runs and ledgers are in the state repository. The session transcripts are on one machine only |
+| B | Each sampled finding is traced from requirement to finding, correction, verification, and the next review | Resolved: each attribution holds the chain |
+| C | Each sampled finding has a rubric v2 attribution or a recorded unknown | Resolved: 11 attributed, 1 unresolved |
+| D | Missing guidance, noncompliance, weak verification, design gaps, incomplete corrections, regressions, and review scope are answered separately | Resolved, except that noncompliance stays unknown (finding R2-4) |
+| E | A fresh agent challenges each material attribution without seeing the proposal | Resolved, with one isolation limit (finding R2-7) |
+| F | The assessment says which findings point at a method change and who owns each | Resolved (finding R2-5) |
+| G | Model, role, stage, and token use are reported for #1038 where observable | Resolved (finding R2-6) |
+| H | No delivery review panel is rerun, no skill or configuration changes, and private evidence stays private | Clear |
+
+### Findings
+
+#### R2-1. Most sampled defects came from the corrections
+
+9 of the 12 sampled findings trace to a fix: the fix created the defect, left another instance of it, or both. The other 3 are a test that couldn't fail for the defect, and 2 ordinary defects that the first review run caught.
+
+| Case | ID | Origin | Introduced by a fix | Incomplete fix | Mechanism both agents gave | Method change? | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| R2-A | C-020 | implementation, review-fix | no | `53e6ba9b` | incomplete, regression, design gap | M2 | resolved |
+| R2-A | C-045 | review-fix | `854aa59f` | yes | incomplete, regression, design gap | M1, M2 | resolved |
+| R2-A | C-073 | implementation, planning-test-planning | no | no | weak verification | M4 | agreed |
+| R2-A | S-001 | planning-test-planning | no | no | none | no | agreed |
+| R2-A | S-024 | implementation, review-fix | no | yes | incomplete, regression | M3 | resolved |
+| R2-A | S-025 | review-fix | `854aa59f` | `c10f2ad5` | incomplete, regression, design gap | M1, M2 | agreed |
+| R2-B | C-008 | review-fix | `ed3d71a2` | no | regression | M1 | resolved |
+| R2-B | C-009 | disputed | no | `62af1d52` | incomplete | M2 | unresolved |
+| R2-B | C-016 | architecture-design, implementation | no | `9e738426` | incomplete, design gap | M2 | resolved |
+| R2-B | S-003 | issue-definition, planning-test-planning | no | no | none | no | resolved |
+| R2-B | S-033 | implementation, planning-test-planning | no | `5f02e4d6` | incomplete | M3 | resolved |
+| R2-B | S-037 | review-fix | `5f02e4d6` | no | regression | M1 | agreed |
+
+C-020 and S-024 each hold two instances, one older than any fix and one a fix created. Rubric v2 gives one `fix_introduced` answer per finding, so both read `no`. A later rubric should split such a finding.
+
+C-009 is unresolved because the agents disagree on where it started. #938 asked the guard to stop applying some readings to a quoted heredoc, and one agent counts the defect against that request while the other counts it against the code.
+
+#### R2-2. Both cases ended by replacing or removing the approach
+
+R2-A replaced its hand-written Markdown reader with `markdown-it-py` at `899e0d6b`, after code run 8. R2-B removed the guard changes at `0ee6c3f2` and `077d7e33`, and the PR that merged changes the `worktree-handoff` skill instead.
+
+Both agents gave a design gap for 4 of the 12 findings, and one agent gave it for 3 more. A design gap means patching one instance at a time doesn't converge.
+
+#### R2-3. Review scope doesn't explain the sampled repeats
+
+The two cases had opposite review scopes.
+
+In R2-A, every run was missing one reviewer's report, so no run completed. wfctl therefore gave each new run every commit since the base, and code runs grew from 24 commits to 75. Defects that fixes introduced still appeared with the whole branch in scope.
+
+In R2-B, security runs 2 - 12 each read one commit. No sampled attribution names review scope as a cause. The sample can't show that a narrow scope is safe, since 12 findings are too few and C-009 was open through those runs without either agent testing whether scope mattered.
+
+#### R2-4. Noncompliance stays unknown
+
+Neither agent found an instruction in force that artifacts show was skipped. That isn't evidence of compliance. The attribution agents mostly didn't search the session transcripts, and a permission check refused one challenger's search.
+
+`receiving-code-review` asks to test each fix and verify no regressions. The sampled fixes added tests, and an independent review later read every one of them.
+
+#### R2-5. Which findings point at a method change
+
+The proposals below are for #873 and the maintainer to decide. This branch changes no skill or configuration.
+
+1. **M1. Test both directions of a rule that a fix changes.** All 4 defects a fix introduced came from fixes that changed what a reader or guard accepts. Their tests covered the case the finding named and not the case the fix broke. For example, `854aa59f` added tests that quoted text stays visible, and none that hidden text stays hidden. Owner: `receiving-code-review`, using the case families in `test-planning`. This is our inference: neither agent classed it as missing guidance.
+2. **M2. Reassess the approach after a second correction of the same rule.** This is the pattern behind R2-2. A count of corrections to one rule is something #873's pilot can observe without new authority. Owner: #873 for the trigger, `receiving-code-review` for the instruction.
+3. **M3. Record what a fix leaves out.** In S-024 and S-033, a reviewer had named the missing forms before the fix, the fix took only some, and nothing recorded the rest as open. We checked both reports. Owner: `receiving-code-review`.
+4. **M4. Check every item of an obligation that lists several.** C-073's test couldn't fail for the items the change missed. This is one case. Owner: `testing-review`.
+
+S-001 and S-003 need no method change from this evidence. The first security run caught both.
+
+#### R2-6. Cost and yield, for #1038
+
+The token counts come from `1062-measure.py` in recovery mode, so the script assigns each stage by its rules and nobody recorded it.
+
+| Case | Model calls | Output tokens, all stages | Output tokens, review | Output tokens, correction | Review runs |
+| --- | --- | --- | --- | --- | --- |
+| R2-A | 3,073 | 2.09M | 1.33M | 0.40M | 12 code, 12 security |
+| R2-B | 2,175 | 1.52M | 1.21M | 0.19M | 8 code, 19 security |
+
+R2-A's calls were 3,020 on `claude-opus-5-5` and 53 on `claude-sonnet-5-5`, and R2-B's were all on `claude-opus-5-5`. R2-A's interval ends while its PR was still open.
+
+New findings above a nit kept arriving in late runs: 2 in R2-A's code run 12, 2 in its security run 12, and 1 in R2-B's security run 19. These are distinct findings as reviewers reported them, not validated defects.
+
+This retrospective used one session. Up to 19:11 UTC, its 6 subagents used 163k output tokens and 13.0M cache reads on `claude-sonnet-5-5`, and the coordinating session used 34k output tokens and 6.5M cache reads.
+
+#### R2-7. Limits
+
+1. The sample is 6 findings per case. It supports examples and mechanisms, not rates.
+2. Both raters are the same model. For R2-B, they also shared a temporary folder, where one overwrote the other's probe scripts. Those held test inputs and search patterns, and no classifications.
+3. One agent built each case's ledger, and nothing checked its deduplication independently.
+4. We checked the review scopes, the two narrower fixes in M3, and the tests behind `854aa59f` ourselves. The other claims about what a revision did rest on the agents' probes.
+5. R2-A was frozen while its PR was open, so later runs are unprocessed.
+
+### Follow-ups
+
+1. The maintainer decides M1 - M4, and #873 reads them from the summary on #1088.
+2. The earlier cycle's open items stand: the rubric questions in finding 3, the recommendation in finding 8, and #1030's unprocessed runs.
