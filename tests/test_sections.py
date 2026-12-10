@@ -498,6 +498,63 @@ def test_a_backtick_in_an_html_attribute_opens_no_code_span(opener: str) -> None
     assert SLUG not in _sections.visible(body)
 
 
+@pytest.mark.parametrize(
+    "opener", ["<!--", "<details>"], ids=["comment", "details"],
+)
+def test_a_tag_with_backticks_in_two_attributes_opens_no_code_span(opener: str) -> None:
+    """Code review run 005 (c2): the open-tag search started inside the tag
+    after the first skip, so a second attribute's backtick paired with a later
+    one and masked the opener between them."""
+    closer = "-->" if opener == "<!--" else "</details>"
+    body = f'<b title="`" alt="`">{opener}` x\n{SLUG}\n{closer}\nAfter.\n'
+    assert SLUG not in _sections.visible(body)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "When n<k `</details>` stays code.",
+        'A <span title="`</details>`">t</span> quote.',
+    ],
+    ids=["incomplete-tag", "quoted-attribute"],
+)
+def test_a_closer_after_an_open_tag_closes_nothing(line: str) -> None:
+    """Code review run 005 (c1, c2): the fix for a backtick in an attribute
+    left the span after an unclosed `<x` unmasked, so a `</details>` GitHub
+    shows as code or attribute text ended the collapsed block early."""
+    body = f"<details><summary>s</summary>\n\n{line}\n\n{SLUG}\n\n</details>\n"
+    assert SLUG not in _sections.visible(body)
+
+
+def test_a_closer_on_the_middle_line_of_a_wrapped_span_closes_nothing() -> None:
+    """Code review run 005 (c3): only a line with an unpaired backtick was in
+    doubt, so a span wrapped over three lines left its middle line's closer
+    live."""
+    body = f"<details>\nhidden\n\n`a\nx </details>\nb`\n\n{SLUG}\n"
+    assert SLUG not in _sections.visible(body)
+
+
+def test_a_tab_indented_fence_under_a_list_item_is_code() -> None:
+    """Code review run 005 (c1): the deep-fence pattern matched spaces only,
+    so a tab-indented fence was never found and its closer stayed live."""
+    body = (
+        "<details><summary>s</summary>\n\n- a\n\n\t```\n\t</details>\n\t```\n\n"
+        f"{SLUG}\n\n</details>\n"
+    )
+    assert SLUG not in _sections.visible(body)
+
+
+def test_a_list_item_with_five_spaces_after_its_marker_starts_code() -> None:
+    """Code review run 005 (c2): CommonMark puts the content column one past
+    the marker when five or more spaces follow it, so the continuation line
+    is code. Counting every space put the column too far right."""
+    body = (
+        "<details><summary>s</summary>\n\n-     code line\n      </details>\n\n"
+        f"{SLUG}\n\n</details>\n"
+    )
+    assert SLUG not in _sections.visible(body)
+
+
 def test_a_nul_byte_in_the_body_closes_no_block() -> None:
     """Security review run 003 (s3): the mask character is NUL, so a NUL the
     author wrote came back as `<` and `\\x00/details>` closed the block."""
