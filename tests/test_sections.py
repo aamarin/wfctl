@@ -665,3 +665,36 @@ def test_a_body_of_unclosed_deep_fences_reads_in_linear_time() -> None:
     start = time.monotonic()
     _sections.visible(body)
     assert time.monotonic() - start < 5
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"<div>\n{_F}\na\n{_F}\n</div>\n\n<details>\n{SLUG}\n</details>\n\n{_F}\ncode\n{_F}\n",
+        f"<details>\n<summary>s</summary>\n\nx\n\n\t</details>\n\n{SLUG}\n</details>\n",
+        f"<details>\n<summary>s</summary>\n\ntext `a\nfoo </details>` b\n\n{SLUG}\n</details>\n",
+    ],
+    ids=["closing fence in a div block", "tab-indented closer", "closer in a wrapped span"],
+)
+def test_a_hidden_disclosure_found_in_round_four_stays_hidden(body: str) -> None:
+    """Code review run 004 (c1, c3): a closed fence in a `<div>` block had its
+    closing line read as a new opener, a tab counted as no indent, and a code
+    span wrapped across a line left its `</details>` live. Each let a
+    disclosure GitHub keeps collapsed count."""
+    assert SLUG not in _sections.visible(body)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"- a\n\n    <details>\n    <summary>s</summary>\n\n    hid\n\n    </details>\n\n{SLUG}\n",
+        f"<details>\n<summary>s</summary>\nhid\n    </details>\n\n{SLUG}\n",
+        f"Text\n\n    <details>x</details>\n\n{SLUG}\n",
+    ],
+    ids=["collapsed block in a list item", "closer in its own HTML block", "opener and closer on one line"],
+)
+def test_text_after_a_closed_indented_block_stays_visible(body: str) -> None:
+    """Code review run 004 (c1, c2): every closer indented four spaces was read
+    as code, so a collapsed block under a list item, or one GitHub reads as
+    HTML, never closed and every disclosure after it read as missing."""
+    assert SLUG in _sections.visible(body)
