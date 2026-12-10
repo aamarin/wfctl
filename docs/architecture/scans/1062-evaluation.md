@@ -303,6 +303,7 @@ The maintainer asked for one extractor that every worktree uses, rather than a n
 | G | Extraction makes no model call and gives the same result twice | Resolved (finding 7) |
 | H | One extractor serves every worktree, through a record format another agent's reader can write | Resolved (finding 7) |
 | I | No change to review caps, approval authority, or private evidence exposure | Clear: this session changes the script and this file, and the records hold counts and flags only |
+| J | A session restart while enabled, on this branch's own interval | Resolved (finding 8) |
 
 ### Findings
 
@@ -382,6 +383,16 @@ The script makes no model call. Three runs over #1114's branch gave the same sum
 
 Every worktree runs the same script by branch name, so no branch needs its own copy. The previous session's finding 7 counted the per-branch scripts this replaces: four PRs, three stored scripts of 103 - 150 lines each, and one kept local.
 
+#### 8. Two restarts fell inside this branch's enrolled interval
+
+This closes the gap the previous session left in its row E, where the restart case came from recovered evidence only. The label went on at 01:31:55Z, and wfctl restarted the agent's session at 01:35 and again at 01:58. Both new sessions saw `labels: measure` in the report `/start-session` prints.
+
+The extraction read all 3 session files and reported 2 restarts. After the label came off, it closed the interval at 02:28:07Z with 117 calls, 26 on delivery and 91 in measurement turns. The measurement row includes the turns that built the extractor (finding 6), so it isn't the cost of collecting.
+
+The stored `measurement.md` is the run from 02:24, taken while the interval was still open.
+
+The run also found a limit in `--out`. If the spec folder is its own checkout, the worktree guard refuses a script that writes there. Write the summary outside the spec folder, then copy it in with `cp`.
+
 ### Recommendation
 
-The previous session's recommendation stands, with version 2 of the script in place of version 1. An enrolled branch runs `1062-measure.py <branch> --out <spec folder>/measurement.md` at pre-open, in a turn of its own. #1038 decides how the six documents in finding 2 are corrected, and the script can recompute #1101's rows when it does. #1125 keeps the skill bundle's hash across reinstalls. Until #1125 lands, the summary reports that hash as unknown whenever a reinstall falls inside the interval.
+The previous session's recommendation stands, with version 2 of the script in place of version 1. An enrolled branch runs `1062-measure.py <branch> --out <file>` at pre-open, in a turn of its own, and copies the file into its spec folder as `measurement.md`. #1038 decides how the six documents in finding 2 are corrected, and the script can recompute #1101's rows when it does. #1125 keeps the skill bundle's hash across reinstalls. Until #1125 lands, the summary reports that hash as unknown whenever a reinstall falls inside the interval.
