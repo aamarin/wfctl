@@ -161,6 +161,17 @@ stay in step.
   conversation took the branch over after the hook sent that command, `wfctl
   end` would refuse it. So that notice then names `/start-session` first. The
   event still reads `hold`, so the notice still prints once.
+- If subagents held the restart, their notice tells the user to run
+  `/end-session restart` and then `/clear`. The user's own stop makes the
+  holder read `other`, so the ownership check would print the `hold-session`
+  notice and send them back to `/start-session` when only `/clear` is left. The
+  hook stays quiet there instead. It still prints the notice when a `start`
+  comes between the subagents' hold and the stop, since that means another
+  conversation took the branch over.
+- If the pane has no workmux handle, the hook prints the skip notice instead
+  of `hold-session`. Without a pane the restart can't go ahead, and the
+  `/start-session` the notice names would take the branch from the
+  conversation holding it for nothing.
 
 ## Verification
 
