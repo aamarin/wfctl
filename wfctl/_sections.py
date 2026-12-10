@@ -46,8 +46,9 @@ _COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
 _MASK = "\x00"
 
 # An inline code span: a run of backticks, then text, then a run of the same
-# length, as CommonMark matches them.
-_CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
+# length, as CommonMark matches them. A backtick after a backslash is a literal
+# one and opens nothing, unless the backslash is itself escaped.
+_CODE_SPAN = re.compile(r"(?:(?<![\\`])|(?<=\\\\))(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 
 # An opening tag with any attributes, or a closing one, in any case. Group 1 is
 # set on a closing tag.
@@ -182,8 +183,15 @@ def visible(body: str) -> str:
 
 
 def _summary_of(block: str) -> str:
-    """The text of a collapsed block's own `<summary>`, the part GitHub shows."""
-    summary = _SUMMARY.search(block)
+    """The text of a collapsed block's own `<summary>`, the part GitHub shows.
+
+    Only a `<summary>` before the first nested `<details>` belongs to the outer
+    block. One further in belongs to a nested block, which GitHub keeps hidden
+    (#1109 security review).
+    """
+    opener = _DETAILS_TAG.match(block)
+    nested = _DETAILS_TAG.search(block, opener.end()) if opener else None
+    summary = _SUMMARY.search(block, 0, nested.start() if nested else len(block))
     return f"\n{summary.group(1)}\n" if summary else "\n"
 
 
