@@ -69,6 +69,9 @@ _ESCAPED_CLOSER = re.compile(r"((?<!\\)\\(?:\\\\)*)<(?=/details)", re.IGNORECASE
 _DEEP_FENCE = re.compile(r"^ {4,}(`{3,}|~{3,})(.*)$")
 # A blockquote line. The walk doesn't see a fence behind its `>`.
 _QUOTED = re.compile(r"^ {0,3}>")
+# A tag right after a list or quote marker, which may open an HTML block the
+# walk doesn't see, since it reads block tags only at the line's start.
+_MARKED_TAG = re.compile(r"^ *(?:[-*+]|\d{1,9}[.)]|>)[ \t]*<[A-Za-z/!]")
 
 # A list item's marker and the spaces after it. Its length is the column the
 # item's content starts at.
@@ -169,24 +172,28 @@ def _mask_code(body: str) -> str:
     code = _fenced(lines)
     columns = _list_columns(lines)
     masked = []
-    # Set by a backtick left unpaired, which may open a span that GitHub
-    # continues onto later lines. A closer on any line up to the paragraph's
-    # end may then be code.
-    wrapped = False
+    # Set up to the paragraph's end by a backtick left unpaired, which may
+    # open a span that GitHub continues onto later lines, and by a tag after a
+    # list or quote marker, which may open an HTML block the walk doesn't see.
+    loose = False
     for i, line in enumerate(lines):
         if not line.text.strip():
-            wrapped = False
+            loose = False
         if i in code:
             masked.append(line.text.replace("<", _MASK))
             continue
         text = line.text
-        doubt = _in_doubt(line, columns[i]) or wrapped
-        if not (line.inside or line.fence or line.raw):
-            text = _mask_spans(text)
-            if "`" in _CODE_SPAN.sub("", line.text):
-                wrapped = doubt = True
+        prose = not (line.inside or line.fence or line.raw)
+        if _MARKED_TAG.match(text) or (prose and "`" in _CODE_SPAN.sub("", text)):
+            loose = True
+        doubt = _in_doubt(line, columns[i]) or loose
+        if not (line.inside or line.fence):
+            # On a raw line, GitHub may read the backticks as plain text, or
+            # as a span where the tag line only continues a paragraph.
+            text = _mask_spans(text, doubt=doubt or line.raw)
         if doubt:
             text = _mask_closers(text)
+        text = _mask_attribute_closers(text)
         masked.append(_ESCAPED_CLOSER.sub(lambda m: m.group(1) + _MASK, text))
     return "\n".join(masked)
 
@@ -222,6 +229,20 @@ def _mask_closers(text: str) -> str:
         elif opened:
             opened -= 1
         else:
+            out.append(text[pos:tag.start()] + _MASK)
+            pos = tag.start() + 1
+    out.append(text[pos:])
+    return "".join(out)
+
+
+def _mask_attribute_closers(text: str) -> str:
+    """`text` with each `</details>` masked that follows an unclosed `<x`. In
+    a tag's attribute value, GitHub shows the closer as text, and where the
+    `<x` is text itself, the closer is in doubt."""
+    out: list[str] = []
+    pos = 0
+    for tag in _DETAILS_TAG.finditer(text):
+        if tag.group(1) and _OPEN_TAG.search(text, 0, tag.start()):
             out.append(text[pos:tag.start()] + _MASK)
             pos = tag.start() + 1
     out.append(text[pos:])
@@ -334,15 +355,16 @@ def _indent(text: str) -> int:
     return len(expanded) - len(expanded.lstrip(" "))
 
 
-def _mask_spans(text: str) -> str:
-    """`text` with each `<` inside an inline code span masked.
+def _mask_spans(text: str, doubt: bool = False) -> str:
+    """`text` with each `<` inside an inline code span masked, or with only
+    each span's closers masked when `doubt` is set.
 
     A backtick after an odd run of backslashes is escaped and opens nothing,
     as CommonMark reads it, so the search moves past it.
 
-    A span that starts after an unclosed `<x` is in doubt. The backtick may
-    sit in a tag's attributes, where it opens no span, or the `<x` may be
-    text, as it is when no `>` follows. So the span is read as `_mask_code`
+    A span that starts after an unclosed `<x` is in doubt too. The backtick
+    may sit in a tag's attributes, where it opens no span, or the `<x` may be
+    text, as it is when no `>` follows. A span in doubt is read as `_mask_code`
     reads every line in doubt: its openers stay live and its closers are
     masked. The search for the tag starts at the line's start, since a tag
     with backticks in two attributes spans more than one match.
@@ -357,7 +379,7 @@ def _mask_spans(text: str) -> str:
             pos = start + 1
             continue
         out.append(text[pos:start])
-        if _OPEN_TAG.search(text, 0, start):
+        if doubt or _OPEN_TAG.search(text, 0, start):
             out.append(_mask_closers(span.group(0)))
         else:
             out.append(span.group(0).replace("<", _MASK))
