@@ -114,6 +114,9 @@ def load_required(repo_root: Path) -> tuple[list[str], list[str]]:
 
 
 _LOWER_DECLARATION = re.compile(r"<![a-z]")
+# After a `<!--` that never closes, GitHub shows a later declaration or CDATA
+# section in the same paragraph as text (code review run 010).
+_AFTER_OPEN_COMMENT = re.compile(r"<!(?:[A-Za-z]|\[CDATA\[)")
 
 
 @functools.cache
@@ -133,7 +136,12 @@ def _parser() -> MarkdownIt:
         # still needs an uppercase one, and shows `<!x` as text.
         if _LOWER_DECLARATION.match(state.src, start):
             return False
+        open_comment = getattr(state, "wfctl_open_comment", False)
+        if open_comment and _AFTER_OPEN_COMMENT.match(state.src, start):
+            return False
         found = _html_inline_rule(state, silent)
+        if not found and state.src.startswith("<!--", start):
+            state.wfctl_open_comment = True  # type: ignore[attr-defined]
         if found and not silent:
             state.tokens[-1].meta["span"] = (start, state.pos)
         return found
