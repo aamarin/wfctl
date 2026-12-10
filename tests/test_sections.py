@@ -526,6 +526,45 @@ def test_a_fence_nested_in_a_list_hides_nothing() -> None:
     assert SLUG in _sections.visible(body)
 
 
+_F = "```"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"Intro:\n\n    {_F}\n    x\n\n<details>\n\n{SLUG}\n\n</details>\n",
+        f"- item\n\n    {_F}\n    code\n\nback at margin\n\n<details>\n{SLUG}\n</details>\n",
+        f"Summary\n\n    {_F}\n\nDone.\n\n<details>\n{SLUG}\n</details>\n",
+        f"1. item\n\n    {_F}\n    <x>\n   {_F}\n\n<details>\n{SLUG}\n</details>\n",
+        f"- item\n  {_F}\n  code\n\nback\n\nreason <!-- {SLUG} --> end\n",
+        f"- item\n  {_F}\n\nback <!-- {SLUG} -->\n\n{_F}\n",
+    ],
+    ids=[
+        "indented fence never closes",
+        "list fence ends with its item",
+        "one indented fence line",
+        "closer less indented than opener",
+        "shallow list fence ends with its item",
+        "walk closes a fence GitHub ended",
+    ],
+)
+def test_a_fence_that_ends_with_its_container_masks_nothing_after_it(body: str) -> None:
+    """Code review run 002 (c1, c2, c3): GitHub ends a fence nested in a list
+    when the list item ends, and an indented block at the first line indented
+    less. A fence read as running past that point masked a live `<details>` or
+    comment after it, so a hidden disclosure counted. A fence now masks only
+    when it closes with nothing inside it indented less than its opener."""
+    assert SLUG not in _sections.visible(body)
+
+
+def test_a_code_span_in_a_div_block_is_raw_html() -> None:
+    """Code review run 002 (c3): GitHub reads a `<div>` block as raw HTML up to
+    the next blank line, so backticks there are plain text and a `<details>`
+    between them opens a collapsed block."""
+    body = f"<div>\n`<details>`\n{SLUG}\n`</details>`\n</div>\n"
+    assert SLUG not in _sections.visible(body)
+
+
 def test_a_code_span_inside_a_pre_block_is_raw_html() -> None:
     """Security review run 003 (s3): GitHub reads a `<pre>` block as raw HTML,
     so backticks there are literal and the tag between them is live."""
