@@ -35,6 +35,9 @@ from pathlib import Path
 from typing import NamedTuple
 
 from markdown_it import MarkdownIt
+from markdown_it.common.html_blocks import block_names as _commonmark_block_names
+from markdown_it.rules_block import StateBlock
+from markdown_it.rules_block.html_block import HTML_SEQUENCES as _HTML_SEQUENCES
 from markdown_it.rules_inline import StateInline
 from markdown_it.rules_inline import html_inline as _html_inline_rule
 
@@ -134,7 +137,61 @@ def _parser() -> MarkdownIt:
         return found
 
     md.inline.ruler.at("html_inline", html_inline)
+    # `at` drops the options a rule was registered with, so the chains that
+    # let an HTML block interrupt a paragraph are given again.
+    md.block.ruler.at("html_block", _html_block, {"alt": ["paragraph", "reference", "blockquote"]})
     return md
+
+
+# GitHub's tags that start an HTML block ending at a blank line, which are
+# CommonMark 0.29's. CommonMark 0.31 added `search` and dropped `source`, and
+# on a line starting with either, a back-quoted comment or closer is code on
+# one side and live HTML on the other (security review run 012).
+_GITHUB_BLOCK_NAMES = (set(_commonmark_block_names) - {"search"}) | {"source"}
+_BLOCK_SEQUENCES = [
+    (
+        re.compile("^</?(" + "|".join(sorted(_GITHUB_BLOCK_NAMES)) + ")(?=(\\s|/?>|$))", re.IGNORECASE),
+        closer,
+        interrupts,
+    )
+    if closer.pattern == "^$" and interrupts
+    else (opener, closer, interrupts)
+    for opener, closer, interrupts in _HTML_SEQUENCES
+]
+
+
+def _html_block(state: StateBlock, start_line: int, end_line: int, silent: bool) -> bool:
+    """markdown-it-py's HTML block rule, with GitHub's block tags.
+
+    The rule reads its tag list from a module constant, so it is copied here
+    rather than wrapped. Everything but `_BLOCK_SEQUENCES` follows it.
+    """
+    pos = state.bMarks[start_line] + state.tShift[start_line]
+    if state.is_code_block(start_line) or state.src[pos:pos + 1] != "<":
+        return False
+    line = state.src[pos:state.eMarks[start_line]]
+    found = next((s for s in _BLOCK_SEQUENCES if s[0].search(line)), None)
+    if found is None:
+        return False
+    if silent:
+        return found[2]
+    next_line = start_line + 1
+    if not found[1].search(line):
+        while next_line < end_line:
+            if state.sCount[next_line] < state.blkIndent:
+                break
+            pos = state.bMarks[next_line] + state.tShift[next_line]
+            line = state.src[pos:state.eMarks[next_line]]
+            if found[1].search(line):
+                if line:
+                    next_line += 1
+                break
+            next_line += 1
+    state.line = next_line
+    token = state.push("html_block", "", 0)
+    token.map = [start_line, next_line]
+    token.content = state.getLines(start_line, next_line, state.blkIndent, True)
+    return True
 
 
 class _Lines:
@@ -323,12 +380,15 @@ def _tag_name(html: str, i: int) -> str:
 
 
 def _read(body: str) -> tuple[str, list[_Event], list[_Segment]]:
-    """`body` with its line endings made `\\n`, and the comments and tags in it.
+    """`body` with its line endings made `\\n` and each NUL made U+FFFD, and
+    the comments and tags in it.
 
-    markdown-it-py makes the same change before it parses, so the offsets it
-    gives back match this text and not one with `\\r\\n` in it.
+    markdown-it-py makes the same changes before it parses, so the offsets it
+    gives back match this text. With a NUL left in, a line's text wasn't found
+    in its source, and every cut on it landed left by the width of its quote
+    markers or indent (security review run 012).
     """
-    body = body.replace("\r\n", "\n").replace("\r", "\n")
+    body = body.replace("\r\n", "\n").replace("\r", "\n").replace("\x00", "\ufffd")
     segments = _segments(body)
     return body, _events(segments), segments
 
