@@ -485,6 +485,19 @@ def test_an_odd_run_of_backslashes_escapes_the_backtick(slashes: int) -> None:
     assert SLUG not in _sections.visible(body)
 
 
+@pytest.mark.parametrize(
+    "opener", ["<!--", "<details>"], ids=["comment", "details"],
+)
+def test_a_backtick_in_an_html_attribute_opens_no_code_span(opener: str) -> None:
+    """Security review run 005 (s2, s3): CommonMark reads a raw HTML tag first
+    when its `<` comes before the backtick, so a backtick in an attribute value
+    opens no code span. Pairing it with a later backtick masked the tag after
+    it, and the text that tag hides counted as visible."""
+    closer = "-->" if opener == "<!--" else "</details>"
+    body = f'Intro <a title="`">{opener}` x\n{SLUG}\n{closer}\nAfter.\n'
+    assert SLUG not in _sections.visible(body)
+
+
 def test_a_nul_byte_in_the_body_closes_no_block() -> None:
     """Security review run 003 (s3): the mask character is NUL, so a NUL the
     author wrote came back as `<` and `\\x00/details>` closed the block."""
