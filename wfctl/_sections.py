@@ -58,6 +58,13 @@ _DETAILS_TAG = re.compile(r"<(/)?details(?:\s[^>]*)?\s*/?>", re.IGNORECASE)
 # The walk's own fence rule stops at three spaces, which is markdown's limit at
 # the top level, so `_fenced` finds these itself.
 _DEEP_FENCE = re.compile(r"^ {4,}(`{3,}|~{3,})(.*)$")
+# The `<` of a closing `</details>` tag, which `_mask_code` masks on a line
+# GitHub may show as code, and after an odd run of backslashes.
+_CLOSER = re.compile(r"<(?=/details)", re.IGNORECASE)
+_ESCAPED_CLOSER = re.compile(r"((?<!\\)\\(?:\\\\)*)<(?=/details)", re.IGNORECASE)
+
+# A blockquote line. The walk doesn't see a fence behind its `>`.
+_QUOTED = re.compile(r"^ {0,3}>")
 _SUMMARY = re.compile(r"<summary(?:\s[^>]*)?>(.*?)</summary\s*>", re.IGNORECASE | re.DOTALL)
 
 # Up to three leading spaces, which is markdown's own limit. A closing run of `#`
@@ -136,10 +143,13 @@ def _mask_code(body: str) -> str:
     them. A span isn't masked inside an HTML block, such as `<pre>` or `<div>`,
     since GitHub reads that as raw HTML and the backticks as plain text.
 
-    A fence counts only where `_fenced` finds it closed. Where this reading and
-    GitHub's could differ, the tags stay live, so a disclosure reads as missing
-    rather than a hidden one counting. An indented code block isn't masked, for
-    the same reason.
+    A fence counts only where `_fenced` finds it. Where this reading and
+    GitHub's could differ, the safe reading depends on the tag. An opener
+    stays live, so a disclosure after it reads as missing rather than a hidden
+    one counting. A `</details>` closes nothing, since a closer read as live
+    when GitHub shows it as text ends a collapsed block early (#1109 code
+    review). The lines in doubt are those `_in_doubt` names, and a closer after
+    an odd run of backslashes, which CommonMark escapes.
 
     A NUL the author wrote becomes U+FFFD first, as GitHub reads it. Left as
     it was, the caller would turn it into a `<`, and deleted, it would join
@@ -151,11 +161,26 @@ def _mask_code(body: str) -> str:
     for i, line in enumerate(lines):
         if i in code:
             masked.append(line.text.replace("<", _MASK))
-        elif line.inside or line.fence or line.raw:
-            masked.append(line.text)
-        else:
-            masked.append(_mask_spans(line.text))
+            continue
+        text = line.text
+        if not (line.inside or line.fence or line.raw):
+            text = _mask_spans(text)
+        if _in_doubt(line):
+            text = _CLOSER.sub(_MASK, text)
+        masked.append(_ESCAPED_CLOSER.sub(lambda m: m.group(1) + _MASK, text))
     return "\n".join(masked)
+
+
+def _in_doubt(line: core.MarkdownLine) -> bool:
+    """Whether GitHub may show this line as code although `_fenced` didn't
+    count it: a fence line, a line inside a fence, a line indented four spaces
+    or more, or a line in a blockquote, whose fences the walk doesn't see."""
+    return (
+        line.fence
+        or (line.inside and not line.html)
+        or _indent(line.text) >= 4
+        or _QUOTED.match(line.text) is not None
+    )
 
 
 def _fenced(lines: list[core.MarkdownLine]) -> set[int]:
@@ -165,38 +190,63 @@ def _fenced(lines: list[core.MarkdownLine]) -> set[int]:
     A fence counts only when it closes, and no line inside it is indented less
     than its opening line. GitHub ends a fence nested in a list when the list
     item ends, which the walk doesn't track, so a fence read past that point
-    masked a live `<details>` after it (#1109 code review). A fence indented
-    four spaces or more, such as one under a nested list item, is found here,
-    since the walk's fence rule stops at three spaces.
+    masked a live `<details>` after it (#1109 code review). A fence in a
+    `<div>`-style block doesn't count, since GitHub reads the block as raw
+    HTML.
+
+    A fence indented four spaces or more, such as one under a nested list item,
+    is found here, since the walk's fence rule stops at three spaces. It counts
+    only after a blank line, since GitHub reads one right after a paragraph
+    line as more of the paragraph.
     """
     code: set[int] = set()
     i = 0
     while i < len(lines):
         line = lines[i]
-        if line.fence:
+        if line.fence and not line.raw:
             end = next((j for j in range(i + 1, len(lines)) if lines[j].fence), None)
-        elif not line.inside and (deep := _DEEP_FENCE.match(line.text)):
-            end = next(
-                (
-                    j for j in range(i + 1, len(lines))
-                    if not (lines[j].inside or lines[j].fence)
-                    and _DEEP_FENCE.match(lines[j].text)
-                    and core.closes_fence(lines[j].text.lstrip(" "), deep.group(1))
-                ),
-                None,
-            )
+            depth = _indent(line.text)
+            if end is not None and all(
+                _indent(inner.text) >= depth for inner in lines[i + 1:end] if inner.text.strip()
+            ):
+                code.update(range(i, end + 1))
+            # A walk fence that doesn't count is skipped whole, so its closing
+            # line isn't read as an opener.
+            i = len(lines) if end is None else end + 1
+        elif (
+            not (line.inside or line.fence or line.raw)
+            and (i == 0 or not lines[i - 1].text.strip())
+            and (deep := _DEEP_FENCE.match(line.text))
+        ):
+            end, stop = _deep_close(lines, i, deep.group(1))
+            if end is not None:
+                code.update(range(i, end + 1))
+                i = end + 1
+            else:
+                # The lines up to `stop` can hold no closer for this fence, and
+                # any fence they open is in doubt anyway. Skipping them keeps
+                # the walk linear (#1109 code review).
+                i = max(stop, i + 1)
         else:
             i += 1
-            continue
-        depth = _indent(line.text)
-        if end is not None and all(
-            _indent(inner.text) >= depth for inner in lines[i + 1:end] if inner.text.strip()
-        ):
-            code.update(range(i, end + 1))
-        # A walk fence that doesn't count is skipped whole, so its closing
-        # line isn't read as an opener.
-        i = (end if line.fence and end is not None else i) + 1
     return code
+
+
+def _deep_close(
+    lines: list[core.MarkdownLine], i: int, marker: str,
+) -> tuple[int | None, int]:
+    """The index of the line closing the deep fence `lines[i]` opens, or None,
+    and where the search stopped: at the closer, at the first line indented
+    less than the opener, at a line the walk reads as a fence or a block, or at
+    the end."""
+    depth = _indent(lines[i].text)
+    for j in range(i + 1, len(lines)):
+        inner = lines[j]
+        if inner.inside or inner.fence or (inner.text.strip() and _indent(inner.text) < depth):
+            return None, j
+        if _DEEP_FENCE.match(inner.text) and core.closes_fence(inner.text.lstrip(" "), marker):
+            return j, j
+    return None, len(lines)
 
 
 def _indent(text: str) -> int:
@@ -250,6 +300,8 @@ def visible(body: str) -> str:
 
     Tags quoted in code open nothing, as `_mask_code` says.
     """
+    # Masked again after the comments go, since removing one can change
+    # which lines the walk reads as code.
     text = _mask_code(_strip_comments(body))
     kept: list[str] = []
     depth = 0
@@ -413,6 +465,10 @@ def template_problems(repo_root: Path, required: list[str]) -> list[str]:
 
     A template that can't be read is a problem rather than a skip. When it is the
     only one, skipping it would pass the check without reading any heading.
+
+    A heading counts only in the template's visible text, since `check-body`
+    reads a body that way, and a heading kept in `<details>` would fail every
+    PR written from the template (#1109 code review).
     """
     if not required:
         return []
@@ -432,7 +488,7 @@ def template_problems(repo_root: Path, required: list[str]) -> list[str]:
             )
             continue
         for name in required:
-            if _section(text, name) is None:
+            if _section(visible(text), name) is None:
                 problems.append(
                     f"{CONFIG_PATH}: '{CONFIG_KEY}' lists \"{name}\", which {rel} doesn't have"
                 )
