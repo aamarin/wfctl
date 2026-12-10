@@ -258,6 +258,9 @@ Coverage: branch, `uv run pytest -q --cov=wfctl --cov-branch --cov-report=term-m
 | C66 | tests/test_sections.py::test_a_summary_inside_another_element_stays_hidden, for O23 | code review run 006 (c1); failed at 1a3cb127: `AssertionError: assert 'decision-x' not in '\ndecision-x\n'`; passes at a95f9e0b |
 | C67 | tests/test_sections.py::test_a_long_line_of_spans_after_an_open_tag_reads_in_linear_time, for O23 | code review run 006 (c1, c3); failed at 1a3cb127: `assert 5.9 < 1` (about 6 s); passes at a95f9e0b |
 | C68 | tests/test_sections.py::test_a_span_starting_inside_a_comment_hides_nothing_after_it, for O23 | security review run 007 (s1); failed at 722fa9b4: `AssertionError: assert 'decision-x' not in`; passes at e8bcf009 |
+| C69 | tests/test_sections.py::test_quoting_a_comment_opener_in_running_text_hides_nothing, for O23 | code review run 007 (c3), a regression from e8bcf009; failed at 6e399117: `AssertionError: assert 'decision-x' in 'Use \`<!--\` to open a comment and \`\n'`; passes at e7337137 |
+| C70 | tests/test_sections.py::test_a_gt_inside_a_comment_or_quoted_attribute_ends_nothing (3 bodies), for O23 | code review run 007 (c1); failed at 6e399117: `AssertionError: assert 'decision-x' not in` all three; passes at e7337137 |
+| C71 | tests/test_sections.py::test_a_backtick_in_a_link_or_instruction_opens_no_span (link-destination, processing-instruction), for O23 | code review run 007 (c2); failed at 6e399117: `AssertionError: assert 'decision-x' not in` both; passes at e7337137 |
 
 ### Gaps
 
