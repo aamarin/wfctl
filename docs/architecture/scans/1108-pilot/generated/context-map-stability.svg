@@ -7,6 +7,7 @@
 .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
 .head { fill: #57606a; stroke: #57606a; }
 .wrong-way { stroke: #cf222e; stroke-width: 2; fill: none; }
+.refused-edge { stroke: #cf222e; stroke-width: 1.5; fill: none; }
 .head-red { fill: #cf222e; stroke: #cf222e; }
 .name { fill: #1f2328; font-weight: 600; }
 .label { fill: #1f2328; }
@@ -23,12 +24,17 @@
   .nocode, .group { stroke: #6e7681; }
   .edge { stroke: #8b949e; }
   .head { fill: #8b949e; stroke: #8b949e; }
-  .wrong-way { stroke: #ff7b72; }
+  .wrong-way, .refused-edge { stroke: #ff7b72; }
+  .threat-caught { fill: #12261e; stroke: #3fb950; }
+  .threat-accepted { fill: #272115; stroke: #d29922; }
+  .threat-let-through { fill: #121d2f; stroke: #4493f8; }
   .head-red, .refused-label { fill: #ff7b72; stroke: #ff7b72; }
   .name, .label, .threat-code { fill: #e6edf3; }
   .caption { fill: #9198a1; }
   .boundary { stroke: #ff7b72; }
 }
+/* Text inherits its group's stroke otherwise, which smears every label. */
+.name, .label, .caption, .threat-code, .refused-label { stroke: none; }
 </style><g id="graph0" class="graph">
 <rect x="-4" y="-477.8" width="644" height="482" class="bg" /><title>stability</title>
 <text xml:space="preserve" text-anchor="middle" x="317.92" y="-8.2" font-family="Helvetica,sans-Serif" font-size="14.00" class="caption">No context that rarely changes imports one that changes often.</text>
@@ -57,8 +63,8 @@
 
 <g id="imports-evidence-arch" class="edge edge">
 <title>arch-&gt;evidence</title>
-<path fill="none" stroke="black" d="M325.22,-289.1C327.93,-265.04 331.74,-231.36 334.02,-211.09" />
-<polygon fill="black" stroke="black" points="321.76,-288.52 324.12,-298.85 328.72,-289.31 321.76,-288.52" />
+<path d="M325.22,-289.1C327.93,-265.04 331.74,-231.36 334.02,-211.09" class="edge" />
+<polygon points="321.76,-288.52 324.12,-298.85 328.72,-289.31 321.76,-288.52" class="head" />
 <text xml:space="preserve" text-anchor="middle" x="340.54" y="-249.9" font-family="Helvetica,sans-Serif" font-size="11.00" class="label">arch</text>
 </g>
 
@@ -70,8 +76,8 @@
 
 <g id="imports-arch-core" class="edge edge">
 <title>core-&gt;arch</title>
-<path fill="none" stroke="black" d="M342.57,-410.41C337.4,-387.57 330.29,-356.21 325.93,-336.95" />
-<polygon fill="black" stroke="black" points="339.12,-411.01 344.74,-419.99 345.94,-409.46 339.12,-411.01" />
+<path d="M342.57,-410.41C337.4,-387.57 330.29,-356.21 325.93,-336.95" class="edge" />
+<polygon points="339.12,-411.01 344.74,-419.99 345.94,-409.46 339.12,-411.01" class="head" />
 <text xml:space="preserve" text-anchor="middle" x="376.97" y="-375.9" font-family="Helvetica,sans-Serif" font-size="11.00" class="label">_io, _md, _paths</text>
 </g>
 
@@ -83,14 +89,14 @@
 
 <g id="imports-tracker-core" class="edge edge">
 <title>core-&gt;tracker</title>
-<path fill="none" stroke="black" d="M388.75,-415.31C401.61,-406.81 415.51,-396.62 427,-385.8 442.73,-370.98 457.43,-350.98 466.97,-336.86" />
-<polygon fill="black" stroke="black" points="386.96,-412.3 380.44,-420.64 390.75,-418.19 386.96,-412.3" />
+<path d="M388.75,-415.31C401.61,-406.81 415.51,-396.62 427,-385.8 442.73,-370.98 457.43,-350.98 466.97,-336.86" class="edge" />
+<polygon points="386.96,-412.3 380.44,-420.64 390.75,-418.19 386.96,-412.3" class="head" />
 </g>
 
 <g id="imports-evidence-core" class="edge edge">
 <title>core-&gt;evidence</title>
-<path fill="none" stroke="black" d="M291.26,-425.4C245.87,-411.49 185.64,-384.8 156.67,-336.6 140.92,-310.39 139.68,-293.22 156.67,-267.8 170.53,-247.07 228.3,-225.51 274.58,-211.01" />
-<polygon fill="black" stroke="black" points="290.12,-428.71 300.7,-428.16 292.09,-421.99 290.12,-428.71" />
+<path d="M291.26,-425.4C245.87,-411.49 185.64,-384.8 156.67,-336.6 140.92,-310.39 139.68,-293.22 156.67,-267.8 170.53,-247.07 228.3,-225.51 274.58,-211.01" class="edge" />
+<polygon points="290.12,-428.71 300.7,-428.16 292.09,-421.99 290.12,-428.71" class="head" />
 <text xml:space="preserve" text-anchor="middle" x="197.34" y="-315.3" font-family="Helvetica,sans-Serif" font-size="11.00" class="label">_io, _md, _paths</text>
 </g>
 
@@ -102,8 +108,8 @@
 
 <g id="imports-guard-core" class="edge edge">
 <title>core-&gt;guard</title>
-<path fill="none" stroke="black" d="M406.43,-421.08C441.34,-409.79 482.14,-395.52 498,-385.8 525.13,-369.18 537.42,-365.82 550,-336.6 562.09,-308.51 557.45,-297.46 550,-267.8 538.54,-222.21 536.35,-204.4 500,-174.6 480.95,-158.98 337.12,-119.51 257.19,-98.41" />
-<polygon fill="black" stroke="black" points="405.72,-417.64 397.26,-424.02 407.85,-424.3 405.72,-417.64" />
+<path d="M406.43,-421.08C441.34,-409.79 482.14,-395.52 498,-385.8 525.13,-369.18 537.42,-365.82 550,-336.6 562.09,-308.51 557.45,-297.46 550,-267.8 538.54,-222.21 536.35,-204.4 500,-174.6 480.95,-158.98 337.12,-119.51 257.19,-98.41" class="edge" />
+<polygon points="405.72,-417.64 397.26,-424.02 407.85,-424.3 405.72,-417.64" class="head" />
 <text xml:space="preserve" text-anchor="middle" x="564.49" y="-249.9" font-family="Helvetica,sans-Serif" font-size="11.00" class="label">_paths</text>
 </g>
 
@@ -115,8 +121,8 @@
 
 <g id="imports-session-core" class="edge edge">
 <title>core-&gt;session</title>
-<path fill="none" stroke="black" d="M407.09,-423.37C409.42,-422.82 411.73,-422.3 414,-421.8 502.64,-402.3 553,-452.07 615,-385.8 653.49,-344.65 625.88,-316.06 629,-259.8 631.66,-211.86 617.69,-140.49 615,-137.6 588.25,-108.85 482.35,-94.95 413.65,-88.83" />
-<polygon fill="black" stroke="black" points="406.48,-419.91 397.58,-425.66 408.13,-426.72 406.48,-419.91" />
+<path d="M407.09,-423.37C409.42,-422.82 411.73,-422.3 414,-421.8 502.64,-402.3 553,-452.07 615,-385.8 653.49,-344.65 625.88,-316.06 629,-259.8 631.66,-211.86 617.69,-140.49 615,-137.6 588.25,-108.85 482.35,-94.95 413.65,-88.83" class="edge" />
+<polygon points="406.48,-419.91 397.58,-425.66 408.13,-426.72 406.48,-419.91" class="head" />
 </g>
 
 <g id="node3" class="node box">
@@ -127,22 +133,22 @@
 
 <g id="imports-core-tracker" class="edge edge">
 <title>tracker-&gt;core</title>
-<path fill="none" stroke="black" d="M465.32,-347.1C458.49,-359.9 449.16,-374.71 438,-385.8 423.46,-400.25 404.22,-412.34 387.35,-421.31" />
-<polygon fill="black" stroke="black" points="468.38,-348.8 469.77,-338.3 462.13,-345.64 468.38,-348.8" />
+<path d="M465.32,-347.1C458.49,-359.9 449.16,-374.71 438,-385.8 423.46,-400.25 404.22,-412.34 387.35,-421.31" class="edge" />
+<polygon points="468.38,-348.8 469.77,-338.3 462.13,-345.64 468.38,-348.8" class="head" />
 <text xml:space="preserve" text-anchor="middle" x="468.87" y="-375.9" font-family="Helvetica,sans-Serif" font-size="11.00" class="label">_tracker</text>
 </g>
 
 <g id="imports-evidence-tracker" class="edge edge">
 <title>tracker-&gt;evidence</title>
-<path fill="none" stroke="black" d="M449.79,-292.96C422.08,-268.77 380.51,-232.47 356.03,-211.09" />
-<polygon fill="black" stroke="black" points="447.28,-295.42 457.12,-299.36 451.89,-290.15 447.28,-295.42" />
+<path d="M449.79,-292.96C422.08,-268.77 380.51,-232.47 356.03,-211.09" class="edge" />
+<polygon points="447.28,-295.42 457.12,-299.36 451.89,-290.15 447.28,-295.42" class="head" />
 <text xml:space="preserve" text-anchor="middle" x="431.13" y="-249.9" font-family="Helvetica,sans-Serif" font-size="11.00" class="label">_tracker</text>
 </g>
 
 <g id="imports-session-tracker" class="edge edge">
 <title>tracker-&gt;session</title>
-<path fill="none" stroke="black" d="M471.69,-289.05C468.57,-275.99 464.5,-260.39 460,-246.6 449.29,-213.81 448.99,-204.04 431,-174.6 413.97,-146.72 388.25,-118.97 371.05,-101.81" />
-<polygon fill="black" stroke="black" points="468.26,-289.77 473.93,-298.72 475.08,-288.19 468.26,-289.77" />
+<path d="M471.69,-289.05C468.57,-275.99 464.5,-260.39 460,-246.6 449.29,-213.81 448.99,-204.04 431,-174.6 413.97,-146.72 388.25,-118.97 371.05,-101.81" class="edge" />
+<polygon points="468.26,-289.77 473.93,-298.72 475.08,-288.19 468.26,-289.77" class="head" />
 <text xml:space="preserve" text-anchor="middle" x="471.13" y="-189.3" font-family="Helvetica,sans-Serif" font-size="11.00" class="label">_tracker</text>
 </g>
 
@@ -160,14 +166,14 @@
 
 <g id="imports-guard-evidence" class="edge edge">
 <title>evidence-&gt;guard</title>
-<path fill="none" stroke="black" d="M305.61,-166.97C281.11,-147.1 247.25,-119.66 225.49,-102.02" />
-<polygon fill="black" stroke="black" points="303.35,-169.64 313.32,-173.22 307.76,-164.2 303.35,-169.64" />
+<path d="M305.61,-166.97C281.11,-147.1 247.25,-119.66 225.49,-102.02" class="edge" />
+<polygon points="303.35,-169.64 313.32,-173.22 307.76,-164.2 303.35,-169.64" class="head" />
 </g>
 
 <g id="imports-session-evidence" class="edge edge">
 <title>evidence-&gt;session</title>
-<path fill="none" stroke="black" d="M340.53,-163.11C343.63,-143.56 347.65,-118.27 350.28,-101.75" />
-<polygon fill="black" stroke="black" points="337.08,-162.49 338.97,-172.91 343.99,-163.59 337.08,-162.49" />
+<path d="M340.53,-163.11C343.63,-143.56 347.65,-118.27 350.28,-101.75" class="edge" />
+<polygon points="337.08,-162.49 338.97,-172.91 343.99,-163.59 337.08,-162.49" class="head" />
 </g>
 </g>
 </svg>

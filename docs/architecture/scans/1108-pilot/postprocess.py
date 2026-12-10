@@ -31,6 +31,7 @@ STYLE = """
 .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
 .head { fill: #57606a; stroke: #57606a; }
 .wrong-way { stroke: #cf222e; stroke-width: 2; fill: none; }
+.refused-edge { stroke: #cf222e; stroke-width: 1.5; fill: none; }
 .head-red { fill: #cf222e; stroke: #cf222e; }
 .name { fill: #1f2328; font-weight: 600; }
 .label { fill: #1f2328; }
@@ -47,12 +48,17 @@ STYLE = """
   .nocode, .group { stroke: #6e7681; }
   .edge { stroke: #8b949e; }
   .head { fill: #8b949e; stroke: #8b949e; }
-  .wrong-way { stroke: #ff7b72; }
+  .wrong-way, .refused-edge { stroke: #ff7b72; }
+  .threat-caught { fill: #12261e; stroke: #3fb950; }
+  .threat-accepted { fill: #272115; stroke: #d29922; }
+  .threat-let-through { fill: #121d2f; stroke: #4493f8; }
   .head-red, .refused-label { fill: #ff7b72; stroke: #ff7b72; }
   .name, .label, .threat-code { fill: #e6edf3; }
   .caption { fill: #9198a1; }
   .boundary { stroke: #ff7b72; }
 }
+/* Text inherits its group's stroke otherwise, which smears every label. */
+.name, .label, .caption, .threat-code, .refused-label { stroke: none; }
 """
 
 raw = open(sys.argv[1], encoding="utf-8").read()
@@ -89,16 +95,17 @@ for g in root.iter(q("g")):
             if any(c.startswith("threat-") for c in own):
                 child.set("class", "threat-code")
             elif "edge" in classes:
-                child.set("class", "refused-label" if "wrong-way" in own else "label")
+                child.set("class", "refused-label" if {"wrong-way", "refused-edge"} & set(own) else "label")
             elif "node" in classes:
                 child.set("class", "name")
             else:
                 child.set("class", "caption")
             child.attrib.pop("fill", None)
-        elif child.tag in (q("path"), q("polygon"), q("ellipse"), q("rect")) and own:
-            cls = own[0]
+        # A plain import edge has no class of its own, only Graphviz's `edge`.
+        elif child.tag in (q("path"), q("polygon"), q("ellipse"), q("rect")) and (own or "edge" in classes):
+            cls = own[0] if own else "edge"
             if "edge" in classes and child.tag == q("polygon"):
-                cls = "head-red" if "wrong-way" in own else "head"
+                cls = "head-red" if {"wrong-way", "refused-edge"} & set(own) else "head"
             child.set("class", cls)
             child.attrib.pop("fill", None)
             child.attrib.pop("stroke", None)
