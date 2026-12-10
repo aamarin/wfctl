@@ -862,3 +862,20 @@ def test_a_body_that_still_holds_the_absolute_path_as_text_is_not_shown(
                        "--body-file", str(body))
     assert code != 0
     assert _last(out).startswith("attach: not-shown 7 — "), out
+
+
+def test_the_body_sent_names_no_folder_of_the_users(fake: types.SimpleNamespace) -> None:
+    """Security review, run 001 (s1, s2). `gh` can update the body even when
+    the upload fails, and the body then shows the path it was sent with. A
+    path to the user's own folder would publish their username and folder
+    layout, so the upload goes from a private temporary copy."""
+    fake.behave(attach={"exit": 1})
+    _drawing(fake.work)
+    body = _body(fake.work, "![Flow](drawing.svg)")
+    _wfctl("issue", "attach", "7", "drawing.svg", "--alt", "Flow", "--body-file", str(body))
+    call = next(call for call in fake.calls() if call[0] == "attach")
+    uploaded = call[2].partition("#")[0]
+    assert str(fake.work) not in call[-1]["body"]
+    assert not uploaded.startswith(str(fake.work))
+    assert Path(uploaded).name == "drawing.svg"
+    assert not Path(uploaded).exists()
