@@ -524,3 +524,14 @@ def test_start_session_then_a_stop_after_the_refused_hold_clears() -> None:
     mine = {"ts": "2026-09-15T12:00:40Z", "event": "start", "session_id": S}
     events = [planned(END), sent(END_TEXT), planned(HOLD), mine, stop()]
     assert run(events, holder="other").kind == CLEAR
+
+
+@pytest.mark.parametrize("holder", ["other", "none"])
+def test_no_pane_skips_rather_than_sending_the_user_to_start_session(holder: str) -> None:
+    """The ownership hold was decided before the pane lookup, so a conversation
+    with no workmux pane was told to run `/start-session` "to let the restart go
+    ahead". With no pane the restart can't go ahead, and the `/start-session`
+    would take the branch from whichever conversation holds it, for nothing."""
+    d = run([], holder=holder, handle=None)
+    assert d.kind == SKIP
+    assert run([planned(SKIP)], holder=holder, handle=None).kind == NOTHING
