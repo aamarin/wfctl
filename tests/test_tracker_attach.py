@@ -816,7 +816,7 @@ def test_a_create_that_prints_no_reference_has_nothing_to_attach_to(
     body = _body(fake.work, "![Flow](drawing.svg)")
     code, out = _create(body, "drawing.svg")
     assert code != 0
-    assert _last(out) == "attach: failed — 'create' printed no issue reference"
+    assert _last(out).startswith("attach: failed — 'create' printed no issue reference")
     assert _verbs(fake) == ["create"]
 
 
@@ -1111,16 +1111,17 @@ def test_a_drawing_whose_name_has_parentheses_left_in_the_body_is_not_shown(
     assert code == 1
 
 
-def test_the_retry_after_a_failed_edit_with_an_inline_body_runs_the_edit_again(
+def test_the_retry_after_a_failed_edit_runs_the_edit_again(
     fake: types.SimpleNamespace,
 ) -> None:
     """Code review, run 002 (c1, c2, c3). When the edit itself fails, the
     tracker never got the body that references the drawing, so a retry that
     only uploads reads the old body and ends `invalid`. The retry runs the
-    edit again, with the body it was given."""
+    edit again with the body file, and it succeeds from there."""
     _drawing(fake.work)
+    body = _body(fake.work, "Intro\n\nSee ![Flow](drawing.svg)\n")
     fake.behave(edit={"exit": 1})
-    code, out = _wfctl("issue", "edit", "12", "--body", "See ![Flow](drawing.svg)",
+    code, out = _wfctl("issue", "edit", "12", "--body-file", str(body),
                        "--attach", "drawing.svg", "--alt", "Flow")
     assert code == 1, out
     retry = _retry(out)

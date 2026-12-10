@@ -45,7 +45,8 @@ _IMAGE = re.compile(r'!\[([^\]\n]*)\]\(\s*(<[^>\n]*>|[^)\s]+)(?:\s+"[^"\n]*")?\s
 # What may come before the root element of an SVG file, removed one at a time
 # from a bounded prefix rather than parsed, since the file is untrusted.
 _SVG_PREAMBLE = re.compile(
-    r"\A\s*(?:<\?xml.*?\?>|<!--.*?-->|<!DOCTYPE[^>]*>)", re.DOTALL | re.IGNORECASE,
+    r"\A\s*(?:<\?xml.*?\?>|<!--.*?-->|<!DOCTYPE[^>\[]*(?:\[.*?\])?\s*>)",
+    re.DOTALL | re.IGNORECASE,
 )
 
 # Every placeholder `attach` takes, filled with stand-ins so `preflight` can
@@ -198,6 +199,14 @@ def check_drawing(
         return invalid(
             f"the body has {len(found)} image references to {path.name}, and needs exactly one, "
             f"written as ![{alt.strip()}]({_target(path.name)})"
+        )
+    # After the upload, wfctl finds what's left of the reference by name, so
+    # no other local image in the body may share the drawing's safe name.
+    named = found if by_name else _references(body, body_dir, path, by_name=True)
+    if len(named) != 1:
+        return invalid(
+            f"the body has {len(named)} local images named like {path.name}, and the drawing "
+            "has to be the only one, since wfctl finds it by name after the upload"
         )
     return Drawing(path, alt.strip(), found[0].group(0))
 

@@ -4329,8 +4329,9 @@ def _attach_usage(
         return "--attach needs --alt, the drawing's alt text"
     if attach is not None and verb not in ("create", "edit"):
         return "--attach applies to create and edit"
-    if attach is not None and verb == "edit" and body is None and body_file is None:
-        return "'edit --attach' needs --body or --body-file, since the body references the drawing"
+    if attach is not None and verb == "edit" and body_file is None:
+        return ("'edit --attach' needs --body-file, since the body references the drawing, "
+                "and a failed edit's retry sends that file again")
     return None
 
 
@@ -4415,7 +4416,11 @@ def _create_and_attach(
         return code
     if item is None:
         return _report_attach(
-            tracker.AttachResult("failed", detail="'create' printed no issue reference"),
+            tracker.AttachResult(
+                "failed",
+                detail="'create' printed no issue reference, so the issue may have been filed; "
+                "check the tracker before filing it again",
+            ),
             "issue", attach, alt, body_file,
         )
     result = tracker.attach(
@@ -4433,8 +4438,8 @@ def _edit_and_attach(
     A failed `edit` prints the same `failed` and `retry:` lines as a failed
     `create` (PR-028). The tracker never got the body that references the
     drawing, so that retry runs the whole edit again rather than only the
-    upload. An inline body's reference points at the drawing's absolute path
-    in it, so the retry runs from any folder.
+    upload. The body comes from `--body-file`, which keeps the retry on one
+    line.
     """
     from wfctl import tracker
 
@@ -4452,8 +4457,6 @@ def _edit_and_attach(
             again += ["--title", title]
         if body_file is not None:
             again += ["--body-file", os.path.abspath(body_file)]
-        else:
-            again += ["--body", tracker.retarget(checked, body, str(checked.path))]
         again += ["--attach", str(checked.path), "--alt", alt]
         if security:
             again.append("--security")

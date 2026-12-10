@@ -26,7 +26,6 @@ if TYPE_CHECKING:
         placeholder,
         preflight,
         prepare,
-        retarget,
     )
     from ._tracker import (
         SearchResult,
@@ -53,7 +52,6 @@ _LAZY = {
     "placeholder": ("._attach", "placeholder"),
     "preflight": ("._attach", "preflight"),
     "prepare": ("._attach", "prepare"),
-    "retarget": ("._attach", "retarget"),
     "SearchResult": ("._tracker", "SearchResult"),
     "config_path": ("._tracker", "config_path"),
     "configured_key_pattern": ("._tracker", "configured_key_pattern"),
@@ -87,7 +85,6 @@ __all__ = [
     "read_fields",
     "read_state",
     "read_text",
-    "retarget",
     "search",
     "validate_config",
 ]
