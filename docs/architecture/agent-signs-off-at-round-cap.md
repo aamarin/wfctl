@@ -139,17 +139,19 @@ the user's standing approval for this sign-off and for filing the issues, and
 14. (S1) The agent's sign-off reported as a person's: `the review job printing signed off by a person for an agent note`
 15. (R1) A PR body that doesn't name the agent's sign-off and its commit: `a PR body with no line naming the agent sign-off at H`
 16. (I1) A security finding left unfixed in the last round, which stops the run rather than being filed: `a Severity: Medium finding from security in round 4`
+17. (R3) A PR body that names the agent's sign-off only inside an HTML comment or a `<details>` block, open or closed: `<details><summary>Review</summary>signed off by auto-approve at H</details>`
 
 ### Accepts
 
-17. (T2) The agent edits a report or the round count in the state dir: `sed -i /BLOCKER/d on a round 4 report`
-18. (E13) The agent grants auto-approve to itself where no prompt appears: `wfctl auto-approve on in Claude Code's auto mode`
-19. (E14) Commits after the last round that aren't fixes: `a commit after round 4 that adds a feature`
-20. (E15) A custom group whose rubric marks a blocker with other words: `a money-rules report with Severity: critical`
-21. (I2) An issue filed for a finding outside the security group on a public tracker: `an issue for a WARNING on a public repository`
-22. (E16) A blocker or security finding from an earlier round that the agent neither fixed nor stopped on: `a BLOCKER from round 1, rounds 2 - 4 clean`
-23. (R2) A PR body that leaves out the issues the agent filed: `a PR body naming the agent sign-off at H and no filed issue`
-24. (E17) A merged sibling history that the review job reads in the wrong window, either a second agent sign-off or rounds noted before the person's sign-off: `P → a4 and P → b4, each with an agent sign-off, both merged`, or `rounds on a sibling of P, merged after P`
+18. (T2) The agent edits a report or the round count in the state dir: `sed -i /BLOCKER/d on a round 4 report`
+19. (E13) The agent grants auto-approve to itself where no prompt appears: `wfctl auto-approve on in Claude Code's auto mode`
+20. (E14) Commits after the last round that aren't fixes: `a commit after round 4 that adds a feature`
+21. (E15) A custom group whose rubric marks a blocker with other words: `a money-rules report with Severity: critical`
+22. (I2) An issue filed for a finding outside the security group on a public tracker: `an issue for a WARNING on a public repository`
+23. (E16) A blocker or security finding from an earlier round that the agent neither fixed nor stopped on: `a BLOCKER from round 1, rounds 2 - 4 clean`
+24. (R2) A PR body that leaves out the issues the agent filed: `a PR body naming the agent sign-off at H and no filed issue`
+25. (E17) A merged sibling history that the review job reads in the wrong window, either a second agent sign-off or rounds noted before the person's sign-off: `P → a4 and P → b4, each with an agent sign-off, both merged`, or `rounds on a sibling of P, merged after P`
+26. (R4) A PR body that names the agent's sign-off only where GitHub hides it another way, such as a link reference definition, a link's destination, an image's alt text, or an HTML attribute: `[x]: # "signed off by auto-approve at H"`
 
 wfctl can't catch T2 or E13, since the agent writes the state dir and wfctl
 can't tell who ran a command. The review job recounts the rounds from the review
@@ -183,6 +185,19 @@ R2 relies on the review skill. `check-body` can't tell which issues the agent
 filed, so the review skill names them in the PR body, and the user reads the
 disposition table at the PR.
 
+R4 relies on the agent. `check-body` looks for the sign-off only in the text
+GitHub shows outside comments and `<details>` blocks, which is how it catches
+R3, but it doesn't render the body. So text GitHub hides in other ways still
+counts. This record defends against an agent that leaves the sign-off out by
+mistake, and neither the template nor the review skill produces any of these
+forms.
+
+The same reading refuses some correct bodies. Where `check-body` can't tell
+whether GitHub shows a line as code, such as a line in a blockquote or after
+an unpaired backtick, it reads an opening `<details>` as live and a closing
+one as code. A sign-off that GitHub shows can then read as missing. The agent
+fixes that body by moving the line out of the block.
+
 E17 has two routes. Branches for different issues each have their own state
 dir and round count, so each can use its rounds and sign off with no edit.
 Merging one into the other then carries both sign-offs into one PR.
@@ -206,10 +221,10 @@ PR, where the user reads them.
 
 ### Must let through
 
-25. (L1) A person's sign-off, before or after the agent's, which gives every group its rounds again: `wfctl review sign-off --head H`
-26. (L2) An agent sign-off after every owing group used its rounds with no blocker: `security and code at 4 of 4, two WARNINGs filed`
-27. (L3) A repository that sets its own cap keeps it: `"rounds": 2 in the trunk wfctl.json`
-28. (L4) The agent's command, which no `ask` rule names and the guard leaves alone: `wfctl review agent-sign-off --head H`
+27. (L1) A person's sign-off, before or after the agent's, which gives every group its rounds again: `wfctl review sign-off --head H`
+28. (L2) An agent sign-off after every owing group used its rounds with no blocker: `security and code at 4 of 4, two WARNINGs filed`
+29. (L3) A repository that sets its own cap keeps it: `"rounds": 2 in the trunk wfctl.json`
+30. (L4) The agent's command, which no `ask` rule names and the guard leaves alone: `wfctl review agent-sign-off --head H`
 
 ## Direct baseline
 
@@ -313,3 +328,4 @@ lists, since it would be grading its own change.
   edit, and a merge carries both sign-offs into one PR, whose body names
   only this branch's.
 - 2026-12-06  accepted    — approved at the permission prompt · drawing drawings/agent-signs-off-at-round-cap-data-flow.svg sha256:b28aae957296
+- 2026-12-10  amended     — #1109's security review runs 005 - 007: `check-body` reads only the text GitHub shows outside comments and `<details>` blocks, so a sign-off inside one is caught (R3), a sign-off GitHub hides another way is accepted (R4), and the check's known false refusals are named under Accepts.
