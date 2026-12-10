@@ -492,6 +492,22 @@ def test_a_nul_byte_in_the_body_closes_no_block() -> None:
     assert SLUG not in _sections.visible(body)
 
 
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"<!-- hidden -\x00->\n{SLUG}\n",
+        f"<details>\n</det\x00ails>\n{SLUG}\n</details>\nAfter.\n",
+        f"Accepted `decision\x00-x`.\n",
+    ],
+    ids=["comment closer", "details closer", "split slug"],
+)
+def test_a_nul_byte_joins_nothing(body: str) -> None:
+    """Security review run 004 (s1, s2, s3): GitHub reads a NUL as U+FFFD, so
+    a NUL inside `-->`, `</details>`, or a slug leaves each one broken.
+    Deleting it joined the two halves into something GitHub never shows."""
+    assert SLUG not in _sections.visible(body)
+
+
 def test_a_code_span_inside_a_pre_block_is_raw_html() -> None:
     """Security review run 003 (s3): GitHub reads a `<pre>` block as raw HTML,
     so backticks there are literal and the tag between them is live."""
