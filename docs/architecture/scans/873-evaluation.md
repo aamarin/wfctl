@@ -25,7 +25,7 @@ The maintainer closed out #1088's current retrospective on 2026-12-10 ([comment]
 | D | M3, recording what a fix leaves out | Resolved: piloted (finding 4) |
 | E | M4, checking every item of an obligation that lists several | Resolved: piloted (finding 5) |
 | F | One independent Sonnet reviewer per group against the current panels, with the panel-size effect separated from the model effect where the evidence allows | Resolved: the evidence doesn't show that one reviewer matches a panel (finding 6). The maintainer chose to pilot one Sonnet reviewer in place of the panels anyway (finding 9) |
-| G | The issue's other two candidates, cumulative verification against the original objective and verification chosen by failure mechanism, are mapped to B - F or deferred with a reason | Deferred: both are outside the pilot, for the reasons in finding 7 |
+| G | The issue's other two candidates, cumulative verification against the original objective and verification chosen by failure mechanism, are mapped to B - F or deferred with a reason | Cumulative verification is deferred, and a risk rating joins the pilot (finding 7) |
 | H | Where the stopping rule agrees with, or departs from, the maintainer's preference to stop per-round patching and reassess the branch | Resolved (finding 8) |
 | I | A pilot proposal with its scope, comparison, evidence requirements, budget, and how it is reversed | Resolved (finding 9) |
 | J | Every skill, configuration, or enforcement change the pilot needs is filed as its own issue, and none is made on this branch | Clear: the pilot needs none. The changes it could lead to are listed in finding 9, and each is filed only once its results support it |
@@ -86,11 +86,11 @@ Three gaps keep this from being a verdict on single reviewers:
 
 The evidence doesn't support replacing panels now. The 4-reviewer panels in R2-B do show diminishing returns, since the third and fourth slots each reported 3 findings that no other reviewer did, against 10 - 18 for the first two, counting nits. We proposed running one Sonnet reviewer beside each panel for that reason. The maintainer chose to run it in place of the panel to cut token use (finding 9).
 
-#### 7. Cumulative verification and technique selection wait for other work
+#### 7. Cumulative verification waits, and the pilot tries one risk rating
 
 Cumulative verification judges the whole branch against the original objective, rather than only the commits since the last run. #1088 found that review scope doesn't explain the sampled repeats: R2-A reviewed every commit since the base on each run and still saw fix-introduced defects, and R2-B reviewed one commit per run. Nothing recorded shows that a cumulative pass catches what incremental runs miss. M2's reassessment is already a cumulative look at one rule, so the pilot tests that narrower form first. A standalone cumulative pass would be an added review group, and it can't replace incremental coverage without amending `review-covers-unreviewed-commits`.
 
-Choosing a verification technique by failure mechanism and risk needs the shared risk assessment #873's comment of 2026-12-07 asks for, across planning, testing, and code review. Writing a scale here would create a separate one in a single skill, which that comment rules out. M1 and M4 are two specific cases of it, and the pilot covers both.
+Choosing a verification technique by failure mechanism and risk needs the shared risk assessment #873's comment of 2026-12-07 asks for, across planning, testing, and code review. Writing a scale in a single skill would create a separate one, which that comment rules out. The maintainer chose on 2026-12-10 to try the #871 severity scale in the pilot instead, as one rating that planning, testing, and review all read. It adds checks before code for risky changes, and it never grants authority to skip an approval.
 
 #### 8. M2 agrees with the maintainer's stopping preference, with two departures
 
@@ -103,17 +103,18 @@ Neither form lets the round cap accept material risk. A BLOCKER or security find
 
 #### 9. Pilot proposal
 
-The pilot tests M1 - M4 and one Sonnet reviewer per group on the next wfctl branches that run code or security review. It changes no skill, committed configuration, gate, or record.
+The pilot tests a risk rating, a harder check of the test plan before code, M1 - M4, and one Sonnet reviewer per group on the next wfctl branches that opt in. It changes no skill, committed configuration, gate, or record.
 
-**Scope.** 4 - 6 wfctl branches that opt in through #1062's label and measurement convention. A branch joins at its next review step and leaves when its PR merges.
+**Scope.** 4 - 6 wfctl branches that opt in through #1062's label and measurement convention. A branch joins before its test plan is written, or at its next review step if the plan exists, and leaves when its PR merges.
 
 **What a participating branch does.**
 
 1. Its handoff points at [`873-convention.md`](873-convention.md), which carries the M1 - M4 instructions word for word, so every branch runs the same version.
-2. Each security and code run has one Sonnet reviewer instead of the panel.
-3. The pilot note records, for each run, the reviewer's findings, the defects it missed that turned up later, each fix that changed an accept or reject rule, each M2 trigger, and each M3 leftover.
+2. It rates the change S1 - S4. For S1 and S2, the pre-code testing review also checks that the plan has a case for each outcome of a rule and for each listed item.
+3. An S1 change keeps the full panels. For S2 - S4, each security and code run has one Sonnet reviewer instead of the panel.
+4. The pilot note records the rating, the gaps found before code, and, for each run, the reviewer's findings, the defects it missed that turned up later, each fix that changed an accept or reject rule, each M2 trigger, and each M3 leftover.
 
-**What this gives up.** With no panel beside it, the pilot can't measure what share of a panel's findings Sonnet finds. By finding 6, the best single reviewer reported 57% - 74% of its panel's findings, so participating branches will likely get weaker review, security review included. CodeRabbit and CI still check each PR.
+**What this gives up.** With no panel beside it, the pilot can't measure what share of a panel's findings Sonnet finds. By finding 6, the best single reviewer reported 57% - 74% of its panel's findings, so S2 - S4 branches will likely get weaker review. Security controls rate S1 when they fail by letting something through, so those changes keep their panels. CodeRabbit and CI still check each PR.
 
 **Comparison.** M1 - M4 are compared with R2-A, R2-B, and #1062's notes on fix-introduced findings per fix commit, rounds to a completed run, and repeats of the same rule. The cohort is too small for rates, so the comparison reports counts with denominators and names each case.
 
@@ -121,10 +122,11 @@ The pilot tests M1 - M4 and one Sonnet reviewer per group on the next wfctl bran
 
 1. The maintainer decides whether one Sonnet reviewer per group becomes the default, from its real findings and misses across at least 3 branches and 10 runs.
 2. Each of M1 - M4 is proposed for adoption if the cohort shows no fix-introduced defect of the kind it targets, or fewer than the baseline per fix commit. A method that never triggers in the cohort is reported as untested, not as passing.
+3. The maintainer decides whether to adopt the rating and the check before code, from the gaps the check found and the rounds and fix-introduced defects on S1 and S2 branches.
 
-**Budget.** The pilot adds no reviewer, since one replaces each panel. It stops at 6 branches, and the maintainer approves any extension.
+**Budget.** The pilot adds no reviewer. It adds two questions to a review that already runs. It stops at 6 branches, and the maintainer approves any extension.
 
-**Reversal.** Handoffs stop pointing at `873-convention.md`. No committed file outside the scans changed, so the next run on any branch uses the panels again.
+**Reversal.** Handoffs stop pointing at `873-convention.md`. No committed file outside the scans changed, so the next change on any branch is planned and reviewed as before.
 
 **What the pilot could lead to, each filed as its own issue only once the results support it.**
 
