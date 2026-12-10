@@ -20,16 +20,16 @@ Three shapes here are level-3 records under `docs/architecture/design/371-*`:
 - the threshold is `WFCTL_RESTART_THRESHOLD`, because it follows the model a
   person runs rather than the repo.
 
-A fifth, under `1107-*`, has the restart ask `wfctl end`'s ownership question
-before it begins. If `end` would refuse this conversation, typing
-`/end-session restart` only stalls the pane, so the hook holds and says so
-instead.
-
 A fourth sits under `425-*`: the restart does not begin while this session still
 has children out. A pane cleared mid-fan-out loses their results with no trace —
 a panel that found six problems and one that never ran leave the same absence —
 so `decide` reads the transcript for launches nothing has reported back and holds
 before the handoff rather than before the clear.
+
+A fifth, under `1107-*`, has the restart ask `wfctl end`'s ownership question
+before it begins. If `end` would refuse this conversation, typing
+`/end-session restart` only stalls the pane, so the hook holds and says so
+instead.
 
 **Every state is re-derived from `events.jsonl` on every reply end**
 (`session-state-is-re-derived`). The personal script kept marker files; a marker
@@ -374,12 +374,13 @@ def decide(
     values because one is a subprocess and the others are passes over the
     transcript and the event log, and only the reply ends that would begin a
     restart need any of them — most decide nothing
-    and should not pay for them. Neither has a default: a correctness condition
+    and should not pay for them. None of them has a default: a correctness condition
     that a caller can omit is one that new callers will omit.
 
-    The rules, first match wins, are `data-model.md`'s table, with one exception:
-    the children hold is #425's and that table is #371's, so `hold-children` has
-    no row there and the decision tree it draws has no branch for it. The comments
+    The rules, first match wins, are `data-model.md`'s table, with two exceptions:
+    the children hold is #425's and the ownership hold is #1107's, while that
+    table is #371's, so neither `hold-children` nor `hold-session` has a row there
+    and the decision tree it draws has no branch for either. The comments
     below carry why each rule sits where it does.
     """
     # Off, and under the threshold, first. A restart in progress is always over
@@ -455,10 +456,16 @@ def decide(
     from ._session import end_refuses
 
     if end_refuses(find_holder()):
+        # A stop after this session's children hold is the user taking that
+        # notice's escape hatch. Their own `end` makes the holder read `other`,
+        # and the hold-session notice would send them back to `/start-session`
+        # when only the `/clear` that notice named is left to type.
+        held = decided(HOLD_CHILDREN)
+        if held and any(e.get("event") == "end" for e in events[held[0] + 1:]):
+            return Decision(NOTHING)
         return Decision(NOTHING) if decided(HOLD_OWNER) else Decision(HOLD_OWNER)
 
-    # Children next,
-    # and only here: the restart is held before the handoff rather than before
+    # Children next, and only here: the restart is held before the handoff rather than before
     # the clear, because the handoff is the artifact their results have to reach
     # and it is written by the turn `END` asks for. Holding the clear instead
     # would write the handoff while they were still out, and `END` is never
@@ -507,21 +514,25 @@ def message(decision: Decision, repo_root: Path) -> str | None:
     the agent to act on the pane itself, which is the act it is refused.
     """
     if decision.kind == HOLD:
-        # Both commands, for the reason the children hold below names both: a
-        # hand-typed `/end-session restart` records no planned end, so the hook
-        # never sends the clear after it.
+        # Only the stop. The hook already sent `/end-session restart`, so a stop
+        # typed by hand lands after a planned end and the next reply end sends
+        # `/clear` and `/start-session`. A `/clear` from the user as well would
+        # wipe that `/start-session`.
         return (
             "session restart held: /end-session restart recorded no stop — context "
-            "not cleared; run /end-session restart then /clear yourself"
+            "not cleared; run /end-session restart yourself, and the hook sends "
+            "/clear once the stop is recorded"
         )
     if decision.kind == HOLD_OWNER:
-        # The three commands in the order the user types them. The hook sends
-        # none of them, since taking the branch over is the user's call and not
-        # the restart's (`1107-restart-checks-end-refusal-first`).
+        # Only `/start-session`, since taking the branch over is the user's call
+        # and not the restart's (`1107-restart-checks-end-refusal-first`). Once
+        # they have run it, `end` accepts this conversation and the next reply
+        # end begins the restart, so naming the other two commands had the user
+        # race the hook's own sends.
         return (
             "session restart held: this conversation has no wfctl session open on "
-            "this branch — context not cleared; run /start-session to take it "
-            "over, then /end-session restart and /clear"
+            "this branch — context not cleared; run /start-session, and the "
+            "restart continues on its own"
         )
     if decision.kind == HOLD_CHILDREN:
         count = len(decision.children)

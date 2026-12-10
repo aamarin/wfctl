@@ -148,8 +148,9 @@ stay in step.
 
 - A conversation that doesn't hold the branch never gets `/end-session restart`
   typed into it. Instead, it shows one notice saying it has no session open, and
-  naming `/start-session`, `/end-session restart`, and `/clear` as the user's
-  way out.
+  naming `/start-session` as the user's way out. Once the user runs it, the
+  next reply end begins the restart, and the hook types `/end-session restart`
+  and `/clear` itself.
 - An unattended run in that conversation still stops. It now says why, but
   nothing resumes it. That's the cost of leaving ownership with the user.
 - The notice prints once per session, like `hold`. If a conversation takes the
