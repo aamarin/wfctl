@@ -32,9 +32,10 @@ its form with
 [`choosing-a-drawing.md`](../../design-levels/references/choosing-a-drawing.md).
 SVG is the preferred format, drawn by
 [`drawing-style.md`](../../design-levels/references/drawing-style.md). An SVG
-already committed and pushed is linked by its commit URL. wfctl can't attach a
-new SVG to an issue yet (#1090), so a new drawing is a Markdown table, mermaid,
-or ASCII for now, with a line under it saying an SVG is pending.
+already committed and pushed is linked by its commit URL. A new SVG is
+referenced in the body as `![<alt text>](<file>)` and uploaded with
+`wfctl issue create --attach <file> --alt "<alt text>"`, as the skill's
+drawing rule describes.
 
 A one-line fix gets one small drawing or none. When there's none, write one
 line giving the reason:

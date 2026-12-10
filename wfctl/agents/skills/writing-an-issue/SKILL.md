@@ -99,10 +99,14 @@ that can be checked separately are two issues, even when one review found both.
 SVG is the preferred form, drawn by
 [`drawing-style.md`](../design-levels/references/drawing-style.md). An SVG
 already committed and pushed, such as a record's drawing, goes in the issue as
-an image linked by its commit URL. wfctl can't attach a new SVG to an issue yet
-(#1090). Until it can, draw a new one as a Markdown table, mermaid, or ASCII,
-and add a line under it saying an SVG is pending because wfctl can't attach
-one yet. An issue with no drawing carries one line saying why, such as
+an image linked by its commit URL. A new SVG is uploaded with the issue:
+write it to a file in your scratch folder, reference it in the body as
+`![<alt text>](<file>)`, and pass `--attach <file> --alt "<alt text>"` to
+`wfctl issue create`, or to `wfctl issue edit` with the body. The command's
+last line says whether the drawing shows. On anything but `attach: shown`,
+run the `retry:` line it prints, and don't file the issue again, since the
+issue it names already exists. An issue with no drawing carries one line
+saying why, such as
 `No drawing: a one-word copy fix, and a drawing would repeat the title.`
 
 **Premises.** Mark each premise the issue rests on as `Verified:`, with where

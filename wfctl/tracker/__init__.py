@@ -17,11 +17,13 @@ from importlib import import_module
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from ._attach import AttachResult, Drawing, attach, attach_to, check_drawing, preflight
     from ._tracker import (
         SearchResult,
         config_path,
         configured_key_pattern,
         dispatch,
+        dispatch_output,
         edit,
         load_key_pattern,
         read_fields,
@@ -33,10 +35,17 @@ if TYPE_CHECKING:
 
 # Each public name, and the module and attribute it comes from.
 _LAZY = {
+    "AttachResult": ("._attach", "AttachResult"),
+    "Drawing": ("._attach", "Drawing"),
+    "attach": ("._attach", "attach"),
+    "attach_to": ("._attach", "attach_to"),
+    "check_drawing": ("._attach", "check_drawing"),
+    "preflight": ("._attach", "preflight"),
     "SearchResult": ("._tracker", "SearchResult"),
     "config_path": ("._tracker", "config_path"),
     "configured_key_pattern": ("._tracker", "configured_key_pattern"),
     "dispatch": ("._tracker", "dispatch"),
+    "dispatch_output": ("._tracker", "dispatch_output"),
     "edit": ("._tracker", "edit"),
     "load_key_pattern": ("._tracker", "load_key_pattern"),
     "read_fields": ("._tracker", "read_fields"),
@@ -47,12 +56,19 @@ _LAZY = {
 }
 
 __all__ = [
+    "AttachResult",
+    "Drawing",
     "SearchResult",
+    "attach",
+    "attach_to",
+    "check_drawing",
     "config_path",
     "configured_key_pattern",
     "dispatch",
+    "dispatch_output",
     "edit",
     "load_key_pattern",
+    "preflight",
     "read_fields",
     "read_state",
     "read_text",
