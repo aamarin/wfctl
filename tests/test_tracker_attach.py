@@ -1128,3 +1128,67 @@ def test_the_retry_after_a_failed_edit_with_an_inline_body_runs_the_edit_again(
     fake.behave()
     code, out = _wfctl(*retry[1:])
     assert _last(out) == "attach: shown 12", out
+
+
+def test_edit_with_an_inline_body_and_a_drawing_needs_a_body_file(
+    fake: types.SimpleNamespace,
+) -> None:
+    """Code review, run 003 (c2). A failed edit prints a retry that runs the
+    edit again with its body, and an inline body with a line break splits that
+    retry across lines no agent can run as one. A body file keeps the retry on
+    one line, so `edit --attach` takes the body only that way."""
+    _drawing(fake.work)
+    code, out = _wfctl("issue", "edit", "12", "--body", "Intro\n\n![Flow](drawing.svg)",
+                       "--attach", "drawing.svg", "--alt", "Flow")
+    assert code == 2, out
+    assert "--body-file" in out, out
+    assert fake.calls() == []
+
+
+def test_a_body_with_another_drawing_of_the_same_name_is_refused(
+    fake: types.SimpleNamespace,
+) -> None:
+    """Code review, run 003 (c3, c1). The read-back and a retry with no body
+    file find the drawing by its name, so a second local image with the same
+    name, here in another folder, would read as the drawing left behind, and
+    a retry would upload into the wrong one."""
+    (fake.work / "before").mkdir()
+    (fake.work / "after").mkdir()
+    _drawing(fake.work / "before", "flow.svg")
+    _drawing(fake.work / "after", "flow.svg")
+    body = _body(fake.work, "![Before](before/flow.svg) ![After](after/flow.svg)")
+    code, out = _wfctl("issue", "attach", "7", "before/flow.svg", "--alt", "Before",
+                       "--body-file", str(body))
+    assert _last(out).startswith("attach: invalid"), out
+    assert code == 1
+    assert fake.calls() == []
+
+
+def test_an_svg_whose_doctype_declares_entities_is_accepted(
+    fake: types.SimpleNamespace,
+) -> None:
+    """Code review, run 003 (c1, c2). Illustrator writes a DOCTYPE with its own
+    entity list, whose `>` characters ended the DOCTYPE early, so a valid SVG
+    was refused as not starting with <svg>."""
+    svg = (b'<?xml version="1.0"?>\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" '
+           b'"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [\n'
+           b'  <!ENTITY ns_svg "http://www.w3.org/2000/svg">\n]>\n' + SVG)
+    _drawing(fake.work, data=svg)
+    body = _body(fake.work, "![Flow](drawing.svg)")
+    code, out = _wfctl("issue", "attach", "7", "drawing.svg", "--alt", "Flow",
+                       "--body-file", str(body))
+    assert _last(out) == "attach: shown 7", out
+
+
+def test_a_create_that_prints_no_reference_says_the_issue_may_exist(
+    fake: types.SimpleNamespace,
+) -> None:
+    """Code review, run 003 (c1). `create` exited 0, so the issue was most
+    likely filed even though it printed nothing wfctl can name. Saying only
+    that nothing could be attached led the agent to file it again."""
+    fake.behave(create={"out": ""})
+    _drawing(fake.work)
+    body = _body(fake.work, "![Flow](drawing.svg)")
+    code, out = _create(body, "drawing.svg")
+    assert code == 1
+    assert "may have been filed" in _last(out), out
