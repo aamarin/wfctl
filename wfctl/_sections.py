@@ -51,8 +51,8 @@ _MASK = "\x00"
 _CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 
 # An HTML tag opened and not yet closed at the end of the text. A backtick after
-# one sits in the tag's attributes, since CommonMark reads the tag first when its
-# `<` comes first.
+# one may sit in the tag's attributes, since CommonMark reads the tag first when
+# its `<` comes first.
 _OPEN_TAG = re.compile(r"<[A-Za-z][^<>]*\Z")
 
 # An opening tag with any attributes, or a closing one, in any case. Group 1 is
@@ -156,8 +156,9 @@ def _mask_code(body: str) -> str:
     stays live, so a disclosure after it reads as missing rather than a hidden
     one counting. A `</details>` closes nothing, since a closer read as live
     when GitHub shows it as text ends a collapsed block early (#1109 code
-    review). The lines in doubt are those `_in_doubt` names and a line with a
-    backtick left unpaired. A closer after an odd run of backslashes is
+    review). The lines in doubt are those `_in_doubt` names, a line with a
+    backtick left unpaired, and every line after it up to the paragraph's
+    end. A closer after an odd run of backslashes is
     masked on every line, since CommonMark escapes it.
 
     A NUL the author wrote becomes U+FFFD first, as GitHub reads it. Left as
@@ -168,17 +169,22 @@ def _mask_code(body: str) -> str:
     code = _fenced(lines)
     columns = _list_columns(lines)
     masked = []
+    # Set by a backtick left unpaired, which may open a span that GitHub
+    # continues onto later lines. A closer on any line up to the paragraph's
+    # end may then be code.
+    wrapped = False
     for i, line in enumerate(lines):
+        if not line.text.strip():
+            wrapped = False
         if i in code:
             masked.append(line.text.replace("<", _MASK))
             continue
         text = line.text
-        doubt = _in_doubt(line, columns[i])
+        doubt = _in_doubt(line, columns[i]) or wrapped
         if not (line.inside or line.fence or line.raw):
             text = _mask_spans(text)
-            # A backtick left unpaired may open a span that GitHub continues
-            # onto the next line, so a closer on either line may be code.
-            doubt = doubt or "`" in _CODE_SPAN.sub("", line.text)
+            if "`" in _CODE_SPAN.sub("", line.text):
+                wrapped = doubt = True
         if doubt:
             text = _mask_closers(text)
         masked.append(_ESCAPED_CLOSER.sub(lambda m: m.group(1) + _MASK, text))
@@ -244,7 +250,11 @@ def _list_columns(lines: list[core.MarkdownLine]) -> list[int | None]:
         columns.append(parent)
         item = _LIST_ITEM.match(line.text.expandtabs(4))
         if item:
-            stack.append((indent, len(item.group(0))))
+            # Five spaces or more after the marker start indented code, and
+            # CommonMark puts the content one column past the marker.
+            marker = len(item.group(0).rstrip(" \t"))
+            spaces = len(item.group(0)) - marker
+            stack.append((indent, marker + 1 if spaces >= 5 else marker + spaces))
         else:
             stack.append((indent, parent if parent is not None and indent >= parent else None))
     return columns
@@ -283,7 +293,7 @@ def _fenced(lines: list[core.MarkdownLine]) -> set[int]:
         elif (
             not (line.inside or line.fence or line.raw)
             and (i == 0 or not lines[i - 1].text.strip())
-            and (deep := _DEEP_FENCE.match(line.text))
+            and (deep := _DEEP_FENCE.match(line.text.expandtabs(4)))
         ):
             end, stop = _deep_close(lines, i, deep.group(1))
             if end is not None:
@@ -311,7 +321,8 @@ def _deep_close(
         inner = lines[j]
         if inner.inside or inner.fence or (inner.text.strip() and _indent(inner.text) < depth):
             return None, j
-        if _DEEP_FENCE.match(inner.text) and core.closes_fence(inner.text.lstrip(" "), marker):
+        expanded = inner.text.expandtabs(4)
+        if _DEEP_FENCE.match(expanded) and core.closes_fence(expanded.lstrip(" "), marker):
             return j, j
     return None, len(lines)
 
@@ -327,21 +338,29 @@ def _mask_spans(text: str) -> str:
     """`text` with each `<` inside an inline code span masked.
 
     A backtick after an odd run of backslashes is escaped and opens nothing,
-    as CommonMark reads it, so the search moves past it. So does a backtick
-    inside an HTML tag's attributes. A tag whose `>` never comes is still read
-    as a tag, since leaving a tag live can only hide more text from the check.
+    as CommonMark reads it, so the search moves past it.
+
+    A span that starts after an unclosed `<x` is in doubt. The backtick may
+    sit in a tag's attributes, where it opens no span, or the `<x` may be
+    text, as it is when no `>` follows. So the span is read as `_mask_code`
+    reads every line in doubt: its openers stay live and its closers are
+    masked. The search for the tag starts at the line's start, since a tag
+    with backticks in two attributes spans more than one match.
     """
     out: list[str] = []
     pos = 0
     while (span := _CODE_SPAN.search(text, pos)) is not None:
         start = span.start()
         slashes = len(text[:start]) - len(text[:start].rstrip("\\"))
-        if slashes % 2 or _OPEN_TAG.search(text, pos, start):
+        if slashes % 2:
             out.append(text[pos:start + 1])
             pos = start + 1
             continue
         out.append(text[pos:start])
-        out.append(span.group(0).replace("<", _MASK))
+        if _OPEN_TAG.search(text, 0, start):
+            out.append(_mask_closers(span.group(0)))
+        else:
+            out.append(span.group(0).replace("<", _MASK))
         pos = span.end()
     out.append(text[pos:])
     return "".join(out)
