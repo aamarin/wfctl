@@ -1034,3 +1034,41 @@ def test_a_drawing_with_a_space_in_its_name_left_in_the_body_is_not_shown(
                        "--body-file", str(body))
     assert _last(out).startswith("attach: not-shown 7"), out
     assert code == 1
+
+
+def test_the_retry_after_a_security_finding_keeps_security(
+    fake: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Security review, run 003 (s1). The skill tells the agent to run the
+    `retry:` line, and a retry without `--security` would send the finding
+    again with no trunk check. `attach` takes `--security` now, so the retry
+    carries it."""
+    from wfctl import _review
+
+    monkeypatch.setattr(
+        _review, "trunk_security_findings",
+        lambda *_a, **_k: _review.TrunkSecurityFindings(True, None),
+    )
+    _drawing(fake.work)
+    body = _body(fake.work, "![Flow](drawing.svg)")
+    fake.behave(attach={"exit": 1})
+    code, out = _wfctl("issue", "create", "--security", "--title", "T", "--body-file",
+                       str(body), "--attach", "drawing.svg", "--alt", "Flow")
+    assert code == 1, out
+    assert "--security" in _retry(out), out
+
+
+def test_the_private_copy_names_no_folder_from_tmpdir(
+    fake: types.SimpleNamespace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Security review, run 003 (s2). A tracker can publish the body with the
+    copy's path in it, and TMPDIR can sit in the user's home or name their
+    session. The copy goes under /tmp, which names neither."""
+    home_tmp = tmp_path / "home" / "someone" / "tmp"
+    home_tmp.mkdir(parents=True)
+    monkeypatch.setattr("tempfile.tempdir", str(home_tmp))
+    drawing = _drawing(fake.work)
+    body = _body(fake.work, "![Flow](drawing.svg)")
+    _wfctl("issue", "attach", "7", str(drawing), "--alt", "Flow", "--body-file", str(body))
+    call = next(call for call in fake.calls() if call[0] == "attach")
+    assert call[3].startswith("/tmp/wfctl-attach-"), call
