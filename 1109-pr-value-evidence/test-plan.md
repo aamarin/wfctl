@@ -261,6 +261,8 @@ Coverage: branch, `uv run pytest -q --cov=wfctl --cov-branch --cov-report=term-m
 | C69 | tests/test_sections.py::test_quoting_a_comment_opener_in_running_text_hides_nothing, for O23 | code review run 007 (c3), a regression from e8bcf009; failed at 6e399117: `AssertionError: assert 'decision-x' in 'Use \`<!--\` to open a comment and \`\n'`; passes at e7337137 |
 | C70 | tests/test_sections.py::test_a_gt_inside_a_comment_or_quoted_attribute_ends_nothing (3 bodies), for O23 | code review run 007 (c1); failed at 6e399117: `AssertionError: assert 'decision-x' not in` all three; passes at e7337137 |
 | C71 | tests/test_sections.py::test_a_backtick_in_a_link_or_instruction_opens_no_span (link-destination, processing-instruction), for O23 | code review run 007 (c2); failed at 6e399117: `AssertionError: assert 'decision-x' not in` both; passes at e7337137 |
+| C72 | tests/test_sections.py::test_a_malformed_or_hidden_closer_closes_nothing (attribute, slash, reference-definition), for O23 | security review run 008 (s1); failed at 4526a984: `AssertionError: assert 'decision-x' not in` all three; passes at fb303c03 |
+| C73 | tests/test_sections.py::test_an_html_block_indented_under_a_list_item_keeps_its_opener_live (nested-item, wide-marker), for O23 | security review run 008 (s2); failed at 4526a984: `AssertionError: assert 'decision-x' not in` both; passes at fb303c03 |
 
 ### Gaps
 
