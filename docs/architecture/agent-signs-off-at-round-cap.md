@@ -329,3 +329,4 @@ lists, since it would be grading its own change.
   only this branch's.
 - 2026-12-06  accepted    — approved at the permission prompt · drawing drawings/agent-signs-off-at-round-cap-data-flow.svg sha256:b28aae957296
 - 2026-12-10  amended     — #1109's security review runs 005 - 007: `check-body` reads only the text GitHub shows outside comments and `<details>` blocks, so a sign-off inside one is caught (R3), a sign-off GitHub hides another way is accepted (R4), and the check's known false refusals are named under Accepts.
+- 2026-12-10  accepted    — approved at the permission prompt · drawing drawings/agent-signs-off-at-round-cap-data-flow.svg sha256:98eecdb38790

@@ -170,3 +170,4 @@ The user still decides whether each decision is binding, by reading the PR and m
 - 2026-12-01  amended     — the security panel's round 10: condition 2 finds a trunk record by file name in any folder, so moving the records folder doesn't make trunk records read as new (Must keep catching 20).
 - 2026-12-01  accepted    — approved at the permission prompt · drawing drawings/agent-accepts-own-records-data-flow.svg sha256:674d063461c1
 - 2026-12-10  amended     — #1109's security review runs 005 - 007: `check-body` reads only the text GitHub shows outside comments and `<details>` blocks, so a slug named only inside one is caught (Must keep catching 21), and a slug GitHub hides another way is accepted (Accepts 11).
+- 2026-12-10  accepted    — approved at the permission prompt · drawing drawings/agent-accepts-own-records-data-flow.svg sha256:674d063461c1
