@@ -555,6 +555,40 @@ def test_a_list_item_with_five_spaces_after_its_marker_starts_code() -> None:
     assert SLUG not in _sections.visible(body)
 
 
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"- <details>\n  `<details>` x\n  </details>\n  {SLUG}\n  </details>\n",
+        f"> <div>\n> `<details>` {SLUG}\n",
+        f"Notes on a `flag\n`<details>` x\n{SLUG}\n</details>\nend\n",
+    ],
+    ids=["list-item-html-block", "blockquote", "wrapped-span"],
+)
+def test_an_opener_in_a_span_on_a_line_in_doubt_stays_live(body: str) -> None:
+    """Security review run 006 (s2): spans were masked whole before the line's
+    doubt was read, so an opener GitHub reads as live was taken for code and
+    the text it hides counted."""
+    assert SLUG not in _sections.visible(body)
+
+
+def test_a_closer_in_a_span_on_a_lone_tag_line_closes_nothing() -> None:
+    """Security review run 006 (s3): a lone inline tag marks the lines after
+    it as raw HTML, even where it continues a paragraph and GitHub shows the
+    backticks as a code span. The quoted closer there ended the block early."""
+    body = (
+        "<details>\n<summary>Notes</summary>\n\nSupporting detail\n<br>\n"
+        f"`</details>` {SLUG}\n</details>\n"
+    )
+    assert SLUG not in _sections.visible(body)
+
+
+def test_a_closer_in_a_quoted_attribute_closes_nothing() -> None:
+    """Security review run 006 (s1): a `</details>` inside an attribute value
+    is text to GitHub, and it closed the block for `visible()`."""
+    body = f'<details>\n\nA <span title="</details>">t</span> x\n\n{SLUG}\n\n</details>\n'
+    assert SLUG not in _sections.visible(body)
+
+
 def test_a_nul_byte_in_the_body_closes_no_block() -> None:
     """Security review run 003 (s3): the mask character is NUL, so a NUL the
     author wrote came back as `<` and `\\x00/details>` closed the block."""
