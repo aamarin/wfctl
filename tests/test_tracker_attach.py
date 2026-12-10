@@ -24,7 +24,7 @@ from typer.testing import CliRunner
 
 from wfctl import tracker
 from wfctl.cli import app
-from wfctl.tracker import _tracker
+from wfctl.tracker import _attach, _tracker
 
 URL = "https://example.test/issues/7"
 SVG = b'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>\n'
@@ -506,8 +506,8 @@ def test_after_create_a_slow_or_failed_upload_or_read_back_names_the_issue(
     fake: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
     behaviour: dict, code: str,
 ) -> None:
-    monkeypatch.setattr(_tracker, "_ATTACH_TIMEOUT", 1, raising=False)
-    monkeypatch.setattr(_tracker, "_READ_TIMEOUT", 1)
+    monkeypatch.setattr(_attach, "_ATTACH_TIMEOUT", 1)
+    monkeypatch.setattr(_tracker, "READ_TIMEOUT", 1)
     fake.behave(**behaviour)
     _drawing(fake.work)
     body = _body(fake.work, "![Flow](drawing.svg)")
@@ -555,7 +555,7 @@ def test_the_temporary_body_is_private_and_removed(
 ) -> None:
     """A draft body can hold a finding nobody has filed yet, and other users
     can read the system temp folder (research R11)."""
-    monkeypatch.setattr(_tracker, "_ATTACH_TIMEOUT", 1, raising=False)
+    monkeypatch.setattr(_attach, "_ATTACH_TIMEOUT", 1)
     fake.behave(attach={"shown": {}, "failed": {"exit": 1}, "timeout": {"sleep": 3}}[outcome])
     _drawing(fake.work)
     body = _body(fake.work, "![Flow](drawing.svg)")
@@ -754,7 +754,7 @@ def test_every_outcome_but_shown_exits_non_zero(
 ) -> None:
     """An agent that reads only the exit status must never treat a drawing
     nobody can see as done (FR-009)."""
-    monkeypatch.setattr(_tracker, "_ATTACH_TIMEOUT", 1, raising=False)
+    monkeypatch.setattr(_attach, "_ATTACH_TIMEOUT", 1)
     _drawing(fake.work)
     text = "![Flow](drawing.svg)" if outcome != "invalid" else "no reference"
     body = _body(fake.work, text)
@@ -968,6 +968,7 @@ def test_a_private_copy_that_cant_be_made_ends_in_failed_not_a_traceback(
     `attach:` line for the agent to read."""
     drawing = _drawing(fake.work)
     body = _body(fake.work, "![Flow](drawing.svg)")
+    monkeypatch.setattr("wfctl.tracker._attach._PRIVATE_ROOT", str(tmp_path / "missing"))
     monkeypatch.setattr("tempfile.tempdir", str(tmp_path / "missing"))
     code, out = _wfctl("issue", "attach", "7", str(drawing), "--alt", "Flow",
                        "--body-file", str(body))
@@ -995,7 +996,7 @@ def test_a_temporary_folder_holding_a_hash_uploads_nothing(
     body = _body(fake.work, "![Flow](drawing.svg)")
     odd = tmp_path / "tmp#1"
     odd.mkdir()
-    monkeypatch.setattr("tempfile.tempdir", str(odd))
+    monkeypatch.setattr("wfctl.tracker._attach._PRIVATE_ROOT", str(odd))
     code, out = _wfctl("issue", "attach", "7", str(drawing), "--alt", "Flow",
                        "--body-file", str(body))
     assert _last(out).startswith("attach: failed 7"), out

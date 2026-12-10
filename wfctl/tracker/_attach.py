@@ -193,7 +193,7 @@ def preflight(repo_root: Path, section: str) -> AttachResult | None:
     too, as the maintainer decided for E1.
     """
     for verb in ("attach", "content"):
-        name, argv, code, detail = _tracker._resolve_read(repo_root, section, verb, _STAND_INS)
+        name, argv, code, detail = _tracker.resolve_read(repo_root, section, verb, _STAND_INS)
         if argv is not None:
             continue
         if code == "unsupported":
@@ -236,10 +236,10 @@ def _body_of(content: str) -> str | None:
 
 def read_body(repo_root: Path, section: str, item: str) -> tuple[str | None, AttachResult | None]:
     """The item's current body through `content`, or the result that stops the attach."""
-    code, out, detail = _tracker._run_verb(repo_root, section, "content", {"id": item})
+    code, out, detail = _tracker.run_verb(repo_root, section, "content", {"id": item})
     if code == "timeout":
         return None, AttachResult(
-            "timeout", item, f"content gave no answer in {_tracker._READ_TIMEOUT} seconds",
+            "timeout", item, f"content gave no answer in {_tracker.READ_TIMEOUT} seconds",
         )
     if code != "ok":
         line = detail.splitlines()[0] if detail else "content exited non-zero"
@@ -248,6 +248,17 @@ def read_body(repo_root: Path, section: str, item: str) -> tuple[str | None, Att
     if body is None:
         return None, AttachResult("failed", item, "content printed no body")
     return body, None
+
+
+# Where the private copy goes. A tracker can publish the body with the
+# copy's path in it, and TMPDIR can sit in the user's home or name their
+# session, so the copy goes under /tmp, which names neither, wherever it
+# exists.
+_PRIVATE_ROOT = "/tmp"
+
+# How long an upload may take. Longer than a read, since `attach` sends a file
+# of up to 10 MB, and still bounded for the same reason.
+_ATTACH_TIMEOUT = 120
 
 
 def _verdict(
@@ -299,7 +310,8 @@ def attach(
     the copy's name become hyphens, so its reference needs no `<>` form.
     """
     try:
-        folder = Path(tempfile.mkdtemp(prefix="wfctl-attach-"))
+        root = _PRIVATE_ROOT if os.path.isdir(_PRIVATE_ROOT) else None
+        folder = Path(tempfile.mkdtemp(prefix="wfctl-attach-", dir=root))
     except OSError as error:
         return AttachResult("failed", item, f"can't make a private copy: {error}")
     try:
@@ -319,13 +331,13 @@ def attach(
                 out.write(sent)
         except OSError as error:
             return AttachResult("failed", item, f"can't make a private copy: {error}")
-        _name, argv, code, detail = _tracker._resolve_read(
+        _name, argv, code, detail = _tracker.resolve_read(
             repo_root, section, "attach",
             {"id": item, "file": str(copy), "alt": drawing.alt, "body_file": str(body_file)},
         )
         if argv is None:
             return AttachResult(code, item, detail)
-        timeout = _tracker._ATTACH_TIMEOUT
+        timeout = _ATTACH_TIMEOUT
         try:
             result = subprocess.run(
                 argv, capture_output=True, text=True, cwd=repo_root, timeout=timeout,

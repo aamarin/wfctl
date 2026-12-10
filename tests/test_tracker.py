@@ -1973,7 +1973,7 @@ def test_a_parent_backend_that_exits_3_still_reads_as_failed(
 ) -> None:
     """Exit 3 means partial results for `search` only. The session report's
     tracker lines keep reading any non-zero exit as `failed`, so splitting
-    `_run_verb` for search changes nothing for them (research R3)."""
+    `run_verb` for search changes nothing for them (research R3)."""
     _configure_tracker(agent_dir.parent, "fake", {"verbs": {"parent": ["fake-parent", "{id}"]}})
     _search_backend(monkeypatch, stdout="#900 Epic\n", code=3)
     assert _tracker.read_text(agent_dir.parent, "verbs", "parent", {"id": "1"}) == (None, "failed")

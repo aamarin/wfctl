@@ -4275,7 +4275,7 @@ def issue_cmd(
         if attach is not None:
             raise typer.Exit(_edit_and_attach(
                 agent_dir, repo_root, branch, issue_id, title, body or "", body_file,
-                attach, alt,
+                attach, alt, security,
             ))
         raise typer.Exit(
             tracker.edit(
@@ -4286,6 +4286,7 @@ def issue_cmd(
     if verb == "attach":
         raise typer.Exit(_attach_existing(
             agent_dir, repo_root, branch, "issue", issue_id, file, alt, body, body_file,
+            security,
         ))
     params = {
         "id": issue_id, "comment": comment, "body": body,
@@ -4294,7 +4295,7 @@ def issue_cmd(
     params = {k: v for k, v in params.items() if v is not None}
     if verb == "create" and attach is not None:
         raise typer.Exit(_create_and_attach(
-            agent_dir, repo_root, branch, params, body_file, attach, alt,
+            agent_dir, repo_root, branch, params, body_file, attach, alt, security,
         ))
     raise typer.Exit(tracker.dispatch(
         agent_dir, repo_root, verb, params, wrote=_issue_write_recorder(agent_dir, branch),
@@ -4349,6 +4350,7 @@ def _body_dir(body_file: str | None) -> Path:
 
 def _report_attach(
     result: "_AttachResult", group: str, file: str, alt: str, body_file: str | None,
+    security: bool = False,
 ) -> int:
     """Print how an attach ended, as an agent reads it, and return the exit code.
 
@@ -4356,7 +4358,9 @@ def _report_attach(
     drawing doesn't show, a `retry:` line before it gives the command that
     tries the upload again, with absolute paths so it runs from any folder.
     Without a body file, the retry finds the drawing in the tracker's body by
-    its file name, which is all the body `create` and `edit` sent names.
+    its file name, which is all the body `create` and `edit` sent names. A
+    security finding's retry keeps `--security`, so it meets the trunk check
+    again.
     `print` rather than `console.print`, so rich neither wraps the line nor
     reads a bracket in the detail as markup.
     """
@@ -4367,6 +4371,8 @@ def _report_attach(
                  os.path.abspath(os.path.expanduser(file)), "--alt", alt]
         if body_file is not None:
             retry += ["--body-file", os.path.abspath(body_file)]
+        if security:
+            retry.append("--security")
         print(f"retry: {shlex.join(retry)}")
     line = f"attach: {result.code}"
     if result.item is not None:
@@ -4379,7 +4385,7 @@ def _report_attach(
 
 def _create_and_attach(
     agent_dir: Path, repo_root: Path, branch: str, params: dict,
-    body_file: str | None, attach: str, alt: str,
+    body_file: str | None, attach: str, alt: str, security: bool = False,
 ) -> int:
     """`wfctl issue create --attach`: check, file the issue, then attach to it.
 
@@ -4392,7 +4398,7 @@ def _create_and_attach(
     body = params.get("body", "")
     checked = tracker.prepare(repo_root, "verbs", attach, alt, body, _body_dir(body_file))
     if isinstance(checked, tracker.AttachResult):
-        return _report_attach(checked, "issue", attach, alt, body_file)
+        return _report_attach(checked, "issue", attach, alt, body_file, security)
     recorder = _issue_write_recorder(agent_dir, branch)
     params = {**params, "body": tracker.placeholder(checked, body)}
     code, out = tracker.dispatch_output(agent_dir, repo_root, "create", params, wrote=recorder)
@@ -4403,7 +4409,7 @@ def _create_and_attach(
         stopped = tracker.AttachResult(
             "failed", item, f"'create' exited {code}, so the issue may have been filed",
         )
-        _report_attach(stopped, "issue", attach, alt, body_file)
+        _report_attach(stopped, "issue", attach, alt, body_file, security)
         return code
     if item is None:
         return _report_attach(
@@ -4413,12 +4419,12 @@ def _create_and_attach(
     result = tracker.attach(
         repo_root, "verbs", item, checked, body, _body_dir(body_file), wrote=recorder,
     )
-    return _report_attach(result, "issue", attach, alt, body_file)
+    return _report_attach(result, "issue", attach, alt, body_file, security)
 
 
 def _edit_and_attach(
     agent_dir: Path, repo_root: Path, branch: str, issue_id: str, title: str | None,
-    body: str, body_file: str | None, attach: str, alt: str,
+    body: str, body_file: str | None, attach: str, alt: str, security: bool = False,
 ) -> int:
     """`wfctl issue edit --attach`: check, write the body, then attach to the same issue.
 
@@ -4429,24 +4435,25 @@ def _edit_and_attach(
 
     checked = tracker.prepare(repo_root, "verbs", attach, alt, body, _body_dir(body_file))
     if isinstance(checked, tracker.AttachResult):
-        return _report_attach(checked, "issue", attach, alt, body_file)
+        return _report_attach(checked, "issue", attach, alt, body_file, security)
     recorder = _issue_write_recorder(agent_dir, branch)
     code = tracker.edit(
         agent_dir, repo_root, issue_id, title, tracker.placeholder(checked, body), wrote=recorder,
     )
     if code != 0:
         stopped = tracker.AttachResult("failed", issue_id, f"'edit' exited {code}")
-        _report_attach(stopped, "issue", attach, alt, body_file)
+        _report_attach(stopped, "issue", attach, alt, body_file, security)
         return code
     result = tracker.attach(
         repo_root, "verbs", issue_id, checked, body, _body_dir(body_file), wrote=recorder,
     )
-    return _report_attach(result, "issue", attach, alt, body_file)
+    return _report_attach(result, "issue", attach, alt, body_file, security)
 
 
 def _attach_existing(
     agent_dir: Path, repo_root: Path, branch: str, group: str,
     item: str, file: str, alt: str, body: str | None, body_file: str | None,
+    security: bool = False,
 ) -> int:
     """`wfctl issue attach` and `wfctl change attach`: upload to an item that exists."""
     from wfctl import tracker
@@ -4459,7 +4466,7 @@ def _attach_existing(
     result = tracker.attach_to(
         repo_root, section, item, file, alt, body, _body_dir(body_file), wrote=wrote,
     )
-    return _report_attach(result, group, file, alt, body_file)
+    return _report_attach(result, group, file, alt, body_file, security)
 
 
 def _issue_search(repo_root: Path, words: str | None, limit: str | None) -> int:
