@@ -250,14 +250,18 @@ def read_body(repo_root: Path, section: str, item: str) -> tuple[str | None, Att
     return body, None
 
 
-def _verdict(item: str, drawing: Drawing, body: str, body_dir: Path) -> AttachResult:
+def _verdict(
+    item: str, drawing: Drawing, copy: Path, body: str, body_dir: Path,
+) -> AttachResult:
     """Does the body read back show the drawing?
 
-    Not when any local reference still has the drawing's file name, whether
-    the body names the drawing on disk or the copy wfctl sent, and not when
-    it lost the alt text.
+    Not when any local reference still has the file name of the drawing or of
+    the copy wfctl sent, which can differ, and not when it lost the alt text.
     """
-    left = _references(body, body_dir, drawing.path, by_name=True)
+    left = [
+        *_references(body, body_dir, drawing.path, by_name=True),
+        *_references(body, body_dir, copy, by_name=True),
+    ]
     if left:
         return AttachResult(
             "not-shown", item, f"the body still references {left[0].group(2).strip('<>')}",
@@ -338,7 +342,7 @@ def attach(
     if stopped is not None:
         return stopped
     assert shown_body is not None
-    outcome = _verdict(item, drawing, shown_body, body_dir)
+    outcome = _verdict(item, drawing, copy, shown_body, body_dir)
     if outcome.code == "shown":
         wrote("attach")
     return outcome

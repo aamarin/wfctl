@@ -4080,7 +4080,10 @@ _BRANCH_SCOPED_VERBS = ("start", "stop")
 # uses. A finding found by a search is commented on, and a `Changes since
 # filing` entry is an edit, so all three reach the tracker the same way a new
 # issue does (`security-findings-filing-opt-in`, I5).
-_SECURITY_VERBS = {"create": "not filed", "comment": "not commented", "edit": "not edited"}
+_SECURITY_VERBS = {
+    "create": "not filed", "comment": "not commented", "edit": "not edited",
+    "attach": "not attached",
+}
 _SECURITY_SETTING_LINE = (
     "  Security findings are filed only where the trunk's wfctl.json sets "
     '"file_security_findings": true.'
@@ -4154,7 +4157,7 @@ def issue_cmd(
     limit: str = typer.Option(None, "--limit", help="Most matches to return (search), default 10"),
     security: bool = typer.Option(
         False, "--security",
-        help="The text is a security finding (create / comment / edit). Filed only "
+        help="The text is a security finding (create / comment / edit / attach). Filed only "
         "where the trunk's wfctl.json sets file_security_findings to true",
     ),
 ) -> None:
@@ -4222,7 +4225,7 @@ def issue_cmd(
         body = _read_body_file(body_file)
     if security and verb not in _SECURITY_VERBS:
         console.print(
-            f"[red]✗[/red] --security applies to create, comment, and edit, not '{verb}'"
+            f"[red]✗[/red] --security applies to create, comment, edit, and attach, not '{verb}'"
         )
         raise typer.Exit(2)
     agent_dir, repo_root, branch, issue = _resolve_context()
