@@ -589,6 +589,38 @@ def test_a_closer_in_a_quoted_attribute_closes_nothing() -> None:
     assert SLUG not in _sections.visible(body)
 
 
+@pytest.mark.parametrize(
+    "opener", ["``` aa ```", "    ``` x`y"], ids=["top-level", "deep"],
+)
+def test_a_backtick_in_a_fences_info_string_opens_no_fence(opener: str) -> None:
+    """Code review run 006 (c1, c2): GitHub reads that line as a paragraph,
+    so the `<details>` after it is live. The walk read a fence there and
+    masked the opener."""
+    lead = "- a\n\n" if opener.startswith(" ") else ""
+    body = f"{lead}{opener}\n<details>\n{SLUG}\n</details>\n\n```\nx\n```\n"
+    assert SLUG not in _sections.visible(body)
+
+
+def test_a_summary_inside_another_element_stays_hidden() -> None:
+    """Code review run 006 (c1): a browser shows only the block's own
+    `<summary>` child. One inside a `<div>` is collapsed content, and the
+    widget shows its default label."""
+    body = f"<details>\n<div><summary>{SLUG}</summary></div>\n</details>\n"
+    assert SLUG not in _sections.visible(body)
+
+
+def test_a_long_line_of_spans_after_an_open_tag_reads_in_linear_time() -> None:
+    """Code review run 006 (c1, c3): each span searched the line from its
+    start for an open tag, so a body at GitHub's 65,536-character cap took
+    seconds."""
+    import time
+
+    body = "<a " + "`x` " * 16000
+    started = time.perf_counter()
+    _sections.visible(body)
+    assert time.perf_counter() - started < 1
+
+
 def test_a_nul_byte_in_the_body_closes_no_block() -> None:
     """Security review run 003 (s3): the mask character is NUL, so a NUL the
     author wrote came back as `<` and `\\x00/details>` closed the block."""
