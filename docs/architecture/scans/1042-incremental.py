@@ -14,8 +14,10 @@ default and set with --state-prefix, and this script reads only the
 and times. It never reads a report.
 
 What it does, in order
-1. It refuses a range whose --from isn't an ancestor of --to, since a rewritten
-   `main` means the checkpoint no longer names a point in its history.
+1. It refuses a range whose --from isn't on the first-parent history of --to.
+   Either `main` was rewritten, so the checkpoint no longer names a point in
+   its history, or --from is a commit from a merged branch, which no run
+   would have recorded as its checkpoint.
 2. For each first-parent commit in the range, oldest first, it reads the PR
    number and branch from a "Merge pull request #N from owner/branch" subject.
    Any other commit is listed as `direct` and not analyzed.
@@ -164,8 +166,11 @@ def main():
     start = git(repo, "rev-parse", a.start).stdout.strip()
     end = git(repo, "rev-parse", a.end).stdout.strip()
     state_commit = git(state, "rev-parse", a.state_commit).stdout.strip()
-    if not is_ancestor(repo, start, end):
-        sys.exit(f"--from {start[:8]} isn't an ancestor of --to {end[:8]}: the history was rewritten, so start from a commit on the new history")
+    # An ancestor reached only through a merge's second parent is a branch
+    # commit, not a merge this script processed, and the range from it would
+    # repeat merges already processed.
+    if start not in git(repo, "rev-list", "--first-parent", end).stdout.split():
+        sys.exit(f"--from {start[:8]} isn't on the first-parent history of --to {end[:8]}: either the history was rewritten or --from is a branch commit, so start from a merge on `main`")
 
     lines = [f"range {start[:8]}..{end[:8]} (first-parent), state commit {state_commit[:8]}"]
     totals, pending, discarded, recovered, prs = Counter(), [], [], [], 0
