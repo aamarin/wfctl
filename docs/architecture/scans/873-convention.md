@@ -1,8 +1,8 @@
 # Pilot convention for #873
 
-This pilot tests four changes to how an agent corrects review findings, and compares one Sonnet reviewer with the existing review panels. The maintainer [accepted it on 2026-12-10](https://github.com/aamarin/wfctl/issues/873#issuecomment-7599933603), as proposed in finding 9 of [`873-evaluation.md`](873-evaluation.md). The commit that adds this file marks the pilot's start.
+This pilot tests four changes to how an agent corrects review findings, and replaces each review panel with one Sonnet reviewer on the branches that take part. The maintainer [accepted it on 2026-12-10](https://github.com/aamarin/wfctl/issues/873#issuecomment-7599933603), as proposed in finding 9 of [`873-evaluation.md`](873-evaluation.md). The commit that adds this file marks the pilot's start.
 
-Nothing here changes a skill, configuration, gate, review cap, freshness rule, or approval requirement. The panels run as they would without the pilot.
+Nothing here changes a skill, committed configuration, gate, review cap, freshness rule, or approval requirement. The maintainer changed the reviewer setup on 2026-12-10, [from one extra Sonnet reviewer beside each panel to one Sonnet reviewer in place of it](https://github.com/aamarin/wfctl/issues/873#issuecomment-7600985225), to cut token use.
 
 ## Who takes part
 
@@ -19,13 +19,15 @@ Apply these when you fix a review finding.
 
 ## The Sonnet reviewer
 
-After each completed security or code run, dispatch one extra reviewer:
+Each security and code run on a participating branch has one reviewer, on Sonnet:
 
-1. It runs on Sonnet, in a fresh context, with the same skill, commits, and `head` as the panel. It doesn't see the panel's reports.
-2. Its report goes in `pilot-873/<group>-run-<n>.md` under the state directory (`wfctl state-dir`), never in the run's reports folder. wfctl doesn't count it, and no gate reads it.
-3. A BLOCKER or security finding that only the Sonnet reviewer reports is still a finding. Verify it and handle it as you would a panel finding.
+1. Check that `git diff wfctl.json` prints nothing. Then set each group's `reviewers` in `wfctl.json` to `[ { "name": "claude", "count": 1 } ]`.
+2. Run `wfctl review start`, then restore the file with `git restore wfctl.json`. Don't commit the edit. The run keeps the reviewer list it started with.
+3. Dispatch the reviewer on Sonnet, in a fresh context. Handle its findings as you would a panel's.
 
-Then score the run. Merge the panel's and the Sonnet reviewer's findings above a nit (above a note for security), and validate each one against the code at `head` as `real`, `not real`, or `unresolved`. Count the real findings the Sonnet reviewer reported, and the real findings each panel reviewer reported.
+## Findings the reviewer missed
+
+CodeRabbit and CI still check the PR. Record each real defect that they or the maintainer find in code the Sonnet reviewer had already reviewed.
 
 ## The pilot note
 
@@ -36,23 +38,23 @@ Append one entry per completed run:
 ```markdown
 ## <UTC time> <group> run <n> at <head>
 
-- Slots: <id> <model>, one per panel reviewer; Sonnet reviewer <model>
-- Real findings above a nit: union <n>; BLOCKER or High <n>; unresolved <n>
-- Reported: sonnet <n> (BLOCKER or High <n>); <id> <n> (BLOCKER or High <n>) for each panel reviewer
+- Reviewer: <id> <model>
+- Findings above a nit: real <n> (BLOCKER or High <n>); not real <n>; unresolved <n>
+- Missed, found later: <n> (BLOCKER or High <n>), each with its source
 - M1: <fix commit> tests in both directions: yes or no | not triggered
 - M2: <rule>, trigger commit, outcome: continue, redesign, or maintainer | not triggered
 - M3: <fix commit>, <n> forms left open | not triggered
 - M4: <n> listed obligations checked, <n> items with no failing test | not run
 ```
 
-A run whose entry doesn't name the model in every slot doesn't count toward the Sonnet threshold.
+A run whose entry doesn't name the reviewer's model doesn't count. Add a miss to the entry of the run that reviewed the code.
 
 At pre-open, run `1062-measure.py <branch>` as #1062 describes, and keep the summary as `measurement.md` in the spec folder.
 
 ## Thresholds and limits
 
-1. One Sonnet reviewer per group becomes a candidate default only if it found every real BLOCKER or High finding and at least 70% of the real findings above a nit, across at least 3 branches and 10 runs.
+1. The maintainer decides whether one Sonnet reviewer per group becomes the default, from the real findings and misses across at least 3 branches and 10 runs. With no panel beside it, the pilot can't show what share of a panel's findings Sonnet finds.
 2. Each of M1 - M4 is proposed for adoption if the cohort shows no fix-introduced defect of the kind it targets, or fewer than the baseline per fix commit. A method that never triggers is reported as untested.
-3. The pilot stops at 6 branches or about 6M Sonnet tokens, whichever comes first. Any extension needs the maintainer's approval.
+3. The pilot stops at 6 branches. Any extension needs the maintainer's approval.
 
 To stop the pilot, handoffs stop linking this file. Nothing else needs undoing.

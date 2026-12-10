@@ -24,7 +24,7 @@ The maintainer closed out #1088's current retrospective on 2026-12-10 ([comment]
 | C | M2, reassessing the approach after a second correction of the same rule | Resolved: piloted (finding 3) |
 | D | M3, recording what a fix leaves out | Resolved: piloted (finding 4) |
 | E | M4, checking every item of an obligation that lists several | Resolved: piloted (finding 5) |
-| F | One independent Sonnet reviewer per group against the current panels, with the panel-size effect separated from the model effect where the evidence allows | Resolved: the evidence doesn't support replacing panels now, so the pilot runs it in parallel with the panels and never in their place (finding 6) |
+| F | One independent Sonnet reviewer per group against the current panels, with the panel-size effect separated from the model effect where the evidence allows | Resolved: the evidence doesn't show that one reviewer matches a panel (finding 6). The maintainer chose to pilot one Sonnet reviewer in place of the panels anyway (finding 9) |
 | G | The issue's other two candidates, cumulative verification against the original objective and verification chosen by failure mechanism, are mapped to B - F or deferred with a reason | Deferred: both are outside the pilot, for the reasons in finding 7 |
 | H | Where the stopping rule agrees with, or departs from, the maintainer's preference to stop per-round patching and reassess the branch | Resolved (finding 8) |
 | I | A pilot proposal with its scope, comparison, evidence requirements, budget, and how it is reversed | Resolved (finding 9) |
@@ -84,7 +84,7 @@ Three gaps keep this from being a verdict on single reviewers:
 2. A finding one reviewer missed in one round can appear in a later round. With a single reviewer, the review takes more rounds, and the ledgers can't show how many.
 3. The ledgers don't record which model ran in each slot, and there is no data on Sonnet as a reviewer. As a result, the model effect can't be separated from the panel-size effect.
 
-The evidence doesn't support replacing panels now. The 4-reviewer panels in R2-B do show diminishing returns, since the third and fourth slots each reported 3 findings that no other reviewer did, against 10 - 18 for the first two, counting nits. That's why the pilot runs one Sonnet reviewer in parallel with the existing panel and scores it against the panel, rather than using it in place of the panel.
+The evidence doesn't support replacing panels now. The 4-reviewer panels in R2-B do show diminishing returns, since the third and fourth slots each reported 3 findings that no other reviewer did, against 10 - 18 for the first two, counting nits. We proposed running one Sonnet reviewer beside each panel for that reason. The maintainer chose to run it in place of the panel to cut token use (finding 9).
 
 #### 7. Cumulative verification and technique selection wait for other work
 
@@ -103,31 +103,28 @@ Neither form lets the round cap accept material risk. A BLOCKER or security find
 
 #### 9. Pilot proposal
 
-The pilot tests M1 - M4 and a parallel Sonnet reviewer on the next wfctl branches that run code or security review, and it changes no skill, configuration, gate, or record.
+The pilot tests M1 - M4 and one Sonnet reviewer per group on the next wfctl branches that run code or security review. It changes no skill, committed configuration, gate, or record.
 
-**Scope.** 4 - 6 wfctl branches that opt in through #1062's label and measurement convention, starting after the maintainer accepts this proposal on #873. A branch joins at its next review step and leaves when its PR merges.
+**Scope.** 4 - 6 wfctl branches that opt in through #1062's label and measurement convention. A branch joins at its next review step and leaves when its PR merges.
 
 **What a participating branch does.**
 
-1. Its handoff points at a pilot convention file, `873-convention.md`, committed beside this scan when the pilot starts. The file carries the M1 - M4 instructions word for word, so every branch runs the same version, and the commit that adds it marks the pilot's start.
-2. After each completed security or code run, the agent dispatches one Sonnet reviewer with the same skill, scope, and head as the panel. Its report goes in the branch's pilot note, not the run's reports folder, so wfctl doesn't count it and no gate sees it.
-3. The pilot note records, for each run, the model in each panel slot, each fix that changed an accept or reject rule and the tests it added in both directions, each M2 trigger and its outcome, and each M3 leftover.
+1. Its handoff points at [`873-convention.md`](873-convention.md), which carries the M1 - M4 instructions word for word, so every branch runs the same version.
+2. Each security and code run has one Sonnet reviewer instead of the panel.
+3. The pilot note records, for each run, the reviewer's findings, the defects it missed that turned up later, each fix that changed an accept or reject rule, each M2 trigger, and each M3 leftover.
 
-**Comparison.**
+**What this gives up.** With no panel beside it, the pilot can't measure what share of a panel's findings Sonnet finds. By finding 6, the best single reviewer reported 57% - 74% of its panel's findings, so participating branches will likely get weaker review, security review included. CodeRabbit and CI still check each PR.
 
-1. For the Sonnet reviewer, the coordinator validates the union of panel and Sonnet findings above a nit at each run, then scores two numbers against it: the Sonnet reviewer's recall, and the best single panel reviewer's recall from the same run. The first against the second shows the model effect at equal size, and the second against the full panel shows the panel-size effect.
-2. For M1 - M4, the cohort is compared with R2-A, R2-B, and #1062's notes on fix-introduced findings per fix commit, rounds to a completed run, and repeats of the same rule. The cohort is too small for rates, so the comparison reports counts with denominators and names each case.
+**Comparison.** M1 - M4 are compared with R2-A, R2-B, and #1062's notes on fix-introduced findings per fix commit, rounds to a completed run, and repeats of the same rule. The cohort is too small for rates, so the comparison reports counts with denominators and names each case.
 
-**Decision thresholds, set before the pilot runs.**
+**Decision thresholds.**
 
-1. One Sonnet reviewer per group becomes a candidate default only if it found every validated BLOCKER or High finding and at least 70% of the validated findings above a nit, across at least 3 branches and 10 runs. Otherwise the panels stay, and the result says by how much the Sonnet reviewer fell short.
+1. The maintainer decides whether one Sonnet reviewer per group becomes the default, from its real findings and misses across at least 3 branches and 10 runs.
 2. Each of M1 - M4 is proposed for adoption if the cohort shows no fix-introduced defect of the kind it targets, or fewer than the baseline per fix commit. A method that never triggers in the cohort is reported as untested, not as passing.
 
-**Budget.** The Sonnet reviewer adds one reviewer per group per completed run. #1088's dry run recorded 90k - 122k tokens per reviewer by the reviewer's own count, so at most 2 groups, 4 rounds, and 6 branches is 48 reviews and about 6M tokens on Sonnet. Scoring uses `1062-measure.py` and one coordinating session per branch, with no new script. The pilot stops at 6 branches or 6M Sonnet tokens, whichever comes first, and the maintainer approves any extension.
+**Budget.** The pilot adds no reviewer, since one replaces each panel. It stops at 6 branches, and the maintainer approves any extension.
 
-**Evidence requirements.** The model in every panel slot, the validation status of each finding the comparison scores, tokens by model and role from `1062-measure.py`, and each M2 trigger with its outcome. A branch whose note lacks the slot models doesn't count toward the Sonnet threshold.
-
-**Reversal.** Handoffs stop pointing at `873-convention.md`. No skill, configuration, gate, or record changed, so nothing else is undone, and the panels and their freshness rules ran unchanged throughout.
+**Reversal.** Handoffs stop pointing at `873-convention.md`. No committed file outside the scans changed, so the next run on any branch uses the panels again.
 
 **What the pilot could lead to, each filed as its own issue only once the results support it.**
 
@@ -136,4 +133,4 @@ The pilot tests M1 - M4 and a parallel Sonnet reviewer on the next wfctl branche
 3. One Sonnet reviewer per group with escalation by risk. That needs a configuration change to `review.groups` on the trunk, and a code change if wfctl is to choose the count by risk.
 4. An amendment to `agent-signs-off-at-round-cap` stating that the cap doesn't authorize accepting material risk when M2 has fired and the reassessment is unresolved.
 
-The pilot starts once the maintainer accepts this proposal on #873. Until then, review, freshness, and approval run as they do today.
+The maintainer accepted the pilot on 2026-12-10 and [changed its reviewer setup](https://github.com/aamarin/wfctl/issues/873#issuecomment-7600985225) the same day. On other branches, review, freshness, and approval run as they do today.
