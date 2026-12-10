@@ -142,11 +142,14 @@ def _parser() -> MarkdownIt:
     # `at` drops the options a rule was registered with, so the chains that
     # let an HTML block interrupt a paragraph are given again.
     md.block.ruler.at("html_block", _html_block, {"alt": ["paragraph", "reference", "blockquote"]})
-    # GitHub reads a table header only from a paragraph line, so every other
-    # block rule goes first. Ahead of them, a `<!--` line with a pipe over a
-    # delimiter row became a table cell (code review run 009).
+    # GitHub reads a table header only from a paragraph line, so the rules
+    # that start other blocks go first. Ahead of them, a `<!--` line with a
+    # pipe over a delimiter row became a table cell (code review run 009).
+    # The table still goes before the setext heading rule, which otherwise
+    # reads a table with a `===` line below it as a heading (code review run
+    # 010).
     md.block.ruler.disable("table")
-    md.block.ruler.before("paragraph", "gfm_table", _table_rule, {"alt": ["paragraph", "reference"]})
+    md.block.ruler.before("lheading", "gfm_table", _table_rule, {"alt": ["paragraph", "reference"]})
     return md
 
 
@@ -167,7 +170,9 @@ _BLOCK_SEQUENCES = [
 ]
 # Exactly one entry is the tag list. A markdown-it-py release that reshapes
 # the table would otherwise leave CommonMark's list in place with no error.
-assert sum(1 for _, c, i in _HTML_SEQUENCES if c.pattern == "^$" and i) == 1
+# An `assert` would be gone under `python -O`.
+if sum(1 for _, c, i in _HTML_SEQUENCES if c.pattern == "^$" and i) != 1:
+    raise ImportError("markdown-it-py's HTML block table no longer has one tag list")
 
 
 def _html_block(state: StateBlock, start_line: int, end_line: int, silent: bool) -> bool:
@@ -241,7 +246,7 @@ class _Lines:
     def __call__(self, offset: int) -> int:
         index = max(bisect.bisect_right(self.offsets, offset) - 1, 0)
         start, lead, source, pipes = self.pieces[index]
-        moved = sum(1 for at in pipes if at < offset - start)
+        moved = bisect.bisect_left(pipes, offset - start)
         return source + max(offset - start - lead, 0) + moved
 
 
@@ -475,21 +480,30 @@ def visible(body: str) -> str:
     # Each open block, with the cell it opened in and how many bounding
     # elements were open when it did.
     open_blocks: list[tuple[_Event, int | None, int]] = []
+    # The open bounding elements, and where each name sits in that list, so a
+    # closer finds its element without scanning the list (code review run
+    # 010).
     bounds: list[str] = []
+    at: dict[str, list[int]] = {}
+    comments = _Comments(list(ranges))
     shown = "\n"
     for event in events:
         if event.name in _BOUNDS:
             if not event.closing:
+                at.setdefault(event.name, []).append(len(bounds))
                 bounds.append(event.name)
-            elif event.name in bounds:
-                del bounds[len(bounds) - 1 - bounds[::-1].index(event.name):]
+            elif at.get(event.name):
+                cut = at[event.name][-1]
+                for name in bounds[cut:]:
+                    at[name].pop()
+                del bounds[cut:]
             continue
         if event.name != "details":
             continue
         cell = segments[event.segment].cell
         if not event.closing:
             if not open_blocks:
-                shown = _summary_of(body, tags[place[id(event)] + 1:], event, segments, ranges)
+                shown = _summary_of(body, tags[place[id(event)] + 1:], event, segments, comments)
             open_blocks.append((event, cell, len(bounds)))
             continue
         if not open_blocks:
@@ -533,7 +547,7 @@ def _summary_of(
     after: list[_Event],
     opener: _Event,
     segments: list[_Segment],
-    comments: list[tuple[int, int, str]],
+    comments: _Comments,
 ) -> str:
     """The text of a collapsed block's own `<summary>`, the part GitHub shows.
 
@@ -542,32 +556,57 @@ def _summary_of(
     inside a paragraph of its own, belongs to no block, and a `<summary>`
     after a nested `<details>` belongs to the nested block (#1109 security and
     code reviews).
+
+    Inside a paragraph, nothing may sit between them. A browser rebuilds an
+    open formatting element such as `<strong>` inside the block, and with any
+    text before `<summary>` the summary lands inside it, so GitHub shows its
+    own "Details" label (code review run 010). Without that element the
+    summary shows, and reading it as hidden errs toward reporting a
+    disclosure missing.
     """
     first = after[0] if after else None
     if opener.end == -1 or first is None or first.name != "summary" or first.closing:
         return "\n"
+    if first.end == -1:
+        return "\n"
     same = segments[first.segment].owner == segments[opener.segment].owner
     if not same and not segments[first.segment].block:
         return "\n"
-    if not _BETWEEN.fullmatch(_window(body, opener.end, first.start, comments)):
+    between = comments.window(body, opener.end, first.start)
+    if not _BETWEEN.fullmatch(between):
+        return "\n"
+    if between and not segments[opener.segment].block:
         return "\n"
     close = after[1] if len(after) > 1 else None
     end = close.start if close is not None else len(body)
-    return f"\n{_window(body, first.end, end, comments)}\n"
+    return f"\n{comments.window(body, first.end, end)}\n"
 
 
-def _window(body: str, start: int, end: int, comments: list[tuple[int, int, str]]) -> str:
-    """`body[start:end]` without the comments found in the whole body.
+class _Comments:
+    """The body's comments, in order, for cutting them out of a slice.
 
-    Read on its own, the slice closed a comment that GitHub keeps open past
-    its end (code review run 009).
+    Read on its own, a slice closed a comment that GitHub keeps open past its
+    end (code review run 009). Scanning every comment for each slice took
+    quadratic time on a body of many blocks, so a slice finds its first
+    comment by bisection (code review run 010).
     """
-    clipped = [
-        (max(s, start) - start, min(len(body) if e == -1 else e, end) - start, "")
-        for s, e, _ in comments
-        if s < end and (e == -1 or e > start)
-    ]
-    return _cut(body[start:end], clipped)
+
+    def __init__(self, ranges: list[tuple[int, int, str]]) -> None:
+        self.ranges = ranges
+        self.ends = [r[1] if r[1] != -1 else _OPEN_END for r in ranges]
+
+    def window(self, body: str, start: int, end: int) -> str:
+        """`body[start:end]` without the comments found in the whole body."""
+        clipped = []
+        for s, e, _ in self.ranges[bisect.bisect_right(self.ends, start):]:
+            if s >= end:
+                break
+            clipped.append((max(s, start) - start, min(len(body) if e == -1 else e, end) - start, ""))
+        return _cut(body[start:end], clipped)
+
+
+# A comment left open runs to the end of the body, past every offset.
+_OPEN_END = float("inf")
 
 
 def _section(body: str, name: str) -> str | None:
