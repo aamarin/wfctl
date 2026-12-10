@@ -179,3 +179,27 @@ Per subagent, that averages about 13,000 output tokens and 110,000 cache writes.
 1. The maintainer decides finding 3's two rubric questions and finding 8's recommendation. Until then, the checkpoint stays `in-progress`.
 2. R1-A's code runs 23 - 27 and security runs 1 - 29 are next cycle's first input.
 3. The worktree guard refused three read-only or tracker commands in this session: a `wfctl issue comment` whose quoted body contained apostrophes, a shell loop over state folders, and an inline GraphQL query with a variable. Each was refused as if it were one of the three person-only commands. That is outside #1088's scope, and the three cases are added to #917, which tracks the same false refusal.
+
+## Session 2026-12-10
+
+This session runs the bounded retrospective of two correction cycles that #1088's 2026-12-10 comment asks for:
+
+1. R2-A is PR #1146 (issue #1109), which added the PR body reader that #1145 follows up.
+2. R2-B is branch `937-guard-substitution-false-refusals` (PR #997), part of the worktree guard history that issue #1128 describes. #1128 is an issue and has no PR of its own.
+
+The inputs are frozen at state repository commit `f2f909aa`, which holds 12 code and 12 security runs for R2-A, and 8 code and 19 security runs for R2-B. R2-A's PR was open at head `a2a9b95d` when the inputs were frozen. R2-B merged at head `45ea327a`.
+
+We committed the coverage rows and the sample rule before attributing any finding. For each case and review group, the sample is 3 findings graded above a nit, or all of them if there are fewer, taken in the order of the sha256 of `<case>:<id>`. The draw ignores what any reviewer said about where a finding came from.
+
+### Coverage
+
+| Row | What is checked | Status |
+| --- | --- | --- |
+| A | Both cases' evidence is frozen where worktree cleanup can't remove it, and anything only one machine holds is named | Not yet checked |
+| B | Each sampled finding is traced from requirement to finding, correction, verification, and the next review | Not yet checked |
+| C | Each sampled finding has a rubric v2 attribution or a recorded unknown | Not yet checked |
+| D | Missing guidance, noncompliance, weak verification, design gaps, incomplete corrections, regressions, and review scope are answered separately, and each noncompliance answer quotes the instruction | Not yet checked |
+| E | A fresh agent challenges each material attribution without seeing the proposal | Not yet checked |
+| F | The assessment says which findings point at a method change and who owns each | Not yet checked |
+| G | Model, role, stage, and token use are reported for #1038 where observable | Not yet checked |
+| H | No delivery review panel is rerun, no skill or configuration changes, and private evidence stays private | Not yet checked |
