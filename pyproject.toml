@@ -16,7 +16,9 @@ classifiers = [
 dependencies = [
     "typer>=0.12",
     "rich>=13",
-    "markdown-it-py>=4.0",
+    # Capped at the major because `_sections.py` copies its HTML block rule
+    # and reads its tag table, and a 5.x could change either.
+    "markdown-it-py>=4.0,<5",
 ]
 
 [project.optional-dependencies]
