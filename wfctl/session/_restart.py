@@ -449,6 +449,7 @@ def decide(
     # The earlier hold silences the notice only while `end` still refuses. Once
     # the user runs `/start-session`, as the notice says, this check passes and
     # the restart begins, so a takeover isn't held by a hold it already cleared.
+    #
     # Imported here, the one branch that needs it, so a reply end under the
     # threshold still loads nothing past this module.
     from ._session import end_refuses
