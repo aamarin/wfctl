@@ -186,6 +186,14 @@ The failing tests were committed first at 892a85e7. The code came in 90864ee6, a
 | C36 | test_without_a_body_file_a_missing_content_verb_stops_before_the_read, test_without_a_body_file_a_body_missing_the_reference_uploads_nothing, show O20 and O23 | supplemental, can't fail before: code in 90864ee6. Pass at 4a8bdd85 |
 | C37 | test_a_backend_that_cannot_start_is_a_failed_attach, shows O25 | supplemental, can't fail before: code in 90864ee6. Passes at 4a8bdd85 |
 | C38 | test_a_body_that_still_holds_the_absolute_path_as_text_is_not_shown, shows O6 | supplemental, can't fail before: code in 90864ee6. Passes at 4a8bdd85 |
+| C39 | test_the_body_sent_names_no_folder_of_the_users | supplemental, from security review run 001. Failed before 5fb6bba6 (committed at a546b762) |
+| C40 | test_the_retry_without_a_body_file_works_after_the_tracker_kept_the_body_sent | supplemental, from code review run 001. Failed before the fix (committed at 56f70a53) |
+| C41 | test_create_and_edit_send_a_body_that_names_only_the_drawings_file_name | supplemental, from code review run 001. Failed before the fix (56f70a53) |
+| C42 | test_alt_text_that_would_break_the_image_is_refused | supplemental, from code review run 001. Failed before the fix (56f70a53) |
+| C43 | test_a_private_copy_that_cant_be_made_ends_in_failed_not_a_traceback, test_a_temporary_folder_holding_a_hash_uploads_nothing | supplemental, from code review run 001. The first failed before the fix (56f70a53); the second came with the fix |
+| C44 | test_alt_without_an_attach_names_the_verb_change_has | supplemental, from code review run 001. Failed before the fix (56f70a53) |
+| C45 | test_attach_with_a_body_file_takes_security_and_is_held_like_edit, test_a_drawing_with_a_space_in_its_name_left_in_the_body_is_not_shown | supplemental, from security review run 002. Failed before a7f4eee9 (committed at def9dcdb) |
+| C46 | test_a_shown_drawing_is_recorded_as_an_attach_and_any_other_upload_as_unconfirmed, test_an_upload_that_never_started_records_nothing | supplemental, from security review run 002. The first failed before 7a923741 (committed at 00b75227); the second guards the other side and passed before |
 
 ### Gaps
 
@@ -194,3 +202,5 @@ The gap analysis ran over the changed lines with `uv run pytest -q --cov=wfctl -
 - `_attach.attach`, the `argv is None` return after the temporary file is written: no test. `preflight` resolved the same template before any call, so it's reached only if the config changes between the two reads.
 - `cli.issue_cmd`, the `edit` id and field usage errors: no test added here, since they predate this change and `tests/test_tracker.py` covers them.
 - Design question for the maintainer, not a gap in the tests: in a checkout whose token can't add issues to the project board, the GitHub create script always exits 1 after filing, so `create --attach` always stops at the `retry:` line (C1). That's the behavior research R9 chose. Decides: maintainer.
+- Research R2 and R11 describe the code before the review fixes. Since 5fb6bba6, wfctl uploads from a copy of the drawing in a private temporary folder, with the body file beside it, and removes the folder afterwards. Since the code review fix, `create` and `edit` send the body with the reference reduced to the drawing's file name, and a retry with no body file finds the reference by that name. `research.md` is an input to this plan, so it's left as the plan review read it, and this entry records the difference.
+- FR-010 changed by the maintainer's decision during security review run 002. Once the backend has run, wfctl logs `attach` for a shown drawing and `attach-unconfirmed` for any other outcome, since the upload can have rewritten the body either way. Only `attach` counts as the attach done. `issue attach` also takes `--security` now, and meets the same trunk check as `edit`. `spec.md` and `research.md` are inputs to this plan, so they're left as the plan review read them.
