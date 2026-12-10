@@ -46,9 +46,9 @@ _COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
 _MASK = "\x00"
 
 # An inline code span: a run of backticks, then text, then a run of the same
-# length, as CommonMark matches them. A backtick after a backslash is a literal
-# one and opens nothing, unless the backslash is itself escaped.
-_CODE_SPAN = re.compile(r"(?:(?<![\\`])|(?<=\\\\))(`+)(?!`)(.+?)(?<!`)\1(?!`)")
+# length, as CommonMark matches them. `_mask_spans` drops a match whose opening
+# backtick is escaped, which a fixed-width lookbehind can't count.
+_CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 
 # An opening tag with any attributes, or a closing one, in any case. Group 1 is
 # set on a closing tag.
@@ -129,13 +129,43 @@ def _mask_fences(body: str) -> str:
     as an opener that never closed and hid the rest of the body (#1109 security
     review). A span is matched within one line, which is how PR bodies write
     them. An indented code block isn't masked, since the walk doesn't track
-    one.
+    one, and neither is a span inside an HTML block such as `<pre>`, since
+    GitHub reads that as raw HTML and the backticks as plain text.
+
+    A NUL the author wrote is dropped first, since the caller would turn it
+    into a `<` and it could close a block GitHub keeps open.
     """
-    return "\n".join(
-        line.text.replace("<", _MASK) if line.fence or (line.inside and not line.html)
-        else _CODE_SPAN.sub(lambda span: span.group(0).replace("<", _MASK), line.text)
-        for line in core.walk_markdown(body)
-    )
+    lines = []
+    for line in core.walk_markdown(body.replace(_MASK, "")):
+        if line.fence or (line.inside and not line.html):
+            lines.append(line.text.replace("<", _MASK))
+        elif line.inside:
+            lines.append(line.text)
+        else:
+            lines.append(_mask_spans(line.text))
+    return "\n".join(lines)
+
+
+def _mask_spans(text: str) -> str:
+    """`text` with each `<` inside an inline code span masked.
+
+    A backtick after an odd run of backslashes is escaped and opens nothing,
+    as CommonMark reads it, so the search moves past it.
+    """
+    out: list[str] = []
+    pos = 0
+    while (span := _CODE_SPAN.search(text, pos)) is not None:
+        start = span.start()
+        slashes = len(text[:start]) - len(text[:start].rstrip("\\"))
+        if slashes % 2:
+            out.append(text[pos:start + 1])
+            pos = start + 1
+            continue
+        out.append(text[pos:start])
+        out.append(span.group(0).replace("<", _MASK))
+        pos = span.end()
+    out.append(text[pos:])
+    return "".join(out)
 
 
 def _strip_comments(body: str) -> str:
