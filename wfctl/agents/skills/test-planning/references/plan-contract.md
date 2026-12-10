@@ -56,9 +56,9 @@ A file the change will edit gets no row, since the plan states what that file
 must do and isn't derived from it. Implement recomputes the rows once the code
 is written, so a row for an edited file always mismatches and sends a finished
 change back to `/test-planning`. `plan-review.md` and `testing-review.md` get
-no row either, since each review replaces them. The open findings they hold
-reach the plan when `/plan-review` or step 4 or step 5 of the design passes
-runs this skill to fix them.
+no row either, since each review replaces them. The findings they hold reach
+the plan only when a step that runs this skill names them by ID, and the skill
+fixes only those.
 
 Each identity is a git blob id:
 

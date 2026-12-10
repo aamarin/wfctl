@@ -1285,3 +1285,72 @@ def test_an_examples_completion_criteria_let_only_the_maintainer_defer_a_questio
     criteria = " ".join(_section((_EXAMPLES / example).read_text(), "## Completion criteria").split())
     assert "or a person defers" not in criteria
     assert "or the maintainer, who decides" in criteria
+
+
+# --- A refinement fixes only the findings its caller names (#1065 item 3) ----
+
+
+def _step_2() -> str:
+    return " ".join(_subsection(_SKILL.read_text(), "## Steps").split())
+
+
+def test_a_refinement_fixes_only_the_findings_named_by_id() -> None:
+    """Plan review passed `/test-planning` its open BLOCKERs, and step 2 read
+    every open finding that cited the test plan, MAJOR and MINOR included, so
+    the next review had to assess changes nobody asked for (#1065 item 3).
+    The step finds the report from the ID's prefix rather than from a list of
+    callers, so no caller's rule is written twice."""
+    step = _step_2()
+    assert "When a step runs this skill to fix review findings, it names them by ID" in step
+    assert (
+        "A `PR` ID is a finding in `FEATURE_DIR/plan-review.md`, and a `TR` ID is "
+        "a finding in `FEATURE_DIR/testing-review.md`" in step
+    )
+    assert "don't change the plan for a finding the step didn't name, whatever its priority" in step
+    assert "read each open finding in `FEATURE_DIR/plan-review.md`" not in step
+    assert "read each open finding in `FEATURE_DIR/testing-review.md`" not in step
+
+
+def test_the_when_to_run_list_says_step_5_names_its_blockers() -> None:
+    """Item 2 of the list said step 5 runs the skill "with the testing review's
+    findings", which reads as every finding, while step 2 now fixes only the
+    named ones (TR-006 on #1065)."""
+    when = " ".join(_section(_SKILL.read_text(), "## When to run it").split())
+    assert "with the testing review's findings" not in when
+    assert "with the IDs of the open BLOCKERs" in when
+
+
+def test_a_refinement_with_nothing_named_fixes_nothing() -> None:
+    """A changed input with no BLOCKER open sends `/test-planning` no finding.
+    Read as "fix everything", that silence brings back the defect the change
+    removes (FR-003)."""
+    assert "When the step names no finding, fix none, and still refine the plan for any input that changed" in _step_2()
+
+
+def test_a_named_fix_may_change_text_another_finding_cites() -> None:
+    """A BLOCKER fix can need the same line a MAJOR cites. Without this
+    sentence an agent could leave the BLOCKER half-fixed to keep the MAJOR's
+    text unchanged (FR-004)."""
+    assert "A fix may change text that an unnamed finding also cites, as far as the named finding needs" in _step_2()
+
+
+def test_a_named_id_that_is_not_open_fixes_nothing_in_its_place() -> None:
+    """A step can name a finding a later review already marked fixed. Falling
+    back to every open finding would reopen the defect by a longer route
+    (FR-010)."""
+    assert "When a named ID isn't open in the report, say so in your output and fix nothing in its place" in _step_2()
+
+
+def test_the_escalated_post_code_run_keeps_its_one_obligation_scope() -> None:
+    """The escalated post-code run was already scoped to one obligation. The
+    rewrite of step 2 sits beside it and mustn't widen it (FR-009)."""
+    assert "set the named obligation's disposition to `escalated`" in _step_2()
+    assert "and change nothing else" in _step_2()
+
+
+def test_the_contract_says_findings_reach_the_plan_only_when_named() -> None:
+    """The contract said the open findings reach the plan when a review step
+    runs the skill, which reads as all of them (FR-008)."""
+    contract = _flat(_CONTRACT)
+    assert "The findings they hold reach the plan only when a step that runs this skill names them by ID, and the skill fixes only those" in contract
+    assert "reach the plan when `/plan-review` or step 4 or step 5" not in contract

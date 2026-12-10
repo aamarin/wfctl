@@ -1085,17 +1085,18 @@ def test_who_runs_the_review_names_both_no_spec_steps() -> None:
 @pytest.mark.parametrize(
     ("path", "phrase"),
     [
-        (_TEST_PLANNING / "SKILL.md", "step 4 or step 5 of the design passes runs this skill with the testing review's findings"),
+        (_TEST_PLANNING / "SKILL.md", "a `TR` ID is a finding in `FEATURE_DIR/testing-review.md`"),
         (_TEST_PLANNING / "SKILL.md", "step 4 of the design passes runs it before the failing test is written, and step 5 runs it again"),
-        (_CONTRACT, "`/plan-review` or step 4 or step 5 of the design passes runs this skill to fix them"),
+        (_CONTRACT, "reach the plan only when a step that runs this skill names them by ID"),
     ],
     ids=["read-findings", "when-to-run", "contract"],
 )
 def test_the_planner_knows_step_5_hands_it_findings(path: Path, phrase: str) -> None:
-    """Step 5 runs `/test-planning` once with the testing review's findings,
-    and the planner was told to read and check them only when step 4 ran it,
-    so step 5's one refinement could be spent without fixing the BLOCKER
-    (code run 011, c1, c2, c3)."""
+    """Step 5 runs `/test-planning` once with the open BLOCKERs, and the
+    planner was told to read and check them only when step 4 ran it, so step
+    5's one refinement could be spent without fixing the BLOCKER (code run
+    011, c1, c2, c3). The planner now reads any `TR` ID it is handed, so it
+    reads step 5's the same way as step 4's (#1065 item 3)."""
     assert phrase in _flat(path.read_text())
 
 
@@ -1634,9 +1635,9 @@ def test_a_refinement_for_a_changed_input_carries_the_open_blockers() -> None:
     """A reviewed plan whose input changed was refined without the open
     BLOCKERs, which spent the one refinement on a pass that never addressed
     them, so the reassessment sent them to a person (code run 019, c1, c2)."""
-    assert "that refinement gets each open BLOCKER in `testing-review.md`" in _step_4()
+    assert "that refinement gets the ID of each open BLOCKER in `testing-review.md`" in _step_4()
     plan_review = _flat(_PLAN_REVIEW.read_text())
-    assert "For a changed input or an open BLOCKER, pass `/test-planning` the open BLOCKERs" in plan_review
+    assert "For a changed input or an open BLOCKER, pass `/test-planning` the IDs of the open BLOCKERs" in plan_review
     assert "stop for a plan author with no reviewer" not in plan_review
 
 
@@ -1664,8 +1665,8 @@ def test_every_refinement_gets_the_open_blockers() -> None:
     """The refinement after a person lifts the stop, and implement's
     refinement for a changed input, ran without the open BLOCKERs, the two
     siblings of the changed-input fix in f54a224 (code run 020, c1, c2)."""
-    assert "with the person's answer and each open BLOCKER in `testing-review.md`" in _step_4()
-    assert "pass it each open BLOCKER in `testing-review.md`" in _flat(_IMPLEMENT.read_text())
+    assert "with the person's answer and the ID of each open BLOCKER in `testing-review.md`" in _step_4()
+    assert "pass it the ID of each open BLOCKER in `testing-review.md`" in _flat(_IMPLEMENT.read_text())
     assert "spends the plan's one refinement, whether or not a BLOCKER is open" in _step_4()
 
 
@@ -1851,3 +1852,37 @@ def test_the_contracts_implement_row_names_every_stop_on_assessment() -> None:
         "or the older `Reviewed: plan.md` line with no plan-review skip "
         "recorded" in contract
     )
+
+
+def _step_5() -> str:
+    return _flat(_section(_DESIGN_PASSES.read_text(), "### 5. Refactor"))
+
+
+def test_step_4_names_its_blockers_by_id_at_every_refinement() -> None:
+    """Step 4 said "each open BLOCKER" in one place and "with the findings" in
+    another, and a restarted session ran `/test-planning` naming nothing. Once
+    the skill fixes only named findings, "the findings" reads as every one and
+    the restart fixes none (#1065 item 3, PR-002). C11 and the test for the
+    lifted stop own the other two places."""
+    step = _step_4()
+    assert "run `/test-planning` once with the IDs of the open BLOCKERs, then have" in step
+    assert "so run `/test-planning` once with the IDs of the open BLOCKERs and then the reassessment" in step
+    assert "with the findings" not in step
+
+
+def test_step_5_names_its_blockers_by_id() -> None:
+    """Step 5's refinement ran "with the findings" and its restarted session
+    named nothing, the same gap as step 4's (#1065 item 3, PR-002)."""
+    step = _step_5()
+    assert "run `/test-planning` once with the IDs of the open BLOCKERs and have the reviewer reassess" in step
+    assert "no marker means run `/test-planning` once first, with the IDs of the open BLOCKERs" in step
+    assert "with the findings" not in step
+
+
+def test_implement_names_its_blockers_by_id() -> None:
+    """Implement passed "each open BLOCKER" with no ID, and the skill had no
+    rule for implement's call. Every caller now hands over IDs, so the skill
+    has one rule (#1065 item 3)."""
+    implement = _flat(_IMPLEMENT.read_text())
+    assert "pass it the ID of each open BLOCKER in `testing-review.md`, so the refinement fixes them too and no other finding" in implement
+    assert "pass it each open BLOCKER" not in implement
