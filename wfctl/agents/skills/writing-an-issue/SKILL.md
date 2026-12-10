@@ -123,7 +123,7 @@ agent can skip, a leaked secret, or an input with more power than it should
 have. When you aren't sure, treat it as one.
 
 A security finding passes `--security` on every write that follows, whether
-`wfctl issue create`, `comment`, or `edit`. wfctl then writes it only if the
+`wfctl issue create`, `comment`, `edit`, or `attach`. wfctl then writes it only if the
 trunk's `wfctl.json` sets `file_security_findings` to `true`, and refuses
 otherwise. Never leave `--security` off to get past a refusal, and never file
 the finding with another client.

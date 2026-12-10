@@ -56,7 +56,7 @@ The control doesn't stop an agent that leaves `--security` off a security findin
 ### Must keep catching
 
 1. (I1) A security finding where the setting is off or missing on the trunk: `wfctl issue create --security --title t`
-2. (I5) The same finding posted as a comment on an existing issue that a search found, or written into that issue's body, where the setting is off or missing on the trunk: `wfctl issue comment 12 --security --body b`
+2. (I5) The same finding posted as a comment on an existing issue that a search found, or written into that issue's body, with or without a drawing, where the setting is off or missing on the trunk: `wfctl issue comment 12 --security --body b`, `wfctl issue attach 12 d.svg --alt a --body-file b --security`
 3. (I2) The trunk sets the setting to something other than `true`, such as a string: `"file_security_findings": "yes"`
 4. (I3) The trunk's `wfctl.json` can't be read or parsed, or the clone has no default branch on `origin`: `wfctl issue create --security --title t --body b`
 5. (E1) The branch turns the setting on in its own `wfctl.json` while the trunk doesn't: `"file_security_findings": true`
@@ -64,11 +64,11 @@ The control doesn't stop an agent that leaves `--security` off a security findin
 
 ### Accepts
 
-1. (I4) A security finding filed, commented, or edited without `--security`, or posted as the comment that closes an issue: `wfctl issue create --title t`, `wfctl issue close 12 --comment c`
+1. (I4) A security finding filed, commented, edited, or attached without `--security`, or posted as the comment that closes an issue: `wfctl issue create --title t`, `wfctl issue close 12 --comment c`. A PR body written with `wfctl change attach` is outside this control too, since it takes no `--security`, the same as a PR body written with the tracker's own client.
 2. (E2) A security finding filed with the tracker's own client: `gh issue create`
 3. (E3) The agent rewrites its local copy of the trunk to a commit that turns the setting on, or moves the clone's default branch to some other branch it pushed: `git update-ref refs/remotes/origin/main <commit>`, `git remote set-head origin <other-branch>`
 
-wfctl can't catch I4, because telling a security finding from any other issue means judging what its text exposes. The skill tells the agent to mark every security finding, and to mark one when it isn't sure. wfctl logs each write as `issue-create`, `issue-comment`, or `issue-edit`, so the write is recorded, and the user can delete the issue or the comment.
+wfctl can't catch I4, because telling a security finding from any other issue means judging what its text exposes. The skill tells the agent to mark every security finding, and to mark one when it isn't sure. wfctl logs each write as `issue-create`, `issue-comment`, `issue-edit`, `issue-attach`, or `issue-attach-unconfirmed`, so the write is recorded, and the user can delete the issue or the comment.
 
 wfctl can't catch E2 either, because the command never reaches wfctl. wfctl gates one outward action, opening or merging a PR, and the host's permission layer gates the rest (`wfctl-records-outward-actions-and-never-gates-them.md`). This control is a second exception to that record, and it covers only writes that carry `--security`. The tracker records who filed the issue and when.
 
@@ -81,7 +81,7 @@ As a result, wfctl also refuses a security finding filed from the trunk's own ch
 ### Must let through
 
 1. (L1) An ordinary issue, with no `--security`, in any repository: `wfctl issue create --title "Add a search verb"`
-2. (L2) A security finding filed, commented, or edited from a branch other than the trunk, where the trunk sets the setting to `true`: `wfctl issue create --security --title t`, `wfctl issue comment 12 --security --body b`, or `wfctl issue edit 12 --security --title t --body b`
+2. (L2) A security finding filed, commented, or edited from a branch other than the trunk, where the trunk sets the setting to `true`: `wfctl issue create --security --title t`, `wfctl issue comment 12 --security --body b`, `wfctl issue edit 12 --security --title t --body b`, or `wfctl issue attach 12 d.svg --alt a --body-file b --security`
 
 ## Considered
 
@@ -102,3 +102,4 @@ As a result, wfctl also refuses a security finding filed from the trunk's own ch
 
 - 2026-12-08  proposed    — #1057: the issue skill needs a rule for security findings, and the maintainer wants private repositories to be able to file them
 - 2026-12-09  accepted    — approved at the permission prompt · drawing drawings/security-findings-filing-opt-in-data-flow.svg sha256:bdf1bf4797aa
+- 2026-12-10  amended     — #1090: `wfctl issue attach` takes `--security`, so I5 and L2 name it, and I4 names the attach writes and `wfctl change attach`

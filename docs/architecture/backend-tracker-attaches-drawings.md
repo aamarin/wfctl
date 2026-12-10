@@ -70,7 +70,7 @@ The skill decides what to draw, writes the alt text, and places the reference. I
 
 - The verb contract gains `attach` in both sections, taking `{id}`, `{file}`, `{alt}`, and `{body_file}`. The GitHub config maps it to `gh issue edit` and `gh pr edit` with `--attach`, and the `scaffold-tracker` skill's verb table lists it for both sections.
 - A GitHub repository gets the verb when it upgrades wfctl, since the GitHub backend runs from wfctl's own package (`github-backend-is-built-in.md`). A repository with its own backend reports `unsupported` until its author adds the verb, and `wfctl issue create --attach` refuses there.
-- An attach is a write, so wfctl logs a successful one as the `issue-attach` or `change-attach` action.
+- An attach is a write, so wfctl logs every upload it runs. A drawing that shows is logged as the `issue-attach` or `change-attach` action, which counts as the attach done and can lift a hold on the step. Any other upload is logged as `issue-attach-unconfirmed` or `change-attach-unconfirmed`, since the tracker can rewrite the body even when the drawing doesn't show.
 - The `writing-an-issue` skill's drawing rule sends a new SVG to `--attach` instead of a fallback form.
 - PRs get the verb in this change. The line in `opening-a-change` that tells the agent to use it waits for #1109, which rewrites that skill, and lands as its own change.
 - The file checks are not a security control. They catch files the tracker would reject or show broken, and they don't stop an agent from attaching an image that holds something it shouldn't. Attachments in a public repository can be viewed without signing in, the same as the body that references them.
@@ -79,3 +79,4 @@ The skill decides what to draw, writes the alt text, and places the reference. I
 
 - 2026-12-09  proposed    — #1090: an issue drawn with a new SVG can't carry it, and the maintainer chose attachments owned by wfctl over commit-and-link
 - 2026-12-09  accepted    — by the agent under auto-approve, with no person asked · drawing drawings/backend-tracker-attaches-drawings-data-flow.svg sha256:e916aa79160c
+- 2026-12-10  amended     — security review: an upload that doesn't show can still rewrite the body, so the maintainer chose to log it as attach-unconfirmed
