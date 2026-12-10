@@ -104,8 +104,9 @@ write it to a file in your scratch folder, reference it in the body as
 `![<alt text>](<file>)`, and pass `--attach <file> --alt "<alt text>"` to
 `wfctl issue create`, or to `wfctl issue edit` with the body. The command's
 last line says whether the drawing shows. On anything but `attach: shown`,
-run the `retry:` line it prints, and don't file the issue again, since the
-issue it names already exists. An issue with no drawing carries one line
+run the `retry:` line if it prints one, and don't file the issue again, since
+the issue it names already exists. With no `retry:` line, nothing was filed,
+and the last line says what to fix before running the command again. An issue with no drawing carries one line
 saying why, such as
 `No drawing: a one-word copy fix, and a drawing would repeat the title.`
 

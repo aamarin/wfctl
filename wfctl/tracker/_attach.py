@@ -95,6 +95,23 @@ def _is_url(target: str) -> bool:
     return re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", target) is not None
 
 
+def _safe_name(name: str) -> str:
+    """The file name with every character a bare Markdown target can't hold
+    turned into a hyphen.
+
+    The copy wfctl uploads and the reference `create` and `edit` send use this
+    name, so a target never needs the `<>` form, and a `)` in the name can't
+    end the target early.
+    """
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", name)
+
+
+def _target(name: str) -> str:
+    """A Markdown image target for `name`, in the `<>` form when a bare target
+    would end early or not parse."""
+    return f"<{name}>" if any(c.isspace() or c in "()<>" for c in name) else name
+
+
 def _points_at(target: str, base: Path, drawing: Path, by_name: bool = False) -> bool:
     """Does an image target name the drawing on disk?
 
@@ -103,16 +120,16 @@ def _points_at(target: str, base: Path, drawing: Path, by_name: bool = False) ->
     the absolute path alike (failure family P1), and a URL never matches, even
     one ending in the same file name.
 
-    With `by_name`, any local target with the drawing's file name matches. A
-    body read back from the tracker was written from another folder, or names
-    the private copy an earlier attempt sent, so its folder can't be resolved
-    and only the name still identifies the drawing.
+    With `by_name`, any local target whose file name has the drawing's safe
+    name matches. A body read back from the tracker was written from another
+    folder, or names the private copy an earlier attempt sent, so its folder
+    can't be resolved and only the name still identifies the drawing.
     """
     target = target.strip("<>")
     if not target or _is_url(target):
         return False
     if by_name:
-        return Path(target).name == drawing.name
+        return _safe_name(Path(target).name) == _safe_name(drawing.name)
     path = Path(target).expanduser()
     if not path.is_absolute():
         path = base / path
@@ -180,7 +197,7 @@ def check_drawing(
     if len(found) != 1:
         return invalid(
             f"the body has {len(found)} image references to {path.name}, and needs exactly one, "
-            f"written as ![{alt.strip()}]({path.name})"
+            f"written as ![{alt.strip()}]({_target(path.name)})"
         )
     return Drawing(path, alt.strip(), found[0].group(0))
 
@@ -261,18 +278,13 @@ _PRIVATE_ROOT = "/tmp"
 _ATTACH_TIMEOUT = 120
 
 
-def _verdict(
-    item: str, drawing: Drawing, copy: Path, body: str, body_dir: Path,
-) -> AttachResult:
+def _verdict(item: str, drawing: Drawing, body: str, body_dir: Path) -> AttachResult:
     """Does the body read back show the drawing?
 
-    Not when any local reference still has the file name of the drawing or of
-    the copy wfctl sent, which can differ, and not when it lost the alt text.
+    Not when any local reference still has the drawing's safe name, which the
+    copy wfctl sent shares, and not when it lost the alt text.
     """
-    left = [
-        *_references(body, body_dir, drawing.path, by_name=True),
-        *_references(body, body_dir, copy, by_name=True),
-    ]
+    left = _references(body, body_dir, drawing.path, by_name=True)
     if left:
         return AttachResult(
             "not-shown", item, f"the body still references {left[0].group(2).strip('<>')}",
@@ -315,19 +327,18 @@ def attach(
     except OSError as error:
         return AttachResult("failed", item, f"can't make a private copy: {error}")
     try:
-        copy = folder / re.sub(r"\s+", "-", drawing.path.name)
+        copy = folder / _safe_name(drawing.path.name)
         if "#" in str(copy):
             return AttachResult(
                 "failed", item, f"the temporary folder {folder} holds '#', which the tracker "
                 "reads as the start of the alt text",
             )
-        target = f"<{copy}>" if any(c.isspace() for c in str(copy)) else str(copy)
-        sent = body.replace(drawing.reference, f"![{drawing.alt}]({target})", 1)
+        sent = retarget(drawing, body, str(copy))
         body_file = folder / "body.md"
         try:
             shutil.copyfile(drawing.path, copy)
             handle = os.open(body_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-            with os.fdopen(handle, "w") as out:
+            with os.fdopen(handle, "w", encoding="utf-8") as out:
                 out.write(sent)
         except OSError as error:
             return AttachResult("failed", item, f"can't make a private copy: {error}")
@@ -360,21 +371,25 @@ def attach(
         wrote("attach-unconfirmed")
         return stopped
     assert shown_body is not None
-    outcome = _verdict(item, drawing, copy, shown_body, body_dir)
+    outcome = _verdict(item, drawing, shown_body, body_dir)
     wrote("attach" if outcome.code == "shown" else "attach-unconfirmed")
     return outcome
 
 
 def placeholder(drawing: Drawing, body: str) -> str:
-    """The body with the drawing's reference reduced to its file name.
+    """The body with the drawing's reference reduced to its safe file name.
 
     `create` and `edit` write the body before the upload, and a tracker keeps
     every version of it, so the body they send names no folder of the
     user's. A retry with no body file still finds the reference by name.
     """
-    name = drawing.path.name
-    target = f"<{name}>" if any(c.isspace() for c in name) else name
-    return body.replace(drawing.reference, f"![{drawing.alt}]({target})", 1)
+    return retarget(drawing, body, _safe_name(drawing.path.name))
+
+
+def retarget(drawing: Drawing, body: str, target: str) -> str:
+    """The body with the drawing's reference pointed at `target`, keeping the
+    alt text the agent gave."""
+    return body.replace(drawing.reference, f"![{drawing.alt}]({_target(target)})", 1)
 
 
 def attach_to(

@@ -4337,7 +4337,7 @@ def _attach_usage(
 def _read_body_file(path: str) -> str:
     """The body in a `--body-file`, or exit 2 when it can't be read."""
     try:
-        return Path(path).read_text()
+        return Path(path).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as error:
         console.print(f"✗ can't read --body-file {path}: {error}", style="red", markup=False)
         raise typer.Exit(2) from error
@@ -4350,7 +4350,7 @@ def _body_dir(body_file: str | None) -> Path:
 
 def _report_attach(
     result: "_AttachResult", group: str, file: str, alt: str, body_file: str | None,
-    security: bool = False,
+    security: bool = False, retry: list[str] | None = None,
 ) -> int:
     """Print how an attach ended, as an agent reads it, and return the exit code.
 
@@ -4360,19 +4360,21 @@ def _report_attach(
     Without a body file, the retry finds the drawing in the tracker's body by
     its file name, which is all the body `create` and `edit` sent names. A
     security finding's retry keeps `--security`, so it meets the trunk check
-    again.
+    again. A caller whose retry has to do more than upload passes it as
+    `retry`.
     `print` rather than `console.print`, so rich neither wraps the line nor
     reads a bracket in the detail as markup.
     """
     import shlex
 
     if result.item is not None and result.code != "shown":
-        retry = ["wfctl", group, "attach", result.item,
-                 os.path.abspath(os.path.expanduser(file)), "--alt", alt]
-        if body_file is not None:
-            retry += ["--body-file", os.path.abspath(body_file)]
-        if security:
-            retry.append("--security")
+        if retry is None:
+            retry = ["wfctl", group, "attach", result.item,
+                     os.path.abspath(os.path.expanduser(file)), "--alt", alt]
+            if body_file is not None:
+                retry += ["--body-file", os.path.abspath(body_file)]
+            if security:
+                retry.append("--security")
         print(f"retry: {shlex.join(retry)}")
     line = f"attach: {result.code}"
     if result.item is not None:
@@ -4429,7 +4431,10 @@ def _edit_and_attach(
     """`wfctl issue edit --attach`: check, write the body, then attach to the same issue.
 
     A failed `edit` prints the same `failed` and `retry:` lines as a failed
-    `create` (PR-028), and the retry sends the body again with the upload.
+    `create` (PR-028). The tracker never got the body that references the
+    drawing, so that retry runs the whole edit again rather than only the
+    upload. An inline body's reference points at the drawing's absolute path
+    in it, so the retry runs from any folder.
     """
     from wfctl import tracker
 
@@ -4442,7 +4447,17 @@ def _edit_and_attach(
     )
     if code != 0:
         stopped = tracker.AttachResult("failed", issue_id, f"'edit' exited {code}")
-        _report_attach(stopped, "issue", attach, alt, body_file, security)
+        again = ["wfctl", "issue", "edit", issue_id]
+        if title is not None:
+            again += ["--title", title]
+        if body_file is not None:
+            again += ["--body-file", os.path.abspath(body_file)]
+        else:
+            again += ["--body", tracker.retarget(checked, body, str(checked.path))]
+        again += ["--attach", str(checked.path), "--alt", alt]
+        if security:
+            again.append("--security")
+        _report_attach(stopped, "issue", attach, alt, body_file, security, retry=again)
         return code
     result = tracker.attach(
         repo_root, "verbs", issue_id, checked, body, _body_dir(body_file), wrote=recorder,

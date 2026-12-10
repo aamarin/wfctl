@@ -781,7 +781,7 @@ def test_every_outcome_but_shown_exits_non_zero(
 
 def test_a_failed_edit_uploads_nothing_and_names_the_retry(fake: types.SimpleNamespace) -> None:
     """If `edit` fails, the body may not hold the reference yet, so the retry
-    sends the body again with the upload."""
+    runs the edit again with the upload."""
     fake.behave(edit={"exit": 1, "stderr": "edit refused"})
     drawing = _drawing(fake.work)
     body = _body(fake.work, "![Flow](drawing.svg)")
@@ -790,7 +790,8 @@ def test_a_failed_edit_uploads_nothing_and_names_the_retry(fake: types.SimpleNam
     assert code != 0
     assert _verbs(fake) == ["edit"]
     assert _last(out) == "attach: failed 12 — 'edit' exited 1"
-    assert _retry(out)[3:5] == ["12", str(drawing)]
+    retry = _retry(out)
+    assert retry[2:4] == ["edit", "12"] and str(drawing) in retry, retry
 
 
 def test_a_create_that_fails_silently_reports_nothing_to_retry(
