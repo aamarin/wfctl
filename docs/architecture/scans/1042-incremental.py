@@ -4,7 +4,8 @@ Usage: python3 docs/architecture/scans/1042-incremental.py --from <commit> --to 
            --state-commit <commit> [--state-repo <dir>] [--repo <dir>] [--state-prefix <folder>]
 
 The range is the first-parent history of `main` after --from, up to and
-including --to. --from is the checkpoint: the last merge an earlier run
+including --to. --to has to be a commit on `main`, since it becomes the next
+checkpoint, and the script doesn't check that. --from is the checkpoint: the last merge an earlier run
 processed. The state repository is read at --state-commit with `git show`, so
 nothing it reads can change under it, and nothing is written. Standard library
 only. --state-repo defaults to $XDG_STATE_HOME/wfctl, or ~/.local/state/wfctl
@@ -32,12 +33,16 @@ What it does, in order
    found means a fix made after that run, labeled by every group that reviewed
    the same head, such as `after security+code`. A commit made after the last
    run and before the merge is still sorted this way, since the sign-off covers
-   it.
+   it. When a branch has completed runs and the merged branch contains none of
+   their heads, as when it was squashed before merging, a commit no run comes
+   before is `reviewed, heads discarded`, since it followed review but no
+   kept head says which run.
 6. A merge whose branch has no state folder at the state commit or before it
    is `pending`. A run with no `completed_at` and no report is counted as
    unfinished on its merge's line, and doesn't make the merge pending.
 
-Each analyzed merge's line carries an evidence fingerprint, the sha256 of each run's group,
+Each analyzed merge's line carries an evidence fingerprint, the first 12 hex
+digits of a sha256 over each run's group,
 number, head, time, whether it reported, and each report file's name and
 blob ID. A report that arrives late on a run that already had one, or one
 rewritten under the same name, changes the fingerprint, even though it
@@ -57,13 +62,13 @@ line. Two runs over the same arguments print the same digest.
 
 Expected output for --from ef0f26be --to c45d4750 --state-commit 0f3f23f3,
 quoting the totals and leaving the per-merge lines and the head list out:
-  merges 47; commits 960: implementation 327, after code 157, after code+security 307, after security 169, no state folder 0
+  merges 47; commits 960: implementation 318, after code 157, after code+security 307, after security 169, reviewed, heads discarded 9, no state folder 0
   runs 607: missing a report 371, unfinished 8
   discarded heads: object missing 45, object in this clone only 23: ...
   recovered: #899 recovered from d281533a^, the commit before its deletion; #923 ...; #922 ...
   pending: none
-  checkpoint: next --from c45d4750, pending carried: 0
-  digest: 12f0840d2e183e66662e5030036168f9233aa210d38af567c94fdc481a22d4f5
+  checkpoint: next --from c45d475051cb8c91412cd516d794c25ca498025f, pending carried: 0
+  digest: c44e1e8e52ea542191b48d2aabe2390054f92e6cb2e7b01a5adda820780b2731
 The digest holds in the clone this ran in. A clone without the 23 local
 objects, or after `git gc` prunes them, prints a different digest.
 """
@@ -103,9 +108,7 @@ def locate(state_repo, state_commit, branch, prefix):
 
 def runs_for(state_repo, state_commit, branch, prefix):
     """Every run.json the state repository holds for the branch, or None without a folder."""
-    tree = git(state_repo, "ls-tree", "-r", "-z", state_commit, "--", f"{prefix}/{branch}/reviews/", check=False)
-    if tree.returncode != 0:
-        sys.exit(f"cannot read the state repository at {state_commit}")
+    tree = git(state_repo, "ls-tree", "-r", "-z", state_commit, "--", f"{prefix}/{branch}/reviews/")
     # Each entry is "<mode> <type> <blob>\t<path>". The blob ID goes into the
     # fingerprint, so a report rewritten under the same name still changes it.
     blobs = {}
@@ -119,27 +122,37 @@ def runs_for(state_repo, state_commit, branch, prefix):
             data = json.loads(git(state_repo, "show", f"{state_commit}:{path}").stdout)
             folder = path[: -len("run.json")]
             # Only a file named for one of the run's reviewers is a report, as
-            # wfctl counts them. Unlike wfctl, the script doesn't check the
-            # report's head or verdict.
-            ids = {r["id"] for r in data.get("reviewers", [])}
+            # wfctl counts them. wfctl marks a reviewer whose model couldn't
+            # run as `unavailable`, doesn't wait for its report, and ignores
+            # one that arrives, so neither is counted here. Unlike wfctl, the
+            # script doesn't check the report's head or verdict.
+            ids = {r["id"] for r in data.get("reviewers", []) if r.get("state") != "unavailable"}
             reports = {
                 p[len(folder):-3]: blobs[p] for p in blobs
                 if p.startswith(folder) and p.endswith(".md") and p[len(folder):-3] in ids
             }
-            # wfctl marks a reviewer whose model couldn't run as `unavailable`
-            # and doesn't wait for its report, so it isn't counted as missing.
-            wanted = {r["id"] for r in data.get("reviewers", []) if r.get("state") != "unavailable"}
             data["complete"] = bool(data.get("completed_at")) or bool(reports)
-            data["short"] = bool(wanted - reports.keys())
+            data["short"] = bool(ids - reports.keys())
             data["reports"] = sorted(reports.items())
             data["order"] = data.get("completed_at") or data.get("started_at") or ""
             runs.append(data)
     return runs
 
 
-def classify(repo, commits, runs):
+def fingerprint(runs):
+    """The first 12 hex digits of a sha256 over the fields of every run that a later cycle compares."""
+    fields = sorted((r["group"], r["run"], r["head"], r["order"], r["complete"], r["reports"]) for r in runs)
+    return hashlib.sha256(json.dumps(fields).encode()).hexdigest()[:12]
+
+
+def classify(repo, commits, runs, lost):
     """Label each branch commit by the last completed run whose head is a strict ancestor of it."""
     kept = [r for r in runs if r["complete"]]
+    # A branch squashed before merging keeps none of its reviewed heads, so
+    # no run comes before its commit even though the commit followed every
+    # run. Calling it `implementation` would hide those fixes from the
+    # classifier, and nothing left says which run each change followed.
+    squashed = bool(kept) and all(r["head"] in lost for r in kept)
     by_head = {}
     for r in kept:
         by_head.setdefault(r["head"], []).append(r)
@@ -152,7 +165,7 @@ def classify(repo, commits, runs):
                 if best is None or done > best[0]:
                     best = (done, head)
         if best is None:
-            labels["implementation"] += 1
+            labels["reviewed, heads discarded" if squashed else "implementation"] += 1
         else:
             groups = "+".join(sorted({r["group"] for r in by_head[best[1]]}))
             labels[f"after {groups}"] += 1
@@ -209,14 +222,14 @@ def main():
         unfinished = sum(1 for r in runs if not r["complete"])
         totals["runs"] += len(runs)
         totals["runs missing a report"] += sum(1 for r in runs if r["complete"] and r["short"])
-        labels = classify(repo, commits, runs)
         groups = Counter(r["group"] for r in runs)
         lost = sorted({r["head"] for r in runs if not is_ancestor(repo, r["head"], tip)})
+        labels = classify(repo, commits, runs, set(lost))
         local = [h for h in lost if git(repo, "cat-file", "-e", h, check=False).returncode == 0]
         discarded.extend(f"#{pr} {h[:8]}" for h in local)
         totals["discarded heads, object missing"] += len(lost) - len(local)
         totals["discarded heads, object in this clone only"] += len(local)
-        fp = hashlib.sha256(json.dumps(sorted((r["group"], r["run"], r["head"], r["order"], r["complete"], r["reports"]) for r in runs)).encode()).hexdigest()[:12]
+        fp = fingerprint(runs)
         runtext = ", ".join(f"{g} {n}" for g, n in sorted(groups.items())) or "none"
         labtext = ", ".join(f"{k} {v}" for k, v in sorted(labels.items()))
         totals["unfinished runs"] += unfinished
@@ -225,7 +238,7 @@ def main():
         for k, v in labels.items():
             totals[k] += v
 
-    sorts = ("implementation", "after code", "after code+security", "after security", "no state folder")
+    sorts = ("implementation", "after code", "after code+security", "after security", "reviewed, heads discarded", "no state folder")
     # A repository with another review group produces labels the fixed list
     # doesn't name, and the breakdown has to add up to the commit count.
     sorts += tuple(sorted(k for k in totals if k.startswith("after ") and k not in sorts))
@@ -234,7 +247,7 @@ def main():
     lines.append(f"discarded heads: object missing {totals['discarded heads, object missing']}, object in this clone only {totals['discarded heads, object in this clone only']}: " + (", ".join(discarded) or "none"))
     lines.append("recovered: " + ("; ".join(recovered) or "none"))
     lines.append("pending: " + (", ".join(pending) or "none"))
-    lines.append(f"checkpoint: next --from {end[:8]}, pending carried: {len(pending)}")
+    lines.append(f"checkpoint: next --from {end}, pending carried: {len(pending)}")
     out = "\n".join(lines)
     print(out)
     print(f"elapsed: {time.monotonic() - began:.1f}s")

@@ -80,7 +80,7 @@ The proposed checkpoint has three parts:
 
 1. The last merge on `main` that a run processed, taken from first-parent history.
 2. The state repository commit the run read.
-3. For each merge processed, a fingerprint of its review runs: the sha256 of each run's group, number, head, time, whether it reported, and each report file's name and blob ID. A report that arrives late on a run with an empty Codex slot, or one rewritten under the same name, changes no commit's sort, but it is new evidence for the classifier, so it changes the fingerprint.
+3. For each merge processed, a fingerprint of its review runs: the first 12 hex digits of a sha256 over each run's group, number, head, time, whether it reported, and each report file's name and blob ID. A report that arrives late on a run with an empty Codex slot, or one rewritten under the same name, changes no commit's sort, but it is new evidence for the classifier, so it changes the fingerprint.
 
 Each concern in the issue was run against [`1042-incremental.py`](1042-incremental.py):
 
@@ -99,14 +99,17 @@ Over the 47 merges, the script sorted each branch commit by the last review run 
 
 | Commit sort | wfctl | PFMS (same dates) |
 | --- | --- | --- |
-| Before any review (implementation) | 327 | 142 |
+| Before any review (implementation) | 318 | 132 |
 | After a security run | 169 | 53 |
 | After a code run | 157 | 59 |
 | After a head both groups reviewed | 307 | 72 |
+| After review, on a branch whose reviewed heads were all discarded | 9 | 10 |
 | No state folder (pending) | 0 | 5 |
 | Total commits / merges | 960 / 47 | 331 / 30 |
 
 These are candidates, as #871 defines them, and not defects. A commit after a review can be a release note or a rewrap, and the script reads no report. On #991, the only branch checked against a known history, the split matches #1088's ledger: four commits before code run 1, including `05879690`, and five after it.
+
+The 9 wfctl commits whose reviewed heads were all discarded each come from a branch squashed to one commit before merging, such as #907, which had 22 runs. The commit followed every run, but no reviewed head is left to say which run each change came after.
 
 Three gaps surfaced:
 
@@ -125,7 +128,7 @@ Collection and analysis cost very different amounts, so they're measured separat
 3. Files written outside the spec folder, such as #1106's model-checker output. A step that writes its output into the spec folder gets it stored by item 2 at no extra cost.
 4. Transcripts. Copying them would cost 14 - 239 MB per branch and would publish private material to a remote, so this isn't proposed.
 
-**Analysis.** The extraction reads only Git and the state repository and uses no model. It took 29 seconds for wfctl's 47 merges and 15 seconds for PFMS's 30. The expensive part is validating and classifying candidates, which #871 measured at about 10 agent runs and two hours of coordination for its baseline, and estimated at one classifier run and one validation run a month after that. This script narrows that work to the commits after a review, 633 of 960 here, before any agent reads a report.
+**Analysis.** The extraction reads only Git and the state repository and uses no model. It took 29 seconds for wfctl's 47 merges and 15 seconds for PFMS's 30. The expensive part is validating and classifying candidates, which #871 measured at about 10 agent runs and two hours of coordination for its baseline, and estimated at one classifier run and one validation run a month after that. This script narrows that work to the commits after a review, 642 of 960 here, before any agent reads a report.
 
 #### 7. Recommendation
 
