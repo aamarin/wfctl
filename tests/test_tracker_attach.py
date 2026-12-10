@@ -879,3 +879,88 @@ def test_the_body_sent_names_no_folder_of_the_users(fake: types.SimpleNamespace)
     assert not uploaded.startswith(str(fake.work))
     assert Path(uploaded).name == "drawing.svg"
     assert not Path(uploaded).exists()
+
+
+def test_the_retry_without_a_body_file_works_after_the_tracker_kept_the_body_sent(
+    fake: types.SimpleNamespace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Code review, run 001 (c1, c2, c3). A tracker can write the body and then
+    fail the upload, which leaves the body naming wfctl's private copy, a file
+    that no longer exists. A retry with no body file reads that body back, so
+    it has to recognise the reference by the drawing's name, and it has to do
+    that from any folder, since the retry line is meant to run from anywhere."""
+    _drawing(fake.work)
+    fake.behave(attach={"how": "keep", "exit": 1})
+    code, out = _wfctl("issue", "create", "--title", "T", "--body",
+                       "See ![Flow](drawing.svg)", "--attach", "drawing.svg", "--alt", "Flow")
+    assert code == 1, out
+    retry = _retry(out)
+    fake.behave()
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    code, out = _wfctl(*retry[1:])
+    assert _last(out).startswith("attach: shown"), out
+    assert code == 0
+
+
+def test_create_and_edit_send_a_body_that_names_only_the_drawings_file_name(
+    fake: types.SimpleNamespace,
+) -> None:
+    """Code review, run 001 (c3). `create` and `edit` write the body before the
+    upload, and the tracker keeps every version of it. A reference written as
+    an absolute path would publish the user's folders even when the upload
+    then succeeds, so the body those two send names the file alone."""
+    drawing = _drawing(fake.work)
+    body = _body(fake.work, f"See ![Flow]({drawing})")
+    fake.behave(attach={"how": "ignore"})
+    _create(body, drawing)
+    _wfctl("issue", "edit", "7", "--body-file", str(body), "--attach", str(drawing),
+           "--alt", "Flow")
+    sent = [call for call in fake.calls() if call[0] in ("create", "edit")]
+    assert len(sent) == 2, fake.calls()
+    for call in sent:
+        assert str(fake.work) not in call[-1], call
+        assert "![Flow](drawing.svg)" in call[-1], call
+
+
+@pytest.mark.parametrize("alt", ["Flow [draft", "Flow \\"])
+def test_alt_text_that_would_break_the_image_is_refused(
+    fake: types.SimpleNamespace, alt: str,
+) -> None:
+    """Code review, run 001 (c1, c2, c3). An unbalanced `[` turns the image
+    into a link, and a trailing backslash escapes the `]` that closes the alt
+    text. Either way the drawing doesn't render, yet the read-back still found
+    the alt text and said `shown`."""
+    drawing = _drawing(fake.work)
+    body = _body(fake.work, f"![{alt}](drawing.svg)")
+    code, out = _wfctl("issue", "attach", "7", str(drawing), "--alt", alt,
+                       "--body-file", str(body))
+    assert _last(out).startswith("attach: invalid"), out
+    assert code == 1
+    assert fake.calls() == []
+
+
+def test_a_private_copy_that_cant_be_made_ends_in_failed_not_a_traceback(
+    fake: types.SimpleNamespace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Code review, run 001 (c2). The copy goes in the system's temporary
+    folder, and a missing or full one raised out of the command with no
+    `attach:` line for the agent to read."""
+    drawing = _drawing(fake.work)
+    body = _body(fake.work, "![Flow](drawing.svg)")
+    monkeypatch.setattr("tempfile.tempdir", str(tmp_path / "missing"))
+    code, out = _wfctl("issue", "attach", "7", str(drawing), "--alt", "Flow",
+                       "--body-file", str(body))
+    assert out.strip(), "the command printed nothing, so it raised"
+    assert _last(out).startswith("attach: failed 7"), out
+    assert code == 1
+
+
+def test_alt_without_an_attach_names_the_verb_change_has(fake: types.SimpleNamespace) -> None:
+    """Code review, run 001 (c1, c3). `wfctl change` has no `--attach`, so
+    telling its user that `--attach` and `--alt` go together names an option
+    they can't pass."""
+    code, out = _wfctl("change", "content", "5", "--alt", "Flow")
+    assert code == 2
+    assert "attach" in out and "--attach and --alt go together" not in out, out
