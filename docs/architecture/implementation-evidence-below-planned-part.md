@@ -186,3 +186,4 @@ since the case has no row in `Cases`.
 - 2026-12-08  amended     — only the person the row's `Decides` names, or the maintainer, answers an escalated row (PR #1030 review)
 - 2026-12-08  accepted    — approved at the permission prompt
 - 2026-12-10  amended     — the PR template renamed its sections, and an open gap row now goes under limitations and decisions (#1109)
+- 2026-12-10  accepted    — approved at the permission prompt
