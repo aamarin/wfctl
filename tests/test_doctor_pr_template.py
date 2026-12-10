@@ -65,6 +65,7 @@ def test_an_unedited_older_template_is_named_with_its_releases_and_the_repair(
     _write(storyctl_dir.repo_root, v031)
     code, out = _doctor()
     assert ".github/pull_request_template.md is the PR template wfctl 0.28.0 - 0.31.0 shipped, unedited." in out
+    assert "wfctl now ships a newer one." in out
     assert f"to replace it: {_runner(storyctl_dir.repo_root)} install-config github --force" in out
     assert "update: " not in out.split("unedited.", 1)[1].split("\n\n", 1)[0]
     assert code == without_code
