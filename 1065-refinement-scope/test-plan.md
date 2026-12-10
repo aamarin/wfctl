@@ -26,7 +26,7 @@ Depth: full
 
 | ID | Source | Expected outcome | Level | Disposition | Cases |
 | --- | --- | --- | --- | --- | --- |
-| O1 | FR-001, FR-002; design.md R1 | `/test-planning` step 2 says a run sent to fix findings changes the plan only for the findings its caller names by ID, and reads the rest of the report for context only | unit | planned | C1 |
+| O1 | FR-001, FR-002; design.md R1 | `/test-planning` step 2 says a run sent to fix findings changes the plan only for the findings its caller names by ID, and reads the rest of the report for context only | unit | planned | C1, C17 |
 | O2 | FR-003; design.md R3 | `/test-planning` step 2 says a run with no named finding fixes no finding, and still updates the plan for a changed input | unit | planned | C2 |
 | O3 | FR-004; design.md R9 | `/test-planning` step 2 says a named fix may change text that another finding also cites, and the other finding isn't targeted | unit | planned | C3 |
 | O4 | FR-005; US1 scenarios 1, 2, 4 | Plan review section 4 item 6 passes `/test-planning` the open BLOCKERs that cite `test-plan.md` by their `PR` IDs | unit | planned | C4, C11 |
@@ -61,6 +61,7 @@ Depth: full
 | C14 | tests/test_testing_review_skill.py::test_every_refinement_gets_the_open_blockers, reused and changed to the new line 227 and implement wording (plan.md edit 6.2); fails before because its new assertions name the ID | O5, O7 | yes |
 | C15 | new: tests/test_plan_review_skill.py, section 3 item 3 passes the finding's ID, and "run `/test-planning` with the finding for" is gone | O13 | yes |
 | C16 | walkthrough: fresh agent, installed skills, plan review refinement after a changed `spec.md` with only PR MAJOR + MINOR citing `test-plan.md` and no BLOCKER; hash their lines before and after | O14 | yes |
+| C17 | new: tests/test_test_planning_skill.py, the "When to run it" list says step 5 names its BLOCKERs, and "with the testing review's findings" is gone | O1 | yes |
 
 ## Failure families
 
@@ -127,7 +128,7 @@ Coverage: none: the change edits Markdown skill and command text and no Python u
 | C14 | tests/test_testing_review_skill.py::test_every_refinement_gets_the_open_blockers | reused, changed for O5 and O7: expected "each open BLOCKER" became "the ID of each open BLOCKER"; failed at 7f75353; passes at f9220c9 |
 | C15 | tests/test_plan_review_skill.py::test_the_revise_mode_passes_the_finding_id_for_the_test_plan_half | failed at 7f75353: `AssertionError: assert "run /test-planning with that finding's ID for the test plan's half" in '...'`; passes at f9220c9 |
 | C16 | walkthrough: fresh agent, installed skills, scratch spec folder, `/plan-review` named nothing after `spec.md` gained FR-004, with PR-002 MAJOR and PR-003 MINOR open | ran at f9220c9: the agent added O4 and C3 for FR-004 and updated the `spec.md` row; the O2 and C1 lines hashed `dfd72186` before and after, and the agent reported fixing no finding because none was named |
-| C17 | tests/test_test_planning_skill.py::test_the_when_to_run_list_says_step_5_names_its_blockers, for O1 | failed at 7f75353: `AssertionError: assert "with the testing review's findings" not in '...'`; passes at f9220c9; added by T009 for TR-006, with no row in `Cases` |
+| C17 | tests/test_test_planning_skill.py::test_the_when_to_run_list_says_step_5_names_its_blockers, for O1 | failed at 7f75353: `AssertionError: assert "with the testing review's findings" not in '...'`; passes at f9220c9; added by T009 for TR-006 |
 | C18 | tests/test_testing_review_skill.py::test_the_planner_knows_step_5_hands_it_findings, for O1 and O8 | reused, changed for O1 and O8 (PR-010): its `read-findings` and `contract` phrases became the ID wording; failed at 7f75353; passes at f9220c9 |
 
 ### Gaps

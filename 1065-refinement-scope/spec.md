@@ -99,11 +99,11 @@ When implement finds a changed input, it sends the plan back to the planning age
 
 - **SC-001**: In a refinement with one test plan BLOCKER and one MAJOR and one MINOR citing the test plan on separate obligations, the MAJOR and MINOR text is byte-identical before and after, in 1 out of 1 walkthroughs on each route.
 - **SC-002**: The BLOCKER the caller named is fixed in the same walkthroughs, so the next review reports it fixed.
-- **SC-003**: All four callers (plan review, design passes step 4 in two places, design passes step 5, and implement) name the findings they pass by ID, and none says "with the findings".
+- **SC-003**: All nine places that run a refinement name the findings they pass by ID, and none says "with the findings". They are plan review's section 4 item 6 and its revise mode, design passes step 4 in four places (the first refinement, item 2, after a person lifts the stop, and a restarted session), design passes step 5 and its restarted session, and implement.
 
 ## Validation Strategy _(mandatory)_
 
-- `uv run pytest -q`, `uv run ruff check wfctl/ tests/`, and `uv run mypy`, with new tests pinning FR-001 to FR-009 in the skill text, each seen failing before the text changes.
+- `uv run pytest -q`, `uv run ruff check wfctl/ tests/`, and `uv run mypy`, with new tests pinning FR-001 to FR-011 in the skill text, each seen failing before the text changes.
 - `uv run wfctl install-skills`, then two walkthroughs in fresh agents (one per route) as SC-001 and SC-002 describe.
 - `uv run wfctl doctor`, and `wfctl verify --light` after each review fix, then one full `wfctl verify` before the PR.
 

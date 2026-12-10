@@ -23,7 +23,7 @@
 
 One record, read before this plan was written:
 
-- `docs/architecture/design/refinement-fixes-named-findings.md`: found, proposed. A refinement fixes only the findings its caller names, and each caller states which ones it names. This plan follows it, and its Decision lists the same four callers as the edits below.
+- `docs/architecture/design/refinement-fixes-named-findings.md`: found, proposed. A refinement fixes only the findings its caller names, and each caller states which ones it names. This plan follows it. The edits below apply the record's rule at all nine places that run a refinement, including plan review's revise mode and the restarted sessions, which the record's Decision doesn't list.
 
 ## Constitution Check
 

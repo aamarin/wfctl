@@ -58,3 +58,9 @@
 - **PR-009, MINOR, open.** Carried from TR-006: `test-planning/SKILL.md` "When to run it" item 2 still says step 5 runs it "with the testing review's findings", and no edit or case covers it.
 - **PR-010, MAJOR, open.** `tests/test_testing_review_skill.py::test_the_planner_knows_step_5_hands_it_findings` asserts the step 2 sentence and the contract sentence the plan replaces, and `plan.md` §Edits 6 doesn't list it.
 - **PR-011, MINOR, open.** spec SC-003 still counts four callers, the Validation Strategy names FR-001 to FR-009, and `plan.md` §Design records says the record lists the same four callers.
+
+## Sign-off 2026-12-10T00:05Z
+
+- Signed off: plan.md ff51fb4c0bc33c08c88098f1029a067011d22cc5
+- Reason: Wording only: the Design records line now counts the nine places that run a refinement, matching the Edits section and the code. Fixes PR-011.
+- Reviewed copy: compared
