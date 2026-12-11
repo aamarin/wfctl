@@ -45,9 +45,16 @@ def stock_pr_template_release(repo_root: Path) -> str | None:
 
     None also covers a missing or unreadable file, since doctor reports this as
     a note and a file it can't read is no reason to stop the other checks.
+
+    It covers anything but a plain file inside the checkout too. Reading a
+    named pipe can block forever, and the `install-config --force` the note
+    suggests writes through a symlink.
     """
+    path = repo_root / TEMPLATE
     try:
-        data = (repo_root / TEMPLATE).read_bytes()
+        if path.resolve() != repo_root.resolve() / TEMPLATE or not path.is_file():
+            return None
+        data = path.read_bytes()
     except OSError:
         return None
     return SHIPPED.get(hashlib.sha256(data).hexdigest())

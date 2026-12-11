@@ -267,16 +267,22 @@ class _Lines:
         offset = 0
         for k, piece in enumerate(text.split("\n")):
             n = min(first + k, len(starts) - 2)
-            line = body[starts[n]:starts[n + 1]].rstrip("\n")
             core_text = piece.strip()
             lead = len(piece) - len(piece.lstrip())
             pipes = [i for i, ch in enumerate(piece) if ch == "|"] if cell else []
             if cell:
-                at = line.find(core_text.replace("|", "\\|"), max(floor - starts[n], 0))
-            elif not line.rstrip().endswith(core_text):
-                at = line.find(core_text)
+                # Searched in place: copying the row for each of its cells
+                # takes quadratic time on a wide row.
+                found = body.find(
+                    core_text.replace("|", "\\|"), max(floor, starts[n]), starts[n + 1] - 1
+                )
+                at = found - starts[n]
             else:
-                at = len(line.rstrip()) - len(core_text)
+                line = body[starts[n]:starts[n + 1]].rstrip("\n")
+                if not line.rstrip().endswith(core_text):
+                    at = line.find(core_text)
+                else:
+                    at = len(line.rstrip()) - len(core_text)
             self.pieces.append((offset, lead, starts[n] + max(at, 0), pipes))
             offset += len(piece) + 1
         self.offsets = [piece[0] for piece in self.pieces]
@@ -474,8 +480,17 @@ def _read(body: str) -> tuple[str, list[_Event], list[_Segment]]:
     return body, _events(segments), segments
 
 
+# A heading's `#` run that follows cut markup on the same line.
+_AFTER_CUT = re.compile(r"[ \t]*(?=#{1,6}(?:[ \t\n]|$))")
+
+
 def _cut(body: str, ranges: list[tuple[int, int, str]]) -> str:
-    """`body` with each range replaced, skipping one that starts inside another."""
+    """`body` with each range replaced, skipping one that starts inside another.
+
+    A `#` run left on the same line as a cut range is escaped. GitHub shows it
+    as text, and the cut would otherwise move it to the start of a line, where
+    it reads as a heading.
+    """
     kept: list[str] = []
     done = 0
     for start, end, replacement in sorted(ranges, key=lambda r: r[0]):
@@ -484,6 +499,10 @@ def _cut(body: str, ranges: list[tuple[int, int, str]]) -> str:
         end = len(body) if end == -1 else end
         kept.append(body[done:start] + replacement)
         done = end
+        rest = _AFTER_CUT.match(body, end)
+        if rest:
+            kept.append(rest.group() + "\\")
+            done = rest.end()
     kept.append(body[done:])
     return "".join(kept)
 
