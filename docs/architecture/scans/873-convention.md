@@ -6,7 +6,7 @@ Nothing here changes a skill, committed configuration, gate, review cap, freshne
 
 ## Who takes part
 
-The pilot covers 4 - 6 wfctl branches. A branch takes part when the maintainer adds the `measure` label to its issue ([`1062-convention.md`](1062-convention.md) and `1062-measure.py` cover the measurement) and its handoff links this file. It joins before its test plan is written, or at its next review step if the plan already exists, and leaves when its PR merges.
+The pilot covers 4 - 6 wfctl branches. A branch takes part when the maintainer adds the `measure` label to its issue ([`1062-convention.md`](1062-convention.md) and `1062-measure.py` cover the measurement) and its handoff links this file. It joins before its test plan is written, or at its next review step if the plan already exists, and leaves when its PR merges. A branch that joins after its code is written doesn't count toward the decision about the check before code. If the branch has no `docs/architecture/scans/1062-measure.py`, merge `origin/main` into it first.
 
 ## The risk rating
 
@@ -18,6 +18,8 @@ When you plan a change's tests, rate the change by the worst failure it could ca
 4. `S4`: cosmetic.
 
 When two ratings fit, take the higher one. Rate again when new evidence changes the risk. A branch that joins at a review step rates the change before its first run. The maintainer can change a rating. A rating never skips a gate or an approval.
+
+If a change moves to `S1` after a Sonnet reviewer has reviewed some of it, the panels also review those commits. `wfctl review start` covers only unreviewed commits, so for each group, dispatch its full panel by hand over every commit since the branch left `main`. Keep the reports in `pilot-873/` under the state directory (`wfctl state-dir`), and handle the findings as you would any panel's.
 
 ## The check before code
 
@@ -42,8 +44,9 @@ Apply these when you fix a review finding.
 An `S1` change keeps the full panels. For an `S2`, `S3`, or `S4` change, each security and code run has one reviewer, on Sonnet:
 
 1. Check that `git diff wfctl.json` prints nothing. Then set each group's `reviewers` in `wfctl.json` to `[ { "name": "claude", "count": 1 } ]`.
-2. Run `wfctl review start`, then restore the file with `git restore wfctl.json`. Don't commit the edit. The run keeps the reviewer list it started with.
+2. Run `wfctl review start security`, then restore the file with `git restore wfctl.json`. Don't commit the edit. The run keeps the reviewer list it started with.
 3. Dispatch the reviewer on Sonnet, in a fresh context. Handle its findings as you would a panel's.
+4. For the code group, which runs after the security fixes, repeat steps 1 - 3 with `wfctl review start code`.
 
 ## Findings the reviewer missed
 
@@ -69,7 +72,7 @@ Then append one entry per completed run. For an `S1` run, give one `Reviewer` li
 
 - Reviewer: <id> <model>
 - Findings above a nit: real <n> (BLOCKER or High <n>); not real <n>; unresolved <n>
-- Missed, found later: <n> (BLOCKER or High <n>), each with its source
+- Missed, found later: <n> (BLOCKER or High <n>), each with its source and the commit that introduced it
 - M1: <fix commit> tests in both directions: yes or no | not triggered
 - M2: <rule>, trigger commit, outcome: continue, redesign, or maintainer | not triggered
 - M3: <fix commit>, <n> forms left open | not triggered
@@ -78,7 +81,16 @@ Then append one entry per completed run. For an `S1` run, give one `Reviewer` li
 
 A run whose entry doesn't name the reviewer's model doesn't count. Add a miss to the entry of the run that reviewed the code.
 
-At pre-open, run `1062-measure.py <branch>` as #1062 describes, and keep the summary as `measurement.md` in the spec folder.
+At pre-open, run `1062-measure.py <branch>` as #1062 describes, and keep the summary as `measurement.md` in the spec folder. Add one more entry to the pilot note, so each rate has a denominator and each later defect can be traced to a fix:
+
+```markdown
+## <UTC time> fixes
+
+- Fix commits: <n>, each by hash
+- Defects a fix introduced: <n>, each with the fix commit | none found
+```
+
+Add to this entry when a fix or a defect comes after pre-open.
 
 ## Thresholds and limits
 
