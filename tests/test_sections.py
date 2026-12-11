@@ -1234,14 +1234,27 @@ def _growth(make: "Callable[[int], str]", n: int) -> float:
     A fixed time limit passed a quadratic reader at the size tested (code
     review run 011, c2 and c3), so these tests compare two sizes instead. A
     linear reader takes about 4 times as long, and a quadratic one about 16.
+
+    Each size is timed three times with garbage collection off, and the
+    fastest counts. One timing failed a linear reader twice on CI's full 3.13
+    run, with ratios of 33 and 19 (#1152).
     """
+    import gc
     import time
 
     def timed(size: int) -> float:
         body = make(size)
-        started = time.perf_counter()
-        _sections.visible(body)
-        return time.perf_counter() - started
+        took = []
+        for _ in range(3):
+            gc.collect()
+            gc.disable()
+            try:
+                started = time.perf_counter()
+                _sections.visible(body)
+                took.append(time.perf_counter() - started)
+            finally:
+                gc.enable()
+        return min(took)
 
     return timed(4 * n) / max(timed(n), 1e-3)
 
@@ -1269,3 +1282,28 @@ def test_many_unclosed_openers_in_one_paragraph_read_in_linear_time(piece: str) 
     closed, so a body four times as long took about 15 times as long. A local
     file passed to check-body has no length cap."""
     assert _growth(lambda n: piece * n, 1500) < 8
+
+
+@pytest.mark.parametrize(
+    "before",
+    [
+        "<details><summary>s</summary>x</details>",
+        "Some text <details>x</details>",
+        "<!-- c -->",
+    ],
+    ids=["block", "inline", "comment"],
+)
+def test_text_after_hidden_markup_on_its_line_is_not_a_heading(before: str) -> None:
+    """CodeRabbit on PR #1146: cutting the hidden part moved the rest of its
+    line to the start of a line, so `check-body` read a section heading that
+    GitHub shows as plain text."""
+    body = _body(f"{before} ## {NAME}\nNo, small change.\n")
+    assert _sections._section(_sections.visible(body), NAME) is None
+
+
+def test_a_wide_table_row_reads_in_linear_time() -> None:
+    """CodeRabbit on PR #1146: each cell copied its whole source row, so one
+    wide row took quadratic time. The cells are long, so the copying outweighs
+    the parsing at a size the test can afford."""
+    cell = "a" * 400 + "|"
+    assert _growth(lambda n: "|" + cell * n + "\n|" + "-|" * n + "\n|" + cell * n + "\n", 1000) < 6

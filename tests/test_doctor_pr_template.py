@@ -131,3 +131,43 @@ def test_other_shapes_of_template_get_no_line(
     code, out = _doctor()
     assert _LINE not in out
     assert code in (0, 1)
+
+
+@pytest.mark.parametrize("linked", ["file", "folder"])
+def test_a_template_reached_through_a_symlink_gets_no_line(
+    storyctl_dir: types.SimpleNamespace, v031: bytes, tmp_path: Path, linked: str,
+) -> None:
+    """CodeRabbit on PR #1146: the note's `install-config --force` writes
+    through a symlink, so following it would change a file other checkouts
+    share."""
+    shared = _write(tmp_path, v031, "shared/pull_request_template.md")
+    github = storyctl_dir.repo_root / ".github"
+    if linked == "folder":
+        github.symlink_to(shared.parent, target_is_directory=True)
+    else:
+        github.mkdir(exist_ok=True)
+        (github / "pull_request_template.md").symlink_to(shared)
+    _, out = _doctor()
+    assert _LINE not in out
+
+
+def test_a_named_pipe_at_the_template_path_is_not_opened(
+    storyctl_dir: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """CodeRabbit on PR #1146: reading a pipe nothing writes to never returns,
+    so doctor hung. The read is made to fail here so the test can't hang."""
+    github = storyctl_dir.repo_root / ".github"
+    github.mkdir(exist_ok=True)
+    os.mkfifo(github / "pull_request_template.md")
+    read: list[Path] = []
+    real = Path.read_bytes
+
+    def spy(path: Path) -> bytes:
+        if path.name == "pull_request_template.md" and path.is_fifo():
+            read.append(path)
+            return b""
+        return real(path)
+
+    monkeypatch.setattr(Path, "read_bytes", spy)
+    _doctor()
+    assert not read
