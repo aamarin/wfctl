@@ -157,7 +157,8 @@ line names `wfctl review agent-sign-off`, do these steps instead:
    and don't sign off.
 3. Run `wfctl review agent-sign-off --head <sha>` with the branch's head
    commit.
-4. Name the sign-off's commit and the issues you filed in the PR body.
+4. Name the sign-off's commit and the issues you filed in the PR body, in the
+   section Step 4's routing rule names.
    `wfctl check-body` reports a body with no line naming the sign-off and its
    commit together. It can't tell which issues you filed, so listing them is
    yours to check.
@@ -283,22 +284,70 @@ State the shape you are using rather than refusing or improvising:
 
 ```
 No change-description template in this repo. Using the default shape:
-Summary (context, then the drawing, then what / why / impact) · What changed ·
-How it was tested · Issue links · Additional context.
+Summary (with Before / After under it) · Capabilities delivered ·
+Limitations and decisions · Validation · Engineering details · Related work.
 ```
 
-Then fill those five. The panel's findings went to the person in the
-conversation, with or without a template. The one thing from Step 1 that can
-land here is a finding already rewritten about the code, as an open question or
-a follow-up, and that goes under Additional context like any other.
+Then fill those seven as Step 4 says, leaving out Before / After, Capabilities
+delivered, Limitations and decisions, and Engineering details when they have
+nothing to say, the way the shipped template's omit lines describe. The panel's
+findings went to the person in the conversation, with or without a template.
+The one thing from Step 1 that can land here is a finding already rewritten
+about the code, as an open question under Limitations and decisions or a
+follow-up under Related work.
 
 `wfctl install-config github` seeds a real template — say so once, and do not
 block on it.
 
 ## Step 4: Fill every section
 
-- **Every section the template has, in its order.** A section you have nothing
-  for gets "None" or "N/A" — never silent deletion, which reads as an answer.
+- **Every section the template has, in its order, except the ones it lets you
+  leave out.** A section whose comment has a line starting `Omit this section
+  when` is one the template lets a change leave out: leave it out when the
+  condition holds, and answer it when it doesn't. Every other section gets an
+  answer, and one you have nothing for gets "None" or "N/A", never silent
+  deletion, which reads as an answer. A template with no such line, such as
+  one seeded by an older wfctl, has every section answered.
+- **Lead with the outcome.** The template's summary section says what problem
+  the change solves, what it delivers, and why it matters. If the change set
+  out to meet a success criterion and missed it, name each unmet success
+  criterion in one line there too, such as "Duplicate detection found 8 of 15,
+  short of the 13 of 15 target", so the shortfall is the first thing the
+  reader meets. An acceptance criterion the change deferred to another issue
+  counts as unmet, so name it there with the issue. The section for
+  limitations and decisions gives the detail. A change that set no target,
+  such as an evaluation answering a question, says what it found instead.
+- **Route every disclosure a reviewer decides on to one section.** That means
+  each unmet success criterion, each material risk, each decision made under
+  auto-approve, such as the agent sign-off and each record the agent accepted,
+  each problem `wfctl pre-open` lists as needing a person, and each open
+  question. Put them under the template's section for limitations and
+  decisions, such as Limitations and decisions. In an older template without
+  one, use Additional Context, and in a template with neither, use its last
+  section. The summary still names each unmet success criterion in one line.
+- **Report the evidence the change produced, and nothing collected to fill a
+  section.** The methods the change applied, such as its tests, its test plan,
+  or a formal verification it ran, decide what evidence exists. The body
+  summarizes that evidence; never collect a metric, run a benchmark, or do
+  research only to fill a section. Each kind of evidence below belongs in the
+  body only in its row's case:
+
+  | Information | Include when |
+  | --- | --- |
+  | Research effort, time, or token cost | The evaluation measures engineering effectiveness or resource consumption, or an existing obligation requires it. |
+  | Expected vs. actual metrics | The change has measurable success criteria. |
+  | Formal verification | A design or verification method the change applied produced results: report the properties checked, the bounds, the results, and the limits. |
+  | Mutation testing | The testing strategy or the approved test plan calls for it. |
+  | Performance benchmarks | Performance is an objective or a material risk. |
+  | Architecture visuals | A drawing helps explain a decision, or an existing policy requires one. |
+  | Deployment actions | A reader has to do something to deploy or migrate. |
+
+- **Keep every disclosure `check-body` requires outside HTML comments and
+  `<details>` blocks.** `check-body` counts a disclosure only in the text a
+  reader sees without expanding anything, so a reason or a slug inside a
+  collapsed block reads as missing. Collapse only supporting detail, such as
+  method notes, long tables, or command output, and never a limitation, a
+  risk, or a decision nobody approved.
 - **A `## Review Panel` section is an older template, and it gets "N/A".**
   `install-config` writes a template once and never touches it again, so a
   repository seeded before this skill changed still carries that section, and
@@ -306,9 +355,9 @@ block on it.
   Step 1 overrules that comment. Deleting the section would read as an answer,
   and filling it would put the panel in the description; "N/A" does neither.
   The template is the project's file to change, not yours. The same goes for a
-  checklist item or a comment block elsewhere in an older template that asks for
-  findings under Additional Context: leave the item unticked and write nothing
-  from the panel.
+  checklist item or a comment block that asks for findings under Limitations
+  and decisions, or under Additional Context in an older template: leave the
+  item unticked and write nothing from the panel.
 - **A comment naming `conversation-response-shape` as the owner of the
   form-selection table is an older template too.** That skill no longer ships
   with wfctl, and the seed-once rule above means the pointer was never updated.
@@ -399,24 +448,32 @@ block on it.
       rule it claims, since the maintainer confirms the claim at the PR, as
       the testing policy says.
 
-  Put them under the template's test details section, such as `Test
-  Details`, since the test plan's contract names that section, or under
-  Additional Context when the template has none, or under the template's
-  last section when it has neither. These come from the plan, not from the
-  review panel, so they belong in the description.
+  Item 2 says what wasn't verified, and item 10 is a testing exemption
+  claim, so both go under the template's section for validation, such as
+  Validation, or Test Details in an older template. Every other item waits on
+  a person's decision, so it goes under the section for limitations and
+  decisions with the other open questions, following the routing rule above.
+  Name each item once, in one section. Without a validation section, item 2
+  and item 10 go under Limitations and decisions too, or Additional Context in
+  an older template, and under the template's last section when it has none
+  of these. These come from the plan, not from the review panel, so they
+  belong in the description.
 - **Copy each problem that needs a person into the body.** `wfctl pre-open`
   lists them under `needs a person`, such as a record nobody has accepted.
   Under auto-approve the run doesn't stop for them, so the body is where the
   user meets them. Name each problem by its subject, the first word of its
   line, such as the record's slug. Put them in the section the template offers
-  for decisions left to the reviewer, or under Additional Context when it has
-  none. `check-body` reports a subject the body doesn't mention.
+  for decisions left to the reviewer, such as Limitations and decisions, or
+  under Additional Context in an older template that has none, and under the
+  template's last section when it has neither. `check-body` reports a subject
+  the body doesn't mention.
 - **Name each record the agent accepted.** Under auto-approve, the agent
   accepts the records its branch adds with `wfctl arch agent-accept`, and
   nobody approves them during the session. The record's `Log` line says so in
   the diff, and the body is where the reviewer reads it first. Name each slug
-  anywhere in the body, for example "The agent accepted
-  `decision-x` under auto-approve." `check-body` reports any it leaves out.
+  in the section the routing rule above names, for example "The agent
+  accepted `decision-x` under auto-approve." `check-body` reports any it
+  leaves out.
 - **Name the issue in the form the tracker parses** — GitHub `Closes #123`,
   Jira `Fixes PROJ-45` — not the key written into a sentence. This is the one
   attribute Step 6 cannot set: it lives in the body or nowhere, and it is what
@@ -434,9 +491,10 @@ section keeps the one rule that applies only to a PR body.
 **A change that only rewords or reorders text takes no drawing.** A reworded
 paragraph has no set, location, count, or branch for the reader to hold, and the
 diff already is the before and after. The only thing left to draw is a
-paraphrase of the new text, which repeats what What, Why, and Impact already say.
-So Before / After reads `N/A`, or at most one high-level line naming the new
-order when a document was reorganized. A text edit that changes a rule the text
+paraphrase of the new text, which repeats what the summary already says.
+So leave Before / After out when the template's omit line allows it, or write
+`N/A` in an older template that has none. At most, write one high-level line
+naming the new order when a document was reorganized. A text edit that changes a rule the text
 states, such as a skill's branching instruction, is not this case; the rule has
 a before and after, and it is drawn like any other. The test is what the change
 does and not how much of it there is, so a one-line code change that flips a

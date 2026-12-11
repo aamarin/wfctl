@@ -66,7 +66,8 @@ None.
 - The five `wfctl verify` commands and the six required checks pass.
 - The code review group confirms the change has no runtime or agent-facing
   effect, and the maintainer confirms it at the PR.
-- The PR body's Test Details section states the claim.
+- The PR body's Validation section, or Test Details on an older template,
+  states the claim.
 
 ## Assessment
 

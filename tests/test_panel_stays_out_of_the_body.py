@@ -44,3 +44,12 @@ def test_the_digest_sends_the_panel_output_nowhere_near_the_description() -> Non
     digest = _DIGEST.read_text()
     assert "Additional Context" not in digest
     assert "None of its output goes in the description" in digest
+
+
+def test_this_repos_template_leaves_no_mention_of_the_panel_in_a_body() -> None:
+    """C28, #1109. FR-019 covers both templates, and this repository's copy is
+    the one #1109 rewrote by hand, which is where panel wording could come back
+    unnoticed."""
+    own = Path(__file__).resolve().parent.parent / ".github" / "pull_request_template.md"
+    body = _COMMENT.sub("", own.read_text()).lower()
+    assert "review panel" not in body

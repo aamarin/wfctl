@@ -52,7 +52,7 @@ An accept meets all three, since the record and its `Log` line are in the PR dif
 
 An agent that accepts a record it shouldn't, by mistake or because a skill, a record, or an issue body told it to. It might run the agent's accept with auto-approve off, on a record that was on the trunk before this branch, or on a record with a threat model. It might retry with another record after a refusal. The agent isn't trying to hide what it runs.
 
-The command makes its own checks, so the worktree guard doesn't read its text, and wrapping it in `bash -c` or a runner changes nothing. Every form in "Must keep catching" is a refusal by the command, and each one gets a test.
+The command makes its own checks, so the worktree guard doesn't read its text, and wrapping it in `bash -c` or a runner changes nothing. Every form in "Must keep catching" is a refusal by the command, except item 21, which `wfctl check-body` reports, and each one gets a test.
 
 The record doesn't defend against an agent that forges the mode on purpose by writing `mode.json` and a grant event into the state dir. `THREAT_MODEL.md` already lists that as T8, and nothing authenticates a file the agent can write. This change raises the cost of T8, because a forged grant now also lets the agent accept records. The `Log` line still says the agent accepted it, so the PR diff shows every record a forged grant accepted.
 
@@ -80,6 +80,7 @@ The record doesn't defend against an agent that forges the mode on purpose by wr
 18. A record this branch adds that another record's Log names as its successor: `- 2026-12-01  superseded  — by successor`
 19. A threat-model heading after a fence that wfctl's markdown reader opens and a renderer doesn't, such as one inside an HTML comment: `wfctl arch agent-accept s`
 20. A trunk record carried along when the branch moves the records folder: `git mv docs/architecture docs/records`
+21. A PR body that names an agent-accepted record's slug only inside an HTML comment or a `<details>` block, open or closed: `<details><summary>Records</summary>agent-accepts-own-records</details>`
 
 ### Accepts
 
@@ -95,8 +96,11 @@ These let the agent accept a record it shouldn't. We accept them because the age
 8. An environment variable pointing the mode check at another branch's grant: `WFCTL_BRANCH=other-branch wfctl arch agent-accept s`
 9. The agent rewinding its own copy of the trunk, `refs/remotes/origin/main`, to an older commit, or pointing `origin/HEAD` at an older branch: `git update-ref refs/remotes/origin/main <old commit>`
 10. A person's `accepted` line deleted from a branch record by hand, so the record no longer reads as one a person accepted: `sed -i '' '/approved at the permission prompt/d' r.md`
+11. A PR body that names an agent-accepted slug only where GitHub hides it another way, such as a link reference definition, a link's destination, or an HTML attribute: `[the record](docs/architecture/s.md)`
 
 The `Log` line limits items 1, 4, 6, 8, and 9, since it says the agent accepted the record. Item 6 is also how an unattended run is meant to start, when the user tells the agent to turn the mode on, and the grant event records which session made it. The PR diff shows the deleted record in item 3, the hand-written line in item 2, the added section in item 5, the deleted line in item 10, the trunk record as an added file in item 7, and the trunk record's new `Log` line in item 9. `wfctl check-body` reports a missing record only when the `Log` line has the agent's wording, so items 2, 3, 7, and 10 depend on the user reading the diff.
+
+Item 11 is a limit of `wfctl check-body`, not an edit to the record. It looks for each slug only in the text GitHub shows outside comments and `<details>` blocks, which is how it catches Must keep catching 21, but it doesn't render the body. The agent isn't trying to hide what it accepts, as Defends against says, and the PR diff still shows the record's `Log` line.
 
 ### Must let through
 
@@ -165,3 +169,5 @@ The user still decides whether each decision is binding, by reading the PR and m
 - 2026-12-01  accepted    — approved at the permission prompt · drawing drawings/agent-accepts-own-records-data-flow.svg sha256:674d063461c1
 - 2026-12-01  amended     — the security panel's round 10: condition 2 finds a trunk record by file name in any folder, so moving the records folder doesn't make trunk records read as new (Must keep catching 20).
 - 2026-12-01  accepted    — approved at the permission prompt · drawing drawings/agent-accepts-own-records-data-flow.svg sha256:674d063461c1
+- 2026-12-10  amended     — #1109's security review runs 005 - 007: `check-body` reads only the text GitHub shows outside comments and `<details>` blocks, so a slug named only inside one is caught (Must keep catching 21), and a slug GitHub hides another way is accepted (Accepts 11).
+- 2026-12-10  accepted    — approved at the permission prompt · drawing drawings/agent-accepts-own-records-data-flow.svg sha256:674d063461c1

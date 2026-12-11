@@ -955,7 +955,9 @@ def test_an_escalated_gap_row_stays_open_like_an_escalations_entry() -> None:
     assert "or it's tracked as an issue" not in contract
     assert "answers it, the same as an `Escalations` entry" in contract
     assert "Filing an issue tracks the question, but it doesn't answer it" in contract
-    assert "the PR body's `Test Details` names it" in contract
+    # An open question goes where the reviewer decides, beside the other open
+    # questions, so the body names it once (CodeRabbit on PR #1146).
+    assert "the PR body's section for limitations and decisions, `Limitations and decisions` or `Additional Context` on an older template, names it" in contract
 
 
 def test_the_contract_example_shows_the_supplemental_case_its_gap_names() -> None:

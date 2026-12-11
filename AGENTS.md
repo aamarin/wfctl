@@ -11,8 +11,10 @@ A CLI that tracks where a feature sits in a spec-driven pipeline
 implement → review → pre-open) and tells the agent what to run next. It also ships the skills and
 slash commands that drive that pipeline, and installs them into a project.
 
-Python 3.11+, `typer` + `rich`, no other runtime dependencies. Packaged with
-setuptools; the skills tree is package data, not a separate download.
+Python 3.11+, with `typer`, `rich`, and `markdown-it-py` as the only runtime
+dependencies. `rich` already installs `markdown-it-py`, and `check-body` uses
+it to read a PR body the way GitHub does. Packaged with setuptools; the skills
+tree is package data, not a separate download.
 
 It ships three shell scripts as well, because the speckit skills run them. The
 plan step runs `setup-plan.sh`, which creates `plan.md` from its template. The

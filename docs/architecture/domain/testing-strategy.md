@@ -36,7 +36,7 @@ records are what bind a change.
 - Test names are sentences, docstrings say why the test exists, and output
   tests pin `NO_COLOR` (`AGENTS.md`, "Testing conventions").
 - The PR template asks for the tests that back each claim and a negative case
-  checked by hand (`.github/pull_request_template.md`, "Test Details").
+  checked by hand (`.github/pull_request_template.md`, "Validation").
 - An accepted record requires a test comparing the required `spec.md` and
   `plan.md` sections against the shipped templates
   (`required-sections-are-wfctls.md`).

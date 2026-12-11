@@ -915,6 +915,10 @@ Exits non-zero when an upgrade is available or a layer is stale — so `wfctl
 doctor` doubles as a freshness gate in scripts, and the `start-session` skill
 runs it so you see freshness every session.
 
+If your PR template is one an older wfctl release shipped and you haven't edited
+it, `doctor` adds a `ℹ` note saying a newer one exists, with the command that
+replaces it. An edited template is yours, so `doctor` says nothing about it.
+
 ## Seeding project config (`install-config`)
 
 `install-config` drops a standardized config file into your repo, from the same
@@ -1483,6 +1487,10 @@ List only a section whose yes or no needs a reason, since every PR answering a
 question such as "Breaking changes?" with "No." would fail. `wfctl check config`
 validates the key, and checks that every PR template in the repo carries each
 listed heading.
+
+`check-body` reads only what a reader of the PR sees. A section or a required
+disclosure inside an HTML comment or a collapsed `<details>` block doesn't
+count, so write it outside both.
 
 **Scoping lists to you (`{me}`)** — set a top-level `"identity"` (e.g. `"@me"`, a
 username, or an email) and use `{me}` in any command. wfctl substitutes it, so

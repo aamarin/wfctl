@@ -65,11 +65,11 @@ maintainer confirms the claim at the PR before an exempt change merges.
   behavioral test. Examples are an edit to the README, `docs/`, an
   architecture record, a code comment, or a release note. A change under
   `wfctl/agents/` is agent-facing and never qualifies. The agent classifies
-  the change and states the claim in the commit message and in the PR body's
-  Test Details section. The code review group validates the classification,
-  and the maintainer confirms it at the PR before the change merges. If
-  either one rejects the claim, every rule above applies. Either way, every
-  existing check still runs.
+  the change and states the claim in the commit message and in the section
+  of the PR body that reports validation or testing. The code review group
+  validates the classification, and the maintainer confirms it at the PR
+  before the change merges. If either one rejects the claim, every rule
+  above applies. Either way, every existing check still runs.
 
 ## Open decisions
 
@@ -112,8 +112,11 @@ the claim.
 ## Owns truth
 
 The maintainer decides what the policy requires, which exemptions it permits,
-and which inherited rules an area policy relaxes. wfctl decides which accepted
-policies apply to a branch, using each record's `governs` field.
+and which inherited rules an area policy relaxes. The policy says what a PR
+body has to disclose, and the `opening-a-change` skill and the PR template
+decide which heading holds it and how it reads. That way, renaming a section
+in the template doesn't require amending this policy. wfctl decides which
+accepted policies apply to a branch, using each record's `governs` field.
 
 ## Considered
 
@@ -155,3 +158,5 @@ that lands, the coverage rule has nothing to report.
 
 - 2026-11-28  proposed    — drafted by /testing-strategy
 - 2026-11-28  accepted    — approved at the permission prompt
+- 2026-12-09  amended     — #1109: an exemption claim goes in the PR body's validation or testing section instead of a section named Test Details, and Owns truth says the policy sets what is disclosed while the skill and the template set where
+- 2026-12-09  accepted    — approved at the permission prompt

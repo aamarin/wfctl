@@ -739,6 +739,7 @@ name = "wfctl"
 version = "0.32.0"
 source = { editable = "." }
 dependencies = [
+    { name = "markdown-it-py" },
     { name = "rich" },
     { name = "typer" },
 ]
@@ -762,6 +763,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "build", marker = "extra == 'dev'", specifier = ">=1" },
+    { name = "markdown-it-py", specifier = ">=4.0,<5" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.11,<3" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=7.1,<7.2" },

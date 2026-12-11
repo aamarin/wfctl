@@ -1129,7 +1129,7 @@ def test_opening_a_change_names_every_open_question_the_plan_holds_after_code() 
     assert "Name each open question the test plan and its testing review leave" in text
     bullet = text.split("Name each open question the test plan and its testing review leave", 1)[1]
     bullet = bullet.split("- **", 1)[0]
-    for form in ("`Gaps` row that says `escalated:`", "`not written:`", "walkthrough or review that wasn't run", "`escalated as <E id>`", "`Test Details`"):
+    for form in ("`Gaps` row that says `escalated:`", "`not written:`", "walkthrough or review that wasn't run", "`escalated as <E id>`", "Validation", "Test Details"):
         assert form in bullet, form
 
 

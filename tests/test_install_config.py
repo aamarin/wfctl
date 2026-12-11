@@ -248,6 +248,23 @@ def test_nested_config_merges_into_a_directory_the_repo_already_has(
     assert workflow.read_text() == "name: CI\n"
 
 
+def test_install_skills_leaves_an_edited_pr_template_as_it_was(
+    bundle: Path, agent_dir: Path
+) -> None:
+    """C22, #1109. A repository picks up the new template only by running
+    `install-config github --force` itself, so the skills install, which every
+    session start can run, must never touch the file."""
+    repo_root = agent_dir.parent
+    existing = repo_root / ".github" / "pull_request_template.md"
+    existing.parent.mkdir(parents=True)
+    existing.write_bytes(b"# Ours\n\n## Summary\n")
+    _seed_github(bundle)
+
+    result = runner.invoke(app, ["install-skills", "--yes"])
+    assert result.exit_code == 0, result.output
+    assert existing.read_bytes() == b"# Ours\n\n## Summary\n"
+
+
 def test_nested_config_refuses_an_existing_file_by_its_repo_path(
     bundle: Path, agent_dir: Path
 ) -> None:
@@ -420,13 +437,15 @@ def test_shipped_github_config_matches_this_repos_own_copy() -> None:
     Scoped to `github` because it is the only config that seeds verbatim:
     `workmux` is a template whose keys are substituted per repo.
 
-    Three sections are exempt, in one file. This repository's pull request
+    Two sections are exempt, in one file. This repository's pull request
     template drops "Type of Change" because the release note carries that
     information here, and the template wfctl ships keeps it for the projects it
-    seeds. It also adds "Needs a spec?" and "Moves a boundary?", which the repo
-    opts into through `change_sections` in `wfctl.json` and the shipped template
-    leaves out, since a section no project asked for would be one more for every
-    new repository's PRs to fill. Comparing the two with those sections removed from each keeps
+    seeds. This repository's "Engineering details" holds "Needs a spec?" and
+    "Moves a boundary?", which the repo opts into through `change_sections` in
+    `wfctl.json`, and carries no omit marker, since a section holding a required
+    answer can't be left out (#1109). The shipped one leaves both answers out,
+    since a section no project asked for would be one more for every new
+    repository's PRs to fill, and keeps the marker. Comparing the two with those sections removed from each keeps
     the guard on every other line, which is where the drift it was written for
     can still happen.
     """
@@ -461,7 +480,7 @@ def _without_section(template: str, heading: str) -> str:
 
 
 def _without_exempt_sections(template: str) -> str:
-    for heading in ("Type of Change", "Needs a spec?", "Moves a boundary?"):
+    for heading in ("Type of Change", "Engineering details"):
         template = _without_section(template, heading)
     return template
 
@@ -482,3 +501,126 @@ def test_this_repos_pull_request_template_drops_the_type_of_change() -> None:
     root = Path(__file__).resolve().parent.parent
 
     assert "## Type of Change" not in (root / ".github" / "pull_request_template.md").read_text()
+
+
+# --- the PR templates' sections and omit markers (#1109) ----------------------
+#
+# The template owns the sections, their order, and which ones a change can
+# leave out (`template-marks-optional-sections`). The skill names none of them,
+# so these tests are the only place the shape is pinned.
+
+_ROOT = Path(__file__).resolve().parent.parent
+_SHIPPED_TEMPLATE = _ROOT / "wfctl/agents/configs/github/.github/pull_request_template.md"
+_OWN_TEMPLATE = _ROOT / ".github/pull_request_template.md"
+_MARKER = "Omit this section when"
+
+
+def _sections_of(template: str) -> list[tuple[int, str, list[str]]]:
+    """Each heading outside comments and fences, as (level, name, its own lines).
+
+    A heading's own lines run to the next heading of any level, so a marker
+    under `Before / After` doesn't count for `Summary`.
+    """
+    from wfctl import core
+
+    found: list[tuple[int, str, list[str]]] = []
+    for line in core.walk_markdown(template):
+        if not line.inside and not line.fence and line.text.startswith("#"):
+            hashes, _, name = line.text.partition(" ")
+            found.append((len(hashes), name.strip(), []))
+        elif found:
+            found[-1][2].append(line.text)
+    return found
+
+
+def _marked(template: str) -> dict[str, bool]:
+    return {
+        name: any(text.strip().startswith(_MARKER) for text in lines)
+        for _, name, lines in _sections_of(template)
+    }
+
+
+@pytest.mark.parametrize(
+    ("template", "expected"),
+    [
+        (
+            _SHIPPED_TEMPLATE,
+            ["Summary", "Capabilities delivered", "Limitations and decisions", "Validation",
+             "Engineering details", "Type of Change", "Related work"],
+        ),
+        (
+            _OWN_TEMPLATE,
+            ["Summary", "Capabilities delivered", "Limitations and decisions", "Validation",
+             "Engineering details", "Related work"],
+        ),
+    ],
+    ids=["shipped", "own"],
+)
+def test_each_pr_template_has_exactly_the_new_sections_in_order(
+    template: Path, expected: list[str],
+) -> None:
+    """C1. Exactly these, so a template that kept an old section beside the new
+    ones fails, and a one-line fix's body stays at 4 sections (SC-001)."""
+    sections = _sections_of(template.read_text())
+    assert [name for level, name, _ in sections if level == 2] == expected
+    assert ("Before / After" in [name for level, name, _ in sections if level == 3])
+
+
+def test_this_repos_required_sections_sit_visible_under_engineering_details() -> None:
+    """C1. `change_sections` lists both, and `check-body` counts them only
+    outside a collapsed block, so the template must put them there."""
+    sections = _sections_of(_OWN_TEMPLATE.read_text())
+    names = [name for _, name, _ in sections]
+    assert "Engineering details" in names and "Related work" in names, names
+    engineering = names.index("Engineering details")
+    related = names.index("Related work")
+    for required in ("Needs a spec?", "Moves a boundary?"):
+        assert engineering < names.index(required) < related
+    before_required = _OWN_TEMPLATE.read_text().split("### Moves a boundary?")[0]
+    assert before_required.lower().count("<details") == before_required.lower().count("</details")
+
+
+@pytest.mark.parametrize(
+    ("template", "marked", "unmarked"),
+    [
+        (
+            _SHIPPED_TEMPLATE,
+            ["Before / After", "Capabilities delivered", "Limitations and decisions",
+             "Engineering details", "Type of Change"],
+            ["Summary", "Validation", "Related work"],
+        ),
+        (
+            _OWN_TEMPLATE,
+            ["Before / After", "Capabilities delivered", "Limitations and decisions"],
+            ["Summary", "Validation", "Engineering details", "Related work",
+             "Needs a spec?", "Moves a boundary?"],
+        ),
+    ],
+    ids=["shipped", "own"],
+)
+def test_omit_markers_sit_on_the_optional_sections_only(
+    template: Path, marked: list[str], unmarked: list[str],
+) -> None:
+    """C3. A marked section is one the skill may leave out, so a marker on
+    Validation would drop the evidence, and a missing one on Type of Change
+    would have every change answer it (FR-003, FR-004)."""
+    markers = _marked(template.read_text())
+    assert [name for name in marked if not markers.get(name, False)] == []
+    assert [name for name in unmarked if markers.get(name, False)] == []
+
+
+def test_no_required_section_or_its_parent_carries_an_omit_marker() -> None:
+    """C4. A marker on the section holding a `change_sections` heading would let
+    the skill drop the answer `check-body` requires (FR-005)."""
+    required = json.loads((_ROOT / "wfctl.json").read_text())["change_sections"]
+    sections = _sections_of(_OWN_TEMPLATE.read_text())
+    for index, (level, name, _) in enumerate(sections):
+        if name not in required:
+            continue
+        chain = [name]
+        for parent_level, parent, _ in reversed(sections[:index]):
+            if parent_level < level:
+                chain.append(parent)
+                level = parent_level
+        markers = _marked(_OWN_TEMPLATE.read_text())
+        assert [section for section in chain if markers.get(section, False)] == [], name

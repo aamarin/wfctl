@@ -60,17 +60,22 @@ rather than the agent's. `wfctl doctor` is green by design in this state, so the
 refusal is the only thing that will say it, and a session that clears it quietly
 leaves nobody who knows.
 
-## The two `ℹ` notices
+## Doctor's `ℹ` notices
 
 `--prune` reaches only paths still on record. Doctor's dim `ℹ` lines are another
-matter, and since #178 there are two of them. They share a marker and both leave
-the exit code alone, but what to do about them is opposite, so tell them apart by
-what they say.
+matter. They share a marker and all leave the exit code alone, but what to do
+about them differs, so tell them apart by what they say.
 
 `ℹ … not on record under a directory wfctl installs into` lists paths in wfctl's
 destinations that it cannot show are its own, which is what a skill you placed
 there yourself looks like. **Delete nothing on the strength of that block.** Its
 own line says wfctl is leaving the path alone.
+
+`ℹ .github/pull_request_template.md is the PR template wfctl … shipped,
+unedited` says the repository still has a template an older release seeded, and
+its `to replace it` line names `install-config github --force`. **Don't run it.** The
+command overwrites the project's own template, and whether to take the new
+sections is the project's choice. Report the line to the user in step 7.
 
 `ℹ no agent layer — .agents/ only` is the one to act on. It reports what is on
 record now, that this tree has the base layer and no agent layer, not how it got
@@ -136,7 +141,7 @@ line, and run `doctor` again.
 Check the base layer's source first. The line carries the agent layer's
 `--from`, and installing an agent layer rewrites base as well. If
 `.wf-skills-manifest.json` records a different `source` for base, the line
-would replace it, which is the hazard in "The two `ℹ` notices". Report the
+would replace it, which is the hazard in "Doctor's `ℹ` notices". Report the
 line and both sources to the user in step 7 instead of running it.
 
 ## Running unattended
