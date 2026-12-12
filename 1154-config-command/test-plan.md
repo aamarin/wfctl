@@ -166,4 +166,60 @@ Reviewed: test-plan.md (planned part) 1d8fddbbb0a7a4f71a0394d35883c664d4b79f25 o
 
 ## Implementation
 
-Pending: implementation hasn't started.
+### Case evidence
+
+The test-only commits are `cc5812f4` (overrides), `ad25a5b3` (command), and `66b15da1` (guard). No failure line was recorded when they were made, and the host refused both a replay and a read of the earlier session logs. Rows marked `no line` were committed before their code. escalated: is a test-first commit enough evidence without the failure line? Decides: maintainer.
+
+| Case | Test | Evidence |
+| --- | --- | --- |
+| C1 | tests/test_config_review_cli.py::test_a_read_lists_every_group_and_writes_nothing, ::test_a_read_of_one_group_shows_only_that_group | at ad25a5b3, no line; passes at 10cc93cd |
+| C2 | tests/test_config_review_cli.py::test_a_read_lists_every_group_and_writes_nothing | at ad25a5b3, no line; passes at 10cc93cd |
+| C3 | tests/test_overrides.py::test_branch_beats_clone_beats_committed_for_each_field, ::test_two_agents_at_different_scopes_both_apply | at cc5812f4, no line; passes at 10cc93cd |
+| C4 | tests/test_config_review_cli.py::test_a_write_says_what_changed_and_how_to_undo_it | at ad25a5b3, no line; passes at 10cc93cd |
+| C5 | tests/test_config_review_cli.py::test_a_default_write_reaches_every_worktree_and_no_other_clone | at ad25a5b3, no line; passes at 10cc93cd |
+| C6 | tests/test_config_review_cli.py::test_a_count_on_a_mixed_group_needs_an_agent | at ad25a5b3, no line; passes at 10cc93cd |
+| C7 | tests/test_config_review_cli.py::test_unset_removes_only_the_group_at_its_scope, ::test_unset_with_an_agent_removes_that_agent_only, ::test_unset_with_no_group_clears_the_scope | at ad25a5b3, no line; passes at 10cc93cd |
+| C8 | tests/test_config_review_cli.py::test_a_refused_write_names_the_fix_and_changes_nothing | at ad25a5b3, no line; passes at 10cc93cd |
+| C9 | tests/test_config_review_cli.py::test_review_groups_and_relay_use_the_applied_panel | at ad25a5b3, no line; passes at 10cc93cd |
+| C10 | tests/test_config_review_cli.py::test_start_runs_the_applied_panel_and_records_it, ::test_start_without_an_override_prints_and_records_neither | at ad25a5b3, no line; 1aa4772c narrowed the no-override assertion from "override" to " override)", since the test's temp path holds the word; passes at 10cc93cd |
+| C11 | walkthrough | pending: not run yet |
+| C12 | tests/test_config_review_guard.py::test_a_plain_write_asks_the_user, ::test_a_write_is_refused_where_nobody_would_be_asked, ::test_every_other_form_of_a_write_is_refused | at 66b15da1, no line; changed for O14 in c825baf2, where a quoted word and `--show-origin -c 1` moved from refused to asks; passes at 10cc93cd |
+| C13 | tests/test_config_review_cli.py::test_codex_and_bob_shell_cannot_write | at ad25a5b3, no line; passes at 10cc93cd |
+| C14 | tests/test_config_review_guard.py::test_a_read_or_a_mention_runs_with_no_prompt, ::test_a_read_of_the_override_file_runs | can't fail before, since the guard already let reads through; passes at 10cc93cd |
+| C15 | tests/test_config_review_guard.py::test_a_shell_write_to_the_override_file_is_refused, ::test_an_absolute_path_to_the_file_is_refused | at 66b15da1, no line; passes at 10cc93cd |
+| C16 | tests/test_config_review_cli.py::test_an_override_does_not_change_which_groups_are_required | can't fail before, since the required groups don't change; passes at 10cc93cd |
+| C17 | tests/test_config_review_cli.py::test_help_names_every_option_and_what_is_refused | at ad25a5b3, no line; passes at 10cc93cd |
+| C18 | walkthrough | pending: not run yet |
+| C19 | tests/test_config_review_cli.py::test_a_refused_write_names_the_fix_and_changes_nothing | at ad25a5b3, no line; passes at 10cc93cd |
+| C20 | tests/test_overrides.py::test_a_stored_override_must_leave_between_1_and_20_reviewers | at cc5812f4, no line; passes at 10cc93cd |
+| C21 | tests/test_config_review_cli.py::test_a_refused_write_names_the_fix_and_changes_nothing, ::test_a_command_only_the_branch_declares_is_refused | at ad25a5b3, no line; passes at 10cc93cd |
+| C22 | tests/test_overrides.py::test_a_file_wfctl_cannot_read_raises_and_names_the_path, tests/test_config_review_cli.py::test_an_unreadable_file_stops_every_command_and_names_it | at cc5812f4 and ad25a5b3, no line; passes at 10cc93cd |
+| C23 | tests/test_review_cli.py | reused, unchanged; passes at cc8326fa |
+| C24 | tests/test_config_review_cli.py::test_tab_completes_the_group_name | at ad25a5b3, no line; 1aa4772c switched to typer's completion class, same assertion; passes at 10cc93cd |
+| C25 | tests/test_config_review_cli.py::test_a_new_agent_needs_a_count | at ad25a5b3, no line; passes at 10cc93cd |
+| C26 | tests/test_overrides.py::test_every_installable_agent_has_a_reviewer_model_entry | at cc5812f4, no line; passes at 10cc93cd |
+| C27 | tests/test_config_review_cli.py::test_a_stored_count_that_no_longer_fits_stops_the_start | at ad25a5b3, no line; passes at 10cc93cd |
+| C28 | tests/test_config_review_cli.py::test_the_command_a_stale_entry_names_removes_it | at ad25a5b3, no line; passes at 10cc93cd |
+| C29 | tests/test_config_review_cli.py::test_a_shell_with_no_terminal_cannot_write, ::test_claude_code_writes_with_the_guard_and_not_without_it | at ad25a5b3, no line; passes at 10cc93cd |
+| C30 | tests/test_overrides.py::test_a_model_only_override_for_an_absent_agent_is_a_problem | at cc5812f4, no line; passes at 10cc93cd |
+| C31 | tests/test_config_review_cli.py::test_a_write_on_a_detached_head_cant_be_for_the_branch, ::test_a_refused_write_names_the_fix_and_changes_nothing | at ad25a5b3, no line; passes at 10cc93cd |
+| C32 | tests/test_config_review_cli.py::test_start_says_each_kind_of_override | at ad25a5b3, no line; passes at 10cc93cd |
+| C33 | tests/test_config_review_cli.py::test_a_write_says_what_changed_and_how_to_undo_it, ::test_a_write_hidden_by_a_branch_override_says_so | at ad25a5b3, no line; passes at 10cc93cd |
+| C34 | tests/test_overrides.py::test_a_misshapen_scope_says_what_is_wrong_with_it, ::test_a_file_that_is_not_text_cannot_be_read, ::test_outside_a_repository_there_is_no_override_file | supplemental for O24; can't fail before, added after the code; passes at 10cc93cd |
+| C35 | tests/test_config_review_cli.py::test_an_unset_that_names_nothing_usable_is_refused, ::test_unsetting_what_was_never_set_says_so, ::test_unsetting_an_agent_with_no_override_leaves_the_others | supplemental for O7; can't fail before, added after the code; passes at 10cc93cd |
+| C36 | tests/test_config_review_cli.py::test_reading_an_unknown_group_lists_the_groups, ::test_a_read_shows_the_panel_and_then_what_is_wrong_with_it, ::test_tab_offers_the_default_groups_when_the_config_is_broken | supplemental for O1, O24, O27; can't fail before, added after the code; passes at 10cc93cd |
+| C37 | tests/test_config_review_guard.py::test_a_write_in_a_command_the_guard_cant_parse_is_refused, ::test_a_heredoc_that_writes_another_file_runs, ::test_a_guard_that_fails_to_read_a_command_refuses_it | supplemental for O13, O15, O16; can't fail before, added after the code; passes at 10cc93cd |
+
+### Gaps
+
+Branch coverage of the changed lines, from `tests/test_overrides.py`, `test_config_review_cli.py`, `test_config_review_guard.py`, `test_review_cli.py`, and `test_guard_entry.py`.
+
+| Gap | Choice |
+| --- | --- |
+| `_overrides.py`: misshapen, unreadable, and no-repository cases | C34 |
+| `_overrides.py`: unsets that name nothing | C35 |
+| `cli.py`: unknown group and problems on a read, completion with a broken config | C36 |
+| `_review_gate.py` and `guard/_hook.py`: heredoc, unparsable, deeply nested, and failing reads | C37 |
+| `_prompted.py` lines 89 and 99: a Codex marker in `claude_code_shell` and `bob_host` | no test added: the change only renamed `_codex_shell` to `codex_shell` |
+
+Refactor pass: no moves. The diff had no candidate worth a structural change.
