@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: evidence-and-derivation, worktree-guard, agent-host
 ---
@@ -79,3 +79,4 @@ An override file that wfctl can't read stops `wfctl review start`. It never fall
 ## Log
 
 - 2026-12-12  proposed    — #1154 level 2, from the maintainer's answers during brainstorm
+- 2026-12-12  accepted    — approved at the permission prompt · drawing drawings/local-review-overrides-data-flow.svg sha256:9234cd324c64

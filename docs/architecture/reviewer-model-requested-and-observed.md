@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: evidence-and-derivation, agent-host
 ---
@@ -43,3 +43,4 @@ A user doesn't see a mismatch until the delivery measurement ships, so logs from
 ## Log
 
 - 2026-12-12  proposed    — #1154 level 2; the maintainer asked for requested and observed models to be kept apart
+- 2026-12-12  accepted    — approved at the permission prompt · drawing drawings/reviewer-model-requested-and-observed-data-flow.svg sha256:b0ad1ef8a6d3
