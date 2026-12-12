@@ -8,17 +8,17 @@ Depth: full
 | Input | Identity |
 | --- | --- |
 | design.md | 64a33a1c5f79a1ce1eb8b8d5876021034e59841a |
-| spec.md | 2045ef5f195d23763f1b6ca45a90f92d75ab2a18 |
+| spec.md | b15a748e4464aec693306a606d3cf9e014200339 |
 | measurement-contract.md | 4e40a61fd4a286b3c14d1926c16e71ceb094ff59 |
 | issue #1143 | db5d4896221874c92667d60ce1d135f6424b0f87 |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 | docs/architecture/measurement-evidence-kept-with-specs.md | 97e2865429261bd8c579c6a5a51719fd9c60eb18 |
 | docs/architecture/design/1143-summary-derives-from-records.md | d3d2d4dd9e4bc957b7b0e1b77ae8a7330cbdeab8 |
-| plan.md | c52ae6fc9157a0eba8b5cc541e1d3f780dcb1043 |
-| research.md | cb40cafa7f374b751c5771adca17250b51771b93 |
-| data-model.md | ee071630db03ca2f45a35300d4b215acb88289a0 |
+| plan.md | 51543e9a27441cb0ff17ee5dac7eab3f572972fe |
+| research.md | b037df1f75b4634beec8e9376dfd2645f952c563 |
+| data-model.md | 1a41363f318e4381c105abafe65ba95e9c530d32 |
 | quickstart.md | 354ec5d997d5240cd2d4a921b3945340d5b0e796 |
-| contracts/cli.md | 669dfd831e44a741d6025e986d1e2e65398170df |
+| contracts/cli.md | a4c362cc59960d5c13ce4c1e94c599beefe298ca |
 
 ## Policy
 
@@ -69,6 +69,12 @@ Depth: full
 | O39 | FR-001, measurement-contract.md Intervals | Only calls and events of the measured branch inside an interval are counted | integration | planned | C46 |
 | O40 | FR-008, data-model.md Records file | An empty log reads `unavailable`, and a log with some unreadable lines reads `partial` | unit | planned | C7, C47 |
 | O41 | contracts/cli.md `wfctl measure` | A second run by hand on an unlabelled branch counts calls made since the first | integration | planned | C48 |
+| O42 | FR-020, FR-021, E4 answered (maintainer, this session on 2026-12-12) | After the label is removed the three automatic commands add nothing, earlier records stay, and a run by hand still works | integration | planned | C49 |
+| O43 | FR-023, E5 answered (maintainer, this session on 2026-12-12) | A run by hand that can't read the label history exits 0, warns once, and uses the stored intervals, or one open `recovery` interval when there are none | integration | planned | C50 |
+| O44 | E6 answered (maintainer, this session on 2026-12-12) | After `--recover` on an unlabelled branch, a run with no option counts the whole branch up to now, and no call twice | integration | planned | C51 |
+| O45 | FR-008, plan.md Which calls belong to the branch | Lines with no `gitBranch` are not counted and make values `partial`, and a log folder with no line of the branch reads `unavailable` | unit | planned | C52 |
+| O46 | spec.md User Story 2 scenario 1, plan.md Plan and testing review passes | Each plan and testing pass carries the method of its own time, and `unavailable` when no record is older than the pass | unit | planned | C53 |
+| O47 | spec.md Edge Cases, FR-014, plan.md Plan and testing review passes | An interrupted pass is listed once as unrecorded with its own calls, and a pass collected before it finished is listed once after it. A finished testing review is listed once as recorded with no scan section, and a post-code testing reviewer isn't listed as a pass | integration | planned | C54, C55, C56, C57, C58, C59 |
 
 ## Cases
 
@@ -118,9 +124,20 @@ Depth: full
 | C43 | new: severity counts per report including a relayed one, no new or repeated claim, and an empty list for a branch with no runs | O38 | yes |
 | C44 | new: a second collection with the sources present gives the same records and totals | O4 | yes |
 | C45 | new: a run completes between two collections and its newer record replaces the older | O4 | yes |
-| C46 | new: a second branch's logs and events, and calls before, between, after, and on interval boundaries, count only this branch's calls inside an interval | O39 | yes |
+| C46 | new: a second branch's events and its calls in the same log folder, one session file changing `gitBranch`, and calls before, between, after, and on interval boundaries, count only this branch's calls inside an interval | O39 | yes |
 | C47 | new: a log with readable calls and unreadable lines gives `partial` values | O40 | yes |
 | C48 | new: two runs by hand on an unlabelled branch with calls added between them, and the second counts them | O41 | yes |
+| C49 | new: collect for a labelled issue, remove the label, add calls, run the three commands and then `wfctl measure` | O42 | yes |
+| C50 | new: a run by hand with a failing tracker and with a backend that lacks the verb, each with and without stored `label` intervals | O43 | yes |
+| C51 | new: `--recover` as the first run on an unlabelled branch, more calls, then a run with no option | O44 | yes |
+| C52 | new: a log with some lines lacking `gitBranch`, and one with every line lacking it | O45 | yes |
+| C53 | new: the bundle and the trunk's `wfctl.json` change between two passes, plus a pass older than every record | O46 | yes |
+| C54 | new: an interrupted reviewer writes a report, a second run writes its report and the section, and both passes are listed with their own calls | O47 | yes |
+| C55 | new: a collection between a report write and its section, and another after it, give one pass | O47 | yes |
+| C56 | new: a reviewer subagent that read the skill file and wrote no report is listed as unrecorded | O47 | yes |
+| C57 | new: on a branch with no plan review scan, a subagent and a session in place each write `testing-review.md` and then `test-plan.md`, and each is listed once as recorded, none as interrupted | O38, O47 | yes |
+| C58 | new: a reviewer writes `testing-review.md` and never writes `test-plan.md`, and is listed once as unrecorded | O47 | yes |
+| C59 | new: a post-code testing reviewer that read the skill file and wrote a run report is listed under its run slot only | O47 | yes |
 
 ## Failure families
 
@@ -143,6 +160,9 @@ Depth: full
 - E1  No input says what a collection does for a labelled issue when the tracker can't be read and earlier records show it was enrolled. Decides: maintainer. Held: it warns and collects nothing.
 - E2  No input says what a collection does with a records line it can't parse, though it must not drop records. Decides: maintainer. Held: it keeps the line, warns, and reports totals as `partial`.
 - E3  No input says whether `review start` refuses an unknown reason or records it as `unavailable`. Decides: maintainer. Held: it refuses and names the allowed values.
+- E4  The sources disagreed on collecting after the `measure` label is removed. Decides: maintainer. Held: nothing is collected automatically.
+- E5  No input said what a run by hand does when the label history can't be read. Decides: maintainer. Held: it measures with a warning.
+- E6  No input said what a run with no option covers after `--recover`. Decides: maintainer. Held: the whole branch up to now.
 
 ## Assumptions
 
@@ -174,23 +194,29 @@ Verdict: gaps
 - TR-021 (MINOR) The launch description assumption contradicts research R3.
 - TR-023 (MAJOR) The script comparison covers totals, not the breakdowns.
 - TR-024 (MAJOR) Plan review due values, what changed, and corrections have no asserted value.
-- TR-026 (BLOCKER) No source or case says what a plain run covers after --recover. Decides: maintainer.
-- TR-027 (BLOCKER) C46 doesn't put another branch's calls in the same log folder.
-- TR-028 (BLOCKER) No case covers a log line without gitBranch reading as partial.
-- TR-029 (BLOCKER) No case shows a plan or testing pass carrying the method of its own time.
-- TR-030 (BLOCKER) The sources disagree on collecting after the label is removed. Decides: maintainer.
-- TR-031 (BLOCKER) No source or case says what a manual run does when label history can't be read. Decides: maintainer.
 - TR-032 (MAJOR) No case covers which log folders the reader reads.
-- TR-033 (MAJOR) No case links reviewers across two plan review passes.
 - TR-034 (MAJOR) No case keeps a damaged log's partial values after the log is deleted.
+- TR-036 (MAJOR) No case has two completed passes or a report write in its section's minute.
+- TR-038 (MAJOR) The branch filter has no case for prompts, waits, or compactions.
+- TR-039 (MAJOR) C49 doesn't say what the run by hand counts after the label is removed.
+- TR-040 (MAJOR) C51 has no call before the recovered range.
+- TR-041 (MAJOR) No case overlaps a label interval with a recovered range.
+- TR-042 (MAJOR) No case has one writer write a testing report more than once.
+- TR-043 (MAJOR) No case collects between a testing pass's two writes.
+- TR-044 (MAJOR) No case shows an in-place pass's tokens reading `unavailable` instead of 0.
+- TR-045 (MAJOR) No case has an interrupted post-code reviewer that wrote no report.
+- TR-046 (MINOR) O38 doesn't list C57, which says it shows O38.
 
-Reviewed: test-plan.md (planned part) 4fb303800e3d95e7ade040ec806f4e9cc0b2568f on 2026-12-12T13:11Z
+Reviewed: test-plan.md (planned part) c494654432fc4364072b22ad6607bf8e3fc060cd on 2026-12-12T18:16Z
 
 ## Open clarifications
 
 - E1 answered: maintainer: warn and skip that collection (this session, 2026-12-12)
 - E2 answered: maintainer: keep the line, warn, and report totals as partial (this session, 2026-12-12)
 - E3 answered: maintainer: refuse and name the allowed values (this session, 2026-12-12)
+- E4 answered: maintainer: removing the label stops automatic collection (this session, 2026-12-12)
+- E5 answered: maintainer: a run by hand still measures, with a warning (this session, 2026-12-12)
+- E6 answered: maintainer: a run with no option covers the whole branch up to now (this session, 2026-12-12)
 
 ## Implementation
 

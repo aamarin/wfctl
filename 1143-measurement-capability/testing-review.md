@@ -4,26 +4,26 @@
 
 | Input | Identity | Role |
 | --- | --- | --- |
-| test-plan.md (planned part) | 4fb303800e3d95e7ade040ec806f4e9cc0b2568f | test plan |
+| test-plan.md (planned part) | c494654432fc4364072b22ad6607bf8e3fc060cd | test plan |
 | design.md | 64a33a1c5f79a1ce1eb8b8d5876021034e59841a | design |
-| spec.md | 2045ef5f195d23763f1b6ca45a90f92d75ab2a18 | requirements |
+| spec.md | b15a748e4464aec693306a606d3cf9e014200339 | requirements |
 | measurement-contract.md | 4e40a61fd4a286b3c14d1926c16e71ceb094ff59 | contract |
 | issue #1143 | db5d4896221874c92667d60ce1d135f6424b0f87 | issue |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b | testing policy |
 | docs/architecture/measurement-evidence-kept-with-specs.md | 97e2865429261bd8c579c6a5a51719fd9c60eb18 | proposed record |
 | docs/architecture/design/1143-summary-derives-from-records.md | d3d2d4dd9e4bc957b7b0e1b77ae8a7330cbdeab8 | design record |
-| plan.md | c52ae6fc9157a0eba8b5cc541e1d3f780dcb1043 | plan |
-| research.md | cb40cafa7f374b751c5771adca17250b51771b93 | research |
-| data-model.md | ee071630db03ca2f45a35300d4b215acb88289a0 | data model |
+| plan.md | 51543e9a27441cb0ff17ee5dac7eab3f572972fe | plan |
+| research.md | b037df1f75b4634beec8e9376dfd2645f952c563 | research |
+| data-model.md | 1a41363f318e4381c105abafe65ba95e9c530d32 | data model |
 | quickstart.md | 354ec5d997d5240cd2d4a921b3945340d5b0e796 | validation steps |
-| contracts/cli.md | 669dfd831e44a741d6025e986d1e2e65398170df | command contract |
+| contracts/cli.md | a4c362cc59960d5c13ce4c1e94c599beefe298ca | command contract |
 
 ## Review scope
 
 - Mode: pre-code
 - Route: spec
 - Depth: full
-- Review type: re-review of 3732bccccefbabe148c8d1f985a42964e19b353b
+- Review type: re-review of fbcbf479e29978b85f7aa58e7456111e3ea9079e
 - Context: fresh
 - Rubric: every part
 
@@ -208,49 +208,49 @@
 - Response: Fixed. contracts/cli.md now says a `--from-fixes` value that isn't a whole number is refused with a non-zero exit, and O30 and C33 require only a non-zero exit.
 - Decides: maintainer
 
-### TR-026 · BLOCKER · open
+### TR-026 · BLOCKER · fixed
 
 - About: O1, O41, C48, FR-001
 - Evidence: test-plan.md § Obligations O41 says "A second run by hand on an unlabelled branch counts calls made since the first", and § Cases C48 uses two runs with no option. contracts/cli.md gives the open interval only to "A branch with no enrolled interval". measurement-contract.md § Records stores a `--recover` range as an `enrollment` record, while spec.md User Story 4 calls a recovered range one "that wasn't enrolled". No source says which applies when `--recover` is the first run on an unlabelled branch.
 - Why it matters: a command that treats the recovered range as enrolled passes C48, and every later plain run reads only that closed range.
-- Response: state what a plain run covers after `--recover`, and add a case that recovers a range, does more work, runs `wfctl measure`, and asserts the intervals and totals.
+- Response: Fixed. contracts/cli.md now gives the open `recovery` interval to a branch with no `label` interval and says a closed `--recover` range doesn't change this. spec.md § Clarifications and the E6 answer say the same, and O44 and C51 show it. A narrower gap, calls before the recovered range, is TR-040.
 - Decides: maintainer
 
-### TR-027 · BLOCKER · open
+### TR-027 · BLOCKER · fixed
 
 - About: O39, C46, P6
 - Evidence: test-plan.md § Cases C46 uses "a second branch's logs and events" and doesn't say they share a log folder with the measured branch's. research.md R9 says "a directory can hold several branches' sessions over time" and rejects taking every call in the folder. plan.md § Which calls belong to the branch filters on each line's `gitBranch`.
 - Why it matters: a reader that counts every call in the branch's folder passes C46 when the other branch's logs sit in another folder, and records are never dropped.
-- Response: C46 puts both branches' lines in one log folder, including one session file that changes `gitBranch`, and asserts that only the measured branch's calls are counted.
+- Response: Fixed. C46 now puts the second branch's calls in the same log folder, with one session file changing `gitBranch`.
 
-### TR-028 · BLOCKER · open
+### TR-028 · BLOCKER · fixed
 
 - About: O6, O40, FR-008, SC-003
 - Evidence: test-plan.md § Obligations and § Cases have no row for a log line without a `gitBranch`. plan.md § Which calls belong to the branch says such a line inside an interval "isn't counted, and the values it could have added to read `partial`". research.md R9 says older versions' logs aren't checked for the key.
 - Why it matters: a reader that drops those lines and reports the rest as `measured`, or reports 0 when no line has the key, passes every case.
-- Response: add a case with some lines, and then all lines, lacking `gitBranch`, and assert `partial` and then `unavailable`, never 0.
+- Response: Fixed by O45 with C52, which covers some lines and then every line lacking `gitBranch`.
 
-### TR-029 · BLOCKER · open
+### TR-029 · BLOCKER · fixed
 
 - About: O13, O38, C41, User Story 2 scenario 1
 - Evidence: test-plan.md § Obligations O13 covers the method saved by `review start`, and O38 lists no method for an iteration. plan.md § Plan and testing review passes reads a pass's method from the latest `install` or `extraction` record before it and the trunk's last commit before it, marked `inferred`, or `unavailable`. spec.md User Story 2 asks for "the method versions in use when it started".
 - Why it matters: a command that stamps every earlier plan or testing pass with today's versions passes every case.
-- Response: add an obligation and a case that change the installed bundle and the trunk's `wfctl.json` between two passes, assert each pass's own values, and assert `unavailable` for a pass older than every record.
+- Response: Fixed by O46 with C53, which changes the bundle and the trunk's `wfctl.json` between two passes and includes a pass older than every record.
 
-### TR-030 · BLOCKER · open
+### TR-030 · BLOCKER · fixed
 
 - About: O16, O17, O22, C19, C25
 - Evidence: test-plan.md § Obligations O16 says "On an unlabelled issue the three automatic commands collect nothing", and no case collects after the label is removed. spec.md User Story 3 scenario 2 and FR-021 agree with O16. contracts/cli.md § Automatic collection says the three commands collect when the issue "has had the `measure` label".
 - Why it matters: the two readings give opposite results once a user removes the label to opt out, and both pass C19, C20, and C25.
-- Response: state whether collection continues after removal, and add a case that removes the label and runs the three commands.
+- Response: Fixed. The E4 answer says removing the label stops automatic collection, contracts/cli.md § Automatic collection now reads "has the `measure` label now", and O42 and C49 show it. A narrower gap, what the run by hand counts, is TR-039.
 - Decides: maintainer
 
-### TR-031 · BLOCKER · open
+### TR-031 · BLOCKER · fixed
 
 - About: O1, O28, O33, C36
 - Evidence: test-plan.md § Obligations O33 says a backend without the verb "warns and collects nothing automatically", and no obligation or case runs `wfctl measure` by hand when the label history can't be read. contracts/cli.md gives a run by hand the enrolled intervals, or a new open `recovery` interval when there are none, and doesn't say which applies when they can't be read. research.md R5 says only that `--recover` still works.
 - Why it matters: a command can exit without measuring in a repository with no `label-events`, or add a permanent `recovery` interval over a labelled branch during a tracker outage, and every case passes.
-- Response: state the outcome, and add a case for a plain run with a failing tracker and one with a backend that lacks the verb.
+- Response: Fixed. contracts/cli.md and spec.md FR-023 now say a run by hand uses the stored intervals, or one open `recovery` interval, with one warning and exit 0. O43 and C50 cover a failing tracker and a backend without the verb, with and without stored intervals.
 - Decides: maintainer
 
 ### TR-032 · MAJOR · open
@@ -260,12 +260,12 @@
 - Why it matters: a reader that looks only in the current directory's folder misses the main checkout's sessions and a removed worktree's, and reports a lower total.
 - Response: add a case with calls in both folders, and one with the worktree removed that asserts `inferred`.
 
-### TR-033 · MAJOR · open
+### TR-033 · MAJOR · fixed
 
 - About: O38, C15, C30, C41
 - Evidence: test-plan.md § Cases C41 gives "a plan, testing, code, and security iteration", one of each. plan.md § Plan and testing review passes links a reviewer to the first scan section stamped at or after its report write, and research.md R10 says that link isn't verified on these two files. The scan's headings are stamped to the minute.
 - Why it matters: a link that gives every plan reviewer to one pass passes C41, and a write in the same minute as its section can fall to the next pass or read as interrupted.
-- Response: add two plan passes with their own reviewers, one write in the section's minute, and assert each pass's tokens. C30 also checks that the real reviewer's write was linked.
+- Response: Fixed. C54 lists an interrupted pass and a completed one with their own calls, so a link that gives every reviewer to one pass fails. A narrower gap, two completed passes and a write in the section's minute, is TR-036.
 
 ### TR-034 · MAJOR · open
 
@@ -274,14 +274,100 @@
 - Why it matters: after the damaged log is deleted, the next collection can report the same total as `measured`.
 - Response: C47 deletes the damaged log, collects again, and rebuilds from the records, asserting the value is still `partial`.
 
+### TR-035 · BLOCKER · fixed
+
+- About: O38, O47, C41, C56, FR-014
+- Evidence: test-plan.md § Obligations O38 says each testing iteration shows "how it ended", and no case in § Cases has a testing review on a branch with no plan review scan. plan.md § Plan and testing review passes item 3 lists as interrupted "a writer with no section after it". On the no-spec route, design-passes step 4 writes `testing-review.md` and no scan section. spec.md FR-014 asks for every testing review iteration and how it ended.
+- Why it matters: code that follows the plan reports every completed testing review on a no-spec branch as unrecorded and interrupted, and every case passes.
+- Response: Fixed. plan.md § Plan and testing review passes now records a testing pass when the writer of `testing-review.md` then writes `test-plan.md`, with no scan section needed. C57 has a subagent and a session in place finish on a branch with no plan review scan, each listed once as recorded, and C58 shows the unfinished one.
+
+### TR-036 · MAJOR · open
+
+- About: C54, C55, C30
+- Evidence: test-plan.md § Cases C54 has one scan section, and no case has a report written in the same minute as its section. plan.md § Plan and testing review passes item 1 takes a write "after the previous section and at or before its own timestamp", and scan headings are stamped to the minute. research.md R10 says the link isn't verified on these two files.
+- Why it matters: a write at 10:05:30 under a heading stamped 10:05 can leave one pass listed twice, and a reader that ignores the lower bound can give an earlier write to a later section.
+- Response: add two completed passes, the second with no linked writer, and a write in its section's minute. C30 also checks that the real reviewer's write was linked.
+
+### TR-037 · MAJOR · fixed
+
+- About: O47, C56, post-code testing review
+- Evidence: test-plan.md § Cases C56 shows only that "a reviewer subagent that read the skill file and wrote no report is listed as unrecorded". plan.md § Plan and testing review passes item 3 counts a subagent that read the `testing-review` skill file and wrote neither pass report. A post-code testing reviewer reads that file and writes a run report under `reviews/`.
+- Why it matters: that reviewer can be listed twice, as a run slot and as an interrupted pass, with its tokens counted in both, and every case passes.
+- Response: Fixed. C59 has a post-code testing reviewer that read the skill file and wrote a run report, listed under its run slot only. A narrower gap, one that wrote no report, is TR-045.
+
+### TR-038 · MAJOR · open
+
+- About: O39, C46, O35, O37
+- Evidence: test-plan.md § Obligations O39 covers "calls and events of the measured branch", and § Cases C46 puts no prompt or compaction on the second branch. plan.md § Which calls belong to the branch states the `gitBranch` filter for calls only. spec.md User Story 1 asks for the prompts, waiting time, and compactions "for that delivery".
+- Why it matters: a reader that filters calls and takes every prompt and compaction in the folder reports another branch's waits and counts, and every case passes.
+- Response: add a prompt, a wait, and a compaction on the second branch to C46, and assert they aren't counted.
+
+### TR-039 · MAJOR · open
+
+- About: O42, C49
+- Evidence: test-plan.md § Obligations O42 says only that after removal "a run by hand still works", and § Cases C49 names no result for that run. contracts/cli.md gives a run with no option the branch's enrolled intervals.
+- Why it matters: a run that counts the calls made after the label was removed, or one that writes no files, can pass.
+- Response: C49 asserts that the run by hand exits 0, writes the files, and reports the intervals and totals.
+
+### TR-040 · MAJOR · open
+
+- About: O44, C51
+- Evidence: test-plan.md § Cases C51 is "`--recover` as the first run on an unlabelled branch, more calls, then a run with no option", and names no call before the recovered range. The E6 answer says such a run covers the whole branch up to now.
+- Why it matters: a command that opens an interval at the recovered range's start counts the later calls and passes, while it drops everything before the range.
+- Response: C51 puts calls before the recovered range and asserts they're counted.
+
+### TR-041 · MAJOR · open
+
+- About: O22, C25, data-model.md Records file
+- Evidence: data-model.md says "Where intervals overlap, a call counts once, under `label`". test-plan.md § Cases C25 is "a label removed and added again, plus a recovered range", with no overlap, and C51 overlaps two `recovery` intervals only.
+- Why it matters: a call inside both a label interval and a recovered range can be counted twice or reported as recovered.
+- Response: C25 overlaps the recovered range with a label interval and asserts one count, under `label`.
+
+### TR-042 · MAJOR · open
+
+- About: O47, C54, C57, C58
+- Evidence: test-plan.md § Obligations O47 says "A finished testing review is listed once as recorded", and in § Cases no writer writes a report more than once. plan.md § Plan and testing review passes item 2 says "A testing review pass is one write of `testing-review.md`" and records it "when the same writer then wrote `test-plan.md`", and item 4 identifies a pass with no linked subagent "by its type and the time of its report write". The testing review's own steps can write `testing-review.md` a second time.
+- Why it matters: a session in place that writes the report twice in one review can be listed as two passes. One whose first review was interrupted and whose second finished can have both marked recorded. Both pass C57 and C58.
+- Response: add a session in place that writes `testing-review.md` twice before `test-plan.md`, listed once, and one that stops after its first review and later finishes a second, listed as one unrecorded and one recorded pass.
+
+### TR-043 · MAJOR · open
+
+- About: O47, C55, C57
+- Evidence: test-plan.md § Obligations O47 says "a pass collected before it finished is listed once after it". § Cases C55 collects "between a report write and its section", and a testing pass no longer has a section. No case collects between the writes of `testing-review.md` and `test-plan.md`.
+- Why it matters: records are never dropped, so a command that identifies an unrecorded testing pass differently from a recorded one keeps both, and every case passes.
+- Response: add to C55 a testing pass, in place and by a subagent, collected between the two writes and again after, and assert one recorded pass.
+
+### TR-044 · MAJOR · open
+
+- About: O6, O38, C57, SC-003
+- Evidence: test-plan.md § Cases C57 asserts only that the pass run in place is "listed once as recorded". plan.md § Plan and testing review passes item 4 says "a pass run in place has `unavailable` tokens". spec.md SC-003 says "No value that's missing its source is ever reported as 0."
+- Why it matters: a command that sums the calls linked to the pass finds none and reports 0 tokens as measured, and every case passes.
+- Response: C57 asserts that the in-place pass's tokens read `unavailable` with a reason, not 0.
+
+### TR-045 · MAJOR · open
+
+- About: O47, C59
+- Evidence: test-plan.md § Obligations O47 says "a post-code testing reviewer isn't listed as a pass", and § Cases C59 covers only one that "wrote a run report". plan.md § Plan and testing review passes item 3 lists as interrupted a subagent that read the `testing-review` skill file "and wrote neither report nor a review run's report", which an interrupted post-code reviewer matches.
+- Why it matters: code that follows the plan lists an interrupted post-code reviewer as an unrecorded pre-code testing pass, and every case passes.
+- Response: add to C59 a post-code reviewer that read the skill file and wrote no report, and assert that it adds no testing pass.
+
+### TR-046 · MINOR · open
+
+- About: O38, C57
+- Evidence: test-plan.md § Cases C57's `Shows` cell names O38, and § Obligations O38 lists only "C41, C42, C43".
+- Why it matters: a later edit to C57 can drop what it shows for O38 unnoticed.
+- Response: add C57 to O38's `Cases`.
+
 ## Disagreements
 
-design.md § Key Assumptions also names the launch description as the link. I read research.md R3 as the later decision, since the plan's O32 and C35 follow it.
+data-model.md § Records file identifies an unlinked pass by "the section's timestamp", and plan.md § Plan and testing review passes item 4 identifies a testing pass by the time of its report write, since it has no section. I read plan.md as the later decision. data-model.md wants the same change.
 
-contracts/cli.md and data-model.md state outcomes the agent chose under auto-approve, including the open `recovery` interval. I counted them as sources, since the plan lists both files as inputs and says the maintainer checks them at the PR. No person has confirmed them yet.
+design.md § Key Assumptions names the launch description as the link from a reviewer to its slot. I read research.md R3 as the later decision, since the plan's O32 and C35 follow it.
+
+contracts/cli.md and data-model.md state outcomes the agent chose under auto-approve, including the partly readable log reading `partial`. I counted them as sources, since the plan lists both files as inputs and says the maintainer checks them at the PR. No person has confirmed them yet. The E4, E5, and E6 answers are recorded in the plan and in spec.md § Clarifications, and I read them as the maintainer's.
 
 C46 counts calls "on interval boundaries", and no source says which side of a boundary a call falls on. I read it as following the script's rule, which O7 holds the command to.
 
 contracts/cli.md says an unknown reason exits 1, and C33 requires only a non-zero exit. I didn't count it as a gap, since C33 still shows the refusal FR-015 asks for.
 
-plan-review.md carries the gaps behind TR-030 and TR-031 at MINOR and MAJOR (PR-041, PR-039). They're BLOCKER here because the testing rubric grades an outcome that sources contradict or don't state that way.
+plan-review.md PR-050 says a call logged under `HEAD` is dropped while totals read `measured`. plan.md states that only the branch's own name counts, and C46 shows other names are left out, so I left that design question to the plan review.

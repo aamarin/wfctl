@@ -4,12 +4,18 @@
 
 | Option | Effect |
 | --- | --- |
-| none | Collect the current branch's enrolled intervals and write the three files. A branch with no enrolled interval gets one open `recovery` interval (`end` null), so every later run by hand reads up to its own cutoff |
+| none | Collect the current branch's enrolled intervals and write the three files. A branch with no `label` interval gets one open `recovery` interval (`start` and `end` null), so every later run by hand reads the whole branch up to its own cutoff. A closed `--recover` range doesn't change this |
 | `branch` | Measure that branch |
 | `--recover START END` | Add a recovery interval (ISO 8601, UTC) |
 | `--json` | Print the summary instead of the compact lines |
 
 Exit 0 when files were written. Exit 1 with a message when they couldn't be. A run by hand collects whether or not the issue has the `measure` label (FR-020); only the automatic collections need it.
+
+If the label history can't be read, or the backend has no `label-events` verb, a run by hand uses the intervals already stored, applies the same rule for the open `recovery` interval, prints one warning, and exits 0:
+
+```text
+⚠ couldn't read #1143's label history; using the intervals already stored
+```
 
 ```text
 ✓ measured 1143-measurement-capability (1 interval, open)
@@ -30,7 +36,7 @@ Both are optional, and both are saved in `run.json`. A refused value writes no r
 
 ## Automatic collection
 
-`wfctl review check` (when the run completes), `wfctl end`, and `wfctl pre-open` collect when the issue has had the `measure` label. Success prints nothing. A failure prints one line and doesn't change the command's exit code:
+`wfctl review check` (when the run completes), `wfctl end`, and `wfctl pre-open` collect when the issue has the `measure` label now. Removing the label stops these three collections. Records already collected stay, and a run by hand still works. Success prints nothing. A failure prints one line and doesn't change the command's exit code:
 
 ```text
 ⚠ measurement skipped: couldn't read #1143's label history

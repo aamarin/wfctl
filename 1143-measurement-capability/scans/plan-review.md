@@ -192,3 +192,175 @@
 - **PR-051, MAJOR, open.** Which scan sections make a plan pass and a testing pass is unstated. Stands because: Item 1 makes every `## Review` section a plan pass, including one written with no reviewer. Nothing says when a section also yields a testing pass, or what timestamp that pass takes. Evidence: - `plan.md §Plan and testing review passes` items 1 and 3 - `data-model.md §Records file`: `review-pass` type `plan` or `testing` - `.agents/commands/plan-review.md` §7: the scan mode writes a section without running a review, and a section is written when the testing review did not run
 - **PR-052, MAJOR, open.** A plan pass's method is taken from earlier records, which can be stale. Stands because: The rule assumes nothing was reinstalled between the last record and the pass. A reinstall outside an agent session leaves no `install` record, so an old bundle hash is reported for a later pass. Evidence: - `plan.md §Plan and testing review passes` item 4: the latest `install` or `extraction` record before the pass - `measurement-contract.md §Review iterations`, Method row: "Collected, once saved at the start" - `research.md R10`: the review writes no method values - `measurement-contract.md §Validation`: installed skills can change mid-delivery
 - **PR-053, MINOR, open.** The open recovery interval has no start and no rule against a label interval. Stands because: No start is given, and nothing says which source applies when a label is added later and the two intervals overlap. Evidence: - `contracts/cli.md §wfctl measure`: one open `recovery` interval, `end` null - `data-model.md §Records file`: `enrollment` identity is source and start
+
+## Review 2026-12-12T17:51Z
+
+- Verdict: unsatisfied
+- Reviewed: plan.md b71f10c91c4724581eac2cff76e06828e3d34fe3, spec.md b15a748e4464aec693306a606d3cf9e014200339, .specify/memory/constitution.md absent, design.md 64a33a1c5f79a1ce1eb8b8d5876021034e59841a, docs/architecture/design/1143-summary-derives-from-records.md d3d2d4dd9e4bc957b7b0e1b77ae8a7330cbdeab8, docs/architecture/measurement-evidence-kept-with-specs.md 97e2865429261bd8c579c6a5a51719fd9c60eb18, docs/architecture/testing-policy.md bca40e56c003a79802cd74d70cfe1add7656ed4b, docs/architecture/agent-facts-stay-per-context.md 58d81f68e00a8bc29d8b2edabb4eb9c85a2caf7c, research.md b037df1f75b4634beec8e9376dfd2645f952c563, data-model.md 1a41363f318e4381c105abafe65ba95e9c530d32, contracts/cli.md a4c362cc59960d5c13ce4c1e94c599beefe298ca, quickstart.md 354ec5d997d5240cd2d4a921b3945340d5b0e796, measurement-contract.md 4e40a61fd4a286b3c14d1926c16e71ceb094ff59, test-plan.md ad2e9e059ab03263303f63fdf4564696adf82205, testing-review.md 39351c93994c1f38836ce78b7a6cfd7b99ed0645, plan-review.plan.md c52ae6fc9157a0eba8b5cc541e1d3f780dcb1043 (base)
+- Review type: re-review
+- Open: BLOCKER 1 · MAJOR 31 · MINOR 7 · Fixed since the earlier review: 9
+- Detail: /Users/andremarin/Development/wfctl-specs/1143-measurement-capability/plan-review.md
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Outstanding (PR-027, PR-031, PR-040) |
+| Requirements and traceability | Outstanding (PR-026, PR-027, PR-032, PR-040, PR-052, PR-057) |
+| Architecture and boundaries | Outstanding (PR-028, PR-033) |
+| Adversarial implementation and verification | Outstanding (PR-024, PR-025, PR-026, PR-029, PR-038, PR-049, PR-050, PR-051, PR-052, PR-054, PR-060) |
+| Testing adequacy | Outstanding (PR-008, PR-010, PR-011, PR-012, PR-013, PR-014, PR-015, PR-016, PR-017, PR-018, PR-019, PR-020, PR-021, PR-035, PR-036, PR-038, PR-046, PR-049, PR-054, PR-055, PR-056, PR-057, PR-058, PR-059) |
+| Security and reliability | Outstanding (PR-025, PR-028, PR-029, PR-030, PR-049) |
+
+### Findings
+
+- **PR-001, BLOCKER, fixed.** TR-001, a manual run on an unlabelled issue has two opposite outcomes. Fixed in an earlier review.
+- **PR-002, BLOCKER, fixed.** TR-002, no case covers time values, breakdowns, prompts, compactions, or overhead. Fixed in an earlier review.
+- **PR-003, BLOCKER, fixed.** TR-003, review iterations are only checked for being listed. Fixed in an earlier review.
+- **PR-004, BLOCKER, fixed.** TR-004, no case collects twice with the sources present. Fixed in an earlier review.
+- **PR-005, BLOCKER, fixed.** TR-005, no case excludes another branch or calls outside the intervals. Fixed in an earlier review.
+- **PR-006, BLOCKER, fixed.** TR-006, the #1155 case passes when everything reads unavailable. Fixed in an earlier review.
+- **PR-007, BLOCKER, fixed.** TR-007, a refused review value may still write a run. Fixed in an earlier review.
+- **PR-008, MAJOR, open.** TR-008, the rebuild case runs while the other sources still exist. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-009, BLOCKER, fixed.** TR-009, empty and partly readable logs have no case and no stated outcome. Fixed in an earlier review.
+- **PR-010, MAJOR, open.** TR-010, no case shows an observed zero reading as 0. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-011, MAJOR, open.** TR-011, malformed scan lines, run fields, records, and label history have no case. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-012, MAJOR, open.** TR-012, no case reads a run written before the new fields. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-013, MAJOR, open.** TR-013, no case measures on an agent with no reader. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-014, MAJOR, open.** TR-014, the gate case doesn't put the spec folder inside the working tree. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-015, MAJOR, open.** TR-015, the limits the summary must state have no obligation. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-016, MAJOR, open.** TR-016, outside reviewers, ambiguous links, and model changes have no case. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-017, MAJOR, open.** TR-017, exit 1, bad recovery ranges, and compact lines have no case. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-018, MAJOR, open.** TR-018, the from-fixes instructions aren't exercised. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-019, MAJOR, open.** TR-019, the report case checks order and not content. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-020, MINOR, open.** TR-020, C22 doesn't name O28. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-021, MINOR, open.** TR-021, the launch description assumption contradicts research R3. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-022, BLOCKER, fixed.** Plan and testing review iterations have no record shape, reviewer link, or saved method. Fixed in an earlier review.
+- **PR-023, BLOCKER, fixed.** Nothing keeps another branch's sessions out of a branch's records. Fixed in an earlier review.
+- **PR-024, MAJOR, open.** A newer read replaces a fuller record. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-025, MAJOR, open.** The records file's write safety and format compatibility are undefined. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-026, MAJOR, open.** Stage and overhead rules are tied to wfctl's own toolchain and to the old script. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-027, MAJOR, open.** Whether the PR was opened has no source. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-028, MAJOR, open.** Repositories that never opted in pay for the label check and can see warnings. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-029, MAJOR, open.** What is stored and listed outside the intervals is unstated. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-030, MAJOR, open.** The promoted install reader copies log text into the records. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-031, MINOR, open.** The summary's branch and head have no record to come from. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-032, MINOR, open.** "Previous run" isn't defined for the from-fixes count. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-033, MINOR, open.** The unmeasured-agent entries need an issue number. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-034, BLOCKER, fixed.** TR-022, no source says what a second manual run on an unlabelled branch covers. Fixed in an earlier review.
+- **PR-035, MAJOR, open.** TR-023, the script comparison covers totals and not the breakdowns. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-036, MAJOR, open.** TR-024, plan review due values, what changed, and corrections have no asserted value. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-037, BLOCKER, fixed.** TR-025, the exit code for a count that isn't a number has no source. Fixed in an earlier review.
+- **PR-038, MAJOR, open.** TR-034, nothing carries an empty or partly unreadable log into the records. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-039, BLOCKER, fixed.** TR-031, a run by hand that can't read the label history has no stated behavior. Add the section timestamp to the identity of a recorded pass, or state that a continued reviewer is one pass.
+- **PR-040, MINOR, open.** The plan review scan line has two names. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-041, BLOCKER, fixed.** TR-030, the sources disagree on collecting after the label is removed. Add the section timestamp to the identity of a recorded pass, or state that a continued reviewer is one pass.
+- **PR-042, BLOCKER, fixed.** TR-026, no source says what a plain run covers after `--recover`. Add the section timestamp to the identity of a recorded pass, or state that a continued reviewer is one pass.
+- **PR-043, BLOCKER, fixed.** TR-027, C46 doesn't put the other branch's calls in the same log folder. Add the section timestamp to the identity of a recorded pass, or state that a continued reviewer is one pass.
+- **PR-044, BLOCKER, fixed.** TR-028, no case covers a log line with no `gitBranch`. Add the section timestamp to the identity of a recorded pass, or state that a continued reviewer is one pass.
+- **PR-045, BLOCKER, fixed.** TR-029, no case gives a plan or testing pass the method of its own time. Add the section timestamp to the identity of a recorded pass, or state that a continued reviewer is one pass.
+- **PR-046, MAJOR, open.** TR-032, no case covers which log folders are read. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-047, MAJOR, fixed.** TR-033, no case links reviewers across two plan review passes. Add the section timestamp to the identity of a recorded pass, or state that a continued reviewer is one pass.
+- **PR-048, BLOCKER, fixed.** An interrupted pass is absorbed into the next one, and an unrecorded pass has no identity. Add the section timestamp to the identity of a recorded pass, or state that a continued reviewer is one pass.
+- **PR-049, MAJOR, open.** TR-038, the branch filter is stated and tested for calls only. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-050, MAJOR, open.** A call logged under another branch name is dropped while totals read `measured`. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-051, MAJOR, open.** Which scan sections make a plan pass and a testing pass is unstated. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-052, MAJOR, open.** A plan pass's method is taken from earlier records, which can be stale. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-053, MINOR, fixed.** The open recovery interval has no start and no rule against a label interval. Add the section timestamp to the identity of a recorded pass, or state that a continued reviewer is one pass.
+- **PR-054, BLOCKER, open.** TR-035, a completed testing review with no scan section reads as interrupted. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-055, MAJOR, open.** TR-036, no case has two completed passes or a write in its section's minute. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-056, MAJOR, open.** TR-037, a subagent that only read a review skill file can be listed as an interrupted pass. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-057, MAJOR, open.** TR-039, C49 doesn't say what the run by hand counts after the label is removed. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-058, MAJOR, open.** TR-040, C51 has no call before the recovered range. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-059, MAJOR, open.** TR-041, no case overlaps a label interval with a recovered range. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+- **PR-060, MINOR, open.** A reviewer subagent that runs two passes gets one identity. Stands because: One iteration and its verdict can disappear from the list. Evidence: 
+
+## Review 2026-12-12T18:22Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 51543e9a27441cb0ff17ee5dac7eab3f572972fe, spec.md b15a748e4464aec693306a606d3cf9e014200339, .specify/memory/constitution.md absent, design.md 64a33a1c5f79a1ce1eb8b8d5876021034e59841a, docs/architecture/design/1143-summary-derives-from-records.md d3d2d4dd9e4bc957b7b0e1b77ae8a7330cbdeab8, docs/architecture/measurement-evidence-kept-with-specs.md 97e2865429261bd8c579c6a5a51719fd9c60eb18, docs/architecture/testing-policy.md bca40e56c003a79802cd74d70cfe1add7656ed4b, docs/architecture/agent-facts-stay-per-context.md 58d81f68e00a8bc29d8b2edabb4eb9c85a2caf7c, research.md b037df1f75b4634beec8e9376dfd2645f952c563, data-model.md 1a41363f318e4381c105abafe65ba95e9c530d32, contracts/cli.md a4c362cc59960d5c13ce4c1e94c599beefe298ca, quickstart.md 354ec5d997d5240cd2d4a921b3945340d5b0e796, measurement-contract.md 4e40a61fd4a286b3c14d1926c16e71ceb094ff59, test-plan.md 35aa7b0a9961ad6171552228088a808ea6de959d, testing-review.md 62775aa032effc009a2bbbdfe4395ae5a111e7f9, plan-review.plan.md b71f10c91c4724581eac2cff76e06828e3d34fe3 (base)
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 37 · MINOR 8 · Fixed since the earlier review: 2
+- Detail: /Users/andremarin/Development/wfctl-specs/1143-measurement-capability/plan-review.md
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Outstanding (PR-027, PR-031, PR-040, PR-067) |
+| Requirements and traceability | Outstanding (PR-026, PR-027, PR-032, PR-040, PR-052, PR-057, PR-068) |
+| Architecture and boundaries | Outstanding (PR-028, PR-033, PR-066) |
+| Adversarial implementation and verification | Outstanding (PR-024, PR-025, PR-026, PR-029, PR-038, PR-049, PR-050, PR-051, PR-052, PR-055, PR-060, PR-061, PR-064, PR-066, PR-067, PR-068) |
+| Testing adequacy | Outstanding (PR-008, PR-010, PR-011, PR-012, PR-013, PR-014, PR-015, PR-016, PR-017, PR-018, PR-019, PR-020, PR-021, PR-035, PR-036, PR-038, PR-046, PR-049, PR-055, PR-057, PR-058, PR-059, PR-061, PR-062, PR-063, PR-064, PR-065) |
+| Security and reliability | Outstanding (PR-025, PR-028, PR-029, PR-030, PR-049) |
+
+### Findings
+
+- **PR-001, BLOCKER, fixed.** TR-001, a manual run on an unlabelled issue has two opposite outcomes. Fixed in an earlier review.
+- **PR-002, BLOCKER, fixed.** TR-002, no case covers time values, breakdowns, prompts, compactions, or overhead. Fixed in an earlier review.
+- **PR-003, BLOCKER, fixed.** TR-003, review iterations are only checked for being listed. Fixed in an earlier review.
+- **PR-004, BLOCKER, fixed.** TR-004, no case collects twice with the sources present. Fixed in an earlier review.
+- **PR-005, BLOCKER, fixed.** TR-005, no case excludes another branch or calls outside the intervals. Fixed in an earlier review.
+- **PR-006, BLOCKER, fixed.** TR-006, the #1155 case passes when everything reads unavailable. Fixed in an earlier review.
+- **PR-007, BLOCKER, fixed.** TR-007, a refused review value may still write a run. Fixed in an earlier review.
+- **PR-008, MAJOR, open.** TR-008, the rebuild case runs while the other sources still exist. Stands because C3 still reads "rebuild from records gives the same digest, twice" and removes no other source, so a summary that reads run records or git at summary time passes it.
+- **PR-009, BLOCKER, fixed.** TR-009, empty and partly readable logs have no case and no stated outcome. Fixed in an earlier review.
+- **PR-010, MAJOR, open.** TR-010, no case shows an observed zero reading as 0. Stands because No case in `test-plan.md §Cases`, C57 to C59 included, asserts a value of 0.
+- **PR-011, MAJOR, open.** TR-011, malformed scan lines, run fields, records, and label history have no case. Stands because P10 still cites only C22 and C24, and no case feeds a bad scan line, a wrongly typed `run.json` field, or label history output in another shape.
+- **PR-012, MAJOR, open.** TR-012, no case reads a run written before the new fields. Stands because C16 still runs `review start` only, and no fixture holds a `run.json` without `reason`, `from_fixes`, and `method`.
+- **PR-013, MAJOR, open.** TR-013, no case measures on an agent with no reader. Stands because C5 summarizes hand-written records under another agent name, which never runs a collection on an agent with no reader.
+- **PR-014, MAJOR, open.** TR-014, the gate case doesn't put the spec folder inside the working tree. Stands because C21 still does not say where the spec folder is, and the default one is inside the working tree.
+- **PR-015, MAJOR, open.** TR-015, the limits the summary must state have no obligation. Stands because `test-plan.md §Obligations` has no row for the limits the summary states about itself, such as an outside reviewer's usage or a spec folder with no history.
+- **PR-016, MAJOR, open.** TR-016, outside reviewers, ambiguous links, and model changes have no case. Stands because C10 and C35 are unchanged: neither has an outside reviewer, two subagents writing one report, or a model change inside a session.
+- **PR-017, MAJOR, open.** TR-017, exit 1, bad recovery ranges, and compact lines have no case. Stands because C1 still lists no exit 1, no malformed or reversed range, and no assertion on the compact lines.
+- **PR-018, MAJOR, open.** TR-018, the from-fixes instructions aren't exercised. Stands because C28 and C30 still name the reason only, while `plan.md §Project Structure` changes both instructions to pass the count as well.
+- **PR-019, MAJOR, open.** TR-019, the report case checks order and not content. Stands because C2 still asserts the order of three answers, which empty tables satisfy.
+- **PR-020, MINOR, open.** TR-020, C22 doesn't name O28. Stands because The `Shows` cell of C22 still names O19 alone.
+- **PR-021, MINOR, open.** TR-021, the launch description assumption contradicts research R3. Stands because `test-plan.md §Assumptions` still names the launch description, which `research.md R3` set aside.
+- **PR-022, BLOCKER, fixed.** Plan and testing review iterations have no record shape, reviewer link, or saved method. Fixed in an earlier review.
+- **PR-023, BLOCKER, fixed.** Nothing keeps another branch's sessions out of a branch's records. Fixed in an earlier review.
+- **PR-024, MAJOR, open.** A newer read replaces a fuller record. Stands because `data-model.md §Records file` still says a newer read of the same identity replaces the record, with no rule for a field the newer read lacks.
+- **PR-025, MAJOR, open.** The records file's write safety and format compatibility are undefined. Stands because Neither `plan.md` nor `data-model.md` names a lock, an atomic replace, or what a newer `measure-records` header does to an older wfctl.
+- **PR-026, MAJOR, open.** Stage and overhead rules are tied to wfctl's own toolchain and to the old script. Stands because `plan.md` still says to match the script and names no way to recognize another repository's verify commands or a `wfctl measure` turn.
+- **PR-027, MAJOR, open.** Whether the PR was opened has no source. Stands because `data-model.md §Records file` lists no record that says a PR was opened, and `plan.md §Project Structure` names no tracker read for it.
+- **PR-028, MAJOR, open.** Repositories that never opted in pay for the label check and can see warnings. Stands because `contracts/cli.md §Automatic collection` queries the label at three commands and states no time limit and no silent case.
+- **PR-029, MAJOR, open.** What is stored and listed outside the intervals is unstated. Stands because `data-model.md §Records file` still does not say whether a call outside every interval is stored, or what such an iteration costs in the list.
+- **PR-030, MAJOR, open.** The promoted install reader copies log text into the records. Stands because `data-model.md` says an `install` record holds a source and never a path, and `plan.md` states no allowlist for the text the promoted reader copies.
+- **PR-031, MINOR, open.** The summary's branch and head have no record to come from. Stands because `data-model.md §Summary` still lists `branch` and `head`, and no record kind holds them.
+- **PR-032, MINOR, open.** "Previous run" isn't defined for the from-fixes count. Stands because `data-model.md §Added to a review run's run.json` still says "the previous run" without saying whose group.
+- **PR-033, MINOR, open.** The unmeasured-agent entries need an issue number. Stands because `research.md R2` still gives the unmeasured agents an entry with no issue number.
+- **PR-034, BLOCKER, fixed.** TR-022, no source says what a second manual run on an unlabelled branch covers. Fixed in an earlier review.
+- **PR-035, MAJOR, open.** TR-023, the script comparison covers totals and not the breakdowns. Stands because C8 and C9 still compare totals, and C39 uses fixtures the script never read.
+- **PR-036, MAJOR, open.** TR-024, plan review due values, what changed, and corrections have no asserted value. Stands because C41 still asks only that each field is carried, and C42 lists no plan review pass for a changed or unchanged input.
+- **PR-037, BLOCKER, fixed.** TR-025, the exit code for a count that isn't a number has no source. Fixed in an earlier review.
+- **PR-038, MAJOR, open.** TR-034, nothing carries an empty or partly unreadable log into the records. Stands because `data-model.md §Records file` still has no record for a log that was read, so nothing but the header count survives the log.
+- **PR-039, BLOCKER, fixed.** TR-031, a run by hand that can't read the label history has no stated behavior. Fixed in an earlier review.
+- **PR-040, MINOR, open.** The plan review scan line has two names. Stands because `measurement-contract.md §Review iterations` still says `Trigger` and `data-model.md` still says `Reason`.
+- **PR-041, BLOCKER, fixed.** TR-030, the sources disagree on collecting after the label is removed. Fixed in an earlier review.
+- **PR-042, BLOCKER, fixed.** TR-026, no source says what a plain run covers after `--recover`. Fixed in an earlier review.
+- **PR-043, BLOCKER, fixed.** TR-027, C46 doesn't put the other branch's calls in the same log folder. Fixed in an earlier review.
+- **PR-044, BLOCKER, fixed.** TR-028, no case covers a log line with no `gitBranch`. Fixed in an earlier review.
+- **PR-045, BLOCKER, fixed.** TR-029, no case gives a plan or testing pass the method of its own time. Fixed in an earlier review.
+- **PR-046, MAJOR, open.** TR-032, no case covers which log folders are read. Stands because No case in `test-plan.md §Cases` puts calls in the main checkout's folder or removes the worktree.
+- **PR-047, MAJOR, fixed.** TR-033, no case links reviewers across two plan review passes. Fixed in an earlier review.
+- **PR-048, BLOCKER, fixed.** An interrupted pass is absorbed into the next one, and an unrecorded pass has no identity. Fixed in an earlier review.
+- **PR-049, MAJOR, open.** TR-038, the branch filter is stated and tested for calls only. Stands because `plan.md §Which calls belong to the branch` is unchanged and states the filter for calls only, and C46 still has no prompt or compaction on the second branch.
+- **PR-050, MAJOR, open.** A call logged under another branch name is dropped while totals read `measured`. Stands because `plan.md §Which calls belong to the branch` is unchanged and gives `partial` only to a line with no `gitBranch`, not to one naming `HEAD`.
+- **PR-051, MAJOR, open.** Which scan sections make a plan pass and a testing pass is unstated. Stands because Item 1 opens with "A plan review pass is one `## Review <timestamp>` section", and nothing excludes a section written without a review.
+- **PR-052, MAJOR, open.** A plan pass's method is taken from earlier records, which can be stale. Stands because Item 5 of the changed section is unchanged: the method comes from the latest earlier record, however old.
+- **PR-053, MINOR, fixed.** The open recovery interval has no start and no rule against a label interval. Fixed in an earlier review.
+- **PR-054, BLOCKER, fixed.** TR-035, a completed testing review with no scan section reads as interrupted. Fixed by `plan.md §Plan and testing review passes` item 2 and C57.
+- **PR-055, MAJOR, open.** TR-036, no case has two completed passes or a write in its section's minute. Stands because Item 1 gives the window to a timestamp with no stated precision, C54 and C55 have one section each, and TR-036 is open.
+- **PR-056, MAJOR, fixed.** TR-037, a subagent that only read a review skill file can be listed as an interrupted pass. Fixed by item 3 of the same section, which leaves out a review run's reviewer, and C59.
+- **PR-057, MAJOR, open.** TR-039, C49 doesn't say what the run by hand counts after the label is removed. Stands because C49 still names no result for the run by hand.
+- **PR-058, MAJOR, open.** TR-040, C51 has no call before the recovered range. Stands because C51 still lists no call before the recovered range.
+- **PR-059, MAJOR, open.** TR-041, no case overlaps a label interval with a recovered range. Stands because C25 names a recovered range and a label interval and never says they overlap.
+- **PR-060, MINOR, open.** A reviewer subagent that runs two passes gets one identity. Stands because Item 4 still identifies a linked pass by type and subagent alone, so a continued reviewer's second round replaces its first.
+- **PR-061, MAJOR, open.** TR-042, no case has one writer write a testing report more than once. Stands because Item 2 still defines a pass as one write, and no case would notice the second write becoming a second pass.
+- **PR-062, MAJOR, open.** TR-043, no case collects between a testing pass's two writes. Stands because C55 was written for plan passes, and C57 collects only after both writes.
+- **PR-063, MAJOR, open.** TR-044, no case shows an in-place pass's tokens reading unavailable. Stands because C57 has the in-place fixture and asserts nothing about its tokens.
+- **PR-064, MAJOR, open.** TR-045, no case has an interrupted post-code reviewer that wrote no report. Stands because The exclusion in item 3 depends on a run report that an interrupted reviewer never wrote.
+- **PR-065, MINOR, open.** TR-046, O38 does not list C57. Stands because The `Cases` cell of O38 still ends at C43.
+- **PR-066, MAJOR, open.** Four of nine review subagents on this branch wrote their report by script, which the pass link does not cover. Stands because The new rules put more weight on the write link, a second file included, and it is still unverified. The logs here show it failing for the simplest reading.
+- **PR-067, MAJOR, open.** The identity of a pass with no linked subagent is unsettled. Stands because `plan.md` changed the identity rule and `data-model.md` did not, and the testing review notes the same disagreement without filing it.
+- **PR-068, MAJOR, open.** A testing pass no longer says where its verdict and findings come from. Stands because Item 2 says how a pass is found and not what fills it, and no case asserts a testing pass's findings on a branch without a scan.

@@ -11,6 +11,9 @@
 
 - Q: Nothing records which earlier fix introduced a finding. What does this change record? → A: A count. When starting a review run, the agent states how many of the previous run's findings were caused by earlier fixes.
 - Q: Are these three error cases handled as proposed: an unreadable tracker, a damaged records line, and an unknown review reason? → A: Yes, as a starting point to revisit after results.
+- Q: Does automatic collection go on after the `measure` label is removed? → A: No. Records already collected stay, and a run by hand still works.
+- Q: What does a run by hand do when it can't read the label history? → A: It still measures, using the intervals already stored, and prints a warning.
+- Q: After `--recover` on an unlabelled branch, what does a run with no option cover? → A: The whole branch up to now, as if nothing had been recovered.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -120,9 +123,9 @@ A user measures a time range that wasn't enrolled, while the sources still exist
 **Collection**
 
 - **FR-020**: Collection MUST happen only for issues labelled `measure`, read through the tracker backend, or when a user runs the command.
-- **FR-021**: For a labelled issue, wfctl MUST collect when a review run completes, when a session ends, and at pre-open.
+- **FR-021**: While an issue carries the `measure` label, wfctl MUST collect when a review run completes, when a session ends, and at pre-open.
 - **FR-022**: Collection MUST make no model call, MUST NOT commit or push, and MUST NOT change any gate, review cap, or approval.
-- **FR-023**: A failed collection MUST print one warning and let the command carry on. When the tracker can't be read to check the label, that collection is skipped with the warning.
+- **FR-023**: A failed collection MUST print one warning and let the command carry on. When the tracker can't be read to check the label, that automatic collection is skipped with the warning. A run by hand still measures, with a warning.
 
 **Content**
 

@@ -56,7 +56,7 @@
 - **Decision**: a `review-pass` record built from the scan sections and the reviewers' report writes. No new field is written by the review itself beyond the reason and from-fixes lines.
 - **Rationale**: the measurement is built from records wfctl already keeps (FR-017), and an agent stating its own method values would add work and a weaker source.
 - **Rejected**: run folders for plan reviews, which would be a second record of a review.
-- **Not verified**: the link by report write has only been checked on run reports (R3), not on these two files.
+- **Not verified**: the link by report write has only been checked on run reports (R3), not on these two files. Finding a reviewer that wrote no report by the skill file it read isn't checked either, and a reviewer given the method in its prompt alone would be missed.
 
 
 | Question | Evidence |

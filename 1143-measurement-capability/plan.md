@@ -65,10 +65,11 @@ The reader looks in the log folders of the branch's worktree (from `git worktree
 
 Neither review has a run folder, so each pass is its own `review-pass` record (research R10).
 
-1. A plan review pass is one `## Review <timestamp>` section of the plan review scan. Its identity is the type and that timestamp.
-2. A reviewer's calls are linked to the pass by the subagent's write of `plan-review.md` or `testing-review.md`, the method R3 uses for run reports. The write belongs to the first section stamped at or after it.
-3. A linked subagent with no section after it is an interrupted pass, listed as unrecorded with attribution `inferred`. A testing review that no section covers is listed the same way.
-4. The method is read from what was true at the pass's time: the wfctl version and bundle hash from the latest `install` or `extraction` record before it, and the trunk's `wfctl.json` blob from the trunk's last commit before it. Each is `inferred`, and `unavailable` when no such record or commit exists.
+1. A plan review pass is one `## Review <timestamp>` section of the plan review scan. A section takes only the last write of `plan-review.md` that comes after the previous section and at or before its own timestamp. A reviewer's calls are linked to a pass by the subagent's write of the report, the method R3 uses for run reports.
+2. A testing review pass is one write of `testing-review.md`, by a reviewer subagent or by a session that ran the review in place. It needs no scan section, since the no-spec route writes none and a testing review can run outside `/plan-review`. The pass is recorded when the same writer then wrote `test-plan.md`, since replacing its `Assessment` section is the review's last step.
+3. Every other reviewer is an interrupted pass, listed as unrecorded with attribution `inferred`. That covers three cases: a writer of `plan-review.md` whose write no section takes, a writer of `testing-review.md` with no later write of `test-plan.md`, and a subagent that read the `plan-review` or `testing-review` skill file and wrote neither report nor a review run's report.
+4. A pass with a linked subagent is identified by its type and that subagent. Without one, a plan pass is identified by its type and section timestamp, and a testing pass by its type and the time of its report write. So when a collection lists a pass as unrecorded and it's finished later, the newer record replaces it instead of adding a second one. Each call of a linked subagent stores that identity. A session's own calls aren't split by pass, so a pass run in place has `unavailable` tokens.
+5. The method is read from what was true at the pass's time: the wfctl version and bundle hash from the latest `install` or `extraction` record before it, and the trunk's `wfctl.json` blob from the trunk's last commit before it. Each is `inferred`, and `unavailable` when no such record or commit exists.
 
 ## Delivery order
 
