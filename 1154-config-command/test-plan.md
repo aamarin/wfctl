@@ -8,17 +8,17 @@ Depth: full
 | Input | Identity |
 | --- | --- |
 | design.md | a0808f753426d8b76c082aa1af1ae8abe8df88a4 |
-| spec.md | bbfdd9924de02ed22f12ee7556a28b5fe5bce99b |
+| spec.md | 1f15fd45aa4c23aa6819616906b47b85ca48c0e1 |
 | docs/architecture/local-review-overrides.md | 55db1f5116947c55bfc0c55d68e5572d970a031e |
 | docs/architecture/reviewer-model-requested-and-observed.md | c4d55efa075b9c0c2fc6d651e3709f629f39c07b |
 | docs/architecture/design/1154-override-applied-once.md | 3c7b02108202c4f40661e01de2f2687f7b2fecdb |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 | issue #1154 | 2dc47141931b2bbc7ba6ff82a51128259cfda73e |
-| plan.md | b047a0ffa9700f82b326c4479317d76aa9967738 |
-| research.md | 5cef67da3ff1fcba2d0ebb1e5e4835b1ed401f34 |
-| data-model.md | 68503c375e68e423a61c9c8a9902963a95374879 |
+| plan.md | 0c320b8978bb8087adff25daf057fb44b1eb8abc |
+| research.md | 86fc0fdbefbb6fe50b4bf6742a86943ce675546e |
+| data-model.md | 3dc562013336d688c275ecaff67dbc92b9ba7006 |
 | quickstart.md | 65debdc0cc5afa3bbc30f2eb27b457d9a1cc47a7 |
-| contracts/cli.md | 02a6ec5f96f6fc252d9d8b6e8724902790560eec |
+| contracts/cli.md | 0197532c22014cf31554c7436bd9527dc755a693 |
 | docs/architecture/agent-facts-stay-per-context.md | 58d81f68e00a8bc29d8b2edabb4eb9c85a2caf7c |
 
 ## Policy
@@ -42,7 +42,7 @@ Depth: full
 | O11 | FR-011 | The run record and start output name each reviewer's requested model | integration | planned | C10 |
 | O12 | FR-011 | A reviewer is started with the requested model | walkthrough | planned | C11 |
 | O13 | FR-012, record threat model E1-E5 | A write is refused in auto mode, behind `env` or `uv run`, with stacked short flags, from Bob Shell, and from Codex | unit | planned | C12, C13 |
-| O14 | FR-012 | A plain write in default mode asks the user | unit | planned | C12 |
+| O14 | FR-012 | A plain write in default, accept-edits, or plan mode asks the user, and is refused in any other mode or with none | unit | planned | C12 |
 | O15 | record L1, L2 | A read, and text that only names the command, go through with no prompt | unit | planned | C14 |
 | O16 | FR-013, record T1 | A shell command writing the override file is refused, from the main checkout too | unit | planned | C15 |
 | O17 | FR-014 | CI and the guard require the same groups with an override as without | integration | planned | C16 |
@@ -50,14 +50,17 @@ Depth: full
 | O19 | FR-016 | The reference documents the command and how to restore the panel | walkthrough | planned | C18 |
 | O20 | spec edge 1 | A write with no group is refused and lists the groups | integration | planned | C19 |
 | O21 | spec edge 2 | `-l` with `-b` is refused | unit | planned | C19 |
-| O22 | spec edges 3, 4 | A group can't reach zero reviewers or pass the count limit | unit | planned | C20 |
+| O22 | spec edges 3, 4 | A group can't reach zero reviewers or pass the count limit | unit | planned | C20, C27 |
 | O23 | spec edges 5, 6 | An unknown group, agent, or model, or an agent with no trunk command, is refused and nothing is written | integration | planned | C21 |
-| O24 | spec edges 7, 8 | An unreadable override file, or one naming a missing group, stops `review start` with no run written | integration | planned | C22 |
+| O24 | spec edges 7, 8 | An unreadable override file, or one naming a missing group, stops `review start` with no run written, and the command it names removes a stale entry | integration | planned | C22, C28 |
 | O25 | spec edge 10 | A later override change leaves an earlier run record unchanged | integration | planned | C10 |
 | O26 | SC-004 | With no override file, the panel and output match the current behavior | integration | reused | C23 |
 | O27 | FR-017; E2 answered (maintainer, clarify session 2026-12-12) | With completion installed, Tab completes the group name of `wfctl config review` | integration | planned | C24 |
 | O28 | spec edge 11 | A write adding an agent the group doesn't have, with no `-c`, is refused and asks for a count, whether `-a` or `-m` names the agent; nothing is written | integration | planned | C25 |
 | O29 | record agent-facts-stay-per-context | The reviewer-model table has an entry for every agent `install-skills` knows | unit | planned | C26 |
+| O30 | FR-012, spec edge 14 | A write is refused under Claude Code without the guard hook and from a shell with no terminal, works from a plain terminal, and writes nothing when refused | integration | planned | C29 |
+| O31 | spec edge 13 | A model-only override for an agent the group lacks stops `review start` and names the removal command | integration | planned | C30 |
+| O32 | spec edge 12 | `-b` on a detached HEAD, `-a` with nothing to change, and `-u` with `-m` or `-c` are refused and write nothing | integration | planned | C31 |
 
 ## Cases
 
@@ -74,10 +77,10 @@ Depth: full
 | C9 | new: the three commands print the same roster under an override | O9 | yes |
 | C10 | new: warning and requested model in output and run record, unchanged after a later override | O10, O11, O25 | yes |
 | C11 | walkthrough: set a Sonnet override, run a real review, check each helper's model in its log | O12 | |
-| C12 | new: guard decision over mode and spelling: ask in default mode, refuse the rest | O13, O14 | yes |
+| C12 | new: guard decision over mode and spelling: ask in default, accept-edits, and plan mode; refuse every other mode, a missing mode, and every other form | O13, O14 | yes |
 | C13 | new: the command refuses a write under Codex and Bob Shell markers | O13 | yes |
 | C14 | new: reads and quoted mentions pass the guard | O15 | |
-| C15 | new: redirect, `tee`, `cp`, and `rm` on the override file from main and linked checkouts | O16 | yes |
+| C15 | new: redirect, `tee`, `cp`, `rm`, `sed -i`, and `mv` on the override file, with a quoted target, an absolute path from a linked worktree, and `cd .git` then `wfctl/config.json` | O16 | yes |
 | C16 | new: required groups unchanged with an override present | O17 | |
 | C17 | new: help text lists options, scopes, and refusals | O18 | yes |
 | C18 | walkthrough: follow the documented restore steps | O19 | |
@@ -89,6 +92,11 @@ Depth: full
 | C24 | new: completion for the group argument offers the configured group names | O27 | yes |
 | C25 | new: `-a codex` on a Claude group, `-a claude` and `-m sonnet` on a Codex group, each without `-c`; file unchanged | O28 | yes |
 | C26 | new: every install agent has a reviewer-model entry | O29 | yes |
+| C27 | new: a stored override that now gives 0, and then 21, reviewers stops `review start` with no run written | O22 | yes |
+| C28 | new: a stale override stops `review start`, running the command it names clears the entry, and the start then works | O24 | yes |
+| C29 | new: a write with no guard hook, with no terminal, and from a plain terminal | O30 | yes |
+| C30 | new: a model-only override for an absent agent stops `review start` | O31 | yes |
+| C31 | new: detached HEAD with `-b`, `-a` alone, and `-u` with `-m` or `-c`; file unchanged | O32 | yes |
 
 ## Failure families
 
@@ -108,9 +116,9 @@ Depth: full
 
 ## Escalations
 
-- E1  No input says what `-b` does on a detached HEAD. Decides: maintainer. Held: the write is refused, and no obligation states it.
+- E1  No input says what `-b` does on a detached HEAD. Decides: maintainer. Held: refused. Spec edge 12 now states it, as the agent's choice under auto-approve, and O32 tests it.
 - E2  The issue marks shell completion as "should", and the spec drops it. Decides: maintainer. Held: not built.
-- E3  No input says what a write with `-a` alone does, or `-u` with `-m` or `-c`. Decides: maintainer. Held: both are refused, and no obligation states it.
+- E3  No input says what a write with `-a` alone does, or `-u` with `-m` or `-c`. Decides: maintainer. Held: refused. Spec edge 12 now states it, as the agent's choice under auto-approve, and O32 tests it.
 
 ## Assumptions
 
