@@ -28,7 +28,7 @@ The override file and the function that applies it. No command yet.
 - [ ] T007 [P] [US1] [O6, O8, O20, O21, O23, O28, O30, O32] In the same file, write one test per refusal in `contracts/cli.md`, including `-l` or `-b` alone; assert exit 1, the fix in the message, and an unchanged or absent file in each; add `codex` to a Claude group successfully, and refuse a command only the branch declares
 - [ ] T008 [P] [US1] [O13, O14, O15, O16] Write `tests/test_config_review_guard.py`, feeding the hook from a main checkout and a linked worktree: ask in default, accept-edits, and plan mode; refuse other modes, a missing mode, Bob Shell, every write flag in each spelling, and chained, piped, `env`, `uv run`, and `bash -c` forms; pass reads, quoted mentions, and a `cat` of the override file; refuse each file write in C15
 - [ ] T009 [US1] [O9, O10, O11, O25] Write tests in `tests/test_config_review_cli.py` that `review start`, `review groups`, and `relay` use the applied panel, that the start prints the `⚠` line and `model=` and records both, and that a later override leaves the record unchanged
-- [ ] T010 [US1] Add the `config` command group and `review` writes to `wfctl/cli.py`, with `_refuse_unprotected` and the terminal check; verify with T006 and T007
+- [ ] T010 [US1] Add the `config` command group to `wfctl/cli.py` with every write flag, including `--branch`, `--count`, and `--unset`, with `_refuse_unprotected` and the terminal check; verify with T006 and T007
 - [ ] T011 [US1] Apply overrides in `_review_groups_or_exit` in `wfctl/cli.py`, and record `requested_model` and the override lines in `wfctl/_review.py`; verify with T009 and `tests/test_review_cli.py`
 - [ ] T012 [US1] Find config writes and override file writes in `wfctl/_review_gate.py`, and ask or refuse in `wfctl/guard/_hook.py`, with the new fast-path terms before the `/` exit; verify with T008 and `tests/test_guard_entry.py`
 - [ ] T013 [US1] [O12] In `wfctl/agents/skills/fanning-out-code-review/SKILL.md`, start each reviewer on its roster line's `model=`, and tell the user when the host can't set it; verify with `tests/test_review_fanout_skill.py` and the walkthrough in T027
@@ -55,7 +55,7 @@ The override file and the function that applies it. No command yet.
 - [ ] T020 [US3] [O7, O32] Write tests for `--unset` by group, by agent with `-a`, by scope, and with no group, and `-b` on a detached HEAD
 - [ ] T021 [US3] [O22, O24, O33] Write tests for a stored override that now gives 0 or 21 reviewers, a stale group whose named command removes it, an unreadable file on every command, and the `⚠` line, removal command, and run record for a count, a dropped agent, an added agent, and a branch override
 - [ ] T022 [US3] [O17] Write a test that `wfctl check reviews` and the guard require the same groups with an override present
-- [ ] T023 [US3] Add `--branch`, `--count`, `--unset`, and the count warning lines in `wfctl/cli.py` and `wfctl/evidence/_overrides.py`; verify with T020, T021, and T022
+- [ ] T023 [US3] Add the count, dropped-agent, and added-agent warning lines and finish `--unset` in `wfctl/cli.py` and `wfctl/evidence/_overrides.py`; verify with T020, T021, and T022
 - [ ] T024 [US3] Validate the phase with `uv run pytest -q tests/test_config_review_cli.py tests/test_overrides.py` (merge gate)
 
 ## Phase 6: Polish
