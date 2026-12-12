@@ -4,19 +4,19 @@
 
 | Input | Identity | Role |
 | --- | --- | --- |
-| test-plan.md (planned part) | 0841d9935d22eb43ea09df8360f72246d3c32aa4 | test plan |
+| test-plan.md (planned part) | 4ff602c83456f511b59016655bb9e66634ed1785 | test plan |
 | design.md | a0808f753426d8b76c082aa1af1ae8abe8df88a4 | design |
-| spec.md | bbfdd9924de02ed22f12ee7556a28b5fe5bce99b | requirements |
+| spec.md | 1f15fd45aa4c23aa6819616906b47b85ca48c0e1 | requirements |
 | docs/architecture/local-review-overrides.md | 55db1f5116947c55bfc0c55d68e5572d970a031e | architecture record |
 | docs/architecture/reviewer-model-requested-and-observed.md | c4d55efa075b9c0c2fc6d651e3709f629f39c07b | architecture record |
 | docs/architecture/design/1154-override-applied-once.md | 3c7b02108202c4f40661e01de2f2687f7b2fecdb | design record |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b | testing policy |
 | issue #1154 | 2dc47141931b2bbc7ba6ff82a51128259cfda73e | issue |
-| plan.md | b047a0ffa9700f82b326c4479317d76aa9967738 | plan |
-| research.md | 5cef67da3ff1fcba2d0ebb1e5e4835b1ed401f34 | research |
-| data-model.md | 68503c375e68e423a61c9c8a9902963a95374879 | data model |
+| plan.md | 0c320b8978bb8087adff25daf057fb44b1eb8abc | plan |
+| research.md | 86fc0fdbefbb6fe50b4bf6742a86943ce675546e | research |
+| data-model.md | 3dc562013336d688c275ecaff67dbc92b9ba7006 | data model |
 | quickstart.md | 65debdc0cc5afa3bbc30f2eb27b457d9a1cc47a7 | walkthroughs |
-| contracts/cli.md | 02a6ec5f96f6fc252d9d8b6e8724902790560eec | command contract |
+| contracts/cli.md | 0197532c22014cf31554c7436bd9527dc755a693 | command contract |
 | docs/architecture/agent-facts-stay-per-context.md | 58d81f68e00a8bc29d8b2edabb4eb9c85a2caf7c | architecture record |
 
 Every identity matches the plan's `Inputs` table.
@@ -26,87 +26,87 @@ Every identity matches the plan's `Inputs` table.
 - Mode: pre-code
 - Route: spec
 - Depth: full
-- Review type: first
+- Review type: re-review of 0841d9935d22eb43ea09df8360f72246d3c32aa4
 - Context: fresh
 - Rubric: every part
 
 ## Findings
 
-### TR-001 · BLOCKER · open
+### TR-001 · BLOCKER · fixed
 
 - About: O22, C20, O24
-- Evidence: test-plan.md § Obligations O22 says "A group can't reach zero reviewers or pass the count limit", and § Cases C20 is "counts 0, 1, the limit, and one past it", with no stage named. data-model.md "Applying it" step 6 says "A total of 0, or more than 20, is a problem" when the override is applied.
-- Why it matters: code that checks counts only on a write passes C20. A later change to `wfctl.json`, or another branch's panel, can then leave a group with no reviewers, and that run has nothing to wait for.
-- Response: add a case where a stored override that was valid when written gives 0, and then 21, reviewers against the current `wfctl.json`, and `review start` stops with no run written.
+- Evidence: the earlier test-plan.md § Cases C20 was "counts 0, 1, the limit, and one past it", with no stage named. data-model.md "Applying it" step 6 makes a total of 0, or more than 20, a problem when the override is applied.
+- Why it matters: code that checks counts only on a write passes C20 and can leave a group with no reviewers.
+- Response: fixed by C27, which has a stored override give 0, and then 21, reviewers, and asserts `review start` stops with no run written.
 
-### TR-002 · BLOCKER · open
+### TR-002 · BLOCKER · fixed
 
 - About: O7, O24, C7, C22
-- Evidence: test-plan.md § Obligations O24 says a file naming a missing group "stops `review start` with no run written". spec.md edge 8 also says it "names the command that removes it", and contracts/cli.md says "`--unset` accepts a group that only the override file names". No obligation or case in the plan shows either one.
-- Why it matters: C21 refuses an unknown group. Code that applies the same check to `--unset` passes every planned case and leaves a stale override that no command can remove.
-- Response: extend O24 and C22 to assert the named command, then run that command and assert the stale entry is gone and `review start` works.
+- Evidence: the earlier test-plan.md § Obligations O24 had no case for the command that removes a stale entry. spec.md edge 8 and contracts/cli.md require it.
+- Why it matters: a stale override that no command can remove passes the plan.
+- Response: fixed by O24's new text and C28, which runs the named command and asserts the entry is gone and the start works.
 
-### TR-003 · BLOCKER · open
+### TR-003 · BLOCKER · fixed
 
 - About: O13, C13
-- Evidence: test-plan.md § Cases C13 is "the command refuses a write under Codex and Bob Shell markers". contracts/cli.md refusal 11 and research.md R5 also refuse a write "under Claude Code without the guard hook". No obligation or case covers that.
-- Why it matters: without the hook nothing asks the user, so an agent could lower its own panel with no prompt, and every planned case would still pass.
-- Response: add a case that removes the guard hook under Claude Code markers and asserts the write is refused and the file is unchanged, plus one where a plain terminal writes.
+- Evidence: the earlier test-plan.md had no obligation or case for a write under Claude Code without the guard hook (contracts/cli.md refusal 11).
+- Why it matters: without the hook nothing asks the user before a write.
+- Response: fixed by O30 and C29.
 
-### TR-004 · BLOCKER · open
+### TR-004 · BLOCKER · fixed
 
 - About: O16, C15, P1
-- Evidence: test-plan.md § Cases C15 lists "redirect, `tee`, `cp`, and `rm` on the override file". research.md R6 refuses a command "whose unquoted text names `.git/wfctl` or `wfctl/config.json`". local-review-overrides T1 requires the guard to keep catching a shell write to the file.
-- Why it matters: `echo {} > ".git/wfctl/config.json"` is an ordinary way to write the command, and code that follows R6 literally lets it through while C15 passes.
-- Response: add to C15 a double-quoted and a single-quoted target, an absolute path into the shared `.git` from a linked worktree, `cd .git && ... > wfctl/config.json`, and a writer that isn't in the list, such as `sed -i` or `mv`.
+- Evidence: the earlier test-plan.md § Cases C15 listed only "redirect, `tee`, `cp`, and `rm`".
+- Why it matters: a quoted path or another writer gets past the guard.
+- Response: fixed by C15, which adds `sed -i`, `mv`, a quoted target, an absolute path from a linked worktree, and `cd .git`.
 
-### TR-005 · BLOCKER · open
+### TR-005 · BLOCKER · fixed
 
 - About: O14, C12
-- Evidence: test-plan.md § Cases C12 is "ask in default mode, refuse the rest", and § Obligations O14 names default mode only. contracts/cli.md "Worktree guard" and research.md R4 say a plain write asks "in default, accept-edits, or plan mode".
-- Why it matters: a test written from C12 can require a refusal in accept-edits and plan mode, which is the opposite of what the sources state.
-- Response: change O14 and C12 to ask in all three modes, and to refuse in auto, bypass-permissions, don't-ask, and a missing or unknown mode.
+- Evidence: the earlier test-plan.md § Cases C12 was "ask in default mode, refuse the rest", against contracts/cli.md.
+- Why it matters: a test could require a refusal where the sources say to ask.
+- Response: fixed by O14 and C12, which ask in default, accept-edits, and plan mode and refuse every other mode and a missing one.
 
-### TR-006 · BLOCKER · open
+### TR-006 · BLOCKER · fixed
 
 - About: O24, `Escalations`
-- Evidence: test-plan.md § Escalations has no entry for this, and no obligation states it. data-model.md "Applying it" step 3 says "Append an agent the group didn't have. It needs a count", and step 6 lists only two problems, the total and a missing group. A clone override that sets only a model is valid on one branch, and on a branch whose `wfctl.json` has no reviewer of that agent in the group there is no count. No source says whether `review start` stops or skips that entry.
-- Why it matters: code that skips the entry silently runs the committed panel while an override is set, and no planned case would fail.
-- Response: add an `Escalations` entry, and an obligation and case once it's answered.
+- Evidence: no source said what `review start` does with a model-only override for an agent the group lacks.
+- Why it matters: code that skips the entry runs the committed panel while an override is set.
+- Response: fixed by spec.md edge 13, which now states that it stops, and by O31 and C30.
 - Decides: maintainer
 
 ### TR-007 · MAJOR · open
 
 - About: O13, O15, C12, C14, P1
-- Evidence: test-plan.md § Obligations O13 names "auto mode, behind `env` or `uv run`, with stacked short flags, from Bob Shell, and from Codex". local-review-overrides Consequences says the guard "treats anything other than a bare read, `--show-origin`, or `--help` as a write", and contracts/cli.md refuses "any other write", including one that isn't lone and plain.
-- Why it matters: a guard that only looks for `-m`, `-a`, and `-c` passes C12 and misses `--unset`, `-u`, `--rounds`, `--model=sonnet`, `-msonnet`, or a write chained after `&&`.
-- Response: state the record's rule as an obligation, and give C12 a table with every write flag in its long, short, `=`, and attached forms, plus chained, piped, and `bash -c` forms.
+- Evidence: test-plan.md § Cases C12 now reads "refuse every other mode, a missing mode, and every other form" and names no form. O13 names only `env`, `uv run`, and stacked short flags. contracts/cli.md says "A read is `wfctl config review`, with at most a group, `--show-origin` or `-o`, and `--help`. Every other form is a write", and no obligation states that rule.
+- Why it matters: a guard that only looks for `-m`, `-a`, and `-c` can pass C12 and miss `--unset`, `-u`, `-l` alone, `--rounds`, `--model=sonnet`, `-msonnet`, or a write chained after `&&`.
+- Response: state the read list as an obligation, and give C12 a table with every write flag in its long, short, `=`, and attached forms, plus chained, piped, and `bash -c` forms.
 
 ### TR-008 · MAJOR · open
 
 - About: O13, O14, O16, C12
-- Evidence: test-plan.md § Obligations puts O13, O14, and O16 at `unit`, and § Cases C12 is a "guard decision". plan.md puts the detection in `_review_gate.py` and the ask or refusal in `guard/_hook.py`, and SC-002 writes from a main checkout.
-- Why it matters: a decision function can pass while the hook never calls it, or returns before it in the main checkout, and then a write runs with no prompt.
-- Response: add an integration case that feeds the hook its input from a main checkout and a linked worktree and asserts `ask`, refusal, and pass.
+- Evidence: test-plan.md § Obligations puts O13, O14, and O16 at `unit`, and § Cases C12 is a "guard decision". plan.md "How the guard sees a write" says the hook imports the check only for certain terms and returns early for a command with no `/`, so it needs a new term, run before that exit.
+- Why it matters: the decision function can pass while the hook never calls it, and then a plain write runs with no prompt.
+- Response: add an integration case that feeds the hook a plain write, with no `/`, from a main checkout and a linked worktree, and asserts `ask`, refusal, and pass.
 
-### TR-009 · MAJOR · open
+### TR-009 · MAJOR · fixed
 
 - About: `Escalations` E1 and E3, O21
-- Evidence: test-plan.md § Escalations says "No input says" what `-b` does on a detached HEAD, or what `-a` alone and `-u` with `-m` or `-c` do, and "no obligation states it". contracts/cli.md refusals 2 and 10 state all three, and research.md R7 states the `-u` one. The plan lists both files under `Inputs`.
-- Why it matters: code could ship any of the three as a write, and no planned test would fail.
-- Response: add one obligation and case for the three refusals, citing contracts/cli.md, and record E1 and E3 as closed by it.
+- Evidence: the earlier test-plan.md had no obligation for the refusals of `-b` on a detached HEAD, `-a` alone, and `-u` with `-m` or `-c`.
+- Why it matters: any of the three could ship as a write.
+- Response: fixed by O32 and C31.
 
 ### TR-010 · MAJOR · open
 
 - About: O6, O8, O20, O21, O22, C6, C8, C19, C20
-- Evidence: test-plan.md § Cases asserts "file unchanged" only in C21 and C25. contracts/cli.md says every refusal "exits 1, writes nothing, and names the fix".
-- Why it matters: a command that writes first and refuses after passes C6, C8, C19, and C20.
+- Evidence: test-plan.md § Cases asserts an unchanged file in C21, C25, and C31, and O30 covers C29. C6, C8, C19, and C20 don't. contracts/cli.md says every refusal "exits 1, writes nothing, and names the fix".
+- Why it matters: a command that writes first and refuses after passes those four cases.
 - Response: have every refusal case assert exit 1, an unchanged or absent file, and the fix in the message.
 
 ### TR-011 · MAJOR · open
 
 - About: O1, O2, C1, C3
-- Evidence: test-plan.md § Obligations O2 is `unit`, and C3 is a decision table. No case runs `wfctl config review --show-origin` or `-o`, or reads one group with `wfctl config review <group>`. FR-001, FR-002, and contracts/cli.md "Read output" state the command and its lines, including `model not set`.
+- Evidence: test-plan.md § Obligations O2 is `unit`, and C3 is a decision table. No case runs `wfctl config review --show-origin` or `-o`, or reads one group. FR-001, FR-002, and contracts/cli.md "Read output" state the command and its lines, including `model not set`.
 - Why it matters: the flag could be unwired, or `config review code` could be treated as a write, with C3 and C1 passing.
 - Response: add an integration case for `--show-origin` in both forms and for a one-group read.
 
@@ -134,7 +134,7 @@ Every identity matches the plan's `Inputs` table.
 ### TR-015 · MAJOR · open
 
 - About: O3, O23, C4, C21, C25, P5
-- Evidence: test-plan.md § Cases C25 and C21 only refuse an added agent. No case adds one successfully with `-a` and `-c`. data-model.md "Applying it" step 3 appends it, and review-commands-from-trunk, which plan.md keeps, takes its command from the trunk and not the branch.
+- Evidence: test-plan.md § Cases C25 and C21 only refuse an added agent. No case adds one successfully with `-a` and `-c`. data-model.md "Applying it" step 3 appends it, and its command comes from the trunk, not the branch.
 - Why it matters: code could refuse every new agent, or accept one because the branch's `wfctl.json` declares a command, and pass.
 - Response: add a case that adds `codex` to a Claude group and asserts `review start` lists it with the trunk's command, and one where only the branch declares a command and the write is refused.
 
@@ -149,7 +149,7 @@ Every identity matches the plan's `Inputs` table.
 
 - About: O9, C9, P4
 - Evidence: test-plan.md § Obligations O9 names three commands. The design record's Decision also has `relay` call the apply function, and plan.md "Order of work" step 3 says the same.
-- Why it matters: if `relay` reads the committed panel, it rejects the report of a reviewer an override added, and the run can't complete.
+- Why it matters: no case shows that `relay` accepts the report of a reviewer an override added.
 - Response: add a `relay` for an override-added reviewer id to C9.
 
 ### TR-018 · MINOR · open
@@ -178,7 +178,7 @@ Every identity matches the plan's `Inputs` table.
 - About: O26, C23
 - Evidence: test-plan.md § Cases C23 names "tests/test_review_cli.py, existing tests run unchanged", a file and not a test.
 - Why it matters: a later reader can't tell which test shows that output without an override is unchanged.
-- Response: name the test, such as `tests/test_review_cli.py::test_start_prints_the_run_the_reports_path_and_one_line_per_reviewer`, which asserts the exact start lines.
+- Response: name the test, such as `tests/test_review_cli.py::test_start_prints_the_run_the_reports_path_and_one_line_per_reviewer`.
 
 ### TR-022 · MINOR · open
 
@@ -194,6 +194,41 @@ Every identity matches the plan's `Inputs` table.
 - Why it matters: help that names a refused flag with no reason passes.
 - Response: have C17 assert the reason, the trunk setting that controls each.
 
+### TR-024 · BLOCKER · open
+
+- About: O10, C10
+- Evidence: test-plan.md § Cases C10 is "warning and requested model in output and run record", which exercises a model override. contracts/cli.md § `wfctl review start` also states lines for a changed count ("1 claude reviewer instead of 3 (branch override)"), a dropped agent, and an added agent, each with its scope and removal command. FR-010 and SC-003 require the line for every run that used an override, and local-review-overrides names it as what limits the damage.
+- Why it matters: code that warns only when a model is requested passes every case, and a lowered reviewer count runs with no `⚠` line and nothing in the run record.
+- Response: add a table to C10 with a count, a dropped agent, an added agent, and two overrides at once, asserting each exact line, its `-b` form at branch scope, and the run record's `overrides`.
+
+### TR-025 · BLOCKER · open
+
+- About: O3, O4, C4, C5
+- Evidence: test-plan.md § Obligations and § Cases assert no write output. contracts/cli.md says "A write is checked against the panel on the current branch. If a branch override hides a value written for the clone, the output says so", and "Write output" gives the `✓` line and its `undo:` command.
+- Why it matters: a clone write can report that every worktree uses the new model while the current branch keeps the old one, and every case passes.
+- Response: add an obligation for the write output, with a case that writes a clone model under a branch override and asserts the "this branch keeps" line, and one that runs the printed undo command.
+
+### TR-026 · MAJOR · open
+
+- About: O32, C31
+- Evidence: test-plan.md § Cases C31 refuses "`-a` alone". contracts/cli.md says "A write that changes nothing, such as `-l` alone, is refused."
+- Why it matters: code that refuses only `-a` alone passes, and `-l` or `-b` alone could write an empty entry or report success.
+- Response: add `-l` alone and `-b` alone to C31, with the file unchanged.
+
+### TR-027 · MAJOR · open
+
+- About: O12, C11
+- Evidence: test-plan.md § Obligations O12 and C11 run a Sonnet review only. plan.md "The panel skill" says "If the host can't set a model, such as a Bob Shell or Codex coordinator, the skill tells the user before the review runs."
+- Why it matters: the skill could omit that step, and a user would believe reviewers ran on the requested model.
+- Response: add the statement to an obligation, with a walkthrough step that follows the skill under a coordinator that can't set a model.
+
+### TR-028 · MINOR · open
+
+- About: `Escalations` E2, O27
+- Evidence: test-plan.md § Escalations E2 says the spec drops completion, "Held: not built". § Obligations O27 and C24 plan it, and § Open clarifications records the answer.
+- Why it matters: a reader of `Escalations` could leave FR-017 out.
+- Response: remove E2 from `Escalations`, or mark it answered there.
+
 ## Disagreements
 
-1. local-review-overrides says the guard treats anything other than a bare read, `--show-origin`, or `--help` as a write. contracts/cli.md says a command is a write when it has `-m`, `-a`, `-c`, `-r`, or `-u`, and "Anything else is a read". The two differ on a command such as `wfctl config review code -l` or one with an unknown option. The record is accepted, so TR-007 follows it.
+1. TR-006 asked for the maintainer's answer. spec.md records that the agent decided edge 13 under auto-approve, for the maintainer to check at the PR. The finding is `fixed` because a source now states the outcome. The same applies to edge 14, and neither has an `Escalations` entry as E1 and E3 do.

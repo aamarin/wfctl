@@ -1,61 +1,64 @@
 # Plan Review Report
 
 Review state: completed
-Review type: full
+Review type: re-review
 
 ## Reviewed inputs
 
 | Artifact | Content identity | Role |
 | --- | --- | --- |
-| plan.md | b047a0ffa9700f82b326c4479317d76aa9967738 | technical strategy |
-| spec.md | bbfdd9924de02ed22f12ee7556a28b5fe5bce99b | requirements |
+| plan.md | 0c320b8978bb8087adff25daf057fb44b1eb8abc | technical strategy |
+| spec.md | 1f15fd45aa4c23aa6819616906b47b85ca48c0e1 | requirements |
 | .specify/memory/constitution.md | absent | constitution |
 | design.md | a0808f753426d8b76c082aa1af1ae8abe8df88a4 | design-record index |
 | docs/architecture/local-review-overrides.md | 55db1f5116947c55bfc0c55d68e5572d970a031e | architecture record |
 | docs/architecture/reviewer-model-requested-and-observed.md | c4d55efa075b9c0c2fc6d651e3709f629f39c07b | architecture record |
 | docs/architecture/design/1154-override-applied-once.md | 3c7b02108202c4f40661e01de2f2687f7b2fecdb | design record |
 | docs/architecture/agent-facts-stay-per-context.md | 58d81f68e00a8bc29d8b2edabb4eb9c85a2caf7c | architecture record |
-| research.md | 5cef67da3ff1fcba2d0ebb1e5e4835b1ed401f34 | planning evidence |
-| data-model.md | 68503c375e68e423a61c9c8a9902963a95374879 | planning evidence |
-| contracts/cli.md | 02a6ec5f96f6fc252d9d8b6e8724902790560eec | command contract |
+| research.md | 86fc0fdbefbb6fe50b4bf6742a86943ce675546e | planning evidence |
+| data-model.md | 3dc562013336d688c275ecaff67dbc92b9ba7006 | planning evidence |
+| contracts/cli.md | 0197532c22014cf31554c7436bd9527dc755a693 | command contract |
 | quickstart.md | 65debdc0cc5afa3bbc30f2eb27b457d9a1cc47a7 | walkthroughs |
-| test-plan.md | 4e1522d1bd626307728caf9a9b8a8d5f98655108 | test plan |
-| testing-review.md | d923d9461c458420b1bdeb75fb8db3cf7d4e95fb | testing review |
+| test-plan.md | 751547a2ce0c6564166d95d14a93fe3cbcfe6fa4 | test plan |
+| testing-review.md | 4250404d67811c5098f2095fdcd8f11926a42cba | testing review |
+| plan-review.plan.md | b047a0ffa9700f82b326c4479317d76aa9967738 | base of this re-review |
 
 ## Review scope
 
-- Full review: there's no earlier report
 - Lenses: requirements and traceability, architecture and boundaries,
   adversarial implementation and verification
 - Conditional lenses: security and reliability applied, since the feature lets a
   user lower a review panel and adds a guard check on that write
-- Design records: 1 listed in `design.md`,
-  `docs/architecture/design/1154-override-applied-once.md`. The two
-  architecture records `design.md` lists were read too, and
-  `agent-facts-stay-per-context` because `research.md` R3 relies on it
-- Existing code inspected: `wfctl/cli.py` (review commands, `relay`,
-  `_review_groups_or_exit`, `_refuse_unprotected`), `wfctl/_review_config.py`,
-  `wfctl/_review.py` (`start`, `relay`), `wfctl/_review_gate.py`,
-  `wfctl/guard/_hook.py`, `wfctl/evidence/_prompted.py`, and the dispatch step
-  of the `fanning-out-code-review` skill
-- Testing review: `testing-review.md` ran first, and its 23 open `TR` findings
-  are carried as PR-001 to PR-023 at the priority it gave them
+- Changed since the earlier report: `plan.md`, which gained `§ How the guard
+  sees a write` and `§ The panel skill`, and `spec.md`, `research.md`,
+  `data-model.md`, `contracts/cli.md`, `test-plan.md`, and `testing-review.md`.
+  Each was read in full, and the whole of `plan.md` was reviewed against them
+- Existing code inspected: `wfctl/guard/_hook.py`, `wfctl/_review_gate.py`
+  (`refusal`, `read`, `_prompt_will_ask`), `wfctl/_review.py` (`start`),
+  `wfctl/cli.py` (the review commands, `relay`, `_refuse_unprotected`),
+  `wfctl/_review_config.py`, `wfctl/evidence/_prompted.py`, and
+  `.github/scripts/check_imports.baseline`
+- Testing review: `testing-review.md` ran again. Its open `TR` findings are
+  carried at the priority it gave them, and the four new ones without an earlier
+  entry are PR-031 to PR-034. TR-028 is the same gap as PR-030, so it stays
+  under that ID
 - Reviewers: the lenses above, run in sequence by one agent in a fresh context
 
 ## Summary
 
-BLOCKER: 7
+BLOCKER: 2
 MAJOR: 13
-MINOR: 10
+MINOR: 7
 
-Of these, PR-001 to PR-023 come from the testing review, and PR-024 to PR-029
-come from this review. The main open themes are:
+13 earlier findings are fixed: PR-001 to PR-006, PR-009, and PR-024 to PR-029.
+The main open themes are:
 
-1. The test plan lets several guard and refusal behaviors ship untested.
-2. The accepted record and the command contract define a guarded write in
-   opposite ways (PR-024).
-3. The plan leaves two paths where a write could happen with no prompt
-   (PR-025, PR-026).
+1. No test case shows the warning for a count, dropped agent, or added agent
+   override (PR-031).
+2. No test case asserts what a write prints, including the line for a value a
+   branch override hides (PR-032).
+3. The term the plan adds to the guard misses a write to the override folder
+   that doesn't name the file (PR-035).
 
 ## Findings
 
@@ -63,115 +66,94 @@ come from this review. The main open themes are:
 
 - Priority: BLOCKER
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `test-plan.md § Obligations O22` and `§ Cases C20` name no stage for the
-    count check
-  - `data-model.md § Applying it`, step 6, checks the total when the override is
-    applied
-- Finding: Code that checks counts only on a write passes C20.
+  - `test-plan.md § Cases C27`
+- Finding: The earlier test plan checked counts with no stage named.
 - Why it matters: A later change to `wfctl.json` can leave a group with no
-  reviewers, and that run has nothing to wait for.
-- Suggested response: Add a case where a stored override gives 0, and then 21,
-  reviewers, and `review start` stops with no run written.
+  reviewers.
+- Suggested response: Fixed by C27.
 - Corroborated by: testing review
 
 ### PR-002: TR-002, no case removes a stale override
 
 - Priority: BLOCKER
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `test-plan.md § Obligations O24` covers only that `review start` stops
-  - `spec.md § Edge Cases` 8 and `contracts/cli.md § Refusals` also require the
-    named command and an `--unset` that takes the missing group
-- Finding: Code that applies the unknown-group refusal to `--unset` passes every
-  planned case.
+  - `test-plan.md § Obligations O24` and `§ Cases C28`
+- Finding: The earlier test plan never ran the named removal command.
 - Why it matters: A stale override would have no command that removes it.
-- Suggested response: Assert the named command, run it, and assert that the
-  entry is gone and `review start` works.
+- Suggested response: Fixed by C28.
 - Corroborated by: testing review
 
 ### PR-003: TR-003, no case refuses a write under Claude Code without the guard hook
 
 - Priority: BLOCKER
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `test-plan.md § Cases C13` covers Codex and Bob Shell only
-  - `contracts/cli.md § Refusals` 11 and `research.md R5` also name a missing
-    guard hook
-- Finding: No obligation or case covers the missing hook.
-- Why it matters: Without the hook nothing asks the user, and every planned case
-  would still pass.
-- Suggested response: Add the missing-hook case, plus one where a plain terminal
-  writes.
+  - `test-plan.md § Obligations O30` and `§ Cases C29`
+- Finding: The earlier test plan had no case for the missing hook.
+- Why it matters: Without the hook nothing asks the user.
+- Suggested response: Fixed by O30 and C29.
 - Corroborated by: testing review
 
 ### PR-004: TR-004, C15 misses a quoted path and other spellings of a file write
 
 - Priority: BLOCKER
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `test-plan.md § Cases C15` lists a redirect, `tee`, `cp`, and `rm`
-  - `research.md R6` matches unquoted text, and `local-review-overrides` T1
-    requires a shell write to stay caught
-- Finding: `echo {} > ".git/wfctl/config.json"` can pass code that follows R6
-  literally while C15 passes.
+  - `test-plan.md § Cases C15`
+- Finding: The earlier C15 listed four writers and no quoted or relative path.
 - Why it matters: The override file could be written with no prompt.
-- Suggested response: Add quoted targets, an absolute path from a linked
-  worktree, `cd .git && ... > wfctl/config.json`, and `sed -i` or `mv`.
+- Suggested response: Fixed by the longer C15.
 - Corroborated by: testing review
 
 ### PR-005: TR-005, C12 refuses two modes where the contract asks
 
 - Priority: BLOCKER
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `test-plan.md § Cases C12` and `§ Obligations O14` ask in default mode only
-  - `contracts/cli.md § Worktree guard` and `research.md R4` also ask in
-    accept-edits and plan mode
-- Finding: A test written from C12 can require the opposite of what the sources
-  state.
-- Why it matters: The implementation and its test would disagree with the
-  contract.
-- Suggested response: Ask in all three modes, and refuse in every other mode and
-  when the mode is missing.
+  - `test-plan.md § Obligations O14` and `§ Cases C12`
+- Finding: The earlier C12 asked in default mode only.
+- Why it matters: A test could require the opposite of what the contract states.
+- Suggested response: Fixed by O14 and C12.
 - Corroborated by: testing review
 
 ### PR-006: TR-006, no source says what a model-only override does when the group lacks the agent
 
 - Priority: BLOCKER
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `test-plan.md § Escalations` has no entry and no obligation states it
-  - `data-model.md § Applying it`, step 3, needs a count to append an agent, and
-    step 6 doesn't list a missing count as a problem
-- Finding: A clone model override is valid on one branch and has no count on a
-  branch whose group lacks that agent.
+  - `spec.md § Edge Cases` 13
+  - `test-plan.md § Obligations O31` and `§ Cases C30`
+- Finding: No source stated the outcome.
 - Why it matters: Code that skips the entry runs the committed panel while an
-  override is set, and no case would fail.
-- Suggested response: The maintainer decides whether `review start` stops or
-  skips. Then add the obligation and case.
+  override is set.
+- Suggested response: Fixed by edge case 13, which the maintainer has yet to
+  check at the PR.
 - Corroborated by: testing review
 
-### PR-007: TR-007, the guard cases miss most write spellings and chained forms
+### PR-007: TR-007, the guard cases name no write spellings or chained forms
 
 - Priority: MAJOR
 - Category: Verification Gap
 - Status: open
 - Evidence:
-  - `test-plan.md § Obligations O13` names a few spellings
-  - `local-review-overrides § Consequences` and `contracts/cli.md § Worktree
-    guard` cover every write
+  - `test-plan.md § Cases C12`: "every other form", with no form named
+  - `test-plan.md § Obligations O13` names `env`, `uv run`, and stacked short
+    flags only
+  - `contracts/cli.md`, under the option table, states the read forms, and no
+    obligation does
 - Finding: A guard that only looks for `-m`, `-a`, and `-c` passes C12.
-- Why it matters: `--unset`, `--rounds`, `--model=sonnet`, `-msonnet`, or a
-  chained write could run with no prompt.
-- Suggested response: Give C12 a table of every write flag in each form, plus
-  chained, piped, and `bash -c` forms.
+- Why it matters: `--unset`, `-u`, `-l` alone, `--rounds`, `--model=sonnet`,
+  `-msonnet`, or a chained write could run with no prompt.
+- Suggested response: State the read list as an obligation, and give C12 a table
+  of every write flag in each form, plus chained, piped, and `bash -c` forms.
 - Corroborated by: testing review
 
 ### PR-008: TR-008, the guard is tested at unit level only
@@ -181,38 +163,35 @@ come from this review. The main open themes are:
 - Status: open
 - Evidence:
   - `test-plan.md § Obligations` puts O13, O14, and O16 at `unit`
-  - `plan.md § Project Structure` splits detection and the ask across two files
+  - `plan.md § How the guard sees a write` needs a new term and a check ahead of
+    the `/` exit
 - Finding: A decision function can pass while the hook never calls it.
-- Why it matters: A write would run with no prompt.
-- Suggested response: Feed the hook its input from a main checkout and a linked
-  worktree, and assert ask, refusal, and pass.
+- Why it matters: A plain write would run with no prompt.
+- Suggested response: Feed the hook a plain write from a main checkout and a
+  linked worktree, and assert ask, refusal, and pass.
 - Corroborated by: testing review
 
 ### PR-009: TR-009, three refusals in the contract have no obligation
 
 - Priority: MAJOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `test-plan.md § Escalations` E1 and E3 say no input covers them
-  - `contracts/cli.md § Refusals` 2 and 10 state all three
-- Finding: `-b` on a detached HEAD, `-a` alone, and `-u` with `-m` or `-c` could
-  ship as writes.
-- Why it matters: No planned test would fail.
-- Suggested response: Add one obligation and case citing the contract, and close
-  E1 and E3.
+  - `test-plan.md § Obligations O32` and `§ Cases C31`
+- Finding: The earlier test plan had no obligation for the three refusals.
+- Why it matters: Any of the three could ship as a write.
+- Suggested response: Fixed by O32 and C31.
 - Corroborated by: testing review
 
-### PR-010: TR-010, most refusal cases don't assert that nothing was written
+### PR-010: TR-010, four refusal cases don't assert that nothing was written
 
 - Priority: MAJOR
 - Category: Verification Gap
 - Status: open
 - Evidence:
-  - `test-plan.md § Cases` asserts an unchanged file only in C21 and C25
+  - `test-plan.md § Cases C6, C8, C19, C20`
   - `contracts/cli.md § Refusals` requires it of every refusal
-- Finding: A command that writes first and refuses after passes C6, C8, C19, and
-  C20.
+- Finding: A command that writes first and refuses after passes those cases.
 - Why it matters: A refused write could still change the panel.
 - Suggested response: Assert exit 1, an unchanged or absent file, and the fix in
   the message in every refusal case.
@@ -239,7 +218,7 @@ come from this review. The main open themes are:
 - Status: open
 - Evidence:
   - `test-plan.md § Cases C3` names no mixed fields
-  - `data-model.md § Applying it`, step 2, resolves each agent and field
+  - `data-model.md § Applying it`, step 2
 - Finding: Code that replaces the whole clone entry with the branch entry passes.
 - Why it matters: A clone model is dropped when the branch sets only a count.
 - Suggested response: Add a mixed-field row and a two-agent row.
@@ -252,7 +231,7 @@ come from this review. The main open themes are:
 - Status: open
 - Evidence:
   - `test-plan.md § Cases C7`
-  - `research.md R7`: with `-a`, only that agent's override is removed
+  - `research.md R7`
 - Finding: Code that ignores `-a` removes the whole group's override and passes.
 - Why it matters: The user loses an override they meant to keep.
 - Suggested response: Add `--unset -a` to C7.
@@ -311,8 +290,7 @@ come from this review. The main open themes are:
   - `1154-override-applied-once § Decision` and `plan.md § Order of work` 3 name
     `relay` too
 - Finding: No case runs `relay` for a reviewer an override added.
-- Why it matters: A blocked reviewer's report might not be saved, and the run
-  couldn't complete.
+- Why it matters: A blocked reviewer's report might not be saved.
 - Suggested response: Add that `relay` to C9.
 - Corroborated by: testing review
 
@@ -323,7 +301,7 @@ come from this review. The main open themes are:
 - Status: open
 - Evidence:
   - `test-plan.md § Cases C14`
-  - `research.md R6` lets a read-only command pass
+  - `research.md R6`
 - Finding: A guard that refuses `cat .git/wfctl/config.json` passes every case.
 - Why it matters: A harmless read would be blocked.
 - Suggested response: Add that near miss to C14.
@@ -335,7 +313,7 @@ come from this review. The main open themes are:
 - Category: Verification Gap
 - Status: open
 - Evidence:
-  - `test-plan.md § Cases C2` asserts only that the file stays absent
+  - `test-plan.md § Cases C2`
 - Finding: A read that rewrites an existing file passes.
 - Why it matters: The issue requires a read to change nothing.
 - Suggested response: Run C2 once with an override present and compare bytes.
@@ -361,7 +339,7 @@ come from this review. The main open themes are:
 - Category: Verification Gap
 - Status: open
 - Evidence:
-  - `test-plan.md § Cases C23` names `tests/test_review_cli.py`
+  - `test-plan.md § Cases C23`
 - Finding: A reader can't tell which test shows unchanged output.
 - Why it matters: SC-004 has no named evidence.
 - Suggested response: Name the test that asserts the exact start lines.
@@ -374,7 +352,7 @@ come from this review. The main open themes are:
 - Status: open
 - Evidence:
   - `test-plan.md § Cases C24`
-  - `contracts/cli.md` completes from `wfctl.json` and the default groups
+  - `contracts/cli.md`: Tab completes from `wfctl.json` and the default groups
 - Finding: Completion could omit `security` and `code` with no `review` key.
 - Why it matters: FR-017 would be half met.
 - Suggested response: Add that repository to C24.
@@ -387,7 +365,7 @@ come from this review. The main open themes are:
 - Status: open
 - Evidence:
   - `test-plan.md § Obligations O18`
-  - `spec.md § FR-015` requires the reason
+  - `spec.md § FR-015`
 - Finding: Help that names a refused flag with no reason passes.
 - Why it matters: FR-015 would be half met.
 - Suggested response: Assert the trunk setting that controls each.
@@ -397,135 +375,180 @@ come from this review. The main open themes are:
 
 - Priority: BLOCKER
 - Category: Architecture / Decision Conflict
-- Status: open
+- Status: fixed
 - Evidence:
-  - `local-review-overrides § Consequences`: the guard treats anything other
-    than a bare read, `--show-origin`, or `--help` as a write
-  - `contracts/cli.md`, under the option table: a command is a write when it has
-    `-m`, `-a`, `-c`, `-r`, or `-u`, and anything else is a read
-- Finding: The record lists what is a read and treats the rest as a write. The
-  contract lists what is a write and treats the rest as a read. They differ on
-  an unknown option, a form the parser doesn't split, and a command such as
-  `wfctl config review code -l`.
-- Why it matters: Under the contract's rule, a write spelled in a way the guard
-  doesn't parse passes with no prompt. Under the record's rule, it asks or is
-  refused. An implementer has to pick one, and the choice decides whether the
-  guard fails open.
-- Suggested response: Change the contract to the record's rule, and name the
-  read forms exactly, including a group argument and `-o`.
-- Corroborated by: testing review, under `§ Disagreements`
+  - `contracts/cli.md`, under the option table: the read forms are listed, and
+    every other form is a write for the command and the guard
+  - `local-review-overrides § Consequences`
+- Finding: The earlier contract listed the writes and treated the rest as reads.
+- Why it matters: A write the guard didn't parse would pass with no prompt.
+- Suggested response: Fixed by the revised contract.
+- Corroborated by: testing review
 
 ### PR-025: The plan doesn't say how a `config review` command reaches the guard check
 
 - Priority: MAJOR
 - Category: Risk / Failure Mode
-- Status: open
+- Status: fixed
 - Evidence:
-  - `wfctl/guard/_hook.py § worktree_guard` imports `_review_gate` only when the
-    command holds one of a fixed list of terms, such as `sign`, `accept`, or
-    `arch`, and returns 0 for a command with no `/`
-  - `wfctl config review code -m sonnet` holds none of those terms and no `/`
-  - `plan.md § Project Structure` says `_review_gate.py` finds the write and
-    `_hook.py` asks, and doesn't mention either early exit
-- Finding: A new check inside `_review_gate.py` never runs for a plain write
-  unless the term list in `_hook.py` grows. The same applies to a file write
-  such as `cp x .git/wfctl/config.json`. `_review_gate.refusal` also returns
-  only a refusal or nothing, so the ask needs a path the plan doesn't describe.
-- Why it matters: Missing either change gives no prompt at all. PR-008 is the
-  test side of the same risk.
-- Suggested response: State in the plan which terms the fast path adds, matched
-  with quotes removed, that the check sits before the `/` exit, and how the ask
-  answer gets from the check to the hook's output.
+  - `plan.md § How the guard sees a write`: names the new term, places the check
+    ahead of the `/` exit, and says `_hook.py` returns `ask`
+- Finding: The earlier plan mentioned neither early exit nor the ask path.
+- Why it matters: A plain write would get no prompt.
+- Suggested response: Fixed by the new section. The term it names has its own
+  gap, in PR-035.
 - Corroborated by: single reviewer
 
 ### PR-026: A write from an agent wfctl can't detect happens with no prompt
 
 - Priority: MAJOR
 - Category: Requirement / Plan Mismatch
-- Status: open
+- Status: fixed
 - Evidence:
-  - `spec.md § FR-012`: a write is refused where the host can't ask
-  - `research.md R5`: the command refuses under Codex, Bob Shell, and Claude
-    Code without the hook, and a plain terminal may write
-  - `agent-facts-stay-per-context § Consequences`: Codex and Copilot get no
-    worktree guard hook
-  - `wfctl/evidence/_prompted.py` has markers for Claude Code, Codex, and Bob
-    Shell, and none for Copilot
-- Finding: A Copilot shell looks like a plain terminal to the command, and no
-  guard runs there, so its write goes through. The plan states no assumption
-  about this.
-- Why it matters: An agent can lower its own panel on a supported host, against
-  FR-012 and the record's rule that each write waits for the user.
-- Suggested response: The maintainer either records the limit in the plan and
-  the record's `Accepts` list, or requires a terminal for a write when no
-  Claude Code guard can ask.
+  - `spec.md § Edge Cases` 14
+  - `research.md R5` and `contracts/cli.md § Refusals` 11
+- Finding: A Copilot shell looked like a plain terminal to the command.
+- Why it matters: An agent could lower its own panel.
+- Suggested response: Fixed by requiring a terminal for any shell outside Claude
+  Code.
 - Corroborated by: single reviewer
 
 ### PR-027: A clone write can be shadowed by a branch override without saying so
 
 - Priority: MINOR
 - Category: Missing Information
-- Status: open
+- Status: fixed
 - Evidence:
-  - `spec.md § FR-005`: branch wins over clone
-  - `contracts/cli.md § Write output` says a clone write applies in every
-    worktree of the clone
-  - `data-model.md § Applying it` doesn't say which view a write is checked
-    against
-- Finding: With a branch override set, a clone write changes nothing on that
-  branch while the output says it applies everywhere. No artifact says whether
-  the count refusals use the current branch's panel or the clone's alone.
-- Why it matters: The user can believe a setting is active when it isn't.
-- Suggested response: Check a write against the current branch's panel, and
-  print a line when a branch override hides the value just written.
+  - `contracts/cli.md`, under the option table: a write is checked against the
+    current branch's panel, and the output names a value the branch hides
+- Finding: No artifact said what a shadowed clone write prints.
+- Why it matters: The user could believe a setting was active.
+- Suggested response: Fixed by the contract. The test side is PR-032.
 - Corroborated by: single reviewer
 
 ### PR-028: The warning line for a count override isn't defined
 
 - Priority: MINOR
 - Category: Missing Information
-- Status: open
+- Status: fixed
 - Evidence:
-  - `spec.md § FR-010`: each start that uses an override names it
-  - `contracts/cli.md § wfctl review start` shows the model form only
-- Finding: No artifact shows the line for a count, a dropped agent, or an added
-  one.
-- Why it matters: A lowered count is the change that weakens a review, so its
-  line is the one the user most needs to read.
-- Suggested response: Add the count and dropped-agent lines to the contract.
+  - `contracts/cli.md § wfctl review start`: lines for a count, a dropped agent,
+    and an added agent
+- Finding: The earlier contract showed the model line only.
+- Why it matters: A lowered count weakens a review.
+- Suggested response: Fixed by the contract. The test side is PR-031.
 - Corroborated by: single reviewer
 
 ### PR-029: A coordinator that can't name a model has no stated behavior
 
 - Priority: MINOR
 - Category: Missing Information
-- Status: open
+- Status: fixed
 - Evidence:
-  - `spec.md § FR-011`: each reviewer is started with the requested model
-  - `plan.md § Project Structure` changes the skill to start a reviewer on the
-    requested model
-  - an override written from Claude Code is read by every session in the clone
-- Finding: No artifact says what a Bob Shell or Codex coordinator does with
-  `model=sonnet` on a `claude` reviewer.
-- Why it matters: The run record names a model the reviewer may not run on.
-- Suggested response: Have the skill tell the coordinator to say so to the user
-  when its host can't set the model.
+  - `plan.md § The panel skill`
+- Finding: No artifact said what a Bob Shell or Codex coordinator does.
+- Why it matters: The run record could name a model the reviewer didn't run on.
+- Suggested response: Fixed by the new section. The test side is PR-034.
 - Corroborated by: single reviewer
 
-### PR-030: The test plan still says shell completion isn't built
+### PR-030: TR-028, the test plan still says shell completion isn't built
 
 - Priority: MINOR
 - Category: Verification Gap
 - Status: open
 - Evidence:
-  - `test-plan.md § Escalations` E2: the spec drops completion, and it's not
-    built
-  - `test-plan.md § Obligations O27` and `§ Open clarifications` plan it, per
-    `spec.md § FR-017`
+  - `test-plan.md § Escalations` E2: "Held: not built"
+  - `test-plan.md § Obligations O27` and `§ Open clarifications` plan it
 - Finding: The same document both plans completion and holds it as not built.
 - Why it matters: A reader of `Escalations` could leave FR-017 out.
-- Suggested response: Remove E2 from `Escalations` and from the completion
-  criteria.
+- Suggested response: Remove E2 from `Escalations`, or mark it answered there.
+- Corroborated by: testing review
+
+### PR-031: TR-024, no case shows the warning for a count, dropped agent, or added agent override
+
+- Priority: BLOCKER
+- Category: Verification Gap
+- Status: open
+- Evidence:
+  - `test-plan.md § Obligations O10` and `§ Cases C10`, which exercise a model
+    override
+  - `contracts/cli.md § wfctl review start`
+  - `spec.md § FR-010, SC-003`
+  - `local-review-overrides § Threat model`, under `Accepts`
+- Finding: Code that warns only when a model is requested passes every case.
+- Why it matters: A lowered reviewer count runs with no `⚠` line and nothing in
+  the run record.
+- Suggested response: Add a table to C10 with a count, a dropped agent, an added
+  agent, and two overrides at once, asserting each exact line, its `-b` form,
+  and the run record's `overrides`.
+- Corroborated by: testing review
+
+### PR-032: TR-025, no case asserts the write output, including the line for a hidden value
+
+- Priority: BLOCKER
+- Category: Verification Gap
+- Status: open
+- Evidence:
+  - `test-plan.md § Obligations O3, O4` and `§ Cases C4, C5`
+  - `contracts/cli.md § Write output`, and the hidden value line above
+    `§ Read output`
+- Finding: No obligation or case asserts what a write prints.
+- Why it matters: A clone write can report that every worktree uses the new
+  model while the current branch keeps the old one.
+- Suggested response: Add an obligation for the write output, with a case that
+  writes a clone model under a branch override, and one that runs the printed
+  undo command.
+- Corroborated by: testing review
+
+### PR-033: TR-026, no case refuses `-l` or `-b` alone
+
+- Priority: MAJOR
+- Category: Verification Gap
+- Status: open
+- Evidence:
+  - `test-plan.md § Cases C31` refuses "`-a` alone"
+  - `contracts/cli.md`: a write that changes nothing, such as `-l` alone, is
+    refused
+- Finding: Code that refuses only `-a` alone passes.
+- Why it matters: `-l` or `-b` alone could write an empty entry or report
+  success.
+- Suggested response: Add both to C31, with the file unchanged.
+- Corroborated by: testing review
+
+### PR-034: TR-027, no case covers a coordinator that can't set a reviewer's model
+
+- Priority: MAJOR
+- Category: Verification Gap
+- Status: open
+- Evidence:
+  - `test-plan.md § Obligations O12` and `§ Cases C11` run a Sonnet review only
+  - `plan.md § The panel skill`
+- Finding: The skill could omit the step that tells the user.
+- Why it matters: A user would believe reviewers ran on the requested model.
+- Suggested response: Add the statement to an obligation, with a walkthrough step
+  under a coordinator that can't set a model.
+- Corroborated by: testing review
+
+### PR-035: The guard's new term misses a write to the override folder
+
+- Priority: MAJOR
+- Category: Requirement / Plan Mismatch
+- Status: open
+- Evidence:
+  - `plan.md § How the guard sees a write`: the new term needs `config`, and
+    also `review` or `wfctl`
+  - `research.md R6` and `contracts/cli.md § Worktree guard`: refuse a shell
+    write naming `.git/wfctl` or `wfctl/config.json`
+  - `wfctl/guard/_hook.py § worktree_guard`: no term in the current list matches
+    `.git/wfctl`
+- Finding: `rm -rf .git/wfctl`, `mv .git/wfctl /tmp/x`, and
+  `cp -r /tmp/seed/. .git/wfctl/` hold no `config`, so the hook never imports
+  the check. The last one can write `config.json` without naming it.
+- Why it matters: An agent can remove or replace the override file, although
+  `research.md R6` says the command is refused. The record's must-catch T1,
+  which names the file, is still caught.
+- Suggested response: Have the term also match a command that holds `.git` and
+  `wfctl`, and add `rm -rf .git/wfctl` and a directory copy to C15.
 - Corroborated by: single reviewer
 
 ## Requirement-to-plan trace
@@ -533,48 +556,54 @@ come from this review. The main open themes are:
 | Requirement / criterion | Plan location | Review note |
 | --- | --- | --- |
 | FR-001, FR-002 | plan.md § Order of work 2; contracts/cli.md § Read output | PR-011 |
-| FR-003, FR-004 | plan.md § Summary; data-model.md | PR-027 |
+| FR-003, FR-004 | plan.md § Summary; data-model.md | PR-032 |
 | FR-005 | data-model.md § Applying it | PR-012 |
 | FR-006, FR-007 | contracts/cli.md § Refusals; research.md R7 | PR-013 |
 | FR-008 | contracts/cli.md § Refusals | covered |
 | FR-009 | research.md R1; plan.md § Order of work 3 | PR-017 |
-| FR-010 | data-model.md § Run record | PR-028 |
-| FR-011 | plan.md § Project Structure, the skill | PR-029 |
-| FR-012 | research.md R4, R5 | PR-024, PR-025, PR-026 |
-| FR-013 | research.md R6 | PR-004, PR-025 |
+| FR-010 | data-model.md § Run record; contracts/cli.md § wfctl review start | PR-031 |
+| FR-011 | plan.md § The panel skill | PR-034 |
+| FR-012 | plan.md § How the guard sees a write; research.md R4, R5 | PR-007, PR-008 |
+| FR-013 | research.md R6; plan.md § How the guard sees a write | PR-035 |
 | FR-014 | 1154-override-applied-once § Decision | covered |
 | FR-015, FR-016 | plan.md § Project Structure, `docs/reference.md` | PR-023 |
 | FR-017 | plan.md § Order of work 5 | PR-022, PR-030 |
 | SC-001, SC-002 | quickstart.md § Scopes | covered |
-| SC-003 | data-model.md § Run record | PR-028 |
+| SC-003 | data-model.md § Run record | PR-031 |
 | SC-004 | contracts/cli.md § wfctl review start | PR-021 |
 
 ## Assumptions challenged
 
-- Claude Code takes a model name when it starts a helper. It holds: the agent
-  tool takes `sonnet`, `opus`, `haiku`, and `fable`, the list in `research.md`
-  R3.
-- A hook can ask for one command. It holds: `_hook.py` already returns `ask`
-  for spec root git commands.
+- Claude Code takes a model name when it starts a helper. It holds for the names
+  in `research.md R3`.
+- A hook can ask for one command. It holds: `_hook.py` already returns `ask` for
+  spec root git commands, and `_host_wont_ask` names the modes.
 - `review check` reads the roster from the run record, so a later override
-  doesn't change an earlier run. It holds, and `_review.relay` checks ids
-  against the run record too.
-- Every host that can't ask is detectable. It doesn't hold (PR-026).
+  doesn't change an earlier run. It holds.
+- The new module stays inside one context. It holds:
+  `check_imports.baseline` places `_review.py`, `_review_config.py`, and
+  `_review_gate.py` in `evidence`.
+- `plan.md § Technical Context` says a guarded command that isn't about
+  `config review` imports nothing new. The new term also matches commands such
+  as `uv run wfctl check config`, so it holds only approximately. The cost is
+  one import, and no finding is filed.
 
 ## Reviewer disagreement
 
-- PR-017 is carried at the testing review's priority. Its stated consequence is
-  narrower in the source than written there: `_review.relay` matches a
-  reviewer id against the run record, not against the current panel, so a
-  `relay` that reads the committed panel still finds an added reviewer in an
-  existing group. The missing case stays a gap.
+- PR-017 is carried at the testing review's priority. Its consequence is
+  narrower in the source than written there: `_review.relay` matches a reviewer
+  id against the run record, so a `relay` that reads the committed panel still
+  finds an added reviewer in an existing group. The missing case stays a gap.
+- The testing review marks PR-006's source gap closed because `spec.md` now
+  states the outcome. It notes that the agent decided edge cases 13 and 14 under
+  auto-approve, and that neither has an `Escalations` entry.
 
 ## Strengths worth preserving
 
 - `1154-override-applied-once` puts the override in one function and keeps the
   guard and CI out of it, so the required groups can't change.
 - `plan.md § Order of work` ships the guard in the same change as the writes.
-- `research.md` R2 keeps the `model` field in `run.json` and adds
+- `research.md R2` keeps the `model` field in `run.json` and adds
   `requested_model`, so run records on disk still read.
 
 ## Source freshness

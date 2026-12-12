@@ -65,7 +65,7 @@ tests/
 
 ## How the guard sees a write
 
-`guard/_hook.py` imports `_review_gate` only for commands holding certain terms, and it returns early for a command with no `/`. A plain write has neither, so the hook gets one more term: the command, with quotes removed, holds `config` and also `review` or `wfctl`. The check runs before the `/` exit.
+`guard/_hook.py` imports `_review_gate` only for commands holding certain terms, and it returns early for a command with no `/`. A plain write has neither, so the hook gets one more term: the command, with quotes removed, holds `config` and also `review` or `wfctl`, or holds `.git` and `wfctl`. The second pair catches a write to the folder that doesn't name the file, such as `cp -r seed/. .git/wfctl/`. The check runs before the `/` exit.
 
 `_review_gate.py` says whether the text is a config write, a write to the override file, or neither. For a plain config write, `_hook.py` returns `ask` when `_host_wont_ask` finds a mode that asks. It refuses in every other case.
 

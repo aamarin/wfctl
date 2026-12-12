@@ -14,7 +14,7 @@ Depth: full
 | docs/architecture/design/1154-override-applied-once.md | 3c7b02108202c4f40661e01de2f2687f7b2fecdb |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 | issue #1154 | 2dc47141931b2bbc7ba6ff82a51128259cfda73e |
-| plan.md | 0c320b8978bb8087adff25daf057fb44b1eb8abc |
+| plan.md | bdfc5a86c1af5c9eba318404e520627956ee6336 |
 | research.md | 86fc0fdbefbb6fe50b4bf6742a86943ce675546e |
 | data-model.md | 3dc562013336d688c275ecaff67dbc92b9ba7006 |
 | quickstart.md | 65debdc0cc5afa3bbc30f2eb27b457d9a1cc47a7 |
@@ -61,6 +61,8 @@ Depth: full
 | O30 | FR-012, spec edge 14 | A write is refused under Claude Code without the guard hook and from a shell with no terminal, works from a plain terminal, and writes nothing when refused | integration | planned | C29 |
 | O31 | spec edge 13 | A model-only override for an agent the group lacks stops `review start` and names the removal command | integration | planned | C30 |
 | O32 | spec edge 12 | `-b` on a detached HEAD, `-a` with nothing to change, and `-u` with `-m` or `-c` are refused and write nothing | integration | planned | C31 |
+| O33 | FR-010, SC-003, contracts `wfctl review start` | A start under a count, dropped-agent, or added-agent override prints its `⚠` line with the removal command, and stores it in the run record | integration | planned | C32 |
+| O34 | contracts write output | A write prints what changed and the command that undoes it, and says so when a branch override hides a value written for the clone | integration | planned | C33 |
 
 ## Cases
 
@@ -80,7 +82,7 @@ Depth: full
 | C12 | new: guard decision over mode and spelling: ask in default, accept-edits, and plan mode; refuse every other mode, a missing mode, and every other form | O13, O14 | yes |
 | C13 | new: the command refuses a write under Codex and Bob Shell markers | O13 | yes |
 | C14 | new: reads and quoted mentions pass the guard | O15 | |
-| C15 | new: redirect, `tee`, `cp`, `rm`, `sed -i`, and `mv` on the override file, with a quoted target, an absolute path from a linked worktree, and `cd .git` then `wfctl/config.json` | O16 | yes |
+| C15 | new: redirect, `tee`, `cp`, `rm`, `sed -i`, and `mv` on the override file, with a quoted target, an absolute path from a linked worktree, and `cd .git` then `wfctl/config.json`, plus writes that name only the folder: `rm -rf .git/wfctl`, `mv .git/wfctl /tmp/x`, and `cp -r /tmp/seed/. .git/wfctl/` | O16 | yes |
 | C16 | new: required groups unchanged with an override present | O17 | |
 | C17 | new: help text lists options, scopes, and refusals | O18 | yes |
 | C18 | walkthrough: follow the documented restore steps | O19 | |
@@ -97,6 +99,8 @@ Depth: full
 | C29 | new: a write with no guard hook, with no terminal, and from a plain terminal | O30 | yes |
 | C30 | new: a model-only override for an absent agent stops `review start` | O31 | yes |
 | C31 | new: detached HEAD with `-b`, `-a` alone, and `-u` with `-m` or `-c`; file unchanged | O32 | yes |
+| C32 | new: a lowered count, a dropped agent, and an added agent, each checking the line and the run record | O33 | yes |
+| C33 | new: write output for a clone and a branch write, and a clone write hidden by a branch override | O34 | yes |
 
 ## Failure families
 
@@ -133,16 +137,9 @@ Every `planned` case passes, both walkthroughs are run, and E1 and E2 are answer
 
 Verdict: gaps
 
-- TR-001 (BLOCKER) No case shows a stored override that later gives 0 or more than 20 reviewers.
-- TR-002 (BLOCKER) No case removes a stale override, or checks that `review start` names the command.
-- TR-003 (BLOCKER) No case refuses a write under Claude Code without the guard hook.
-- TR-004 (BLOCKER) C15 misses a quoted path and other spellings of a write to the override file.
-- TR-005 (BLOCKER) C12 refuses accept-edits and plan mode, where the contract asks.
-- TR-006 (BLOCKER) No source says what applying a model-only override does when the group lacks that agent. Decides: maintainer.
-- TR-007 (MAJOR) The guard cases miss most write spellings and chained forms.
-- TR-008 (MAJOR) The guard is tested at unit level only, with no main checkout hook case.
-- TR-009 (MAJOR) The refusals in E1 and E3 are stated in the contract and have no obligation.
-- TR-010 (MAJOR) Most refusal cases don't assert that nothing was written.
+- TR-007 (MAJOR) The guard cases name no write spellings or chained forms.
+- TR-008 (MAJOR) The guard is tested at unit level only, so the hook's early exits go untested.
+- TR-010 (MAJOR) C6, C8, C19, and C20 don't assert that nothing was written.
 - TR-011 (MAJOR) No case runs `--show-origin` or a one-group read through the command.
 - TR-012 (MAJOR) Precedence per field and per agent across scopes isn't tested.
 - TR-013 (MAJOR) `--unset -a` has no case.
@@ -156,8 +153,13 @@ Verdict: gaps
 - TR-021 (MINOR) C23 names a file and not a test.
 - TR-022 (MINOR) C24 omits the default groups.
 - TR-023 (MINOR) C17 doesn't assert why a setting is refused.
+- TR-024 (BLOCKER) No case shows the warning for a count, dropped agent, or added agent override.
+- TR-025 (BLOCKER) No case asserts the write output, including the line for a value a branch override hides.
+- TR-026 (MAJOR) No case refuses `-l` or `-b` alone.
+- TR-027 (MAJOR) No case covers a coordinator that can't set a reviewer's model.
+- TR-028 (MINOR) E2 still holds completion as not built, though O27 plans it.
 
-Reviewed: test-plan.md (planned part) 0841d9935d22eb43ea09df8360f72246d3c32aa4 on 2026-12-12T13:06Z
+Reviewed: test-plan.md (planned part) 4ff602c83456f511b59016655bb9e66634ed1785 on 2026-12-12T13:14Z
 
 ## Open clarifications
 
