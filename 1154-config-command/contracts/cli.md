@@ -60,6 +60,9 @@ Each exits 1, writes nothing, and names the fix.
 9. A group left with no reviewers, or more than 20.
 10. A write with `-a` alone, or `-u` with `-m` or `-c`.
 11. A write under Codex or Bob Shell, under Claude Code without the guard hook, or from any other shell with no terminal.
+12. A clone write for a group only this branch's `wfctl.json` has, which asks for `-b`, since every other worktree would lose its reviews.
+
+A clone write reaches every worktree, so refusals 7 to 9 read both this branch's copy of the group and the trunk's, with no branch override applied. An unset checks only the group it names. On the trunk branch, the command reads the trunk's groups instead of refusing the trunk as the branch under review.
 
 `--unset` accepts a group that only the override file names, so a stale override can be removed.
 
