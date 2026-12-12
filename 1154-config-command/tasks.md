@@ -12,11 +12,11 @@ Nothing to set up. The feature adds no dependency.
 
 The override file and the function that applies it. No command yet.
 
-- [ ] T001 [O2, O5, O22, O31] Write `tests/test_overrides.py`: a table over branch, clone, and committed values with each value's source, including a clone model with a branch count, and two agents at different scopes; counts 0, 1, 20, and 21; `-c 0` on one agent of a mixed group, with ids numbered again; an added agent; and a model-only override for an agent the group lacks
-- [ ] T002 [O24] In `tests/test_overrides.py`, add empty, malformed, wrong-typed, unknown-key, and wrong-version override files, and a group no list has
-- [ ] T003 [O29] In `tests/test_overrides.py`, check that every agent `install-skills` knows has a reviewer-model entry
-- [ ] T004 Add `wfctl/evidence/_overrides.py` (read, validate, locked atomic write, apply) and `requested_model` on `Reviewer` in `wfctl/_review_config.py`, with lazy exports in `wfctl/evidence/__init__.py`; verify with `tests/test_overrides.py` and `uv run python .github/scripts/check_imports.py`
-- [ ] T005 Validate the phase with `uv run pytest -q tests/test_overrides.py tests/test_review_config.py` and `uv run mypy` (merge gate)
+- [x] T001 [O2, O5, O22, O31] Write `tests/test_overrides.py`: a table over branch, clone, and committed values with each value's source, including a clone model with a branch count, and two agents at different scopes; counts 0, 1, 20, and 21; `-c 0` on one agent of a mixed group, with ids numbered again; an added agent; and a model-only override for an agent the group lacks
+- [x] T002 [O24] In `tests/test_overrides.py`, add empty, malformed, wrong-typed, unknown-key, and wrong-version override files, and a group no list has
+- [x] T003 [O29] In `tests/test_overrides.py`, check that every agent `install-skills` knows has a reviewer-model entry
+- [x] T004 Add `wfctl/evidence/_overrides.py` (read, validate, locked atomic write, apply) and `requested_model` on `Reviewer` in `wfctl/_review_config.py`, with lazy exports in `wfctl/evidence/__init__.py`; verify with `tests/test_overrides.py` and `uv run python .github/scripts/check_imports.py`
+- [x] T005 Validate the phase with `uv run pytest -q tests/test_overrides.py tests/test_review_config.py` and `uv run mypy` (merge gate)
 
 ## Phase 3: User Story 1, run reviews on a chosen model across one clone (P1)
 
