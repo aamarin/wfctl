@@ -4,6 +4,8 @@
 
 `<git common dir>/wfctl/config.json`
 
+A write holds a lock on `<git common dir>/wfctl/config.lock` while it reads and replaces the file, so two worktrees writing at once don't lose a change. The first write creates the lock, and it stays after the last override is removed. Deleting it would let one writer lock the old file and another lock a new one.
+
 ```json
 {
   "version": 1,
