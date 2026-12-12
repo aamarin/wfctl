@@ -18,6 +18,14 @@ from importlib import import_module
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from ._overrides import (
+        OverrideError,
+        Panel,
+        REVIEWER_MODELS,
+        apply_overrides,
+        load_overrides,
+        save_overrides,
+    )
     from ._events import (
         StandingBlock,
         identity,
@@ -98,10 +106,22 @@ _LAZY = {
     "faults_config_problems": "._faults",
     "run_faults": "._faults",
     "list_faults": "._faults",
+    "OverrideError": "._overrides",
+    "Panel": "._overrides",
+    "REVIEWER_MODELS": "._overrides",
+    "apply_overrides": "._overrides",
+    "load_overrides": "._overrides",
+    "save_overrides": "._overrides",
     "run_probe": "._faults",
 }
 
 __all__ = [
+    "OverrideError",
+    "Panel",
+    "REVIEWER_MODELS",
+    "apply_overrides",
+    "load_overrides",
+    "save_overrides",
     "StandingBlock",
     "identity",
     "last_session_id",
