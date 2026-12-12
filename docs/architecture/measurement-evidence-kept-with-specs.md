@@ -8,7 +8,7 @@ governs: evidence-and-derivation, consumer-repo, agent-host
 
 ## Decision
 
-wfctl derives the facts about a delivery from agent transcripts and its own engineering records, and writes them into the branch's spec folder. The measurement records are kept apart from the measurement summary, earlier versions come from the spec store's Git history, and wfctl never judges quality.
+wfctl derives the facts about a delivery from agent transcripts and its own engineering records, and writes them into the branch's spec folder. The measurement records are kept apart from the measurement summary, earlier versions come from the spec store's Git history, and wfctl never judges quality. Collecting a measurement writes files and publishes nothing. The files are published by what already publishes specs.
 
 ## Boundary
 
@@ -30,6 +30,8 @@ wfctl owns "what happened in this delivery, and how do we know?". The evaluating
 
 ## Considered
 
+- Committing and pushing at each collection. Not chosen, because turning measurement on would authorize publishing everything changed in the spec folder.
+
 - New timestamped snapshot files for each extraction. Not chosen, because the spec store's Git history already keeps earlier versions, and a second copy duplicates data.
 - One file holding the summary and every record. Not chosen, because the evaluating agent would load thousands of records to read a few totals.
 - Records in the state directory only. Not chosen, because it reaches Git only when the state directory is its own repository, so reproduction would depend on one machine.
@@ -37,8 +39,11 @@ wfctl owns "what happened in this delivery, and how do we know?". The evaluating
 
 ## Consequences
 
-A repository whose spec folder isn't in its own Git repository keeps only the latest measurement, and the summary says so. A public repository's spec store is public, so a private repository's measurements stay in that repository's own store.
+A collection adds to the records already there and never drops one, since the transcripts it read may be gone by the next one. A measurement collected after the last publication stays on one machine until the next.
+
+A repository whose spec folder isn't in its own Git repository has no earlier versions, and the summary says so. A public repository's spec store is public, so a private repository's measurements stay in that repository's own store.
 
 ## Log
 
 - 2026-12-12  proposed    — #1143: the maintainer asked for the storage and measurement contract before implementation
+- 2026-12-12  proposed    — #1143: collection publishes nothing, on the maintainer's condition
