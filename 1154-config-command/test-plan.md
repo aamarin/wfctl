@@ -14,6 +14,12 @@ Depth: full
 | docs/architecture/design/1154-override-applied-once.md | 3c7b02108202c4f40661e01de2f2687f7b2fecdb |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 | issue #1154 | 2dc47141931b2bbc7ba6ff82a51128259cfda73e |
+| plan.md | b047a0ffa9700f82b326c4479317d76aa9967738 |
+| research.md | 5cef67da3ff1fcba2d0ebb1e5e4835b1ed401f34 |
+| data-model.md | 68503c375e68e423a61c9c8a9902963a95374879 |
+| quickstart.md | 65debdc0cc5afa3bbc30f2eb27b457d9a1cc47a7 |
+| contracts/cli.md | 02a6ec5f96f6fc252d9d8b6e8724902790560eec |
+| docs/architecture/agent-facts-stay-per-context.md | 58d81f68e00a8bc29d8b2edabb4eb9c85a2caf7c |
 
 ## Policy
 
@@ -51,6 +57,7 @@ Depth: full
 | O26 | SC-004 | With no override file, the panel and output match the current behavior | integration | reused | C23 |
 | O27 | FR-017; E2 answered (maintainer, clarify session 2026-12-12) | With completion installed, Tab completes the group name of `wfctl config review` | integration | planned | C24 |
 | O28 | spec edge 11 | A write adding an agent the group doesn't have, with no `-c`, is refused and asks for a count, whether `-a` or `-m` names the agent; nothing is written | integration | planned | C25 |
+| O29 | record agent-facts-stay-per-context | The reviewer-model table has an entry for every agent `install-skills` knows | unit | planned | C26 |
 
 ## Cases
 
@@ -81,6 +88,7 @@ Depth: full
 | C23 | tests/test_review_cli.py, existing tests run unchanged | O26 | |
 | C24 | new: completion for the group argument offers the configured group names | O27 | yes |
 | C25 | new: `-a codex` on a Claude group, `-a claude` and `-m sonnet` on a Codex group, each without `-c`; file unchanged | O28 | yes |
+| C26 | new: every install agent has a reviewer-model entry | O29 | yes |
 
 ## Failure families
 
@@ -102,6 +110,7 @@ Depth: full
 
 - E1  No input says what `-b` does on a detached HEAD. Decides: maintainer. Held: the write is refused, and no obligation states it.
 - E2  The issue marks shell completion as "should", and the spec drops it. Decides: maintainer. Held: not built.
+- E3  No input says what a write with `-a` alone does, or `-u` with `-m` or `-c`. Decides: maintainer. Held: both are refused, and no obligation states it.
 
 ## Assumptions
 
