@@ -153,13 +153,12 @@ Verdict: gaps
 - TR-021 (MINOR) C23 names a file and not a test.
 - TR-022 (MINOR) C24 omits the default groups.
 - TR-023 (MINOR) C17 doesn't assert why a setting is refused.
-- TR-024 (BLOCKER) No case shows the warning for a count, dropped agent, or added agent override.
-- TR-025 (BLOCKER) No case asserts the write output, including the line for a value a branch override hides.
 - TR-026 (MAJOR) No case refuses `-l` or `-b` alone.
 - TR-027 (MAJOR) No case covers a coordinator that can't set a reviewer's model.
 - TR-028 (MINOR) E2 still holds completion as not built, though O27 plans it.
+- TR-029 (MAJOR) No case checks the `⚠` line or its removal command for a branch override.
 
-Reviewed: test-plan.md (planned part) 4ff602c83456f511b59016655bb9e66634ed1785 on 2026-12-12T13:14Z
+Reviewed: test-plan.md (planned part) 1d8fddbbb0a7a4f71a0394d35883c664d4b79f25 on 2026-12-12T13:19Z
 
 ## Open clarifications
 

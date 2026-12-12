@@ -4,7 +4,7 @@
 
 | Input | Identity | Role |
 | --- | --- | --- |
-| test-plan.md (planned part) | 4ff602c83456f511b59016655bb9e66634ed1785 | test plan |
+| test-plan.md (planned part) | 1d8fddbbb0a7a4f71a0394d35883c664d4b79f25 | test plan |
 | design.md | a0808f753426d8b76c082aa1af1ae8abe8df88a4 | design |
 | spec.md | 1f15fd45aa4c23aa6819616906b47b85ca48c0e1 | requirements |
 | docs/architecture/local-review-overrides.md | 55db1f5116947c55bfc0c55d68e5572d970a031e | architecture record |
@@ -12,7 +12,7 @@
 | docs/architecture/design/1154-override-applied-once.md | 3c7b02108202c4f40661e01de2f2687f7b2fecdb | design record |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b | testing policy |
 | issue #1154 | 2dc47141931b2bbc7ba6ff82a51128259cfda73e | issue |
-| plan.md | 0c320b8978bb8087adff25daf057fb44b1eb8abc | plan |
+| plan.md | bdfc5a86c1af5c9eba318404e520627956ee6336 | plan |
 | research.md | 86fc0fdbefbb6fe50b4bf6742a86943ce675546e | research |
 | data-model.md | 3dc562013336d688c275ecaff67dbc92b9ba7006 | data model |
 | quickstart.md | 65debdc0cc5afa3bbc30f2eb27b457d9a1cc47a7 | walkthroughs |
@@ -26,7 +26,7 @@ Every identity matches the plan's `Inputs` table.
 - Mode: pre-code
 - Route: spec
 - Depth: full
-- Review type: re-review of 0841d9935d22eb43ea09df8360f72246d3c32aa4
+- Review type: re-review of 4ff602c83456f511b59016655bb9e66634ed1785
 - Context: fresh
 - Rubric: every part
 
@@ -85,9 +85,9 @@ Every identity matches the plan's `Inputs` table.
 ### TR-008 · MAJOR · open
 
 - About: O13, O14, O16, C12
-- Evidence: test-plan.md § Obligations puts O13, O14, and O16 at `unit`, and § Cases C12 is a "guard decision". plan.md "How the guard sees a write" says the hook imports the check only for certain terms and returns early for a command with no `/`, so it needs a new term, run before that exit.
-- Why it matters: the decision function can pass while the hook never calls it, and then a plain write runs with no prompt.
-- Response: add an integration case that feeds the hook a plain write, with no `/`, from a main checkout and a linked worktree, and asserts `ask`, refusal, and pass.
+- Evidence: test-plan.md § Obligations puts O13, O14, and O16 at `unit`, and § Cases C12 is a "guard decision". plan.md "How the guard sees a write" says the hook imports the check only for certain terms and returns early for a command with no `/`, so it needs a new term, run before that exit. It now also needs the pair `.git` and `wfctl`, for the folder writes C15 lists.
+- Why it matters: the decision function can pass while the hook never calls it, and then a plain write or a folder write runs with no prompt.
+- Response: add an integration case that feeds the hook a plain write, with no `/`, from a main checkout and a linked worktree, and asserts `ask`, refusal, and pass. Feed it one of C15's folder writes too.
 
 ### TR-009 · MAJOR · fixed
 
@@ -194,19 +194,19 @@ Every identity matches the plan's `Inputs` table.
 - Why it matters: help that names a refused flag with no reason passes.
 - Response: have C17 assert the reason, the trunk setting that controls each.
 
-### TR-024 · BLOCKER · open
+### TR-024 · BLOCKER · fixed
 
 - About: O10, C10
 - Evidence: test-plan.md § Cases C10 is "warning and requested model in output and run record", which exercises a model override. contracts/cli.md § `wfctl review start` also states lines for a changed count ("1 claude reviewer instead of 3 (branch override)"), a dropped agent, and an added agent, each with its scope and removal command. FR-010 and SC-003 require the line for every run that used an override, and local-review-overrides names it as what limits the damage.
 - Why it matters: code that warns only when a model is requested passes every case, and a lowered reviewer count runs with no `⚠` line and nothing in the run record.
-- Response: add a table to C10 with a count, a dropped agent, an added agent, and two overrides at once, asserting each exact line, its `-b` form at branch scope, and the run record's `overrides`.
+- Response: fixed by O33 and C32, which start a review under a lowered count, a dropped agent, and an added agent, and check the line and the run record for each. TR-029 covers the branch scope form of the line.
 
-### TR-025 · BLOCKER · open
+### TR-025 · BLOCKER · fixed
 
 - About: O3, O4, C4, C5
 - Evidence: test-plan.md § Obligations and § Cases assert no write output. contracts/cli.md says "A write is checked against the panel on the current branch. If a branch override hides a value written for the clone, the output says so", and "Write output" gives the `✓` line and its `undo:` command.
 - Why it matters: a clone write can report that every worktree uses the new model while the current branch keeps the old one, and every case passes.
-- Response: add an obligation for the write output, with a case that writes a clone model under a branch override and asserts the "this branch keeps" line, and one that runs the printed undo command.
+- Response: fixed by O34 and C33, which check the write output for a clone write, a branch write, and a clone write hidden by a branch override.
 
 ### TR-026 · MAJOR · open
 
@@ -228,6 +228,13 @@ Every identity matches the plan's `Inputs` table.
 - Evidence: test-plan.md § Escalations E2 says the spec drops completion, "Held: not built". § Obligations O27 and C24 plan it, and § Open clarifications records the answer.
 - Why it matters: a reader of `Escalations` could leave FR-017 out.
 - Response: remove E2 from `Escalations`, or mark it answered there.
+
+### TR-029 · MAJOR · open
+
+- About: O10, O33, C10, C32
+- Evidence: test-plan.md § Obligations O33 says the start "prints its `⚠` line with the removal command", and § Cases C32 and C10 name no scope. contracts/cli.md § `wfctl review start` gives a branch override its own line, "(branch override). Remove it with `wfctl config review code --unset -b`".
+- Why it matters: code that always prints "(clone override)" and `--unset` with no `-b` can pass every case. A user who runs that command would remove the clone override and leave the branch override in place.
+- Response: run one of C32's rows at branch scope, and assert the "(branch override)" text and the `--unset -b` command.
 
 ## Disagreements
 
