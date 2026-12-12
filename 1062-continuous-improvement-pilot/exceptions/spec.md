@@ -1,0 +1,3 @@
+# `spec` does not apply
+
+No behavior change: this delivery adds an evaluation scan and a standalone demonstration script beside it; nothing in wfctl imports or runs the script, and no skill, command, gate, hook, or wfctl.json key changes. No significant design decision: the evaluation recommends a design and stops at the proposal, since the maintainer asked to see it and its alternatives before any persisted contract, CLI option, or hook is built. No ownership change: metric definitions stay with #1038, retention with #1042/#932, the retrospective procedure with #1088, and PR-body evidence with #1109.

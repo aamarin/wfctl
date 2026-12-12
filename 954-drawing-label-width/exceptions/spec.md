@@ -1,0 +1,3 @@
+# `spec` does not apply
+
+No behavior change beyond what is already documented: docs/reference.md says doctor warns about a drawing label that runs past the drawing's edge, and the old estimate flagged labels that fit, so lowering it makes the check match that. The warning's wording changes too. It now says the label may run past the edge and asks you to open the drawing before changing it. That is a copy edit to an existing warning, and it adds no new finding, state, or output format. No significant design decision: one constant and one message string change, both cheap to undo. No ownership change: nothing moves between components.

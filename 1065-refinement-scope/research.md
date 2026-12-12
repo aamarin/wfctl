@@ -1,0 +1,9 @@
+# Research
+
+The plan has no open technical question. Each item below records a fact the plan depends on, and where it was checked.
+
+1. **Every caller and what it passes today.** Plan review passes "the open BLOCKERs that cite `test-plan.md`" (`plan-review.md:279-281`). Design passes says "each open BLOCKER" at line 174 and line 227, and "with the findings" at lines 208 and 280. Implement passes "each open BLOCKER in `testing-review.md`" (`speckit.implement.md:40`). Two more places were found by the first plan review: plan review's revise mode runs `/test-planning` "with the finding" (`plan-review.md` §3 item 3), and a restarted session at design passes step 4 or step 5 runs it naming nothing (lines 244-245 and 290-291). Decision: all nine places name BLOCKERs by ID. Rejected: leaving lines 208 and 280 alone, since the maintainer chose both routes.
+2. **What `/test-planning` reads today.** Step 2 reads "each open finding" in `testing-review.md` for the design passes and "each open finding in `plan-review.md` that cites `test-plan.md`" for plan review (`test-planning/SKILL.md:57-63`). It names no rule for implement's call. Decision: one rule for every caller, "fix the named IDs".
+3. **Finding IDs.** Plan review findings carry `PR-nnn` IDs and testing review findings carry `TR-nnn` IDs, per #1065's comments (PR-005, PR-015, TR-005). A caller can name them without quoting.
+4. **Existing tests on the old wording.** `test_a_refinement_for_a_changed_input_carries_the_open_blockers` and `test_every_refinement_gets_the_open_blockers` in `tests/test_testing_review_skill.py` assert the phrases this change edits. They are updated with it, not deleted, since the BLOCKER-only intent they pin still holds.
+5. **Open PRs on these files.** `gh pr list` on 2026-12-09 showed no open PR touching `plan-review.md`, `test-planning/`, or `testing-review` files.

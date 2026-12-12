@@ -1,0 +1,3 @@
+# `spec` does not apply
+
+No behavior change: pre-open's documented contract is that its result describes the recorded commit and that a script failure is an error; both fixes make the code match that, and no command, flag, output shape or file changes. No significant design decision: both fixes stay inside wfctl/evidence/_import_check.py, check_imports.py is untouched, no security control is loosened or tightened (the Context Map rule is not one, and pre-open's approval reading only forecasts CI's review job, failing closed before and after), and each is revertible in one commit. No ownership change: the trunk's script still decides, and nothing moves between components.
