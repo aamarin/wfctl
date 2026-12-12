@@ -1,6 +1,6 @@
 ---
 status: proposed
-governs: evidence-and-derivation
+governs: evidence-and-derivation, consumer-repo, agent-host
 ---
 
 # The measurement summary is derived from a records file
@@ -54,6 +54,7 @@ A new agent, or a source that changes its format, is one new reader that writes 
 ## Consequences
 
 - Rebuilding a summary needs the records file and the extractor and rules versions it names.
+- The records file is written into the consumer repository's spec folder, so it's as visible as that repository's specs.
 - A record of a wrong value stays until a later extractor version replaces it by identity, so each record kind needs a stable identity.
 
 ## Verification
