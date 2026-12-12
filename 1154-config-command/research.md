@@ -26,8 +26,8 @@
 
 ## R5: What the command itself refuses
 
-- **Decision**: a write refuses under Codex and Bob Shell, and under Claude Code when the guard hook is missing (`_refuse_unprotected`). A person in a plain terminal may write.
-- **Rationale**: Codex runs no guard, so the command is the only check there.
+- **Decision**: a write refuses under Codex and Bob Shell, and under Claude Code when the guard hook is missing (`_refuse_unprotected`). Any other shell needs a terminal (`_at_terminal`).
+- **Rationale**: Codex runs no guard, so the command is the only check there. A Copilot shell has no marker and no guard, and the terminal check refuses it without having to detect it.
 
 ## R6: How the guard finds a write to the file
 

@@ -11,6 +11,9 @@
 
 - Q: Does this change include shell tab completion? → A: Yes, for the group name of `wfctl config review`. wfctl already completes command and option names once you install completion.
 - Q: What happens when a write adds an agent the group doesn't have, with no `-c`? → A: wfctl refuses it and asks for a count. This applies to any agent, including `claude` on a group with only Codex reviewers, and whether the agent comes from `-a` or from the model name.
+- Q: What happens with `-b` on a detached HEAD, `-a` with nothing to change, or `-u` with `-m` or `-c`? → A: wfctl refuses each one. Decided by the agent under auto-approve, for the maintainer to check at the PR.
+- Q: An override changes only the model of an agent that the group doesn't have on this branch. What does `review start` do? → A: It stops and names the command that removes the override, since skipping it would run a panel the user didn't ask for. Decided by the agent under auto-approve, for the maintainer to check at the PR.
+- Q: Can a write come from a shell that isn't Claude Code? → A: Only from a terminal, so an agent wfctl can't identify doesn't write with no prompt. Decided by the agent under auto-approve, for the maintainer to check at the PR.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -74,6 +77,9 @@ The maintainer overrides counts or models on one branch, and removes overrides t
 9. A write from Codex, Bob Shell, or a Claude Code permission mode that doesn't ask is refused.
 10. A later change to an override doesn't change what an earlier run recorded.
 11. A write that adds an agent the group doesn't have, with no `-c`, is refused and asks for a count. This holds for `claude` too, and when `-m` implies the agent.
+12. `-b` on a detached HEAD, `-a` with nothing to change, and `-u` with `-m` or `-c` are refused.
+13. If an override changes only the model of an agent the group doesn't have on this branch, `wfctl review start` stops and names the command that removes it.
+14. A write from a shell outside Claude Code that has no terminal is refused.
 
 ## Requirements _(mandatory)_
 

@@ -123,7 +123,33 @@ Every `planned` case passes, both walkthroughs are run, and E1 and E2 are answer
 
 ## Assessment
 
-Pending: plan review hasn't assessed this plan yet.
+Verdict: gaps
+
+- TR-001 (BLOCKER) No case shows a stored override that later gives 0 or more than 20 reviewers.
+- TR-002 (BLOCKER) No case removes a stale override, or checks that `review start` names the command.
+- TR-003 (BLOCKER) No case refuses a write under Claude Code without the guard hook.
+- TR-004 (BLOCKER) C15 misses a quoted path and other spellings of a write to the override file.
+- TR-005 (BLOCKER) C12 refuses accept-edits and plan mode, where the contract asks.
+- TR-006 (BLOCKER) No source says what applying a model-only override does when the group lacks that agent. Decides: maintainer.
+- TR-007 (MAJOR) The guard cases miss most write spellings and chained forms.
+- TR-008 (MAJOR) The guard is tested at unit level only, with no main checkout hook case.
+- TR-009 (MAJOR) The refusals in E1 and E3 are stated in the contract and have no obligation.
+- TR-010 (MAJOR) Most refusal cases don't assert that nothing was written.
+- TR-011 (MAJOR) No case runs `--show-origin` or a one-group read through the command.
+- TR-012 (MAJOR) Precedence per field and per agent across scopes isn't tested.
+- TR-013 (MAJOR) `--unset -a` has no case.
+- TR-014 (MAJOR) No case drops one agent from a mixed group with `-c 0`.
+- TR-015 (MAJOR) No case adds an agent successfully, with its command from the trunk.
+- TR-016 (MAJOR) An unreadable file is tested on `review start` only.
+- TR-017 (MAJOR) `relay` isn't tested against the overridden panel.
+- TR-018 (MINOR) C14 lacks a read of the override file.
+- TR-019 (MINOR) C2 doesn't check that a read leaves an existing file unchanged.
+- TR-020 (MINOR) Completion criteria omit E3 and the validation checks.
+- TR-021 (MINOR) C23 names a file and not a test.
+- TR-022 (MINOR) C24 omits the default groups.
+- TR-023 (MINOR) C17 doesn't assert why a setting is refused.
+
+Reviewed: test-plan.md (planned part) 0841d9935d22eb43ea09df8360f72246d3c32aa4 on 2026-12-12T13:06Z
 
 ## Open clarifications
 

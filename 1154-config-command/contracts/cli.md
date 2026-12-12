@@ -13,7 +13,15 @@
 | `--unset` | `-u` | none |
 | `--show-origin` | `-o` | none |
 
-A command is a write when it has `-m`, `-a`, `-c`, `-r`, or `-u`. Anything else is a read. Tab completes `group` from the working tree's `wfctl.json` and the default groups.
+A read is `wfctl config review`, with at most a group, `--show-origin` or `-o`, and `--help`. Every other form is a write, for the command and for the guard. A write that changes nothing, such as `-l` alone, is refused.
+
+A write is checked against the panel on the current branch. If a branch override hides a value written for the clone, the output says so:
+
+```text
+  this branch keeps opus (branch override)
+```
+
+Tab completes `group` from the working tree's `wfctl.json` and the default groups.
 
 ### Read output
 
@@ -51,7 +59,7 @@ Each exits 1, writes nothing, and names the fix.
 8. A new agent with no `-c`.
 9. A group left with no reviewers, or more than 20.
 10. A write with `-a` alone, or `-u` with `-m` or `-c`.
-11. A write under Codex or Bob Shell, or under Claude Code without the guard hook.
+11. A write under Codex or Bob Shell, under Claude Code without the guard hook, or from any other shell with no terminal.
 
 `--unset` accepts a group that only the override file names, so a stale override can be removed.
 
@@ -62,6 +70,14 @@ With an override for the group:
 ```text
 ⚠ code: claude reviewers use sonnet (clone override). Remove it with `wfctl config review code --unset`
 c1 claude model=sonnet
+```
+
+The other overrides print one line each:
+
+```text
+⚠ code: 1 claude reviewer instead of 3 (branch override). Remove it with `wfctl config review code --unset -b`
+⚠ security: codex reviewers dropped (clone override). Remove it with `wfctl config review security --unset`
+⚠ code: 2 codex reviewers added (clone override). Remove it with `wfctl config review code --unset`
 ```
 
 The `model=` word appears only when a model is requested, so output without an override doesn't change.

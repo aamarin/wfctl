@@ -63,6 +63,16 @@ tests/
 
 **Structure Decision**: the new module goes in the `evidence` package, so it needs no new line in the import check's baseline. `cli.py` only routes.
 
+## How the guard sees a write
+
+`guard/_hook.py` imports `_review_gate` only for commands holding certain terms, and it returns early for a command with no `/`. A plain write has neither, so the hook gets one more term: the command, with quotes removed, holds `config` and also `review` or `wfctl`. The check runs before the `/` exit.
+
+`_review_gate.py` says whether the text is a config write, a write to the override file, or neither. For a plain config write, `_hook.py` returns `ask` when `_host_wont_ask` finds a mode that asks. It refuses in every other case.
+
+## The panel skill
+
+The skill starts a reviewer on the model its roster line names. If the host can't set a model, such as a Bob Shell or Codex coordinator, the skill tells the user before the review runs.
+
 ## Order of work
 
 1. The override file and the apply function, with no command yet.
