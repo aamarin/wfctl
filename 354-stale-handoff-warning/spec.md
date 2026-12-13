@@ -110,9 +110,11 @@ check that it exits 0 and the stop is recorded.
 
 - **FR-001**: `wfctl end` MUST record, on its `end` event, a hash of the
   handoff's content as `end` leaves it, and whether `end` created the file.
-- **FR-002**: The hash MUST leave out the section a session restart appends
-  after the stop (`## Recorded After This Summary Was Written` and everything
-  below it).
+- **FR-002**: The hash MUST leave out the sections a session restart appends
+  after the stop: the `## Recorded After This Summary Was Written` headings at
+  the end of the file, with the blank and `- <timestamp> — <action>` lines
+  below them. A note an earlier session left above other text stays in the
+  hash, so a refresh written below it counts as a change.
 - **FR-003**: `wfctl start` MUST print the stale-handoff warning when the
   branch's last recorded stop kept an existing handoff and the handoff's
   current hash, computed the same way, matches the recorded one.

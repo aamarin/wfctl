@@ -4,32 +4,30 @@
 
 | Input | Identity | Role |
 | --- | --- | --- |
-| test-plan.md (planned part) | 8bf4c1106cd6a33ba8c5d5cb253f386b83d7e538 | test plan |
+| test-plan.md (planned part) | 83e1e9771e8ccd209cc8a5fd6ea16f3f86517f22 | test plan |
 | design.md | c64689af2450e2b174764e6e62ff114d33e9fc6a | design |
-| spec.md | 068131ce564a4a9492b7c4de4e76bb6e6c0eed01 | requirements |
+| spec.md | 015df6c3cf1dfa07411f12d650fbde953b5dfdfe | requirements |
 | plan.md | e704ffd359882c9d9b1084dae3f2512e308ec686 | plan |
 | research.md | d669df811f3387242c736cef799337d87886d67a | research |
-| data-model.md | 3779a6ad2457a30d6691932b89a17f649e03a566 | data model |
+| data-model.md | 4428eea3273f9531bd5d8f7b11d48ed5558b4fd3 | data model |
 | quickstart.md | f5438f2b0c03736bfe5e1b8a59517a2b22c3f98f | walkthrough source |
 | contracts/cli.md | bbcb2513a244b2f5f64ed6c5ff9307592216a9a5 | CLI contract |
-| docs/architecture/design/354-end-records-the-handoff-hash.md | e2d3b4f6c7b6c7aba177d6db949439029c9ba4f2 | design record |
+| docs/architecture/design/354-end-records-the-handoff-hash.md | 809beb017d12a17df6f83ca33075d45d93b53a0b | design record |
 | issue #354 | 258af5ee25e74704aa24212018bbfdb6e82fb1e9 | issue |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b | testing policy |
 
-Every identity matches the plan's `Inputs` table. The cross-references hold in
-both directions for O1 to O18 and C1 to C26. The `reused` cases name tests that
-exist: `test_a_handoff_already_on_disk_is_kept_under_either_kind` and
-`test_the_two_closing_lines_agree_on_everything_after_the_dash` in
-`tests/test_session_stopped_not_finished.py`, and
-`test_a_push_recorded_after_the_handoff_is_folded_in_before_the_clear` in
-`tests/test_restart_hook_cli.py`.
+Every identity matches the plan's `Inputs` table. The cross-references hold in both directions for
+O1 to O20 and C1 to C31, and every case the `Failure families` rows name
+exists. No
+cut heading sits above `Completion criteria`. The `reused` cases name tests
+that exist, as the earlier review confirmed, and the plan doesn't change them.
 
 ## Review scope
 
 - Mode: pre-code
 - Route: spec
 - Depth: full
-- Review type: re-review of bab3e04e94e1051776b0f5008883ce786662ffa8
+- Review type: re-review of f0968f31cd4e7cf36d6565970353d52dac7b17de
 - Context: fresh
 - Rubric: every part
 
@@ -118,31 +116,97 @@ exist: `test_a_handoff_already_on_disk_is_kept_under_either_kind` and
 ### TR-010 · MINOR · fixed
 
 - About: C26, C22, Policy, Completion criteria
-- Evidence: test-plan.md § Policy says a blank `Fails before` cell marks a case
-  that "passes on the code before the change", and § Completion criteria needs
-  each `yes` case "seen failing before its code". C26 is marked `yes`, but it
-  checks that `start` prints the In Flight line and no stale line, which the
-  code before the change already does. C22 is blank, but it calls
-  `stale_handoff_since`, which doesn't exist before the change.
-- Why it matters: the criteria can't be met for C26, and a reader of the Policy
-  sentence would expect C22 to pass before.
-- Response: fixed. C26's cell is now blank, and Policy says C22's cell is blank
+- Evidence: the earlier plan marked C26 `yes` though the code before the change
+  already passes it, and left C22 blank with no reason though it calls a new
+  function.
+- Why it matters: the criteria couldn't be met for C26, and a reader of the
+  Policy sentence would expect C22 to pass before.
+- Response: fixed. C26's cell is blank, and Policy says C22's cell is blank
   because its failure before the change would be a missing name, not evidence
-  about behavior.
+  about behavior. The same gap for the new C29 is TR-015.
 
 ### TR-011 · MINOR · fixed
 
 - About: O17, O18
-- Evidence: test-plan.md § Obligations O17 and O18 cite data-model.md §
-  Staleness conditions 5 and 6, and O18 also cites design.md state 4. spec.md
-  FR-003 says `start` MUST print the line when the last stop kept a handoff
-  whose hash matches, and FR-005's list of quiet cases names neither an empty
-  handoff nor a scaffold the last `end` kept.
-- Why it matters: a test written from O17 or O18 pins a quiet case that FR-003
-  read literally says must warn, so the spec and the data model disagree.
-- Response: fixed. spec.md FR-005 now lists an empty or whitespace-only handoff
-  and a placeholder `Next Session TODO` as quiet cases, US2 scenarios 5 and 6
-  state them, and O17 and O18 cite FR-005 and those scenarios.
+- Evidence: the earlier O17 and O18 cited data-model.md conditions that
+  spec.md FR-005 didn't list as quiet cases.
+- Why it matters: a test written from O17 or O18 pinned a quiet case that
+  FR-003 read literally said must warn.
+- Response: fixed. spec.md FR-005 lists an empty or whitespace-only handoff and
+  a placeholder `Next Session TODO`, US2 scenarios 5 and 6 state them, and O17
+  and O18 cite FR-005 and those scenarios.
+
+### TR-012 · MAJOR · fixed
+
+- About: O19, C28, O3, FR-002
+- Evidence: the earlier spec.md FR-002 and data-model.md § Handoff digest step
+  1 dropped everything below the first restart heading, which contradicted
+  O19 and the design record's amended Decision.
+- Why it matters: code written from the spec or the data model would fail
+  C28, and a reader of the spec would learn a rule the tests contradict.
+- Response: fixed. spec.md FR-002 now drops only the headings "at the end of
+  the file" and says "A note an earlier session left above other text stays
+  in the hash", and data-model.md step 1 walks back from the end and says "A
+  note with other text below it stays." The `Inputs` ids for both match the
+  files.
+
+### TR-013 · MAJOR · fixed
+
+- About: O19, C28, C29, P1
+- Evidence: the earlier plan had no case combining a note left higher up, a
+  refresh below it, and a new restart note at the end.
+- Why it matters: a digest cutting at the first heading whenever the file ends
+  in a note passed every case and gave a restarted session no warning.
+- Response: fixed by C31, under O19 and P1, which runs `end` over a handoff
+  holding an old note with a refresh below it, appends a new note through the
+  restart's amend, and expects `start` to print the stale line.
+
+### TR-014 · MINOR · fixed
+
+- About: O20, C30
+- Evidence: the earlier O20 said a newline "prints as written on the one stale
+  line", which can't both hold.
+- Why it matters: a reader of O20 couldn't tell how the newline is shown.
+- Response: fixed. O20 now says the value prints on the one stale line,
+  "markup as literal text and a newline escaped as `\n`". Where that form
+  comes from is TR-016.
+
+### TR-015 · MINOR · fixed
+
+- About: C29, Policy
+- Evidence: the earlier Policy explained C22's blank `Fails before` cell and
+  not C29's, though C29 also calls a function the change adds.
+- Why it matters: the Policy sentence promised C29 passes before the change.
+- Response: fixed. Policy now says C29 and C31 "are blank because they show
+  behavior the review fixes keep", that C29 calls `handoff_digest`, which the
+  change adds, and that C31 passes on the code before the fix.
+
+### TR-016 · BLOCKER · fixed
+
+- About: O20, C30, P10
+- Evidence: the earlier O20 expected "a newline escaped as `\n`", a form
+  neither FR-004 nor contracts/cli.md states.
+- Why it matters: a test written from O20 would have pinned a rendering no
+  source decided.
+- Response: fixed. O20 now reads "prints on the one stale line, with markup as
+  literal text, and `start` exits 0", which names no form for the newline and
+  matches what C30 checks. The P10 row's leftover wording was TR-017.
+
+### TR-017 · MINOR · fixed
+
+- About: P10, C27, C30
+- Evidence: test-plan.md § Failure families P10 still says "C27, C30: a
+  timestamp with markup or a newline in it prints as written on one line".
+  O20 no longer says "as written", and a value holding a newline can't print
+  as written and stay on one line, the contradiction TR-014 closed in O20.
+- Why it matters: the P10 row describes C30 with wording O20 dropped, so a
+  reader of the families table gets the self-contradicting outcome back.
+  The cases' tests are unaffected.
+- Response: fixed. The P10 row's C27, C30 clause now reads "a timestamp with
+  markup or a newline in it prints on the one stale line, with markup as
+  literal text", which matches O20 and names no form for the newline. The
+  re-review found no other change to the planned part's meaning and no new
+  gap.
 
 ## Disagreements
 

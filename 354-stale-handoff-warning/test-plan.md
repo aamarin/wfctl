@@ -8,13 +8,13 @@ Depth: full
 | Input | Identity |
 | --- | --- |
 | design.md | c64689af2450e2b174764e6e62ff114d33e9fc6a |
-| spec.md | 068131ce564a4a9492b7c4de4e76bb6e6c0eed01 |
+| spec.md | 015df6c3cf1dfa07411f12d650fbde953b5dfdfe |
 | plan.md | e704ffd359882c9d9b1084dae3f2512e308ec686 |
 | research.md | d669df811f3387242c736cef799337d87886d67a |
-| data-model.md | 3779a6ad2457a30d6691932b89a17f649e03a566 |
+| data-model.md | 4428eea3273f9531bd5d8f7b11d48ed5558b4fd3 |
 | quickstart.md | f5438f2b0c03736bfe5e1b8a59517a2b22c3f98f |
 | contracts/cli.md | bbcb2513a244b2f5f64ed6c5ff9307592216a9a5 |
-| docs/architecture/design/354-end-records-the-handoff-hash.md | e2d3b4f6c7b6c7aba177d6db949439029c9ba4f2 |
+| docs/architecture/design/354-end-records-the-handoff-hash.md | 809beb017d12a17df6f83ca33075d45d93b53a0b |
 | issue #354 | 258af5ee25e74704aa24212018bbfdb6e82fb1e9 |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 
@@ -26,7 +26,11 @@ code that makes it pass. A case with that cell blank shows a quiet state, or
 behavior the change keeps, so it passes on the code before the change and
 can't fail first. C22 calls `stale_handoff_since`, which doesn't exist before
 the change, so its failure there would be a missing name rather than evidence
-about the behavior, and its cell is blank for that reason. The change passes the five `wfctl verify` commands and the
+about the behavior, and its cell is blank for that reason. C29 and C31 are
+blank because they show behavior the review fixes keep: C29 calls
+`handoff_digest`, which the change adds, and C31 passes on the code before the
+fix and fails on a digest that cuts at the first heading whenever the file
+ends in a note. The change passes the five `wfctl verify` commands and the
 six checks `main` requires. No exemption is claimed.
 
 Unless a case says otherwise, each integration case builds its log through
@@ -56,6 +60,8 @@ log holds a `start` event, the `end` event under test, and a second `start`.
 | O16 | FR-008 | The restart's amend still appends its section as before | integration | reused | C24 |
 | O17 | FR-005; US2 scenario 5 | A kept handoff that's empty or only whitespace produces no stale line | integration | planned | C25 |
 | O18 | FR-005; US2 scenario 6 | A second `end` over a scaffold whose `Next Session TODO` is still the placeholder produces no stale line, and the In Flight warning still prints | integration | planned | C26 |
+| O19 | design record, Decision (amended 2026-12-13) | Only the restart notes at the end of the handoff leave the hash: a refresh appended below a note an earlier session left prints no stale line, and several notes appended in a row still count as no change, including a new note appended below an old note and a refresh | integration | planned | C28, C29, C31 |
+| O20 | FR-004; contracts/cli.md | A stop timestamp edited by hand to hold markup or a newline prints on the one stale line, with markup as literal text, and `start` exits 0 | integration | planned | C27, C30 |
 
 ## Cases
 
@@ -87,12 +93,17 @@ log holds a `start` event, the `end` event under test, and a second `start`.
 | C24 | tests/test_restart_hook_cli.py::test_a_push_recorded_after_the_handoff_is_folded_in_before_the_clear | O16 | |
 | C25 | new: `end` over an empty handoff, and over one holding only newlines, then `start`, prints no stale line | O17 | |
 | C26 | new: `end` writes the scaffold, a second `end` keeps it unfilled, then `start` prints the In Flight line and no stale line | O18 | |
+| C27 | new: an `end` line written by hand with `ts` holding `[/bold]`, then `start`, exits 0 and prints the timestamp as written | O20 | yes |
+| C28 | new: `end` over a handoff ending in a restart note, `start` prints the stale line; append a `## Session 2` section below the note, then `start` prints no stale line | O19 | yes |
+| C29 | new: `handoff_digest` gives the same digest for the handoff alone, with one restart note, and with two notes in a row | O19 | |
+| C30 | new: an `end` line written by hand with `ts` holding a newline, then `start`, prints the whole timestamp on the one stale line | O20 | yes |
+| C31 | new: `end` over a handoff holding an old restart note with a refresh below it, then the restart's amend appends a new note, then `start` prints the stale line | O19 | |
 
 ## Failure families
 
 | Family | Applies |
 | --- | --- |
-| P1 text check misses alternate forms | C3, C9, C17: the restart's heading has to be stripped exactly, the amend's trailing-newline rewrite gives the same digest, and a near-miss heading still counts as a change |
+| P1 text check misses alternate forms | C3, C9, C17: the restart's heading has to be stripped exactly, the amend's trailing-newline rewrite gives the same digest, and a near-miss heading still counts as a change; C28, C29, C31: only the notes at the end are stripped, however many there are |
 | P2 silence reads as success | C1, C18 show the warning fires; C6, C7, C20, C22, C23 show a missing or malformed input stays quiet rather than reading as fresh-and-fine through a crash |
 | P3 presence stands in for the condition | C1, C2: the check compares content, not that a file exists |
 | P4 two components compute the same fact and disagree | C9, C10, C16: `end` and `start` hash through one helper, and `last_stop` and the new reader pick the same stop |
@@ -101,7 +112,7 @@ log holds a `start` event, the `end` event under test, and a second `start`.
 | P7 shipped step can't be invoked | C13: start-session reaches the line through `wfctl start`, run the way the skill runs it |
 | P8 second host behaves like the first | no: the check reads files and the event log, with nothing host-specific |
 | P9 install leaves state behind | C6: an `end` event from an older wfctl has no hash and is read as unknown |
-| P10 hand-edited value crashes code | C20, C23: a hash or flag of the wrong type, and a handoff with invalid UTF-8, don't crash `start`; C11 does the same for `end` |
+| P10 hand-edited value crashes code | C20, C23: a hash or flag of the wrong type, and a handoff with invalid UTF-8, don't crash `start`; C11 does the same for `end`; C27, C30: a timestamp with markup or a newline in it prints on the one stale line, with markup as literal text |
 | P11 skill instructions contradict the code | C13: no skill changes, and the walkthrough runs `/start-session` and checks its step 7 reports the new `⚠` line |
 
 ## Escalations
@@ -124,7 +135,7 @@ code, C13 ran on this branch, and `wfctl verify` passes.
 
 Verdict: adequate
 
-Reviewed: test-plan.md (planned part) 8bf4c1106cd6a33ba8c5d5cb253f386b83d7e538 on 2026-12-13T20:32Z
+Reviewed: test-plan.md (planned part) 83e1e9771e8ccd209cc8a5fd6ea16f3f86517f22 on 2026-12-13T21:05Z
 
 ## Open clarifications
 
@@ -164,6 +175,11 @@ Coverage: branch, `uv run pytest -q --cov=wfctl --cov-branch --cov-report=term-m
 | C24 | tests/test_restart_hook_cli.py::test_a_push_recorded_after_the_handoff_is_folded_in_before_the_clear | reused, unchanged; passes at 079e68e |
 | C25 | tests/test_stale_handoff.py::test_an_empty_handoff_means_no_warning | can't fail before: a quiet state; passes at 079e68e |
 | C26 | tests/test_stale_handoff.py::test_a_second_stop_over_an_unfilled_scaffold_stays_quiet | can't fail before: a quiet state; passes at 079e68e |
+| C27 | tests/test_stale_handoff.py::test_a_timestamp_carrying_markup_prints_as_written | failed at afe0981: `MarkupError("closing tag '[/bold]' at position 71 doesn't match any open tag")`, exit 1; passes at 5b7b207 |
+| C28 | tests/test_stale_handoff.py::test_a_refresh_written_below_an_old_restart_note_counts | failed at f49acca: `assert "the handoff hasn't changed since the last stop at" not in '  ⚠ the handoff hasn't changed …'`; passes at 3a97a6c |
+| C29 | tests/test_stale_handoff.py::test_the_restarts_note_is_ignored_after_several_amends | can't fail before: shows behavior the fix keeps; passes at f49acca and 3a97a6c |
+| C31 | tests/test_stale_handoff.py::test_a_new_restart_note_below_an_old_one_and_a_refresh_is_no_refresh | can't fail before: guards the fix at 3a97a6c against a digest that cuts at the first heading whenever the file ends in a note, which makes `_handoff_body` give different bodies before and after the amend, checked by hand; passes at 44f374a |
+| C30 | tests/test_stale_handoff.py::test_a_timestamp_with_a_line_break_stays_on_one_line | failed at f49acca: `assert 'forged' in "  ⚠ the handoff hasn't changed since the last stop at 2026"`; passes at 3a97a6c |
 
 ### Gaps
 

@@ -21,8 +21,10 @@ Example:
 
 `handoff_digest(text)`:
 
-1. Find the first line equal to `## Recorded After This Summary Was Written`.
-   If found, drop it and everything after it.
+1. Walk back from the end of the file over the lines the restart's amend
+   writes: the heading `## Recorded After This Summary Was Written`, blank
+   lines, and `- <timestamp> — <action>` entries. Drop everything from the
+   earliest heading in that run. A note with other text below it stays.
 2. `rstrip("\n")` the rest.
 3. SHA-256 of the result encoded as UTF-8, as lowercase hex.
 
