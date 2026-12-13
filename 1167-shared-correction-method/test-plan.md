@@ -194,6 +194,10 @@ Reviewed: test-plan.md (planned part) ee2e1c9524baf7a0ed3a476994c3807f33088904 o
   snapshot at f543fded7668a3ea27bd54e0887214d7d500849f.
 - answered: Q2, by the maintainer at the permission prompt on 2026-12-13:
   accepted the `vendor-upstream-skills` amendment, as its `Log` shows.
+- answered: E1, by the maintainer in the review of PR #1174 on 2026-12-13:
+  known corrections from before the trailer convention count when a branch
+  adopts the method, with no new store. The core lists them from git history
+  and the fix commit's body names the ones it counted (75b388c8).
 
 ## Implementation
 
@@ -243,6 +247,18 @@ The failing tests are committed at e93fe76f, before the text that makes them pas
 | C36 | resolving::test_the_count_leaves_out_trunk_commits_merged_after_a_reassessment | failed at e93fe76f against a stub whose commands list nothing: `assert 0 == 1`; passes at 423c720a |
 | C37 | tests/test_review_agent_sign_off.py::test_review_start_at_the_cap_names_the_agent_path_under_auto_approve | failed at e93fe76f: the cap line didn't match; passes at 423c720a |
 | C38 | resolving::test_the_implement_command_grants_the_escalation_s_read | failed at e93fe76f: `assert 'Bash(wfctl state-dir*)' in ...`; passes at 423c720a |
+
+The maintainer's review of PR #1174 asked for five more rules. These cases came after the plan was reviewed, so they sit here and not in `Cases`. Each was committed failing at 39c47ebd, before the fix at 75b388c8. `resolving` is `tests/test_resolving_findings_skill.py`, and every case below except C39 and C40 reads the skill's text, so it shows the instruction is there to follow, not that an agent follows it.
+
+| Case | Test | Evidence |
+| --- | --- | --- |
+| C39 | resolving::test_the_count_stops_in_a_shallow_clone_that_cut_an_earlier_correction | O36. Runs git: in a shallow clone that merged the trunk after two corrections, the count lists 1, and the core's new check prints `true` there and `false` in the full clone. Failed at 39c47ebd: `StopIteration`, the core had no shallow check; passes at 75b388c8 |
+| C40 | resolving::test_the_count_lists_the_commits_from_before_the_branch_adopted_trailers | O4, E1. Runs git: the core's two adoption commands list exactly the two commits before the first trailer and not the later one. Failed at 39c47ebd: `StopIteration`; passes at 75b388c8 |
+| C41 | resolving::test_squashing_two_corrections_is_ruled_out | O4. Failed at 39c47ebd: the phrase was missing; passes at 75b388c8 |
+| C42 | resolving::test_a_rejected_plan_blocker_is_not_revised_again_on_an_unchanged_plan | O32. Failed at 39c47ebd; passes at 75b388c8 |
+| C43 | resolving::test_a_handoff_finding_closes_when_it_is_rejected_with_its_check | O31. Failed at 39c47ebd; passes at 75b388c8 |
+| C44 | resolving::test_a_private_case_stays_out_of_everything_that_syncs_beyond_the_state_dir | O8. Failed at 39c47ebd; passes at 75b388c8 |
+| C45 | resolving::test_the_core_separates_a_code_health_regression_from_a_preference | O9. Failed at 39c47ebd; passes at 75b388c8. O9 lists five material effects, and the core now lists six; the maintainer asked for the sixth |
 
 Two tests that existed before changed with the behavior. `test_the_skills_file_only_unfixed_nonmaterial_findings_and_link_each_issue` now expects "nonmaterial finding you didn't fix" instead of "finding you accepted and didn't fix", for O43. `test_the_panel_applies_a_blocker_or_security_finding_in_the_same_round` finds Step 5 by its new opening, "one of the five dispositions", for O23.
 
