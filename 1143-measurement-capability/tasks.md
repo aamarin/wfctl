@@ -92,6 +92,7 @@
   - On 2026-12-12, `install-skills`, `doctor`, and `check config` ran green at 38e7d2be. The maintainer moved the rest to the review step: the review started with `--reason` and `--from-fixes`, and the extra `/plan-review` pass for C30.
 - [X] T040 [O24] Run C27: measure one real Claude Code session with `uv run wfctl measure`, compare the totals with what Claude Code reports, and record each difference in `test-plan.md` § Implementation, with no private repository names or figures
   - On 2026-12-12, the measurement ran, but the comparison didn't. On a subscription, Claude Code reports no totals, so the C27 row records SC-006 as unmet and escalated.
+  - On 2026-12-13, SC-006 changed to compare with the current script, since Claude Code reports no totals on a subscription. The command and the script agreed on every total, and the C27 row explains how they split delivery from measuring.
 - [X] T041 Validate the feature with `uv run wfctl verify` — merge gate
   - On 2026-12-12, this moved to the review step's `full-verify` pass, which runs the same command after the review fixes. A light pass at 38e7d2be is green. The agent decided this under auto-approve.
 

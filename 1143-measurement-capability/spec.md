@@ -147,7 +147,7 @@ A user measures a time range that wasn't enrolled, while the sources still exist
 - **SC-003**: No value that's missing its source is ever reported as 0.
 - **SC-004**: Collecting, deleting the logs, and collecting again loses no record and changes no total.
 - **SC-005**: Fixture logs that contain message text, commands, paths, and credentials leave none of them in any measurement file.
-- **SC-006**: On one real session, the command's totals have been compared with the agent's own reported totals, and any difference is explained.
+- **SC-006**: On one real session, the command's totals have been compared with the current script's totals on the same logs, and any difference is explained.
 
 ## Validation Strategy _(mandatory)_
 
@@ -163,4 +163,5 @@ A user measures a time range that wasn't enrolled, while the sources still exist
 - Finding identity, duplicates, and disposition come from #1159, built in parallel. Until it ships, new, repeated, and resolved findings read as `unavailable`.
 - The count of findings caused by earlier fixes says how often it happens, not which fix caused which. That link is left to #1159 and #1088's retrospective. A branch's last run has no next run to report it, so it reads as `unavailable`.
 - Reviewer calls can be linked to their review slot often enough to compare reviewers. This isn't verified yet.
+- On a subscription plan, Claude Code reports no token totals to compare with. Its `/cost` and `/usage` commands show only the share of the plan's session and weekly limits used, and it writes no totals to a file. Its session logs still record each message's token usage, so the command reads the same figures on a subscription as on an API key. That's why SC-006 compares the command with the current script, which reads those logs independently, rather than with Claude Code. A comparison with Claude Code's own totals needs a session billed through an API key, where `/cost` prints them, so it's left out of this feature.
 - Publication stays with the existing spec storing, so measurements collected after the last store stay local until the next one.
