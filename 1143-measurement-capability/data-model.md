@@ -11,14 +11,15 @@ A collection merges by `(kind, id)`: a newer read of the same identity replaces 
 | `enrollment` | source and start | `start` (null means from the first record), `end` (null while open), `source`: `label` or `recovery`. Where intervals overlap, a call counts once, under `label` |
 | `extraction` | cutoff | extractor and rules versions, installed skills per layer |
 | `call` | message ID, or record UUID | session, role, subagent, turn, model, requested model, four token counts, stage flags, review group, run, slot, `pass` (the identity of its `review-pass`, or null) |
-| `prompt` | session and time | sender, origin, wait seconds, turn |
-| `compaction` | session and time | recorded, model, four token counts or null |
+| `prompt` | the log entry's UUID, so a forked session's copy counts once | sender, origin, wait seconds, turn |
+| `compaction` | a summary's UUID, or session and time for a model-call record | recorded, model, four token counts or null |
 | `final-context` | subagent | tokens |
 | `host` | agent and version | |
 | `install` | session, time, version | source, never a path |
 | `event` | time, name, and a digest of the kept fields | only listed fields: step, group, run, head, verify kind, outcome, duration, restart flag |
 | `review-run` | group and run | base, head, commits, started, completed, replaced, reason, from-fixes, method, reviewers |
 | `review-report` | group, run, slot | relayed, verdict, counts by severity |
+| `scan-section` | section time and its order among that time | verdict, reason, from-fixes, a digest of the reviewed inputs, counts by severity |
 | `review-pass` | type (`plan` or `testing`) and the reviewer's subagent ID, or the section's timestamp when no reviewer is linked | recorded or unrecorded, inputs, verdict, counts by severity, reason, from-fixes, method |
 | `commit` | hash | time |
 | `artifact` | name and blob ID | a file name such as `plan.md`, never a path |
