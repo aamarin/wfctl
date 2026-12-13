@@ -2,7 +2,7 @@
 
 ## Records file
 
-`measurement-records.jsonl`. The first line is `{"format": "measure-records 2", "skipped": {…}}`. Every other line is one record with `kind`, `id`, `ts`, and `source`.
+`measurement-records.jsonl`. The first line is `{"format": "measure-records 2", "skipped": {…}}`. Every other line is one record with `kind`, `id`, `ts`, and `source`. Every stored time is UTC, with a time of day and ending in `Z`, as every source wfctl reads writes it. A source time in any other form isn't stored. A log line holding one counts as unreadable, an event holding one is left out, and a review run's start or end time becomes `null`.
 
 A collection merges by `(kind, id)`: a newer read of the same identity replaces the record, and a record no source returns any more is kept. A line that can't be parsed is kept as it is, warns, and makes totals `partial`. An agent log that's empty or has no readable call makes its values `unavailable`. A log with some readable calls and some unreadable lines makes its values `partial` (FR-008).
 

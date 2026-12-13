@@ -75,7 +75,7 @@ Three kinds of source: wfctl **collects** it from a record, an agent has to **st
 | --- | --- | --- | --- |
 | That it ran, and when | A section of the plan review scan | Run record | Collected |
 | What changed since the last one | Input IDs that differ between sections | Commits between the two heads | Collected |
-| What made it due | First, changed input, or unchanged | First, new commits, last run unfinished, or after a sign-off | Collected |
+| What made it due | First, changed input, unchanged input, last run unfinished, or unavailable when either section lists no inputs | First, new commits, last run unfinished, after a sign-off, or unavailable when either run's start time isn't UTC | Collected |
 | Why it was started | A `Trigger` line in the scan section | One value given to `wfctl review start` | Stated |
 | Method | wfctl version, skill bundle hash, trunk `wfctl.json` | Same, saved when the run starts | Collected, once saved at the start |
 | Reviewers and models | Reviewer calls in the agent's log | Run record, plus the linked calls | Collected, link `inferred` |
