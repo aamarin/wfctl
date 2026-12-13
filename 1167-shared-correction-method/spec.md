@@ -246,7 +246,9 @@ against the walkthrough that produced it.
 - **FR-006**: The skill MUST tell the agent to name the corrected rule in a
   `Corrects` trailer on every fix commit, to reuse a rule name already in the
   branch's history, and to add a `Left-open` trailer for each case a partial
-  fix didn't handle.
+  fix didn't handle. An unfixed security case is the exception: it stays out of
+  commit messages and trailers, goes to the maintainer, and is kept in the
+  handoff. A partly fixed material or security finding stays open.
 - **FR-007**: The skill MUST give the command that counts a rule's earlier
   corrections on the branch and MUST send the agent to the reassessment before
   a third correction to the same rule. The count MUST start after the rule's
@@ -262,8 +264,10 @@ against the walkthrough that produced it.
   count MUST apply to commits on the branch, and plan-review revise mode MUST
   use the checking, materiality, and disposition steps without them.
 - **FR-008**: The reassessment MUST establish the intended outcome and binding
-  decisions, the failure mechanism or the remaining uncertainty, the earlier
-  corrections and the assumptions they made, the alternatives and the reason
+  decisions, the failure mechanism or the remaining uncertainty from a
+  reproduction of the failure, the earlier corrections and the assumption they
+  shared, tested by one check whose result would differ if it were false, the
+  alternatives and the reason
   for the choice, and the verification obligations the choice affects. It MUST
   end in continue, redesign, or escalate, and MUST NOT accept a risk.
 - **FR-009**: The reassessment MUST load only when the trigger fires, from a
@@ -382,4 +386,6 @@ against the walkthrough that produced it.
   since the agent can't accept a record that was on the trunk.
 - The maintainer approves the snapshot commit before it's published.
 - #696, #1039, #1045, #1159, and #1125 consume the snapshot and aren't changed
-  here. Start-session and end-session aren't edited.
+  here. Start-session isn't edited. End-session gets two lines, which the
+  maintainer approved on 2026-12-13: it carries open findings into each
+  handoff, and keeps an unfixed security case out of its progress comment.
