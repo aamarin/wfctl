@@ -190,6 +190,10 @@ Reviewed: test-plan.md (planned part) ee2e1c9524baf7a0ed3a476994c3807f33088904 o
       (issue #1167, Decisions). Decides: maintainer.
 - Q2  The user accepts the `vendor-upstream-skills` amendment before the PR
       opens (design.md, Level 2). Decides: maintainer.
+- answered: Q1, by the maintainer in the session on 2026-12-13: approved the
+  snapshot at f543fded7668a3ea27bd54e0887214d7d500849f.
+- answered: Q2, by the maintainer at the permission prompt on 2026-12-13:
+  accepted the `vendor-upstream-skills` amendment, as its `Log` shows.
 
 ## Implementation
 

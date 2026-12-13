@@ -69,5 +69,5 @@ scan.
 - [X] T023 [US3] Replay #945's rejected finding, a partial #1088 fix, the round-cap scenario, and a testing review of a multi-place obligation [O10, O12, O15, O41]; verify by each recorded result
 - [X] T024 Write `docs/architecture/scans/1167-evaluation.md` with the research comparison, replays, limits, and method version 1.0 [O25]; verify with `uv run wfctl arch check`
 - [X] T025 [US5] Check the diff adds no command, step, or review default [O28]; verify with `git diff origin/main -- wfctl/`
-- [ ] T026 [US5] Cut the snapshot and install it in an idle worktree per `quickstart.md`, setting the snapshot path in the other worktree (PR-032) and using the snapshot's own `wfctl`, then roll back; record in `snapshot.md` with the manifest's `content_hash` (PR-019) [O24, O34]; the maintainer approves the commit before it's published
+- [x] T026 [US5] Cut the snapshot and install it in an idle worktree per `quickstart.md`, setting the snapshot path in the other worktree (PR-032) and using the snapshot's own `wfctl`, then roll back; record in `snapshot.md` with the manifest's `content_hash` (PR-019) [O24, O34]; the maintainer approves the commit before it's published
 - [X] T027 File the follow-up issue for a check on a third `Corrects` with no reassessment with `wfctl issue create`; verify with `wfctl issue view`

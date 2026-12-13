@@ -1,8 +1,10 @@
 # Snapshot installs
 
-Not published. The maintainer approves a snapshot commit before anyone else
-installs it. The review may add fixes, so the commit to approve is the one
-after the review.
+The maintainer approved the snapshot at
+f543fded7668a3ea27bd54e0887214d7d500849f, the PR head, in this session on
+2026-12-13. Other worktrees install it from
+`$(wfctl state-dir)/snapshots/1167-f543fde` with the commands in
+`quickstart.md`, and record each install below.
 
 | Where | Commit | content_hash | Result |
 | --- | --- | --- | --- |
