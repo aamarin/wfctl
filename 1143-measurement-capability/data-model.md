@@ -12,7 +12,7 @@ A collection merges by `(kind, id)`: a newer read of the same identity replaces 
 | `extraction` | cutoff | extractor and rules versions, installed skills per layer |
 | `call` | message ID, or record UUID | session, role, subagent, turn, model, requested model, four token counts, stage flags, review group, run, slot, `pass` (the identity of its `review-pass`, or null) |
 | `prompt` | the log entry's UUID, so a forked session's copy counts once | sender, origin, wait seconds, turn |
-| `compaction` | a summary's UUID, or session and time for a model-call record | recorded, model, four token counts or null |
+| `compaction` | a summary's UUID, or session and time for a model-call record | recorded, model, four token counts or null, and `sessions` when a fork copied it |
 | `final-context` | subagent | tokens |
 | `host` | agent and version | |
 | `install` | session, time, version | source, never a path |
