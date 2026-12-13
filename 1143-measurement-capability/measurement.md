@@ -1,8 +1,8 @@
 # Measurement of 1143-measurement-capability through PR #1164
 
-From 2026-12-11T22:38:00Z to 2026-12-13T17:00:12Z, delivering this branch took 3,179 Claude Code model calls, 2,213,743 output tokens, and 11h 31m of agent time. It ran 24 code and security review runs and 5 passes each of plan review and testing review. These figures leave out the Codex and PR bot reviewers, whose usage is unavailable.
+From 2026-12-11T22:38:00Z to 2026-12-13T19:13:25Z, delivering this branch took 3,225 Claude Code model calls, 2,243,027 output tokens, and 12h 44m of agent time. It ran 24 code and security review runs and 5 passes each of plan review and testing review. These figures leave out the Codex and PR bot reviewers, whose usage is unavailable.
 
-The checkpoint is commit `4eb0f9f7` with [PR #1164](https://github.com/aamarin/wfctl/pull/1164) open and not merged. The pipeline showed every step done. All required CI checks on that commit had passed when read at 17:02Z, after the cutoff. If more engineering happens before merge, this file is out of date until it's measured again.
+The checkpoint is commit `388b4c3f` with [PR #1164](https://github.com/aamarin/wfctl/pull/1164) open and not merged. The pipeline showed every step done. All required CI checks on that commit had passed when read after the cutoff. If more engineering happens before merge, this file is out of date until it's measured again. The measurement through commit `4eb0f9f7` is kept in [`measurement-2026-12-13.md`](measurement-2026-12-13.md) with its records. This file includes that period too.
 
 The earlier baseline, from the start of work to 2026-12-12T13:33:00Z, is kept in [`measurement-baseline-2026-12-12.md`](measurement-baseline-2026-12-12.md) with its records. This measurement includes that period, so don't add the two together.
 
@@ -10,7 +10,7 @@ The earlier baseline, from the start of work to 2026-12-12T13:33:00Z, is kept in
 
 1. The extractor is `docs/architecture/scans/1062-measure.py`, version `1062-measure 2`, unmodified, in recovery mode with no model call. The branch was never labeled `measure`, so the interval was chosen afterward.
 2. The method follows [`1062-evaluation.md`](https://github.com/aamarin/wfctl/blob/main/docs/architecture/scans/1062-evaluation.md).
-3. One adjustment was made to the input. The extractor marks a whole turn as measurement when a command names a measuring script. This branch built a command from that script, so development turns that read it were marked too. The flag was cleared on every call except turn 6 of session `d1de8885`, which produced the earlier baseline. Without this, delivery reads as 2,915 calls and 1,908,319 output tokens.
+3. One adjustment was made to the input. The extractor marks a whole turn as measurement when a command names a measuring script. This branch built a command from that script, so development turns that read it were marked too. The flag was cleared on every call except turn 6 of session `d1de8885`, which produced the earlier baseline, and the calls of session `09f82233` from 17:00:12Z to 17:04:41Z, which produced the measurement through `4eb0f9f7`. Without this, delivery reads as 2,961 calls and 1,937,603 output tokens.
 4. Review run counts, verdicts, and findings come from wfctl's run records and reports. The extractor doesn't read them.
 
 ## Tokens by stage
@@ -22,14 +22,14 @@ The token counts are what Claude Code recorded. The extractor's rules assign the
 | Planning | Coordinator | 346 | 740 | 2,528,149 | 52,672,882 | 272,466 |
 | Implementation | Coordinator | 241 | 494 | 491,612 | 43,814,252 | 113,935 |
 | Implementation | Subagents | 6 | 12 | 87,985 | 347,719 | 3,814 |
-| Verification | Coordinator | 222 | 452 | 442,530 | 44,228,160 | 235,498 |
+| Verification | Coordinator | 227 | 462 | 456,091 | 45,037,409 | 242,667 |
 | Verification | Subagents | 12 | 24 | 25,200 | 1,431,986 | 11,628 |
-| Review | Coordinator | 858 | 1,750 | 2,507,254 | 143,772,310 | 309,066 |
+| Review | Coordinator | 898 | 1,832 | 2,663,747 | 149,586,482 | 329,609 |
 | Review | Subagents | 789 | 1,582 | 5,617,790 | 70,288,786 | 762,133 |
-| Correction | Coordinator | 132 | 268 | 180,851 | 25,750,172 | 122,987 |
+| Correction | Coordinator | 133 | 270 | 182,682 | 25,975,839 | 124,559 |
 | Correction | Subagents | 571 | 1,144 | 2,460,951 | 50,310,012 | 382,078 |
 | Unattributed | Coordinator | 2 | 4 | 44,899 | 79,323 | 138 |
-| Delivery total | | 3,179 | 6,470 | 14,387,221 | 432,695,602 | 2,213,743 |
+| Delivery total | | 3,225 | 6,564 | 14,559,106 | 439,544,690 | 2,243,027 |
 | Compaction, counted apart | | 3 | 14,574 | 1,037 | 841,372 | 18,181 |
 
 The correction subagent row is mostly review. 16 Claude subagents stood in for Codex reviewers, and the extractor doesn't recognize their descriptions as reviews. They account for 497 calls and 347,938 output tokens. Counted as review, review subagents are 1,286 calls and 1,110,071 output tokens, and correction subagents are 74 calls and 34,140 output tokens.
@@ -42,7 +42,7 @@ Delivery only, without compaction.
 | --- | --- | --- | --- | --- | --- | --- |
 | `claude-opus-5-5` | Coordinator | 1,186 | 2,410 | 2,609,360 | 212,039,541 | 539,844 |
 | `claude-opus-5-5` | Subagents | 940 | 1,882 | 3,968,830 | 85,284,720 | 628,292 |
-| `claude-sonnet-5-5` | Coordinator | 615 | 1,298 | 3,585,935 | 98,277,558 | 514,246 |
+| `claude-sonnet-5-5` | Coordinator | 661 | 1,392 | 3,757,820 | 105,126,646 | 543,530 |
 | `claude-sonnet-5-5` | Subagents | 438 | 880 | 4,223,096 | 37,093,783 | 531,361 |
 
 ## Reviews by type
@@ -91,7 +91,7 @@ Each run after the first in its group was triggered by commits its group hadn't 
 | security 14 | 12-13 15:23 | 4 | 2 of 4 | 2 | 0 | none matched | signed off 15:25 |
 | security 15 | 12-13 16:16 | 6 | 2 of 4 | 2 | 0 | none matched | signed off 16:26 |
 
-wfctl recorded 14 completed runs out of 24. The other 10 ended at a sign-off or were replaced by a later run. The user signed off 6 times, and the agent didn't sign off at the round cap.
+wfctl recorded 14 completed runs out of 24. The other 10 ended at a sign-off or were replaced by a later run. The user signed off 7 times, the last one without any review of three commits, and the agent didn't sign off at the round cap.
 
 ## Planning reviews
 
@@ -107,26 +107,26 @@ Each later pass followed edits made to fix the blockers from the one before. The
 
 ## PR review threads
 
-At the checkpoint, CodeRabbit had opened 9 threads on PR #1164, 6 of them unresolved. Codex had opened 3, all unresolved. Neither reviewer's usage is available.
+CodeRabbit opened 9 threads on PR #1164 and Codex opened 3. At the checkpoint all 12 were resolved. Of the 9 that were open at 17:00Z, 4 were fixed, 2 were declined with a reason, and 3 had been fixed by earlier commits. Neither reviewer's usage is available.
 
 ## Verification and commits
 
-1. Light verify ran 19 times, with 15 passes and 4 failures.
-2. Full verify ran 5 times, with 2 passes and 3 failures.
-3. The branch has 88 commits, 52 of them after the first code or security run.
+1. Light verify ran 20 times, with 16 passes and 4 failures.
+2. Full verify ran 6 times, with 3 passes and 3 failures.
+3. The branch has 90 commits, not counting merges, 54 of them after the first code or security run. It merged `main` once, with conflicts in 3 files.
 
 ## People and time
 
 | Measure | Value |
 | --- | --- |
-| Agent time on delivery | 11h 31m 35s |
-| Waiting on the person | 30h 33m 14s, across 86 of 89 prompts |
+| Agent time on delivery | 12h 43m 40s |
+| Waiting on the person | 31h 40m 36s, across 94 of 97 prompts |
 | Longest waits | 6h 39m, 5h 53m, 4h 12m |
-| Prompts from a person | 89 |
-| Prompts from hooks | 66 |
-| Idle until a hook prompted | 58s |
+| Prompts from a person | 97 |
+| Prompts from hooks | 69 |
+| Idle until a hook prompted | 1m 00s |
 
-Agent time runs from each prompt to the agent's last call before the next one, and includes tool runs and permission prompts. Waiting includes sleep and reading, so it isn't the person's effort. The extractor inferred the sender of 36 of the 155 prompts.
+Agent time runs from each prompt to the agent's last call before the next one, and includes tool runs and permission prompts. Waiting includes sleep and reading, so it isn't the person's effort. The extractor inferred the sender of 37 of the 166 prompts.
 
 Decisions from the person that changed the approach, after the earlier baseline:
 
@@ -137,10 +137,12 @@ Decisions from the person that changed the approach, after the earlier baseline:
 5. Ran some review rounds with Claude reviewers only.
 6. Asked for two reviews from first principles of the design and plan, rather than of the latest commits.
 7. Approved keeping the duplicate-record rule in the merge step over changing how records are stored.
+8. Asked for the open PR threads to be split into blockers and nitpicks, and by whether the review fixes caused them.
+9. Skipped review of the last fixes and the merge, and signed off instead.
 
 ## Session continuity and skills
 
-1. 19 sessions and 75 subagents. wfctl restarted the session 18 times.
+1. 20 sessions and 75 subagents. wfctl restarted the session 19 times.
 2. 3 compactions, all with recorded usage.
 3. Claude Code 2.1.346 and wfctl 0.32.0 throughout.
 4. The skills came from the working copy and were reinstalled 20 times in 8 groups, between 12-12 18:49 and 12-13 15:52.
@@ -153,9 +155,9 @@ Kept out of every delivery figure above.
 | What | Calls | Input | Cache writes | Cache reads | Output |
 | --- | --- | --- | --- | --- | --- |
 | Producing the earlier baseline | 26 | 56 | 139,910 | 3,715,614 | 30,857 |
-| This measurement, partway through | 14 | 30 | 115,929 | 1,970,476 | 20,444 |
+| Producing the measurement through `4eb0f9f7` | 24 | 50 | 141,591 | 4,037,073 | 36,367 |
 
-The first row is a whole turn, which also did some analyze work, and it took 5m 17s of agent time. The second row is a lower bound, since building, writing, and storing this file continued after it was read. Design work on the measurement command itself is delivery, not overhead.
+The first row is a whole turn, which also did some analyze work. Together the two rows took 9m 43s of agent time. Producing this file happened after the cutoff, so it's in neither the delivery figures nor this table. Design work on the measurement command itself is delivery, not overhead.
 
 ## Unavailable
 
@@ -176,14 +178,14 @@ The observed zeros are calls before the interval, records copied from a forked s
 
 1. `measurement-records.jsonl` holds the extractor's records up to the cutoff, with its own measurement flags unchanged. They hold counts, times, and flags, and no message text.
 2. `measurement-events.jsonl` holds the wfctl events up to the cutoff that the extractor reads, reduced to event names, times, steps, and review and verify results.
-3. Usage digest: `1ac49792a3c84c555eca1388105707e51e6c6508255ac05092d9c480daa8dd1f`. It's the same with and without the flag adjustment.
+3. Usage digest: `c685ab9c4be6bc392fb390172abc48a328f217abbf99d8e727d11b9a3d08083c`. It's the same with and without the flag adjustment.
 
 To reproduce the tables, clear `measurement` on the calls named in step 3 of Method, copy `measurement-events.jsonl` to `events.jsonl` in an empty folder, then run:
 
 ```bash
 python3 docs/architecture/scans/1062-measure.py 1143-measurement-capability \
   --from-records <adjusted records> \
-  --recover 2026-12-11T22:38:00Z 2026-12-13T17:00:12Z \
+  --recover 2026-12-11T22:38:00Z 2026-12-13T19:13:25Z \
   --state-dir <that folder>
 ```
 
