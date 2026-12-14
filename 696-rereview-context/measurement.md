@@ -63,28 +63,28 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 1,440 | measured |
-| tokens.cache_write | 2,792,972 | measured |
-| tokens.cache_read | 116,659,973 | measured |
-| tokens.output | 470,506 | measured |
-| calls | 705 | measured |
-| agent_time | 7,842 | measured |
+| tokens.input | 1,672 | measured |
+| tokens.cache_write | 3,196,734 | measured |
+| tokens.cache_read | 134,128,909 | measured |
+| tokens.output | 523,244 | measured |
+| calls | 817 | measured |
+| agent_time | 9,191 | measured |
 | measuring_time | 856 | measured |
-| waiting_time | 0 | measured |
-| prompts | 18 | measured |
+| waiting_time | 6,063 | measured |
+| prompts | 27 | measured |
 | compactions | 2 | measured |
 | review_time | 1,940 | measured |
-| restarts | 1 | measured |
+| restarts | 2 | measured |
 | session_start | 2026-12-14T12:33:24Z | measured |
-| session_end | 2026-12-14T15:07:46Z | measured |
+| session_end | 2026-12-14T17:11:33Z | measured |
 
 | Stage | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
 | planning | 123 | 86400 | 2555 |
-| review | 426 | 268316 | 6349 |
+| review | 525 | 301776 | 7454 |
 | implementation | 80 | 40188 | 1025 |
-| verification | 60 | 63063 | 1090 |
-| correction | 16 | 12539 | 253 |
+| verification | 62 | 64029 | 1127 |
+| correction | 27 | 30851 | 402 |
 
 Stages are assigned by rules, and nobody recorded them. Waiting time includes reading, so it's an upper bound on the person's effort.
 
