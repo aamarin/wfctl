@@ -31,8 +31,9 @@ The fields a reader can use:
 
 1. **Absent.** A field nobody gave is left out, never written as `null`, `0`, or an empty list. A reader must not read a missing field as zero or false.
 2. **Withheld.** A field listed in `withheld` exists but isn't stored. In measurement output it reads as the string `withheld`. A reader must not count a withheld commit list as empty, and must not try to recover the value from git or the reports.
-3. **Unknown.** A run with no `findings.json`, or one that doesn't parse, has no findings data at all. Measurement marks its table `unavailable` with a reason: `not-recorded`, `unparsable`, or `unknown-format`. A reader reports it as unavailable, never as a run with zero findings.
+3. **Unknown.** A run with no `findings.json`, or one that doesn't parse, has no findings data at all. Measurement marks its table `unavailable` with a reason: `not-recorded`, `unparsable`, or `unknown-format`. A table with any entry measurement can't read is `unavailable` with reason `invalid-entry`, and the run's earlier stored findings are kept. A reader reports it as unavailable, never as a run with zero findings.
 4. **Partial.** A table whose reports changed after recording is `partial` with reason `report-changed`. Its counts are kept, but it is not evidence. In particular, it can't show that a later run didn't raise a defect again, so it doesn't make a fix read `verified`.
+5. **Verified.** A fix reads `verified` only with evidence after it. Either a later completed run of the group, whose table is `measured`, covered the fixing commit and didn't raise the defect again. Or a full verify passed after the commit, was conclusive, and ran on the fixing commit or a later first-parent commit on the branch. Anything less reads `unverified`.
 
 ## 3. Measurement records, from `wfctl measure`
 
@@ -48,6 +49,7 @@ The summary shape built on these is in `measure-findings.md` in this folder.
 
 - **#696** reads earlier rounds' findings so a later round can skip rebuilding context. It should key on `id` and follow `same_as`. It shouldn't read `summary` from a security entry, since that is absent unless the trunk opts in.
 - **#1180** attributes tokens to findings. `effort[].tokens` reads `{"availability": "unavailable", "reason": "not-attributable"}` today, and #1180 replaces that value. It shouldn't change `verification` or the `availability` rules above, which this branch owns.
+- **Both** can rely on IDs staying put. `wfctl review findings` refuses to record a run again once one of its reports has changed, and a run recorded again keeps its earlier security marks.
 - **Neither** should write `findings.json` or add fields to it. A new field goes through this branch's record, `finding-records-beside-reports`, first.
 
 ## 5. Out of scope here

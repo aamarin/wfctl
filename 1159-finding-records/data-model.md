@@ -35,6 +35,7 @@ The command refuses the whole table when any of these holds:
 12. An entry has a field not listed above.
 13. A `rule` isn't a rule name: lower-case letters, digits, `/`, `.`, `_`, and `-`, at most 80 characters.
 14. A `<slot>.before-format.md` copy exists, and `<slot>.md` differs from it in more than the format of the lines the format check flagged (research R14).
+15. The run already has a `findings.json`, and a counted report's SHA-256 differs from the one it recorded, since the findings would be numbered again. A run recorded again keeps every security mark its earlier record held.
 
 A security finding, for rule 10, is one in a security group named by the trunk, the branch, or the `skill` field that `review start` stores in the run's `run.json`, one with `security: true`, one whose `vulnerability` is `confirmed` or `weakness`, or one linked by `same_as` to any of these (research R5).
 
