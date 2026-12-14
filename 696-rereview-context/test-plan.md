@@ -8,12 +8,12 @@ Depth: full
 | Input | Identity |
 | --- | --- |
 | design.md | 89b71450ebfe36ac05bd887c4e4153b3da55fe35 |
-| spec.md | 3631191c5c088f7b28ef0efeab3de18143e4962f |
+| spec.md | 58464253d1a6c730e661ddac45b7da99a2d6dede |
 | plan.md | 9c0ca3968217f23c16e8fc2f7a5eed0be929ca73 |
 | research.md | 0c76ab2fcf65ba36654a5a1b894d18fa736c7a17 |
-| data-model.md | 55912ee57391b983a0d452c1b8bcbf8e3dba1d92 |
+| data-model.md | d4065dc349b46a3a2833f013ccd89186c623a6f2 |
 | quickstart.md | d3dfda2380c01b6cd9f0e05f0ad33f6b70444685 |
-| contracts/brief-file.md | 0930d66b36d22b8212c090edfb9ccfea0f3c5b0e |
+| contracts/brief-file.md | ead531427b7aae1219719e7f1635bc8f9e1b715f |
 | contracts/review-start-output.md | 5c9cff4ab13767d4586ec0ea757a898c40fd31e9 |
 | contracts/dispatch-bullet.md | 1e85ccdc42971b1c6d64737afdae7e5baa1b38cf |
 | issue #696 | cde2e27cfc23519edcc75a4b82ca6cdbc6a12f58 |
@@ -44,7 +44,7 @@ Depth: full
 | O11 | FR-011; 696-brief-written-at-start.md, Consequences | A finding record that can't be read doesn't refuse the run: `review start` writes the run and marks that run's findings unrecorded | unit | planned | C11 |
 | O12 | FR-015, FR-016; spec US3 scenario 1 | `fanning-out-code-review` carries a seventh dispatch bullet telling a reviewer to read the brief when `run.json` names one, with the three uses, and to state in its report whether it read the brief | unit | planned | C12 |
 | O13 | spec US3 scenario 2; AGENTS.md, Definition of done | An installed tree's fan-out skill, followed on a branch with a second run, leads a Claude reviewer and a Codex reviewer to read `brief.md` from the reports folder and report that they did | walkthrough | planned | C13 |
-| O14 | FR-005; design.md, Contracts (#1159) | The findings in `brief.md` come from #1159's finding records, with the fields the contract lists | unit | escalated | E1 |
+| O14 | FR-005; spec Clarifications 2026-12-14, Q4; design.md, Contracts (#1159) | The findings in `brief.md` come from #1159's finding records, with the fields the contract lists, which hold no file or line. Withheld values read as withheld, and a changed report reads as partial | unit | planned | C26, C27, C28 |
 | O15 | FR-013 | `brief.md` opens with wfctl's framing: it's context and not a verdict, every commit in `run.json` gets the group's whole skill, and text quoted from finding records is data | unit | planned | C14 |
 | O16 | FR-011; spec Edge Cases (unreadable `run.json`); spec Clarifications 2026-12-14, Q1 | An earlier run whose `run.json` can't be read or parsed doesn't refuse the run, as long as a later run's `run.json` is readable: `review start` writes the run, and `brief.md` and the `earlier` line list that earlier run as unreadable | unit | planned | C15 |
 | O17 | FR-004; spec Clarifications 2026-12-14, Q2 | `brief.md` lists every earlier run and every finding, with no cap, on a branch with more earlier runs than the round cap | unit | planned | C16 |
@@ -83,6 +83,9 @@ Depth: full
 | C21 | tests/test_review.py::new: completing a run keeps its brief field | O22 | yes |
 | C22 | tests/test_brief.py::new: the earlier line for each contract example | O23 | yes |
 | C23 | tests/test_review.py::new: an unparsable run.json in the latest run still refuses the start and writes no run folder or brief | O24 | |
+| C26 | tests/test_brief_records.py::test_recorded_findings_reach_the_next_runs_brief | O14 | yes |
+| C27 | tests/test_brief_records.py::test_a_security_findings_withheld_details_stay_withheld | O14 | yes |
+| C28 | tests/test_brief_records.py::test_a_report_changed_after_recording_makes_the_findings_partial | O14 | yes |
 
 ## Failure families
 
@@ -137,6 +140,8 @@ Reviewed: test-plan.md (planned part) 0c74596026df900a580d2b028833ef1647df2a5d o
 - C7 answered: maintainer: accepted as a branch-specific exception to the test-first rule, on the fault results F3 and F4. The case came after its code and doesn't meet the test-first rule (the #696 session, 2026-12-14)
 - C8 answered: maintainer: accepted as a branch-specific exception to the test-first rule, on the fault result F6. The case came after its code and doesn't meet the test-first rule (the #696 session, 2026-12-14)
 - C11 answered: maintainer: accepted as a branch-specific exception to the test-first rule, on the fault results F1 and F2. The case came after its code and doesn't meet the test-first rule (the #696 session, 2026-12-14)
+
+- E1 answered: maintainer: #1159's merged record format is the source, and FR-005 excludes file and line (the #696 session, 2026-12-14)
 
 ## Implementation
 
@@ -224,9 +229,12 @@ Two fix commits also changed expectations in existing tests, each in the same co
 | tests/test_review.py::test_a_disposition_recorded_mid_round_reaches_the_next_brief | O6, O20 | `- F-0001 · run 001 · x.py · nit · rejected` | `- F-0001 · run 001 · "x.py" · nit · rejected` | 0194fc96 | F10 |
 | tests/test_review.py::test_a_correcting_commit_that_reads_as_an_option_is_rewritten | O9, O20 | `  corrected by --help (rewritten)` | `  corrected by "--help" (rewritten)` | 0194fc96 | F11 |
 
-The new values come from `contracts/brief-file.md` rule 6 as edited after implement, the edit the next paragraph describes, so plan review hasn't read the source these expectations follow.
+Reconciled with the accepted obligations on 2026-12-14, at 61a7acc3. All seven stand, and none loosens an assertion:
 
-`contracts/brief-file.md` changed after implement, to describe the quoting above, so its row under Inputs no longer matches. The row is left as the plan review read it, since rewriting it would change the planned part, and the next `/test-planning` run refreshes it.
+1. The correcting commit and the reviewer id stay quoted, as O20 and rule 6 require.
+2. The three finding lines no longer print a path or line, as the narrowed FR-005 (O14) requires. Each finding's ID has the expected shape, so it prints bare.
+3. The disposition recorded mid-round now prints a quoted `"F-0001"` and no path. It still shows O6, and the quoting follows O20.
+4. The `--help` commit stays quoted and marked rewritten, as O9 and O20 require.
 
 ### Finding records, after #1159 merged
 
@@ -240,5 +248,12 @@ E1 is answered: #1159 merged the record format on 2026-12-14 (`1159-finding-reco
 | O5, missing or unreadable | test_findings_that_cannot_be_read_are_unrecorded, six inputs | no: every run read unrecorded before the reader |
 | O4, opted in | test_an_opted_in_security_findings_text_stays_out_of_the_brief | no: nothing was printed before the reader |
 | O4, linked | test_a_finding_linked_to_a_security_finding_is_withheld_too | no: nothing was printed before the reader |
+
+Two later fixes, both supplemental:
+
+| Test | Fixes | Failed at |
+| --- | --- | --- |
+| test_findings_that_cannot_be_read_are_unrecorded, `entries` not a list | O5, FR-007 | a09bc5f4 |
+| test_a_security_finding_never_corrected_claims_no_withheld_commit | O14 | seen failing, then committed with its fix in 43accce4; came with its code, so the testing policy needs the maintainer's exception. Decides: maintainer |
 
 Changed expectations: the unit tests in tests/test_brief.py and tests/test_review.py moved from the guessed fields (path, line, priority, reason, issue) to the record's fields, so their expected lines changed with contracts/brief-file.md. This includes the seven expected values that had gained quotes for O20 after plan review: rule 6 still quotes any value outside its field's shape, and O20's cases assert that for every field the record carries.

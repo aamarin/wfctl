@@ -12,6 +12,7 @@
 - Q: If an earlier run's `run.json` can't be read or parsed, what does `review start` do? → A: It starts the run and lists that earlier run as unreadable in the brief and on the `earlier` line. The latest earlier run is the exception: `review start` already refuses when its `run.json` can't be read, since the next run number comes from it, and this feature leaves that refusal as it is.
 - Q: Does the brief cap how many earlier runs or findings it lists? → A: No. It lists every earlier run and every finding.
 - Q: Do "run" and "round" name the same thing? → A: No. A run is numbered across the whole branch, and a round is the run's place in the current sign-off window. The brief covers runs.
+- Q: Does FR-005 require a finding's file and line? → A: No. The finding records have no such fields, so the brief names none. The maintainer narrowed FR-005 this way on 2026-12-14, in the #696 session, in their acceptance review of PR #1185.
 
 ## User Scenarios & Testing _(mandatory)_
 
