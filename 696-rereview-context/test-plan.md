@@ -121,19 +121,13 @@ Every `planned` case passes, each case marked `yes` under `Fails before` was see
 
 Verdict: gaps
 
-- TR-002 (MAJOR) No case shows a report carrying the `Brief:` line still counts under `judge`, which needs the verdict last.
-- TR-003 (MAJOR) O1's "no `earlier` line" and the up-to-date path sit below the CLI, and C7 has no way to reach recorded findings.
-- TR-004 (MAJOR) The `sha256` field and byte-identical output (SC-001, contract rule 8) have no case.
 - TR-005 (MAJOR) C4 can't seed the current run's reports, so half of O4 can't fail.
-- TR-006 (MAJOR) A run recorded with no findings is never shown, and C22 skips most of the line contract's parts.
-- TR-007 (MAJOR) C15 covers unparsable JSON only, not a parseable `run.json` of the wrong shape.
-- TR-008 (MINOR) The `(in this run)` and `(earlier)` markers, a missing commit object, and an unavailable reviewer have no case.
-- TR-009 (MINOR) FR-016 relies on an existing fan-out test the plan doesn't name, and C12 doesn't pin the three `Brief:` values.
-- TR-010 (MINOR) SC-005 has no row, and C3 doesn't say what "without a brief" compares against.
-- TR-011 (MINOR) C23 triggers the latest-run refusal with unparsable JSON only, not a non-object or a missing `head`.
-- TR-012 (MINOR) O19 gives two outcomes for the none-recorded input, and C18 doesn't pin the fixed sentence or say how unreadable and empty-recorded runs count.
+- TR-010 (MINOR) SC-005 has no obligation row.
+- TR-012 (MINOR) O19 doesn't state FR-006's rule for `no recorded finding`, including partial runs and withheld commits.
+- TR-013 (MAJOR) No obligation states FR-005's ban on security finding text under the opt-in or through a linked finding, though tests for both exist.
+- TR-014 (MINOR) No case shows that a start which writes no run prints no `earlier` line.
 
-Reviewed: test-plan.md (planned part) 0c74596026df900a580d2b028833ef1647df2a5d on 2026-12-14T13:26Z
+Reviewed: test-plan.md (planned part) 0394f5ed2f16f2f58dd5ec9177ba4f4c0a8446b0 on 2026-12-14T23:06Z
 
 ## Open clarifications
 
@@ -248,6 +242,8 @@ E1 is answered: #1159 merged the record format on 2026-12-14 (`1159-finding-reco
 | O5, missing or unreadable | test_findings_that_cannot_be_read_are_unrecorded, six inputs | no: every run read unrecorded before the reader |
 | O4, opted in | test_an_opted_in_security_findings_text_stays_out_of_the_brief | no: nothing was printed before the reader |
 | O4, linked | test_a_finding_linked_to_a_security_finding_is_withheld_too | no: nothing was printed before the reader |
+
+C13 ran again on 2026-12-14 at 45af4ae1, on this branch's own state, now that the brief lists findings. `review findings` recorded three findings for code run 007, and run 008's brief listed them with their correcting commits, with runs 001-006 as unrecorded. A Claude reviewer (c1) and a Codex reviewer, neither seeing the other's report, each reported `Brief: read` and `Verdict: Approve`.
 
 Two later fixes, both supplemental:
 

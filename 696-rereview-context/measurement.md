@@ -11,6 +11,7 @@
 | code 5 | correction | after a sign-off |
 | code 6 | correction | new commits |
 | code 7 | correction | new commits |
+| code 8 | correction | new commits |
 | security 1 | first | first |
 | security 2 | correction | new commits |
 | security 3 | correction | new commits |
@@ -36,7 +37,8 @@
 | code 4 | 1 warning | unavailable | completed |
 | code 5 | 2 nit | unavailable | completed |
 | code 6 | 1 nit | unavailable | completed |
-| code 7 | 3 nit | unavailable | completed |
+| code 7 | 3 nit | 0 | completed |
+| code 8 | none | unavailable | completed |
 | security 1 | none | 0 | completed |
 | security 2 | 1 medium | 0 | completed |
 | security 3 | 1 medium | 1 | completed |
@@ -67,6 +69,7 @@
 | code 5 | 16,666 | 2m 29s |
 | code 6 | 8,153 | 2m 04s |
 | code 7 | 13,493 | 2m 23s |
+| code 8 | 5,472 | 1m 03s |
 | security 1 | 11,100 | 3m 43s |
 | security 2 | 10,259 | 3m 48s |
 | security 3 | 8,736 | 3m 08s |
@@ -84,17 +87,17 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 2,216 | measured |
-| tokens.cache_write | 4,670,534 | measured |
-| tokens.cache_read | 167,677,227 | measured |
-| tokens.output | 707,264 | measured |
-| calls | 1,074 | measured |
-| agent_time | 11,887 | measured |
+| tokens.input | 2,304 | measured |
+| tokens.cache_write | 4,831,993 | measured |
+| tokens.cache_read | 174,482,985 | measured |
+| tokens.output | 734,690 | measured |
+| calls | 1,118 | measured |
+| agent_time | 12,098 | measured |
 | measuring_time | 856 | measured |
-| waiting_time | 20,882 | measured |
-| prompts | 55 | measured |
+| waiting_time | 21,628 | measured |
+| prompts | 57 | measured |
 | compactions | 2 | measured |
-| review_time | 2,643 | measured |
+| review_time | 2,706 | measured |
 | restarts | 5 | measured |
 | session_start | 2026-12-14T12:33:24Z | measured |
 | session_end | 2026-12-14T22:08:06Z | measured |
@@ -103,10 +106,10 @@
 | Stage | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
 | planning | 123 | 86400 | 2555 |
-| review | 742 | 432439 | 9670 |
+| review | 777 | 450973 | 9875 |
 | implementation | 80 | 40188 | 1025 |
-| verification | 88 | 95644 | 1716 |
-| correction | 41 | 52593 | 717 |
+| verification | 93 | 99051 | 1736 |
+| correction | 45 | 58078 | 726 |
 
 Stages are assigned by rules, and nobody recorded them. Waiting time includes reading, so it's an upper bound on the person's effort.
 
