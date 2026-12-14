@@ -36,7 +36,7 @@ When the coordinating agent starts a group's second or later run on a branch, wf
 
 ### User Story 2 - The brief carries earlier findings and what was done about them (Priority: P2)
 
-For each finding an earlier run raised, the brief lists where it is, a one-line summary, its priority, its disposition, the reason or the check that settled it, and the commits that correct it. The brief lists each of the current run's commits as correcting a named finding or as having no earlier finding. The `earlier` line counts the findings by disposition.
+For each finding an earlier run raised, the brief lists its identity, a one-line summary, its severity, its disposition, the reason or the check that settled it, and the commits that correct it. The brief lists each of the current run's commits as correcting a named finding or as having no earlier finding. The `earlier` line counts the findings by disposition.
 
 **Why this priority**: This is the part that saves a reviewer from rebuilding what earlier rounds decided, and from raising a rejected finding again without new evidence. It depends on #1159's finding records.
 
@@ -84,8 +84,8 @@ The fan-out skill tells each reviewer to read the brief when `run.json` names on
 - **FR-002**: wfctl MUST write `brief.md` into the run folder for every later run of a group, in the same step that writes `run.json`.
 - **FR-003**: `run.json` MUST carry a `brief` field naming the brief file, its content hash, the earlier runs it drew on, and whether each earlier run's findings were recorded.
 - **FR-004**: The brief MUST list every earlier run of the group on the branch, with its commit count, its expected reviewers, and whether it completed. The brief has no cap on runs or findings.
-- **FR-005**: The brief MUST list each finding an earlier run raised with its identity, run, location, summary, priority, disposition, reason or settling check, correcting commits, and, for a deferred finding, its issue, taken from #1159's finding records.
-- **FR-006**: The brief MUST list each of the current run's commits as correcting a named finding, or as having no earlier finding when every earlier run's findings were recorded, or as having no recorded finding when some weren't. When no earlier run's findings were recorded, the brief MUST say so in one line instead of listing the commits, since none of them can be matched to a finding.
+- **FR-005**: The brief MUST list each finding an earlier run recorded with its identity, run, severity, disposition, summary, rule, evidence (the reason, the settling check, or a deferred finding's issue), correcting commits, and the finding it repeats, taken from the finding records (`findings.json`). A value nobody gave MUST read as not recorded, and a withheld value as withheld. The brief MUST print no summary, rule, or evidence of a security finding, or of a finding linked to one, even when the trunk lets the record keep them. The records hold no file or line, so the brief names none. A run whose report changed after its findings were recorded MUST read as partial, and a findings file with any entry wfctl can't read MUST read as unrecorded.
+- **FR-006**: The brief MUST list each of the current run's commits as correcting a named finding, or as having no earlier finding when every earlier run's findings were recorded, or as having no recorded finding when some weren't, a run was partial, or a finding's commits were withheld. When no earlier run's findings were recorded, the brief MUST say so in one line instead of listing the commits, since none of them can be matched to a finding.
 - **FR-007**: An earlier run with no readable finding record MUST read as "unrecorded" in the brief and on the `earlier` line, never as zero findings.
 - **FR-008**: The brief MUST contain no text from the current run's reports and no raw report text from an earlier run.
 - **FR-009**: Writing the brief MUST leave the run's commits and expected reviewers unchanged.

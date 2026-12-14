@@ -227,3 +227,18 @@ Two fix commits also changed expectations in existing tests, each in the same co
 The new values come from `contracts/brief-file.md` rule 6 as edited after implement, the edit the next paragraph describes, so plan review hasn't read the source these expectations follow.
 
 `contracts/brief-file.md` changed after implement, to describe the quoting above, so its row under Inputs no longer matches. The row is left as the plan review read it, since rewriting it would change the planned part, and the next `/test-planning` run refreshes it.
+
+### Finding records, after #1159 merged
+
+E1 is answered: #1159 merged the record format on 2026-12-14 (`1159-finding-records/contracts/finding-records.md`), and O14 is tested below. Each test runs `review start` against records `review findings` wrote. All are in tests/test_brief_records.py and were committed at c2713bdd, before the code at 437a80e1.
+
+| Obligation | Test | Failed at c2713bdd |
+| --- | --- | --- |
+| O14 | test_recorded_findings_reach_the_next_runs_brief | yes |
+| O14, withheld | test_a_security_findings_withheld_details_stay_withheld | yes |
+| O14, partial | test_a_report_changed_after_recording_makes_the_findings_partial | yes |
+| O5, missing or unreadable | test_findings_that_cannot_be_read_are_unrecorded, six inputs | no: every run read unrecorded before the reader |
+| O4, opted in | test_an_opted_in_security_findings_text_stays_out_of_the_brief | no: nothing was printed before the reader |
+| O4, linked | test_a_finding_linked_to_a_security_finding_is_withheld_too | no: nothing was printed before the reader |
+
+Changed expectations: the unit tests in tests/test_brief.py and tests/test_review.py moved from the guessed fields (path, line, priority, reason, issue) to the record's fields, so their expected lines changed with contracts/brief-file.md. This includes the seven expected values that had gained quotes for O20 after plan review: rule 6 still quotes any value outside its field's shape, and O20's cases assert that for every field the record carries.
