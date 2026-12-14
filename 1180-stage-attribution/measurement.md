@@ -16,11 +16,13 @@
 | plan 2 | correction | changed input |
 | plan 3 | correction | changed input |
 | plan 4 | correction | changed input |
+| plan 5 | changed-input | changed input |
 | testing 1 | unavailable | first |
 | testing 2 | unavailable | unavailable |
 | testing 3 | unavailable | unavailable |
 | testing 4 | unavailable | unavailable |
 | testing 5 | unavailable | unavailable |
+| testing 6 | unavailable | unavailable |
 
 ## What it accomplished
 
@@ -29,23 +31,25 @@
 | code 1 | 2 blocker, 3 warning, 4 nit | 0 | completed |
 | code 2 | 4 nit, 2 warning | 0 | replaced by a later run |
 | code 3 | 4 nit, 1 blocker | unavailable | completed |
-| code 4 | 4 warning, 6 nit, 1 blocker | unavailable | open at the cutoff |
+| code 4 | 4 warning, 6 nit, 1 blocker | unavailable | signed off by a person |
 | security 1 | none | unavailable | completed |
 | security 2 | none | 0 | completed |
 | security 3 | none | unavailable | completed |
-| security 4 | none | unavailable | open at the cutoff |
+| security 4 | none | unavailable | signed off by a person |
 | plan 1 | 2 blocker, 12 major, 11 minor | 1 | unsatisfied |
 | plan 2 | 1 blocker, 13 major, 11 minor | 4 | unsatisfied |
 | plan 3 | 1 blocker, 3 major, 3 minor | unavailable | unsatisfied |
 | plan 4 | 2 major, 4 minor | unavailable | satisfied |
+| plan 5 | 3 major, 6 minor | unavailable | satisfied |
 | testing 1 | unavailable | unavailable | finished |
 | testing 2 | unavailable | unavailable | finished |
 | testing 3 | unavailable | unavailable | finished |
 | testing 4 | unavailable | unavailable | finished |
 | testing 5 | unavailable | unavailable | finished |
+| testing 6 | unavailable | unavailable | finished |
 
-- Verify runs: 7, of which 7 passed
-- Sign-offs: 0
+- Verify runs: 8, of which 8 passed
+- Sign-offs: 1
 - PR: unavailable
 
 ## What it cost
@@ -64,34 +68,36 @@
 | plan 2 | 16,570 | unavailable |
 | plan 3 | 25,982 | unavailable |
 | plan 4 | 19,194 | unavailable |
+| plan 5 | 37,326 | unavailable |
 | testing 1 | 17,842 | unavailable |
 | testing 2 | 7,056 | unavailable |
 | testing 3 | 21,631 | unavailable |
 | testing 4 | 20,271 | unavailable |
 | testing 5 | 10,157 | unavailable |
+| testing 6 | 26,521 | unavailable |
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 1,382 | measured |
-| tokens.cache_write | 2,721,294 | measured |
-| tokens.cache_read | 83,075,380 | measured |
-| tokens.output | 439,966 | measured |
-| calls | 685 | measured |
-| agent_time | 3,312 | measured |
+| tokens.input | 1,608 | measured |
+| tokens.cache_write | 3,206,585 | measured |
+| tokens.cache_read | 96,300,912 | measured |
+| tokens.output | 532,865 | measured |
+| calls | 791 | measured |
+| agent_time | 4,285 | measured |
 | measuring_time | 6,650 | measured |
-| waiting_time | 4,346 | measured |
-| prompts | 30 | measured |
+| waiting_time | 6,172 | measured |
+| prompts | 39 | measured |
 | compactions | 3 | measured |
 | review_time | 1,235 | partial |
-| restarts | 1 | measured |
+| restarts | 2 | measured |
 | session_start | 2026-12-14T13:05:02Z | measured |
 | session_end | 2026-12-14T17:07:36Z | measured |
 
 | Stage | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
-| review | 633 | 398617 | 8380 |
-| verification | 34 | 26719 | 422 |
-| correction | 18 | 14630 | 228 |
+| review | 731 | 478168 | 9657 |
+| verification | 36 | 26927 | 438 |
+| correction | 24 | 27770 | 303 |
 
 Stages are assigned by rules, and nobody recorded them. Waiting time includes reading, so it's an upper bound on the person's effort.
 
