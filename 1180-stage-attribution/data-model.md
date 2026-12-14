@@ -5,6 +5,7 @@
 | Kind | Field | Type | Source | Absent in older records |
 | --- | --- | --- | --- | --- |
 | event | `seconds` | int or float | raw `seconds` on `verify` | the outcome's `seconds` is null |
+| event | `tasks_total`, `tasks_incomplete` | int, 0 or more | raw fields on `start` and `resume`, from `tasks.md` | rule 8 declines |
 | event | `step` | str, trimmed | the leading step name of the raw `step` | the next merge trims a stored step, with or without the event log, and the record keeps its ID |
 | commit | `corrects` | bool | `%(trailers:key=Corrects,valueonly)` not empty | rule 5 declines, and the correction window needs a finding |
 | call | `measurement` | bool | the call's own commands only | older records keep the turn-wide value until the next collection re-reads the log |

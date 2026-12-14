@@ -31,7 +31,7 @@ docs/architecture/testing-policy.md applies. The change alters behavior, so each
 
 | ID | Source | Expected outcome | Level | Disposition | Cases |
 | --- | --- | --- | --- | --- | --- |
-| O1 | issue #1180, acceptance criterion 1; step-events-carry-task-counts | After a completed review, `implement` reopening with an incomplete task makes the following coordinator calls `implementation` | unit | escalated | E1 |
+| O1 | issue #1180, acceptance criterion 1; step-events-carry-task-counts | After a completed review, `implement` reopening with an incomplete task makes the following coordinator calls `implementation`, unless a fix commit, a review window, or a correction window covers them | unit | planned | C36, C37, C38 |
 | O2 | issue #1180, acceptance criterion 2; design.md rules 5 and 7 | A coordinator call fixing a review finding reads as `correction`: in the window after a completed run that reported a finding, and on a commit carrying `Corrects` | unit | planned | C3, C4 |
 | O3 | issue #1180, acceptance criterion 3; call-activity-from-evidence | Every stage row in `measurement.json` carries its calls and tokens by basis, `recorded` and `inferred`, and the unattributed row carries its reasons | unit | planned | C9 |
 | O4 | issue #1180, additional criterion 1 | Replaying a return to work after review distinguishes correction from implementation, and an ambiguous case reads `unattributed` with `no-evidence-after-review` | unit | planned | C3, C5, C19 |
@@ -110,6 +110,9 @@ docs/architecture/testing-policy.md applies. The change alters behavior, so each
 | C33 | new: `test_a_testing_review_on_the_no_spec_route_leaves_the_build_as_implementation` in `tests/test_measure_activity.py` | O37 | yes |
 | C34 | new: `test_a_subagent_inside_a_coordinator_turn_adds_to_effort_and_not_to_agent_time` and `test_measuring_calls_count_toward_neither_effort_nor_agent_time` in `tests/test_measure_summary.py` | O38 | yes |
 | C35 | new: `test_a_continued_subagent_counts_neither_leg_s_idle_gap_as_effort` in `tests/test_measure_summary.py` | O39 | yes |
+| C36 | new: `test_implement_reopened_after_a_review_needs_an_incomplete_task`, `test_an_incomplete_task_loses_to_evidence_of_correction`, and `test_counts_from_before_a_review_or_left_stale_by_a_later_one_decide_nothing` in `tests/test_measure_activity.py` | O1 | yes |
+| C37 | new: `test_a_step_event_keeps_its_task_counts` in `tests/test_measure_collect.py` | O1 | yes |
+| C38 | new: `test_start_and_resume_record_the_task_counts` and `test_a_box_the_completion_record_covers_is_not_an_incomplete_task` in `tests/test_cli_status.py` | O1 | yes |
 
 ## Failure families
 
@@ -129,7 +132,7 @@ docs/architecture/testing-policy.md applies. The change alters behavior, so each
 
 ## Escalations
 
-- E1  O1 depends on `step-events-carry-task-counts`, which the issue requires the maintainer to approve as new evidence. No source states the outcome without it. Decides: maintainer. Held: O1 has no case, the calls read `unattributed` `no-evidence-after-review`, and the PR names the criterion as open.
+- E1  Closed 2026-12-14: the maintainer accepted `step-events-carry-task-counts`, so O1 is planned and C36 - C38 cover it.
 
 ## Assumptions
 
@@ -172,6 +175,7 @@ None.
 | C24 | `test_an_event_keeps_the_id_the_collector_gave_it_before_this_change` passes at 37919d1e and f7d4cbb5: it pins the IDs the code gave before the change, so it guards the change rather than failing before it. escalated: no failure before the change, by design. Decides: maintainer |
 | C25 | the stored-step trim in `tests/test_measure_records.py` failed on assertions at 37919d1e, passes at f7d4cbb5; the re-read half passes at 37919d1e too, since events carry no session and the old rule already replaced them. escalated: that half shows no failure before the change. Decides: maintainer |
 | C28 | `test_a_reread_commit_and_call_take_the_new_corrects_and_measurement` passes at 37919d1e, since commits and calls carry no session or share one. escalated: no failure before the change. Decides: maintainer |
+| C36, C37, C38 | failed on assertions at 85be25c4, pass at c5ec1ca9 |
 | C23 | `tests/test_measure_claude.py::test_only_a_turn_that_runs_a_measurement_is_overhead` and `tests/test_measure_summary.py::test_a_checkpoint_at_the_end_of_a_turn_counts_only_its_own_share_as_measuring`, failed on assertions at 980e53eb, pass at e65f799c |
 | C20 | the same-second ordering through `attribute` in `tests/test_measure_activity.py`, failed at 99ab0f1f, passes at 748ec97e; the old `_stage` test was replaced by `test_a_call_half_a_second_after_a_step_event_takes_that_steps_stage` at dae70b11, which passes there too, since the old rule had the same fix |
 
