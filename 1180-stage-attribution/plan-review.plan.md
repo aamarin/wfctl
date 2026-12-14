@@ -102,10 +102,13 @@ An event record's ID is `<ts>/<event>/<digest>`, where the digest hashes the fie
 - Rule 4 uses the existing `verify` call flag, which also matches `wfctl pre-open` and `wfctl arch check`. Both run checks, so both count as verification attempts. design.md's list of four commands is the short form.
 - Rule 9 takes the label of the coordinator call in the same session that is latest at or before the subagent's first call, and gives every call of that subagent the same label. A subagent whose session has no coordinator call before it is `unattributed`, `no-step-event`.
 - Rule 10, before any review run starts, gives `planning` for a planning position, `implementation` for `implement` and any step that isn't built in, and `unattributed`, `no-activity-evidence` for `review`, `pre-open`, and `complete`, as FR-006 says. After a review run has started, it gives `unattributed`, `no-evidence-after-review`.
+- Rule 7 also reads the review pass records (FR-004b). `_activity._pass_windows` builds one window per finished pass made at a planning step, from the pass's `ts` to the next finished pass, a `review-start`, a sign-off, or a `start` or `resume` for another step. A plan pass's `severities` come from its scan section's `Open:` line, so a sum above zero makes the window correction. A testing pass has no `severities`, so its window gives `unattributed`, `pass-findings-not-recorded`. A pass at `implement` opens none, since the design passes run the testing review there and send no step event before code.
 
-## Measuring time (FR-019)
+## Measuring time (FR-019, FR-020)
 
 `_claude.py` stops spreading `measurement` across the turn, so only the call that runs a measurement carries it. `_summary._agent_time` then adds each call's share to `measuring_time` or `agent_time` by the call's own `measurement` value, instead of putting a whole turn into one of them. `measuring_turns` in `summarize` goes away. `_outcome` adds `seconds` to each verify entry from the event record, or null.
+
+`summarize` adds `agent_effort`, the sum of the delivery calls' shares, coordinators and subagents both. A subagent's share runs from its previous call, and its first call takes none. A prompt in the subagent's session between two of its calls starts a new leg, so the leg's first call takes none either. `active_effort` stays unavailable, since it is a person's effort, which #1062 chose not to estimate.
 
 ## Implementation order
 

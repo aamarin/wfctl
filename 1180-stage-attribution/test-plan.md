@@ -8,16 +8,16 @@ Depth: full
 | Input | Identity |
 | --- | --- |
 | design.md | 12e49d189eba6642120ec2e1c214574f40e24ea4 |
-| spec.md | cb7e9ace938a3e79393707261f9113a8d408063a |
-| plan.md | ed3d98a5b47adc41b02ad90c19e340ee322514e8 |
+| spec.md | 6fc272c1f86d1e2a9e37f45099d1a48efc291142 |
+| plan.md | 862902f33dedb212af8a69b7cb0500397056aa04 |
 | research.md | 85ee4e9f7d4ebc6b0c03ddd69e54f5492aae6324 |
-| data-model.md | 47720007f7074def5596539feea316a0ba6b3ac8 |
+| data-model.md | 045277c1f31273603fad7c3d12c04136b5a5026b |
 | quickstart.md | a21044f0f691e58488baca51110f1f7dba6244c2 |
 | contracts/measurement-summary.md | 95699c8abf7ece617de6e2fa1eb7846eeee9ab39 |
-| issue #1180 | 0b36f2b33010ece792652930744a44c57c9c33c0 |
-| docs/architecture/call-activity-from-evidence.md | ef46b0e3b2c4278fc907c24f171742667dc0f12d |
+| issue #1180 | b7b4ba333b9104de4c63e3a0a34572226e837613 |
+| docs/architecture/call-activity-from-evidence.md | 91a65df95934bade133d551cbca473b7d0dc63a5 |
 | docs/architecture/step-events-carry-task-counts.md | 7e8d882254902e2c66af1a46ceb28df426544c06 |
-| docs/architecture/design/1180-activity-evidence-ladder.md | ee7e1bb0eac916ffd4b8a45994f368502a96cc0e |
+| docs/architecture/design/1180-activity-evidence-ladder.md | 7dd4b5b22e005eb33170306f887f735c05d84e52 |
 | docs/architecture/design/1143-summary-derives-from-records.md | fc3f389ed548de9bf446df48c8d4c5e32e86dcda |
 | docs/architecture/measurement-evidence-kept-with-specs.md | 037e9d9c3dd05051c2aeb2ad6db915b5062178e9 |
 | docs/architecture/fix-commit-names-corrected-rule.md | 464145d6bc2cbb29a4520a7bd07d5b292cdf5272 |
@@ -44,7 +44,7 @@ docs/architecture/testing-policy.md applies. The change alters behavior, so each
 | O11 | issue #1180, additional criterion 6 | The activity rows, and the position rows, each add up to the delivery's call and token totals, so no call counts twice or not at all | unit | planned | C9, C11 |
 | O12 | issue #1180, additional criterion 6; design.md level 1; spec FR-012 | `measurement.md` shows the basis columns, the attribution coverage line, the unattributed reasons, the usage collection line apart from the attribution, and the position table, and the compact lines show the attributed share, for a measured input, an input with no calls, and an input with partial usage | unit | planned | C12 |
 | O13 | issue #1180, additional criterion 7; 1143-summary-derives-from-records | Reclassifying the records file after the logs are deleted keeps every call's identity and tokens and the enrollment intervals, and two runs give the same labels and digest | unit | planned | C13 |
-| O14 | issue #1180, additional criterion 8; spec SC-003 | A bounded comparison of the 1078, 354, and 1167 branches under `classify 2` and `classify 3` is written, naming changed figures, limits, and gaps, claiming no savings, and showing that each branch's activity and position rows add up to its totals | walkthrough | planned | C17 |
+| O14 | issue #1180, additional criterion 8; spec SC-001, SC-003 | A bounded comparison of the 1078, 354, and 1167 branches under `classify 2` and `classify 3` is written, naming changed figures, limits, and gaps, claiming no savings, and showing that each branch's activity and position rows add up to its totals | walkthrough | planned | C17 |
 | O15 | design.md; call-activity-from-evidence Consequences | The summary's `rules` is `classify 3` | unit | planned | C9 |
 | O16 | call-activity-from-evidence Consequences; spec FR-013 | A verify event's record keeps `seconds` | unit | planned | C14 |
 | O17 | call-activity-from-evidence Consequences; measurement-evidence-kept-with-specs | An `end` event's `step` keeps only the step's name, hyphenated names included, so no command text from the status line reaches a record | unit | planned | C15 |
@@ -55,7 +55,7 @@ docs/architecture/testing-policy.md applies. The change alters behavior, so each
 | O22 | spec Edge Cases | A review run with no start time opens no window while its reviewers stay `review` by report link; a call in both a correction window and a new run's window takes the run window; a commit matched by two sessions in one second goes to neither; a subagent whose coordinator has no earlier call is `unattributed` `no-step-event` | unit | planned | C21 |
 | O23 | spec FR-017 | Classification changes no record: the records passed in are equal before and after | unit | planned | C13 |
 | O24 | spec FR-004a, Clarifications Q2 and Q3 | A correction window ends at the next `review-start`, a sign-off, or a `start` or `resume` for `pre-open` or `complete`, and a run with no report records opens a correction window only when a `Corrects` commit falls in it | unit | planned | C22 |
-| O25 | spec FR-004, Clarifications Q1; plan.md § Where each rule's evidence comes from, the concurrency bullet | Two sessions are concurrent in a window only when one's span starts before the other's ends; spans that follow one another or touch at one second aren't | unit | planned | C7, C8 |
+| O25 | spec FR-004, Clarifications Q1; plan.md § Where each rule's evidence comes from, the concurrency bullet | Two sessions are concurrent in a window only when each session's span starts before the other's ends; spans that follow one another or touch at one second aren't | unit | planned | C7, C8 |
 | O26 | spec US7, FR-019 | Only the call that runs a measurement is measuring overhead; the earlier calls in its turn are delivery | unit | planned | C23 |
 | O27 | contracts/measurement-summary.md Invariants and `outcome.verify` | Each stage row's `basis` or `reasons` add up to the row, `attribution` adds up to the totals and its shares equal the stage rows', `attribution.usage` copies the calls' availability, and each verify outcome carries `seconds` or null | unit | planned | C9, C10 |
 | O28 | plan.md § Record identity and migration 1; spec FR-013, US4 scenario 1 | Collecting an event log before and after this change gives the same event IDs and the same number of event records, for a log holding a verify event with `seconds` and an `end` event with status text | integration | planned | C24 |
@@ -65,6 +65,11 @@ docs/architecture/testing-policy.md applies. The change alters behavior, so each
 | O32 | plan.md § Measuring time; spec US7 scenario 2 | `agent_time` and `measuring_time` split each turn by the calls' own `measurement` value | unit | planned | C23 |
 | O33 | plan.md § Record identity and migration 4 | A stored commit without `corrects` takes the re-read's `corrects`, and a stored call takes the re-read's `measurement` | unit | planned | C28 |
 | O34 | spec US1 scenario 4; design.md rule 6 | A coordinator call between a run's start and completion, with no other coordinator session active, is `review` `inferred` | unit | planned | C30 |
+| O35 | issue #1180, #1039's criterion 1; spec US8 scenario 1, FR-004b | After a plan review pass at a planning step whose counts sum to more than zero, coordinator calls are `correction` `inferred` until the next finished pass, a `review-start`, a sign-off, or a step other than the pass's, and a pass with no finding opens no correction window | unit | planned | C31 |
+| O36 | spec US8 scenario 2, FR-004b | After a testing review pass at a planning step, coordinator calls are `unattributed` `pass-findings-not-recorded` until the same closers | unit | planned | C32 |
+| O37 | spec US8 scenario 3, FR-004b | A testing review pass at `implement` opens no window, so the build after it takes position `implementation` | unit | planned | C33 |
+| O38 | issue #1180, #1039's criterion 2; spec US8 scenario 4, FR-020 | A subagent's time inside a coordinator's turn adds to `agent_effort` and not to `agent_time`, and a measuring call adds to neither | unit | planned | C34 |
+| O39 | spec US8 scenario 5, FR-020 | The idle time between a continued subagent's two legs adds to neither `agent_effort` nor `agent_time` | unit | planned | C35 |
 
 ## Cases
 
@@ -76,7 +81,7 @@ docs/architecture/testing-policy.md applies. The change alters behavior, so each
 | C4 | new: a coordinator call that commits, matched to the one commit carrying `Corrects` in its span, is `correction`, also after the last review run | O2 | yes |
 | C5 | new: before the first `review-start`, coordinator calls take `planning` from `plan` and `implementation` from `implement`, and a call before any step event is `unattributed` `no-step-event` | O4, O20 | yes |
 | C6 | new: an explore subagent inside a correction window is `correction` `inferred`; one outside any window after review is `unattributed` with its coordinator's reason; and a subagent whose first call is inside a correction window and whose later calls fall after the window ends keeps `correction` on every call | O6 | yes |
-| C7 | new: two coordinator sessions whose spans overlap inside one review window are both `unattributed` `concurrent-sessions`; two whose spans follow one another, and two whose spans touch at one second, aren't; a run with no `review-complete` gives `run-never-completed`, and its window ends at the next run start in the same group, at a sign-off, or at the next `start` or `resume`, while a run start in another group doesn't end it | O7, O25 | yes |
+| C7 | new: two coordinator sessions whose spans overlap inside one review window are both `unattributed` `concurrent-sessions`; two whose spans follow one another, and two whose spans touch at one second, aren't; a run with no `review-complete` gives `run-never-completed`, and its window ends at the next run start in the same group, at each of `review-sign-off`, `review-first-sign-off`, and `review-agent-sign-off`, or at the next `start` or `resume`, while a run start in another group doesn't end it | O7, O25 | yes |
 | C8 | new: a new coordinator session that logs `start` for `implement` in a correction window, after the old session's last call, keeps `correction` | O8, O25 | yes |
 | C9 | new: the stage rows of a mixed records file carry `basis`, the unattributed row carries `reasons`, each `basis` and `reasons` entry adds up to its row, the rows add up to the delivery totals, `attribution.calls` and `attribution.output` add up to the same totals, `attribution`'s recorded and inferred shares equal the sums of the stage rows' `basis` entries and its unattributed share equals the unattributed row, `attribution.usage` equals `values.calls`' availability for a measured input and for a partial-usage input, and `rules` is `classify 3` | O3, O11, O15, O27 | yes |
 | C10 | new: calls running `wfctl verify`, `wfctl pre-open`, and `wfctl arch check` are `verification` `inferred`, the report's verify line counts a failed run as not passed, and `outcome.verify` carries `seconds` for a verify event that has it and null for one that doesn't | O9, O27 | yes |
@@ -86,7 +91,7 @@ docs/architecture/testing-policy.md applies. The change alters behavior, so each
 | C14 | new: `event_records` keeps a verify event's `seconds`, and drops a `seconds` that is a string | O16 | yes |
 | C15 | new: an `end` event whose `step` is "implement 27/27 done  light pass needed at 2cdae44 — run `wfctl verify --light`" is stored with step `implement`, one whose `step` is "pre-open 0/3 checks — run `wfctl pre-open`" is stored with step `pre-open`, and a `step` with no step name is dropped | O17 | yes |
 | C16 | new: in a temporary repository, a commit with a `Corrects` trailer is `corrects` true, and a commit quoting `Corrects: x` in its body without a trailer is false | O18 | yes |
-| C17 | walkthrough: rerun `wfctl measure` on each of the three branches' records under both rules versions, check that each branch's activity rows and position rows add up to its totals, and write the comparison | O14 | |
+| C17 | walkthrough: rerun `wfctl measure` on each of the three branches' records under both rules versions, check that each branch's activity rows and position rows add up to its totals, give the activity split of the 1167 branch's coordinator calls after the first review with no write, commit, or verification under both rules versions, and write the comparison | O14 | |
 | C18 | new: a records file with commits lacking `corrects` and verify events lacking `seconds` classifies, the window rules give `concurrent-sessions` when two sessions overlap, and `outcome.verify` carries null `seconds` | O21 | yes |
 | C19 | tests/test_measure_summary.py::test_after_a_review_starts_a_write_is_correction_and_a_read_is_review, withdrawn by the change: it pins the rule this change removes, and C3 and C7 take its place | O4 | |
 | C20 | tests/test_measure_summary.py::test_a_call_in_the_same_second_as_what_it_follows_takes_its_stage, changed for O20: the same half-second ordering, asserted through `attribute` instead of `_stage` | O20 | yes |
@@ -98,15 +103,20 @@ docs/architecture/testing-policy.md applies. The change alters behavior, so each
 | C26 | new: session B logs `start` for `implement` while session A is at `plan`, and session A's later calls take position `implementation` | O10, O30 | yes |
 | C27 | new: with no review run, coordinator calls after a `resume` for `review`, `pre-open`, `complete` are `unattributed` `no-activity-evidence`, and after a step `ui-design`, which isn't built in, are `implementation` `inferred` | O31 | yes |
 | C28 | new: merge of a stored commit without `corrects` and a re-read with `corrects` true keeps true, and merge of a stored call with `measurement` true on a non-measuring call and a re-read with false keeps false | O33 | yes |
-| C29 | new: parametrized over each pair of neighboring rules that one call can carry, a call with evidence for both takes the earlier rule's label and basis. For a subagent: report link over description, pass writer over description, description over verification, and verification over its coordinator's label. For a coordinator: verification over fix commit, fix commit over run window, run window over correction window, and correction window over position | O19 | yes |
+| C29 | new: parametrized over each pair of neighboring rules that one call can carry, a call with evidence for both takes the earlier rule's label and basis. For a subagent: report link over description, pass writer over description, description over verification, and verification over its coordinator's label. For a coordinator: verification over fix commit, fix commit over run window, run window over correction window, and correction window over position. The pairs with rule 8 wait on E1 | O19 | yes |
 | C30 | new: one coordinator session's call between a run's start and completion, with no other coordinator session's calls in the window, is `review` `inferred` | O34 | yes |
+| C31 | new: `test_coordinator_edits_after_a_plan_review_that_found_something_are_correction`, `test_a_clean_plan_review_or_an_interrupted_one_opens_no_correction_window`, and `test_the_next_plan_review_ends_the_last_ones_correction_window` in `tests/test_measure_activity.py` | O35 | yes |
+| C32 | new: `test_work_after_a_testing_review_is_unattributed_since_its_findings_are_not_recorded` in `tests/test_measure_activity.py` | O36 | yes |
+| C33 | new: `test_a_testing_review_on_the_no_spec_route_leaves_the_build_as_implementation` in `tests/test_measure_activity.py` | O37 | yes |
+| C34 | new: `test_a_subagent_inside_a_coordinator_turn_adds_to_effort_and_not_to_agent_time` and `test_measuring_calls_count_toward_neither_effort_nor_agent_time` in `tests/test_measure_summary.py` | O38 | yes |
+| C35 | new: `test_a_continued_subagent_counts_neither_leg_s_idle_gap_as_effort` in `tests/test_measure_summary.py` | O39 | yes |
 
 ## Failure families
 
 | Family | Applies |
 | --- | --- |
 | P1 text check misses alternate forms | C15, C16: the step name is taken from a free-text line, hyphenated names included, and the trailer from git's parsed trailers rather than a text match |
-| P2 silence reads as success | C3, C18, C27: missing evidence reads `unattributed`, never a stage |
+| P2 silence reads as success | C3, C18, C27, C32: missing evidence reads `unattributed`, never a stage |
 | P3 a count stands in for the condition | C3: a run's reported finding count opens a correction window, and a run with no finding doesn't |
 | P4 two components compute the same fact and disagree | C9, C11: activity and position rows both add up to the totals `values` reports, and `attribution` agrees with the stage rows |
 | P5 a gate trusts an input the gated actor can change | no: measure gates nothing |
@@ -134,13 +144,13 @@ Every `planned` case passes, the comparison in C17 is written and summarized in 
 
 Verdict: gaps
 
-- TR-027 (MAJOR) C29 tests neighboring rules in the full order, so it builds pairs no call can carry (7 and 9, 9 and 10) and misses verification over a subagent's coordinator (4 over 9).
-- TR-028 (MINOR) C22 leaves out `review-first-sign-off` and `review-agent-sign-off` as correction window closers.
-- TR-030 (MAJOR) SC-001, the 1167 branch's 382,442 post-review coordinator tokens no longer all review, has no obligation.
-- TR-031 (MINOR) C26 and C11 name position `implement`, the step, where data-model.md's position value is `implementation`.
-- TR-032 (MINOR) O25 says "one's span starts before the other's ends", weaker than plan.md's reworded "each session's span".
+- TR-033 (MAJOR) C31 and C32 show only the next pass closing a pass window, not a `review-start`, a sign-off, or a step change, and not a `start` for the pass's own step staying open.
+- TR-034 (MAJOR) A plan pass with counts of zero and one with no counts recorded aren't told apart, so a missing `Open:` line can read as a clean review.
+- TR-035 (MINOR) C33 shows a testing pass at `implement` only, not a plan pass there, a built-in non-planning step, or no step event.
+- TR-036 (MAJOR) O38 and C34 leave out `waiting_time` staying its own figure and a subagent's first call taking no share.
+- TR-037 (MINOR) No case shows overlapping coordinator sessions inside a pass window, which FR-004 reaches through Key Entities.
 
-Reviewed: test-plan.md (planned part) c93db780ef05eec8839b68e35351ea0d7982b441 on 2026-12-14T14:31Z
+Reviewed: test-plan.md (planned part) e25096cb74c1ca1b6592cbec05b208032973febc on 2026-12-14T17:46Z
 
 ## Open clarifications
 

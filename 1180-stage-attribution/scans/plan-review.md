@@ -122,3 +122,36 @@
 - **PR-031, MINOR, open.** Carried from TR-028. Two sign-off closers have no case.
 - **PR-034, MINOR, open.** Carried from TR-031. C26 and C11 say position `implement` where the value is `implementation`.
 - **PR-035, MINOR, open.** Carried from TR-032. O25 keeps the one-sided concurrency wording.
+
+## Review 2026-12-14T17:53Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 862902f33dedb212af8a69b7cb0500397056aa04, spec.md 6fc272c1f86d1e2a9e37f45099d1a48efc291142, .specify/memory/constitution.md absent, design.md 12e49d189eba6642120ec2e1c214574f40e24ea4, docs/architecture/call-activity-from-evidence.md 91a65df95934bade133d551cbca473b7d0dc63a5, docs/architecture/step-events-carry-task-counts.md 7e8d882254902e2c66af1a46ceb28df426544c06, docs/architecture/design/1180-activity-evidence-ladder.md 7dd4b5b22e005eb33170306f887f735c05d84e52, research.md 85ee4e9f7d4ebc6b0c03ddd69e54f5492aae6324, data-model.md 045277c1f31273603fad7c3d12c04136b5a5026b, quickstart.md a21044f0f691e58488baca51110f1f7dba6244c2, contracts/measurement-summary.md 95699c8abf7ece617de6e2fa1eb7846eeee9ab39, test-plan.md 492e85efab86c9e77779aac861226770eea7da1c, testing-review.md 2cfc274afd687a69eaaf70406f5d23390103e782, plan-review.plan.md ed3d98a5b47adc41b02ad90c19e340ee322514e8 (base)
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 3 · MINOR 6 · Fixed since the earlier review: 6
+- Detail: /home/pfms/wfctl-specs/1180-stage-attribution/plan-review.md
+- Reason: changed-input
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Outstanding (PR-042, PR-043; PR-027 fixed) |
+| Requirements and traceability | Outstanding (PR-044) |
+| Architecture and boundaries | Outstanding (PR-041) |
+| Adversarial implementation and verification | Clear |
+| Testing adequacy | Outstanding (PR-036, PR-037, PR-038, PR-039, PR-040; PR-030, PR-031, PR-033, PR-034, PR-035 fixed) |
+| Security and reliability | Deferred (no trust boundary, authorization, or secret is touched) |
+
+### Findings
+
+- **PR-036, MAJOR, open.** Carried from TR-033. C31 and C32 show only the next pass closing a pass window, so `review-start`, the three sign-offs, a step change, and a `start` for the pass's own step have no case.
+- **PR-037, MAJOR, open.** Carried from TR-034. A plan pass with counts of zero and one with no counts aren't told apart, and the plan's rule 7 bullet names only the testing pass as having no counts.
+- **PR-039, MAJOR, open.** Carried from TR-036. O38 and C34 leave out `waiting_time` staying its own figure and a subagent's first call taking no share.
+- **PR-038, MINOR, open.** Carried from TR-035. C33 covers a testing pass at `implement` only.
+- **PR-040, MINOR, open.** Carried from TR-037. No case has overlapping sessions inside a pass window, and the plan says nothing about FR-004 there.
+- **PR-041, MINOR, open.** plan.md still names a `Context` in two places, which the ladder record's amendment and data-model.md both drop.
+- **PR-042, MINOR, open.** data-model.md's `reason` list leaves out `pass-findings-not-recorded`, which FR-004b, the plan, and O36 name.
+- **PR-043, MINOR, open.** The contract and FR-012 don't say where `agent_effort` sits or whether `measurement.md` shows it, while the issue says "the report".
+- **PR-044, MINOR, open.** The issue counts a fix after a testing review finding as correction, the plan labels it `unattributed` since a testing pass records no counts, and the plan doesn't say the criterion is only partly met.
+- **PR-027, PR-030, PR-031, PR-033, PR-034, PR-035, fixed.** Fixed by the data-model.md window closers and the test plan's C7, C17, C22, C26, C29, O14, and O25 edits.
