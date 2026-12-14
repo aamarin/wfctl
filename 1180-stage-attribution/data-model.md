@@ -23,20 +23,29 @@ A field that's present but of the wrong type is dropped by the reader, as `_EVEN
 
 Position maps the step of the last `start` or `resume` at or before the call: a planning step from `_PLANNING_STEPS` gives `planning`, `implement` gives `implementation`, `review` gives `review`, `pre-open` and `complete` give themselves, any other step gives `implementation`, and none gives `unknown`.
 
-## Context (in memory, per branch)
+## Working state (in memory, per branch)
 
-| Field | What it holds |
+The `attribute` function builds these as local values from the records each time it runs. There is no `Context` object.
+
+| Name | What it holds |
 | --- | --- |
-| `steps` | the `start` and `resume` events with a step, sorted by instant |
-| `runs` | each review run with a start time: group, run, start, completion or none, and the sum of its reports' severities |
-| `windows` | each run's review window, from start to completion or, for a run never completed, to the next review start, sign-off, or step event |
-| `corrections` | each correction window, from a completed run to the next review start, sign-off, or `start` or `resume` for `pre-open` or `complete`, with whether the run found anything and whether a `Corrects` commit falls inside |
+| `steps` | the `start` and `resume` events with a step, as (instant, step), sorted by instant |
+| `runs` | each review run with a start time |
+| run windows | each run's window, from its start to its completion. A run that never completed ends at the next run start in its group, a sign-off, or a `start` or `resume` |
+| correction windows | each completed run's window, from its completion to the next `review-start`, a sign-off, or a `start` or `resume` for `pre-open` or `complete`. It's correction when the run's reports sum to at least one finding or a `Corrects` commit falls inside |
+| pass windows | each finished plan or testing pass made at a planning step, from the pass's time to the next finished pass, a `review-start`, a sign-off, or a `start` or `resume` for another step. It's correction when a plan pass's counts sum to more than zero, and unknown when the pass states no counts (FR-004b) |
 | `spans` | per window, each coordinator session's first and last call inside it |
-| `fix_calls` | the call IDs matched to exactly one `Corrects` commit |
+| `fixes` | the committing call IDs matched to exactly one `Corrects` commit. The commit falls at or after the call and no later than the first sign the session moved on: its next call, the next step event, or for a session's last call, the next coordinator call of any session |
 | `writers` | the `(session, subagent)` pairs that wrote a review pass |
-| `first_review` | the earliest run start, or none |
+| `review_began` | the earliest run start or `review-start` event, or none |
 
-`Context` is built once from the records and never changes them (FR-017).
+Building them changes no record (FR-017).
+
+## Summary values
+
+| Key | What it holds |
+| --- | --- |
+| `agent_effort` | the delivery's coordinator turn shares plus its subagent call shares, in seconds, inferred. A subagent's first call, and its first call after a prompt in its session, take no share, so the figure is a lower bound (FR-020) |
 
 ## Rule order
 

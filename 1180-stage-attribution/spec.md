@@ -66,7 +66,7 @@ The maintainer sees where the branch was in its pipeline when each call happened
 **Acceptance Scenarios**:
 
 1. **Given** step events for `plan` and then `implement`, **When** the summary is built, **Then** each call's position follows the last step event before it.
-2. **Given** a plan review pass before any code review, **When** the summary is built, **Then** its reviewer is review, recorded, and its coordinator's calls are planning.
+2. **Given** a plan review pass that found nothing, before any code review, **When** the summary is built, **Then** its reviewer is review, recorded, and its coordinator's calls are planning.
 3. **Given** a call before any step event, **When** the summary is built, **Then** its position is unknown and its activity is unattributed, with the reason `no-step-event`.
 
 ---
@@ -133,6 +133,24 @@ The agent runs `wfctl measure` at checkpoints, as the batch rules ask. Currently
 
 ---
 
+### User Story 8 - Planning fixes and agent effort read apart (Priority: P2)
+
+#1039 added two criteria to the issue on 2026-12-14. A fix made after a plan review finding is correction, even though no code review has started. And the report gives cumulative agent effort apart from agent time and waiting time, since subagents run inside a coordinator's turn and often side by side.
+
+**Why this priority**: On the 1039 branch, plan fixes counted as planning, and agent time read 59 minutes while coordinator and subagent time together came to about 104.
+
+**Independent Test**: Replay a plan review pass with findings followed by `plan.md` edits, and a turn with a subagent inside it, and check the labels and the three time figures.
+
+**Acceptance Scenarios**:
+
+1. **Given** a plan review pass at a planning step whose counts sum to more than zero, **When** the coordinator edits `plan.md` after it, **Then** those calls are correction, inferred, until the next pass, a `review-start`, a sign-off, or a step other than the pass's.
+2. **Given** a testing review pass at a planning step, which records no finding counts, **When** the coordinator works after it, **Then** those calls are unattributed with `pass-findings-not-recorded`, until the same closers.
+3. **Given** a testing review pass at `implement`, as the design passes run on the no-spec route, **When** the coordinator builds the change after it, **Then** those calls take the pipeline position, implementation.
+4. **Given** a subagent inside a coordinator's turn, **When** the summary is built, **Then** its time adds to `agent_effort` and not to `agent_time`, and `waiting_time` stays its own figure.
+5. **Given** a subagent continued in a later turn, **When** the summary is built, **Then** the idle time between its two legs adds to neither figure.
+
+---
+
 ### Edge Cases
 
 - A review run with no start time can't be placed in time, so it opens no window, and its reviewers are still review through their report links.
@@ -151,8 +169,9 @@ The agent runs `wfctl measure` at checkpoints, as the batch rules ask. Currently
 - **FR-003**: A review starting on the branch MUST NOT set the activity of a call that no rule ties to it.
 - **FR-004**: A coordinator call MUST be labelled by a run window or a correction window only when no other coordinator session's call span overlaps its session's span inside that window. Otherwise it MUST be unattributed with `concurrent-sessions`.
 - **FR-004a**: A correction window MUST end at the next `review-start`, a sign-off event, or a `start` or `resume` for `pre-open` or `complete`, whichever comes first, and MUST open as correction only when the run's reports sum to at least one finding or a `Corrects` commit falls in it.
+- **FR-004b**: A finished plan or testing review pass made at a planning step MUST open a window that ends at the next finished pass, a `review-start`, a sign-off, or a `start` or `resume` for a step other than the pass's. The window MUST be correction when the pass's finding counts sum to more than zero, and MUST make its coordinator calls unattributed with `pass-findings-not-recorded` when the pass records no counts. A pass made at any other step MUST open no window.
 - **FR-005**: A non-reviewer subagent MUST take its coordinator's label at the subagent's first call, as inferred, or its coordinator's unattributed reason.
-- **FR-006**: Before any review run starts, a coordinator call with no earlier rule MUST take planning from a planning position and implementation from `implement` or a step the repository declares, as inferred. At position review, pre-open, or complete it MUST be unattributed with `no-activity-evidence`, since no record names what a coordinator does there before any review runs. After a review run has started, it MUST be unattributed with `no-evidence-after-review`.
+- **FR-006**: Before any review run starts, a coordinator call with no earlier rule, including a pass window under FR-004b, MUST take planning from a planning position, and implementation from `implement` or any other step that isn't a planning step, `review`, `pre-open`, or `complete`, as inferred. At position review, pre-open, or complete it MUST be unattributed with `no-activity-evidence`, since no record names what a coordinator does there before any review runs. After a review run has started, it MUST be unattributed with `no-evidence-after-review`.
 - **FR-007**: Every call MUST carry its pipeline position, the step of the last `start` or `resume` event before it, or unknown.
 - **FR-008**: `breakdowns.stage` MUST keep its name and its six buckets, and each row MUST carry its calls and output tokens by basis. The unattributed row MUST carry its reasons with calls and output tokens.
 - **FR-009**: The summary MUST carry a `breakdowns.position` table and an `attribution` block with the recorded, inferred, and unattributed shares by calls and by output tokens.
@@ -166,12 +185,13 @@ The agent runs `wfctl measure` at checkpoints, as the batch rules ask. Currently
 - **FR-017**: Classifying the same records file twice MUST give the same labels and the same summary digest, and classification MUST NOT change any record.
 - **FR-018**: The report MUST keep counting failed verify runs as not passed, apart from the verification activity, which counts attempts.
 - **FR-019**: Only a call that runs a measurement MUST count as measuring overhead. Other calls in the same turn MUST count as delivery, and `measuring_time` MUST be the sum of the measuring calls' shares.
+- **FR-020**: The summary MUST carry `agent_effort`, the delivery's coordinator turn shares plus its subagent call shares, apart from `agent_time` and `waiting_time`. A subagent's first call, and its first call after a prompt in its session, MUST take no share, so effort is a lower bound and never counts the idle time between a continued subagent's legs.
 
 ### Key Entities
 
 - **Label**: one call's position, activity, basis, and reason.
-- **Review window**: a review run's span from its start to its completion, with the coordinator sessions active in it.
-- **Correction window**: the span after a completed run up to the next run start or a step past review, with whether the run reported a finding and whether a fix commit falls in it.
+- **Review window**: a review run's span from its start to its completion, with the coordinator sessions active in it. A run that never completed ends at the next run start in its group, a sign-off, or a `start` or `resume`.
+- **Correction window**: the span after a completed run up to the next `review-start`, a sign-off, or a `start` or `resume` for `pre-open` or `complete` (FR-004a), with whether the run reported a finding and whether a fix commit falls in it. A plan or testing review pass at a planning step opens one too, under FR-004b.
 - **Attribution block**: the recorded, inferred, and unattributed shares, and the reasons.
 
 ## Success Criteria _(mandatory)_
@@ -195,6 +215,6 @@ The agent runs `wfctl measure` at checkpoints, as the batch rules ask. Currently
 
 - Pre-specify design context loaded from specs/1180-stage-attribution/design.md.
 - Coordinator sessions on one branch rarely overlap in time.
-- A commit's time to the second falls between the committing call and that session's next call.
+- A commit's time to the second falls between the committing call and the first sign its session moved on: its next call, the next step event, or for its last call the next coordinator call of any session.
 - Fix commits made under `resolving-engineering-findings` carry a `Corrects` trailer.
 - #1159 confirms the shared lines named in the contracts comment before implementation edits them.
