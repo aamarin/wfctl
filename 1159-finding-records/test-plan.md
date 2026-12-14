@@ -220,6 +220,7 @@ Reviewed: test-plan.md (planned part) ac292b770ef9faa2a74e4df0cd27752f8fa0453e o
 ## Open clarifications
 
 - E1 answered: maintainer deferred to #1180 (conversation, 2026-12-14)
+- C30 answered: maintainer: accepted as an exception for this branch, not as compliance with the test-first policy, on condition that removing the warning makes the test's warning assertion fail. It does: with the warning replaced by `pass` at b35477c4, `assert "install event" in ...` failed, and it passed again once restored. The scenario is documented on #928 (conversation, 2026-12-14)
 - Q1 answered: maintainer: finding records go in `findings.json` in each run's folder, as `finding-records-beside-reports` recommends (conversation, 2026-12-14)
 - Q2 answered: maintainer: install history goes in the branch's event log as `install` events, as `install-history-in-event-log` recommends (conversation, 2026-12-14)
 - Q3 answered: maintainer: keep the existing report format and severity words; refuse a table when a report holds a malformed finding line, even beside valid ones, or ends `Verdict: Request changes` with no recognized finding; reviewers write every actionable finding in the format whatever the verdict; the coordinator checks for findings outside the format while reconciling, with no extra model call, and asks for a format correction instead of a new review; historical reports read as before; document that wfctl can't check a reviewer wrote every concern as a finding (conversation, 2026-12-14)

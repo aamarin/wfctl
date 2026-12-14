@@ -46,7 +46,7 @@
 | testing 4 | unavailable | unavailable | finished |
 | testing 5 | unavailable | unavailable | finished |
 
-- Verify runs: 8, of which 8 passed
+- Verify runs: 9, of which 9 passed
 - Sign-offs: 1
 - PR: 1,193
 
@@ -75,12 +75,12 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 2,338 | measured |
-| tokens.cache_write | 4,910,741 | measured |
-| tokens.cache_read | 175,639,035 | measured |
-| tokens.output | 895,828 | measured |
-| calls | 1,131 | measured |
-| agent_time | 13,048 | measured |
+| tokens.input | 2,352 | measured |
+| tokens.cache_write | 4,927,307 | measured |
+| tokens.cache_read | 176,623,959 | measured |
+| tokens.output | 897,897 | measured |
+| calls | 1,137 | measured |
+| agent_time | 13,287 | measured |
 | measuring_time | 2,627 | measured |
 | waiting_time | 13,703 | measured |
 | prompts | 84 | measured |
@@ -94,8 +94,8 @@
 | Stage | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
 | planning | 410 | 253944 | 7675 |
-| verification | 61 | 51179 | 890 |
-| review | 584 | 539378 | 7798 |
+| verification | 65 | 52446 | 1112 |
+| review | 586 | 540180 | 7811 |
 | implementation | 40 | 17900 | 987 |
 | correction | 36 | 33427 | 352 |
 
