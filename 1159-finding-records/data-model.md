@@ -79,7 +79,7 @@ The rules for the file:
 
 1. One event per layer written in that install, after the manifest is saved.
 2. `source_kind` is `directory` for `--from`, or the running wfctl's origin kind: `vcs`, `directory`, `archive`, `index`, or `unreadable`.
-3. `source_commit` appears only for `vcs`. No field holds a path or a URL.
+3. `source_commit` appears for `vcs`, and for `directory` from `--from` or an editable install inside a git checkout. No field holds a path or a URL.
 4. An install on a detached HEAD writes no event.
 
 ## Measurement records (in `measurement-records.jsonl`)
