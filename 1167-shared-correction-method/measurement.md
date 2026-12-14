@@ -17,6 +17,7 @@
 | code 11 | correction | new commits |
 | code 12 | correction | new commits |
 | code 13 | changed-input | after a sign-off |
+| code 14 | correction | new commits |
 | security 1 | first | first |
 | security 2 | correction | new commits |
 | security 3 | correction | new commits |
@@ -30,6 +31,7 @@
 | security 11 | correction | new commits |
 | security 12 | correction | new commits |
 | security 13 | changed-input | after a sign-off |
+| security 14 | changed-input | new commits |
 | plan 1 | first | first |
 | plan 2 | correction | changed input |
 | plan 3 | correction | changed input |
@@ -65,7 +67,8 @@
 | code 10 | 5 warning, 4 nit | 8 | completed |
 | code 11 | 5 blocker, 4 warning, 2 nit | 5 | completed |
 | code 12 | 2 warning, 5 nit | unavailable | completed |
-| code 13 | 3 warning, 6 nit | unavailable | completed |
+| code 13 | 3 warning, 6 nit | 4 | completed |
+| code 14 | 2 warning, 3 nit, 4 blocker | unavailable | completed |
 | security 1 | 2 medium, 1 low, 2 high | unavailable | completed |
 | security 2 | 2 low | 1 | completed |
 | security 3 | 2 low | 3 | completed |
@@ -79,6 +82,7 @@
 | security 11 | none | 0 | completed |
 | security 12 | none | unavailable | completed |
 | security 13 | none | unavailable | completed |
+| security 14 | 1 blocker | unavailable | completed |
 | plan 1 | 5 blocker, 15 major, 7 minor | 2 | unsatisfied |
 | plan 2 | 2 major, 4 minor | 0 | satisfied |
 | plan 3 | 1 minor | unavailable | satisfied |
@@ -98,7 +102,7 @@
 | testing 11 | unavailable | unavailable | unrecorded |
 | testing 12 | unavailable | unavailable | finished |
 
-- Verify runs: 29, of which 28 passed
+- Verify runs: 30, of which 29 passed
 - Sign-offs: 5
 - PR: 1,174
 
@@ -119,6 +123,7 @@
 | code 11 | 29,632 | 5m 17s |
 | code 12 | 32,565 | 7m 24s |
 | code 13 | 10,580 | 5m 09s |
+| code 14 | 21,652 | 3m 57s |
 | security 1 | 27,439 | 2m 33s |
 | security 2 | 17,388 | 1m 42s |
 | security 3 | 16,776 | 3m 15s |
@@ -132,6 +137,7 @@
 | security 11 | 14,731 | 7m 46s |
 | security 12 | 13,150 | 2m 41s |
 | security 13 | 18,360 | 3m 54s |
+| security 14 | 11,256 | 2m 59s |
 | plan 1 | 40,108 | unavailable |
 | plan 2 | 51,961 | unavailable |
 | plan 3 | 51,961 | unavailable |
@@ -153,17 +159,17 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 6,672 | measured |
-| tokens.cache_write | 13,586,346 | measured |
-| tokens.cache_read | 490,319,376 | measured |
-| tokens.output | 2,248,464 | measured |
-| calls | 3,282 | measured |
-| agent_time | 26,329 | measured |
+| tokens.input | 6,914 | measured |
+| tokens.cache_write | 13,928,855 | measured |
+| tokens.cache_read | 502,080,485 | measured |
+| tokens.output | 2,297,552 | measured |
+| calls | 3,402 | measured |
+| agent_time | 26,958 | measured |
 | measuring_time | 0 | measured |
-| waiting_time | 29,031 | measured |
-| prompts | 120 | measured |
+| waiting_time | 29,606 | measured |
+| prompts | 127 | measured |
 | compactions | 7 | measured |
-| review_time | 3,679 | partial |
+| review_time | 4,095 | partial |
 | restarts | 4 | measured |
 | session_start | 2026-12-13T19:54:22Z | measured |
 | session_end | 2026-12-14T12:01:57Z | measured |
@@ -173,10 +179,10 @@
 | --- | --- | --- | --- |
 | unattributed | 2 | 139 | 6 |
 | planning | 147 | 126579 | 2683 |
-| verification | 256 | 215906 | 3177 |
-| review | 2521 | 1572909 | 33551 |
+| verification | 264 | 219724 | 3241 |
+| review | 2629 | 1614944 | 34612 |
 | implementation | 76 | 54940 | 861 |
-| correction | 280 | 277991 | 3578 |
+| correction | 284 | 281226 | 3610 |
 
 Stages are assigned by rules, and nobody recorded them. Waiting time includes reading, so it's an upper bound on the person's effort.
 
