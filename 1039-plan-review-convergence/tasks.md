@@ -189,7 +189,7 @@ description: 'Task list for plan review convergence (#1039)'
 - [X] T046 Create the release note with `uv run towncrier create 1039.change.md --content "…"`, saying a plan review run now gives open MAJOR findings a disposition before tasks; verify with the `release-note` check in `uv run wfctl verify --light`
 - [X] T047 Write the `## Implementation` section of `test-plan.md`: link each case to its test, name the commit where each new test failed and the line it failed with, give C12's row, and list every uncovered decision in the changed text (`implementation-evidence-below-planned-part`)
 - [X] T048 Run `uv run wfctl doctor` and `uv run wfctl check config`, and confirm both exit 0
-- [ ] T049 Validate the whole change with `uv run wfctl verify` (pytest, ruff, mypy, and the two checks) — merge gate
+- [X] T049 Validate the whole change with `uv run wfctl verify` (pytest, ruff, mypy, and the two checks) — merge gate
 
 ---
 
