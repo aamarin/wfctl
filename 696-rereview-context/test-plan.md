@@ -189,3 +189,25 @@ Failing commits: 093aaaee (User Story 1 tests), 18741b5b (User Story 2 tests), b
 | Gap | Where | Disposition |
 | --- | --- | --- |
 | G1 | wfctl/_review.py:1184, the branch in `_with_findings` where an earlier run is unreadable and a reader is passed | supplemental case C25 |
+
+### Review fixes
+
+The review panels found defects in C19's one-line rule, C9's correcting-commit markers, and C2's hash, and each fix came with a test committed before it. They're supplemental cases, so none changes the planned part. Each test failed at its own commit on an assertion, and every one of them passes at fce03be1.
+
+| Test | Fixes | Failed at |
+| --- | --- | --- |
+| tests/test_brief.py::test_a_reviewer_id_from_an_earlier_run_stays_on_one_line | C19, reviewer ids | 64d3627a |
+| tests/test_review.py::test_a_correcting_commit_that_reads_as_an_option_is_rewritten | C9, a value starting with `-` never reaches git | 64d3627a |
+| tests/test_brief.py::test_no_field_of_a_finding_record_leaves_its_line | C19, correcting commits and the `earlier` line's dispositions | 694cc879 |
+| tests/test_brief.py::test_an_abbreviated_correcting_commit_names_the_commit_it_abbreviates | C9 and C10, a short SHA matches its full commit | 694cc879 |
+| tests/test_brief.py::test_a_finding_names_its_issue_before_the_commits_that_correct_it | C24, the contract's line order | 694cc879 |
+| tests/test_review.py::test_the_brief_on_disk_is_the_utf_8_its_hash_names | C2, under an ASCII locale | 694cc879 |
+| tests/test_review.py::test_an_earlier_reviewer_with_no_id_is_left_out | C8 | 694cc879 |
+| tests/test_brief.py::test_a_record_value_longer_than_one_token_is_quoted | C19, R-008's quoting | 2624d489 |
+| tests/test_brief.py::test_a_value_that_cannot_be_encoded_still_builds_a_brief | C15, a lone surrogate | 2624d489 |
+| tests/test_brief.py::test_a_one_word_instruction_is_quoted_in_every_field | C19, R-008's quoting | d59aaf6f |
+| tests/test_brief.py::test_a_finding_in_its_expected_shape_prints_bare | C24 | d59aaf6f |
+| tests/test_brief.py::test_a_priority_outside_the_known_scales_is_quoted | C19, R-008's quoting | e3b6f742 |
+| tests/test_brief.py::test_the_earlier_line_quotes_an_unknown_disposition | C22 | e3b6f742 |
+
+`contracts/brief-file.md` changed after implement, to describe the quoting above, so its row under Inputs no longer matches. The row is left as the plan review read it, since rewriting it would change the planned part, and the next `/test-planning` run refreshes it.
