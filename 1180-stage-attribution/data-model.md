@@ -19,7 +19,7 @@ A field that's present but of the wrong type is dropped by the reader, as `_EVEN
 | `position` | `planning`, `implementation`, `review`, `pre-open`, `complete`, `unknown` |
 | `activity` | `planning`, `implementation`, `review`, `correction`, `verification`, `unattributed` |
 | `basis` | `recorded`, `inferred`, `unattributed` |
-| `reason` | set only when `basis` is `unattributed`: `no-step-event`, `no-activity-evidence`, `no-evidence-after-review`, `concurrent-sessions`, `run-never-completed` |
+| `reason` | set only when `basis` is `unattributed`: `no-step-event`, `no-activity-evidence`, `no-evidence-after-review`, `concurrent-sessions`, `run-never-completed`, `pass-findings-not-recorded`, `conflicting-evidence` |
 | `rule` | the name of the rule that gave the label, for tests and the comparison, not written to the summary |
 
 Position maps the step of the last `start` or `resume` at or before the call: a planning step from `_PLANNING_STEPS` gives `planning`, `implement` gives `implementation`, `review` gives `review`, `pre-open` and `complete` give themselves, any other step gives `implementation`, and none gives `unknown`.
