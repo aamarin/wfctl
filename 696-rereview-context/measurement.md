@@ -26,6 +26,7 @@
 | testing 1 | unavailable | first |
 | testing 2 | unavailable | unavailable |
 | testing 3 | unavailable | unavailable |
+| testing 4 | unavailable | unavailable |
 
 ## What it accomplished
 
@@ -53,8 +54,9 @@
 | testing 1 | unavailable | unavailable | finished |
 | testing 2 | unavailable | unavailable | finished |
 | testing 3 | unavailable | unavailable | finished |
+| testing 4 | unavailable | unavailable | finished |
 
-- Verify runs: 10, of which 9 passed
+- Verify runs: 11, of which 10 passed
 - Sign-offs: 1
 - PR: 1,185
 
@@ -84,31 +86,32 @@
 | testing 1 | 26,133 | unavailable |
 | testing 2 | 12,093 | unavailable |
 | testing 3 | 15,857 | unavailable |
+| testing 4 | 20,314 | unavailable |
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 2,304 | measured |
-| tokens.cache_write | 4,831,993 | measured |
-| tokens.cache_read | 174,482,985 | measured |
-| tokens.output | 734,690 | measured |
-| calls | 1,118 | measured |
-| agent_time | 12,098 | measured |
+| tokens.input | 2,360 | measured |
+| tokens.cache_write | 4,980,081 | measured |
+| tokens.cache_read | 178,780,166 | measured |
+| tokens.output | 759,684 | measured |
+| calls | 1,145 | measured |
+| agent_time | 12,505 | measured |
 | measuring_time | 856 | measured |
 | waiting_time | 21,628 | measured |
-| prompts | 57 | measured |
+| prompts | 59 | measured |
 | compactions | 2 | measured |
 | review_time | 2,706 | measured |
 | restarts | 5 | measured |
 | session_start | 2026-12-14T12:33:24Z | measured |
-| session_end | 2026-12-14T22:08:06Z | measured |
+| session_end | 2026-12-14T23:11:01Z | measured |
 | pr_opened | 1,185 | measured |
 
 | Stage | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
 | planning | 123 | 86400 | 2555 |
-| review | 777 | 450973 | 9875 |
+| review | 802 | 473763 | 10090 |
 | implementation | 80 | 40188 | 1025 |
-| verification | 93 | 99051 | 1736 |
+| verification | 95 | 101255 | 2051 |
 | correction | 45 | 58078 | 726 |
 
 Stages are assigned by rules, and nobody recorded them. Waiting time includes reading, so it's an upper bound on the person's effort.
