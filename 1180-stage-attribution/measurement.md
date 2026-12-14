@@ -48,8 +48,8 @@
 | testing 5 | unavailable | unavailable | finished |
 | testing 6 | unavailable | unavailable | finished |
 
-- Verify runs: 9, of which 9 passed
-- Sign-offs: 2
+- Verify runs: 12, of which 12 passed
+- Sign-offs: 3
 - PR: 1,188
 
 ## What it cost
@@ -78,27 +78,27 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 1,784 | measured |
-| tokens.cache_write | 3,949,975 | measured |
-| tokens.cache_read | 113,501,893 | measured |
-| tokens.output | 599,515 | measured |
-| calls | 879 | measured |
-| agent_time | 4,917 | measured |
+| tokens.input | 1,872 | measured |
+| tokens.cache_write | 4,105,243 | measured |
+| tokens.cache_read | 118,340,389 | measured |
+| tokens.output | 627,033 | measured |
+| calls | 922 | measured |
+| agent_time | 5,212 | measured |
 | measuring_time | 6,800 | measured |
-| waiting_time | 18,343 | measured |
-| prompts | 54 | measured |
+| waiting_time | 22,166 | measured |
+| prompts | 64 | measured |
 | compactions | 3 | measured |
 | review_time | 1,235 | partial |
-| restarts | 3 | measured |
+| restarts | 4 | measured |
 | session_start | 2026-12-14T13:05:02Z | measured |
 | session_end | 2026-12-14T21:55:08Z | measured |
 | pr_opened | 1,188 | measured |
 
 | Stage | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
-| review | 795 | 509741 | 9999 |
-| verification | 48 | 47507 | 560 |
-| correction | 36 | 42267 | 422 |
+| review | 825 | 526434 | 10183 |
+| verification | 59 | 56351 | 640 |
+| correction | 38 | 44248 | 432 |
 
 Stages are assigned by rules, and nobody recorded them. Waiting time includes reading, so it's an upper bound on the person's effort.
 
