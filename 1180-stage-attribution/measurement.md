@@ -4,6 +4,8 @@
 
 | Run | Reason | What made it due |
 | --- | --- | --- |
+| code 1 | first | first |
+| security 1 | first | first |
 | plan 1 | first | first |
 | plan 2 | correction | changed input |
 | plan 3 | correction | changed input |
@@ -18,6 +20,8 @@
 
 | Run | Findings | Caused by earlier fixes | Ended |
 | --- | --- | --- | --- |
+| code 1 | 2 blocker, 3 warning, 4 nit | unavailable | completed |
+| security 1 | none | unavailable | completed |
 | plan 1 | 2 blocker, 12 major, 11 minor | 1 | unsatisfied |
 | plan 2 | 1 blocker, 13 major, 11 minor | 4 | unsatisfied |
 | plan 3 | 1 blocker, 3 major, 3 minor | unavailable | unsatisfied |
@@ -36,6 +40,8 @@
 
 | Run | Output tokens | Elapsed |
 | --- | --- | --- |
+| code 1 | 36,916 | 7m 47s |
+| security 1 | 12,560 | 3m 04s |
 | plan 1 | 27,552 | unavailable |
 | plan 2 | 16,570 | unavailable |
 | plan 3 | 25,982 | unavailable |
@@ -48,37 +54,26 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 908 | measured |
-| tokens.cache_write | 1,828,119 | measured |
-| tokens.cache_read | 80,547,273 | measured |
-| tokens.output | 395,014 | measured |
-| calls | 439 | measured |
-| agent_time | 6,397 | measured |
-| measuring_time | 100 | measured |
+| tokens.input | 528 | measured |
+| tokens.cache_write | 1,367,470 | measured |
+| tokens.cache_read | 26,713,199 | measured |
+| tokens.output | 224,406 | measured |
+| calls | 264 | measured |
+| agent_time | 461 | measured |
+| measuring_time | 6,650 | measured |
 | waiting_time | 1,518 | measured |
-| prompts | 4 | measured |
+| prompts | 8 | measured |
 | compactions | 2 | measured |
-| review_time | 0 | measured |
+| review_time | 651 | measured |
 | restarts | 0 | measured |
 | session_start | 2026-12-14T13:05:02Z | measured |
 
-| Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
-| --- | --- | --- | --- | --- | --- |
-| unattributed | 3 | 450 | — | — | 15 |
-| planning | 242 | 195229 | 0 | 195229 | 5732 |
-| verification | 35 | 33080 | 0 | 33080 | 515 |
-| review | 159 | 166255 | 166255 | 0 | 2576 |
-
-- Attributed: 100% of output tokens (42% recorded, 58% inferred)
-- Unattributed: no-step-event 450
-- Usage collection: measured
-
-| Position | Calls | Output tokens | Seconds |
+| Stage | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
-| unknown | 3 | 450 | 15 |
-| planning | 436 | 394564 | 8823 |
+| review | 261 | 222593 | 3944 |
+| verification | 3 | 1813 | 70 |
 
-A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
+Stages are assigned by rules, and nobody recorded them. Waiting time includes reading, so it's an upper bound on the person's effort.
 
 ## Unavailable
 
