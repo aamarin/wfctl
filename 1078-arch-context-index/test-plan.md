@@ -131,6 +131,10 @@ None.
 | C12 | At a0a55470, `docs/reference.md` describes `--index` with an example entry, and the command table names it. I read it against `wfctl arch context --help`. The help text said the lead lines print when there are no index entries, which was wrong, and the same commit corrects it. |
 | C13 | After `uv run wfctl install-skills --prune --yes --agent claude`, step 2 of `.claude/skills/start-session/SKILL.md` names `wfctl arch context --index`. Running it printed the full group under "Every record that binds every change prints in full:", then the index lead line naming `wfctl arch context`, then one entry per record with its contexts and title. Each line the step says about the output matches. |
 
+### Review fixes
+
+The code review found steps that never reloaded the decisions after the session start began loading the index. Each fix committed its failing test first: 7c25c5bc before 3edff822 (implement, and the `--index --all` lead line), 0a2d1a95 before 05ef669e (plan), and bd4f2150 before 61153759 (the reload moved into `reading-design-records`, with the grant on tasks). The exception is `test_a_restarted_implement_run_reads_the_records_before_it_goes_on`, which failed before 2a3f3603 and passes at cd68825c. Escalated: 2a3f3603 changed `wfctl/agents/` before its test, and the testing policy grants no exemption for a late case. Decides: maintainer.
+
 ### Gap analysis
 
 I ran branch coverage over the four changed test files and compared it with the diff from `origin/main`. Every changed line in `wfctl/arch/_contexts.py`, `wfctl/arch/_records.py`, and `wfctl/cli.py` runs. The one partial branch is `cli.py` 2629 → 2648 in `_print_decision`, for a record with no decision text. That code moved unchanged out of `arch_context_cmd` and had the same gap before the move, so the gap isn't new. C11's measurement settles TR-006. C5 and the fenced-heading test in `tests/test_arch_records.py` (07a06fe3, passing at 6e7c049a) settle TR-007 and TR-008.
