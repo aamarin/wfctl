@@ -5,8 +5,11 @@
 | Run | Reason | What made it due |
 | --- | --- | --- |
 | code 1 | first | first |
+| code 2 | correction | new commits |
+| code 3 | correction | last run unfinished |
 | security 1 | first | first |
 | security 2 | correction | new commits |
+| security 3 | correction | new commits |
 | plan 1 | first | first |
 | plan 2 | correction | changed input |
 | plan 3 | correction | changed input |
@@ -21,9 +24,12 @@
 
 | Run | Findings | Caused by earlier fixes | Ended |
 | --- | --- | --- | --- |
-| code 1 | 2 blocker, 3 warning, 4 nit | unavailable | completed |
+| code 1 | 2 blocker, 3 warning, 4 nit | 0 | completed |
+| code 2 | 4 nit, 2 warning | 0 | replaced by a later run |
+| code 3 | 4 nit, 1 blocker | unavailable | completed |
 | security 1 | none | unavailable | completed |
-| security 2 | none | unavailable | completed |
+| security 2 | none | 0 | completed |
+| security 3 | none | unavailable | completed |
 | plan 1 | 2 blocker, 12 major, 11 minor | 1 | unsatisfied |
 | plan 2 | 1 blocker, 13 major, 11 minor | 4 | unsatisfied |
 | plan 3 | 1 blocker, 3 major, 3 minor | unavailable | unsatisfied |
@@ -34,7 +40,7 @@
 | testing 4 | unavailable | unavailable | finished |
 | testing 5 | unavailable | unavailable | finished |
 
-- Verify runs: 2, of which 2 passed
+- Verify runs: 3, of which 3 passed
 - Sign-offs: 0
 - PR: unavailable
 
@@ -43,8 +49,11 @@
 | Run | Output tokens | Elapsed |
 | --- | --- | --- |
 | code 1 | 36,916 | 7m 47s |
+| code 2 | 15,047 | unavailable |
+| code 3 | 22,892 | 4m 05s |
 | security 1 | 12,560 | 3m 04s |
 | security 2 | 3,924 | 3m 16s |
+| security 3 | 6,148 | 2m 23s |
 | plan 1 | 27,552 | unavailable |
 | plan 2 | 16,570 | unavailable |
 | plan 3 | 25,982 | unavailable |
@@ -57,31 +66,31 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 608 | measured |
-| tokens.cache_write | 1,511,696 | measured |
-| tokens.cache_read | 33,436,529 | measured |
-| tokens.output | 243,104 | measured |
-| calls | 303 | measured |
-| agent_time | 800 | measured |
+| tokens.input | 890 | measured |
+| tokens.cache_write | 1,989,644 | measured |
+| tokens.cache_read | 55,364,279 | measured |
+| tokens.output | 315,211 | measured |
+| calls | 442 | measured |
+| agent_time | 1,613 | measured |
 | measuring_time | 6,650 | measured |
-| waiting_time | 1,518 | measured |
-| prompts | 10 | measured |
-| compactions | 2 | measured |
-| review_time | 847 | measured |
+| waiting_time | 3,594 | measured |
+| prompts | 20 | measured |
+| compactions | 3 | measured |
+| review_time | 1,235 | partial |
 | restarts | 0 | measured |
 | session_start | 2026-12-14T13:05:02Z | measured |
+| session_end | 2026-12-14T16:25:42Z | measured |
 
 | Stage | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
-| review | 292 | 235679 | 4417 |
-| verification | 8 | 5316 | 101 |
-| correction | 3 | 2109 | 40 |
+| review | 420 | 296179 | 5863 |
+| verification | 16 | 14959 | 272 |
+| correction | 6 | 4073 | 103 |
 
 Stages are assigned by rules, and nobody recorded them. Waiting time includes reading, so it's an upper bound on the person's effort.
 
 ## Unavailable
 
-- session_end: not-recorded
 - pr_opened: no-open-pr-found
 - context_split: not-attributable
 - active_effort: not-recorded
