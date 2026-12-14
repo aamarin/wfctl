@@ -259,6 +259,9 @@ The maintainer's review of PR #1174 asked for five more rules. These cases came 
 | C43 | resolving::test_a_handoff_finding_closes_when_it_is_rejected_with_its_check | O31. Failed at 39c47ebd; passes at 75b388c8 |
 | C44 | resolving::test_a_private_case_stays_out_of_everything_that_syncs_beyond_the_state_dir | O8. Failed at 39c47ebd; passes at 75b388c8 |
 | C45 | resolving::test_the_core_separates_a_code_health_regression_from_a_preference | O9. Failed at 39c47ebd; passes at 75b388c8. O9 lists five material effects, and the core now lists six; the maintainer asked for the sixth |
+| C46 | resolving::test_the_count_includes_the_listings_commits_before_any_counted_line | O4, E1. Failed at 59f28b5a; passes at 96fb71d6 |
+| C47 | resolving::test_end_session_hashes_the_plan_in_the_feature_folder | O32. Failed at 59f28b5a; passes at fb8cadcb |
+| C48 | resolving::test_implement_grants_only_the_stdin_form_of_the_trailer_check | O31. Failed at 59f28b5a; passes at 02105efe |
 
 Two tests that existed before changed with the behavior. `test_the_skills_file_only_unfixed_nonmaterial_findings_and_link_each_issue` now expects "nonmaterial finding you didn't fix" instead of "finding you accepted and didn't fix", for O43. `test_the_panel_applies_a_blocker_or_security_finding_in_the_same_round` finds Step 5 by its new opening, "one of the five dispositions", for O23.
 
