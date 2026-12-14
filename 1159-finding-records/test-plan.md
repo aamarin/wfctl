@@ -9,8 +9,9 @@ Depth: full
 | --- | --- |
 | design.md | 5033723074d82d580bc569ec591c3ab6fea14f18 |
 | spec.md | b93f0fe848416beda8be676c939afc0a6406189f |
-| issue #1159 | 6448b625ee4e405c7adf0defe0cc9fedf5b027b6 |
+| issue #1159 | 4be2ec103206d9bdf22c8b45890fb005cc7c295f |
 | issue #1125 | e4dfbe25d95d4d91739b98cb3e57a31900f87daf |
+| issue #1182 | 6e83ae24399f34f21b48e073c6d76852c0251120 |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 | docs/architecture/measurement-evidence-kept-with-specs.md | 037e9d9c3dd05051c2aeb2ad6db915b5062178e9 |
 | plan.md | 8807b6c03343780c7826eeee42213afbc4ea061a |
@@ -189,7 +190,7 @@ C9, C26, C34, C41, and C42 run against a trunk that leaves `file_security_findin
 ## Escalations
 
 - E1  Neither issue says whether "minimal stage and reviewer attribution" covers the token-stage classifier in `_summary._stage`. Decides: maintainer. Held: the plan covers only the finding's group and slot, and adds no obligation for the classifier.
-- E3  #1159 gained an acceptance criterion on 2026-12-14: plan review and testing review findings get the same record as code review findings, at every priority, including a finding a re-review carries unchanged, verified over two plan review rounds where a MAJOR finding repeats with no disposition. spec.md (Out of scope) and the accepted `finding-records-beside-reports` both leave plan-review findings out, since they have no run folder. Decides: maintainer. Held: the plan adds no obligation for plan or testing review findings until the maintainer says whether this branch takes them on, which reopens the spec and amends the accepted record, or a follow-up issue does.
+- E3  #1159 gained an acceptance criterion on 2026-12-14: plan review and testing review findings get the same record as code review findings, at every priority, including a finding a re-review carries unchanged, verified over two plan review rounds where a MAJOR finding repeats with no disposition. #1039 added two more criteria the same day. The first gives those findings the same records "keyed by feature and finding ID (such as `PR-053`)", verified by reconciling a plan review report. The second has `wfctl status` report "a plan review pass marked done while a MAJOR in its report has no disposition", without holding the pipeline, which stays with #100. spec.md (Out of scope) and the accepted `finding-records-beside-reports` both leave plan-review findings out, since they have no run folder. Decides: maintainer. Held: the plan adds no obligation for plan or testing review findings until the maintainer says whether this branch takes them on, which reopens the spec and amends the accepted record, or a follow-up issue does.
 - E2  Neither issue says what the record holds for a security finding beyond "store them by this policy once they exist" (#1175). Decides: maintainer. Held: O29 and O50 keep summaries, refs, rules, and SHAs out of security records; if the maintainer wants more held back, they change.
 
 ## Assumptions
@@ -212,8 +213,9 @@ Verdict: gaps
 - TR-022 (MAJOR) C59 doesn't show an opted-in security entry is still a security finding: `security: true` written, counted under `findings.security`, `deferred` still refused, `held` still allowed.
 - TR-023 (MINOR) The Obligations preamble's issue split leaves out O66 and O67.
 - TR-024 (MINOR) C45 depends on the setting being off but isn't in the list of cases that pin it off.
+- TR-027 (MINOR) Failure family P5 doesn't name C61, the copy wfctl writes so a correction can't skip the comparison.
 
-Reviewed: test-plan.md (planned part) fc66131a81d74616a0236468015c8e8e8cda4845 on 2026-12-14T15:44Z
+Reviewed: test-plan.md (planned part) ac292b770ef9faa2a74e4df0cd27752f8fa0453e on 2026-12-14T16:50Z
 
 ## Open clarifications
 
@@ -222,8 +224,90 @@ Reviewed: test-plan.md (planned part) fc66131a81d74616a0236468015c8e8e8cda4845 o
 - Q2 answered: maintainer: install history goes in the branch's event log as `install` events, as `install-history-in-event-log` recommends (conversation, 2026-12-14)
 - Q3 answered: maintainer: keep the existing report format and severity words; refuse a table when a report holds a malformed finding line, even beside valid ones, or ends `Verdict: Request changes` with no recognized finding; reviewers write every actionable finding in the format whatever the verdict; the coordinator checks for findings outside the format while reconciling, with no extra model call, and asks for a format correction instead of a new review; historical reports read as before; document that wfctl can't check a reviewer wrote every concern as a finding (conversation, 2026-12-14)
 - E2 answered: maintainer: security findings reuse the finding model; a security finding isn't always a vulnerability, so the record distinguishes confirmed vulnerabilities; measurement tracks findings per reviewer and round, confirmed vulnerabilities, each disposition, evidence kind, and effort; until #1175, records keep non-sensitive metadata and withhold summaries, evidence refs, rule names, and fixing commits, as an interim rule that #1175 lifts without a redesign (conversation, 2026-12-14)
-- E3 answered: maintainer: plan review and testing review findings stay in #1159 and share the code review record's design; if supporting them in this branch is substantial work, they ship in a later PR on the same shape. The agent sized it as substantial (two report parsers, a record file per round, two skill changes), so this branch's plan adds no obligation for them, and `finding-records-beside-reports` is amended to cover all three review types (conversation, 2026-12-14)
+- E3 answered: maintainer: plan review and testing review findings stay in #1159 and share the code review record's design; if supporting them in this branch is substantial work, they ship in a later PR on the same shape. The agent sized it as substantial (two report parsers, a record file per round, two skill changes), so this branch's plan adds no obligation for them, and `finding-records-beside-reports` is amended to cover all three review types (conversation, 2026-12-14). All three plan review criteria in #1159 ship in #1182, and its Scope lists the two-round, keyed-by-ID, and `wfctl status` behaviors. The `wfctl status` report reads the plan review records that #1182 adds, so it can't ship before them. This branch adds no obligation for any of the three (maintainer, conversation, 2026-12-14, approving the fix for PR-053 and PR-054)
 
 ## Implementation
 
-Pending: implementation hasn't started.
+Coverage: branch, `pytest --cov --cov-branch` on the three new test files, `tests/test_measure_*.py`, `tests/test_install_skills.py`, and `tests/test_review.py`, read against the changed lines at 2e28b75b.
+
+The test-first commits are 4be89615 (record), cd0d644e (command), 91e4dd67 (measure), and bc30749d (install history). Each failure line below was replayed at its commit, against the stub or the missing code. `F` is `tests/test_findings.py`, `M` is `tests/test_findings_measure.py`, and `I` is `tests/test_install_history.py`. "No refusal" stands for `Failed: DID NOT RAISE FindingsRefused`.
+
+### Case evidence
+
+| Case | Test | Evidence |
+| --- | --- | --- |
+| C1 | F::test_a_complete_table_is_written_beside_the_reports | failed at 4be89615: `AssertionError: assert 0 == 3`; passes at 8b1fbc82 |
+| C2 | F::test_a_table_missing_a_finding_names_it_and_writes_nothing | failed at 4be89615: no refusal; passes at 8b1fbc82 |
+| C3 | M::test_a_repeat_counts_one_defect_raised_twice | failed at 91e4dd67: `KeyError: 'findings'`; passes at 8b1fbc82 |
+| C4 | F::test_a_fix_stores_its_commit_on_the_branch, F::test_a_fix_without_a_commit_on_the_branch_is_refused | failed at 4be89615: `KeyError: 'code/001/c1/1'`, no refusal; passes at 8b1fbc82 |
+| C5 | F::test_a_fix_without_a_commit_on_the_branch_is_refused[on-trunk] | failed at 4be89615: no refusal; passes at 8b1fbc82 |
+| C6 | M::test_a_run_with_no_table_reads_unavailable_and_never_zero | failed at 91e4dd67: `KeyError: 'dispositions'`; passes at 8b1fbc82 |
+| C7 | F::test_a_bad_entry_is_refused_with_its_reason[unnumbered, disposition, kind] | failed at 4be89615: no refusal; passes at 8b1fbc82 |
+| C8 | F::test_a_link_to_a_finding_with_no_earlier_record_is_refused, F::test_a_loop_of_links_is_refused | failed at 4be89615: no refusal; passes at 8b1fbc82 |
+| C9 | F::test_a_security_entry_refuses_what_would_disclose_it, F::test_a_security_fix_stores_a_count_and_not_its_commit, F::test_a_security_fix_still_has_to_be_on_the_branch, M::test_typed_text_never_reaches_the_records | failed at 4be89615: no refusal; failed at 91e4dd67: `assert ('seeded summary' not in ...)`; passes at 8b1fbc82 |
+| C10 | M::test_a_fix_is_verified_only_by_evidence_after_it | failed at 91e4dd67: `KeyError: 'findings'`; passes at 8b1fbc82 |
+| C11 | I::test_two_installs_leave_two_events_with_both_bundles | failed at bc30749d: `AssertionError: assert [] == [('base', ...)]`; passes at 8b1fbc82 |
+| C12 | I::test_an_install_that_fails_before_the_manifest_leaves_no_event | can't fail before: with no event code, a failed install writes no event; passes at 8b1fbc82 |
+| C13 | I::test_a_transcript_only_install_has_an_unknown_hash | failed at bc30749d: `KeyError: 'installs'`; passes at 8b1fbc82 |
+| C14 | I::test_an_event_names_the_kind_of_source_and_no_path | failed at bc30749d: `ValueError: not enough values to unpack (expected 1, got 0)`; passes at 8b1fbc82 |
+| C15 | I::test_a_detached_head_writes_no_event_and_says_so | failed at bc30749d: `assert ([] == [] and 'names no branch' in ...)`; passes at 8b1fbc82 |
+| C16 | F::test_measure_counts_each_report_as_it_did_before_the_parser_moved | can't fail before: shows counts the move keeps; the numbering assertion was added at 8b1fbc82; passes at 8b1fbc82 |
+| C17 | walkthrough at 4132eda9 plus the wording fix d5e82f50, on a scratch repo seeding a command injection and a wrong divisor in one commit | One reviewer on each installed skill (c1, s1) found both defects and wfctl numbered their reports with no format refusal. c2, c3, s2, and s3 were written by the implementing agent. It also wrote c2's prose-only concern and then ran Step 4 itself, so step (2) doesn't show that a coordinator would find one unprompted. The walkthrough found that the skill told the coordinator to copy a report aside, which made wfctl refuse the correction; d5e82f50 removed that. Step (3): the malformed line in c3 was refused and kept as `c3.before-format.md`, and the corrected report recorded |
+| C18 | F::test_a_run_that_isnt_complete_is_refused | failed at 4be89615: no refusal; passes at 8b1fbc82 |
+| C19 | F::test_escalated_is_only_for_a_group_that_runs_the_testing_review | failed at 4be89615: no refusal; passes at 8b1fbc82 |
+| C20 | F::test_a_second_record_replaces_the_first | failed at 4be89615: `KeyError: 'code/001/c1/1'`; passes at 8b1fbc82 |
+| C21 | M::test_a_table_that_cant_be_read_is_unavailable_with_a_reason, M::test_counts_are_given_by_disposition_evidence_and_slot | failed at 91e4dd67: `KeyError: 'dispositions'`; passes at 8b1fbc82 |
+| C22 | I::test_a_run_takes_its_bundle_from_the_latest_install_before_it[from-the-install] | failed at bc30749d: `KeyError: 'bundle'`; passes at 8b1fbc82 |
+| C23 | F::test_a_report_wfctl_cant_number_refuses_the_table_and_keeps_the_original[shape-1, shape-2, shape-3] | failed at 4be89615: no refusal; passes at 8b1fbc82 |
+| C24 | F::test_a_report_wfctl_cant_number_refuses_the_table_and_keeps_the_original[change-request-without-findings], F::test_a_clean_report_records_no_entry | failed at 4be89615: no refusal, `AssertionError: assert ([] == [] ...)`; passes at 8b1fbc82 |
+| C25 | F::test_prose_that_only_looks_like_a_finding_is_left_alone | failed at 4be89615: `KeyError: 'code/001/c1/1'`; passes at 8b1fbc82 |
+| C26 | M::test_security_findings_are_counted_without_disclosing_them | failed at 91e4dd67: `KeyError: 'findings'`; passes at 8b1fbc82 |
+| C27 | F::test_a_security_finding_cant_be_deferred | failed at 4be89615: no refusal; passes at 8b1fbc82 |
+| C28 | F::test_evidence_that_doesnt_fit_its_disposition_is_refused, F::test_a_bad_entry_is_refused_with_its_reason[extra-field, vulnerability] | failed at 4be89615: no refusal; passes at 8b1fbc82 |
+| C29 | F::test_a_report_that_stopped_counting_refuses_the_table | failed at 4be89615: no refusal; passes at 8b1fbc82 |
+| C30 | I::test_an_event_that_cant_be_written_warns_and_keeps_the_install | failed at bc30749d: `AttributeError: <module 'wfctl.cli'> has no attribute 'append_event'`, escalated: the failure is a missing name rather than an assertion, since `cli.py` didn't import `append_event` yet. Decides: maintainer; passes at 8b1fbc82 |
+| C31 | M::test_recording_again_keeps_nothing_of_the_old_entry, M::test_a_report_changed_after_recording_reads_partial | failed at 91e4dd67: `assert ([] == ['code/001/c1/1'] ...)`, `KeyError: 'dispositions'`; passes at 8b1fbc82 |
+| C32 | F::test_the_latest_completed_run_is_recorded_unless_one_is_named | failed at 4be89615: `AssertionError: assert (False)`; passes at 8b1fbc82 |
+| C33 | F::test_escalated_is_only_for_a_group_that_runs_the_testing_review | failed at 4be89615: no refusal; passes at 8b1fbc82 |
+| C34 | F::test_a_code_finding_called_security_is_withheld, F::test_not_security_keeps_its_summary | failed at 4be89615: no refusal, `KeyError: 'code/001/c1/1'`; passes at 8b1fbc82 |
+| C35 | I::test_an_event_and_its_transcript_line_are_one_install[90-seconds] | failed at bc30749d: `KeyError: 'installs'`; passes at 8b1fbc82 |
+| C36 | M::test_an_older_wfctl_reads_the_records_with_no_damaged_line, M::test_a_table_with_no_time_to_give_emits_nothing | first can't fail before: with no records, nothing is damaged; second failed at 91e4dd67: `KeyError: 'dispositions'`; passes at 8b1fbc82 |
+| C37 | F::test_a_correction_that_only_changes_the_format_records | failed at 4be89615: `KeyError: 'c1'`; passes at 8b1fbc82 |
+| C38 | F::test_two_entries_for_one_finding_are_refused, F::test_a_bad_entry_is_refused_with_its_reason[slot, n-zero] | failed at 4be89615: no refusal; passes at 8b1fbc82 |
+| C39 | F::test_a_table_that_isnt_a_json_list_is_refused, F::test_the_command_refuses_with_a_line_for_each_problem | failed at 4be89615: no refusal; failed at cd0d644e: `assert 2 == 1`; passes at 8b1fbc82 |
+| C40 | F::test_a_refused_table_leaves_the_earlier_record_as_it_was | failed at 4be89615: no refusal; passes at 8b1fbc82 |
+| C41 | F::test_a_security_group_the_branch_adds_still_withholds, F::test_a_code_finding_called_security_is_withheld, M::test_a_security_fixs_commit_is_in_no_record | failed at 4be89615: no refusal; failed at 91e4dd67: `ValueError: not enough values to unpack (expected 1, got 0)`; passes at 8b1fbc82 |
+| C42 | F::test_a_duplicate_of_a_security_finding_is_one_too | failed at 4be89615: no refusal; passes at 8b1fbc82 |
+| C43 | M::test_a_fix_is_verified_only_by_evidence_after_it[raised-again, failed-verify, verify-before-commit, light-verify] | failed at 91e4dd67: `KeyError: 'findings'`; passes at 8b1fbc82 |
+| C44 | M::test_a_duplicate_in_one_run_counts_as_a_duplicate | failed at 91e4dd67: `KeyError: 'dispositions'`; passes at 8b1fbc82 |
+| C45 | F::test_a_filed_security_finding_records_with_no_ref, M::test_security_findings_are_counted_without_disclosing_them | failed at 4be89615: `KeyError: 'security/001/s1/1'`; failed at 91e4dd67: `KeyError: 'findings'`; passes at 8b1fbc82 |
+| C46 | M::test_counts_are_given_by_disposition_evidence_and_slot, M::test_a_plan_pass_has_no_run_folder_to_read | failed at 91e4dd67: `KeyError: 'dispositions'`; passes at 8b1fbc82 |
+| C47 | I::test_each_layer_gets_an_event_with_the_one_bundle_hash | failed at bc30749d: `AssertionError: assert [] == ['base', 'claude']`; passes at 8b1fbc82 |
+| C48 | I::test_a_run_takes_its_bundle_from_the_latest_install_before_it[the-runs-own] | can't fail before: the run's own bundle already won; passes at 8b1fbc82 |
+| C49 | walkthrough at 4132eda9 in a scratch clone | With the two #1125 commits reverted, `tests/test_findings.py` and `tests/test_findings_measure.py` gave 109 passed. With the #1159 code commits reverted, `tests/test_install_history.py` gave 16 passed. The second revert had one conflict in `_summary.py`, on adjacent lines, resolved by hand |
+| C50 | F::test_recording_is_not_part_of_completing_a_run, `tests/test_review_agent_sign_off.py` | can't fail before: shows behavior the change keeps; the sign-off tests are unchanged; passes at 8b1fbc82 |
+| C51 | F::test_a_fix_stores_its_commit_on_the_branch[accepted], F::test_a_fix_without_a_commit_on_the_branch_is_refused[unknown] | failed at 4be89615: `KeyError: 'code/001/c1/1'`, no refusal; passes at 8b1fbc82 |
+| C52 | I::test_a_checkout_source_names_its_commit, I::test_a_vcs_origin_names_its_commit | failed at bc30749d: `IndexError: list index out of range`; the vcs test's stub was changed at f1d77fcc to patch `install.read`, with the same expectation; passes at 8b1fbc82 |
+| C53 | I::test_an_install_before_the_interval_is_not_listed | failed at bc30749d: `KeyError: 'installs'`; passes at 8b1fbc82 |
+| C54 | I::test_an_event_and_its_transcript_line_are_one_install[121-seconds, another-version, before-the-event] | failed at bc30749d: `KeyError: 'installs'`; passes at 8b1fbc82 |
+| C55 | F::test_a_report_wfctl_cant_number_refuses_the_table_and_keeps_the_original[numbered, title-case], F::test_a_correction_that_only_changes_the_format_records | failed at 4be89615: no refusal; passes at 8b1fbc82 |
+| C56 | F::test_a_correction_that_changes_more_than_format_is_refused, F::test_a_correction_that_only_changes_the_format_records | failed at 4be89615: no refusal, `KeyError: 'c1'`; passes at 8b1fbc82 |
+| C57 | M::test_a_table_that_stops_parsing_keeps_what_was_read | failed at 91e4dd67: `AssertionError: assert [] == ['code/001/c1/1']`; passes at 8b1fbc82 |
+| C58 | F::test_a_bad_entry_is_refused_with_its_reason[rule] | failed at 4be89615: no refusal; passes at 8b1fbc82 |
+| C59 | F::test_an_opted_in_repository_keeps_the_full_record, M::test_an_opted_in_security_finding_keeps_its_rule_and_commits | failed at 4be89615: `ValueError: not enough values to unpack`; failed at 91e4dd67: same; passes at 8b1fbc82 |
+| C60 | F::test_only_the_trunk_can_opt_a_repository_in, F::test_a_trunk_wfctl_cant_read_withholds | failed at 4be89615: no refusal; passes at 8b1fbc82 |
+| C61 | F::test_a_second_refusal_keeps_the_first_copy_and_publishes_none_of_it | failed at 4be89615: no refusal; the measure-output assertion was added at 8b1fbc82; passes at 8b1fbc82 |
+
+Several `KeyError`, `IndexError`, and `ValueError` lines above are a test reading a record the stub never wrote, not a plain assertion.
+
+### Gaps
+
+| Gap | Where | Disposition |
+| --- | --- | --- |
+| G1 | `_findings.py`, a bad group name, a run number with no folder, and a group with no completed run | supplemental: F::test_a_run_that_cant_be_picked_is_refused; can't fail before, added by the gap analysis; passes at 8b1fbc82 |
+| G2 | `_findings.py`, a blank `ref`, a non-boolean `security`, non-list `commits`, and `deferred` without an issue | supplemental: F::test_a_field_of_the_wrong_shape_is_refused; can't fail before, same reason; passes at 8b1fbc82 |
+| G3 | `_findings.py`, a correction that adds or drops lines after the last flagged one | supplemental: F::test_a_correction_that_changes_the_report_length_is_refused; can't fail before, same reason; passes at 8b1fbc82 |
+| G4 | `_findings.py`, a fence closed by fewer marks than opened it | supplemental: F::test_a_fence_opened_with_more_marks_hides_a_shorter_one; can't fail before, same reason; passes at 8b1fbc82 |
+| G5 | `_findings.py`, `ReviewError` from reading runs or resolving the trunk | no test: the message is passed through unchanged, and `tests/test_review.py` covers what raises it |
+| G6 | `_sources.finding_records`, a `run.json` with no group or number, an entry that isn't a finding, a missing report file, and an unreadable `findings.json` path | no test: each drops a hand-edited record; C21, C31, and C57 cover the outcomes a user sees |
+| G7 | `_record_install`, an origin that is a local directory | no test: it sets the same `source_commit` as the `--from` checkout C52 covers |

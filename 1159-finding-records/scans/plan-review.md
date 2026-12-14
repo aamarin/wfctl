@@ -84,3 +84,65 @@
 - **PR-050, MAJOR, open.** Carried from TR-022. C59 doesn't show that an opted-in security entry is still a security finding.
 - **PR-045 to PR-049, PR-051, PR-052, MINOR, open.** The opt-in and the accepts haven't reached every artifact, `source_commit` and `duplicates` aren't in the data model, and two test plan gaps from TR-023 and TR-024. See the report.
 - **PR-020, PR-033, and the 33 other findings open last round, fixed.** The round 2 fix pass and test-plan O47 to O67 answer them.
+
+## Review 2026-12-14T16:43Z
+
+- Verdict: unsatisfied
+- Reviewed: plan.md 8807b6c03343780c7826eeee42213afbc4ea061a, spec.md b93f0fe848416beda8be676c939afc0a6406189f, .specify/memory/constitution.md absent, research.md 689fc86acfb07c1ed5c4e82891f3f5f71cd3e67d, data-model.md 79e0b3bf57326b6bcfe34ec651fc44ec8ce56d4b, quickstart.md aeb2137839e3112f06bce477e5eabe07babc958b, contracts/review-findings.md 1ef7999f0b11b70581492c2d1d1d56276c8d1115, contracts/measure-findings.md 61832d1254f63a4011cda52c6a0246b491b4aafb, design.md 5033723074d82d580bc569ec591c3ab6fea14f18, docs/architecture/design/1159-finding-identity-from-report-position.md a868efe0a6145a098e4b46accf203fb507a841c4, docs/architecture/finding-records-beside-reports.md 6919bb2f4a355d686b31976c912b298fc53a927d, docs/architecture/install-history-in-event-log.md c9528e65811a0c8f820773d22ceb790971e4105e, docs/architecture/security-change-needs-threat-model.md 58068e67722e9e3867845671684dc44a966f967d, test-plan.md 17c5af88bf5c0155d587503943233322b7086632, testing-review.md 58678ea3d6109331dfa2bc1ac4bcf2503fdc7724, tasks.md f5ed70c88265cd184a3cd76bcb846fdffda2f080, scans/analyze.md b2edc231dbae4ca9ea1fdb947a14d3c88ad1e1d5, plan-review.plan.md 8807b6c03343780c7826eeee42213afbc4ea061a (base)
+- Review type: re-review
+- Open: BLOCKER 2 · MAJOR 2 · MINOR 10 · Fixed since the earlier review: 1
+- Detail: /home/pfms/wfctl-specs/1159-finding-records/plan-review.md
+- Reason: changed-input
+- From fixes: 1
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Clear |
+| Requirements and traceability | Outstanding (PR-045, PR-049, PR-057) |
+| Architecture and boundaries | Outstanding (PR-048) |
+| Adversarial implementation and verification | Outstanding (PR-046, PR-047, PR-056) |
+| Testing adequacy | Outstanding (PR-050 to PR-055) |
+| Security and reliability | Outstanding (PR-044) |
+
+### Findings
+
+- **PR-053, BLOCKER, open.** Carried from TR-025. The test plan's `Inputs` row for #1159 is stale, since the issue body changed at 16:26Z, and E3 doesn't name the two criteria #1039 added.
+- **PR-054, BLOCKER, open.** Carried from TR-026. The issue's criterion that `wfctl status` reports a done plan review pass beside an undecided MAJOR has no obligation, escalation, or deferral in the test plan.
+- **PR-044, MAJOR, open.** The security-group lookup still fails open when either `wfctl.json` has a problem.
+- **PR-050, MAJOR, open.** Carried from TR-022. C59 doesn't show that an opted-in security entry stays a security finding.
+- **PR-056, MINOR, open.** R9, the review-findings contract, the plan's case lists, and quickstart step 5 haven't caught up with R14's refusal writing the copy, and leave out C61. This is the one finding caused by an earlier fix.
+- **PR-057, MINOR, open.** plan.md's Summary and R13 still say plan review findings are out of scope, and don't say #1182 ships them.
+- **PR-045 to PR-049, PR-051, PR-052, PR-055, MINOR, open.** See the report.
+- **PR-043, MAJOR, fixed.** R14's refusal now writes the copy itself.
+
+## Review 2026-12-14T16:54Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 8807b6c03343780c7826eeee42213afbc4ea061a, spec.md b93f0fe848416beda8be676c939afc0a6406189f, .specify/memory/constitution.md absent, research.md 689fc86acfb07c1ed5c4e82891f3f5f71cd3e67d, data-model.md 79e0b3bf57326b6bcfe34ec651fc44ec8ce56d4b, quickstart.md aeb2137839e3112f06bce477e5eabe07babc958b, contracts/review-findings.md 1ef7999f0b11b70581492c2d1d1d56276c8d1115, contracts/measure-findings.md 61832d1254f63a4011cda52c6a0246b491b4aafb, design.md 5033723074d82d580bc569ec591c3ab6fea14f18, docs/architecture/design/1159-finding-identity-from-report-position.md a868efe0a6145a098e4b46accf203fb507a841c4, docs/architecture/finding-records-beside-reports.md 6919bb2f4a355d686b31976c912b298fc53a927d, docs/architecture/install-history-in-event-log.md c9528e65811a0c8f820773d22ceb790971e4105e, docs/architecture/security-change-needs-threat-model.md 58068e67722e9e3867845671684dc44a966f967d, test-plan.md f811ceacf215bf0680a06c10805f8f8ac2bee88b, testing-review.md d33b82a04408b6115f2dc7ba714bd9bf19ac398c, tasks.md f5ed70c88265cd184a3cd76bcb846fdffda2f080, scans/analyze.md b2edc231dbae4ca9ea1fdb947a14d3c88ad1e1d5, plan-review.plan.md 8807b6c03343780c7826eeee42213afbc4ea061a (base)
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 2 · MINOR 10 · Fixed since the earlier review: 2
+- Detail: /home/pfms/wfctl-specs/1159-finding-records/plan-review.md
+- Reason: correction
+- From fixes: 0
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Outstanding (PR-045, PR-046, PR-047, PR-049, PR-056) |
+| Requirements and traceability | Outstanding (PR-057) |
+| Architecture and boundaries | Clear |
+| Adversarial implementation and verification | Clear |
+| Testing adequacy | Outstanding (PR-050, PR-051, PR-052, PR-055; PR-053 and PR-054 fixed) |
+| Security and reliability | Outstanding (PR-044, PR-048) |
+
+### Findings
+
+- **PR-053, BLOCKER, fixed.** Carried from TR-025. The test plan's #1159 row matches the issue, #1182 has its own row, and E3 quotes both criteria #1039 added.
+- **PR-054, BLOCKER, fixed.** Carried from TR-026. E3's answer places the `wfctl status` criterion in #1182, whose Scope carries it.
+- **PR-044, MAJOR, open.** The security-group lookup still fails open when either `wfctl.json` has a problem.
+- **PR-050, MAJOR, open.** Carried from TR-022. C59 doesn't show that an opted-in security entry stays a security finding.
+- **PR-057, MINOR, open.** plan.md's Summary and R13 don't say #1182 ships the plan review criteria, or that this PR doesn't close #1159.
+- **PR-045 to PR-049, PR-051, PR-052, PR-055, PR-056, MINOR, open.** Unchanged since the last round. See the report.

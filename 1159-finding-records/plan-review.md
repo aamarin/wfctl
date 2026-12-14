@@ -10,37 +10,42 @@ Review type: re-review
 | plan.md | 8807b6c03343780c7826eeee42213afbc4ea061a | technical strategy |
 | spec.md | b93f0fe848416beda8be676c939afc0a6406189f | requirements |
 | .specify/memory/constitution.md | absent | constitution |
-| research.md | 6f8bd2a0eccb4493d6295bc5d37b9db763c54c75 | planning evidence |
+| research.md | 689fc86acfb07c1ed5c4e82891f3f5f71cd3e67d | planning evidence |
 | data-model.md | 79e0b3bf57326b6bcfe34ec651fc44ec8ce56d4b | planning evidence |
 | quickstart.md | aeb2137839e3112f06bce477e5eabe07babc958b | planning evidence |
 | contracts/review-findings.md | 1ef7999f0b11b70581492c2d1d1d56276c8d1115 | contract |
 | contracts/measure-findings.md | 61832d1254f63a4011cda52c6a0246b491b4aafb | contract |
 | design.md | 5033723074d82d580bc569ec591c3ab6fea14f18 | design-record index |
 | docs/architecture/design/1159-finding-identity-from-report-position.md | a868efe0a6145a098e4b46accf203fb507a841c4 | design record |
-| docs/architecture/finding-records-beside-reports.md | 25a531358a923a5779f9e3231c113802e4be0e18 | accepted level-2 record |
+| docs/architecture/finding-records-beside-reports.md | 6919bb2f4a355d686b31976c912b298fc53a927d | accepted level-2 record (amended and accepted again) |
 | docs/architecture/install-history-in-event-log.md | c9528e65811a0c8f820773d22ceb790971e4105e | accepted level-2 record |
 | docs/architecture/security-change-needs-threat-model.md | 58068e67722e9e3867845671684dc44a966f967d | accepted record |
-| test-plan.md | 1ffee73b22f66a66202e83de332d5c3cb13e7dd8 | test plan |
-| testing-review.md | 602937810fc56f82423f9267b76beb77c1fe4fab | testing review |
-| plan-review.plan.md | e354e73d7c91e3932d60c0453f17c4c3e0c9cb40 | base of this re-review |
+| test-plan.md | f811ceacf215bf0680a06c10805f8f8ac2bee88b | test plan |
+| testing-review.md | d33b82a04408b6115f2dc7ba714bd9bf19ac398c | testing review |
+| tasks.md | f5ed70c88265cd184a3cd76bcb846fdffda2f080 | read for PR-043's placement only |
+| scans/analyze.md | b2edc231dbae4ca9ea1fdb947a14d3c88ad1e1d5 | read for the user's decisions on PR-045 and PR-049 only |
+| plan-review.plan.md | 8807b6c03343780c7826eeee42213afbc4ea061a | base of this re-review |
 
 ## Review scope
 
-- Re-review: the plan copy's identity equals the earlier report's `plan.md` row. The diff changes `plan.md §Constitution Check` (C1 to C60, ownership item 4's opt-in sentence, the threat model line, the closing sentence), `§Design records read` (both level-2 records accepted), `§Project Structure` (the `_records.py` and `_review.py` notes, the test file case lists), `§Order of work` (steps 0, 2 to 4, and 6), and `§Complexity Tracking` (eight rules beyond the spec). Reviewed together with `§Summary` and `§Technical Context`, which still describe security records without the opt-in.
-- Changed inputs re-read in full and reviewed against the whole plan: `spec.md` (FR-008e, US3 scenario 5, US3a scenarios 4 and 5, the new clarification), `research.md` (R2, R5, R8, R10, R11, R12, R14, R15), `data-model.md`, both contracts, `design.md`, `test-plan.md` (O47 to O67, C38 to C60), `testing-review.md` (rewritten), the level-3 record, `finding-records-beside-reports` (accepted, threat model W1 to W10 and A1 to A5), and `install-history-in-event-log` (accepted). `quickstart.md` and `security-change-needs-threat-model` match the earlier report.
+- Re-review of the same plan: the plan copy's identity equals the earlier report's `plan.md` row, and `plan.md` is unchanged at that identity, so the plan diff is empty. The whole of `plan.md` is reviewed against each changed input below.
+- Changed inputs re-read in full and reviewed against the whole plan: `test-plan.md` (its Inputs table now gives issue #1159 at `4be2ec10…` and adds issue #1182 at `6e83ae24…`, E3 quotes the keyed-by-ID and `wfctl status` criteria, and E3's `answered:` line places all three plan review criteria in #1182, on the maintainer's word about the fix for PR-053 and PR-054; nothing else changed) and `testing-review.md` (rewritten by a fresh testing reviewer). Every other input row matches the earlier report.
+- The test plan's planned part, everything before `## Assessment`, hashes to `ac292b770ef9faa2a74e4df0cd27752f8fa0453e`, which is the `test-plan.md (planned part)` row of `testing-review.md`.
+- Also read, outside the input set, to check the test plan's new claims: `wfctl issue content 1159`, which still hashes to `4be2ec103206d9bdf22c8b45890fb005cc7c295f`, and `wfctl issue content 1182`, which hashes to `6e83ae24399f34f21b48e073c6d76852c0251120`. #1182's Scope lists the per-round record keyed by the reviewer's ID, both report formats, an undecided finding carried unchanged, and the `wfctl status` report with holding left to #100. Its acceptance criteria give one test each for the keyed record, the two-round MAJOR, and `wfctl status`, and it says "#1159 closes with this issue's PR". Both were read as data.
 - Lenses: requirements and traceability, architecture and boundaries, adversarial implementation and verification
-- Conditional lenses: security and reliability applied, since the feature withholds a security finding's details under a threat-modeled control that now depends on a trunk setting, decides which groups are security groups from two config files, and lets the coordinator rewrite a report the agent sign-off later reads
-- Existing code inspected: `wfctl/_review.py` (`trunk_security_findings`, `trunk_config`, `_is_security`, `last_run_blocker`, the `required_at` call site), `wfctl/_review_config.py` (`required`, `required_at`), a completed run's `run.json` in the state directory (it records no group skill), and `wfctl.json` on `origin/main`, which sets `file_security_findings: true`.
-- Testing review: TR-003 to TR-021 are fixed, so PR-017 to PR-035 are marked fixed. The three open `TR` findings are carried at the testing review's priority as PR-050 (TR-022), PR-051 (TR-023), and PR-052 (TR-024).
+- Conditional lenses: security and reliability applied, since the feature withholds a security finding's details under a threat-modeled control that depends on a trunk setting, decides which groups are security groups from two config files, and has a refusal that writes a copy of a report that may be a security report
+- Existing code inspected: none beyond the earlier reviews. No claim this round depends on code they didn't read.
+- Testing review: TR-001 to TR-021 stay fixed. TR-025 and TR-026 are now fixed, so PR-053 and PR-054 are marked fixed. TR-022, TR-023, TR-024, and TR-027 stay open, carried as PR-050, PR-051, PR-052, and PR-055 at the testing review's priority. The testing review reports no new finding.
+- Plan copy: `plan.md` was copied to `plan-review.plan.md` with `cp` after this review read the earlier copy, and the copy hashes to `8807b6c03343780c7826eeee42213afbc4ea061a`, the `plan.md` row above.
 - Reviewers: the four lenses above, run in sequence by one agent
 
 ## Summary
 
 BLOCKER: 0
-MAJOR: 3
-MINOR: 7
+MAJOR: 2
+MINOR: 10
 
-No BLOCKER findings identified in this review. All 35 findings the earlier report had open are fixed: PR-006 to PR-014, the carried PR-017 to PR-035 (including both carried BLOCKERs, PR-020 and PR-033), and PR-036 to PR-042. Of the ten new findings, four come from the round-2 fixes themselves (PR-043, PR-044, PR-046, PR-047), two from the opt-in decision and the accepts not reaching every artifact (PR-045, PR-049), one is a residual gap next to the PR-039 fix (PR-048), and three are carried from the testing review (PR-050 to PR-052). The two MAJOR findings of this review's own are about a check that runs only when the coordinator remembers to make its input (PR-043), and a security-group lookup that returns no groups when either `wfctl.json` has a problem (PR-044). No reviewed artifact was changed.
+No BLOCKER findings identified in this review. Of the fourteen findings the earlier report had open, two are fixed: PR-053 and PR-054, since TR-025 and TR-026 are fixed. The test plan now records issue #1159 at its current identity, quotes all three plan review criteria, and places them in #1182 on the maintainer's answer, and #1182's text carries each of them. The other twelve stay open, since `plan.md` and every input they cite are unchanged. The two MAJOR findings are PR-044, the security-group lookup failing open on a config problem, and PR-050 (TR-022), C59 not showing that an opted-in security entry is still a security finding. PR-057 is still open, and #1182 now gives the plan the issue number its fix needs. No finding is new. No reviewed artifact was changed.
 
 ## Findings
 
@@ -448,7 +453,7 @@ No BLOCKER findings identified in this review. All 35 findings the earlier repor
 - Category: Risk / Failure Mode
 - Status: fixed
 - Evidence: `research.md §R14`: wfctl, not the coordinator, compares `<slot>.before-format.md` with `<slot>.md`; a recognized line, including a `BLOCKER` line, must be unchanged, and a shape-1 correction keeps the original's word; `data-model.md` rule 14; `test-plan.md` C56, which refuses `BLOCKER` turned `NIT`
-- Finding: Fixed when the copy exists. The comparison still depends on the coordinator making the copy (PR-043).
+- Finding: Fixed. The copy the comparison needs is now written by the refusal itself (PR-043, fixed).
 - Why it matters: Fixed.
 - Suggested response: None beyond PR-043.
 - Corroborated by: security and reliability, adversarial implementation
@@ -512,16 +517,11 @@ No BLOCKER findings identified in this review. All 35 findings the earlier repor
 
 - Priority: MAJOR
 - Category: Risk / Failure Mode
-- Status: open
-- Evidence:
-  - `research.md §R14`: "When `<slot>.before-format.md` exists, `wfctl review findings` compares it with `<slot>.md`"; the coordinator makes the copy with its own file tools
-  - `data-model.md` rule 14: refuses only when "A `<slot>.before-format.md` copy exists"
-  - `quickstart.md` step 5: "ask that reviewer to rewrite the format only, check that no finding changed, and record again", with no copy
-  - `research.md §R3`: the re-judge checks the `Reviewed` line and the verdict, not the finding lines
-  - `wfctl/_review.py` `last_run_blocker`: reads the latest completed run's `<id>.md`
-- Finding: R14 moved the check from the coordinator to wfctl, but the check still has no input unless the coordinator first copies the original. A coordinator that overwrites `c1.md` without the copy, or deletes the copy after a refused comparison, gets no comparison at all. The re-judge then passes, since the `Reviewed` line and verdict are unchanged, and the table records against whatever the rewritten report says. wfctl held the original's bytes at the format refusal, so it could have kept them itself.
-- Why it matters: This is the path PR-037 closed, reopened by omission rather than intent. The threat model assumes an agent that isn't trying to leak but makes habitual mistakes, and skipping one file-copy step is that kind of mistake. A dropped or downgraded `BLOCKER` changes what `last_run_blocker` reads and what measure counts.
-- Suggested response: Have the format refusal itself write `<slot>.before-format.md` from the bytes it refused, unless one already exists, and say so in the contract as the one write a refusal makes. Then add a case where the coordinator never makes the copy and the comparison still runs. Alternatively, store the refused report's SHA-256 somewhere wfctl reads on the next record, and refuse a changed report that has no copy. Update `quickstart.md` step 5 either way.
+- Status: fixed
+- Evidence: `research.md §R14`: "when `wfctl review findings` refuses a report for its format, the refusal copies `<slot>.md` to `<slot>.before-format.md` ... only when none exists"; `test-plan.md` O68, C61; `tasks.md` T020
+- Finding: Fixed. The comparison's input no longer depends on the coordinator, and a second refusal can't overwrite the original with a partly corrected report. A coordinator that deletes the copy after a refusal is still outside what wfctl can catch, but that's a deliberate act rather than the habitual omission the finding named. The contract and R9 still say a refusal writes nothing, which is PR-056.
+- Why it matters: Fixed.
+- Suggested response: None beyond PR-056.
 - Corroborated by: security and reliability, adversarial implementation
 
 ### PR-044: The security-group lookup fails open when either `wfctl.json` has a problem
@@ -535,7 +535,7 @@ No BLOCKER findings identified in this review. All 35 findings the earlier repor
   - a completed run's `run.json` records `group` and reviewers but no skill, so the skill can come only from config
   - `research.md §R8`: the opt-in reader treats every read failure as not opted in, which is the fail-closed shape R5 claims
   - `finding-records-beside-reports.md §Threat model` W7 and W10
-- Finding: When the branch's `wfctl.json` has a validation problem, or the trunk's can't be parsed at its ref, `required_at` returns an empty list. R5 doesn't say what `is_security_finding` does then. The natural implementation, looking the run's group up in that list, finds nothing and returns false, so an `audit` group running `reviewing-security` stores its summaries, refs, rules, and SHAs. R5 also doesn't say whether `escalated` is refused or allowed when `trunk_config` returns a reason. PR-040 asked for both, and the fix answered neither.
+- Finding: Re-checked this round: `research.md §R5` is unchanged by the R14 edit, and still says nothing about a config problem. When the branch's `wfctl.json` has a validation problem, or the trunk's can't be parsed at its ref, `required_at` returns an empty list. R5 doesn't say what `is_security_finding` does then. The natural implementation, looking the run's group up in that list, finds nothing and returns false, so an `audit` group running `reviewing-security` stores its summaries, refs, rules, and SHAs. R5 also doesn't say whether `escalated` is refused or allowed when `trunk_config` returns a reason. PR-040 asked for both, and the fix answered neither.
 - Why it matters: The function is described as failing closed, and on this path it fails open, in exactly the W7 case. A branch whose `wfctl.json` has a typo is a likely state for a branch under development.
 - Suggested response: State that a config problem in either file stops `wfctl review findings` with the problem named, as R4 does for a missing trunk. Or state that a group named `security` is always one and any other group counts as security when its skill can't be read. Say which answer `escalated` gets on the same path. Add a case with a branch `wfctl.json` that fails validation.
 - Corroborated by: security and reliability, architecture and boundaries
@@ -552,7 +552,7 @@ No BLOCKER findings identified in this review. All 35 findings the earlier repor
   - `data-model.md` rule 9: requires a `ref` only on a non-security entry, while `research.md §R7` requires one on any entry unless its kind is `none` or `withheld_fields` withholds it, which under opt-in it doesn't
   - `design.md §Level 4` item 1 and `§What measurement gets` item 5: a security entry always stores `commit_count` and always reads `withheld`
   - against `spec.md §FR-008e`, `research.md §R8`, `data-model.md` rule 4, `plan.md §Constitution Check` ownership item 4, and `test-plan.md` C59
-- Finding: The opt-in is stated in the spec, research, ownership item 4, rule 4, and the contracts, and contradicted in the plan's own constraint line and two data-model refusal rules. Rule 9 and R7 also disagree on whether an opted-in security entry needs a `ref`.
+- Finding: The opt-in is stated in the spec, research, ownership item 4, rule 4, and the contracts, and contradicted in the plan's own constraint line and two data-model refusal rules. Rule 9 and R7 also disagree on whether an opted-in security entry needs a `ref`. Re-checked this round: `plan.md`, `data-model.md`, and `design.md` are unchanged. `scans/analyze.md` records the user's decision that the `plan.md` wording is fixed in the first implementation commit, so the finding stays open until then. That decision names the stale wording only, so the rule 9 against R7 question still needs its own answer, which C45's pinning (PR-052) partly gives.
 - Why it matters: A task generated from the constraint or from rule 10 refuses what C59 expects stored. C59 would catch that one, but nothing settles the rule 9 against R7 question, and C45 is the only case near it (PR-052).
 - Suggested response: Qualify the constraint, the summary line, rule 10, and the two design.md lines with "unless the trunk opts in". Make rule 9 say what R7 says: an entry needs a `ref` unless its kind is `none` or wfctl withholds it.
 - Corroborated by: deterministic checks
@@ -610,7 +610,7 @@ No BLOCKER findings identified in this review. All 35 findings the earlier repor
   - `design.md §Contract with other streams`: "Step 5 alone is this branch's", while `research.md §R13` and `plan.md §Project Structure` also edit Step 4
   - `spec.md §US3a` acceptance scenarios are numbered 1, 2, 4, 5, 3
   - `spec.md §Validation Strategy`: names C1 to C17 only
-- Finding: These are stale statements that a task generator or analyze reads as current.
+- Finding: These are stale statements that a task generator or analyze reads as current. Re-checked this round: `design.md` and `spec.md` are unchanged. `scans/analyze.md` records the user's decision that the `spec.md` numbering and wording are fixed in the first implementation commit, so the finding stays open until then. That decision doesn't name the two `design.md` lines.
 - Why it matters: Small, but `design.md` still says a decision is pending that the maintainer has made, and the spec's scenario numbers are what cases cite.
 - Suggested response: Update the four lines, and renumber US3a's scenarios in order.
 - Corroborated by: deterministic checks
@@ -648,6 +648,74 @@ No BLOCKER findings identified in this review. All 35 findings the earlier repor
 - Suggested response: As TR-024 says.
 - Corroborated by: testing review
 
+### PR-053: TR-025, the test plan's issue #1159 row predates the issue's two newer plan review criteria
+
+- Priority: BLOCKER
+- Category: Verification Gap
+- Status: fixed
+- Evidence: `testing-review.md §TR-025` (fixed); `test-plan.md §Inputs` now gives issue #1159 as `4be2ec10…`, which `wfctl issue content 1159` still hashes to, and `§Escalations` E3 quotes the keyed-by-ID and `wfctl status` criteria
+- Finding: TR-025 is fixed. Checked against the issue body and the test plan.
+- Why it matters: Fixed.
+- Suggested response: None.
+- Corroborated by: testing review, requirements and traceability
+
+### PR-054: TR-026, nothing places issue #1159's `wfctl status` criterion
+
+- Priority: BLOCKER
+- Category: Verification Gap
+- Status: fixed
+- Evidence: `testing-review.md §TR-026` (fixed); `test-plan.md §Escalations` E3 names the criterion, and the E3 `answered:` line under `§Open clarifications` places it in #1182 with no obligation in this branch, from the maintainer (conversation, 2026-12-14); issue #1182's Scope and its fifth acceptance criterion carry the `wfctl status` report, with holding left to #100
+- Finding: TR-026 is fixed. The maintainer's answer is taken from the `answered:` line, since a conversation can't be read from a file, and #1182's text agrees with it.
+- Why it matters: Fixed.
+- Suggested response: None.
+- Corroborated by: testing review, requirements and traceability
+
+### PR-055: TR-027, P5 doesn't name C61
+
+- Priority: MINOR
+- Category: Verification Gap
+- Status: open
+- Evidence: `testing-review.md §TR-027`; `test-plan.md §Failure families` P5; `research.md §R14`
+- Finding: TR-027.
+- Why it matters: P5 shows the comparison and not that the coordinator can't skip it by keeping no copy.
+- Suggested response: As TR-027 says.
+- Corroborated by: testing review
+
+### PR-056: R14's copy-on-refusal hasn't reached R9, the contract, or the plan's case lists
+
+- Priority: MINOR
+- Category: Requirement / Plan Mismatch
+- Status: open
+- Evidence:
+  - `research.md §R14`: "the refusal copies `<slot>.md` to `<slot>.before-format.md` in the same run folder"
+  - `research.md §R9`: "A refusal writes nothing and leaves any earlier `findings.json` in place"
+  - `contracts/review-findings.md` line 22: "Every refusal writes nothing. An earlier `findings.json` stays as it was."
+  - `quickstart.md` step 5: "ask that reviewer to rewrite the format only, check that no finding changed, and record again", which still reads as the coordinator's check
+  - `plan.md §Constitution Check` names C1 to C60, `§Order of work` step 2.3 lists the format-correction comparison as C37 and C56, `§Project Structure`'s `test_findings.py` list ends at C60, and `§Complexity Tracking` item 6 says only that wfctl compares
+  - `test-plan.md` C61; `tasks.md` T020 places C61 in `tests/test_findings.py`
+- Finding: R14 made a format refusal the one refusal that writes, and R9 and the contract still say no refusal writes anything. The plan's case lists and order of work don't place C61, though T020 does.
+- Why it matters: The contract is what a reader of the command builds against. An implementer following it writes nothing on a format refusal, which C61 catches, so this costs a red test rather than a wrong release. The plan's lists stop being the complete map PR-042 made them.
+- Suggested response: Say in R9 and the contract that a format refusal writes `<slot>.before-format.md` when none exists, and that it's the only write a refusal makes. Add C61 to the plan's case range, step 2.3, and the `test_findings.py` list. Reword quickstart step 5 so wfctl, not the coordinator, checks that no finding changed. These are wording edits of the kind the user's decision on PR-045 covers.
+- Corroborated by: deterministic checks
+
+### PR-057: The plan doesn't say which of #1159's criteria this branch leaves to the later PR
+
+- Priority: MINOR
+- Category: Requirement / Plan Mismatch
+- Status: open
+- Evidence:
+  - `plan.md §Summary`: "This branch delivers two issues", with #1159 described as the code review table alone
+  - `research.md §R13`: "Plan-review findings are out of scope"
+  - `spec.md §Assumptions` line 227: "Plan-review findings ... are out of scope"
+  - `finding-records-beside-reports.md §Consequences`: plan review and testing review findings "stay" under the same record and "ship in a later PR"
+  - issue #1159's three plan review acceptance criteria
+  - `test-plan.md §Open clarifications` E3 `answered:`: all three ship in #1182, and this branch adds no obligation for them
+  - issue #1182: "#1159 closes with this issue's PR"
+- Finding: The amended record moves plan review findings from out of scope to in #1159 and shipped later. The test plan now says where they go, and the plan and R13 still give the older reading. Re-checked this round: `plan.md`, `research.md`, and `spec.md` are unchanged, and none of them names #1182 or says this branch doesn't close #1159 on its own.
+- Why it matters: Small for the code, since nothing in this branch's tasks changes. It matters at the PR, which by the plan's Summary delivers #1159, and would close an issue whose three criteria #1182 carries and says it closes. The maintainer's answer to TR-026 has settled the wording, so the fix no longer waits on anyone.
+- Suggested response: Say in `plan.md §Summary` and R13 that #1159's three plan review criteria, including the `wfctl status` report, ship in #1182, and that this branch's PR doesn't close #1159. The same wording edit would bring `spec.md §Assumptions` line 227 in line.
+- Corroborated by: requirements and traceability, architecture and boundaries
+
 ## Requirement-to-plan trace
 
 | Requirement / criterion | Plan location | Review note |
@@ -667,7 +735,7 @@ No BLOCKER findings identified in this review. All 35 findings the earlier repor
 | FR-011 | plan.md §Order of work 1, research.md §R1 | covered |
 | FR-012, FR-012d, FR-012e | research.md §R13, plan.md §Order of work 5 | covered |
 | FR-012a, FR-012b, FR-012c | research.md §R2 | covered |
-| FR-012f | research.md §R14 | PR-043 |
+| FR-012f | research.md §R14 | PR-056 (PR-043 fixed) |
 | FR-013 | research.md §R10, data-model.md §finding | PR-048 |
 | FR-013a, FR-013b | research.md §R11 | PR-050 |
 | FR-014 | research.md §R11 | PR-047 |
@@ -680,12 +748,15 @@ No BLOCKER findings identified in this review. All 35 findings the earlier repor
 | SC-003 | research.md §R10, §R11 | covered |
 | SC-004 | research.md §R12 | covered |
 | SC-005 | plan.md §Project Structure, §Order of work 6 | covered |
+| Issue #1159's three plan review criteria (not in spec.md) | none in `plan.md`; `test-plan.md` E3 `answered:` and issue #1182 place all three in #1182 | PR-057 (PR-053, PR-054 fixed) |
 
 ## Assumptions challenged
 
 - #696's owner agrees to read `findings.json` and never write it. Still listed in `research.md §Not resolved here` as blocking implementation, not the plan, with no step in the order of work that holds on it.
 - This repository's trunk sets `file_security_findings: true` (`spec.md §Assumptions`). Verified on `origin/main`'s `wfctl.json`. So on this branch's own runs every security entry keeps its full record, and the withholding path is exercised only by the fixtures that pin the setting off.
-- The agent writing the table isn't trying to leak (threat model `§Defends against`). PR-043 and PR-044 are both cases where an honest mistake, a skipped copy or a typo in `wfctl.json`, turns a check off.
+- The agent writing the table isn't trying to leak (threat model `§Defends against`). R14's copy-on-refusal closes the skipped-copy case (PR-043). A typo in `wfctl.json` still turns the security-group check off (PR-044).
+- The copy R14 writes adds no new place a security report's details can be published (threat model A4). Checked: R14 keeps it in the run folder beside the report it copies, and C61 asserts its text reaches neither `findings.json`, the spec folder, nor `wfctl measure`'s output.
+- The amended record's "ship in a later PR" covers every plan review criterion the issue now carries. Now shown: #1182's Scope and acceptance criteria carry all three, the `wfctl status` report included, and the test plan's E3 answer records the maintainer placing them there. The plan itself doesn't say so yet (PR-057).
 - The transcript install follows its event by one tool call. Unchanged and still verified in the earlier review.
 - No new import baseline line is needed. Unchanged.
 
@@ -696,7 +767,7 @@ No BLOCKER findings identified in this review. All 35 findings the earlier repor
 ## Strengths worth preserving
 
 - `research.md §R8` reuses `trunk_security_findings`, whose docstring already covers the ways a branch could turn the setting on for itself, rather than writing a second trunk read.
-- `research.md §R14` makes the format comparison wfctl's, with a line-by-line rule precise enough that C56 can test both the refusals and the three accepted shapes.
+- `research.md §R14` makes the format comparison wfctl's, with a line-by-line rule precise enough that C56 can test both the refusals and the three accepted shapes, and now makes its input wfctl's too, with the write-once rule that keeps a second refusal from saving a partly corrected report as the original.
 - `plan.md §Complexity Tracking` lists every rule beyond the spec with its source, which is what lets analyze check them one by one.
 - `plan.md §Order of work` step 2 orders validation by what it reads, so each case lands before the code it covers.
 
