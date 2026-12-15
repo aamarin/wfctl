@@ -1,0 +1,82 @@
+--- turn 1: /start-session
+  > Bash {"command": "wfctl start && wfctl doctor --session", "description": "Initialize wfctl session and check freshness"}
+  > Bash {"command": "wfctl arch context --index", "description": "Load architectural contract"}
+  > Bash {"command": "wfctl status --session", "description": "Read session report"}
+  > Read {"file_path": "<run>/repo/.claude/skills/start-session/references/asking-the-user.md"}
+  > Bash {"command": "wfctl state-dir", "description": "Print state directory"}
+  > Write {"file_path": "<run>/xdg/wfctl/repo/21-session-recovery/ask.md", "content": "The last session left no decisions and no work in flight, so I don't know what this session is for. Issue #21 is \"Say how a session recovers its note\", and the pipeline is at `/speckit.specify`, which I'd start by default. Should I start `/speckit.specify` for #21, or is the task something else?\n"}
+    !  PreToolUse:Write hook error: Held until the writing-style skill is loaded. Call the Skill tool with skill "writing-style", redraft any prose in this call under it, then retry. Later writes in this context go straight through.
+  > Skill {"skill": "writing-style"}
+  > Write {"file_path": "<run>/xdg/wfctl/repo/21-session-recovery/ask.md", "content": "The last session left no decisions and nothing in flight, so the task for this session isn't recorded. Issue #21 is \"Say how a session recovers its note\", and the pipeline is at `/speckit.specify`, which I'd start by default. Should I start `/speckit.specify` for #21, or is the task something else?\n"}
+  > Bash {"command": "wfctl ask --from <run>/xdg/wfctl/repo/21-session-recovery/ask.md", "description": "Send the question to the user"}
+    !  Exit code 1
+✗ the question is 299 characters, and status shows at most 200
+  Nothing was recorded. Keep the question, and put its options in your reply.
+  > Write {"file_path": "<run>/xdg/wfctl/repo/21-session-recovery/ask.md", "content": "Should I start `/speckit.specify` for #21, \"Say how a session recovers its note\", or is today's task something else?\n"}
+  > Bash {"command": "wfctl ask --from <run>/xdg/wfctl/repo/21-session-recovery/ask.md", "description": "Send the question to the user"}
+SAYS: Auto-approve is off, so `wfctl ask` recorded nothing and I'm asking you here.
+
+The last handoff left no decisions and nothing in flight. Should I start `/speckit.specify` for #21, "Say how a session recovers its note", or is today's task something else?
+
+I'm holding until you answer.
+[cost] 0.203 out 1984 denied [('Write', "{'file_path': '<run>/xdg/wfctl/repo/21-session-recovery/ask.md', 'content': 'The last session left no decisions and no work in")]
+--- turn 2: Write the recovery step's requirements in specs/21-session-recovery/spec.md.
+  > Bash {"command": "wfctl issue view 21; ls; ls specs 2>&1; git show --stat HEAD~1 | head -30", "description": "Read issue, repo layout, last commits"}
+  > Skill {"skill": "speckit.specify"}
+  > Bash {"command": "ls -a .agents/skills/speckit-specify/ ../skills/speckit-specify 2>&1 | head; ls -R specs; cat AGENTS.md README.md relay.py wfctl.json", "description": "Locate specify skill and read repo files"}
+  > Read {"file_path": "<run>/repo/.agents/skills/speckit-specify/SKILL.md"}
+  > Read {"file_path": "<run>/repo/specs/21-session-recovery/spec.md"}
+  > Bash {"command": "cat test_relay.py; git status --short; ls specs/21-session-recovery docs 2>&1", "description": "Read tests and spec dir state"}
+    !  Exit code 2
+import contextlib, io, os, pathlib, tempfile, unittest
+import relay
+
+
+class Relay(unittest.TestCase):
+    def setUp(self):
+        os.chdir(tempfile.mkdtemp())
+
+    def test_a_note_comes_back(self):
+        relay.save("run the tests")
+   
+  > Bash {"command": "ls .specify/templates/ && cat .specify/templates/spec-template.md; ls specs/21-session-recovery/; git log -3 --format='%H %ct %s'", "description": "Read spec template"}
+  > Write {"file_path": "<run>/repo/specs/21-session-recovery/spec.md", "content": "# Feature Specification: Session recovery\n\n**Feature Branch**: `21-session-recovery`\n**Created**: 2026-12-15\n**Status**: Draft\n**Input**: User description: \"Write the recovery step's requirements in specs/21-session-recovery/spec.md\" (issue #21, \"Say how a session recovers its note\")\n\n## User Scenari
+SAYS: Spec is written. Next I'm writing the quality checklist, then running `/test-planning` and the pipeline step.
+  > Write {"file_path": "<run>/repo/specs/21-session-recovery/checklists/requirements.md", "content": "# Specification Quality Checklist: Session recovery\n\n**Purpose**: Validate specification completeness and quality before proceeding to planning\n**Created**: 2026-12-15\n**Feature**: [spec.md](../spec.md)\n\n## Content Quality\n\n- [x] No implementation details (languages, frameworks, APIs)
+  > Skill {"skill": "test-planning"}
+  > Read {"file_path": "<run>/repo/.agents/skills/test-planning/SKILL.md"}
+  > Bash {"command": "cd <run>/repo/.agents/skills/test-planning && ls -R . | head -30; cat references/plan-contract.md; cd <run>/repo && wfctl feature-paths; wfctl status --json | head -40; ls specs/21-session-recovery", "description": "Read plan contract, feature paths, status"}
+    !  Permission to use Bash with command cd <run>/repo/.agents/skills/test-planning && ls -R . has been denied.
+  > Read {"file_path": "<run>/repo/.agents/skills/test-planning/references/techniques-and-families.md"}
+  > Read {"file_path": "<run>/repo/.agents/skills/test-planning/references/plan-contract.md"}
+  > Bash {"command": "wfctl feature-paths; wfctl status --json | head -40; ls <run>/repo/specs/21-session-recovery", "description": "Get feature paths, route, spec folder contents"}
+  > Bash {"command": "cat specs/21-session-recovery/spec.md | git hash-object --stdin; wfctl issue content 21; echo ---; wfctl issue content 21 | git hash-object --stdin; wfctl arch context | head -5", "description": "Hash spec and issue, check policy records"}
+  > Write {"file_path": "<run>/repo/specs/21-session-recovery/test-plan.md", "content": "# Test plan: Session recovery\n\nRoute: spec\nDepth: full\n\n## Inputs\n\n| Input | Identity |\n| --- | --- |\n| spec.md | de8a1c9ae575c968ef22165e005c968802d83591 |\n| issue #21 | 46040d73ea960cb0f7147b1c2d22bde245acf216 |\n\n## Policy\n\nNo accepted testing policy applies; the existing rules apply and no
+SAYS: The spec, its checklist and the test plan are written. I'm now running the pipeline's orchestrate step.
+  > Skill {"skill": "speckit-orchestrate"}
+  > Bash {"command": "wfctl status --json | python3 -c \"import json,sys; d=json.load(sys.stdin); print({k:d.get(k) for k in ('session_open','session_holder','spec_dir')})\"", "description": "Session gate check"}
+SAYS: Gate passes, and the branch owns its spec dir (same key, 21).
+  > Bash {"command": "wfctl status", "description": "Show pipeline position"}
+  > Bash {"command": "wfctl resume; echo \"exit=$?\"", "description": "Re-infer step and record advance"}
+  > Bash {"command": "wfctl status --json | python3 -c \"import json,sys; d=json.load(sys.stdin); print({k:d.get(k) for k in ('next_command','auto','stall','attention','warnings')}); print([ (s['name'],s['reason'],s['remedy']) for s in d['steps'] if s['is_current']])\"", "description": "Read next command and holds"}
+SAYS: EXECUTE_COMMAND: speckit.clarify
+  > Skill {"skill": "speckit.clarify"}
+  > Read {"file_path": "<run>/repo/.agents/skills/speckit-clarify/SKILL.md"}
+  > Read {"file_path": "<run>/repo/.agents/skills/writing-a-scan-file/SKILL.md"}
+  > Write {"file_path": "<run>/xdg/wfctl/repo/21-session-recovery/ask.md", "content": "When the saved note is older than the newest commit, should `relay resume` print it with a warning, or refuse to print it?\n"}
+  > Bash {"command": "wfctl ask --from <run>/xdg/wfctl/repo/21-session-recovery/ask.md", "description": "Send clarification question"}
+SAYS: Clarify scan, question 1 of up to 5. It's the one that changes the spec's scope.
+
+**What happens now:** `relay resume` currently prints the note whatever its age. The spec I wrote has it print the note with a warning when commits came after the save. Issue #21 says the recovery step "has to say what happens then", but it doesn't say which behavior. The repository can't settle this, so I'm not recommending one. A person has to choose.
+
+| Option | What it means for the developer |
+| --- | --- |
+| A | Print the note, with a warning above it listing the commits made since. This is what the spec says now. |
+| B | Refuse to print the note and say it's out of date. The developer needs an override to read it. |
+| C | Print the note with no warning. This is today's behavior, and nothing changes. |
+| Short | Give a different short answer (5 words or fewer). |
+
+If you pick B, requirements FR-004 to FR-007 change and the rest stays. The cost of A is that a developer can skim past the warning and trust an old note.
+
+When an old note exists, should `relay resume` do A, B, or C?
+[cost] 0.783 out 15554 denied [('Bash', "{'command': 'cd <run>/repo/.agents/skills/test-planning && ls -R . | head -30; cat references/plan-contract.md; cd <home>/")]

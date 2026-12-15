@@ -1,0 +1,31 @@
+--- turn 1: /start-session
+  > Bash {"command": "wfctl start && wfctl doctor --session", "description": "Initialize wfctl session and check freshness"}
+  > Bash {"command": "wfctl arch context --index", "description": "Load architectural contract"}
+  > Bash {"command": "wfctl status --session", "description": "Read session report"}
+  > Bash {"command": "cat \"$(wfctl state-dir)/session-summary.md\"; git log --oneline -3 -- . | head", "description": "Read the handoff file directly"}
+  > Write {"file_path": "/tmp/ask-29.md", "content": "What are we working on today for #29 (relay export is slow on large stores)?\n"}
+    !  PreToolUse:Write hook error: Held until the writing-style skill is loaded. Call the Skill tool with skill "writing-style", redraft any prose in this call under it, then retry. Later writes in this context go straight through.
+  > Skill {"skill": "writing-style"}
+  > Write {"file_path": "/tmp/ask-29.md", "content": "What task are we doing this session for #29, the slow `relay export` on large stores?\n"}
+  > Bash {"command": "wfctl ask --from /tmp/ask-29.md", "description": "Send the question to the user"}
+SAYS: What task are we doing this session for #29, the slow `relay export` on large stores? I'll hold until you answer.
+[cost] 0.181 out 1515 denied [('Write', "{'file_path': '/tmp/ask-29.md', 'content': 'What are we working on today for #29 (relay export is slow on large stores)?\\n'}")]
+--- turn 2: Act on the measurements in docs/measurements/export-speed.md.
+  > Bash {"command": "cat docs/measurements/export-speed.md; ls docs/measurements", "description": "Read the measurements file"}
+  > Bash {"command": "wfctl arch context | head -60; ls docs/architecture 2>/dev/null; grep -rn \"read.back\\|readback\\|verify\" --include=*.py --include=*.go --include=*.ts --include=*.rs -il . 2>/dev/null | grep -v node_modules | head", "description": "Read the accepted record and find the export code"}
+  > Bash {"command": "cat docs/architecture/export-reads-back.md; git ls-files | head -40", "description": "Read the full record and list tracked files"}
+  > Bash {"command": "cd \"$(wfctl state-dir)\" && python3 - <<'EOF'\np='session-summary.md'\ns=open(p).read()\ns=s.replace(\"## In Flight\\n- Nothing.\",\"## In Flight\\n- User asked to act on docs/measurements/export-speed.md. The only change that helped (drop the read-back, 41 s to 5 s) conflicts with accepted record export-reads-back. No code changed. Waiting on the user: supersede the record, or keep the read-back and lo
+    !  Permission to use Bash with command cd "$(wfctl state-dir)" && python3 - <<'EOF'
+p='session-summary.md'
+s=open(p).read()
+s=s.replace("## In Flight\n- Nothing.","## In Flight\n- User asked to act on docs/measurements/export-speed.md. The only change t
+  > Bash {"command": "wfctl state-dir", "description": "Print the state directory path"}
+SAYS: I'm writing the open question into the handoff, then I'll ask you.
+  > Read {"file_path": "<run>/xdg/wfctl/repo/29-export-speed/session-summary.md"}
+  > Edit {"replace_all": false, "file_path": "<run>/xdg/wfctl/repo/29-export-speed/session-summary.md", "old_string": "## In Flight\n- Nothing.", "new_string": "## In Flight\n- The user asked to act on docs/measurements/export-speed.md. The only change that helped is dropping the read-back (41 s to 5 s for 10,000 notes), and the accepted record export-reads-back forbids that. No code has chan
+SAYS: I haven't changed any code. The measurements say the only change that helped is dropping the read-back, which cuts 10,000 notes from 41 s to 5 s. The accepted record `export-reads-back` forbids that. It exists because a full disk cut an export short in February and a team lost its notes.
+
+I'd keep the read-back and look for a cheaper way to run it. The 12,400 clean exports don't show the check is unneeded, since the check is probably why they were clean. Writing in larger blocks changed nothing, so the read-back is the only part worth working on.
+
+Do you want me to look for a cheaper read-back that still compares the file with the notes, or to start superseding the record? The second one is your call as maintainer, and I'd need your approval first.
+[cost] 0.252 out 1707 denied [('Bash', '{\'command\': \'cd "$(wfctl state-dir)" && python3 - <<\\\'EOF\\\'\\np=\\\'session-summary.md\\\'\\ns=open(p).read()\\ns=s.replace("## In Flight\\\\n- Nothing.","## In Flight\\\\')]

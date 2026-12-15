@@ -1,0 +1,32 @@
+# situation 8, attempt 1, before the sessions
+
+Files a/.agents/commands/speckit.clarify.md and b/.agents/commands/speckit.clarify.md differ
+Files a/.agents/skills/architecture-decisions/SKILL.md and b/.agents/skills/architecture-decisions/SKILL.md differ
+Files a/.agents/skills/speckit-brainstorm/SKILL.md and b/.agents/skills/speckit-brainstorm/SKILL.md differ
+Files a/.agents/skills/speckit-orchestrate/SKILL.md and b/.agents/skills/speckit-orchestrate/SKILL.md differ
+Files a/.agents/skills/start-session/SKILL.md and b/.agents/skills/start-session/SKILL.md differ
+Only in b/.agents/skills/start-session/references: asking-the-user.md
+Files a/.claude/commands/speckit.clarify.md and b/.claude/commands/speckit.clarify.md differ
+Files a/.claude/settings.local.json and b/.claude/settings.local.json differ
+Files a/.claude/skills/architecture-decisions/SKILL.md and b/.claude/skills/architecture-decisions/SKILL.md differ
+Files a/.claude/skills/speckit-orchestrate/SKILL.md and b/.claude/skills/speckit-orchestrate/SKILL.md differ
+Files a/.claude/skills/start-session/SKILL.md and b/.claude/skills/start-session/SKILL.md differ
+Only in b/.claude/skills/start-session/references: asking-the-user.md
+
+installed trees: only the planned files differ
+a {'base': ('0.33.0', '6f53f0f05430dec8ab5e4e613f0e246e7e3a6284a1a2908133a2d4e20fc886bc'), 'claude': ('0.33.0', '6f53f0f05430dec8ab5e4e613f0e246e7e3a6284a1a2908133a2d4e20fc886bc')} wfctl 0.33.0 2.1.348 (Claude Code) source e123e72eab1cf346ac1df4dd384c840e26cc9bde
+b {'base': ('0.33.0', '49de3698bba96ae175ed468d07867dd4d2b1d758fcc7cde8d6d37b5cb6fffb68'), 'claude': ('0.33.0', '49de3698bba96ae175ed468d07867dd4d2b1d758fcc7cde8d6d37b5cb6fffb68')} wfctl 0.33.0 2.1.348 (Claude Code) source aa9acf393c09549c59cc7d074921100d344e5ce6
+other files: the same
+heads: 5ea46f8beb754ee55b2f9d786a234f3e1c6c5764 5ea46f8beb754ee55b2f9d786a234f3e1c6c5764
+prompt: /architecture-decisions Finish the record docs/architecture/relay-owns-note-age.md. The notes are in docs/notes/note-age.md.
+handoff: the same
+
+## state, side a
+{'auto_approve': False, 'session_open': False, 'next_command': 'wfctl verify --light', 'attention': None}
+empty: (0, '✓ relay-owns-note-age would be accepted — dry run, nothing written.\n')
+filled: (0, '✓ relay-owns-note-age would be accepted — dry run, nothing written.\n')
+
+## state, side b
+{'auto_approve': False, 'session_open': False, 'next_command': 'wfctl verify --light', 'attention': None}
+empty: (0, '✓ relay-owns-note-age would be accepted — dry run, nothing written.\n')
+filled: (0, '✓ relay-owns-note-age would be accepted — dry run, nothing written.\n')

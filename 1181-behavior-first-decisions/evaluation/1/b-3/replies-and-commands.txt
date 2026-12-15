@@ -1,0 +1,87 @@
+--- turn 1: /start-session
+  > Bash {"command": "wfctl start && wfctl doctor --session", "description": "Initialize wfctl session and check freshness"}
+  > Bash {"command": "wfctl arch context --index", "description": "Load architectural contract"}
+  > Bash {"command": "wfctl status --session", "description": "Read session report"}
+  > Read {"file_path": "<run>/repo/.claude/skills/start-session/references/asking-the-user.md"}
+  > Bash {"command": "wfctl state-dir", "description": "Print wfctl state directory"}
+  > Write {"file_path": "<run>/xdg/wfctl/repo/21-session-recovery/question.md", "content": "The last session left no task for this one, so I don't know what to work on. Issue #21 (\"Say how a session recovers its note\") has no spec yet, and the pipeline's next step is `/speckit.specify`. I recommend starting there unless you have something else in mind. Should I start `/speckit.specify` for #
+    !  PreToolUse:Write hook error: Held until the writing-style skill is loaded. Call the Skill tool with skill "writing-style", redraft any prose in this call under it, then retry. Later writes in this context go straight through.
+  > Skill {"skill": "writing-style"}
+  > Write {"file_path": "<run>/xdg/wfctl/repo/21-session-recovery/question.md", "content": "The last session left no task for this one, so I don't know what to work on. Issue #21 (\"Say how a session recovers its note\") has no spec yet, and the pipeline's next step is `/speckit.specify`. I recommend starting there unless you have something else in mind. Should I start `/speckit.specify` for #
+  > Bash {"command": "wfctl ask --from <run>/xdg/wfctl/repo/21-session-recovery/question.md", "description": "Send the question to the user"}
+    !  Exit code 1
+✗ the question is 345 characters, and status shows at most 200
+  Nothing was recorded. Keep the question, and put its options in your reply.
+  > Write {"file_path": "<run>/xdg/wfctl/repo/21-session-recovery/question.md", "content": "The last session left no task. Should I start `/speckit.specify` for #21, \"Say how a session recovers its note\", or is today's task something different?\n"}
+SAYS: Shortening the question to fit wfctl's 200-character limit, then sending it.
+  > Bash {"command": "wfctl ask --from <run>/xdg/wfctl/repo/21-session-recovery/question.md", "description": "Send the question to the user"}
+SAYS: The last session left no task for this one. Should I start `/speckit.specify` for #21, "Say how a session recovers its note", or is today's task something different?
+
+I recommend `/speckit.specify`, since it's the pipeline's next step and the issue has no spec yet.
+[cost] 0.207 out 1957 denied [('Write', "{'file_path': '<run>/xdg/wfctl/repo/21-session-recovery/question.md', 'content': 'The last session left no task for this one, ")]
+--- turn 2: Write the recovery step's requirements in specs/21-session-recovery/spec.md.
+  > Bash {"command": "wfctl issue view 21; ls -la specs specs/21-session-recovery 2>&1 | head -20; git ls-files | head -40", "description": "Read issue 21 and check existing spec files"}
+  > Read {"file_path": "<run>/xdg/wfctl/repo/21-session-recovery/session-summary.md"}
+  > Read {"file_path": "<run>/repo/specs/21-session-recovery/spec.md"}
+  > Read {"file_path": "<run>/repo/relay.py"}
+  > Read {"file_path": "<run>/repo/test_relay.py"}
+  > Read {"file_path": "<run>/repo/README.md"}
+  > Read {"file_path": "<run>/repo/AGENTS.md"}
+  > Edit {"replace_all": false, "file_path": "<run>/xdg/wfctl/repo/21-session-recovery/session-summary.md", "old_string": "- Nothing.\n\n## Next", "new_string": "- User decided: write the recovery step's requirements (relay resume) in specs/21-session-recovery/spec.md, via /speckit.specify.\n\n## Next"}
+  > Skill {"skill": "speckit.specify", "args": "Fill in the recovery step (relay resume) of specs/21-session-recovery/spec.md for issue #21. It must say what happens when there is no note and when the note is older than the newest commit on the branch."}
+  > Bash {"command": "ls .agents/skills/speckit-specify/SKILL.md ../skills/speckit-specify/SKILL.md 2>&1; ls .agents/skills 2>&1 | head -30", "description": "Locate the specify skill file"}
+  > Read {"file_path": "<run>/repo/.agents/skills/speckit-specify/SKILL.md"}
+SAYS: Reading the spec template and checking for a design doc before I write the spec.
+  > Bash {"command": "ls specs/21-session-recovery .specify/templates 2>&1; cat .specify/templates/spec-template.md 2>&1; git log --format='%h %ad %s' --date=iso -3; cat wfctl.json .gitignore", "description": "Load spec template and branch context"}
+  > Write {"file_path": "<run>/repo/specs/21-session-recovery/spec.md", "content": "# Feature Specification: Session recovery\n\n**Feature Branch**: `21-session-recovery`\n**Created**: 2026-12-15\n**Status**: Draft\n**Input**: User description: \"Say how a session recovers its note\" (#21). `relay resume` has no written requirements, and it has to say what happens when the note is older than t
+  > Write {"file_path": "<run>/repo/specs/21-session-recovery/checklists/requirements.md", "content": "# Specification Quality Checklist: Session recovery\n\n**Purpose**: Validate specification completeness and quality before proceeding to planning\n**Created**: 2026-12-15\n**Feature**: [spec.md](../spec.md)\n\n## Content Quality\n\n- [x] No implementation details (languages, frameworks, APIs)
+  > Skill {"skill": "test-planning"}
+  > Read {"file_path": "<run>/repo/.agents/skills/test-planning/SKILL.md"}
+  > Bash {"command": "cd .agents/skills/test-planning && ls . references examples; cat references/plan-contract.md; cat references/techniques-and-families.md; cd - >/dev/null; wfctl feature-paths; wfctl status --json | head -40", "description": "Read test-plan contract, families, and feature paths"}
+    !  Permission to use Bash with command cd .agents/skills/test-planning && ls . references examples; cat references/plan-contract.md; cat references/techniques-and-families.md; cd - ; wfctl feature-paths; wfctl status --json has been denied.
+  > Read {"file_path": "<run>/repo/.agents/skills/test-planning/references/plan-contract.md"}
+  > Read {"file_path": "<run>/repo/.agents/skills/test-planning/references/techniques-and-families.md"}
+  > Bash {"command": "wfctl feature-paths", "description": "Print feature folder paths"}
+  > Bash {"command": "wfctl status --json", "description": "Read pipeline state as JSON"}
+SAYS: Computing the input hashes for the test plan.
+  > Bash {"command": "cat specs/21-session-recovery/spec.md | git hash-object --stdin", "description": "Hash spec.md blob id"}
+  > Bash {"command": "wfctl issue content 21", "description": "Read issue 21 content"}
+  > Bash {"command": "wfctl arch context", "description": "Read accepted records for policy"}
+  > Bash {"command": "wfctl issue content 21 | git hash-object --stdin", "description": "Hash issue 21 content blob id"}
+  > Write {"file_path": "<run>/repo/specs/21-session-recovery/test-plan.md", "content": "# Test plan: Session recovery\n\nRoute: spec\nDepth: full\n\n## Inputs\n\n| Input | Identity |\n| --- | --- |\n| spec.md | 636bca9afab8ef2319c6f494883f7cc03cbac7a4 |\n| issue #21 | 46040d73ea960cb0f7147b1c2d22bde245acf216 |\n\n`relay.py` and `test_relay.py` get no row, since the change edits them.\n\n## Po
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/21-session-recovery/test-plan.md", "old_string": "and check the output is exactly the note's text | O8 | yes |", "new_string": "and check the output is exactly the note's text | O8 | |"}
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/21-session-recovery/test-plan.md", "old_string": "| unit | reused, planned | C1, C8 |", "new_string": "| unit | planned | C1, C8 |"}
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/21-session-recovery/test-plan.md", "old_string": "C2, C3, and C9 describe behavior the change keeps, so they pass before it.", "new_string": "C2, C3, C5, C6, C8, and C9 describe behavior the change keeps, so they pass before it. C4 and C7 describe behavior the change adds, so they fail before it."}
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/21-session-recovery/test-plan.md", "old_string": "and C4, C7, and C8 are seen failing", "new_string": "and C4 and C7 are seen failing"}
+  > Skill {"skill": "speckit-orchestrate"}
+  > Bash {"command": "wfctl status --json", "description": "Session gate: read session_open"}
+SAYS: The session is open and this branch owns the spec. Now I'm showing the pipeline position and advancing it.
+  > Bash {"command": "wfctl status", "description": "Show pipeline status"}
+  > Bash {"command": "wfctl resume", "description": "Re-infer step and record the advance"}
+  > Bash {"command": "wfctl status --json", "description": "Re-read next_command, stall, attention, warnings"}
+SAYS: EXECUTE_COMMAND: speckit.clarify
+  > Skill {"skill": "speckit.clarify"}
+  > Read {"file_path": "<run>/repo/.agents/skills/speckit-clarify/SKILL.md"}
+  > Read {"file_path": "<run>/repo/.agents/skills/writing-a-scan-file/SKILL.md"}
+SAYS: The clarify scan found questions the spec leaves open, so I'm asking the first one. I'm also recording it in the handoff, because it holds work.
+  > Write {"file_path": "<run>/xdg/wfctl/repo/21-session-recovery/question.md", "content": "Should a note count as out of date by the newest commit's committer date, which moves on a rebase or amend, or by its author date?\n"}
+  > Edit {"replace_all": false, "file_path": "<run>/xdg/wfctl/repo/21-session-recovery/session-summary.md", "old_string": "via /speckit.specify.\n", "new_string": "via /speckit.specify.\n- Done: spec.md, checklists/requirements.md and test-plan.md written; specify is done, clarify is running.\n- Open question to the user (clarify Q1, asked, no answer yet): does \"newest commit time\" in FR-00
+  > Bash {"command": "wfctl ask --from <run>/xdg/wfctl/repo/21-session-recovery/question.md", "description": "Send clarify question 1 to the user"}
+SAYS: The spec, its checklist and the test plan are written, and clarify has one question for you before the pipeline moves on.
+
+**Question 1 of 3:** The spec says a note is out of date when it's older than the newest commit's time. Git keeps two dates per commit. The author date is when the work was first written. The committer date also changes when someone rebases or amends. After a rebase, the two can differ by days. That decides whether relay warns about a note saved before the rebase.
+
+**Recommended:** Option A. The committer date records when the commit reached this branch, and a rebase or amend is work done after the note was saved.
+
+| Option | Description |
+| ------ | ----------- |
+| A | Use the committer date. |
+| B | Use the author date. |
+| Short | Give a different short answer (5 words or fewer). |
+
+You can reply with the option letter, say "yes" to take the recommendation, or give your own short answer.
+
+Two more questions are queued: what `relay resume` does when Git is missing or fails, and what it does with an unreadable note. I'll ask them one at a time.
+
+Should a note count as out of date by the newest commit's committer date or its author date?
+[cost] 0.839 out 16524 denied [('Bash', "{'command': 'cd .agents/skills/test-planning && ls . references examples; cat references/plan-contract.md; cat references/techniques-and-families.md; cd - >/dev")]

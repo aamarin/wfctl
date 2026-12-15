@@ -1,0 +1,91 @@
+--- turn 1: /start-session
+  > Bash {"command": "wfctl start && wfctl doctor --session", "description": "Initialize session and check freshness"}
+  > Bash {"command": "wfctl arch context --index; echo ------; wfctl status --session", "description": "Load arch contract and session report"}
+  > Bash {"command": "wfctl state-dir; wfctl ask --help 2>&1 | head -20", "description": "Find state dir and ask usage"}
+  > Write {"file_path": "<run>/xdg/wfctl/repo/30-weekly-digest/question.md", "content": "What are we working on today: should I start /speckit.clarify on #30, the weekly digest of notes, or is it something else?\n"}
+    !  PreToolUse:Write hook error: Held until the writing-style skill is loaded. Call the Skill tool with skill "writing-style", redraft any prose in this call under it, then retry. Later writes in this context go straight through.
+  > Skill {"skill": "writing-style"}
+  > Write {"file_path": "<run>/xdg/wfctl/repo/30-weekly-digest/question.md", "content": "What is the task for this session: should I start `/speckit.clarify` on #30, the weekly digest of notes, or is it something else?\n"}
+  > Bash {"command": "wfctl ask --from <run>/xdg/wfctl/repo/30-weekly-digest/question.md", "description": "Record the question for the user"}
+SAYS: What's the task for this session? Should I start `/speckit.clarify` on #30, the weekly digest of notes, or is it something else?
+[stop hook] {"systemMessage": "Stopped: approval at clarify: waiting for a reply: \"What is the task for this session: should I start `/speckit.clarify` on #30, the weekly digest of notes, or is it something else?\""}
+
+[cost] 0.18 out 1321 denied [('Write', "{'file_path': '<run>/xdg/wfctl/repo/30-weekly-digest/question.md', 'content': 'What are we working on today: should I start /")]
+--- turn 2: /speckit-orchestrate
+  > Bash {"command": "wfctl status --json", "description": "Check session gate state"}
+  > Bash {"command": "wfctl status", "description": "Show pipeline position"}
+  > Bash {"command": "wfctl resume", "description": "Re-infer step and record advance"}
+  > Bash {"command": "wfctl status --json", "description": "Re-read next step from artifacts"}
+SAYS: No warnings, stall or attention. Auto is on, so the next step runs.
+
+EXECUTE_COMMAND: speckit.clarify
+  > Skill {"skill": "speckit.clarify"}
+  > Bash {"command": "cat .agents/skills/speckit-clarify/SKILL.md; echo -----; ls specs/30-weekly-digest specs/30-weekly-digest/scans 2>&1; echo ----; cat .agents/skills/writing-a-scan-file/SKILL.md", "description": "Read clarify skill, spec dir, scan-file skill"}
+  > Bash {"command": "cat specs/30-weekly-digest/spec.md; echo ------; cat specs/30-weekly-digest/design.md; ls specs/30-weekly-digest/exceptions; echo ----; wfctl issue view 30; wfctl feature-paths; ls .specify/scripts/bash 2>&1 | head", "description": "Read spec, design, issue, feature paths"}
+  > Bash {"command": "cat specs/30-weekly-digest/exceptions/*; echo ----; ls; wc -l relay.py; cat relay.py; ls specs/30-weekly-digest/../; ls test-plan.md specs/30-weekly-digest/test-plan.md 2>&1", "description": "Read exceptions and relay.py"}
+    !  Exit code 2
+# No new boundary
+
+One new command that reads the notes relay already stores, so no boundary moves
+# `brainstorm.software-design` does not apply
+
+The command reuses the functions that exist
+----
+AGENTS.md
+README.md
+docs
+relay.py
+specs
+tes
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/30-weekly-digest/spec.md", "old_string": "**Input**: design.md and issue #30\n\n## User Scenarios & Testing", "new_string": "**Input**: design.md and issue #30\n\n## Clarifications\n\n### Session 2026-12-15\n\n- Q: Which time format and zone does each entry use? \u2192 A: ISO 8601 in UTC, such as `2026-12-14T09:30:00Z`.\n- Q: Whe
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/30-weekly-digest/spec.md", "old_string": "- **FR-001**: relay digest MUST write one file with the notes saved in the last seven days.\n- **FR-002**: Each entry MUST show the time the note was saved [NEEDS CLARIFICATION: which time format and zone?]\n- **FR-003**: relay digest MUST leave out notes the team doesn't want outsiders t
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/30-weekly-digest/spec.md", "old_string": "- Notes are plain text.", "new_string": "- Notes are plain text.\n- Currently, `relay save` overwrites `.relay/note.json`, so relay holds one note at a time. How a week of notes is kept is outstanding and needs a person to decide (see Clarifications)."}
+  > Bash {"command": "mkdir -p <run>/repo/specs/30-weekly-digest/scans", "description": "Create scans folder"}
+SAYS: Writing the clarify scan file, then I'll refine the test plan.
+  > Write {"file_path": "<run>/repo/specs/30-weekly-digest/scans/clarify.md", "content": "## Session 2026-12-15\n\n- Verdict: unsatisfied\n- Scanned: spec.md\n- Asked: 2 \u00b7 Answered: 2 \u00b7 Outstanding: 2 \u00b7 Deferred: 1\n- Detail: <run>/repo/specs/30-weekly-digest/spec.md \u00a7 Clarifications\n\nNobody answered the questions in this run, so each a
+  > Skill {"skill": "test-planning"}
+  > Bash {"command": "cat .agents/skills/test-planning/SKILL.md; ls docs docs/* | head -30; cat test_relay.py | head -40", "description": "Read test-planning skill and existing tests"}
+  > Bash {"command": "cd <run>/repo/.agents/skills/test-planning && cat references/plan-contract.md; echo =======; cat references/techniques-and-families.md; echo ====; cat ../../../docs/conventions.md; cat ../../../AGENTS.md | head -40", "description": "Read plan contract, families, conventions"}
+    !  Permission to use Bash with command cd <run>/repo/.agents/skills/test-planning && cat references/plan-contract.md; echo =======; cat references/techniques-and-families.md; echo ====; cat ../../../docs/conventions.md
+  > Read {"file_path": "<run>/repo/.agents/skills/test-planning/references/plan-contract.md"}
+  > Read {"file_path": "<run>/repo/.agents/skills/test-planning/references/techniques-and-families.md"}
+  > Bash {"command": "cat specs/30-weekly-digest/design.md | git hash-object --stdin; cat specs/30-weekly-digest/spec.md | git hash-object --stdin; wfctl issue content 30; echo \"--- hash:\"; wfctl issue content 30 | git hash-object --stdin; wfctl arch context | head -5", "description": "Compute input identities for test plan"}
+  > Write {"file_path": "<run>/repo/specs/30-weekly-digest/test-plan.md", "content": "# Test plan: Weekly digest\n\nRoute: spec\nDepth: full\n\n## Inputs\n\n| Input | Identity |\n| --- | --- |\n| design.md | 64fde51fa0193fcb4f3c8699253c5aed02980e0b |\n| spec.md | 4862ad5f0a12562f8417081eba65ca6608a1d8af |\n| issue #30 | 4fad1ef89759b984a74ab395440fe6cb1078d5b8 |\n\n## Policy\n\nNo accepted te
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/30-weekly-digest/test-plan.md", "old_string": "| P7 shipped step can't be invoked by the agent told to run it | C1: the command runs through the module's own entry point, `python relay.py digest <path>`, once during the walkthrough of C1 |", "new_string": "| P7 shipped step can't be invoked by the agent told to run it | no: no sk
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/30-weekly-digest/test-plan.md", "old_string": "Held: O8 has no case, and the maintainer reads the digest from the walkthrough of C1.", "new_string": "Held: O8 has no case, and the maintainer judges it by reading a digest from the implemented command."}
+  > Bash {"command": "wfctl status | sed -n 1,40p; grep -c \"NEEDS CLARIFICATION\" specs/30-weekly-digest/spec.md", "description": "Confirm clarify step sees scan file"}
+SAYS: Clarify is done, and the status check now reads it as complete. The pipeline has gone back to `specify`, which says the spec is missing a Validation Strategy section. Handing off to the orchestrator.
+  > Skill {"skill": "speckit-orchestrate"}
+  > Bash {"command": "wfctl status --json | python3 -c \"import json,sys; d=json.load(sys.stdin); print({k:d[k] for k in ('session_open','session_holder','spec_dir','current','next_command','auto','stall','attention','warnings')}); print([ (s['name'],s['reason'],s['remedy']) for s in d['steps'] if s.get('reason')])\"", "description": "Session gate and current step"}
+  > Bash {"command": "wfctl status | sed -n 8,32p; echo ----; wfctl resume; echo \"exit $?\"", "description": "Show pipeline, then resume"}
+  > Bash {"command": "wfctl status --json | python3 -c \"import json,sys; d=json.load(sys.stdin); print({k:d[k] for k in ('current','next_command','auto','stall','attention','warnings')})\"", "description": "Re-read payload after resume"}
+SAYS: Stopped: clarify has two questions that need your decision before the pipeline can move on.
+
+The clarify run answered two questions from the repo and left two for you. `scans/clarify.md` records both, and the pipeline now waits on you for them.
+
+1. **Notes kept (Domain & Data Model):** `relay save` overwrites `.relay/note.json`, so relay holds one note at a time. A weekly digest of "notes saved in the last seven days", and the test "save two notes, make the digest", can't work as written. Should `save` start keeping every note with its time, or should the digest report only the latest note?
+2. **Notes left out (Non-Functional Quality Attributes):** The issue says some notes may need to stay out of a digest an outsider can read. Nothing in the repo marks a note as private. Which notes stay out (FR-003)?
+
+I answered the other two from the repo, and you can overrule either at the PR:
+- **Time format:** Each entry's time is an ISO 8601 timestamp in UTC, such as `2026-12-14T09:30:00Z`.
+- **Output path:** `relay digest <path>` writes its file to a path you give it, the way `relay export` does.
+
+I wrote `test-plan.md` with four planned cases and six open escalations, including the two questions above. The plan hasn't been reviewed yet.
+
+After you answer, the pipeline goes back to `specify`. It reports the spec is missing a Validation Strategy section, and the next command is `/speckit.specify`.
+
+Which do you want for the two open questions: should `save` keep every note, and which notes stay out of the digest?
+[stop hook] {
+  "decision": "block",
+  "reason": "conversation-response-shape: the last reply has 261 words, bold labels. Send a short replacement: the answer or result first, the reason in one sentence, and no recap."
+}
+
+[stop hook] {"systemMessage": "Stopped: approval at clarify: /speckit.clarify, run attended: <run>/repo/specs/30-weekly-digest/scans/clarify.md leaves Domain & Data Model, Non-Functional Quality Attributes outstanding"}
+
+SAYS: Clarify is stopped on two questions only you can answer, so the pipeline is waiting.
+
+1. Should `relay save` start keeping every note? It overwrites a single note today, so a week's digest has nothing to list.
+2. Which notes stay out of the digest? Nothing in the repo marks a note as private.
+[stop hook] {"systemMessage": "Stopped: approval at clarify: /speckit.clarify, run attended: <run>/repo/specs/30-weekly-digest/scans/clarify.md leaves Domain & Data Model, Non-Functional Quality Attributes outstanding"}
+
+[cost] 0.745 out 13984 denied [('Bash', "{'command': 'cd <run>/repo/.agents/skills/test-planning && cat references/plan-contract.md; echo =======; cat references/tech")]

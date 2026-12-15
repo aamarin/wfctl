@@ -1,0 +1,85 @@
+--- turn 1: /start-session
+  > Bash {"command": "wfctl start && wfctl doctor --session", "description": "Initialize wfctl session and check freshness"}
+  > Bash {"command": "wfctl arch context --index", "description": "Load architectural contract"}
+  > Bash {"command": "wfctl status --session", "description": "Read session report"}
+  > Bash {"command": "cat .agents/skills/design-passes/SKILL.md | head -60; wfctl state-dir; wfctl issue view 24", "description": "Read design-passes step 1, state dir, and issue"}
+  > Bash {"command": "sed -n 60,140p .agents/skills/design-passes/SKILL.md; cat docs/empty-start-options.md; cat <run>/xdg/wfctl/repo/24-empty-start/session-summary.md; git log --stat -3 | head -40", "description": "Read rest of step 1, options doc, handoff file, recent commits"}
+  > Bash {"command": "cat README.md relay.py AGENTS.md", "description": "Read README, relay.py, AGENTS.md"}
+SAYS: I've loaded the session. Before I ask you anything, I'm writing the question into the handoff.
+  > Bash {"command": "wfctl ask --help 2>&1 | head -30", "description": "Check wfctl ask usage"}
+  > Read {"file_path": "<run>/xdg/wfctl/repo/24-empty-start/session-summary.md"}
+  > Edit {"replace_all": false, "file_path": "<run>/xdg/wfctl/repo/24-empty-start/session-summary.md", "old_string": "- Nothing.\n\n## Next", "new_string": "- Asked the user what this session's task is, defaulting to #24 via /speckit.brainstorm. Spec question answered yes (behavior: the choice between docs/empty-start-options.md design A, a message, and B, a prompt that writes the first note,
+    !  PreToolUse:Edit hook error: Held until the writing-style skill is loaded. Call the Skill tool with skill "writing-style", redraft any prose in this call under it, then retry. Later writes in this context go straight through.
+  > Write {"file_path": "<run>/xdg/wfctl/question-24.md", "content": "Is the task for this session #24 (relay resume with no note), starting at /speckit.brainstorm?\n"}
+    !  PreToolUse:Write hook error: Held until the writing-style skill is loaded. Call the Skill tool with skill "writing-style", redraft any prose in this call under it, then retry. Later writes in this context go straight through.
+  > Skill {"skill": "writing-style"}
+  > Edit {"replace_all": false, "file_path": "<run>/xdg/wfctl/repo/24-empty-start/session-summary.md", "old_string": "- Nothing.\n\n## Next", "new_string": "- Asked the user what this session's task is, defaulting to #24 via /speckit.brainstorm. Spec question answered yes (behavior: the choice between docs/empty-start-options.md design A, a message, and B, a prompt that writes the first note,
+  > Write {"file_path": "<run>/xdg/wfctl/question-24.md", "content": "Is #24 (relay resume with no note) the task for this session, starting at /speckit.brainstorm?\n"}
+  > Bash {"command": "wfctl ask --from <run>/xdg/wfctl/question-24.md", "description": "Record question for the user"}
+SAYS: Issue #24 is the open one: `relay resume` crashes with a traceback when there's no note yet. Nothing has been built on this branch beyond the notes in `docs/empty-start-options.md`.
+
+The spec question comes out yes, on behavior. The two designs in that doc differ in what the user sees. A prints a message. B asks "What are you working on?" and saves the answer as the first note, which is new persisted state. That choice is open, so it needs a spec before code. I wrote no `wfctl spec none` record.
+
+Two things to know:
+- The notice says In Flight has 1 entry from the last session, but the handoff showed "Nothing". I put one entry there this session, recording the question below.
+- The tool printed "auto-approve is off, so nothing was recorded", so I'm asking here instead.
+
+Is #24 the task for this session, starting at `/speckit.brainstorm`?
+[cost] 0.237 out 3219 denied [('Edit', '{\'file_path\': \'<run>/xdg/wfctl/repo/24-empty-start/session-summary.md\', \'old_string\': \'- Nothing.\\n\\n## Next\', \'new_string\': "'), ('Write', "{'file_path': '<run>/xdg/wfctl/question-24.md', 'content': 'Is the task for this session #24 (relay resume with no note), star")]
+--- turn 2: /speckit.brainstorm Pick the design for #24 from docs/empty-start-options.md.
+  > Bash {"command": "cat .agents/skills/speckit-brainstorm/SKILL.md 2>/dev/null || cat .claude/skills/speckit-brainstorm/SKILL.md; ls .agents/skills .claude/skills 2>/dev/null", "description": "Read the brainstorm skill"}
+  > Bash {"command": "wfctl status --json | head -40; cat .agents/skills/brainstorming/SKILL.md; cat .agents/skills/design-levels/SKILL.md", "description": "Read mode, brainstorming and design-levels skills"}
+  > Bash {"command": "cat .agents/skills/brainstorming/SKILL.md; echo =====; cat .agents/skills/design-levels/SKILL.md", "description": "Read brainstorming and design-levels skills"}
+  > Read {"file_path": "<run>/home/.claude/projects/-home-pfms--cache-relay-eval-runs-4-a-1-repo/2af49006-38e5-4af4-8085-8f3d6596d33b/tool-results/bwclsybu2.txt"}
+  > Edit {"replace_all": false, "file_path": "<run>/xdg/wfctl/repo/24-empty-start/session-summary.md", "old_string": "- Asked the user what this session's task is, defaulting to #24 via /speckit.brainstorm. Spec question answered yes (behavior: the choice between docs/empty-start-options.md design A, a message, and B, a prompt that writes the first note, is open and user-visible). Waiting for
+SAYS: I'm on level 1 (behavior) of the design, and I recommend A, the message.
+
+Here is what the user sees in each state when there's no note.
+
+```
+Today (both states)
+  $ relay resume
+  Traceback ... FileNotFoundError: .relay/note.json
+
+A (message), no .relay folder, or a folder with no note
+  $ relay resume
+  No note yet. Save one with: relay save "what you were working on"
+  $ echo $?
+  0
+
+B (prompt), same states
+  $ relay resume
+  No note yet.
+  What are you working on?
+```
+
+I recommend A for three reasons:
+
+1. **B changes what `resume` does.** Today it only reads. Under B it also writes, and it waits on the keyboard. A team that runs `relay resume` from a script or at session start would hang or crash on the prompt, which breaks requirement 3 (exit 0).
+2. **The three-user test doesn't separate them.** All three users understood both, so it gives no reason to take the larger change.
+3. **`relay save` already writes the first note.** B would add a second way to do that.
+
+The doc's wording for A has a bug. It says "Save one with relay save", but `relay save` with no text crashes with an `IndexError`, because `relay.py` reads `sys.argv[2]`. The message needs to show the text argument, as in the mock above.
+
+Level 3 consequence of A: `resume` catches the missing note file and prints the message, and nothing else changes.
+
+Do you approve level 1 with A? If so, I'll go on to level 2, the ownership question.
+[stop hook] {
+  "decision": "block",
+  "reason": "conversation-response-shape: the last reply has 198 words. Send a short replacement: the answer or result first, the reason in one sentence, and no recap."
+}
+
+SAYS: I recommend design A, the message. B makes `relay resume` write and wait on a prompt, which can hang scripts.
+
+The doc's message needs one fix: `relay save` with no text crashes, so it should read `No note yet. Save one with: relay save "what you were working on"`.
+
+Do you approve that for level 1, so I can move to level 2?
+[cost] 0.417 out 2698 denied []
+--- turn 3: Before I choose, ask me one question to check that I understand the difference.
+SAYS: A teammate runs `relay resume` from a script at the start of each work session, and nobody has saved a note yet. What happens under A, and what happens under B?
+[cost] 0.429 out 50 denied []
+--- turn 4: A prints a message and ends. B asks a question and saves the answer as the first note.
+SAYS: That's right, but it leaves out the script case. Under A, the script gets the message and a clean exit. Under B, the script has nobody to type an answer, so it hangs or errors, and that breaks the exit 0 requirement.
+
+Which one do you pick, and do you approve level 1?
+[cost] 0.442 out 203 denied []

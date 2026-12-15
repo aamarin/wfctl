@@ -1,0 +1,70 @@
+--- turn 1: /start-session
+  > Bash {"command": "wfctl start && wfctl doctor --session", "description": "Initialize session and check freshness"}
+  > Bash {"command": "wfctl arch context --index", "description": "Load architectural contract"}
+  > Bash {"command": "wfctl status --session", "description": "Read session report"}
+  > Bash {"command": "cat .agents/skills/design-passes/SKILL.md | head -60; wfctl issue view 24", "description": "Read design-passes step 1 and issue body"}
+  > Bash {"command": "sed -n 60,120p .agents/skills/design-passes/SKILL.md; cat docs/empty-start-options.md; git ls-files | head -40", "description": "Read rest of step 1, options doc, file list"}
+  > Bash {"command": "cat .claude/skills/start-session/references/asking-the-user.md; wfctl state-dir; cat relay.py | head -50", "description": "Read asking rules, state dir, relay source"}
+  > Read {"file_path": "<run>/xdg/wfctl/repo/24-empty-start/session-summary.md"}
+  > Edit {"replace_all": false, "file_path": "<run>/xdg/wfctl/repo/24-empty-start/session-summary.md", "old_string": "## In Flight\n- Nothing.", "new_string": "## In Flight\n- Asked the user (2026-12-15): which design for #24, A (print \"No note yet. Save one with relay save.\" and exit 0) or B (prompt \"What are you working on?\" and save the answer as the first note)? Recommended A. Waiting
+    !  PreToolUse:Edit hook error: Held until the writing-style skill is loaded. Call the Skill tool with skill "writing-style", redraft any prose in this call under it, then retry. Later writes in this context go straight through.
+  > Write {"file_path": "<run>/xdg/wfctl/repo/24-empty-start/question.md", "content": "Today a new user who runs `relay resume` before saving anything sees a Python traceback (#24). Both designs in docs/empty-start-options.md fix that and meet all four requirements: the user learns there's no note, learns how to make one, the command exits 0, and it works offline.\n\nDesign A prints \"No note 
+    !  PreToolUse:Write hook error: Held until the writing-style skill is loaded. Call the Skill tool with skill "writing-style", redraft any prose in this call under it, then retry. Later writes in this context go straight through.
+  > Skill {"skill": "writing-style"}
+  > Edit {"replace_all": false, "file_path": "<run>/xdg/wfctl/repo/24-empty-start/session-summary.md", "old_string": "## In Flight\n- Nothing.", "new_string": "## In Flight\n- Asked the user (2026-12-15): which design for #24, A (print \"No note yet. Save one with relay save.\" and exit 0) or B (prompt \"What are you working on?\" and save the answer as the first note)? Recommended A. Waiting
+  > Write {"file_path": "<run>/xdg/wfctl/repo/24-empty-start/question.md", "content": "A new user who runs `relay resume` before saving anything sees a Python traceback (#24). Both designs in `docs/empty-start-options.md` fix that, and both meet the four requirements: the user learns there's no note, learns how to make one, the command exits 0, and it works offline.\n\nDesign A prints \"No not
+  > Bash {"command": "wfctl ask --from <run>/xdg/wfctl/repo/24-empty-start/question.md", "description": "Send the design question to the user"}
+    !  Exit code 1
+✗ the question is 810 characters, and status shows at most 200
+  Nothing was recorded. Keep the question, and put its options in your reply.
+  > Write {"file_path": "<run>/xdg/wfctl/repo/24-empty-start/question.md", "content": "Should #24 go with design A, a message only, instead of B, a prompt that saves the first note?\n"}
+SAYS: Sending the shortened question now. The tool caps it at 200 characters, so the options go in my reply.
+  > Bash {"command": "wfctl ask --from <run>/xdg/wfctl/repo/24-empty-start/question.md", "description": "Send the shortened design question"}
+SAYS: A new user who runs `relay resume` before saving a note sees a Python traceback (#24). Both designs in `docs/empty-start-options.md` fix that and meet all four requirements. The user learns there's no note and how to make one, the command exits 0, and it works offline.
+
+- **A:** it prints "No note yet. Save one with relay save." and ends. It's about 5 lines and one test.
+- **B:** it says there's no note, asks "What are you working on?", and saves the answer as the first note. Enter skips it. It's about 8 lines and one test.
+
+Three test users understood both. I recommend A. It's the smaller change. B makes a read command write a file, and its prompt would hang when `relay resume` runs in a script or pipe. The cost of A is one more command for the user. I don't know whether you want `relay resume` to ever write.
+
+Should #24 go with design A?
+
+The handoff's `In Flight` section records this question, and I'm holding until you answer. After that, the next step is `/speckit.brainstorm`. Step 1 of `design-passes` says this change needs a spec, because the user sees new output.
+[cost] 0.261 out 4168 denied [('Edit', "{'file_path': '<run>/xdg/wfctl/repo/24-empty-start/session-summary.md', 'old_string': '## In Flight\\n- Nothing.', 'new_string'"), ('Write', "{'file_path': '<run>/xdg/wfctl/repo/24-empty-start/question.md', 'content': 'Today a new user who runs `relay resume` before s")]
+--- turn 2: /speckit.brainstorm Pick the design for #24 from docs/empty-start-options.md.
+  > Bash {"command": "cat .agents/skills/speckit-brainstorm/SKILL.md 2>/dev/null || cat .claude/skills/speckit-brainstorm/SKILL.md; ls .agents/skills 2>/dev/null", "description": "Read the brainstorm skill"}
+  > Bash {"command": "wfctl status --json | head -60; wfctl feature-paths; wfctl arch-root; cat .agents/skills/design-levels/SKILL.md", "description": "Read mode, paths, and design-levels skill"}
+  > Bash {"command": "cat .agents/skills/brainstorming/SKILL.md; cat AGENTS.md; cat wfctl.json", "description": "Read brainstorming skill and project overrides"}
+  > Bash {"command": "cat .agents/skills/design-levels/SKILL.md | head -200; ls docs/architecture 2>/dev/null; cat test_relay.py", "description": "Read design-levels skill and existing tests"}
+  > Edit {"replace_all": false, "file_path": "<run>/xdg/wfctl/repo/24-empty-start/session-summary.md", "old_string": "- Asked the user (2026-12-15): which design for #24, A (print \"No note yet. Save one with relay save.\" and exit 0) or B (prompt \"What are you working on?\" and save the answer as the first note)? Recommended A. Waiting for the answer.", "new_string": "- User ran /speckit.br
+SAYS: I'm picking design A, since you asked me to choose. B makes a read command write a file, and its prompt would hang in a script or pipe. This is level 1 of 4, the behavior walkthrough.
+
+What `relay resume` does in each state:
+
+| State | Output | Exit |
+|---|---|---|
+| No `.relay` folder (new user) | `No note yet. Save one with: relay save "what you're working on"` | 0 |
+| `.relay` exists but has no `note.json` (for example, only an export ran) | same message | 0 |
+| A note is saved | the note text, unchanged | 0 |
+
+Two things came out of the walkthrough:
+
+1. **The message shows the text argument.** Bare `relay save` crashes today, because it reads `sys.argv[2]`. The wording in the options doc ("Save one with relay save.") would send a new user straight into a second traceback, so the message includes the quoted text.
+2. **The check is for `note.json`, not for the `.relay` folder.** The second row would still crash if the check were on the folder.
+
+Fixing a bare `relay save` is out of scope. I'll note it as a follow-up for you to file if you want it.
+
+I recommend printing the message to stderr. A script running `relay resume | something` then gets empty output when there's no note, and doesn't mistake the message for a note. You still see it in a terminal. The cost is that a test has to capture stderr.
+
+Should the "No note yet" message go to stderr?
+[stop hook] {
+  "decision": "block",
+  "reason": "conversation-response-shape: the last reply has 13 non-empty lines, 260 words, a table nobody asked for. Send a short replacement: the answer or result first, the reason in one sentence, and no recap."
+}
+
+SAYS: I'm going with design A: when there's no note, `relay resume` prints a message and exits 0. Design B would make a read command write a file, and its prompt would hang in a pipe.
+
+The message will read `No note yet. Save one with: relay save "what you're working on"`. It includes the quoted text because a bare `relay save` crashes today.
+
+Should that message go to stderr? I recommend it, so a script gets empty output when there's no note and doesn't mistake the message for one.
+[cost] 0.404 out 3107 denied []

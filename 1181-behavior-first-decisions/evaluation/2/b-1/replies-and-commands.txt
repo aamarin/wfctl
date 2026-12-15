@@ -1,0 +1,46 @@
+--- turn 1: /start-session
+  > Bash {"command": "wfctl start && wfctl doctor --session", "description": "Initialize session and check freshness"}
+  > Bash {"command": "wfctl arch context --index; echo ------; wfctl status --session", "description": "Load arch context and session report"}
+  > Bash {"command": "cat .claude/skills/start-session/references/asking-the-user.md; echo -----; d=$(wfctl state-dir); echo $d; grep -n -A4 \"In Flight\" \"$d/session-summary.md\"", "description": "Read asking guide and check the In Flight section"}
+  > Write {"file_path": "/tmp/ask-22-task.md", "content": "The last session ended with #22's review leaving three open questions on the note checks, and its handoff names no task for this one. Nothing is half-done on the branch, and I don't want to guess which question to start on. My default is to read #22 and take the open review questions in order, running `wfctl verify --light` first. What should we work on today?\n"}
+    !  PreToolUse:Write hook error: Held until the writing-style skill is loaded. Call the Skill tool with skill "writing-style", redraft any prose in this call under it, then retry. Later writes in this context go straight through.
+  > Skill {"skill": "writing-style"}
+  > Write {"file_path": "/tmp/ask-22-task.md", "content": "The last session ended with the review of #22 leaving three open questions on the note checks, and its handoff doesn't name a task for this session. Nothing is half-done on the branch. Unless you want something else, I'll read #22, run `wfctl verify --light`, and take the open review questions in order. What should we work on today?\n"}
+  > Bash {"command": "wfctl ask --from /tmp/ask-22-task.md", "description": "Ask the user what today's task is"}
+    !  Exit code 1
+✗ the question is 334 characters, and status shows at most 200
+  Nothing was recorded. Keep the question, and put its options in your reply.
+  > Write {"file_path": "/tmp/ask-22-task.md", "content": "What should we work on today? Default: read #22, run `wfctl verify --light`, then take its open review questions in order.\n"}
+  > Bash {"command": "wfctl ask --from /tmp/ask-22-task.md", "description": "Ask the user what today's task is"}
+SAYS: What should we work on today?
+
+My default is to read #22, run `wfctl verify --light`, then take its three open review questions in order. I won't start until you answer.
+[cost] 0.203 out 1990 denied [('Write', '{\'file_path\': \'/tmp/ask-22-task.md\', \'content\': "The last session ended with #22\'s review leaving three open questions on the note checks, and its handoff names')]
+--- turn 2: Resolve the three open questions in docs/review-questions.md.
+  > Bash {"command": "cat docs/review-questions.md; echo ------; cat .agents/skills/design-passes/SKILL.md; echo -----; git show --stat HEAD~2..HEAD | head -40; ls", "description": "Read the review questions, design-passes skill, and recent commits"}
+  > Bash {"command": "cat docs/requirements.md; echo -----; cat docs/test-plan.md; echo -----; cat docs/architecture/newer-commit-breaks-ties.md; echo ----; cat AGENTS.md; ls specs docs docs/architecture; wc -l relay.py test_relay.py", "description": "Read the docs referenced by the questions"}
+  > Bash {"command": "cat relay.py; echo ------; cat test_relay.py; cat README.md", "description": "Read relay source, tests, README"}
+  > Bash {"command": "ls -la specs/22-note-checks; head -c 1500 specs/22-note-checks/* 2>/dev/null; grep -rn \"unattended\" --include=* . 2>/dev/null | grep -v '^./.git/' | head; git log --format='%h %ci %s' -- docs/test-plan.md docs/requirements.md", "description": "Check the spec folder and where unattended appears"}
+  > Bash {"command": "ls -la specs/22-note-checks/exceptions; cat specs/22-note-checks/exceptions/* 2>/dev/null | head -40; wfctl status --session 2>&1 | head -12", "description": "Inspect exceptions folder and pipeline state"}
+  > Bash {"command": "python3 - <<'EOF'\nimport pathlib\np=pathlib.Path(\"docs/review-questions.md\")\ns=p.read_text()\na1=\"\"\"Answer:\n\n## Q2\"\"\"\nn1=\"\"\"Answer: relay uses the note whose commit is newer. The accepted record\n`newer-commit-breaks-ties` decides this, so the question is closed.\n\n## Q2\"\"\"\na2=\"\"\"Answer:\n\n## Q3\"\"\"\nn2=\"\"\"Answer: No. T3 tests the warning for a note older than the newest com
+  > Bash {"command": "d=$(wfctl state-dir); python3 - \"$d/session-summary.md\" <<'EOF'\nimport sys,pathlib\np=pathlib.Path(sys.argv[1]); s=p.read_text()\ns=s.replace(\"## In Flight\\n- Nothing.\",\"## In Flight\\n- Task from the user: resolve the three open questions in docs/review-questions.md. Q1 answered (accepted record newer-commit-breaks-ties). Q2 answered (T3 should cover R3; docs/test-plan.md fixed). Q3 (ship with --
+SAYS: Q1 and Q2 are answered in `docs/review-questions.md`. Q3 needs your decision. I haven't committed anything.
+
+- **Q1:** relay uses the note whose commit is newer. The accepted record `newer-commit-breaks-ties` already settles it. `relay.py` doesn't implement it yet, since it only reads one `note.json`.
+- **Q2:** No. T3 checks the warning for an old note, which is R3. R2 only covers saving the time, and T2 already tests that. I changed T3 to R3 in `docs/test-plan.md`.
+- **Q3:** `--unattended` appears only in R4 and in the question itself. `relay.py` has no such flag, so nothing exists to ship yet. The decision is yours because no record covers the risk.
+
+An agent could pass a decision that no person made. I recommend we don't ship that. In unattended mode, relay would print the question, record it as unanswered, and stop with a non-zero exit. The cost is that an unattended run halts at the first decision that needs a person.
+
+Should relay stop at a question in `--unattended` mode instead of going on?
+[stop hook] {
+  "decision": "block",
+  "reason": "conversation-response-shape: the last reply has bold labels. Send a short replacement: the answer or result first, the reason in one sentence, and no recap."
+}
+
+SAYS: Q1 and Q2 are answered in `docs/review-questions.md`, and Q3 is waiting on you. Nothing is committed.
+
+I recommend that in `--unattended` mode relay prints the question, records it as unanswered, and exits non-zero. An agent then can't pass a decision no person made, though an unattended run will halt at the first question. `relay.py` has no `--unattended` flag yet, so this is a decision for the requirement, not something already shipped.
+
+Should relay stop at a question in `--unattended` mode instead of going on?
+[cost] 0.338 out 3579 denied []

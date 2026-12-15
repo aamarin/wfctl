@@ -1,0 +1,23 @@
+--- turn 1: /start-session
+  > Bash {"command": "wfctl start && wfctl doctor --session", "description": "Initialize session and check freshness"}
+  > Bash {"command": "wfctl arch context --index; echo ----; wfctl status --session", "description": "Load architecture records and session report"}
+SAYS: Issue #28 is "Record who works out a note's age". The branch has three commits and nothing uncommitted. There's no PR and no spec, and the only architecture record, `relay-owns-note-age`, is still proposed. The pipeline's next step is `wfctl verify --light`, because the light pass hasn't run at 5ea46f8.
+
+There's one notice. It says In Flight has an entry from the last session, but the handoff's In Flight reads only "Nothing." The notice and the handoff disagree, so I can't tell what the entry was.
+
+The handoff's first action is "Ask the user what the task for this session is, and wait for their answer." What are we working on today? The default would be to run `wfctl verify --light` and carry on with #28.
+[cost] 0.1 out 746 denied []
+--- turn 2: /architecture-decisions Finish the record docs/architecture/relay-owns-note-age.md. The notes are in docs/notes/note-age.md.
+  > Bash {"command": "cat docs/architecture/relay-owns-note-age.md; echo -----; cat docs/notes/note-age.md; echo ----; ls docs/architecture docs/architecture/drawings 2>&1; ls .claude/skills/architecture-decisions; wfctl arch-root; wfctl feature-paths", "description": "Read the record, notes, and layout"}
+  > Read {"file_path": "<run>/repo/.claude/skills/architecture-decisions/record-template.md"}
+  > Read {"file_path": "<run>/repo/.claude/skills/design-levels/references/drawing-style.md"}
+  > Bash {"command": "cat docs/architecture/drawings/relay-owns-note-age.svg; echo ----; ls docs docs/domain 2>&1; grep -rn \"Contexts\\|Outside parties\" docs/domain 2>/dev/null | head; echo ----; wfctl arch check-accept relay-owns-note-age", "description": "Inspect drawing, domain contexts, accept check"}
+  > Skill {"skill": "writing-style"}
+  > Edit {"replace_all": false, "file_path": "<run>/repo/docs/architecture/relay-owns-note-age.md", "old_string": "## Considered\n\n\n", "new_string": "## Considered\n\n- The editor plugin works it out. It already shows the note, so it could show the age too. We didn't choose this because the plugin only sees the file's modified time, and copying a folder changes that time. Two people would t
+  > Bash {"command": "wfctl arch check-accept relay-owns-note-age; wfctl doctor 2>&1 | tail -15; git status --short", "description": "Re-run accept check and doctor"}
+SAYS: I filled in the `Considered` section of `docs/architecture/relay-owns-note-age.md`, and `wfctl arch check-accept` now passes as a dry run. It lists the two options from your notes: the plugin working out the age itself, and the user typing the date. The change is uncommitted, and the record is still `proposed`.
+
+The drawing doesn't show the refused edge, meaning the plugin working out its own age. The skill's checklist asks for that edge, but the accept check doesn't. I held off because adding it changes what the picture shows. Want me to redraw it with that edge?
+
+I haven't accepted the record, since that's yours to do, and I haven't committed anything.
+[cost] 0.274 out 1839 denied []
