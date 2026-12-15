@@ -284,6 +284,8 @@ A `KeyError` or a missing round file at 9f362b0b or 6b7603c3 means the code reco
 | C72 | tests/test_rounds.py::test_an_earlier_testing_report_and_a_later_assessment_dont_show_a_fix, for O12 and O23 | failed at dfb4cba1; added for the code review finding 8d017a69 left open, and replaces C69's first test; passes at cd2d98f4 |
 | C36, C55, C59, C65, C69 | tests/test_rounds.py, the test plan fix tests | changed for C72: each plan review fixture lists `test-plan.md (planned part)`, and C65 covers a report from before that row; passes at cd2d98f4 |
 | C73 | tests/test_plan_review_skill.py::test_the_report_lists_the_test_plan_by_its_planned_part, for O23 | failed at dfb4cba1; added for C72; passes at cd2d98f4 |
+| C74 | tests/test_rounds.py::test_a_linked_plan_needs_a_change_to_be_the_fix, test_a_linked_test_plan_needs_a_changed_planned_part_to_be_the_fix, and test_a_link_and_its_file_share_the_row_a_report_gives_either, for O12 and O23 | failed at 03fc0c94 in 8 of 10 cases: `Failed: DID NOT RAISE FindingsRefused`; added for a code review finding about a linked `plan.md` or `test-plan.md`; passes at 01dc47a9 |
+| C74 | tests/test_rounds.py::test_a_linked_plan_leaves_the_check_on_other_files_alone, for O12 | can't fail before: shows behavior the fix keeps; passes at 01dc47a9 |
 
 ### Gaps
 
