@@ -33,33 +33,33 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 890 | measured |
-| tokens.cache_write | 4,524,309 | measured |
-| tokens.cache_read | 79,363,576 | measured |
-| tokens.output | 647,343 | measured |
-| calls | 417 | measured |
-| agent_time | 9,611 | measured |
-| agent_effort | 11,325 | partial |
+| tokens.input | 898 | measured |
+| tokens.cache_write | 4,536,041 | measured |
+| tokens.cache_read | 80,651,098 | measured |
+| tokens.output | 649,641 | measured |
+| calls | 421 | measured |
+| agent_time | 9,650 | measured |
+| agent_effort | 11,364 | partial |
 | uncertain_effort | 11 | measured |
 | measuring_time | 0 | measured |
 | waiting_time | 6,277 | measured |
-| prompts | 36 | measured |
+| prompts | 38 | measured |
 | compactions | 5 | measured |
 | review_time | 0 | measured |
 | restarts | 0 | measured |
 | session_start | 2026-12-15T11:05:19Z | measured |
-| session_end | 2026-12-15T13:42:33Z | measured |
+| session_end | 2026-12-15T16:53:01Z | measured |
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
-| unattributed | 2 | 523 | — | — | 5 |
+| unattributed | 6 | 2821 | — | — | 42 |
 | planning | 94 | 121351 | 0 | 121351 | 1520 |
 | review | 100 | 189420 | 0 | 189420 | 1610 |
 | correction | 110 | 132300 | 0 | 132300 | 1427 |
 | implementation | 111 | 203749 | 0 | 203749 | 6573 |
 
 - Attributed: 100% of output tokens (0% recorded, 100% inferred)
-- Unattributed: no-step-event 523
+- Unattributed: no-activity-evidence 2,298, no-step-event 523
 - Usage collection: measured
 
 | Position | Calls | Output tokens | Seconds |
@@ -67,6 +67,7 @@
 | unknown | 2 | 523 | 5 |
 | planning | 275 | 405558 | 4225 |
 | implementation | 140 | 241262 | 6905 |
+| review | 4 | 2298 | 37 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 
