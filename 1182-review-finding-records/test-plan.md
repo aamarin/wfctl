@@ -246,6 +246,12 @@ A `KeyError` or a missing round file at 9f362b0b or 6b7603c3 means the code reco
 | C4 | tests/test_rounds.py::test_only_a_testing_finding_can_be_escalated, for O2 | changed for a code review finding: it now checks the refusal's wording, and failed at 9861259c; passes at 1baadb3d |
 | C58 | tests/test_rounds.py::test_an_identity_stored_unchecked_doesnt_show_a_fix, for O12 | failed at fa295513: `Failed: DID NOT RAISE FindingsRefused`; added for a security review finding; passes at bd420030 |
 | C59 | tests/test_rounds.py::test_a_withheld_fix_recorded_again_says_to_leave_it_out, for O12 | failed at fa295513: `AssertionError: assert 'leave PR-001 out of the table' in ...`; added for a security review finding; passes at 97546a38 |
+| C60 | tests/test_rounds.py::test_a_finding_wfctl_has_no_entry_for_is_refused_in_any_form, for O6 | failed at 74b2cb86 for six of its eight forms: `Failed: DID NOT RAISE FindingsRefused`; the table row and the plain line were refused already; added for a code review finding; passes at b11524f9 |
+| C61 | tests/test_rounds.py::test_a_fixed_plan_finding_in_another_form_is_refused, for O6 | failed at 74b2cb86: `Failed: DID NOT RAISE FindingsRefused`; added for a code review finding; passes at b11524f9 |
+| C51 | tests/test_rounds.py::test_a_finding_that_mentions_another_is_still_read, for O6 | changed for a code review finding: the case with a listed ID and its priority failed at 74b2cb86: `FindingsRefused: testing-review.md line 14`; the other two can't fail before; passes at b11524f9 |
+| C62 | tests/test_rounds_measure.py::test_a_damaged_round_doesnt_split_a_finding_in_two, for O28 | failed at 74b2cb86: `assert (0, 1) == (0, 0)`; added for a code review finding; passes at 7c26eb05 |
+| C62 | tests/test_rounds_measure.py::test_a_confirmed_finding_counts_once_across_a_damaged_round, for O28 | failed at 74b2cb86: `assert 2 == 1`; added for a code review finding; passes at 7c26eb05 |
+| C40 | walkthrough: the shipped reader over every stored report, for O27 | ran at b11524f9: 92 of 97 reports read, with the same answer as the reader before it on every report |
 | C40 | walkthrough: the shipped reader over every stored report, for O27 | ran again at 3dfe7e72: 91 of 96 reports read. It refused the same five as before and no others |
 
 ### Gaps
