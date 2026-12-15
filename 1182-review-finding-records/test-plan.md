@@ -281,6 +281,9 @@ A `KeyError` or a missing round file at 9f362b0b or 6b7603c3 means the code reco
 | C71 | tests/test_findings.py::test_two_recordings_at_once_keep_a_security_mark | failed at 9de33868: `KeyError: 'security'`; added for a code review finding; passes at c5fce948 |
 | C60 | tests/test_rounds.py::test_a_finding_wfctl_has_no_entry_for_is_refused_in_any_form, for O6 | changed for a code review finding: an en dash and a minus sign in the ID, which failed at 9de33868: `Failed: DID NOT RAISE FindingsRefused`; passes at c86ecafb |
 | C40 | walkthrough: the shipped reader over every stored report, for O27 | ran at 39f3eeed: 106 of 111 reports in the spec store read, with the same answer as the pattern before it on every report |
+| C72 | tests/test_rounds.py::test_an_earlier_testing_report_and_a_later_assessment_dont_show_a_fix, for O12 and O23 | failed at dfb4cba1; added for the code review finding 8d017a69 left open, and replaces C69's first test; passes at cd2d98f4 |
+| C36, C55, C59, C65, C69 | tests/test_rounds.py, the test plan fix tests | changed for C72: each plan review fixture lists `test-plan.md (planned part)`, and C65 covers a report from before that row; passes at cd2d98f4 |
+| C73 | tests/test_plan_review_skill.py::test_the_report_lists_the_test_plan_by_its_planned_part, for O23 | failed at dfb4cba1; added for C72; passes at cd2d98f4 |
 
 ### Gaps
 
