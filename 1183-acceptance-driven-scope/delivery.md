@@ -8,7 +8,7 @@
 
 | PR | Tasks | Files Touched | Size | Merge Condition |
 |----|-------|--------------|------|----------------|
-| _(this branch)_ | T001 to T078 | `wfctl/evidence/_scope.py` (created), `wfctl/evidence/_pre_open.py`, `wfctl/evidence/__init__.py`, `wfctl/session/_session_report.py`, `wfctl/cli.py`, the skill and command files in `contracts/readers-and-callers.md`, tests, `docs/reference.md`, `changes/1183.addition.md` | XL | The maintainer has accepted `agreed-scope-kept-with-specs`, every walkthrough has run, `wfctl verify` is green, and the reviews are done |
+| _(this branch)_ | T001 to T079 | `wfctl/evidence/_scope.py` (created), `wfctl/evidence/_pre_open.py`, `wfctl/evidence/__init__.py`, `wfctl/session/_session_report.py`, `wfctl/cli.py`, the skill and command files in `contracts/readers-and-callers.md`, tests, `docs/reference.md`, `changes/1183.addition.md` | XL | The maintainer has accepted `agreed-scope-kept-with-specs`, every walkthrough has run, `wfctl verify` is green, and the reviews are done |
 
 **Rationale**: Single PR, although it touches more files than one PR usually should.
 The four boundary signals point the same way:

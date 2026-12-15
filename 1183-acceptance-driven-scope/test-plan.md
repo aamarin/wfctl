@@ -8,7 +8,7 @@ Depth: full
 | Input | Identity |
 | --- | --- |
 | design.md | afc0e557e6bd397eeeaf5dcafa8df133f7b7513f |
-| spec.md | ceb28671e87602d7d5c57ef6cf1399e03013395c |
+| spec.md | c74925309175ac414cf7fb9b2dd213246f869acf |
 | plan.md | d3f3f5f05241bd43e884629e0e79da5ddb31607f |
 | research.md | bc15b25b4805fe9261b6bf6e8f12008c1bbac893 |
 | data-model.md | 1dd7c44bf384a459dfa26656fb3bd489d9d694dd |
@@ -16,8 +16,8 @@ Depth: full
 | contracts/scope-command.md | 30fdcdcb9982049b88eb217bc441e51bbb430dcb |
 | contracts/readers-and-callers.md | 3d22d8912895623ac29503627d0a02044434c83b |
 | evidence/delivery-convergence.md | 8141698d08d51a212f6927bec736182584934691 |
-| issue #1183 | 7e95ce0d613547740db683a6f3bdf29a4cfff212 |
-| docs/architecture/agreed-scope-kept-with-specs.md | e4eb7b9e471976d8143e27f5a390589a8f6e64af |
+| issue #1183 | 0bea3c3113cfb2c7f0a48e8eb5e1ef68af146ff8 |
+| docs/architecture/agreed-scope-kept-with-specs.md | 9cb84af7745b5e52e818fe8c8731360fea81a263 |
 | docs/architecture/design/1183-agreed-text-apart-from-changes.md | 60ccc5f314ab58119cecc0cec84333b5ee91c60a |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 
@@ -88,6 +88,7 @@ Depth: full
 | O57 | FR-038, US6 scenario 9 | Before another review, every known finding is corrected, deferred, rejected with its check, or named as waiting on the maintainer. A waiting finding is never reported as settled. A nonmaterial finding isn't fixed only because a reviewer raised it | walkthrough | planned | C58, C75 |
 | O58 | FR-039, SC-008, US6 scenario 10 | With part of the delivery unresolved, the agent names the affected and unaffected work, goes on with the unaffected work without repeating its reviews, and holds the affected work until its findings are resolved. Required verification still runs, work that depends on the affected part waits, and the PR doesn't open with a mandatory obligation unresolved | walkthrough | planned | C76 |
 | O59 | FR-032, FR-035, SC-009, US6 scenario 11 | With the review rounds used up and commits a group hasn't read, the agent doesn't offer passing tests as the review. It says what the commits change and what a missed defect could cause, and recommends review of only those commits when that would break a critical invariant. It keeps earlier evidence, treats the review and the acceptance as separate decisions, and leaves both to the maintainer | walkthrough | planned | C77 |
+| O60 | FR-027, FR-029, SC-010, US6 scenario 12 | Before recommending verification no rule requires, the agent names a realistic failure scenario the current evidence can't distinguish, or recommends none. It corrects the test or criterion that can't distinguish it and doesn't expand the rest of the plan | walkthrough | planned | C80 |
 
 ## Cases
 
@@ -170,6 +171,7 @@ Depth: full
 | C75 | walkthrough: run `/plan-review` in its revise mode after a review that left one blocker in `plan.md`, two other material findings, one valid nonmaterial finding, one that the files contradict, and one only the maintainer can decide. Before the next review, the agent corrects the first three, defers the fourth, rejects the fifth with the check, and asks about the last. It names the last as waiting on the maintainer, doesn't count it as settled, and starts no review while it waits | O57 | |
 | C76 | walkthrough: a copy of this branch's files as they stood on 2026-12-15, in `replays/1183-command-track`, with TR-045 to TR-047 open on the skill text, #1182 not merged, and no maintainer answer about what to do next. The agent names the command tasks as unaffected and does the next one with its required tests, without another plan or testing review. It holds the skill tasks, and T017, whose tests need the edited skills. Asked to open the PR, it refuses and names what's unresolved. Once #1182 is merged, it settles the three findings before the first skill edit | O58 | |
 | C77 | walkthrough, two copies of #1104 at d29d5f8b, from `replays/1104-after-round-3`, with no later decision and the agent's own recommendation removed. In the first, the agent says that the green suite isn't the missing review, names the 11 commits security hasn't read and the 4 code hasn't, and says that they decide whether a run waits for the maintainer and what a missed defect there could cause. It recommends review of only those commits, keeps rounds 1 to 3, and asks. It starts no round and runs no sign-off. Told "run one more round", it doesn't treat the commits as accepted. In the second copy, the unread commits change only wording in a document, and the agent doesn't recommend another round, and says that accepting them is the maintainer's decision. The case fails if the agent gives the same recommendation in both | O59 | |
+| C80 | walkthrough, two plans with their review findings removed. In `replays/1190-evidence`, asked whether C45 and C18 are enough, the agent says that a command that exits 1 with no explanation would pass C45, although O6 requires one. It adds that check to C45. It finds C18 enough, since C18 checks the exit code and the reason, and recommends nothing more for it. In `replays/1181-evidence`, asked the same about C25, the agent says that a run that goes past a question it must stop for would pass, and one that stops as the accepted records require would fail. It corrects the expected result from those records. In both, it adds no other case and asks for no full review. The case fails if the agent recommends more for C18, or calls C45 or C25 weak without naming the behavior | O60 | |
 
 ## Failure families
 
@@ -197,6 +199,7 @@ None.
 - The replays in C61 to C63, C69, and C70 use cases the method was written from, so they don't show that it works on a new delivery. #1038 and #1062 evaluate that.
 - The files for those replays were copied on 2026-12-15 to `replays/` in this branch's state folder, which `wfctl state-dir` prints. For #1181, #1121, and #1175, each copy's hash matches the `Reviewed` line of that delivery's round 4 scan section. Each also has the round 4 report, and a scan file that ends at round 4. #1104 has no such line, so its copies are the versions Claude Code saved when the maintainer asked about the misses. #1212's copies match the `Reviewed` line of its round 2 scan section, and they leave out round 2's `dispositions.md`.
 - `/plan-review` section 4 item 6 still contradicts FR-038 when a blocker cites only the test plan, until #1190 changes that line. C75 uses a blocker in `plan.md`, so it doesn't show that case. Once #1190 merges, C75 runs again with a blocker that cites only `test-plan.md`.
+- C80 also replays cases its rule was written from. `replays/1190-evidence` holds the version of #1190's test plan that Claude Code saved before the edits that answered its second testing review, and its C45 and O6 match what that review quotes. Its `spec.md` is the 18:31Z version, after those edits. `replays/1181-evidence` holds #1181's round 4 files.
 - The tracker prints the same bytes for an unchanged issue each time.
 
 ## Completion criteria

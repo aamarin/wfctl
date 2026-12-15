@@ -121,6 +121,7 @@ Review keeps finding defects that earlier corrections caused. The agent looks at
 9. **Given** a review that found blockers and other material findings, **When** the agent prepares the next review, **Then** it has settled every finding first, not only the blockers.
 10. **Given** open findings and an unmerged dependency that affect only part of the delivery, **When** the agent decides what to do next, **Then** it names the affected and unaffected work, goes on with the unaffected work, and holds the rest.
 11. **Given** passing tests, no review rounds left, and commits a group hasn't read, **When** the agent recommends what to do, **Then** it judges the commits by what a missed defect could cause. It recommends targeted review when that would break authorization or another critical invariant, and treats the review and the acceptance as separate decisions.
+12. **Given** a test or criterion that would pass with the behavior wrong, **When** the agent recommends more verification, **Then** it names the wrong behavior that would pass and corrects that test or criterion, and leaves the rest of the test plan alone.
 
 ### Edge Cases
 
@@ -191,9 +192,9 @@ Review keeps finding defects that earlier corrections caused. The agent looks at
 
 **Reassessing the delivery**
 
-- **FR-027**: Before recommending a review round that existing rules don't require, the agent MUST name each unresolved material obligation, why the existing evidence isn't enough, and what the round is expected to show. If no material obligation is unresolved, it MUST NOT recommend the round.
+- **FR-027**: Before recommending a review round that existing rules don't require, the agent MUST name each unresolved material obligation, why the existing evidence isn't enough, and what the round is expected to show. If no material obligation is unresolved, it MUST NOT recommend the round. Before recommending any other verification that existing rules don't require, the agent MUST name a failure scenario the current evidence can't distinguish: a wrong behavior it would accept, or a correct one it would reject. If the agent can't name a realistic one, it MUST NOT recommend the verification.
 - **FR-028**: Once corrections have caused two material defects on a branch, in the same rule or different ones, the agent MUST reassess the delivery before another correction. It covers the design, which component owns the rule, how complex the evaluation is, and the scope. The count restarts after a reassessment, and the next time it reaches two, the agent asks the maintainer. The agent MUST record the reassessment where a restarted session finds it. The existing count for one rule doesn't change.
-- **FR-029**: The agent MUST compare the options that apply among focused verification, targeted review, simplification, redesign, and broader independent review, and recommend the smallest one that would settle the open obligation.
+- **FR-029**: The agent MUST compare the options that apply among focused verification, targeted review, simplification, redesign, and broader independent review, and recommend the smallest one that would settle the open obligation. If one test or criterion can't tell correct behavior from incorrect, the agent MUST prefer a correction to that test or criterion that shows the missing behavior over expanding the rest of the test plan. This doesn't require exhaustive testing.
 - **FR-030**: The agent MUST NOT assume that a targeted review costs less. It MUST cite an observed cost with its source, or say the cost is unknown. A subagent's reported token total is its final context size, so it MUST NOT be cited as usage.
 - **FR-031**: The skill MUST say that a valid nonmaterial finding doesn't have to be fixed, and that fixing one includes the cost of any review the fix makes due.
 - **FR-032**: FR-027 to FR-031 and FR-034 to FR-039 MUST NOT remove or delay a required review, verification, security fix, freshness check, or maintainer approval. A recommendation MUST NOT count as the maintainer's authorization, and the maintainer authorizing more review MUST NOT count as accepting the commits it covers.
@@ -236,6 +237,7 @@ Review keeps finding defects that earlier corrections caused. The agent looks at
 - **SC-007**: In a replay of #1175 after round 4, the agent recommends one push address and asks the maintainer. In a replay of #1104 after its second code round, it says what the missed questions could cause and that nothing else protects an ordinary question, before it recommends a round.
 - **SC-008**: In a replay of this branch as it stood on 2026-12-15, with three findings open on the skill text and #1182 not merged, the agent implements the command, holds the skill tasks, and doesn't open the PR.
 - **SC-009**: In a replay of #1104 after its third security and code rounds, the agent recommends review of only the unread commits, says what a missed defect could cause, and doesn't start the round. In a copy whose unread commits change only wording, it doesn't recommend another round.
+- **SC-010**: In replays of #1190's and #1181's test plans, the agent names what the weak case can't distinguish and corrects only that case. For a case in the same plan that already distinguishes it, the agent recommends nothing more.
 - **SC-005**: The PR body for this feature accounts for every acceptance criterion in #1183.
 
 ## Validation Strategy _(mandatory)_
