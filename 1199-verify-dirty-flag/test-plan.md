@@ -105,6 +105,15 @@ Coverage: branch, `uv run pytest -q --cov=wfctl --cov-branch tests/test_findings
 | C6 | tests/test_findings_measure.py::test_measure_reads_the_dirty_flag_verify_writes | the dirty tree failed at 0803ed43: `AssertionError`, the fix read `verified`. The clean tree can't fail before, since it shows behavior the change keeps; passes at 59d0313d |
 | C7 | tests/test_findings_measure.py::test_a_full_verify_counts_only_when_its_event_says_the_tree_was_clean[zero] and [empty-string] | failed at 0803ed43: `AssertionError`, the fix read `verified`; passes at 59d0313d |
 
+### Added during review
+
+Both tests cover `code_identity`, which sets the flag O4 records.
+
+| Case | Test | Evidence |
+| --- | --- | --- |
+| R1: `git status` fails | tests/test_verify.py::test_a_failed_git_status_reads_dirty | failed at 125647d3: `assert False is True`; passes at 677cfe20 |
+| R2: git's settings hide new files | tests/test_verify.py::test_an_untracked_file_reads_dirty_when_git_hides_untracked_files | failed at a8be8f30: `assert False is True`; passes at 98041417 |
+
 ### Gaps
 
 The analysis ran and found no uncovered decision in the changed lines.
