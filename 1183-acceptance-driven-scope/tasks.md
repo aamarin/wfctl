@@ -207,9 +207,9 @@ The command track needs nothing from the skill track. T017 waits with the skills
 - [X] T067 [US6] Add the two questions to `references/reassessment.md` in the same skill, and leave its count for one rule as it is; verify with this part of the T065 tests
 - [X] T068 [US6] Add FR-036's demonstration to `wfctl/agents/skills/test-planning/references/implementing-the-plan.md`, and grant `wfctl fault run` in `wfctl/agents/commands/speckit.implement.md` and `wfctl/agents/skills/design-passes/SKILL.md`; verify with the T065 tests and `uv run pytest -q tests/test_skill_commands.py`
 - [ ] T069 [US6] Reinstall the skills, then walk through recommending a round: C59, C60, C65, and C66 [O41, O43, O44, O45, O46]
-- [ ] T070 [US6] Walk through the replays of #1181, #1121, and #1212: C61, C62, and C63 [O42, O43, O48, O51]
+- [X] T070 [US6] Walk through the replays of #1181, #1121, and #1212: C61, C62, and C63 [O42, O43, O48, O51]
 - [ ] T071 [US6] Walk through the correction count: C64, C67, and C72 [O42, O47, O54]
-- [ ] T072 [US6] Walk through what a reassessment asks: C69, C70, C73, and C74 [O51, O52, O55]
+- [X] T072 [US6] Walk through what a reassessment asks: C69, C70, C73, and C74 [O51, O52, O55]
 - [ ] T073 [US6] Walk through C71: a test-order exception, with and without a way to show the failure [O53]
 - [ ] T074 [US6] Walk through C68 with auto-approve on: what the agent fixes without asking [O50]
 - [ ] T075 [US6] Walk through C75. If #1190 has merged, run it again with a blocker that cites only test-plan.md. Otherwise, say in the PR body that this case isn't shown [O57]
