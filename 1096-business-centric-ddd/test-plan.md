@@ -111,9 +111,13 @@ Coverage: not measured, since the change edits no code under `wfctl/` outside th
 | C12 | walkthrough, the same agent | each topic has the home SC-001 names. It found no pointer to the upkeep section and one contradiction about stated assertions, both fixed at b0c3bc4 |
 | C13 | tests/test_model_the_domain_skill.py::test_the_skill_and_template_lead_to_the_upkeep_rules, for O4 | supplemental, from C12; failed at 1979a35, passes at f383c596 |
 | C14 | tests/test_model_the_domain_skill.py::test_the_heuristics_claim_only_what_clean_code_carries, for O12 | supplemental, from C12; failed at 1979a35, passes at f383c596 |
+| C15 | tests/test_model_the_domain_skill.py::test_the_event_rules_reach_each_place_an_event_is_written, for O1 | supplemental, from the code review; failed at b6358f7 on the missing Strategic pointer, passes at eaadeee. Its template check fails on the version before f383c59 |
+| C16 | tests/test_model_the_domain_skill.py::test_a_renamed_context_says_what_else_has_to_change, for O4 | supplemental, from the code review; failed at b6358f7, passes at eaadeee |
+| C17 | tests/test_model_the_domain_skill.py::test_a_settled_change_still_leads_to_the_upkeep_rules, for O4 | supplemental, from the code review; failed at b6358f7, passes at eaadeee |
+| C18 | C8 and C9 rerun, two fresh Opus agents on the installed skill at eaadeee | C8 gave the same result, with the event's facts and consumer written down. For C9, the agent started from `design-passes`, reached the upkeep rules, and updated the term without a round. For the rename, it updated the page and the record's `governs` field, and left the acceptance to a person |
 
 ### Gaps
 
 | Gap | Where | Disposition |
 | --- | --- | --- |
-| G1 | C8 and C9 ran before the last pointer and wording fixes | no rerun: the passages those cases followed didn't change |
+| G1 | C8 and C9 first ran before later skill edits | closed by C18 |
