@@ -135,6 +135,7 @@ Reviewed: test-plan.md (planned part) 0394f5ed2f16f2f58dd5ec9177ba4f4c0a8446b0 o
 - C8 answered: maintainer: accepted as a branch-specific exception to the test-first rule, on the fault result F6. The case came after its code and doesn't meet the test-first rule (the #696 session, 2026-12-14)
 - C11 answered: maintainer: accepted as a branch-specific exception to the test-first rule, on the fault results F1 and F2. The case came after its code and doesn't meet the test-first rule (the #696 session, 2026-12-14)
 
+- test_a_security_finding_never_corrected_claims_no_withheld_commit answered: maintainer: accepted as a branch-specific exception to the test-first rule. The test failed before the fix, but both are in 43accce4 (the #696 session, 2026-12-15)
 - E1 answered: maintainer: #1159's merged record format is the source, and FR-005 excludes file and line (the #696 session, 2026-12-14)
 
 ## Implementation
