@@ -111,9 +111,11 @@ merged, so this branch is rebased on it.
 
 ## Not Doing (and Why)
 
-- A command to record or clear a question. The agent that caused this skipped
-  the instruction it already had, and only the user's reply may clear it.
-- Catching a request with no question mark. It needs a model call or a list of
+- A command to clear a question. Only the user's reply may clear it. The first
+  version also left out a command to record one. `wfctl ask` was added before the
+  third review round, since the question mark check was the only thing holding
+  the run for an ordinary decision.
+- Catching an unrecorded request with no question mark. It needs a model call or a list of
   phrases that would go stale.
 - Changing `kind` for subagent reports. The hook goes quiet after a report
   today, which is #939's side of the problem.

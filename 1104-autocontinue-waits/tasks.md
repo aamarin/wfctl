@@ -99,6 +99,12 @@ that wfctl doesn't send the agent on.
 - [X] T023 Read the coverage of the changed lines and add a test for any branch nothing exercises; verify with `uv run pytest -q --cov=wfctl --cov-branch` on the three test files
 - [X] T024 Run `uv run wfctl doctor`, ruff, and mypy, and fix what they report. Check the diff adds no pipeline step, no model call, and no command that closes a question (FR-005, FR-015)
 
+## Phase 7: Hold on a recorded question
+
+- [X] T025 Add failing tests for `wfctl ask` (C40 to C46) in tests/test_status_attention.py and commit them
+- [X] T026 Add `wfctl ask` in wfctl/cli.py, and `record_question` and `question_line` in wfctl/session/_auto_continue.py, shared with the Stop hook
+- [X] T027 Tell the agent to run `wfctl ask` in both skills, and update AGENTS.md, docs/reference.md, the release note, and the `question-holds-unattended-run` record
+
 ## Dependencies & Execution Order
 
 1. Phase 2 comes first, since the hook reads the hold from status.

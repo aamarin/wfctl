@@ -22,6 +22,7 @@ replies.
 - Q: After the user replies with an ordinary message, does wfctl go back to sending the agent on by itself? → A: No. The agent acts on the reply in that turn, and wfctl sends it on again once the user types a pipeline command, as it does today.
 - Q: Which stops record a question? → A: Every stop under auto-approve, including in a turn the user started, while subagents are running, and when the context is past the restart threshold.
 - Q: When a message has several questions, which one is shown? → A: The last one.
+- Q: Does a recorded pending decision hold the run without the question mark check? → A: Yes. The agent records it with `wfctl ask`. The maintainer asked for this before the third review round, and it replaces the earlier rule against a new command.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -101,9 +102,9 @@ common than the first story, but it loses the question entirely.
 
 ### Edge Cases
 
-- **A request with no question mark**, such as "Ready for a review slot.": it's
-  missed, and wfctl sends the agent on. The skills tell the agent to phrase a
-  request as a question.
+- **A request with no question mark**, such as "Ready for a review slot.": the
+  run holds if the agent recorded it with `wfctl ask`. If it didn't, wfctl
+  misses the request and sends the agent on.
 - **A question the user doesn't need to answer**: the run stops anyway. One reply
   restarts it.
 - **Auto-approve is off**: nothing is recorded, and nothing changes.
@@ -133,7 +134,7 @@ common than the first story, but it loses the question entirely.
 - **FR-005**: Nothing the agent says in a later message may close the question,
   and wfctl MUST NOT offer a command that closes it.
 - **FR-006**: The auto-continue hook MUST show a question at most once, on the
-  stop that records it. In a turn the user started, it records the question and
+  stop that records it, or on the first stop that can print it after `wfctl ask` records it. In a turn the user started, it records the question and
   shows nothing, as it does for every stop in such a turn today.
 - **FR-007**: `wfctl status` MUST report an open question as a hold that needs a
   person, in both its plain and its JSON output, using the existing `attention`
@@ -157,6 +158,16 @@ common than the first story, but it loses the question entirely.
 - **FR-016**: Under auto-approve, wfctl MUST record a question on every stop that
   asks one, including in a turn the user started, while subagents are running,
   and when the context is past the restart threshold.
+
+- **FR-017**: `wfctl ask --from <file>` MUST hold an unattended run until the
+  user replies, whatever the agent's last message says. It MUST read the question
+  only from a file, since the shell runs a command in backticks before wfctl
+  starts. It MUST record nothing with auto-approve off, and MUST refuse an empty
+  question, one over 200 characters, a file it can't read, and a branch where no
+  prompt hook logs replies. A question in a later message MUST NOT replace the one
+  it recorded. FR-003 to FR-005, FR-008, and FR-010 apply to that question.
+- **FR-018**: The `speckit-orchestrate` and `start-session` skills MUST tell the
+  agent to run `wfctl ask` before it asks the user for something.
 
 ## Key Entities
 
@@ -205,5 +216,5 @@ common than the first story, but it loses the question entirely.
 ## Out of Scope
 
 - Recovering a question that was never recorded, such as after a crash (#682).
-- Detecting a request with no question mark.
+- Detecting a request with no question mark that the agent didn't record.
 - The run going quiet after a subagent's report, which is part of #939.

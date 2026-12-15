@@ -9,14 +9,24 @@ exits 0 on every input. Under auto-approve:
 |---|---|---|
 | Asks a question with none open, in a turn a pipeline command started | `question` | `Stopped: approval at <step>: waiting for a reply: "<text>"` |
 | Asks a question with none open, in the user's turn, with subagents running, or past the restart threshold | `question` | nothing |
-| Asks a different or reworded question while one is open | `question` | nothing |
-| Asks nothing, or repeats or quotes the open question, while one is open | nothing | nothing |
+| Asks a different, reworded, or longer question while one from a message is open | `question` | nothing |
+| Asks nothing, or repeats all or part of the open question with nothing added, while one from a message is open | nothing | nothing |
+| Says anything while a question from `wfctl ask` is open and already shown | nothing | nothing |
+| Is the first one after `wfctl ask` that can print it, whatever it asks | `question`, with the recorded text | `Stopped: approval at <step>: waiting for a reply: "<text>"` |
 | Asks nothing, with none open | as today | as today |
 
 If a host refusal or another hold ranks above the question, the hook prints that
 hold instead.
 
 With auto-approve off, it writes and prints nothing.
+
+## `wfctl ask --from <file>`
+
+| When | Writes | Prints | Exit |
+|---|---|---|---|
+| Auto-approve is on | `question`, unless `wfctl ask` already recorded the same one | `✓ waiting for a reply: "<text>"` | 0 |
+| Auto-approve is off | nothing | that nothing was recorded | 0 |
+| The question is empty or over 200 characters, the file can't be read, or no prompt hook has logged a reply field on the branch | nothing | an error | 1 |
 
 ## `wfctl hook user-prompt`
 
