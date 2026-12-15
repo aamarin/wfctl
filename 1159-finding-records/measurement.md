@@ -75,15 +75,15 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 2,452 | measured |
-| tokens.cache_write | 5,164,625 | measured |
-| tokens.cache_read | 186,826,245 | measured |
-| tokens.output | 920,895 | measured |
-| calls | 1,187 | measured |
-| agent_time | 13,777 | measured |
-| measuring_time | 2,629 | measured |
-| waiting_time | 26,475 | measured |
-| prompts | 98 | measured |
+| tokens.input | 2,486 | measured |
+| tokens.cache_write | 5,179,212 | measured |
+| tokens.cache_read | 190,910,391 | measured |
+| tokens.output | 928,634 | measured |
+| calls | 1,204 | measured |
+| agent_time | 13,884 | measured |
+| measuring_time | 2,644 | measured |
+| waiting_time | 28,488 | measured |
+| prompts | 105 | measured |
 | compactions | 2 | measured |
 | review_time | 1,928 | partial |
 | restarts | 7 | measured |
@@ -95,7 +95,7 @@
 | --- | --- | --- | --- |
 | planning | 410 | 253944 | 7675 |
 | verification | 72 | 57207 | 1163 |
-| review | 619 | 550219 | 8166 |
+| review | 636 | 557958 | 8266 |
 | implementation | 40 | 17900 | 987 |
 | correction | 46 | 41625 | 413 |
 
