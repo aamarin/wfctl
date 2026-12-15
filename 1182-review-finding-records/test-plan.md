@@ -253,6 +253,15 @@ A `KeyError` or a missing round file at 9f362b0b or 6b7603c3 means the code reco
 | C62 | tests/test_rounds_measure.py::test_a_confirmed_finding_counts_once_across_a_damaged_round, for O28 | failed at 74b2cb86: `assert 2 == 1`; added for a code review finding; passes at 7c26eb05 |
 | C40 | walkthrough: the shipped reader over every stored report, for O27 | ran at b11524f9: 92 of 97 reports read, with the same answer as the reader before it on every report |
 | C40 | walkthrough: the shipped reader over every stored report, for O27 | ran again at 3dfe7e72: 91 of 96 reports read. It refused the same five as before and no others |
+| C60 | tests/test_rounds.py::test_a_finding_wfctl_has_no_entry_for_is_refused_in_any_form, for O6 | changed for a security review finding: five more forms, which failed at 44631b22: `Failed: DID NOT RAISE FindingsRefused`; passes at 3342713b |
+| C51 | tests/test_rounds.py::test_a_finding_that_mentions_another_is_still_read, for O6 | changed for a security review finding: the case naming an ID no heading gives was removed, since such a report is now refused, and a case with a longer word was added; can't fail before; passes at 3342713b |
+| C63 | tests/test_rounds_skill.py::test_the_command_says_a_rejections_check_is_pushed, for O13 | failed at ba341f48: `assert 'stays only in the handoff line' not in ...`; added for a security review finding; passes at 8ef77773 |
+| C40 | walkthrough: the shipped reader over every stored report, for O27 | ran at 3342713b: 96 of 101 reports read, the same 96 as the reader before it, and it refused the same five |
+| C60 | tests/test_rounds.py::test_a_finding_wfctl_has_no_entry_for_is_refused_in_any_form, for O6 | changed for a code review finding: three more spellings of the ID, which failed at aaeb59c6: `Failed: DID NOT RAISE FindingsRefused`; passes at 843c7a93 |
+| C64 | tests/test_rounds.py::test_a_repeats_link_can_name_a_finding_the_report_dropped, for O6 | failed at aaeb59c6: `FindingsRefused: plan-review.md line 20 names PR-001`; added for a code review finding; passes at 843c7a93 |
+| C29 | tests/test_rounds_skill.py::test_the_command_says_to_write_the_record_and_the_handoff | can't fail before: added after 7e7fa983 for a code review finding; passes at 8dd03259 |
+| C63 | tests/test_rounds_skill.py::test_the_command_says_the_handoff_is_pushed_too, for O13 | failed at 8dd03259: `assert 'in the handoff line, which \`wfctl store state\` pushes' in ...`; added for a code review finding; passes at befeb0a8 |
+| C40 | walkthrough: the shipped reader over every stored report, for O27 | ran at 843c7a93: the same 96 of 101 reports read |
 
 ### Gaps
 
