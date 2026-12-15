@@ -52,7 +52,7 @@
 
 ## R9. A first recording on a branch that's already in progress
 
-- Decision: if `test-plan.md` has a row for the issue or for `agreed-scope.md`, and its id isn't the live one, `save` refuses unless it's given `--by` and `--where`.
+- Decision: if `test-plan.md` has a row for `agreed-scope.md`, or one for the issue whose id isn't the live one, `save` refuses unless it's given `--by`, `--where`, and `--reason`. A row for `agreed-scope.md` means a scope was saved before, so its record was lost, whatever the id.
 - Rationale: that row is the only record left of the text the branch agreed to. An equal id shows that nothing changed since. With no test plan, no text was agreed to yet, so the first save takes today's.
 - Alternatives considered: saving today's text with a warning. We didn't choose this because an added requirement would become agreed with nobody asked.
 
@@ -62,3 +62,27 @@
 - Rationale: every reader, including the testing reviewer whose skill this change can't edit, then needs one file. The `agreed-scope-kept-with-specs` record already says a declined edit names the issue that takes the rest. plan.md § Reassessment gives the argument.
 - Alternatives considered: a list of kept-out requirements that each reader subtracts from the agreed text. We didn't choose this after trying two forms of it, since each one left a state where the list and the text disagreed.
 - Cost: the maintainer sometimes has to edit the issue. The agent can make that edit with `wfctl issue edit` once they say what to remove.
+
+## R11. Where the delivery-level check goes
+
+**Decision**: the check is a step in `resolving-engineering-findings`, with its own reference file. wfctl gains no command or gate for it.
+
+**Why**: `evidence/delivery-convergence.md` shows that the agent had the facts it needed on all five deliveries, and that no instruction had it look at them together. Every review step already loads this skill, so one edit reaches them all.
+
+**Alternatives**:
+
+1. Count defects that corrections caused in wfctl. We didn't choose this because whether a correction caused a defect is a judgment, and #1182's records don't have a field for it.
+2. Widen the count for one rule to a whole component. We didn't choose this because #1181 and #1121 churned in their plans, where no commit carries a `Corrects` trailer.
+3. Wait for #1147. Its whole-branch review is still useful, but it adds a review. Here, the agent reassesses before asking for one.
+
+## R12. What the second retrospective pass adds
+
+**Decision**: the new questions go in the two findings references R11 names, and the test-order demonstration goes in `implementing-the-plan.md`. wfctl gains no command, and nothing here counts corrections.
+
+**Why**: `evidence/delivery-convergence.md` compares six decisions with what each agent did first. Four were missed because no text asked the question. The late-case rule already sends a test-order exception to the maintainer, but no skill names `wfctl fault run`, which removes a behavior and shows whether the test notices. #1190 already adds the count from #1182's records.
+
+**Alternatives**:
+
+1. Put the options a reviewer gives outside its findings into `/plan-review`'s revise mode. We didn't choose this because #1190 is editing that command, and the revise mode already loads the findings skill, which can tell the agent to read them.
+2. Set a detection rate that counts as enough. We didn't choose this because the same rate can be harmless for one check and let an agent act without permission for another.
+3. Ask the maintainer whenever the delivery's correction history is missing. We didn't choose this because a reassessment is safe without an answer, and it costs the maintainer nothing. The count for one rule keeps #1190's rule, which recovers the history or asks.

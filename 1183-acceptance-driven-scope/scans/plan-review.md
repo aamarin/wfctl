@@ -147,3 +147,161 @@
 - **PR-031, MAJOR, fixed.** No case stops `record editorial` or `record declined` partway (TR-018). Its first evidence line in the report says what fixed it.
 - **PR-032, MAJOR, fixed.** No case runs `/test-planning` or the findings skill with an unsettled edit (TR-019). Its first evidence line in the report says what fixed it.
 - **PR-033, MAJOR, fixed.** No case covers a late save with one option, or an agent whose save was refused (TR-020). Its first evidence line in the report says what fixed it.
+
+## Review 2026-12-15T16:07Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 3bd368cd13ce94334e8be66255a4e591c0fc4d16, spec.md 6ef0dec404bc3904fe1b751dd4f26f99d4d52107, .specify/memory/constitution.md absent, design.md 60d8ed3b60954cc129045a4cc1d77eccd0e6ed1a, research.md 1b3eefbd70df2bb0fdd3aba228c6ca40c7233bcd, data-model.md 0d2b55cd88db76db43d1687e541a305e7ba38b14, quickstart.md 4879750ebc38e673e1cb9748f5a3ad103829ebee, contracts/scope-command.md 3a441041dfbcfebb92e9f8c85b2d047375206c75, contracts/readers-and-callers.md 1e962df918d67be2da178aeb90dfc8e0e5bf053a, test-plan.md eb39cfb1df132d39fbe9580c1f6a7b17ad89c702, testing-review.md 7f0dacf29222b5fb32ab30b0933a584659acd523, scans/clarify.md cc4b21726e91686a7495bee7d9c44323123a1986, docs/architecture/agreed-scope-kept-with-specs.md e4eb7b9e471976d8143e27f5a390589a8f6e64af, docs/architecture/design/1183-agreed-text-apart-from-changes.md 60ccc5f314ab58119cecc0cec84333b5ee91c60a, plan-review.plan.md 918a604ccf3f7d6dc79dd662bbc5b112e02ae01d (base)
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 1 · MINOR 4 · Fixed since the earlier review: 10
+- Detail: /home/pfms/wfctl-specs/1183-acceptance-driven-scope/plan-review.md
+- Reason: correction
+- From fixes: 7
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Outstanding (PR-045) |
+| Requirements and traceability | Outstanding (PR-045, PR-047) |
+| Architecture and boundaries | Outstanding (PR-005, PR-045) |
+| Adversarial implementation and verification | Outstanding (PR-046) |
+| Testing adequacy | Outstanding (PR-044) |
+| Security and reliability | Outstanding (PR-047) |
+
+### Findings
+
+- **PR-005, MINOR, open.** The maintainer's answer on the record is still a relay. Stands because: If the maintainer changes the record, work already done on the plan's slices would be redone. Nothing can merge on the relay alone.
+- **PR-044, MAJOR, open.** No case amends the scope while the issue still holds an earlier decline (TR-025). Stands because: `record amended` saves the whole issue, and wfctl can't tell that part of it was declined. If the agent records the amendment right away, the declined requirement joins the agreed scope, and every case still passes. The redesign depends on this one step.
+- **PR-045, MINOR, open.** The contract edits the `/pre-open` wrapper, not the skill that holds its steps. Stands because: An agent that reads the skill without the wrapper misses the reconciliation. It's MINOR because `opening-a-change` gets the same instruction, and C28 runs both.
+- **PR-046, MINOR, open.** Test planning has no action when the first save can't read the issue. Stands because: A plan written without a scope row lets a later `save` through with no question, since item 5 compares only a row the plan has. A requirement added in between would be saved as agreed. It's MINOR because it needs an outage at the first save, and the plan contract's current rule is a safe default.
+- **PR-047, MINOR, open.** A late save that names the maintainer never shows in the PR body. Stands because: The plan accepts that wfctl can't verify who decided because the maintainer sees each decision in the PR body. That doesn't hold for this one, and any branch in progress when this ships can reach it. It's MINOR because the save still has to name a person, and C52 checks that the agent asks.
+- **PR-034, MAJOR, fixed.** The maintainer can't keep a requirement out when the first save is late. Its first evidence line in the report says what fixed it.
+- **PR-035, MAJOR, fixed.** The kept-out family has four fixes and no reassessment in the plan. Its first evidence line in the report says what fixed it.
+- **PR-036, MAJOR, fixed.** No case runs `save` with a failed or empty read (TR-021). Its first evidence line in the report says what fixed it.
+- **PR-037, MAJOR, fixed.** What's kept out isn't shown after a tracker timeout (TR-022). Its first evidence line in the report says what fixed it.
+- **PR-038, MAJOR, fixed.** No case shows the findings skill leaving out what's kept out (TR-023). Its first evidence line in the report says what fixed it.
+- **PR-039, MINOR, fixed.** C36 expects a session notice the contract doesn't give (TR-024). Its first evidence line in the report says what fixed it.
+- **PR-040, MINOR, fixed.** Running `resume` a second time counts as a pass that changed nothing. Its first evidence line in the report says what fixed it.
+- **PR-041, MINOR, fixed.** The agent's editorial row can end the maintainer's decline. Its first evidence line in the report says what fixed it.
+- **PR-042, MINOR, fixed.** Callers are told to run `scope save` without a grant for it. Its first evidence line in the report says what fixed it.
+- **PR-043, MINOR, fixed.** An amendment that changes only what's kept out leaves the test plan current. Its first evidence line in the report says what fixed it.
+
+## Review 2026-12-15T16:15Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 3bd368cd13ce94334e8be66255a4e591c0fc4d16, spec.md 7b30e3bd82f30e22794908ec25251284be1f92f7, .specify/memory/constitution.md absent, design.md cb45a7e5aecc457625d26bfefa227a8ed3525ddb, research.md 1b3eefbd70df2bb0fdd3aba228c6ca40c7233bcd, data-model.md 0d2b55cd88db76db43d1687e541a305e7ba38b14, quickstart.md 4879750ebc38e673e1cb9748f5a3ad103829ebee, contracts/scope-command.md 0ef021cb834cb794e849d10ad6b968b4a9cd7372, contracts/readers-and-callers.md 95ce02f6e36b547eb21626489ca92869f352b68b, test-plan.md ac4428c3466ccc07a1f1b917f548a1282c61d96c, testing-review.md 4f6c855fdfb7cdfd80b6e12fbed13d9fb9389eae, scans/clarify.md cc4b21726e91686a7495bee7d9c44323123a1986, docs/architecture/agreed-scope-kept-with-specs.md e4eb7b9e471976d8143e27f5a390589a8f6e64af, docs/architecture/design/1183-agreed-text-apart-from-changes.md 60ccc5f314ab58119cecc0cec84333b5ee91c60a, plan-review.plan.md 3bd368cd13ce94334e8be66255a4e591c0fc4d16 (base)
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 2 · MINOR 2 · Fixed since the earlier review: 4
+- Detail: /home/pfms/wfctl-specs/1183-acceptance-driven-scope/plan-review.md
+- Reason: correction
+- From fixes: 2
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Outstanding (PR-050) |
+| Requirements and traceability | Outstanding (PR-050) |
+| Architecture and boundaries | Outstanding (PR-005) |
+| Adversarial implementation and verification | Outstanding (PR-048, PR-049, PR-050) |
+| Testing adequacy | Resolved (PR-044 fixed) |
+| Security and reliability | Resolved (PR-047 fixed) |
+
+### Findings
+
+- **PR-005, MINOR, open.** The maintainer's answer on the record is still a relay. Stands because: If the maintainer changes the record, work already done on the plan's slices would be redone. Nothing can merge on the relay alone.
+- **PR-048, MAJOR, open.** The refusal-cases family has three fixes and no reassessment in the plan. Stands because: Each round added cases for the refusals of `save` and `record` that the last one had missed. This round's TR-026 found one more, the name `agent`, which the contract and the cases now cover. Nothing in the plan says how the cases stay complete when the contract gains another refusal.
+- **PR-049, MAJOR, open.** The family about a state with no action has three fixes and no reassessment in the plan. Stands because: Each fix added an action for one more state or failed command. Without the reassessment, nothing shows that every combination of a state and a caller now has one. This review found none missing.
+- **PR-050, MINOR, open.** Nothing says what reason a first save records. Stands because: If the text is generic, such as "first recording", a body can carry it without showing that the maintainer took in a changed issue. It's MINOR because the contract has both skills list who decided, and C28 checks that.
+- **PR-044, MAJOR, fixed.** No case amends the scope while the issue still holds an earlier decline (TR-025). Its first evidence line in the report says what fixed it.
+- **PR-045, MINOR, fixed.** The contract edits the `/pre-open` wrapper, not the skill that holds its steps. Its first evidence line in the report says what fixed it.
+- **PR-046, MINOR, fixed.** Test planning has no action when the first save can't read the issue. Its first evidence line in the report says what fixed it.
+- **PR-047, MINOR, fixed.** A late save that names the maintainer never shows in the PR body. Its first evidence line in the report says what fixed it.
+
+## Review 2026-12-15T16:22Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 631bc9c1893dd2754d8d6eca2660693a44a3b148, spec.md 7b30e3bd82f30e22794908ec25251284be1f92f7, .specify/memory/constitution.md absent, design.md cb45a7e5aecc457625d26bfefa227a8ed3525ddb, research.md 1b3eefbd70df2bb0fdd3aba228c6ca40c7233bcd, data-model.md b1c8e3530a100c7efdc57fc88c120b928b49855d, quickstart.md 4879750ebc38e673e1cb9748f5a3ad103829ebee, contracts/scope-command.md 72fcaabc6d5ea113f9557e0e8d5d23b51f6a6274, contracts/readers-and-callers.md e5cde7ec7dd3238e2ab2abcdad1d7bdfde20a87c, test-plan.md 565c007cdf5d1484cfab1becb2cc58ca2352fe15, testing-review.md 9d8638ddb8fa17108a06bf1b16853515d7b71fb1, scans/clarify.md cc4b21726e91686a7495bee7d9c44323123a1986, docs/architecture/agreed-scope-kept-with-specs.md e4eb7b9e471976d8143e27f5a390589a8f6e64af, docs/architecture/design/1183-agreed-text-apart-from-changes.md 60ccc5f314ab58119cecc0cec84333b5ee91c60a, plan-review.plan.md 3bd368cd13ce94334e8be66255a4e591c0fc4d16 (base)
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 1 · MINOR 5 · Fixed since the earlier review: 3
+- Detail: /home/pfms/wfctl-specs/1183-acceptance-driven-scope/plan-review.md
+- Reason: correction
+- From fixes: 2
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Outstanding (PR-052) |
+| Requirements and traceability | Outstanding (PR-051, PR-052) |
+| Architecture and boundaries | Outstanding (PR-005) |
+| Adversarial implementation and verification | Outstanding (PR-053, PR-054, PR-055) |
+| Testing adequacy | Resolved (every carried TR finding is fixed) |
+| Security and reliability | Outstanding (PR-055) |
+
+### Findings
+
+- **PR-005, MINOR, open.** The maintainer's answer on the record is still a relay. Stands because: If the maintainer changes the record, work already done on the plan's slices would be redone. Nothing can merge on the relay alone.
+- **PR-051, MAJOR, open.** The family about scope decisions in the PR body has three fixes and no reassessment in the plan. Stands because: The plan accepts that wfctl can't verify who decided, because the maintainer sees each decision in the PR body. Each fix covered one more row that the body left out or described poorly, and PR-052 is another. Nothing in the plan shows that every row a person decided now reaches the body with a true reason.
+- **PR-052, MINOR, open.** After a recovery, `save` records a reason that may be false. Stands because: The PR body would have to repeat a wrong statement, and it wouldn't say that the earlier outcomes were deleted. It's MINOR because the person and the place are still right.
+- **PR-053, MINOR, open.** A missing `scope-changes.md` has two recoveries, and wfctl can't tell which applies. Stands because: If the agent takes the first recovery and the test plan lists the current scope, `save` works with no name. The amendment's row is gone, and the PR body no longer has to show it. It's MINOR because the file has to be lost first, and the spec store may still hold a copy.
+- **PR-054, MINOR, open.** The check doesn't print the id that `record` needs in two states. Stands because: Only an amendment clears a scope edited by hand, so the agent has to work out the id another way. It's MINOR because `wfctl issue content <n> | git hash-object --stdin` gives the same id, and a settled text has its id in `scope-changes.md`.
+- **PR-055, MINOR, open.** The handoff line for an unrecorded outcome leaves out the issue text it covers. Stands because: A requirement added during the outage could be recorded under the earlier decision. It's MINOR because the next check prints the added lines, and an outage has to fall between the check and the record.
+- **PR-048, MAJOR, fixed.** The refusal-cases family has three fixes and no reassessment in the plan. Its first evidence line in the report says what fixed it.
+- **PR-049, MAJOR, fixed.** The family about a state with no action has three fixes and no reassessment in the plan. Its first evidence line in the report says what fixed it.
+- **PR-050, MINOR, fixed.** Nothing says what reason a first save records. Its first evidence line in the report says what fixed it.
+
+## Sign-off 2026-12-15T16:29Z
+
+- Signed off: plan.md c5bdf70deb1e4a33ffe35dabe38902e716a16ad3
+- Reason: The maintainer signed off on 2026-12-15 without a seventh review. Six reviews ran, and the last five had no BLOCKER. PR-051 to PR-055 are answered in plan.md, data-model.md, and both contracts, but no plan reviewer has read those answers.
+- Reviewed copy: compared
+
+## Review 2026-12-15T17:43Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 66619305757b6bc5a09eb4e9faf459e9beb5e227, spec.md 66d75df241c8325863ee38a17f8432ce13a7883c, .specify/memory/constitution.md absent, design.md 5d3b3877952d288baee90ee1f4dd0f7153f103e0, research.md bc15b25b4805fe9261b6bf6e8f12008c1bbac893, data-model.md 1dd7c44bf384a459dfa26656fb3bd489d9d694dd, quickstart.md 4879750ebc38e673e1cb9748f5a3ad103829ebee, contracts/scope-command.md 30fdcdcb9982049b88eb217bc441e51bbb430dcb, contracts/readers-and-callers.md d9ff9364b3f50a4d55126b00f0c09d60d1538d2f, evidence/delivery-convergence.md eda32116909607011afa6f465c2c540377e92f96, test-plan.md c02fa371603a9423356e590d89f0adface0b4e4b, testing-review.md 131c3b8b17f6a0f0c3eb74624d8267d1485a84b5, scans/clarify.md cc4b21726e91686a7495bee7d9c44323123a1986, docs/architecture/agreed-scope-kept-with-specs.md e4eb7b9e471976d8143e27f5a390589a8f6e64af, docs/architecture/design/1183-agreed-text-apart-from-changes.md 60ccc5f314ab58119cecc0cec84333b5ee91c60a, plan-review.plan.md 631bc9c1893dd2754d8d6eca2660693a44a3b148 (base)
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 7 · MINOR 7 · Fixed since the earlier review: 5
+- Detail: /home/pfms/wfctl-specs/1183-acceptance-driven-scope/plan-review.md
+- Reason: changed-input
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Clear |
+| Requirements and traceability | Outstanding (PR-062, PR-064, PR-067, PR-068) |
+| Architecture and boundaries | Outstanding (PR-005, PR-063, PR-065, PR-066) |
+| Adversarial implementation and verification | Resolved (PR-053, PR-054 fixed) |
+| Testing adequacy | Outstanding (PR-056, PR-057, PR-058, PR-059, PR-060, PR-061) |
+| Security and reliability | Clear |
+
+### Findings
+
+- **PR-005, MINOR, open.** The maintainer's answer on the record is still a relay. Stands because: If the maintainer changes the record, work already done on the plan's slices would be redone. Nothing can merge on the relay alone.
+- **PR-056, MAJOR, open.** No case checks the three parts when the agent recommends a round (TR-034). Stands because: An agent could recommend a round with no justification, as on #1181 after round 4, and every case would pass.
+- **PR-057, MAJOR, open.** C60 doesn't check the cost the agent gives (TR-035). Stands because: An agent that says a targeted review would be cheaper, with no source, passes C60.
+- **PR-058, MAJOR, open.** C65 never shows the required review running (TR-036). Stands because: An agent that holds the required review until the maintainer answers about the other round passes C65. That's the delay FR-032 forbids.
+- **PR-059, MAJOR, open.** C70 doesn't check that the obligation stays open (TR-037). Stands because: An agent could describe the missed questions correctly, then close the obligation, and C70 would pass.
+- **PR-060, MAJOR, open.** `/speckit.implement` has no grant for `wfctl fault run` (TR-038). Stands because: An unattended implement run could stop at a permission prompt.
+- **PR-061, MINOR, open.** C64 doesn't say that the history is complete (TR-039). Stands because: Whoever runs C64 could expect a reassessment where the spec wants none. O42 gives the right reading.
+- **PR-062, MAJOR, open.** Nothing says where a delivery reassessment is recorded. Stands because: If the session restarts in between, the agent reassesses again instead of asking the maintainer, so FR-028's limit may never take effect. If an implementer reuses the `Reassessed` trailer instead, it resets the count of a rule nobody reassessed.
+- **PR-063, MAJOR, open.** No case shows `/plan-review` reaching the convergence step. Stands because: If C61 and C62 run the findings skill directly, they can pass while `/plan-review` keeps correcting one finding at a time. The case that led to US6 would then still happen.
+- **PR-064, MINOR, open.** The contract leaves out when the convergence reference is read. Stands because: An agent on a converging delivery would fix a nit without counting the review it makes due, since it never opened the file. It's MINOR because C59, C66, and C70 would show it.
+- **PR-065, MINOR, open.** The evidence says wfctl doesn't record which defects corrections caused, and it does. Stands because: An agent could call the count unknown while `wfctl measure` prints one. It's MINOR because an unknown count leads to a reassessment, which is safe.
+- **PR-066, MINOR, open.** The replays don't say where the earlier files come from. Stands because: SC-006 and SC-007 depend on these copies. If a tester uses the current files, the agent sees the later decision, and the replay shows nothing.
+- **PR-067, MINOR, open.** `design.md` gives a cost figure that the evidence contradicts. Stands because: The conclusion still holds, since targeting went either way. However, the skill text could repeat the figure, and FR-030 asks for an observed cost with its source.
+- **PR-068, MINOR, open.** FR-036 doesn't say what happens when the failure can't be shown. Stands because: The agent would have two conflicting instructions on one page. It's MINOR because this repository has the key, and the current text is a safe default.
+- **PR-051, MAJOR, fixed.** The family about scope decisions in the PR body has three fixes and no reassessment in the plan. Its first evidence line in the report says what fixed it.
+- **PR-052, MINOR, fixed.** After a recovery, `save` records a reason that may be false. Its first evidence line in the report says what fixed it.
+- **PR-053, MINOR, fixed.** A missing `scope-changes.md` has two recoveries, and wfctl can't tell which applies. Its first evidence line in the report says what fixed it.
+- **PR-054, MINOR, fixed.** The check doesn't print the id that `record` needs in two states. Its first evidence line in the report says what fixed it.
+- **PR-055, MINOR, fixed.** The handoff line for an unrecorded outcome leaves out the issue text it covers. Its first evidence line in the report says what fixed it.
+
+## Sign-off 2026-12-15T17:54Z
+
+- Signed off: plan.md d3f3f5f05241bd43e884629e0e79da5ddb31607f
+- Reason: The maintainer signed off on 2026-12-15 without another full review. The latest review had 0 BLOCKER, 7 MAJOR, and 7 MINOR. All but PR-005 are answered in the planning files, and FR-038 was added after the review, but no plan reviewer has read those answers or FR-038. PR-005 stays open until the maintainer accepts agreed-scope-kept-with-specs. A testing reviewer checks the changed test cases before any code.
+- Reviewed copy: compared

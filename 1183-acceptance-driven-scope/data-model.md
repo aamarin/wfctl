@@ -21,7 +21,7 @@ A title, then one table. A new row goes at the end, and no row is edited or remo
 | Outcome | `agreed`, `editorial`, `amended`, or `declined` | the first row is always `agreed` |
 | Decided by | a name | `agent` for `editorial`, and for `agreed` unless `save` was given a name. Given for the others |
 | Where | a place | `issue #N` for `agreed` unless `save` was given a place, `session` for `editorial`, given for the others |
-| Reason | one line | never empty. In every column, a pipe is escaped and a newline becomes a space |
+| Reason | one line | given for the three `record` outcomes. given to `save` together with a name. Without one, `save` writes `first recording`. Never empty. In every column, a pipe is escaped and a newline becomes a space |
 
 ## How the state is worked out
 
@@ -41,7 +41,7 @@ The first rule that holds decides.
 
 | Command | Allowed when | Writes |
 | --- | --- | --- |
-| `save` | `unrecorded`, and the test plan's row for this issue or for `agreed-scope.md` is missing or has the live id, or `--by` and `--where` are given | all three files, with an `agreed` row |
+| `save` | `unrecorded`, and the test plan has no row for `agreed-scope.md` and no row for this issue with another id. With `--by`, `--where`, and `--reason`, any `unrecorded` branch, and one where a file is missing or a row can't be read | all three files, with an `agreed` row |
 | `record editorial`, `record declined` | `changed` or `settled`. `editorial` isn't allowed when the newest row for that text is `declined` | `judged-scope.md`, then one row |
 | `record amended` | `changed`, `settled`, or a scope that doesn't match its record (below) | `agreed-scope.md` and `judged-scope.md`, then one row |
 
@@ -49,11 +49,11 @@ Each command writes the text files first and its row last. If one stops in betwe
 
 | Stopped | What the next check says | Recovery |
 | --- | --- | --- |
-| `save` | `unknown`, since `scope-changes.md` is missing | Delete the text files and save again |
+| `save` | `unknown`, since `scope-changes.md` is missing | The maintainer decides, as below |
 | `record amended` | `unknown`, since the scope doesn't match its newest row | Run the same command again |
 | `record editorial`, `record declined` | `changed`, with the difference from `agreed-scope.md`, since `judged-scope.md` isn't the newest row's text | Run the same command again |
 
-When a file is missing or a row can't be read for another reason, no `record` command runs. The message names the file. The maintainer decides between restoring it from the spec store and deleting all three, followed by `save` with `--by` and `--where`.
+When `agreed-scope.md` or `scope-changes.md` is missing, or a row can't be read, no `record` command runs, and the agent deletes nothing. The message names the file. The maintainer decides between restoring the files from the spec store and replacing them with `save`, `--by`, `--where`, and a `--reason` that says what was lost. A first save that stopped partway looks the same, so it's handled the same way.
 
 ## The branch's scope
 

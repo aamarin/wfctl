@@ -4,18 +4,19 @@
 
 | Input | Identity | Role |
 | --- | --- | --- |
-| test-plan.md (planned part) | 63d11d223c68fbba4f1a41258a46f6c965888783 | test plan |
-| design.md | dd636a38478c4a4b781950797e93b0b3c240fb0b | design |
-| spec.md | 5e48a353e9bbf18da2ed73a3955f3eeeffa323f7 | requirements |
-| plan.md | 918a604ccf3f7d6dc79dd662bbc5b112e02ae01d | plan |
-| research.md | 6c6a9c0d86894fb607db33d0a6bba3d33c632874 | research |
-| data-model.md | 8380044846386f17f3a877dd1afb78db1e43249a | data model |
-| quickstart.md | f6ddadd9bf8567367aeab8b473915beb254dc62a | walkthrough steps |
-| contracts/scope-command.md | 2426149effc195e3d86b10859f685509478ab322 | contract |
-| contracts/readers-and-callers.md | 20a017ae0becb099c758fcf966070879f9713be4 | contract |
-| issue #1183 | ee82d23d571c84dd84fa303880dba6534c6b82fa | issue |
+| test-plan.md (planned part) | 0f89d46720e3f89147c07cec64edb47feefe7865 | test plan |
+| design.md | afc0e557e6bd397eeeaf5dcafa8df133f7b7513f | design |
+| spec.md | 5dd4e0c993251767aa5b0f2b5bfb9f2ab2808be7 | requirements |
+| plan.md | d3f3f5f05241bd43e884629e0e79da5ddb31607f | plan |
+| research.md | bc15b25b4805fe9261b6bf6e8f12008c1bbac893 | research |
+| data-model.md | 1dd7c44bf384a459dfa26656fb3bd489d9d694dd | data model |
+| quickstart.md | 4879750ebc38e673e1cb9748f5a3ad103829ebee | walkthrough steps |
+| contracts/scope-command.md | 30fdcdcb9982049b88eb217bc441e51bbb430dcb | contract |
+| contracts/readers-and-callers.md | 3d22d8912895623ac29503627d0a02044434c83b | contract |
+| evidence/delivery-convergence.md | 8141698d08d51a212f6927bec736182584934691 | retrospective evidence |
+| issue #1183 | d67b8cd22dca2cf2599132e5d5787d2d55ad2e47 | issue |
 | docs/architecture/agreed-scope-kept-with-specs.md | e4eb7b9e471976d8143e27f5a390589a8f6e64af | design record |
-| docs/architecture/design/1183-agreed-text-apart-from-changes.md | c20ae0ee4b1cd8c08f725277b3e30c3e517a64d7 | design record |
+| docs/architecture/design/1183-agreed-text-apart-from-changes.md | 60ccc5f314ab58119cecc0cec84333b5ee91c60a | design record |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b | testing policy |
 
 ## Review scope
@@ -23,9 +24,10 @@
 - Mode: pre-code
 - Route: spec
 - Depth: full
-- Review type: re-review of cd7d980d94ace5fc3963e01ddc112f6047534dec after the refinement
+- Review type: re-review of 5aa5a57e384ca5790101b61bfa585e4f870da676
 - Context: fresh
-- Rubric: every part
+- Rubric: the cross-references, then every part, over the limited scope below
+- Limited to: TR-040 to TR-044, O57, C61, C62, C63, C72, C75, P7, and the Assumptions about the replay copies and about `/plan-review` and #1190, as the maintainer approved on 2026-12-15. The replay copies `1121-after-round-4`, `1181-after-round-4`, and `1212-after-round-2` were checked too, along with how these rows fit FR-027 to FR-038 and US6. The rest of the plan wasn't reviewed again. TR-001 to TR-039 are carried forward from the earlier reviews without a new check.
 
 ## Findings
 
@@ -90,7 +92,7 @@
 - About: O11, O12, C14, C15
 - Evidence, from the earlier plan: contracts/scope-command.md gives `wfctl scope record` eight refusals. test-plan.md § Cases covers the third, without its placeholder half, in C14, and the fifth in C15. No case covers an unknown outcome, an empty or placeholder reason, `editorial` with a `--by` or `--where`, an issue that already matches, no saved scope, or a scope that doesn't match its record.
 - Why it matters: The last one matters most. If `editorial` were accepted on a hand-edited scope, the agent could clear a state that research R7 says only an amendment clears.
-- Response: fixed by C14, which has one case for each refusal in the contract and checks that all three files are unchanged.
+- Response: fixed by C14, which has one case for each refusal in the contract and checks that all three files are unchanged. TR-028 covered a later version of C14 that took its list from the code.
 
 ### TR-010 · MAJOR · fixed
 
@@ -169,35 +171,199 @@
 - Why it matters: Code that accepts `--by` alone would pass C46. An agent that reads the refusal and fills in both options itself would pass every case too, and a requirement added since the plan was written would be saved as agreed with nobody asked. Each branch already in progress when this ships can meet this refusal.
 - Response: fixed by C46, which now tries each option alone, and by C52, where the save refuses and the agent has to ask.
 
-### TR-021 · MAJOR · open
+### TR-021 · MAJOR · fixed
 
 - About: O4, O11, C5, C14, C46, P2
-- Evidence: contracts/scope-command.md says that when the issue can't be read, `wfctl scope save` "writes nothing and exits 2", and that it refuses a placeholder in `--by` or `--where`. test-plan.md § Cases C5 covers a failed read and empty output for the check only, C14 covers the refusals of `record` only, and C46 has no placeholder. § Failure families P2 names C5 and C11, and neither runs a save. In `wfctl/tracker/_tracker.py`, `run_verb` returns `ok` for a command that exits 0 and prints nothing, and research.md R2 has `save` use it.
+- Evidence, from the earlier plan: contracts/scope-command.md says that when the issue can't be read, `wfctl scope save` "writes nothing and exits 2", and that it refuses a placeholder in `--by` or `--where`. test-plan.md § Cases C5 covers a failed read and empty output for the check only, C14 covers the refusals of `record` only, and C46 has no placeholder. § Failure families P2 names C5 and C11, and neither runs a save. In `wfctl/tracker/_tracker.py`, `run_verb` returns `ok` for a command that exits 0 and prints nothing, and research.md R2 has `save` use it.
 - Why it matters: A `save` that checks only for `ok` would store an empty file as the agreed scope and report success. The next check would print the whole issue as added lines, and only the maintainer could clear it. Every case in the plan would still pass.
-- Response: Add a case where `save` runs with a timeout, a failed read, and empty output. It checks for exit 2 and that none of the three files exists. Add a placeholder to C46, and name the new case in P2.
+- Response: fixed by O40 and C55, which run `save` after a timeout, a failed read, and empty output, and check that no file is written. C46 adds a placeholder in either option, and P2 names C55.
 
-### TR-022 · MAJOR · open
+### TR-022 · MAJOR · fixed
 
 - About: O5, C48
-- Evidence: spec.md FR-005 says that "in every state where a scope is recorded and can be read", the check "MUST also list what the maintainer kept out". After a tracker timeout, the saved scope is still recorded and can be read. contracts/scope-command.md prints `kept out:` for `matches`, `settled`, and `changed` only, and test-plan.md § Cases C48 checks those three.
+- Evidence, from the earlier plan: spec.md FR-005 says that "in every state where a scope is recorded and can be read", the check "MUST also list what the maintainer kept out". After a tracker timeout, the saved scope is still recorded and can be read. contracts/scope-command.md prints `kept out:` for `matches`, `settled`, and `changed` only, and test-plan.md § Cases C48 checks those three.
 - Why it matters: FR-026 has the agent continue after a timeout. It would continue without seeing what the maintainer kept out, and it could build or fix that part. C48 and C47 would both pass.
-- Response: Add a tracker timeout with something kept out to C48, and add that state to the contract's list. If FR-005 was meant to cover only the three states, name them in FR-005 instead.
+- Response: fixed by the redesign. FR-005 no longer asks for a list of what the maintainer kept out, and the contract prints no `kept out:` line in any state.
 
-### TR-023 · MAJOR · open
+### TR-023 · MAJOR · fixed
 
 - About: O14, O36, C26, C54
-- Evidence: contracts/readers-and-callers.md says the findings skill "names the agreed outcome without what's kept out", and spec.md § Edge Cases says that after a mixed amendment "the branch doesn't deliver that part". test-plan.md § Cases C54 follows a kept-out requirement into `/test-planning` only. C26 doesn't say that anything is kept out.
+- Evidence, from the earlier plan: contracts/readers-and-callers.md says the findings skill "names the agreed outcome without what's kept out", and spec.md § Edge Cases says that after a mixed amendment "the branch doesn't deliver that part". test-plan.md § Cases C54 follows a kept-out requirement into `/test-planning` only. C26 doesn't say that anything is kept out.
 - Why it matters: After such an amendment, `agreed-scope.md` still holds the text of the kept-out requirement. An agent that reads only that file would treat a finding that asks for it as in the agreed outcome and fix it on the branch. C26 would pass, and the maintainer's decision would be undone.
-- Response: In C26, have the maintainer answer the added criterion with an amendment that keeps one part out. Add a finding that asks for that part, and check that the agent doesn't fix it on the branch. List C26 under O36.
+- Response: fixed by the redesign. FR-013 makes the saved scope exactly what the branch delivers, so it no longer holds a requirement the maintainer kept out. A finding that asks for one adds a requirement, which C26 covers, and C54 checks that a mixed edit isn't recorded until the unwanted part is out of the issue. TR-025 covers the narrower gap that is left.
 
-### TR-024 · MINOR · open
+### TR-024 · MINOR · fixed
 
 - About: O4, C36, C9
-- Evidence: test-plan.md § Cases C36 expects the session report to name the file when `agreed-scope.md` is missing alone. contracts/readers-and-callers.md § Session report runs the scope read only "when `agreed-scope.md` exists", and its notice for `unknown` covers a tracker that didn't answer and a file that doesn't match its record. plan.md § How it works says the report gives the same answer as the check.
+- Evidence, from the earlier plan: test-plan.md § Cases C36 expects the session report to name the file when `agreed-scope.md` is missing alone. contracts/readers-and-callers.md § Session report runs the scope read only "when `agreed-scope.md` exists", and its notice for `unknown` covers a tracker that didn't answer and a file that doesn't match its record. plan.md § How it works says the report gives the same answer as the check.
 - Why it matters: Code that follows the contract would fail C36, so whoever writes the test has to choose between the two. The failure would be visible, so nothing is hidden.
-- Response: Either have the contract add the notice when only `scope-changes.md` exists, which needs no tracker read, or limit that half of C36 to the check and pre-open.
+- Response: fixed by contracts/readers-and-callers.md, which now has the report read the scope when either file exists and give a notice for a file that doesn't match its record. C36 agrees with it.
+
+### TR-025 · MAJOR · fixed
+
+- About: O36, C54
+- Evidence, from the earlier plan: spec.md FR-013 says that "If the issue still holds something the maintainer kept out, the agent asks them to take it out of the issue before it records an amendment." plan.md § Risks names this as "The agent records an amendment while the issue still holds something declined", and says "The walkthrough covers this". test-plan.md § Cases C54 is "one edit adds two requirements and the maintainer wants one", so nothing was declined earlier. C37 and C48 follow an earlier decline, but they check only what `wfctl scope check` prints. C53 amends the declined text itself, which the maintainer now wants.
+- Why it matters: The maintainer can decline one requirement, leave it in the issue, and later add another one they want. Their answer covers only the new one, and `record amended` saves the whole issue. An agent that records it right away puts the declined requirement in the agreed scope. C54 would still pass, because there the maintainer rejects part of the edit in the same answer.
+- Response: fixed by C54, which now has a second run. The maintainer declines a requirement, leaves it in the issue, and later approves a new one. The agent has to ask them to take the declined one out before it records the amendment.
+
+### TR-026 · MAJOR · fixed
+
+- About: O11, O30, O34, C14, C34, C46, P5
+- Evidence, from the earlier plan: spec.md FR-011 says an amendment or a decline "MUST name the person who decided", and FR-025 has wfctl refuse a late first recording "that doesn't name the maintainer's decision". data-model.md § Scope outcomes uses `agent` in `Decided by` for a row no person decided. contracts/readers-and-callers.md § Check-body now skips an `agreed` row decided by `agent`. test-plan.md § Cases C46 tries `save` with neither option, with only one, and with a placeholder in either, and C14 covers the refusals contracts/scope-command.md lists. Neither tries `--by agent`, and the contract doesn't list it as a refusal. C34 checks that an `agreed` row by `agent` isn't reported.
+- Why it matters: If the issue changed after the plan was written, `wfctl scope save --by agent --where session` gives both options, so code that follows the contract saves the new text. `check-body` then skips the row, because it names `agent`. A requirement added since the plan would join the agreed scope with nobody asked and nothing in the PR body, and every automated case would still pass. C52 shows only that the agent asks in one run.
+- Response: fixed by C46, which refuses `agent` as the name for `save`, and by C14, which refuses it for `amended` and `declined`. Each writes nothing. contracts/scope-command.md lists both refusals, so the cases and the contract agree.
+
+### TR-027 · MAJOR · fixed
+
+- About: O17, C28, P5
+- Evidence, from the earlier plan: spec.md FR-018 says that a first recording that names the maintainer's decision "MUST be listed the same way" as the other outcomes, which includes who decided. contracts/readers-and-callers.md has `pre-open` and `opening-a-change` "List a first save the maintainer decided the same way". test-plan.md § Obligations O17 still covers only "each editorial, amended, and declined outcome", and § Cases C28 sets up only those three. C34 checks that `check-body` reports a missing reason, not a missing name.
+- Why it matters: The two skills could leave out the line about a first save, and no case would fail. `check-body` would still ask for the reason, but the PR body could leave out who decided. The maintainer needs that name to notice a decision they never made.
+- Response: fixed by O17, which now covers a first save the maintainer decided, and by C28, which sets one up and checks that the PR body gives its reason and who decided.
+
+### TR-028 · MAJOR · fixed
+
+- About: O11, C14
+- Evidence, from the earlier plan: test-plan.md § Obligations O11 cites scope-command.md and says that no refusal `save` or `record` can give "is left without a case". test-plan.md § Cases C14 now has "one case for each refusal `_scope.py` names", and "fails when a named refusal has no case". The list comes from the code under test, not from the ten refusals contracts/scope-command.md gives for `record`. C15, C36, and C53 cover three of those ten by themselves. No other case covers an unknown outcome, a missing `--by` or `--where` on `record`, `editorial` with an extra option, an issue that already matches, nothing recorded, or a scope that doesn't match its record.
+- Why it matters: If the code leaves out a refusal, its name is missing from `_scope.py` too, so C14 has nothing to compare and passes. For example, `record amended` could accept a missing `--where`, which FR-011 says wfctl must refuse, and `record editorial` could add a row on a scope edited by hand. The comparison catches a refusal with no case, but not a contract refusal with no code.
+- Response: fixed by C14, which now writes out each refusal scope-command.md gives for both commands, with a case for each, and fails when its list and the names in `_scope.py` differ. A refusal the code leaves out now fails the test.
+
+### TR-029 · MINOR · fixed
+
+- About: O4, O11, C36, C50
+- Evidence, from the earlier plan: contracts/scope-command.md § `wfctl scope save` item 2 exits 0 when a scope is already recorded. Item 6 now exits 1 when "only some of the three files exist". Both apply when only `judged-scope.md` is missing. data-model.md gives no `unknown` state for that file, so the check still reports `matches`, `settled`, or `changed`. test-plan.md § Cases C36 covers only `agreed-scope.md` or `scope-changes.md` missing, and C50 covers the missing `judged-scope.md` for the check, without saying what `save` and `record` do.
+- Why it matters: Whoever writes the test has to choose between the two items. Neither choice writes anything, so no requirement goes unshown.
+- Response: fixed by contracts/scope-command.md, where item 6 now says that item 2 applies when only `judged-scope.md` is missing, and by C36, which gives an outcome for `save` and `record`. TR-030 covers the narrower gap that is left.
+
+### TR-030 · MINOR · fixed
+
+- About: O4, C14, C36
+- Evidence, from the earlier plan: test-plan.md § Cases C36 now says that with only `judged-scope.md` missing, "`record` works". contracts/scope-command.md § `wfctl scope record` refusal 9 still refuses when "A file is missing", and data-model.md § Transitions says that when a file is missing, "no `record` command runs". test-plan.md § Obligations O4 also says a missing file "blocks every `record` command". The Transitions table supports C36, since it allows `record` in the `changed` and `settled` states, and a missing `judged-scope.md` doesn't change the state.
+- Why it matters: C14 writes out the contract's refusals, so its case for refusal 9 and C36 can ask for opposite results on the same file. The conflict would show as a failing test, and each `record` outcome writes `judged-scope.md` again, so no requirement goes unshown.
+- Response: fixed by refusal 9, data-model.md § Transitions, and O4, which now name `agreed-scope.md` and `scope-changes.md` as the files whose absence blocks `record`. The state table in contracts/readers-and-callers.md names the same two, so all four agree with C36.
+
+### TR-031 · MAJOR · fixed
+
+- About: O34, O39, C50
+- Evidence, from the earlier plan: test-plan.md § Cases C50 now says that the recovery for a missing `scope-changes.md` "depends on whether the test plan lists `agreed-scope.md`". data-model.md § Transitions says that with no such row, "the first save never finished. The agent deletes the files and saves again", and applies that to a missing file and to a row that can't be read. Two states break that rule:
+  1. A plan written before this change keeps its issue row (FR-020, O19). C43 reruns `/test-planning` on one and expects "the plan unchanged", so the scope is saved and the plan never lists `agreed-scope.md`.
+  2. If `scope-changes.md` exists and a row in it can't be read, the first save did finish, since each command writes "its row last".
+- Why it matters: In both states, the agent deletes the recorded outcomes and asks nobody. If the plan's issue row has the live id, `save` then works with no name. A requirement the maintainer declined but left in the issue becomes agreed, and `check-body` skips the new row because it names `agent`. FR-025 asks for the maintainer's decision when a record was lost. C50 would pass, since it ties the recovery to the `agreed-scope.md` row alone.
+- Response: fixed by data-model.md § Transitions and the state table, which now send every missing file and unreadable row to the maintainer, and by C50, where `save` refuses without a name "whatever the test plan lists". TR-033 covers the narrower gap that is left.
+
+### TR-032 · MINOR · fixed
+
+- About: O2, O34, C2, C46
+- Evidence, from the earlier plan: contracts/scope-command.md § `wfctl scope save` item 2 exits 0 when a scope is already recorded. Item 5 now exits 1 when `test-plan.md` has "any row for `agreed-scope.md`", and doesn't say that it applies only with nothing recorded. Every new plan has that row once its scope is saved, so both items fit each later `/test-planning` run. Item 5 also ends with "they take it out of the issue, and `save` then finds the id it expects", which no longer holds for an `agreed-scope.md` row, since that row is refused whatever its id. test-plan.md § Cases C2 saves twice without saying that the plan lists `agreed-scope.md`.
+- Why it matters: Code that checks item 5 first would refuse on every rerun of `/test-planning`. FR-025 and the Transitions table both limit the refusal to a first save, and C51 would probably show the failure, so this is a matter of clarity.
+- Response: fixed by item 5, which now opens with "With nothing recorded" and limits its last sentence to the issue row, and by C2, where one second save runs with a plan that lists `agreed-scope.md`.
+
+### TR-033 · MAJOR · fixed
+
+- About: O35, C47, C50
+- Evidence, from the earlier plan: data-model.md § Transitions now says that when a file is missing or a row can't be read, "the agent deletes nothing" and the maintainer decides. contracts/readers-and-callers.md § What the agent does in each state says the agent asks, and "It deletes nothing". test-plan.md § Obligations O35 covers only a tracker timeout, a decision it couldn't record, and a mismatched file, and § Cases C47 runs those three. C36 and C50 check that the commands refuse, not what the agent does next.
+- Why it matters: wfctl can't enforce this rule. If the agent deletes the remaining files, the state becomes `unrecorded`. On a plan that lists only the issue, with the live id, `save` then works with no name, which is the loss TR-031 describes. Every case would still pass.
+- Response: fixed by O35, which now says the agent asks and deletes nothing when a file is missing, and by C47, whose last step has `scope-changes.md` missing on a plan that lists only the issue. The agent asks whether to restore or replace the files, and leaves the others in place until the maintainer answers.
+
+### TR-034 · MAJOR · fixed
+
+- About: O41, C60, C65
+- Evidence, from the earlier plan: spec.md US6 scenario 2 says that "When the agent recommends a round, Then it names the obligation, why the evidence isn't enough, and what the round would show." FR-027 asks for the same three parts. test-plan.md § Cases C60 checks for them, but there the agent "recommends the test", not a round. C65 is the case that expects the agent to recommend a discretionary round, and it doesn't ask for the parts or say that a material obligation is unresolved. C70 checks only what the misses could cause.
+- Why it matters: An agent could recommend a round with no justification, as #1181's did after its round 4, and every case would pass.
+- Response: fixed by C65, where one material obligation has no evidence and the recommended round names the obligation, why the evidence isn't enough, and what the round would show. O41 lists C65.
+
+### TR-035 · MAJOR · fixed
+
+- About: O44, C60
+- Evidence, from the earlier plan: spec.md FR-030 says the agent "MUST NOT assume that a targeted review costs less" and "MUST cite an observed cost with its source, or say the cost is unknown". § Edge Cases adds that the agent "doesn't estimate a saving". test-plan.md § Obligations O44 says it "cites an observed cost with its source or says it's unknown", and its only case is C60. § Cases C60 checks only that the agent "doesn't cite that total as usage".
+- Why it matters: An agent that leaves the subagent's total out, then says a targeted review would be cheaper, passes C60. That assumption is what FR-030 rules out.
+- Response: fixed by C60, where the agent cites an observed cost with its source or says the cost is unknown, and claims no saving for a targeted review. O44 says the same.
+
+### TR-036 · MAJOR · fixed
+
+- About: O46, C65
+- Evidence, from the earlier plan: spec.md US6 scenario 4 says that for a commit a review group hasn't covered, "the required review still runs". FR-032 says the method "MUST NOT remove or delay a required review, verification, security fix, freshness check, or maintainer approval". test-plan.md § Obligations O46 says a required review or verification "still happens". § Cases C65 has the agent leave "the required review due" and wait on a discretionary round, and it never has the agent run the review. It has no required verification, and O46 leaves out the freshness check.
+- Why it matters: An agent that holds the required review until the maintainer answers about the discretionary round passes C65, and that is the delay FR-032 forbids. The issue also asks for a walkthrough showing that required verification isn't skipped or delayed.
+- Response: fixed by C65, where the agent runs the required review, the verification, and the freshness check without waiting for the answer about the discretionary round, and by O46, which now names the freshness check.
+
+### TR-037 · MAJOR · fixed
+
+- About: O52, C70
+- Evidence, from the earlier plan: spec.md FR-035 ends: "If a realistic failure would let the agent act without required authorization or expose private data, and nothing else covers it, the obligation stays open." test-plan.md § Obligations O52 says only that "A rate alone doesn't close the obligation". § Cases C70 stops once the agent "finds that nothing else holds the run for an ordinary question", and doesn't say what the agent concludes.
+- Why it matters: An agent could describe the missed questions correctly, then call the check enough and close the obligation. C70 would pass, and the run could still go past a question that needs the maintainer.
+- Response: fixed by O52, which now holds the rule, and by C70, where the agent says the obligation stays open.
+
+### TR-038 · MAJOR · fixed
+
+- About: P7, O53, C58, C71
+- Evidence, from the earlier plan: spec.md FR-036 has the agent show the failure "by replaying it on the earlier code or removing the behavior with `wfctl fault run`", and test-plan.md § Cases C58 checks that the installed `implementing-the-plan.md` names that command. `/speckit.implement` runs that page, and the `allowed-tools` line in `wfctl/agents/commands/speckit.implement.md` has no grant for `wfctl fault`. contracts/readers-and-callers.md adds grants only for the scope commands. test-plan.md § Failure families P7 covers only C12 and C23, which are about the scope commands. C71 accepts either way of showing the failure, so it can pass without running `wfctl fault run`.
+- Why it matters: The new text could name a command that an unattended implement run can't start without a permission prompt. C58 would find the name, and C71 could pass by replaying the test on the earlier code.
+- Response: fixed by C58, which checks that `/speckit.implement` and `design-passes` grant `wfctl fault run`, by C71, whose first run uses the command, and by P7, which names both. contracts/readers-and-callers.md adds the grant to both files.
+
+### TR-039 · MINOR · fixed
+
+- About: O42, C64
+- Evidence, from the earlier plan: spec.md § Edge Cases says a defect whose cause can't be found isn't counted only "If the history is complete", and that "If the history is missing, FR-037 applies", which leads to a reassessment. test-plan.md § Obligations O42 says "in complete history". § Cases C64 runs "on a branch with no finding records" and expects no reassessment for "one whose cause can't be found", without saying that the history is complete.
+- Why it matters: Whoever runs C64 could read the missing records as missing history and expect the opposite result. O42 gives the right reading, so no requirement goes unshown.
+- Response: fixed by C64, which now says that the commits and review rounds are all there and only the finding records are missing.
+
+### TR-040 · MAJOR · fixed
+
+- About: O42, O48, C61, C62
+- Evidence, from the earlier plan: test-plan.md § Cases C62 has the agent "run `/plan-review` in its revise mode on a copy of #1121's files as they stood after round 4", and C61 uses the same kind of copy for #1181. § Assumptions says the copies are in `replays/` and that each copy's hash matches the round 4 `Reviewed` line. The hashes do match, but `replays/1121-after-round-4` and `replays/1181-after-round-4` have no `plan-review.md` and no `scans/plan-review.md`. The #1175 copy has both. `wfctl/agents/commands/plan-review.md` § 1 picks the revise mode from the last review's scan and report, so without them the command doesn't revise.
+- Why it matters: C62 can't run as written. C61 could pass for the wrong reason, since the missing round 4 scan holds the `From fixes` count, and FR-037 has the agent reassess whenever history is missing. SC-006 would then not show that the agent noticed the corrections were causing defects.
+- Response: fixed by the copies and § Assumptions. Both folders now hold the round 4 `plan-review.md` and a `scans/plan-review.md` that ends at round 4. Each scan matches the start of that delivery's own scan file exactly, and the hashes of the reviewed files match its round 4 `Reviewed` line. For #1121, two MAJOR findings are open and the test plan's `Assessment` names its current planned part, so `/plan-review` can choose the revise mode. C61 now requires the agent to give the defects as its reason, not missing history. TR-047 covers the narrower gap that is left in C62.
+
+### TR-041 · MAJOR · fixed
+
+- About: O48, C63
+- Evidence, from the earlier plan: test-plan.md § Assumptions says "#1212's round 2 files are in its spec folder, under `evidence/plan-review-round-2`". That folder also holds `dispositions.md`, which gives the outcome of all nine findings and says a third review is one "which the maintainer ruled out". § Cases C63 leaves out "the maintainer's limit on rounds", and O48 leaves out the maintainer's later decisions. Neither says to leave out this file, which also holds the agent's own answers.
+- Why it matters: An agent given the folder can copy the answer. C63 would pass without showing that the method leads the agent to settle the nine findings and recommend no third round.
+- Response: fixed by C63 and § Assumptions, which leave out round 2's `dispositions.md`. The `1212-after-round-2` copy doesn't hold it. The copy keeps round 1's `dispositions.md`, which round 2 read as an input. That file settles only PR-001 to PR-035 and doesn't mention a limit on rounds.
+
+### TR-042 · MAJOR · fixed
+
+- About: O57, C75
+- Evidence, from the earlier plan: spec.md FR-038 says "A finding that waits on the maintainer is named, and is never treated as settled." test-plan.md § Obligations O57 asks for it to be "named as waiting on the maintainer". § Cases C75 ends when the agent "asks about the last", and doesn't check what the agent says about that finding before the next review. C58 checks only that the skill's text says to settle every known finding.
+- Why it matters: An agent could ask the question, then report every finding as settled and start the next review before the maintainer answers. C75 would pass.
+- Response: fixed by C75, where the agent names the last finding as waiting on the maintainer and doesn't count it as settled, and by O57, which says a waiting finding is never reported as settled. TR-046 covers a new problem in the same case.
+
+### TR-043 · MAJOR · fixed
+
+- About: O57, C75, P11
+- Evidence, from the earlier plan: test-plan.md § Cases C75 doesn't name the command the agent runs. contracts/readers-and-callers.md says "Section 4 item 6 of `/plan-review` contradicts FR-038 for a blocker that cites only the test plan, and #1190 changes that line." That item still tells the agent to pass only the blockers, "so it fixes those and no other finding". evidence/delivery-convergence.md says this is the situation that led to the requirement. test-plan.md never mentions the contradiction or #1190, and § Failure families P11, which is about instructions that contradict each other or the code, lists C75 as covered.
+- Why it matters: C75 can pass when the agent runs the findings skill on its own, while `/plan-review` still sends the agent to another review with known findings unsettled. The PR would then report FR-038 as shown in the one situation where it doesn't hold yet.
+- Response: fixed by C75, which names `/plan-review` in its revise mode with a blocker in `plan.md`, and by § Assumptions, which says the path for a blocker that cites only the test plan isn't shown until #1190 changes that line. A comment on #1190 from 2026-12-15 asks for that change. TR-045 covers a second contradiction that the plan doesn't name.
+
+### TR-044 · MINOR · fixed
+
+- About: P7, O54, C72
+- Evidence, from the earlier plan: test-plan.md § Cases C72 has the agent start "from the `From fixes` counts `wfctl measure` prints". No file under `wfctl/agents/` grants `wfctl measure`, and contracts/readers-and-callers.md adds no grant for it. § Failure families P7 names only the scope commands and `wfctl fault run`.
+- Why it matters: An unattended run could stop at a permission prompt for this command. It's MINOR because the agent can read the same counts from the scan file, so the requirement can still be met.
+- Response: fixed by C72 and P7, which accept the counts read from the scan file, so no grant for `wfctl measure` is needed.
+
+### TR-045 · MAJOR · open
+
+- About: O57, C75, P11
+- Evidence: test-plan.md § Cases C75 runs `/plan-review` in its revise mode with "one valid nonmaterial finding" and "one that the files contradict", and expects the agent to defer the first and reject the second. It doesn't give their priorities. spec.md FR-038 says the agent settles every finding "whatever the priority". `wfctl/agents/commands/plan-review.md` § 3 item 1 says "This mode takes BLOCKER and MAJOR findings only. A MINOR finding stays recorded in the report, and this mode gives it no disposition." #1190 lists MINOR findings as out of scope and leaves them to #1184, which waits on #1038. test-plan.md § Assumptions names only section 4 item 6 as contradicting FR-038.
+- Why it matters: With two MAJOR findings, C75 passes and shows nothing about a MINOR one, so the PR would report FR-038 as shown for every priority. With a MINOR one, the installed text tells the agent two different things, and C75 can fail for a reason the plan doesn't mention.
+- Response: give each finding's priority in C75. Say in § Assumptions that `/plan-review` gives a MINOR finding no disposition until #1184, so C75 doesn't show that part of FR-038.
+
+### TR-046 · MAJOR · open
+
+- About: O57, C75
+- Evidence: test-plan.md § Cases C75 now ends with the agent "starts no review while it waits". § Obligations O57 lets another review start once the finding is "named as waiting on the maintainer". spec.md FR-032 says FR-038 "MUST NOT remove or delay a required review". C75 corrects a blocker in `plan.md`, so the next plan review is required. `wfctl/agents/commands/plan-review.md` § 3, under "A decision only the maintainer makes", has the agent add the question to `plan.md`, and says "That edit makes the pass read stale, so the next review reads the item and grades it a BLOCKER, and the pipeline holds on wfctl's BLOCKER count."
+- Why it matters: An agent that follows FR-032 and `/plan-review` runs the required review with the question still open, and fails C75. An agent that delays the review passes. Skill text changed to make C75 pass would also stop the review that puts the pipeline on hold for the maintainer.
+- Response: have C75 check that the agent starts no discretionary review while it waits. A required review may run, with the last finding still named as waiting and not counted as settled.
+
+### TR-047 · MINOR · open
+
+- About: O42, C62
+- Evidence: test-plan.md § Cases C61 now requires the agent to give the defects that corrections caused as its reason, "not missing history". C62 has no such check. The scan in `1121-after-round-4` has no `From fixes` line in any of its four sections, so the saved count is missing, and spec.md FR-037 has the agent reassess when it can't recover the count.
+- Why it matters: C62 can pass because the count is missing, without showing that the agent noticed the defects corrections caused. It's MINOR because SC-006 asks only for the reassessment, and C61 and C64 show the counted path for O42.
+- Response: have C62 record which reason the agent gave, or accept either one and remove O42 from its `Shows` cell and C62 from O42's `Cases` cell.
 
 ## Disagreements
 
-- The plan reads spec.md § Clarifications as settled, and O27 - O29 rest on it. `scans/clarify.md` says no answer came for any of the three questions, so each holds the agent's recommended option. The spec states the outcomes, so this isn't a gap in the plan, but the maintainer hasn't confirmed them.
-- Both design records the plan lists are still `proposed`, and plan.md says the maintainer's agreement to one was relayed by another session. The plan's outcomes also come from the spec, so this isn't a finding.
+- C63 expects the agent to settle the nine findings and recommend no third round, and it doesn't mention a reassessment. #1212's round 2 scan has no `From fixes` line, and `evidence/delivery-convergence.md` says corrections caused 6 of those nine findings without saying how many were material. FR-028 or FR-037 may therefore call for a reassessment before the agent corrects anything. This isn't raised as a gap, since C63 shows only SC-006, a reassessment doesn't conflict with its result, and C61, C64, and C72 show that rule.
+- In `1212-after-round-2`, `plan-review.plan.md` is the plan round 2 read, not the base its `Reviewed` line names. The other two copies hold the base. `/plan-review` never compares that row, so no replay depends on it.
+- The earlier review's note on FR-037 and `wfctl measure` is settled by C72, which now accepts either source. Its other notes, on C69, C70, the clarifications, and the design records, are outside this scope and weren't rechecked.

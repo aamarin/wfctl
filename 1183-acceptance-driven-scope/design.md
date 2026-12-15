@@ -60,6 +60,8 @@ When the check finds an edit nobody has judged:
 | Resolving findings, which covers each review round | The same, before any fix |
 | `wfctl pre-open` | A problem to fix, until the edit has an outcome |
 
+If the maintainer wants only part of an edit, the agent asks them to take the rest out of the issue, or move it to its own issue, before it records the amendment. The saved scope is then exactly what the branch delivers. The maintainer agreed to this rule in the planning session on 2026-12-15.
+
 A question to the maintainer uses #1104's hold, so auto-continue doesn't send the agent past it.
 
 ## How a finding is judged
@@ -74,11 +76,51 @@ A question to the maintainer uses #1104's hold, so auto-continue doesn't send th
 | A mandatory obligation with no evidence | Keeps it open. Only the maintainer can waive it |
 | Adds a requirement | Asks the maintainer, even under auto-approve |
 
+The agent makes a fix itself only when the fix stays within the accepted requirements, the accepted architecture decisions, and the authorization the agent already has. Otherwise it asks the maintainer, even under auto-approve.
+
 Severity doesn't decide any row. A security or correctness fix the branch requires is never deferred, and moving it to another issue isn't an exception.
 
 ## When the work is enough
 
 Work stops when every agreed criterion is met or the maintainer left it open, and every mandatory obligation has evidence. A clean review, a passing check, or a used-up round budget doesn't show that. The agent says why the delivery is enough, what stays open, and what would justify more work. The PR's `Validation` section lists the evidence, and `Limitations and decisions` lists what's open and each edit the agent called editorial.
+
+## When the delivery isn't converging
+
+Added on 2026-12-15 at the maintainer's request, from recent deliveries (`evidence/delivery-convergence.md`).
+
+The findings skill reassesses one rule after repeated corrections. Nothing looks at the delivery as a whole. On #1181 and #1121, review kept finding defects that the last corrections had caused, and the maintainer had to ask whether the approach was right.
+
+**Before another round.** If existing rules don't require the round, the agent says which material obligations are unresolved, why the evidence isn't enough, and what the round would show. If it can't name one, it doesn't recommend the round.
+
+**When corrections cause defects.** After the second material defect caused by a correction, in any rule, the agent stops patching. It reassesses the design, which component owns the rule, how complex the evaluation is, and the scope.
+
+A reassessment also asks three questions that the second retrospective pass found missing:
+
+1. Does the change repeat a rule that something else owns? On #1181, the communication rules repeated the authorization rules.
+2. Does one supported setup cause most of the findings, and does an agreed criterion need it? On #1175, it was pushing to several addresses.
+3. Was the better owner rejected only because another branch is changing it? On #1121, it was. The agent coordinates with that branch instead.
+
+**When a check still misses cases.** A rate doesn't show that the check is enough. The agent says what each miss could cause, and whether anything else protects against it.
+
+**When a test came late.** The agent shows that the test fails without the behavior, then asks the maintainer for the exception. If it can't show that, it says why and still asks. It doesn't rewrite history or restart the reviews.
+
+**When the history is missing.** The correction count is unknown, so the agent recovers the history or reassesses. It never reads a missing round as zero.
+
+**Before another review.** The agent settles every finding it already has, not only the blockers. Otherwise the next review finds the same known problems again and uses up a round. Settling means correcting, deferring, or rejecting with evidence, so it doesn't mean fixing everything.
+
+**Choosing what to do.** The agent picks the smallest option that would settle the open obligation:
+
+| Option | Fits when |
+| --- | --- |
+| Focused verification | A test or a named check can settle it |
+| Targeted review | It needs independent judgment, and the affected area is known |
+| Simplification | The evaluation or mechanism is larger than the agreed outcome needs |
+| Redesign | The defects share an assumption, or the wrong component owns the rule |
+| Broader independent review | The affected area is unknown, or the approach changed |
+
+A targeted review isn't assumed to be cheaper. On #1181 and #1121, round 5 used at least 60% more output tokens than round 1, while #1121's round 6, limited to named fixes, used 13% less. The agent cites an observed cost, or says it's unknown.
+
+None of this replaces a required review, check, or approval. If existing rules require a review, the agent runs it without this justification.
 
 ## Callers
 
@@ -92,6 +134,7 @@ Checked on `main` at 406ccb22, after #1195 merged.
 | `/speckit.implement`, `design-passes` | Use the skill for failing checks | Run the scope check first |
 | `pre-open`, `opening-a-change` | Name unmet criteria only | Reconcile every criterion |
 | `/plan-review`, `testing-review`, `code-review`, `fanning-out-code-review`, `/full-verify`, `end-session` | Already use the skill | None. They get the new steps through it, and `wfctl resume` prints an unsettled change before each one starts |
+| `speckit-orchestrate` | Starts the next step without reading what `wfctl resume` printed | Gets one line in step 3: settle the change, run `wfctl scope check`, then go on. It also gets the grants for the scope commands |
 | `/speckit.clarify` | Doesn't use the skill | #1181 edits it. An answer that adds a requirement is recorded as an amendment |
 | `/speckit.specify`, `/speckit.plan` | Don't use the skill | None. Each is followed by `/test-planning`, which runs the check |
 
@@ -118,6 +161,7 @@ The session notice is built in wfctl's code, so `start-session` needs no edit.
 
 - [ ] Replay the #1039 edit and a typo fix in a throwaway repository. The first stops, and the second doesn't start a review.
 - [ ] Give an agent one finding of each kind in the table above, and check the outcome and the reason it gives.
+- [ ] Give an agent the #1181 and #1121 histories as they stood before the maintainer stepped in, and check that it reassesses instead of asking for another round.
 - [ ] Restart a session after an amendment, and check that it still knows the agreed scope.
 
 ## MVP Scope
@@ -129,6 +173,8 @@ The comparison of past worktrees that the issue asks for is in its 2026-12-14 co
 ## Not Doing (and Why)
 
 - A new skill, pipeline step, or review: the gaps are missing steps in one skill.
+- A wfctl check that decides whether a delivery is converging: that takes judgment. #1182's records are evidence for it, and #1182 doesn't change.
+- A whole-branch review and what triggers it (#1147), what a later round reads (#696), and review profiles (#1045).
 - Treating every edit as a scope change: a typo fix would stop the run.
 - Letting wfctl decide what's editorial: that takes reading the text.
 - Checking in `wfctl status`: it would call the tracker every time status runs.
