@@ -113,3 +113,34 @@
 - **PR-040, MINOR, open.** Opening a delivery also clears a second copy's earlier rounds. Stands because: `data-model.md` § Delivery record keys `earlier` by the old name only.
 - **PR-022, BLOCKER, fixed.** Fixed by rule 4 in `contracts/review-notes.md` § Reading, and by the last stack in `test-plan.md` C41.
 - **PR-023 to PR-033, fixed.** `plan-review.md` gives what fixed each one.
+
+## Review 2026-12-15T15:03Z
+
+- Verdict: satisfied
+- Reviewed: plan.md 4ed2e6f3eef00b119a8621b769b208cb13b18513, spec.md d4c84422b88e35c93d092e89f4aed81dc860913b, design.md 0e312245b46e283081a3d7ff4a648d72f6baabaa, docs/architecture/design/1207-delivery-records-start-counts.md c0ce83633870d2660ed8b323d887b729250aaf0d, docs/architecture/design/1207-note-lines-name-issue.md 7fa64b03a17b32e7e2f1a0a443e0b6eceba09459, docs/architecture/design/1207-earlier-names-from-reflog.md 47be418cd9922edb196cf4bb10e4603137e7bc58, research.md 5409aa139b0c40e4e5b1db034972ddba0af8b6f7, data-model.md d55051ec7e38ef17418903d5e3c9d9ae56e1670a, contracts/cli.md ccabdef2cd1c0262cbe9234e67bcf3afce7e7ce8, contracts/review-notes.md 7dcc2105156ee4de8f765c322e012c6c865bcd50, quickstart.md 4de73160a6de64c4c751d92ba502fcad7245a4c6, test-plan.md d4c141228519632e2d7d9e966a53f9e3f31d7328, testing-review.md e2fd679d93aa6bccd11d0b7c6c8598b3190e4e69, checklists/requirements.md efa04d0c2abe6d8f9c274e9446fc2efd7e505052, docs/architecture/delivery-rounds-follow-branch.md 891dd625a8d8e10846e70896c404903cfdc5c8bc, docs/architecture/review-rounds-per-delivery.md 16b76051063135cd8dcbc7ff72e6eca550947a19, docs/architecture/review-round-window.md 467c830e281b97a95ac3269a7710961f964b97f1, AGENTS.md b5a8ee7fb7ada35ebf592307a83437f637c6d036, .specify/memory/constitution.md absent, plan-review.plan.md 4ed2e6f3eef00b119a8621b769b208cb13b18513 (base)
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 3 · MINOR 3 · Fixed since the earlier review: 7
+- Detail: /home/pfms/wfctl-specs/1207-review-rounds-per-delivery/plan-review.md
+- Reason: correction
+- From fixes: 4
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Outstanding (PR-041, PR-045, PR-046) |
+| Requirements and traceability | Outstanding (PR-045) |
+| Architecture and boundaries | Outstanding (PR-041) |
+| Adversarial implementation and verification | Outstanding (PR-045, PR-046) |
+| Testing adequacy | Outstanding (PR-041 - PR-044) |
+| Security and reliability | Clear |
+
+### Findings
+
+- **PR-041, MAJOR, open.** (TR-026) No case renames a branch from one name with no issue to another. Stands because: `data-model.md` § A group's standing counts names "whose issue differs", and the approved design record counts "a different issue or none".
+- **PR-042, MAJOR, open.** (TR-027) No case renames a branch again after it opened a delivery. Stands because: `test-plan.md` C71 never renames the branch a second time.
+- **PR-043, MAJOR, open.** (TR-028) The copy case doesn't show that a delivery opened by the branch it was copied from doesn't count. Stands because: neither copy in C71 came from the other.
+- **PR-044, MINOR, open.** (TR-029) C76 runs only one of the two authorize commands. Stands because: O62 names both.
+- **PR-045, MINOR, open.** The cap message can count an earlier name's runs twice. Stands because: `research.md` R-004 adds the same runs by two routes after a rename between issues.
+- **PR-046, MINOR, open.** The command contract has no message for a reflog git can't read. Stands because: `contracts/cli.md` has no row for it, and `data-model.md` gives each command a result.
+- **PR-034 to PR-040, fixed.** `plan-review.md` gives what fixed each one.

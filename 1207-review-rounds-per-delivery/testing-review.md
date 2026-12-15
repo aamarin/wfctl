@@ -4,12 +4,12 @@
 
 | Input | Identity | Role |
 | --- | --- | --- |
-| test-plan.md (planned part) | 0ae44017952a5f7b6eaf2545c011c7ecfa8fbd85 | test plan |
+| test-plan.md (planned part) | 9747fd594240c4f67b040e457ebd1f5f085fe942 | test plan |
 | design.md | 0e312245b46e283081a3d7ff4a648d72f6baabaa | design |
-| spec.md | 5e800465fce27f02dc98562f324d6f712d22dd71 | requirements |
+| spec.md | d4c84422b88e35c93d092e89f4aed81dc860913b | requirements |
 | plan.md | 4ed2e6f3eef00b119a8621b769b208cb13b18513 | implementation plan |
-| research.md | d56e0999315c4ae37880af913d33b765a4bd14aa | research |
-| data-model.md | c5fcd89a4f89c37eedad8cce5b359b26d2d33198 | data model |
+| research.md | 5409aa139b0c40e4e5b1db034972ddba0af8b6f7 | research |
+| data-model.md | d55051ec7e38ef17418903d5e3c9d9ae56e1670a | data model |
 | quickstart.md | 4de73160a6de64c4c751d92ba502fcad7245a4c6 | validation steps |
 | contracts/cli.md | ccabdef2cd1c0262cbe9234e67bcf3afce7e7ce8 | command contract |
 | contracts/review-notes.md | 7dcc2105156ee4de8f765c322e012c6c865bcd50 | note contract |
@@ -28,7 +28,7 @@
 - Mode: pre-code
 - Route: spec
 - Depth: full
-- Review type: re-review of 5f66d71f2e3e9a31e916e8d1baf3cdae42458ac7
+- Review type: re-review of 0ae44017952a5f7b6eaf2545c011c7ecfa8fbd85
 - Context: fresh
 - Rubric: every part
 
@@ -195,45 +195,77 @@
 - Why it matters: `opening-a-change`, docs/reference.md, or `THREAT_MODEL.md` could name a wrong command or keep the old rule, and the walkthrough would still pass.
 - Response: fixed by C34, which follows both skills, runs each command as the three docs give it, and checks T21.
 
-### TR-021 · MAJOR · open
+### TR-021 · MAJOR · fixed
 
 - Summary: No case shows that opening a delivery leaves the agent's sign-off refused after a rename.
 - About: O58, C73, C71
-- Evidence: test-plan.md § Cases C73 lifts the refusal only when "a person signs off", and C71 checks a new delivery only for the rounds used. FR-029 refuses "while the branch has a run under an earlier name that no person's sign-off followed", and FR-027 says an authorization MUST NOT hide a blocker. data-model.md § A group's standing uses two different rules. The rounds used subtract what the delivery or the sign-off recorded, and the agent's check subtracts only what the sign-off recorded.
+- Evidence (round 3): test-plan.md § Cases C73 lifts the refusal only when "a person signs off", and C71 checks a new delivery only for the rounds used. FR-029 refuses "while the branch has a run under an earlier name that no person's sign-off followed", and FR-027 says an authorization MUST NOT hide a blocker. data-model.md § A group's standing uses two different rules. The rounds used subtract what the delivery or the sign-off recorded, and the agent's check subtracts only what the sign-off recorded.
 - Why it matters: code that uses one earlier-run count for both passes every case. After a rename that leaves a blocker behind, opening delivery 2 would then let the agent sign off over it. C53 opens a delivery after a blocker, but with no rename.
-- Response: add a row to C73 that renames the branch, opens delivery 2 from it, and uses its rounds. The agent's sign-off is still refused. Repeat it with a sign-off of only the first group.
+- Response: fixed by C73, which opens delivery 2 from the renamed branch, uses its rounds, and separately signs off on only the first group. The agent's sign-off is still refused after each.
 
-### TR-022 · MAJOR · open
+### TR-022 · MAJOR · fixed
 
 - Summary: No case renames a branch that ran its rounds under a name with no issue.
 - About: O55, O56, C67, C69, C72
-- Evidence: test-plan.md § Cases C67 to C70 start from a branch that names an issue, and C72 renames to a name with no issue. 1207-earlier-names-from-reflog.md § Decision counts the runs under each earlier name "that names a different issue or none". FR-005 says a rename MUST NOT lower a count.
+- Evidence (round 3): test-plan.md § Cases C67 to C70 start from a branch that names an issue, and C72 renames to a name with no issue. 1207-earlier-names-from-reflog.md § Decision counts the runs under each earlier name "that names a different issue or none". FR-005 says a rename MUST NOT lower a count.
 - Why it matters: code that skips an earlier name with no issue passes every case. For example, `scratch` in the main checkout uses 4 of 4 rounds, is renamed to `983-new-name`, and starts at round 1.
-- Response: add that rename to C72, with the next start refused at 4 of 4.
+- Response: fixed by C72, which uses 4 of 4 as `scratch`, renames it to `983-new-name`, and expects the next start to be refused. TR-026 covers a rename between two names with no issue.
 
-### TR-023 · MAJOR · open
+### TR-023 · MAJOR · fixed
 
 - Summary: C76 doesn't run the agent's sign-off when the reflog read fails.
 - About: O62, C76, P2
-- Evidence: test-plan.md § Cases C76 runs "`review start` and status". plan.md § Performance Goals says the agent's sign-off reads the reflog too, and 1207-earlier-names-from-reflog.md § Decision says "If git can't read the reflog, the review is refused". FR-029 makes that read the only thing that stops the agent after a rename.
+- Evidence (round 3): test-plan.md § Cases C76 runs "`review start` and status". plan.md § Performance Goals says the agent's sign-off reads the reflog too, and 1207-earlier-names-from-reflog.md § Decision says "If git can't read the reflog, the review is refused". FR-029 makes that read the only thing that stops the agent after a rename.
 - Why it matters: code that reads a failed read as no earlier names would let the agent sign off over an earlier blocker, and C76 would pass. A rename within one issue shows it most clearly, since the issue's tally already has the group at the cap.
-- Response: have C76 run `wfctl review agent-sign-off` too, and check that it refuses and writes nothing.
+- Response: fixed by O62 and C76, which run `wfctl review agent-sign-off` with the reflog read failing and expect it to refuse and write nothing.
 
-### TR-024 · MAJOR · open
+### TR-024 · MAJOR · fixed
 
 - Summary: No case opens a later delivery from another branch after a renamed branch opened its own.
 - About: O57, C71
-- Evidence: test-plan.md § Cases C71 tries "a delivery opened here, and one opened from another branch" as separate rows. FR-028 counts the earlier rounds "until a person signs off there for every group or opens a delivery from it". data-model.md § A group's standing subtracts only what "the open delivery and the sign-off recorded", and a delivery 3 opened from another branch doesn't record this branch's earlier names.
+- Evidence (round 3): test-plan.md § Cases C71 tries "a delivery opened here, and one opened from another branch" as separate rows. FR-028 counts the earlier rounds "until a person signs off there for every group or opens a delivery from it". data-model.md § A group's standing subtracts only what "the open delivery and the sign-off recorded", and a delivery 3 opened from another branch doesn't record this branch's earlier names.
 - Why it matters: code written from data-model.md brings the ended rounds back. A renamed branch at 4 of 4 opens delivery 2 and is at 0 of 4. Once another branch opens delivery 3, the renamed branch is at 4 of 4 again, so it can't use the new delivery.
-- Response: add that sequence to C71, with the renamed branch at 0 of 4 in delivery 3. data-model.md should also say how the earlier record carries into the next delivery.
+- Response: fixed by C71, which opens delivery 3 from another branch and expects the renamed branch at 0 of 4. data-model.md § A group's standing now counts every delivery this branch opened, not only the open one. TR-027 and TR-028 cover narrower gaps in that new rule.
 
-### TR-025 · MAJOR · open
+### TR-025 · MAJOR · fixed
 
 - Summary: No case checks the cap message's count for this branch after a rename.
 - About: O19, O60, C6, C22, C67
-- Evidence: test-plan.md § Cases C67 checks that "the message gives the earlier name", C22 uses two branches, and § Assumptions says C6's text changes without saying to what. FR-017 counts the rounds that "ran on this branch, including under an earlier name". research.md R-004 counts only the `round.json` files that name this branch, and a rename leaves the old name in them.
+- Evidence (round 3): test-plan.md § Cases C67 checks that "the message gives the earlier name", C22 uses two branches, and § Assumptions says C6's text changes without saying to what. FR-017 counts the rounds that "ran on this branch, including under an earlier name". research.md R-004 counts only the `round.json` files that name this branch, and a rename leaves the old name in them.
 - Why it matters: code written from R-004 says "0 of them ran on this branch" after a rename within one issue, when all 4 did. The maintainer reads that number to choose between more rounds and a new delivery.
-- Response: have C6 and C67 each check that the message says 4 of the rounds ran on this branch.
+- Response: fixed by C6 and C67, which each expect the message to say that all 4 rounds ran on this branch, and by research.md R-004, which now counts the files that name an earlier name.
+
+### TR-026 · MAJOR · open
+
+- Summary: No case renames a branch from one name with no issue to another.
+- About: O55, C72, C67
+- Evidence: test-plan.md § Cases C72 renames an issue's branch to a name with no issue, and `scratch` to `983-new-name`. It never renames `scratch` to another name with no issue. The sources also word the rule differently. data-model.md § A group's standing counts the runs under each earlier name "whose issue differs". 1207-earlier-names-from-reflog.md § Decision counts them under each name "that names a different issue or none". FR-005 says a rename MUST NOT lower a count.
+- Why it matters: when neither name has an issue, the two issues don't differ, so code written from data-model.md skips the earlier runs. Such a branch keeps its count in a folder named after the branch, so no issue tally holds the rounds either. In the `main` checkout, `scratch` at 4 of 4 is renamed to `scratch-2` and starts at round 1. Every case passes.
+- Response: add that rename to C72, with the next start refused at 4 of 4. data-model.md should also use the design record's wording.
+
+### TR-027 · MAJOR · open
+
+- Summary: No case renames a branch again after it opened a delivery.
+- About: O57, C71, C69
+- Evidence: test-plan.md § Cases C71 opens a delivery from the renamed branch and never renames it again, and C69 renames twice with no delivery. data-model.md § A group's standing says a delivery counts as opened by this branch "when its `branch` is the current name, or a name this branch was renamed from".
+- Why it matters: code that compares only the current name passes every case. For example, a branch at 4 of 4 is renamed to `983-new-name` and opens delivery 2, so it's at 0 of 4. A second rename to `983-newer-name` puts it back at 4 of 4, and FR-028 says opening the delivery ended those rounds.
+- Response: add that second rename to C71, within the same issue, with the branch still at 0 of 4.
+
+### TR-028 · MAJOR · open
+
+- Summary: The copy case doesn't show that a delivery opened by the branch it was copied from doesn't count.
+- About: O57, C71
+- Evidence: test-plan.md § Cases C71 says "copy one branch twice and open a delivery from one copy, and the other copy keeps its 4 rounds". data-model.md § A group's standing says "A name it was copied from doesn't count". In C71, neither copy was copied from the other, so the name that opened the delivery isn't among the other copy's earlier names.
+- Why it matters: code that treats a copied name like a renamed one passes C71 and gives used rounds back. For example, `626-old` at 4 of 4 is renamed to `983-a`, and `983-a` is copied to `983-b`. When `983-a` opens delivery 2, `983-b` should stay at 4 of 4, and that code puts it at 0 of 4. I checked in a scratch repository that the copy's reflog holds both the rename and the copy.
+- Response: add that sequence to C71, with `983-b` still at 4 of 4.
+
+### TR-029 · MINOR · open
+
+- Summary: C76 runs only one of the two authorize commands.
+- About: O62, C76
+- Evidence: test-plan.md § Cases C76 names only `wfctl review authorize delivery`. O62 says "the authorize commands", and data-model.md § A group's standing says "both authorize commands". The refusal table in contracts/cli.md has no row for a failed reflog read.
+- Why it matters: `wfctl review authorize rounds` could skip this refusal with no case failing. The harm is small, since a person approves the command and `review start` still refuses.
+- Response: name both commands in C76.
 
 ## Disagreements
 
@@ -249,3 +281,8 @@
 - C73 checks status under auto-approve and not the `review start` refusal, which contracts/cli.md says
   asks for the user too. The agent's sign-off still refuses there and names the person, so this isn't a
   finding.
+- C6 and C7 leave "Fails before" empty, and each now checks a new cap message. That check fails until the
+  message changes, and § Assumptions says C22 covers the change, so this isn't a finding.
+- No case checks the cap message for rounds run before this change on a branch that was then renamed within
+  one issue. C22 covers those rounds and C6 covers the rename, each alone. The refusal holds either way, so
+  this isn't a finding.

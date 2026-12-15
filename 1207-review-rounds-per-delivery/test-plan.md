@@ -221,13 +221,12 @@ None.
 
 Verdict: gaps
 
-- TR-021 (MAJOR) No case shows that opening a delivery leaves the agent's sign-off refused after a rename.
-- TR-022 (MAJOR) No case renames a branch that ran its rounds under a name with no issue.
-- TR-023 (MAJOR) C76 doesn't run the agent's sign-off when the reflog read fails.
-- TR-024 (MAJOR) No case opens a later delivery from another branch after a renamed branch opened its own.
-- TR-025 (MAJOR) No case checks the cap message's count for this branch after a rename.
+- TR-026 (MAJOR) No case renames a branch from one name with no issue to another.
+- TR-027 (MAJOR) No case renames a branch again after it opened a delivery.
+- TR-028 (MAJOR) The copy case doesn't show that a delivery opened by the branch it was copied from doesn't count.
+- TR-029 (MINOR) C76 runs only one of the two authorize commands.
 
-Reviewed: test-plan.md (planned part) 0ae44017952a5f7b6eaf2545c011c7ecfa8fbd85 on 2026-12-15T13:36Z
+Reviewed: test-plan.md (planned part) 9747fd594240c4f67b040e457ebd1f5f085fe942 on 2026-12-15T14:59Z
 
 ## Open clarifications
 
@@ -235,4 +234,104 @@ None.
 
 ## Implementation
 
-Pending: implementation hasn't started.
+Coverage: branch coverage over the changed tests, read for the lines this branch changes. The full `wfctl verify` passed at 5377bd17: 10,668 tests, 1 skipped, and 22 expected failures. That run is the latest pass for every test below.
+
+### Case evidence
+
+| Case | Test | Evidence |
+| --- | --- | --- |
+| C1 | tests/test_review_deliveries.py::test_the_next_delivery_of_an_issue_starts_at_round_one | failed at 4d8331b0: `assert 1 == 0` on the first start of delivery 2; passes at b143ab0f |
+| C2 | tests/test_review_authorize_cli.py::test_only_the_next_delivery_opens, and ::test_the_same_approval_cannot_open_two_deliveries | failed at 32814c0e on an assertion about the command's output or record, with the command a stub; passes at 54d46829 |
+| C3 | tests/test_review_deliveries.py::test_the_first_review_on_an_issue_opens_delivery_one | failed at 4d8331b0: `'delivery 1 · round 1 of 4' not in 'security run 001 · round 1 of 4 …'`; passes at b143ab0f |
+| C4 | tests/test_review_rename.py::test_a_new_process_at_the_cap_is_refused | can't fail before: shows behavior the change keeps; passes at f900c27b |
+| C5 | tests/test_review_rename.py::test_a_rebase_at_the_cap_is_refused | can't fail before: shows behavior the change keeps; passes at f900c27b |
+| C6 | tests/test_review_rename.py::test_a_rename_keeps_the_round_count | the new message failed at 90a920aa; passes at f3862a41 |
+| C7 | tests/test_review_rename.py::test_a_second_branch_on_the_same_issue_shares_the_count | the new message failed at 90a920aa; passes at f3862a41 |
+| C8 | tests/test_review_rename.py::test_a_branch_made_after_the_merge_keeps_the_open_deliverys_count | can't fail before: shows behavior the change keeps; passes at f900c27b |
+| C9 | tests/test_review_authorize_cli.py::test_added_rounds_run_and_then_the_cap_holds_again | failed at 32814c0e on an assertion about the command's output or record, with the command a stub; passes at 54d46829 |
+| C10 | tests/test_review_authorize_cli.py::test_rounds_go_only_to_the_open_delivery | failed at 32814c0e on an assertion about the command's output or record, with the command a stub; passes at 54d46829 |
+| C11 | tests/test_review_authorize_cli.py::test_an_invalid_number_of_rounds_is_refused | failed at 32814c0e on an assertion about the command's output or record, with the command a stub; passes at 54d46829 |
+| C12 | tests/test_review_authorize_cli.py::test_a_full_sign_off_ends_the_added_rounds, and ::test_a_new_delivery_ends_the_added_rounds | failed at 32814c0e on an assertion about the command's output or record, with the command a stub; passes at 54d46829 |
+| C13 | tests/test_review_authorize_cli.py::test_with_no_prompt_and_no_terminal_it_refuses, and ::test_it_needs_the_rule_that_makes_claude_code_ask | failed at 32814c0e on an assertion about the command's output or record, with the command a stub; passes at 54d46829 |
+| C14 | tests/test_review_gate.py::test_every_wrapped_authorize_is_refused, ::test_an_authorize_written_another_way_is_refused, ::test_an_authorize_is_refused_where_claude_code_wont_reliably_ask, and ::test_a_plain_spelling_passes_and_each_broken_condition_refuses_it | failed at 86d6971d: `assert 0 == 2` for each form; passes at 119e608b |
+| C15 | tests/test_review_gate.py::test_a_plain_authorize_reaches_the_prompt_while_auto_approve_is_on, and ::test_a_command_that_only_names_authorize_runs | can't fail before: shows behavior the change keeps; passes at 119e608b |
+| C16 | tests/test_prompted_rules.py::test_the_authorize_command_has_a_rule_in_both_hosts | failed at 86d6971d: the rule wasn't in the installed settings; passes at 119e608b |
+| C17 | tests/test_review_authorize_cli.py::test_a_branch_with_no_issue_has_no_delivery, ::test_a_shared_state_folder_refuses_an_authorization, ::test_a_cap_of_0_refuses_an_authorization, and ::test_a_missing_or_placeholder_reason_is_refused | failed at 32814c0e on an assertion about the command's output or record, with the command a stub; passes at 54d46829 |
+| C18 | tests/test_review_gate.py::test_an_authorization_reviews_no_commit | failed at 32814c0e: the stub's output didn't hold `opened delivery 2 of #604`; passes at 54d46829 |
+| C19 | tests/test_review_deliveries.py::test_the_later_of_the_delivery_and_the_sign_off_starts_the_count | failed at 4d8331b0: each row `assert (0, 0, 0) == (8, 1, 4)` or its own values; passes at b143ab0f |
+| C20 | tests/test_review_deliveries.py::test_a_broken_delivery_record_refuses_every_count, ::test_a_lost_delivery_record_refuses_every_count, ::test_a_tally_below_the_deliverys_start_refuses_every_count, and tests/test_review_authorize_cli.py::test_a_broken_record_refuses_an_authorization, ::test_a_lost_record_refuses_an_authorization, ::test_a_lowered_count_refuses_an_authorization | start, agent, and status failed at 4d8331b0, pass at b143ab0f; the authorize commands failed at 32814c0e: `assert 0 == 1` on the command's exit code, with the command a stub; pass at 54d46829 |
+| C21 | tests/test_review_notes_delivery.py::test_the_four_checks_agree_at_every_count | failed at ca350e73: `assert (('security', 1, None), None) == (('security', 0, None), 6)`; passes at c17c76ba |
+| C22 | tests/test_review_deliveries.py::test_the_cap_message_names_the_delivery_and_each_choice, ::test_the_cap_message_counts_the_rounds_this_branch_ran, ::test_a_malformed_round_file_is_not_counted_as_this_branchs, ::test_the_cap_message_counts_added_rounds_and_only_this_deliverys, ::test_a_count_past_a_lowered_cap_does_not_read_as_a_miscount, and tests/test_review_rename.py::test_a_rename_into_an_issue_reviewed_before_this_change_counts_no_round_twice | failed at 90a920aa: the old message named no delivery; passes at f3862a41 |
+| C23 | tests/test_review_notes_delivery.py::test_a_completed_round_names_its_delivery | failed at ca350e73: the note held only `reviewed by security`; passes at c17c76ba |
+| C24 | tests/test_review_notes_delivery.py::test_rounds_an_older_wfctl_noted_do_not_count_in_the_next_delivery, and ::test_rounds_an_older_wfctl_noted_belong_to_the_first_delivery | failed at ca350e73: the old rounds counted in delivery 2; passes at c17c76ba. The first-delivery half passed before the code, since it keeps today's count |
+| C25 | tests/test_review_notes_delivery.py::test_two_additions_on_one_commit_both_count | failed at ca350e73: no limit came back for 8; passes at c17c76ba |
+| C26 | tests/test_review_notes_delivery.py::test_a_rebase_keeps_the_added_rounds | failed at ca350e73: no limit came back for 6; passes at c17c76ba |
+| C27 | tests/test_review_notes_delivery.py::test_an_authorization_marks_no_commit_as_reviewed | passed before the code at ca350e73, since the old reader skips the new lines; passes at c17c76ba |
+| C28 | tests/test_review_notes_delivery.py::test_the_agent_signs_off_only_once_the_added_rounds_are_used | failed at ca350e73: the agent could sign off after 4 of 6 rounds; passes at c17c76ba |
+| C29 | tests/test_review_notes_delivery.py::test_sorting_the_notes_changes_no_delivery_or_limit | failed at ca350e73: no limit came back for 6; passes at c17c76ba |
+| C30 | tests/test_review.py::test_a_sign_off_at_the_cap_gives_the_group_three_more_rounds | reused; passes at f3862a41 |
+| C31 | tests/test_review_cli.py::test_sign_off_with_branch_signs_off_that_branch_and_leaves_main_checked_out | reused; passes at f3862a41 |
+| C32 | tests/test_review_authorize_cli.py::test_an_opening_logs_everything_a_restore_needs, ::test_an_addition_logs_its_rounds_and_the_counts, and ::test_at_a_terminal_the_delivery_number_approves_it | failed at 32814c0e on an assertion about the command's output or record, with the command a stub; passes at 54d46829 |
+| C33 | tests/test_measure_summary.py::test_the_outcome_lists_each_authorization_with_its_reason, and ::test_a_branch_with_no_authorization_reports_none | failed at 2d37c0bf: `assert None == [{'ts': ...}]`; passes at a4295f77 |
+| C34 | walkthrough, in a scratch repository with its own `XDG_STATE_HOME` | ran at c235c89a after `uv run wfctl install-skills --agent claude`. Security went to the cap twice in delivery 1, once past a sign-off, and each refusal named the three choices with the numbers the skills use. The sign-off gave 4 more rounds. After 8 rounds, opening delivery 2 made the next one `round 1 of 4`. Adding 2 made the next two `round 5 of 6` and `round 6 of 6`, and the one after was refused. The command in `docs/reference.md` was refused while delivery 2 was open, because it names delivery 1. For T21, a rename to another issue's number kept all 14 rounds, and a deleted `deliveries.json` refused. `wfctl check reviews` still listed the commits no group reviewed. It ran as a scratch test that stands in for Claude Code's approval, so the prompt itself wasn't tried |
+| C35 | tests/test_review_deliveries.py::test_two_branches_starting_at_once_cannot_both_take_the_last_round, and ::test_a_round_that_starts_while_a_delivery_opens_belongs_to_one_of_them | failed at 4d8331b0: `['round 4', 'round 4'] == ['capped', 'round 4']`, and `['round 4'] == ['round 1']`; passes at f900c27b |
+| C36 | tests/test_review_notes_delivery.py::test_an_authorization_whose_note_fails_is_written_by_the_next_round, and ::test_an_authorization_whose_note_is_not_sent_names_the_command_that_sends_it | failed at ca350e73: neither warning was printed; passes at c17c76ba |
+| C37 | tests/test_review_gate.py::test_an_authorization_note_written_by_hand_is_refused | can't fail before: shows behavior the change keeps; passes at 119e608b |
+| C38 | tests/test_review_authorize_cli.py::test_two_branches_share_added_rounds_and_a_sign_off_ends_them_on_one | failed at 32814c0e on an assertion about the command's output or record, with the command a stub; passes at 54d46829 |
+| C39 | tests/test_review_authorize_cli.py::test_a_delivery_opened_with_rounds_left_carries_none_over | failed at 32814c0e on an assertion about the command's output or record, with the command a stub; passes at 54d46829 |
+| C40 | tests/test_review_notes_delivery.py::test_repeated_conflicting_and_malformed_lines | failed at ca350e73: no limit came back on any of the 16 rows; passes at c17c76ba |
+| C41 | tests/test_review_notes_delivery.py::test_a_stacked_branch_reads_only_its_own_issues_authorizations, ::test_a_first_delivery_stacked_on_a_second_one_keeps_its_own_number, and ::test_the_lower_branchs_rounds_do_not_count_for_the_upper_issue | failed at ca350e73: the lower branch's rounds counted; passes at c17c76ba. The second one passed before the code |
+| C42 | tests/test_review_deliveries.py::test_a_sign_off_from_an_older_wfctl_comes_before_every_authorization, and ::test_the_sign_off_command_records_the_authorization_it_follows | failed at 4d8331b0: `'round 1 of 6' not in '… round 1 of 4 …'`; failed at b4e9e07d: `assert None == 2`; passes at b143ab0f |
+| C43 | tests/test_worktree_guard.py::test_the_hook_loads_the_review_check_for_every_authorize | failed at 86d6971d: `assert 0 == 2` for each form; passes at 119e608b |
+| C44 | tests/test_review_deliveries.py::test_a_release_branch_signs_off_as_before, and tests/test_review_notes_delivery.py::test_a_branch_with_no_delivery_writes_only_todays_lines | both passed before their code, since a branch with no issue keeps today's behavior; pass at c17c76ba |
+| C45 | tests/test_review_authorize_cli.py::test_a_delivery_opened_on_a_branch_with_more_runs_than_the_tally_starts_a_round | failed at 32814c0e on an assertion about the command's output or record, with the command a stub; passes at 54d46829 |
+| C46 | tests/test_review_notes_delivery.py::test_a_persons_sign_off_ends_the_added_rounds_on_github_too, and ::test_a_sign_off_with_no_authorization_writes_only_todays_line | failed at ca350e73: no limit came back for 6; passes at c17c76ba. The second one passed before the code |
+| C47 | tests/test_review_notes_delivery.py::test_a_completed_round_and_the_agents_sign_off_carry_what_still_applies | failed at ca350e73: the note held only `reviewed by security`; passes at c17c76ba |
+| C48 | tests/test_review_deliveries.py::test_a_first_group_at_the_cap_is_offered_only_its_own_sign_off | can't fail before: shows behavior the change keeps; passes at f3862a41 |
+| C49 | tests/test_review_authorize_cli.py::test_at_a_terminal_anything_but_the_delivery_number_writes_nothing, and ::test_at_a_terminal_the_delivery_number_approves_it | failed at 32814c0e on an assertion about the command's output or record, with the command a stub; passes at 54d46829 |
+| C50 | tests/test_review_notes_delivery.py::test_more_rounds_give_the_agent_no_second_sign_off | passed before the code at ca350e73, since today's rule already refuses a second sign-off; passes at c17c76ba |
+| C51 | tests/test_review_deliveries.py::test_a_start_that_stops_after_the_record_costs_no_round | failed at 4d8331b0: `assert False`, the record didn't exist; passes at b143ab0f |
+| C52 | tests/test_review_deliveries.py::test_an_older_wfctl_still_finds_the_names_and_fields_it_reads | can't fail before: shows behavior the change keeps; passes at b143ab0f |
+| C53 | tests/test_review_agent_sign_off.py::test_a_new_delivery_keeps_an_earlier_blocker_in_the_agents_way | failed at 4d8331b0: `security has run 4 of 4 rounds`, so delivery 2's first round was refused; passes at b143ab0f |
+| C54 | tests/test_review_notes_delivery.py::test_a_round_that_ends_after_the_next_delivery_opens_keeps_its_own | failed at ca350e73: the note held only `reviewed by security`; passes at c17c76ba |
+| C55 | tests/test_review_notes_delivery.py::test_checking_an_older_run_again_names_the_same_delivery, and ::test_a_run_from_before_deliveries_writes_only_todays_line | failed at ca350e73: the note held only `reviewed by security`; passes at c17c76ba. The second one passed before the code |
+| C56 | tests/test_review_deliveries.py::test_a_branch_with_no_issue_folder_of_its_own_counts_as_before, and tests/test_review_notes_delivery.py::test_a_branch_with_no_delivery_writes_only_todays_lines | the notes half passed before the code at ca350e73, since it keeps today's lines; both pass at c17c76ba |
+| C57 | tests/test_review_authorize_cli.py::test_a_sign_off_of_the_first_group_alone_keeps_the_added_rounds, and tests/test_review_notes_delivery.py::test_a_sign_off_of_the_first_group_alone_ends_no_added_rounds_on_github | the local half failed at 32814c0e with the command a stub, passes at 54d46829; the notes half failed at ca350e73: no limit came back for 6; passes at c17c76ba |
+| C58 | tests/test_review_notes_delivery.py::test_a_sign_off_that_names_no_issue, and ::test_a_sign_off_that_names_two_issues_has_to_pass_for_both | failed at ca350e73: both sign-offs counted; passes at c17c76ba |
+| C59 | tests/test_review_authorize_cli.py::test_two_additions_at_once_each_get_their_own_number, and ::test_an_authorization_whose_delivery_changed_while_it_waited_is_refused | failed at 32814c0e on an assertion about the command's output or record, with the command a stub; passes at 54d46829 |
+| C60 | tests/test_review_deliveries.py::test_rounds_added_during_a_sign_offs_prompt_still_apply, tests/test_review_agent_sign_off.py::test_rounds_added_while_the_agent_signs_off_stop_it, and tests/test_review_notes_delivery.py::test_rounds_added_during_the_prompt_still_apply_on_github | the person's local half passed before the code; the agent's failed at 90a920aa: `assert 0 == 1`, passes at f3862a41; the notes half failed at ca350e73: no limit came back for 6; passes at c17c76ba |
+| C61 | tests/test_review_rename.py::test_the_rounds_an_older_wfctl_ran_still_count | can't fail before: shows behavior the change keeps; passes at f900c27b |
+| C62 | tests/test_review_notes_delivery.py::test_the_agents_sign_off_stops_at_the_first_line_it_cannot_write | failed at ca350e73: the note held only the agent's own line; passes at c17c76ba |
+| C63 | tests/test_review_deliveries.py::test_a_person_can_sign_off_while_the_record_is_broken, and tests/test_review_notes_delivery.py::test_a_sign_off_with_a_broken_record_ends_nothing_on_github | the local half failed at b4e9e07d, passes at b143ab0f; the notes half failed at ca350e73: no limit came back for 6; passes at c17c76ba |
+| C64 | tests/test_review_deliveries.py::test_a_malformed_round_file_never_hides_a_lost_record, tests/test_review_notes_delivery.py::test_a_malformed_delivery_file_completes_the_run_and_warns, and ::test_a_broken_record_leaves_the_added_rounds_out_and_warns | the `round.json` half failed at 4d8331b0 on all 4 rows, and the failure line wasn't kept; passes at b143ab0f. The rest failed at ca350e73: no warning was printed; passes at c17c76ba |
+| C65 | tests/test_review_notes_delivery.py::test_signing_off_again_repairs_either_missing_line | failed at ca350e73: the second line was never written; passes at c17c76ba |
+| C66 | tests/test_review_notes_delivery.py::test_more_review_on_a_commit_the_agent_signed_stops_its_sign_off_counting | failed at ca350e73: the agent's sign-off still covered the commit; passes at c17c76ba |
+| C67 | tests/test_review_rename.py::test_a_rename_to_another_issue_at_the_cap_stays_at_the_cap, and ::test_a_rename_to_another_issue_below_the_cap_keeps_its_rounds | the count failed at 5ff72e2d: the start ran instead of refusing; passes at f900c27b. The new message failed at 90a920aa; passes at f3862a41 |
+| C68 | tests/test_review_rename.py::test_a_copy_to_another_issue_stays_at_the_cap, and ::test_a_rename_in_a_linked_worktree_stays_at_the_cap | failed at 5ff72e2d: `assert 0 == 1`, the start ran round 1; passes at f900c27b |
+| C69 | tests/test_review_rename.py::test_each_round_counts_once_through_several_renames | failed at 5ff72e2d: `[True, False, False, False] == [True, True, True, True]`; passes at f900c27b |
+| C70 | tests/test_review_rename.py::test_a_rename_into_a_used_issue_charges_only_the_renamed_branch | failed at 5ff72e2d: `assert 0 == 1`; passes at f900c27b |
+| C71 | tests/test_review_rename.py::test_a_full_sign_off_ends_the_earlier_rounds, and the five tests after it | failed at 5ff72e2d: `assert 0 == 1` in the rows that stay at the cap. The two rows that end the rounds passed there, since nothing counted them yet; passes at f900c27b |
+| C72 | tests/test_review_rename.py::test_a_name_with_no_issue_hides_no_rounds, and ::test_a_shared_state_folder_counts_each_round_once | failed at 5ff72e2d: `assert 0 == 1` for each rename. The shared folder row passed there; passes at f900c27b |
+| C73 | tests/test_review_rename.py::test_the_agent_cannot_sign_off_past_a_rename, and ::test_neither_a_delivery_nor_a_first_group_sign_off_lets_the_agent_past_a_rename | failed at 5ff72e2d: `assert 0 == 1`, the agent signed off; passes at f900c27b |
+| C74 | tests/test_review_rename.py::test_a_rename_before_any_review_costs_nothing, and the two tests after it | can't fail before: shows behavior the change keeps; passes at f900c27b |
+| C75 | tests/test_review_rename.py::test_another_issue_starts_its_own_count | reused, changed for O19: expected `run 001 · round 1 of 4` became `run 001 · delivery 1 · round 1 of 4`; passes at f900c27b |
+| C76 | tests/test_review_rename.py::test_a_reflog_that_cannot_be_read_refuses_every_count, and tests/test_review_authorize_cli.py::test_a_reflog_that_cannot_be_read_refuses_an_authorization | start, status, and the agent failed at 5ff72e2d, pass at f900c27b; the authorize commands failed at 32814c0e: `assert 0 == 1` on the command's exit code, with the command a stub; pass at 54d46829 |
+| C77 | tests/test_review_notes_delivery.py::test_the_agents_sign_off_refuses_when_only_the_notes_name_an_issue | supplemental for the obligation C58 shows; can't fail before, since the gap analysis added it after the code; passes at c235c89a |
+| C78 | tests/test_review_notes_delivery.py::test_a_record_that_breaks_while_the_agent_signs_off_stops_it | supplemental for the obligation C60 shows; can't fail before, since the gap analysis added it after the code; passes at c235c89a |
+| C79 | tests/test_review_notes_delivery.py::test_a_lowered_cap_below_the_used_rounds_names_the_delivery | supplemental for O6; can't fail before, since the gap analysis added it after the code; passes at c235c89a |
+| C80 | tests/test_review_deliveries.py::test_a_delivery_record_the_system_cannot_read_refuses_every_count, and the `a delivery as text` row of ::test_a_broken_delivery_record_refuses_every_count | supplemental for the obligation C20 shows; can't fail before, since the gap analysis added it after the code; passes at c235c89a |
+| C81 | tests/test_review_deliveries.py::test_a_record_written_by_another_first_start_is_read | supplemental for the obligation C20 shows; can't fail before, since the gap analysis added it after the code; passes at c235c89a |
+
+### Changed tests
+
+The change alters what three existing tests expect, so each was edited to the new value:
+
+1. `tests/test_review_fanout_skill.py::test_the_skill_shows_the_round_in_the_start_header_and_the_cap_outcomes`, changed for O27. The header was `round 3 of 4` and is now `delivery 1 · round 3 of 4`. The cap step asked the user for a sign-off and now asks which of three choices they want.
+2. `tests/test_opening_a_change_panel.py::test_the_panel_step_says_wfctl_enforces_the_round_cap`, changed for O27. It now expects all three commands.
+3. `tests/test_opening_a_change_panel.py::test_the_guard_refusal_bullet_points_at_the_cap_refusal`, changed for O27. It asked for a sign-off and now asks which of three choices the user wants.
+
+### Gaps
+
+1. The fallbacks in `_cap_line_under_auto_approve` that ask the user when git fails or the branch moves partway: no test. The change only renamed what they return.
+2. The `ValueError` in `add_rounds` and `open_delivery` for a branch with no deliveries: no test. Both commands refuse such a branch before they call either function.
+3. Claude Code's prompt for `wfctl review authorize`: not tried. The prompt covers the installed wfctl, and the maintainer reinstalls it after the merge. `quickstart.md` gives the step.

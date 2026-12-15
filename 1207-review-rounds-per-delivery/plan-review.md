@@ -8,25 +8,25 @@ Review type: re-review
 | Artifact | Content identity | Role |
 | --- | --- | --- |
 | plan.md | 4ed2e6f3eef00b119a8621b769b208cb13b18513 | technical strategy |
-| spec.md | 5e800465fce27f02dc98562f324d6f712d22dd71 | requirements |
+| spec.md | d4c84422b88e35c93d092e89f4aed81dc860913b | requirements |
 | design.md | 0e312245b46e283081a3d7ff4a648d72f6baabaa | design-record index |
 | docs/architecture/design/1207-delivery-records-start-counts.md | c0ce83633870d2660ed8b323d887b729250aaf0d | design record |
 | docs/architecture/design/1207-note-lines-name-issue.md | 7fa64b03a17b32e7e2f1a0a443e0b6eceba09459 | design record |
 | docs/architecture/design/1207-earlier-names-from-reflog.md | 47be418cd9922edb196cf4bb10e4603137e7bc58 | design record |
-| research.md | d56e0999315c4ae37880af913d33b765a4bd14aa | planning evidence |
-| data-model.md | c5fcd89a4f89c37eedad8cce5b359b26d2d33198 | planning evidence |
+| research.md | 5409aa139b0c40e4e5b1db034972ddba0af8b6f7 | planning evidence |
+| data-model.md | d55051ec7e38ef17418903d5e3c9d9ae56e1670a | planning evidence |
 | contracts/cli.md | ccabdef2cd1c0262cbe9234e67bcf3afce7e7ce8 | command contract |
 | contracts/review-notes.md | 7dcc2105156ee4de8f765c322e012c6c865bcd50 | note contract |
 | quickstart.md | 4de73160a6de64c4c751d92ba502fcad7245a4c6 | validation steps |
-| test-plan.md | a435c51020e095d30cfdc0a9d2c2b902d43cba1f | test plan |
-| testing-review.md | 60a0bca94ba1670c6c735a04d42e936a89b5bad7 | testing review |
+| test-plan.md | d4c141228519632e2d7d9e966a53f9e3f31d7328 | test plan |
+| testing-review.md | e2fd679d93aa6bccd11d0b7c6c8598b3190e4e69 | testing review |
 | checklists/requirements.md | efa04d0c2abe6d8f9c274e9446fc2efd7e505052 | requirements checklist |
 | docs/architecture/delivery-rounds-follow-branch.md | 891dd625a8d8e10846e70896c404903cfdc5c8bc | architecture record |
 | docs/architecture/review-rounds-per-delivery.md | 16b76051063135cd8dcbc7ff72e6eca550947a19 | superseded architecture record |
 | docs/architecture/review-round-window.md | 467c830e281b97a95ac3269a7710961f964b97f1 | architecture record |
 | AGENTS.md | b5a8ee7fb7ada35ebf592307a83437f637c6d036 | repository rules |
 | .specify/memory/constitution.md | absent | constitution |
-| plan-review.plan.md | 25c0351970274fcb41ab1e28ff636e7b26505d5c | base of this re-review |
+| plan-review.plan.md | 4ed2e6f3eef00b119a8621b769b208cb13b18513 | base of this re-review |
 
 ## Review scope
 
@@ -35,41 +35,42 @@ Review type: re-review
 - Conditional lenses: security and reliability applied, since the feature
   decides who may authorize more review, shares state between branches, and
   writes notes that a merge check trusts
-- Changed since the earlier report: `plan.md` §Summary, §Technical Context,
-  §Constitution Check, §Project Structure, §Delivery Order, and §Risks, and the
-  spec, the design, the research, the data model, both contracts, the test plan,
-  the testing review, and the issue. Each was read again in full, and the whole
+- Changed since the earlier report: `spec.md`, `research.md`, `data-model.md`,
+  `test-plan.md`, and `testing-review.md`. `plan.md` is the same file the last review
+  read, so its diff is empty. Each changed input was read again in full, and the whole
   plan was checked against it
-- `delivery-rounds-follow-branch.md` replaced `review-rounds-per-delivery.md`, and
-  `1207-earlier-names-from-reflog.md` is new. Both were read in full
-- The planned part of the test plan matches the identity `testing-review.md` names
-- Also read: issue #1207, whose content id is fa91103721029d814b5b4ccbbd7ffd8c3d802610,
-  and its five comments. It has no row above because it isn't a file
-- Existing code inspected: the counting, sign-off, blocker, and status functions in
-  `wfctl/_review.py`, `resolve_branch`, `resolve_agent_dir`, and `resolve_round_dir`
-  in `wfctl/core/_paths.py`, the review commands in `wfctl/cli.py`, `names_no_issue`
-  in `wfctl/session/_issue_check.py`, and `tests/test_review_rename.py`
-- Tried in a scratch repository: the reflog of a renamed, copied, missing, and
-  detached branch, and `wfctl review start security` on a detached HEAD
-- Unchanged since the earlier report and not read again, so they have no row:
-  `agent-signs-off-at-round-cap.md`, `first-review-group-sign-off.md`,
-  `testing-policy.md`, `scans/clarify.md`, and the design exception
-- Not checked: the code of #1182 and #1212. No test was run
-- Reviewers: the lenses above, run in sequence by one agent
+- The planned part of the test plan matches the identity `testing-review.md` names, and
+  every row of its `Inputs` table that was compared still matches
+- Also read: the body of issue #1207, whose content id is still
+  fa91103721029d814b5b4ccbbd7ffd8c3d802610. It has no row above because it isn't a file
+- Read as context and not reviewed: `tasks.md`, `scans/analyze.md`,
+  `scans/clarify.md`, and `checklists/analysis-report.md`
+- Existing code inspected: `_rounds_used`, `_tally_round`, `_in_window`,
+  `rounds_in_window`, and `_git` in `wfctl/_review.py`, and `resolve_agent_dir` and
+  `resolve_round_dir` in `wfctl/core/_paths.py`
+- Tried in a scratch repository: the reflog of a branch renamed and then copied, of one
+  renamed twice, and of a name with no branch
+- Not checked: the code of #1182 and #1212, and the issue's comments. No test was run
+- Reviewers: the lenses above, run in sequence by one agent. The testing review ran
+  separately
 
 ## Summary
 
 BLOCKER: 0
-MAJOR: 5
-MINOR: 2
+MAJOR: 3
+MINOR: 3
 
-No BLOCKER findings identified in this review. All 33 earlier findings are fixed.
-The 7 open ones are new, and all of them are about the rename design. Five come from
-the testing review, and this review adds two MINOR ones.
+No BLOCKER findings identified in this review. PR-034 to PR-040 are fixed, so all 40
+earlier findings now are. The 6 open ones are new. Four come from the testing review, and
+this review adds two MINOR ones.
 
-PR-037 and PR-038 need more than a test. The formula in `data-model.md` disagrees
-with FR-028 once a third delivery opens, and `research.md` R-004 disagrees with FR-017
-after a rename. The other three MAJOR findings are missing cases.
+All 6 are about renamed and copied branches. The three MAJOR ones are missing cases, and
+PR-041 also needs a wording fix, since `data-model.md` disagrees with the design record.
+None of them needs a change to `plan.md`.
+
+The fixes to the last round's findings led to PR-042, PR-043, PR-045, and PR-046. The first
+two test a rule those fixes added, PR-045 is an error in R-004's new wording, and PR-046 is
+about results the data model now states.
 
 ## Findings
 
@@ -495,109 +496,185 @@ after a rename. The other three MAJOR findings are missing cases.
 
 - Priority: MAJOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `test-plan.md` § Obligations O58 and § Cases C71 and C73; C53 opens a delivery after a blocker, with no rename
-  - `spec.md` § FR-027 and § FR-029
-  - `data-model.md` § A group's standing: the used rounds subtract what the delivery or the sign-off recorded, and the agent's check subtracts only what the sign-off recorded
-- Finding: (TR-021) The two checks need different subtractions, and no case tells them apart.
-- Why it matters: Code that shares one earlier-run count passes every case. After a rename that leaves a blocker behind, opening delivery 2 would let the agent sign off over it.
-- Suggested response: Add a row to C73 that renames, opens delivery 2 from the branch, and uses its rounds. The agent's sign-off is still refused. Repeat it with a sign-off of only the first group.
+  - `test-plan.md` § Obligations O58 and § Cases C73: opens delivery 2 from the renamed branch and uses its rounds, and separately signs off on only the first group. The agent is refused after each
+  - `data-model.md` § A group's standing: a delivery's numbers don't count in the agent's check
+- Finding: (TR-021) The used rounds and the agent's check need different subtractions, and no case told them apart.
+- Why it matters: Opening a delivery after a rename could have let the agent sign off over a blocker.
+- Suggested response: Fixed by C73.
 - Corroborated by: testing review, security and reliability
 
 ### PR-035: TR-022, no case renames a branch that ran its rounds under a name with no issue
 
 - Priority: MAJOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `test-plan.md` § Obligations O55 and O56, and § Cases C67 - C70 and C72: each one starts from a name with an issue
-  - `docs/architecture/design/1207-earlier-names-from-reflog.md` § Decision, rule 1: an earlier name "that names a different issue or none"
-  - `spec.md` § FR-005
-- Finding: (TR-022) A rename to a name with no issue is covered, and a rename from one isn't.
-- Why it matters: Code that skips an earlier name with no issue key passes. `scratch` at 4 of 4 in the main checkout, renamed to `983-new-name`, would start at round 1.
-- Suggested response: Add that rename to C72, refused at 4 of 4.
+  - `test-plan.md` § Cases C72: 4 of 4 as `scratch`, renamed to `983-new-name`, and the next start is refused
+  - `spec.md` § Edge Cases: rounds run under a name with no issue still count
+- Finding: (TR-022) A rename from a name with no issue to one with an issue had no case.
+- Why it matters: Code that skips an earlier name with no issue would have passed.
+- Suggested response: Fixed by C72 and the spec's edge case. PR-041 covers a rename between two names with no issue.
 - Corroborated by: testing review, and this review's verification lens
 
 ### PR-036: TR-023, C76 doesn't run the agent's sign-off when the reflog read fails
 
 - Priority: MAJOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `test-plan.md` § Obligations O62 and § Cases C76: `review start` and status only
-  - `docs/architecture/design/1207-earlier-names-from-reflog.md` § Decision
-  - `spec.md` § FR-029
-- Finding: (TR-023) The reflog read is the only thing that stops the agent after a rename, and its failure isn't tried there.
-- Why it matters: Code that reads a failed read as no earlier names would let the agent sign off over an earlier blocker. After a rename within one issue, the tally already has the group at the cap, so nothing else in the state checks refuses.
-- Suggested response: Have C76 run `wfctl review agent-sign-off` too, and check that it refuses and writes nothing.
+  - `test-plan.md` § Obligations O62 and § Cases C76: `wfctl review agent-sign-off` refuses and writes nothing
+  - `data-model.md` § A group's standing: names the agent's sign-off among the commands that refuse
+- Finding: (TR-023) The reflog read is the only thing that stops the agent after a rename, and its failure wasn't tried there.
+- Why it matters: A failed read could have been taken as no earlier names.
+- Suggested response: Fixed by O62 and C76.
 - Corroborated by: testing review, security and reliability
 
 ### PR-037: TR-024, no case opens a later delivery from another branch after a renamed branch opened its own
 
 - Priority: MAJOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `test-plan.md` § Obligations O57 and § Cases C71: the two openings are separate rows
-  - `spec.md` § FR-028: the earlier rounds count "until a person signs off there for every group or opens a delivery from it"
-  - `data-model.md` § A group's standing, `earlier`: subtracts only what "the open delivery and the sign-off recorded"
-- Finding: (TR-024) A delivery 3 opened from another branch doesn't record the renamed branch's earlier names, so the formula brings back rounds that FR-028 says have ended. The gap is in the data model as well as the test plan.
-- Why it matters: A renamed branch at 4 of 4 opens delivery 2 and is at 0 of 4. Once another branch opens delivery 3, it's at 4 of 4 again and can't use the new delivery.
-- Suggested response: Have each opening carry the earlier record of the delivery before it, or have the formula use the largest number any delivery recorded. Say which in `data-model.md`, and add the sequence to C71 with the branch at 0 of 4 in delivery 3. Fix PR-040 in the same edit.
+  - `data-model.md` § A group's standing: the recorded numbers are the sign-off's and "those of every delivery this branch opened"
+  - `data-model.md` § Delivery record: the new `branch` field
+  - `spec.md` § Edge Cases, and `test-plan.md` § Cases C71: delivery 3 opens from another branch, and the renamed branch is at 0 of 4
+- Finding: (TR-024) The earlier formula read only the open delivery, so a delivery opened from another branch brought back rounds that FR-028 says have ended.
+- Why it matters: The renamed branch couldn't have used the new delivery.
+- Suggested response: Fixed by the data model, the spec, and C71. PR-042 covers a second rename after the opening.
 - Corroborated by: testing review, architecture and boundaries, adversarial implementation
 
 ### PR-038: TR-025, no case checks the cap message's count for this branch after a rename
 
 - Priority: MAJOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `test-plan.md` § Obligations O19 and O60, and § Cases C6, C22, and C67
-  - `spec.md` § FR-017: the rounds that "ran on this branch, including under an earlier name"
-  - `research.md` § R-004: counts the `round.json` files "that name this branch"
-- Finding: (TR-025) A rename leaves the old name in `round.json`, so R-004 gives a different number from FR-017 after a rename within one issue.
-- Why it matters: The message would say 0 of the rounds ran on this branch when all 4 did, and the maintainer chooses between more rounds and a new delivery from that number.
-- Suggested response: Have R-004 count files that name this branch or any of its earlier names. Have C6 and C67 each check for 4.
+  - `research.md` § R-004: counts the files "that name this branch or one of its earlier names"
+  - `test-plan.md` § Cases C6 and C67: each expects all 4 rounds to have run on this branch
+- Finding: (TR-025) R-004 gave a different number from FR-017 after a rename within one issue.
+- Why it matters: The maintainer chooses between more rounds and a new delivery from that number.
+- Suggested response: Fixed by R-004, C6, and C67. PR-045 covers an error in the new wording.
 - Corroborated by: testing review, and this review's verification lens
 
 ### PR-039: Nothing separates a branch name with no ref from a failed reflog read, or says what a person's sign-off does then
 
 - Priority: MINOR
 - Category: Missing Information
-- Status: open
+- Status: fixed
 - Evidence:
-  - `docs/architecture/design/1207-earlier-names-from-reflog.md` § Verified covers an empty reflog only, and § Decision: "If git can't read the reflog, the review is refused"
-  - `data-model.md` § A group's standing: `earlier` applies on every branch, including one that names no issue; § Sign-off gives no result for a failed read
-  - `wfctl/core/_paths.py`, `resolve_branch`: returns the short commit hash on a detached HEAD, and whatever `WFCTL_BRANCH` says
-  - `wfctl/session/_issue_check.py`, `names_no_issue`: refuses a detached HEAD only in a linked worktree with a tracker
-  - `test-plan.md` § Cases C56, C74, and C76: none has a branch name with no ref
-- Finding: `git reflog show refs/heads/<name>` exits 128 when no such branch exists (tried with git in a scratch repository), so it looks like a failed read. In the same repository, the installed `wfctl review start security` ran round 1 on a detached HEAD. Under the design's rule, that start would be refused. The design also doesn't say whether a person's sign-off or an opening refuses, or records no earlier runs, when the read fails.
-- Why it matters: A review that works today in a main checkout on a detached HEAD, or with `WFCTL_BRANCH` set, could stop working. If a person's sign-off refused there too, the maintainer couldn't accept the commits, which FR-023 doesn't allow. It's MINOR because both setups are rare and nothing is let through.
-- Suggested response: Say that a name with no local branch has no earlier names, and check that the ref exists before reading. Say that a person's sign-off still covers the commits when the read fails, leaves `earlier` out, and warns, as it does for a lost delivery record. Add a detached row to C74 and a sign-off to C76.
+  - `data-model.md` § A group's standing: a name with no local branch has no earlier names, and a person's sign-off covers the commits and warns when the read fails
+  - `spec.md` § Edge Cases, and `test-plan.md` § Cases C74 and C76
+- Finding: A detached HEAD looked like a failed read, and the result of a person's sign-off wasn't stated.
+- Why it matters: A review that works today on a detached HEAD could have stopped working.
+- Suggested response: Fixed by the data model, the spec, C74, and C76. PR-046 covers the messages the contract still lacks.
 - Corroborated by: adversarial implementation, security and reliability
 
 ### PR-040: Opening a delivery also clears a second copy's earlier rounds
 
 - Priority: MINOR
 - Category: Requirement / Plan Mismatch
+- Status: fixed
+- Evidence:
+  - `data-model.md` § A group's standing: a delivery counts for this branch only when its `branch` is the current name or one it was renamed from. A name it was copied from doesn't count
+  - `spec.md` § Edge Cases, and `test-plan.md` § Cases C71: the other copy keeps its 4 rounds
+- Finding: The record didn't say which branch opened a delivery, so a second copy's rounds were cleared too.
+- Why it matters: A group would have got rounds back that FR-028 says still count.
+- Suggested response: Fixed by the `branch` field, the spec, and C71. PR-043 covers a copy made from the branch that opens the delivery.
+- Corroborated by: architecture and boundaries, adversarial implementation
+
+### PR-041: TR-026, no case renames a branch from one name with no issue to another
+
+- Priority: MAJOR
+- Category: Verification Gap
 - Status: open
 - Evidence:
-  - `docs/architecture/design/1207-earlier-names-from-reflog.md` § Consequences: opening a delivery "clears the earlier runs only for the branch it ran on. Another renamed branch on the issue keeps its earlier runs"
-  - `data-model.md` § Delivery record: `earlier` is keyed by the earlier name, with no field for the branch that opened the delivery
+  - `test-plan.md` § Obligations O55 and § Cases C72: each rename has an issue on at least one side
+  - `data-model.md` § A group's standing, `earlier`: the runs under each earlier name "whose issue differs"
+  - `docs/architecture/design/1207-earlier-names-from-reflog.md` § Decision, rule 1: each earlier name "that names a different issue or none"
+  - `spec.md` § FR-005 and § FR-028
+  - `wfctl/core/_paths.py`, `resolve_round_dir`: a branch that names no issue keeps its tally in its own state folder
+- Finding: (TR-026) The data model and the design record give different rules. When neither name has an issue, the issues don't differ, so the data model skips runs that the design record counts. No issue tally holds them either.
+- Why it matters: In the main checkout, `scratch` at 4 of 4 is renamed to `scratch-2` and starts at round 1. Every case passes.
+- Suggested response: Use the design record's wording in `data-model.md`, and add that rename to C72 with the next start refused at 4 of 4.
+- Corroborated by: testing review, architecture and boundaries
+
+### PR-042: TR-027, no case renames a branch again after it opened a delivery
+
+- Priority: MAJOR
+- Category: Verification Gap
+- Status: open
+- Evidence:
+  - `test-plan.md` § Obligations O57 and § Cases C69 and C71: C71 never renames after an opening, and C69 opens no delivery
+  - `data-model.md` § A group's standing: a delivery counts when its `branch` is "the current name, or a name this branch was renamed from"
   - `spec.md` § FR-028
-  - `test-plan.md` § Cases C71
-- Finding: Say `626-a` is at 4 of 4 and is copied to `983-b` and `983-c`. Opening delivery 2 of #983 from `983-b` records 4 rounds for `626-a`. `983-c` has the same earlier name, so its 4 rounds are subtracted too, and it's at 0 of 4 where the record says 4 of 4. C71 doesn't say that the two branches share an earlier name, so it can pass.
-- Why it matters: The group gets rounds back that FR-028 says still count. It's MINOR because it takes two copies of one branch and a delivery a person opened, and every commit still needs a review.
-- Suggested response: Either record which branch the `earlier` counts belong to, in a way that survives that branch's next rename, or say in the data model and the design record that copies of one branch are cleared together. Add the matching row to C71.
-- Corroborated by: architecture and boundaries, adversarial implementation
+- Finding: (TR-027) The second half of the data model's rule has no case.
+- Why it matters: Code that compares only the current name passes. A branch at 0 of 4 after opening delivery 2 as `983-new-name` would be back at 4 of 4 once it's renamed to `983-newer-name`.
+- Suggested response: Add that second rename to C71, with the branch still at 0 of 4.
+- Corroborated by: testing review, and this review's verification lens
+
+### PR-043: TR-028, the copy case doesn't show that a delivery opened by the branch it was copied from doesn't count
+
+- Priority: MAJOR
+- Category: Verification Gap
+- Status: open
+- Evidence:
+  - `test-plan.md` § Cases C71: copies one branch twice, so neither copy has the other's name in its reflog
+  - `data-model.md` § A group's standing: "A name it was copied from doesn't count"
+  - `spec.md` § Edge Cases: opening a delivery from one copy ends the earlier rounds only there
+- Finding: (TR-028) Nothing shows that the code treats a copied name differently from a renamed one. In a scratch repository, the reflog of `983-b`, copied from `983-a`, held both the rename from `626-old` and the copy from `983-a`.
+- Why it matters: Code that treats both alike passes C71. When `983-a` opens delivery 2, `983-b` would go from 4 of 4 to 0 of 4.
+- Suggested response: Add that sequence to C71, with `983-b` still at 4 of 4.
+- Corroborated by: testing review, and this review's verification lens
+
+### PR-044: TR-029, C76 runs only one of the two authorize commands
+
+- Priority: MINOR
+- Category: Verification Gap
+- Status: open
+- Evidence:
+  - `test-plan.md` § Obligations O62 says "the authorize commands", and § Cases C76 names only `wfctl review authorize delivery`
+  - `data-model.md` § A group's standing: "both authorize commands" refuse
+- Finding: (TR-029) `wfctl review authorize rounds` has no case for a failed reflog read.
+- Why it matters: It could skip the refusal with no case failing. The harm is small, since a person approves the command and `review start` still refuses.
+- Suggested response: Name both commands in C76.
+- Corroborated by: testing review, and this review's verification lens
+
+### PR-045: R-004 can count an earlier name's runs twice in the cap message
+
+- Priority: MINOR
+- Category: Requirement / Plan Mismatch
+- Status: open
+- Evidence:
+  - `research.md` § R-004: adds "the earlier rounds that count from another issue", and for rounds with no file uses the run records under "this branch's current and earlier names, up to the number of those rounds"
+  - `spec.md` § FR-017: the message says how many of the rounds ran on this branch
+  - `test-plan.md` § Cases C22, C67, and C70: none checks the message with both kinds of round
+- Finding: The run records under an earlier name for another issue are used in both parts. Say #983 has 2 rounds from before this change, all run by another branch, and `626-old` has 2. Once `626-old` is renamed to `983-b`, it's at 4 of 4. R-004 counts its 2 runs as earlier rounds, and then again for the 2 rounds with no file, so the message says all 4 ran on this branch. Only 2 did.
+- Why it matters: The maintainer reads that number to choose between more rounds and a new delivery. It's MINOR because the limit and the refusal stay right, and it takes old rounds on the new issue and a rename between issues.
+- Suggested response: In R-004, limit the run records for rounds with no file to the current name and earlier names for the same issue. Add this example to C22 or C70.
+- Corroborated by: requirements and traceability, adversarial implementation
+
+### PR-046: The command contract has no message for a reflog that can't be read
+
+- Priority: MINOR
+- Category: Missing Information
+- Status: open
+- Evidence:
+  - `data-model.md` § A group's standing: `review start`, both authorize commands, and the agent's sign-off refuse, status shows the error, and a person's sign-off warns
+  - `contracts/cli.md` § Refusals and § `wfctl review start`: no row or text for it
+  - `plan.md` § Delivery Order 2 and 4, and `test-plan.md` § Cases C76
+- Finding: The data model now gives a result for every command, and the contract gives wording for none of them. It also doesn't say what the maintainer can do next, as it does for a lost delivery record.
+- Why it matters: An implementer has to make up the text, and C76 has nothing to compare it with. It's MINOR because the results themselves are stated.
+- Suggested response: Add one refusal and one sign-off warning to `contracts/cli.md`. Have the refusal give git's error, and the warning say that the earlier rounds still count.
+- Corroborated by: adversarial implementation
 
 ## Requirement-to-plan trace
 
 | Requirement / criterion | Plan location | Review note |
 | --- | --- | --- |
 | FR-001 - FR-004 | plan.md §Delivery Order 1, 2, 4; data-model.md §Delivery record | covered |
-| FR-005 | plan.md §Delivery Order 1, 2 | PR-035 |
+| FR-005 | plan.md §Delivery Order 1, 2 | PR-041 |
 | FR-006 - FR-008 | plan.md §Delivery Order 4, contracts/cli.md | covered |
 | FR-009 | data-model.md §Sign-off | covered |
 | FR-010 - FR-012 | plan.md §Delivery Order 3, 4; contracts/cli.md | covered |
@@ -605,51 +682,57 @@ after a rename. The other three MAJOR findings are missing cases.
 | FR-014 | data-model.md §A group's standing | covered |
 | FR-015 | data-model.md §When a review is refused | covered |
 | FR-016 | plan.md §Delivery Order 2 | covered |
-| FR-017 | contracts/cli.md, research.md R-004, R-008 | PR-038 |
+| FR-017 | contracts/cli.md, research.md R-004, R-008 | PR-045 |
 | FR-018 - FR-022 | contracts/review-notes.md, data-model.md §Run | covered |
-| FR-023 | data-model.md §Sign-off | covered; PR-039 when the reflog can't be read |
+| FR-023 | data-model.md §Sign-off, §A group's standing | covered |
 | FR-024 - FR-025 | data-model.md §Event, plan.md §Delivery Order 6 | covered |
 | FR-026 | plan.md §Delivery Order 7 | covered |
-| FR-027 | research.md R-010, plan.md §Delivery Order 2 | covered; PR-034 after a rename |
-| FR-028 | plan.md §Delivery Order 2, research.md R-012 | PR-035, PR-037, PR-040 |
-| FR-029 | plan.md §Delivery Order 2, research.md R-013 | PR-034, PR-036 |
+| FR-027 | research.md R-010, plan.md §Delivery Order 2 | covered |
+| FR-028 | plan.md §Delivery Order 2, research.md R-012 | PR-041, PR-042, PR-043 |
+| FR-029 | plan.md §Delivery Order 2, research.md R-013 | covered |
 | SC-001, SC-003 - SC-006 | plan.md §Delivery Order 1 - 6 | covered |
-| SC-002 | plan.md §Delivery Order 1, 2 | PR-035, PR-040 |
+| SC-002 | plan.md §Delivery Order 1, 2 | PR-041, PR-043 |
 | Issue criterion: accepted record | docs/architecture/delivery-rounds-follow-branch.md | met |
-| Issue criterion: rename, restart, rebase, upgrade | test-plan.md C4 - C6, C61, C67 - C72 | PR-035 |
+| Issue criterion: rename, restart, rebase, upgrade | test-plan.md C4 - C6, C61, C67 - C72 | PR-041 |
 | Issue criteria: the rest | test-plan.md C1, C7 - C9, C13, C14, C18, C20 - C22, C44 | covered |
 
 ## Assumptions challenged
 
-- The reflog keeps a rename for 90 days. `delivery-rounds-follow-branch.md` says so.
-  Git's default is 30 days for an entry whose commit the branch can no longer reach,
-  so a rename followed by a rebase can be hidden sooner. The record already accepts
-  an expired entry, so this isn't a finding.
-- A rename also leaves the sign-off and the old issue's deliveries behind, so a branch
-  at 1 of 4 after a sign-off can count more than 4 after it. `review-round-window.md`
-  accepts this for a sign-off, and it only gives fewer rounds.
+- `1207-earlier-names-from-reflog.md` says only runs above "the larger of the two
+  recorded numbers" count. With several deliveries, that doesn't say which ones. The data
+  model says every delivery this branch opened, and that a copied name doesn't count. The
+  two agree, but only the data model holds the full rule.
+- A branch copied after its delivery opened gets its earlier rounds back on the copy,
+  since a name it was copied from doesn't count. FR-028 ends them only on the branch that
+  opened the delivery, and this only gives fewer rounds, so it isn't a finding.
+- A rename to another issue leaves the sign-off and the old issue's deliveries behind, so
+  rounds they ended can count again. `review-round-window.md` accepts this for a
+  sign-off, and it only gives fewer rounds.
+- The reflog keeps a rename for 90 days. Git's default is 30 days for an entry whose
+  commit the branch can no longer reach. The record already accepts an expired entry.
 - `1207-earlier-names-from-reflog.md` names its function `earlier_runs`, which
   `wfctl/_review.py` already uses for the runs in the reviewers' brief. A different
   name avoids confusing the two.
 - Nobody runs an older wfctl after an issue's first authorization. Explicit in
   `spec.md`, and not enforced.
-- #1212 keeps each branch's folder reachable by its old name. Confirmed in the issue
-  comments and covered by C72. The #1212 code wasn't checked.
+- #1212 keeps each branch's folder reachable by its old name. Explicit in `plan.md`
+  §Technical Context and covered by C72. The #1212 code wasn't checked.
 
 ## Reviewer disagreement
 
 - None identified. This review read the sources behind each open TR finding and
-  agrees with all five.
+  agrees with all four.
 
 ## Strengths worth preserving
 
 - Nothing is written when a branch is renamed, so the count also works for a branch
   reviewed before this change (`research.md` R-012).
 - The earlier runs count on the renamed branch only, so the issue's other branches
-  aren't charged and a rename back can't count a run twice
-  (`1207-earlier-names-from-reflog.md` §Considered).
-- The agent's sign-off refuses after a rename instead of repeating the blocker checks
-  under each old name (`research.md` R-013).
+  aren't charged (`1207-earlier-names-from-reflog.md` §Considered).
+- The delivery record names the branch that opened it, so ended rounds stay ended
+  when another branch opens the next delivery (`data-model.md` §A group's standing).
+- The agent's sign-off ignores what a delivery recorded, so opening one can't hide an
+  earlier blocker (`data-model.md` §A group's standing).
 - The guard and the `ask` rule land before the commands they cover
   (`plan.md` §Delivery Order 3 and 4).
 
