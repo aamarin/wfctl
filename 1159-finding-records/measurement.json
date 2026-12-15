@@ -124,39 +124,39 @@
    }
   },
   "measuring": {
-   "cache_read": 39959034,
-   "cache_write": 815473,
-   "calls": 195,
-   "input": 400,
-   "output": 189698,
-   "seconds": 2534
+   "cache_read": 39976281,
+   "cache_write": 1029867,
+   "calls": 196,
+   "input": 402,
+   "output": 190018,
+   "seconds": 2536
   },
   "model": {
    "claude-opus-5-5": {
-    "cache_read": 131465411,
-    "cache_write": 3204807,
-    "calls": 841,
-    "input": 1736,
-    "output": 604278,
-    "seconds": 13986
+    "cache_read": 132699711,
+    "cache_write": 3211235,
+    "calls": 848,
+    "input": 1750,
+    "output": 607625,
+    "seconds": 14024
    },
    "claude-sonnet-5-5": {
-    "cache_read": 45158548,
-    "cache_write": 1722500,
-    "calls": 296,
-    "input": 616,
-    "output": 293619,
-    "seconds": 3951
+    "cache_read": 54126534,
+    "cache_write": 1953390,
+    "calls": 339,
+    "input": 702,
+    "output": 313270,
+    "seconds": 4380
    }
   },
   "role": {
    "coordinator": {
-    "cache_read": 125600608,
-    "cache_write": 2107633,
-    "calls": 695,
-    "input": 1466,
-    "output": 433192,
-    "seconds": 12955
+    "cache_read": 135802894,
+    "cache_write": 2344951,
+    "calls": 745,
+    "input": 1566,
+    "output": 456190,
+    "seconds": 13422
    },
    "subagent": {
     "cache_read": 51023351,
@@ -169,12 +169,12 @@
   },
   "stage": {
    "correction": {
-    "cache_read": 6057754,
-    "cache_write": 120976,
-    "calls": 36,
-    "input": 74,
-    "output": 33427,
-    "seconds": 352
+    "cache_read": 8078628,
+    "cache_write": 131002,
+    "calls": 46,
+    "input": 94,
+    "output": 41625,
+    "seconds": 413
    },
    "implementation": {
     "cache_read": 6163456,
@@ -193,26 +193,26 @@
     "seconds": 7675
    },
    "review": {
-    "cache_read": 85015549,
-    "cache_write": 3488920,
-    "calls": 586,
-    "input": 1186,
-    "output": 540180,
-    "seconds": 7811
+    "cache_read": 91754488,
+    "cache_write": 3700511,
+    "calls": 619,
+    "input": 1252,
+    "output": 550219,
+    "seconds": 8166
    },
    "verification": {
-    "cache_read": 14753504,
-    "cache_write": 119703,
-    "calls": 65,
-    "input": 136,
-    "output": 52446,
-    "seconds": 1112
+    "cache_read": 16195977,
+    "cache_write": 135404,
+    "calls": 72,
+    "input": 150,
+    "output": 57207,
+    "seconds": 1163
    }
   }
  },
- "digest": "7c27214924dc692e8bf0665ffa45dee50342894edbb375826a1caa92498fc385",
+ "digest": "83f3cfa27a583f4ce0e68aa963087df07f6c64d657a46dad8077f653e071920a",
  "extractor": "wfctl 0.32.0",
- "head": "b35477c4e77a6065f34bcb55c877fbd7ce71f3ff",
+ "head": "997088251c0dccb272b0d7de51d03b962f0ec0ad",
  "identity": {
   "agents": [
    "2.1.346",
@@ -230,11 +230,16 @@
      "from": "claude-sonnet-5-5",
      "to": "claude-opus-5-5",
      "ts": "2026-12-14T20:28:48.322Z"
+    },
+    {
+     "from": "claude-opus-5-5",
+     "to": "claude-sonnet-5-5",
+     "ts": "2026-12-14T21:23:36.080Z"
     }
    ],
    "observed": {
-    "claude-opus-5-5": 916,
-    "claude-sonnet-5-5": 416
+    "claude-opus-5-5": 923,
+    "claude-sonnet-5-5": 460
    },
    "requested": {
     "claude-opus-5-5": 315,
@@ -260,8 +265,8 @@
  },
  "intervals": [
   {
-   "calls": 1137,
-   "cutoff": "2026-12-14T21:19:22Z",
+   "calls": 1187,
+   "cutoff": "2026-12-15T01:04:02Z",
    "end": null,
    "source": "label",
    "start": "2026-12-14T12:32:28Z"
@@ -277,6 +282,11 @@
     "by": "person",
     "event": "review-sign-off",
     "ts": "2026-12-14T18:38:57Z"
+   },
+   {
+    "by": "person",
+    "event": "review-sign-off",
+    "ts": "2026-12-14T21:33:07Z"
    }
   ],
   "verdicts": [
@@ -389,13 +399,19 @@
     "sha": "b35477c4e77a6065f34bcb55c877fbd7ce71f3ff",
     "ts": "2026-12-14T21:19:11Z",
     "verify_kind": "light"
+   },
+   {
+    "exit": 0,
+    "sha": "f452d0efb5832ee79151f6b9aa2cc9b43bcbb4c5",
+    "ts": "2026-12-14T21:31:26Z",
+    "verify_kind": "light"
    }
   ]
  },
  "records": {
   "file": "measurement-records.jsonl",
   "format": "measure-records 2",
-  "sha256": "8bad072a3d86d8e79a9b002e7113331f34db8a0ca4d16c623d2512c25c077d24"
+  "sha256": "a03ee918f577efbbb95e6b5d4ffa347960e726ac0491ab754402427f755de28f"
  },
  "reviews": [
   {
@@ -560,7 +576,7 @@
    "type": "code"
   },
   {
-   "commits_after": 3,
+   "commits_after": 6,
    "due": "new commits",
    "ended": "completed",
    "findings": {
@@ -793,7 +809,7 @@
    "type": "security"
   },
   {
-   "commits_after": 3,
+   "commits_after": 6,
    "due": "new commits",
    "ended": "completed",
    "findings": {
@@ -1300,14 +1316,14 @@
    "availability": "measured",
    "source": "agent",
    "unit": "seconds",
-   "value": 13287
+   "value": 13777
   },
   "calls": {
    "attribution": "recorded",
    "availability": "measured",
    "source": "agent",
    "unit": "calls",
-   "value": 1137
+   "value": 1187
   },
   "compactions": {
    "attribution": "recorded",
@@ -1329,7 +1345,7 @@
    "availability": "measured",
    "source": "agent",
    "unit": "seconds",
-   "value": 2627
+   "value": 2629
   },
   "pr_opened": {
    "attribution": "recorded",
@@ -1343,7 +1359,7 @@
    "availability": "measured",
    "source": "agent",
    "unit": "prompts",
-   "value": 84
+   "value": 98
   },
   "restarts": {
    "attribution": "recorded",
@@ -1378,35 +1394,35 @@
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 176623959
+   "value": 186826245
   },
   "tokens.cache_write": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 4927307
+   "value": 5164625
   },
   "tokens.input": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 2352
+   "value": 2452
   },
   "tokens.output": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 897897
+   "value": 920895
   },
   "waiting_time": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "seconds",
-   "value": 13703
+   "value": 26475
   }
  }
 }
