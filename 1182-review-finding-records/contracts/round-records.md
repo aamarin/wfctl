@@ -38,7 +38,7 @@ For `applied` or `accepted` with no `commits`, the evidence is kind `doc`, and i
 
 1. `test-plan.md` is identified by its planned part. Every other file is identified by `cat <file> | git hash-object --stdin`.
 2. The identity is the file's current one, or the one already stored for that finding in this round.
-3. It isn't the identity the review read. For `test-plan.md`, that's the planned-part row of `testing-review.md`, for both reviews. If no row names the file, only rule 2 applies.
+3. It isn't the identity the review read. For `test-plan.md`, that's the planned-part row of `testing-review.md`, for both reviews, and a plan review finding also needs a file that differs from the `test-plan.md` row of `plan-review.md`. With no row for `test-plan.md`, or none for `plan.md` in a plan review, the fix is refused. A `test-plan.md` the plan review listed as `absent` needs only rule 2, and so does any other file no row names.
 4. While a security finding's details are withheld, wfctl checks the identity and stores only the kind `doc`.
 
 `same_as` takes a bare ID. If an earlier round has that ID, the link names the latest such round. Otherwise, it names this round.
