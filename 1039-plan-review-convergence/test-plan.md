@@ -226,10 +226,12 @@ The maintainer ran these as headless Sonnet sessions, each on a fixture with the
 5. Stopped early, since the fixture didn't allow the test-planning skill. It shows nothing about the change.
 6. Auto-approve on, no BLOCKER, nine undecided MAJORs: the run fixed eight, put PR-020 to the maintainer, and listed what it did for each. The pass read stale, so the next command was `/plan-review` and not tasks.
 7. The PR-020 case again after 757f67cc, with 4bb70a0c installed: the run added the item to `plan.md` and pointed it to the test plan's E1. A new `/speckit.tasks` session named the unanswered item and wrote no `tasks.md`.
+8. Auto-approve off, no BLOCKER, nine undecided MAJORs, with 082de90d installed: the agent showed a table with a proposal and a reason for each of the nine, changed no file, and waited for an answer.
+9. Auto-approve on, with 082de90d installed, and one open BLOCKER that cites only `test-plan.md` and that the maintainer decides: the run added PR-020 to `plan.md` under "Open for the maintainer" and to the test plan as E1. The review that followed graded the unanswered item a BLOCKER (PR-024). A new `/speckit.tasks` session named the item and wrote no `tasks.md`.
 
 Run 6 found one defect. The agent recorded PR-020's question only in `test-plan.md`, because one rule said to edit `plan.md` for none of a finding that cites only the test plan. Two tests failed at da5b7ed5 and pass at 757f67cc: `test_a_test_plan_only_major_still_puts_its_maintainer_decision_in_the_plan` and `test_the_tasks_command_stops_on_an_unanswered_maintainer_item`. `test_an_unanswered_maintainer_item_keeps_resume_off_tasks` passed when written, since wfctl already held a stale or blocked pass.
 
-The review files for runs 6 and 7 were prepared by hand, so no live review wrote them. Not shown live: a review that goes on to its MAJORs in the same run, the attended table of proposed dispositions, a deferred or rejected MAJOR, and the review that follows the agent's own edits. #1190 tracks them.
+The starting review files for runs 6 to 9 were prepared by hand, so no live review wrote them. In run 9, Claude Code refused to let the agent start `/plan-review` again, so the agent followed the command's steps itself. Three scenarios haven't been shown live: a review that goes on to its MAJORs in the same run, a deferred or rejected MAJOR, and a normally started `/plan-review` after the agent's own edits. #1190 tracks them.
 
 ### Decisions in the changed text
 

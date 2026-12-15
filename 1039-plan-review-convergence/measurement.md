@@ -9,6 +9,7 @@
 | code 3 | correction | after a sign-off |
 | code 4 | correction | last run unfinished |
 | code 5 | correction | new commits |
+| code 6 | correction | new commits |
 | security 1 | first | first |
 | security 2 | correction | new commits |
 | security 3 | correction | after a sign-off |
@@ -37,6 +38,7 @@
 | code 3 | none | unavailable | replaced by a later run |
 | code 4 | 1 blocker, 4 warning, 1 nit | 2 | completed |
 | code 5 | 5 warning, 3 nit | unavailable | completed |
+| code 6 | 2 warning, 6 nit | unavailable | completed |
 | security 1 | none | 0 | completed |
 | security 2 | none | unavailable | completed |
 | security 3 | 1 medium, 1 low | 1 | completed |
@@ -56,7 +58,7 @@
 | testing 6 | unavailable | unavailable | finished |
 | testing 7 | unavailable | unavailable | unrecorded |
 
-- Verify runs: 10, of which 10 passed
+- Verify runs: 11, of which 11 passed
 - Sign-offs: 3
 - PR: 1,195
 
@@ -69,6 +71,7 @@
 | code 3 | unavailable | unavailable |
 | code 4 | 16,080 | 3m 02s |
 | code 5 | unavailable | 2m 37s |
+| code 6 | 8,594 | 2m 03s |
 | security 1 | 5,873 | 1m 26s |
 | security 2 | 3,709 | 1m 20s |
 | security 3 | 9,749 | 1m 45s |
@@ -90,20 +93,20 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 2,618 | measured |
-| tokens.cache_write | 5,973,002 | measured |
-| tokens.cache_read | 197,982,209 | measured |
-| tokens.output | 1,059,489 | measured |
-| calls | 1,277 | measured |
-| agent_time | 17,127 | measured |
-| agent_effort | 22,095 | partial |
+| tokens.input | 2,696 | measured |
+| tokens.cache_write | 6,255,373 | measured |
+| tokens.cache_read | 202,294,542 | measured |
+| tokens.output | 1,086,660 | measured |
+| calls | 1,313 | measured |
+| agent_time | 17,312 | measured |
+| agent_effort | 22,359 | partial |
 | uncertain_effort | 90 | measured |
 | measuring_time | 168 | measured |
 | waiting_time | 38,753 | measured |
-| prompts | 81 | measured |
+| prompts | 86 | measured |
 | compactions | 0 | measured |
-| review_time | 1,317 | partial |
-| restarts | 8 | measured |
+| review_time | 1,440 | partial |
+| restarts | 9 | measured |
 | session_start | 2026-12-14T12:33:28Z | measured |
 | session_end | 2026-12-15T04:27:48Z | measured |
 | pr_opened | 1,195 | measured |
@@ -112,12 +115,12 @@
 | --- | --- | --- | --- | --- | --- |
 | unattributed | 243 | 132528 | — | — | 6245 |
 | planning | 323 | 239571 | 0 | 239571 | 3405 |
-| verification | 73 | 61246 | 0 | 61246 | 1019 |
-| review | 382 | 411757 | 386887 | 24870 | 5420 |
-| correction | 113 | 116291 | 0 | 116291 | 3660 |
+| verification | 75 | 64795 | 0 | 64795 | 1032 |
+| review | 395 | 425170 | 395481 | 29689 | 5532 |
+| correction | 134 | 126500 | 0 | 126500 | 3781 |
 | implementation | 143 | 98096 | 0 | 98096 | 1741 |
 
-- Attributed: 87% of output tokens (37% recorded, 51% inferred)
+- Attributed: 88% of output tokens (36% recorded, 51% inferred)
 - Unattributed: no-activity-evidence 821, no-evidence-after-review 114,294, no-step-event 429, pass-findings-not-recorded 16,451, run-never-completed 533
 - Usage collection: measured
 
@@ -125,8 +128,8 @@
 | --- | --- | --- | --- |
 | unknown | 3 | 429 | 17 |
 | planning | 692 | 630409 | 12123 |
-| implementation | 382 | 252963 | 6562 |
-| review | 200 | 175688 | 2788 |
+| implementation | 391 | 255802 | 6603 |
+| review | 227 | 200020 | 2993 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 
