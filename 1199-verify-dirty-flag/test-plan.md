@@ -114,6 +114,18 @@ Both tests cover `code_identity`, which sets the flag O4 records.
 | R1: `git status` fails | tests/test_verify.py::test_a_failed_git_status_reads_dirty | failed at 125647d3: `assert False is True`; passes at 677cfe20 |
 | R2: git's settings hide new files | tests/test_verify.py::test_an_untracked_file_reads_dirty_when_git_hides_untracked_files | failed at a8be8f30: `assert False is True`; passes at 98041417 |
 
+### Reassessment of `verify/code-identity`
+
+Two corrections of one rule, and then a third finding, required this on 2026-12-15 at 98041417.
+
+1. Outcome: a verify confirms a fix only when it ran on committed code (#1199). `wfctl-runs-the-verification` binds the result to a commit and a dirty flag.
+2. Cause: `code_identity` takes the flag from `git status`, so anything that changes what that command prints changes the flag. All three findings were reproduced.
+3. Earlier corrections: 677cfe20 and 98041417. Both assumed that a tree with uncommitted changes should read as dirty whatever git's settings are. The check was a submodule with `ignore` set. It reads as clean at the base and at the head, and there the setting can be the repository's own choice, so the assumption doesn't hold for it.
+4. Alternatives: pass `--ignore-submodules=none`, or keep the approach. We didn't choose the flag because a repository whose build writes into an ignored submodule could never get a clean verify.
+5. Obligations: O1 to O5 hold with no new test. The base and the head were compared on 10 cases. Only two answers changed, a failed `git status` and hidden new files, and both went from clean to dirty. A clean tree still reads as clean.
+
+Choice: continue, with no further code change. The maintainer kept the submodule behavior, and #1205 decides it. One effect to know: a repository that hides untracked files and always has some now reads as dirty. The release note says so.
+
 ### Gaps
 
 The analysis ran and found no uncovered decision in the changed lines.
