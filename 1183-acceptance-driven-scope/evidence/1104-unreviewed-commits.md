@@ -16,7 +16,11 @@ wfctl's own cap of 4 rounds wasn't reached. The budget that ran out was the main
 
 ## What the extra round has found so far
 
-Both security reviewers approved, with 3 Low findings. Two describe the same gap. The agent could record a specific question, such as one about a push that deletes a tag, and then end its message with a vaguer one. The user saw only the vaguer one, so their "yes" could approve something they were never told about. The run still waited for a reply. 928e959a fixes it. The code round was still running when this was written.
+Both security reviewers approved, with 3 Low findings. Two describe the same gap. The agent could record a specific question, such as one about a push that deletes a tag, and then end its message with a vaguer one. The user saw only the vaguer one, so their "yes" could approve something they were never told about. The run still waited for a reply. 928e959a fixes it.
+
+Both code reviewers' reports hold 7 findings, 4 of them distinct, rated warning or nit, and all are fixed. Two concern the same behavior: a recorded question could be marked as shown when the user hadn't seen it, and a longer question that ended with the open one was dropped.
+
+The fixes are new commits that no group has read, so the same decision comes up again. The maintainer has already said that there's no automatic fifth round.
 
 This shows that the passing suite hadn't covered a case that affects authorization. It doesn't show that an extra round always pays off, since it's one delivery and the findings were Low.
 
