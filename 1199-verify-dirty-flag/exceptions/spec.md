@@ -1,0 +1,3 @@
+# `spec` does not apply
+
+No behavior change beyond a fix to documented behavior: the accepted record wfctl-runs-the-verification already binds a verify verdict to a commit and a dirty flag, and verify.json already stores that flag. The verify event leaves it out, so `wfctl measure` counts a run on uncommitted changes toward a fix. The fix writes the existing flag to the event too and makes measure read it, with no new command, flag, or output shape. No significant design decision: one field on one event and one condition in _verified(), no security control changes, and one commit reverts it. No ownership change: wfctl verify still records the verdict and measure still derives whether a fix was checked.
