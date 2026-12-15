@@ -54,7 +54,7 @@
 
 - Verify runs: 9, of which 8 passed
 - Sign-offs: 1
-- PR: unavailable
+- PR: 1,216
 
 ## What it cost
 
@@ -84,15 +84,15 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 2,214 | measured |
-| tokens.cache_write | 6,131,689 | measured |
-| tokens.cache_read | 172,950,186 | measured |
-| tokens.output | 1,158,719 | measured |
-| calls | 1,068 | measured |
-| agent_time | 13,613 | measured |
-| agent_effort | 18,420 | partial |
+| tokens.input | 2,218 | measured |
+| tokens.cache_write | 6,133,903 | measured |
+| tokens.cache_read | 173,292,583 | measured |
+| tokens.output | 1,159,359 | measured |
+| calls | 1,070 | measured |
+| agent_time | 13,631 | measured |
+| agent_effort | 18,439 | partial |
 | uncertain_effort | 2,029 | measured |
-| measuring_time | 239 | measured |
+| measuring_time | 246 | measured |
 | waiting_time | 65,770 | measured |
 | prompts | 54 | measured |
 | compactions | 3 | measured |
@@ -100,6 +100,7 @@
 | restarts | 6 | measured |
 | session_start | 2026-12-14T12:33:44Z | measured |
 | session_end | 2026-12-15T10:53:32Z | measured |
+| pr_opened | 1,216 | measured |
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
@@ -107,7 +108,7 @@
 | planning | 402 | 308085 | 0 | 308085 | 5465 |
 | verification | 63 | 107173 | 0 | 107173 | 992 |
 | review | 346 | 492784 | 469727 | 23057 | 4541 |
-| correction | 130 | 124848 | 0 | 124848 | 3345 |
+| correction | 132 | 125488 | 0 | 125488 | 3362 |
 | implementation | 69 | 81435 | 0 | 81435 | 1431 |
 
 - Attributed: 96% of output tokens (41% recorded, 56% inferred)
@@ -118,12 +119,11 @@
 | --- | --- | --- | --- |
 | unknown | 7 | 947 | 28 |
 | planning | 846 | 866968 | 13963 |
-| implementation | 215 | 290804 | 3894 |
+| implementation | 217 | 291444 | 3911 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 
 ## Unavailable
 
-- pr_opened: no-open-pr-found
 - context_split: not-attributable
 - active_effort: not-recorded
