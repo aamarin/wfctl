@@ -229,6 +229,22 @@ A `KeyError` or a missing round file at 9f362b0b or 6b7603c3 means the code reco
 | C46 | tests/test_rounds.py::test_a_damaged_round_file_is_refused_and_left_alone[an edited entry], for O24 | can't fail before: the gap analysis added it after the code was committed; passes at 0930a953 |
 | C47 | tests/test_rounds.py::test_a_test_plan_with_no_later_section_is_all_planned, for O23 | can't fail before: the gap analysis added it after the code was committed; passes at 0930a953 |
 | C48 | tests/test_rounds.py::test_a_file_name_the_system_cant_look_up_is_refused, for O12 | can't fail before: the gap analysis added it after the code was committed; passes at 0930a953 |
+| C49 | tests/test_rounds_skill.py::test_the_table_is_written_where_wfctl_pushes_nothing, for O13 | failed at 894fd272: `assert '<state dir>' not in ...`; added for a security review finding; passes at 96c92805 |
+| C50 | tests/test_rounds.py::test_a_plan_report_without_one_readable_count_is_refused, for O6 | failed at 9861259c: `Failed: DID NOT RAISE FindingsRefused`; added for a code review finding; passes at 3dfe7e72 |
+| C50 | tests/test_rounds.py::test_a_plan_report_with_no_summary_is_refused, for O6 | failed at 9861259c: `Failed: DID NOT RAISE FindingsRefused`; added for a code review finding; passes at 3dfe7e72 |
+| C51 | tests/test_rounds.py::test_a_testing_finding_in_another_form_is_refused_by_line, for O6 | failed at 9861259c: `Failed: DID NOT RAISE FindingsRefused`; added for a code review finding; passes at 3dfe7e72 |
+| C51 | tests/test_rounds.py::test_a_finding_below_another_section_is_refused, for O6 | failed at 9861259c: `Failed: DID NOT RAISE FindingsRefused`; added for a code review finding; passes at 3dfe7e72 |
+| C52 | tests/test_rounds.py::test_a_fence_that_never_closes_is_refused, for O6 | failed at 9861259c: `Failed: DID NOT RAISE FindingsRefused`; added for a code review finding; passes at 3dfe7e72 |
+| C52 | tests/test_rounds.py::test_a_fence_line_with_an_info_string_closes_nothing, for O6 | failed at 9861259c: `AssertionError: assert ['TR-001'] == ['TR-001', 'TR-002']`; added for a code review finding; passes at 3dfe7e72 |
+| C53 | tests/test_rounds.py::test_a_hyphenated_status_isnt_read_as_its_first_word, for O6 | failed at 9861259c: `Failed: DID NOT RAISE FindingsRefused`; added for a code review finding; passes at 3dfe7e72 |
+| C54 | tests/test_rounds.py::test_the_shipped_example_report_can_be_recorded, for O6 | failed at 9861259c: `FindingsRefused: plan-review.md says MAJOR: 2, and lists 1 open` for the plan review example; the testing review example could be read already; added for a code review finding; passes at 92af8c06 |
+| C55 | tests/test_rounds.py::test_a_stored_test_plan_fix_survives_the_next_testing_review, for O12 | failed at 9861259c: `FindingsRefused: PR-001: 77ad4b85... is the test-plan.md the review read`; added for a code review finding; passes at 26abbc37 |
+| C56 | tests/test_rounds_measure.py::test_a_finding_raised_again_under_a_new_id_counts_once, for O28 | failed at 9861259c: `assert (1, 0, 1) == (1, 0, 0)`; added for a code review finding; passes at 4af7fb0a |
+| C57 | tests/test_rounds_measure.py::test_a_fixed_security_finding_isnt_raised_again, for O14 | failed at 9861259c: `AssertionError: assert {'plan-review...view.md/3': 1} == {'plan-review.md/1': 1}`; added for a code review finding; passes at 95b7a6f7 |
+| C51 | tests/test_rounds.py::test_a_finding_that_mentions_another_is_still_read, for O6 | can't fail before: shows behavior the fix keeps; passes at 3dfe7e72 |
+| C56 | tests/test_rounds_measure.py::test_a_rejected_duplicate_leaves_the_original_undecided, for O28 | can't fail before: shows behavior the fix keeps; passes at 4af7fb0a |
+| C4 | tests/test_rounds.py::test_only_a_testing_finding_can_be_escalated, for O2 | changed for a code review finding: it now checks the refusal's wording, and failed at 9861259c; passes at 1baadb3d |
+| C40 | walkthrough: the shipped reader over every stored report, for O27 | ran again at 3dfe7e72: 91 of 96 reports read. It refused the same five as before and no others |
 
 ### Gaps
 
