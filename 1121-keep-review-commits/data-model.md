@@ -38,7 +38,8 @@ The shared writer function creates the private folder and writes one ignore file
 1. `bundle` is the path from the branch's private folder, never the full path on the machine. It's `null`, `needs` is empty, when the branch has no bundle wfctl could read.
 2. `heads` is sorted by SHA and has each head once. It includes every head the run records name, and every head the old bundle held.
 3. `reason` is present only on `not-kept`.
-4. Nothing in the file names a review group, a run, or text from Git.
+4. `kept_earlier` is `true` on a `not-kept` head that an earlier removal kept. The list replaces the one that said `kept`, so without it the next removal would call the commit missing.
+5. Nothing in the file names a review group, a run, or text from Git.
 
 ## States
 
@@ -46,7 +47,7 @@ The shared writer function creates the private folder and writes one ignore file
 | --- | --- |
 | `on-main` | `main` on the remote has the commit |
 | `kept` | A bundle wfctl could read holds it after the removal |
-| `missing` | Neither the clone nor a readable bundle has it, the old bundle wasn't unreadable, and the list already on disk doesn't give it as `kept` or `bundle-elsewhere` |
+| `missing` | Neither the clone nor a readable bundle has it, the old bundle wasn't unreadable, and the list already on disk doesn't give it as `kept`, `bundle-elsewhere`, or `kept_earlier` |
 | `not-kept` | Anything else, with a reason |
 
 wfctl decides them in that order. When `main` can't be found, no head is `on-main`.
@@ -61,7 +62,7 @@ wfctl decides them in that order. When `main` can't be found, no head is `on-mai
 | `old-bundle-unreadable` | can't read the earlier bundle |
 | `incomplete` | some of the commit's files are gone |
 | `cannot-write` | can't write to the private folder |
-| `timed-out` | Git took longer than 60 seconds |
+| `timed-out` | Git took too long |
 | `git-failed` | Git couldn't build the bundle |
 | `bundle-elsewhere` | an earlier removal kept them in another bundle |
 | `bundle-in-use` | another removal is using the bundle |
