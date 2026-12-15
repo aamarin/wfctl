@@ -5,6 +5,7 @@
 | Run | Reason | What made it due |
 | --- | --- | --- |
 | code 1 | first | first |
+| code 2 | correction | new commits |
 | security 1 | first | first |
 | security 2 | correction | new commits |
 
@@ -12,7 +13,8 @@
 
 | Run | Findings | Caused by earlier fixes | Ended |
 | --- | --- | --- | --- |
-| code 1 | 1 warning, 1 nit | unavailable | completed |
+| code 1 | 1 warning, 1 nit | 0 | completed |
+| code 2 | 1 warning | unavailable | completed |
 | security 1 | 1 low | 0 | completed |
 | security 2 | 1 low | unavailable | completed |
 
@@ -25,24 +27,25 @@
 | Run | Output tokens | Elapsed |
 | --- | --- | --- |
 | code 1 | unavailable | 1m 56s |
+| code 2 | unavailable | 1m 35s |
 | security 1 | unavailable | 1m 38s |
 | security 2 | unavailable | 1m 25s |
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 208 | measured |
-| tokens.cache_write | 807,818 | measured |
-| tokens.cache_read | 10,691,191 | measured |
-| tokens.output | 75,557 | measured |
-| calls | 100 | measured |
-| agent_time | 882 | measured |
-| agent_effort | 1,185 | measured |
+| tokens.input | 252 | measured |
+| tokens.cache_write | 931,365 | measured |
+| tokens.cache_read | 13,324,009 | measured |
+| tokens.output | 96,670 | measured |
+| calls | 122 | measured |
+| agent_time | 1,152 | measured |
+| agent_effort | 1,524 | measured |
 | uncertain_effort | 0 | measured |
 | measuring_time | 0 | measured |
-| waiting_time | 1,810 | measured |
-| prompts | 20 | measured |
+| waiting_time | 3,898 | measured |
+| prompts | 22 | measured |
 | compactions | 0 | measured |
-| review_time | 299 | measured |
+| review_time | 394 | measured |
 | restarts | 0 | measured |
 | session_start | 2026-12-15T03:48:24Z | measured |
 | session_end | 2026-12-15T04:04:11Z | measured |
@@ -51,11 +54,11 @@
 | --- | --- | --- | --- | --- | --- |
 | unattributed | 10 | 2390 | — | — | 19 |
 | planning | 28 | 27056 | 0 | 27056 | 562 |
-| review | 45 | 37527 | 0 | 37527 | 425 |
+| review | 59 | 48333 | 0 | 48333 | 512 |
 | implementation | 11 | 2704 | 0 | 2704 | 35 |
-| correction | 6 | 5880 | 0 | 5880 | 93 |
+| correction | 14 | 16187 | 0 | 16187 | 337 |
 
-- Attributed: 97% of output tokens (0% recorded, 97% inferred)
+- Attributed: 98% of output tokens (0% recorded, 98% inferred)
 - Unattributed: no-activity-evidence 1,804, no-step-event 586
 - Usage collection: measured
 
@@ -64,7 +67,7 @@
 | unknown | 2 | 586 | 5 |
 | planning | 38 | 35520 | 630 |
 | implementation | 11 | 2704 | 35 |
-| review | 49 | 36747 | 464 |
+| review | 71 | 57860 | 795 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 
