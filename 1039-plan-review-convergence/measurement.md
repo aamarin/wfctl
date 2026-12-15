@@ -15,6 +15,7 @@
 | security 3 | correction | after a sign-off |
 | security 4 | correction | new commits |
 | security 5 | correction | new commits |
+| security 6 | correction | new commits |
 | plan 1 | first | first |
 | plan 2 | correction | changed input |
 | plan 3 | correction | changed input |
@@ -44,6 +45,7 @@
 | security 3 | 1 medium, 1 low | 1 | completed |
 | security 4 | 2 low | 2 | completed |
 | security 5 | 2 low | unavailable | completed |
+| security 6 | 1 low | unavailable | completed |
 | plan 1 | 4 blocker, 14 major, 8 minor | 4 | unsatisfied |
 | plan 2 | 16 major, 11 minor | 3 | satisfied |
 | plan 3 | 6 major, 6 minor | 6 | satisfied |
@@ -58,8 +60,8 @@
 | testing 6 | unavailable | unavailable | finished |
 | testing 7 | unavailable | unavailable | unrecorded |
 
-- Verify runs: 11, of which 11 passed
-- Sign-offs: 3
+- Verify runs: 14, of which 14 passed
+- Sign-offs: 4
 - PR: 1,195
 
 ## What it cost
@@ -77,6 +79,7 @@
 | security 3 | 9,749 | 1m 45s |
 | security 4 | 9,058 | 2m 03s |
 | security 5 | 10,906 | 2m 33s |
+| security 6 | 12,625 | 2m 26s |
 | plan 1 | 37,685 | unavailable |
 | plan 2 | 23,738 | unavailable |
 | plan 3 | 34,235 | unavailable |
@@ -93,43 +96,44 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 2,720 | measured |
-| tokens.cache_write | 6,305,933 | measured |
-| tokens.cache_read | 204,590,625 | measured |
-| tokens.output | 1,095,722 | measured |
-| calls | 1,325 | measured |
-| agent_time | 17,494 | measured |
-| agent_effort | 22,540 | partial |
+| tokens.input | 2,918 | measured |
+| tokens.cache_write | 7,008,720 | measured |
+| tokens.cache_read | 216,951,058 | measured |
+| tokens.output | 1,166,910 | measured |
+| calls | 1,419 | measured |
+| agent_time | 18,304 | measured |
+| agent_effort | 23,482 | partial |
 | uncertain_effort | 90 | measured |
-| measuring_time | 168 | measured |
-| waiting_time | 38,753 | measured |
-| prompts | 87 | measured |
+| measuring_time | 174 | measured |
+| waiting_time | 68,594 | measured |
+| prompts | 103 | measured |
 | compactions | 0 | measured |
-| review_time | 1,440 | partial |
-| restarts | 9 | measured |
+| review_time | 1,586 | partial |
+| restarts | 11 | measured |
 | session_start | 2026-12-14T12:33:28Z | measured |
-| session_end | 2026-12-15T04:47:38Z | measured |
+| session_end | 2026-12-15T13:00:11Z | measured |
 | pr_opened | 1,195 | measured |
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
-| unattributed | 243 | 132528 | — | — | 6245 |
+| unattributed | 294 | 167832 | — | — | 6661 |
 | planning | 323 | 239571 | 0 | 239571 | 3405 |
-| verification | 76 | 65145 | 0 | 65145 | 1047 |
-| review | 396 | 425539 | 395481 | 30058 | 5611 |
-| correction | 144 | 134843 | 0 | 134843 | 3864 |
+| verification | 88 | 78547 | 0 | 78547 | 1173 |
+| review | 412 | 439675 | 408106 | 31569 | 5749 |
+| correction | 159 | 143189 | 0 | 143189 | 4081 |
 | implementation | 143 | 98096 | 0 | 98096 | 1741 |
 
-- Attributed: 88% of output tokens (36% recorded, 52% inferred)
-- Unattributed: no-activity-evidence 821, no-evidence-after-review 114,294, no-step-event 429, pass-findings-not-recorded 16,451, run-never-completed 533
+- Attributed: 86% of output tokens (35% recorded, 51% inferred)
+- Unattributed: no-activity-evidence 821, no-evidence-after-review 149,598, no-step-event 429, pass-findings-not-recorded 16,451, run-never-completed 533
 - Usage collection: measured
 
 | Position | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
 | unknown | 3 | 429 | 17 |
 | planning | 692 | 630409 | 12123 |
-| implementation | 391 | 255802 | 6603 |
-| review | 239 | 209082 | 3170 |
+| implementation | 434 | 279761 | 6993 |
+| review | 245 | 214248 | 3213 |
+| complete | 45 | 42063 | 464 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 
