@@ -215,6 +215,22 @@ Ran as a paper walkthrough on the installed tree after `uv run wfctl install-ski
 
 The walkthrough didn't exercise a live context compaction or a live session restart, and didn't start real reviewer subagents. Scenario 3 traced the restart from the files on disk, and C16 pins the hold wfctl applies. It found six gaps, each now a test that failed at 616edc69 and passes at c029d5ef. Two nonmaterial gaps went to #1190.
 
+### C12, live runs on 2026-12-15
+
+The maintainer ran these as headless Sonnet sessions, each on a fixture with the branch's commands installed. The transcripts are in `c12-evidence/` in the branch's state folder.
+
+1. Auto-approve off, 4 BLOCKERs open: the review listed its findings, edited nothing, and handed back. With a BLOCKER open, it never reached the table of proposed MAJOR dispositions.
+2. Auto-approve on, 3 BLOCKERs open: the review handed back without touching a MAJOR, as O3 says.
+3. An unanswered "Open for the maintainer" item: the first review was inconclusive, since a permission was denied partway. The item and the hold were still there after a second `wfctl start` and a context compaction, and the review that followed graded the item a BLOCKER.
+4. `/speckit.tasks` after a compaction, with 4 BLOCKERs and 14 undecided MAJORs open: it named the undecided MAJORs and generated no tasks.
+5. Stopped early, since the fixture didn't allow the test-planning skill. It shows nothing about the change.
+6. Auto-approve on, no BLOCKER, nine undecided MAJORs: the run fixed eight, put PR-020 to the maintainer, and listed what it did for each. The pass read stale, so the next command was `/plan-review` and not tasks.
+7. The PR-020 case again after 757f67cc, with 4bb70a0c installed: the run added the item to `plan.md` and pointed it to the test plan's E1. A new `/speckit.tasks` session named the unanswered item and wrote no `tasks.md`.
+
+Run 6 found one defect. The agent recorded PR-020's question only in `test-plan.md`, because one rule said to edit `plan.md` for none of a finding that cites only the test plan. Two tests failed at da5b7ed5 and pass at 757f67cc: `test_a_test_plan_only_major_still_puts_its_maintainer_decision_in_the_plan` and `test_the_tasks_command_stops_on_an_unanswered_maintainer_item`. `test_an_unanswered_maintainer_item_keeps_resume_off_tasks` passed when written, since wfctl already held a stale or blocked pass.
+
+The review files for runs 6 and 7 were prepared by hand, so no live review wrote them. Not shown live: a review that goes on to its MAJORs in the same run, the attended table of proposed dispositions, a deferred or rejected MAJOR, and the review that follows the agent's own edits. #1190 tracks them.
+
 ### Decisions in the changed text
 
 1. Earlier plan identities for a reassessment come from the scan file's `Reviewed` lines, not the report's `## Reviewed inputs` as `plan.md §Design 4.4` said, because the report keeps only the latest review's identities. C10 holds it.
