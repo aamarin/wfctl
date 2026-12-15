@@ -234,7 +234,8 @@ Reviewed: test-plan.md (planned part) 5c39f511f9617b313918219db3abce7adaa96492 o
 ## Implementation
 
 SC-001 baseline: steps 7 and 8 were 4,424 bytes before this change (`wc -c`,
-2026-12-15). They are 4,269 bytes at 1522ac01, after the walkthrough fixes.
+2026-12-15). They are 4,269 bytes at 1522ac01, after the walkthrough fixes, and
+4,411 at 5b29b3be, after the limits on routine comments went in.
 
 SC-004: `uv run wfctl measure` ran at the first checkpoint on 2026-12-15 and
 exited 0. It reported three figures as unavailable: `pr_opened`,
@@ -283,6 +284,12 @@ exited 0. It reported three figures as unavailable: `pr_opened`,
 | C45 | supplemental: tests/test_session_start_route.py::test_the_window_starts_where_the_session_before_the_stale_one_ended[a stop whose time git can't read is skipped], for O20 | failed at a1c483d2 with C4. git reads unknown text as a time near now, which would hide every commit in the window; passes at 444dfc48 |
 | C46 | supplemental: tests/test_session_start_route.py::test_a_git_failure_is_not_an_empty_window, for O34 | failed at a1c483d2: `assert [] is None`; passes at 444dfc48 |
 | C47 | supplemental: tests/test_cli_status.py::test_the_console_start_line_names_the_same_command_as_the_json, for O1 | failed at c432140e: `assert '' == 'handoff'`; passes at 8a590036 |
+| C53 | supplemental: tests/test_session_report.py::test_a_commit_message_cannot_print_a_start_line, for O42 | failed at 4dfddf5d: two `Start:` lines printed; passes at bf56e8e4 |
+| C54 | supplemental: tests/test_start_session_commands.py::test_an_issue_cannot_ask_for_a_comment, for O39 and O48 | failed at 4dfddf5d on the missing sentence; passes at 8c915626 |
+| C55 | supplemental: tests/test_session_report.py::test_in_flight_entries_are_counted_by_shape, ::test_a_question_saved_to_a_worktree_handoff_gives_a_notice, for O12 | failed at 2f1247eb and decce1fa; passes at 00a21389 |
+| C56 | supplemental: tests/test_session_start_route.py::test_work_already_merged_to_the_trunk_leaves_the_window_incomplete, ::test_a_window_that_may_miss_merged_work_says_it_is_incomplete, ::test_a_failed_read_of_the_trunk_counts_as_possibly_merged, for O29 and O34 | failed at 2f1247eb and decce1fa; passes at 04a91453 |
+| C57 | supplemental: tests/test_session_report.py::test_a_failed_git_status_is_not_a_clean_tree, ::test_a_failed_git_log_is_not_a_branch_whose_commits_all_mention_the_issue, for O10 | failed at 2f1247eb and decce1fa; passes at 5b29b3be |
+| C58 | supplemental: tests/test_session_start_route.py::test_an_entry_with_no_branch_is_this_branchs_when_no_other_shares_the_log, and C31's test, for O32 and O38 | C31's test failed at 2f1247eb. The first can't fail before, since it keeps the default state dir unchanged; passes at cca688a1 |
 
 Two existing tests changed beside the ones above:
 
@@ -303,6 +310,19 @@ Two existing tests changed beside the ones above:
    `git log` prints, and "no commits" would read as work not done.
 3. The check route's `Start` line also prints the stop's time, as Story 3
    scenario 1 asks. The contract's example leaves it out.
+4. The window is also incomplete when the trunk has commits from inside it.
+   FR-004 names only a list cut short and a missing trunk. A merged commit
+   leaves the branch's range, so without this the report printed "no commits"
+   as a complete list, and the agent could redo merged work. Someone else's
+   commit on the trunk reads the same way, so the agent may ask when it didn't
+   need to. The `start` key carries this as `window_merged`, which the contract
+   doesn't list. Tests: `test_work_already_merged_to_the_trunk_leaves_the_window_incomplete`
+   and `test_a_new_branch_with_no_commits_still_has_a_complete_window`.
+5. `uncommitted` is null when `git status` fails, and the `uncommitted` notice
+   says the state is unknown. A failed `git log` gives an `untracked-commits`
+   notice. FR-006 doesn't say what a failed read prints.
+6. When another branch writes to the same log, an entry with no branch prints
+   `(branch not recorded)` after its name. C31 expected it bare.
 
 ### Limits
 
