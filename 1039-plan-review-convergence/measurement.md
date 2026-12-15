@@ -93,13 +93,13 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 2,696 | measured |
-| tokens.cache_write | 6,255,373 | measured |
-| tokens.cache_read | 202,294,542 | measured |
-| tokens.output | 1,086,660 | measured |
-| calls | 1,313 | measured |
-| agent_time | 17,312 | measured |
-| agent_effort | 22,359 | partial |
+| tokens.input | 2,712 | measured |
+| tokens.cache_write | 6,295,870 | measured |
+| tokens.cache_read | 203,765,543 | measured |
+| tokens.output | 1,093,607 | measured |
+| calls | 1,321 | measured |
+| agent_time | 17,466 | measured |
+| agent_effort | 22,512 | partial |
 | uncertain_effort | 90 | measured |
 | measuring_time | 168 | measured |
 | waiting_time | 38,753 | measured |
@@ -115,12 +115,12 @@
 | --- | --- | --- | --- | --- | --- |
 | unattributed | 243 | 132528 | — | — | 6245 |
 | planning | 323 | 239571 | 0 | 239571 | 3405 |
-| verification | 75 | 64795 | 0 | 64795 | 1032 |
-| review | 395 | 425170 | 395481 | 29689 | 5532 |
-| correction | 134 | 126500 | 0 | 126500 | 3781 |
+| verification | 76 | 65145 | 0 | 65145 | 1047 |
+| review | 396 | 425539 | 395481 | 30058 | 5611 |
+| correction | 140 | 132728 | 0 | 132728 | 3837 |
 | implementation | 143 | 98096 | 0 | 98096 | 1741 |
 
-- Attributed: 88% of output tokens (36% recorded, 51% inferred)
+- Attributed: 88% of output tokens (36% recorded, 52% inferred)
 - Unattributed: no-activity-evidence 821, no-evidence-after-review 114,294, no-step-event 429, pass-findings-not-recorded 16,451, run-never-completed 533
 - Usage collection: measured
 
@@ -129,7 +129,7 @@
 | unknown | 3 | 429 | 17 |
 | planning | 692 | 630409 | 12123 |
 | implementation | 391 | 255802 | 6603 |
-| review | 227 | 200020 | 2993 |
+| review | 235 | 206967 | 3143 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 
