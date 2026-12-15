@@ -1,0 +1,130 @@
+# Implementation Plan: Acceptance-driven scope
+
+**Branch**: `1183-acceptance-driven-scope` | **Date**: 2026-12-15 | **Spec**: [spec.md](spec.md)
+
+## Summary
+
+wfctl keeps a copy of the issue text a branch agreed to deliver, and reports when the live issue differs. The agent records a typo fix itself and asks the maintainer about anything else. The shared findings skill then judges each finding against that agreed text, and says when the work is enough.
+
+The code is one new module and a `wfctl scope` command with three verbs. The session report, `wfctl resume`, `wfctl pre-open`, and `wfctl check-body` read what it records. The rest is text in skills and commands that already exist.
+
+## Technical Context
+
+**Language/Version**: Python 3.11+
+**Primary Dependencies**: `typer` and `rich`, already present. The difference uses the standard library's `difflib`
+**Storage**: three markdown files in the branch's spec folder ([data-model.md](data-model.md))
+**Testing**: pytest with a fake tracker backend, and walkthroughs on installed skills
+**Target Platform**: wherever wfctl runs
+**Project Type**: CLI, with the skills it ships
+**Performance Goals**: the session report stays inside its one 15-second tracker bound
+**Constraints**: `_scope.py` loads only the standard library at its top level, since the worktree guard loads it before each shell command
+**Scale/Scope**: one module, three verbs, four readers, and the skill and command files in `contracts/readers-and-callers.md`
+
+## Design records read
+
+- `docs/architecture/design/1183-agreed-text-apart-from-changes.md`, listed in design.md, proposed
+- `docs/architecture/agreed-scope-kept-with-specs.md`, proposed. On 2026-12-15 the orchestrator's message, pasted into this session, quoted the maintainer as saying "accepted all three proposals, tell the agents to continue", and said to plan on the text as written. That's a relay, so the maintainer's own confirmation is `wfctl arch accept`, which hasn't run. The worktree guard refuses the PR until it has. If the maintainer changes the text first, this plan is revised before any more code
+
+`wfctl arch context` printed 78 accepted records. These shape the plan:
+
+| Record | What it means here |
+| --- | --- |
+| `contexts-are-packages` | The module goes in `wfctl/evidence/`, and session code imports it from the package |
+| `a-rule-is-expressed-as-a-check` | `check-body` checks that each editorial edit is in the PR body |
+| `findings-resolved-by-shared-method` | The judgment goes in `resolving-engineering-findings`, and callers point to it |
+| `test-plan-in-spec-folder` | The saved scope sits beside the plan that lists it |
+| `testing-policy` | A failing test is committed before each behavior change |
+| `vendor-upstream-skills` | No Spec Kit-derived `SKILL.md` is edited |
+| `change-carries-release-note` | The branch adds `changes/1183.addition.md` |
+
+## Constitution Check
+
+This repository has no constitution. These gates come from `AGENTS.md` and the plan template.
+
+- [x] Validation plan exists: `uv run pytest`, `ruff`, `mypy`, the import check, `wfctl doctor`, and the cases in test-plan.md.
+- [x] Complexity is justified: no dependency, pipeline step, skill, or review is added. The new reference file keeps the settling rules in one place for its callers.
+- [x] Ownership is stated in the table below.
+- [x] No import breaks the Context Map, and no baseline line is added (research R4).
+- [x] Nothing under `.agents/` is edited by hand.
+
+| Value | Who decides it | Why not the other side |
+| --- | --- | --- |
+| Whether the issue still matches | wfctl | The agent's memory can be cleared, and the issue can change while it works |
+| Whether an edit is editorial | The agent | wfctl can't judge what text means |
+| Whether a requirement joins the branch | The maintainer | The agent would widen its own assignment |
+| Whether the criteria are met | The agent, shown in the PR body | Issues have no fixed format wfctl could read |
+
+The gates still hold now that the contracts are written.
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+1183-acceptance-driven-scope/
+├── design.md, spec.md, test-plan.md
+├── plan.md, research.md, data-model.md, quickstart.md
+└── contracts/
+    ├── scope-command.md
+    └── readers-and-callers.md
+```
+
+### Source Code (repository root)
+
+```text
+wfctl/
+├── cli.py                          # the scope commands, the lines `resume` prints, and one check-body source
+├── evidence/
+│   ├── _scope.py                   # new: state, difference, save, record, pre-open check
+│   ├── _pre_open.py                # one CHECKS entry
+│   └── __init__.py                 # lazy exports
+├── session/_session_report.py      # the fourth read and its notice
+└── agents/                         # the files contracts/readers-and-callers.md lists
+tests/
+├── test_scope.py                   # new: module and command
+├── test_scope_callers.py           # new: skill and command wiring
+└── test_pre_open.py, test_session_report.py, and the check-body tests
+docs/reference.md                   # the command's reference entry
+changes/1183.addition.md
+```
+
+**Structure Decision**: `_scope.py` holds the rules and returns a result. `cli.py` only parses options and prints.
+
+## How it works
+
+1. **State.** `scope_state(repo_root, branch)` applies the seven rules in data-model.md. It returns the state, the issue key, the live id, the row that applies, the changed lines, and what's kept out. The command, the session report, `resume`, and pre-open all call it, so they give the same answer.
+2. **Writes.** `save` and `record` follow `contracts/scope-command.md`. Each one reads the issue itself, so the agent never passes in the text that gets saved. `save` also compares the live id with the issue row of an older test plan (research R9).
+3. **Readers.** They follow `contracts/readers-and-callers.md`. `check-body` reads only the saved rows. `resume` is what covers `/plan-review`, `/speckit.tasks`, `/speckit.decompose`, and the review panel. `speckit-orchestrate` runs it before each step and gains one line that has the agent settle the change first, so none of those files is edited (research R8).
+4. **Skills.** The settling rules are in one reference file. The other callers name the check and link to it. It also says what to do in each state, so a tracker timeout doesn't stop a run. A requirement that's kept out is marked withdrawn in the test plan, which is where a testing reviewer reads it (research R10).
+
+## Order of work
+
+Each slice starts with its failing tests and leaves the suite green.
+
+| Slice | Delivers | Needs |
+| --- | --- | --- |
+| A | `_scope.py` and the three commands (US1, US2) | — |
+| B | The session notice, the lines `resume` prints, the pre-open check, and the `check-body` source (US1, US4, US5) | A |
+| C | The findings method, the settling reference, and the line in `speckit-orchestrate` (US1, US3, US4) | A, B |
+| D | The callers, the test plan's input, and the reference docs (US1, US2, US4) | A, C |
+| E | Install, walkthroughs, and the release note | B, C, D |
+
+## Risks
+
+| Risk | What we do |
+| --- | --- |
+| The worktree guard slows down, since it loads `_pre_open` | A test checks what that import loads |
+| Auto-continue pushes the agent past a scope question | #1104 fixes this and hasn't merged. The walkthrough notes whether it was present |
+| Existing `pre-open` tests see a new problem, since their branches have no saved scope | A fixture with no tracker reads as `not-applicable`. Any that configures one gets a saved scope |
+| #1182 and #1190 edit files this change must leave alone | This change doesn't edit them, and the branch merges `main` before its first review |
+| An agent records an amendment nobody made | The record accepts this limit. The PR body lists each amendment with who decided and where, and `check-body` reports one it leaves out |
+| The agent reads the line `resume` prints and starts the next step anyway | `speckit-orchestrate` step 3 tells it to settle the change first. The walkthrough for the #1039 edit runs at the end of slice D, not E, so a failure is found while those files are still open |
+| #1181 edits `speckit-orchestrate` too | The two branches agree on the one line before either merges. Whichever merges second takes the other's version |
+| An edit arrives while a review is running | It's noticed when that step ends. Catching it sooner means editing `/plan-review`, which #1182 and #1190 hold |
+| `resume` waits on a slow tracker | One read, with the tracker's own timeout, and only when a scope is saved |
+
+## Complexity Tracking
+
+| Item | Why needed | Simpler alternative rejected because |
+| --- | --- | --- |
+| Gates from `AGENTS.md` instead of a constitution | The repository has no `.specify/memory/constitution.md` | A gate with no source checks nothing |
