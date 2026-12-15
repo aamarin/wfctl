@@ -244,6 +244,8 @@ A `KeyError` or a missing round file at 9f362b0b or 6b7603c3 means the code reco
 | C51 | tests/test_rounds.py::test_a_finding_that_mentions_another_is_still_read, for O6 | can't fail before: shows behavior the fix keeps; passes at 3dfe7e72 |
 | C56 | tests/test_rounds_measure.py::test_a_rejected_duplicate_leaves_the_original_undecided, for O28 | can't fail before: shows behavior the fix keeps; passes at 4af7fb0a |
 | C4 | tests/test_rounds.py::test_only_a_testing_finding_can_be_escalated, for O2 | changed for a code review finding: it now checks the refusal's wording, and failed at 9861259c; passes at 1baadb3d |
+| C58 | tests/test_rounds.py::test_an_identity_stored_unchecked_doesnt_show_a_fix, for O12 | failed at fa295513: `Failed: DID NOT RAISE FindingsRefused`; added for a security review finding; passes at bd420030 |
+| C59 | tests/test_rounds.py::test_a_withheld_fix_recorded_again_says_to_leave_it_out, for O12 | failed at fa295513: `AssertionError: assert 'leave PR-001 out of the table' in ...`; added for a security review finding; passes at 97546a38 |
 | C40 | walkthrough: the shipped reader over every stored report, for O27 | ran again at 3dfe7e72: 91 of 96 reports read. It refused the same five as before and no others |
 
 ### Gaps
