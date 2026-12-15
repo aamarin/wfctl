@@ -36,26 +36,28 @@ The agent checks this before it asks anything.
 | Question | Who decides |
 | --- | --- |
 | A choice that fits the accepted requirements and records, including one an accepted record already settles | Agent, which reports it as its own decision |
-| A correction to a plan or document that changes no requirement | Agent, which reports it |
+| A routine correction that stays within the accepted requirements, the architectural decisions, and the agent's existing authorization | Agent, which reports it |
 | A business rule no source states | User |
 | A material risk the accepted records don't cover | User |
 | A change to an accepted decision, or an exception to a required check | User |
 | An approval the workflow reserves, such as a merge, a sign-off, or more review rounds | User |
 | A review finding, or a change in scope | `resolving-engineering-findings` says who |
 
-If the agent can't tell which row applies, it asks, and says what it's unsure
-about. A decision the agent made is never recorded as the user's.
+If the agent can't tell which row applies, it checks the requirements and accepted
+records that apply. If they don't settle it, it treats the decision as the user's and
+says what it's unsure about. A decision the agent made is never recorded as the user's.
 
 ### What a question contains
 
 1. What happens now, who it affects, and why it matters.
-2. The recommendation and the evidence for it. The agent recommends the smallest
+2. The realistic alternatives, and what each would mean for the people affected.
+3. The recommendation and the evidence for it. The agent recommends the smallest
    action that is enough. If the evidence doesn't support a recommendation, the
    agent says so.
-3. What stays at risk or unknown, and the cost of another round of work when
+4. What stays at risk or unknown, and the cost of another round of work when
    that affects the choice.
-4. One decision, written as a question. Two approvals are never combined. For
-   example, allowing more review rounds doesn't accept the unreviewed commits.
+5. The decision, written as a question. Independent approvals can share a message, but
+   each one is its own question and needs its own answer. For example, allowing more review rounds doesn't accept the unreviewed commits.
 
 Technical detail follows only when it changes the decision or the user asks for
 it. These are the things a question has to make clear, not headings to fill in,
@@ -75,7 +77,8 @@ and a simple question may need two sentences.
 ### While a question is open
 
 ```
-agent asks                       the question, once
+agent asks                       the question, once in each session
+new session, question still open the question, once
 hook tells the agent to go on    "Still waiting on your answer above."
 user asks for detail             the detail, then the same decision in one line
 user doesn't answer              the question stays open, and nothing is approved
@@ -116,8 +119,8 @@ The examples on the issue are the evaluation cases. Three of them, reworded:
    rules tell the agent to write a request as a question, because #1104 detects
    the question mark.
 
-The record is `docs/architecture/questions-asked-by-shared-method.md`. It's
-proposed, and the maintainer accepts it.
+The record is `docs/architecture/questions-asked-by-shared-method.md`. The
+maintainer accepted it on 2026-12-15.
 
 ## Software design decisions
 
@@ -191,5 +194,4 @@ the personal skill, the evaluation cases, and a release note.
 
 ## Open Questions
 
-None block the design. The maintainer still has to accept the record, approve
-the rules, and decide whether to apply the diff to their personal skill.
+None block the design. The maintainer still has to approve the final text of the rules and decide whether to apply the diff to their personal skill.
