@@ -26,7 +26,7 @@ The commits follow the phases in `tasks.md`, so a reviewer can read one phase at
 
 | Issue | Tasks | Title | Estimate | Closes With |
 |-------|-------|-------|----------|-------------|
-| #1183 | T001-T078 | `[1183] Assess scope changes before expanding active development` | XL | this branch's PR. Obligations: O1, O2, O3, O4, O5, O6, O7, O8, O9, O10, O11, O12, O13, O14, O15, O16, O17, O18, O19, O20, O21, O22, O23, O24, O25, O26, O27, O28, O29, O30, O31, O32, O33, O34, O35, O36, O37, O38, O39, O40, O41, O42, O43, O44, O45, O46, O47, O48, O49, O50, O51, O52, O53, O54, O55, O56, O57, O58, O59 |
+| #1183 | T001-T079 | `[1183] Assess scope changes before expanding active development` | XL | this branch's PR. Obligations: O1, O2, O3, O4, O5, O6, O7, O8, O9, O10, O11, O12, O13, O14, O15, O16, O17, O18, O19, O20, O21, O22, O23, O24, O25, O26, O27, O28, O29, O30, O31, O32, O33, O34, O35, O36, O37, O38, O39, O40, O41, O42, O43, O44, O45, O46, O47, O48, O49, O50, O51, O52, O53, O54, O55, O56, O57, O58, O59, O60 |
 
 **Grouping pattern**: Single issue
 
@@ -41,7 +41,7 @@ The commits follow the phases in `tasks.md`, so a reviewer can read one phase at
 | 4 | Sequential | T037 to T040 | T040 gates |
 | 5 | Sequential | T041 to T049 | Edits the same skill as wave 4. T042 can run beside T041. T049 gates |
 | 6 | Sequential | T050 to T053 | Could run beside waves 4 and 5 in its own worktree. T053 gates |
-| 7 | Sequential | T065 to T078 | Edits the same skill as waves 4 and 5. T076 gates |
+| 7 | Sequential | T065 to T079 | Edits the same skill as waves 4 and 5. T076 gates |
 | 8 | Sequential | T054 to T062 | T054 and T055 can run together. T057 merges `main` before the first review. T062 gates |
 
 Until #1182 (PR #1225) merges, only the command track in `tasks.md` runs, under "What can start now". T063 and T064 come before any skill edit.
