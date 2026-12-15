@@ -96,42 +96,42 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 2,918 | measured |
-| tokens.cache_write | 7,008,720 | measured |
-| tokens.cache_read | 216,951,058 | measured |
-| tokens.output | 1,166,910 | measured |
-| calls | 1,419 | measured |
-| agent_time | 18,304 | measured |
-| agent_effort | 23,482 | partial |
+| tokens.input | 2,970 | measured |
+| tokens.cache_write | 7,077,927 | measured |
+| tokens.cache_read | 221,522,384 | measured |
+| tokens.output | 1,183,237 | measured |
+| calls | 1,444 | measured |
+| agent_time | 18,510 | measured |
+| agent_effort | 23,687 | partial |
 | uncertain_effort | 90 | measured |
 | measuring_time | 174 | measured |
-| waiting_time | 68,594 | measured |
-| prompts | 103 | measured |
+| waiting_time | 69,324 | measured |
+| prompts | 107 | measured |
 | compactions | 0 | measured |
 | review_time | 1,586 | partial |
 | restarts | 11 | measured |
 | session_start | 2026-12-14T12:33:28Z | measured |
-| session_end | 2026-12-15T13:00:11Z | measured |
+| session_end | 2026-12-15T14:22:05Z | measured |
 | pr_opened | 1,195 | measured |
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
-| unattributed | 294 | 167832 | — | — | 6661 |
+| unattributed | 319 | 184159 | — | — | 6852 |
 | planning | 323 | 239571 | 0 | 239571 | 3405 |
 | verification | 88 | 78547 | 0 | 78547 | 1173 |
 | review | 412 | 439675 | 408106 | 31569 | 5749 |
 | correction | 159 | 143189 | 0 | 143189 | 4081 |
 | implementation | 143 | 98096 | 0 | 98096 | 1741 |
 
-- Attributed: 86% of output tokens (35% recorded, 51% inferred)
-- Unattributed: no-activity-evidence 821, no-evidence-after-review 149,598, no-step-event 429, pass-findings-not-recorded 16,451, run-never-completed 533
+- Attributed: 84% of output tokens (34% recorded, 50% inferred)
+- Unattributed: no-activity-evidence 821, no-evidence-after-review 165,925, no-step-event 429, pass-findings-not-recorded 16,451, run-never-completed 533
 - Usage collection: measured
 
 | Position | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
 | unknown | 3 | 429 | 17 |
 | planning | 692 | 630409 | 12123 |
-| implementation | 434 | 279761 | 6993 |
+| implementation | 459 | 296088 | 7184 |
 | review | 245 | 214248 | 3213 |
 | complete | 45 | 42063 | 464 |
 
