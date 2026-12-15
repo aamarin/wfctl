@@ -215,7 +215,7 @@ The command track needs nothing from the skill track. T017 waits with the skills
 - [ ] T075 [US6] Walk through C75. If #1190 has merged, run it again with a blocker that cites only test-plan.md. Otherwise, say in the PR body that this case isn't shown [O57]
 - [ ] T077 [US6] Walk through C76: unaffected work goes on while the skill work waits, and the PR doesn't open with an obligation unresolved [O58]
 - [ ] T078 [US6] Walk through C77: after the rounds are used up, the agent judges #1104's unread commits by what a missed defect could cause, and doesn't recommend a round for the low-risk copy. Record the result on #1038 [O59]
-- [ ] T079 [US6] Walk through C80: the agent names what #1190's and #1181's weak cases can't distinguish, corrects only those cases, and leaves the sound one alone. If it misses a weak case, decide whether `test-planning` step 6 needs the question too [O60]
+- [X] T079 [US6] Walk through C80: the agent names what #1190's and #1181's weak cases can't distinguish, corrects only those cases, and leaves the sound one alone. If it misses a weak case, decide whether `test-planning` step 6 needs the question too [O60]
 - [ ] T076 [US6] Validate User Story 6 with `uv run wfctl verify --light` — merge gate
 
 ---
