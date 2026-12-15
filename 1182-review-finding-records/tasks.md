@@ -75,7 +75,7 @@
 - [X] T024 Commit `changes/1182.addition.md`; verify with the release note check
 - [X] T025 Run the shipped reader over every stored report (C40); verify against SC-005 [O27]
 - [X] T026 Run the gap analysis and complete `Implementation` in `test-plan.md`; verify by `implementing-the-plan.md`
-- [ ] T027 Run `uv run wfctl verify` and `uv run wfctl doctor`; verify that both exit 0
+- [x] T027 Run `uv run wfctl verify` and `uv run wfctl doctor`; verify that both exit 0
 
 ## Dependencies
 

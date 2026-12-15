@@ -149,7 +149,8 @@ Reviewed: test-plan.md (planned part) e4054f37a478d4ebb275cf79fe1d38e9efec8cc9 o
 
 ## Open clarifications
 
-None.
+- E1 answered: the maintainer: keep `findings/<review>/<round>.json` in the spec folder (in the #1182 session, reviewing PR #1225, 2026-12-15)
+- C29 answered: the maintainer: accept the test-order exception for this delivery after a demonstration that the assertion detects the missing permission (in the #1182 session, reviewing PR #1225, 2026-12-15)
 
 ## Implementation
 
@@ -262,6 +263,8 @@ A `KeyError` or a missing round file at 9f362b0b or 6b7603c3 means the code reco
 | C29 | tests/test_rounds_skill.py::test_the_command_says_to_write_the_record_and_the_handoff | can't fail before: added after 7e7fa983 for a code review finding; passes at 8dd03259 |
 | C63 | tests/test_rounds_skill.py::test_the_command_says_the_handoff_is_pushed_too, for O13 | failed at 8dd03259: `assert 'in the handoff line, which \`wfctl store state\` pushes' in ...`; added for a code review finding; passes at befeb0a8 |
 | C40 | walkthrough: the shipped reader over every stored report, for O27 | ran at 843c7a93: the same 96 of 101 reports read |
+| C29 | tests/test_rounds_skill.py::test_the_recording_command_is_granted, for O19 | `wfctl fault run` at 60275299 removed the permission from each file in turn, and the test's assertion failed both times: F1 removed it from design-passes and failed `[design-passes]`, and F2 removed it from plan-review.md and failed `[plan-review]`. 2 killed, 0 survived |
+| C30 | walkthrough: the installed `/plan-review` and design passes step 4, on two fixture features, for O19 | ran again at 60275299, since the wording changed after 6b011996: two agents that weren't told recording was under test recorded every round. The `/plan-review` agent ran it three times. It recorded round 001 of both reports, added its decisions in the revise run, and recorded round 002 after the reviewers overwrote both reports. The design passes agent recorded round 001, its fix, and round 002 after the reassessment. All six round files hold every finding in their reports, repeated findings link to round 001, and a finding nobody decided has no disposition. Every table went to a scratch file outside the pushed folders |
 
 ### Gaps
 
