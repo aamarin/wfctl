@@ -49,7 +49,7 @@
 | testing 6 | unavailable | unavailable | finished |
 
 - Verify runs: 13, of which 13 passed
-- Sign-offs: 4
+- Sign-offs: 5
 - PR: 1,188
 
 ## What it cost
@@ -78,15 +78,15 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 1,928 | measured |
-| tokens.cache_write | 4,299,926 | measured |
-| tokens.cache_read | 122,927,773 | measured |
-| tokens.output | 638,160 | measured |
-| calls | 949 | measured |
-| agent_time | 5,340 | measured |
-| measuring_time | 6,800 | measured |
-| waiting_time | 28,844 | measured |
-| prompts | 72 | measured |
+| tokens.input | 1,948 | measured |
+| tokens.cache_write | 4,305,082 | measured |
+| tokens.cache_read | 124,885,027 | measured |
+| tokens.output | 639,705 | measured |
+| calls | 959 | measured |
+| agent_time | 5,682 | measured |
+| measuring_time | 6,801 | measured |
+| waiting_time | 29,519 | measured |
+| prompts | 76 | measured |
 | compactions | 3 | measured |
 | review_time | 1,235 | partial |
 | restarts | 4 | measured |
@@ -96,7 +96,7 @@
 
 | Stage | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
-| review | 849 | 536446 | 10289 |
+| review | 859 | 537991 | 10626 |
 | verification | 62 | 57466 | 648 |
 | correction | 38 | 44248 | 432 |
 
