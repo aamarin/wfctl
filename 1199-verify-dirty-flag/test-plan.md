@@ -87,7 +87,7 @@ Reviewed: test-plan.md (planned part) 89fc1b1d8290521f9988754d2386e12e6b8b9947 o
 
 ## Open clarifications
 
-None.
+- answered: E1, a verify event with no dirty flag doesn't count toward a fix, since missing evidence should not be interpreted as successful verification. Maintainer, in the session on 2026-12-15.
 
 ## Implementation
 
