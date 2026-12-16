@@ -47,7 +47,7 @@
 
 - Verify runs: 13, of which 12 passed
 - Sign-offs: 0
-- PR: unavailable
+- PR: 1,243
 
 ### More review
 
@@ -75,13 +75,13 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 1,884 | measured |
-| tokens.cache_write | 9,227,309 | measured |
-| tokens.cache_read | 160,803,018 | measured |
-| tokens.output | 1,195,572 | measured |
-| calls | 906 | measured |
-| agent_time | 19,624 | measured |
-| agent_effort | 26,687 | partial |
+| tokens.input | 1,892 | measured |
+| tokens.cache_write | 9,241,795 | measured |
+| tokens.cache_read | 162,220,319 | measured |
+| tokens.output | 1,198,311 | measured |
+| calls | 910 | measured |
+| agent_time | 19,682 | measured |
+| agent_effort | 26,744 | partial |
 | uncertain_effort | 1,252 | measured |
 | measuring_time | 0 | measured |
 | waiting_time | 22,324 | measured |
@@ -91,13 +91,14 @@
 | restarts | 1 | measured |
 | session_start | 2026-12-15T11:05:19Z | measured |
 | session_end | 2026-12-15T18:37:56Z | measured |
+| pr_opened | 1,243 | measured |
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
 | unattributed | 20 | 6651 | — | — | 91 |
 | planning | 94 | 121351 | 0 | 121351 | 1520 |
 | review | 395 | 531260 | 0 | 531260 | 7625 |
-| correction | 275 | 329507 | 0 | 329507 | 10418 |
+| correction | 279 | 332246 | 0 | 332246 | 10473 |
 | implementation | 122 | 206803 | 0 | 206803 | 6610 |
 
 - Attributed: 99% of output tokens (0% recorded, 99% inferred)
@@ -108,13 +109,12 @@
 | --- | --- | --- | --- |
 | unknown | 2 | 523 | 5 |
 | planning | 275 | 405558 | 4225 |
-| implementation | 329 | 428902 | 12338 |
+| implementation | 333 | 431641 | 12393 |
 | review | 300 | 360589 | 9696 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 
 ## Unavailable
 
-- pr_opened: no-open-pr-found
 - context_split: not-attributable
 - active_effort: not-recorded
