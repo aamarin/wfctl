@@ -61,6 +61,8 @@ The other reasons of this kind read:
 | The file can't be read | `round 002 is lost: its file can't be read` |
 | `plan.md` has a `Lost round` line, which is printed as written | ``a round is lost: plan.md says `- Lost round: 002` `` |
 | The report leaves out a finding a saved round lists | `the report leaves out PR-004, so a link may be lost` |
+| The latest round contradicts its report | `round 002 is damaged: it leaves out PR-002, which its report lists`, or `round 002 is damaged: it says PR-002 is open, and its report says fixed` |
+| Another file names an entry the round doesn't have | `round 002 is damaged: it leaves out PR-002, which round 003 links to`. The end can also read `which rounds 001 and 003 list` or `which its section in scans/plan-review.md names` |
 | A link names a finding no saved round lists | `no saved round lists PR-004, which PR-005 repeats, so a link may be lost` |
 
 If the current report has no saved round, it exits 1 and gives no count:
