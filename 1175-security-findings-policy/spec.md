@@ -26,6 +26,30 @@ Three terms are used throughout:
 - Q: Can the store print a step that releases a file it kept? → A: No. A user who follows anything the store prints can't send a report that failed a check. Basis: the maintainer required this on 2026-12-15.
 - Q: What is the exit code when a reviewer left a copy of another folder among the reports? → A: 0, if this checkout is the only one that wrote to the branch's own private folder. The copy stays, the store names it, and the branch's own reports are sent. Basis: the maintainer approved this case on 2026-12-15. The copy isn't one of the branch's reports, so nothing the user asked to sync is missing.
 
+## Partial delivery
+
+#1175 is a partial delivery. The maintainer decided on 2026-12-16 to deliver only the security guarantees that are established, to turn off any path that sends reports and can't guarantee where they go, and to move the rest to a follow-up issue. This section wins over the rest of the spec where they differ.
+
+**Delivered now**
+
+1. Reports and held findings stay on the machine, whatever `sync_security_findings` is set to. No code in the state store sends one.
+2. The rest of the state still syncs, and wfctl refuses a push that would send a report already in the history.
+3. If the main branch sets `sync_security_findings` to `true` and there are reports, the store keeps them, says this version doesn't send them, and exits 1. A worktree removal goes ahead.
+
+**Outstanding, kept as written for the follow-up issue**
+
+1. Sending reports to one confirmed private address: User Story 2, FR-006, FR-008, FR-009, FR-010, and the part of FR-014 about asking GitHub. FR-006 to FR-010 hold today only because nothing is sent.
+2. FR-025: wfctl names the command that downloads the trunk's `wfctl.json`. Today the named command doesn't always download it in a partial clone. Reading the setting still uses no network.
+3. FR-026: the store contacts only an address it has checked. Today wfctl gives git only a checked address, follows no submodule, and refuses a partial clone, but it can't rule out that the user's git settings or the remote's server make git contact another address. No report goes with it.
+4. FR-027: the next store can run after Ctrl-C. Today Ctrl-C reaches every program the store started, but a rebase it interrupts stays unfinished.
+
+**Workarounds, also in `docs/reference.md`**
+
+1. After Ctrl-C during a rebase, run `git rebase --abort` in the state repository, then run the store again.
+2. In a partial clone, run `git show refs/remotes/origin/main:wfctl.json` in the project, with the trunk's name in place of `main`.
+
+The PR doesn't close #1175 unless the maintainer says so.
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Reports stay on the machine by default (Priority: P1)
@@ -46,6 +70,8 @@ A user reviews a change in a project that hasn't said anything about sync. Their
 ---
 
 ### User Story 2 - A project allows sync to a private remote (Priority: P2)
+
+**Outstanding**: this story moves to the follow-up issue. See Partial delivery.
 
 A maintainer turns sync on in the project's main branch. Contributors whose state repository is private on GitHub get their reports on their other machines. Everyone else's reports stay local, and wfctl says why.
 
@@ -125,11 +151,11 @@ wfctl refuses to file a security finding. The agent gives the details to wfctl, 
 
 **What can leave the machine**
 
-- **FR-006**: The state store MUST send reports only if `sync_security_findings` is `true` on the project's main branch. A missing, invalid, or unreadable setting means no.
+- **FR-006** (outstanding, see Partial delivery): The state store MUST send reports only if `sync_security_findings` is `true` on the project's main branch. A missing, invalid, or unreadable setting means no.
 - **FR-007**: wfctl MUST read the setting with the same protections as `file_security_findings`, so a branch can't turn it on for itself.
-- **FR-008**: The state store MUST send reports only if the remote has exactly one push address and GitHub confirms that address is private. More than one address means no, and so does every other answer from GitHub, including no answer.
-- **FR-009**: The state store MUST run both checks before it copies the reports, and again right before it pushes. It MUST push only to the exact address it checked, whatever git's config says by then. If the push addresses changed since the check, it MUST push nothing, keep the reports local, and say why.
-- **FR-010**: The state store MUST send only the current project's reports. It sends a report only if marks wfctl wrote show that this checkout, and no other, wrote to every folder that could be the branch's private folder. If a mark is missing, names another checkout, or can't be read, the files stay.
+- **FR-008** (outstanding, see Partial delivery): The state store MUST send reports only if the remote has exactly one push address and GitHub confirms that address is private. More than one address means no, and so does every other answer from GitHub, including no answer.
+- **FR-009** (outstanding, see Partial delivery): The state store MUST run both checks before it copies the reports, and again right before it pushes. It MUST push only to the exact address it checked, whatever git's config says by then. If the push addresses changed since the check, it MUST push nothing, keep the reports local, and say why.
+- **FR-010** (outstanding, see Partial delivery): The state store MUST send only the current project's reports. It sends a report only if marks wfctl wrote show that this checkout, and no other, wrote to every folder that could be the branch's private folder. If a mark is missing, names another checkout, or can't be read, the files stay.
 - **FR-011**: The state store MUST leave a report out of its commit unless it copied that report itself after both checks passed. Deleting a report is the exception, and the store commits that.
 - **FR-012**: If a push would send a commit that holds a report, other than the one the state store just built for reports that passed both checks, the state store MUST push nothing. It MUST check what each push address lacks, and treat an address it can't read as lacking every report in the history. It never rewrites the commit. The message names each project whose reports stopped the push. A commit that only deletes reports doesn't count.
 - **FR-013**: If wfctl establishes that no report would go with it, the state store MUST push the rest of the state, whatever the setting or the remote. A file that wfctl can't tell from a report isn't part of the rest.
@@ -140,9 +166,9 @@ wfctl refuses to file a security finding. The agent gives the details to wfctl, 
 
 - **FR-015**: When sync is on and reports stay local, the state store MUST say why and exit 1, with two exceptions that exit 0: reports whose run isn't complete, and files in a folder inside the branch's own reviews whose writer wfctl can't confirm, when this checkout is the only one that wrote to the branch's private folder. When sync is off, it exits 0. If a push would send a report, FR-012 applies, and the exit code is 1 whatever the setting. The worktree removal goes ahead in every case.
 - **FR-016**: The state store MUST NOT print a remote's address or any part of it, and MUST NOT print what git, ssh, a hook, or `gh` said about a failure. It names the remote, or the push address by its position in the list `git remote get-url --push --all` prints. It gives the cause from a fixed list in wfctl, with what to check next. If no cause on the list matches, or more than one does, it MUST say it can't tell why, and name a command that shows the error, sends nothing, and commits no report. The same holds for git's error when it can't read the trunk's `wfctl.json`. The command MUST be one for the call that failed. If no single command shows that call's error, the store says so. Git MUST NOT ask for a login on the terminal during a store, since the question holds the address. This requirement doesn't cover the programs the user has set up for git, such as a login helper, a password program, ssh, or a hook. They can write an address to the user's terminal, and the maintainer accepted that limit on 2026-12-16. If an address holds a line break or another control character, whether from the remote's own setting or a rewrite rule, the store MUST contact nothing and say so. The maintainer decided this on 2026-12-16, after three corrections that hid only the password each missed an address.
-- **FR-025**: Reading a setting from the trunk MUST NOT use the network. If the clone lacks the trunk's `wfctl.json`, the setting counts as one wfctl can't read, and wfctl names the command that downloads the file.
-- **FR-026**: Only the state store's own fetch and push, including the check of what the remote has, MAY use the network, and only for an address the store has checked. They MUST NOT follow a submodule. The store MUST refuse a state repository that is a partial clone, commit nothing, exit 1, and say how to convert it. A hook that runs during any other call can't use git's network.
-- **FR-027**: Ctrl-C during a store MUST reach every program the store started, so git can remove its own lock and the next store can run.
+- **FR-025** (outstanding, see Partial delivery): Reading a setting from the trunk MUST NOT use the network. If the clone lacks the trunk's `wfctl.json`, the setting counts as one wfctl can't read, and wfctl names the command that downloads the file.
+- **FR-026** (outstanding, see Partial delivery): Only the state store's own fetch and push, including the check of what the remote has, MAY use the network, and only for an address the store has checked. They MUST NOT follow a submodule. The store MUST refuse a state repository that is a partial clone, commit nothing, exit 1, and say how to convert it. A hook that runs during any other call can't use git's network.
+- **FR-027** (outstanding, see Partial delivery): Ctrl-C during a store MUST reach every program the store started, so git can remove its own lock and the next store can run.
 - **FR-017**: When the state repository already holds reports and the current project doesn't allow sync, `wfctl store state` MUST print one line with the count of this project's reports, saying the setting doesn't take them back. wfctl never deletes them.
 - **FR-023**: When the state store keeps a file because wfctl can't establish that it's safe to push, it MUST print the reason, how many files stayed, and where they are. This covers files in the state repository and in the private folder, whatever the setting, except private reports when sync is off.
 - **FR-024**: Nothing the state store prints may lead to a report being sent without passing every check. It MUST NOT print a step that changes who wfctl thinks wrote a report, or that moves, renames, or commits a file it kept. A step it does print, such as undoing a rebase or running the store again, MUST leave every check in place.
@@ -165,7 +191,7 @@ wfctl refuses to file a security finding. The agent gives the details to wfctl, 
 ### Measurable Outcomes
 
 - **SC-001**: With no setup, 0 reports reach the remote, whether the user runs the store or a worktree removal does.
-- **SC-002**: All 13 forms the threat model lists under `Must keep catching` keep the reports off the remote, and all 3 under `Must let through` work.
+- **SC-002**: All 7 forms that `review-reports-stay-local.md` lists under `Must keep catching` keep the reports off the remote, and both under `Must let through` work.
 - **SC-003**: A user who never turns sync on sees no new prompt, no new failure, and no call to GitHub. The store may print a line naming files it kept. The one exception is a new failure when a push would send reports already in the history, or wfctl can't tell whether it would.
 - **SC-004**: Every report written before the upgrade can still be read after it.
 - **SC-005**: Whenever the store keeps a file because a check failed, the message names the reason and the files.

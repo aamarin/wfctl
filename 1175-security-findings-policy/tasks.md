@@ -18,6 +18,7 @@ These points came up after the last plan review. Points 5 to 7 came from the fir
 7. With sync on, reports from an unfinished run are counted in an `ℹ` line, and the store exits 0.
 8. The store names every file it keeps and why, and prints no step that would release one (FR-023, FR-024). The line in `plan.md` that tells the user to delete a checkout's line from the list is gone.
 9. With sync on, files in a folder inside the branch's own reviews stay, and the store exits 0 if this checkout is the only one that wrote to the branch's private folder (FR-015).
+10. The maintainer turned report sync off on 2026-12-16, so this is a partial delivery. Spec § Partial delivery wins over every task that sends a report. Points 7 and 9, and the part of point 5 about what the store sends, wait for the follow-up issue.
 
 A case can need a later task in the same phase, such as one whose control sends a report before T036. Each phase's merge gate is where all of its cases have to pass.
 
@@ -140,7 +141,7 @@ A case can need a later task in the same phase, such as one whose control sends 
 
 - [x] T042 [O23] Write C26 in `tests/test_resolving_findings_skill.py` and `tests/test_review_fanout_skill.py`. Commit it failing. Then update the five skills in `plan.md` § Skill changes under `wfctl/agents/skills/`, and verify with C26
 - [x] T043 [P] Document the setting, the private folder, `wfctl review hold`, and the new store lines in `docs/reference.md`, and add `changes/1175.change.md`, which tells users how to keep syncing reports. Verify with `uv run python .github/scripts/check_release_note.py`
-- [ ] T044 [O1, O23] Run `uv run wfctl install-skills` and C27: one review run with a Claude reviewer and a Codex reviewer, then the finding skill with a refused finding. Run the real GitHub lookup once on a private repository and once on a public one. Put both results in the PR body, and never run the store against the real state repository
+- [ ] T044 [O1, O23] Run `uv run wfctl install-skills` and C27: one review run with a Claude reviewer and a Codex reviewer, then the finding skill with a refused finding. The real GitHub lookup is gone from this change. Put the result in the PR body, and never run the store against the real state repository
 - [x] T045 Add a supplemental case that repeats C14's bundle check through the worktree removal hook: with sync on and a private answer, the report reaches the upstream and the bundle doesn't. If #1121 merged first, add `kept-review-heads/heads.bundle*` to the protected paths in `wfctl/session/_state_store.py`, with a supplemental case in `tests/test_unpushed_reports.py`: a staged bundle stays out of the commit, and one in an unpushed commit stops the push. If it hasn't merged, tell #1121 that the line is theirs to add
 - [ ] T046 Validate the change with `uv run wfctl verify`, `uv run wfctl check config`, and `uv run wfctl doctor` — merge gate
 
@@ -170,7 +171,11 @@ Security run 005 found a report the rule missed. The maintainer approved removin
 - [x] T060 [O18, O49] After security run 008, catch a carriage return a rewrite rule adds, suggest `git commit` only when the commit failed, and keep git's error out of the trunk check, in `wfctl/session/_state_store.py` and `wfctl/_review.py`. Verify with C90, C92, and C93
 - [x] T061 [O18, O49] After the targeted review of 985c917e, reassess every git, ssh, and `gh` call against FR-016. Read the trunk without the network, keep local calls in a partial state repository off the network, give nothing the store starts a terminal, and suggest the command for the call that failed, in `wfctl/_review.py`, `wfctl/_spec_store.py`, `wfctl/session/_state_store.py`, `wfctl/session/_release.py`, and `wfctl/session/_git_errors.py`. Verify with C92 and C94 to C98
 - [x] T062 [O18, O49, O50, O51, O52] After the targeted review of a0185d42, narrow FR-016 to what wfctl controls and enforce FR-025 to FR-027 in one place each, in `wfctl/core/_paths.py`, `wfctl/_review.py`, `wfctl/_spec_store.py`, `wfctl/session/_state_store.py`, `wfctl/session/_release.py`, and `wfctl/session/_git_errors.py`. The maintainer approved the design on 2026-12-16. Verify with C94 to C101
-- [ ] T057 The maintainer accepts the amended record — merge gate
+- [x] T063 [O53] Write C102 and C103 in `tests/test_report_sync.py`, and commit them failing. Verify that both fail at ee423f11
+- [x] T064 [O53] Remove the code that sends reports, and the checks only it used, from `wfctl/session/_reports.py`, `wfctl/session/_state_store.py`, `wfctl/session/_release.py`, `wfctl/session/_git_errors.py`, and `wfctl/evidence/_folders.py`. Keep the checkout marks, with tests of their own in `tests/test_checkout_marks.py`. Verify with C102 to C104 and the state store tests
+- [x] T065 Document the limits and both workarounds in `docs/reference.md`, and write `docs/architecture/review-reports-stay-local.md`, which supersedes `review-report-single-destination.md`. Verify with `wfctl arch check-accept review-reports-stay-local`
+- [ ] T066 Show the maintainer the follow-up issue's scope, and file it only after they approve it
+- [ ] T057 The maintainer accepts `review-reports-stay-local.md`, which replaces the amended record — merge gate
 
 ## Dependencies
 
@@ -180,7 +185,7 @@ Security run 005 found a report the rule missed. The maintainer approved removin
 4. Story 4 needs only Phase 2 and T014, but the store sends held findings by the rules in Story 2, so C54 passes only after T036.
 5. Phase 8 comes after the other code, and T044 and T046 come last.
 
-The plan ships this as one PR, because moving the reports without the sync setting would stop sync for everyone with no way to turn it back on.
+The plan shipped this as one PR so a project could turn sync back on. Since 2026-12-16 the PR ships without that, as the maintainer decided.
 
 ## Parallel opportunities
 

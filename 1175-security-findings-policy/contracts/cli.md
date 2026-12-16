@@ -32,12 +32,8 @@ The store prints its usual line first, then the lines below that apply. The work
 
 | When | Line | Exit code |
 | --- | --- | --- |
-| Reports were sent | `✓ pushed <n> review reports to <upstream> (<sha>)` | 0 |
-| Sync is on and there's more than one push address | `⚠ review reports stayed on this machine: the state repository pushes to <n> addresses, and wfctl sends reports to only one` | 1 |
-| The store can't tell whether a report push arrived | `⚠ couldn't tell whether the review reports were sent: <reason>` | 1 |
-| Sync is on and GitHub doesn't confirm the push address, or the report push fails | `⚠ review reports stayed on this machine: <reason>` | 1 |
+| Sync is on and there are reports | `⚠ review reports stayed on this machine: sync_security_findings is on, but this version of wfctl doesn't send review reports` | 1 |
 | The setting is invalid, or the trunk can't be read, and there are reports | `ℹ review reports stayed on this machine: <reason>` | 0 |
-| `WFCTL_STATE_DIR` is set, sync is on, and there are reports | `⚠ review reports stayed on this machine: WFCTL_STATE_DIR is set, so wfctl can't tell which project they belong to` | 1 |
 | Sync isn't allowed and the state repository tracks this project's reports | `ℹ <n> review reports from <project> are still in the state repository. The setting doesn't take them back` | Unchanged |
 
 ### Files that stayed
@@ -46,18 +42,6 @@ Every line that says private reports stayed is followed by a line with the numbe
 
 ```text
 ⚠ review reports stayed on this machine: <reason>
-  <n> files, such as <path>
-```
-
-When the reason is who wrote the reports, it's one of these two, and the exit code is 1:
-
-1. `another checkout, <path>, also wrote to <branch>'s private folder`
-2. `nothing says which checkout wrote to <branch>'s private folder`
-
-Files in a folder inside the branch's own reviews, such as a copy a reviewer left, get this line, and the exit code doesn't change:
-
-```text
-ℹ review reports stayed on this machine: they're in a folder inside a branch's reviews, and wfctl can't tell whose they are
   <n> files, such as <path>
 ```
 
@@ -81,7 +65,7 @@ If a push would send reports that are already in the history, this replaces the 
   Pushing them yourself would send the reports too
 ```
 
-There is one project line for each project. `plan.md` gives the first line's wording when only some addresses lack the commits, and when the store can't tell. If the push addresses change while the store runs, the line is `⚠ nothing was pushed: the state repository's push addresses changed while the store was running`, and the exit code is 1. If the setting or GitHub's answer changes after the store built the report commit, the line is `⚠ nothing was pushed: <reason>`, with the same exit code.
+There is one project line for each project. `plan.md` gives the first line's wording when only some addresses lack the commits, and when the store can't tell. If the push addresses change while the store runs, the line is `⚠ nothing was pushed: the state repository's push addresses changed while the store was running`, and the exit code is 1.
 
 No line holds a remote's address or git's own error. A line names the address one of these ways:
 

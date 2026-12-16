@@ -83,6 +83,7 @@ Depth: full
 | O50 | FR-025, security-findings-filing-opt-in I3 | Reading a setting from the trunk contacts nothing, whatever the clone lacks, and the line names the command that downloads the file | integration | planned | C94 |
 | O51 | FR-026, review-report-single-destination I15 | Only the store's own fetch and push use the network, and only for a checked address. Neither follows a submodule, and a partial clone is refused as the state repository | integration | planned | C96, C99 |
 | O52 | FR-027 | Ctrl-C reaches every program the store starts, and leaves no lock | integration | planned | C100 |
+| O53 | spec Partial delivery, review-reports-stay-local I1 | With sync on, no report is committed or sent, the store says so and exits 1, the rest of the state syncs, and a removal goes ahead. Each checkout still marks the reports it writes | integration | planned | C102, C103, C104 |
 
 ## Cases
 
@@ -185,6 +186,9 @@ Depth: full
 | C99 | new: the state repository has a submodule. A push with each of the two settings that follow submodules sends nothing from it, with a report inside and sync off. A fetch that moves the submodule, and a submodule that lacks a file, contact nothing | O51 | yes |
 | C100 | new: a record of every git and `gh` call in a store finds each one in wfctl's process group. Ctrl-C during `git add` and during a rebase leaves no lock, and the next store after `git add` works | O52 | yes |
 | C101 | new: each git call of a store fails in turn, with an error that holds an address, with sync on and off. No line and nothing on the terminal holds any part of it | O18 | yes |
+| C102 | new: the trunk allows sync and there are reports. The store sends the handoff, commits and sends no report, asks GitHub nothing, prints the reason, and exits 1 | O53 | yes |
+| C103 | new: the same at a worktree removal, which goes ahead | O53 | yes |
+| C104 | the marks from C44, C78, C80, and C81, checked where they are written rather than by what the store sends | O53 | yes |
 
 ### Lines the store prints
 
@@ -376,6 +380,9 @@ Coverage: branch coverage of the lines this branch changed in `wfctl/`, measured
 | C99 | tests/test_store_terminal.py::test_a_push_sends_nothing_from_a_submodule, ::test_a_fetch_doesnt_contact_a_submodules_remote, and ::test_a_submodule_that_lacks_a_file_contacts_nothing | the first two failed at b92deaab on an assertion. The last was added with the fix, after a trial at the first version of it contacted the server; all pass at 1f80d49c |
 | C100 | tests/test_store_terminal.py::test_ctrl_c_reaches_every_program_the_store_starts and ::test_a_store_stopped_by_ctrl_c_leaves_no_lock | failed at b92deaab on an assertion; pass at 1f80d49c |
 | C101 | tests/test_store_terminal.py::test_no_failed_call_prints_what_git_said | passed at b92deaab, as the security review found. It fails when a line prints git's error; passes at 1f80d49c |
+| C102, C103 | tests/test_report_sync.py::test_a_project_that_allows_sync_still_sends_no_report and ::test_a_removal_goes_ahead_when_the_reports_stay | failed at ee423f11 on an assertion; pass once the sending code is removed |
+| C104 | tests/test_checkout_marks.py | moved from tests/test_report_sync.py; they show behavior the change keeps |
+| Withdrawn | The cases that show a report being sent, or a check made only before sending one: C11, C38, C42, C48 to C50, C52, C59, C60, C64, C65, C79, and the sending halves of C14, C44, C78, C80, C81, and C87 | Their tests were removed with the code on 2026-12-16. `tests/test_report_commit.py` and `tests/test_release.py` at 52ac664f hold them for the follow-up issue. C66 and C20 moved to tests/test_push_addresses.py |
 
 ### Gaps
 
