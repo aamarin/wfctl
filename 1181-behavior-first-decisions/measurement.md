@@ -54,22 +54,22 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 1,794 | measured |
-| tokens.cache_write | 7,425,784 | measured |
-| tokens.cache_read | 148,763,522 | measured |
-| tokens.output | 978,598 | measured |
-| calls | 868 | measured |
-| agent_time | 22,174 | measured |
-| agent_effort | 25,384 | partial |
+| tokens.input | 1,872 | measured |
+| tokens.cache_write | 7,702,326 | measured |
+| tokens.cache_read | 156,865,767 | measured |
+| tokens.output | 1,016,521 | measured |
+| calls | 906 | measured |
+| agent_time | 22,617 | measured |
+| agent_effort | 25,827 | partial |
 | uncertain_effort | 1,476 | measured |
 | measuring_time | 0 | measured |
-| waiting_time | 56,385 | measured |
-| prompts | 104 | measured |
+| waiting_time | 62,893 | measured |
+| prompts | 112 | measured |
 | compactions | 7 | measured |
 | review_time | 1,297 | measured |
 | restarts | 6 | measured |
 | session_start | 2026-12-15T14:57:03Z | measured |
-| session_end | 2026-12-16T12:13:45Z | measured |
+| session_end | 2026-12-16T14:08:14Z | measured |
 | pr_opened | 1,257 | measured |
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
@@ -77,7 +77,7 @@
 | unattributed | 31 | 25552 | — | — | 2429 |
 | planning | 115 | 121107 | 0 | 121107 | 1505 |
 | review | 231 | 299068 | 0 | 299068 | 3900 |
-| correction | 207 | 238319 | 0 | 238319 | 7592 |
+| correction | 245 | 276242 | 0 | 276242 | 8015 |
 | implementation | 284 | 294552 | 0 | 294552 | 9528 |
 
 - Attributed: 97% of output tokens (0% recorded, 97% inferred)
@@ -88,7 +88,7 @@
 | --- | --- | --- | --- |
 | unknown | 2 | 485 | 5 |
 | planning | 384 | 517571 | 4932 |
-| implementation | 482 | 460542 | 20017 |
+| implementation | 520 | 498465 | 20440 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 
