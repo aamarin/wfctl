@@ -9,7 +9,7 @@ wfctl-private/                      mode 0700, set each time wfctl uses it
 ├── .gitignore                      one line: *
 ├── .edits/                         edits saved around a rebase
 └── <project>/<branch>/
-    ├── .checkouts                  the checkouts that wrote here
+    ├── .written-by/                one file for each checkout that wrote here, named by its ID
     ├── reviews/<group>/runs/<NNN>/
     │   ├── <id>.md                 a reviewer's report
     │   ├── <id>.before-format.md   the copy kept before a format fix
@@ -23,10 +23,12 @@ Rules:
 1. wfctl computes the path from the repository and the branch. `WFCTL_STATE_DIR` doesn't change it.
 2. wfctl resolves links, then refuses to write if the folder is inside the state dir or `$XDG_STATE_HOME/wfctl` (FR-004).
 3. Only a command that writes creates the folder. A command that reads, including the worktree guard, doesn't.
+4. Each mark in `.written-by/` is named by the checkout's ID. The file holds the checkout's path for the person who reads it, and its content decides nothing. A mark called `unknown` stands for a checkout with no ID, or for reports that were there with no mark.
+5. The path alone can name more than one branch folder, since a branch's name and a reviewer's copy can both hold a `reviews` folder. A command that writes leaves its mark in each one. The store sends a file only if each one holds this checkout's mark and no other.
 
 ## Sensitive path
 
-One function decides whether a path names a report. Everything under `reviews/` and `held-findings/` is sensitive except a short list of files that hold commits and counts, such as `run.json`. The list is in `plan.md` § Which files are sensitive. A new kind of file stays local until someone adds it to the list.
+One function decides whether a path names a report. Everything under `reviews/` and `held-findings/` is sensitive except a short list of files that hold commits and counts, such as `run.json`. The list is in `plan.md` § Which files are sensitive. A new kind of file stays local until someone adds it to the list. The function reads only the path, never the disk, and it ignores letter case in the two folder names (FR-022).
 
 ## ReviewFolders
 
@@ -59,7 +61,7 @@ The answer `wfctl/session/_release.py` returns.
 | Field | Meaning |
 | --- | --- |
 | `allowed` | Whether this project's reports can leave: the setting is on, there's one push address, and GitHub confirms it's private |
-| `reason` | Why not, with no username or token in any address. `None` when the setting is off |
+| `reason` | Why not, with no address in it. `None` when the setting is off |
 | `sync_on` | Whether the trunk allows sync, which decides between exit 0 and exit 1 |
 
 ## One store run

@@ -22,6 +22,9 @@ Three terms are used throughout:
 - Q: What does the user do when a push is stopped by another project's report? → A: They decide what to do with the commit, such as pushing it themselves. The message names the project. wfctl never pushes an unpushed commit that holds reports, since only an older wfctl or the user can have made it. Basis: FR-012 stops the push, and the third plan review found that letting each project push its own commit can block both.
 - Q: How often does wfctl say that old reports are still in the state repository? → A: On each `wfctl store state` run while the current project doesn't allow sync and the repository still tracks its reports, as one line with a count. Basis: the accepted record says wfctl tells the user, and `session-state-is-re-derived` rules out saving a "told already" mark.
 - Q: What happens to reports when the state repository pushes to more than one address? → A: They stay on the machine, and wfctl says why. The rest of the state is pushed only if wfctl can establish that no report would go with it, including one committed earlier. If it can't, it refuses the push. Basis: the maintainer decided this on 2026-12-15, because one address can take the reports while another refuses them.
+- Q: What happens to a file when wfctl can't establish that it's safe to push? → A: It stays on the machine, and the store says which files stayed and why. This includes ordinary files that are in a folder called `reviews` or `held-findings`, such as source code saved from a removed worktree. They're no longer backed up to the state repository. Basis: the maintainer accepted this cost on 2026-12-15, since a pushed report can't be taken back.
+- Q: Can the store print a step that releases a file it kept? → A: No. A user who follows anything the store prints can't send a report that failed a check. Basis: the maintainer required this on 2026-12-15.
+- Q: What is the exit code when a reviewer left a copy of another folder among the reports? → A: 0, if this checkout is the only one that wrote to the branch's own private folder. The copy stays, the store names it, and the branch's own reports are sent. Basis: the maintainer approved this case on 2026-12-15. The copy isn't one of the branch's reports, so nothing the user asked to sync is missing.
 
 ## User Scenarios & Testing
 
@@ -56,6 +59,8 @@ A maintainer turns sync on in the project's main branch. Contributors whose stat
 2. **Given** sync is on, and the remote has more than one push address or GitHub doesn't confirm the one it has, **When** the state store runs, **Then** it pushes the rest of the state, keeps the reports local, says why, and exits 1.
 3. **Given** the machine holds reports from a second project, **When** the store runs from the first one, **Then** it doesn't send the second project's reports.
 4. **Given** the remote becomes public after the reports are copied, **When** the store is about to push, **Then** it pushes nothing and says why.
+5. **Given** sync is on, and a reviewer left a copy of some source code in a run's folder, **When** the store runs, **Then** it sends the branch's reports, keeps the files in the copy's own `reviews` folder, names them, and exits 0.
+6. **Given** sync is on, and wfctl can't tell which checkout wrote a branch's reports, **When** the store runs, **Then** it keeps them, says which files stayed and why, prints no step that would send them, and exits 1.
 
 ---
 
@@ -101,6 +106,9 @@ wfctl refuses to file a security finding. The agent gives the details to wfctl, 
 - The private folder would be inside the state repository, because of a pinned state dir or a link. wfctl refuses to write the report there and says why.
 - `$HOME` is itself a Git repository. The private folder ignores everything in it, so the reports aren't committed.
 - A reviewer can't write to the private folder. The agent saves its report with `wfctl relay`, as it does today.
+- A file saved from a removed worktree was in a folder called `reviews`, such as `src/reviews/index.ts`. wfctl can't tell it from a report, so it stays on the machine, and the store lists its folder.
+- A branch has `reviews` or `held-findings` after the first part of its name, such as `a/reviews/b`. Its handoff and other state stay on the machine, and the store lists them. Its reports still sync if every check passes.
+- A checkout moves to another disk, so wfctl no longer recognizes it as the one that wrote the older reports. Those reports stay on the machine, and reports on a new branch sync as usual.
 - The store runs from the main branch's own checkout. The reports stay local, since wfctl can't tell that checkout from one where the agent moved the default branch.
 
 ## Requirements
@@ -121,17 +129,23 @@ wfctl refuses to file a security finding. The agent gives the details to wfctl, 
 - **FR-007**: wfctl MUST read the setting with the same protections as `file_security_findings`, so a branch can't turn it on for itself.
 - **FR-008**: The state store MUST send reports only if the remote has exactly one push address and GitHub confirms that address is private. More than one address means no, and so does every other answer from GitHub, including no answer.
 - **FR-009**: The state store MUST run both checks before it copies the reports, and again right before it pushes. It MUST push only to the exact address it checked, whatever git's config says by then. If the push addresses changed since the check, it MUST push nothing, keep the reports local, and say why.
-- **FR-010**: The state store MUST send only the current project's reports.
+- **FR-010**: The state store MUST send only the current project's reports. It sends a report only if marks wfctl wrote show that this checkout, and no other, wrote to every folder that could be the branch's private folder. If a mark is missing, names another checkout, or can't be read, the files stay.
 - **FR-011**: The state store MUST leave a report out of its commit unless it copied that report itself after both checks passed. Deleting a report is the exception, and the store commits that.
 - **FR-012**: If a push would send a commit that holds a report, other than the one the state store just built for reports that passed both checks, the state store MUST push nothing. It MUST check what each push address lacks, and treat an address it can't read as lacking every report in the history. It never rewrites the commit. The message names each project whose reports stopped the push. A commit that only deletes reports doesn't count.
-- **FR-013**: If wfctl establishes that no report would go with it, the state store MUST push the rest of the state, whatever the setting or the remote.
+- **FR-013**: If wfctl establishes that no report would go with it, the state store MUST push the rest of the state, whatever the setting or the remote. A file that wfctl can't tell from a report isn't part of the rest.
 - **FR-014**: The state store MUST NOT contact GitHub when there are no reports to send or check.
+- **FR-022**: wfctl MUST decide whether a file can hold a report from its path alone. Any file under a `reviews` or `held-findings` folder, in any letter case, counts as a report at any depth, unless it's one of the files that hold only commits and counts. That includes the first two folders, which are usually a project and a branch, since a `WFCTL_STATE_DIR` inside the state repository has neither. Nothing else on disk changes the answer.
 
 **What the user sees**
 
-- **FR-015**: When sync is on and reports stay local, the state store MUST say why and exit 1. When sync is off, it exits 0. The worktree removal goes ahead in both cases.
-- **FR-016**: wfctl MUST remove any username or token from a remote's address before printing it.
+- **FR-015**: When sync is on and reports stay local, the state store MUST say why and exit 1, with two exceptions that exit 0: reports whose run isn't complete, and files in a folder inside the branch's own reviews whose writer wfctl can't confirm, when this checkout is the only one that wrote to the branch's private folder. When sync is off, it exits 0. If a push would send a report, FR-012 applies, and the exit code is 1 whatever the setting. The worktree removal goes ahead in every case.
+- **FR-016**: The state store MUST NOT print a remote's address or any part of it, and MUST NOT print what git, ssh, a hook, or `gh` said about a failure. It names the remote, or the push address by its position in the list `git remote get-url --push --all` prints. It gives the cause from a fixed list in wfctl, with what to check next. If no cause on the list matches, or more than one does, it MUST say it can't tell why, and name a command that shows the error, sends nothing, and commits no report. The same holds for git's error when it can't read the trunk's `wfctl.json`. The command MUST be one for the call that failed. If no single command shows that call's error, the store says so. Git MUST NOT ask for a login on the terminal during a store, since the question holds the address. This requirement doesn't cover the programs the user has set up for git, such as a login helper, a password program, ssh, or a hook. They can write an address to the user's terminal, and the maintainer accepted that limit on 2026-12-16. If an address holds a line break or another control character, whether from the remote's own setting or a rewrite rule, the store MUST contact nothing and say so. The maintainer decided this on 2026-12-16, after three corrections that hid only the password each missed an address.
+- **FR-025**: Reading a setting from the trunk MUST NOT use the network. If the clone lacks the trunk's `wfctl.json`, the setting counts as one wfctl can't read, and wfctl names the command that downloads the file.
+- **FR-026**: Only the state store's own fetch and push, including the check of what the remote has, MAY use the network, and only for an address the store has checked. They MUST NOT follow a submodule. The store MUST refuse a state repository that is a partial clone, commit nothing, exit 1, and say how to convert it. A hook that runs during any other call can't use git's network.
+- **FR-027**: Ctrl-C during a store MUST reach every program the store started, so git can remove its own lock and the next store can run.
 - **FR-017**: When the state repository already holds reports and the current project doesn't allow sync, `wfctl store state` MUST print one line with the count of this project's reports, saying the setting doesn't take them back. wfctl never deletes them.
+- **FR-023**: When the state store keeps a file because wfctl can't establish that it's safe to push, it MUST print the reason, how many files stayed, and where they are. This covers files in the state repository and in the private folder, whatever the setting, except private reports when sync is off.
+- **FR-024**: Nothing the state store prints may lead to a report being sent without passing every check. It MUST NOT print a step that changes who wfctl thinks wrote a report, or that moves, renames, or commits a file it kept. A step it does print, such as undoing a rebase or running the store again, MUST leave every check in place.
 
 **Settings and skills**
 
@@ -151,10 +165,11 @@ wfctl refuses to file a security finding. The agent gives the details to wfctl, 
 ### Measurable Outcomes
 
 - **SC-001**: With no setup, 0 reports reach the remote, whether the user runs the store or a worktree removal does.
-- **SC-002**: All 12 forms the threat model lists under `Must keep catching` keep the reports off the remote, and all 3 under `Must let through` work.
-- **SC-003**: A user who never turns sync on sees no new prompt, no new failure, and no call to GitHub. The one exception is a new failure when a push would send reports already in the history, or wfctl can't tell whether it would.
+- **SC-002**: All 13 forms the threat model lists under `Must keep catching` keep the reports off the remote, and all 3 under `Must let through` work.
+- **SC-003**: A user who never turns sync on sees no new prompt, no new failure, and no call to GitHub. The store may print a line naming files it kept. The one exception is a new failure when a push would send reports already in the history, or wfctl can't tell whether it would.
 - **SC-004**: Every report written before the upgrade can still be read after it.
-- **SC-005**: Whenever reports stay local because a check failed, the message names the reason.
+- **SC-005**: Whenever the store keeps a file because a check failed, the message names the reason and the files.
+- **SC-006**: For every line the store can print, following it sends 0 reports that failed a check.
 
 ## Validation Strategy
 
