@@ -150,8 +150,7 @@ cap is right. Reviews work without it.
 - If the maintainer adds 2 rounds twice on one commit, the group gets 4.
 - If a branch is rebased after rounds were added, GitHub still requires them.
 - If the note can't be sent, wfctl says so and names the command that sends it. If
-  it can't be written, wfctl says that the next completed round or the agent's
-  sign-off writes it. The authorization still applies locally.
+  it can't be written, wfctl authorizes nothing and says to run the command again.
 - If the maintainer signs off on only the first review group, the added rounds stay.
 - If a branch is stacked on another issue's branch, GitHub uses only its own
   issue's delivery and added rounds.

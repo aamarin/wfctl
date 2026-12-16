@@ -63,7 +63,7 @@ edits a skill, so it also needs a walkthrough after `install-skills`.
 | O26 | FR-025, SC-006 | The measurement lists each authorization once, with its delivery, added rounds, reason, time, and how a person approved it, and no other typed reason | unit | planned | C33 |
 | O27 | FR-026 | The installed review skill, reference, and threat model describe the commands as they work | walkthrough | planned | C34 |
 | O28 | spec.md, Edge Cases | Two starts at once, or a start during an opening, lose no round and count none twice | integration | planned | C35 |
-| O29 | spec.md, Edge Cases | A failed note write or send keeps the local authorization. A failed send names `wfctl store reviews`, and a failed write says the next completed round or the agent's sign-off writes it, which it does | integration | planned | C36 |
+| O29 | spec.md, Edge Cases | A failed note write authorizes nothing, and running the command again works. A failed send keeps the local authorization and names `wfctl store reviews` | integration | planned | C36 |
 | O30 | T4 | The guard refuses an authorization note written by hand | unit | planned | C37 |
 | O31 | spec.md, Edge Cases | Two branches share added rounds, and a sign-off on one ends them only there | integration | planned | C38 |
 | O32 | spec.md, Edge Cases | A delivery opened with rounds left starts at 0 of the cap, with none carried over | integration | planned | C39 |
@@ -137,7 +137,14 @@ edits a skill, so it also needs a walkthrough after `install-skills`.
 | C33 | new: measure one opening and one addition, check the delivery, rounds, reason, time, and approval of each, that each appears once, and that any other event's reason is dropped | O26 | yes |
 | C34 | walkthrough: run `install-skills`, then follow the changed steps in `fanning-out-code-review` to the cap and through each choice, and the changed steps in `opening-a-change`. Run each authorize command as `docs/reference.md`, `README.md`, and `AGENTS.md` give it, and check T21 in `THREAT_MODEL.md` against what the commands do | O27 |  |
 | C35 | new: concurrent starts, and a start while a delivery opens | O28 | yes |
-| C36 | new: a failed note write, followed by a completed round that writes the line, and a failed send | O29 | yes |
+| C36 | new: a failed note write, followed by the same command, which applies once, and a failed send | O29 | yes |
+| C82 | new: authorize more review of a commit the agent signed, with each command. The guard asks for both groups and `review start` runs | O22 | yes |
+| C83 | new: another branch runs an added round while the agent signs off. The sign-off refuses and writes nothing | O50 | yes |
+| C84 | new: make the event log, then the record, fail to save. Each authorizes nothing, and running the command again applies once | O25 | yes |
+| C85 | new: open a delivery with no rounds, then delete the record. Every count refuses on this branch and on another for the issue, and another issue still starts | O17 | yes |
+| C86 | new: measure an authorization number logged twice, and the same number from another issue | O26 | yes |
+| C87 | new: both skills have the older reviews read before a person's sign-off | O27 | yes |
+| C88 | new: the rounds fail to save after the note is written. The checks ask for review, and the next run adds no line | O29 | yes |
 | C37 | new: each hand-written authorization note form is refused | O30 |  |
 | C38 | new: add rounds from one branch, use one on another, and sign off on the first | O31 | yes |
 | C39 | new: open delivery 2 at 2 of 4, with 2 rounds added | O32 | yes |
@@ -275,7 +282,7 @@ Coverage: branch coverage over the changed tests, read for the lines this branch
 | C33 | tests/test_measure_summary.py::test_the_outcome_lists_each_authorization_with_its_reason, and ::test_a_branch_with_no_authorization_reports_none | failed at 2d37c0bf: `assert None == [{'ts': ...}]`; passes at a4295f77 |
 | C34 | walkthrough, in a scratch repository with its own `XDG_STATE_HOME` | ran at c235c89a after `uv run wfctl install-skills --agent claude`. Security went to the cap twice in delivery 1, once past a sign-off, and each refusal named the three choices with the numbers the skills use. The sign-off gave 4 more rounds. After 8 rounds, opening delivery 2 made the next one `round 1 of 4`. Adding 2 made the next two `round 5 of 6` and `round 6 of 6`, and the one after was refused. The command in `docs/reference.md` was refused while delivery 2 was open, because it names delivery 1. For T21, a rename to another issue's number kept all 14 rounds, and a deleted `deliveries.json` refused. `wfctl check reviews` still listed the commits no group reviewed. It ran as a scratch test that stands in for Claude Code's approval, so the prompt itself wasn't tried |
 | C35 | tests/test_review_deliveries.py::test_two_branches_starting_at_once_cannot_both_take_the_last_round, and ::test_a_round_that_starts_while_a_delivery_opens_belongs_to_one_of_them | failed at 4d8331b0: `['round 4', 'round 4'] == ['capped', 'round 4']`, and `['round 4'] == ['round 1']`; passes at f900c27b |
-| C36 | tests/test_review_notes_delivery.py::test_an_authorization_whose_note_fails_is_written_by_the_next_round, and ::test_an_authorization_whose_note_is_not_sent_names_the_command_that_sends_it | failed at ca350e73: neither warning was printed; passes at c17c76ba |
+| C36 | tests/test_review_notes_delivery.py::test_an_authorization_whose_note_fails_authorizes_nothing, and ::test_an_authorization_whose_note_is_not_sent_names_the_command_that_sends_it | the write half failed at 216166f1: the command exited 0; passes at 57cf048d. The send half failed at ca350e73: no warning was printed; passes at c17c76ba |
 | C37 | tests/test_review_gate.py::test_an_authorization_note_written_by_hand_is_refused | can't fail before: shows behavior the change keeps; passes at 119e608b |
 | C38 | tests/test_review_authorize_cli.py::test_two_branches_share_added_rounds_and_a_sign_off_ends_them_on_one | failed at 32814c0e on an assertion about the command's output or record, with the command a stub; passes at 54d46829 |
 | C39 | tests/test_review_authorize_cli.py::test_a_delivery_opened_with_rounds_left_carries_none_over | failed at 32814c0e on an assertion about the command's output or record, with the command a stub; passes at 54d46829 |
@@ -321,6 +328,13 @@ Coverage: branch coverage over the changed tests, read for the lines this branch
 | C79 | tests/test_review_notes_delivery.py::test_a_lowered_cap_below_the_used_rounds_names_the_delivery | supplemental for O6; can't fail before, since the gap analysis added it after the code; passes at c235c89a |
 | C80 | tests/test_review_deliveries.py::test_a_delivery_record_the_system_cannot_read_refuses_every_count, and the `a delivery as text` row of ::test_a_broken_delivery_record_refuses_every_count | supplemental for the obligation C20 shows; can't fail before, since the gap analysis added it after the code; passes at c235c89a |
 | C81 | tests/test_review_deliveries.py::test_a_record_written_by_another_first_start_is_read | supplemental for the obligation C20 shows; can't fail before, since the gap analysis added it after the code; passes at c235c89a |
+| C82 | tests/test_review_notes_delivery.py::test_more_review_of_a_commit_the_agent_signed_reopens_it_locally_too | failed at 8c41345a: nothing was pending; passes at cd94733e |
+| C83 | tests/test_review_notes_delivery.py::test_a_round_another_branch_runs_while_the_agent_signs_off_stops_it | failed at 8c41345a: the agent signed off; passes at cd94733e |
+| C84 | tests/test_review_authorize_cli.py::test_an_authorization_the_event_log_cannot_take_authorizes_nothing, ::test_an_authorization_the_record_cannot_take_is_given_once_when_run_again, and ::test_a_first_authorization_the_record_cannot_take_leaves_the_issue_usable | the first two failed at 8c41345a, pass at cd94733e; the third can't fail before: shows behavior the change keeps |
+| C85 | tests/test_review_deliveries.py::test_a_lost_record_with_no_rounds_is_found_in_the_event_log, ::test_another_branchs_event_log_shows_the_lost_record, and ::test_another_issues_authorization_shows_no_lost_record | the first two failed at 8c41345a, pass at cd94733e; the third can't fail before: shows behavior the change keeps |
+| C86 | tests/test_measure_summary.py::test_an_authorization_run_again_after_a_failed_save_is_listed_once | failed at 8c41345a: the failed one was listed too; passes at cd94733e |
+| C87 | tests/test_review_fanout_skill.py::test_the_skills_have_older_reviews_read_before_a_persons_sign_off | failed at 8c41345a: neither skill had the step; passes at da1aaf7e |
+| C88 | tests/test_review_notes_delivery.py::test_rounds_that_cannot_be_saved_leave_a_note_that_asks_for_review | failed at 216166f1: `check reviews` exited 0; passes at 57cf048d |
 
 ### Changed tests
 

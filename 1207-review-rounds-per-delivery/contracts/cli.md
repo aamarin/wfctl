@@ -44,11 +44,12 @@ Each one exits 1 and writes nothing.
 
 The command checks these before it asks, and again once it holds the issue's lock.
 
-The authorization still applies here when its review note fails:
+The review note is written before the rounds are saved, so a note that can't be
+written authorizes nothing. One that can't be sent still applies here:
 
 | Failure | Message |
 |---|---|
-| The note can't be written | `⚠ couldn't write the review note: <cause>`, then `  The next completed round, or auto-approve's sign-off, writes it.` |
+| The note can't be written | `✗ couldn't write the review note: <cause>. Nothing was authorized`, then `  Run the command again once that's fixed`, and exit 1 |
 | The note can't be sent | The warning a sign-off prints today, which names `wfctl store reviews` |
 
 ## `wfctl review start`
