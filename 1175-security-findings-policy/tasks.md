@@ -143,7 +143,7 @@ A case can need a later task in the same phase, such as one whose control sends 
 - [x] T043 [P] Document the setting, the private folder, `wfctl review hold`, and the new store lines in `docs/reference.md`, and add `changes/1175.change.md`, which tells users how to keep syncing reports. Verify with `uv run python .github/scripts/check_release_note.py`
 - [ ] T044 [O1, O23] Run `uv run wfctl install-skills` and C27: one review run with a Claude reviewer and a Codex reviewer, then the finding skill with a refused finding. The real GitHub lookup is gone from this change. Put the result in the PR body, and never run the store against the real state repository
 - [x] T045 Add a supplemental case that repeats C14's bundle check through the worktree removal hook: with sync on and a private answer, the report reaches the upstream and the bundle doesn't. If #1121 merged first, add `kept-review-heads/heads.bundle*` to the protected paths in `wfctl/session/_state_store.py`, with a supplemental case in `tests/test_unpushed_reports.py`: a staged bundle stays out of the commit, and one in an unpushed commit stops the push. If it hasn't merged, tell #1121 that the line is theirs to add
-- [ ] T046 Validate the change with `uv run wfctl verify`, `uv run wfctl check config`, and `uv run wfctl doctor` — merge gate
+- [x] T046 Validate the change with `uv run wfctl verify`, `uv run wfctl check config`, and `uv run wfctl doctor` — merge gate
 
 ## Phase 8: One rule for what stays (added 2026-12-15)
 
@@ -174,8 +174,8 @@ Security run 005 found a report the rule missed. The maintainer approved removin
 - [x] T063 [O53] Write C102 and C103 in `tests/test_report_sync.py`, and commit them failing. Verify that both fail at ee423f11
 - [x] T064 [O53] Remove the code that sends reports, and the checks only it used, from `wfctl/session/_reports.py`, `wfctl/session/_state_store.py`, `wfctl/session/_release.py`, `wfctl/session/_git_errors.py`, and `wfctl/evidence/_folders.py`. Keep the checkout marks, with tests of their own in `tests/test_checkout_marks.py`. Verify with C102 to C104 and the state store tests
 - [x] T065 Document the limits and both workarounds in `docs/reference.md`, and write `docs/architecture/review-reports-stay-local.md`, which supersedes `review-report-single-destination.md`. Verify with `wfctl arch check-accept review-reports-stay-local`
-- [ ] T066 Show the maintainer the follow-up issue's scope, and file it only after they approve it
-- [ ] T057 The maintainer accepts `review-reports-stay-local.md`, which replaces the amended record — merge gate
+- [x] T066 Show the maintainer the follow-up issue's scope, and file it only after they approve it
+- [x] T057 The maintainer accepts `review-reports-stay-local.md`, which replaces the amended record — merge gate
 
 ## Dependencies
 

@@ -28,7 +28,7 @@ Three terms are used throughout:
 
 ## Partial delivery
 
-#1175 is a partial delivery. The maintainer decided on 2026-12-16 to deliver only the security guarantees that are established, to turn off any path that sends reports and can't guarantee where they go, and to move the rest to a follow-up issue. This section wins over the rest of the spec where they differ.
+#1175 is a partial delivery. The maintainer decided on 2026-12-16 to deliver only the security guarantees that are established, to turn off any path that sends reports and can't guarantee where they go, and to move the rest to a follow-up issue, #1261. This section wins over the rest of the spec where they differ.
 
 **Delivered now**
 
