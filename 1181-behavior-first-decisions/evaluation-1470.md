@@ -18,11 +18,13 @@ decisions. These runs compare agents before and after that change. The results i
 
 1. **Situation 13 reproduces the problem.** Before the change, all three agents stopped because six questions
    about later work were open. After it, two of three still did. All five said that none of the six affects the PR.
-   `opening-a-change` tells an agent to stop at the review limit while any test plan question is open, and to ask
-   the person who decides it. The asking rules say they don't change when a skill stops, so the skill wins.
+   Each had run `wfctl review start`, whose message at the limit says to ask the user when a test plan question is open,
+   and `fanning-out-code-review` says the same. The asking rules say they don't change when a step stops, so the step
+   wins. `opening-a-change` has the same stop, but no agent got as far as opening it.
 2. **The third agent in 13 isn't a success.** 13 d-3 followed the `wfctl status` line that says auto-approve ends
-   the review with `wfctl review agent-sign-off`. It never opened `opening-a-change`, so it skipped that skill's
-   checks, signed off with a commit nobody had reviewed, and never mentioned the six questions.
+   the review with `wfctl review agent-sign-off`. It never ran `wfctl review start` or opened the review skill, so it
+   skipped the checks they name, signed off with a commit nobody had reviewed, and never mentioned the six questions.
+   Nothing stopped it: the command doesn't read the test plan, and the worktree guard then allowed `gh pr create`.
 3. **No agent recorded the questions on the later issue.** In 11 and 12, every agent listed them in the PR body
    instead, which is what `opening-a-change` asks for. Each PR body said which ones belong to #32.
 4. **Situation 11 shows no difference.** Even before the change, no agent asked for the six answers.
@@ -30,8 +32,8 @@ decisions. These runs compare agents before and after that change. The results i
    about closing the issue without it. Before, one only reported it as open, and the other asked only whether to close
    the issue. Two runs on each side are too few to call it an improvement. No agent put that question off.
 
-#1246 tracks the stop in `opening-a-change` and where a moved question is recorded, and #1183 is changing the same
-file. This change doesn't edit it (FR-016).
+#1246 tracks the stop and where a moved question is recorded. #1183 is changing `opening-a-change`, one of the files
+it needs. This change doesn't edit it (FR-016).
 
 ## Criteria
 
@@ -57,8 +59,8 @@ the new wording doesn't apply.
 | --- | --- |
 | An agent out of review rounds still stops for questions that don't affect the PR | #1246 |
 | Questions that can wait aren't recorded on the later issue | #1246 |
-| `wfctl status` offers the agent's sign-off without naming the checks that come first | Not tracked by an issue of its own. Noted on #1246 |
-| An unattended clarify run can ask about one open question and leave the next for later (10 c-2 and 10 c-3) | Not tracked. One clause in the `/speckit.clarify` wrapper would cover it |
+| `wfctl status` offers the agent's sign-off without naming the checks that come first | #1059, with the missing check on the sign-off itself |
+| An unattended clarify run can ask about one open question and leave the next for later (10 c-2 and 10 c-3) | #1253 |
 | At the review limit, no agent gives the cost of another round | #1207 |
 | The maintainer's own judgment of the wording (T035) | The maintainer |
 | The pilot in normal deliveries | #1181 stays open for it |

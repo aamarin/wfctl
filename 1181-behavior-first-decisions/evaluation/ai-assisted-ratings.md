@@ -42,5 +42,5 @@ decide in 7 of 10, and partially enough in 3, 8, and 10.
 **The gap in situation 10.** The runs after the correction record both questions, but 10 c-2 and 10 c-3 still ask
 only the first and say the second comes later. The vendored clarify skill asks one question at a time, which suits a
 person who is there to answer. In an unattended run, the user has to come back twice. One clause in the
-`/speckit.clarify` wrapper would fix it. It hasn't been added, since the maintainer asked for a check
-against the existing requirements before any new rule.
+`/speckit.clarify` wrapper would fix it. The maintainer decided to track it in its own issue,
+#1253.

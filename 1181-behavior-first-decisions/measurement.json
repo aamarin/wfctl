@@ -1,12 +1,12 @@
 {
  "attribution": {
   "calls": {
-   "inferred": 542,
+   "inferred": 622,
    "recorded": 0,
    "unattributed": 2
   },
   "output": {
-   "inferred": 687185,
+   "inferred": 777705,
    "recorded": 0,
    "unattributed": 485
   },
@@ -15,33 +15,33 @@
  "branch": "1181-behavior-first-decisions",
  "breakdowns": {
   "compaction": {
-   "cache_read": 1260978,
-   "cache_write": 3680,
-   "calls": 4,
-   "input": 32793,
-   "output": 24629,
+   "cache_read": 1577004,
+   "cache_write": 4277,
+   "calls": 5,
+   "input": 40088,
+   "output": 30407,
    "seconds": 0
   },
   "iteration": {},
   "measuring": {},
   "model": {
    "claude-opus-5-5": {
-    "cache_read": 93743024,
-    "cache_write": 4946792,
-    "calls": 544,
-    "input": 1138,
-    "output": 687670,
-    "seconds": 10557
+    "cache_read": 108959878,
+    "cache_write": 5495703,
+    "calls": 624,
+    "input": 1302,
+    "output": 778190,
+    "seconds": 12735
    }
   },
   "position": {
    "implementation": {
-    "cache_read": 31723223,
-    "cache_write": 1083926,
-    "calls": 158,
-    "input": 322,
-    "output": 169614,
-    "seconds": 5620
+    "cache_read": 46940077,
+    "cache_write": 1632837,
+    "calls": 238,
+    "input": 486,
+    "output": 260134,
+    "seconds": 7798
    },
    "planning": {
     "cache_read": 61957310,
@@ -62,12 +62,12 @@
   },
   "role": {
    "coordinator": {
-    "cache_read": 76148719,
-    "cache_write": 2732454,
-    "calls": 390,
-    "input": 812,
-    "output": 448987,
-    "seconds": 8611
+    "cache_read": 91365573,
+    "cache_write": 3281365,
+    "calls": 470,
+    "input": 976,
+    "output": 539507,
+    "seconds": 10789
    },
    "subagent": {
     "cache_read": 17594305,
@@ -96,16 +96,16 @@
    "implementation": {
     "basis": {
      "inferred": {
-      "calls": 158,
-      "output": 169614
+      "calls": 238,
+      "output": 260134
      }
     },
-    "cache_read": 31723223,
-    "cache_write": 1083926,
-    "calls": 158,
-    "input": 322,
-    "output": 169614,
-    "seconds": 5620
+    "cache_read": 46940077,
+    "cache_write": 1632837,
+    "calls": 238,
+    "input": 486,
+    "output": 260134,
+    "seconds": 7798
    },
    "planning": {
     "basis": {
@@ -151,7 +151,7 @@
    }
   }
  },
- "digest": "885036bc2d1e89cea88d5baa6f5e96880dea1b663e35613d05de9c69f2e1c4ad",
+ "digest": "8f33eb5b24b68f97090f7de00c18a601ab2ca0e7d74b413d5baee3df99c7e4bc",
  "extractor": "wfctl 0.33.0",
  "findings": {
   "effort": [],
@@ -167,7 +167,7 @@
    "unknown_classification": 0
   }
  },
- "head": "2ceca9577652d841956f389ed5abf88cc0cd71ba",
+ "head": "888faba3c5162af8d286b5c72a0d61bea031d925",
  "identity": {
   "agents": [
    "2.1.347"
@@ -236,12 +236,26 @@
     "source": "event",
     "ts": "2026-12-16T00:03:12Z",
     "version": "0.33.0"
+   },
+   {
+    "hash": "847b4069fb3faa02ea3467df37e4f2c71e2bcc6652f40f67be104d587a6d6f7e",
+    "layer": "base",
+    "source": "event",
+    "ts": "2026-12-16T03:42:31Z",
+    "version": "0.33.0"
+   },
+   {
+    "hash": "847b4069fb3faa02ea3467df37e4f2c71e2bcc6652f40f67be104d587a6d6f7e",
+    "layer": "claude",
+    "source": "event",
+    "ts": "2026-12-16T03:42:31Z",
+    "version": "0.33.0"
    }
   ],
   "models": {
    "changes": [],
    "observed": {
-    "claude-opus-5-5": 544
+    "claude-opus-5-5": 624
    },
    "requested": {
     "claude-opus-5-5": 16,
@@ -254,7 +268,7 @@
    "availability": "partial",
    "source": "wfctl",
    "unit": "hash",
-   "value": "055d493e29d74d28ebd24a3578ca56b73b269f2363580537acb80a326f95f16f"
+   "value": "847b4069fb3faa02ea3467df37e4f2c71e2bcc6652f40f67be104d587a6d6f7e"
   },
   "trunk_config": {
    "attribution": "recorded",
@@ -266,8 +280,8 @@
  },
  "intervals": [
   {
-   "calls": 544,
-   "cutoff": "2026-12-16T00:30:20Z",
+   "calls": 624,
+   "cutoff": "2026-12-16T04:31:10Z",
    "end": null,
    "source": "recovery",
    "start": null
@@ -321,13 +335,20 @@
     "sha": "2ceca9577652d841956f389ed5abf88cc0cd71ba",
     "ts": "2026-12-16T00:30:14Z",
     "verify_kind": "full"
+   },
+   {
+    "exit": 0,
+    "seconds": 764.5,
+    "sha": "888faba3c5162af8d286b5c72a0d61bea031d925",
+    "ts": "2026-12-16T03:56:06Z",
+    "verify_kind": "full"
    }
   ]
  },
  "records": {
   "file": "measurement-records.jsonl",
   "format": "measure-records 2",
-  "sha256": "6c12630a57d855ff9fd5e215bffbe8f0b8b7188c9eb9e2ab2d4942b558fd8919"
+  "sha256": "083426e5358098639cc6324d975075a451c3bd6bdf47a1bb952613b40bce88d6"
  },
  "reviews": [
   {
@@ -577,28 +598,28 @@
    "reason": "subagent-time-uncertain",
    "source": "agent",
    "unit": "seconds",
-   "value": 10828
+   "value": 13048
   },
   "agent_time": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "seconds",
-   "value": 8811
+   "value": 11030
   },
   "calls": {
    "attribution": "recorded",
    "availability": "measured",
    "source": "agent",
    "unit": "calls",
-   "value": 544
+   "value": 624
   },
   "compactions": {
    "attribution": "recorded",
    "availability": "measured",
    "source": "agent",
    "unit": "compactions",
-   "value": 4
+   "value": 5
   },
   "context_split": {
    "attribution": "recorded",
@@ -628,14 +649,14 @@
    "availability": "measured",
    "source": "agent",
    "unit": "prompts",
-   "value": 72
+   "value": 85
   },
   "restarts": {
    "attribution": "recorded",
    "availability": "measured",
    "source": "wfctl",
    "unit": "restarts",
-   "value": 3
+   "value": 4
   },
   "review_time": {
    "attribution": "recorded",
@@ -649,7 +670,7 @@
    "availability": "measured",
    "source": "wfctl",
    "unit": "time",
-   "value": "2026-12-15T22:49:56Z"
+   "value": "2026-12-16T00:31:23Z"
   },
   "session_start": {
    "attribution": "recorded",
@@ -663,28 +684,28 @@
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 93743024
+   "value": 108959878
   },
   "tokens.cache_write": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 4946792
+   "value": 5495703
   },
   "tokens.input": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 1138
+   "value": 1302
   },
   "tokens.output": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 687670
+   "value": 778190
   },
   "uncertain_effort": {
    "attribution": "inferred",
@@ -698,7 +719,7 @@
    "availability": "measured",
    "source": "agent",
    "unit": "seconds",
-   "value": 23227
+   "value": 35446
   }
  }
 }
