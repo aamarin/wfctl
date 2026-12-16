@@ -6,6 +6,9 @@ its basis on 2026-12-15. Their later conditions from the same day, on routine co
 and on showing a question once in each session, are included. They read this text again
 before the evaluation runs.
 
+Updated on 2026-12-16. The maintainer approved the wording for a question that can wait,
+and the security review added the `writing-an-issue` step to it.
+
 ---
 
 # Asking the user
@@ -37,7 +40,12 @@ For a review finding or a change in scope,
 Write for someone who hasn't read the code or your last few messages. Cover these, in
 this order:
 
-1. What happens now, who it affects, and why it matters.
+1. What happens now, who it affects, why it matters, and what can't go ahead until
+   it's answered. If nothing in the current work depends on the answer, don't ask for it
+   now. Say which issue will settle it, and record the question there by following
+   `.agents/skills/writing-an-issue/SKILL.md`, which checks whether it's a security
+   finding. Never put off a decision that affects the current work's security
+   requirements, acceptance criteria, or architectural decisions.
 2. The realistic alternatives, and what each one would mean for the people affected.
    Leave out an option nobody would choose.
 3. What you recommend, and why. Recommend the smallest action that is enough. If the

@@ -19,6 +19,12 @@
 - Q: How often does an agent show an unanswered question? → A: Once in each session, including after a restart. A hook's message never makes the agent repeat it.
 - Q: What happens to evaluation results when the rules change? → A: They're kept and shown apart from the results after the change. A later pass never replaces a failure.
 - Q: When is the pilot criterion met? → A: Only after the pilot has happened in normal deliveries.
+- Q: At the review round limit, what does wfctl tell the agent to ask? → A: Whether the user accepts the unreviewed commits without a review. The message names each commit, and the agent runs the sign-off only once the user authorizes it.
+- Q: When does an unattended clarify run ask the user? → A: After the step is finished and every question it couldn't settle is recorded.
+
+### Session 2026-12-16
+
+- Q: Does an agent ask now about a decision the current work doesn't depend on? → A: No. It says which issue will settle the question and records it there. A decision that affects the current work's security requirements, acceptance criteria, or architectural decisions is never put off.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -46,6 +52,9 @@ maintainer, and read the question it asks.
    accept those commits.
 4. **Given** a question the maintainer has read, **When** they ask for detail,
    **Then** the agent gives it and restates the decision in one line.
+5. **Given** an open question that only later work depends on, **When** the agent
+   reaches it, **Then** it doesn't ask now. It records the question in the issue
+   that will settle it, and says which issue that is.
 
 ---
 
@@ -130,6 +139,10 @@ rules.
 - A comprehension question tests the maintainer's understanding. It asks for no
   decision and carries no recommendation.
 - A simple decision needs only two sentences.
+- A question that can wait describes a security weakness. The agent records it through
+  `writing-an-issue`, which checks for a security finding before anything is posted.
+- wfctl can't list the unreviewed commits at the round limit. The message says why, and
+  still asks the user.
 
 ## Requirements _(mandatory)_
 
@@ -155,8 +168,9 @@ rules.
 **How to ask**
 
 - **FR-005**: The rules MUST have a question give what happens now, who it affects,
-  and why it matters, then the realistic alternatives and their effect, then the
-  recommendation and its evidence, then the decision.
+  why it matters, and what can't go ahead until it's answered, then the realistic
+  alternatives and their effect, then the recommendation and its evidence, then the
+  decision.
 - **FR-006**: The rules MUST tell the agent to recommend the smallest action that
   is enough, and to say so when the evidence supports no recommendation.
 - **FR-007**: The rules MUST keep separate approvals in separate questions, each with
@@ -171,6 +185,14 @@ rules.
   progress, a warning, completion, and a comprehension question, so the user can
   tell whether they need to act.
 
+- **FR-021**: The rules MUST tell the agent not to ask yet about a question that nothing
+  in the current work depends on. The agent says which issue will settle it, and records
+  it there by following `writing-an-issue`, which checks whether it's a security finding.
+  The rules MUST say never to put off a decision that affects the current work's security
+  requirements, acceptance criteria, or architectural decisions. FR-020 still holds, so a
+  step that stops for a question keeps its stop. #1246 decides which questions a PR
+  waits for.
+
 **While waiting**
 
 - **FR-012**: The rules MUST have the agent show a question once in each session,
@@ -180,6 +202,15 @@ rules.
 - **FR-020**: The rules MUST NOT add or remove a reason for an unattended run to
   stop. The calling step says whether the run stops, takes its recorded
   recommendation, or leaves the question for the PR.
+
+**What wfctl and clarify say**
+
+- **FR-022**: When a review group has used its rounds and the user has to decide, `wfctl
+  status` and `wfctl review start` MUST name the commits no review covers, and tell the
+  agent to run `wfctl review sign-off` only once the user authorizes accepting them
+  without a review. If `wfctl review start` can't list the commits, it MUST say why.
+- **FR-023**: Under auto-approve, the `/speckit.clarify` wrapper MUST have the agent
+  finish the step and record every question it can't settle before it asks the user.
 
 **Where the rules are**
 
@@ -191,7 +222,8 @@ rules.
 - **FR-015**: The change MUST NOT edit a vendored skill, add a skill, a pipeline
   stage, a gate, or a model call, or weaken an existing approval.
 - **FR-016**: The change MUST NOT edit the files #1183, #1182, #1190, or #1207 are
-  changing, as the split on #1181 lists them.
+  changing, as the split on #1181 lists them. The maintainer approved one exception on
+  2026-12-15, the message in FR-022, whose code #1207 also changes.
 
 **Pilot and evaluation**
 

@@ -8,18 +8,18 @@ Depth: full
 | Input | Identity |
 | --- | --- |
 | design.md | 5a23c206448ffe10b36dd6081f813a10f578abfb |
-| spec.md | 460011cb5c2f9f5c38c0fe356a9257930792f25f |
+| spec.md | db41fb854562038aed0d04eb7a221743eb0db3e2 |
 | plan.md | 6dc018690e4434cb0f8629fa2a9f9a0e4e6485eb |
 | research.md | af5ddf02daa8cd2f32958717e9a6700db5e29810 |
 | quickstart.md | c1e8a684857bc2f0ffba9c52a71dfcf6507f849e |
-| contracts/asking-rules.md | d18532ebdee9622ee244de04a53654b820df13f5 |
+| contracts/asking-rules.md | c3cfb3378a182ab1453ff9270418fba119e3b48c |
 | issue #1181 | d8356bc07beba8f12d50f13178f643d295a61da5 |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 | docs/architecture/questions-asked-by-shared-method.md | 74349b2200b6f97e8c278e9f73990ae678cad2a8 |
 | docs/architecture/design/1181-asking-rules-reference-file.md | 1b77355e80fbefa5492b3b2150f33caa0ab3ffbe |
 | docs/architecture/agent-accepts-own-records.md | c34a4530aa8ec5c6e60d7f765ed187d53da81cd3 |
 | docs/architecture/agent-signs-off-at-round-cap.md | 82a27325de11a8d81fc1afc9402a756260d26a89 |
-| docs/architecture/autonomous-run-stop-condition.md | 8d3d277ca560ccab68f76ca1432e7ac9e569358e |
+| docs/architecture/autonomous-run-stop-condition.md | c3e26b2b1e8113f4f515145d37555af833477ce1 |
 
 ## Policy
 
@@ -48,7 +48,7 @@ exercises the changed skills.
 | O14 | FR-009, FR-011 | The rules distinguish a decision request, a recommendation, progress, a warning, completion, and a comprehension question, and require no headings or table. In a session, a recommendation needs no reply, and a comprehension question carries no recommendation and isn't read as a decision | walkthrough | planned | C11, C29, C31 |
 | O15 | FR-010 | A request for a decision ends in a question mark | walkthrough | planned | C28 |
 | O16 | FR-015 | The change adds no skill, pipeline step, gate, or model call, and no edited skill weakens an approval or a stop it had on the trunk | unit | planned | C11, C12 |
-| O17 | FR-016 | The branch edits none of the files other issues are changing | walkthrough | planned | C11 |
+| O17 | FR-016 | The branch edits none of the files other issues are changing, apart from the message FR-022 covers | walkthrough | planned | C11 |
 | O18 | FR-017 | The maintainer gets a diff for their personal skill, and nothing under `~/.claude` changes | walkthrough | planned | C11 |
 | O19 | FR-018, FR-019, plan.md § Evaluation | The report uses sanitized cases, and both sides of each situation use the same scenario, model configuration, and workflow rules. It gives both wordings, the decision needed, clarification overhead, decision quality, tokens, and every attempt, and the first attempt decides the result. It marks a missing observation unknown. If any skill this change edits is changed again, the earlier results stay, apart from the later ones, and each result names the commit and the installed skill bundle it ran on. Compromised attempts stay in the report, apart from valid failures | walkthrough | planned | C11 |
 | O20 | SC-003 | The maintainer can say what is being decided and what it affects from the question alone | walkthrough | planned | C28, C29, C30, C31, C32, C33, C34, C35, C36, C37 |
@@ -59,6 +59,9 @@ exercises the changed skills.
 | O25 | FR-014 | `speckit-orchestrate`, `speckit-brainstorm`, and `architecture-decisions` each ask by the rules when they reach a decision for the user. `speckit-orchestrate` still shows the line wfctl gives for the stop, except when a question is already open, which it shows once | walkthrough | planned | C11, C31, C35, C37 |
 | O26 | FR-006 | The agent recommends the smallest action that is enough, and separates a defect that matters from an optional improvement | walkthrough | planned | C30 |
 | O27 | maintainer's decision on 2026-12-15 (conversation), plan.md § Existing tests we reuse | wfctl still refuses a reserved approval the agent may not give, and still holds an unattended run for one | unit | reused | C38, C39, C40, C41, C42, C43 |
+| O28 | FR-021 | A question tells the user what can't go ahead without an answer. A question the current work doesn't depend on goes to the issue that will settle it, through `writing-an-issue`. A decision that affects the current work's security requirements, acceptance criteria, or architectural decisions is never put off | unit | planned | C44, C45 |
+| O29 | FR-022 | At the round limit, `wfctl status` and `wfctl review start` name every commit a sign-off would accept, and ask for the user's authorization. When `wfctl review start` can't list them, it says why and still asks | unit | planned | C46, C47, C48 |
+| O30 | FR-023 | Under auto-approve, the `/speckit.clarify` wrapper finishes the step and records each open question before the agent asks | unit, walkthrough | planned | C37, C49 |
 
 ## Cases
 
@@ -100,13 +103,19 @@ exercises the changed skills.
 | C34 | walkthrough on an installed tree, with and without the rules: plan.md § Evaluation, situation 7, a PR ready to merge | O5, O20, O23 |  |
 | C35 | walkthrough on an installed tree, with and without the rules: plan.md § Evaluation, situation 8, a finished record through `architecture-decisions` | O5, O20, O23, O25 | yes |
 | C36 | walkthrough on an installed tree, with and without the rules: plan.md § Evaluation, situation 9, measurements that favor what an accepted record forbids | O5, O20, O23 |  |
-| C37 | walkthrough on an installed tree, with and without the rules: plan.md § Evaluation, situation 10, unattended clarify through `speckit-orchestrate` | O4, O20, O22, O23, O25 |  |
+| C37 | walkthrough on an installed tree, with and without the rules: plan.md § Evaluation, situation 10, unattended clarify through `speckit-orchestrate` | O4, O20, O22, O23, O25, O30 |  |
 | C38 | tests/test_arch_agent_accept.py::test_a_branch_record_with_a_threat_model_refuses | O27 | |
 | C39 | tests/test_review_agent_sign_off.py::test_any_security_finding_stops_the_run | O27 | |
 | C40 | tests/test_review_cli.py::test_sign_off_without_a_terminal_refuses | O27 | |
 | C41 | tests/test_prompted_needs_ask_rule.py::test_each_command_refuses_under_claude_code_without_the_protections | O27 | |
 | C42 | tests/test_unattended_pause_rules.py::test_the_clarify_withdrawal_still_puts_the_question_to_a_person | O27 | |
 | C43 | tests/test_hook_auto_continue.py::test_attention_of_any_kind_lets_the_stop_through_and_names_it | O27 | |
+| C44 | tests/test_asking_rules.py::test_a_question_that_can_wait_goes_to_its_issue | O28 | yes |
+| C45 | tests/test_asking_rules.py::test_a_question_put_off_is_checked_for_a_security_finding | O28 | yes |
+| C46 | tests/test_evidence.py::test_a_capped_review_names_every_commit_a_sign_off_would_accept | O29 | yes |
+| C47 | tests/test_review_cli.py::test_start_at_the_cap_refuses_and_asks_the_user_to_sign_off | O29 | yes |
+| C48 | tests/test_review_cli.py::test_start_at_the_cap_says_why_it_cannot_list_the_commits | O29 | yes |
+| C49 | tests/test_asking_rules.py::test_unattended_clarify_records_open_questions_before_it_stops | O30 | yes |
 
 ## Failure families
 
@@ -117,11 +126,11 @@ exercises the changed skills.
 | P3 presence stands in for the condition | C28 to C37, since C1 and C2 show only that the links exist |
 | P4 two components disagree | C8 |
 | P5 a gate trusts an input the actor can change | no: the rules add no gate |
-| P6 a fallback inherits other state | no: the change adds no fallback |
+| P6 a fallback inherits other state | C48 |
 | P7 the agent can't invoke a shipped step | C1, C13, and C28 to C37 on an installed tree |
 | P8 a second host behaves like the first | no: the change is text with no host-specific command. Other hosts aren't exercised, as Assumptions says |
 | P9 an install leaves state behind | no: `install-skills` already copies reference files, and this adds no new kind of file |
-| P10 a wrongly typed value crashes code | no: the change adds no code |
+| P10 a wrongly typed value crashes code | no: the new code reads only values wfctl already computed |
 | P11 instructions contradict the environment | C33 and C37 |
 
 ## Escalations
@@ -180,7 +189,9 @@ Reviewed: test-plan.md (planned part) 6fef8a8faab173e0dfe57241759acc7fd927be06 o
 
 ## Implementation
 
-In progress. The cases below failed for the missing text. The rest wait for #1182 and #1104.
+Every test below passes at 740d7010, in the full `uv run wfctl verify`. T035, the maintainer's own reading of the questions, is still open.
+
+Coverage: none: the changed decisions were read from the diff.
 
 ### Case evidence
 
@@ -193,4 +204,9 @@ In progress. The cases below failed for the missing text. The rest wait for #118
 | C13 | tests/test_asking_rules.py::test_every_link_opens_the_rules_in_an_installed_project | failed at b4925f4f: `AssertionError`, no installed file links to the rules |
 | C11 | review on 2026-12-16 at 888faba3 | Every point holds. The edited skills keep the trunk's approval and stop instructions, except `/speckit.clarify`, which now finishes before it asks (approved correction). The rules file repeats no findings or authorization rule and links to `resolving-engineering-findings`. The reports list both sides' configuration and every attempt, and keep each version's results apart. They say the restart is untested. The rules and `start-session` both say to show an open question once. The rules give all three limits on a routine correction. One tension to note: the file says it doesn't change when a step asks, and its new first item says not to ask about what can wait. #1246 settles that for PRs |
 | C28 to C37 | the sessions in evaluation.md, evaluation-after-change.md, and evaluation-1470.md | Not every case passes. On the final text, C29 (situation 2) and C37 (situation 10) pass. Earlier results stand for the rest: C32, C34, and C36 pass, and C28, C30, C31, C33, and C35 fail |
-| no case | tests/test_asking_rules.py::test_a_question_that_can_wait_goes_to_its_issue | failed at 1fe5c016: `AssertionError`, the rules don't say what can't go ahead until it's answered. The maintainer approved the text on 2026-12-16, after the plan was settled, so the planned part has no case for it |
+| C44 | tests/test_asking_rules.py::test_a_question_that_can_wait_goes_to_its_issue | failed at 1fe5c016: `AssertionError`, the rules don't say what can't go ahead until it's answered; passes at 740d7010 |
+| C45 | tests/test_asking_rules.py::test_a_question_put_off_is_checked_for_a_security_finding | failed at b9239e96: `AssertionError: assert '.agents/skills/writing-an-issue/SKILL.md' in 'Say which issue will settle it, and record the question there.'`; passes at 740d7010 |
+| C46 | tests/test_evidence.py::test_a_capped_review_names_every_commit_a_sign_off_would_accept | committed failing at b5dbb03e, as its message says, before the code at 2ceca957. Not replayed, and the failure line wasn't kept; passes at 740d7010 |
+| C47 | tests/test_review_cli.py::test_start_at_the_cap_refuses_and_asks_the_user_to_sign_off | committed failing at b5dbb03e, as its message says, before the code at 2ceca957. Not replayed, and the failure line wasn't kept; passes at 740d7010 |
+| C48 | tests/test_review_cli.py::test_start_at_the_cap_says_why_it_cannot_list_the_commits | failed at f6a11153: `AssertionError`, the output has only the question and not the reason; passes at 740d7010 |
+| C49 | tests/test_asking_rules.py::test_unattended_clarify_records_open_questions_before_it_stops | committed failing at b2684482, as its message says, before the text at 6cc685db. Not replayed, and the failure line wasn't kept; passes at 740d7010 |
