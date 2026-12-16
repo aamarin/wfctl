@@ -52,7 +52,7 @@
 
 - Verify runs: 18, of which 14 passed
 - Sign-offs: 2
-- PR: unavailable
+- PR: 1,263
 
 ### More review
 
@@ -87,45 +87,45 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 3,494 | measured |
-| tokens.cache_write | 18,464,901 | measured |
-| tokens.cache_read | 306,438,566 | measured |
-| tokens.output | 2,512,065 | measured |
-| calls | 1,705 | measured |
-| agent_time | 42,607 | measured |
-| agent_effort | 61,233 | partial |
+| tokens.input | 3,524 | measured |
+| tokens.cache_write | 18,541,458 | measured |
+| tokens.cache_read | 310,280,849 | measured |
+| tokens.output | 2,526,173 | measured |
+| calls | 1,720 | measured |
+| agent_time | 42,893 | measured |
+| agent_effort | 61,519 | partial |
 | uncertain_effort | 4,311 | measured |
 | measuring_time | 0 | measured |
-| waiting_time | 59,994 | measured |
-| prompts | 153 | measured |
+| waiting_time | 61,064 | measured |
+| prompts | 155 | measured |
 | compactions | 18 | measured |
 | review_time | 5,127 | measured |
 | restarts | 6 | measured |
 | session_start | 2026-12-15T12:55:15Z | measured |
 | session_end | 2026-12-16T16:34:00Z | measured |
+| pr_opened | 1,263 | measured |
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
-| unattributed | 241 | 302084 | — | — | 15617 |
+| unattributed | 256 | 316192 | — | — | 15898 |
 | planning | 202 | 277656 | 0 | 277656 | 2993 |
 | correction | 383 | 566944 | 0 | 566944 | 14755 |
 | review | 734 | 1100658 | 0 | 1100658 | 20235 |
 | implementation | 145 | 264723 | 0 | 264723 | 6836 |
 
-- Attributed: 88% of output tokens (0% recorded, 88% inferred)
-- Unattributed: conflicting-evidence 300,467, no-evidence-after-review 1,153, no-step-event 464
+- Attributed: 87% of output tokens (0% recorded, 87% inferred)
+- Unattributed: conflicting-evidence 300,467, no-evidence-after-review 15,261, no-step-event 464
 - Usage collection: measured
 
 | Position | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
 | unknown | 2 | 464 | 5 |
 | planning | 438 | 701055 | 6344 |
-| implementation | 1265 | 1810546 | 54087 |
+| implementation | 1280 | 1824654 | 54368 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 
 ## Unavailable
 
-- pr_opened: no-open-pr-found
 - context_split: not-attributable
 - active_effort: not-recorded
