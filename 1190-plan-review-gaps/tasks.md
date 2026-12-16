@@ -199,7 +199,7 @@
 - [x] T057 [US4] [O27, O47] Run C48; verify the order: the count, the reassessment, `/test-planning`, and then a reviewer
 - [x] T059 [US3] [US1] [O26, O13, O14] Correct the two rules the first live runs broke, as the maintainer approved on 2026-12-16; verify with C29 and C44
 - [x] T060 [US5] Rerun C33, C35, C47, and C48 at 400aea78, record the results and cost on #1190, and revise `evidence/sign-off-evidence-2026-12-16.md`
-- [ ] T058 Run `uv run wfctl measure`, and then one full `uv run wfctl verify` on committed code. Stop with "ready for a review slot" before `wfctl review start` — merge gate
+- [x] T058 Run `uv run wfctl measure`, and then one full `uv run wfctl verify` on committed code. Stop with "ready for a review slot" before `wfctl review start` — merge gate
 
 ---
 
