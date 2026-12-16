@@ -35,10 +35,13 @@ The failure above the summary is one of these:
 
 ```
 ✗ wfctl couldn't write record-b.
+    No space left on device
 ✗ record-b changed after wfctl checked it, so it wasn't accepted.
 ✗ record-b cannot be accepted yet.
     supersedes 'record-x', which has no ## Log section to record it in
 ```
+
+The line under the first one gives the system's reason, or the check the write refused on.
 
 A name that matches no record and isn't close to one prints `✗ No record '<name>'.` The list of records that could be accepted prints once, after every record's problems.
 
