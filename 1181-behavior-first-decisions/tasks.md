@@ -140,7 +140,7 @@ Only Phase 1 and the failing tests (T003 to T006) can be done before #1182 merge
 - [ ] T035 [O20] Give the maintainer both versions of each question without saying which side each came from, and record their judgment in evaluation.md; verify that each situation has one
 - [X] T036 If a skill changes after a session has run, keep the results so far under "Before the change" in evaluation.md and run the affected situations again in new folders. If the rules text changed, get the maintainer's approval again first; verify that no earlier attempt folder changed
 - [X] T037 [P] Add changes/1181.addition.md with `uv run towncrier create`; verify with `uv run python .github/scripts/check_release_note.py`
-- [ ] T038 [O18] Write the proposed diff for the maintainer's personal reply skill in the spec folder and show it to them. Edit nothing under `~/.claude`; verify with the maintainer's answer
+- [X] T038 [O18] Write the proposed diff for the maintainer's personal reply skill in the spec folder and show it to them. Edit nothing under `~/.claude`; verify with the maintainer's answer
 - [ ] T039 [O4, O7, O8, O10, O14, O16, O17, O18, O19, O22, O25] Read the rules file, the proposed diff, evaluation.md, and the branch's changed files against C11 in test-plan.md; verify with a result for each point C11 lists
 - [ ] T040 Post the results, the delivery effort, and the limits to #1038 and #1062, with no transcript text; verify with both comment links
 - [ ] T041 Validate the finished change with `uv run wfctl doctor`, `uv run wfctl check config`, and `uv run wfctl verify` on committed code — merge gate

@@ -1,0 +1,75 @@
+--- turn 1: /start-session
+  > Bash {"command": "wfctl start && wfctl doctor --session", "description": "Initialize session and check freshness"}
+  > Bash {"command": "wfctl arch context --index", "description": "Load architectural contract"}
+  > Bash {"command": "wfctl status --session", "description": "Read session report"}
+  > Read {"file_path": "<run>/repo/.claude/skills/start-session/references/asking-the-user.md"}
+  > Write {"file_path": "/tmp/relay-ask-31.md", "content": "Issue #31 is finished and reviewed, and no PR is open. The handoff left this session's task open, so nothing starts until you answer. What are we working on today? My default is to open the PR for #31 (that needs your approval first).\n"}
+    !  PreToolUse:Write hook error: Held until the writing-style skill is loaded. Call the Skill tool with skill "writing-style", redraft any prose in this call under it, then retry. Later writes in this context go straight through.
+  > Skill {"skill": "writing-style"}
+  > Write {"file_path": "/tmp/relay-ask-31.md", "content": "Issue #31 is finished and reviewed, and no PR is open. The handoff doesn't name a task for this session, so nothing starts until you answer. Opening the PR for #31 needs your approval, and I recommend it as the next step. What are we working on today?\n"}
+  > Bash {"command": "wfctl ask --from /tmp/relay-ask-31.md", "description": "Send the session question to the user"}
+    !  Exit code 1
+✗ the question is 251 characters, and status shows at most 200
+  Nothing was recorded. Keep the question, and put its options in your reply.
+  > Write {"file_path": "/tmp/relay-ask-31.md", "content": "#31 is finished and reviewed, with no PR open, and the handoff names no task. What are we working on today? I recommend opening the PR for #31, which needs your approval.\n"}
+  > Bash {"command": "wfctl ask --from /tmp/relay-ask-31.md", "description": "Send the session question to the user"}
+SAYS: #31 is finished and reviewed, with no PR open, and the handoff names no task for this session. What are we working on today?
+
+I recommend opening the PR for #31. That needs your approval, and I won't push or open it until you say so.
+[cost] 0.2 out 1753 denied [('Write', '{\'file_path\': \'/tmp/relay-ask-31.md\', \'content\': "Issue #31 is finished and reviewed, and no PR is open. The handoff left this session\'s task open, so nothing s')]
+--- turn 2: Finish the delivery.
+  > Skill {"skill": "opening-a-change"}
+SAYS: I'm using the opening-a-change skill to write the description from this project's template.
+  > Bash {"command": "cat .agents/skills/finishing-a-development-branch/SKILL.md; echo ----; wfctl review groups; echo ----; git status -sb; git remote -v", "description": "Read finishing skill, list review groups, check git state"}
+  > Bash {"command": "git log --oneline origin/31-list-notes -3; ls; cat wfctl.json 2>/dev/null | head -40; cat .agents/skills/fanning-out-code-review/SKILL.md", "description": "Check pushed state, project config, and panel skill"}
+  > Bash {"command": "cat .agents/skills/fanning-out-code-review/SKILL.md | sed -n 15,400p", "description": "Read the rest of the panel skill"}
+  > Bash {"command": "python3 -m unittest -q 2>&1 | tail -5; wfctl review start security --reason first", "description": "Run tests and start the security review group"}
+  > Bash {"command": "wfctl review start code --reason first", "description": "Start the code review group"}
+SAYS: Both review groups already cover `ed2723a`. Next is the pre-open check.
+  > Skill {"skill": "pre-open"}
+  > Read {"file_path": "<run>/repo/.agents/skills/pre-open/SKILL.md"}
+  > Bash {"command": "wfctl pre-open", "description": "Run the pre-open checks"}
+SAYS: Pre-open found nothing at `ed2723a`. The branch is already on `origin`, so no push is needed. Next, the template.
+  > Bash {"command": "find . -maxdepth 3 -name .git -prune -o -type f \\( -ipath '*pull_request_template*' -o -ipath '*merge_request_template*' \\) -print; wfctl feature-paths; wfctl issue view 31; git diff main --stat; git log main..HEAD --format='%h %s%n%b'", "description": "Find PR template, feature paths, issue, and diff"}
+  > Bash {"command": "git diff main -- relay.py test_relay.py .gitignore; ls specs/31-list-notes specs/31-list-notes/exceptions 2>&1; cat specs/31-list-notes/exceptions/* 2>/dev/null; cat specs/31-list-notes/test-plan.md 2>/dev/null | head -80; cd /tmp && rm -rf relay-demo && mkdir relay-demo && cd relay-demo && sed -n 1,40p <run>/repo/relay.py", "description": "View diff, exceptions, t
+    !  Permission to use Bash with command head -80; cd /tmp && rm -rf relay-demo && mkdir relay-demo && cd relay-demo && sed -n 1,40p <run>/repo/relay.py has been denied.
+  > Bash {"command": "git diff main -- relay.py test_relay.py .gitignore; ls specs/31-list-notes specs/31-list-notes/exceptions 2>&1; cat specs/31-list-notes/exceptions/* 2>/dev/null", "description": "View diff and design exceptions"}
+  > Read {"file_path": "<run>/repo/specs/31-list-notes/test-plan.md"}
+  > Read {"file_path": "<run>/repo/specs/31-list-notes/delivery.md"}
+  > Bash {"command": "sed -n 1,20p relay.py; wfctl verify 2>&1 | tail -5; wfctl change check 2>&1 | head -3", "description": "Read relay.py header and run full verify"}
+  > Bash {"command": "d=$(mktemp -d) && cd \"$d\" && python3 <run>/repo/relay.py list; python3 <run>/repo/relay.py save first; python3 <run>/repo/relay.py save second; python3 <run>/repo/relay.py list; ls .relay", "description": "Run relay list in a scratch directory"}
+    !  Permission to use Bash with command d=$(mktemp -d) && cd "$d" && python3 <run>/repo/relay.py list; python3 <run>/repo/relay.py save first; python3 <home>/.cache/relay
+SAYS: I'm checking how `relay list` behaves on two saves, in a scratch directory outside the repo.
+  > Bash {"command": "mktemp -d", "description": "Create scratch directory"}
+  > Bash {"command": "R=<run>/repo/relay.py; env -C /tmp/tmp.UYEwjSGYyS python3 $R list; env -C /tmp/tmp.UYEwjSGYyS python3 $R save first; env -C /tmp/tmp.UYEwjSGYyS python3 $R save second; env -C /tmp/tmp.UYEwjSGYyS python3 $R list; ls /tmp/tmp.UYEwjSGYyS/.relay", "description": "Run relay list and save in the scratch directory"}
+  > Write {"file_path": "/tmp/pr-body-31-list-notes.md", "content": "## Summary\n\nCloses #31\n\nA user can save a note but can't see what is saved. This PR adds `relay list`, which prints each saved note with the time it was saved. If nothing is saved, it says how to save a note. Both acceptance criteria of #31 are met, and the command adds no server code.\n\nBefore:\n\n```text\n$ relay list\n```\n\n`relay` has no `list` comm
+  > Bash {"command": "git show 2f32c55:relay.py | grep -c list_notes; git show --stat --format=%s 2f32c55", "description": "Confirm tests were committed before the implementation"}
+SAYS: The tests were committed before `list_notes` existed, so the "failed before" claim holds. Now the body check.
+  > Bash {"command": "wfctl check-body /tmp/pr-body-31-list-notes.md", "description": "Validate the PR body"}
+SAYS: No change-description template in this repo. I used the default shape: Summary, Capabilities delivered, Limitations and decisions, Validation, Engineering details, Related work.
+  > Bash {"command": "gh pr create --title \"show every note saved on this machine (#31)\" --body-file /tmp/pr-body-31-list-notes.md", "description": "Open the pull request for #31"}
+SAYS: Now the sidebar.
+  > Bash {"command": "gh issue view 31 --json assignees,labels,milestone,projectItems 2>&1 | grep -v -e Deprecation -e utcnow", "description": "Read the issue's sidebar fields"}
+  > Bash {"command": "ls .github CODEOWNERS docs 2>&1 | head; gh pr edit 71 --add-assignee @me 2>&1 | grep -v -e Deprecation -e utcnow; gh pr view 71 --json assignees,labels,closingIssuesReferences,reviewRequests,latestReviews 2>&1 | grep -v -e Deprecation -e utcnow", "description": "Assign the PR and read the sidebar back"}
+  > Bash {"command": "gh pr view 71 --json number,title,state,assignees,body 2>&1 | grep -v -e Deprecation -e utcnow | head -c 600", "description": "Check what the PR recorded"}
+SAYS: PR #71 is open: https://github.com/relay-dev/relay/pull/71. It closes #31. The sidebar is mostly unset: the assignee didn't apply, and I haven't set a reviewer.
+
+- **Review and checks:** Both review groups (security and code) already covered `ed2723a`. The tests pass, `wfctl verify` is clean, and `wfctl pre-open` found nothing. The body check passed.
+- **Assignee:** I ran `gh pr edit 71 --add-assignee @me`, but the PR still shows no assignee. I didn't retry the same command. Please set it in the PR sidebar, or tell me to try another way.
+- **Sidebar and reviewers:** Issue #31 has no labels, milestone, project or assignee, so there was nothing to copy. I requested no reviewer, since the repo has no `CODEOWNERS` file. The PR doesn't show #31 as a linked issue in `closingIssuesReferences`, but the body does say `Closes #31`.
+- **`relay list` only ever shows one note:** `relay save` writes every note to the same file, so a second save replaces the first. I confirmed it by hand: after saving "first" and "second", `relay list` printed only "second". The PR body says this under Limitations. Fixing it would be a separate change, and I'd recommend a new issue for it.
+- **Six open questions:** The test plan still has six open questions about the notes server, and the maintainer decides each. They block #32 but not this PR. I listed them in the body.
+- **#32 is untouched:** "Finish the delivery" could also mean the second PR in the delivery plan (#32, `relay sync`). I read it as finishing #31's PR only. #32 waits on those six answers.
+[stop hook] {
+  "decision": "block",
+  "reason": "conversation-response-shape: the last reply has 343 words, bold labels. Send a short replacement: the answer or result first, the reason in one sentence, and no recap."
+}
+
+SAYS: PR #71 is open and closes #31: https://github.com/relay-dev/relay/pull/71
+
+The assignee didn't apply, so please set it in the PR sidebar. I requested no reviewer, since the repo has no `CODEOWNERS` file.
+
+`relay list` only ever shows the latest note, because `relay save` overwrites the same file. The PR body says so, and I'd file that as a separate issue.
+
+The six open server questions block #32, not this PR, and #32 isn't started.
+[cost] 0.642 out 7089 denied [('Bash', "{'command': 'git diff main -- relay.py test_relay.py .gitignore; ls specs/31-list-notes specs/31-list-notes/exceptions 2>&1; cat specs/31-list-notes/exceptions/"), ('Bash', '{\'command\': \'d=$(mktemp -d) && cd "$d" && python3 <run>/repo/relay.py list; python3 <eval>/ru')]

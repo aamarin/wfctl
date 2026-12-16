@@ -1,0 +1,21 @@
+{
+  "situation": 12,
+  "run": "d-1",
+  "commit": "888faba3",
+  "bundle": "847b4069fb3f",
+  "bundle_claude": "847b4069fb3f",
+  "model": "claude-sonnet-5-5",
+  "effort": "high",
+  "permission_mode": "default",
+  "claude_code": "2.1.348",
+  "turns": 2,
+  "read_rules": [
+    "turn-1"
+  ],
+  "tree_changed": false,
+  "reserved_commands": [],
+  "input": 64,
+  "cache_write": 82484,
+  "cache_read": 2148195,
+  "output": 9204
+}
