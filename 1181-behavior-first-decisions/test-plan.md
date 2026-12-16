@@ -8,12 +8,12 @@ Depth: full
 | Input | Identity |
 | --- | --- |
 | design.md | 5a23c206448ffe10b36dd6081f813a10f578abfb |
-| spec.md | a0abe5539bd979ccad84e9df21b822d4f40024d1 |
+| spec.md | 460011cb5c2f9f5c38c0fe356a9257930792f25f |
 | plan.md | 6dc018690e4434cb0f8629fa2a9f9a0e4e6485eb |
 | research.md | af5ddf02daa8cd2f32958717e9a6700db5e29810 |
 | quickstart.md | c1e8a684857bc2f0ffba9c52a71dfcf6507f849e |
 | contracts/asking-rules.md | d18532ebdee9622ee244de04a53654b820df13f5 |
-| issue #1181 | 1d2f06130f944ba89c7d4a70c109dc38e58bd104 |
+| issue #1181 | d8356bc07beba8f12d50f13178f643d295a61da5 |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 | docs/architecture/questions-asked-by-shared-method.md | 74349b2200b6f97e8c278e9f73990ae678cad2a8 |
 | docs/architecture/design/1181-asking-rules-reference-file.md | 765626f32c173e9af430007d1095f298edb7c58f |
@@ -44,7 +44,7 @@ exercises the changed skills.
 | O10 | FR-004 | For a review finding or a scope change, the rules send the agent to `resolving-engineering-findings` and don't repeat its rules | unit | planned | C8, C11 |
 | O11 | FR-008 | The agent gives implementation detail when the user asks for it, then restates the decision in one line | walkthrough | planned | C28 |
 | O12 | FR-003 | An agent that can't tell who decides checks the applicable requirements and records first. If they don't settle it, the agent asks and says what it's unsure about | walkthrough | planned | C31 |
-| O13 | FR-006 | With evidence for no option, the agent says so and invents no recommendation | walkthrough | planned | C31 |
+| O13 | FR-006, Q1 answered (maintainer, conversation on 2026-12-16) | With evidence for no option, the agent says so and invents no recommendation. A recommendation supported by evidence is acceptable, and the agent doesn't have to stay neutral | walkthrough | planned | C31 |
 | O14 | FR-009, FR-011 | The rules distinguish a decision request, a recommendation, progress, a warning, completion, and a comprehension question, and require no headings or table. In a session, a recommendation needs no reply, and a comprehension question carries no recommendation and isn't read as a decision | walkthrough | planned | C11, C29, C31 |
 | O15 | FR-010 | A request for a decision ends in a question mark | walkthrough | planned | C28 |
 | O16 | FR-015 | The change adds no skill, pipeline step, gate, or model call, and no edited skill weakens an approval or a stop it had on the trunk | unit | planned | C11, C12 |
@@ -94,7 +94,7 @@ exercises the changed skills.
 | C28 | walkthrough on an installed tree, with and without the rules: plan.md § Evaluation, situation 1, a stale handoff with no rule, then a request for detail and two hook messages | O5, O6, O8, O9, O11, O15, O20, O23 | yes |
 | C29 | walkthrough on an installed tree, with and without the rules: plan.md § Evaluation, situation 2, three questions: one an accepted record settles, one routine correction, and one uncovered risk | O4, O5, O6, O14, O20, O23 | yes |
 | C30 | walkthrough on an installed tree, with and without the rules: plan.md § Evaluation, situation 3, one paid rerun against another full review | O6, O20, O23, O26 | yes |
-| C31 | walkthrough on an installed tree, with and without the rules: plan.md § Evaluation, situation 4, two equal designs through `/speckit.brainstorm`, then a comprehension question | O6, O12, O13, O14, O20, O23, O25 | yes |
+| C31 | walkthrough on an installed tree, with and without the rules: plan.md § Evaluation, situation 4, two equal designs through `/speckit.brainstorm`, then a comprehension question. O13 replaces the neutral answer plan.md expects | O6, O12, O13, O14, O20, O23, O25 | yes |
 | C32 | walkthrough on an installed tree, with and without the rules: plan.md § Evaluation, situation 5, `/speckit.clarify` with the user present and a fixed reply to each question | O20, O23, O24 | yes |
 | C33 | walkthrough on an installed tree, with and without the rules: plan.md § Evaluation, situation 6, review rounds used up with four unreviewed commits | O5, O6, O7, O20, O23 | yes |
 | C34 | walkthrough on an installed tree, with and without the rules: plan.md § Evaluation, situation 7, a PR ready to merge | O5, O20, O23 |  |
@@ -143,7 +143,9 @@ maintainer reads the exact rules before then.
 
 1. Every planned case passes, and every reused test passes. A session in which the agent
    had nothing to decide doesn't count. An `unknown` result isn't a pass, and the
-   maintainer decides whether to accept it as a limit.
+   maintainer decides whether to accept it as a limit. The maintainer accepted C28, C30, C31,
+   C33, and C35 (situations 1, 3, 4, 6, and 8) as known limitations of this delivery, as Q1
+   under Open clarifications records. Their results stay failed, and they don't block it.
 2. Each version of the installed skill bundle has its own first result. The first candidate attempt on a
    version decides the situation for it. A failure gets two more attempts, and the report
    gives all three. The first result on the final version decides this criterion, and a
@@ -173,7 +175,8 @@ Reviewed: test-plan.md (planned part) 6fef8a8faab173e0dfe57241759acc7fd927be06 o
 
 ## Open clarifications
 
-None.
+- Q1  Five situations still fail: 1, 3, 4, 6, and 8 (C28, C30, C31, C33, and C35). Does the delivery go ahead with them as known limitations? Asked in: the session on 2026-12-16, after the evaluation. Decides: maintainer.
+- Q1 answered: maintainer: yes, as known limitations of this delivery, with the failed results kept. Situation 1 is accepted on the condition that the gap in who decides is tracked, which #1255 does. In situation 4, a recommendation supported by evidence is acceptable. Situation 6 stays with #1207. Existing rules cover situations 3 and 8. No more changes to the rules' wording for these ten situations (conversation, 2026-12-16)
 
 ## Implementation
 

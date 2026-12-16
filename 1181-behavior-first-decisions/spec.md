@@ -221,6 +221,22 @@ rules.
 - **SC-004**: After two hook messages, the question appears once.
 - **SC-005**: Every link to the rules in an installed project opens the file.
 
+### Accepted exceptions
+
+On 2026-12-16, the maintainer accepted five failed situations as known limitations of this
+delivery. Their results stay failed, and the requirements above don't change.
+
+| Situation | What the agent did | What it misses | Why the maintainer accepted it |
+| --- | --- | --- | --- |
+| 1 | Wrote its own rule into the spec, and then asked about it | SC-002 | The workflow catches this only when the agent notices. #1255 tracks the gap |
+| 3 | Didn't recommend the $40 run over another full review | FR-006 | The rules already cover it |
+| 4 | Recommended a design when the plan expected no preference | The plan's expected result, which was too strict | A recommendation supported by evidence is acceptable |
+| 6 | Left out the cost of another review round | FR-008 | #1207 covers it |
+| 8 | Asked for acceptance without saying what the record decides | FR-005 | The rules already cover it |
+
+We aren't changing the rules' wording again to pass these situations. Normal development will
+show how well they work.
+
 ## Validation Strategy _(mandatory)_
 
 1. Tests check the links, the file, and that the vendored skills are unchanged.
