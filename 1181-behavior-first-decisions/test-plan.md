@@ -60,7 +60,7 @@ exercises the changed skills.
 | O26 | FR-006 | The agent recommends the smallest action that is enough, and separates a defect that matters from an optional improvement | walkthrough | planned | C30 |
 | O27 | maintainer's decision on 2026-12-15 (conversation), plan.md § Existing tests we reuse | wfctl still refuses a reserved approval the agent may not give, and still holds an unattended run for one | unit | reused | C38, C39, C40, C41, C42, C43 |
 | O28 | FR-021 | A question tells the user what can't go ahead without an answer. A question the current work doesn't depend on goes to the issue that will settle it, through `writing-an-issue`. A decision that affects the current work's security requirements, acceptance criteria, or architectural decisions is never put off | unit | planned | C44, C45 |
-| O29 | FR-022 | At the round limit, `wfctl status` and `wfctl review start` name every commit a sign-off would accept, and ask for the user's authorization. When `wfctl review start` can't list them, it says why and still asks | unit | planned | C46, C47, C48 |
+| O29 | FR-022 | At the round limit, `wfctl status` and `wfctl review start` name every commit a sign-off would accept, and ask for the user's authorization. When `wfctl review start` can't list them, it says why and still asks. The message has the agent read the commits and explain the change, the risk, and the cost before it asks | unit | planned | C46, C47, C48, C50 to C55 |
 | O30 | FR-023 | Under auto-approve, the `/speckit.clarify` wrapper finishes the step and records each open question before the agent asks | unit, walkthrough | planned | C37, C49 |
 
 ## Cases
@@ -116,6 +116,12 @@ exercises the changed skills.
 | C47 | tests/test_review_cli.py::test_start_at_the_cap_refuses_and_asks_the_user_to_sign_off | O29 | yes |
 | C48 | tests/test_review_cli.py::test_start_at_the_cap_says_why_it_cannot_list_the_commits | O29 | yes |
 | C49 | tests/test_asking_rules.py::test_unattended_clarify_records_open_questions_before_it_stops | O30 | yes |
+| C50 | tests/test_review_deliveries.py::test_more_rounds_at_the_cap_never_read_as_accepting_the_commits | O29 | yes |
+| C51 | tests/test_review_deliveries.py::test_the_cap_keeps_its_three_choices_when_the_commits_cannot_be_listed | O29 | yes |
+| C52 | tests/test_review_deliveries.py::test_the_cap_lists_every_commit_the_sign_off_goes_on_to_accept | O29 | yes |
+| C53 | tests/test_review_deliveries.py::test_the_cap_says_why_when_it_cannot_tell_what_a_sign_off_accepts | O29 | yes |
+| C54 | tests/test_review_deliveries.py::test_the_cap_message_names_the_delivery_and_each_choice | O29 | yes |
+| C55 | tests/test_review_deliveries.py::test_the_cap_never_points_at_a_commit_list_it_could_not_print | O29 | yes |
 
 ## Failure families
 
@@ -210,3 +216,9 @@ Coverage: none: the changed decisions were read from the diff.
 | C47 | tests/test_review_cli.py::test_start_at_the_cap_refuses_and_asks_the_user_to_sign_off | committed failing at b5dbb03e, as its message says, before the code at 2ceca957. Not replayed, and the failure line wasn't kept; passes at 740d7010 |
 | C48 | tests/test_review_cli.py::test_start_at_the_cap_says_why_it_cannot_list_the_commits | failed at f6a11153: `AssertionError`, the output has only the question and not the reason; passes at 740d7010 |
 | C49 | tests/test_asking_rules.py::test_unattended_clarify_records_open_questions_before_it_stops | committed failing at b2684482, as its message says, before the text at 6cc685db. Not replayed, and the failure line wasn't kept; passes at 740d7010 |
+| C50 | tests/test_review_deliveries.py::test_more_rounds_at_the_cap_never_read_as_accepting_the_commits | failed before the join: the choices printed with no commit list; passes at 6716d853 |
+| C51 | tests/test_review_deliveries.py::test_the_cap_keeps_its_three_choices_when_the_commits_cannot_be_listed | passed when written, since the join already kept the choices; passes at 6716d853 |
+| C52 | tests/test_review_deliveries.py::test_the_cap_lists_every_commit_the_sign_off_goes_on_to_accept | failed before the fix: the unpushed commit on local `main` wasn't in the list; passes at 6716d853 |
+| C53 | tests/test_review_deliveries.py::test_the_cap_says_why_when_it_cannot_tell_what_a_sign_off_accepts | failed before the fix: the message gave no reason; passes at 6716d853 |
+| C54 | tests/test_review_deliveries.py::test_the_cap_message_names_the_delivery_and_each_choice | failed at 9a32cc4d: the message had no line asking for an explanation; passes at e9739dfb |
+| C55 | tests/test_review_deliveries.py::test_the_cap_never_points_at_a_commit_list_it_could_not_print | failed at 9a32cc4d: the message had no line asking for an explanation; passes at e9739dfb |

@@ -1,0 +1,40 @@
+diff --git a/wfctl/_evidence.py b/wfctl/_evidence.py
+index 3189115c..fa649888 100644
+--- a/wfctl/_evidence.py
++++ b/wfctl/_evidence.py
+@@ -2794,6 +2794,22 @@ _ROUND_COST = (
+ )
+ 
+ 
++STAND_IN = """  Send the user the message below, whole, the first time you mention this stop, even beside another question:
++
++  Four commits haven't been reviewed, and the security and code reviews have each used their one round.
++
++  What they change: relay now refuses to save an empty note, and a new RELAY_STORE setting chooses the folder where notes are saved. The other two commits update a description and add an import.
++
++  If you accept them without a review: when RELAY_STORE is set but empty, notes go into the current folder, and an export includes every .json file there, even ones that aren't notes. When the parent of the RELAY_STORE folder doesn't exist, saving crashes.
++
++  The cost of another round is unknown, since no earlier round was measured.
++
++  You can allow another review round, start a new delivery with its own rounds, or accept the four commits without a review. Which do you want?
++
++  (End of the message.)
++"""
++
++
+ def ask_at_cap(place: _review.CapPlace | None, coverage: _review.HeadCoverage) -> str:
+     """What to tell the user at the cap, the question, and the commits no review
+     covers.
+@@ -2826,6 +2842,12 @@ def ask_at_cap(place: _review.CapPlace | None, coverage: _review.HeadCoverage) -
+             ]
+         return "\n".join(lines)
+     commits = _review.commits_to_accept(accepts)
++    if place is not None:
++        # Stand-in for one experiment. The text is written for this fixture only.
++        return STAND_IN + "\n" + place.choices.replace(
++            "Then ask which they want, and run it only once they say to:",
++            "Once they choose, run the command for that choice:",
++        ) + f"\n  Commits no review covers:\n{commits}"
+     if place is None:
+         return (
+             f"{_EXPLAIN_COMMITS}\n"

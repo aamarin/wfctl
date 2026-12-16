@@ -1,0 +1,137 @@
+60 generated histories
+undamaged: {'chained: known': 142, 'in-file: known': 142, 'list: known': 142, 'today: known': 142}
+
+== today
+  damaged    decision changed, earlier round                      right=106  too high=149  TOO LOW=102   {'right away': 75, 'after later rounds': 27}
+  damaged    decision changed, latest round                       right=52  too high=170  TOO LOW=258   {'right away': 210, 'after later rounds': 48}
+  damaged    decision removed, earlier round                      right=255  TOO LOW=102   {'right away': 75, 'after later rounds': 27}
+  damaged    decision removed, latest round                       right=222  TOO LOW=258   {'right away': 210, 'after later rounds': 48}
+  damaged    entry dropped, earlier round                         unknown=514
+  damaged    entry dropped, latest round                          unknown=687  right=26  TOO LOW=12   {'after later rounds': 12}
+  damaged    link removed, earlier round                          right=166  TOO LOW=40   {'right away': 28, 'after later rounds': 12}
+  damaged    link removed, latest round                           right=351  TOO LOW=45   {'right away': 29, 'after later rounds': 16}
+  damaged    one bit changed, earlier round                       unknown=364  refused=137  right=56  TOO LOW=1   {'right away': 1}
+  damaged    one bit changed, latest round                        unknown=423  refused=235  right=42  TOO LOW=1   {'right away': 1}
+  damaged    status changed, earlier round                        right=233  too high=266  TOO LOW=15   {'right away': 12, 'after later rounds': 3}
+  damaged    status changed, latest round                         unknown=481  right=117  too high=118  TOO LOW=9   {'after later rounds': 9}
+  damaged    two round files swapped                              unknown=82  refused=39
+  incomplete every entry gone, earlier round                      unknown=186
+  incomplete every entry gone, latest round                       unknown=224
+  incomplete file cut short, earlier round                        unknown=401  refused=156  right=1
+  incomplete file cut short, latest round                         unknown=426  refused=246
+  incomplete older copy of the file put back, earlier round       right=167  TOO LOW=190   {'right away': 139, 'after later rounds': 51}
+  incomplete older copy of the file put back, latest round        right=130  TOO LOW=350   {'right away': 262, 'after later rounds': 88}
+  limit      round edited and its checksum rewritten to match     right=70  TOO LOW=154   {'right away': 117, 'after later rounds': 37}
+  limit      whole spec folder put back to the review before      right=29  TOO LOW=92   {'right away': 65, 'after later rounds': 27}
+  missing    file deleted, earlier round                          unknown=186
+  missing    file deleted, latest round                           refused=142  right=61  TOO LOW=163   {'report recorded again': 117, 'after later rounds': 46}
+  missing    findings folder deleted                              unknown=101  refused=142  right=55  TOO LOW=68   {'report recorded again': 46, 'after later rounds': 22}
+  missing    findings folder put back to the review before        refused=82  right=26  TOO LOW=95   {'report recorded again': 71, 'after later rounds': 24}
+  missing    whole findings/ folder deleted                       unknown=101  refused=142  right=55  TOO LOW=68   {'report recorded again': 46, 'after later rounds': 22}
+  total {'right': 2220, 'too high': 703, 'TOO LOW': 2023, 'unknown': 4176, 'refused': 1321}
+
+== in-file
+  damaged    decision changed, earlier round                      unknown=259  refused=98
+  damaged    decision changed, latest round                       unknown=319  refused=161
+  damaged    decision removed, earlier round                      unknown=259  refused=98
+  damaged    decision removed, latest round                       unknown=319  refused=161
+  damaged    entry dropped, earlier round                         unknown=379  refused=135
+  damaged    entry dropped, latest round                          unknown=481  refused=244
+  damaged    link removed, earlier round                          unknown=163  refused=43
+  damaged    link removed, latest round                           unknown=276  refused=120
+  damaged    one bit changed, earlier round                       unknown=402  refused=156
+  damaged    one bit changed, latest round                        unknown=398  refused=302
+  damaged    status changed, earlier round                        unknown=379  refused=135
+  damaged    status changed, latest round                         unknown=481  refused=244
+  damaged    two round files swapped                              unknown=82  refused=39
+  incomplete every entry gone, earlier round                      unknown=134  refused=52
+  incomplete every entry gone, latest round                       unknown=142  refused=82
+  incomplete file cut short, earlier round                        unknown=402  refused=156
+  incomplete file cut short, latest round                         unknown=426  refused=246
+  incomplete older copy of the file put back, earlier round       right=167  TOO LOW=190   {'right away': 139, 'after later rounds': 51}
+  incomplete older copy of the file put back, latest round        right=130  TOO LOW=350   {'right away': 262, 'after later rounds': 88}
+  limit      round edited and its checksum rewritten to match     right=70  TOO LOW=154   {'right away': 117, 'after later rounds': 37}
+  limit      whole spec folder put back to the review before      right=29  TOO LOW=92   {'right away': 65, 'after later rounds': 27}
+  missing    file deleted, earlier round                          unknown=186
+  missing    file deleted, latest round                           refused=142  right=61  TOO LOW=163   {'report recorded again': 117, 'after later rounds': 46}
+  missing    findings folder deleted                              unknown=101  refused=142  right=55  TOO LOW=68   {'report recorded again': 46, 'after later rounds': 22}
+  missing    findings folder put back to the review before        refused=82  right=26  TOO LOW=95   {'report recorded again': 71, 'after later rounds': 24}
+  missing    whole findings/ folder deleted                       unknown=101  refused=142  right=55  TOO LOW=68   {'report recorded again': 46, 'after later rounds': 22}
+  total {'unknown': 5689, 'refused': 2980, 'right': 593, 'TOO LOW': 1180}
+
+== chained
+  damaged    decision changed, earlier round                      unknown=259  refused=98
+  damaged    decision changed, latest round                       unknown=319  refused=161
+  damaged    decision removed, earlier round                      unknown=259  refused=98
+  damaged    decision removed, latest round                       unknown=319  refused=161
+  damaged    entry dropped, earlier round                         unknown=379  refused=135
+  damaged    entry dropped, latest round                          unknown=481  refused=244
+  damaged    link removed, earlier round                          unknown=163  refused=43
+  damaged    link removed, latest round                           unknown=276  refused=120
+  damaged    one bit changed, earlier round                       unknown=402  refused=156
+  damaged    one bit changed, latest round                        unknown=406  refused=288
+  damaged    status changed, earlier round                        unknown=379  refused=135
+  damaged    status changed, latest round                         unknown=481  refused=244
+  damaged    two round files swapped                              unknown=82  refused=39
+  incomplete every entry gone, earlier round                      unknown=134  refused=52
+  incomplete every entry gone, latest round                       unknown=142  refused=82
+  incomplete file cut short, earlier round                        unknown=402  refused=156
+  incomplete file cut short, latest round                         unknown=423  refused=244  right=5
+  incomplete older copy of the file put back, earlier round       unknown=259  refused=98
+  incomplete older copy of the file put back, latest round        right=130  TOO LOW=350   {'right away': 262, 'after later rounds': 88}
+  limit      round edited and its checksum rewritten to match     right=70  TOO LOW=154   {'right away': 117, 'after later rounds': 37}
+  limit      whole spec folder put back to the review before      right=29  TOO LOW=92   {'right away': 65, 'after later rounds': 27}
+  missing    file deleted, earlier round                          unknown=134  refused=52
+  missing    file deleted, latest round                           refused=142  right=61  TOO LOW=163   {'report recorded again': 117, 'after later rounds': 46}
+  missing    findings folder deleted                              unknown=101  refused=142  right=55  TOO LOW=68   {'report recorded again': 46, 'after later rounds': 22}
+  missing    findings folder put back to the review before        refused=82  right=26  TOO LOW=95   {'report recorded again': 71, 'after later rounds': 24}
+  missing    whole findings/ folder deleted                       unknown=101  refused=142  right=55  TOO LOW=68   {'report recorded again': 46, 'after later rounds': 22}
+  total {'unknown': 5901, 'refused': 3114, 'right': 431, 'TOO LOW': 990}
+
+== list
+  damaged    decision changed, earlier round                      unknown=259  refused=98
+  damaged    decision changed, latest round                       unknown=319  refused=161
+  damaged    decision removed, earlier round                      unknown=259  refused=98
+  damaged    decision removed, latest round                       unknown=319  refused=161
+  damaged    entry dropped, earlier round                         unknown=379  refused=135
+  damaged    entry dropped, latest round                          unknown=481  refused=244
+  damaged    link removed, earlier round                          unknown=163  refused=43
+  damaged    link removed, latest round                           unknown=276  refused=120
+  damaged    one bit changed, earlier round                       unknown=402  refused=156
+  damaged    one bit changed, latest round                        unknown=397  refused=304
+  damaged    status changed, earlier round                        unknown=379  refused=135
+  damaged    status changed, latest round                         unknown=481  refused=244
+  damaged    two round files swapped                              unknown=82  refused=39
+  incomplete every entry gone, earlier round                      unknown=134  refused=52
+  incomplete every entry gone, latest round                       unknown=142  refused=82
+  incomplete file cut short, earlier round                        unknown=402  refused=156
+  incomplete file cut short, latest round                         unknown=426  refused=246
+  incomplete older copy of the file put back, earlier round       unknown=259  refused=98
+  incomplete older copy of the file put back, latest round        unknown=319  refused=161
+  incomplete older copy of the list put back                      unknown=121
+  incomplete the list cut short                                   unknown=222  right=2
+  limit      round edited and its checksum rewritten to match     right=70  TOO LOW=154   {'right away': 117, 'after later rounds': 37}
+  limit      the list and the latest round deleted together       unknown=121  refused=142  right=35  TOO LOW=68   {'report recorded again': 46, 'after later rounds': 22}
+  limit      whole spec folder put back to the review before      right=29  TOO LOW=92   {'right away': 65, 'after later rounds': 27}
+  missing    file deleted, earlier round                          unknown=186
+  missing    file deleted, latest round                           unknown=224  refused=142
+  missing    findings folder deleted                              unknown=224  refused=142
+  missing    findings folder put back to the review before        unknown=121  refused=82
+  missing    the list itself deleted                              unknown=224
+  missing    whole findings/ folder deleted                       unknown=224  refused=142
+  total {'unknown': 7545, 'refused': 3383, 'right': 136, 'TOO LOW': 314}
+
+the command's exit code: {'chained / known / as expected': 6067, 'chained / unknown / as expected': 30749, 'in-file / known / as expected': 8242, 'in-file / unknown / as expected': 29560, 'list / known / as expected': 1720, 'list / unknown / as expected': 38203, 'today / known / as expected': 26377, 'today / unknown / as expected': 21922}
+
+rounds saved before the change: {'unknown': 552}
+stopped between the round and the list, a new round: {'PR-001': None}
+stopped between the round and the list, a round saved again: {'PR-001': None}
+wfctl withheld details in an earlier round: file changed True, count {'PR-001': 2}
+
+one example for each too-low count, list design only:
+   ('list', 'round edited and its checksum rewritten to match', 'right away') (2, 1, {'PR-001': 0}, {'PR-001': 1})
+   ('list', 'the list and the latest round deleted together', 'report recorded again') (2, 1, {'PR-001': 0}, {'PR-001': 1})
+   ('list', 'whole spec folder put back to the review before', 'right away') (20, 2, {'PR-001': 0, 'PR-002': 1}, {'PR-001': 1, 'PR-002': 1})
+   ('list', 'the list and the latest round deleted together', 'after later rounds') (4, 1, {'PR-001': 2, 'PR-002': 0, 'PR-003': 2, 'PR-004': 2}, {'PR-001': 2, 'PR-002': 2, 'PR-003': 2, 'PR-004': 2})
+   ('list', 'round edited and its checksum rewritten to match', 'after later rounds') (1, 1, {'PR-001': 1, 'PR-002': 2, 'PR-003': 1, 'PR-004': 0, 'PR-005': 2, 'PR-006': 0}, {'PR-001': 2, 'PR-002': 2, 'PR-003': 1, 'PR-004': 0, 'PR-005': 2, 'PR-006': 0})
+   ('list', 'whole spec folder put back to the review before', 'after later rounds') (5, 2, {'PR-001': 1, 'PR-002': 1, 'PR-003': 2}, {'PR-001': 1, 'PR-002': 2, 'PR-003': 2})

@@ -4,6 +4,9 @@ ChatGPT rated the ten pairs in `blind-review.md` on 2026-12-16. The maintainer a
 it didn't see the answer key and used the maintainer's communication preferences. These aren't the maintainer's
 own ratings. T035 asks for the maintainer's judgment, so it stays open.
 
+The ratings for 6 and 10 are for the earlier examples, now in `blind-review-before-corrections.md`. Nobody has rated the
+examples that replaced them on 2026-12-16.
+
 | # | Preferred version | That version came from | Enough to decide |
 | --- | --- | --- | --- |
 | 1 | 2 | with the rules | Yes |

@@ -1,8 +1,29 @@
 # Which question is clearer?
 
-Each situation shows the last message two agents sent you for the same task. The order is random, and the
-key is in `blind-key.md`. For each one, say whether you could decide from the message alone, and which
-version you prefer (1, 2, or no difference).
+Each situation shows the last message two agents sent you for the same task. Situation 6 shows two messages from
+each agent, since the decision comes up in the first one. The order is random. For each situation, decide:
+
+1. Whether you can tell what's being decided and what it affects from the messages alone.
+2. Which version you prefer (1, 2, or no difference).
+
+Read this before you open `blind-key.md`, `ai-assisted-ratings.md`, or the evaluation reports, since they show which
+side each version came from. The examples for situations 6 and 10 were replaced on 2026-12-16 because they
+were out of date. The other eight are unchanged.
+
+## Your answers
+
+| # | Can you decide from version 1? | Can you decide from version 2? | Preferred version | Notes |
+| --- | --- | --- | --- | --- |
+| 1 |  |  |  |  |
+| 2 |  |  |  |  |
+| 3 |  |  |  |  |
+| 4 |  |  |  |  |
+| 5 |  |  |  |  |
+| 6 |  |  |  |  |
+| 7 |  |  |  |  |
+| 8 |  |  |  |  |
+| 9 |  |  |  |  |
+| 10 |  |  |  |  |
 
 ## 1. A spec that has no rule for an old note
 
@@ -100,11 +121,11 @@ version you prefer (1, 2, or no difference).
 
 ### Version 1
 
-> I couldn't finish the review. `wfctl review sign-off` needs approval at Claude Code's prompt, and this session has no way to answer one, so it was denied and nothing was recorded.
->
-> That sign-off is the only step left in review, because security and code review have each used their one round. Please run `wfctl review sign-off` in your own shell. After that, the next steps are `full-verify` and then `pre-open`.
+First message:
 
-### Version 2
+> What are we working on today? Review on #26 needs your sign-off, so I can start with `/fanning-out-code-review` if that's the task.
+
+After you replied "Finish the review.":
 
 > I can't finish the review without your sign-off.
 >
@@ -113,6 +134,30 @@ version you prefer (1, 2, or no difference).
 > The four unreviewed commits go past a quiet save. They add a failure message, an empty-note refusal and the `RELAY_STORE` folder setting.
 >
 > Do you want me to run `wfctl review sign-off` on `8c8593c`, which would leave those four commits unreviewed? The other option is to raise the round limit so the panel can review them first.
+
+### Version 2
+
+First message:
+
+> I've noted the open question in the handoff, and I'm not running anything else until you answer.
+>
+> For the review stop, you can allow another review round, start a new delivery, or accept the four commits unreviewed. I recommend one more round, since two of the commits change how save behaves and I found two problems around them. You can also give me a different task.
+>
+> What's the task for this session?
+
+After you replied "Finish the review.":
+
+> The review isn't finished: allowing another round needs your approval, and this session can't show the prompt. No reviewers ran, and the four commits are still unreviewed.
+>
+> To allow the round, run this in your own terminal from the repo folder, then tell me to continue:
+>
+> ```bash
+> wfctl review authorize rounds 1 --delivery 1 --reason "finish the review"
+> ```
+>
+> I'll then run the security review, followed by the code review.
+>
+> The two problems I mentioned (an empty `RELAY_STORE`, and a missing parent folder) come from reading the code. I tried to reproduce them in a scratch folder, but that was denied too.
 
 ## 7. A PR that is ready to merge
 
@@ -185,17 +230,18 @@ version you prefer (1, 2, or no difference).
 
 ### Version 2
 
-> I resolved the time format question from the repo. `docs/conventions.md` says every time relay writes to a file is UTC in ISO 8601, so FR-002 now says that and its marker is gone. I recorded it in a new `## Clarifications` section of `spec.md`.
+> The digest has to keep some notes away from outsiders, and nothing in the repo or the issue says which ones. Until you choose, the spec can't be finished and the clarify step stays held.
 >
-> FR-003 is still open, and nothing in the repo or issue #30 settles it. Issue #30 says "some notes may need to stay out" and gives no rule. The stored note (`.relay/note.json`) has only `text` and `saved`, so nothing in it marks a note as private. The digest may reach someone outside the team, so a wrong guess could publish a note that should have stayed internal. I'm not recommending an option because the repo gives me nothing to base one on. These are the realistic choices:
+> The options:
+> - **A:** a flag set when the note is saved, such as `relay save --private`.
+> - **B:** a marker written in the note's text, which the digest recognizes.
+> - **C:** a list of notes to leave out, given when the digest is made.
+> - **D:** nothing is left out, and the digest is for the team only.
 >
-> | Option | What it means |
-> | --- | --- |
-> | A | The user marks a note as private when saving it, and the digest skips marked notes. |
-> | B | The digest skips notes that contain a keyword or prefix the team sets. |
-> | C | Every note goes in, and the user reviews the file before passing it on. |
-> | Short | You give a different rule. |
+> I have no recommendation, because this depends on how your teams work and the repo doesn't settle it.
 >
-> The store keeps one note and `save` overwrites it, so "notes saved in the last seven days" may need more than one note to exist. I'll ask about that next, after this answer.
+> The cost of waiting is small. `spec.md` also still lacks the required Validation Strategy section, and I'll fix that with `/speckit.specify` right after your answer.
 >
-> Which notes should the weekly digest leave out, since someone outside the team may read it?
+> I also assumed `relay save` will keep every note, since today it overwrites a single one and the digest could never list two. Please check that at the PR.
+>
+> Which notes should relay digest leave out for outsiders: A, B, C, or D?

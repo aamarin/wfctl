@@ -208,7 +208,12 @@ rules.
 - **FR-022**: When a review group has used its rounds and the user has to decide, `wfctl
   status` and `wfctl review start` MUST name the commits no review covers, and tell the
   agent to run `wfctl review sign-off` only once the user authorizes accepting them
-  without a review. If `wfctl review start` can't list the commits, it MUST say why.
+  without a review. Before the agent asks, the message MUST have it read those commits
+  and tell the user what they change and what could go wrong if they're accepted without
+  a review. When the user can add a round, the message MUST also ask for its likely cost,
+  or that the cost is unknown. If wfctl can't list the commits, it MUST say why, and
+  never point to a list. An agent can still leave these out of its reply, as one live run
+  on 2026-12-16 did, so #1207 keeps its two live-run criteria open.
 - **FR-023**: Under auto-approve, the `/speckit.clarify` wrapper MUST have the agent
   finish the step and record every question it can't settle before it asks the user.
 

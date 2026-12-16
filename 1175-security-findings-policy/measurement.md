@@ -1,0 +1,119 @@
+# Measurement: 1175-security-findings-policy
+
+## Why each verification ran
+
+| Run | Reason | What made it due |
+| --- | --- | --- |
+| code 1 | first | first |
+| code 2 | correction | new commits |
+| code 3 | correction | new commits |
+| security 1 | first | first |
+| security 2 | correction | new commits |
+| security 3 | correction | new commits |
+| security 4 | correction | new commits |
+| security 5 | correction | after a sign-off |
+| security 6 | correction | new commits |
+| security 7 | correction | new commits |
+| security 8 | correction | new commits |
+| plan 1 | first | first |
+| plan 2 | correction | changed input |
+| plan 3 | correction | changed input |
+| plan 4 | correction | changed input |
+| plan 5 | changed-input | changed input |
+| plan 6 | correction | changed input |
+| plan 7 | correction | changed input |
+
+## What it accomplished
+
+| Run | Findings | Caused by earlier fixes | Ended |
+| --- | --- | --- | --- |
+| code 1 | 10 warning, 7 nit, 1 blocker | unavailable | completed |
+| code 2 | 7 warning, 4 nit, 1 blocker | unavailable | completed |
+| code 3 | 5 warning, 5 nit | unavailable | completed |
+| security 1 | 2 medium, 2 low | unavailable | completed |
+| security 2 | 2 medium, 2 low | unavailable | completed |
+| security 3 | 1 medium | unavailable | completed |
+| security 4 | 2 low | unavailable | completed |
+| security 5 | 2 medium, 2 low | 1 | completed |
+| security 6 | 6 low | unavailable | completed |
+| security 7 | 5 low | unavailable | completed |
+| security 8 | 5 low | unavailable | completed |
+| plan 1 | 4 blocker, 14 major, 7 minor | unavailable | unsatisfied |
+| plan 2 | 2 blocker, 5 major, 17 minor | 6 | unsatisfied |
+| plan 3 | 1 blocker, 4 major, 14 minor | 5 | unsatisfied |
+| plan 4 | 1 blocker, 9 major, 10 minor | unavailable | unsatisfied |
+| plan 5 | 1 major, 4 minor | 2 | satisfied |
+| plan 6 | 2 minor | 2 | satisfied |
+| plan 7 | 2 minor | unavailable | satisfied |
+
+- Verify runs: 9, of which 8 passed
+- Sign-offs: 1
+- PR: unavailable
+
+## What it cost
+
+| Run | Output tokens | Elapsed |
+| --- | --- | --- |
+| code 1 | unavailable | 7m 17s |
+| code 2 | unavailable | 6m 06s |
+| code 3 | unavailable | 4m 10s |
+| security 1 | unavailable | 4m 16s |
+| security 2 | unavailable | 4m 40s |
+| security 3 | unavailable | 4m 16s |
+| security 4 | unavailable | 4m 32s |
+| security 5 | unavailable | 5m 32s |
+| security 6 | unavailable | 7m 23s |
+| security 7 | unavailable | 8m 08s |
+| security 8 | unavailable | 9m 07s |
+| plan 1 | unavailable | unavailable |
+| plan 2 | unavailable | unavailable |
+| plan 3 | unavailable | unavailable |
+| plan 4 | unavailable | unavailable |
+| plan 5 | unavailable | unavailable |
+| plan 6 | unavailable | unavailable |
+| plan 7 | unavailable | unavailable |
+
+| Figure | Value | How far to trust it |
+| --- | --- | --- |
+| tokens.input | 2,608 | measured |
+| tokens.cache_write | 13,331,615 | measured |
+| tokens.cache_read | 225,653,886 | measured |
+| tokens.output | 1,916,078 | measured |
+| calls | 1,269 | measured |
+| agent_time | 24,831 | measured |
+| agent_effort | 34,184 | partial |
+| uncertain_effort | 2,954 | measured |
+| measuring_time | 0 | measured |
+| waiting_time | 19,092 | measured |
+| prompts | 111 | measured |
+| compactions | 13 | measured |
+| review_time | 3,927 | measured |
+| restarts | 5 | measured |
+| session_start | 2026-12-15T12:55:15Z | measured |
+| session_end | 2026-12-16T01:01:54Z | measured |
+
+| Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
+| --- | --- | --- | --- | --- | --- |
+| unattributed | 60 | 54531 | — | — | 1547 |
+| planning | 202 | 277656 | 0 | 277656 | 2993 |
+| correction | 343 | 528370 | 0 | 528370 | 11894 |
+| review | 519 | 790798 | 0 | 790798 | 10315 |
+| implementation | 145 | 264723 | 0 | 264723 | 6836 |
+
+- Attributed: 97% of output tokens (0% recorded, 97% inferred)
+- Unattributed: conflicting-evidence 52,914, no-evidence-after-review 1,153, no-step-event 464
+- Usage collection: measured
+
+| Position | Calls | Output tokens | Seconds |
+| --- | --- | --- | --- |
+| unknown | 2 | 464 | 5 |
+| planning | 438 | 701055 | 6344 |
+| implementation | 829 | 1214559 | 27236 |
+
+A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
+
+## Unavailable
+
+- pr_opened: no-open-pr-found
+- context_split: not-attributable
+- active_effort: not-recorded
