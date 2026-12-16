@@ -155,7 +155,7 @@
 
 **Purpose**: an agent can't answer Claude Code's prompt, and the guard refuses the command in auto mode (`quickstart.md § The approval prompt`).
 
-- [ ] T048 With the tool reinstalled from this branch, run the accept with two made-up names in a default-mode Claude Code session, and see the prompt show both (C19). In the same session, run the command from the installed `testing-strategy` skill's closing lines for a made-up policy name, and see wfctl report the name as unknown (the last part of C22) [O20, O21]
+- [x] T048 With the tool reinstalled from this branch, run the accept with two made-up names in a default-mode Claude Code session, and see the prompt show both (C19). In the same session, run the command from the installed `testing-strategy` skill's closing lines for a made-up policy name, and see wfctl report the name as unknown (the last part of C22) [O20, O21]
 
 The implement step can finish while T048 is open, since the user has to be there for it. The PR body names it as outstanding until it's done. The user also accepts the two records this branch changes.
 
