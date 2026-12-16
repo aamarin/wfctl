@@ -10,7 +10,8 @@ Each fact below is marked measured, inferred, or missing. A missing figure is un
 - Measured: the full `wfctl verify` passed at that commit, with 10,357 tests.
 - Measured: the merge commit is `7f7694e71c240e6d321c95dfe8428ced5a1cec51`. The shipped `architecture-design/SKILL.md` is identical in both commits (blob `900879dc102cbc9a8695bf22e201aa3ec94cb3a2`).
 - Measured: CI failed on `main` for the merge commit, on Python 3.13 only. One timing test, `test_a_long_line_of_spans_after_an_open_tag_reads_in_linear_time` in `tests/test_sections.py`, took 1.04 seconds against a limit of 1 second, and 10,346 tests passed. All required checks had passed on the PR, including Python 3.13.
-- Inferred: the failure comes from a slow CI machine and not this change, which edits only a skill, its tests, two design files, and a release note. Nobody has rerun the job.
+- Inferred: the failure comes from a slow CI machine and not this change, which edits only a skill, its tests, two design files, and a release note. The rerun below supports this.
+- Measured: the failed job was rerun on the same commit and passed at 2026-12-16T01:50Z, so CI on `main` is green for this merge. This line was added after the figures were collected.
 
 ## Reviewer settings
 
