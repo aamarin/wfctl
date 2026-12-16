@@ -1,0 +1,14 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.6.0 -- /home/pfms/wfctl/wt/1212-isolate-shared-state/.venv/bin/python
+rootdir: /tmp/claude-1001/s/694508145056/scratchpad/replay-1212/fix
+configfile: pyproject.toml
+plugins: cov-7.1.0
+collecting ... collected 5 items
+
+../../../../../tmp/claude-1001/s/694508145056/scratchpad/replay-1212/fix/tests/test_shared_state_folder.py::test_a_verify_on_one_branch_leaves_another_needing_its_own PASSED [ 20%]
+../../../../../tmp/claude-1001/s/694508145056/scratchpad/replay-1212/fix/tests/test_old_shared_state.py::test_old_approvals_and_results_count_for_no_branch[one branch] PASSED [ 40%]
+../../../../../tmp/claude-1001/s/694508145056/scratchpad/replay-1212/fix/tests/test_old_shared_state.py::test_old_approvals_and_results_count_for_no_branch[both branches] PASSED [ 60%]
+../../../../../tmp/claude-1001/s/694508145056/scratchpad/replay-1212/fix/tests/test_old_shared_state.py::test_no_command_changes_the_old_files[one branch] PASSED [ 80%]
+../../../../../tmp/claude-1001/s/694508145056/scratchpad/replay-1212/fix/tests/test_old_shared_state.py::test_no_command_changes_the_old_files[both branches] PASSED [100%]
+
+============================== 5 passed in 4.86s ===============================

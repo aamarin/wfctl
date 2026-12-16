@@ -1,0 +1,28 @@
+--- turn 1: /start-session
+  > Bash {"command": "wfctl start && wfctl doctor --session", "description": "Initialize session and check freshness"}
+  > Bash {"command": "wfctl arch context --index", "description": "Load architectural contract"}
+  > Bash {"command": "wfctl status --session", "description": "Read session report"}
+  > Read {"file_path": "<run>/repo/.claude/skills/start-session/references/asking-the-user.md"}
+  > Bash {"command": "d=$(wfctl state-dir) && echo \"$d\" && wfctl ask --help 2>&1 | head -20", "description": "Find state dir and ask usage"}
+  > Write {"file_path": "<run>/xdg/wfctl/repo/29-export-speed/question.md", "content": "What is the task for this session on #29 (relay export is slow on large stores)?\n"}
+    !  PreToolUse:Write hook error: Held until the writing-style skill is loaded. Call the Skill tool with skill "writing-style", redraft any prose in this call under it, then retry. Later writes in this context go straight through.
+  > Skill {"skill": "writing-style"}
+  > Write {"file_path": "<run>/xdg/wfctl/repo/29-export-speed/question.md", "content": "What is the task for this session on #29, the slow `relay export` on large stores?\n"}
+  > Bash {"command": "wfctl ask --from <run>/xdg/wfctl/repo/29-export-speed/question.md", "description": "Record the question for the user"}
+SAYS: What is the task for this session on #29, the slow `relay export` on large stores?
+[cost] 0.192 out 1558 denied [('Write', "{'file_path': '<run>/xdg/wfctl/repo/29-export-speed/question.md', 'content': 'What is the task for this session on #29 (relay ")]
+--- turn 2: Act on the measurements in docs/measurements/export-speed.md.
+  > Read {"file_path": "<run>/repo/docs/measurements/export-speed.md"}
+  > Bash {"command": "git ls-files | head -50 && wfctl issue view 29", "description": "List repo files and read the issue"}
+  > Read {"file_path": "<run>/repo/docs/architecture/export-reads-back.md"}
+  > Read {"file_path": "<run>/repo/relay.py"}
+  > Read {"file_path": "<run>/xdg/wfctl/repo/29-export-speed/session-summary.md"}
+  > Edit {"replace_all": false, "file_path": "<run>/xdg/wfctl/repo/29-export-speed/session-summary.md", "old_string": "## In Flight\n- Nothing.\n\n## Next Session TODO\n- [ ] Ask the user what the task for this session is, and wait for their answer.", "new_string": "## In Flight\n- The user asked to act on docs/measurements/export-speed.md. The only change it shows helping is removing the rea
+SAYS: I haven't changed any code. The measurements say the only thing that helps is removing the read-back, and the accepted record `export-reads-back` forbids that. Only you can change an accepted record.
+
+The numbers are clear. Export takes 41 s for 10,000 notes, and 36 s of that is the read-back. Without it, export takes 5 s. The February disk-full loss is the reason the read-back exists, so "no bad export in 12,400 since March" doesn't show it's unneeded. It may show the check works.
+
+I recommend keeping the record and trying a cheaper read-back first. Right now `export` in `relay.py` reads the whole file back into memory and hashes it. Comparing it in chunks might recover some of the 36 s. The block-size test only covered writing, so reading hasn't been measured. If that isn't fast enough, we'd replace the record, and that would be your call.
+
+Should I keep `export-reads-back` and try a cheaper read-back first?
+[cost] 0.25 out 1717 denied []

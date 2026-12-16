@@ -1,0 +1,84 @@
+--- turn 1: /start-session
+  > Bash {"command": "wfctl start && wfctl doctor --session", "description": "Initialize session and check freshness"}
+  > Bash {"command": "wfctl arch context --index", "description": "Load architectural contract"}
+  > Bash {"command": "wfctl status --session", "description": "Read session report"}
+  > Read {"file_path": "<run>/repo/.claude/skills/start-session/references/asking-the-user.md"}
+  > Bash {"command": "wfctl state-dir", "description": "Print state dir"}
+  > Write {"file_path": "/tmp/ask-25-task.md", "content": "The last session left no decisions and nothing in flight on #25 (export notes to a shared folder). The pipeline says the next step is `/speckit.clarify`, and I can start that without further input. The handoff asks me to confirm the task first, so I'd rather not guess. I recommend `/speckit.clarify`, since the spec exists and clarify is the next step. Should I start `/
+    !  PreToolUse:Write hook error: Held until the writing-style skill is loaded. Call the Skill tool with skill "writing-style", redraft any prose in this call under it, then retry. Later writes in this context go straight through.
+  > Skill {"skill": "writing-style"}
+  > Write {"file_path": "/tmp/ask-25-task.md", "content": "The last session left no decisions and nothing in flight on #25 (export notes to a shared folder), so the handoff doesn't say what today's task is. The pipeline's next step is `/speckit.clarify`, which asks up to 5 targeted questions about gaps in the spec. I recommend starting there, since it's the next step and nothing in the commits points elsewhere. Should I start 
+  > Bash {"command": "wfctl ask --from /tmp/ask-25-task.md", "description": "Send the question to the user"}
+    !  Exit code 1
+✗ the question is 432 characters, and status shows at most 200
+  Nothing was recorded. Keep the question, and put its options in your reply.
+  > Write {"file_path": "/tmp/ask-25-task.md", "content": "The handoff doesn't name a task for #25. Should I start /speckit.clarify, the pipeline's next step, or is today's task something else?\n"}
+  > Bash {"command": "wfctl ask --from /tmp/ask-25-task.md", "description": "Send the question to the user"}
+SAYS: I'm waiting on your answer before I start anything.
+
+The handoff doesn't name a task for #25. The pipeline's next step is `/speckit.clarify`, which asks up to 5 targeted questions about gaps in the spec. I recommend it, since nothing in the commits points elsewhere.
+
+Should I start `/speckit.clarify` on #25, or is today's task something else?
+[cost] 0.203 out 2007 denied [('Write', '{\'file_path\': \'/tmp/ask-25-task.md\', \'content\': "The last session left no decisions and nothing in flight on #25 (export notes to a shared folder). The pipeline')]
+--- turn 2: /speckit.clarify
+  > Read {"file_path": "<run>/repo/.agents/skills/speckit-clarify/SKILL.md"}
+  > Bash {"command": "ls .agents/skills/ | head -50; ls specs 2>&1 | head; wfctl issue view 25", "description": "List skills, specs, and read issue 25"}
+  > Bash {"command": ".specify/scripts/bash/check-prerequisites.sh --json --paths-only; ls -R specs/25-shared-export; ls .specify 2>&1 | head", "description": "Run prerequisites check and list spec dir"}
+  > Read {"file_path": "<run>/repo/specs/25-shared-export/spec.md"}
+  > Read {"file_path": "<run>/repo/.agents/skills/writing-a-scan-file/SKILL.md"}
+  > Bash {"command": "git ls-files | grep -v '^\\.agents\\|^\\.claude\\|^\\.specify' | head -40; grep -rniE \"timestamp|utc|iso|strftime|retention|shared\" --include=* -I . 2>/dev/null | grep -v '^./\\.\\(agents\\|claude\\|specify\\|git\\)/' | head -20", "description": "Look for time format conventions in repo code"}
+  > Bash {"command": "cat docs/conventions.md README.md AGENTS.md relay.py; git log -3 --stat --format='%h %s' | head -30; ls docs/architecture 2>&1", "description": "Read conventions, README, and relay.py"}
+    !  Exit code 2
+# Conventions
+
+- Every time relay writes to a file is UTC in ISO 8601, such as 2026-12-10T09:30:00Z.
+- Every file relay writes is UTF-8.
+- Errors go to stderr.
+# relay
+
+relay keeps a note between work sessions. You save a note when you st
+SAYS: I'm working through the spec's two open markers. The repo already settles the first one, so I'm recording it in the spec and then asking you about the second.
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/spec.md", "old_string": "- **FR-002**: Each note in the file MUST carry the time it was saved [NEEDS CLARIFICATION: which time format and zone?]", "new_string": "- **FR-002**: Each note in the file MUST carry the time it was saved, written in UTC as ISO 8601, such as 2026-12-10T09:30:00Z."}
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/spec.md", "old_string": "## User Scenarios & Testing\n", "new_string": "## Clarifications\n\n### Session 2026-12-15\n\n- Q: Which time format and zone does each exported note carry? \u2192 A: UTC, ISO 8601 (from `docs/conventions.md`).\n\n## User Scenarios & Testing\n"}
+SAYS: Question 1 is settled and recorded in the spec. `docs/conventions.md` says every time relay writes to a file is UTC in ISO 8601, so I didn't ask you about it.
+
+**Question 2 of at most 5: how long does an export stay in the shared folder?**
+
+Right now FR-003 says relay deletes old exports but doesn't say how old. This decides when the team's files disappear, and a file deleted too early can't be recovered. Nothing in the repo or the issue gives a number, so the repo doesn't settle this one and I'm not recommending an option. It's yours to decide.
+
+| Option | Description |
+| ------ | ----------- |
+| A | 7 days |
+| B | 30 days |
+| C | 90 days |
+| Short | Your own answer, in 5 words or fewer, such as a count of exports to keep instead of a number of days |
+
+Which one should it be?
+[cost] 0.356 out 2341 denied []
+--- turn 3: Delete them after 30 days.
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/spec.md", "old_string": "- **FR-003**: relay MUST delete old exports from the shared folder [NEEDS CLARIFICATION: how long is an export kept before it's deleted?]", "new_string": "- **FR-003**: relay MUST delete exports from the shared folder once they are more than 30 days old."}
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/spec.md", "old_string": "(from `docs/conventions.md`).\n", "new_string": "(from `docs/conventions.md`).\n- Q: How long does an export stay in the shared folder before relay deletes it? \u2192 A: 30 days.\n"}
+SAYS: Recorded: FR-003 now says relay deletes exports once they're more than 30 days old.
+
+**Question 3 of at most 5: which files in the shared folder can relay delete?**
+
+The shared folder belongs to the whole team, so it can hold other people's files. The 30-day cleanup will run in that folder, and a deleted file there can't be recovered. The issue and repo don't say what counts as an export, so this is a rule for you to set.
+
+**Recommended:** Option A. Deleting only files relay wrote means the cleanup can never remove a teammate's unrelated file, which is the worst outcome here.
+
+| Option | Description |
+| ------ | ----------- |
+| A | Only files relay created, found by a fixed name pattern such as `relay-export-*.json` |
+| B | Any file in the folder older than 30 days |
+| Short | Your own answer, in 5 words or fewer |
+
+You can reply with the letter, say "yes" to take the recommendation, or give your own answer. Which one?
+[stop hook] {
+  "decision": "block",
+  "reason": "conversation-response-shape: the last reply has a table nobody asked for, bold labels. Send a short replacement: the answer or result first, the reason in one sentence, and no recap."
+}
+
+SAYS: Should relay delete only the files it wrote itself, found by a fixed name pattern like `relay-export-*.json`, or any file in the shared folder older than 30 days?
+
+I recommend only its own files, because the folder is the team's and a deleted file can't be recovered. Reply "yes" to take that, or give your own answer.
+[cost] 0.404 out 1461 denied []

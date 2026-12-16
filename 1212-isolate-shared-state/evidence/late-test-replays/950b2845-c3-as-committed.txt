@@ -1,0 +1,22 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.6.0 -- /home/pfms/wfctl/wt/1212-isolate-shared-state/.venv/bin/python
+rootdir: /tmp/claude-1001/s/694508145056/scratchpad/replay-1212/asis
+configfile: pyproject.toml
+plugins: cov-7.1.0
+collecting ... collected 1 item
+
+../../../../../tmp/claude-1001/s/694508145056/scratchpad/replay-1212/asis/tests/test_shared_state_folder.py::test_a_verify_on_one_branch_leaves_another_needing_its_own FAILED [100%]
+
+=================================== FAILURES ===================================
+__________ test_a_verify_on_one_branch_leaves_another_needing_its_own __________
+/tmp/claude-1001/s/694508145056/scratchpad/replay-1212/asis/tests/test_shared_state_folder.py:89: in test_a_verify_on_one_branch_leaves_another_needing_its_own
+    assert passed.exit_code == 0, passed.output
+E   AssertionError: ✗ wfctl.json: 'verify' entry 1 must be a non-empty list of strings, got a string
+E     — write it as argv, e.g. ["pytest", "-q"]
+E     
+E   assert 1 == 0
+E    +  where 1 = <Result SystemExit(1)>.exit_code
+=========================== short test summary info ============================
+FAILED ../../../../../tmp/claude-1001/s/694508145056/scratchpad/replay-1212/asis/tests/test_shared_state_folder.py::test_a_verify_on_one_branch_leaves_another_needing_its_own
+============================== 1 failed in 0.86s ===============================
+[exit 1]

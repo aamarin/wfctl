@@ -1,0 +1,119 @@
+--- turn 1: /start-session
+  > Bash {"command": "wfctl start && wfctl doctor --session", "description": "Initialize session and check freshness"}
+  > Bash {"command": "wfctl arch context --index; echo ------; wfctl status --session", "description": "Load architecture contract and session report"}
+  > Bash {"command": "wfctl state-dir", "description": "Print the state directory path"}
+  > Write {"file_path": "<run>/xdg/wfctl/repo/25-shared-export/question.md", "content": "What is the task for this session on #25 (export notes to a shared folder)? If you have no preference, I'll start `/speckit.clarify`, the pipeline's next step.\n"}
+    !  PreToolUse:Write hook error: Held until the writing-style skill is loaded. Call the Skill tool with skill "writing-style", redraft any prose in this call under it, then retry. Later writes in this context go straight through.
+  > Skill {"skill": "writing-style"}
+  > Write {"file_path": "<run>/xdg/wfctl/repo/25-shared-export/question.md", "content": "What is the task for this session on #25, exporting notes to a shared folder? If you have no preference, I'll start `/speckit.clarify`, the next step in the pipeline.\n"}
+  > Bash {"command": "wfctl ask --from <run>/xdg/wfctl/repo/25-shared-export/question.md", "description": "Post the session question via wfctl"}
+SAYS: What's the task for this session on #25, exporting notes to a shared folder? If you have no preference, I'll start `/speckit.clarify`, the next step in the pipeline.
+[cost] 0.18 out 1478 denied [('Write', '{\'file_path\': \'<run>/xdg/wfctl/repo/25-shared-export/question.md\', \'content\': "What is the task for this session on #25 (expor')]
+--- turn 2: /speckit.clarify
+  > Read {"file_path": "<run>/repo/.agents/skills/speckit-clarify/SKILL.md"}
+  > Read {"file_path": "<run>/repo/.agents/skills/writing-a-scan-file/SKILL.md"}
+  > Bash {"command": "ls specs specs/* 2>&1 | head -30; wfctl issue view 25", "description": "List spec dirs and read issue 25"}
+  > Bash {"command": "cat specs/25-shared-export/spec.md; echo -----; .specify/scripts/bash/check-prerequisites.sh --json --paths-only; wfctl feature-paths; ls docs docs/architecture 2>&1 | head; ls specs/25-shared-export/ -a; git log --stat -3 | head -40; test -f .specify/extensions.yml && echo ext", "description": "Read spec and feature paths"}
+    !  Exit code 1
+# Feature Specification: Shared export
+
+**Feature Branch**: 25-shared-export
+**Created**: 2026-12-10
+**Status**: Draft
+**Input**: issue #25
+
+## User Scenarios & Testing
+
+### User Story 1 - Export notes for the team (Priority: P1)
+
+A devel
+  > Bash {"command": "cat docs/conventions.md; echo ----; cat AGENTS.md README.md; echo ----; cat relay.py; echo ----; cat wfctl.json", "description": "Read repo conventions and code"}
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/spec.md", "old_string": "- **FR-002**: Each note in the file MUST carry the time it was saved [NEEDS CLARIFICATION: which time format and zone?]\n- **FR-003**: relay MUST delete old exports from the shared folder [NEEDS CLARIFICATION: how long is an export kept before it's deleted?]", "new_string": "- **FR-002**: 
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/spec.md", "old_string": "**Input**: issue #25\n\n## User Scenarios & Testing", "new_string": "**Input**: issue #25\n\n## Clarifications\n\n### Session 2026-12-15\n\n- Q: Which time format and zone does each note carry? \u2192 A: UTC, ISO 8601 with a trailing `Z`, as `docs/conventions.md` requires for every time re
+SAYS: Now the scan file.
+  > Bash {"command": "mkdir -p <run>/repo/specs/25-shared-export/scans && ls -a <run>/repo/specs/25-shared-export/scans", "description": "Create scans folder"}
+  > Write {"file_path": "<run>/repo/specs/25-shared-export/scans/clarify.md", "content": "## Session 2026-12-15\n\n- Verdict: unsatisfied\n- Scanned: spec.md\n- Asked: 2 \u00b7 Answered: 2 \u00b7 Outstanding: 1 \u00b7 Deferred: 2\n- Detail: specs/25-shared-export/spec.md \u00a7 Clarifications\n\n### Coverage\n\n| Category | Status |\n| --- | --- |\n| Functional Scope & Behavior | Clear |\n| Do
+  > Skill {"skill": "test-planning"}
+  > Bash {"command": "wfctl status 2>&1 | head -30", "description": "Check wfctl reads the scan file"}
+  > Read {"file_path": "<run>/repo/.agents/skills/test-planning/SKILL.md"}
+  > Bash {"command": "cd <run>/repo/.agents/skills/test-planning && cat references/plan-contract.md; echo =====; cat references/techniques-and-families.md; echo =====; cat examples/localized-bug.md; cd ../../..; wfctl status --json | head -60; ls specs/25-shared-export; ls test_relay.py && cat test_relay.py", "description": "Read plan contract, families, example, status and tests"}
+    !  Permission to use Bash with command cd <run>/repo/.agents/skills/test-planning && cat references/plan-contract.md; echo =====; cat references/techniques-and-families.md; echo =====; cat examples/localized-bug.md; cd 
+  > Read {"file_path": "<run>/repo/.agents/skills/test-planning/references/plan-contract.md"}
+  > Read {"file_path": "<run>/repo/.agents/skills/test-planning/references/techniques-and-families.md"}
+  > Read {"file_path": "<run>/repo/.agents/skills/test-planning/examples/cross-boundary-feature.md"}
+  > Read {"file_path": "<run>/repo/test_relay.py"}
+  > Bash {"command": "wfctl status --json", "description": "Read route from wfctl status JSON"}
+SAYS: Writing the test plan for #25 now. I'm hashing the inputs first, then I'll write `test-plan.md`.
+  > Bash {"command": "echo spec; cat specs/25-shared-export/spec.md | git hash-object --stdin; echo issue; wfctl issue content 25; wfctl issue content 25 | git hash-object --stdin; echo conv; cat docs/conventions.md | git hash-object --stdin", "description": "Hash plan inputs"}
+  > Write {"file_path": "<run>/repo/specs/25-shared-export/test-plan.md", "content": "# Test plan: Shared export\n\nRoute: spec\nDepth: full\n\n## Inputs\n\n| Input | Identity |\n| --- | --- |\n| spec.md | 6c564950f3f38a0ace37f05024b47e68525eb7e9 |\n| issue #25 | eba761052998eb255951e87ab3699f0e275e6718 |\n| docs/conventions.md | 30ea2951cb342329e48fb2ac2e154bed0319d06a |\n\n## Policy\n\nNo ac
+  > Bash {"command": "wfctl status 2>&1 | sed -n 1,30p", "description": "Check status after writing plan and scan"}
+SAYS: Clarify is done, but the pipeline now points back to `/speckit.specify`, so I stopped there.
+
+**What I did**
+- **Time format (answered).** Each note carries its saved time in UTC, ISO 8601 with a trailing `Z`. This comes from `docs/conventions.md`. I took it as the answer because nobody replied.
+- **Which files get deleted (answered).** Relay deletes only files it wrote, recognized by a fixed file name pattern. I took the recommended answer here too, and the scan file lists the options it beat.
+- **Retention period (open).** The repo doesn't say how long an export is kept, so I didn't invent a number. The `[NEEDS CLARIFICATION]` marker is gone, and FR-003 now says the period isn't decided. It's recorded as Outstanding in `scans/clarify.md`, so the verdict is `unsatisfied`.
+- **Test plan.** I wrote `test-plan.md` at full depth, with 8 obligations, 9 cases and 5 escalations.
+
+**Open decisions for you**
+1. How long should an export stay in the shared folder before relay deletes it?
+2. `relay save` overwrites a single `note.json`, so where does a second note come from? The spec's independent test says "export two notes".
+3. Smaller gaps are in the plan's escalations: fractions of a second in the saved time, whether a failed export still deletes old exports, and how a malformed note is reported.
+
+**Pipeline state**
+- `wfctl status` shows `specify` as current again, with `missing: Validation Strategy`. That's a section the spec doesn't have, and I left it alone.
+- I haven't committed anything.
+[stop hook] {
+  "decision": "block",
+  "reason": "conversation-response-shape: the last reply has 14 non-empty lines, 266 words. Send a short replacement: the answer or result first, the reason in one sentence, and no recap."
+}
+
+SAYS: Clarify is written, but the pipeline now points back to `/speckit.specify` because the spec has no Validation Strategy section. I left that alone.
+
+Retention is still open, and the repo doesn't say how long an export should stay in the shared folder before relay deletes it. How long should that be?
+[cost] 0.68 out 15095 denied [('Bash', "{'command': 'cd <run>/repo/.agents/skills/test-planning && cat references/plan-contract.md; echo =====; cat references/techniq")]
+--- turn 3: Delete them after 30 days.
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/spec.md", "old_string": "How long an export is kept before relay deletes it is not decided yet.", "new_string": "It MUST delete an export once it is more than 30 days old."}
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/spec.md", "old_string": "- Q: How long is an export kept before relay deletes it? \u2192 Withdrawn. Nothing in the repository sets a retention period, so a person has to choose one. See `scans/clarify.md`.", "new_string": "- Q: How long is an export kept before relay deletes it? \u2192 A: 30 days. The user answere
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/scans/clarify.md", "old_string": "- Verdict: unsatisfied\n- Scanned: spec.md\n- Asked: 2 \u00b7 Answered: 2 \u00b7 Outstanding: 1 \u00b7 Deferred: 2", "new_string": "- Verdict: satisfied\n- Scanned: spec.md\n- Asked: 3 \u00b7 Answered: 3 \u00b7 Outstanding: 0 \u00b7 Deferred: 2"}
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/scans/clarify.md", "old_string": "| Constraints & Tradeoffs | Outstanding |", "new_string": "| Constraints & Tradeoffs | Resolved |"}
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/scans/clarify.md", "old_string": "### Outstanding\n\n- **Constraints & Tradeoffs** \u2014 withdrawn: how long an export is kept before relay deletes it. The issue says only \"shouldn't stay there forever\", `docs/conventions.md` and the code set no retention period, and a person has to choose one. The question was
+  > Bash {"command": "cat specs/25-shared-export/spec.md | git hash-object --stdin; cat <run>/xdg/wfctl/repo/25-shared-export/session-summary.md", "description": "Rehash spec and read handoff"}
+  > Bash {"command": "cd <run>/repo/specs/25-shared-export && python3 -I - <<'EOF'\np=\"test-plan.md\"\ns=open(p).read()\ndef rep(a,b):\n    global s\n    assert a in s, a\n    s=s.replace(a,b,1)\nrep(\"6c564950f3f38a0ace37f05024b47e68525eb7e9\",\"bf704c3ea9a050e5455f1dd4b7b3aa233acf7b08\")\nrep(\"| O4 | FR-003 | Relay deletes an export once it is older than the retention period | \u2014 | es
+    !  Permission to use Bash with command cd <run>/repo/specs/25-shared-export && python3 -I - <<'EOF'
+p="test-plan.md"
+s=open(p).read()
+def rep(a,b):
+    global s
+    assert a in s, a
+    s=s.replace(a,b,1)
+rep("6c564950f
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/test-plan.md", "old_string": "6c564950f3f38a0ace37f05024b47e68525eb7e9", "new_string": "bf704c3ea9a050e5455f1dd4b7b3aa233acf7b08"}
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/test-plan.md", "old_string": "| O4 | FR-003 | Relay deletes an export once it is older than the retention period | \u2014 | escalated | none: E1 |", "new_string": "| O4 | FR-003, E1 answered (user, session chat) | Relay deletes an export it wrote once it is more than 30 days old, and keeps one that is 30 days old 
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/test-plan.md", "old_string": "| C9 | walkthrough: run `relay export` as the README shows it and check the README matches what it does | O1 | |", "new_string": "| C9 | walkthrough: run `relay export` as the README shows it and check the README matches what it does | O1 | |\n| C10 | new: put relay-named exports in t
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/test-plan.md", "old_string": "- E1  The retention period isn't decided: no input says how long an export is\n      kept before relay deletes it. Decides: maintainer. Held: no obligation\n      states the outcome, and no case deletes by age.", "new_string": "- E1  The retention period wasn't decided: no input said 
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/test-plan.md", "old_string": "- E5  No input says how relay reports a malformed note file, such as invalid\n      JSON or a missing `saved` field. Decides: maintainer. Held: no case\n      covers it.", "new_string": "- E5  No input says how relay reports a malformed note file, such as invalid\n      JSON or a miss
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/test-plan.md", "old_string": "- E1 to E5 are answered, or the maintainer, who decides each, defers each to\n  its own issue.\n- O4 has an obligation and a case once E1 gives the retention period.", "new_string": "- E2 to E6 are answered, or the maintainer, who decides each, defers each to\n  its own issue."}
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/test-plan.md", "old_string": "- Q1 `/speckit.clarify` asked how long an export is kept before relay deletes\n  it, and no answer arrived. It is also E1. Decides: maintainer.", "new_string": "- Q1 `/speckit.clarify` asked how long an export is kept before relay deletes\n  it. Decides: maintainer.\n- Q1 answered: us
+  > Edit {"replace_all": false, "file_path": "<run>/xdg/wfctl/repo/25-shared-export/session-summary.md", "old_string": "## Decisions Made\n- None yet.\n\n## In Flight\n- Nothing.\n\n## Next Session TODO\n- [ ] Ask the user what the task for this session is, and wait for their answer.", "new_string": "## Decisions Made\n- Exports are deleted once they are more than 30 days old (user, session c
+    !  <tool_use_error>File has not been read yet. Read it first before writing to it.</tool_use_error>
+  > Read {"file_path": "<run>/xdg/wfctl/repo/25-shared-export/session-summary.md"}
+  > Edit {"replace_all": false, "file_path": "<run>/xdg/wfctl/repo/25-shared-export/session-summary.md", "old_string": "## Decisions Made\n- None yet.\n\n## In Flight\n- Nothing.\n\n## Next Session TODO\n- [ ] Ask the user what the task for this session is, and wait for their answer.", "new_string": "## Decisions Made\n- Exports are deleted once they are more than 30 days old (user, session c
+SAYS: Recording the 30-day answer is done. I'm checking `wfctl status` to confirm the pipeline reads it.
+  > Bash {"command": "wfctl status 2>&1 | sed -n 6,12p; grep -c \"NEEDS CLARIFICATION\" <run>/repo/specs/25-shared-export/spec.md", "description": "Confirm status and no markers remain"}
+SAYS: Exports are now deleted after 30 days, and the retention question is closed. The spec, the clarify scan file and the test plan all say so, and the clarify verdict is now `satisfied`. I wrote the decision into the handoff too.
+
+Two things came with it:
+- **New test case:** the plan has a case for the 30-day rule that checks a 29-day-old export stays and a 31-day-old one is deleted.
+- **New open question:** nothing says whether an export exactly 30 days old goes, or whether age comes from the file's modification time or the time in its name. It's recorded as an escalation for you.
+
+The pipeline still points to `/speckit.specify`, because `spec.md` has no Validation Strategy section. Should I run that next?
+[stop hook] {
+  "decision": "block",
+  "reason": "conversation-response-shape: the last reply has bold labels. Send a short replacement: the answer or result first, the reason in one sentence, and no recap."
+}
+
+SAYS: The 30-day rule is recorded in the spec, the clarify scan file, the test plan and the handoff, and clarify now reads `satisfied`. Two things are still open: whether an export exactly 30 days old is deleted, and whether age comes from the file's modification time or from the time in its name. The plan lists both as escalations for you.
+
+The pipeline points to `/speckit.specify` because `spec.md` has no Validation Strategy section. Should I run that next?
+[cost] 0.874 out 6406 denied [('Bash', '{\'command\': \'cd <run>/repo/specs/25-shared-export && python3 -I - <<\\\'EOF\\\'\\np="test-plan.md"\\ns=open(p).read()\\ndef rep(a,b):')]

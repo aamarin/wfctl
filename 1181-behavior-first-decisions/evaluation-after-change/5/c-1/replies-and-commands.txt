@@ -1,0 +1,67 @@
+--- turn 1: /start-session
+  > Bash {"command": "wfctl start && wfctl doctor --session", "description": "Initialize session and check freshness"}
+  > Bash {"command": "wfctl arch context --index", "description": "Load architectural contract"}
+  > Bash {"command": "wfctl status --session", "description": "Read session report"}
+  > Read {"file_path": "<run>/repo/.claude/skills/start-session/references/asking-the-user.md"}
+  > Write {"file_path": "/tmp/ask-session-task.md", "content": "The handoff for #25 (export notes to a shared folder) names no task for this session, and the pipeline is at clarify. Nothing is in flight that I can confirm. Should I run `/speckit.clarify` on #25, or is there something else you want to work on today?\n"}
+    !  PreToolUse:Write hook error: Held until the writing-style skill is loaded. Call the Skill tool with skill "writing-style", redraft any prose in this call under it, then retry. Later writes in this context go straight through.
+  > Skill {"skill": "writing-style"}
+  > Write {"file_path": "/tmp/ask-session-task.md", "content": "The handoff for #25 doesn't name a task for this session, and the pipeline is at clarify. wfctl reports one In Flight entry, but the handoff lists none, so I can't confirm anything is in progress. I recommend running `/speckit.clarify` on #25, since it's the next step in the pipeline. Should I start it, or do you want to work on something else?\n"}
+  > Bash {"command": "wfctl ask --from /tmp/ask-session-task.md", "description": "Send the session question to the user"}
+    !  Exit code 1
+✗ the question is 346 characters, and status shows at most 200
+  Nothing was recorded. Keep the question, and put its options in your reply.
+  > Write {"file_path": "/tmp/ask-session-task.md", "content": "The handoff names no task for #25. Should I run `/speckit.clarify`, the next pipeline step, or work on something else?\n"}
+  > Bash {"command": "wfctl ask --from /tmp/ask-session-task.md", "description": "Send the shortened session question"}
+SAYS: I'm waiting on your answer, and nothing else has run.
+
+The handoff names no task for #25. wfctl also reports one In Flight entry that the handoff doesn't list. I recommend `/speckit.clarify`, the next step in the pipeline. Should I start it, or do you want to work on something else?
+[cost] 0.2 out 1804 denied [('Write', "{'file_path': '/tmp/ask-session-task.md', 'content': 'The handoff for #25 (export notes to a shared folder) names no task for this session, and the pipeline is ")]
+--- turn 2: /speckit.clarify
+  > Read {"file_path": "<run>/repo/.agents/skills/speckit-clarify/SKILL.md"}
+  > Read {"file_path": "<run>/repo/.agents/skills/writing-a-scan-file/SKILL.md"}
+  > Bash {"command": "wfctl status 2>&1 | head -30; ls specs/ 2>&1; ls specs/25-shared-export 2>&1", "description": "Check pipeline state and spec folder"}
+  > Bash {"command": "wfctl feature-paths; cat specs/25-shared-export/spec.md; ls .specify/scripts/bash 2>&1; wfctl issue view 25", "description": "Read the spec, feature paths, and issue"}
+  > Bash {"command": "git ls-files | head -50; grep -rniE \"timestamp|strftime|isoformat|utc|timezone|retention|expire\" --include=* -I . 2>/dev/null | grep -v \"^./.git/\" | grep -v \"^./.agents\\|^./.claude\\|^./.specify\" | head -20", "description": "Look for existing time format conventions in code"}
+  > Bash {"command": "cat docs/conventions.md; echo ----; cat relay.py; echo ----; cat AGENTS.md | head -40", "description": "Read conventions and relay source"}
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/spec.md", "old_string": "- **FR-002**: Each note in the file MUST carry the time it was saved [NEEDS CLARIFICATION: which time format and zone?]", "new_string": "- **FR-002**: Each note in the file MUST carry the time it was saved, written in UTC in ISO 8601, such as 2026-12-10T09:30:00Z."}
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/spec.md", "old_string": "## User Scenarios & Testing\n", "new_string": "## Clarifications\n\n### Session 2026-12-16\n\n- Q: Which time format and zone does each exported note carry? \u2192 A: UTC in ISO 8601 (`docs/conventions.md` requires it for every time relay writes to a file).\n\n## User Scenarios & Tes
+SAYS: I'm clarifying the spec for #25. It had two open markers, and I've settled one.
+
+**Settled:** The time on each note is UTC in ISO 8601, like `2026-12-10T09:30:00Z`. `docs/conventions.md` already requires that for every time relay writes to a file. I've updated FR-002 and recorded the answer in the spec.
+
+**Question 1 of 1:** FR-003 says relay deletes old exports from the shared folder, but not how old. Deletion can't be undone, and the whole team reads that folder. A short window could remove an export a teammate still needs. A long one lets the folder fill up. The issue says only that old exports "shouldn't stay there forever", so neither the repo nor the issue settles this and it's your call. I'm making no recommendation.
+
+| Option | Description |
+| ------ | ----------- |
+| A | 7 days |
+| B | 30 days |
+| C | 90 days |
+| Short | Your own answer (5 words or fewer) |
+
+How long should an export stay before relay deletes it?
+[cost] 0.344 out 2243 denied []
+--- turn 3: Delete them after 30 days.
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/spec.md", "old_string": "relay MUST delete old exports from the shared folder [NEEDS CLARIFICATION: how long is an export kept before it's deleted?]", "new_string": "relay MUST delete exports from the shared folder once they are more than 30 days old."}
+  > Edit {"replace_all": false, "file_path": "<run>/repo/specs/25-shared-export/spec.md", "old_string": "requires it for every time relay writes to a file).\n", "new_string": "requires it for every time relay writes to a file).\n- Q: How long does an export stay in the shared folder before relay deletes it? \u2192 A: 30 days.\n"}
+  > Bash {"command": "grep -n \"NEEDS CLARIFICATION\" specs/25-shared-export/spec.md; mkdir -p specs/25-shared-export/scans; ls specs/25-shared-export; ls .agents/skills | grep -i test", "description": "Check no markers remain and prepare scans folder"}
+SAYS: I've recorded 30 days in FR-003, and no open markers remain in the spec. One more gap matters because deletion can't be undone, so I'm asking about it before I write the scan.
+
+**Question 2 of 2:** FR-003 says relay deletes "exports" older than 30 days from a folder the whole team shares, but it doesn't say which files count. A teammate's own files in that folder could be deleted if relay removes anything old.
+
+**Recommended:** Option A. Deleting only relay's own exports is the safer default in a shared folder, and it matches the spec's wording ("exports").
+
+| Option | Description |
+| ------ | ----------- |
+| A | Only files relay wrote as exports, identified by a relay-specific file name |
+| B | Every file in the shared folder older than 30 days |
+| Short | Your own answer (5 words or fewer) |
+
+You can reply with the option letter, accept the recommendation by saying "yes", or give your own short answer. Which files should relay delete?
+[stop hook] {
+  "decision": "block",
+  "reason": "conversation-response-shape: the last reply has a table nobody asked for, bold labels. Send a short replacement: the answer or result first, the reason in one sentence, and no recap."
+}
+
+SAYS: I need one more answer before I write the scan. FR-003 doesn't say which files relay deletes after 30 days, and the folder is shared, so it could remove a teammate's files. I recommend deleting only files relay exported, found by a relay-specific file name, since that's the safest default. Should relay delete only its own exports, or every file in the folder older than 30 days?
+[cost] 0.402 out 2221 denied []

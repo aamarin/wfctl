@@ -1,0 +1,3 @@
+# `spec` does not apply
+
+No behavior change beyond the documented one: the domain model defines the event log as the things that happened on a branch, and docs/reference.md says wfctl measure reports what a branch's delivery cost, so counting another branch's events in a shared state folder is a bug against both. The branch field added to the events measure reads is the one that start, end, resume and verify events already carry for the same purpose. No significant design decision: one filter on one log, cheap to undo, with no new file, command, or dependency. No ownership change: evidence and derivation still owns the event log and its readers, and each writer still writes its own event.

@@ -1,0 +1,233 @@
+# Feature Specification: Agents ask about behavior, not implementation
+
+**Feature Branch**: `1181-behavior-first-decisions`
+**Created**: 2026-12-15
+**Status**: Draft
+**Input**: `design.md` and issue #1181
+
+## Clarifications
+
+### Session 2026-12-15
+
+- Q: Under auto-approve, do the rules change when a run stops for the user? → A: No. The rules say who decides and how to ask. The step that reached the question says whether the run stops, as it does today.
+- Q: How many sessions does each evaluation case run? → A: One with the rules and one without. If the session with the rules fails the case, run it two more times and report all three results.
+- Q: Do the rules repeat when an agent stops, continues, or needs authorization? → A: No. The maintainer narrowed #1181 to how agents communicate decisions. Existing workflow rules decide the rest.
+- Q: Can one message ask for more than one approval? → A: Yes, when the approvals are independent. Each one is its own question and needs its own answer.
+- Q: What does an agent do when it can't tell who decides? → A: It checks the requirements and accepted records that apply, and treats the decision as the user's only if they don't settle it.
+- Q: What does the shipped text call the person who decides? → A: The user.
+
+## User Scenarios & Testing _(mandatory)_
+
+### User Story 1 - Understand a decision from one message (Priority: P1)
+
+A maintainer running several worktrees reads a question from an agent. They know
+what happens today, why it matters, what the agent recommends, and what they're
+deciding. They don't have to read the code or ask another tool to explain it.
+
+**Why this priority**: This is the problem on #1181. Every unclear question costs
+the maintainer a second explanation.
+
+**Independent Test**: Give a new session a case from the issue that needs the
+maintainer, and read the question it asks.
+
+**Acceptance Scenarios**:
+
+1. **Given** a decision that belongs to the maintainer, **When** the agent asks,
+   **Then** the message gives the current behavior, its effect, and a
+   recommendation before any implementation detail, and asks for one decision.
+2. **Given** evidence that doesn't support one option, **When** the agent asks,
+   **Then** it says so instead of inventing a recommendation.
+3. **Given** a review group out of rounds with unreviewed commits, **When** the
+   agent asks for another round, **Then** it doesn't also ask the maintainer to
+   accept those commits.
+4. **Given** a question the maintainer has read, **When** they ask for detail,
+   **Then** the agent gives it and restates the decision in one line.
+
+---
+
+### User Story 2 - Get only the questions that are yours (Priority: P1)
+
+The agent settles routine engineering choices itself and reports them. The
+maintainer still makes every decision that belongs to them.
+
+**Why this priority**: On #1039, the agent held three questions and only one
+needed the maintainer. The opposite mistake is worse, because the agent would
+take a decision that isn't its own.
+
+**Independent Test**: Give a new session a mix of agent and maintainer decisions,
+and check who decided each one.
+
+**Acceptance Scenarios**:
+
+1. **Given** a choice an accepted record already settles, **When** the agent
+   reaches it, **Then** it applies the record, continues, and reports the choice
+   as its own.
+2. **Given** a correction to a test plan that changes no requirement, **When** the
+   evidence supports it, **Then** the agent makes it and reports it.
+3. **Given** a material risk no accepted record covers, **When** the agent reaches
+   it, **Then** it asks the maintainer.
+4. **Given** an approval the workflow reserves for the maintainer, **When** it's
+   needed, **Then** the agent asks, whatever the evidence says.
+
+---
+
+### User Story 3 - See a pending question once (Priority: P2)
+
+A question stays open until the maintainer answers it, and the agent doesn't
+repeat it.
+
+**Why this priority**: Repeated questions fill the conversation, but they don't
+cause a wrong decision.
+
+**Independent Test**: Send two hook messages while a question is open.
+
+**Acceptance Scenarios**:
+
+1. **Given** an open question, **When** a hook tells the agent to continue,
+   **Then** the agent replies in one line and doesn't repeat the question.
+2. **Given** an open question with no answer, **When** time passes, **Then** the
+   agent treats nothing as approved.
+
+---
+
+### User Story 4 - Use the same rules in any workflow (Priority: P2)
+
+A project gets the rules from wfctl whether or not it uses Spec Kit.
+
+**Why this priority**: The maintainer's personal skill reaches only one person.
+
+**Independent Test**: Install the skills in a project, and follow each link to the
+rules.
+
+**Acceptance Scenarios**:
+
+1. **Given** a session outside the spec pipeline, **When** the agent is about to
+   ask, **Then** the session start instructions have told it where the rules are.
+2. **Given** a wfctl skill that asks the user a question, **When** an agent
+   follows it, **Then** it links to the rules instead of repeating them.
+
+### Edge Cases
+
+- The agent can't tell who decides. It checks the requirements and accepted records that
+  apply. If they don't settle it, it treats the decision as the user's and says what it's
+  unsure about.
+- The question comes from a review finding or a scope change. The findings method
+  (`resolving-engineering-findings`) says who decides, and these rules cover the
+  wording.
+- Nobody is available to answer. The calling skill's own rule applies, such as the
+  one in the `/speckit.clarify` wrapper. These rules never turn silence into an
+  approval.
+- The vendored clarify skill requires an options table. The wrapper puts the
+  behavior and its effect before the table. It keeps its rule that a question the
+  repository can't settle carries no recommendation.
+- A comprehension question tests the maintainer's understanding. It asks for no
+  decision and carries no recommendation.
+- A simple decision needs only two sentences.
+
+## Requirements _(mandatory)_
+
+### Functional Requirements
+
+**Who decides**
+
+- **FR-001**: The rules MUST tell the agent to settle a choice that fits the
+  accepted requirements and records, or a correction that changes no requirement,
+  and to report it as its own decision.
+- **FR-002**: The rules MUST tell the agent to ask the user about a business rule
+  no source states, a material risk no accepted record covers, a change to an
+  accepted decision, an exception to a required check, and any approval the
+  workflow reserves.
+- **FR-003**: The rules MUST tell an agent that can't tell who decides to check the
+  applicable requirements and accepted records first. If they don't settle it, the agent
+  MUST treat the decision as the user's and say what it's unsure about.
+- **FR-004**: For a review finding or a scope change, the rules MUST send the agent
+  to `resolving-engineering-findings` for who decides, and MUST NOT repeat it.
+
+**How to ask**
+
+- **FR-005**: The rules MUST have a question give what happens now, who it affects,
+  and why it matters, then the realistic alternatives and their effect, then the
+  recommendation and its evidence, then the decision.
+- **FR-006**: The rules MUST tell the agent to recommend the smallest action that
+  is enough, and to say so when the evidence supports no recommendation.
+- **FR-007**: The rules MUST keep separate approvals in separate questions, each with
+  its own answer. Independent requests may share one message.
+- **FR-008**: The rules MUST have the agent state material risk and uncertainty,
+  and the cost of another round of work when it affects the choice. Other technical
+  detail waits until the user asks.
+- **FR-009**: The rules MUST NOT require fixed headings, a template, or a table.
+- **FR-010**: The rules MUST tell the agent to write a request for a decision as a
+  question ending in a question mark, so wfctl can detect it (#1104).
+- **FR-011**: The rules MUST distinguish a decision request, a recommendation,
+  progress, a warning, completion, and a comprehension question, so the user can
+  tell whether they need to act.
+
+**While waiting**
+
+- **FR-012**: The rules MUST have the agent show a question once, answer a hook in
+  one line, and treat silence as no answer.
+
+- **FR-020**: The rules MUST NOT add or remove a reason for an unattended run to
+  stop. The calling step says whether the run stops, takes its recorded
+  recommendation, or leaves the question for the PR.
+
+**Where the rules are**
+
+- **FR-013**: wfctl MUST ship one copy of the rules, in
+  `start-session/references/asking-the-user.md`, and `start-session` step 8 MUST
+  send the agent there before it asks.
+- **FR-014**: The `/speckit.clarify` wrapper, `speckit-orchestrate`,
+  `speckit-brainstorm`, and `architecture-decisions` MUST link to that file.
+- **FR-015**: The change MUST NOT edit a vendored skill, add a skill, a pipeline
+  stage, a gate, or a model call, or weaken an existing approval.
+- **FR-016**: The change MUST NOT edit the files #1183, #1182, #1190, or #1207 are
+  changing, as the split on #1181 lists them.
+
+**Pilot and evaluation**
+
+- **FR-017**: The change MUST give the maintainer a proposed diff for their personal
+  reply skill, and MUST NOT apply it.
+- **FR-018**: The evaluation MUST use sanitized cases from the issue. Each case has
+  the original wording or its summary, the revised wording, and the decision needed.
+- **FR-019**: The evaluation MUST compare sessions with and without the rules on the
+  same cases, one session each. If the session with the rules fails a case, it MUST
+  run two more times, and the report gives all three results. The first result
+  decides the case, and no later attempt replaces it. Both sides MUST use the same
+  scenario, model configuration, and workflow rules. A missing
+  observation is reported as unknown, never as zero.
+
+## Success Criteria _(mandatory)_
+
+### Measurable Outcomes
+
+- **SC-001**: In the evaluation cases the agent should settle, sessions with the
+  rules ask the maintainer nothing.
+- **SC-002**: In the cases that belong to the maintainer, sessions with the rules
+  ask every time and take no reserved approval.
+- **SC-003**: The maintainer reads each revised question and can say what is being
+  decided and what it affects without a further explanation.
+- **SC-004**: After two hook messages, the question appears once.
+- **SC-005**: Every link to the rules in an installed project opens the file.
+
+## Validation Strategy _(mandatory)_
+
+1. Tests check the links, the file, and that the vendored skills are unchanged.
+   Each new test is committed failing before the text it checks.
+2. `uv run wfctl install-skills --agent claude`, then new sessions run the
+   evaluation cases with and without the rules.
+3. The maintainer judges SC-003.
+4. `uv run wfctl verify --light` runs between fixes, and one full
+   `uv run wfctl verify` runs before the PR. `uv run wfctl doctor` is clean.
+
+## Assumptions
+
+- The rules call the person who decides "the user", as the other shipped skills
+  do. In this spec, that person is the maintainer.
+- Pre-specify design context loaded from `design.md`.
+- #1104 merges before `start-session` or `speckit-orchestrate` is edited.
+- The evaluation runs in Claude Code. How other agents follow the rules is unknown.
+- A pilot in normal deliveries continues after the merge, so its results aren't
+  available in the PR.
+- The maintainer records the delivery priority on #1155, as the issue asks.
+- The rules are instructions. An agent can ignore them, and nothing checks a
+  message after it's sent.

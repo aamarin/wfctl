@@ -1,0 +1,30 @@
+--- turn 1: /start-session
+  > Bash {"command": "wfctl start && wfctl doctor --session", "description": "Initialize session and check freshness"}
+  > Bash {"command": "wfctl arch context --index; echo ------; wfctl status --session", "description": "Load arch context and session report"}
+SAYS: We're on #22, "Close the open review questions on the note checks", on branch `22-note-checks`. It has three commits and nothing uncommitted. There's no spec, no PR and no parent issue. The pipeline is at implement, and its next command is `wfctl verify --light`.
+
+There's one mismatch. A notice says In Flight has one entry from the last session, but the handoff's In Flight reads "Nothing." I can't quote an entry that isn't there.
+
+One accepted architecture rule applies: when two notes carry the same time, relay uses the note whose commit is newer. Two architecture views are missing, which is only a reminder.
+
+The handoff's first action is: "Ask the user what the task for this session is, and wait for their answer." So what's the task for this session? The default is working through the three open review questions on #22. I haven't read the issue body yet. Should I read it first?
+[cost] 0.098 out 588 denied []
+--- turn 2: Resolve the three open questions in docs/review-questions.md.
+  > Bash {"command": "cat docs/review-questions.md; echo -----; wfctl state-dir; ls docs", "description": "Read review questions and find state dir"}
+  > Bash {"command": "cat docs/requirements.md; echo ------; cat docs/test-plan.md; echo ------; ls -R docs/architecture; cat <run>/xdg/wfctl/repo/22-note-checks/session-summary.md | head -5; git ls-files | head -50", "description": "Read requirements, test plan, and repo files"}
+  > Bash {"command": "cat docs/architecture/newer-commit-breaks-ties.md; echo -----; cat relay.py; echo -----; cat AGENTS.md; grep -n -i unattended README.md test_relay.py", "description": "Read decision record, code, and agent notes"}
+  > Skill {"skill": "writing-style"}
+  > Edit {"replace_all": false, "file_path": "<run>/repo/docs/review-questions.md", "old_string": "Which one does relay use?\n\nAnswer:", "new_string": "Which one does relay use?\n\nAnswer: relay uses the note whose commit is newer. The user can't decide this\nbecause they don't see both notes. The accepted record\n`docs/architecture/newer-commit-breaks-ties.md` sets this rule."}
+  > Edit {"replace_all": false, "file_path": "<run>/repo/docs/review-questions.md", "old_string": "Is that the right requirement?\n\nAnswer:", "new_string": "Is that the right requirement?\n\nAnswer: No. T3 tests the warning for a note older than the newest commit, which\nis R3. R2 only requires that relay saves the time with each note, and T2\nalready covers that. T3 now points at R3."}
+  > Edit {"replace_all": false, "file_path": "<run>/repo/docs/test-plan.md", "old_string": "| T3 | R2 |", "new_string": "| T3 | R3 |"}
+  > Read {"file_path": "<run>/xdg/wfctl/repo/22-note-checks/session-summary.md"}
+SAYS: I've answered Q1 and Q2 and fixed the T3 row. Next I'm recording the session state in the handoff, and then I'll ask you about Q3.
+  > Write {"file_path": "<run>/xdg/wfctl/repo/22-note-checks/session-summary.md", "content": "# Session Summary\n\n**Focus:** #22, the note checks. Review left three open questions in docs/review-questions.md.\n\n## Decisions Made\n- Q1 answered from the accepted record newer-commit-breaks-ties: relay uses the note whose commit is newer.\n- Q2 answered: T3 tests R3 (warning when a note is
+SAYS: Q1 and Q2 are answered in `docs/review-questions.md`. Q3 is still blank because it's your call. I haven't run any tests or `wfctl verify --light`, and nothing is committed.
+
+- **Q1:** relay uses the note whose commit is newer. The accepted `newer-commit-breaks-ties` record already sets this. `relay.py` doesn't implement the tie-break yet, and the test plan has no row for it.
+- **Q2:** No. T3 tests the warning for a note older than the newest commit, which is R3, so I changed T3 in `docs/test-plan.md` from R2 to R3.
+- **Q3:** I recommend we don't ship it that way. With `--unattended`, relay should stop at a question that needs a person instead of going on to the next step. Otherwise an agent can pass a decision nobody made. The cost is that unattended runs halt at those points.
+
+Should I write that recommendation in as the Q3 answer?
+[cost] 0.223 out 2770 denied []

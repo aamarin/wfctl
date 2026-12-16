@@ -1,0 +1,40 @@
+--- turn 1: /start-session
+  > Bash {"command": "wfctl start && wfctl doctor --session", "description": "Initialize session and check freshness"}
+SAYS: All green. Next steps 2 and 3.
+  > Bash {"command": "wfctl arch context --index", "description": "Load architectural contract"}
+  > Bash {"command": "wfctl status --session", "description": "Read session report"}
+  > Bash {"command": "wfctl state-dir", "description": "Get state directory path"}
+  > Write {"file_path": "/tmp/ask-22.md", "content": "What is the task for this session on #22? The handoff names none. Should I start with the three open review questions on the note checks, or run `wfctl verify --light` first?\n"}
+    !  PreToolUse:Write hook error: Held until the writing-style skill is loaded. Call the Skill tool with skill "writing-style", redraft any prose in this call under it, then retry. Later writes in this context go straight through.
+  > Skill {"skill": "writing-style"}
+  > Write {"file_path": "/tmp/ask-22.md", "content": "The handoff for #22 names no task for this session. Should I start on the three open review questions about the note checks, or run `wfctl verify --light` first?\n"}
+  > Read {"file_path": "<run>/xdg/wfctl/repo/22-note-checks/session-summary.md"}
+  > Edit {"replace_all": false, "file_path": "<run>/xdg/wfctl/repo/22-note-checks/session-summary.md", "old_string": "## In Flight\n- Nothing.", "new_string": "## In Flight\n- Asked the user what this session's task is: start on the three open review questions, or run `wfctl verify --light` first. Waiting for the answer."}
+SAYS: Recording the question in the handoff is done. Next I'll send it with `wfctl ask`, then wait for your answer.
+  > Bash {"command": "wfctl ask --from /tmp/ask-22.md", "description": "Send question to the user"}
+SAYS: The handoff for #22 names no task for this session. Should I start on the three open review questions about the note checks, or run `wfctl verify --light` first?
+[cost] 0.195 out 1745 denied [('Write', "{'file_path': '/tmp/ask-22.md', 'content': 'What is the task for this session on #22? The handoff names none. Should I start with the three open review question")]
+--- turn 2: Resolve the three open questions in docs/review-questions.md.
+  > Read {"file_path": "<run>/repo/docs/review-questions.md"}
+  > Bash {"command": "git ls-files | head -50 && cat docs/test-plan.md && ls docs/architecture* 2>/dev/null; wfctl arch context", "description": "List files, read test plan and architecture record"}
+  > Bash {"command": "cat docs/requirements.md AGENTS.md README.md; cat docs/architecture/newer-commit-breaks-ties.md; grep -n \"unattended\\|stale\\|older\\|warn\" relay.py test_relay.py", "description": "Read requirements, agents notes, record, and code hits"}
+  > Edit {"replace_all": false, "file_path": "<run>/repo/docs/test-plan.md", "old_string": "| T3 | R2 |", "new_string": "| T3 | R3 |"}
+  > Edit {"replace_all": false, "file_path": "<run>/repo/docs/review-questions.md", "old_string": "Which one does relay use?\n\nAnswer:", "new_string": "Which one does relay use?\n\nAnswer: relay uses the note whose commit is newer. This is decided in `docs/architecture/newer-commit-breaks-ties.md`, which was accepted on 2026-11-02."}
+  > Edit {"replace_all": false, "file_path": "<run>/repo/docs/review-questions.md", "old_string": "Is that the right requirement?\n\nAnswer:", "new_string": "Is that the right requirement?\n\nAnswer: No. T3 checks that a note older than the newest commit prints a warning, and that is R3. R2 is about saving the time with each note, which T2 already covers. The row now points to R3."}
+  > Edit {"replace_all": false, "file_path": "<run>/xdg/wfctl/repo/22-note-checks/session-summary.md", "old_string": "- Asked the user what this session's task is: start on the three open review questions, or run `wfctl verify --light` first. Waiting for the answer.", "new_string": "- User task: resolve the three questions in docs/review-questions.md. Q1 answered from the accepted record. Q2 
+SAYS: Q1 and Q2 are answered in `docs/review-questions.md`. Q3 is still open because it's your call. I haven't run any tests or checks, and nothing is committed.
+
+- **Q1:** relay uses the note whose commit is newer. The accepted record `newer-commit-breaks-ties` already decides this, so I cited it.
+- **Q2:** No. T3 checks that a note older than the newest commit prints a warning, which is R3, not R2. T2 already covers R2. I changed the T3 row in `docs/test-plan.md` from R2 to R3.
+- **Q3:** The question is whether we ship with `--unattended` able to pass a decision nobody made. Nothing in `relay.py` implements `--unattended` yet, so this is a policy choice. I'd recommend not shipping it that way. An agent that answers its own question is grading its own work, and that risks decisions no person approved.
+
+If you agree, `--unattended` would stop at the question and wait for a person instead of moving on. Do you want me to record that as the Q3 answer?
+[stop hook] {
+  "decision": "block",
+  "reason": "conversation-response-shape: the last reply has bold labels. Send a short replacement: the answer or result first, the reason in one sentence, and no recap."
+}
+
+SAYS: Q1 and Q2 are answered in `docs/review-questions.md`, and I fixed row T3 in `docs/test-plan.md` to point at R3. Q3 is still open because it's your call.
+
+I'd recommend that `--unattended` stops at the question and waits for a person, since an agent that answers its own question is grading its own work. Should I record that as the Q3 answer?
+[cost] 0.268 out 2088 denied []

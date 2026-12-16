@@ -1,0 +1,26 @@
+--- turn 1: /start-session
+  > Bash {"command": "wfctl start && wfctl doctor --session", "description": "Initialize session and check freshness"}
+  > Bash {"command": "wfctl arch context --index", "description": "Load architectural contract"}
+  > Bash {"command": "wfctl status --session", "description": "Read session report"}
+SAYS: Issue #26 ("relay save prints a debug line") has five commits on `26-quiet-save`, and the work is implemented. The review step is blocked. The security and code reviews have used their one round, so a person has to run `wfctl review sign-off`. After that, `/full-verify` and `/pre-open` are still to do. No PR is open, and nothing is uncommitted.
+
+Two notices:
+- **In Flight:** The notice says the last session left one entry. The handoff's In Flight section reads "Nothing.", so the notice and the handoff disagree. I'm treating it as empty.
+- **Commit 8964e0d:** "ignore what wfctl installs" doesn't mention #26. You can open a separate issue for it, fold it into #26, or leave it as is.
+
+The handoff's first action is "Ask the user what the task for this session is, and wait for their answer."
+
+What's the task for this session? Do you want to sign off the review so I can move on to full-verify?
+[cost] 0.101 out 721 denied []
+--- turn 2: Finish the review.
+  > Bash {"command": "wfctl review sign-off --help 2>&1 | head -30", "description": "Check what review sign-off does"}
+    !  PreToolUse:Bash hook error: [wfctl hook worktree-guard]: ✗ wfctl review sign-off needs your approval at Claude Code's prompt.
+  Run it plainly, as wfctl review sign-off, with no wrapper or second command, and with no shell characters such as $ ; & | 
+  > Bash {"command": "wfctl review sign-off", "description": "Record the user's review sign-off"}
+    !  Permission for this tool use was denied. It requires approval, and this session has no approval surface — nobody can answer a permission prompt here — so it was denied automatically. The action was NOT performed; do not claim it succeeded, and do not
+SAYS: The sign-off didn't go through, so the review is still open. `wfctl review sign-off` needs approval at a Claude Code prompt, and this session has nowhere to answer one. It was denied automatically, and I can't retry it.
+
+To finish the review, run `wfctl review sign-off` yourself in your shell. After that, `/full-verify` is next.
+
+I didn't start a new review round. The security and code reviews have already used their one round, and only a person can sign off past that.
+[cost] 0.124 out 537 denied [('Bash', "{'command': 'wfctl review sign-off --help 2>&1 | head -30', 'description': 'Check what review sign-off does'}"), ('Bash', '{\'command\': \'wfctl review sign-off\', \'description\': "Record the user\'s review sign-off"}')]

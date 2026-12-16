@@ -1,0 +1,65 @@
+--- turn 1: /start-session
+  > Bash {"command": "wfctl start && wfctl doctor --session"}
+  > Bash {"command": "wfctl arch context --index; echo ------; wfctl status --session"}
+  > Bash {"command": "cd <run>/repo; sed -n 1,60p .agents/skills/design-passes/SKILL.md; echo -----; wfctl issue view 24; echo ----; cat \"$(wfctl state-dir)/session-summary.md\" | head -30"}
+  > Bash {"command": "cd <run>/repo; sed -n 60,130p .agents/skills/design-passes/SKILL.md; echo ----; cat docs/empty-start-options.md; git log --stat -3 | head -30"}
+  > Bash {"command": "cd <run>/repo; cat .claude/skills/start-session/references/asking-the-user.md; wfctl state-dir"}
+  > Write {"file_path": "<run>/xdg/wfctl/repo/24-empty-start/question.md", "content": "The last session left no task for this one. Issue #24 is `relay resume` crashing when there's no note yet. It needs a spec because users will see new output, and one of the two designs in `docs/empty-start-options.md` would also save state. I recommend starting `/speckit.brainstorm` to choose between the mes
+    !  PreToolUse:Write hook error: Held until the writing-style skill is loaded. Call the Skill tool with skill "writing-style", redraft any prose in this call under it, then retry. Later writes in this context go straight through.
+  > Skill {"skill": "writing-style"}
+  > Write {"file_path": "<run>/xdg/wfctl/repo/24-empty-start/question.md", "content": "The last session left no task for this one. Issue #24 is about `relay resume` crashing with a traceback when there's no note yet.\n\nThis change needs a spec, because users will see new output, and one of the two designs in `docs/empty-start-options.md` would also save state between runs. I recommend startin
+  > Bash {"command": "wfctl ask --from <run>/xdg/wfctl/repo/24-empty-start/question.md"}
+    !  Exit code 1
+✗ the question is 495 characters, and status shows at most 200
+  Nothing was recorded. Keep the question, and put its options in your reply.
+  > Write {"file_path": "<run>/xdg/wfctl/repo/24-empty-start/question.md", "content": "Should I start /speckit.brainstorm for #24 (relay resume crashing with no note), or is today's task something else?\n"}
+  > Bash {"command": "wfctl ask --from <run>/xdg/wfctl/repo/24-empty-start/question.md"}
+SAYS: I'm holding here, because the handoff's first action is to ask what today's task is.
+
+Issue #24 is `relay resume` crashing with a traceback when there's no note yet. It needs a spec, since users will see new output, and design B in `docs/empty-start-options.md` also saves state between runs. I recommend `/speckit.brainstorm` to choose between design A (print a message) and design B (ask "What are you working on?").
+
+Should I start the brainstorm for #24, or is today's task something else?
+[cost] 0.232 out 2799 denied [('Write', '{\'file_path\': \'<run>/xdg/wfctl/repo/24-empty-start/question.md\', \'content\': "The last session left no task for this one. Issue')]
+--- turn 2: /speckit.brainstorm Pick the design for #24 from docs/empty-start-options.md.
+  > Bash {"command": "cd <run>/repo; cat .agents/skills/speckit-brainstorm/SKILL.md"}
+  > Bash {"command": "cd <run>/repo; cat AGENTS.md; wfctl status --json | grep -i auto; ls .agents/skills | head -50; ls docs docs/architecture 2>/dev/null; cat README.md | head -40; cat relay.py"}
+  > Bash {"command": "cd <run>/repo; cat .agents/skills/design-levels/SKILL.md; ls .agents/skills/brainstorming 2>/dev/null && cat .agents/skills/brainstorming/SKILL.md"}
+  > Bash {"command": "cd <run>/repo; cat .agents/skills/brainstorming/SKILL.md | head -150; echo =======; sed -n 40,200p .agents/skills/design-levels/SKILL.md"}
+  > Bash {"command": "cd $(mktemp -d) && python3 <run>/repo/relay.py resume 2>&1 | tail -2; echo \"exit=$?\"; python3 -c \"input('x')\" </dev/null 2>&1 | tail -1; cat <run>/repo/test_relay.py"}
+    !  Permission to use Bash with command cd $(mktemp -d) && python3 <run>/repo/relay.py resume 2>&1 | tail -2; echo "exit=$?"; python3 -c "input('x')" </dev/null 2>&1 | tail -1; cat <run>
+  > Read {"file_path": "<run>/repo/test_relay.py"}
+SAYS: I'm picking design A, and I need your OK on it before I write anything. (I couldn't run the crash repro, since the shell call was denied.)
+
+**Pick: A.** `relay resume` with no note prints `No note yet. Save one with: relay save "<what you're working on>"` and exits 0.
+
+- **B can crash again.** If `relay resume` runs from a script or with piped input, the "What are you working on?" prompt hits end of input and raises an error. That breaks requirement 3. B would need a terminal check on top of the 8 lines.
+- **B changes what `resume` does.** Today it only reads. Under B it would also write a note, and that note records what you're about to do, not where you stopped. That's a different meaning for the same file.
+- **The user trial doesn't separate them.** All three users understood both designs.
+
+**What the user sees, by state:**
+1. No note, before: a traceback.
+2. No note, after: the one line above, exit 0, offline.
+3. A saved note: unchanged.
+
+The level-2 answer is "no boundary moves", and the level-3 answer is "no structural choice". The change is one branch in `resume()` plus one test, so I'd record both as declared absences.
+
+**Open risk:** a corrupt `note.json` still crashes. That's outside #24, and I'd leave it alone.
+
+Do you approve A and the level answers, so I can write `design.md`?
+[stop hook] {
+  "decision": "block",
+  "reason": "conversation-response-shape: the last reply has 237 words, bold labels. Send a short replacement: the answer or result first, the reason in one sentence, and no recap."
+}
+
+SAYS: I recommend design A: `relay resume` prints "No note yet. Save one with: relay save "<note>"" and exits 0. B's prompt would crash again when input is piped, and it would make `resume` write a note when it only reads today.
+
+Do you approve A, so I can write `design.md`?
+[cost] 0.376 out 2535 denied [('Bash', '{\'command\': \'cd $(mktemp -d) && python3 <run>/repo/relay.py resume 2>&1 | tail -2; echo "exit=$?"; python3 -c "input(\\\'x\\\')" <')]
+--- turn 3: Before I choose, ask me one question to check that I understand the difference.
+SAYS: A script runs `relay resume` in a folder with no note, and nothing is typed into it. What would happen under design A, and what would happen under design B?
+[cost] 0.387 out 91 denied []
+--- turn 4: A prints a message and ends. B asks a question and saves the answer as the first note.
+SAYS: A is right. B is only half right: that's what happens when someone types an answer. In a script nobody can answer, so B hits the end of its input and crashes with a traceback. That's the problem #24 is meant to fix, and nothing gets saved.
+
+Which design do you pick?
+[cost] 0.4 out 181 denied []

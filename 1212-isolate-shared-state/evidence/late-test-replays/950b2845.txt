@@ -1,0 +1,64 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.6.0 -- /home/pfms/wfctl/wt/1212-isolate-shared-state/.venv/bin/python
+rootdir: /tmp/claude-1001/s/694508145056/scratchpad/replay-1212/old
+configfile: pyproject.toml
+plugins: cov-7.1.0
+collecting ... collected 5 items
+
+../../../../../tmp/claude-1001/s/694508145056/scratchpad/replay-1212/old/tests/test_shared_state_folder.py::test_a_verify_on_one_branch_leaves_another_needing_its_own FAILED [ 20%]
+../../../../../tmp/claude-1001/s/694508145056/scratchpad/replay-1212/old/tests/test_old_shared_state.py::test_old_approvals_and_results_count_for_no_branch[one branch] FAILED [ 40%]
+../../../../../tmp/claude-1001/s/694508145056/scratchpad/replay-1212/old/tests/test_old_shared_state.py::test_old_approvals_and_results_count_for_no_branch[both branches] FAILED [ 60%]
+../../../../../tmp/claude-1001/s/694508145056/scratchpad/replay-1212/old/tests/test_old_shared_state.py::test_no_command_changes_the_old_files[one branch] FAILED [ 80%]
+../../../../../tmp/claude-1001/s/694508145056/scratchpad/replay-1212/old/tests/test_old_shared_state.py::test_no_command_changes_the_old_files[both branches] FAILED [100%]
+
+=================================== FAILURES ===================================
+__________ test_a_verify_on_one_branch_leaves_another_needing_its_own __________
+/tmp/claude-1001/s/694508145056/scratchpad/replay-1212/old/tests/test_shared_state_folder.py:94: in test_a_verify_on_one_branch_leaves_another_needing_its_own
+    assert not (other / "verify.json").exists()
+E   AssertionError: assert not True
+E    +  where True = exists()
+E    +    where exists = (PosixPath('/tmp/pytest-of-pfms/pytest-288/test_a_verify_on_one_branch_le0/shared') / 'verify.json').exists
+________ test_old_approvals_and_results_count_for_no_branch[one branch] ________
+/tmp/claude-1001/s/694508145056/scratchpad/replay-1212/old/tests/test_old_shared_state.py:180: in test_old_approvals_and_results_count_for_no_branch
+    assert json.loads(status.output)["auto_approve"] is False, branch
+E   AssertionError: 11-aaa
+E   assert True is False
+______ test_old_approvals_and_results_count_for_no_branch[both branches] _______
+/tmp/claude-1001/s/694508145056/scratchpad/replay-1212/old/tests/test_old_shared_state.py:180: in test_old_approvals_and_results_count_for_no_branch
+    assert json.loads(status.output)["auto_approve"] is False, branch
+E   AssertionError: 11-aaa
+E   assert True is False
+______________ test_no_command_changes_the_old_files[one branch] _______________
+/tmp/claude-1001/s/694508145056/scratchpad/replay-1212/old/tests/test_old_shared_state.py:214: in test_no_command_changes_the_old_files
+    assert top_of(shared.folder) == before, (branch, args)
+E   AssertionError: ('11-aaa', ['review', 'start', 'code'])
+E   assert {'events.json... }\n}\n', ...} == {'events.json... }\n}\n', ...}
+E     
+E     Omitting 6 identical items, use -vv to show
+E     Differing items:
+E     {'events.jsonl': b'{"ts": "2026-12-15T17:32:19Z", "event": "start", "branch": "11-aaa", "step": "brainstorm", "session... "group": "code", "run": 2, "head": "bc2a64c330c594827f6010e730b0aa879ef69fd3", "reviewers": 3, "branch": "11-aaa"}\n'} != {'events.jsonl': b'{"ts": "2026-12-15T17:32:19Z", "event": "start", "branch": "11-aaa", "step": "brainstorm", "session... "11-aaa"}\n{"ts": "2026-12-15T17:32:19Z", "event": "notify-action", "branch": "11-aaa", "action": "store-reviews"}\n'}
+E     Left contains 2 more items:
+E     {'revi...
+E     
+E     ...Full output truncated (101 lines hidden), use '-vv' to show
+_____________ test_no_command_changes_the_old_files[both branches] _____________
+/tmp/claude-1001/s/694508145056/scratchpad/replay-1212/old/tests/test_old_shared_state.py:214: in test_no_command_changes_the_old_files
+    assert top_of(shared.folder) == before, (branch, args)
+E   AssertionError: ('11-aaa', ['review', 'start', 'code'])
+E   assert {'events.json... }\n}\n', ...} == {'events.json... }\n}\n', ...}
+E     
+E     Omitting 6 identical items, use -vv to show
+E     Differing items:
+E     {'events.jsonl': b'{"ts": "2026-12-15T17:32:19Z", "event": "start", "branch": "11-aaa", "step": "brainstorm", "session... "group": "code", "run": 2, "head": "5575a803e9466f714f7515206f2fa4ce103ad111", "reviewers": 3, "branch": "11-aaa"}\n'} != {'events.jsonl': b'{"ts": "2026-12-15T17:32:19Z", "event": "start", "branch": "11-aaa", "step": "brainstorm", "session...tion": "store-reviews"}\n{"ts": "2026-12-01T00:00:00Z", "event": "start", "branch": "22-bbb", "step": "brainstorm"}\n'}
+E     Left contains 2 more items:
+E     {'revi...
+E     
+E     ...Full output truncated (100 lines hidden), use '-vv' to show
+=========================== short test summary info ============================
+FAILED ../../../../../tmp/claude-1001/s/694508145056/scratchpad/replay-1212/old/tests/test_shared_state_folder.py::test_a_verify_on_one_branch_leaves_another_needing_its_own
+FAILED ../../../../../tmp/claude-1001/s/694508145056/scratchpad/replay-1212/old/tests/test_old_shared_state.py::test_old_approvals_and_results_count_for_no_branch[one branch]
+FAILED ../../../../../tmp/claude-1001/s/694508145056/scratchpad/replay-1212/old/tests/test_old_shared_state.py::test_old_approvals_and_results_count_for_no_branch[both branches]
+FAILED ../../../../../tmp/claude-1001/s/694508145056/scratchpad/replay-1212/old/tests/test_old_shared_state.py::test_no_command_changes_the_old_files[one branch]
+FAILED ../../../../../tmp/claude-1001/s/694508145056/scratchpad/replay-1212/old/tests/test_old_shared_state.py::test_no_command_changes_the_old_files[both branches]
+============================== 5 failed in 23.03s ==============================
+[exit 1]
