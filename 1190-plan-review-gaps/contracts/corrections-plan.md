@@ -59,7 +59,7 @@ The other reasons of this kind read:
 | Reason | Line |
 | --- | --- |
 | The file can't be read | `round 002 is lost: its file can't be read` |
-| `plan.md` has a `Lost round` line | `round 002 is lost: plan.md says its file was moved out` |
+| `plan.md` has a `Lost round` line, which is printed as written | ``a round is lost: plan.md says `- Lost round: 002` `` |
 | The report leaves out a finding a saved round lists | `the report leaves out PR-004, so a link may be lost` |
 | A link names a finding no saved round lists | `no saved round lists PR-004, which PR-005 repeats, so a link may be lost` |
 
