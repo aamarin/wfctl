@@ -16,7 +16,7 @@ Depth: full
 | issue #1181 | d8356bc07beba8f12d50f13178f643d295a61da5 |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 | docs/architecture/questions-asked-by-shared-method.md | 74349b2200b6f97e8c278e9f73990ae678cad2a8 |
-| docs/architecture/design/1181-asking-rules-reference-file.md | 765626f32c173e9af430007d1095f298edb7c58f |
+| docs/architecture/design/1181-asking-rules-reference-file.md | 1b77355e80fbefa5492b3b2150f33caa0ab3ffbe |
 | docs/architecture/agent-accepts-own-records.md | c34a4530aa8ec5c6e60d7f765ed187d53da81cd3 |
 | docs/architecture/agent-signs-off-at-round-cap.md | 82a27325de11a8d81fc1afc9402a756260d26a89 |
 | docs/architecture/autonomous-run-stop-condition.md | 8d3d277ca560ccab68f76ca1432e7ac9e569358e |
