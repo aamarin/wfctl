@@ -147,7 +147,7 @@
 - [x] T044 Record the results under `Implementation` in `test-plan.md`: each mutation, what it changes, the commit it ran at, and the test that caught it, or the justified exception
 - [x] T045 Run `uv run wfctl install-skills --agent claude` and `uv run wfctl doctor`, then do C22's search of the installed skills, `docs/reference.md`, and the help. Check that the reference page shows both `Log` wordings and the output after a failed write, which closes the rest of PR-043 [O21]
 - [x] T046 Confirm that no mutation is left: `git status --short` is clean, and `git diff main -- wfctl/` holds no line from a mutation patch
-- [ ] T047 Validate the change with `uv run wfctl verify` on the final commit, which runs the whole suite, `ruff`, `mypy`, and both repository checks — merge gate
+- [x] T047 Validate the change with `uv run wfctl verify` on the final commit, which runs the whole suite, `ruff`, `mypy`, and both repository checks — merge gate
 
 **Checkpoint**: every planned case passes, and the mutations that mattered were caught.
 
