@@ -142,7 +142,7 @@ Only Phase 1 and the failing tests (T003 to T006) can be done before #1182 merge
 - [X] T037 [P] Add changes/1181.addition.md with `uv run towncrier create`; verify with `uv run python .github/scripts/check_release_note.py`
 - [X] T038 [O18] Write the proposed diff for the maintainer's personal reply skill in the spec folder and show it to them. Edit nothing under `~/.claude`; verify with the maintainer's answer
 - [X] T039 [O4, O7, O8, O10, O14, O16, O17, O18, O19, O22, O25] Read the rules file, the proposed diff, evaluation.md, and the branch's changed files against C11 in test-plan.md; verify with a result for each point C11 lists
-- [ ] T040 Post the results, the delivery effort, and the limits to #1038 and #1062, with no transcript text; verify with both comment links
+- [X] T040 Post the results, the delivery effort, and the limits to #1038 and #1062, with no transcript text; verify with both comment links
 - [X] T041 Validate the finished change with `uv run wfctl doctor`, `uv run wfctl check config`, and `uv run wfctl verify` on committed code — merge gate
 
 The review, the PR, and the merge follow the pipeline. Before `wfctl review start`, say "ready for a review slot" and wait. Run `uv run wfctl measure` before the first review and again before the PR. Ask before pushing the branch or opening the PR, which says "Part of #1181" because the pilot criterion stays open. Once the rules file is on `main`, tell the #1183 session.
