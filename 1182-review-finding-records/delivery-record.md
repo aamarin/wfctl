@@ -11,7 +11,7 @@ Written 2026-12-15 after the merge. `measurement.md`, `measurement.json`, and `m
 | Review coverage | Security and code each list all 55 commits across their six runs | measured |
 | Last full verify | passed at 01dc47a9, 20:48Z, on committed code | measured |
 | CI on the PR | passed at 01dc47a9 | measured |
-| CI on the merge commit | still running at 21:36Z, so no result is recorded here | missing |
+| CI on the merge commit | passed at ba90360e, 21:48Z. Lint, wheel, tag, and both test jobs passed, and the release note job was skipped | measured |
 
 ## Reviewer settings
 
