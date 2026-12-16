@@ -84,6 +84,9 @@ Depth: full
 | O51 | FR-026, review-report-single-destination I15 | Only the store's own fetch and push use the network, and only for a checked address. Neither follows a submodule, and a partial clone is refused as the state repository | integration | planned | C96, C99 |
 | O52 | FR-027 | Ctrl-C reaches every program the store starts, and leaves no lock | integration | planned | C100 |
 | O53 | spec Partial delivery, review-reports-stay-local I1 | With sync on, no report is committed or sent, the store says so and exits 1, the rest of the state syncs, and a removal goes ahead. Each checkout still marks the reports it writes | integration | planned | C102, C103, C104 |
+| O54 | FR-012, review-reports-stay-local I5 | A push goes through only while the address holds the commit the store checked, and it never replaces commits the address already has | integration | planned | C105, C106 |
+| O55 | FR-003 | A report is written only below the private folder's own root, which only the user can open | integration | planned | C108 |
+| O56 | FR-009, FR-013 | The store uses a remote's address exactly as git gives it | integration | planned | C107 |
 
 ## Cases
 
@@ -189,6 +192,10 @@ Depth: full
 | C102 | new: the trunk allows sync and there are reports. The store sends the handoff, commits and sends no report, asks GitHub nothing, prints the reason, and exits 1 | O53 | yes |
 | C103 | new: the same at a worktree removal, which goes ahead | O53 | yes |
 | C104 | the marks from C44, C78, C80, and C81, checked where they are written rather than by what the store sends | O53 | yes |
+| C105 | new: a user rewrites or recreates the remote after the store checks it and before the push, at the fetch address and at a second one. The push is refused, the report's file never arrives, and the next run stops | O54 | yes |
+| C106 | new: another machine pushes during the store, and a second address already has commits of its own. Both keep their commits | O54 | yes |
+| C107 | new: a local address that ends in a space, two spaces, or a no-break space, or that holds quotes and an equals sign, with another repository at the trimmed path. Only the named one gets the state | O56 | yes |
+| C108 | new: a link at each level inside the private folder leads to an open folder, for each command that writes there. The command refuses and writes nothing. A link that stays inside is used, and the private folder can itself be a link | O55 | yes |
 
 ### Lines the store prints
 
@@ -382,6 +389,10 @@ Coverage: branch coverage of the lines this branch changed in `wfctl/`, measured
 | C101 | tests/test_store_terminal.py::test_no_failed_call_prints_what_git_said | passed at b92deaab, as the security review found. It fails when a line prints git's error; passes at 1f80d49c |
 | C102, C103 | tests/test_report_sync.py::test_a_project_that_allows_sync_still_sends_no_report and ::test_a_removal_goes_ahead_when_the_reports_stay | failed at ee423f11 on an assertion; pass once the sending code is removed |
 | C104 | tests/test_checkout_marks.py | moved from tests/test_report_sync.py; they show behavior the change keeps |
+| C105 | tests/test_push_addresses.py::test_a_report_removed_from_the_remote_during_the_store_isnt_sent_again | failed at ef182a6f on an assertion; passes at 10afee72 |
+| C106 | tests/test_push_addresses.py::test_a_commit_another_machine_pushes_during_the_store_is_kept and ::test_a_second_address_with_its_own_commits_keeps_them | controls, passed at ef182a6f. The second fails when the check for the address's own commits is removed; both pass at 10afee72 |
+| C107 | tests/test_push_addresses.py::test_an_address_is_used_exactly_as_git_gives_it | failed at ef182a6f on an assertion; passes at 10afee72 |
+| C108 | tests/test_private_folder.py::test_a_link_out_of_the_private_folder_is_refused, ::test_a_link_that_stays_in_the_private_folder_is_used, and ::test_the_private_folder_can_be_a_link_and_is_closed_to_others | the first failed at ef182a6f on an assertion, and the other two are controls; all pass at 10afee72 |
 | Withdrawn | The cases that show a report being sent, or a check made only before sending one: C11, C38, C42, C48 to C50, C52, C59, C60, C64, C65, C79, and the sending halves of C14, C44, C78, C80, C81, and C87 | Their tests were removed with the code on 2026-12-16. `tests/test_report_commit.py` and `tests/test_release.py` at 52ac664f hold them for the follow-up issue. C66 and C20 moved to tests/test_push_addresses.py |
 
 ### Gaps
