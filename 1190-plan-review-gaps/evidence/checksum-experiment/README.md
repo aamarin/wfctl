@@ -28,3 +28,7 @@ The script ran `wfctl corrections --plan` for every finding in every case. With 
 Reviews recorded by the current code and continued with the list read as unknown for every finding in all 552 checks. That includes rounds where a decision was added after the change.
 
 Run it from a worktree with `PYTHONPATH=. uv run python checksum_experiment.py 60`. It takes about 6 minutes on 16 cores.
+
+## The same experiment on the shipped code
+
+At 9f4710dc, wfctl's own code gave 0 counts that were too low outside the three limits, and a known count for all 142 undamaged histories. All 37,773 unknown or refused counts exited 1, and all 552 checks of rounds saved before the list read as unknown. After 9a5d2eb7 changed how a save updates the list, a smaller run of the same script again gave no low count outside the three limits. `checksum_shipped.py` is the script, and `results-shipped.txt` is its output.

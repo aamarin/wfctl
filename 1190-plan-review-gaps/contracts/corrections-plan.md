@@ -45,7 +45,7 @@ An unknown count exits 1, with one line for each reason. It prints the `Round` l
   once they answer, the reassessment carries: - Round: 002
 ```
 
-If a round file is lost, every count in the plan is unknown, even after a reassessment, since that round may have held a link between any two findings. The number counts from the baseline, and the `Round` line names only corrections of the named finding's own rule:
+If a round file is lost or changed, every count in the plan is unknown, even after a reassessment, since that round may have held a link between any two findings. The number counts from the baseline, and the `Round` line names only corrections of the named finding's own rule:
 
 ```
 ✗ PR-001: the count is unknown, at least 0 since the round 003 reassessment. Don't read it as zero.
@@ -59,10 +59,9 @@ The other reasons of this kind read:
 | Reason | Line |
 | --- | --- |
 | The file can't be read | `round 002 is lost: its file can't be read` |
-| `plan.md` has a `Lost round` line, which is printed as written | ``a round is lost: plan.md says `- Lost round: 002` `` |
+| The file doesn't match its checksum | `round 002 changed after wfctl saved it` |
+| The round has no checksum on the list, such as one saved before the list existed or one whose save stopped partway | `round 002 has no checksum, so nothing shows it's whole` |
 | The report leaves out a finding a saved round lists | `the report leaves out PR-004, so a link may be lost` |
-| The latest round contradicts its report | `round 002 is damaged: it leaves out PR-002, which its report lists`, or `round 002 is damaged: it says PR-002 is open, and its report says fixed` |
-| Another file names an entry the round doesn't have | `round 002 is damaged: it leaves out PR-002, which round 003 links to`. The end can also read `which rounds 001 and 003 list` or `which its section in scans/plan-review.md names` |
 | A link names a finding no saved round lists | `no saved round lists PR-004, which PR-005 repeats, so a link may be lost` |
 
 If the current report has no saved round, it exits 1 and gives no count:

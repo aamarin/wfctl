@@ -1,0 +1,50 @@
+60 generated histories
+undamaged: {'today: known': 142}
+
+== today
+  damaged    decision changed, earlier round                      unknown=259  refused=98
+  damaged    decision changed, latest round                       unknown=319  refused=161
+  damaged    decision removed, earlier round                      unknown=259  refused=98
+  damaged    decision removed, latest round                       unknown=319  refused=161
+  damaged    entry dropped, earlier round                         unknown=379  refused=135
+  damaged    entry dropped, latest round                          unknown=481  refused=244
+  damaged    link removed, earlier round                          unknown=163  refused=43
+  damaged    link removed, latest round                           unknown=276  refused=120
+  damaged    one bit changed, earlier round                       unknown=402  refused=156
+  damaged    one bit changed, latest round                        unknown=426  refused=246
+  damaged    status changed, earlier round                        unknown=379  refused=135
+  damaged    status changed, latest round                         unknown=481  refused=244
+  damaged    two round files swapped                              unknown=82  refused=39
+  incomplete every entry gone, earlier round                      unknown=134  refused=52
+  incomplete every entry gone, latest round                       unknown=142  refused=82
+  incomplete file cut short, earlier round                        unknown=402  refused=156
+  incomplete file cut short, latest round                         unknown=426  refused=246
+  incomplete older copy of the file put back, earlier round       unknown=259  refused=98
+  incomplete older copy of the file put back, latest round        unknown=319  refused=161
+  incomplete older copy of the list put back                      unknown=121
+  incomplete the list cut short                                   unknown=141  refused=81  right=2
+  limit      round edited and its checksum rewritten to match     right=70  TOO LOW=154   {'right away': 117, 'after later rounds': 37}
+  limit      the list and the latest round deleted together       unknown=121  refused=142  right=35  TOO LOW=68   {'report recorded again': 46, 'after later rounds': 22}
+  limit      whole spec folder put back to the review before      right=29  TOO LOW=92   {'right away': 65, 'after later rounds': 27}
+  missing    file deleted, earlier round                          unknown=186
+  missing    file deleted, latest round                           unknown=224  refused=142
+  missing    findings folder deleted                              unknown=224  refused=142
+  missing    findings folder put back to the review before        unknown=121  refused=82
+  missing    the list itself deleted                              unknown=224
+  missing    whole findings/ folder deleted                       unknown=224  refused=142
+  total {'unknown': 7493, 'refused': 3406, 'right': 136, 'TOO LOW': 314}
+
+the command's exit code: {'today / known / as expected': 1720, 'today / unknown / as expected': 37773}
+
+rounds saved before the change: {'unknown': 552}
+stopped between the round and the list, a new round: {'PR-001': None}
+stopped between the round and the list, a round saved again: {'PR-001': None}
+wfctl withheld details in an earlier round: file changed True, count {'PR-001': 2}
+
+one example for each too-low count, list design only:
+   ('today', 'round edited and its checksum rewritten to match', 'right away') (2, 1, {'PR-001': 0}, {'PR-001': 1})
+   ('today', 'the list and the latest round deleted together', 'report recorded again') (2, 1, {'PR-001': 0}, {'PR-001': 1})
+   ('today', 'whole spec folder put back to the review before', 'right away') (20, 2, {'PR-001': 0, 'PR-002': 1}, {'PR-001': 1, 'PR-002': 1})
+   ('today', 'the list and the latest round deleted together', 'after later rounds') (4, 1, {'PR-001': 2, 'PR-002': 0, 'PR-003': 2, 'PR-004': 2}, {'PR-001': 2, 'PR-002': 2, 'PR-003': 2, 'PR-004': 2})
+   ('today', 'round edited and its checksum rewritten to match', 'after later rounds') (1, 1, {'PR-001': 1, 'PR-002': 2, 'PR-003': 1, 'PR-004': 0, 'PR-005': 2, 'PR-006': 0}, {'PR-001': 2, 'PR-002': 2, 'PR-003': 1, 'PR-004': 0, 'PR-005': 2, 'PR-006': 0})
+   ('today', 'whole spec folder put back to the review before', 'after later rounds') (5, 2, {'PR-001': 1, 'PR-002': 1, 'PR-003': 2}, {'PR-001': 1, 'PR-002': 2, 'PR-003': 2})

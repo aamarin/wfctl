@@ -1,47 +1,55 @@
 {
  "attribution": {
   "calls": {
-   "inferred": 762,
+   "inferred": 998,
    "recorded": 0,
-   "unattributed": 26
+   "unattributed": 66
   },
   "output": {
-   "inferred": 1156543,
+   "inferred": 1454486,
    "recorded": 0,
-   "unattributed": 19426
+   "unattributed": 72331
   },
   "usage": "measured"
  },
  "branch": "1190-plan-review-gaps",
  "breakdowns": {
   "compaction": {
-   "cache_read": 2350195,
-   "cache_write": 13817,
-   "calls": 10,
-   "input": 78168,
-   "output": 53516,
+   "cache_read": 3298571,
+   "cache_write": 21186,
+   "calls": 13,
+   "input": 91197,
+   "output": 70052,
    "seconds": 0
   },
   "iteration": {},
   "measuring": {},
   "model": {
    "claude-opus-5-5": {
-    "cache_read": 142516698,
-    "cache_write": 8034107,
-    "calls": 788,
-    "input": 1634,
-    "output": 1175969,
-    "seconds": 21596
+    "cache_read": 193728169,
+    "cache_write": 10648879,
+    "calls": 1064,
+    "input": 2198,
+    "output": 1526817,
+    "seconds": 33286
    }
   },
   "position": {
+   "complete": {
+    "cache_read": 14578429,
+    "cache_write": 913384,
+    "calls": 76,
+    "input": 158,
+    "output": 102191,
+    "seconds": 2580
+   },
    "implementation": {
-    "cache_read": 45010950,
-    "cache_write": 2296314,
-    "calls": 209,
-    "input": 428,
-    "output": 352438,
-    "seconds": 6643
+    "cache_read": 78690288,
+    "cache_write": 3898577,
+    "calls": 397,
+    "input": 810,
+    "output": 591219,
+    "seconds": 14331
    },
    "planning": {
     "cache_read": 92341647,
@@ -52,12 +60,12 @@
     "seconds": 13643
    },
    "review": {
-    "cache_read": 5101535,
-    "cache_write": 168964,
-    "calls": 31,
-    "input": 64,
-    "output": 23061,
-    "seconds": 1307
+    "cache_read": 8055239,
+    "cache_write": 268089,
+    "calls": 43,
+    "input": 88,
+    "output": 32937,
+    "seconds": 2729
    },
    "unknown": {
     "cache_read": 62566,
@@ -70,36 +78,36 @@
   },
   "role": {
    "coordinator": {
-    "cache_read": 119293821,
-    "cache_write": 4735217,
-    "calls": 578,
-    "input": 1202,
-    "output": 780049,
-    "seconds": 17673
+    "cache_read": 161337120,
+    "cache_write": 6267418,
+    "calls": 774,
+    "input": 1604,
+    "output": 1043076,
+    "seconds": 28397
    },
    "subagent": {
-    "cache_read": 23222877,
-    "cache_write": 3298890,
-    "calls": 210,
-    "input": 432,
-    "output": 395920,
-    "seconds": 3923
+    "cache_read": 32391049,
+    "cache_write": 4381461,
+    "calls": 290,
+    "input": 594,
+    "output": 483741,
+    "seconds": 4889
    }
   },
   "stage": {
    "correction": {
     "basis": {
      "inferred": {
-      "calls": 189,
-      "output": 277762
+      "calls": 311,
+      "output": 453482
      }
     },
-    "cache_read": 40648668,
-    "cache_write": 1529198,
-    "calls": 189,
-    "input": 386,
-    "output": 277762,
-    "seconds": 7386
+    "cache_read": 65973412,
+    "cache_write": 2477859,
+    "calls": 311,
+    "input": 636,
+    "output": 453482,
+    "seconds": 14166
    },
    "implementation": {
     "basis": {
@@ -132,38 +140,38 @@
    "review": {
     "basis": {
      "inferred": {
-      "calls": 240,
-      "output": 415348
+      "calls": 354,
+      "output": 537571
      }
     },
-    "cache_read": 30643313,
-    "cache_write": 3349132,
-    "calls": 240,
-    "input": 492,
-    "output": 415348,
-    "seconds": 4182
+    "cache_read": 47876366,
+    "cache_write": 4675034,
+    "calls": 354,
+    "input": 724,
+    "output": 537571,
+    "seconds": 6284
    },
    "unattributed": {
-    "cache_read": 4652407,
-    "cache_write": 165218,
-    "calls": 26,
-    "input": 54,
-    "output": 19426,
+    "cache_read": 13306081,
+    "cache_write": 505427,
+    "calls": 66,
+    "input": 136,
+    "output": 72331,
     "reasons": {
      "no-evidence-after-review": {
-      "calls": 24,
-      "output": 18912
+      "calls": 64,
+      "output": 71817
      },
      "no-step-event": {
       "calls": 2,
       "output": 514
      }
     },
-    "seconds": 1235
+    "seconds": 4043
    }
   }
  },
- "digest": "facb0806ed9993544592099cc0fe94b5839bc7f535e7c36ce934cd4971c4f18d",
+ "digest": "463bd85facd3c3b7072a6f1117da168f485b610e44ed0286290e1bbd0be127e7",
  "extractor": "wfctl 0.33.0",
  "findings": {
   "effort": [
@@ -376,6 +384,150 @@
    },
    {
     "commit_count": 1,
+    "id": "code/005/c1/1",
+    "tokens": {
+     "availability": "unavailable",
+     "reason": "not-attributable"
+    },
+    "verification": "verified"
+   },
+   {
+    "commit_count": 1,
+    "id": "code/005/c1/2",
+    "tokens": {
+     "availability": "unavailable",
+     "reason": "not-attributable"
+    },
+    "verification": "verified"
+   },
+   {
+    "commit_count": 1,
+    "id": "code/005/c1/3",
+    "tokens": {
+     "availability": "unavailable",
+     "reason": "not-attributable"
+    },
+    "verification": "verified"
+   },
+   {
+    "commit_count": 1,
+    "id": "code/005/c1/4",
+    "tokens": {
+     "availability": "unavailable",
+     "reason": "not-attributable"
+    },
+    "verification": "verified"
+   },
+   {
+    "commit_count": 1,
+    "id": "code/005/c1/5",
+    "tokens": {
+     "availability": "unavailable",
+     "reason": "not-attributable"
+    },
+    "verification": "verified"
+   },
+   {
+    "commit_count": 1,
+    "id": "code/005/c1/6",
+    "tokens": {
+     "availability": "unavailable",
+     "reason": "not-attributable"
+    },
+    "verification": "verified"
+   },
+   {
+    "commit_count": 1,
+    "id": "code/005/c1/7",
+    "tokens": {
+     "availability": "unavailable",
+     "reason": "not-attributable"
+    },
+    "verification": "verified"
+   },
+   {
+    "commit_count": 1,
+    "id": "code/006/c1/1",
+    "tokens": {
+     "availability": "unavailable",
+     "reason": "not-attributable"
+    },
+    "verification": "verified"
+   },
+   {
+    "commit_count": 1,
+    "id": "code/006/c1/2",
+    "tokens": {
+     "availability": "unavailable",
+     "reason": "not-attributable"
+    },
+    "verification": "verified"
+   },
+   {
+    "commit_count": 1,
+    "id": "code/006/c1/4",
+    "tokens": {
+     "availability": "unavailable",
+     "reason": "not-attributable"
+    },
+    "verification": "verified"
+   },
+   {
+    "commit_count": 1,
+    "id": "code/006/c1/5",
+    "tokens": {
+     "availability": "unavailable",
+     "reason": "not-attributable"
+    },
+    "verification": "verified"
+   },
+   {
+    "commit_count": 1,
+    "id": "code/007/c1/1",
+    "tokens": {
+     "availability": "unavailable",
+     "reason": "not-attributable"
+    },
+    "verification": "verified"
+   },
+   {
+    "commit_count": 1,
+    "id": "code/007/c1/2",
+    "tokens": {
+     "availability": "unavailable",
+     "reason": "not-attributable"
+    },
+    "verification": "verified"
+   },
+   {
+    "commit_count": 1,
+    "id": "code/007/c1/3",
+    "tokens": {
+     "availability": "unavailable",
+     "reason": "not-attributable"
+    },
+    "verification": "verified"
+   },
+   {
+    "commit_count": 1,
+    "id": "code/007/c1/4",
+    "tokens": {
+     "availability": "unavailable",
+     "reason": "not-attributable"
+    },
+    "verification": "verified"
+   },
+   {
+    "commit_count": 1,
+    "id": "code/007/c1/5",
+    "tokens": {
+     "availability": "unavailable",
+     "reason": "not-attributable"
+    },
+    "verification": "verified"
+   },
+   {
+    "commit_count": 1,
     "id": "security/001/s1/1",
     "tokens": {
      "availability": "unavailable",
@@ -400,18 +552,64 @@
      "reason": "not-attributable"
     },
     "verification": "verified"
+   },
+   {
+    "commit_count": 1,
+    "id": "security/005/s1/1",
+    "tokens": {
+     "availability": "unavailable",
+     "reason": "not-attributable"
+    },
+    "verification": "verified"
+   },
+   {
+    "commit_count": 1,
+    "id": "security/005/s1/2",
+    "tokens": {
+     "availability": "unavailable",
+     "reason": "not-attributable"
+    },
+    "verification": "verified"
+   },
+   {
+    "commit_count": 1,
+    "id": "security/005/s1/3",
+    "tokens": {
+     "availability": "unavailable",
+     "reason": "not-attributable"
+    },
+    "verification": "verified"
+   },
+   {
+    "commit_count": 1,
+    "id": "security/006/s1/1",
+    "tokens": {
+     "availability": "unavailable",
+     "reason": "not-attributable"
+    },
+    "verification": "verified"
+   },
+   {
+    "commit_count": 1,
+    "id": "security/007/s1/1",
+    "tokens": {
+     "availability": "unavailable",
+     "reason": "not-attributable"
+    },
+    "verification": "verified"
    }
   ],
   "groups": {
    "code": {
     "by_disposition": {
-     "applied": 23,
-     "deferred": 1
+     "applied": 39,
+     "deferred": 1,
+     "unverified": 1
     },
-    "distinct": 24,
+    "distinct": 40,
     "duplicates": 0,
-    "raised": 24,
-    "repeated": 0
+    "raised": 41,
+    "repeated": 1
    },
    "plan-review.md": {
     "by_disposition": {
@@ -426,11 +624,11 @@
    },
    "security": {
     "by_disposition": {
-     "applied": 3
+     "applied": 8
     },
-    "distinct": 3,
+    "distinct": 8,
     "duplicates": 0,
-    "raised": 3,
+    "raised": 8,
     "repeated": 0
    },
    "testing-review.md": {
@@ -447,12 +645,12 @@
   },
   "security": {
    "by_disposition": {
-    "applied": 3
+    "applied": 8
    },
    "by_evidence": {
     "applied": {
      "check": 1,
-     "test": 2
+     "test": 7
     }
    },
    "confirmed": 0,
@@ -460,18 +658,24 @@
     "per_run": {
      "security/1": 1,
      "security/3": 1,
-     "security/4": 1
+     "security/4": 1,
+     "security/5": 3,
+     "security/6": 1,
+     "security/7": 1
     },
     "per_slot": {
      "security/1/s1": 1,
      "security/3/s1": 1,
-     "security/4/s1": 1
+     "security/4/s1": 1,
+     "security/5/s1": 3,
+     "security/6/s1": 1,
+     "security/7/s1": 1
     }
    },
-   "unknown_classification": 0
+   "unknown_classification": 4
   }
  },
- "head": "36d150e0e90d97fbc9b3dd37db3450adcb96947e",
+ "head": "352f2f80ddf38b971688dd8570d3adad72179b78",
  "identity": {
   "agents": [
    "2.1.347"
@@ -638,16 +842,135 @@
     "source": "event",
     "ts": "2026-12-16T13:31:31Z",
     "version": "0.33.0"
+   },
+   {
+    "hash": "c96ef61ba1b34496d184b5928a9753b50e2dea29f504a98a689a8ca45c797791",
+    "layer": "base",
+    "source": "event",
+    "ts": "2026-12-16T14:29:14Z",
+    "version": "0.33.0"
+   },
+   {
+    "hash": "c96ef61ba1b34496d184b5928a9753b50e2dea29f504a98a689a8ca45c797791",
+    "layer": "claude",
+    "source": "event",
+    "ts": "2026-12-16T14:29:14Z",
+    "version": "0.33.0"
+   },
+   {
+    "hash": "unknown",
+    "layer": "base",
+    "source": "transcript",
+    "ts": "2026-12-16T14:39:28.241Z",
+    "version": "0.33.0"
+   },
+   {
+    "hash": "unknown",
+    "layer": "base",
+    "source": "transcript",
+    "ts": "2026-12-16T14:41:15.320Z",
+    "version": "0.33.0"
+   },
+   {
+    "hash": "unknown",
+    "layer": "base",
+    "source": "transcript",
+    "ts": "2026-12-16T14:44:13.516Z",
+    "version": "0.33.0"
+   },
+   {
+    "hash": "unknown",
+    "layer": "base",
+    "source": "transcript",
+    "ts": "2026-12-16T14:44:55.356Z",
+    "version": "0.33.0"
+   },
+   {
+    "hash": "unknown",
+    "layer": "base",
+    "source": "transcript",
+    "ts": "2026-12-16T14:46:56.472Z",
+    "version": "0.33.0"
+   },
+   {
+    "hash": "4d36f3c265c88fd4112815144f2493c45de4b13923f660f901b8ea7def363ac9",
+    "layer": "base",
+    "source": "event",
+    "ts": "2026-12-16T14:52:54Z",
+    "version": "0.33.0"
+   },
+   {
+    "hash": "4d36f3c265c88fd4112815144f2493c45de4b13923f660f901b8ea7def363ac9",
+    "layer": "claude",
+    "source": "event",
+    "ts": "2026-12-16T14:52:54Z",
+    "version": "0.33.0"
+   },
+   {
+    "hash": "93dc48e2597dea334dbf874001399313d3cc9657488e605cee8a3bd0addb7798",
+    "layer": "base",
+    "source": "event",
+    "ts": "2026-12-16T15:57:44Z",
+    "version": "0.33.0"
+   },
+   {
+    "hash": "93dc48e2597dea334dbf874001399313d3cc9657488e605cee8a3bd0addb7798",
+    "layer": "claude",
+    "source": "event",
+    "ts": "2026-12-16T15:57:44Z",
+    "version": "0.33.0"
+   },
+   {
+    "hash": "ca5b6acd6c9ff661361feb653f8c1763d3560b0d4fd2f227b07f8258edc4b33b",
+    "layer": "base",
+    "source": "event",
+    "ts": "2026-12-16T16:43:50Z",
+    "version": "0.33.0"
+   },
+   {
+    "hash": "ca5b6acd6c9ff661361feb653f8c1763d3560b0d4fd2f227b07f8258edc4b33b",
+    "layer": "claude",
+    "source": "event",
+    "ts": "2026-12-16T16:43:50Z",
+    "version": "0.33.0"
+   },
+   {
+    "hash": "a139ef91ca512e1ad50e625bee026ba4ff476bf973258395f69fc5172103b0a8",
+    "layer": "base",
+    "source": "event",
+    "ts": "2026-12-16T17:10:55Z",
+    "version": "0.33.0"
+   },
+   {
+    "hash": "a139ef91ca512e1ad50e625bee026ba4ff476bf973258395f69fc5172103b0a8",
+    "layer": "claude",
+    "source": "event",
+    "ts": "2026-12-16T17:10:55Z",
+    "version": "0.33.0"
+   },
+   {
+    "hash": "90062b211cc1262b1ff241a80433a1016d54e282fd4593a8d9a1daddc30048a8",
+    "layer": "base",
+    "source": "event",
+    "ts": "2026-12-16T20:39:16Z",
+    "version": "0.33.0"
+   },
+   {
+    "hash": "90062b211cc1262b1ff241a80433a1016d54e282fd4593a8d9a1daddc30048a8",
+    "layer": "claude",
+    "source": "event",
+    "ts": "2026-12-16T20:39:16Z",
+    "version": "0.33.0"
    }
   ],
   "models": {
    "changes": [],
    "observed": {
-    "claude-opus-5-5": 788
+    "claude-opus-5-5": 1064
    },
    "requested": {
-    "claude-opus-5-5": 125,
-    "opus": 85
+    "claude-opus-5-5": 178,
+    "opus": 112
    },
    "reviewer_mismatches": []
   },
@@ -656,7 +979,7 @@
    "availability": "partial",
    "source": "wfctl",
    "unit": "hash",
-   "value": "27acf1c006754e3e291e518b94d0e54e0c133095a56f445f98018067c5e33173"
+   "value": "90062b211cc1262b1ff241a80433a1016d54e282fd4593a8d9a1daddc30048a8"
   },
   "trunk_config": {
    "attribution": "recorded",
@@ -668,8 +991,8 @@
  },
  "intervals": [
   {
-   "calls": 788,
-   "cutoff": "2026-12-16T13:57:10Z",
+   "calls": 1064,
+   "cutoff": "2026-12-16T21:01:26Z",
    "end": null,
    "source": "recovery",
    "start": null
@@ -696,6 +1019,11 @@
     "by": "person",
     "event": "review-sign-off",
     "ts": "2026-12-16T13:56:27Z"
+   },
+   {
+    "by": "person",
+    "event": "review-sign-off",
+    "ts": "2026-12-16T20:59:13Z"
    }
   ],
   "verdicts": [
@@ -746,6 +1074,42 @@
     "run": 4,
     "slot": "s1",
     "verdict": "approve"
+   },
+   {
+    "group": "security",
+    "run": 5,
+    "slot": "s1",
+    "verdict": "request changes"
+   },
+   {
+    "group": "code",
+    "run": 5,
+    "slot": "c1",
+    "verdict": "request changes"
+   },
+   {
+    "group": "security",
+    "run": 6,
+    "slot": "s1",
+    "verdict": "approve"
+   },
+   {
+    "group": "code",
+    "run": 6,
+    "slot": "c1",
+    "verdict": "approve"
+   },
+   {
+    "group": "security",
+    "run": 7,
+    "slot": "s1",
+    "verdict": "approve"
+   },
+   {
+    "group": "code",
+    "run": 7,
+    "slot": "c1",
+    "verdict": "request changes"
    }
   ],
   "verify": [
@@ -825,13 +1189,48 @@
     "sha": "36d150e0e90d97fbc9b3dd37db3450adcb96947e",
     "ts": "2026-12-16T13:30:48Z",
     "verify_kind": "full"
+   },
+   {
+    "exit": 0,
+    "seconds": 1058.7,
+    "sha": "86e7c231d63901a38927e9cc0e32ec1e1203feec",
+    "ts": "2026-12-16T14:46:54Z",
+    "verify_kind": "light"
+   },
+   {
+    "exit": 0,
+    "seconds": 967.9,
+    "sha": "ff50b56280a938f41813a0a440ef3ef2d26b67b1",
+    "ts": "2026-12-16T17:00:05Z",
+    "verify_kind": "light"
+   },
+   {
+    "exit": 0,
+    "seconds": 1002.6,
+    "sha": "9a5d2eb78faed1021e78f46917222a9ba2e34110",
+    "ts": "2026-12-16T17:27:54Z",
+    "verify_kind": "full"
+   },
+   {
+    "exit": 0,
+    "seconds": 1040.2,
+    "sha": "8ce31c278907f3a686c4081cad55328df2ca816c",
+    "ts": "2026-12-16T20:27:58Z",
+    "verify_kind": "light"
+   },
+   {
+    "exit": 0,
+    "seconds": 1125.7,
+    "sha": "352f2f80ddf38b971688dd8570d3adad72179b78",
+    "ts": "2026-12-16T20:58:04Z",
+    "verify_kind": "full"
    }
   ]
  },
  "records": {
   "file": "measurement-records.jsonl",
   "format": "measure-records 2",
-  "sha256": "cb1f17ad64ab7597dfe3af04658429eb64c3068814dd4664b0a2e01258954ec6"
+  "sha256": "7684e165b2659f4c0f91421adeb4defbff6b7898aebddeb098446623e9a0fd61"
  },
  "reviews": [
   {
@@ -1073,7 +1472,7 @@
    "type": "code"
   },
   {
-   "commits_after": 4,
+   "commits_after": 10,
    "dispositions": {
     "availability": "measured",
     "by_disposition": {
@@ -1144,6 +1543,250 @@
     "source": "review",
     "unit": "seconds",
     "value": 107
+   },
+   "tokens": {
+    "attribution": "recorded",
+    "availability": "unavailable",
+    "reason": "no-linked-calls",
+    "source": "agent",
+    "unit": "tokens",
+    "value": null
+   },
+   "type": "code"
+  },
+  {
+   "commits_after": 8,
+   "dispositions": {
+    "availability": "measured",
+    "by_disposition": {
+     "applied": 7
+    },
+    "by_evidence": {
+     "doc": 3,
+     "test": 4
+    },
+    "distinct": 7,
+    "duplicates": 0,
+    "raised": 7,
+    "repeated": 0,
+    "slots": {
+     "c1": {
+      "by_disposition": {
+       "applied": 7
+      },
+      "distinct": 7,
+      "duplicates": 0,
+      "observed": [],
+      "raised": 7,
+      "repeated": 0,
+      "requested": "claude"
+     }
+    }
+   },
+   "due": "after a sign-off",
+   "ended": "completed",
+   "findings": {
+    "nit": 3,
+    "warning": 4
+   },
+   "from_fixes": "unavailable",
+   "group": "code",
+   "method": {
+    "bundle": "4d36f3c265c88fd4112815144f2493c45de4b13923f660f901b8ea7def363ac9",
+    "trunk_config": "47c31662a48c32975004f716c5b8b31d0b94acc7",
+    "wfctl": "0.33.0"
+   },
+   "name": "code 5",
+   "reason": "correction",
+   "reports": [
+    {
+     "findings": {
+      "nit": 3,
+      "warning": 4
+     },
+     "id": "c1",
+     "relayed": false,
+     "verdict": "request changes"
+    }
+   ],
+   "reviewers": [
+    {
+     "id": "c1",
+     "model": "claude",
+     "observed": []
+    }
+   ],
+   "run": 5,
+   "seconds": {
+    "attribution": "recorded",
+    "availability": "measured",
+    "source": "review",
+    "unit": "seconds",
+    "value": 256
+   },
+   "tokens": {
+    "attribution": "recorded",
+    "availability": "unavailable",
+    "reason": "no-linked-calls",
+    "source": "agent",
+    "unit": "tokens",
+    "value": null
+   },
+   "type": "code"
+  },
+  {
+   "commits_after": 6,
+   "dispositions": {
+    "availability": "measured",
+    "by_disposition": {
+     "applied": 4,
+     "unverified": 1
+    },
+    "by_evidence": {
+     "doc": 1,
+     "none": 1,
+     "test": 3
+    },
+    "distinct": 5,
+    "duplicates": 0,
+    "raised": 5,
+    "repeated": 0,
+    "slots": {
+     "c1": {
+      "by_disposition": {
+       "applied": 4,
+       "unverified": 1
+      },
+      "distinct": 5,
+      "duplicates": 0,
+      "observed": [],
+      "raised": 5,
+      "repeated": 0,
+      "requested": "claude"
+     }
+    }
+   },
+   "due": "new commits",
+   "ended": "completed",
+   "findings": {
+    "nit": 2,
+    "warning": 3
+   },
+   "from_fixes": "unavailable",
+   "group": "code",
+   "method": {
+    "bundle": "ca5b6acd6c9ff661361feb653f8c1763d3560b0d4fd2f227b07f8258edc4b33b",
+    "trunk_config": "47c31662a48c32975004f716c5b8b31d0b94acc7",
+    "wfctl": "0.33.0"
+   },
+   "name": "code 6",
+   "reason": "asked",
+   "reports": [
+    {
+     "findings": {
+      "nit": 2,
+      "warning": 3
+     },
+     "id": "c1",
+     "relayed": false,
+     "verdict": "approve"
+    }
+   ],
+   "reviewers": [
+    {
+     "id": "c1",
+     "model": "claude",
+     "observed": []
+    }
+   ],
+   "run": 6,
+   "seconds": {
+    "attribution": "recorded",
+    "availability": "measured",
+    "source": "review",
+    "unit": "seconds",
+    "value": 222
+   },
+   "tokens": {
+    "attribution": "recorded",
+    "availability": "unavailable",
+    "reason": "no-linked-calls",
+    "source": "agent",
+    "unit": "tokens",
+    "value": null
+   },
+   "type": "code"
+  },
+  {
+   "commits_after": 3,
+   "dispositions": {
+    "availability": "measured",
+    "by_disposition": {
+     "applied": 5
+    },
+    "by_evidence": {
+     "code": 2,
+     "doc": 1,
+     "test": 2
+    },
+    "distinct": 4,
+    "duplicates": 0,
+    "raised": 5,
+    "repeated": 1,
+    "slots": {
+     "c1": {
+      "by_disposition": {
+       "applied": 5
+      },
+      "distinct": 4,
+      "duplicates": 0,
+      "observed": [],
+      "raised": 5,
+      "repeated": 1,
+      "requested": "claude"
+     }
+    }
+   },
+   "due": "new commits",
+   "ended": "completed",
+   "findings": {
+    "nit": 3,
+    "warning": 2
+   },
+   "from_fixes": "unavailable",
+   "group": "code",
+   "method": {
+    "bundle": "a139ef91ca512e1ad50e625bee026ba4ff476bf973258395f69fc5172103b0a8",
+    "trunk_config": "47c31662a48c32975004f716c5b8b31d0b94acc7",
+    "wfctl": "0.33.0"
+   },
+   "name": "code 7",
+   "reason": "correction",
+   "reports": [
+    {
+     "findings": {
+      "nit": 3,
+      "warning": 2
+     },
+     "id": "c1",
+     "relayed": false,
+     "verdict": "request changes"
+    }
+   ],
+   "reviewers": [
+    {
+     "id": "c1",
+     "model": "claude",
+     "observed": []
+    }
+   ],
+   "run": 7,
+   "seconds": {
+    "attribution": "recorded",
+    "availability": "measured",
+    "source": "review",
+    "unit": "seconds",
+    "value": 176
    },
    "tokens": {
     "attribution": "recorded",
@@ -1377,7 +2020,7 @@
    "type": "security"
   },
   {
-   "commits_after": 2,
+   "commits_after": 5,
    "dispositions": {
     "availability": "measured",
     "by_disposition": {
@@ -1442,6 +2085,239 @@
     "source": "review",
     "unit": "seconds",
     "value": 141
+   },
+   "tokens": {
+    "attribution": "recorded",
+    "availability": "unavailable",
+    "reason": "no-linked-calls",
+    "source": "agent",
+    "unit": "tokens",
+    "value": null
+   },
+   "type": "security"
+  },
+  {
+   "commits_after": 7,
+   "dispositions": {
+    "availability": "measured",
+    "by_disposition": {
+     "applied": 3
+    },
+    "by_evidence": {
+     "test": 3
+    },
+    "distinct": 3,
+    "duplicates": 0,
+    "raised": 3,
+    "repeated": 0,
+    "slots": {
+     "s1": {
+      "by_disposition": {
+       "applied": 3
+      },
+      "distinct": 3,
+      "duplicates": 0,
+      "observed": [],
+      "raised": 3,
+      "repeated": 0,
+      "requested": "claude"
+     }
+    }
+   },
+   "due": "after a sign-off",
+   "ended": "completed",
+   "findings": {
+    "low": 2,
+    "medium": 1
+   },
+   "from_fixes": "unavailable",
+   "group": "security",
+   "method": {
+    "bundle": "c96ef61ba1b34496d184b5928a9753b50e2dea29f504a98a689a8ca45c797791",
+    "trunk_config": "47c31662a48c32975004f716c5b8b31d0b94acc7",
+    "wfctl": "0.33.0"
+   },
+   "name": "security 5",
+   "reason": "unavailable",
+   "reports": [
+    {
+     "findings": {
+      "low": 2,
+      "medium": 1
+     },
+     "id": "s1",
+     "relayed": false,
+     "verdict": "request changes"
+    }
+   ],
+   "reviewers": [
+    {
+     "id": "s1",
+     "model": "claude",
+     "observed": []
+    }
+   ],
+   "run": 5,
+   "seconds": {
+    "attribution": "recorded",
+    "availability": "measured",
+    "source": "review",
+    "unit": "seconds",
+    "value": 515
+   },
+   "tokens": {
+    "attribution": "recorded",
+    "availability": "unavailable",
+    "reason": "no-linked-calls",
+    "source": "agent",
+    "unit": "tokens",
+    "value": null
+   },
+   "type": "security"
+  },
+  {
+   "commits_after": 3,
+   "dispositions": {
+    "availability": "measured",
+    "by_disposition": {
+     "applied": 1
+    },
+    "by_evidence": {
+     "test": 1
+    },
+    "distinct": 1,
+    "duplicates": 0,
+    "raised": 1,
+    "repeated": 0,
+    "slots": {
+     "s1": {
+      "by_disposition": {
+       "applied": 1
+      },
+      "distinct": 1,
+      "duplicates": 0,
+      "observed": [],
+      "raised": 1,
+      "repeated": 0,
+      "requested": "claude"
+     }
+    }
+   },
+   "due": "new commits",
+   "ended": "completed",
+   "findings": {
+    "low": 1
+   },
+   "from_fixes": "unavailable",
+   "group": "security",
+   "method": {
+    "bundle": "ca5b6acd6c9ff661361feb653f8c1763d3560b0d4fd2f227b07f8258edc4b33b",
+    "trunk_config": "47c31662a48c32975004f716c5b8b31d0b94acc7",
+    "wfctl": "0.33.0"
+   },
+   "name": "security 6",
+   "reason": "unavailable",
+   "reports": [
+    {
+     "findings": {
+      "low": 1
+     },
+     "id": "s1",
+     "relayed": false,
+     "verdict": "approve"
+    }
+   ],
+   "reviewers": [
+    {
+     "id": "s1",
+     "model": "claude",
+     "observed": []
+    }
+   ],
+   "run": 6,
+   "seconds": {
+    "attribution": "recorded",
+    "availability": "measured",
+    "source": "review",
+    "unit": "seconds",
+    "value": 147
+   },
+   "tokens": {
+    "attribution": "recorded",
+    "availability": "unavailable",
+    "reason": "no-linked-calls",
+    "source": "agent",
+    "unit": "tokens",
+    "value": null
+   },
+   "type": "security"
+  },
+  {
+   "commits_after": 7,
+   "dispositions": {
+    "availability": "measured",
+    "by_disposition": {
+     "applied": 1
+    },
+    "by_evidence": {
+     "test": 1
+    },
+    "distinct": 1,
+    "duplicates": 0,
+    "raised": 1,
+    "repeated": 0,
+    "slots": {
+     "s1": {
+      "by_disposition": {
+       "applied": 1
+      },
+      "distinct": 1,
+      "duplicates": 0,
+      "observed": [],
+      "raised": 1,
+      "repeated": 0,
+      "requested": "claude"
+     }
+    }
+   },
+   "due": "new commits",
+   "ended": "completed",
+   "findings": {
+    "low": 1
+   },
+   "from_fixes": "unavailable",
+   "group": "security",
+   "method": {
+    "bundle": "a139ef91ca512e1ad50e625bee026ba4ff476bf973258395f69fc5172103b0a8",
+    "trunk_config": "47c31662a48c32975004f716c5b8b31d0b94acc7",
+    "wfctl": "0.33.0"
+   },
+   "name": "security 7",
+   "reason": "unavailable",
+   "reports": [
+    {
+     "findings": {
+      "low": 1
+     },
+     "id": "s1",
+     "relayed": false,
+     "verdict": "approve"
+    }
+   ],
+   "reviewers": [
+    {
+     "id": "s1",
+     "model": "claude",
+     "observed": []
+    }
+   ],
+   "run": 7,
+   "seconds": {
+    "attribution": "recorded",
+    "availability": "measured",
+    "source": "review",
+    "unit": "seconds",
+    "value": 116
    },
    "tokens": {
     "attribution": "recorded",
@@ -1720,28 +2596,28 @@
    "reason": "subagent-time-uncertain",
    "source": "agent",
    "unit": "seconds",
-   "value": 21970
+   "value": 33784
   },
   "agent_time": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "seconds",
-   "value": 17953
+   "value": 28763
   },
   "calls": {
    "attribution": "recorded",
    "availability": "measured",
    "source": "agent",
    "unit": "calls",
-   "value": 788
+   "value": 1064
   },
   "compactions": {
    "attribution": "recorded",
    "availability": "measured",
    "source": "agent",
    "unit": "compactions",
-   "value": 10
+   "value": 13
   },
   "context_split": {
    "attribution": "recorded",
@@ -1770,28 +2646,28 @@
    "availability": "measured",
    "source": "agent",
    "unit": "prompts",
-   "value": 98
+   "value": 117
   },
   "restarts": {
    "attribution": "recorded",
    "availability": "measured",
    "source": "wfctl",
    "unit": "restarts",
-   "value": 2
+   "value": 3
   },
   "review_time": {
    "attribution": "recorded",
    "availability": "measured",
    "source": "review",
    "unit": "seconds",
-   "value": 1168
+   "value": 2600
   },
   "session_end": {
    "attribution": "recorded",
    "availability": "measured",
    "source": "wfctl",
    "unit": "time",
-   "value": "2026-12-16T12:27:20Z"
+   "value": "2026-12-16T17:28:25Z"
   },
   "session_start": {
    "attribution": "recorded",
@@ -1805,28 +2681,28 @@
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 142516698
+   "value": 193728169
   },
   "tokens.cache_write": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 8034107
+   "value": 10648879
   },
   "tokens.input": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 1634
+   "value": 2198
   },
   "tokens.output": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 1175969
+   "value": 1526817
   },
   "uncertain_effort": {
    "attribution": "inferred",
@@ -1840,7 +2716,7 @@
    "availability": "measured",
    "source": "agent",
    "unit": "seconds",
-   "value": 59825
+   "value": 70081
   }
  }
 }

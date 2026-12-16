@@ -4,7 +4,7 @@ These are the scripts behind the live runs of 2026-12-16, kept as the starting p
 
 | File | What it does |
 | --- | --- |
-| `build.py` | Builds one repository: `r35` (C35 alone), `r1` (C33, C35), `r2` (C34), `r36`, `r37`, `r38`, `r39`, `r47`, or `r48` |
+| `build.py` | Builds one repository: `r35` (C35 alone), `r1` (C33, C35), `r2` (C34), `r36`, `r37`, `r38`, `r39`, `r47`, `r47n` (an answered question that only `test-plan.md` holds), `r48`, or `r48d` (`r48` with a damaged round) |
 | `run-all.sh` | Runs all nine scenarios, capped at $33 |
 | `run-four.sh` | Reruns C33, C35, C47, and C48, capped at $21.50 |
 | `run-c35.sh` | Runs C35 alone from a report that already holds an open MAJOR, capped at $6, and grades it |

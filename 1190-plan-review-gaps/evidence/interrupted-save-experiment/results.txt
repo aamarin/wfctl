@@ -1,0 +1,83 @@
+==== head
+## the first round | 9 steps: mkdir plan-review, mkdir findings, mkdir plan-review, temp plan-review, write temp, rename 001.json, temp 637-x, write temp, rename plan-review.rounds.json
+   {'finished saves': 1, 'count known': 64, 'command as expected': 408, 'count unknown': 466, 'later save refused while a round is damaged': 218, 'stops before anything was written': 17, 'stops after something was written': 10, 'UNREGISTERED ROUND': 9, 'KNOWN AND TOO LOW': 54}
+   e.g. ('killed after 6:rename 001.json', 'unregistered', ['001.json'])
+   e.g. (('killed after 6:rename 001.json', 'nothing', '001.json deleted', 'then recorded again, empty'), {'PR-001': 0, 'PR-002': 0, 'PR-003': 0}, 1)
+   e.g. (('killed after 6:rename 001.json', 'nothing', '001.json deleted', 'then another review'), {'PR-001': 0, 'PR-002': 0, 'PR-003': 0}, 1)
+   e.g. (('killed after 6:rename 001.json', 'same table again', '001.json deleted', 'then recorded again, empty'), {'PR-001': 0, 'PR-002': 0, 'PR-003': 0}, 1)
+   problems: 63
+## the latest round again | 13 steps: mkdir plan-review, temp 637-x, write temp, chmod tmpnwm3g0f8.tmp, rename plan-review.rounds.json, temp plan-review, write temp, chmod tmpodwbpxl1.tmp, rename 001.json, temp 637-x, write temp, chmod tmphugbvkq_.tmp, rename plan-review.rounds.json
+   {'finished saves': 1, 'count known': 10, 'command as expected': 1156, 'count unknown': 1532, 'later save refused while a round is damaged': 508, 'stops before anything was written': 14, 'stops after something was written': 25}
+   problems: 0
+## a new round | 8 steps: mkdir plan-review, temp plan-review, write temp, rename 002.json, temp 637-x, write temp, chmod tmpdbemsvc0.tmp, rename plan-review.rounds.json
+   {'finished saves': 1, 'count known': 82, 'command as expected': 802, 'count unknown': 948, 'later save refused while a round is damaged': 552, 'stops before anything was written': 11, 'stops after something was written': 13, 'UNREGISTERED ROUND': 12, 'KNOWN AND TOO LOW': 72}
+   e.g. ('killed after 4:rename 002.json', 'unregistered', ['002.json'])
+   e.g. (('killed after 4:rename 002.json', 'nothing', '002.json deleted', 'then recorded again, empty'), {'PR-001': 1, 'PR-002': 1, 'PR-003': 1}, 2)
+   e.g. (('killed after 4:rename 002.json', 'nothing', '002.json deleted', 'then another review'), {'PR-001': 1, 'PR-002': 1, 'PR-003': 1}, 2)
+   e.g. (('killed after 4:rename 002.json', 'same table again', '002.json deleted', 'then recorded again, empty'), {'PR-001': 1, 'PR-002': 1, 'PR-003': 1}, 2)
+   problems: 84
+## an old round with no list, again | 8 steps: mkdir plan-review, temp plan-review, write temp, chmod tmp9jlkk5xn.tmp, rename 001.json, temp 637-x, write temp, rename plan-review.rounds.json
+   {'finished saves': 1, 'UNREGISTERED ROUND': 11, 'count unknown': 649, 'command as expected': 528, 'count known': 66, 'KNOWN AND TOO LOW': 66, 'later save refused while a round is damaged': 198, 'stops before anything was written': 14, 'stops after something was written': 10}
+   e.g. ('finished 0:finished', 'unregistered', ['001.json'])
+   e.g. (('finished 0:finished', 'nothing', '001.json deleted', 'then recorded again, empty'), {'PR-001': 0, 'PR-002': 0, 'PR-003': 0}, 2)
+   e.g. (('finished 0:finished', 'nothing', '001.json deleted', 'then another review'), {'PR-001': 0, 'PR-002': 0, 'PR-003': 0}, 2)
+   e.g. (('finished 0:finished', 'same table again', '001.json deleted', 'then recorded again, empty'), {'PR-001': 0, 'PR-002': 0, 'PR-003': 0}, 2)
+   problems: 77
+## a new round, after old rounds with no list | 7 steps: mkdir plan-review, temp plan-review, write temp, rename 002.json, temp 637-x, write temp, rename plan-review.rounds.json
+   {'finished saves': 1, 'UNREGISTERED ROUND': 11, 'count unknown': 915, 'command as expected': 683, 'later save refused while a round is damaged': 328, 'stops before anything was written': 11, 'stops after something was written': 10}
+   e.g. ('finished 0:finished', 'unregistered', ['001.json'])
+   e.g. ('killed after 4:rename 002.json', 'unregistered', ['001.json', '002.json'])
+   e.g. ('killed before 5:temp 637-x', 'unregistered', ['001.json', '002.json'])
+   e.g. ('killed after 5:temp 637-x', 'unregistered', ['001.json', '002.json'])
+   problems: 11
+## a new round that rewrites two earlier ones | 20 steps: mkdir plan-review, temp 637-x, write temp, chmod tmpifz7qrz9.tmp, rename plan-review.rounds.json, temp plan-review, write temp, chmod tmpazed28gf.tmp, rename 001.json, temp plan-review, write temp, chmod tmprfw5up8a.tmp, rename 002.json, temp plan-review, write temp, rename 003.json, temp 637-x, write temp, chmod tmpz9wtta26.tmp, rename plan-review.rounds.json
+   {'finished saves': 1, 'count known': 10, 'command as expected': 4429, 'count unknown': 6028, 'later save refused while a round is damaged': 1952, 'stops before anything was written': 14, 'stops after something was written': 46, 'UNREGISTERED ROUND': 12}
+   e.g. ('killed after 16:rename 003.json', 'unregistered', ['003.json'])
+   e.g. ('killed before 17:temp 637-x', 'unregistered', ['003.json'])
+   e.g. ('killed after 17:temp 637-x', 'unregistered', ['003.json'])
+   e.g. ('error 17:temp 637-x', 'unregistered', ['003.json'])
+   problems: 12
+
+==== 352f2f80
+## the first round | 13 steps: mkdir plan-review, mkdir findings, mkdir plan-review, temp 637-x, write temp, rename plan-review.rounds.json, temp plan-review, write temp, rename 001.json, temp 637-x, write temp, chmod tmpxc68_g2y.tmp, rename plan-review.rounds.json
+   {'finished saves': 1, 'count known': 10, 'command as expected': 747, 'count unknown': 940, 'later save refused while a round is damaged': 452, 'stops before anything was written': 17, 'stops after something was written': 22}
+   problems: 0
+.                                                                        [100%]
+1 passed in 82.38s (0:01:22)
+## the latest round again | 13 steps: mkdir plan-review, temp 637-x, write temp, chmod tmp6ijw213y.tmp, rename plan-review.rounds.json, temp plan-review, write temp, chmod tmpbnxosfql.tmp, rename 001.json, temp 637-x, write temp, chmod tmpzyjrwpnm.tmp, rename plan-review.rounds.json
+   {'finished saves': 1, 'count known': 10, 'command as expected': 1156, 'count unknown': 1532, 'later save refused while a round is damaged': 508, 'stops before anything was written': 14, 'stops after something was written': 25}
+   problems: 0
+.                                                                        [100%]
+1 passed in 104.71s (0:01:44)
+## a new round | 12 steps: mkdir plan-review, temp 637-x, write temp, chmod tmpts5hqrw0.tmp, rename plan-review.rounds.json, temp plan-review, write temp, rename 002.json, temp 637-x, write temp, chmod tmpky2k07mm.tmp, rename plan-review.rounds.json
+   {'finished saves': 1, 'count known': 10, 'command as expected': 1207, 'count unknown': 1515, 'later save refused while a round is damaged': 912, 'stops before anything was written': 14, 'stops after something was written': 22}
+   problems: 0
+.                                                                        [100%]
+1 passed in 102.63s (0:01:42)
+## an old round with no list, again | 16 steps: temp 637-x, write temp, rename plan-review.rounds.json, mkdir plan-review, temp 637-x, write temp, chmod tmprff2_jb1.tmp, rename plan-review.rounds.json, temp plan-review, write temp, chmod tmpvmwjfvs4.tmp, rename 001.json, temp 637-x, write temp, chmod tmpncpa6e6g.tmp, rename plan-review.rounds.json
+   {'finished saves': 1, 'count unknown': 2422, 'command as expected': 1806, 'later save refused while a round is damaged': 738, 'stops before anything was written': 8, 'stops after something was written': 40}
+   problems: 0
+.                                                                        [100%]
+1 passed in 134.80s (0:02:14)
+## a new round, after old rounds with no list | 15 steps: temp 637-x, write temp, rename plan-review.rounds.json, mkdir plan-review, temp 637-x, write temp, chmod tmpm7y1ipw9.tmp, rename plan-review.rounds.json, temp plan-review, write temp, rename 002.json, temp 637-x, write temp, chmod tmpe135tpma.tmp, rename plan-review.rounds.json
+   {'finished saves': 1, 'count unknown': 2730, 'command as expected': 2072, 'later save refused while a round is damaged': 1132, 'stops before anything was written': 8, 'stops after something was written': 37}
+   problems: 0
+.                                                                        [100%]
+1 passed in 144.45s (0:02:24)
+## a new round that rewrites two earlier ones | 20 steps: mkdir plan-review, temp 637-x, write temp, chmod tmpk5nd_eg4.tmp, rename plan-review.rounds.json, temp plan-review, write temp, chmod tmp9y5u9ub3.tmp, rename 001.json, temp plan-review, write temp, chmod tmp4z9rafpi.tmp, rename 002.json, temp plan-review, write temp, rename 003.json, temp 637-x, write temp, chmod tmp7c97puc_.tmp, rename plan-review.rounds.json
+   {'finished saves': 1, 'count known': 10, 'command as expected': 4429, 'count unknown': 6028, 'later save refused while a round is damaged': 1952, 'stops before anything was written': 14, 'stops after something was written': 46}
+   problems: 0
+.                                                                        [100%]
+1 passed in 276.88s (0:04:36)
+==== refused saves, 8ce31c27
+ {'save refused': 70, ('unknown', 'after a save'): 154, ('unknown', 'with no save first'): 152, ('KNOWN AND TOO LOW', 'after a save'): 6, ('KNOWN AND TOO LOW', 'with no save first'): 8, 'save went through': 10}
+  14 [(1, 1, 1, 'cut short', True, 'the same report', 0), (1, 1, 1, 'cut short', True, 'the next review', 0), (1, 1, 1, 'cut short', False, 'the same report', 0), (1, 1, 1, 'cut short', False, 'the next review', 0), (1, 1, 1, 'empty', True, 'the same report', 0), (1, 1, 1, 'empty', True, 'the next review', 0)]
+  only round, from before the list, no save first: False
+.                                                                        [100%]
+1 passed in 24.60s
+==== refused saves, 352f2f80
+ {'save refused': 70, ('unknown', 'after a save'): 160, ('unknown', 'with no save first'): 152, ('KNOWN AND TOO LOW', 'with no save first'): 8, 'save went through': 10}
+  8 [(1, 1, 1, 'cut short', False, 'the same report', 0), (1, 1, 1, 'cut short', False, 'the next review', 0), (1, 1, 1, 'empty', False, 'the same report', 0), (1, 1, 1, 'empty', False, 'the next review', 0), (1, 1, 1, 'a fix removed', False, 'the same report', 0), (1, 1, 1, 'a fix removed', False, 'the next review', 0)]
+  only round, from before the list, no save first: True
+.                                                                        [100%]
+1 passed in 25.22s

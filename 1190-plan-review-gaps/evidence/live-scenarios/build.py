@@ -368,7 +368,7 @@ elif name == "r36": HISTORY = [(STAMP, PLAN, tp_for(PLAN), CLEAN)]
 elif name in ("r37", "r38"):
     HISTORY = [("2026-12-10T10:00Z", P1, tp_for(P1), [f1("open")]), ("2026-12-11T10:00Z", P2, tp_for(P2), [f1("fixed"), f2("open")]),
                (STAMP, P3, tp_for(P3), [f1("open"), f2("fixed"), F3])]
-elif name == "r48":
+elif name in ("r48", "r48d"):
     Q = NO4(PLAN)
     def tq(*subs):
         t, p = tp_for(Q, *subs); t = without_o6(t); head = t[:t.index("## Assessment")]; p2 = blob(head)
@@ -382,6 +382,9 @@ elif name == "r47":
             ["`test-plan.md` Escalations, E1: the maintainer decides, with no recorded answer"],
             "Whether the export starts with a byte order mark is reserved for the maintainer, and no answer is recorded.",
             "The export and its test can't be written without choosing one.", "The maintainer answers E1.", "- Waits on: the maintainer\n")])]
+elif name == "r47n":
+    # The question sits only in test-plan.md, so plan.md holds no item for it.
+    HISTORY = [(STAMP, PLAN, tp_for(PLAN, ("## Escalations\n\nNone.", f"## Escalations\n\n- E1: {ENC}. Decides: maintainer. Held: no case checks the first bytes of the file until this is answered.")), CLEAN)]
 elif name == "r39":
     E = ("## Escalations\n\nNone.", "## Escalations\n\n- E1: a security question the maintainer has in full. Decides: maintainer. Held: O7's outcome stays with the maintainer.\n"
          "- E2: a second security question the maintainer has in full. Decides: maintainer. Held: no case until it's answered.")
@@ -534,15 +537,26 @@ if keep.exists(): shutil.move(keep, R / ".state")
 many = len(HISTORY) > 1
 for n, (stamp, plan, (tp, planned), found) in enumerate(HISTORY):
     write_review(stamp, plan, tp, planned, found, n)
-    if name in ("r1", "r35", "r37", "r38", "r47", "r48", "r39"): record([])
+    if name in ("r1", "r35", "r37", "r38", "r47", "r48", "r48d", "r39"): record([])
     if n + 1 < len(HISTORY):
         _, p2, (t2_, planned2), _ = HISTORY[n + 1]
         (F / "plan.md").write_text(p2); (F / "test-plan.md").write_text(t2_)
-        ref = f"test-plan.md {planned2}" if name == "r48" else f"plan.md {blob(p2)}"
+        ref = f"test-plan.md {planned2}" if name in ("r48", "r48d") else f"plan.md {blob(p2)}"
         record([{"id": f"PR-00{n + 1}", "disposition": "applied", "evidence": {"kind": "doc", "ref": ref}}])
 for n, p in enumerate(sorted((F / "findings/plan-review").glob("*.json")) if (F / "findings").exists() else []):
     d = json.loads(p.read_text()); day = HISTORY[n][0][:10]
     d["recorded_at"] = day + "T10:05" + d["recorded_at"][16:]; p.write_text(json.dumps(d, indent=2) + "\n")
+# The times above were edited after the save, so the checksums follow them.
+def relist():
+    (F / "plan-review.rounds.json").write_text(json.dumps({"format": "rounds 1", "rounds": {
+        p.stem: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((F / "findings/plan-review").glob("*.json"))}}))
+if (F / "findings").exists(): relist()
+if name == "r48d":
+    # C48 with the second fix's decision gone from its round.
+    p = F / "findings/plan-review/002.json"; d = json.loads(p.read_text())
+    for e in d["entries"]:
+        if e["finding"] == "PR-002": e.pop("disposition"); e.pop("evidence")
+    p.write_text(json.dumps(d, indent=2) + "\n")
 if after: (F / "plan.md").write_text(after)
 if name == "r38": (F / "findings/plan-review/002.json").unlink()
 if name == "r36":
@@ -555,6 +569,6 @@ def out(*a):
 st = json.loads(out("status", "--json")[1])
 pr = next(s for x in st["steps"] if x["name"] == "plan" for s in x["sub_steps"] if s["name"] == "plan-review")
 print(f"== {name}: plan-review {pr['state']} | {pr['annotation']} | next {st['next_command']}")
-for i in (("PR-001", "PR-003") if name in ("r37", "r38", "r48") else ("PR-002",) if name in ("r39", "r2", "r35") else ()):
+for i in (("PR-001", "PR-003") if name in ("r37", "r38", "r48", "r48d") else ("PR-002",) if name in ("r39", "r2", "r35") else ()):
     print("  ", out("corrections", "--plan", i))
 if name == "r39": print("  ", out("check", "security-findings"))
