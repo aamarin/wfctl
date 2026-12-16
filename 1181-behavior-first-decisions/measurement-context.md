@@ -19,7 +19,7 @@ Each fact below is marked measured, inferred, or missing. A missing figure is un
 | code | `code-review` | 2 Claude, 2 Codex | 1 Claude | 3 |
 
 - Measured: each run record lists one Claude reviewer, and all 6 reports approved. The trunk's `wfctl.json` was blob `47c31662a48c32975004f716c5b8b31d0b94acc7`.
-- Measured: the security group raised 1 finding, and it was fixed. The code group raised 13. Four were fixed, 8 were deferred to issues, and 1 was rejected with evidence.
+- Measured: the security group raised 1 finding, and it was fixed. The code group raised 13. Three were fixed, 9 were deferred to issues, and 1 was rejected with evidence.
 - Measured: the plan had 5 review passes. The last one left 6 major and 5 minor findings.
 - Reported, not measured: a local setting on the maintainer's machine lowered the count to one. The PR description says so.
 - Inferred: the reviewers ran on `claude-opus-5-5`, since every recorded call on the branch used that model. The run records name only "claude".
