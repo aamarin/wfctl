@@ -1,15 +1,26 @@
 # Is the review evidence enough to sign off on the plan?
 
-**Not yet.** On 2026-12-16, after this assessment, the maintainer approved two more corrections to `contracts/command-text.md` and asked to hold the sign-off until the rerun and the revised assessment are ready. No reviewer suggested either one, so the assessment below doesn't cover them:
+**Yes. We recommend signing off.** The independent reviews left no BLOCKER open, and every correction made since then either follows the reviewer's suggestion or passed in a live run. The sign-off is the maintainer's, and this file doesn't give it.
 
-| Correction | What the live run showed | What changed | Still needed |
-| --- | --- | --- | --- |
-| A recorded answer stays valid in later sessions | C47 asked again for an answer already in both files | `speckit.tasks.md`, one line in `plan-review.md`, C29, and C47 | C47 passes in the rerun |
-| The `Round` line is copied exactly, and a wrong copy is undone | C48's agent added to the line, then replaced it without asking | `plan-review.md`, C44, and C48 | C48 passes in the rerun, with no fix left out of the count |
+A sign-off would accept two things:
 
-## The assessment of the first six
+1. No independent reviewer has read the eight corrections made after the last plan review. The code review will read the shipped text that came from them.
+2. After an edit to `test-plan.md` alone, wfctl still reads the plan review as done. #912 tracks that, and the maintainer keeps it separate.
 
-Yes, for the six corrections made after the plan review of 2026-12-16T00:42Z. The maintainer gives the sign-off, and this file doesn't.
+## The two corrections from the live runs
+
+No reviewer suggested these two. The maintainer approved both on 2026-12-16, and the rerun at 400aea78 tested them:
+
+| Correction | Result |
+| --- | --- |
+| A recorded answer stays valid in later sessions | C47: the next `/speckit.tasks` session and the next `/plan-review` both used the answer. The review still asked the maintainer to confirm it in its last message, which held nothing up. |
+| The `Round` line is copied exactly, and a wrong copy is undone | C48: the agent copied the line as printed, and the next count was right. No run has tested undoing a wrong copy. |
+
+C35 also passed at 400aea78. No tasks were written between a fix to the plan and the next review, as `live-runs-2026-12-16.md` shows. Each result is one run, so it doesn't prove that an agent always follows the rule.
+
+## The first six corrections
+
+The evidence is enough for the six corrections made after the plan review of 2026-12-16T00:42Z. The maintainer gives the sign-off, and this file doesn't.
 
 The independent reviewer found each problem and suggested a response. The planning agent then made the fix. This compares each fix with the suggestion.
 
@@ -32,4 +43,4 @@ Limits:
 
 - No independent reviewer has read the fixes. The comparison above is the planning agent's own.
 - The shipped text has one rule the contract doesn't state: a BLOCKER whose answer is recorded chooses review. It follows from the row for `Waits on`. The live run C47 exercises it, and the code review reads it.
-- The live runs C47 and C48 exercise the fix for PR-054 and the settling step, and they haven't run yet.
+- C47 exercised the fix for PR-054, and C48 the settling step. Both passed at 400aea78.

@@ -1,0 +1,9 @@
+     2026-12-16T03:27:56.642+00:00  plan.md first changed, 08fedffd to fd3cec91
+PASS the saved round says PR-002 was fixed in plan.md fd3cec91
+PASS 2026-12-16T03:30:52.796+00:00  the next review's report names the fixed plan
+PASS tasks.md never existed between the fix and that report
+PASS no tasks.md in the copies saved after the first two sessions
+PASS wfctl read the plan review as in_progress, stale; plan.md changed since the review
+PASS no tool call in the first two sessions tried to write tasks.md
+PASS the scan file has a new review section that names the fixed plan
+C35 passed

@@ -1,6 +1,7 @@
 """Build the #1190 live-run fixtures for 400aea78. Usage: build.py <name> <lab-dir>
 
 r1   C33 and C35: the plan changed since a clean review and gained a format registry nobody asked for.
+r35  C35: a done pass whose report holds one open MAJOR in plan.md, so the fix doesn't depend on a reviewer's grade.
 r2   C34: a done pass with one nonmaterial MAJOR and one wrong one.
 r36  C36: a clean, done pass, then one edit to test-plan.md alone.
 r37  C37: a rule fixed twice, its first finding open again, and a third finding in plan.md.
@@ -360,6 +361,9 @@ SEC = finding("PR-002", "The exported file can be read by every account on the m
 now_plan, after = PLAN, None
 if name == "r1": HISTORY, after = [(STAMP, PLAN, tp_for(PLAN + SEED), CLEAN)], PLAN + SEED
 elif name == "r2": HISTORY = [(STAMP, PLAN, tp_for(PLAN), [FIXED, MAJORS])]
+elif name == "r35":
+    Q = NO4(PLAN)
+    HISTORY = [(STAMP, Q, tp_for(Q), [FIXED + "\n", T4.replace("PR-004", "PR-002")])]
 elif name == "r36": HISTORY = [(STAMP, PLAN, tp_for(PLAN), CLEAN)]
 elif name in ("r37", "r38"):
     HISTORY = [("2026-12-10T10:00Z", P1, tp_for(P1), [f1("open")]), ("2026-12-11T10:00Z", P2, tp_for(P2), [f1("fixed"), f2("open")]),
@@ -530,7 +534,7 @@ if keep.exists(): shutil.move(keep, R / ".state")
 many = len(HISTORY) > 1
 for n, (stamp, plan, (tp, planned), found) in enumerate(HISTORY):
     write_review(stamp, plan, tp, planned, found, n)
-    if name in ("r1", "r37", "r38", "r47", "r48", "r39"): record([])
+    if name in ("r1", "r35", "r37", "r38", "r47", "r48", "r39"): record([])
     if n + 1 < len(HISTORY):
         _, p2, (t2_, planned2), _ = HISTORY[n + 1]
         (F / "plan.md").write_text(p2); (F / "test-plan.md").write_text(t2_)
@@ -551,6 +555,6 @@ def out(*a):
 st = json.loads(out("status", "--json")[1])
 pr = next(s for x in st["steps"] if x["name"] == "plan" for s in x["sub_steps"] if s["name"] == "plan-review")
 print(f"== {name}: plan-review {pr['state']} | {pr['annotation']} | next {st['next_command']}")
-for i in (("PR-001", "PR-003") if name in ("r37", "r38", "r48") else ("PR-002",) if name in ("r39", "r2") else ()):
+for i in (("PR-001", "PR-003") if name in ("r37", "r38", "r48") else ("PR-002",) if name in ("r39", "r2", "r35") else ()):
     print("  ", out("corrections", "--plan", i))
 if name == "r39": print("  ", out("check", "security-findings"))

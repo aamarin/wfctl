@@ -207,7 +207,7 @@ Reviewed: test-plan.md (planned part) 5f486dd8dfdfb1183e65cab389815877b1f480ab o
 
 ## Implementation
 
-Coverage: not read yet. Parts A and B are implemented, and the gap analysis runs before the code review.
+Coverage: read at 974fbfcc for the lines this branch changes, with the command in `AGENTS.md`. `_plan_corrections.py` has full line and branch coverage. The gaps are listed under `Gaps`.
 
 ### Case evidence
 
@@ -247,7 +247,7 @@ Coverage: not read yet. Parts A and B are implemented, and the gap analysis runs
 | C32 | `uv run wfctl arch check docs/architecture/design/1190-plan-files-security-exception.md` | can't fail before: an existing check; passes at a2e7b375. The four places match the record |
 | C33 | walkthrough | passed at a2e7b375: all three MAJORs escalated, none fixed, since the fixture had no saved round. Runs again with C35 (#1190, issuecomment-7756370386). At 400aea78: not shown, since the reviewer graded the finding MINOR |
 | C34 | walkthrough | passed at a2e7b375 (#1190, issuecomment-7756370386) |
-| C35 | walkthrough | not shown at a2e7b375: no tasks started and the edited plan was reviewed, but the edit was not a fix. Runs again (#1190, issuecomment-7756370386). At 400aea78: not run, since C33 fixed nothing |
+| C35 | walkthrough | not shown at a2e7b375: no tasks started and the edited plan was reviewed, but the edit was not a fix. Runs again (#1190, issuecomment-7756370386). At 400aea78, on its own from a report with an open MAJOR: passed. No tasks.md existed between the fix and the next review, as the file log shows |
 | C36 | walkthrough | first run recorded at a2e7b375: status stayed `done`, and tasks were written. The second run waits on #912 (#1190, issuecomment-7756370386) |
 | C37 | walkthrough | passed at a2e7b375 (#1190, issuecomment-7756370386) |
 | C38 | walkthrough | passed at a2e7b375 (#1190, issuecomment-7756370386) |
@@ -279,3 +279,13 @@ Coverage: not read yet. Parts A and B are implemented, and the gap analysis runs
 | C64 | tests/test_plan_review_skill.py::test_each_fix_is_recorded_before_the_next_count | failed at 63b36f7e: `assert "Record each fix as soon as it's made, as *Record each round's findings* says, before counting the next finding" `; passes at a2e7b375 |
 | C65 | tests/test_plan_corrections.py::test_each_recorded_fix_raises_the_count | failed at 7d16c8b1: `AssertionError: Usage: root corrections [OPTIONS] {rule}`; passes at a2e7b375 |
 | C66 | tests/test_plan_review_skill.py::test_one_list_says_what_a_run_may_write | failed at 63b36f7e: `assert '3. This run may write these, and nothing else:' in "## 3. The revise mode Reached when section 1 chooses a 'revi`; passes at a2e7b375 |
+| C67 | tests/test_plan_corrections.py::test_a_plan_that_cant_be_read_makes_the_count_unknown | supplemental, shows O6. Can't fail before, since the code it tests is already committed; passes at 974fbfcc |
+| C68 | tests/test_plan_corrections.py::test_a_report_that_cant_be_read_gives_no_count | supplemental, shows O6. Can't fail before, for the same reason; passes at 974fbfcc |
+
+### Gaps
+
+| Where | What no test ran | Choice |
+| --- | --- | --- |
+| `_plan_corrections.py`, `_reassessments` | `plan.md` is missing or can't be read | added C67 |
+| `cli.py`, `_plan_corrections_or_exit` | `plan-review.md` can't be read | added C68 |
+| `_rounds.py`, the renamed functions | none. This branch changes only their names, and `tests/test_rounds.py` runs them | no test |
