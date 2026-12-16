@@ -179,3 +179,9 @@ The maintainer limited this review to the four revisions approved on 2026-12-16.
 - **PR-058, MINOR, open.** The recorder refuses a file identity for a fix in a design record.
 - **PR-049 to PR-052, fixed.** The report names what fixed each one.
 - **PR-001 to PR-048, fixed.** Carried with the status they had.
+
+## Sign-off 2026-12-16T04:01Z
+
+- Signed off: plan.md d15cfbe425eb0346362c466c902e9529c03e9d1d
+- Reason: The maintainer approved the plan on 2026-12-16. The independent reviews left no BLOCKER open. No independent reviewer has read the eight fixes made after the last plan review, but each one follows the reviewer's suggestion or passed a live run.
+- Reviewed copy: compared
