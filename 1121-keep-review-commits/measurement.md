@@ -8,10 +8,12 @@
 | code 2 | correction | new commits |
 | code 3 | correction | new commits |
 | code 4 | correction | new commits |
+| code 5 | changed-input | new commits |
 | security 1 | first | first |
 | security 2 | correction | new commits |
 | security 3 | correction | new commits |
 | security 4 | correction | new commits |
+| security 5 | changed-input | new commits |
 | plan 1 | first | first |
 | plan 2 | correction | changed input |
 | plan 3 | correction | changed input |
@@ -28,11 +30,13 @@
 | code 1 | 6 warning, 4 nit | 2 | completed |
 | code 2 | 1 warning, 4 nit | unavailable | completed |
 | code 3 | 2 warning, 3 nit | unavailable | completed |
-| code 4 | 3 nit | unavailable | completed |
+| code 4 | 3 nit | 0 | completed |
+| code 5 | 1 warning, 1 nit | unavailable | completed |
 | security 1 | 2 medium, 3 low | 0 | completed |
 | security 2 | 2 medium, 3 low | unavailable | completed |
 | security 3 | none | 0 | completed |
-| security 4 | none | unavailable | completed |
+| security 4 | none | 0 | completed |
+| security 5 | none | unavailable | completed |
 | plan 1 | 2 blocker, 7 major, 5 minor | unavailable | unsatisfied |
 | plan 2 | 2 blocker, 3 major, 7 minor | unavailable | unsatisfied |
 | plan 3 | 4 major, 11 minor | unavailable | satisfied |
@@ -42,9 +46,15 @@
 | plan 7 | 2 major, 5 minor | unavailable | satisfied |
 | plan 8 | 1 major, 9 minor | unavailable | satisfied |
 
-- Verify runs: 9, of which 8 passed
+- Verify runs: 12, of which 11 passed
 - Sign-offs: 0
 - PR: 1,274
+
+### More review
+
+| Approved | Delivery | Rounds added | Reason | How |
+| --- | --- | --- | --- | --- |
+| 2026-12-17T14:30:43Z | 1 | 1 | One targeted round for the PR 1274 comment fixes | terminal |
 
 ## What it cost
 
@@ -54,10 +64,12 @@
 | code 2 | unavailable | 9m 56s |
 | code 3 | unavailable | 5m 30s |
 | code 4 | unavailable | 3m 34s |
+| code 5 | unavailable | 3m 47s |
 | security 1 | unavailable | 4m 00s |
 | security 2 | unavailable | 3m 02s |
 | security 3 | unavailable | 3m 01s |
 | security 4 | unavailable | 4m 15s |
+| security 5 | unavailable | 3m 05s |
 | plan 1 | unavailable | unavailable |
 | plan 2 | unavailable | unavailable |
 | plan 3 | unavailable | unavailable |
@@ -69,42 +81,43 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 1,828 | measured |
-| tokens.cache_write | 8,747,239 | measured |
-| tokens.cache_read | 133,778,632 | measured |
-| tokens.output | 1,283,189 | measured |
-| calls | 874 | measured |
-| agent_time | 14,067 | measured |
-| agent_effort | 21,269 | partial |
-| uncertain_effort | 852 | measured |
+| tokens.input | 2,048 | measured |
+| tokens.cache_write | 9,898,664 | measured |
+| tokens.cache_read | 147,379,658 | measured |
+| tokens.output | 1,383,106 | measured |
+| calls | 981 | measured |
+| agent_time | 17,182 | measured |
+| agent_effort | 24,974 | partial |
+| uncertain_effort | 903 | measured |
 | measuring_time | 0 | measured |
-| waiting_time | 117,175 | measured |
-| prompts | 86 | measured |
+| waiting_time | 147,472 | measured |
+| prompts | 102 | measured |
 | compactions | 6 | measured |
-| review_time | 2,351 | measured |
-| restarts | 5 | measured |
+| review_time | 2,763 | measured |
+| restarts | 7 | measured |
 | session_start | 2026-12-15T14:57:07Z | measured |
-| session_end | 2026-12-17T04:11:31Z | measured |
+| session_end | 2026-12-17T14:00:03Z | measured |
 | pr_opened | 1,274 | measured |
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
-| unattributed | 14 | 5165 | — | — | 54 |
+| unattributed | 49 | 47036 | — | — | 2842 |
 | planning | 150 | 186040 | 0 | 186040 | 2664 |
-| review | 397 | 646252 | 0 | 646252 | 6394 |
-| correction | 264 | 346358 | 0 | 346358 | 8695 |
+| review | 450 | 690572 | 0 | 690572 | 7061 |
+| correction | 283 | 360084 | 0 | 360084 | 8896 |
 | implementation | 49 | 99374 | 0 | 99374 | 3040 |
 
-- Attributed: 100% of output tokens (0% recorded, 100% inferred)
-- Unattributed: no-activity-evidence 4,266, no-evidence-after-review 410, no-step-event 489
+- Attributed: 97% of output tokens (0% recorded, 97% inferred)
+- Unattributed: no-activity-evidence 4,266, no-evidence-after-review 42,281, no-step-event 489
 - Usage collection: measured
 
 | Position | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
 | unknown | 2 | 489 | 5 |
 | planning | 456 | 799226 | 10494 |
-| implementation | 49 | 99374 | 3040 |
-| review | 367 | 384100 | 7308 |
+| implementation | 113 | 152597 | 3830 |
+| review | 378 | 389945 | 7404 |
+| complete | 32 | 40849 | 2770 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 
