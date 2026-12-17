@@ -1,0 +1,61 @@
+ok   01-missed-same-minute-no-later-fix: want unknown, got unknown (exit 1)
+       ✗ PR-001: the count is unknown, at least 0 since the round 002 reassessment. Don't read it as zero.
+         the review at 2026-12-01T10:10Z may have run after round 002 was saved
+         recover the round, or ask the maintainer before another fix
+         once they answer, the reassessment carries: - Round: 004
+ok   02-missed-same-minute-one-later-fix: want unknown, got unknown (exit 1)
+       ✗ PR-001: the count is unknown, at least 1 since the round 002 reassessment. Don't read it as zero.
+         round 003  PR-001  applied
+         the review at 2026-12-01T10:10Z may have run after round 002 was saved
+         recover the round, or ask the maintainer before another fix
+         once they answer, the reassessment carries: - Round: 004
+ok   03-missed-next-minute: want unknown, got unknown (exit 1)
+       ✗ PR-001: the count is unknown, at least 0 since the round 002 reassessment. Don't read it as zero.
+         the review at 2026-12-01T10:11Z has no saved round
+         recover the round, or ask the maintainer before another fix
+         once they answer, the reassessment carries: - Round: 004
+ok   04-missed-in-minute-of-late-save: want unknown, got unknown (exit 1)
+       ✗ PR-001: the count is unknown, at least 0 since the round 002 reassessment. Don't read it as zero.
+         the review at 2026-12-01T10:14Z may have run after round 002 was saved
+         recover the round, or ask the maintainer before another fix
+         once they answer, the reassessment carries: - Round: 003
+ok   05-missed-heading-clock-behind: want unknown, got unknown (exit 1)
+       ✗ PR-001: the count is unknown, at least 0 since the round 002 reassessment. Don't read it as zero.
+         the review at 2026-12-01T10:08Z may have run after round 002 was saved
+         recover the round, or ask the maintainer before another fix
+         once they answer, the reassessment carries: - Round: 003
+ok   06-missed-same-minute-no-reassessment: want unknown, got unknown (exit 1)
+       ✗ PR-001: the count is unknown, at least 1. Don't read it as zero.
+         round 002  PR-001  applied
+         the review at 2026-12-01T10:00Z may have run after round 001 was saved
+         recover the round, or ask the maintainer before another fix
+         once they answer, the reassessment carries: - Round: 002, after PR-001
+ok   07-missed-is-the-latest-review: want unknown, got unknown (exit 1)
+       ✗ PR-001: the current plan-review.md has no saved round
+         record it first, with every decision already made on it: wfctl review findings --report plan-review --file <table>
+ok   20-complete: want known, got known (exit 0)
+       ✓ PR-001: 1 earlier correction of this rule since the round 002 reassessment, 3 in all
+         round 003  PR-001  applied
+ok   21-complete-saved-minutes-later: want known, got known (exit 0)
+       ✓ PR-001: 0 earlier corrections of this rule since the round 002 reassessment, 2 in all
+ok   22-rescan-same-minute-as-baseline: want known, got known (exit 0)
+       ✓ PR-001: 0 earlier corrections of this rule since the round 001 reassessment, 1 in all
+ok   23-rescan-later: want known, got known (exit 0)
+       ✓ PR-001: 0 earlier corrections of this rule since the round 001 reassessment, 1 in all
+ok   24-saved-re-review-of-same-inputs: want known, got known (exit 0)
+       ✓ PR-001: 0 earlier corrections of this rule since the round 002 reassessment, 2 in all
+ok   25-two-saved-reviews-in-baseline-minute: want known, got known (exit 0)
+       ✓ PR-001: 0 earlier corrections of this rule since the round 002 reassessment, at least 2 in all
+ok   26-missed-before-baseline-save-in-next-minute: want known, got known (exit 0)
+       ✓ PR-001: 0 earlier corrections of this rule since the round 001 reassessment, at least 1 in all
+DIFF 27-missed-before-baseline-save-in-same-minute: want undecidable, got unknown (exit 1)
+       ✗ PR-001: the count is unknown, at least 0 since the round 001 reassessment. Don't read it as zero.
+         the review at 2026-12-01T10:10Z may have run after round 001 was saved
+         recover the round, or ask the maintainer before another fix
+         once they answer, the reassessment carries: - Round: 002
+DIFF 28-two-saved-reviews-after-baseline-in-one-minute: want known, got unknown (exit 1)
+       ✗ PR-001: the count is unknown, at least 0 since the round 002 reassessment. Don't read it as zero.
+         round 004 has no section in scans/plan-review.md
+         the review at 2026-12-01T10:20Z has no saved round
+         recover the round, or ask the maintainer before another fix
+         once they answer, the reassessment carries: - Round: 004

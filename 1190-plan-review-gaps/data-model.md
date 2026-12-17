@@ -41,7 +41,7 @@ One fix of one finding in one round: the round number, the finding ID, and the r
       1. A saved round lists a finding that the current report leaves out, so its `Repeats` line is gone.
       2. A link names a finding that no saved round lists. For example, PR-004 repeated PR-001 and was raised only in a review nobody recorded. PR-005 repeats PR-004, so a fix of PR-005 no longer counts toward PR-001.
 6. A section whose `Reviewed` line is the same as the one before it is a copy of that review only while the file, up to that point, has no verdict or no coverage row. That's when the scan mode writes a copy. After that, it's another review. A section for a review that didn't run needs no round, and it can still complete the file.
-7. Times are compared as times, to the minute, since a scan heading has no seconds and `recorded_at` does.
+7. Times are compared as times, to the minute, since a scan heading has no seconds and `recorded_at` does. A review in the minute of the starting round's save could have run on either side of it. If an earlier review is left over that no saved round needs, the count is unknown. It's also unknown if the last review up to that save has an earlier time than one above it.
 
 ## Rules that always hold
 
@@ -50,7 +50,7 @@ The property tests check these on generated histories:
 1. With a complete history, the count is the number of fixes made since the baseline, and the total is the number of fixes ever made, whichever finding in the family is named.
 2. One more recorded fix adds one to its own family's count and nothing to any other.
 3. A known count is never lower than the number of fixes made since the baseline, apart from the histories under "Limits".
-4. A lost round makes the count unknown wherever it is. An unrecorded review, or a scan section that's missing or has an unreadable time, makes it unknown only from the starting round on. A heading with an unreadable time in the starting round's own section counts as damage after it.
+4. A lost round makes the count unknown wherever it is. An unrecorded review, or a scan section that's missing or has an unreadable time, makes it unknown only from the starting round on, or where rule 7 can't place an unrecorded review. A heading with an unreadable time in the starting round's own section counts as damage after it.
 5. If the latest round is readable and was recorded from the current report, copying the printed `Round` line into a reassessment gives a known count of 0. If a round or a link may be lost, the count stays unknown for that reason only, with at least 0, and the agent reuses the maintainer's recorded answer. Either way, the maintainer isn't asked the same question again.
 
 ## Limits

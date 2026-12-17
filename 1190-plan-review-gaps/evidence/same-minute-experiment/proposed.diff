@@ -1,0 +1,37 @@
+--- wfctl/evidence/_plan_corrections.py	2026-12-16 16:42:37.700023923 +0000
++++ /tmp/claude-1001/s/364851853663/scratchpad/same-minute/proto/wfctl/evidence/_plan_corrections.py	2026-12-16 22:52:42.382829066 +0000
+@@ -284,6 +284,8 @@
+     edge = max((i for i, at in enumerate(times) if at and began and at <= began), default=-1)
+ 
+     said = [f"the time in `{s.heading}` can't be read" for s in sections[edge + 1:] if s.at is None]
++    if edge >= 0 and _may_follow(times, good, start, edge):
++        said.append(f"the review at {times[edge]:%Y-%m-%dT%H:%MZ} may have run after round {start:03d} was saved")
+     owned: set[int] = set()
+     for n in range(start + 1, latest + 1):
+         if n not in good:
+@@ -298,6 +300,25 @@
+     return [Gap(text) for text in said]
+ 
+ 
++def _may_follow(times: list[datetime | None], good: dict[int, SavedRound], start: int, edge: int) -> bool:
++    """Whether section `edge` could be a review that ran after round `start`
++    was saved. Times are to the minute, so a section in the save's own minute
++    can be on either side of it. It's the round's own only when no earlier
++    section could be."""
++    at = times[edge]
++    if any(t and at and t > at for t in times[:edge]):
++        return True  # a section out of order can't be placed by its time
++    i, n = edge, start
++    while i > 0 and times[i] == good[n].at:
++        before = times[i - 1]
++        if n - 1 not in good or before is None or before > good[n - 1].at:
++            return True
++        if before < good[n - 1].at:
++            return False
++        i, n = i - 1, n - 1
++    return False
++
++
+ # --- the files ----------------------------------------------------------------------
+ 
+ _HEADING = re.compile(r"### (PR-\d+)\b", re.ASCII)
