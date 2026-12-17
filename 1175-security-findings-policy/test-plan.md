@@ -87,6 +87,8 @@ Depth: full
 | O54 | FR-012, review-reports-stay-local I5 | A push goes through only while the address holds the commit the store checked, and it never replaces commits the address already has | integration | planned | C105, C106 |
 | O55 | FR-003 | A report is written only below the private folder's own root, which only the user can open | integration | planned | C108 |
 | O56 | FR-009, FR-013 | The store uses a remote's address exactly as git gives it | integration | planned | C107 |
+| O57 | FR-013, plan.md Edited reports | The store puts back only the edits it saved, and takes no other file into the state repository | integration | planned | C109 |
+| O58 | FR-003 | wfctl doesn't replace a `.gitignore` it didn't write | integration | planned | C110 |
 
 ## Cases
 
@@ -196,6 +198,8 @@ Depth: full
 | C106 | new: another machine pushes during the store, and a second address already has commits of its own. Both keep their commits | O54 | yes |
 | C107 | new: a local address that ends in a space, two spaces, or a no-break space, or that holds quotes and an equals sign, with another repository at the trimmed path. Only the named one gets the state | O56 | yes |
 | C108 | new: a link at each level inside the private folder leads to an open folder, for each command that writes there. The command refuses and writes nothing. A link that stays inside is used, and the private folder can itself be a link | O55 | yes |
+| C109 | new: the folder for saved edits, one repository's folder, one save, or one file in it is a link. The files behind it stay where they are and aren't pushed, and an edit isn't saved there | O57 | yes |
+| C110 | new: the private folder is a link to a folder with its own `.gitignore`, for each command that writes there. The command refuses and changes nothing. An empty file, or the one wfctl writes, is used | O58 | yes |
 
 ### Lines the store prints
 
@@ -393,6 +397,8 @@ Coverage: branch coverage of the lines this branch changed in `wfctl/`, measured
 | C106 | tests/test_push_addresses.py::test_a_commit_another_machine_pushes_during_the_store_is_kept and ::test_a_second_address_with_its_own_commits_keeps_them | controls, passed at ef182a6f. The second fails when the check for the address's own commits is removed; both pass at 10afee72 |
 | C107 | tests/test_push_addresses.py::test_an_address_is_used_exactly_as_git_gives_it | failed at ef182a6f on an assertion; passes at 10afee72 |
 | C108 | tests/test_private_folder.py::test_a_link_out_of_the_private_folder_is_refused, ::test_a_link_that_stays_in_the_private_folder_is_used, and ::test_the_private_folder_can_be_a_link_and_is_closed_to_others | the first failed at ef182a6f on an assertion, and the other two are controls; all pass at 10afee72 |
+| C109 | tests/test_edited_reports.py::test_files_behind_a_link_arent_taken_for_saved_edits and ::test_an_edit_isnt_set_aside_behind_a_link | failed at fd2a1100, three of the five with a file error rather than an assertion, since the store had taken the file or crashed; pass at 222077e9 |
+| C110 | tests/test_private_folder.py::test_a_gitignore_the_user_wrote_isnt_overwritten and ::test_an_empty_gitignore_or_wfctls_own_is_used | the first failed at 13277fcc on an assertion, and the other is a control; both pass at 222077e9 |
 | Withdrawn | The cases that show a report being sent, or a check made only before sending one: C11, C38, C42, C48 to C50, C52, C59, C60, C64, C65, C79, and the sending halves of C14, C44, C78, C80, C81, and C87 | Their tests were removed with the code on 2026-12-16. `tests/test_report_commit.py` and `tests/test_release.py` at 52ac664f hold them for the follow-up issue. C66 and C20 moved to tests/test_push_addresses.py |
 
 ### Gaps
