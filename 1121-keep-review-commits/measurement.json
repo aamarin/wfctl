@@ -1,12 +1,12 @@
 {
  "attribution": {
   "calls": {
-   "inferred": 932,
+   "inferred": 970,
    "recorded": 0,
    "unattributed": 49
   },
   "output": {
-   "inferred": 1336070,
+   "inferred": 1367919,
    "recorded": 0,
    "unattributed": 47036
   },
@@ -26,12 +26,12 @@
   "measuring": {},
   "model": {
    "claude-opus-5-5": {
-    "cache_read": 147379658,
-    "cache_write": 9898664,
-    "calls": 981,
-    "input": 2048,
-    "output": 1383106,
-    "seconds": 24503
+    "cache_read": 153883399,
+    "cache_write": 10250079,
+    "calls": 1019,
+    "input": 2126,
+    "output": 1414955,
+    "seconds": 25138
    }
   },
   "position": {
@@ -44,12 +44,12 @@
     "seconds": 2770
    },
    "implementation": {
-    "cache_read": 16481986,
-    "cache_write": 1198924,
-    "calls": 113,
-    "input": 236,
-    "output": 152597,
-    "seconds": 3830
+    "cache_read": 22390048,
+    "cache_write": 1508769,
+    "calls": 143,
+    "input": 296,
+    "output": 179148,
+    "seconds": 4399
    },
    "planning": {
     "cache_read": 73338114,
@@ -60,12 +60,12 @@
     "seconds": 10494
    },
    "review": {
-    "cache_read": 52376805,
-    "cache_write": 3830409,
-    "calls": 378,
-    "input": 772,
-    "output": 389945,
-    "seconds": 7404
+    "cache_read": 52972484,
+    "cache_write": 3871979,
+    "calls": 386,
+    "input": 790,
+    "output": 395243,
+    "seconds": 7470
    },
    "unknown": {
     "cache_read": 62381,
@@ -78,12 +78,12 @@
   },
   "role": {
    "coordinator": {
-    "cache_read": 103683606,
-    "cache_write": 3922500,
-    "calls": 545,
-    "input": 1132,
-    "output": 668838,
-    "seconds": 16902
+    "cache_read": 110187347,
+    "cache_write": 4273915,
+    "calls": 583,
+    "input": 1210,
+    "output": 700687,
+    "seconds": 17537
    },
    "subagent": {
     "cache_read": 43696052,
@@ -98,16 +98,16 @@
    "correction": {
     "basis": {
      "inferred": {
-      "calls": 283,
-      "output": 360084
+      "calls": 321,
+      "output": 391933
      }
     },
-    "cache_read": 55599463,
-    "cache_write": 2247799,
-    "calls": 283,
-    "input": 582,
-    "output": 360084,
-    "seconds": 8896
+    "cache_read": 62103204,
+    "cache_write": 2599214,
+    "calls": 321,
+    "input": 660,
+    "output": 391933,
+    "seconds": 9531
    },
    "implementation": {
     "basis": {
@@ -175,7 +175,7 @@
    }
   }
  },
- "digest": "f205197de365ae36ba69fa440e4b8c79e0ed510184b7f29c6035b5b7902fa235",
+ "digest": "c37bbaaf55f34ed10a4ab6af1f1848565c70e98fec81d8b5bd7c4a4f7429ca64",
  "extractor": "wfctl 0.33.0",
  "findings": {
   "effort": [
@@ -442,7 +442,7 @@
    "unknown_classification": 0
   }
  },
- "head": "35a18449bf4df9827d289f91446a4454cb624bab",
+ "head": "bda5a5fcf215d2f7595ee007c92bb72d3ef65136",
  "identity": {
   "agents": [
    "2.1.347",
@@ -552,7 +552,7 @@
   "models": {
    "changes": [],
    "observed": {
-    "claude-opus-5-5": 981
+    "claude-opus-5-5": 1019
    },
    "requested": {
     "opus": 436
@@ -576,8 +576,8 @@
  },
  "intervals": [
   {
-   "calls": 981,
-   "cutoff": "2026-12-17T15:15:14Z",
+   "calls": 1019,
+   "cutoff": "2026-12-17T17:22:46Z",
    "end": null,
    "source": "recovery",
    "start": null
@@ -804,13 +804,20 @@
     "sha": "35a18449bf4df9827d289f91446a4454cb624bab",
     "ts": "2026-12-17T15:15:05Z",
     "verify_kind": "full"
+   },
+   {
+    "exit": 0,
+    "seconds": 97.0,
+    "sha": "bda5a5fcf215d2f7595ee007c92bb72d3ef65136",
+    "ts": "2026-12-17T17:09:05Z",
+    "verify_kind": "light"
    }
   ]
  },
  "records": {
   "file": "measurement-records.jsonl",
   "format": "measure-records 2",
-  "sha256": "4268ce858287705977a2368e1dc68dc2df3260a03d40b2020ab79192b9609bfb"
+  "sha256": "722c7978b076e2ae8eba23b16d6a3261cb441839b5966cbd55c200c5f2c8ebf2"
  },
  "reviews": [
   {
@@ -1239,7 +1246,7 @@
    "type": "code"
   },
   {
-   "commits_after": 0,
+   "commits_after": 2,
    "dispositions": {
     "availability": "measured",
     "by_disposition": {
@@ -1735,7 +1742,7 @@
    "type": "security"
   },
   {
-   "commits_after": 0,
+   "commits_after": 2,
    "dispositions": {
     "availability": "measured",
     "by_disposition": {},
@@ -2193,21 +2200,21 @@
    "reason": "subagent-time-uncertain",
    "source": "agent",
    "unit": "seconds",
-   "value": 24974
+   "value": 25627
   },
   "agent_time": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "seconds",
-   "value": 17182
+   "value": 17835
   },
   "calls": {
    "attribution": "recorded",
    "availability": "measured",
    "source": "agent",
    "unit": "calls",
-   "value": 981
+   "value": 1019
   },
   "compactions": {
    "attribution": "recorded",
@@ -2243,14 +2250,14 @@
    "availability": "measured",
    "source": "agent",
    "unit": "prompts",
-   "value": 102
+   "value": 111
   },
   "restarts": {
    "attribution": "recorded",
    "availability": "measured",
    "source": "wfctl",
    "unit": "restarts",
-   "value": 7
+   "value": 8
   },
   "review_time": {
    "attribution": "recorded",
@@ -2264,7 +2271,7 @@
    "availability": "measured",
    "source": "wfctl",
    "unit": "time",
-   "value": "2026-12-17T14:00:03Z"
+   "value": "2026-12-17T17:11:44Z"
   },
   "session_start": {
    "attribution": "recorded",
@@ -2278,28 +2285,28 @@
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 147379658
+   "value": 153883399
   },
   "tokens.cache_write": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 9898664
+   "value": 10250079
   },
   "tokens.input": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 2048
+   "value": 2126
   },
   "tokens.output": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 1383106
+   "value": 1414955
   },
   "uncertain_effort": {
    "attribution": "inferred",
@@ -2313,7 +2320,7 @@
    "availability": "measured",
    "source": "agent",
    "unit": "seconds",
-   "value": 147472
+   "value": 153462
   }
  }
 }
