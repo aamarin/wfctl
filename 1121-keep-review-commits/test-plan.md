@@ -310,6 +310,11 @@ Each form in the record's threat model has a case: C22 for I1 and I2, C23 for I3
 | C79 | tests/test_private.py::test_a_second_spelling_of_the_state_repository_is_refused, for O55 | failed at 25ea0990: `DID NOT RAISE PrivateFolderRefused`. It stands in for a disk that ignores case, and no run on macOS has checked it. Supplemental, from code findings c1/3 and c2/1; passes at d377bb29 |
 | C80 | tests/test_kept_heads.py::test_a_repository_only_git_dir_finds_is_still_the_one_removed, for O23 | can't fail before: it covers a condition 4e353fe2 added. With the condition taken out, it fails with `removal stopped`. Supplemental, from code finding 002/c1/2; passes at 5cdc6241 |
 | C81 | tests/test_kept_heads.py::test_a_head_that_cant_be_kept_gives_a_fixed_reason, the two new setups, for O14 and O16 | failed at 7d2a63a0: the hook printed nothing. Supplemental, for the two refusal codes #1175 added; passes at 691ea07e |
+| C82 | tests/test_kept_heads.py::test_the_documented_restore_works_with_the_path_the_hook_prints, for FR-023 | failed at e59334a9: Git couldn't open `heads.bundle/heads.bundle`. Supplemental, from a CodeRabbit comment on PR #1274; passes at ac67a929 |
+| C83 | tests/test_kept_heads.py::test_a_removal_that_never_got_the_lock_keeps_the_other_ones_list, for O62 | failed at e59334a9: `bundle-in-use` in place of `kept`. Supplemental, from a CodeRabbit comment on PR #1274; passes at ac67a929 |
+| C84 | tests/test_kept_heads.py::test_a_process_nobody_has_reaped_yet_counts_as_ended, a check of C17's own helper | failed at e59334a9: `_ended` returned False for a killed process. Supplemental, from a CodeRabbit comment on PR #1274; passes at ac67a929 |
+| C85 | tests/test_kept_heads.py::test_a_folder_that_isnt_a_run_costs_no_commit, for FR-001 | failed at 7dad575a in two of four forms: `²²²` kept nothing, and `٠٠١` counted one record twice. Supplemental, from a CodeRabbit comment on PR #1274; passes at 35a18449 |
+| C86 | tests/test_kept_heads.py::test_a_damaged_run_record_is_counted_and_the_rest_are_kept and test_a_damaged_list_is_replaced_and_costs_nothing, the form nested too deep, for FR-013 | failed at 7dad575a: no list was written, and `RecursionError`. Supplemental, from a CodeRabbit comment on PR #1274; passes at 35a18449 |
 
 ### Gaps
 

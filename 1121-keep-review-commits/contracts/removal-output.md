@@ -19,10 +19,10 @@ The lines appear after `✓ saved …` and before the state store's line. The ex
 
 ## Restoring
 
-`<path>` is the bundle's folder, which the `✓ kept` line prints.
+`<path>` is the bundle's path, which the `✓ kept` line prints.
 
 ```bash
-git fetch <path>/heads.bundle 'refs/kept-review-heads/*:refs/kept-review-heads/*'
+git fetch <path> 'refs/kept-review-heads/*:refs/kept-review-heads/*'
 git switch --detach <sha>
 ```
 
