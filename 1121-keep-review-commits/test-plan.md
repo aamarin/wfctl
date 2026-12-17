@@ -286,8 +286,8 @@ Each form in the record's threat model has a case: C22 for I1 and I2, C23 for I3
 | C44 | tests/test_kept_heads.py::test_a_damaged_list_is_replaced_and_costs_nothing | failed at 12ac5ab6: `AssertionError: assert b'[]' != b'[]'`. It includes a list that isn't text (PR-037, TR-023); passes at 1ca0b64d |
 | C47 | tests/test_kept_heads.py::test_a_failure_while_replacing_leaves_the_old_bundle | failed at 12ac5ab6: `AssertionError: assert {} == {'8a662b8d199...cannot-write'}`; passes at 1ca0b64d |
 | C57 | tests/test_kept_heads.py::test_no_setup_lets_the_state_repository_stage_a_bundle | failed at 12ac5ab6: `AssertionError: assert {} == {'40c81775764...e0ca': 'kept'}`. All 14 setups failed; passes at 1ca0b64d |
-| C58 | none yet | not written: it needs #1175's store, and #1175 hasn't merged. #1175's branch has the same checks for a `store state` and for a removal, in its tests/test_report_sync.py. Decides: maintainer |
-| C59 | none yet | not written: it needs #1175's store, and #1175 hasn't merged. #1175's branch has the same checks for a staged bundle and one in an unpushed commit, in its tests/test_unpushed_reports.py. Decides: maintainer |
+| C58 | tests/test_kept_heads.py::test_a_project_that_syncs_reports_still_sends_no_bundle | passes at 7d2a63a0, with #1175 merged. #1175 shipped with report sync off, so the remote gets the list and neither the report nor a bundle, and no GitHub answer is asked for. The test checks that the store read the setting. With the bundle moved into the state folder and the store's bundle rule off, it fails |
+| C59 | tests/test_kept_heads.py::test_a_bundle_put_in_the_state_repository_is_never_sent, copied, staged, and committed | passes at 7d2a63a0, with #1175 merged. With the store's bundle rule off, all three fail |
 | C60 | tests/test_kept_heads.py::test_branches_that_share_a_pinned_state_folder_keep_their_own_bundles | failed at 12ac5ab6: `AssertionError: assert {} == {'a819a87ddf3...ee4e': 'kept'}`; passes at 1ca0b64d |
 | C61 | tests/test_private.py::test_working_out_the_path_creates_nothing | failed at e7726af7: `AssertionError: assert PosixPath('…/home/xdg/wfctl-private…`; passes at 1ca0b64d |
 | C62 | tests/test_private.py::test_the_first_write_under_a_home_repository_is_accepted, and test_a_refusal_leaves_no_folder_behind | failed at e7726af7: `Failed: DID NOT RAISE PrivateFolderRefused` for the three refusals, and `assert '?? xdg/wfctl...eads.bundle\n' == ''` for the first write; passes at 1ca0b64d |
@@ -309,6 +309,7 @@ Each form in the record's threat model has a case: C22 for I1 and I2, C23 for I3
 | C78 | tests/test_kept_heads.py::test_a_stalled_folder_lookup_is_stopped_and_listed, for O19 | failed at 25ea0990: `the lookup has no time limit`. Supplemental, from code finding c2/2; passes at d377bb29 |
 | C79 | tests/test_private.py::test_a_second_spelling_of_the_state_repository_is_refused, for O55 | failed at 25ea0990: `DID NOT RAISE PrivateFolderRefused`. It stands in for a disk that ignores case, and no run on macOS has checked it. Supplemental, from code findings c1/3 and c2/1; passes at d377bb29 |
 | C80 | tests/test_kept_heads.py::test_a_repository_only_git_dir_finds_is_still_the_one_removed, for O23 | can't fail before: it covers a condition 4e353fe2 added. With the condition taken out, it fails with `removal stopped`. Supplemental, from code finding 002/c1/2; passes at 5cdc6241 |
+| C81 | tests/test_kept_heads.py::test_a_head_that_cant_be_kept_gives_a_fixed_reason, the two new setups, for O14 and O16 | failed at 7d2a63a0: the hook printed nothing. Supplemental, for the two refusal codes #1175 added; passes at 691ea07e |
 
 ### Gaps
 

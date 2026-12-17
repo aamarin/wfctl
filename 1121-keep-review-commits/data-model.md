@@ -58,6 +58,8 @@ wfctl decides them in that order. When `main` can't be found, no head is `on-mai
 | --- | --- |
 | `no-remote-main` | can't find main on the remote |
 | `inside-state-repo` | the private folder is inside the state repository |
+| `outside-private-folder` | a link leads out of the private folder |
+| `gitignore-in-use` | the private folder has a .gitignore wfctl didn't write |
 | `not-ignored` | a Git repository above the private folder doesn't ignore it |
 | `old-bundle-unreadable` | can't read the earlier bundle |
 | `incomplete` | some of the commit's files are gone |
