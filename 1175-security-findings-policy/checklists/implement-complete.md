@@ -146,7 +146,7 @@ A case can need a later task in the same phase, such as one whose control sends 
 
 - [x] T042 [O23] Write C26 in `tests/test_resolving_findings_skill.py` and `tests/test_review_fanout_skill.py`. Commit it failing. Then update the five skills in `plan.md` § Skill changes under `wfctl/agents/skills/`, and verify with C26
 - [x] T043 [P] Document the setting, the private folder, `wfctl review hold`, and the new store lines in `docs/reference.md`, and add `changes/1175.change.md`, which tells users how to keep syncing reports. Verify with `uv run python .github/scripts/check_release_note.py`
-- [ ] T044 [O1, O23] Run `uv run wfctl install-skills` and C27: one review run with a Claude reviewer and a Codex reviewer, then the finding skill with a refused finding. The real GitHub lookup is gone from this change. Put the result in the PR body, and never run the store against the real state repository
+- [ ] T044 [O1, O23] Run `uv run wfctl install-skills` and C27: one review run with a Claude reviewer and a Codex reviewer, then the finding skill with a refused finding. The real GitHub lookup is gone from this change. Put the result in the PR body, and never run the store against the real state repository. Exception: the maintainer accepted on 2026-12-16 that the run with a Codex reviewer isn't done for this delivery, since Codex had no credits. The `wfctl review hold` half of C27 ran
 - [x] T045 Add a supplemental case that repeats C14's bundle check through the worktree removal hook: with sync on and a private answer, the report reaches the upstream and the bundle doesn't. If #1121 merged first, add `kept-review-heads/heads.bundle*` to the protected paths in `wfctl/session/_state_store.py`, with a supplemental case in `tests/test_unpushed_reports.py`: a staged bundle stays out of the commit, and one in an unpushed commit stops the push. If it hasn't merged, tell #1121 that the line is theirs to add
 - [x] T046 Validate the change with `uv run wfctl verify`, `uv run wfctl check config`, and `uv run wfctl doctor` — merge gate
 
@@ -161,7 +161,7 @@ wfctl had nothing unreviewed to sign off on at c2294763, so on 2026-12-15 the ma
 - [x] T049 [O46] Replace the `.checkouts` file with the `.written-by/` folder in `wfctl/core/_private.py`. Leave a mark in every folder the path could name, in `wfctl/evidence/_folders.py`, and check every one of them in `_own` in `wfctl/session/_reports.py`. Verify with C78 to C82
 - [x] T050 [O47, O48, O49] Print what stayed and why, and remove the step that told the user to edit the list, in `wfctl/session/_reports.py` and `wfctl/session/_state_store.py`. Clean the upstream's name as well as the address. Verify with C83 to C86
 - [x] T051 Update `docs/reference.md`, `AGENTS.md`, `docs/architecture/views/current-state.md`, and `changes/1175.change.md`: which files stay, the two exit 0 cases, the group names `reviews` and `held-findings`, and that a trunk with a group of either name has to rename it before upgrading. Verify with `uv run python .github/scripts/check_release_note.py`
-- [ ] T052 Run `uv run wfctl verify --light`, then one security round and one code round. Record every finding with `wfctl review findings` — merge gate
+- [x] T052 Run `uv run wfctl verify --light`, then one security round and one code round. Record every finding with `wfctl review findings` — merge gate. Done by security runs 005 to 009 and code run 004
 
 ### One rule at any depth (added 2026-12-16)
 
@@ -181,6 +181,7 @@ Security run 005 found a report the rule missed. The maintainer approved removin
 - [x] T065 Document the limits and both workarounds in `docs/reference.md`, and write `docs/architecture/review-reports-stay-local.md`, which supersedes `review-report-single-destination.md`. Verify with `wfctl arch check-accept review-reports-stay-local`
 - [x] T066 Show the maintainer the follow-up issue's scope, and file it only after they approve it
 - [x] T057 The maintainer accepts `review-reports-stay-local.md`, which replaces the amended record — merge gate
+- [x] T067 [O59] Write C111 in `tests/test_report_sync.py` and commit it failing, then keep the copy of a report from following a link, in `wfctl/evidence/_findings.py`. Verify with C111
 
 ## Dependencies
 

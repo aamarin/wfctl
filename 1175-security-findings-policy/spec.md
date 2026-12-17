@@ -130,6 +130,7 @@ wfctl refuses to file a security finding. The agent gives the details to wfctl, 
 - An unpushed commit added a report, and a later one deleted it. The report still counts, because a push sends both commits.
 - The store runs outside any project. No project allows sync, so the reports stay local.
 - The private folder would be inside the state repository, because of a pinned state dir or a link. wfctl refuses to write the report there and says why.
+- Someone made a link at the name of the copy wfctl keeps of a report, and it leads into the state repository. wfctl replaces the link with the copy, so nothing goes through it.
 - `$HOME` is itself a Git repository. The private folder ignores everything in it, so the reports aren't committed.
 - A reviewer can't write to the private folder. The agent saves its report with `wfctl relay`, as it does today.
 - A file saved from a removed worktree was in a folder called `reviews`, such as `src/reviews/index.ts`. wfctl can't tell it from a report, so it stays on the machine, and the store lists its folder.
@@ -147,6 +148,7 @@ wfctl refuses to file a security finding. The agent gives the details to wfctl, 
 - **FR-002**: wfctl MUST choose the private folder and tell each reviewer where to write. The agent doesn't choose it.
 - **FR-003**: Only the user MUST be able to read the private folder, and a Git repository above it MUST ignore its contents.
 - **FR-004**: wfctl MUST refuse to write a report if the private folder is inside the state repository, and say why.
+- **FR-028**: When wfctl writes a report, or a copy of one, it MUST NOT write through a link at that file's name. This covers only the files wfctl writes. A reviewer writes its own report with its own tools, and a link someone made at that report's name is an accepted risk, as the maintainer decided on 2026-12-17.
 - **FR-005**: Every command that reads reports MUST check the private folder first and then the state dir. This covers `wfctl review check`, `wfctl review findings`, `wfctl relay`, the brief for the next round, and `wfctl measure`.
 
 **What can leave the machine**
@@ -191,7 +193,7 @@ wfctl refuses to file a security finding. The agent gives the details to wfctl, 
 ### Measurable Outcomes
 
 - **SC-001**: With no setup, 0 reports reach the remote, whether the user runs the store or a worktree removal does.
-- **SC-002**: All 7 forms that `review-reports-stay-local.md` lists under `Must keep catching` keep the reports off the remote, and both under `Must let through` work.
+- **SC-002**: All 8 forms that `review-reports-stay-local.md` lists under `Must keep catching` keep the reports off the remote, and both under `Must let through` work.
 - **SC-003**: A user who never turns sync on sees no new prompt, no new failure, and no call to GitHub. The store may print a line naming files it kept. The one exception is a new failure when a push would send reports already in the history, or wfctl can't tell whether it would.
 - **SC-004**: Every report written before the upgrade can still be read after it.
 - **SC-005**: Whenever the store keeps a file because a check failed, the message names the reason and the files.

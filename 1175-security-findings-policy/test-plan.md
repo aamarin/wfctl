@@ -89,6 +89,7 @@ Depth: full
 | O56 | FR-009, FR-013 | The store uses a remote's address exactly as git gives it | integration | planned | C107 |
 | O57 | FR-013, plan.md Edited reports | The store puts back only the edits it saved, and takes no other file into the state repository | integration | planned | C109 |
 | O58 | FR-003 | wfctl doesn't replace a `.gitignore` it didn't write | integration | planned | C110 |
+| O59 | FR-028, review-reports-stay-local I13 | The copy of a report wfctl keeps before a format correction never goes through a link, and an ordinary copy is still kept | integration | planned | C111 |
 
 ## Cases
 
@@ -200,6 +201,7 @@ Depth: full
 | C108 | new: a link at each level inside the private folder leads to an open folder, for each command that writes there. The command refuses and writes nothing. A link that stays inside is used, and the private folder can itself be a link | O55 | yes |
 | C109 | new: the folder for saved edits, one repository's folder, one save, or one file in it is a link. The files behind it stay where they are and aren't pushed, and an edit isn't saved there | O57 | yes |
 | C110 | new: the private folder is a link to a folder with its own `.gitignore`, for each command that writes there. The command refuses and changes nothing. An empty file, or the one wfctl writes, is used | O58 | yes |
+| C111 | new: a link at the copy's name leads to a file that doesn't exist yet in the state repository, and `wfctl review findings` refuses the report's format. The store then runs. The remote gets the handoff and no report, and the copy is an ordinary file in the private folder. Control: the same run with no link | O59 | yes |
 
 ### Lines the store prints
 
@@ -399,11 +401,12 @@ Coverage: branch coverage of the lines this branch changed in `wfctl/`, measured
 | C108 | tests/test_private_folder.py::test_a_link_out_of_the_private_folder_is_refused, ::test_a_link_that_stays_in_the_private_folder_is_used, and ::test_the_private_folder_can_be_a_link_and_is_closed_to_others | the first failed at ef182a6f on an assertion, and the other two are controls; all pass at 10afee72 |
 | C109 | tests/test_edited_reports.py::test_files_behind_a_link_arent_taken_for_saved_edits and ::test_an_edit_isnt_set_aside_behind_a_link | failed at fd2a1100, three of the five with a file error rather than an assertion, since the store had taken the file or crashed; pass at 222077e9 |
 | C110 | tests/test_private_folder.py::test_a_gitignore_the_user_wrote_isnt_overwritten and ::test_an_empty_gitignore_or_wfctls_own_is_used | the first failed at 13277fcc on an assertion, and the other is a control; both pass at 222077e9 |
+| C111 | tests/test_report_sync.py::test_the_kept_copy_of_a_report_isnt_written_through_a_link | the link case failed at 3904d26f on an assertion, because the report was on the remote, and the other is a control; both pass at a4e42d46 |
 | Withdrawn | The cases that show a report being sent, or a check made only before sending one: C11, C38, C42, C48 to C50, C52, C59, C60, C64, C65, C79, and the sending halves of C14, C44, C78, C80, C81, and C87 | Their tests were removed with the code on 2026-12-16. `tests/test_report_commit.py` and `tests/test_release.py` at 52ac664f hold them for the follow-up issue. C66 and C20 moved to tests/test_push_addresses.py |
 
 ### Gaps
 
-1. **C27 is half done.** The `wfctl review hold` half ran. The other half needs a review run with a Claude and a Codex reviewer, and Codex is out of credits. T044 stays open until a Codex reviewer runs or the maintainer decides to go without one. The live GitHub lookup in T044 did run on 2026-12-15: a private repository was confirmed and a public one wasn't, each over HTTPS and SSH, and a missing repository answered 404 and wasn't confirmed.
-2. **The full `wfctl verify` (T046) hasn't run.** The pipeline runs it once, after the reviews.
+1. **C27 is half done.** The `wfctl review hold` half ran. The other half needs a review run with a Claude and a Codex reviewer, and Codex is out of credits. The maintainer accepted going without it for this delivery on 2026-12-16, so T044 stays unticked as an authorized exception, not a pass. The live GitHub lookup in T044 did run on 2026-12-15: a private repository was confirmed and a public one wasn't, each over HTTPS and SSH, and a missing repository answered 404 and wasn't confirmed.
+2. **A link at a reviewer's own report isn't tested.** The reviewer writes that file with its own tools, so wfctl can't stop it. The maintainer accepted the risk on 2026-12-17 (`review-reports-stay-local.md` I14).
 3. **Uncovered git failures.** No test reaches these branches: a failed `git diff`, `git checkout`, `git log`, `git ls-files`, or `git update-ref` in the store, outside the calls C61 and C73 cover. Each one stops the store or leaves out a line, and none of them sends a report.
 4. **Uncovered, no test planned.** A state repository with no commit at all that also has reports to send, two first writes racing to create `wfctl-checkout-id`, and `gh` or git failing to start for a reason other than being missing.
