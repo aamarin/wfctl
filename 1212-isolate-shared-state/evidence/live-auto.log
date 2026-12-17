@@ -1,0 +1,253 @@
+wfctl from 1212-isolate-shared-state at f8402acb08882ea7409f596b1b19369490d63b9a, without the steps that need a person
+
+## Set up
+[11-aaa] $ wfctl start
+    ✓ Session started — step: brainstorm, next: /speckit.brainstorm
+    exit 0
+[22-bbb] $ wfctl start
+    ✓ Session started — step: brainstorm, next: /speckit.brainstorm
+    exit 0
+PASS  both branches are on one commit
+
+## Review history
+[11-aaa] $ wfctl review start code
+    code run 001 · round 1 of 4 · 1 commit since e21fbfb · head 0328cd5
+    run: <tmp>/shared/app/11-aaa/reviews/code/runs/001/run.json
+    reports: <tmp>/xdg/wfctl-private/app/11-aaa/reviews/code/runs/001/
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[11-aaa] $ wfctl review check code
+    code run 001 · head 0328cd5
+    c1 claude ✓
+    c2 claude ✓
+    c3 claude ✓
+    complete: code reviewed through 0328cd5
+    ✓ sent review notes to origin
+    exit 0
+[22-bbb] $ wfctl review start code
+    code run 001 · round 1 of 4 · 1 commit since e21fbfb · head 0328cd5
+    run: <tmp>/shared/app/22-bbb/reviews/code/runs/001/run.json
+    reports: <tmp>/xdg/wfctl-private/app/22-bbb/reviews/code/runs/001/
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+PASS  22-bbb starts at round 1 of 4 with no earlier runs
+
+## Verify
+[11-aaa] $ wfctl verify
+    → true
+    ✓ verified — 1 of 1 passed at 0328cd5
+    ⚠ working tree has uncommitted changes — commit to reach ● implement
+    ℹ wfctl.json declares no verify_light, so every review round runs the full list.
+      Declare a light list to run between rounds, or set "verify_light": [] to keep full runs.
+    exit 0
+[11-aaa] $ wfctl status --json
+    {"version": "1.6", "issue": "11", "branch": "11-aaa", "spec_dir": null, "session_started": true, "session_open": true, "session_holder": "self", "current": "brainstorm", "next_command": "/speckit.brainstorm", "auto": true, "auto_approve": false, "steps": [{"name": "brainstorm", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": true, "sub_steps": [{"name": "architecture", "state": "pending", "annotation": null, "command": "/speckit.brainstorm", "manual": false, "claimed": null, "needs_person": false, "is_current": false}, {"name": "threat-baseline", "state": "pending", "annotation": null, "command": "/threat-baseline", "manual": false, "claimed": null, "needs_person": false, "is_current": false}, {"name": "software-design", "state": "pending", "annotation": null, "command": "/speckit.brainstorm", "manual": false, "claimed": null, "needs_person": false, "is_current": false}, {"name": "design-doc", "state": "pending", "annotation": null, "command": "/speckit.brainstorm", "manual": false, "claimed": null, "needs_person": false, "is_current": false}]}, {"name": "specify", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}, {"name": "clarify", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}, {"name": "plan", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": [{"name": "plan-review", "state": "pending", "annotation": null, "command": "/plan-review", "manual": false, "claimed": null, "needs_person": false, "is_current": false}]}, {"name": "tasks", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}, {"name": "analyze", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}, {"name": "decompose", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}, {"name": "implement", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": [{"name": "store-specs", "state": "pending", "annotation": null, "command": "/store-specs", "manual": false, "claimed": null, "needs_person": false, "is_current": false}]}, {"name": "review", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": [{"name": "full-verify", "state": "pending", "annotation": null, "command": "/full-verify", "manual": false, "claimed": null, "needs_person": false, "is_current": false}]}, {"name": "pre-open", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}], "warnings": [], "facts": [{"name": "artifacts written", "value": "unmet", "detail": "no spec dir for this branch"}, {"name": "definition of done", "value": "unmet", "detail": "stale — verified at 0328cd5, tree has uncommitted changes"}, {"name": "architecture accepted", "value": "n/a", "detail": "no level-2 record on this branch"}, {"name": "records committed", "value": "n/a", "detail": "no records in this repository"}, {"name": "plan findings decided", "value": "n/a", "detail": "no plan review report"}], "stall": null, "attention": null, "no_spec": null, "uncounted_approvals": []}
+    exit 0
+[22-bbb] $ wfctl status --json
+    {"version": "1.6", "issue": "22", "branch": "22-bbb", "spec_dir": null, "session_started": true, "session_open": true, "session_holder": "self", "current": "brainstorm", "next_command": "/speckit.brainstorm", "auto": true, "auto_approve": false, "steps": [{"name": "brainstorm", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": true, "sub_steps": [{"name": "architecture", "state": "pending", "annotation": null, "command": "/speckit.brainstorm", "manual": false, "claimed": null, "needs_person": false, "is_current": false}, {"name": "threat-baseline", "state": "pending", "annotation": null, "command": "/threat-baseline", "manual": false, "claimed": null, "needs_person": false, "is_current": false}, {"name": "software-design", "state": "pending", "annotation": null, "command": "/speckit.brainstorm", "manual": false, "claimed": null, "needs_person": false, "is_current": false}, {"name": "design-doc", "state": "pending", "annotation": null, "command": "/speckit.brainstorm", "manual": false, "claimed": null, "needs_person": false, "is_current": false}]}, {"name": "specify", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}, {"name": "clarify", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}, {"name": "plan", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": [{"name": "plan-review", "state": "pending", "annotation": null, "command": "/plan-review", "manual": false, "claimed": null, "needs_person": false, "is_current": false}]}, {"name": "tasks", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}, {"name": "analyze", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}, {"name": "decompose", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}, {"name": "implement", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": [{"name": "store-specs", "state": "pending", "annotation": null, "command": "/store-specs", "manual": false, "claimed": null, "needs_person": false, "is_current": false}]}, {"name": "review", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": [{"name": "full-verify", "state": "pending", "annotation": null, "command": "/full-verify", "manual": false, "claimed": null, "needs_person": false, "is_current": false}]}, {"name": "pre-open", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}], "warnings": [], "facts": [{"name": "artifacts written", "value": "unmet", "detail": "no spec dir for this branch"}, {"name": "definition of done", "value": "unmet", "detail": "unverified — run `wfctl verify`"}, {"name": "architecture accepted", "value": "n/a", "detail": "no level-2 record on this branch"}, {"name": "records committed", "value": "n/a", "detail": "no records in this repository"}, {"name": "plan findings decided", "value": "n/a", "detail": "no plan review report"}], "stall": null, "attention": null, "no_spec": null, "uncounted_approvals": []}
+    exit 0
+PASS  11-aaa has a verify result and 22-bbb has none
+
+## Session restart
+[11-aaa] $ wfctl hook session-restart
+    exit 0
+    typed so far: ['11-aaa /end-session restart']
+[22-bbb] $ wfctl end
+    ✓ Session closed — brainstorm, boundary unanswered, tree dirty.
+      Summary: <tmp>/shared/app/22-bbb/session-summary.md
+    exit 0
+[11-aaa] $ wfctl hook session-restart
+    {"systemMessage": "session restart held: /end-session restart recorded no stop \u2014 context not cleared; run /end-session restart yourself, and the hook sends /clear once the stop is recorded"}
+    exit 0
+    typed after 22-bbb ended: ['11-aaa /end-session restart']
+PASS  11-aaa is asked for its handoff once, and 22-bbb's end doesn't clear its pane
+
+## Handoff
+[11-aaa] $ wfctl end
+    ✓ Session closed — brainstorm, boundary unanswered, tree dirty.
+      Summary: <tmp>/shared/app/11-aaa/session-summary.md
+    exit 0
+[22-bbb] $ wfctl status --session
+    #22  22-bbb
+    ⚠ this branch is not open for you — `/start-session` takes it over
+    ────────────────────────────────────
+    (no spec dir found)
+    brainstorm   ○  ← current
+      architecture     ○
+      threat-baseline  ○
+      software-design  ○
+      design-doc       ○
+    specify      ○
+    clarify      ○
+    plan         ○
+      plan-review      ○
+    tasks        ○
+    exit 0
+PASS  22-bbb doesn't show 11-aaa's handoff
+
+## Measurement
+[11-aaa] $ wfctl measure
+    ✓ measured 11-aaa (1 interval, open)
+      tokens out unavailable · agent time unavailable · effort unavailable · waiting unavailable
+      reviews 1 (code 1) · from earlier fixes: unavailable
+      attribution: no calls
+      unavailable 15: tokens.input, tokens.cache_write, tokens.cache_read, tokens.output, calls, agent_time, agent_effort, uncertain_effort, measuring_time, waiting_time, prompts, compactions, pr_opened, context_split, active_effort
+      <tmp>/specs/11-aaa/measurement.md
+    exit 0
+[22-bbb] $ wfctl measure
+    ✓ measured 22-bbb (1 interval, open)
+      tokens out unavailable · agent time unavailable · effort unavailable · waiting unavailable
+      reviews 1 (code 1) · from earlier fixes: unavailable
+      attribution: no calls
+      unavailable 16: tokens.input, tokens.cache_write, tokens.cache_read, tokens.output, calls, agent_time, agent_effort, uncertain_effort, measuring_time, waiting_time, prompts, compactions, review_time, pr_opened, context_split, active_effort
+      <tmp>/specs/22-bbb/measurement.md
+    exit 0
+    11-aaa: 1 review runs, events ['end', 'notify-action', 'review-complete', 'review-start', 'session-restart', 'session-restart-send', 'start', 'verify']
+    22-bbb: 1 review runs, events ['end', 'review-start', 'start']
+PASS  each measurement holds its own one review run
+
+## Rounds stay used after a rename
+[55-old] $ wfctl review start code
+    code run 001 · round 1 of 4 · 1 commit since e21fbfb · head 69b0a44
+    run: <tmp>/shared/app/55-old/reviews/code/runs/001/run.json
+    reports: <tmp>/xdg/wfctl-private/app/55-old/reviews/code/runs/001/
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[55-old] $ wfctl review start code
+    code run 002 · round 2 of 4 · 1 commit since e21fbfb · head 69b0a44
+    run: <tmp>/shared/app/55-old/reviews/code/runs/002/run.json
+    reports: <tmp>/xdg/wfctl-private/app/55-old/reviews/code/runs/002/
+    earlier: run 001 · none completed · findings unrecorded · brief.md
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[55-old] $ wfctl review start code
+    code run 003 · round 3 of 4 · 1 commit since e21fbfb · head 69b0a44
+    run: <tmp>/shared/app/55-old/reviews/code/runs/003/run.json
+    reports: <tmp>/xdg/wfctl-private/app/55-old/reviews/code/runs/003/
+    earlier: runs 001-002 · none completed · findings unrecorded · brief.md
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[55-old] $ wfctl review start code
+    code run 004 · round 4 of 4 · 1 commit since e21fbfb · head 69b0a44
+    run: <tmp>/shared/app/55-old/reviews/code/runs/004/run.json
+    reports: <tmp>/xdg/wfctl-private/app/55-old/reviews/code/runs/004/
+    earlier: runs 001-003 · none completed · findings unrecorded · brief.md
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[55-old] $ wfctl review start code
+    ✗ code has run 4 of 4 rounds, the most review.rounds allows, and this branch has a record of 0 of them
+      Before you mention this stop to the user, even beside another question, read each commit listed below (using `git show`). Then tell them:
+        1. What those commits change.
+        2. What could go wrong if they accept those commits without a review, including any problem you saw while reading.
+      Then ask whether they accept these commits without a review, and run `wfctl review sign-off` only once they authorize it:
+        security, code: 69b0a44
+    exit 1
+PASS  round 5 is refused after a rename to 55-new
+[55-old] $ wfctl review start code
+    ✗ code has run 4 of 4 rounds, the most review.rounds allows, and this branch has a record of 0 of them
+      4 of them ran while this branch was named 55-old
+      Before you mention this stop to the user, even beside another question, read each commit listed below (using `git show`). Then tell them:
+        1. What those commits change.
+        2. What could go wrong if they accept those commits without a review, including any problem you saw while reading.
+      Then ask whether they accept these commits without a review, and run `wfctl review sign-off` only once they authorize it:
+        security, code: 69b0a44
+    exit 1
+PASS  round 5 is refused after a rename to 66-other-issue
+
+## Two branches on one issue share its rounds
+[77-aaa] $ wfctl review start code
+    code run 001 · round 1 of 4 · 1 commit since e21fbfb · head 69c0347
+    run: <tmp>/shared/app/77-aaa/reviews/code/runs/001/run.json
+    reports: <tmp>/xdg/wfctl-private/app/77-aaa/reviews/code/runs/001/
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[77-aaa] $ wfctl review start code
+    code run 002 · round 2 of 4 · 1 commit since e21fbfb · head 69c0347
+    run: <tmp>/shared/app/77-aaa/reviews/code/runs/002/run.json
+    reports: <tmp>/xdg/wfctl-private/app/77-aaa/reviews/code/runs/002/
+    earlier: run 001 · none completed · findings unrecorded · brief.md
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[77-bbb] $ wfctl review start code
+    code run 001 · round 3 of 4 · 1 commit since e21fbfb · head 26da746
+    run: <tmp>/shared/app/77-bbb/reviews/code/runs/001/run.json
+    reports: <tmp>/xdg/wfctl-private/app/77-bbb/reviews/code/runs/001/
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+PASS  77-bbb starts at round 3 of 4 with no history from 77-aaa
+
+## A start that fails partway keeps its round through a rename
+[88-old] $ wfctl review start code
+    code run 001 · round 1 of 4 · 1 commit since e21fbfb · head 28492ce
+    run: <tmp>/shared/app/88-old/reviews/code/runs/001/run.json
+    reports: <tmp>/xdg/wfctl-private/app/88-old/reviews/code/runs/001/
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[88-old] $ wfctl review start code
+    ╭───────────────────── Traceback (most recent call last) ──────────────────────╮
+    │ /home/pfms/wfctl/wt/1212-isolate-shared-state/wfctl/cli.py:9609 in           │
+    │ review_start_cmd                                                             │
+    │                                                                              │
+    │    9606 │                                                                    │
+    │    9607 │   folders = review_folders(repo_root, branch, agent_dir)           │
+    │    9608 │   try:                                                             │
+    │ ❱  9609 │   │   started = _review.start(                                     │
+    │    9610 │   │   │   repo_root, folders, chosen, branch=branch, cap=cap,      │
+    │    9611 │   │   │   findings=finding_reader(folders),                        │
+    │    9612 │   │   │   rounds_dir=resolve_round_dir(repo_root, branch),         │
+    │                                                                              │
+    │ /home/pfms/wfctl/wt/1212-isolate-shared-state/wfctl/_review.py:1819 in start │
+    │                                                                              │
+    exit 1
+PASS  the second start failed
+[88-old] $ wfctl review start code
+    code run 001 · round 3 of 4 · 1 commit since e21fbfb · head 28492ce
+    run: <tmp>/shared/app/89-new/reviews/code/runs/001/run.json
+    reports: <tmp>/xdg/wfctl-private/app/89-new/reviews/code/runs/001/
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+PASS  after a rename to another issue the next round is 3 of 4
+
+## Another branch's start doesn't bring back the ownership notice (#1132, second scan)
+[91-aaa] $ wfctl start
+    ✓ Session started — step: brainstorm, next: /speckit.brainstorm
+    exit 0
+[91-aaa] $ wfctl hook session-restart
+    {"systemMessage": "session restart held: 1 subagent still running \u2014 context not cleared; run /end-session restart then /clear yourself if they never report"}
+    exit 0
+PASS  the restart is held for the subagent
+[92-bbb] $ wfctl start
+    ✓ Session started — step: brainstorm, next: /speckit.brainstorm
+    exit 0
+[91-aaa] $ wfctl end
+    ✓ Session closed — brainstorm, boundary unanswered, tree dirty.
+      Summary: <tmp>/shared/app/91-aaa/session-summary.md
+    exit 0
+[91-aaa] $ wfctl hook session-restart
+    exit 0
+PASS  no ownership notice after 92-bbb's start
+
+0 failed
+Files kept in /tmp/wfctl-live-i65roxs9

@@ -233,6 +233,59 @@ def renamed():
         expect(f"round 5 is refused after a rename to {name}", code == 1 and "4 of 4" in out)
 
 
+def shared_budget():
+    section("Two branches on one issue share its rounds")
+    for b in ("77-aaa", "77-bbb"):
+        worktree(b, "main")
+        install(b)
+        commit(b, f"work-{b}")
+    w("77-aaa", "review", "start", "code")
+    w("77-aaa", "review", "start", "code")
+    _, out = w("77-bbb", "review", "start", "code")
+    expect("77-bbb starts at round 3 of 4 with no history from 77-aaa",
+           "round 3 of 4" in out and "earlier:" not in out)
+
+
+def interrupted():
+    section("A start that fails partway keeps its round through a rename")
+    worktree("88-old", "main")
+    install("88-old")
+    commit("88-old", "work-88")
+    w("88-old", "review", "start", "code")
+    runs = state("88-old") / "reviews" / "code" / "runs"
+    runs.chmod(0o500)
+    code, _ = w("88-old", "review", "start", "code")
+    runs.chmod(0o700)
+    expect("the second start failed", code != 0)
+    git(TOP / "88-old", "branch", "-m", "89-new")
+    _, out = w("88-old", "review", "start", "code")
+    expect("after a rename to another issue the next round is 3 of 4", "round 3 of 4" in out)
+
+
+def restart_notice():
+    section("Another branch's start doesn't bring back the ownership notice (#1132, second scan)")
+    worktree("91-aaa", "main")
+    worktree("92-bbb", "main")
+    for b in ("91-aaa", "92-bbb"):
+        install(b)
+    w("91-aaa", "start")
+    transcript = TOP / "children.jsonl"
+    long = {"message": {"usage": {"input_tokens": 900000, "cache_read_input_tokens": 0,
+                                  "cache_creation_input_tokens": 0}}}
+    child = {"type": "user", "toolUseResult": {"agentId": "a1", "description": "reviewer"}}
+    transcript.write_text(json.dumps(child) + "\n" + json.dumps(long) + "\n")
+
+    def reply_ends():
+        return w("91-aaa", "hook", "session-restart", stdin=json.dumps({
+            "session_id": "session-91-aaa", "cwd": str(TOP / "91-aaa"),
+            "transcript_path": str(transcript)}))[1]
+
+    expect("the restart is held for the subagent", "still running" in reply_ends())
+    w("92-bbb", "start")
+    w("91-aaa", "end")
+    expect("no ownership notice after 92-bbb's start", "no wfctl session open" not in reply_ends())
+
+
 def bypass():
     section("The agent's sign-off past another branch's blocker")
     worktree("44-one", "main")
@@ -251,7 +304,7 @@ def bypass():
            code == 1 and "this branch has a record of 0 of them" in out)
     expect("nothing was written", not (state("44-two") / "reviews" / "agent-sign-off.json").exists())
     _, out = w("44-two", "review", "start", "code")
-    expect("review start asks for the user", "agent-sign-off" not in out and "Ask the user" in out)
+    expect("review start asks for the user", "agent-sign-off" not in out and "Then ask whether they accept" in out)
     expect("a person signed off on 44-two", sign_off("44-two") == 0)
     for n in range(4):
         commit("44-two", f"own-{n}")
@@ -274,7 +327,7 @@ def reused():
         install("33-ddd")
         _, out = w("33-ddd", "auto-approve", shared=shared)
         expect("auto-approve is off and the line says why",
-               "auto-approve off" in out and "earlier branch" in out)
+               "auto-approve off" in out and "this is the branch it was turned on for" in out)
         git(REPO, "worktree", "remove", "--force", str(TOP / "33-ddd"))
         git(REPO, "branch", "-D", "33-ddd")
 
@@ -293,6 +346,9 @@ restart()
 handoff()
 measured()
 renamed()
+shared_budget()
+interrupted()
+restart_notice()
 if PERSON:
     bypass()
     reused()

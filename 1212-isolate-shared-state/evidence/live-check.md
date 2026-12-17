@@ -1,5 +1,20 @@
 # Live check in real worktrees (C27)
 
+## Status on 2026-12-17
+
+The maintainer ran the full script at `7994270e` in their own terminal, including
+the steps with approvals, and nothing failed (output in
+`live-check-7994270e.log`). The first run had 3 failures, because the script
+expected the old wording of two refusal messages. `wfctl` refused in all three
+cases, and the script now expects the new wording.
+
+The maintainer also ran `real-tmux-check.py`, which restarts a session through
+real `workmux` and tmux, and it passed. Its first run failed, because its
+stand-in agent reported `waiting`, which `workmux` treats as an open dialog. The
+stand-in now reports `done`.
+
+## Earlier runs
+
 On 2026-12-16 at `d0156f35`, the steps that need no person ran again, and all 8 checks
 passed. The steps with approvals last ran at `6b3f5401`, as described below. The
 script now expects the agent's refusal in its new wording.
