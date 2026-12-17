@@ -163,13 +163,13 @@ records of review findings. This phase doesn't touch those.
 #1207 has to merge before this branch does. Nothing here can start until then, and
 the phases before it don't wait.
 
-- [ ] T057 Rebase on `main` with #1207 in it, keeping both fields in `sign-off.json` in `wfctl/_review.py`; verify with `tests/test_review_rename.py` and #1207's round tests
-- [ ] T058 [O44] Write C57 in `tests/test_shared_state_folder.py`
-- [ ] T059 [O23, O31] [PR-040] Write a test in `tests/test_branch_id.py` that renames a branch at the cap to another issue's number, signs off when no ID can be saved, and checks that the next `review start` is refused. Run it again with a sign-off that has `earlier` and no ID
-- [ ] T060 [PR-040] Use #1207's `earlier` count in `wfctl/_review.py` only if the sign-off's ID matches the branch's; verify with T059
-- [ ] T061 [PR-043] Add the line to `docs/architecture/review-round-window.md` saying a sign-off's extra rounds count only for the branch it was given to, then ask the maintainer to accept the record; verify with `wfctl arch check-accept review-round-window`
-- [ ] T062 [O22] Run the live check in `quickstart.md` for C27 in two real worktrees, and save its output in `evidence/live-check.md` in the spec folder for the PR
-- [ ] T063 Validate the combined code with `uv run wfctl verify` and `uv run wfctl doctor` (merge gate)
+- [x] T057 Rebase on `main` with #1207 in it, keeping both fields in `sign-off.json` in `wfctl/_review.py`; verify with `tests/test_review_rename.py` and #1207's round tests
+- [x] T058 [O44] Write C57 in `tests/test_shared_state_folder.py`
+- [x] T059 [O23, O31] [PR-040] Write a test in `tests/test_branch_id.py` that renames a branch at the cap to another issue's number, signs off when no ID can be saved, and checks that the next `review start` is refused. Run it again with a sign-off that has `earlier` and no ID
+- [x] T060 [PR-040] Use #1207's `earlier` count in `wfctl/_review.py` only if the sign-off's ID matches the branch's; verify with T059
+- [x] T061 [PR-043] Add the line to `docs/architecture/review-round-window.md` saying a sign-off's extra rounds count only for the branch it was given to, then ask the maintainer to accept the record; verify with `wfctl arch check-accept review-round-window`
+- [x] T062 [O22] Run the live check in `quickstart.md` for C27 in two real worktrees, and save its output in `evidence/live-check.md` in the spec folder for the PR
+- [x] T063 Validate the combined code with `uv run wfctl verify` and `uv run wfctl doctor` (merge gate)
 
 ## Dependencies
 

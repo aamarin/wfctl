@@ -222,7 +222,8 @@ Reviewed: test-plan.md (planned part) 970f19dc6ae7c7ef9633cfcf76ce222cf4304e6c o
 
 ## Implementation
 
-Phases 1 to 7 of `tasks.md` are done. C27 and C57 wait for #1207.
+Phases 1 to 7 of `tasks.md` are done. #1207 merged on 2026-12-16 as `3ac9c63c`, and
+`6087cdee` merges it into this branch. The maintainer ran C27 on the same day.
 
 Coverage: branch, `pytest --cov=wfctl --cov-branch` on the 59 changed test files, read against the lines this branch changes
 
@@ -256,7 +257,7 @@ Coverage: branch, `pytest --cov=wfctl --cov-branch` on the 59 changed test files
 | C24 | tests/test_measure_cli.py::test_an_old_event_counts_only_for_the_branch_it_names | can't fail before: it passes on the old code and guards behavior the change keeps; passes at d4422d3e |
 | C25 | tests/test_paths.py::test_each_lookup_sits_under_the_folder_the_variable_names | failed at 950b2845: `assert PosixPath('<tmp>/xdg/wfctl/myrepo') == PosixPath('<tmp>/shared/myrepo') + where PosixPath('<tmp>/xdg/wf…`; passes at d4422d3e |
 | C26 | tests/test_old_shared_state.py::test_start_and_status_count_the_same_rounds | can't fail before: it passes on the old code and guards behavior the change keeps; passes at d4422d3e |
-| C27 | walkthrough | not run yet: it waits for #1207 |
+| C27 | walkthrough | passes at 6b3f5401, run by the maintainer. The pane program and the reviewers' reports are stand-ins (evidence/live-check.md) |
 | C28 | tests/test_shared_state_folder.py::test_a_renamed_branch_gets_no_approval_from_another | failed at 950b2845: `assert True is False`; passes at d4422d3e |
 | C29 | tests/test_shared_state_folder.py::test_a_restart_restores_no_round_and_no_approval | failed at 950b2845: `assert True is False`; passes at d4422d3e |
 | C30 | tests/test_shared_state_folder.py::test_a_rebase_restores_no_round_and_no_approval | failed at 950b2845: `code run 005 · round 1 of 4 since the sign-off at 416e46e · 3 commits since bea166e · head 1e13949 reports: <t…`; passes at d4422d3e |
@@ -285,7 +286,11 @@ Coverage: branch, `pytest --cov=wfctl --cov-branch` on the 59 changed test files
 | C54 | tests/test_branch_id.py::test_a_value_that_is_no_id_grants_nothing, tests/test_branch_id.py::test_an_approval_that_isnt_json_grants_nothing_and_crashes_nothing | failed at 77475d6a: `assert True is False + where True = auto_approve(namespace(repo=PosixPath('<tmp>/work'), folder=PosixPath('/tm…`; passes at d4422d3e |
 | C55 | tests/test_timings.py::test_an_old_shared_log_counts_each_branchs_span_and_verify_once, tests/test_timings.py::test_an_old_shared_log_is_split_by_each_events_branch, tests/test_timings.py::test_a_shared_state_folder_reports_its_branches_and_its_old_log | failed at 950b2845: `assert (1, 0, 1) == (2, 1, 1) At index 0 diff: 1 != 2 Use -v to get more diff`; passes at d4422d3e |
 | C56 | tests/test_worktree_guard.py::test_the_hook_honours_the_state_dir_override | failed at 950b2845: `assert 0 == 2 + where 0 = <Result okay>.exit_code + where <Result okay> = _hook(PosixPath('/tmp/pytest-of-pfms…`; passes at d4422d3e |
-| C57 | not written yet | it waits for #1207 |
+| C57 | tests/test_shared_state_folder.py::test_a_rename_to_another_issue_in_a_shared_folder_keeps_the_round_count, tests/test_shared_state_folder.py::test_a_rename_to_no_issue_in_the_main_checkout_keeps_the_round_count | can't fail before: it passes on the merged code and guards behavior the change keeps; passes at a5266d87 and 6b3f5401 |
+| T059, PR-040 | tests/test_branch_id.py::test_a_sign_off_for_another_branch_ends_no_rounds_from_an_earlier_name | failed at a5266d87: the renamed branch at the limit started round 1 of 4; passes at 3d582e52 and 6b3f5401 |
+| Bypass, the maintainer's merge blocker | tests/test_review_agent_sign_off.py::test_a_second_branch_cannot_sign_off_past_the_firsts_blocker, ::test_a_clean_run_here_does_not_hide_another_branchs_blocker, ::test_runs_from_before_a_sign_off_do_not_stand_in_for_another_branchs, ::test_old_rounds_that_name_no_branch_stop_the_agent_below_the_cap_too | the first three failed at a5266d87: the agent's sign-off exited 0 and sent its note. The fourth failed there because only the recount of the review notes refused it; all pass at e074995f and 6b3f5401 |
+| #1242's case | tests/test_review_rename.py::test_the_agent_stops_when_both_branches_have_older_reviews | can't fail before: #1207's code already refuses it, and this keeps it that way; passes at e074995f (evidence/limit-message-1242.md) |
+| Regression in 3d582e52 | tests/test_branch_id.py::test_a_sign_off_for_another_branch_still_ends_the_rounds_the_user_added | failed at da1b175c: the authorization number read as 0, not 2. The full verify at 0958fb5c found it through #1207's own test; passes at 6b3f5401 |
 | C58 | tests/test_auto_approve_command.py::test_the_status_payload_lists_each_approval_that_doesnt_count, tests/test_auto_approve_command.py::test_the_status_payload_lists_nothing_when_every_approval_counts | failed at 77475d6a: `assert None == [{'approval': 'auto-approve', 'reason': 'earlier-branch'}, {'approval': 'sign-off', 'reason': '…`; passes at d4422d3e |
 | C60 | tests/test_auto_approve_command.py::test_the_bare_command_says_why_a_saved_grant_doesnt_count | failed at 77475d6a: `assert ['auto-approv...this session'] == ['auto-approv...this branch.'] At index 0 diff: 'auto-approve on — de…`; passes at d4422d3e |
 | C61 | tests/test_branch_id.py::test_sending_the_notes_without_its_event_says_they_were_sent, for O31 | can't fail before: the gap analysis added it after the code was committed; passes at d4422d3e |
