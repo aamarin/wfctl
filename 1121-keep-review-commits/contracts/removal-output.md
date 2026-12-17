@@ -22,7 +22,7 @@ The lines appear after `✓ saved …` and before the state store's line. The ex
 `<path>` is the bundle's path, which the `✓ kept` line prints.
 
 ```bash
-git fetch <path> 'refs/kept-review-heads/*:refs/kept-review-heads/*'
+git fetch '<path>' 'refs/kept-review-heads/*:refs/kept-review-heads/*'
 git switch --detach <sha>
 ```
 

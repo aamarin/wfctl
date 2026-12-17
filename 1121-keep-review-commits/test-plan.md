@@ -315,6 +315,7 @@ Each form in the record's threat model has a case: C22 for I1 and I2, C23 for I3
 | C84 | tests/test_kept_heads.py::test_a_process_nobody_has_reaped_yet_counts_as_ended, a check of C17's own helper | failed at e59334a9: `_ended` returned False for a killed process. Supplemental, from a CodeRabbit comment on PR #1274; passes at ac67a929 |
 | C85 | tests/test_kept_heads.py::test_a_folder_that_isnt_a_run_costs_no_commit, for FR-001 | failed at 7dad575a in two of four forms: `²²²` kept nothing, and `٠٠١` counted one record twice. Supplemental, from a CodeRabbit comment on PR #1274; passes at 35a18449 |
 | C86 | tests/test_kept_heads.py::test_a_damaged_run_record_is_counted_and_the_rest_are_kept and test_a_damaged_list_is_replaced_and_costs_nothing, the form nested too deep, for FR-013 | failed at 7dad575a: no list was written, and `RecursionError`. Supplemental, from a CodeRabbit comment on PR #1274; passes at 35a18449 |
+| C87 | tests/test_kept_heads.py::test_the_documented_restore_works_with_the_path_the_hook_prints, now with a space in the checkout's folder name, for FR-023 | failed at e0f8bb62: Git read the path only up to the space. Supplemental, from a CodeRabbit comment on PR #1274; passes at bda5a5fc |
 
 ### Gaps
 
