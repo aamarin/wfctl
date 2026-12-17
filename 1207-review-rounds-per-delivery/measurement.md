@@ -100,17 +100,17 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 2,800 | measured |
-| tokens.cache_write | 13,084,890 | measured |
-| tokens.cache_read | 232,497,379 | measured |
-| tokens.output | 1,647,682 | measured |
-| calls | 1,354 | measured |
-| agent_time | 31,273 | measured |
-| agent_effort | 40,596 | partial |
+| tokens.input | 2,838 | measured |
+| tokens.cache_write | 13,218,998 | measured |
+| tokens.cache_read | 234,104,028 | measured |
+| tokens.output | 1,655,293 | measured |
+| calls | 1,373 | measured |
+| agent_time | 31,365 | measured |
+| agent_effort | 40,689 | partial |
 | uncertain_effort | 1,712 | measured |
 | measuring_time | 0 | measured |
-| waiting_time | 59,759 | measured |
-| prompts | 158 | measured |
+| waiting_time | 102,397 | measured |
+| prompts | 167 | measured |
 | compactions | 11 | measured |
 | review_time | 5,609 | measured |
 | restarts | 4 | measured |
@@ -123,7 +123,7 @@
 | unattributed | 48 | 38437 | — | — | 1753 |
 | planning | 94 | 121351 | 0 | 121351 | 1520 |
 | review | 565 | 691828 | 0 | 691828 | 10011 |
-| correction | 525 | 589263 | 0 | 589263 | 20074 |
+| correction | 544 | 596874 | 0 | 596874 | 20159 |
 | implementation | 122 | 206803 | 0 | 206803 | 6610 |
 
 - Attributed: 98% of output tokens (0% recorded, 98% inferred)
@@ -134,7 +134,7 @@
 | --- | --- | --- | --- |
 | unknown | 2 | 523 | 5 |
 | planning | 275 | 405558 | 4225 |
-| implementation | 676 | 772944 | 22675 |
+| implementation | 695 | 780555 | 22760 |
 | review | 300 | 360589 | 9696 |
 | complete | 101 | 108068 | 3367 |
 
