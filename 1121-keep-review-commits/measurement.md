@@ -44,7 +44,7 @@
 
 - Verify runs: 9, of which 8 passed
 - Sign-offs: 0
-- PR: unavailable
+- PR: 1,274
 
 ## What it cost
 
@@ -69,29 +69,30 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 1,802 | measured |
-| tokens.cache_write | 8,669,484 | measured |
-| tokens.cache_read | 131,226,989 | measured |
-| tokens.output | 1,272,636 | measured |
-| calls | 861 | measured |
-| agent_time | 13,943 | measured |
-| agent_effort | 21,144 | partial |
+| tokens.input | 1,828 | measured |
+| tokens.cache_write | 8,747,239 | measured |
+| tokens.cache_read | 133,778,632 | measured |
+| tokens.output | 1,283,189 | measured |
+| calls | 874 | measured |
+| agent_time | 14,067 | measured |
+| agent_effort | 21,269 | partial |
 | uncertain_effort | 852 | measured |
 | measuring_time | 0 | measured |
-| waiting_time | 116,040 | measured |
-| prompts | 85 | measured |
+| waiting_time | 117,175 | measured |
+| prompts | 86 | measured |
 | compactions | 6 | measured |
 | review_time | 2,351 | measured |
 | restarts | 5 | measured |
 | session_start | 2026-12-15T14:57:07Z | measured |
 | session_end | 2026-12-17T04:11:31Z | measured |
+| pr_opened | 1,274 | measured |
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
 | unattributed | 14 | 5165 | — | — | 54 |
 | planning | 150 | 186040 | 0 | 186040 | 2664 |
 | review | 397 | 646252 | 0 | 646252 | 6394 |
-| correction | 251 | 335805 | 0 | 335805 | 8578 |
+| correction | 264 | 346358 | 0 | 346358 | 8695 |
 | implementation | 49 | 99374 | 0 | 99374 | 3040 |
 
 - Attributed: 100% of output tokens (0% recorded, 100% inferred)
@@ -103,12 +104,11 @@
 | unknown | 2 | 489 | 5 |
 | planning | 456 | 799226 | 10494 |
 | implementation | 49 | 99374 | 3040 |
-| review | 354 | 373547 | 7191 |
+| review | 367 | 384100 | 7308 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 
 ## Unavailable
 
-- pr_opened: no-open-pr-found
 - context_split: not-attributable
 - active_effort: not-recorded
