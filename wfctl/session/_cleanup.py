@@ -144,13 +144,19 @@ def parse_listing(text: str) -> list[Entry]:
     return entries
 
 
+def _worktree_paths(repo_root: Path) -> list[Path] | None:
+    """Every worktree git lists, main checkout first, or None when git fails."""
+    done = _git(repo_root, "worktree", "list", "--porcelain")
+    if done.returncode != 0:
+        return None
+    return [Path(line.removeprefix("worktree ")).resolve()
+            for line in done.stdout.splitlines() if line.startswith("worktree ")]
+
+
 def _main_checkout(repo_root: Path) -> Path | None:
     """The first worktree git lists, which is the main checkout."""
-    done = _git(repo_root, "worktree", "list", "--porcelain")
-    for line in done.stdout.splitlines():
-        if line.startswith("worktree "):
-            return Path(line.removeprefix("worktree ")).resolve()
-    return None
+    paths = _worktree_paths(repo_root)
+    return paths[0] if paths else None
 
 
 def _same(a: Path, b: Path | None) -> bool:
@@ -348,12 +354,10 @@ IN_TREE = ("spec folder is inside the worktree, so store it from that worktree,"
 
 
 def _listed(repo_root: Path, path: Path) -> bool:
-    done = _git(repo_root, "worktree", "list", "--porcelain")
-    if done.returncode != 0:
-        return True
-    target = path.resolve()
-    return any(Path(line.removeprefix("worktree ")).resolve() == target
-               for line in done.stdout.splitlines() if line.startswith("worktree "))
+    """Whether git still lists the worktree at `path`, and true when git fails,
+    so a listing that can't be read never counts as a removal."""
+    paths = _worktree_paths(repo_root)
+    return paths is None or path.resolve() in paths
 
 
 def _delete_branch(repo_root: Path, branch: str, tip: str) -> tuple[str, str]:
@@ -444,20 +448,17 @@ def _remove_one(
         return
     outcome.branch = verdict.branch
     if verdict.action != "remove" or verdict.branch is None or verdict.tip is None:
-        outcome.kept_reason = verdict.reason
-        say(f"✗ {handle}: kept — {verdict.reason}")
+        _keep(outcome, verdict.reason, say)
         return
     branch, path, tip = verdict.branch, verdict.path, verdict.tip
 
     try:
         spec_dir = spec_dir_of(path, branch)
     except (OSError, ValueError) as exc:
-        outcome.kept_reason = f"couldn't find the spec folder ({exc})"
-        say(f"✗ {handle}: kept — {outcome.kept_reason}")
+        _keep(outcome, f"couldn't find the spec folder ({exc})", say)
         return
     if spec_dir is not None and _inside(spec_dir, path):
-        outcome.kept_reason = IN_TREE
-        say(f"✗ {handle}: kept — {IN_TREE}")
+        _keep(outcome, IN_TREE, say)
         return
 
     measured = measure(path, branch)
@@ -520,6 +521,12 @@ def _remove_one(
     else:
         outcome.failed_command = "git update-ref"
         say(f"✗ {handle}: kept branch {branch} — `git update-ref` failed ({detail})")
+
+
+def _keep(outcome: RemovalOutcome, reason: str, say: Callable[[str], None]) -> None:
+    """Record why the worktree stays, and print that same reason."""
+    outcome.kept_reason = reason
+    say(f"✗ {outcome.handle}: kept — {reason}")
 
 
 def _inside(path: Path, folder: Path) -> bool:
