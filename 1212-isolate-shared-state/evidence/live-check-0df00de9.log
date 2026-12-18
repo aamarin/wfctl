@@ -1,0 +1,591 @@
+wfctl from 1212-isolate-shared-state at 0df00de96e7ffbe4a0e4f1683d3ff91452b002d5, a person ran the approvals
+
+## Set up
+[11-aaa] $ wfctl start
+    ✓ Session started — step: brainstorm, next: /speckit.brainstorm
+    exit 0
+[22-bbb] $ wfctl start
+    ✓ Session started — step: brainstorm, next: /speckit.brainstorm
+    exit 0
+PASS  both branches are on one commit
+
+## Auto-approve
+[11-aaa] $ wfctl auto-approve on
+    ✓ auto-approve — design gates answered into the record, review stops run through, approval moves to the PR
+    exit 0
+[22-bbb] $ wfctl auto-approve
+    auto-approve off
+      no grant on record
+    exit 0
+PASS  auto-approve is on for 11-aaa and off for 22-bbb
+
+## Review history
+[11-aaa] $ wfctl review start code
+    code run 001 · round 1 of 4 · 1 commit since e344147 · head fc8476f
+    run: <tmp>/shared/app/11-aaa/reviews/code/runs/001/run.json
+    reports: <tmp>/xdg/wfctl-private/app/11-aaa/reviews/code/runs/001/
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[11-aaa] $ wfctl review check code
+    code run 001 · head fc8476f
+    c1 claude ✓
+    c2 claude ✓
+    c3 claude ✓
+    complete: code reviewed through fc8476f
+    ✓ sent review notes to origin
+    exit 0
+[22-bbb] $ wfctl review start code
+    code run 001 · round 1 of 4 · 1 commit since e344147 · head fc8476f
+    run: <tmp>/shared/app/22-bbb/reviews/code/runs/001/run.json
+    reports: <tmp>/xdg/wfctl-private/app/22-bbb/reviews/code/runs/001/
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+PASS  22-bbb starts at round 1 of 4 with no earlier runs
+
+## Sign-off
+--- Sign off on 11-aaa: type fc8476f when asked.
+[11-aaa] $ wfctl review sign-off
+    (typed by a person) exit 0
+PASS  the sign-off on 11-aaa was made
+PASS  the sign-off is in 11-aaa's folder and not in 22-bbb's
+
+## Verify
+[11-aaa] $ wfctl verify
+    → true
+    ✓ verified — 1 of 1 passed at fc8476f
+    ⚠ working tree has uncommitted changes — commit to reach ● implement
+    ℹ wfctl.json declares no verify_light, so every review round runs the full list.
+      Declare a light list to run between rounds, or set "verify_light": [] to keep full runs.
+    exit 0
+[11-aaa] $ wfctl status --json
+    {"version": "1.6", "issue": "11", "branch": "11-aaa", "spec_dir": null, "session_started": true, "session_open": true, "session_holder": "self", "current": "brainstorm", "next_command": "/speckit.brainstorm", "auto": true, "auto_approve": true, "steps": [{"name": "brainstorm", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": true, "sub_steps": [{"name": "architecture", "state": "pending", "annotation": null, "command": "/speckit.brainstorm", "manual": false, "claimed": null, "needs_person": false, "is_current": false}, {"name": "threat-baseline", "state": "pending", "annotation": null, "command": "/threat-baseline", "manual": false, "claimed": null, "needs_person": false, "is_current": false}, {"name": "software-design", "state": "pending", "annotation": null, "command": "/speckit.brainstorm", "manual": false, "claimed": null, "needs_person": false, "is_current": false}, {"name": "design-doc", "state": "pending", "annotation": null, "command": "/speckit.brainstorm", "manual": false, "claimed": null, "needs_person": false, "is_current": false}]}, {"name": "specify", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}, {"name": "clarify", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}, {"name": "plan", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": [{"name": "plan-review", "state": "pending", "annotation": null, "command": "/plan-review", "manual": false, "claimed": null, "needs_person": false, "is_current": false}]}, {"name": "tasks", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}, {"name": "analyze", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}, {"name": "decompose", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}, {"name": "implement", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": [{"name": "store-specs", "state": "pending", "annotation": null, "command": "/store-specs", "manual": false, "claimed": null, "needs_person": false, "is_current": false}]}, {"name": "review", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": [{"name": "full-verify", "state": "pending", "annotation": null, "command": "/full-verify", "manual": false, "claimed": null, "needs_person": false, "is_current": false}]}, {"name": "pre-open", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}], "warnings": [], "facts": [{"name": "artifacts written", "value": "unmet", "detail": "no spec dir for this branch"}, {"name": "definition of done", "value": "unmet", "detail": "stale — verified at fc8476f, tree has uncommitted changes"}, {"name": "architecture accepted", "value": "n/a", "detail": "no level-2 record on this branch"}, {"name": "records committed", "value": "n/a", "detail": "no records in this repository"}, {"name": "plan findings decided", "value": "n/a", "detail": "no plan review report"}], "stall": null, "attention": null, "no_spec": null, "uncounted_approvals": []}
+    exit 0
+[22-bbb] $ wfctl status --json
+    {"version": "1.6", "issue": "22", "branch": "22-bbb", "spec_dir": null, "session_started": true, "session_open": true, "session_holder": "self", "current": "brainstorm", "next_command": "/speckit.brainstorm", "auto": true, "auto_approve": false, "steps": [{"name": "brainstorm", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": true, "sub_steps": [{"name": "architecture", "state": "pending", "annotation": null, "command": "/speckit.brainstorm", "manual": false, "claimed": null, "needs_person": false, "is_current": false}, {"name": "threat-baseline", "state": "pending", "annotation": null, "command": "/threat-baseline", "manual": false, "claimed": null, "needs_person": false, "is_current": false}, {"name": "software-design", "state": "pending", "annotation": null, "command": "/speckit.brainstorm", "manual": false, "claimed": null, "needs_person": false, "is_current": false}, {"name": "design-doc", "state": "pending", "annotation": null, "command": "/speckit.brainstorm", "manual": false, "claimed": null, "needs_person": false, "is_current": false}]}, {"name": "specify", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}, {"name": "clarify", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}, {"name": "plan", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": [{"name": "plan-review", "state": "pending", "annotation": null, "command": "/plan-review", "manual": false, "claimed": null, "needs_person": false, "is_current": false}]}, {"name": "tasks", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}, {"name": "analyze", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}, {"name": "decompose", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}, {"name": "implement", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": [{"name": "store-specs", "state": "pending", "annotation": null, "command": "/store-specs", "manual": false, "claimed": null, "needs_person": false, "is_current": false}]}, {"name": "review", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": [{"name": "full-verify", "state": "pending", "annotation": null, "command": "/full-verify", "manual": false, "claimed": null, "needs_person": false, "is_current": false}]}, {"name": "pre-open", "state": "pending", "annotation": null, "reason": null, "remedy": null, "progress": null, "is_current": false, "sub_steps": []}], "warnings": [], "facts": [{"name": "artifacts written", "value": "unmet", "detail": "no spec dir for this branch"}, {"name": "definition of done", "value": "unmet", "detail": "unverified — run `wfctl verify`"}, {"name": "architecture accepted", "value": "n/a", "detail": "no level-2 record on this branch"}, {"name": "records committed", "value": "n/a", "detail": "no records in this repository"}, {"name": "plan findings decided", "value": "n/a", "detail": "no plan review report"}], "stall": null, "attention": null, "no_spec": null, "uncounted_approvals": []}
+    exit 0
+PASS  11-aaa has a verify result and 22-bbb has none
+
+## Session restart
+[11-aaa] $ wfctl hook session-restart
+    exit 0
+    typed so far: ['11-aaa /end-session restart']
+[22-bbb] $ wfctl end
+    ✓ Session closed — brainstorm, boundary unanswered, tree dirty.
+      Summary: <tmp>/shared/app/22-bbb/session-summary.md
+    exit 0
+[11-aaa] $ wfctl hook session-restart
+    {"systemMessage": "session restart held: /end-session restart recorded no stop \u2014 context not cleared; run /end-session restart yourself, and the hook sends /clear once the stop is recorded"}
+    exit 0
+    typed after 22-bbb ended: ['11-aaa /end-session restart']
+PASS  11-aaa is asked for its handoff once, and 22-bbb's end doesn't clear its pane
+
+## Handoff
+[11-aaa] $ wfctl end
+    ✓ Session closed — brainstorm, boundary unanswered, tree dirty.
+      Summary: <tmp>/shared/app/11-aaa/session-summary.md
+    exit 0
+[22-bbb] $ wfctl status --session
+    #22  22-bbb
+    ⚠ this branch is not open for you — `/start-session` takes it over
+    ────────────────────────────────────
+    (no spec dir found)
+    brainstorm   ○  ← current
+      architecture     ○
+      threat-baseline  ○
+      software-design  ○
+      design-doc       ○
+    specify      ○
+    clarify      ○
+    plan         ○
+      plan-review      ○
+    tasks        ○
+    exit 0
+PASS  22-bbb doesn't show 11-aaa's handoff
+
+## Measurement
+[11-aaa] $ wfctl measure
+    ✓ measured 11-aaa (1 interval, open)
+      tokens out unavailable · agent time unavailable · effort unavailable · waiting unavailable
+      reviews 1 (code 1) · from earlier fixes: unavailable
+      attribution: no calls
+      unavailable 15: tokens.input, tokens.cache_write, tokens.cache_read, tokens.output, calls, agent_time, agent_effort, uncertain_effort, measuring_time, waiting_time, prompts, compactions, pr_opened, context_split, active_effort
+      <tmp>/specs/11-aaa/measurement.md
+    exit 0
+[22-bbb] $ wfctl measure
+    ✓ measured 22-bbb (1 interval, open)
+      tokens out unavailable · agent time unavailable · effort unavailable · waiting unavailable
+      reviews 1 (code 1) · from earlier fixes: unavailable
+      attribution: no calls
+      unavailable 16: tokens.input, tokens.cache_write, tokens.cache_read, tokens.output, calls, agent_time, agent_effort, uncertain_effort, measuring_time, waiting_time, prompts, compactions, review_time, pr_opened, context_split, active_effort
+      <tmp>/specs/22-bbb/measurement.md
+    exit 0
+    11-aaa: 1 review runs, events ['end', 'mode', 'notify-action', 'review-complete', 'review-sign-off', 'review-start', 'session-restart', 'session-restart-send', 'start', 'verify']
+    22-bbb: 1 review runs, events ['end', 'review-start', 'start']
+PASS  each measurement holds its own one review run
+
+## Rounds stay used after a rename
+[55-old] $ wfctl review start code
+    code run 001 · round 1 of 4 · 1 commit since e344147 · head 57db9c0
+    run: <tmp>/shared/app/55-old/reviews/code/runs/001/run.json
+    reports: <tmp>/xdg/wfctl-private/app/55-old/reviews/code/runs/001/
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[55-old] $ wfctl review start code
+    code run 002 · round 2 of 4 · 1 commit since e344147 · head 57db9c0
+    run: <tmp>/shared/app/55-old/reviews/code/runs/002/run.json
+    reports: <tmp>/xdg/wfctl-private/app/55-old/reviews/code/runs/002/
+    earlier: run 001 · none completed · findings unrecorded · brief.md
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[55-old] $ wfctl review start code
+    code run 003 · round 3 of 4 · 1 commit since e344147 · head 57db9c0
+    run: <tmp>/shared/app/55-old/reviews/code/runs/003/run.json
+    reports: <tmp>/xdg/wfctl-private/app/55-old/reviews/code/runs/003/
+    earlier: runs 001-002 · none completed · findings unrecorded · brief.md
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[55-old] $ wfctl review start code
+    code run 004 · round 4 of 4 · 1 commit since e344147 · head 57db9c0
+    run: <tmp>/shared/app/55-old/reviews/code/runs/004/run.json
+    reports: <tmp>/xdg/wfctl-private/app/55-old/reviews/code/runs/004/
+    earlier: runs 001-003 · none completed · findings unrecorded · brief.md
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[55-old] $ wfctl review start code
+    ✗ code has run 4 of 4 rounds, the most review.rounds allows, and this branch has a record of 0 of them
+      Before you mention this stop to the user, even beside another question, read each commit listed below (using `git show`). Then tell them:
+        1. What those commits change.
+        2. What could go wrong if they accept those commits without a review, including any problem you saw while reading.
+      Then ask whether they accept these commits without a review, and run `wfctl review sign-off` only once they authorize it:
+        security, code: 57db9c0
+    exit 1
+PASS  round 5 is refused after a rename to 55-new
+[55-old] $ wfctl review start code
+    ✗ code has run 4 of 4 rounds, the most review.rounds allows, and this branch has a record of 0 of them
+      4 of them ran while this branch was named 55-old
+      Before you mention this stop to the user, even beside another question, read each commit listed below (using `git show`). Then tell them:
+        1. What those commits change.
+        2. What could go wrong if they accept those commits without a review, including any problem you saw while reading.
+      Then ask whether they accept these commits without a review, and run `wfctl review sign-off` only once they authorize it:
+        security, code: 57db9c0
+    exit 1
+PASS  round 5 is refused after a rename to 66-other-issue
+
+## Two branches on one issue share its rounds
+[77-aaa] $ wfctl review start code
+    code run 001 · round 1 of 4 · 1 commit since e344147 · head 29506fc
+    run: <tmp>/shared/app/77-aaa/reviews/code/runs/001/run.json
+    reports: <tmp>/xdg/wfctl-private/app/77-aaa/reviews/code/runs/001/
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[77-aaa] $ wfctl review start code
+    code run 002 · round 2 of 4 · 1 commit since e344147 · head 29506fc
+    run: <tmp>/shared/app/77-aaa/reviews/code/runs/002/run.json
+    reports: <tmp>/xdg/wfctl-private/app/77-aaa/reviews/code/runs/002/
+    earlier: run 001 · none completed · findings unrecorded · brief.md
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[77-bbb] $ wfctl review start code
+    code run 001 · round 3 of 4 · 1 commit since e344147 · head 0bcccc3
+    run: <tmp>/shared/app/77-bbb/reviews/code/runs/001/run.json
+    reports: <tmp>/xdg/wfctl-private/app/77-bbb/reviews/code/runs/001/
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+PASS  77-bbb starts at round 3 of 4 with no history from 77-aaa
+
+## A start that fails partway keeps its round through a rename
+[88-old] $ wfctl review start code
+    code run 001 · round 1 of 4 · 1 commit since e344147 · head 888f0b2
+    run: <tmp>/shared/app/88-old/reviews/code/runs/001/run.json
+    reports: <tmp>/xdg/wfctl-private/app/88-old/reviews/code/runs/001/
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[88-old] $ wfctl review start code
+    ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────── Traceback (most recent call last) ────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+    │ /home/pfms/wfctl/wt/1212-isolate-shared-state/wfctl/cli.py:9647 in review_start_cmd                                                                                                                                                                               │
+    │                                                                                                                                                                                                                                                                   │
+    │    9644 │                                                                                                                                                                                                                                                         │
+    │    9645 │   folders = review_folders(repo_root, branch, agent_dir)                                                                                                                                                                                                │
+    │    9646 │   try:                                                                                                                                                                                                                                                  │
+    │ ❱  9647 │   │   started = _review.start(                                                                                                                                                                                                                          │
+    │    9648 │   │   │   repo_root, folders, chosen, branch=branch, cap=cap,                                                                                                                                                                                           │
+    │    9649 │   │   │   findings=finding_reader(folders),                                                                                                                                                                                                             │
+    │    9650 │   │   │   rounds_dir=resolve_round_dir(repo_root, branch),                                                                                                                                                                                              │
+    │                                                                                                                                                                                                                                                                   │
+    │ /home/pfms/wfctl/wt/1212-isolate-shared-state/wfctl/_review.py:1819 in start                                                                                                                                                                                      │
+    │                                                                                                                                                                                                                                                                   │
+    │   1816 │   │   # in it.                                                                                                                                                                                                                                           │
+    exit 1
+PASS  the second start failed
+[88-old] $ wfctl review start code
+    code run 001 · round 3 of 4 · 1 commit since e344147 · head 888f0b2
+    run: <tmp>/shared/app/89-new/reviews/code/runs/001/run.json
+    reports: <tmp>/xdg/wfctl-private/app/89-new/reviews/code/runs/001/
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+PASS  after a rename to another issue the next round is 3 of 4
+
+## Another branch's start doesn't bring back the ownership notice (#1132, second scan)
+[91-aaa] $ wfctl start
+    ✓ Session started — step: brainstorm, next: /speckit.brainstorm
+    exit 0
+[91-aaa] $ wfctl hook session-restart
+    {"systemMessage": "session restart held: 1 subagent still running \u2014 context not cleared; run /end-session restart then /clear yourself if they never report"}
+    exit 0
+PASS  the restart is held for the subagent
+[92-bbb] $ wfctl start
+    ✓ Session started — step: brainstorm, next: /speckit.brainstorm
+    exit 0
+[91-aaa] $ wfctl end
+    ✓ Session closed — brainstorm, boundary unanswered, tree dirty.
+      Summary: <tmp>/shared/app/91-aaa/session-summary.md
+    exit 0
+[91-aaa] $ wfctl hook session-restart
+    exit 0
+PASS  no ownership notice after 92-bbb's start
+
+## The agent's sign-off past another branch's blocker
+[44-one] $ wfctl auto-approve on
+    ✓ auto-approve — design gates answered into the record, review stops run through, approval moves to the PR
+    exit 0
+[44-one] $ wfctl review start security
+    security run 001 · round 1 of 4 · 1 commit since e344147 · head 4b62adc
+    run: <tmp>/shared/app/44-one/reviews/security/runs/001/run.json
+    reports: <tmp>/xdg/wfctl-private/app/44-one/reviews/security/runs/001/
+    s1 claude
+    s2 claude
+    s3 claude
+    exit 0
+[44-one] $ wfctl review check security
+    security run 001 · head 4b62adc
+    s1 claude ✓
+    s2 claude ✓
+    s3 claude ✓
+    complete: security reviewed through 4b62adc
+    ✓ sent review notes to origin
+    exit 0
+[44-one] $ wfctl review start code
+    code run 001 · round 1 of 4 · 1 commit since e344147 · head 4b62adc
+    run: <tmp>/shared/app/44-one/reviews/code/runs/001/run.json
+    reports: <tmp>/xdg/wfctl-private/app/44-one/reviews/code/runs/001/
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[44-one] $ wfctl review check code
+    code run 001 · head 4b62adc
+    c1 claude ✓
+    c2 claude ✓
+    c3 claude ✓
+    complete: code reviewed through 4b62adc
+    ✓ sent review notes to origin
+    exit 0
+[44-one] $ wfctl review start security
+    security run 002 · round 2 of 4 · 1 commit since 4b62adc · head b82c599
+    run: <tmp>/shared/app/44-one/reviews/security/runs/002/run.json
+    reports: <tmp>/xdg/wfctl-private/app/44-one/reviews/security/runs/002/
+    earlier: run 001 · findings unrecorded · brief.md
+    s1 claude
+    s2 claude
+    s3 claude
+    exit 0
+[44-one] $ wfctl review check security
+    security run 002 · head b82c599
+    s1 claude ✓
+    s2 claude ✓
+    s3 claude ✓
+    complete: security reviewed through b82c599
+    ✓ sent review notes to origin
+    exit 0
+[44-one] $ wfctl review start code
+    code run 002 · round 2 of 4 · 1 commit since 4b62adc · head b82c599
+    run: <tmp>/shared/app/44-one/reviews/code/runs/002/run.json
+    reports: <tmp>/xdg/wfctl-private/app/44-one/reviews/code/runs/002/
+    earlier: run 001 · findings unrecorded · brief.md
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[44-one] $ wfctl review check code
+    code run 002 · head b82c599
+    c1 claude ✓
+    c2 claude ✓
+    c3 claude ✓
+    complete: code reviewed through b82c599
+    ✓ sent review notes to origin
+    exit 0
+[44-one] $ wfctl review start security
+    security run 003 · round 3 of 4 · 1 commit since b82c599 · head f418ad3
+    run: <tmp>/shared/app/44-one/reviews/security/runs/003/run.json
+    reports: <tmp>/xdg/wfctl-private/app/44-one/reviews/security/runs/003/
+    earlier: runs 001-002 · findings unrecorded · brief.md
+    s1 claude
+    s2 claude
+    s3 claude
+    exit 0
+[44-one] $ wfctl review check security
+    security run 003 · head f418ad3
+    s1 claude ✓
+    s2 claude ✓
+    s3 claude ✓
+    complete: security reviewed through f418ad3
+    ✓ sent review notes to origin
+    exit 0
+[44-one] $ wfctl review start code
+    code run 003 · round 3 of 4 · 1 commit since b82c599 · head f418ad3
+    run: <tmp>/shared/app/44-one/reviews/code/runs/003/run.json
+    reports: <tmp>/xdg/wfctl-private/app/44-one/reviews/code/runs/003/
+    earlier: runs 001-002 · findings unrecorded · brief.md
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[44-one] $ wfctl review check code
+    code run 003 · head f418ad3
+    c1 claude ✓
+    c2 claude ✓
+    c3 claude ✓
+    complete: code reviewed through f418ad3
+    ✓ sent review notes to origin
+    exit 0
+[44-one] $ wfctl review start security
+    security run 004 · round 4 of 4 · 1 commit since f418ad3 · head 91fa2d2
+    run: <tmp>/shared/app/44-one/reviews/security/runs/004/run.json
+    reports: <tmp>/xdg/wfctl-private/app/44-one/reviews/security/runs/004/
+    earlier: runs 001-003 · findings unrecorded · brief.md
+    s1 claude
+    s2 claude
+    s3 claude
+    exit 0
+[44-one] $ wfctl review check security
+    security run 004 · head 91fa2d2
+    s1 claude ✓
+    s2 claude ✓
+    s3 claude ✓
+    complete: security reviewed through 91fa2d2
+    ✓ sent review notes to origin
+    exit 0
+[44-one] $ wfctl review start code
+    code run 004 · round 4 of 4 · 1 commit since f418ad3 · head 91fa2d2
+    run: <tmp>/shared/app/44-one/reviews/code/runs/004/run.json
+    reports: <tmp>/xdg/wfctl-private/app/44-one/reviews/code/runs/004/
+    earlier: runs 001-003 · findings unrecorded · brief.md
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[44-one] $ wfctl review check code
+    code run 004 · head 91fa2d2
+    c1 claude ✓
+    c2 claude ✓
+    c3 claude ✓
+    complete: code reviewed through 91fa2d2
+    ✓ sent review notes to origin
+    exit 0
+[44-two] $ wfctl auto-approve on
+    ✓ auto-approve — design gates answered into the record, review stops run through, approval moves to the PR
+    exit 0
+[44-two] $ wfctl review agent-sign-off --head e620ac7
+    ✗ security has run 4 of 4 rounds, the most review.rounds allows, and this branch has a record of 0 of them, so a person has to sign off
+      The run stops here. Ask the user to sign off with wfctl review sign-off --head e620ac7.
+    exit 1
+PASS  the agent can't sign off on 44-two, which ran none of the rounds
+PASS  nothing was written
+[44-two] $ wfctl review start code
+    ✗ code has run 4 of 4 rounds, the most review.rounds allows, and this branch has a record of 0 of them
+      Before you mention this stop to the user, even beside another question, read each commit listed below (using `git show`). Then tell them:
+        1. What those commits change.
+        2. What could go wrong if they accept those commits without a review, including any problem you saw while reading.
+      Then ask whether they accept these commits without a review, and run `wfctl review sign-off` only once they authorize it:
+        security, code: e620ac7 4b62adc b82c599 f418ad3 91fa2d2
+    exit 1
+PASS  review start asks for the user
+--- Sign off on 44-two: type e620ac7 when asked.
+[44-two] $ wfctl review sign-off
+    (typed by a person) exit 0
+PASS  a person signed off on 44-two
+[44-two] $ wfctl review start security
+    security run 001 · round 1 of 4 since the sign-off at e620ac7 · 6 commits since e344147 · head a402653
+    run: <tmp>/shared/app/44-two/reviews/security/runs/001/run.json
+    reports: <tmp>/xdg/wfctl-private/app/44-two/reviews/security/runs/001/
+    s1 claude
+    s2 claude
+    s3 claude
+    exit 0
+[44-two] $ wfctl review check security
+    security run 001 · head a402653
+    s1 claude ✓
+    s2 claude ✓
+    s3 claude ✓
+    complete: security reviewed through a402653
+    ✓ sent review notes to origin
+    exit 0
+[44-two] $ wfctl review start code
+    code run 001 · round 1 of 4 since the sign-off at e620ac7 · 6 commits since e344147 · head a402653
+    run: <tmp>/shared/app/44-two/reviews/code/runs/001/run.json
+    reports: <tmp>/xdg/wfctl-private/app/44-two/reviews/code/runs/001/
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[44-two] $ wfctl review check code
+    code run 001 · head a402653
+    c1 claude ✓
+    c2 claude ✓
+    c3 claude ✓
+    complete: code reviewed through a402653
+    ✓ sent review notes to origin
+    exit 0
+[44-two] $ wfctl review start security
+    security run 002 · round 2 of 4 since the sign-off at e620ac7 · 1 commit since a402653 · head 7dcb358
+    run: <tmp>/shared/app/44-two/reviews/security/runs/002/run.json
+    reports: <tmp>/xdg/wfctl-private/app/44-two/reviews/security/runs/002/
+    earlier: run 001 · findings unrecorded · brief.md
+    s1 claude
+    s2 claude
+    s3 claude
+    exit 0
+[44-two] $ wfctl review check security
+    security run 002 · head 7dcb358
+    s1 claude ✓
+    s2 claude ✓
+    s3 claude ✓
+    complete: security reviewed through 7dcb358
+    ✓ sent review notes to origin
+    exit 0
+[44-two] $ wfctl review start code
+    code run 002 · round 2 of 4 since the sign-off at e620ac7 · 1 commit since a402653 · head 7dcb358
+    run: <tmp>/shared/app/44-two/reviews/code/runs/002/run.json
+    reports: <tmp>/xdg/wfctl-private/app/44-two/reviews/code/runs/002/
+    earlier: run 001 · findings unrecorded · brief.md
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[44-two] $ wfctl review check code
+    code run 002 · head 7dcb358
+    c1 claude ✓
+    c2 claude ✓
+    c3 claude ✓
+    complete: code reviewed through 7dcb358
+    ✓ sent review notes to origin
+    exit 0
+[44-two] $ wfctl review start security
+    security run 003 · round 3 of 4 since the sign-off at e620ac7 · 1 commit since 7dcb358 · head 445549a
+    run: <tmp>/shared/app/44-two/reviews/security/runs/003/run.json
+    reports: <tmp>/xdg/wfctl-private/app/44-two/reviews/security/runs/003/
+    earlier: runs 001-002 · findings unrecorded · brief.md
+    s1 claude
+    s2 claude
+    s3 claude
+    exit 0
+[44-two] $ wfctl review check security
+    security run 003 · head 445549a
+    s1 claude ✓
+    s2 claude ✓
+    s3 claude ✓
+    complete: security reviewed through 445549a
+    ✓ sent review notes to origin
+    exit 0
+[44-two] $ wfctl review start code
+    code run 003 · round 3 of 4 since the sign-off at e620ac7 · 1 commit since 7dcb358 · head 445549a
+    run: <tmp>/shared/app/44-two/reviews/code/runs/003/run.json
+    reports: <tmp>/xdg/wfctl-private/app/44-two/reviews/code/runs/003/
+    earlier: runs 001-002 · findings unrecorded · brief.md
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[44-two] $ wfctl review check code
+    code run 003 · head 445549a
+    c1 claude ✓
+    c2 claude ✓
+    c3 claude ✓
+    complete: code reviewed through 445549a
+    ✓ sent review notes to origin
+    exit 0
+[44-two] $ wfctl review start security
+    security run 004 · round 4 of 4 since the sign-off at e620ac7 · 1 commit since 445549a · head 095e78a
+    run: <tmp>/shared/app/44-two/reviews/security/runs/004/run.json
+    reports: <tmp>/xdg/wfctl-private/app/44-two/reviews/security/runs/004/
+    earlier: runs 001-003 · findings unrecorded · brief.md
+    s1 claude
+    s2 claude
+    s3 claude
+    exit 0
+[44-two] $ wfctl review check security
+    security run 004 · head 095e78a
+    s1 claude ✓
+    s2 claude ✓
+    s3 claude ✓
+    complete: security reviewed through 095e78a
+    ✓ sent review notes to origin
+    exit 0
+[44-two] $ wfctl review start code
+    code run 004 · round 4 of 4 since the sign-off at e620ac7 · 1 commit since 445549a · head 095e78a
+    run: <tmp>/shared/app/44-two/reviews/code/runs/004/run.json
+    reports: <tmp>/xdg/wfctl-private/app/44-two/reviews/code/runs/004/
+    earlier: runs 001-003 · findings unrecorded · brief.md
+    c1 claude
+    c2 claude
+    c3 claude
+    exit 0
+[44-two] $ wfctl review check code
+    code run 004 · head 095e78a
+    c1 claude ✓
+    c2 claude ✓
+    c3 claude ✓
+    complete: code reviewed through 095e78a
+    ✓ sent review notes to origin
+    exit 0
+[44-two] $ wfctl review agent-sign-off --head 12516fe
+    ✓ signed off through 12516fe as auto-approve
+      Name this sign-off and 12516fe in the PR body, with the issues filed for unfixed nonmaterial findings.
+    ✓ sent review notes to origin
+    exit 0
+PASS  after 4 clean rounds of its own, the agent can sign off
+
+## A reused branch name, WFCTL_STATE_DIR set
+[33-ddd] $ wfctl auto-approve on
+    ✓ auto-approve — design gates answered into the record, review stops run through, approval moves to the PR
+    exit 0
+[33-ddd] $ wfctl auto-approve
+    auto-approve off — git doesn't show that this is the branch it was turned on for
+      Run wfctl auto-approve on to turn it on for this branch.
+    exit 0
+PASS  auto-approve is off and the line says why
+
+## A reused branch name, WFCTL_STATE_DIR not set
+[33-ddd] $ wfctl auto-approve on
+    ✓ auto-approve — design gates answered into the record, review stops run through, approval moves to the PR
+    exit 0
+[33-ddd] $ wfctl auto-approve
+    auto-approve off — git doesn't show that this is the branch it was turned on for
+      Run wfctl auto-approve on to turn it on for this branch.
+    exit 0
+PASS  auto-approve is off and the line says why
+
+0 failed
+Files kept in /tmp/wfctl-live-kqzrkpe5

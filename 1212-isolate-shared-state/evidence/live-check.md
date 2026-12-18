@@ -1,5 +1,13 @@
 # Live check in real worktrees (C27)
 
+## Status on 2026-12-18
+
+The maintainer ran the full script and `real-tmux-check.py` at `0df00de9`, the
+final commit of PR #1276, in their own terminal. The full script reported 0
+failed, including the steps with approvals (output in `live-check-0df00de9.log`).
+The restart through real `workmux` and tmux passed, and the pane received
+`/end-session restart`, `/clear`, and `/start-session`.
+
 ## Status on 2026-12-17
 
 The maintainer ran the full script at `7994270e` in their own terminal, including
