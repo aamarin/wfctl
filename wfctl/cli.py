@@ -2294,6 +2294,31 @@ def _plain_spec_dir_backup(
     )
 
 
+def _measure_at_removal(repo_root: Path, branch: str) -> None:
+    """Measure the branch so the spec push that follows carries the final
+    measurement, and never change what the hook does
+    (`removal-hook-measures-branch.md`).
+
+    Every branch is measured, as `wfctl measure` does, with or without the
+    `measure` label. A failure warns and the removal goes ahead, since the
+    measurement can be repeated from the main checkout afterward.
+    """
+    from rich.markup import escape
+
+    try:
+        from wfctl import evidence
+
+        evidence.collect(repo_root, branch)
+    except Exception as exc:  # noqa: BLE001 — a failed measurement never stops a removal
+        console.print(
+            f"[yellow]⚠[/yellow] couldn't measure {escape(branch)} ({escape(str(exc))}) — "
+            "the stored measurement is from before this removal",
+            soft_wrap=True,
+        )
+        return
+    _print_plain([f"✓ measured {branch}"])
+
+
 def _record_span(repo_root: Path | None, branch: str | None) -> None:
     """Write the removal's `worktree-span` event, and never change what the hook does.
 
@@ -2669,6 +2694,7 @@ def worktree_remove_cmd(
             # save, and workmux would then delete the untracked files. The spec
             # dir survives the removal either way, so a store that raises warns
             # and the save still runs.
+            _measure_at_removal(repo_root, branch)
             try:
                 stored = _spec_store.store(spec_dir, branch, repo_root)
             except Exception as exc:  # noqa: BLE001
@@ -2689,6 +2715,15 @@ def worktree_remove_cmd(
                 _print_plain(lines)
         else:
             _print_plain(copied.lines)
+            if spec_dir is not None and copied.outcome != "not_applicable":
+                # A measurement written here would differ from the main
+                # checkout's copy, which stops the removal, so this layout is
+                # left unmeasured and the line says how to keep one.
+                _print_plain([
+                    f"ℹ not measured: {spec_dir} is inside the worktree — run"
+                    f" `wfctl measure {branch}` and `wfctl store specs --overwrite` first"
+                    " to keep a final measurement"
+                ])
         if stops:
             console.print()
             _print_manual_route(repo_root, branch)

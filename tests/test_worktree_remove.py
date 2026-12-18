@@ -1178,6 +1178,7 @@ def _tracker(project: Path, history: Path) -> None:
     (project / ".wf-skills-manifest.json").write_text(json.dumps({"tracker": "fake"}))
 
 
+@pytest.mark.real_removal_measure
 @pytest.mark.parametrize("labelled", [True, False], ids=["measure-label", "no-label"])
 def test_removal_measures_the_branch_and_pushes_the_measurement_with_the_spec_folder(
     tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, labelled: bool,
@@ -1202,6 +1203,7 @@ def test_removal_measures_the_branch_and_pushes_the_measurement_with_the_spec_fo
     assert f"{BRANCH}/measurement.json" in _remote_files(env.remote)
 
 
+@pytest.mark.real_removal_measure
 def test_a_measurement_that_fails_warns_and_the_removal_goes_ahead(
     tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -1224,6 +1226,7 @@ def test_a_measurement_that_fails_warns_and_the_removal_goes_ahead(
     assert f"{BRANCH}/spec.md" in _remote_files(env.remote)
 
 
+@pytest.mark.real_removal_measure
 def test_a_spec_folder_inside_the_worktree_is_not_measured_and_the_removal_goes_on(
     tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
