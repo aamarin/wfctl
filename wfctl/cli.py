@@ -2372,6 +2372,11 @@ def _store_state_at_removal(repo_root: Path | None, branch: str | None) -> None:
     _print_plain(_session.report_line(result))
 
 
+@app.command("cleanup")
+def cleanup_cmd() -> None:
+    """List the worktrees whose work is merged, and remove the ones you confirm."""
+
+
 @app.command("archive-specs", hidden=True)
 @app.command(_FORMER_REMOVE_COMMAND, hidden=True)
 def worktree_remove_cmd(

@@ -255,3 +255,149 @@ def test_the_fixture_serves_its_listing_and_logs_the_call(ws: Workspace) -> None
 
     assert [e["handle"] for e in json.loads(out)] == ["main", "41-done"]
     assert ws.calls() == [["list", "--json"]]
+
+
+# --- User Story 1: the list -------------------------------------------------
+
+
+def test_the_list_marks_only_the_merged_worktree_and_changes_nothing(ws: Workspace) -> None:
+    """C1 (O1, O11, O14, O28). The list is what the user confirms, so a worktree
+    marked "remove" by mistake is the one way the cleanup loses work. Listing
+    must also leave everything as it was: no measurement, no store, no removal."""
+    ws.add("41-done", merged=True)
+    ws.add("42-open")
+    merge = git(ws.main, "rev-parse", "--short=7", "41-done")
+    specs_head = git(ws.specs, "rev-parse", "HEAD")
+
+    code, out = ws.run()
+
+    assert code == 0, out
+    assert lines(out) == [
+        f"remove  41-done  merged into main at {merge}",
+        "keep    42-open  not merged into main",
+        "1 to remove, 1 kept. Run `wfctl cleanup --remove 41-done` to remove them.",
+    ]
+    assert ws.calls() == [["list", "--json"]]
+    assert ws.measured == []
+    assert git(ws.specs, "rev-parse", "HEAD") == specs_head
+    assert str(ws.tmp / "wt" / "41-done") in ws.listed()
+
+
+def test_branches_that_merged_nothing_and_checkouts_that_cannot_go_are_kept(
+    ws: Workspace,
+) -> None:
+    """C2 (O2, O15). A branch with no commits is reachable from the trunk, and a
+    branch that merged `main` into itself shares a merge base with it, so a
+    reachability test alone would mark both done. The orphan `specs-trunk`
+    branch shares no history at all. The checkout the command runs in can't be
+    removed from under it, and the main checkout gets no line."""
+    ws.add("43-empty", commits=0)
+    back = ws.add("44-back")
+    ws.commit(ws.main, "trunk-moves")
+    git(ws.main, "push", "-q", "origin", "main")
+    git(back, "merge", "-q", "--no-edit", "main")
+    here = ws.add("45-here", merged=True)
+    tree = git(ws.main, "mktree")
+    orphan = subprocess.run(
+        ["git", "-C", str(ws.main), "commit-tree", tree, "-m", "specs"],
+        check=True, capture_output=True, text=True, input="",
+    ).stdout.strip()
+    git(ws.main, "branch", "specs-trunk", orphan)
+    git(ws.main, "worktree", "add", "-q", str(ws.tmp / "specs-wt"), "specs-trunk")
+    ws.entries.append({
+        "handle": "specs", "branch": "specs-trunk", "path": str(ws.tmp / "specs-wt"),
+        "is_main": False, "has_uncommitted_changes": False, "agent_statuses": [],
+    })
+    ws.write()
+    ws.monkeypatch.chdir(here)
+
+    code, out = ws.run()
+
+    assert code == 0, out
+    assert lines(out) == [
+        "keep    43-empty  not merged into main (no commits of its own yet)",
+        "keep    44-back  not merged into main",
+        "keep    45-here  the cleanup runs from this checkout",
+        "keep    specs  not merged into main",
+        "Nothing to remove — 4 worktrees kept.",
+    ]
+
+
+@pytest.mark.parametrize("later, reason", [(1, "1 commit after the merge"),
+                                           (2, "2 commits after the merge")])
+def test_commits_after_the_merge_keep_the_worktree_and_are_counted(
+    ws: Workspace, later: int, reason: str,
+) -> None:
+    """C3 (O3). A merged PR says nothing about commits made after it, which is
+    why the record reads the merge from git. The 1-commit case is the boundary
+    of the count, and the singular has to read right."""
+    ws.add("46-more", merged=True, later=later)
+
+    code, out = ws.run()
+
+    assert code == 0, out
+    assert f"keep    46-more  {reason}" in lines(out)
+
+
+def test_uncommitted_changes_and_a_working_agent_keep_a_merged_worktree(ws: Workspace) -> None:
+    """C4 (O4, O28). Workmux reports both, and wfctl doesn't work them out again.
+    A worktree with either one is still in use, whatever git says about the
+    branch, and each kept line carries one reason."""
+    ws.add("47-dirty", merged=True)
+    ws.add("48-busy", merged=True)
+    ws.set("47-dirty", has_uncommitted_changes=True)
+    ws.set("48-busy", agent_statuses=["done", "working"])
+
+    code, out = ws.run()
+
+    assert code == 0, out
+    assert lines(out) == [
+        "keep    47-dirty  uncommitted changes",
+        "keep    48-busy  an agent is working in it",
+        "Nothing to remove — 2 worktrees kept.",
+    ]
+
+
+def test_an_unreachable_origin_stops_the_list_before_workmux_is_asked(ws: Workspace) -> None:
+    """C10 (O10). Without a fresh trunk, a branch merged since the last fetch
+    reads as unmerged, and one whose merge was reverted on `origin` could read
+    as merged, so the command stops instead of guessing."""
+    ws.add("41-done", merged=True)
+    ws.origin.rename(ws.tmp / "origin-away.git")
+
+    code, out = ws.run()
+
+    assert code == 1
+    assert out.startswith("✗ couldn't fetch main from origin"), out
+    assert "remove  " not in out
+    assert ws.calls() == []
+
+
+def test_no_workmux_on_path_stops_with_a_message(ws: Workspace) -> None:
+    """C17 (O17). Without workmux there is no way to know whether an agent is
+    working in a worktree, so nothing can be marked removable."""
+    only_git = ws.tmp / "only-git"
+    only_git.mkdir()
+    (only_git / "git").symlink_to(shutil.which("git") or "/usr/bin/git")
+    ws.add("41-done", merged=True)
+    ws.monkeypatch.setenv("PATH", str(only_git))
+
+    code, out = ws.run()
+
+    assert code == 1
+    assert "✗ couldn't run `workmux list --json`" in out
+    assert "remove  " not in out
+
+
+@pytest.mark.parametrize("listing", ["not json", '{"handle": "x"}', '[{"handle": "x"}]'])
+def test_a_malformed_listing_stops_with_a_message(ws: Workspace, listing: str) -> None:
+    """C17 (O17). A listing wfctl can't read can't say a worktree is idle, and
+    reading a missing `has_uncommitted_changes` as false would mark it idle."""
+    ws.add("41-done", merged=True)
+    ws.listing.write_text(listing)
+
+    code, out = ws.run()
+
+    assert code == 1
+    assert "✗ couldn't read `workmux list --json`" in out
+    assert "remove  " not in out
