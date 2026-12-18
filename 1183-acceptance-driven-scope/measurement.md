@@ -8,10 +8,12 @@
 | code 2 | correction | new commits |
 | code 3 | correction | new commits |
 | code 4 | changed-input | new commits |
+| code 5 | correction | new commits |
 | security 1 | first | first |
 | security 2 | correction | new commits |
 | security 3 | correction | new commits |
 | security 4 | changed-input | new commits |
+| security 5 | correction | new commits |
 | plan 1 | first | first |
 | plan 2 | correction | changed input |
 | plan 3 | correction | changed input |
@@ -30,10 +32,12 @@
 | code 2 | 1 warning, 1 nit | 1 | completed |
 | code 3 | 2 nit | unavailable | completed |
 | code 4 | 1 nit | unavailable | completed |
+| code 5 | 2 warning, 1 nit | unavailable | completed |
 | security 1 | 1 low | 0 | completed |
 | security 2 | 1 low | 0 | completed |
 | security 3 | none | 0 | completed |
 | security 4 | none | unavailable | completed |
+| security 5 | 2 low | unavailable | completed |
 | plan 1 | 5 blocker, 16 major, 3 minor | 8 | unsatisfied |
 | plan 2 | 7 major, 3 minor | 8 | satisfied |
 | plan 3 | 5 major, 6 minor | 7 | satisfied |
@@ -58,9 +62,15 @@
 | testing 1 | 9 | 0 | 51 | 0 | 9 applied |
 | testing 2 | 1 | 0 | 60 | 1 | none |
 
-- Verify runs: 23, of which 18 passed
+- Verify runs: 25, of which 20 passed
 - Sign-offs: 2
 - PR: 1,297
+
+### More review
+
+| Approved | Delivery | Rounds added | Reason | How |
+| --- | --- | --- | --- | --- |
+| 2026-12-18T16:53:42Z | 1 | 1 | Fix CodeRabbit's findings on #1297 | terminal |
 
 ## What it cost
 
@@ -70,10 +80,12 @@
 | code 2 | 12,058 | 2m 34s |
 | code 3 | 8,219 | 1m 49s |
 | code 4 | 3,601 | 2m 21s |
+| code 5 | 11,122 | 2m 23s |
 | security 1 | 15,938 | 3m 00s |
 | security 2 | 8,985 | 2m 03s |
 | security 3 | 5,652 | 1m 13s |
 | security 4 | 3,417 | 2m 20s |
+| security 5 | 12,975 | 2m 58s |
 | plan 1 | unavailable | unavailable |
 | plan 2 | unavailable | unavailable |
 | plan 3 | unavailable | unavailable |
@@ -86,43 +98,44 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 5,912 | measured |
-| tokens.cache_write | 19,155,832 | measured |
-| tokens.cache_read | 455,532,099 | measured |
-| tokens.output | 2,624,253 | measured |
-| calls | 2,873 | measured |
-| agent_time | 37,758 | measured |
-| agent_effort | 43,879 | partial |
+| tokens.input | 6,186 | measured |
+| tokens.cache_write | 20,094,218 | measured |
+| tokens.cache_read | 474,452,187 | measured |
+| tokens.output | 2,737,875 | measured |
+| calls | 3,004 | measured |
+| agent_time | 39,296 | measured |
+| agent_effort | 45,666 | partial |
 | uncertain_effort | 177 | measured |
-| measuring_time | 147 | measured |
-| waiting_time | 159,320 | measured |
-| prompts | 314 | measured |
+| measuring_time | 161 | measured |
+| waiting_time | 161,156 | measured |
+| prompts | 335 | measured |
 | compactions | 14 | measured |
-| review_time | 1,680 | measured |
-| restarts | 31 | measured |
+| review_time | 2,001 | measured |
+| restarts | 34 | measured |
 | session_start | 2026-12-15T14:56:52Z | measured |
-| session_end | 2026-12-18T15:22:46Z | measured |
+| session_end | 2026-12-18T17:05:16Z | measured |
 | pr_opened | 1,297 | measured |
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
-| unattributed | 2 | 535 | — | — | 5 |
+| unattributed | 78 | 46390 | — | — | 519 |
 | planning | 250 | 342633 | 0 | 342633 | 5303 |
-| review | 372 | 505711 | 124665 | 381046 | 6014 |
-| correction | 130 | 125797 | 0 | 125797 | 2841 |
+| review | 399 | 537234 | 148762 | 388472 | 6575 |
+| correction | 145 | 140597 | 0 | 140597 | 2991 |
 | implementation | 2042 | 1551604 | 0 | 1551604 | 26363 |
-| verification | 77 | 97973 | 0 | 97973 | 1960 |
+| verification | 90 | 119417 | 0 | 119417 | 2461 |
 
-- Attributed: 100% of output tokens (5% recorded, 95% inferred)
-- Unattributed: no-step-event 535
+- Attributed: 98% of output tokens (5% recorded, 93% inferred)
+- Unattributed: no-evidence-after-review 45,855, no-step-event 535
 - Usage collection: measured
 
 | Position | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
 | unknown | 2 | 535 | 5 |
 | planning | 536 | 755687 | 10609 |
-| implementation | 2197 | 1768390 | 30005 |
-| review | 138 | 99641 | 1867 |
+| implementation | 2240 | 1812652 | 30677 |
+| review | 144 | 104315 | 1934 |
+| complete | 82 | 64686 | 987 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 
