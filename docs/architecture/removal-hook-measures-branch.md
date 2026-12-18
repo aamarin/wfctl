@@ -60,9 +60,11 @@ The hook doesn't decide whether a failed measurement keeps the worktree. Measuri
 
 ## Consequences
 
-Every removal takes about 5 more seconds, the time `wfctl measure` took on `1212-isolate-shared-state`. A repository without a spec store still gets the measurement in its spec folder, which the hook then saves the way it saves any spec folder.
+Every removal takes about 5 more seconds, the time `wfctl measure` took on `1212-isolate-shared-state`. A spec folder inside the worktree isn't measured by the hook. The hook compares that folder with the main checkout's copy, and a new measurement that differs from an earlier copy would stop the removal. In that layout the hook prints a line naming the two commands that keep a final measurement, and the removal goes on as it does today.
 
 ## Log
 
 - 2026-12-18  proposed    — #1287: the maintainer's comment asks the hook to save the final measurement on every removal
+- 2026-12-18  accepted    — by the agent under auto-approve, with no person asked
+- 2026-12-18  amended     — #1287 plan: the hook doesn't measure a spec folder inside the worktree, found while placing the call
 - 2026-12-18  accepted    — by the agent under auto-approve, with no person asked
