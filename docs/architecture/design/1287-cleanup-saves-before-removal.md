@@ -21,7 +21,7 @@ The maintainer decided on 2026-12-17 that the cleanup skill only calls commands,
 
 ## Assumed
 
-- `workmux remove <handle>` removes a clean worktree without asking for confirmation when no terminal is attached. If it asks, the command can't remove anything without `--force`, which the issue rules out, and the plan has to find another route. The first walkthrough checks this.
+- `workmux remove -k <handle>` removes a clean worktree without asking for confirmation when no terminal is attached. A plain `workmux remove` asks, because it compares the branch with the local `main`, which is usually behind `origin/main`. With no terminal it aborts and still exits 0. Both were checked on 2026-12-18.
 - A spec store push from the `main` checkout reaches the same remote as one from the worktree, since the spec store is one repository outside both.
 
 ## Direct baseline
@@ -33,7 +33,7 @@ The skill runs, for each worktree it chose, `wfctl measure <branch>`, then a new
 A new `wfctl cleanup` command in the session continuity package does the work in two modes:
 
 1. With no option, it fetches the trunk and prints each worktree as "remove" or "keep" with the reason, and changes nothing.
-2. With `--remove`, it reads the same list again. For each worktree it can remove, it measures the branch and stores its spec folder. If either fails, it keeps that worktree, names the failed command, and moves to the next one. Otherwise it runs `workmux remove <handle>`, and the hook saves the rest. After the last removal it runs the state push once and reports whether it pushed.
+2. With `--remove`, it reads the same list again. For each worktree it can remove, it measures the branch and stores its spec folder. If either fails, it keeps that worktree, names the failed command, and moves to the next one. Otherwise it runs `workmux remove -k <handle>`, and the hook saves the rest. Since workmux exits 0 when it aborts, the command then checks that the worktree is gone. Only then does it delete the local branch, and only while the branch still points at the commit the merge check passed. After the last removal it runs the state push once and reports whether it pushed.
 
 Before `--remove` changes anything, it checks that the installed wfctl is current, since the hook that `workmux remove` runs is the installed one. In wfctl's own repository, current means the installed package's files match the trunk's. Elsewhere, it means the installed version is the latest release. If it isn't current, the command stops and prints the reinstall command for the user to run.
 
