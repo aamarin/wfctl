@@ -720,3 +720,174 @@ def test_a_branch_that_moved_since_the_check_is_kept_after_its_worktree_goes(
     assert ws.has_branch("41-done")
     assert (f"⚠ 41-done: kept branch 41-done — it moved since the check"
             f" ({checked} → {moved_to[:7]})") in out
+
+
+
+# --- Gap analysis (T031): decisions the cases above left on one side ---------
+
+
+@pytest.mark.parametrize("entry", [
+    42,
+    {"handle": "x", "path": "/x", "branch": 5, "has_uncommitted_changes": False,
+     "agent_statuses": []},
+    {"handle": "x", "path": "/x", "branch": "x", "agent_statuses": []},
+    {"handle": "x", "path": "/x", "branch": "x", "has_uncommitted_changes": False,
+     "agent_statuses": "done"},
+], ids=["not-an-object", "branch-not-a-name", "no-uncommitted-flag", "statuses-not-a-list"])
+def test_a_listing_entry_with_a_missing_or_wrong_field_stops_with_a_message(
+    ws: Workspace, entry: object,
+) -> None:
+    """C29 (O17). C17's listings stop at the JSON or the handle check, so none
+    of them reached the rule the listing parser exists for: a missing
+    `has_uncommitted_changes` read as false would mark a dirty worktree idle."""
+    ws.add("41-done", merged=True)
+    ws.listing.write_text(json.dumps([entry]))
+
+    code, out = ws.run()
+
+    assert code == 1
+    assert "✗ couldn't read `workmux list --json`" in out
+    assert "remove  " not in out
+
+
+def test_a_workmux_listing_that_exits_non_zero_stops_with_its_last_line(ws: Workspace) -> None:
+    """C30 (O17). A workmux that fails prints why on its last line, and the
+    cleanup has no listing to judge anything by."""
+    ws.add("41-done", merged=True)
+    ws.listing.unlink()
+
+    code, out = ws.run()
+
+    assert code == 1
+    assert "✗ couldn't read `workmux list --json` (FileNotFoundError" in out
+    assert "remove  " not in out
+
+
+def test_a_workmux_listing_that_hangs_reads_as_never_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C31 (O17). A hung workmux gave no answer at all, so the message says it
+    couldn't be run rather than that its output couldn't be read."""
+    from wfctl.session import ListingError, _cleanup
+
+    def hangs(argv: object, **kwargs: object) -> object:
+        raise subprocess.TimeoutExpired(cmd="workmux", timeout=_cleanup.LIST_TIMEOUT)
+
+    monkeypatch.setattr(_cleanup, "_run", hangs)
+
+    with pytest.raises(ListingError) as raised:
+        _cleanup.read_listing(tmp_path)
+
+    assert raised.value.ran is False
+    assert f"no answer after {_cleanup.LIST_TIMEOUT} s" in str(raised.value)
+
+
+def test_a_worktree_with_no_branch_checked_out_is_kept(ws: Workspace) -> None:
+    """C32 (O15). A detached worktree has no branch for the merge rule to read,
+    so it gets the first reason `data-model.md` lists, and never "remove"."""
+    path = ws.tmp / "wt" / "detached"
+    git(ws.main, "worktree", "add", "-q", "--detach", str(path), "main")
+    ws.entries.append({
+        "handle": "detached", "branch": None, "path": str(path), "is_main": False,
+        "has_uncommitted_changes": False, "agent_statuses": [],
+    })
+    ws.write()
+
+    code, out = ws.run()
+
+    assert code == 0, out
+    assert lines(out) == [
+        "keep    detached  no branch checked out",
+        "Nothing to remove — 1 worktree kept.",
+    ]
+
+
+def test_a_listing_that_fails_on_the_recheck_keeps_every_later_handle(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C33 (O18). Each handle after the first is judged again from a new
+    listing. If that listing fails, a worktree it can't judge stays, and the
+    handle already removed stays removed."""
+    from wfctl import session
+
+    ws.add("51-first", merged=True)
+    second = ws.add("52-second", merged=True)
+    real = session.read_listing
+    reads: list[int] = []
+
+    def fails_on_the_second_read(repo_root: Path) -> object:
+        reads.append(1)
+        if len(reads) >= 2:
+            raise session.ListingError("workmux went away")
+        return real(repo_root)
+
+    monkeypatch.setattr("wfctl.session.read_listing", fails_on_the_second_read)
+
+    code, out = ws.run("--remove", "51-first", "52-second")
+
+    assert code == 1
+    assert _removes(ws) == ["51-first"]
+    assert ("✗ 52-second: kept — couldn't read `workmux list` again (workmux went away)"
+            in out)
+    assert str(second) in ws.listed() and ws.has_branch("52-second")
+
+
+def test_a_spec_folder_that_cannot_be_found_keeps_the_worktree(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C34 (O7). Without the spec folder's location the cleanup can't tell
+    whether it is inside the worktree or store it, so the worktree stays and
+    nothing is measured."""
+    path = ws.add("41-done", merged=True)
+
+    def unreadable(branch: str, repo_root: Path) -> Path:
+        raise ValueError("bad manifest")
+
+    monkeypatch.setattr("wfctl.cli.resolve_spec_dir", unreadable)
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 1
+    assert "✗ 41-done: kept — couldn't find the spec folder (bad manifest)" in out
+    assert _removes(ws) == [] and ws.measured == []
+    assert str(path) in ws.listed()
+
+
+def test_a_spec_store_that_raises_keeps_the_worktree(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C35 (O7). C7 covers a store that reports a failure. One that raises must
+    keep the worktree the same way rather than end the run."""
+    path = ws.add("41-done", merged=True)
+
+    def raises(*args: object) -> object:
+        raise OSError("disk full")
+
+    monkeypatch.setattr("wfctl._spec_store.store", raises)
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 1
+    assert "✗ 41-done: kept — `wfctl store specs` didn't store the spec folder" in out
+    assert "✗ store failed: disk full" in out
+    assert _removes(ws) == []
+    assert str(path) in ws.listed()
+
+
+def test_a_state_push_that_raises_is_reported_and_exits_1(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C36 (O8, O26). The worktree is already gone when the state push runs, so
+    a push that raises is reported, and the exit says the run didn't finish."""
+    ws.add("41-done", merged=True)
+
+    def raises(*args: object) -> object:
+        raise OSError("state repo locked")
+
+    monkeypatch.setattr("wfctl.session.store_state", raises)
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 1
+    assert _removes(ws) == ["41-done"]
+    assert "⚠ couldn't store the state dir (state repo locked)" in out

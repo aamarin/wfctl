@@ -169,3 +169,46 @@ def test_a_release_check_that_cannot_reach_the_network_stops(tmp_path: Path) -> 
 
     assert not answer.current
     assert "couldn't check the latest release" in answer.line
+
+
+def test_a_trunk_tree_that_cannot_be_read_stops_the_directory_check(tmp_path: Path) -> None:
+    """C37 (O9). With no `origin/<trunk>` tree to compare with, an empty
+    comparison would find no file that differs and read as current."""
+    root = repo(tmp_path)
+    package = installed(tmp_path, **{"__init__.py": "", "a.py": "A = 1\n"})
+
+    answer = installed_is_current(
+        root, "gone", latest_release=lambda: "0.33.0", requirement=REQUIREMENT,
+        origin=directory(root), package=package, version="0.33.0",
+    )
+
+    assert not answer.current
+    assert "couldn't tell whether the installed wfctl matches origin/gone" in answer.line
+    assert "uv tool install --force" in answer.remedy
+
+
+def test_a_git_install_with_no_trunk_tip_to_compare_stops(tmp_path: Path) -> None:
+    """C37 (O9). A git install is current only at the trunk's tip, so a trunk
+    that can't be found leaves nothing to call current."""
+    root = repo(tmp_path)
+    origin = Origin(Kind.VCS, "https://example.invalid/wfctl.git", "0" * 40, vcs="git")
+
+    answer = installed_is_current(
+        root, "gone", latest_release=lambda: "0.33.0", requirement=REQUIREMENT,
+        origin=origin, version="0.33.0",
+    )
+
+    assert not answer.current
+    assert "couldn't tell where origin/gone is" in answer.line
+    assert answer.remedy == f"uv tool install --force {origin.requirement}"
+
+
+def test_a_version_that_cannot_be_compared_stops_the_release_check(tmp_path: Path) -> None:
+    """C37 (O9). A local build's version, such as `0.33.0.dev1+g1234`, has no
+    order against a release tag, and the check must not guess one."""
+    root = repo(tmp_path, name="someone-else")
+
+    answer = check(root, Origin(Kind.INDEX), version="0.33.0.dev1+g1234", latest="0.33.0")
+
+    assert not answer.current
+    assert "couldn't compare wfctl 0.33.0.dev1+g1234 with the latest release 0.33.0" in answer.line
