@@ -24,6 +24,8 @@ from typing import Literal
 # workmux that hangs must not hang the cleanup with it.
 LIST_TIMEOUT = 30
 
+REMOVE_TIMEOUT = 600
+
 
 class ListingError(Exception):
     """Workmux couldn't be run, or printed something that isn't its listing.

@@ -400,3 +400,323 @@ def test_a_malformed_listing_stops_with_a_message(ws: Workspace, listing: str) -
     assert code == 1
     assert "✗ couldn't read `workmux list --json`" in out
     assert "remove  " not in out
+
+
+# --- User Story 2: the removal ---------------------------------------------
+
+
+def _removes(ws: Workspace) -> list[str]:
+    """The handles workmux was asked to remove, in order."""
+    return [call[2] for call in ws.calls() if call[:2] == ["remove", "-k"]]
+
+
+def test_a_removed_worktree_is_measured_and_stored_first_and_its_branch_deleted(
+    ws: Workspace,
+) -> None:
+    """C28, second variant (O30), and PR-029. Workmux is called with `-k`,
+    since the plain form prompts and then aborts with exit 0 when the local
+    `main` is behind `origin/main`. The cleanup then deletes the branch itself,
+    and its upstream section with it, so a later branch of the same name
+    doesn't inherit it."""
+    path = ws.add("41-done", merged=True)
+    git(ws.main, "config", "branch.41-done.remote", "origin")
+    tip = git(ws.main, "rev-parse", "--short=7", "41-done")
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 0, out
+    assert ws.calls()[-1] == ["remove", "-k", "41-done"]
+    assert ws.measured == ["41-done"]
+    assert "41-done/measurement.json" in git(ws.spec_remote, "ls-tree", "-r", "--name-only",
+                                              "specs-trunk")
+    assert str(path) not in ws.listed()
+    assert not ws.has_branch("41-done")
+    section = subprocess.run(["git", "-C", str(ws.main), "config", "--get", "branch.41-done.remote"],
+                             capture_output=True)
+    assert section.returncode != 0
+    assert f"✓ 41-done: deleted branch 41-done at {tip}" in out
+    assert "Removed 1 of 1 worktrees." in out
+
+
+def test_a_failed_spec_push_keeps_that_worktree_and_the_next_one_is_still_removed(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C7 (O7, O14). The hook lets a removal go ahead when its spec push fails,
+    since the commit stays in the spec store on disk. The cleanup is stricter:
+    a worktree it can't save stays, the report names the command to run, and
+    one failure doesn't stop the others."""
+    from wfctl import _spec_store
+
+    first = ws.add("51-first", merged=True)
+    ws.add("52-second", merged=True)
+    real = _spec_store.store
+
+    def unreachable_for_first(spec_dir: object, branch: str, repo_root: object) -> object:
+        if branch != "51-first":
+            return real(spec_dir, branch, repo_root)  # type: ignore[arg-type]
+        away = ws.spec_remote.with_name("away.git")
+        ws.spec_remote.rename(away)
+        try:
+            return real(spec_dir, branch, repo_root)  # type: ignore[arg-type]
+        finally:
+            away.rename(ws.spec_remote)
+
+    monkeypatch.setattr(_spec_store, "store", unreachable_for_first)
+
+    code, out = ws.run("--remove", "51-first", "52-second")
+
+    assert code == 1
+    assert _removes(ws) == ["52-second"]
+    assert "✗ 51-first: kept — `wfctl store specs` didn't store the spec folder" in out
+    assert "is unreachable" in out
+    assert str(first) in ws.listed() and ws.has_branch("51-first")
+    assert not ws.has_branch("52-second")
+
+
+def test_a_failed_measurement_keeps_that_worktree_and_names_wfctl_measure(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C7, second variant (O7). A measurement that fails leaves the spec store
+    with the older one, so the worktree stays until `wfctl measure` works."""
+    ws.add("51-first", merged=True)
+    ws.add("52-second", merged=True)
+    stub = __import__("wfctl.evidence", fromlist=["collect"]).collect
+
+    def fails_for_first(repo_root: Path, branch: str, *a: object, **k: object) -> object:
+        if branch == "51-first":
+            raise OSError("no logs folder")
+        return stub(repo_root, branch)
+
+    monkeypatch.setattr("wfctl.evidence.collect", fails_for_first)
+
+    code, out = ws.run("--remove", "51-first", "52-second")
+
+    assert code == 1
+    assert _removes(ws) == ["52-second"]
+    assert "✗ 51-first: kept — `wfctl measure 51-first` failed (no logs folder)" in out
+
+
+@pytest.mark.parametrize("outcome, code", [("busy", 1), ("pushed", 0)])
+def test_the_state_push_runs_once_after_the_last_removal(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch, outcome: str, code: int,
+) -> None:
+    """C8 (O8, O26). The hook pushes the state during each removal, and another
+    process holding the state repository makes that push give up. So the
+    cleanup pushes once more at the end, without waiting (#993), and a push it
+    couldn't make is a failure the exit code reports, as `wfctl store state`
+    does."""
+    from wfctl.session import StateStoreResult, report_line
+
+    ws.add("41-done", merged=True)
+    ws.add("42-done", merged=True)
+    result = StateStoreResult(outcome, path=str(ws.state), top=str(ws.state),  # type: ignore[arg-type]
+                              upstream="origin/main", files=1, pushed=1, sha="a1b2c3d",
+                              lock_file=str(ws.state / ".git" / "index.lock"))
+    pushes: list[object] = []
+    monkeypatch.setattr("wfctl.session.store_state",
+                        lambda *a: (pushes.append(a), result)[1])
+
+    got, out = ws.run("--remove", "41-done", "42-done")
+
+    assert got == code, out
+    assert len(pushes) == 1
+    assert report_line(result)[0] in out
+    assert out.index(report_line(result)[0]) > out.index("42-done: deleted branch")
+
+
+def test_a_stale_install_stops_the_removal_before_anything_changes(ws: Workspace) -> None:
+    """C9's command half (O9). The hook `workmux remove` runs is the installed
+    wfctl, so a stale one would remove with an older hook. The command prints
+    the reinstall and never runs it."""
+    ws.add("41-done", merged=True)
+    ws.current(False, "the installed wfctl's files don't match origin/main",
+               "uv tool install --force /somewhere")
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 1
+    assert lines(out) == [
+        "✗ the installed wfctl's files don't match origin/main",
+        "    uv tool install --force /somewhere",
+        "nothing removed",
+    ]
+    assert ws.calls() == []
+    assert ws.measured == []
+
+
+def test_a_handle_that_changed_since_the_list_is_kept_and_no_other_is_removed(
+    ws: Workspace,
+) -> None:
+    """C18 (O18). The worktree's own agent writes both in-use flags, and it can
+    start work between the list and the removal, so each handle is judged again.
+    A removable worktree the user wasn't shown, or didn't confirm, stays."""
+    ws.add("41-done", merged=True)
+    edited = ws.add("42-edited", merged=True)
+    unasked = ws.add("43-unasked", merged=True)
+    ws.set("42-edited", has_uncommitted_changes=True)
+
+    code, out = ws.run("--remove", "41-done", "42-edited")
+
+    assert code == 1
+    assert _removes(ws) == ["41-done"]
+    assert "✗ 42-edited: kept — uncommitted changes" in out
+    assert str(edited) in ws.listed() and str(unasked) in ws.listed()
+    assert ws.has_branch("43-unasked")
+
+
+def test_a_spec_folder_with_nowhere_to_push_counts_as_stored(
+    ws: Workspace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C19 (O19). A plain folder outside the worktree survives the removal, and
+    the store's answer that it has nowhere to push is the answer the hook acts
+    on too (FR-016)."""
+    plain = tmp_path / "plain-specs"
+    plain.mkdir()
+    ws.specs = plain
+    monkeypatch.setenv("WFCTL_SPEC_DIR", str(plain))
+    ws.add("41-done", merged=True)
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 0, out
+    assert _removes(ws) == ["41-done"]
+    assert "is not backed up anywhere" in out or "not in a spec store" in out
+
+
+def test_a_spec_folder_inside_the_worktree_keeps_it_and_nothing_is_saved(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C21 (O22). Measuring into a spec folder inside the worktree writes a file
+    the hook then finds differing from the main checkout's copy, which stops
+    the removal. So the cleanup keeps such a worktree and says what to do."""
+    monkeypatch.delenv("WFCTL_SPEC_DIR")
+    path = ws.add("41-done", merged=True, spec=False)
+    (path / "specs" / "41-done").mkdir(parents=True)
+    (path / "specs" / "41-done" / "spec.md").write_text("s\n")
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 1
+    assert ("✗ 41-done: kept — spec folder is inside the worktree, so store it from that"
+            " worktree, then run the cleanup again") in out
+    assert ws.measured == []
+    assert _removes(ws) == []
+
+
+def test_no_command_the_cleanup_runs_removes_a_worktree_with_git_or_force(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C23 (O14). The fake workmux logs only its own calls, so a cleanup that
+    removed a worktree with git, or retried with `--force`, would pass every
+    other case. This one reads every command the process starts."""
+    seen: list[list[str]] = []
+    real = subprocess.Popen
+
+    class Recording(real):  # type: ignore[misc, valid-type]
+        def __init__(self, args: object, *rest: object, **kwargs: object) -> None:
+            seen.append([str(a) for a in args] if isinstance(args, (list, tuple)) else [str(args)])
+            super().__init__(args, *rest, **kwargs)  # type: ignore[arg-type]
+
+    ws.add("41-done", merged=True)
+    ws.add("42-fails", merged=True)
+    ws.on_remove("42-fails", do="fail")
+    monkeypatch.setattr(subprocess, "Popen", Recording)
+
+    ws.run("--remove", "41-done", "42-fails")
+
+    assert any(argv[:4] == ["workmux", "remove", "-k", "41-done"] for argv in seen), seen
+    assert not [a for a in seen if a[:1] == ["git"] and "worktree" in a and "remove" in a]
+    assert not [a for a in seen if "--force" in a]
+
+
+def test_a_failed_or_slow_workmux_keeps_the_worktree_and_the_next_is_removed(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C26 (O24, O26). Workmux's exit code is the first sign a removal didn't
+    happen. A removal still running at the time limit isn't killed, since the
+    hook it runs may be partway through a push, and its branch stays, since the
+    cleanup deletes a branch only after its worktree is gone."""
+    from wfctl.session import _cleanup
+
+    monkeypatch.setattr(_cleanup, "REMOVE_TIMEOUT", 1)
+    ws.add("61-fails", merged=True)
+    slow = ws.add("62-slow", merged=True)
+    ws.add("63-ok", merged=True)
+    marker = ws.tmp / "slow-finished"
+    ws.on_remove("61-fails", do="fail")
+    ws.on_remove("62-slow", do="sleep", seconds=3, marker=str(marker))
+
+    code, out = ws.run("--remove", "61-fails", "62-slow", "63-ok")
+
+    assert code == 1
+    assert "✗ 61-fails: not removed — `workmux remove -k 61-fails` exited 1" in out
+    assert "workmux: something went wrong" in out
+    assert ("✗ 62-slow: not removed — `workmux remove -k 62-slow` still running after 1 s,"
+            " check `workmux list`") in out
+    assert ws.has_branch("61-fails") and ws.has_branch("62-slow")
+    assert not ws.has_branch("63-ok")
+    import time
+    for _ in range(100):
+        if marker.exists():
+            break
+        time.sleep(0.1)
+    assert marker.exists(), "the timed-out removal was killed"
+    assert str(slow) not in ws.listed()
+
+
+def test_an_unknown_handle_runs_nothing_and_pushes_no_state(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C27 (O25, O26, O27). A mistyped handle must not reach workmux, and with
+    nothing removed the hook never wrote state, so there is nothing to push."""
+    ws.add("41-done", merged=True)
+    pushes: list[object] = []
+    monkeypatch.setattr("wfctl.session.store_state", lambda *a: pushes.append(a))
+
+    code, out = ws.run("--remove", "99-nope")
+
+    assert code == 1
+    assert "✗ 99-nope: no such worktree" in out
+    assert ws.calls() == [["list", "--json"]]
+    assert ws.measured == []
+    assert pushes == []
+
+
+def test_a_workmux_that_exits_zero_but_leaves_the_worktree_is_not_a_removal(
+    ws: Workspace,
+) -> None:
+    """C28, first variant (O30). Workmux exits 0 when it aborts at its own
+    prompt, so the exit code can't say the worktree is gone. The branch is
+    deleted only once git no longer lists the worktree."""
+    path = ws.add("41-done", merged=True)
+    ws.on_remove("41-done", do="stay")
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 1
+    assert ("✗ 41-done: not removed — `workmux remove -k 41-done` exited 0 but the worktree"
+            " is still listed") in out
+    assert str(path) in ws.listed()
+    assert ws.has_branch("41-done")
+
+
+def test_a_branch_that_moved_since_the_check_is_kept_after_its_worktree_goes(
+    ws: Workspace,
+) -> None:
+    """C28, third variant (O30, PR-028). A commit made after the merge check is
+    work the check never saw, so the branch is deleted only at the commit the
+    check passed. The worktree is already gone by then, and the exit is 1 so
+    the skill reports the branch left behind."""
+    path = ws.add("41-done", merged=True)
+    checked = git(ws.main, "rev-parse", "--short=7", "41-done")
+    ws.commit(ws.main, "elsewhere")
+    moved_to = git(ws.main, "rev-parse", "HEAD")
+    ws.on_remove("41-done", do="move", to=moved_to)
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 1
+    assert str(path) not in ws.listed()
+    assert ws.has_branch("41-done")
+    assert (f"⚠ 41-done: kept branch 41-done — it moved since the check"
+            f" ({checked} → {moved_to[:7]})") in out

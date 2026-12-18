@@ -2402,7 +2402,10 @@ def _cleanup_verdicts(repo_root: Path) -> tuple[str, list["_session.WorktreeVerd
 
 
 @app.command("cleanup")
-def cleanup_cmd() -> None:
+def cleanup_cmd(
+    handles: list[str] = typer.Argument(None, help="With --remove, the worktrees to remove."),
+    remove: bool = typer.Option(False, "--remove", help="Save and remove the HANDLEs given."),
+) -> None:
     """List each worktree as "remove" or "keep" with its reason, and change nothing.
 
     A worktree reads "remove" only when its branch merged into the trunk on
