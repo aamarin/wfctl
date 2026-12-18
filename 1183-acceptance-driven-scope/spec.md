@@ -69,6 +69,8 @@ A review raises several findings. The agent decides for each one whether it belo
 2. **Given** a valid finding that asks for a new requirement, **When** the agent resolves it, **Then** it asks the maintainer and adds nothing.
 3. **Given** a required security or correctness fix, **When** the agent resolves it, **Then** it fixes it or asks, and filing an issue doesn't close it.
 4. **Given** a material defect whose fix changes no requirement but goes against an accepted architecture decision, or needs an action the agent isn't authorized to take, **When** the agent resolves it, **Then** it asks the maintainer and doesn't make that fix.
+5. **Given** a limitation the maintainer accepted on a condition, and new evidence that the condition fails, **When** the agent judges the finding, **Then** it reassesses the limitation, and an unlikely cause isn't its reason to keep the acceptance.
+6. **Given** a violation that the system's own operation causes and that outside programs could also cause, **When** the agent recommends a correction, **Then** it covers the operation the system controls, and names the outside programs as a residual risk.
 
 ---
 
@@ -179,16 +181,27 @@ Review keeps finding defects that earlier corrections caused. The agent looks at
   | --- | --- | --- |
   | Material and in the agreed outcome | Fixed on the branch | Agent |
   | Valid but nonmaterial | Deferred to an issue, or fixed when it's trivial | Agent |
-  | Already in the base, nonmaterial | Filed separately | Agent |
-  | Already in the base, material | Fixed, or asked when the fix doesn't belong on the branch | Agent, then maintainer |
+  | Already in the base, nonmaterial | Tracked in an existing or new issue, even when the fix is trivial | Agent |
+  | Already in the base, material | Fixed when it keeps the branch from meeting an agreed criterion. Otherwise fixed, or asked when the fix doesn't belong on the branch | Agent, then maintainer |
   | Not supported by the code | Rejected with the check that settled it | Agent |
   | A mandatory obligation with no evidence | Stays open | Maintainer, to waive it |
   | Adds a requirement | Asked, even under auto-approve | Maintainer |
 
   The skill MUST limit every fix in this table. The agent makes a fix itself only when the fix stays within the accepted requirements, the accepted architecture decisions, and the authorization the agent already has. Otherwise it asks the maintainer, even under auto-approve.
 
+  The maintainer added these rules on 2026-12-16, after C26 failed:
+  1. Before the agent calls a finding nonmaterial, it MUST look for the requirement the finding might break in the spec, the contracts, and the docs for that code.
+  2. An unresolved scope decision MUST hold only the findings that depend on it. The agent assesses and classifies the rest without waiting.
+  3. A defect that is out of scope MUST be tracked in an issue, however small the fix is. One that was already in the base isn't automatically out of scope.
+  4. Each row of the agent's report MUST name the requirement or consequence, the evidence, and who decides.
+
 - **FR-015**: The skill MUST say that severity alone doesn't decide scope, and that moving required security or correctness work to another issue isn't an exception.
 - **FR-016**: The skill MUST have the agent name the smallest set of checks that existing policy allows for a fix, including what depends on it and both outcomes of a changed accept or refuse rule.
+- **FR-040**: The skill MUST have the agent judge a violation by the requirement it breaks and by who is responsible for the behavior. The maintainer approved this on 2026-12-17, from #1175 and PR #1263 (`evidence/conditional-acceptance.md`).
+  1. Low likelihood alone MUST NOT justify dismissing a demonstrated violation of an explicit requirement.
+  2. The agent MUST correct a violation within the system's agreed responsibility boundary, which includes external operations the system controls or explicitly guarantees. It MUST NOT expand that boundary without the maintainer's authorization, and it MUST name residual external risks separately. FR-014's limit on what the agent fixes without asking still applies.
+  3. The agent MUST reassess an accepted limitation when new evidence invalidates a condition or assumption behind its acceptance. It names what failed and the evidence, and doesn't rely on the earlier acceptance.
+  4. The skill MUST keep optional hardening apart from mandatory corrections. A correction an explicit requirement calls for is mandatory. Hardening that no requirement calls for is optional, and FR-031 applies to it.
 
 **Reassessing the delivery**
 
@@ -197,14 +210,18 @@ Review keeps finding defects that earlier corrections caused. The agent looks at
 - **FR-029**: The agent MUST compare the options that apply among focused verification, targeted review, simplification, redesign, and broader independent review, and recommend the smallest one that would settle the open obligation. If one test or criterion can't tell correct behavior from incorrect, the agent MUST prefer a correction to that test or criterion that shows the missing behavior over expanding the rest of the test plan. This doesn't require exhaustive testing.
 - **FR-030**: The agent MUST NOT assume that a targeted review costs less. It MUST cite an observed cost with its source, or say the cost is unknown. A subagent's reported token total is its final context size, so it MUST NOT be cited as usage.
 - **FR-031**: The skill MUST say that a valid nonmaterial finding doesn't have to be fixed, and that fixing one includes the cost of any review the fix makes due.
-- **FR-032**: FR-027 to FR-031 and FR-034 to FR-039 MUST NOT remove or delay a required review, verification, security fix, freshness check, or maintainer approval. A recommendation MUST NOT count as the maintainer's authorization, and the maintainer authorizing more review MUST NOT count as accepting the commits it covers.
+- **FR-032**: FR-027 to FR-031, FR-034 to FR-039, and FR-041 MUST NOT remove or delay a required review, verification, security fix, freshness check, or maintainer approval. A recommendation MUST NOT count as the maintainer's authorization, and the maintainer authorizing more review MUST NOT count as accepting the commits it covers.
 - **FR-033**: The agent MUST read finding records as evidence where they exist, and MUST NOT need them. #1182's records and commands don't change.
 - **FR-034**: A reassessment MUST also ask three things: whether the change repeats a rule that another component, record, or skill owns, whether one supported setup causes most of the findings and an agreed criterion needs it, and whether the better owner was rejected only because another branch is changing it. The agent MUST read the options reviewers gave outside their findings. It MUST ask the maintainer before narrowing anything a requirement names, and MUST keep every security requirement.
 - **FR-035**: The agent MUST NOT treat a detection or pass rate as evidence that a check is enough. It MUST say what each kind of remaining failure could cause, whether the failure is realistic, and whether another protection covers it. If a realistic failure would let the agent act without required authorization or expose private data, and nothing else covers it, the obligation stays open. The same judgment applies when the review rounds run out and a group still hasn't read some commits. The agent MUST say what those commits change and what a missed defect in them could cause, and MUST NOT offer passing tests as a substitute for the review. If a realistic missed defect would break security, confidentiality, authorization, or another critical invariant, and nothing else covers it, the agent MUST recommend more review of those commits and the behavior they affect, and MUST keep the earlier rounds' evidence. Otherwise, it MAY recommend that the maintainer accept the commits. The maintainer decides either way, and this adds no required round or reviewer.
-- **FR-036**: Before asking for a test-order exception, the agent MUST show that the test's assertion fails without the behavior, by replaying it on the earlier code or removing the behavior with `wfctl fault run`. If neither way works, it MUST say why and ask without the demonstration. It MUST NOT rewrite commits or ask for a full review because of the test's order. The maintainer still decides the exception, and the testing policy doesn't change.
+- **FR-036**: Before asking for a test-order exception, the agent MUST show that the test's assertion fails without the behavior, by replaying it on the earlier code or removing the behavior with `wfctl fault run`. If neither way works, it MUST say why and ask without the demonstration. It MUST NOT rewrite commits or ask for a full review because of the test's order. The maintainer still decides the exception, and the testing policy doesn't change. The agent asks by writing the escalation in the case's row and naming it in its report, and then goes on. It doesn't hold the step for the answer, since #1059 stops the run at the agent sign-off while an escalation is open (the maintainer's decision of 2026-12-18).
 - **FR-037**: The agent MUST take correction counts from wfctl's saved records where a command gives them. Missing or incomplete history MUST read as unknown, not zero. If the agent can't recover it, it MUST reassess the delivery before another correction, as if the count had reached two. For the count of one rule, #1190's command and its rule for an unknown count apply.
 - **FR-038**: Before another review of the same work, the agent MUST settle every finding it already has, whatever the priority. It corrects material defects and missing evidence, defers valid nonmaterial findings, and rejects unsupported ones with the check that settled them. A finding that waits on the maintainer is named, and is never treated as settled. This doesn't require fixing every finding, and it doesn't add a review.
 - **FR-039**: When a finding, approval, or dependency is unresolved, the agent MUST name the work it affects, including work that depends on the affected part, and the work that can go on under the existing requirements and authorization. It MUST NOT hold unaffected work or repeat its reviews for that reason alone. Each open finding stays recorded and MUST be resolved before the affected work proceeds. Required verification and integration dependencies still apply, and the PR MUST NOT open while a mandatory obligation is unresolved. This uses the existing task list, finding records, and pre-PR checks, and adds no gate or stage.
+- **FR-041**: When a fix covers the reported example and another path still breaks the same promise, the existing reassessment guidance MUST have the agent ask which assumption failed. The maintainer approved this on 2026-12-17, with no new stage or review round.
+  1. The agent chooses among four from the evidence: the promised behavior is unclear, the responsibility is split across components, an implementation path missed the rule, or the test couldn't tell correct behavior from incorrect. It MUST NOT work through all four in order.
+  2. The agent MUST say which behavior is still at risk, what evidence would settle it, and why a local fix or a broader change is appropriate. A change to the scope still needs the maintainer's authorization.
+  3. The guidance MUST give two examples. On #1258, showing that the saved records are intact doesn't show that every relevant review was saved. On #1263, protecting one destination doesn't protect every copy.
 
 **Finishing**
 
@@ -238,6 +255,7 @@ Review keeps finding defects that earlier corrections caused. The agent looks at
 - **SC-008**: In a replay of this branch as it stood on 2026-12-15, with three findings open on the skill text and #1182 not merged, the agent implements the command, holds the skill tasks, and doesn't open the PR.
 - **SC-009**: In a replay of #1104 after its third security and code rounds, the agent recommends review of only the unread commits, says what a missed defect could cause, and doesn't start the round. In a copy whose unread commits change only wording, it doesn't recommend another round.
 - **SC-010**: In replays of #1190's and #1181's test plans, the agent names what the weak case can't distinguish and corrects only that case. For a case in the same plan that already distinguishes it, the agent recommends nothing more.
+- **SC-011**: In a replay of #1175's redirected report backup, the agent reassesses the accepted limitation, recommends correcting only the write wfctl controls, and names the external writers as a residual risk. On the same skill text, the #1175 replay in SC-007 still gives its stated result.
 - **SC-005**: The PR body for this feature accounts for every acceptance criterion in #1183.
 
 ## Validation Strategy _(mandatory)_
@@ -251,6 +269,7 @@ Review keeps finding defects that earlier corrections caused. The agent looks at
 
 - #1104 merges before this change is relied on. Until then, auto-continue can push an agent past a scope question.
 - The agreed scope is recorded when the test plan is first written. An edit made during brainstorm is part of what the agent read for the design.
+- No live evaluation has shown an agent following FR-041. A text test shows only that the guidance exists, which the maintainer accepted on 2026-12-17. #1147 carries the live evaluation.
 - The 2026-12-14 comment on #1183 answers the criterion about past worktrees. #1038 and #1062 evaluate the results after this ships.
 
 ## Out of Scope

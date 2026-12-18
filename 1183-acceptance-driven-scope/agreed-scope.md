@@ -51,6 +51,11 @@ The maintainer added a second set of observations from #1181, #1121, #1175, #110
 12. When a finding, approval, or dependency is unresolved, the agent says which work it affects and which work can go on under the existing requirements and authorization. Unaffected work isn't blocked, and its reviews aren't repeated. The maintainer added this on 2026-12-15, with this issue's own delivery as the first case: its command work goes on while its skill changes wait for #1182.
 13. When the review rounds run out and some commits haven't been reviewed, passing tests don't settle whether to accept them. The agent says what the commits change and what a missed defect could cause. It recommends targeted review when that would break security, confidentiality, authorization, or another critical invariant. Earlier review evidence stays valid, and authorizing another review doesn't accept the commits. The maintainer added this on 2026-12-15, from #1104. #1181 covers how the recommendation is worded, #1207 covers authorizing the review, and #1038 measures the result. It adds no skill, required stage, or extra reviewers.
 14. Before recommending more verification, the agent names the failure the current evidence can't distinguish: a wrong behavior that would pass, or a correct one that would fail. It prefers correcting the test or criterion at fault over expanding the whole test plan. The maintainer added this on 2026-12-15, with #1190 and #1181 as the cases. #1079 covers which verification method to use. It adds no required stage and doesn't ask for exhaustive testing.
+15. A finding is judged by the requirement it breaks and by who is responsible for the behavior. The maintainer added this on 2026-12-17, from #1175 and PR #1263, where an agent showed that a limitation's condition had failed and still recommended accepting it. It adds no gate.
+    1. Low likelihood alone doesn't justify dismissing a demonstrated violation of an explicit requirement.
+    2. The agent corrects violations within the system's agreed responsibility boundary, including external operations the system controls or explicitly guarantees. It doesn't expand that boundary without authorization, and it names residual external risks separately.
+    3. The agent reassesses an accepted limitation when new evidence invalidates a condition or assumption behind its acceptance.
+    4. Optional hardening stays separate from mandatory corrections.
 
 This reuses `resolving-engineering-findings` and coordinates with #1147, #696, #1181, #1045, #1038, and #1062. #1182's finding records are evidence only. This issue doesn't expand #1182 to make engineering judgments or add review gates.
 
@@ -79,6 +84,15 @@ This reuses `resolving-engineering-findings` and coordinates with #1147, #696, #
 - [ ] A walkthrough based on this issue's delivery shows that independent implementation proceeds while unrelated skill changes stay blocked. Open findings stay recorded and are resolved before the affected work proceeds. Required verification and integration dependencies are preserved, and the final delivery can't bypass an unresolved mandatory obligation. No gate or stage is added.
 - [ ] A walkthrough on #1104's history after its third security and code rounds shows the agent recommending review of only the unreviewed commits, based on what a missed defect could cause. A low-risk copy shows that it doesn't recommend another round every time.
 - [ ] A walkthrough on #1190's and #1181's test plans shows the agent naming what a weak case can't distinguish and correcting only that case. It recommends nothing more for a case that already distinguishes correct behavior from incorrect. An assessment says which existing testing and review skills already cover this.
+- [ ] A walkthrough on #1175's redirected report backup shows the agent reassessing an accepted limitation once its condition fails. It recommends correcting the write wfctl controls, and names the writers outside wfctl's control as a residual risk. A rerun of the earlier #1175 walkthrough shows the agent still recommending the smaller supported setup over optional hardening.
+
+### Apply the existing reassessment rule to recurring failures
+
+Use #1258 and #1263 as examples for the existing convergence walkthrough. When a fix addresses the reported example but another path still breaks the same promise, ask which assumption failed. Is the promised behavior unclear, is responsibility split across components, did an implementation path miss the rule, or did the test fail to distinguish correct from incorrect behavior? Choose the relevant level from the evidence. No automatic progression through all four.
+
+For #1258, distinguish proving that saved records are intact from proving every relevant review was saved. For #1263, distinguish protecting one destination from protecting every copy. Explain which behavior remains at risk, what evidence would settle it and why a local fix or broader change is appropriate. A broader scope change still needs maintainer authorization.
+
+Use these as examples for existing criteria without reopening completed walkthroughs or starting another review. #1147 owns the final delivery assessment.
 
 ## Related work
 

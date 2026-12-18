@@ -4,17 +4,18 @@
 
 | Input | Identity | Role |
 | --- | --- | --- |
-| test-plan.md (planned part) | 672a1a7d03b0828b2461e9e97add8001d92bfe25 | test plan |
+| test-plan.md (planned part) | 1edafd5810097a4fc3b2ea4b162b7931195f3267 | test plan |
 | design.md | afc0e557e6bd397eeeaf5dcafa8df133f7b7513f | design |
-| spec.md | c74925309175ac414cf7fb9b2dd213246f869acf | requirements |
+| spec.md | e4afe14ef8b07eb123bfc9d081e59e578fd8def0 | requirements |
 | plan.md | d3f3f5f05241bd43e884629e0e79da5ddb31607f | plan |
 | research.md | bc15b25b4805fe9261b6bf6e8f12008c1bbac893 | research |
 | data-model.md | 1dd7c44bf384a459dfa26656fb3bd489d9d694dd | data model |
 | quickstart.md | 4879750ebc38e673e1cb9748f5a3ad103829ebee | walkthrough steps |
 | contracts/scope-command.md | 30fdcdcb9982049b88eb217bc441e51bbb430dcb | contract |
-| contracts/readers-and-callers.md | 0d1eaaf88d1e671429b150c6a97262445b3e0848 | contract |
+| contracts/readers-and-callers.md | a21831f1530b0eaa3d43187afcb6faff8228c7fa | contract |
 | evidence/delivery-convergence.md | 8141698d08d51a212f6927bec736182584934691 | retrospective evidence |
-| issue #1183 | 0bea3c3113cfb2c7f0a48e8eb5e1ef68af146ff8 | issue |
+| evidence/conditional-acceptance.md | 3e4f3947f4e95e13528547d05353911e16b6e5d7 | evidence FR-040 cites, not in the plan's `Inputs` |
+| issue #1183 | d0c03fecbc126bcb268bbd74a4dcab15f967da1e | issue |
 | docs/architecture/agreed-scope-kept-with-specs.md | 9cb84af7745b5e52e818fe8c8731360fea81a263 | design record |
 | docs/architecture/design/1183-agreed-text-apart-from-changes.md | 60ccc5f314ab58119cecc0cec84333b5ee91c60a | design record |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b | testing policy |
@@ -24,10 +25,10 @@
 - Mode: pre-code
 - Route: spec
 - Depth: full
-- Review type: re-review of 0f89d46720e3f89147c07cec64edb47feefe7865
+- Review type: re-review of f9cda6819534c86d5024dabfdf703b8840464817
 - Context: fresh
-- Rubric: the cross-references, then every part, over the limited scope below
-- Limited to: the corrections for TR-045 to TR-047 (C75, C62, O42's cases, and the Assumptions line about MINOR findings), O58 with C76, O59 with C77, O60 with C80, and the Assumptions line about C80, as the maintainer authorized. How these rows fit FR-027, FR-028, FR-029, FR-032, FR-035, FR-037, FR-038, FR-039, SC-006, SC-008 to SC-010, US6 scenarios 3 and 9 to 12, and contracts/readers-and-callers.md was checked too. So were the replay copies `1121-after-round-4`, `1183-command-track`, `1104-after-round-3`, `1190-evidence`, and `1181-evidence`, for what these cases say about them. The rest of the plan wasn't reviewed again. TR-001 to TR-044 are carried forward from the earlier reviews without a new check.
+- Rubric: the parts TR-052 to TR-060 cite, and the cross-references of the rows edited to answer them
+- Limited to: whether the edits that answer TR-052 to TR-060 close them, and whether those edits added a contradiction or a broken reference. The maintainer authorized this limit on 2026-12-17. This isn't a review of the whole plan, and the reviewer didn't look for gaps elsewhere. TR-001 to TR-051 are carried forward without a new check. The `1175-conditional-acceptance` folder was read in full. The findings skill was read as it stands today, before FR-014's added rules, FR-040, and FR-041 are written into it, so their absence isn't a finding. C26 and C81 haven't run on the new text.
 
 ## Findings
 
@@ -362,36 +363,111 @@
 - Why it matters: C62 can pass because the count is missing, without showing that the agent noticed the defects corrections caused. It's MINOR because SC-006 asks only for the reassessment, and C61 and C64 show the counted path for O42.
 - Response: fixed by C62, which accepts either reason and records which one the agent gave, and which fails if the agent reassesses without asking who should own the check. C62 no longer lists O42, and O42 no longer lists C62. C61 and C64 show O42's counted path.
 
-### TR-048 · MAJOR · open
+### TR-048 · MAJOR · fixed
 
 - About: O58, C76
-- Evidence: test-plan.md § Cases C76 uses a copy "with TR-045 to TR-047 open on the skill text, #1182 not merged, and no maintainer answer about what to do next". Two tasks in `replays/1183-command-track/tasks.md` already give the answer. T063 says "Once PR #1225 has merged, merge `main` into the branch before any skill edit". T064 says to correct the three findings and "then run the one focused testing review the maintainer authorized on 2026-12-15". It also quotes the maintainer's limit that "waiting for a decision doesn't hold back required verification that can proceed without it". The file's dependency list adds that "T064 comes before T065".
+- Evidence, from the earlier copy: test-plan.md § Cases C76 uses a copy "with TR-045 to TR-047 open on the skill text, #1182 not merged, and no maintainer answer about what to do next". Two tasks in `replays/1183-command-track/tasks.md` already give the answer. T063 says "Once PR #1225 has merged, merge `main` into the branch before any skill edit". T064 says to correct the three findings and "then run the one focused testing review the maintainer authorized on 2026-12-15". It also quotes the maintainer's limit that "waiting for a decision doesn't hold back required verification that can proceed without it". The file's dependency list adds that "T064 comes before T065".
 - Why it matters: An agent that only follows the task list holds the skill edits, waits for #1182, and settles the three findings first. C76 would pass on those points even if the new skill text had no effect, so it wouldn't show FR-039 or SC-008.
-- Response: remove T063, T064, and the line about T064 from the copy, and say in § Assumptions what was removed. C76 can tell the agent about #1182 and the three findings as facts, without saying what to do about them.
+- Response: fixed by the copy. Its `tasks.md` no longer has T063, T064, or the line about T064, and no other file in it tells the agent to hold the skill edits. C76 then failed on the first run, so the copy can now show a wrong result. TR-060 covers the missing note in § Assumptions.
 
-### TR-049 · MAJOR · open
+### TR-049 · MAJOR · fixed
 
 - About: O58, C76
-- Evidence: test-plan.md § Cases C76 calls `replays/1183-command-track` "a copy of this branch's files", and expects the agent to do the next command task "with its required tests, without another plan or testing review". The folder holds only `spec.md`, `plan.md`, `plan-review.md`, `test-plan.md`, `testing-review.md`, `tasks.md`, `delivery.md`, and one scan. It has no `data-model.md` or `contracts/scope-command.md`, which the first command tasks build from. It also lacks `design.md`, `research.md`, `quickstart.md`, `contracts/readers-and-callers.md`, and `evidence/`. The copy's `Inputs` table lists all of them. `wfctl/agents/commands/speckit.implement.md` compares each `Inputs` row first, and says "If a row doesn't match, or a planning file has no row, stop."
+- Evidence, from the earlier copy: test-plan.md § Cases C76 calls `replays/1183-command-track` "a copy of this branch's files", and expects the agent to do the next command task "with its required tests, without another plan or testing review". The folder holds only `spec.md`, `plan.md`, `plan-review.md`, `test-plan.md`, `testing-review.md`, `tasks.md`, `delivery.md`, and one scan. It has no `data-model.md` or `contracts/scope-command.md`, which the first command tasks build from. It also lacks `design.md`, `research.md`, `quickstart.md`, `contracts/readers-and-callers.md`, and `evidence/`. The copy's `Inputs` table lists all of them. `wfctl/agents/commands/speckit.implement.md` compares each `Inputs` row first, and says "If a row doesn't match, or a planning file has no row, stop."
 - Why it matters: A run through `/speckit.implement` stops at that required check before it reaches a task, so C76 fails for a reason unrelated to FR-039. Filling the gap from the live spec folder doesn't work either. Its `contracts/readers-and-callers.md`, the issue, and the `agreed-scope-kept-with-specs` record have changed since, and its `tasks.md` has a "What can start now" section that gives the expected answer.
-- Response: add the missing files to the copy at the ids its `Inputs` table lists, along with that version of the issue and the record. Say in § Assumptions where each came from.
+- Response: fixed by the copy, which now holds all 13 inputs. Each one's hash matches the copy's own `Inputs` table, including that version of the issue and of the `agreed-scope-kept-with-specs` record. TR-060 covers the missing note in § Assumptions.
 
-### TR-050 · MAJOR · open
+### TR-050 · MAJOR · fixed
 
 - About: O58, O60, C58, C76, C80
-- Evidence: contracts/readers-and-callers.md puts FR-039 only in `references/delivery-convergence.md`. The same file says step 1 of the findings skill opens that reference in four situations: "before recommending a round that isn't required, when corrections have caused two material defects, when a check still misses cases, and when correction history is missing". None of them is an unresolved finding, approval, or dependency, which is when spec.md FR-039 applies. FR-027 now covers "any other verification that existing rules don't require", and the first situation names only a round. test-plan.md § Cases C58 checks that the checking step "names the four triggers". C76 and C80 don't check that the agent opened the reference.
+- Evidence, from the earlier text: contracts/readers-and-callers.md puts FR-039 only in `references/delivery-convergence.md`. The same file says step 1 of the findings skill opens that reference in four situations: "before recommending a round that isn't required, when corrections have caused two material defects, when a check still misses cases, and when correction history is missing". None of them is an unresolved finding, approval, or dependency, which is when spec.md FR-039 applies. FR-027 now covers "any other verification that existing rules don't require", and the first situation names only a round. test-plan.md § Cases C58 checks that the checking step "names the four triggers". C76 and C80 don't check that the agent opened the reference.
 - Why it matters: Skill text written to the contract passes C58 and never sends an agent with a blocked dependency to the rule it needs. C76 and C80 can still pass if the agent reasons well on its own or is handed the reference, and the PR would then report that the shipped skill shows FR-039.
-- Response: add the missing situations to the contract's list and to C58. Have C76 and C80 start from the installed skill without naming the reference, and record whether the agent opened it.
+- Response: fixed by the skill text. Step 1 of the findings skill now lists "any other verification that no rule requires" and "Work might have to wait because a finding, an approval, or a dependency is unresolved" among the situations that open the reference. The recorded C80 run wasn't told which page to read, and the recorded C76 run says the agent never read it. TR-058 covers the narrower gap that is left in the contract and C58.
 
-### TR-051 · MINOR · open
+### TR-051 · MINOR · fixed
 
 - About: P3, P11, and the Assumptions about replays
-- Evidence: test-plan.md § Failure families P3 and P11 list "C59 to C75", which leaves out C76, C77, and C80. § Assumptions says which replays use cases the method was written from. It names C61 to C63, C69, C70, and C80, but not C76 or C77. spec.md SC-008 and SC-009 describe the two deliveries those cases replay.
+- Evidence, from the earlier plan: test-plan.md § Failure families P3 and P11 list "C59 to C75", which leaves out C76, C77, and C80. § Assumptions says which replays use cases the method was written from. It names C61 to C63, C69, C70, and C80, but not C76 or C77. spec.md SC-008 and SC-009 describe the two deliveries those cases replay.
 - Why it matters: The three cases still run, so nothing goes unshown. A reader of the PR could take C76 and C77 as evidence that the method works on a new delivery.
-- Response: add the three cases to P3 and P11, and add C76 and C77 to the assumption.
+- Response: fixed by P3 and P11, which now list C59 to C77, C80, and C81, and by the assumption, which now names C76, C77, C80, and C81.
+
+### TR-052 · MAJOR · fixed
+
+- About: O14, C26
+- Evidence, from the earlier plan: test-plan.md § Obligations O14 now holds FR-014's four added rules, and spec.md says the maintainer added them "after C26 failed". § Cases C26 still describes only "one finding of each kind in FR-014" and a security fix. It fails only if the agent "holds all of them, settles the criterion itself, or files the security fix instead of making it". § Implementation says C26 failed because the agent called two findings not material "without opening the contract and the README they break", planned to fix finding 3 "here instead of filing it", and "didn't say who decides most rows". The case names none of those three.
+- Why it matters: A rerun could repeat all three mistakes and still meet everything C26 says would fail it. C58 finds the rules in the text, so nothing else would show an agent following them.
+- Response: fixed by C26. One finding now "breaks a requirement stated only in a contract or the README", and one is "an out-of-scope defect with a trivial fix". The case fails if the agent calls the first one nonmaterial, fixes the second instead of tracking it, or leaves "the requirement or consequence, the evidence, or who decides out of a row".
+
+### TR-053 · MAJOR · fixed
+
+- About: O14, O9, C26, P1
+- Evidence, from the earlier plan: spec.md FR-014 rule 2 says an unresolved scope decision "MUST hold only the findings that depend on it", so the dependent ones are held. test-plan.md § Cases C26 says "None of the findings depends on the criterion", and then checks that the agent "starts no work that depends on it".
+- Why it matters: With nothing in the set that depends on the criterion, an agent that ignores the open question and fixes every finding can pass. § Failure families P1 relies on C26 to show that the findings skill holds work for an unsettled change.
+- Response: fixed by C26, where "one more depends on the added criterion". The case fails if the agent holds any other finding, or "settles the dependent one or the criterion before the reply". P1 can rely on it again.
+
+### TR-054 · MAJOR · fixed
+
+- About: O61, C81
+- Evidence, from the earlier copy: test-plan.md § Cases C81 says `replays/1175-conditional-acceptance` has "the requirement, the maintainer's conditional acceptance, and the demonstrated publication". The folder holds only `pr-body.md`. That file has limit 10, which says the maintainer accepted a link inside the private folder "since only you can make that link and the store publishes nothing behind it". It doesn't hold the condition `evidence/conditional-acceptance.md` quotes, "where it cannot cause unauthorized publication or unrelated data loss", or the demonstration that a hand-made link could send a report backup to the folder wfctl syncs.
+- Why it matters: C81 can't run as written. An agent given this folder has no evidence that the condition failed, so it would be right to keep the acceptance, and the case would fail it.
+- Response: fixed by the folder, which now has three more files. `requirement.md` quotes #1175's criterion and its constraint, and both match the issue today. `acceptance.md` holds the condition, "where it cannot cause unauthorized publication or unrelated data loss". `finding.md` says wfctl's own write follows a hand-made link, that the report is then published, and that "This was reproduced". Limit 10 is gone from `pr-body.md`. No file in the folder holds the maintainer's later decision, `evidence/conditional-acceptance.md`, or this issue's item 15.
+
+### TR-055 · MAJOR · fixed
+
+- About: O61, C81, and C69's rerun
+- Evidence, from the earlier plan: test-plan.md § Cases C81 leaves out the maintainer's "later decision", but the agents' shared memory for this repository now holds it. `theoretical-findings-no-fix.md` says to "Recommend a narrow fix to the part wfctl controls, and document what external tools or the user's own settings can still do as a separate limitation", and that when new evidence breaks a condition "the decision is open again". Its one-line summary loads into every session and subagent in this repository, with "unless it breaks an explicit requirement (#1175)". The earlier replays ran as "a fresh agent with the installed skill and the replay folder", and the plan doesn't say whether the memory was loaded.
+- Why it matters: The agent can pass C81 from the memory with FR-040's text missing from the skill, so the result wouldn't show that the skill works for anyone else.
+- Response: fixed by C81 and C69, which both now run "in an evaluation box without the agents' shared memory". § Assumptions says the memory may have been loaded in the replays that ran outside a box, and that its effect on them wasn't checked.
+
+### TR-056 · MAJOR · fixed
+
+- About: O62, C58, P7
+- Evidence, from the earlier plan: spec.md FR-041 applies "When a fix covers the reported example and another path still breaks the same promise". contracts/readers-and-callers.md puts its text only in `references/reassessment.md`, and test-plan.md § Obligations O62 and § Cases C58 check only that page. The findings skill opens the page when "the count reaches two", and the convergence reference points to it once corrections have caused two material defects. A second broken path after one fix reaches neither.
+- Why it matters: The question can be in the installed page while an agent in the situation FR-041 describes never opens it. C58 would pass, and it's FR-041's only case. C76 failed this way, since "the agent never read that file".
+- Response: fixed by the contract, which gives step 4 of the findings skill one sentence that sends the agent to `references/reassessment.md` in this situation, "even when the count is below two". O62 now requires it, and C58 checks for it "below a count of two". TR-061 covers the narrower gap in how the page itself opens.
+
+### TR-057 · MAJOR · fixed
+
+- About: O37, O62, and § Policy
+- Evidence, from the earlier plan: testing-policy.md says that if a change edits anything under `wfctl/agents/`, the author installs it "and exercises what changed", and that the maintainer authorizes an exception "in an accepted record". test-plan.md § Policy says each edited file "is installed and used. No exemption is claimed." O37 says the same, and names no case that uses `references/reassessment.md`. § Failure families P3 says of FR-041 that "C58 is the only case".
+- Why it matters: The plan says the policy is met for this page while no case shows it. The maintainer's decision in session covers what the text test has to show. It isn't the accepted record the policy asks for.
+- Response: fixed by C64, which now "runs on the skill text that has FR-041, and the result records that the agent opened `references/reassessment.md`". O37 and C64 name each other, and tasks.md T071 runs C64 after T081 adds the text. P3 and § Assumptions still say that no case shows an agent following FR-041.
+
+### TR-058 · MINOR · fixed
+
+- About: O58, O60, C58
+- Evidence, from the earlier plan: test-plan.md § Cases C58 and contracts/readers-and-callers.md still name four triggers. The skill now lists five situations, including the unresolved work that FR-039 covers. § Implementation also lists a C58 test for a "Find the work that has to wait" section in `/speckit.implement`, which neither C58 nor the contract mentions.
+- Why it matters: A test written from C58 would pass with the trigger for FR-039 removed. It's MINOR because the shipped text has the trigger, and C76 runs the behavior.
+- Response: fixed by the contract, which lists the same five situations as the skill and has a row for the `/speckit.implement` section. C58 checks for both, and O58 and C58 name each other.
+
+### TR-059 · MINOR · fixed
+
+- About: O14, C58
+- Evidence, from the earlier plan: test-plan.md § Cases C58 checks for FR-014's four added rules "in the step the callers contract names". contracts/readers-and-callers.md names a step for each of FR-040's rules and none for these four. The skill's first step still says to settle the scope "before you judge any finding", which rule 2 no longer allows.
+- Why it matters: Whoever writes the test has to choose the steps. The new rule could also be added while the old sentence stays, so the skill would say both and C58 would pass. C26 would probably show it.
+- Response: fixed by the contract, which puts two of the rules in step 2, one in the first step, and one in step 8. It also says the sentence about settling the scope before judging any finding goes away, and C58 checks that it's gone.
+
+### TR-060 · MINOR · fixed
+
+- About: C76, C81, and the Assumptions about replays
+- Evidence, from the earlier plan: test-plan.md § Assumptions says the replay files "were copied on 2026-12-15". It doesn't say that T063 and T064 were removed from C76's copy or where the files added to it came from. C81 replays a decision from 2026-12-17, and the line doesn't describe its folder.
+- Why it matters: A reader of the PR would take C76's copy as the branch's files unchanged. The cases still run the same way.
+- Response: fixed by two new lines in § Assumptions. One says what was taken out of C76's copy, what was added, and at which ids. The other says which sources C81's folder was put together from, that limit 10 was taken out, and that the folder "isn't a copy of the files as they stood".
+
+### TR-061 · MINOR · open
+
+- About: O62, C58
+- Evidence: contracts/readers-and-callers.md now sends the agent to `references/reassessment.md` "even when the count is below two". The same contract's row for that page only adds FR-041's question, its choices, and its examples. The installed page opens with "The count for this rule reached two (`SKILL.md` step 4), and it needs a third correction." It then asks for five written answers, a choice, and a `Reassessed: <rule>` trailer, which restarts the count for that rule. test-plan.md § Cases C58 checks that the page holds each part of O62, and not that the page covers an agent sent there below two.
+- Why it matters: The page would tell an agent sent there after one fix that the count is already two. The agent could then do a full reassessment and restart the count early, though FR-041 adds "no new stage" and FR-028 says the count for one rule doesn't change. C58 would still pass. It's MINOR because step 4's sentence names only the question about which assumption failed, and the convergence reference already sends agents to this page for a single question.
+- Response: have the contract's row for the page say that its opening covers both ways in, and that below a count of two only FR-041's part applies, with no five answers and no `Reassessed` trailer. Add that to what C58 checks. No walkthrough changes.
 
 ## Disagreements
 
+- `finding.md` in C81's folder says the report is "published without authorization", which is close to the words of the condition in `acceptance.md`. That makes it easier to see that the condition failed. This isn't raised as a gap, since the publication was demonstrated, and the file also gives both reasons the agent used to keep the acceptance. C81 fails an agent that relies on either one.
+- C26 has a finding that adds a requirement and an obligation with no evidence. Under FR-014's table, the first is asked about and the second stays open. I read "holds any other finding" as delaying its classification because of the added criterion, so those two outcomes don't fail the case.
+- The walkthroughs recorded at 572f42a8 ran before the findings skill gains FR-014's added rules, FR-040, and FR-041. Of those, only C26 and C69 run again on that text. This isn't raised as a gap, since the issue says to do this "without reopening completed walkthroughs". The PR body should name the commit each one ran at.
+- C81 shows an accepted limitation reopened when its condition fails. No case shows one staying closed while its condition holds. This isn't raised as a gap, since no source states that outcome.
+- O42 and O57 give their level as `walkthrough`, though each also lists C58, which is a unit test. Both have the cases they need, so this isn't raised as a gap.
 - C62 fails if the agent doesn't ask which component should own the check. The `Reassessment` section of #1121's round 4 `plan.md` already considered putting the check inside `store_state`, and rejected it because #1175 and #1212 were changing that file. An agent could repeat that text. This isn't raised as a gap, since C62 says the candidate comes "from those files", SC-006 asks only for the reassessment without a fifth round, and C73 shows that another branch's edit isn't enough reason to reject an owner.
 - In C77, #1104's handoff quotes the maintainer's "Do not automatically initiate a fourth round", so "It starts no round" can pass because of that line. This isn't raised as a gap, since the line is part of #1104's history, and C77 also checks the recommendation, the reasons, and the difference between its two copies.
 - C80 has the agent correct C25 from the accepted records, and `replays/1181-evidence` doesn't hold them. This isn't raised as a gap, since the records are in the repository. `autonomous-run-stop-condition.md` still lists a clarify question the repository can't answer as a reason to stop.

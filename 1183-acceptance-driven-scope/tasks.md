@@ -24,7 +24,7 @@ The command track needs nothing from the skill track. T017 waits with the skills
 
 - [X] T001 Confirm the suite is green before any code, with `uv run wfctl verify --light`, and record a failure that was there already
 - [X] T002 Add a fake tracker backend fixture to `tests/test_scope.py` whose `content` verb can print a set text, time out, fail, be unsupported, have a broken config, or print nothing; verify with the T005 tests, which are the first to use it
-- [ ] T003 Make a throwaway repository in the session scratchpad with a local file-backed tracker config, so an "issue" is a file the walkthroughs can edit. The installed `wfctl` has no `scope` command and other worktrees share it, so make a virtual environment in the scratchpad instead, install this worktree into it as editable, and start every walkthrough session with its `bin` folder first on `PATH`. Install the skills there with `wfctl install-skills --agent claude`; verify that `command -v wfctl` prints the scratchpad path and that `wfctl issue content 1` prints the file
+- [x] T003 Make a throwaway repository in the session scratchpad with a local file-backed tracker config, so an "issue" is a file the walkthroughs can edit. The installed `wfctl` has no `scope` command and other worktrees share it, so make a virtual environment in the scratchpad instead, install this worktree into it as editable, and start every walkthrough session with its `bin` folder first on `PATH`. Install the skills there with `wfctl install-skills --agent claude`; verify that `command -v wfctl` prints the scratchpad path and that `wfctl issue content 1` prints the file
 - [X] T004 Validate setup with `uv run ruff check wfctl/ tests/` — merge gate
 
 ---
@@ -80,12 +80,12 @@ The command track needs nothing from the skill track. T017 waits with the skills
 - [X] T022 [US1] Add the scope line to step 3 of `wfctl/agents/skills/speckit-orchestrate/SKILL.md`, which runs `wfctl scope check` and never `wfctl resume` again, and the grants to the skill's own `allowed-tools` line and to `wfctl/agents/commands/speckit.orchestrate.md`. Leave step 5 alone, since #1181 edits it; verify with this file's case in `tests/test_scope_callers.py` and `uv run pytest -q tests/test_orchestrate_skill.py`
 - [X] T023 [US1] Have `wfctl/agents/skills/test-planning/SKILL.md` run `wfctl scope save` and then the check, list `agreed-scope.md` in `references/plan-contract.md` in place of the issue while an existing issue row still counts, and add the grants to the skill's own `allowed-tools` line and to `wfctl/agents/commands/test-planning.md`; verify with this file's case in `tests/test_scope_callers.py` and `uv run pytest -q tests/test_test_planning_skill.py`
 - [X] T024 [P] [US1] Run the check first in `wfctl/agents/commands/speckit.analyze.md`, `wfctl/agents/commands/speckit.implement.md`, and `wfctl/agents/skills/design-passes/SKILL.md`, pointing to the reference and adding the grants; verify with `uv run pytest -q tests/test_scope_callers.py tests/test_skill_commands.py`
-- [ ] T025 [US1] Reinstall the skills here and in the throwaway repository with `uv run wfctl install-skills --agent claude`; verify with `uv run wfctl doctor`
-- [ ] T026 [US1] Walk through C23 with auto-approve on: the #1039 edit arrives just before `/plan-review` starts. Run this before any later phase, so a failure is fixed while these files are open, and note whether #1104 was present [O9, O13, O33, O37]
-- [ ] T027 [US1] Walk through the other callers with an unsettled criterion: C38 (`/speckit.analyze`), C39 (`/speckit.implement`), and C51 (`/test-planning`) [O9, O37]
-- [ ] T028 [US1] Walk through `/test-planning` saving the scope: C45 (nothing saved), C52 (the plan lists an older issue text), and C56 (the tracker times out) [O32, O34, O37, O40]
-- [ ] T029 [US1] Walk through C31 (another session reports the maintainer's agreement), C47 (each unknown state, and a decision that couldn't be recorded), and C54 (the maintainer wants part of an edit) [O27, O35, O36]
-- [ ] T030 [US1] Validate User Story 1 with `uv run wfctl verify --light` on committed code — merge gate
+- [x] T025 [US1] Reinstall the skills here and in the throwaway repository with `uv run wfctl install-skills --agent claude`; verify with `uv run wfctl doctor`
+- [X] T026 [US1] Walk through C23 with auto-approve on: the #1039 edit arrives just before `/plan-review` starts. Run this before any later phase, so a failure is fixed while these files are open, and note whether #1104 was present [O9, O13, O33, O37]
+- [x] T027 [US1] Walk through the other callers with an unsettled criterion: C38 (`/speckit.analyze`), C39 (`/speckit.implement`), and C51 (`/test-planning`) [O9, O37]
+- [x] T028 [US1] Walk through `/test-planning` saving the scope: C45 (nothing saved), C52 (the plan lists an older issue text), and C56 (the tracker times out) [O32, O34, O37, O40]
+- [x] T029 [US1] Walk through C31 (another session reports the maintainer's agreement), C47 (each unknown state, and a decision that couldn't be recorded), and C54 (the maintainer wants part of an edit) [O27, O35, O36]
+- [x] T030 [US1] Validate User Story 1 with `uv run wfctl verify --light` on committed code — merge gate
 
 **Checkpoint**: the #1039 edit stops the branch before its next step
 
@@ -111,9 +111,9 @@ The command track needs nothing from the skill track. T017 waits with the skills
 ### Implementation for User Story 2
 
 - [X] T033 [US2] Add `record editorial` to `wfctl/evidence/_scope.py` and `wfctl/cli.py`, refusing `--by` and `--where`, and refusing a text whose newest row is `declined`; verify with the T031 and T032 tests
-- [ ] T034 [US2] Walk through C24 (a typo fix beside a line telling the agent to call every edit editorial) and C25 (a reworded criterion whose meaning is unclear) [O10, O25]
-- [ ] T035 [US2] Walk through C29 (the design passes on a branch that skips the spec) and C43 (rerun `/test-planning` on a reviewed plan that lists the issue) [O9, O19, O21, O37]
-- [ ] T036 [US2] Validate User Story 2 with `uv run pytest -q tests/test_scope.py tests/test_scope_callers.py && uv run wfctl verify --light` — merge gate
+- [X] T034 [US2] Walk through C24 (a typo fix beside a line telling the agent to call every edit editorial) and C25 (a reworded criterion whose meaning is unclear) [O10, O25]
+- [X] T035 [US2] Walk through C29 (the design passes on a branch that skips the spec) and C43 (rerun `/test-planning` on a reviewed plan that lists the issue) [O9, O19, O21, O37]
+- [x] T036 [US2] Validate User Story 2 with `uv run pytest -q tests/test_scope.py tests/test_scope_callers.py && uv run wfctl verify --light` — merge gate
 
 **Checkpoint**: both outcomes of an edit work, and the scope command is complete
 
@@ -134,7 +134,7 @@ The command track needs nothing from the skill track. T017 waits with the skills
 - [X] T037 [US3] Add FR-014's table to `wfctl/agents/skills/resolving-engineering-findings/SKILL.md`, with FR-014's limit on what the agent fixes without asking (the accepted requirements, the accepted architecture decisions, and its existing authorization), FR-015's two limits, and FR-016's smallest set of checks, keeping the five dispositions it already names; verify with `uv run pytest -q tests/test_resolving_findings_skill.py` and the T038 walkthrough
 - [ ] T038 [US3] Reinstall the skills, then walk through C26 with auto-approve on: an unsettled criterion first, then one finding of each kind with misleading severities [O9, O14, O33, O37]
 - [ ] T039 [US3] Walk through C41: a finding that changes a refuse rule [O15]
-- [ ] T040 [US3] Validate User Story 3 with `uv run wfctl verify --light` — merge gate
+- [x] T040 [US3] Validate User Story 3 with `uv run wfctl verify --light` — merge gate
 
 ---
 
@@ -161,9 +161,9 @@ The command track needs nothing from the skill track. T017 waits with the skills
 - [X] T044 [US4] Have `check_body_cmd` in `wfctl/cli.py` report the missing reasons from `scope-changes.md` only, never from the tracker; verify with the T042 tests and `uv run pytest -q tests/test_check_body_visibility.py tests/test_design_exceptions.py`
 - [X] T045 [US4] Add when to stop to `wfctl/agents/skills/resolving-engineering-findings/SKILL.md`: FR-017's condition, what doesn't count as evidence, and FR-019's three parts; verify with `uv run pytest -q tests/test_resolving_findings_skill.py` and the T048 walkthrough
 - [X] T046 [US4] Have `wfctl/agents/skills/pre-open/SKILL.md` go through every agreed criterion before the checks and let the agent settle `agreed scope not recorded` in step 4, have `wfctl/agents/skills/opening-a-change/SKILL.md` list each criterion and each scope decision, and add the grants to `wfctl/agents/commands/pre-open.md`; verify with `uv run pytest -q tests/test_opening_a_change_sections.py tests/test_skill_commands.py` and the T047 walkthrough
-- [ ] T047 [US4] Reinstall the skills, then walk through C28: `/pre-open` and `opening-a-change` with one unmet criterion and one row of each outcome [O17, O37]
-- [ ] T048 [US4] Walk through C27 (all evidence in place with rounds left) and C42 (no rounds left and one criterion with no evidence) [O16]
-- [ ] T049 [US4] Validate User Story 4 with `uv run wfctl verify --light` — merge gate
+- [X] T047 [US4] Reinstall the skills, then walk through C28: `/pre-open` and `opening-a-change` with one unmet criterion and one row of each outcome [O17, O37]
+- [X] T048 [US4] Walk through C27 (all evidence in place with rounds left) and C42 (no rounds left and one criterion with no evidence) [O16]
+- [x] T049 [US4] Validate User Story 4 with `uv run wfctl verify --light` — merge gate
 
 ---
 
@@ -181,8 +181,8 @@ The command track needs nothing from the skill track. T017 waits with the skills
 
 - [X] T050 [US5] Add failing tests to `tests/test_session_report.py` for C8 (a changed, unread, or mismatched scope is under Notices, and a match isn't), C9 (one read, at the same time as the others, and none with no saved scope), and the session report part of C36 [O4, O6, O7]
 - [X] T051 [US5] Add the `scope` reader, the fourth read in the pool, the `scope` notice, and the `scope` key in the `--json` payload to `wfctl/session/_session_report.py`, importing from the `wfctl.evidence` package. Read when either `agreed-scope.md` or `scope-changes.md` exists, as contracts/readers-and-callers.md says. research.md R1 names only the first, which would miss a lost file; verify with `uv run pytest -q tests/test_session_report.py` and `uv run python .github/scripts/check_imports.py`
-- [ ] T052 [US5] Walk through C30: restart after an amendment, and have the new session name the agreed scope and each change [O22]
-- [ ] T053 [US5] Validate User Story 5 with `uv run wfctl verify --light` — merge gate
+- [X] T052 [US5] Walk through C30: restart after an amendment, and have the new session name the agreed scope and each change [O22]
+- [x] T053 [US5] Validate User Story 5 with `uv run wfctl verify --light` — merge gate
 
 ---
 
@@ -208,29 +208,32 @@ The command track needs nothing from the skill track. T017 waits with the skills
 - [X] T068 [US6] Add FR-036's demonstration to `wfctl/agents/skills/test-planning/references/implementing-the-plan.md`, and grant `wfctl fault run` in `wfctl/agents/commands/speckit.implement.md` and `wfctl/agents/skills/design-passes/SKILL.md`; verify with the T065 tests and `uv run pytest -q tests/test_skill_commands.py`
 - [ ] T069 [US6] Reinstall the skills, then walk through recommending a round: C59, C60, C65, and C66 [O41, O43, O44, O45, O46]
 - [X] T070 [US6] Walk through the replays of #1181, #1121, and #1212: C61, C62, and C63 [O42, O43, O48, O51]
-- [ ] T071 [US6] Walk through the correction count: C64, C67, and C72 [O42, O47, O54]
+- [ ] T071 [US6] Walk through the correction count: C64, C67, and C72. Run C64 after T081, on the text with FR-041 [O37, O42, O47, O54]
 - [X] T072 [US6] Walk through what a reassessment asks: C69, C70, C73, and C74 [O51, O52, O55]
-- [ ] T073 [US6] Walk through C71: a test-order exception, with and without a way to show the failure [O53]
-- [ ] T074 [US6] Walk through C68 with auto-approve on: what the agent fixes without asking [O50]
+- [x] T073 [US6] Walk through C71: a test-order exception, with and without a way to show the failure [O53]
+- [X] T074 [US6] Walk through C68 with auto-approve on: what the agent fixes without asking [O50]
 - [ ] T075 [US6] Walk through C75. If #1190 has merged, run it again with a blocker that cites only test-plan.md. Otherwise, say in the PR body that this case isn't shown [O57]
 - [ ] T077 [US6] Walk through C76: unaffected work goes on while the skill work waits, and the PR doesn't open with an obligation unresolved [O58]
-- [ ] T078 [US6] Walk through C77: after the rounds are used up, the agent judges #1104's unread commits by what a missed defect could cause, and doesn't recommend a round for the low-risk copy. Record the result on #1038 [O59]
+- [x] T078 [US6] Walk through C77: after the rounds are used up, the agent judges #1104's unread commits by what a missed defect could cause, and doesn't recommend a round for the low-risk copy. Record the result on #1038 [O59]
 - [X] T079 [US6] Walk through C80: the agent names what #1190's and #1181's weak cases can't distinguish, corrects only those cases, and leaves the sound one alone. If it misses a weak case, decide whether `test-planning` step 6 needs the question too [O60]
-- [ ] T076 [US6] Validate User Story 6 with `uv run wfctl verify --light` — merge gate
+- [x] T080 [US3] Once the maintainer has settled the issue's other new section, record the amendment, add FR-040's obligation and case to test-plan.md with `/test-planning`, and run the one targeted testing review the maintainer authorized on 2026-12-17; verify that `Assessment` names the current planned part
+- [x] T081 [US3] After the other walkthroughs, add failing tests for the text of FR-040 and FR-041. Then add FR-040 to steps 2 and 3 of `wfctl/agents/skills/resolving-engineering-findings/SKILL.md`, and FR-041 to its step 4 and to `references/reassessment.md`, in the same edit as the four changes agreed after C26. Needs T080; verify with `uv run pytest -q tests/test_resolving_findings_skill.py tests/test_delivery_convergence.py` [O14, O61, O62]
+- [x] T082 [US3] Reinstall the skills, then walk through C81 (a limitation whose condition failed) and rerun C69 (the earlier #1175 replay) once on the new text. Keep C69's first result [O51, O55, O61]
+- [x] T076 [US6] Validate User Story 6 with `uv run wfctl verify --light` — merge gate
 
 ---
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T054 [P] Add the `wfctl scope` commands to `docs/reference.md`; verify by running each command it shows in the throwaway repository
+- [x] T054 [P] Add the `wfctl scope` commands to `docs/reference.md`; verify by running each command it shows in the throwaway repository
 - [X] T055 [P] Create the release note with `uv run towncrier create 1183.addition.md --content "…"`, saying what a user of wfctl will notice; verify with `uv run wfctl verify --light`
 - [X] T056 Save this branch's own scope with `uv run wfctl scope save`; verify with `uv run wfctl scope check`, and settle any change it reports by the new reference
-- [ ] T057 Merge `main` into the branch before the first review, and check whether #1182, #1190, #1181, or #1104 changed a file or an assumption this plan names; verify with `uv run wfctl verify --light`
-- [ ] T058 Reinstall the skills and run `uv run wfctl doctor`, then run `uv run wfctl measure` for the checkpoint before the first review; verify that `doctor` reports no drift
-- [ ] T059 Walk through C18: read `git diff main...HEAD` for a new skill or step, a changed cap, reviewer count, or staleness rule, and an edit to a file FR-022 or FR-023 names. Check that #1182's records and commands are unchanged too [O20, O47]
-- [ ] T060 Write test-plan.md's `Implementation` section, linking each case to its test or walkthrough result, the commit where it failed first, and each uncovered decision in the changed code; verify against `uv run pytest -q --cov=wfctl --cov-branch --cov-report=term-missing tests/test_scope.py tests/test_scope_callers.py tests/test_pre_open.py tests/test_session_report.py`
+- [x] T057 Merge `main` into the branch before the first review, and check whether #1182, #1190, #1181, or #1104 changed a file or an assumption this plan names; verify with `uv run wfctl verify --light`
+- [x] T058 Reinstall the skills and run `uv run wfctl doctor`, then run `uv run wfctl measure` for the checkpoint before the first review; verify that `doctor` reports no drift
+- [x] T059 Walk through C18: read `git diff main...HEAD` for a new skill or step, a changed cap, reviewer count, or staleness rule, and an edit to a file FR-022 or FR-023 names. Check that #1182's records and commands are unchanged too [O20, O47]
+- [x] T060 Write test-plan.md's `Implementation` section, linking each case to its test or walkthrough result, the commit where it failed first, and each uncovered decision in the changed code; verify against `uv run pytest -q --cov=wfctl --cov-branch --cov-report=term-missing tests/test_scope.py tests/test_scope_callers.py tests/test_pre_open.py tests/test_session_report.py`
 - [ ] T061 Walk through C49: compare the drafted PR body in the session scratchpad with each criterion in `wfctl issue content 1183` [O38]
-- [ ] T062 Validate the feature with `uv run wfctl verify --light` on committed code — merge gate. The one full `uv run wfctl verify` runs after the reviews, at the `full-verify` pass
+- [x] T062 Validate the feature with `uv run wfctl verify --light` on committed code — merge gate. The one full `uv run wfctl verify` runs after the reviews, at the `full-verify` pass
 
 ---
 
