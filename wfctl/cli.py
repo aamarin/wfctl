@@ -2372,9 +2372,48 @@ def _store_state_at_removal(repo_root: Path | None, branch: str | None) -> None:
     _print_plain(_session.report_line(result))
 
 
+def _cleanup_verdicts(repo_root: Path) -> tuple[str, list["_session.WorktreeVerdict"]]:
+    """Fetch the trunk and judge every worktree, or print why not and exit 1.
+
+    The fetch comes before workmux is asked anything, so a trunk that can't be
+    read stops the command with nothing listed (FR-004).
+    """
+    from rich.markup import escape
+
+    from wfctl import _review
+    from wfctl import session as _session
+
+    try:
+        trunk = _review.review_trunk(repo_root).name.removeprefix("origin/")
+    except _review.ReviewError as exc:
+        console.print(f"[red]✗[/red] couldn't find the trunk ({escape(str(exc))})", soft_wrap=True)
+        raise typer.Exit(1)
+    failed = _session.fetch_trunk(repo_root, trunk)
+    if failed is not None:
+        _print_plain([f"✗ couldn't fetch {trunk} from origin ({failed}) — nothing listed"])
+        raise typer.Exit(1)
+    try:
+        listing = _session.read_listing(repo_root)
+    except _session.ListingError as exc:
+        verb = "read" if exc.ran else "run"
+        _print_plain([f"✗ couldn't {verb} `workmux list --json` ({exc}) — nothing listed"])
+        raise typer.Exit(1)
+    return trunk, _session.classify_worktrees(repo_root, trunk, listing, here=repo_root)
+
+
 @app.command("cleanup")
 def cleanup_cmd() -> None:
-    """List the worktrees whose work is merged, and remove the ones you confirm."""
+    """List each worktree as "remove" or "keep" with its reason, and change nothing.
+
+    A worktree reads "remove" only when its branch merged into the trunk on
+    `origin` with nothing committed after the merge, and workmux reports no
+    uncommitted changes and no agent working in it.
+    """
+    from wfctl import session as _session
+
+    repo_root = _get_repo_root_or_exit()
+    _, verdicts = _cleanup_verdicts(repo_root)
+    _print_plain([*(_session.verdict_line(v) for v in verdicts), _session.summary_line(verdicts)])
 
 
 @app.command("archive-specs", hidden=True)

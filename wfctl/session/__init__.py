@@ -27,6 +27,16 @@ if TYPE_CHECKING:
     from ._issue_check import decide as decide_issue_check
     from ._issue_check import gather as gather_issue_facts
     from ._issue_check import names_no_issue
+    from ._cleanup import (
+        Entry as WorktreeEntry,
+        ListingError,
+        WorktreeVerdict,
+        classify as classify_worktrees,
+        fetch_trunk,
+        read_listing,
+        summary_line,
+        verdict_line,
+    )
     from ._auto_continue import hook_main as auto_continue_main
     from ._auto_continue import QUESTION_MAX, question_line, record_question
     from ._restart import hook_main
@@ -59,6 +69,14 @@ _LAZY = {
     "decide_issue_check": ("._issue_check", "decide"),
     "gather_issue_facts": ("._issue_check", "gather"),
     "names_no_issue": ("._issue_check", "names_no_issue"),
+    "WorktreeEntry": ("._cleanup", "Entry"),
+    "ListingError": ("._cleanup", "ListingError"),
+    "WorktreeVerdict": ("._cleanup", "WorktreeVerdict"),
+    "classify_worktrees": ("._cleanup", "classify"),
+    "fetch_trunk": ("._cleanup", "fetch_trunk"),
+    "read_listing": ("._cleanup", "read_listing"),
+    "summary_line": ("._cleanup", "summary_line"),
+    "verdict_line": ("._cleanup", "verdict_line"),
     "hook_main": ("._restart", "hook_main"),
     "auto_continue_main": ("._auto_continue", "hook_main"),
     "QUESTION_MAX": ("._auto_continue", "QUESTION_MAX"),
@@ -93,6 +111,14 @@ __all__ = [
     "decide_issue_check",
     "gather_issue_facts",
     "names_no_issue",
+    "WorktreeEntry",
+    "ListingError",
+    "WorktreeVerdict",
+    "classify_worktrees",
+    "fetch_trunk",
+    "read_listing",
+    "summary_line",
+    "verdict_line",
     "hook_main",
     "auto_continue_main",
     "QUESTION_MAX",
