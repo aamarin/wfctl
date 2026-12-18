@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: data-flow
 governs: session-continuity, workmux
 ---
@@ -81,3 +81,4 @@ A repository that squashes or rebases its merges keeps every worktree, since the
 ## Log
 
 - 2026-12-18  proposed    — #1287: the cleanup needs one rule for which worktrees are done
+- 2026-12-18  accepted    — by the agent under auto-approve, with no person asked

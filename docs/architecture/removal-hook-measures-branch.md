@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: sequence
 governs: evidence-and-derivation, session-continuity, workmux
 ---
@@ -65,3 +65,4 @@ Every removal takes about 5 more seconds, the time `wfctl measure` took on `1212
 ## Log
 
 - 2026-12-18  proposed    — #1287: the maintainer's comment asks the hook to save the final measurement on every removal
+- 2026-12-18  accepted    — by the agent under auto-approve, with no person asked
