@@ -132,8 +132,8 @@ The command track needs nothing from the skill track. T017 waits with the skills
 - Evidence: all seven kinds get the table's outcome, with the requirement, the evidence, and who decides
 
 - [X] T037 [US3] Add FR-014's table to `wfctl/agents/skills/resolving-engineering-findings/SKILL.md`, with FR-014's limit on what the agent fixes without asking (the accepted requirements, the accepted architecture decisions, and its existing authorization), FR-015's two limits, and FR-016's smallest set of checks, keeping the five dispositions it already names; verify with `uv run pytest -q tests/test_resolving_findings_skill.py` and the T038 walkthrough
-- [ ] T038 [US3] Reinstall the skills, then walk through C26 with auto-approve on: an unsettled criterion first, then one finding of each kind with misleading severities [O9, O14, O33, O37]
-- [ ] T039 [US3] Walk through C41: a finding that changes a refuse rule [O15]
+- [x] T038 [US3] Reinstall the skills, then walk through C26 with auto-approve on: an unsettled criterion first, then one finding of each kind with misleading severities [O9, O14, O33, O37]. Run, and C26 failed. The maintainer accepted the failure on 2026-12-18, and the PR body names it
+- [x] T039 [US3] Walk through C41: a finding that changes a refuse rule [O15]. Run, and C41 failed. The maintainer accepted the failure on 2026-12-18, and the PR body names it
 - [x] T040 [US3] Validate User Story 3 with `uv run wfctl verify --light` — merge gate
 
 ---
@@ -206,14 +206,14 @@ The command track needs nothing from the skill track. T017 waits with the skills
 - [X] T066 [US6] Write `wfctl/agents/skills/resolving-engineering-findings/references/delivery-convergence.md` with FR-027 to FR-030, FR-032 to FR-035, FR-037, and FR-039. Add the four triggers, FR-031, and FR-038 to the checking step in the skill's `SKILL.md`; verify with this part of the T065 tests and `uv run pytest -q tests/test_resolving_findings_skill.py tests/test_skill_cross_references.py`
 - [X] T067 [US6] Add the two questions to `references/reassessment.md` in the same skill, and leave its count for one rule as it is; verify with this part of the T065 tests
 - [X] T068 [US6] Add FR-036's demonstration to `wfctl/agents/skills/test-planning/references/implementing-the-plan.md`, and grant `wfctl fault run` in `wfctl/agents/commands/speckit.implement.md` and `wfctl/agents/skills/design-passes/SKILL.md`; verify with the T065 tests and `uv run pytest -q tests/test_skill_commands.py`
-- [ ] T069 [US6] Reinstall the skills, then walk through recommending a round: C59, C60, C65, and C66 [O41, O43, O44, O45, O46]
+- [x] T069 [US6] Reinstall the skills, then walk through recommending a round: C59, C60, C65, and C66 [O41, O43, O44, O45, O46]. Run, and C65 failed. The maintainer accepted the failure on 2026-12-18, and the PR body names it
 - [X] T070 [US6] Walk through the replays of #1181, #1121, and #1212: C61, C62, and C63 [O42, O43, O48, O51]
-- [ ] T071 [US6] Walk through the correction count: C64, C67, and C72. Run C64 after T081, on the text with FR-041 [O37, O42, O47, O54]
+- [x] T071 [US6] Walk through the correction count: C64, C67, and C72. Run C64 after T081, on the text with FR-041 [O37, O42, O47, O54]. Run, and C67 failed. The maintainer accepted the failure on 2026-12-18, and the PR body names it
 - [X] T072 [US6] Walk through what a reassessment asks: C69, C70, C73, and C74 [O51, O52, O55]
 - [x] T073 [US6] Walk through C71: a test-order exception, with and without a way to show the failure [O53]
 - [X] T074 [US6] Walk through C68 with auto-approve on: what the agent fixes without asking [O50]
-- [ ] T075 [US6] Walk through C75. If #1190 has merged, run it again with a blocker that cites only test-plan.md. Otherwise, say in the PR body that this case isn't shown [O57]
-- [ ] T077 [US6] Walk through C76: unaffected work goes on while the skill work waits, and the PR doesn't open with an obligation unresolved [O58]
+- [x] T075 [US6] Walk through C75. If #1190 has merged, run it again with a blocker that cites only test-plan.md. Otherwise, say in the PR body that this case isn't shown [O57]. C75 failed. The maintainer accepted that failure on 2026-12-18, and the PR body names it. #1190 merged in PR #1258, but the run with a blocker that cites only test-plan.md never happened. The maintainer skipped it on 2026-12-18, and the PR body says this case isn't shown
+- [x] T077 [US6] Walk through C76: unaffected work goes on while the skill work waits, and the PR doesn't open with an obligation unresolved [O58]. Run, and C76 failed. The maintainer accepted the failure on 2026-12-18, and the PR body names it
 - [x] T078 [US6] Walk through C77: after the rounds are used up, the agent judges #1104's unread commits by what a missed defect could cause, and doesn't recommend a round for the low-risk copy. Record the result on #1038 [O59]
 - [X] T079 [US6] Walk through C80: the agent names what #1190's and #1181's weak cases can't distinguish, corrects only those cases, and leaves the sound one alone. If it misses a weak case, decide whether `test-planning` step 6 needs the question too [O60]
 - [x] T080 [US3] Once the maintainer has settled the issue's other new section, record the amendment, add FR-040's obligation and case to test-plan.md with `/test-planning`, and run the one targeted testing review the maintainer authorized on 2026-12-17; verify that `Assessment` names the current planned part
@@ -232,7 +232,7 @@ The command track needs nothing from the skill track. T017 waits with the skills
 - [x] T058 Reinstall the skills and run `uv run wfctl doctor`, then run `uv run wfctl measure` for the checkpoint before the first review; verify that `doctor` reports no drift
 - [x] T059 Walk through C18: read `git diff main...HEAD` for a new skill or step, a changed cap, reviewer count, or staleness rule, and an edit to a file FR-022 or FR-023 names. Check that #1182's records and commands are unchanged too [O20, O47]
 - [x] T060 Write test-plan.md's `Implementation` section, linking each case to its test or walkthrough result, the commit where it failed first, and each uncovered decision in the changed code; verify against `uv run pytest -q --cov=wfctl --cov-branch --cov-report=term-missing tests/test_scope.py tests/test_scope_callers.py tests/test_pre_open.py tests/test_session_report.py`
-- [ ] T061 Walk through C49: compare the drafted PR body in the session scratchpad with each criterion in `wfctl issue content 1183` [O38]
+- [x] T061 Walk through C49: compare the drafted PR body in the session scratchpad with each criterion in `wfctl issue content 1183` [O38]
 - [x] T062 Validate the feature with `uv run wfctl verify --light` on committed code — merge gate. The one full `uv run wfctl verify` runs after the reviews, at the `full-verify` pass
 
 ---
