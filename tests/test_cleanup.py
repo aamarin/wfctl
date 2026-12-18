@@ -435,7 +435,7 @@ def test_a_removed_worktree_is_measured_and_stored_first_and_its_branch_deleted(
                              capture_output=True)
     assert section.returncode != 0
     assert f"✓ 41-done: deleted branch 41-done at {tip}" in out
-    assert "Removed 1 of 1 worktrees." in out
+    assert "Removed 1 of 1 worktree." in out
 
 
 def test_a_failed_spec_push_keeps_that_worktree_and_the_next_one_is_still_removed(

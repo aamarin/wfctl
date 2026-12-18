@@ -14,16 +14,21 @@ and never passes `--force` (FR-007).
 from __future__ import annotations
 
 import json
+import os
 import subprocess
-from collections.abc import Sequence
+import tempfile
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import IO, Literal
 
 # `workmux list --json` reads every worktree's panes, which is quick, but a
 # workmux that hangs must not hang the cleanup with it.
 LIST_TIMEOUT = 30
 
+# The hook `workmux remove` runs measures, pushes the spec store and pushes the
+# state store, each with a network timeout of its own, so the limit is long.
+# Read at call time, so a test can shorten it.
 REMOVE_TIMEOUT = 600
 
 
@@ -234,3 +239,291 @@ def summary_line(verdicts: Sequence[WorktreeVerdict]) -> str:
         return f"Nothing to remove — {kept} {'worktree' if kept == 1 else 'worktrees'} kept."
     return (f"{len(remove)} to remove, {kept} kept. "
             f"Run `wfctl cleanup --remove {' '.join(remove)}` to remove them.")
+
+
+@dataclass(frozen=True)
+class RemoveRun:
+    """How one `workmux remove -k` ended.
+
+    `code` is None when it was still running at the time limit. `output` is
+    the last lines it printed, and `log` names the file a still-running one
+    goes on writing to.
+    """
+
+    code: int | None
+    output: tuple[str, ...] = ()
+    log: str | None = None
+
+
+def run_workmux_remove(repo_root: Path, handle: str) -> RemoveRun:
+    """Run `workmux remove -k <handle>` with stdin closed, and wait for it up to
+    `REMOVE_TIMEOUT` seconds.
+
+    `-k` keeps the branch, because the plain form compares the branch with the
+    local trunk, which is usually behind `origin`, and then prompts. With no
+    terminal it aborts and still exits 0. The cleanup deletes the branch
+    itself once the worktree is gone.
+
+    Its output goes to a file, not a pipe, and it runs in a session of its own.
+    A removal still running at the time limit is left running, since the hook
+    it runs may be partway through a push, and a full pipe or a closed terminal
+    would otherwise stop it (plan.md PR-004).
+    """
+    log = tempfile.NamedTemporaryFile(
+        "w+", prefix="wfctl-cleanup-", suffix=".log", delete=False, encoding="utf-8",
+    )
+    try:
+        process = _spawn(["workmux", "remove", "-k", handle], cwd=repo_root, stdout=log)
+    except FileNotFoundError:
+        log.close()
+        os.unlink(log.name)
+        return RemoveRun(127, ("workmux isn't on PATH",))
+    try:
+        code = process.wait(REMOVE_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        log.close()
+        return RemoveRun(None, (), log.name)
+    log.seek(0)
+    said = [line.rstrip() for line in log.read().splitlines() if line.strip()]
+    log.close()
+    os.unlink(log.name)
+    return RemoveRun(code, tuple(said[-20:]))
+
+
+def _spawn(argv: Sequence[str], *, cwd: Path, stdout: IO[str]) -> subprocess.Popen[str]:
+    return subprocess.Popen(
+        list(argv), cwd=cwd, stdin=subprocess.DEVNULL, stdout=stdout,
+        stderr=subprocess.STDOUT, text=True, start_new_session=True,
+    )
+
+
+@dataclass(frozen=True)
+class StepResult:
+    """One injected step's answer: whether it worked, and the lines to print."""
+
+    ok: bool
+    lines: tuple[str, ...] = ()
+
+
+@dataclass
+class RemovalOutcome:
+    """What the cleanup did with one handle the user confirmed.
+
+    `removed` is true once git no longer lists the worktree, and
+    `branch_deleted` once its branch is gone too. `failed_command` names the
+    first step that failed: `wfctl measure`, `wfctl store specs`,
+    `workmux remove`, or `git update-ref`. `kept_reason` is set when the
+    recheck no longer marks the worktree "remove", or the handle is unknown.
+    """
+
+    handle: str
+    branch: str | None = None
+    removed: bool = False
+    branch_deleted: bool = False
+    branch_moved: bool = False
+    failed_command: str | None = None
+    kept_reason: str | None = None
+
+    @property
+    def done(self) -> bool:
+        return self.removed and self.branch_deleted
+
+
+@dataclass
+class CleanupReport:
+    outcomes: list[RemovalOutcome]
+    state: StepResult | None = None
+
+    @property
+    def exit_code(self) -> int:
+        """0 when every handle was removed with its branch and the state push
+        didn't fail, and 1 otherwise."""
+        if not self.outcomes or not all(o.done for o in self.outcomes):
+            return 1
+        return 1 if self.state is not None and not self.state.ok else 0
+
+
+IN_TREE = ("spec folder is inside the worktree, so store it from that worktree,"
+           " then run the cleanup again")
+
+
+def _listed(repo_root: Path, path: Path) -> bool:
+    done = _git(repo_root, "worktree", "list", "--porcelain")
+    if done.returncode != 0:
+        return True
+    target = path.resolve()
+    return any(Path(line.removeprefix("worktree ")).resolve() == target
+               for line in done.stdout.splitlines() if line.startswith("worktree "))
+
+
+def _delete_branch(repo_root: Path, branch: str, tip: str) -> tuple[str, str]:
+    """Delete `branch` only while it still points at `tip`, the commit the merge
+    check passed, and say how it went: `deleted`, `moved`, or `failed`.
+
+    `git update-ref -d` with the old value refuses when the ref moved, so a
+    commit made after the check survives. Unlike `git branch -d` it leaves the
+    branch's config section, which is removed next, so a later branch of the
+    same name doesn't inherit its upstream (plan-review PR-032).
+    """
+    ref = f"refs/heads/{branch}"
+    done = _git(repo_root, "update-ref", "-d", ref, tip)
+    if done.returncode == 0:
+        _git(repo_root, "config", "--remove-section", f"branch.{branch}")
+        return "deleted", tip[:7]
+    now = _git(repo_root, "rev-parse", "--verify", "-q", ref).stdout.strip()
+    if not now:
+        _git(repo_root, "config", "--remove-section", f"branch.{branch}")
+        return "deleted", tip[:7]
+    if now != tip:
+        return "moved", f"{tip[:7]} → {now[:7]}"
+    said = (done.stderr or done.stdout).strip().splitlines()
+    return "failed", said[-1] if said else f"exited {done.returncode}"
+
+
+def remove(
+    repo_root: Path,
+    handles: Sequence[str],
+    *,
+    verdicts: Callable[[], Sequence[WorktreeVerdict]],
+    spec_dir_of: Callable[[Path, str], Path | None],
+    measure: Callable[[Path, str], StepResult],
+    store_specs: Callable[[Path, str, Path], StepResult],
+    workmux_remove: Callable[[str], RemoveRun],
+    store_state: Callable[[], StepResult],
+    say: Callable[[str], None],
+) -> CleanupReport:
+    """Save and remove each handle in the order given, and push the state once.
+
+    Each step that belongs to another context is passed in, so this module
+    imports none of them (`contexts-are-packages`). For each handle:
+
+    1. Judge it again with `verdicts`, since the worktree's own agent can start
+       work between the list and the removal (FR-015).
+    2. Keep it when its spec folder is inside it, since measuring there writes
+       a file the hook finds differing from the main checkout's copy.
+    3. Measure the branch, then store its spec folder. A failure keeps the
+       worktree and names the command (FR-006).
+    4. Run `workmux remove -k`, then check git no longer lists the worktree,
+       since workmux exits 0 when it aborts.
+    5. Delete the branch at the commit the merge check passed.
+
+    The state push runs once at the end when any worktree was removed, since
+    each removal's hook wrote state and may have found the store busy.
+    """
+    outcomes: list[RemovalOutcome] = []
+    for handle in dict.fromkeys(handles):
+        outcome = RemovalOutcome(handle)
+        outcomes.append(outcome)
+        _remove_one(repo_root, outcome, verdicts, spec_dir_of, measure, store_specs,
+                    workmux_remove, say)
+    report = CleanupReport(outcomes)
+    if any(o.removed for o in outcomes):
+        report.state = store_state()
+        for line in report.state.lines:
+            say(line)
+    removed = sum(o.removed for o in outcomes)
+    say(f"Removed {removed} of {len(outcomes)} {'worktree' if len(outcomes) == 1 else 'worktrees'}.")
+    return report
+
+
+def _remove_one(
+    repo_root: Path,
+    outcome: RemovalOutcome,
+    verdicts: Callable[[], Sequence[WorktreeVerdict]],
+    spec_dir_of: Callable[[Path, str], Path | None],
+    measure: Callable[[Path, str], StepResult],
+    store_specs: Callable[[Path, str, Path], StepResult],
+    workmux_remove: Callable[[str], RemoveRun],
+    say: Callable[[str], None],
+) -> None:
+    handle = outcome.handle
+    verdict = next((v for v in verdicts() if v.handle == handle), None)
+    if verdict is None:
+        outcome.kept_reason = "no such worktree"
+        say(f"✗ {handle}: no such worktree")
+        return
+    outcome.branch = verdict.branch
+    if verdict.action != "remove" or verdict.branch is None or verdict.tip is None:
+        outcome.kept_reason = verdict.reason
+        say(f"✗ {handle}: kept — {verdict.reason}")
+        return
+    branch, path, tip = verdict.branch, verdict.path, verdict.tip
+
+    try:
+        spec_dir = spec_dir_of(path, branch)
+    except (OSError, ValueError) as exc:
+        outcome.kept_reason = f"couldn't find the spec folder ({exc})"
+        say(f"✗ {handle}: kept — {outcome.kept_reason}")
+        return
+    if spec_dir is not None and _inside(spec_dir, path):
+        outcome.kept_reason = IN_TREE
+        say(f"✗ {handle}: kept — {IN_TREE}")
+        return
+
+    measured = measure(path, branch)
+    if not measured.ok:
+        outcome.failed_command = "wfctl measure"
+        say(f"✗ {handle}: kept — `wfctl measure {branch}` failed"
+            + (f" ({measured.lines[0]})" if measured.lines else ""))
+        return
+    say(f"✓ {handle}: measured with `wfctl measure {branch}`")
+
+    try:
+        spec_dir = spec_dir_of(path, branch)
+    except (OSError, ValueError):
+        spec_dir = None
+    if spec_dir is None:
+        say(f"ℹ {handle}: no spec folder for {branch}, nothing to store")
+    else:
+        stored = store_specs(spec_dir, branch, path)
+        if not stored.ok:
+            outcome.failed_command = "wfctl store specs"
+            say(f"✗ {handle}: kept — `wfctl store specs` didn't store the spec folder")
+            for line in stored.lines:
+                say(f"    {line}")
+            return
+        say(f"✓ {handle}: stored the spec folder")
+        for line in stored.lines:
+            say(f"    {line}")
+
+    command = f"`workmux remove -k {handle}`"
+    ran = workmux_remove(handle)
+    if ran.code is None:
+        outcome.failed_command = "workmux remove"
+        say(f"✗ {handle}: not removed — {command} still running after {REMOVE_TIMEOUT} s,"
+            " check `workmux list`")
+        say(f"    branch {branch} stays, since the cleanup deletes it only after the worktree"
+            f" is gone; its output goes to {ran.log}")
+        return
+    if ran.code != 0:
+        outcome.failed_command = "workmux remove"
+        say(f"✗ {handle}: not removed — {command} exited {ran.code}")
+        for line in ran.output:
+            say(f"    {line}")
+        return
+    if _listed(repo_root, path):
+        outcome.failed_command = "workmux remove"
+        say(f"✗ {handle}: not removed — {command} exited 0 but the worktree is still listed")
+        for line in ran.output:
+            say(f"    {line}")
+        return
+    outcome.removed = True
+    say(f"✓ {handle}: removed with {command}")
+
+    how, detail = _delete_branch(repo_root, branch, tip)
+    if how == "deleted":
+        outcome.branch_deleted = True
+        say(f"✓ {handle}: deleted branch {branch} at {detail}")
+    elif how == "moved":
+        outcome.branch_moved = True
+        say(f"⚠ {handle}: kept branch {branch} — it moved since the check ({detail})")
+    else:
+        outcome.failed_command = "git update-ref"
+        say(f"✗ {handle}: kept branch {branch} — `git update-ref` failed ({detail})")
+
+
+def _inside(path: Path, folder: Path) -> bool:
+    try:
+        return path.resolve().is_relative_to(folder.resolve())
+    except OSError:
+        return True
