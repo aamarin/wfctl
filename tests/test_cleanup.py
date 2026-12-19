@@ -725,8 +725,6 @@ def test_a_branch_that_moved_since_the_check_is_kept_after_its_worktree_goes(
             f" ({checked} → {moved_to[:7]})") in out
 
 
-
-
 def test_a_warning_the_hook_prints_during_a_removal_that_goes_ahead_is_shown(
     ws: Workspace,
 ) -> None:
@@ -758,20 +756,25 @@ def test_a_warning_the_hook_prints_during_a_removal_that_goes_ahead_is_shown(
     assert "Running pre-remove commands..." not in out
 
 
+@pytest.mark.parametrize("question, reason", [
+    (("rev-list", "--count"), "couldn't count the commits after the merge"),
+    (("rev-list", "--first-parent"), "couldn't read main's first-parent line"),
+], ids=["count", "first-parent"])
 def test_a_commit_count_git_cannot_give_keeps_the_worktree(
-    ws: Workspace, monkeypatch: pytest.MonkeyPatch,
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch, question: tuple[str, str], reason: str,
 ) -> None:
     """Code review run 001, c1 finding 3. An empty answer from `git rev-list
     --count` read as no commits after the merge, which marks the worktree
     removable. Every other git question the check can't answer keeps the
-    worktree, so this one does too."""
+    worktree, so this one does too. Code review run 002 found the same gap in
+    the first-parent walk, where an empty line read as merged."""
     from wfctl.session import _cleanup
 
     ws.add("41-done", merged=True)
     real = _cleanup._git
 
     def no_count(repo_root: Path, *args: str) -> subprocess.CompletedProcess[str]:
-        if args[:2] == ("rev-list", "--count"):
+        if args[:2] == question:
             return subprocess.CompletedProcess(list(args), 128, "", "fatal: bad revision")
         return real(repo_root, *args)
 
@@ -780,7 +783,7 @@ def test_a_commit_count_git_cannot_give_keeps_the_worktree(
     code, out = ws.run()
 
     assert code == 0, out
-    assert "keep    41-done  couldn't count the commits after the merge" in lines(out)
+    assert f"keep    41-done  {reason}" in lines(out)
 
 
 # --- Gap analysis (T031): decisions the cases above left on one side ---------
