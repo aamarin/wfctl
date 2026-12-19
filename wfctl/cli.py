@@ -2506,10 +2506,13 @@ def _cleanup_remove(repo_root: Path, trunk: str, handles: list[str]) -> int:
         # stays on this machine, and an ignored measurement is left out of the
         # push, so neither is the backup a removal needs. A plain folder has no
         # store at all and survives the removal, so it still passes.
+        lines = list(_spec_store.report_lines(stored))
+        missing = _spec_store.left_out(stored, "measurement")
+        if missing:
+            lines.append(f"⚠ not in the spec store: {', '.join(missing)}")
         ok = (stored.exit_code == 0 and not stored.stops_removal
-              and stored.outcome != "committed_not_backed_up"
-              and not any(Path(name).name.startswith("measurement") for name in stored.ignored))
-        return _session.StepResult(ok, tuple(_spec_store.report_lines(stored)))
+              and stored.outcome != "committed_not_backed_up" and not missing)
+        return _session.StepResult(ok, tuple(lines))
 
     def store_state(branches: Sequence[str]) -> "_session.StepResult":
         ok, lines, seen = True, [], set()

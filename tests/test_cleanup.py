@@ -1005,10 +1005,17 @@ def test_a_spec_store_with_no_upstream_keeps_the_worktree(ws: Workspace) -> None
     assert "✗ 41-done: kept — `wfctl store specs` didn't store the spec folder" in out
 
 
-def test_a_measurement_the_spec_store_ignores_keeps_the_worktree(ws: Workspace) -> None:
-    """The push then succeeds without the measurement in it."""
-    exclude = ws.specs / ".git" / "info" / "exclude"
-    exclude.write_text("measurement.json\n")
+@pytest.mark.parametrize("rule_file", [".git/info/exclude", ".gitignore"])
+def test_a_measurement_the_spec_store_ignores_keeps_the_worktree(
+    ws: Workspace, rule_file: str,
+) -> None:
+    """The push then succeeds without the measurement in it. A committed
+    `.gitignore` hides it from the store's own list of ignored files, so the
+    cleanup can't rely on that list."""
+    (ws.specs / rule_file).write_text("measurement.json\n")
+    if rule_file == ".gitignore":
+        subprocess.run(["git", "-C", str(ws.specs), "add", rule_file], check=True)
+        subprocess.run(["git", "-C", str(ws.specs), "commit", "-qm", "ignore"], check=True)
     ws.add("41-done", merged=True)
 
     code, out = ws.run("--remove", "41-done")
