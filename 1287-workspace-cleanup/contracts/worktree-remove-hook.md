@@ -14,7 +14,7 @@ or, on any exception from the measurement:
 ⚠ couldn't measure <branch> (<error>) — the stored measurement is from before this removal
 ```
 
-and the removal goes on. On the path where the spec folder is inside the worktree:
+and the removal goes on. When `WFCTL_MEASURED` names the branch, the cleanup has already measured it, so the hook prints neither line. On the path where the spec folder is inside the worktree:
 
 ```
 ℹ not measured: <spec dir> is inside the worktree — run `wfctl measure <branch>` and `wfctl store specs --overwrite` first to keep a final measurement
