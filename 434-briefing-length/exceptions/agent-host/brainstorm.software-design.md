@@ -1,3 +1,3 @@
 # brainstorm.software-design does not apply to agent-host
 
-The change rewrites sentences in the start-session skill, one record, and a test, and changes one string wfctl prints, so it makes no structural choice.
+The change rewrites sentences in the start-session skill and two records, adds one notice kind to the session report, and adds the words merged and closed to the PR line the GitHub tracker already prints. Each follows a pattern the code already has, so it makes no new structural choice.

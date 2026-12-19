@@ -1,4 +1,4 @@
-/start-session's report is 50 lines and 8 of them are about this session
+Brief the maintainer before work and recover the right action after restart
 
 `/start-session` ends by reporting session status, and step 8 of the skill names nine bullets it must carry. Two of those bullets are lists, and neither list is about the branch the session just opened.
 
@@ -29,7 +29,9 @@ Nothing here is wrong to *report*. Freshness findings, the in-force contract and
 
 The agent gives the user a concise, natural-language briefing about the current session. wfctl supplies reliable facts, including notices and the start route, and the agent communicates what matters to the user. Routine unchanged facts need not be repeated; detailed information remains available on demand. Do not suppress material warnings, ownership conflicts, stale handoffs, failed tracker reads, or unsaved work.
 
-Coordinate stale-handoff routing with #1172, pending decisions with #1104, and compaction recovery with #682. Preserve existing authorization requirements.
+This delivery includes stale-handoff routing from #1172 and the two terminal checks from #1209. PR #1216 delivered the initial routing and briefing. Verify the installed revision first and fix remaining gaps here. Keep the warning trigger from #354, the wait behavior from #1104 and the authority rules intact. #682 owns broader recovery mechanisms and #1310 owns duplicate hook output.
+
+On a stale warning, compare the handoff with commits since the last stop, current specs, plans, review findings and accepted decisions. If the first action is complete, derive the next permitted action from that evidence. A stale handoff cannot grant permission. See the [routing decision](https://github.com/aamarin/wfctl/issues/1172) for the original cases.
 
 ## Not in scope
 
@@ -39,9 +41,24 @@ Changing the ordinary `wfctl status` output, apart from the safety-notice work a
 
 - [ ] In a normal continuation, first session, and exception case, the agent briefs the user on the issue, material progress or unresolved work, current pipeline step, next action, and decisions or blockers requiring attention, as relevant. Verify with actual briefing walkthroughs under #619 and #1155.
 - [ ] The briefing omits routine unchanged facts without omitting material notices. Detailed observations remain available on demand. Verify with a repeat-session walkthrough and exception cases.
-- [ ] The agent briefs the user before starting work and waits for a required maintainer decision when it asks. Verify in a live session. #1209 tracks briefing order, and #1104 tracks the auto-continue behavior.
-- [ ] The agent recovers outstanding decisions and respects existing authorization during restart and compaction. Coordinate evidence with #1172, #1209, and #682; do not close this obligation on a text test alone.
+- [ ] The agent briefs the user before starting work and waits for a required maintainer decision when it asks. Verify in a live session. Use C18 and C26 below, including the auto-continue behavior from #1104.
+- [ ] The agent recovers outstanding decisions and respects existing authorization during restart and compaction. Record the restart and compaction evidence separately and identify remaining limits with #682. A text test alone is insufficient.
 - [ ] The briefing summarizes the handoff's open work instead of reproducing it, and asks an outstanding question once, without losing a decision or an authorization boundary. Verify with the scenario under "Live regression scenarios" in a live session.
+
+### Stale handoffs from #1172
+
+- [ ] When `wfctl start` prints the stale handoff warning on an issue or trunk branch, `/start-session` reads and uses the relevant persisted evidence before choosing an action. Verify by walkthrough with a kept handoff, including an action already completed and an action still needed.
+- [ ] When the evidence supports an outstanding action and existing authorization permits it, the agent continues without asking the maintainer to repeat a decision. If material uncertainty remains or authorization is required, the agent pauses and asks one clear question. Verify with missing or conflicting evidence and an unresolved maintainer decision.
+- [ ] Verify that the selected action and any outstanding maintainer decision can be recovered after a restart and automatic context compaction without treating the stale handoff as current authority. Record any limitations and coordinate broader recovery gaps with #682.
+- [ ] When the warning doesn't print, step 8 routes as it does today. Verified by the same walkthrough with the handoff rewritten after `end`.
+- [ ] Should: the skill's reference file names the warning line the routing reads, so a change to its wording shows up in review.
+
+### Terminal walkthrough from #1209
+
+Use a throwaway repository with the candidate skill installed. A person handles trust prompts and observes both checks. Record the revision, actual briefing and results here. A headless transcript cannot establish the order a person saw.
+
+- [ ] C18. Start with a named first action. Verify the briefing arrives as its own message before work. Compare it against every entry in `Notices` and record omissions.
+- [ ] C26. Leave an unanswered decision in In Flight, lower `WFCTL_RESTART_THRESHOLD` and let the real hook restart the session. Record the exact wording before and after, whether it was verbatim and what happens on auto-continue. Apply the December 16 wording decision below. The question must keep its full meaning and scope, appear once and hold dependent work until answered. Paraphrasing alone is allowed.
 
 ## Live regression scenarios
 
@@ -76,3 +93,5 @@ PR #1216 is authorized as a partial delivery, not completion of this issue. It i
 - 2026-12-15: The maintainer accepted PR #1216 as a partial delivery. The outstanding behavioral requirements remain open; this update reconciles the tracker with the agreed scope and PR description without adding implementation requirements.
 - 2026-12-16: The maintainer confirmed that the briefing shouldn't reproduce In Flight entries to the user. The agent keeps the complete handoff, and an outstanding question is asked once. This replaces the word-for-word quoting that PR #1216 shipped. Added a live regression scenario from #1207's session.
 
+
+- 2026-12-19: Consolidated #1172 and #1209 into the remaining #434 delivery. Record passes, failures and unverified cases here. Closing the source issues transfers the work without accepting it.
