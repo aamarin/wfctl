@@ -92,13 +92,13 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 1,892 | measured |
-| tokens.cache_write | 5,982,570 | measured |
-| tokens.cache_read | 144,118,919 | measured |
-| tokens.output | 673,075 | measured |
-| calls | 918 | measured |
-| agent_time | 34,251 | measured |
-| agent_effort | 42,024 | partial |
+| tokens.input | 1,894 | measured |
+| tokens.cache_write | 5,984,241 | measured |
+| tokens.cache_read | 144,297,984 | measured |
+| tokens.output | 673,308 | measured |
+| calls | 919 | measured |
+| agent_time | 34,272 | measured |
+| agent_effort | 42,046 | partial |
 | uncertain_effort | 546 | measured |
 | measuring_time | 0 | measured |
 | waiting_time | 109,076 | measured |
@@ -115,7 +115,7 @@
 | unattributed | 127 | 59077 | — | — | 6777 |
 | planning | 114 | 95681 | 0 | 95681 | 1104 |
 | review | 329 | 242013 | 22161 | 219852 | 4616 |
-| correction | 134 | 110109 | 0 | 110109 | 17551 |
+| correction | 135 | 110342 | 0 | 110342 | 17572 |
 | implementation | 214 | 166195 | 0 | 166195 | 11528 |
 
 - Attributed: 91% of output tokens (3% recorded, 88% inferred)
@@ -129,7 +129,7 @@
 | implementation | 236 | 176173 | 13629 |
 | review | 135 | 84659 | 7379 |
 | pre-open | 45 | 21695 | 239 |
-| complete | 295 | 205445 | 17855 |
+| complete | 296 | 205678 | 17876 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 
