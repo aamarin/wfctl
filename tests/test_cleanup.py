@@ -28,7 +28,8 @@ runner = CliRunner()
 # names for that handle: `remove` removes the worktree with git, as workmux
 # does, `fail` exits 1, `stay` exits 0 and leaves the worktree, which is what
 # workmux does when it aborts, `move` moves the branch before removing, and
-# `sleep` waits before removing and then writes a marker file.
+# `sleep` waits before removing and then writes a marker file. `say` lists lines
+# to print first, the way the removal hook's output reaches workmux's.
 _FAKE = """#!{python}
 import json, os, subprocess, sys, time
 args = sys.argv[1:]
@@ -41,6 +42,8 @@ if len(args) == 3 and args[:2] == ["remove", "-k"]:
     plan = json.load(open(os.environ["FAKE_WM_PLAN"]))
     step = plan.get(args[2], {{}})
     do = step.get("do", "remove")
+    for line in step.get("say", []):
+        print(line)
     if do == "fail":
         print("workmux: something went wrong")
         sys.exit(1)
@@ -721,6 +724,63 @@ def test_a_branch_that_moved_since_the_check_is_kept_after_its_worktree_goes(
     assert (f"⚠ 41-done: kept branch 41-done — it moved since the check"
             f" ({checked} → {moved_to[:7]})") in out
 
+
+
+
+def test_a_warning_the_hook_prints_during_a_removal_that_goes_ahead_is_shown(
+    ws: Workspace,
+) -> None:
+    """Code review run 001, c1 finding 2. The hook lets a removal go ahead past
+    a state push another Git process blocked, and past a failed measurement,
+    and says so only in its own output. The cleanup read that output on a
+    failure alone, so the skill reported every `⚠` line but these. Only the
+    hook's `⚠`, `✗` and `ℹ` lines and their indented follow-ups are shown,
+    since its `✓` lines repeat what the cleanup already printed."""
+    ws.add("41-done", merged=True)
+    ws.on_remove("41-done", say=[
+        "Running pre-remove commands...",
+        "✓ measured 41-done",
+        "⚠ another Git process is using the state dir, so nothing was stored.",
+        "  If no Git process is running, delete /x/.git/index.lock",
+        "✓ Removed worktree '41-done' (branch '41-done' kept)",
+    ])
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 0, out
+    got = lines(out)
+    removed = got.index("✓ 41-done: removed with `workmux remove -k 41-done`")
+    assert got[removed + 1:removed + 3] == [
+        "    ⚠ another Git process is using the state dir, so nothing was stored.",
+        "      If no Git process is running, delete /x/.git/index.lock",
+    ]
+    assert "✓ measured 41-done" not in out
+    assert "Running pre-remove commands..." not in out
+
+
+def test_a_commit_count_git_cannot_give_keeps_the_worktree(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Code review run 001, c1 finding 3. An empty answer from `git rev-list
+    --count` read as no commits after the merge, which marks the worktree
+    removable. Every other git question the check can't answer keeps the
+    worktree, so this one does too."""
+    from wfctl.session import _cleanup
+
+    ws.add("41-done", merged=True)
+    real = _cleanup._git
+
+    def no_count(repo_root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+        if args[:2] == ("rev-list", "--count"):
+            return subprocess.CompletedProcess(list(args), 128, "", "fatal: bad revision")
+        return real(repo_root, *args)
+
+    monkeypatch.setattr(_cleanup, "_git", no_count)
+
+    code, out = ws.run()
+
+    assert code == 0, out
+    assert "keep    41-done  couldn't count the commits after the merge" in lines(out)
 
 
 # --- Gap analysis (T031): decisions the cases above left on one side ---------
