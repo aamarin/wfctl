@@ -224,6 +224,8 @@ These ran on 2026-12-19 in a throwaway repository, not the real environment, and
 | C22 | Both failures undone, `--remove 6-store-fails 7-measure-fails`, then `wfctl cleanup` | PASS: the retry removed both. The list then printed only `keep` lines and "Nothing to remove — 4 worktrees kept." |
 | C24 (W4) | `workmux remove -k 9-manual` with no cleanup, and a timed removal under each build | PASS: the hook measured and pushed the measurement before the folder vanished. The removal took about 1.0 s with this branch's build and about 1.6 s with `main`'s, read from the log files' times. The branch's hook also measures the branch, and that added no measurable time. |
 
+A fourth run on 2026-12-19 at 19:22Z used a build of 55b5a186, the commit with the maintainer's and CodeRabbit's fixes, and passed all eight claims. It added four phases: a spec store with no upstream keeps the worktree, the cleanup pushes a branch's own busy state repository, another wfctl first on `PATH` removes nothing, and a spec folder inside the worktree keeps it until the printed commands run.
+
 The walkthroughs leave three things unverified:
 
 1. They ran `wfctl cleanup` directly, not the skill through an agent. So asking once, and asking nothing when nothing can go, are checked only by reading `SKILL.md`.
