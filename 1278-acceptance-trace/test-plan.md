@@ -167,8 +167,9 @@ Coverage: branch, `pytest --cov --cov-branch` on the four test files below, over
 | C16, C17 | tests/test_scope.py | reused, unchanged; passes at e368df95 |
 | C16 and six other cases asserting `scope check` output | tests/test_scope.py | reused, changed for O8: they read the output without the coverage line, since their issue has no acceptance criteria heading; passes at e368df95 |
 | C19 | walkthrough | ran at a9e446ca: `wfctl scope check` printed the coverage line. The instruction files are unchanged since the run at f950808e, which found each instruction installed. No plan review or analyze run followed them. The full `wfctl verify` passed at a9e446ca, with 13264 tests |
-| C20 | walkthrough | not run: the worktree guard refused each form of the scratch-folder commands in auto mode. The unit and pre-open cases show the same outputs. Decides: maintainer |
+| C20 | walkthrough | ran at 81db4a4e: in a demo feature with one of two criteria missing from the plan, plan review reported it as a BLOCKER and pre-open listed it, along with a walkthrough row older than a code commit. After the fix, plan review's scope check printed `2 of 2` and pre-open listed neither. On a copy of this branch's saved specs, pre-open reported a removed AC2 and an older C19 row, and the unedited copy printed `5 of 5` |
 | C21 | walkthrough | not run: the maintainer reads the PR body's investigation section. Decides: maintainer |
+| C34 | tests/test_coverage.py::test_a_bullet_without_a_checkbox_is_not_a_criterion, for O8 | can't fail before: added after the code was committed; passes at 81db4a4e |
 | C33 | tests/test_coverage.py::test_only_the_first_table_under_a_heading_is_read, for O17 | can't fail before: the gap analysis added it after the code was committed; passes at e368df95 |
 | Review fixes: terminal escapes, the saved criterion text, the table reader | the tests added in cc7c8ef2 | failed at cc7c8ef2, before 8f4ad3a1; passes at e368df95 |
 | Review fixes: how the criteria are read, and the pre-open lines | the tests added in c4286bc1, b7b247a8, 4b551e47, and 5753e808 | failed at each of those commits, before its fix; passes at e368df95 |
@@ -178,7 +179,7 @@ Coverage: branch, `pytest --cov --cov-branch` on the four test files below, over
 | Gap | Where | Disposition |
 | --- | --- | --- |
 | G1 | wfctl/evidence/_plan_tables.py, the first non-table line after a table | supplemental case C33 |
-| G2 | wfctl/evidence/_coverage.py, a list item under the criteria heading with no checkbox | no case. FR-008 counts only checkbox items. A test added now would need a security round past the cap. Decides: maintainer |
+| G2 | wfctl/evidence/_coverage.py, a list item under the criteria heading with no checkbox | supplemental case C34 |
 | G3 | wfctl/evidence/_plan_tables.py, a heading directly after a table | no case: the first-table rule it serves is covered by C33 |
 
 T020 wasn't applied. `research.md` is one of the plan's inputs, so editing it would send the plan back to review for a one-flag correction. `plan.md` step 3 and the code use `git log --full-history`.
