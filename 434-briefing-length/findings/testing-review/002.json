@@ -1,0 +1,46 @@
+{
+  "format": "findings 1",
+  "group": "testing-review.md",
+  "run": 2,
+  "recorded_at": "2026-12-18T21:41:16Z",
+  "reports": {
+    "testing-review.md": "39984a97b8eca9f49e80d68c7a5ed223f2c19ba4225ff21b041bcc113231cbd5"
+  },
+  "entries": [
+    {
+      "id": "testing-review.md/002/TR-001",
+      "finding": "TR-001",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-001"
+    },
+    {
+      "id": "testing-review.md/002/TR-002",
+      "finding": "TR-002",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-002"
+    },
+    {
+      "id": "testing-review.md/002/TR-003",
+      "finding": "TR-003",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-003"
+    },
+    {
+      "id": "testing-review.md/002/TR-004",
+      "finding": "TR-004",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-004"
+    },
+    {
+      "id": "testing-review.md/002/TR-005",
+      "finding": "TR-005",
+      "severity": "minor",
+      "status": "open",
+      "same_as": "testing-review.md/001/TR-005"
+    }
+  ]
+}

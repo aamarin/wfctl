@@ -1,0 +1,61 @@
+{
+  "format": "findings 1",
+  "group": "testing-review.md",
+  "run": 1,
+  "recorded_at": "2026-12-18T21:32:19Z",
+  "reports": {
+    "testing-review.md": "c90e87107597e619b1b70a171ba08878b4e3da01e0f8a2c2f259aa2e4e7588ac"
+  },
+  "entries": [
+    {
+      "id": "testing-review.md/001/TR-001",
+      "finding": "TR-001",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 99314631e9849dda83bb8b32ef6f6fca01f6e8a0"
+      }
+    },
+    {
+      "id": "testing-review.md/001/TR-002",
+      "finding": "TR-002",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 2ef21a972003994e2f7dd1be2ae0961737ab003d"
+      }
+    },
+    {
+      "id": "testing-review.md/001/TR-003",
+      "finding": "TR-003",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 505fa6d68ec0536fc1724ce89eb42c31f15da90a"
+      }
+    },
+    {
+      "id": "testing-review.md/001/TR-004",
+      "finding": "TR-004",
+      "severity": "major",
+      "status": "open",
+      "disposition": "rejected",
+      "evidence": {
+        "kind": "check",
+        "ref": "plan-contract.md Escalations: an answered entry is left as it is and the answer goes under Open clarifications, so E1's Held line beside O12 withdrawn is the contract's shape. The maintainer's 2026-12-15 decision in #1209's body covers any #434 delivery whose terminal checks can't be completed before #434 is accepted, which holds here since the restart check needs a person at a terminal. spec.md Clarifications 2026-12-18 item 2: the PR refers to #434 without closing it, so it can't claim criterion 4 closed."
+      }
+    },
+    {
+      "id": "testing-review.md/001/TR-005",
+      "finding": "TR-005",
+      "severity": "minor",
+      "status": "open"
+    }
+  ]
+}

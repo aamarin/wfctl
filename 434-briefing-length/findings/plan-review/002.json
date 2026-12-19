@@ -1,0 +1,93 @@
+{
+  "format": "findings 1",
+  "group": "plan-review.md",
+  "run": 2,
+  "recorded_at": "2026-12-18T21:41:16Z",
+  "reports": {
+    "plan-review.md": "5cc9e8571fc5c2840862b67b6eb233a50e243658d8c3e16cbb4a78817886b140"
+  },
+  "entries": [
+    {
+      "id": "plan-review.md/002/PR-001",
+      "finding": "PR-001",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-001"
+    },
+    {
+      "id": "plan-review.md/002/PR-002",
+      "finding": "PR-002",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-002"
+    },
+    {
+      "id": "plan-review.md/002/PR-003",
+      "finding": "PR-003",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-003"
+    },
+    {
+      "id": "plan-review.md/002/PR-004",
+      "finding": "PR-004",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-004"
+    },
+    {
+      "id": "plan-review.md/002/PR-005",
+      "finding": "PR-005",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-005"
+    },
+    {
+      "id": "plan-review.md/002/PR-006",
+      "finding": "PR-006",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-006"
+    },
+    {
+      "id": "plan-review.md/002/PR-007",
+      "finding": "PR-007",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-007"
+    },
+    {
+      "id": "plan-review.md/002/PR-008",
+      "finding": "PR-008",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-008"
+    },
+    {
+      "id": "plan-review.md/002/PR-009",
+      "finding": "PR-009",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-009"
+    },
+    {
+      "id": "plan-review.md/002/PR-010",
+      "finding": "PR-010",
+      "severity": "minor",
+      "status": "open",
+      "same_as": "plan-review.md/001/PR-010"
+    },
+    {
+      "id": "plan-review.md/002/PR-011",
+      "finding": "PR-011",
+      "severity": "minor",
+      "status": "open"
+    },
+    {
+      "id": "plan-review.md/002/PR-012",
+      "finding": "PR-012",
+      "severity": "minor",
+      "status": "open"
+    }
+  ]
+}

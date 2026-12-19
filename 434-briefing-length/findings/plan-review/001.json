@@ -1,0 +1,106 @@
+{
+  "format": "findings 1",
+  "group": "plan-review.md",
+  "run": 1,
+  "recorded_at": "2026-12-18T21:32:19Z",
+  "reports": {
+    "plan-review.md": "85398d35c64c3450481b1a639f249da06f7db891df217703e8819f160f4099bd"
+  },
+  "entries": [
+    {
+      "id": "plan-review.md/001/PR-001",
+      "finding": "PR-001",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md cd7543eb3a3f02883dd46e7adf3e68cd0c1b1d5a"
+      }
+    },
+    {
+      "id": "plan-review.md/001/PR-002",
+      "finding": "PR-002",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md cd7543eb3a3f02883dd46e7adf3e68cd0c1b1d5a"
+      }
+    },
+    {
+      "id": "plan-review.md/001/PR-003",
+      "finding": "PR-003",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md cd7543eb3a3f02883dd46e7adf3e68cd0c1b1d5a"
+      }
+    },
+    {
+      "id": "plan-review.md/001/PR-004",
+      "finding": "PR-004",
+      "severity": "minor",
+      "status": "open"
+    },
+    {
+      "id": "plan-review.md/001/PR-005",
+      "finding": "PR-005",
+      "severity": "minor",
+      "status": "open"
+    },
+    {
+      "id": "plan-review.md/001/PR-006",
+      "finding": "PR-006",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 99314631e9849dda83bb8b32ef6f6fca01f6e8a0"
+      }
+    },
+    {
+      "id": "plan-review.md/001/PR-007",
+      "finding": "PR-007",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 2ef21a972003994e2f7dd1be2ae0961737ab003d"
+      }
+    },
+    {
+      "id": "plan-review.md/001/PR-008",
+      "finding": "PR-008",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 505fa6d68ec0536fc1724ce89eb42c31f15da90a"
+      }
+    },
+    {
+      "id": "plan-review.md/001/PR-009",
+      "finding": "PR-009",
+      "severity": "major",
+      "status": "open",
+      "disposition": "rejected",
+      "evidence": {
+        "kind": "check",
+        "ref": "plan-contract.md Escalations: an answered entry is left as it is and the answer goes under Open clarifications, so E1's Held line beside O12 withdrawn is the contract's shape. The maintainer's 2026-12-15 decision in #1209's body covers any #434 delivery whose terminal checks can't be completed before #434 is accepted, which holds here since the restart check needs a person at a terminal. spec.md Clarifications 2026-12-18 item 2: the PR refers to #434 without closing it, so it can't claim criterion 4 closed."
+      }
+    },
+    {
+      "id": "plan-review.md/001/PR-010",
+      "finding": "PR-010",
+      "severity": "minor",
+      "status": "open"
+    }
+  ]
+}
