@@ -24,6 +24,13 @@ this file, if `.agents/skills` isn't present)
 says. That page also says what to do when the check can't tell. Analyzing a
 spec that's missing a new requirement would report full coverage.
 
+The same command prints `acceptance-coverage` lines after the scope's. Record a
+`✗ acceptance-coverage` line as a CRITICAL finding, since `tasks.md` can be
+consistent with the spec and plan while a criterion the branch agreed to
+deliver has no obligation at all. Record a `⚠` line that says a criterion
+waits on the maintainer as a finding only they can decide, naming the criterion
+and the obligation, even when the same criterion also has planned coverage.
+
 ## When only the scan file is missing
 
 Run `wfctl feature-paths` and read `FEATURE_DIR` from its output, then run
