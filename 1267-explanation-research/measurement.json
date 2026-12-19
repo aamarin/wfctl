@@ -1,25 +1,25 @@
 {
  "attribution": {
   "calls": {
-   "inferred": 210,
+   "inferred": 211,
    "recorded": 99,
-   "unattributed": 18
+   "unattributed": 52
   },
   "output": {
-   "inferred": 152789,
+   "inferred": 156442,
    "recorded": 56317,
-   "unattributed": 5752
+   "unattributed": 21152
   },
   "usage": "measured"
  },
  "branch": "1267-explanation-research",
  "breakdowns": {
   "compaction": {
-   "cache_read": 322073,
+   "cache_read": 549647,
    "cache_write": 0,
-   "calls": 1,
-   "input": 1912,
-   "output": 5660,
+   "calls": 2,
+   "input": 3941,
+   "output": 10167,
    "seconds": 0
   },
   "iteration": {
@@ -81,12 +81,12 @@
    }
   },
   "measuring": {
-   "cache_read": 334384,
-   "cache_write": 637,
-   "calls": 1,
-   "input": 2,
-   "output": 583,
-   "seconds": 15
+   "cache_read": 532963,
+   "cache_write": 1463,
+   "calls": 2,
+   "input": 4,
+   "output": 831,
+   "seconds": 18
   },
   "model": {
    "claude-haiku-5-5": {
@@ -98,12 +98,12 @@
     "seconds": 36
    },
    "claude-opus-5-5": {
-    "cache_read": 51909945,
-    "cache_write": 1124785,
-    "calls": 299,
-    "input": 604,
-    "output": 193722,
-    "seconds": 4376
+    "cache_read": 58173353,
+    "cache_write": 1247956,
+    "calls": 334,
+    "input": 674,
+    "output": 212775,
+    "seconds": 4656
    },
    "claude-sonnet-5-5": {
     "cache_read": 1622885,
@@ -116,12 +116,12 @@
   },
   "position": {
    "planning": {
-    "cache_read": 53487549,
-    "cache_write": 1282756,
-    "calls": 325,
-    "input": 656,
-    "output": 214729,
-    "seconds": 4571
+    "cache_read": 59750957,
+    "cache_write": 1405927,
+    "calls": 360,
+    "input": 726,
+    "output": 233782,
+    "seconds": 4851
    },
    "unknown": {
     "cache_read": 79510,
@@ -134,12 +134,12 @@
   },
   "role": {
    "coordinator": {
-    "cache_read": 46207247,
-    "cache_write": 762608,
-    "calls": 225,
-    "input": 456,
-    "output": 153263,
-    "seconds": 3783
+    "cache_read": 52470655,
+    "cache_write": 885779,
+    "calls": 260,
+    "input": 526,
+    "output": 172316,
+    "seconds": 4063
    },
    "subagent": {
     "cache_read": 7359812,
@@ -198,40 +198,40 @@
     "seconds": 1754
    },
    "unattributed": {
-    "cache_read": 3268709,
-    "cache_write": 56209,
-    "calls": 18,
-    "input": 38,
-    "output": 5752,
+    "cache_read": 9321173,
+    "cache_write": 177844,
+    "calls": 52,
+    "input": 106,
+    "output": 21152,
     "reasons": {
      "no-evidence-after-review": {
-      "calls": 16,
-      "output": 5623
+      "calls": 50,
+      "output": 21023
      },
      "no-step-event": {
       "calls": 2,
       "output": 129
      }
     },
-    "seconds": 155
+    "seconds": 432
    },
    "verification": {
     "basis": {
      "inferred": {
-      "calls": 16,
-      "output": 10458
+      "calls": 17,
+      "output": 14111
      }
     },
-    "cache_read": 3493808,
-    "cache_write": 186993,
-    "calls": 16,
-    "input": 32,
-    "output": 10458,
-    "seconds": 151
+    "cache_read": 3704752,
+    "cache_write": 188529,
+    "calls": 17,
+    "input": 34,
+    "output": 14111,
+    "seconds": 154
    }
   }
  },
- "digest": "6b04f953a99de252b0d8309dbfb1beb4da32b8bef0a14981537caf90396697f4",
+ "digest": "1cced467dda87ccb4e9dbcd74b9e69a9e91e815b4334fca1b14ae66cf4cb018b",
  "extractor": "wfctl 0.34.0",
  "findings": {
   "effort": [
@@ -432,7 +432,7 @@
    "changes": [],
    "observed": {
     "claude-haiku-5-5": 3,
-    "claude-opus-5-5": 300,
+    "claude-opus-5-5": 336,
     "claude-sonnet-5-5": 25
    },
    "requested": {
@@ -459,8 +459,8 @@
  },
  "intervals": [
   {
-   "calls": 327,
-   "cutoff": "2026-12-19T15:27:17Z",
+   "calls": 362,
+   "cutoff": "2026-12-19T18:18:54Z",
    "end": null,
    "source": "recovery",
    "start": null
@@ -550,7 +550,7 @@
  "records": {
   "file": "measurement-records.jsonl",
   "format": "measure-records 2",
-  "sha256": "bf700d280e17984e46d68c030d4c6c799bddf438fc2c3f640ed7164fb6a2d294"
+  "sha256": "65b25062488791a4f941370a534e78ce4feb49b0dd1ddc625f1e8506500f9616"
  },
  "reviews": [
   {
@@ -1141,28 +1141,28 @@
    "reason": "subagent-time-uncertain",
    "source": "agent",
    "unit": "seconds",
-   "value": 4734
+   "value": 5033
   },
   "agent_time": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "seconds",
-   "value": 3893
+   "value": 4192
   },
   "calls": {
    "attribution": "recorded",
    "availability": "measured",
    "source": "agent",
    "unit": "calls",
-   "value": 327
+   "value": 362
   },
   "compactions": {
    "attribution": "recorded",
    "availability": "measured",
    "source": "agent",
    "unit": "compactions",
-   "value": 1
+   "value": 2
   },
   "context_split": {
    "attribution": "recorded",
@@ -1177,7 +1177,7 @@
    "availability": "measured",
    "source": "agent",
    "unit": "seconds",
-   "value": 15
+   "value": 19
   },
   "pr_opened": {
    "attribution": "recorded",
@@ -1191,7 +1191,7 @@
    "availability": "measured",
    "source": "agent",
    "unit": "prompts",
-   "value": 24
+   "value": 30
   },
   "restarts": {
    "attribution": "recorded",
@@ -1227,28 +1227,28 @@
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 53567059
+   "value": 59830467
   },
   "tokens.cache_write": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 1323786
+   "value": 1446957
   },
   "tokens.input": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 660
+   "value": 730
   },
   "tokens.output": {
    "attribution": "inferred",
    "availability": "measured",
    "source": "agent",
    "unit": "tokens",
-   "value": 214858
+   "value": 233911
   },
   "uncertain_effort": {
    "attribution": "inferred",
@@ -1262,7 +1262,7 @@
    "availability": "measured",
    "source": "agent",
    "unit": "seconds",
-   "value": 45710
+   "value": 53106
   }
  }
 }
