@@ -226,6 +226,8 @@ These ran on 2026-12-19 in a throwaway repository, not the real environment, and
 
 A fourth run on 2026-12-19 at 19:22Z used a build of 55b5a186, the commit with the maintainer's and CodeRabbit's fixes, and passed all eight claims. It added four phases: a spec store with no upstream keeps the worktree, the cleanup pushes a branch's own busy state repository, another wfctl first on `PATH` removes nothing, and a spec folder inside the worktree keeps it until the printed commands run.
 
+A fifth run on 2026-12-19 used a build of 4aaea2a and added an epic child phase: the worktree was removed and `40-epic/measurements/16-child/measurement.json` was on the spec remote. All claims passed, and `wfctl verify` passed at 4aaea2a (13280 passed, 1 skipped, 22 expected failures). The new regression tests in tests/test_cleanup.py cover the changes during a removal, which the walkthroughs don't stage. Six of the seven new cases failed before the fix; the unpushed case covers behavior that already worked.
+
 The walkthroughs leave three things unverified:
 
 1. They ran `wfctl cleanup` directly, not the skill through an agent. So asking once, and asking nothing when nothing can go, are checked only by reading `SKILL.md`.

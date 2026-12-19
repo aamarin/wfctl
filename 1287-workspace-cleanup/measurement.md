@@ -9,12 +9,14 @@
 | code 3 | correction | new commits |
 | code 4 | correction | new commits |
 | code 5 | changed-input | after a sign-off |
+| code 6 | changed-input | new commits |
 | security 1 | first | first |
 | security 2 | changed-input | new commits |
 | security 3 | changed-input | new commits |
 | security 4 | changed-input | new commits |
 | security 5 | changed-input | after a sign-off |
 | security 6 | correction | new commits |
+| security 7 | unavailable | new commits |
 | plan 1 | first | first |
 | plan 2 | correction | changed input |
 | plan 3 | correction | changed input |
@@ -30,12 +32,14 @@
 | code 3 | 1 nit | 0 | completed |
 | code 4 | 1 nit | unavailable | completed |
 | code 5 | 2 nit | unavailable | completed |
+| code 6 | 1 warning, 1 nit | unavailable | completed |
 | security 1 | none | unavailable | completed |
 | security 2 | none | unavailable | completed |
 | security 3 | none | unavailable | completed |
 | security 4 | none | unavailable | completed |
 | security 5 | 1 low | unavailable | completed |
 | security 6 | none | unavailable | completed |
+| security 7 | none | unavailable | completed |
 | plan 1 | 2 blocker, 13 major, 5 minor | 2 | unsatisfied |
 | plan 2 | 10 minor | 1 | satisfied |
 | plan 3 | 1 major, 10 minor | 0 | satisfied |
@@ -52,7 +56,7 @@
 | plan 4 | 10 | 10 | 17 | 10 | none |
 | plan 5 | 15 | 10 | 17 | 15 | none |
 
-- Verify runs: 6, of which 5 passed
+- Verify runs: 7, of which 6 passed
 - Sign-offs: 2
 - PR: 1,317
 
@@ -71,12 +75,14 @@
 | code 3 | unavailable | 1m 43s |
 | code 4 | unavailable | 1m 03s |
 | code 5 | unavailable | 2m 53s |
+| code 6 | unavailable | 4m 59s |
 | security 1 | unavailable | 2m 07s |
 | security 2 | unavailable | 1m 04s |
 | security 3 | unavailable | 1m 08s |
 | security 4 | unavailable | 0m 52s |
 | security 5 | unavailable | 1m 17s |
 | security 6 | unavailable | 30m 10s |
+| security 7 | unavailable | 0m 56s |
 | plan 1 | unavailable | unavailable |
 | plan 2 | unavailable | unavailable |
 | plan 3 | unavailable | unavailable |
@@ -85,19 +91,19 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 1,846 | measured |
-| tokens.cache_write | 5,673,007 | measured |
-| tokens.cache_read | 130,920,349 | measured |
-| tokens.output | 793,879 | measured |
-| calls | 898 | measured |
-| agent_time | 17,963 | measured |
-| agent_effort | 23,760 | partial |
+| tokens.input | 1,950 | measured |
+| tokens.cache_write | 6,155,434 | measured |
+| tokens.cache_read | 139,457,836 | measured |
+| tokens.output | 840,100 | measured |
+| calls | 949 | measured |
+| agent_time | 23,968 | measured |
+| agent_effort | 30,075 | partial |
 | uncertain_effort | 11,539 | measured |
 | measuring_time | 0 | measured |
-| waiting_time | 123,576 | measured |
-| prompts | 64 | measured |
+| waiting_time | 132,504 | measured |
+| prompts | 66 | measured |
 | compactions | 2 | measured |
-| review_time | 3,118 | measured |
+| review_time | 3,473 | measured |
 | restarts | 5 | measured |
 | session_start | 2026-12-18T02:13:38Z | measured |
 | session_end | 2026-12-19T19:12:14Z | measured |
@@ -105,21 +111,21 @@
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
-| unattributed | 149 | 105287 | — | — | 7289 |
+| unattributed | 176 | 129812 | — | — | 12908 |
 | planning | 87 | 86336 | 0 | 86336 | 1201 |
-| review | 304 | 262466 | 0 | 262466 | 4889 |
-| correction | 70 | 51530 | 0 | 51530 | 1584 |
+| review | 327 | 282173 | 0 | 282173 | 5550 |
+| correction | 71 | 53519 | 0 | 53519 | 1597 |
 | implementation | 288 | 288260 | 0 | 288260 | 8364 |
 
-- Attributed: 87% of output tokens (0% recorded, 87% inferred)
-- Unattributed: no-evidence-after-review 104,942, no-step-event 345
+- Attributed: 85% of output tokens (0% recorded, 85% inferred)
+- Unattributed: no-evidence-after-review 129,467, no-step-event 345
 - Usage collection: measured
 
 | Position | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
 | unknown | 2 | 345 | 4 |
 | planning | 199 | 224959 | 3228 |
-| implementation | 697 | 568575 | 20095 |
+| implementation | 748 | 614796 | 26388 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 
