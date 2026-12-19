@@ -184,7 +184,10 @@ def _merge_reason(repo_root: Path, trunk: str, tip: str) -> tuple[bool, str]:
     if base in line:
         own = " (no commits of its own yet)" if base == tip else ""
         return False, f"not merged into {trunk}{own}"
-    after = int(_git(repo_root, "rev-list", "--count", f"{base}..{tip}").stdout.strip() or 0)
+    counted = _git(repo_root, "rev-list", "--count", f"{base}..{tip}")
+    if counted.returncode != 0 or not counted.stdout.strip().isdigit():
+        return False, "couldn't count the commits after the merge"
+    after = int(counted.stdout.strip())
     if after:
         return False, f"{after} {'commit' if after == 1 else 'commits'} after the merge"
     return True, f"merged into {trunk} at {tip[:7]}"
@@ -252,7 +255,7 @@ class RemoveRun:
     """How one `workmux remove -k` ended.
 
     `code` is None when it was still running at the time limit. `output` is
-    the last lines it printed, and `log` names the file a still-running one
+    every non-blank line it printed, and `log` names the file a still-running one
     goes on writing to.
     """
 
@@ -293,7 +296,7 @@ def run_workmux_remove(repo_root: Path, handle: str) -> RemoveRun:
     said = [line.rstrip() for line in log.read().splitlines() if line.strip()]
     log.close()
     os.unlink(log.name)
-    return RemoveRun(code, tuple(said[-20:]))
+    return RemoveRun(code, tuple(said))
 
 
 def _spawn(argv: Sequence[str], *, cwd: Path, stdout: IO[str]) -> subprocess.Popen[str]:
@@ -499,17 +502,19 @@ def _remove_one(
     if ran.code != 0:
         outcome.failed_command = "workmux remove"
         say(f"✗ {handle}: not removed — {command} exited {ran.code}")
-        for line in ran.output:
+        for line in ran.output[-20:]:
             say(f"    {line}")
         return
     if _listed(repo_root, path):
         outcome.failed_command = "workmux remove"
         say(f"✗ {handle}: not removed — {command} exited 0 but the worktree is still listed")
-        for line in ran.output:
+        for line in ran.output[-20:]:
             say(f"    {line}")
         return
     outcome.removed = True
     say(f"✓ {handle}: removed with {command}")
+    for line in _hook_notices(ran.output):
+        say(f"    {line}")
 
     how, detail = _delete_branch(repo_root, branch, tip)
     if how == "deleted":
@@ -521,6 +526,25 @@ def _remove_one(
     else:
         outcome.failed_command = "git update-ref"
         say(f"✗ {handle}: kept branch {branch} — `git update-ref` failed ({detail})")
+
+
+def _hook_notices(output: Sequence[str]) -> list[str]:
+    """The hook's `⚠`, `✗` and `ℹ` lines, each with the indented lines after it.
+
+    The hook lets a removal go ahead past a state push it couldn't make or a
+    measurement that failed, and it says so only in its own output. Its `✓`
+    lines repeat what the cleanup has already printed, so they're left out.
+    """
+    shown: list[str] = []
+    keeping = False
+    for line in output:
+        if line[:1] in ("⚠", "✗", "ℹ"):
+            keeping = True
+        elif not line[:1].isspace():
+            keeping = False
+        if keeping:
+            shown.append(line)
+    return shown
 
 
 def _keep(outcome: RemovalOutcome, reason: str, say: Callable[[str], None]) -> None:
