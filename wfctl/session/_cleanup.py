@@ -162,10 +162,16 @@ def _worktree_fields(repo_root: Path) -> list[str] | None:
 def _worktree_paths(repo_root: Path) -> list[Path] | None:
     """Every worktree git lists, main checkout first, or None when git fails."""
     fields = _worktree_fields(repo_root)
-    if fields is None:
-        return None
+    return None if fields is None else _paths_in(fields)
+
+
+def _paths_in(fields: Sequence[str]) -> list[Path]:
     return [Path(field.removeprefix("worktree ")).resolve()
             for field in fields if field.startswith("worktree ")]
+
+
+def _checked_out(fields: Sequence[str], branch: str) -> bool:
+    return f"branch refs/heads/{branch}" in fields
 
 
 def _main_checkout(repo_root: Path) -> Path | None:
@@ -390,26 +396,40 @@ def _listed(repo_root: Path, path: Path, branch: str) -> bool:
     """Whether git still lists a worktree at `path` or one holding `branch`, and
     true when git fails, so an unconfirmed removal never loses the branch.
     `git update-ref -d` deletes a checked-out branch, so the path alone isn't
-    enough."""
+    enough. Both are read from one listing, since a checkout between two
+    listings would show in neither."""
     fields = _worktree_fields(repo_root)
-    paths = _worktree_paths(repo_root)
-    if fields is None or paths is None:
+    if fields is None:
         return True
-    return path.resolve() in paths or f"branch refs/heads/{branch}" in fields
+    return path.resolve() in _paths_in(fields) or _checked_out(fields, branch)
 
 
 def _delete_branch(repo_root: Path, branch: str, tip: str) -> tuple[str, str]:
     """Delete `branch` only while it still points at `tip`, the commit the merge
-    check passed, and say how it went: `deleted`, `moved`, or `failed`.
+    check passed, and say how it went: `deleted`, `moved`, `in_use`, or
+    `failed`.
 
     `git update-ref -d` with the old value refuses when the ref moved, so a
     commit made after the check survives. Unlike `git branch -d` it leaves the
     branch's config section, which is removed next, so a later branch of the
     same name doesn't inherit its upstream (plan-review PR-032).
+
+    It also deletes a branch another worktree has checked out, and git offers no
+    delete that checks both that and the old commit. So the worktrees are listed
+    again afterwards, and the ref is put back when one of them holds it. A
+    checkout that starts after the delete fails, since the branch is gone.
     """
     ref = f"refs/heads/{branch}"
     done = _git(repo_root, "update-ref", "-d", ref, tip)
     if done.returncode == 0:
+        fields = _worktree_fields(repo_root)
+        if fields is None or _checked_out(fields, branch):
+            # The empty old value creates the ref only if nothing else has.
+            back = _git(repo_root, "update-ref", ref, tip, "")
+            if back.returncode != 0:
+                return "failed", f"deleted it, so run `git branch {branch} {tip[:7]}` to restore it"
+            return "in_use", "another worktree has it checked out" if fields else (
+                "couldn't list the worktrees to see whether one has it checked out")
         _git(repo_root, "config", "--remove-section", f"branch.{branch}")
         return "deleted", tip[:7]
     now = _git(repo_root, "rev-parse", "--verify", "-q", ref).stdout.strip()
@@ -447,7 +467,8 @@ def remove(
        a file the hook finds differing from the main checkout's copy.
     3. Measure the branch, then store its spec folder. A failure keeps the
        worktree and names the command (FR-006).
-    4. Judge it once more, since saving takes long enough for work to start.
+    4. Judge it once more, since saving takes long enough for work to start,
+       and keep it when its branch, path, or commit is no longer the one saved.
     5. Run `workmux remove -k`, then check git no longer lists the worktree,
        since workmux exits 0 when it aborts.
     6. Delete the branch at the commit the merge check passed.
@@ -539,8 +560,14 @@ def _remove_one(
         say(f"    {line}")
 
     again = next((v for v in verdicts() if v.handle == handle), None)
-    if again is None or again.action != "remove" or again.tip != tip:
+    if again is None or again.action != "remove":
         _keep(outcome, again.reason if again else "no such worktree", say)
+        return
+    changed = [name for name, was, now in (
+        ("branch", branch, again.branch), ("path", path, again.path), ("commit", tip, again.tip),
+    ) if was != now]
+    if changed:
+        _keep(outcome, f"its {' and '.join(changed)} changed while it was saved", say)
         return
 
     command = f"`workmux remove -k {handle}`"
@@ -579,6 +606,8 @@ def _remove_one(
     elif how == "moved":
         outcome.branch_moved = True
         say(f"⚠ {handle}: kept branch {branch} — it moved since the check ({detail})")
+    elif how == "in_use":
+        say(f"⚠ {handle}: kept branch {branch} — {detail}")
     else:
         outcome.failed_command = "git update-ref"
         say(f"✗ {handle}: kept branch {branch} — `git update-ref` failed ({detail})")

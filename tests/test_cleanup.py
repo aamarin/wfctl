@@ -1257,3 +1257,119 @@ def test_a_squash_merged_branch_is_kept(ws: Workspace) -> None:
     code, out = ws.run()
 
     assert "keep    41-squashed  not merged into main" in out
+
+
+# --- Shared epic folders and changes during a removal ------------------------
+
+
+def _epic_child(ws: Workspace, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A merged child branch whose spec folder is its epic's, so its
+    measurement goes under `measurements/<branch>/` there."""
+    ws.add("41-done", merged=True, spec=False)
+    epic = ws.specs / "40-epic"
+    epic.mkdir()
+    (epic / "spec.md").write_text("epic\n")
+
+    def collect(repo_root: Path, branch: str, *a: object, **k: object) -> object:
+        ws.measured.append(branch)
+        folder = epic / "measurements" / branch
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "measurement.json").write_text(json.dumps({"branch": branch}) + "\n")
+        return types.SimpleNamespace(folder=folder, warnings=[], summary={})
+
+    monkeypatch.setattr("wfctl.evidence.collect", collect)
+    monkeypatch.setattr("wfctl.cli.resolve_spec_dir", lambda branch, root: epic)
+    return epic
+
+
+def test_a_child_of_an_epic_is_removed_once_its_measurement_is_stored(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The check once listed only the top folder, so `measurements` never
+    matched a tracked file and no epic child's worktree was ever removed."""
+    _epic_child(ws, monkeypatch)
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 0, out
+    assert _removes(ws) == ["41-done"]
+    assert git(ws.spec_remote, "show",
+               "specs-trunk:40-epic/measurements/41-done/measurement.json")
+
+
+@pytest.mark.parametrize("failure", ["ignored", "unpushed"])
+def test_a_child_of_an_epic_stays_when_its_measurement_is_not_backed_up(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch, failure: str,
+) -> None:
+    """The nested measurement has to reach the remote like any other."""
+    _epic_child(ws, monkeypatch)
+    if failure == "ignored":
+        (ws.specs / ".git/info/exclude").write_text("measurement.json\n")
+    else:
+        git(ws.specs, "remote", "set-url", "origin", str(ws.tmp / "gone.git"))
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 1, out
+    assert _removes(ws) == []
+    if failure == "ignored":
+        assert "not in the spec store: measurements/41-done/measurement.json" in out
+
+
+@pytest.mark.parametrize("change", ["branch", "path", "commit"])
+def test_a_worktree_that_changes_identity_while_it_is_saved_is_kept(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch, change: str,
+) -> None:
+    """The recheck once compared only the verdict and the commit, so a worktree
+    that switched to another branch at the same commit was removed unmeasured."""
+    path = ws.add("41-done", merged=True)
+    stub = __import__("wfctl.evidence", fromlist=["collect"]).collect
+
+    def changes_meanwhile(repo_root: Path, branch: str, *a: object, **k: object) -> object:
+        result = stub(repo_root, branch)
+        if change == "branch":
+            git(path, "switch", "-q", "-c", "41-other")
+            ws.set("41-done", branch="41-other")
+        elif change == "path":
+            moved = ws.tmp / "wt" / "moved"
+            git(ws.main, "worktree", "move", str(path), str(moved))
+            ws.set("41-done", path=str(moved))
+        else:
+            ws.commit(path, "late")
+            ws.merge("41-done")
+        return result
+
+    monkeypatch.setattr("wfctl.evidence.collect", changes_meanwhile)
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 1, out
+    assert _removes(ws) == []
+    assert f"✗ 41-done: kept — its {change} changed while it was saved" in out
+
+
+def test_a_branch_checked_out_just_before_its_deletion_is_put_back(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`git update-ref -d` deletes a checked-out branch, and a checkout can land
+    after the last listing, leaving that worktree on a branch that is gone."""
+    from wfctl.session import _cleanup
+
+    ws.add("41-done", merged=True)
+    tip = git(ws.main, "rev-parse", "41-done")
+    other = ws.tmp / "wt" / "other"
+    real = _cleanup._git
+
+    def checks_out_first(repo_root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+        if args[:2] == ("update-ref", "-d"):
+            git(ws.main, "worktree", "add", "-q", str(other), "41-done")
+        return real(repo_root, *args)
+
+    monkeypatch.setattr(_cleanup, "_git", checks_out_first)
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 1, out
+    assert git(other, "rev-parse", "HEAD") == tip
+    assert git(ws.main, "rev-parse", "41-done") == tip
+    assert "kept branch 41-done — another worktree has it checked out" in out

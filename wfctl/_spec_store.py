@@ -770,8 +770,9 @@ def _hidden_here(root: str, name: str) -> tuple[str, ...]:
 
 
 def left_out(result: StoreResult, prefix: str) -> tuple[str, ...]:
-    """The files named `prefix*` in the stored spec dir that git doesn't track
-    there, so the push can't have carried them.
+    """The files named `prefix*` anywhere in the stored spec dir that git doesn't
+    track there, so the push can't have carried them. An epic's child keeps its
+    measurement under `measurements/<branch>/` in the folder it shares.
 
     Asked of the index rather than read from `ignored`, which leaves out what a
     committed `.gitignore` hides. A layout with no store has nothing to push,
@@ -781,10 +782,12 @@ def left_out(result: StoreResult, prefix: str) -> tuple[str, ...]:
         return ()
     name = os.path.basename(os.path.normpath(result.spec_dir))
     tracked = set(_in_folder(_read(result.layout.root, "ls-files", "-z", "--", name) or ""))
-    return tuple(sorted(
-        entry for entry in os.listdir(result.spec_dir)
-        if entry.startswith(prefix) and entry not in tracked
-    ))
+    found = (
+        os.path.relpath(os.path.join(folder, file), result.spec_dir).replace(os.sep, "/")
+        for folder, _, files in os.walk(result.spec_dir)
+        for file in files if file.startswith(prefix)
+    )
+    return tuple(sorted(path for path in found if path not in tracked))
 
 
 def _in_folder(nul_separated: str) -> tuple[str, ...]:

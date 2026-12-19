@@ -2573,6 +2573,9 @@ def cleanup_cmd(
     state repository a removal used is pushed once at the end. A failure before
     the removal keeps that worktree and says why, and the exit is 1 unless
     every HANDLE and its branch were removed and the state push worked.
+
+    In wfctl's own repository, a wfctl installed from a package archive or index
+    is compared only with the latest release, not with the trunk (#1322).
     """
     from wfctl import session as _session
 
