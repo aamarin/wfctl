@@ -45,17 +45,17 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 730 | measured |
-| tokens.cache_write | 1,446,957 | measured |
-| tokens.cache_read | 59,830,467 | measured |
-| tokens.output | 233,911 | measured |
-| calls | 362 | measured |
-| agent_time | 4,192 | measured |
-| agent_effort | 5,033 | partial |
+| tokens.input | 764 | measured |
+| tokens.cache_write | 1,460,462 | measured |
+| tokens.cache_read | 61,705,534 | measured |
+| tokens.output | 239,133 | measured |
+| calls | 377 | measured |
+| agent_time | 4,272 | measured |
+| agent_effort | 5,114 | partial |
 | uncertain_effort | 1 | measured |
-| measuring_time | 19 | measured |
-| waiting_time | 53,106 | measured |
-| prompts | 30 | measured |
+| measuring_time | 22 | measured |
+| waiting_time | 63,787 | measured |
+| prompts | 35 | measured |
 | compactions | 2 | measured |
 | review_time | 1,184 | partial |
 | restarts | 0 | measured |
@@ -64,20 +64,20 @@
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
-| unattributed | 52 | 21152 | — | — | 432 |
+| unattributed | 67 | 26374 | — | — | 506 |
 | planning | 110 | 92177 | 0 | 92177 | 2046 |
 | verification | 17 | 14111 | 0 | 14111 | 154 |
 | review | 133 | 77138 | 56317 | 20821 | 1754 |
 | correction | 50 | 29333 | 0 | 29333 | 472 |
 
-- Attributed: 91% of output tokens (24% recorded, 67% inferred)
-- Unattributed: no-evidence-after-review 21,023, no-step-event 129
+- Attributed: 89% of output tokens (24% recorded, 65% inferred)
+- Unattributed: no-evidence-after-review 26,245, no-step-event 129
 - Usage collection: measured
 
 | Position | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
 | unknown | 2 | 129 | 7 |
-| planning | 360 | 233782 | 4851 |
+| planning | 375 | 239004 | 4925 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 
