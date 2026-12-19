@@ -180,7 +180,10 @@ def _merge_reason(repo_root: Path, trunk: str, tip: str) -> tuple[bool, str]:
     base = _git(repo_root, "merge-base", tip, upstream).stdout.strip()
     if not base:
         return False, f"not merged into {trunk}"
-    line = set(_git(repo_root, "rev-list", "--first-parent", upstream).stdout.split())
+    walked = _git(repo_root, "rev-list", "--first-parent", upstream)
+    if walked.returncode != 0:
+        return False, f"couldn't read {trunk}'s first-parent line"
+    line = set(walked.stdout.split())
     if base in line:
         own = " (no commits of its own yet)" if base == tip else ""
         return False, f"not merged into {trunk}{own}"
