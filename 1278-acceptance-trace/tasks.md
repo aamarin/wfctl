@@ -59,7 +59,7 @@
 - [x] T015 [P] [US3] [O18] In `wfctl/agents/commands/plan-review.md` section 4 record `✗ acceptance-coverage` as a BLOCKER and `⚠` as a maintainer decision, and in `wfctl/agents/commands/speckit.analyze.md` record `✗` as CRITICAL; verify with C19
 - [x] T016 [P] [US3] Say what to do for each new problem, including rerunning a stale walkthrough, in `wfctl/agents/skills/pre-open/SKILL.md`; verify with C19
 - [x] T017 [US3] [O18] Run `uv run wfctl install-skills --agent claude`, then walkthrough C19, and record the commit in `test-plan.md` under `Implementation`
-- [ ] T018 [US3] [O19] Run walkthrough C20 (missing criterion, stale walkthrough, fully covered delivery) in a scratch feature folder and record the commit in `test-plan.md`
+- [x] T018 [US3] [O19] Run walkthrough C20 (missing criterion, stale walkthrough, fully covered delivery) in a scratch feature folder and record the commit in `test-plan.md`
 
 ## Phase 5: Polish
 
