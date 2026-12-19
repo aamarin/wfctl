@@ -13,6 +13,10 @@
 - Q: Does the stale walkthrough check count uncommitted edits? → A: No. It compares the `ran at` commit with HEAD, and pre-open already records a dirty tree in its result, which makes the step's result stale on its own.
 - Q: What does the stale check do with a `ran at` value that isn't a commit git can resolve? → A: It reports the row stale as not in the branch's history, so an unreadable commit never reads as current.
 
+### Session 2026-12-19
+
+- Q: Does an `issue #<n>` row still skip the comparison after the scope is amended? → A: No (maintainer). This replaces the first answer of 2026-12-18. A row whose id differs from `agreed-scope.md`'s reads as an earlier agreed scope.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - The agent finds a missing criterion before any code (Priority: P1)
@@ -80,11 +84,11 @@ When every criterion has an obligation and every walkthrough is current, the age
 
 ### Functional Requirements
 
-- **FR-001**: wfctl MUST number the agreed criteria `AC1`, `AC2`, and so on, as the `- [ ]` and `- [x]` items under the first `##` heading of `agreed-scope.md` whose text contains "Acceptance criteria", case ignored, in the order they appear.
+- **FR-001**: wfctl MUST number the agreed criteria `AC1`, `AC2`, and so on, as the `- [ ]` and `- [x]` items under the first heading of any level in `agreed-scope.md` whose text contains "Acceptance criteria", case ignored, in the order they appear.
 - **FR-002**: wfctl MUST count an obligation as naming a criterion when its `Source` cell holds that criterion's `AC<n>` token as a whole word. A cell can name several sources.
 - **FR-003**: wfctl MUST read each criterion as covered when an obligation names it with a disposition other than `withdrawn` or `escalated`, as waiting on the maintainer when only `escalated` obligations name it, and as uncovered otherwise.
 - **FR-004**: `wfctl scope check` MUST print the coverage after its scope lines, in the strings `design.md` gives for each state, and MUST keep the exit code it gives today for the scope.
-- **FR-005**: When the test plan's `Inputs` row for `agreed-scope.md` doesn't match the current file, wfctl MUST report that the plan was written against an earlier agreed scope, count nothing, and name `/test-planning`. A plan whose issue row is the older `issue #<n>` form is counted without this comparison.
+- **FR-005**: When the test plan's `Inputs` row for `agreed-scope.md` doesn't match the current file, wfctl MUST report that the plan was written against an earlier agreed scope, count nothing, and name `/test-planning`. A plan whose issue row is the older `issue #<n>` form is compared by that row's id, which matches the saved scope until an amendment changes it (maintainer, 2026-12-19).
 - **FR-006**: wfctl MUST report an obligation that names a criterion number the agreed scope doesn't have, naming both.
 - **FR-007**: With no test plan, `wfctl scope check` MUST print an information line, and pre-open MUST report a problem the agent fixes, naming `/test-planning`.
 - **FR-008**: With no acceptance criteria heading in the agreed scope, wfctl MUST say there is nothing to cover. With no agreed scope saved, coverage MUST print nothing of its own.
