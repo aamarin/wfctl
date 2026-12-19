@@ -140,6 +140,18 @@ The historical comparison can start independently. #1181 retains its pilot and b
 - [ ] The comparison of original and displayed answers documents any change in meaning, follow-up interpretation, or authorization. Report unavailable capabilities and failed or skipped runs explicitly.
 - [ ] The results separate the cost and latency of initial generation, local rendering, rewriting, and clarification. Include the limits of the measurements.
 - [ ] The maintainer reviews a committed evaluation scan at `<arch-root>/scans/<issue>-evaluation.md` with a verdict, coverage for each criterion, alternatives, and a recommendation. Follow `scans-live-in-spec-folder` for research scans. If the architecture root is outside the working tree, post the scan here.
+- [ ] Approval clarity is evaluated independently from explanatory quality. For each decision request, the reader can identify what their response authorizes, what remains unauthorized, and whether an explicit selection is required. Verify that ambiguous responses trigger clarification and partial approvals authorize only the selected actions.
+
+Approval clarity is a mandatory pass condition. A well-explained recommendation that results in unintended authorization is still a failed interaction. Test these responses explicitly:
+
+| User response | Expected behavior |
+| --- | --- |
+| "Yes" to a single, clearly scoped request | Proceed within that scope. |
+| "Yes" to multiple alternatives | Ask which alternative. |
+| "One more review round" | Authorize additional review without accepting commits. |
+| "Fix it" | Fix the problem without assuming additional approvals. |
+| "Tell me more" | Provide detail while preserving the pending decision. |
+| "Thanks" | Grant no authorization. |
 
 ## References
 
@@ -148,3 +160,4 @@ The historical comparison can start independently. #1181 retains its pilot and b
 - [Code with Me or for Me?](https://doi.org/10.1145/3772318.3790850) and [The Human-AI Context Gap](https://doi.org/10.3233/FAIA260505) cover developer understanding and communication breakdowns.
 - [Matt Pocock's skills](https://github.com/mattpocock/skills), [Superpowers brainstorming](https://github.com/obra/superpowers/blob/main/skills/brainstorming/SKILL.md), and [claudish-to-english](https://github.com/gvzdv/claudish-to-english) provide examples of clarification, collaborative design, and display rewriting.
 - Check the host documentation for [Claude Code output styles](https://code.claude.com/docs/en/output-styles), [MessageDisplay](https://code.claude.com/docs/en/hooks#messagedisplay), [Codex hooks](https://developers.openai.com/codex/hooks), and [Bob Shell lifecycle hooks](https://bob.ibm.com/docs/shell/configuration/lifecycle-hooks) against the versions tested.
+
