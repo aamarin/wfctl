@@ -275,6 +275,18 @@ def _start_folder(repo_root: Path | None, branch: str | None) -> tuple[Path, lis
     return xdg, [xdg]
 
 
+def state_repo(repo_root: Path, branch: str) -> str:
+    """The repository a store for `branch` commits in, so a caller storing for
+    several branches can store each repository once. A folder in no repository
+    answers with itself."""
+    start, _ = _start_folder(repo_root, branch)
+    top = subprocess.run(
+        ["git", "-C", str(start), "rev-parse", "--show-toplevel"],
+        capture_output=True, text=True, env=core.without_git_location(_spec_store.quiet_env()),
+    )
+    return os.path.realpath(top.stdout.strip() if top.returncode == 0 else start)
+
+
 def _allowed(top: str, allowed: list[str] | list[Path]) -> bool:
     """Whether `top` is one of the allowed folders. Both sides are compared as
     resolved paths and for equality, so `wfctl-old` never passes for `wfctl`."""

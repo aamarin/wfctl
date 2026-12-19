@@ -14,8 +14,11 @@ read as current.
 """
 from __future__ import annotations
 
+import os
 import shlex
+import shutil
 import subprocess
+import sys
 import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -135,6 +138,27 @@ def _release(version: str | None, latest: str | None, requirement: str) -> Curre
         return Currency(True)
     return Currency(False, f"the installed wfctl is {version}, and the latest release is"
                            f" {latest.lstrip('v')}", remedy)
+
+
+def hook_runs_this_wfctl(*, found: str | None = None,
+                        running: list[Path] | None = None) -> Currency:
+    """Whether the `wfctl` the removal hook will run is the running one.
+
+    The hook calls bare `wfctl`, so when another install comes first on PATH,
+    checking the running one says nothing about what the removal runs. `found`
+    and `running` default to this process's, and a test passes its own.
+    """
+    found = found or (shutil.which("wfctl") if running is None else None)
+    if running is None:
+        running = [Path(sys.argv[0]), Path(sys.executable).parent / "wfctl"]
+    mine = {os.path.realpath(path) for path in running}
+    if found and os.path.realpath(found) in mine:
+        return Currency(True)
+    return Currency(
+        False,
+        f"the removal hook would run {found or 'no wfctl on PATH'}, not the wfctl you ran",
+        "run the cleanup with the `wfctl` on PATH, or put this one first on PATH",
+    )
 
 
 def installed_is_current(

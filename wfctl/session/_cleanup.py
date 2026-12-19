@@ -31,6 +31,10 @@ LIST_TIMEOUT = 30
 # Read at call time, so a test can shorten it.
 REMOVE_TIMEOUT = 600
 
+# Set on the `workmux remove` the cleanup starts, to the branch it has already
+# measured, so the removal hook doesn't measure it a second time.
+MEASURED_ENV = "WFCTL_MEASURED"
+
 
 class ListingError(Exception):
     """Workmux couldn't be run, or printed something that isn't its listing.
@@ -112,6 +116,8 @@ def read_listing(repo_root: Path) -> list[Entry]:
         raise ListingError("workmux isn't on PATH", ran=False) from None
     except subprocess.TimeoutExpired:
         raise ListingError(f"no answer after {LIST_TIMEOUT} s", ran=False) from None
+    except OSError as exc:
+        raise ListingError(str(exc), ran=False) from None
     if done.returncode != 0:
         said = (done.stderr or done.stdout).strip().splitlines()
         raise ListingError(said[-1] if said else f"exited {done.returncode}")
@@ -144,13 +150,22 @@ def parse_listing(text: str) -> list[Entry]:
     return entries
 
 
-def _worktree_paths(repo_root: Path) -> list[Path] | None:
-    """Every worktree git lists, main checkout first, or None when git fails."""
-    done = _git(repo_root, "worktree", "list", "--porcelain")
+def _worktree_fields(repo_root: Path) -> list[str] | None:
+    """`git worktree list` as its fields, or None when git fails. NUL ends each
+    one, so a path holding a newline stays whole."""
+    done = _git(repo_root, "worktree", "list", "--porcelain", "-z")
     if done.returncode != 0:
         return None
-    return [Path(line.removeprefix("worktree ")).resolve()
-            for line in done.stdout.splitlines() if line.startswith("worktree ")]
+    return done.stdout.split("\0")
+
+
+def _worktree_paths(repo_root: Path) -> list[Path] | None:
+    """Every worktree git lists, main checkout first, or None when git fails."""
+    fields = _worktree_fields(repo_root)
+    if fields is None:
+        return None
+    return [Path(field.removeprefix("worktree ")).resolve()
+            for field in fields if field.startswith("worktree ")]
 
 
 def _main_checkout(repo_root: Path) -> Path | None:
@@ -267,7 +282,7 @@ class RemoveRun:
     log: str | None = None
 
 
-def run_workmux_remove(repo_root: Path, handle: str) -> RemoveRun:
+def run_workmux_remove(repo_root: Path, handle: str, measured: str) -> RemoveRun:
     """Run `workmux remove -k <handle>` with stdin closed, and wait for it up to
     `REMOVE_TIMEOUT` seconds.
 
@@ -275,6 +290,11 @@ def run_workmux_remove(repo_root: Path, handle: str) -> RemoveRun:
     local trunk, which is usually behind `origin`, and then prompts. With no
     terminal it aborts and still exits 0. The cleanup deletes the branch
     itself once the worktree is gone.
+
+    `measured` names the branch the cleanup has just measured and backed up.
+    The removal hook skips measuring it again, since a newer measurement whose
+    push failed wouldn't stop the removal
+    (`removal-hook-measures-branch.md`).
 
     Its output goes to a file, not a pipe, and it runs in a session of its own.
     A removal still running at the time limit is left running, since the hook
@@ -285,11 +305,12 @@ def run_workmux_remove(repo_root: Path, handle: str) -> RemoveRun:
         "w+", prefix="wfctl-cleanup-", suffix=".log", delete=False, encoding="utf-8",
     )
     try:
-        process = _spawn(["workmux", "remove", "-k", handle], cwd=repo_root, stdout=log)
-    except FileNotFoundError:
+        process = _spawn(["workmux", "remove", "-k", handle], cwd=repo_root, stdout=log,
+                         env={**os.environ, MEASURED_ENV: measured})
+    except OSError as exc:
         log.close()
         os.unlink(log.name)
-        return RemoveRun(127, ("workmux isn't on PATH",))
+        return RemoveRun(127, (f"couldn't run workmux ({exc})",))
     try:
         code = process.wait(REMOVE_TIMEOUT)
     except subprocess.TimeoutExpired:
@@ -302,9 +323,10 @@ def run_workmux_remove(repo_root: Path, handle: str) -> RemoveRun:
     return RemoveRun(code, tuple(said))
 
 
-def _spawn(argv: Sequence[str], *, cwd: Path, stdout: IO[str]) -> subprocess.Popen[str]:
+def _spawn(argv: Sequence[str], *, cwd: Path, stdout: IO[str],
+           env: dict[str, str]) -> subprocess.Popen[str]:
     return subprocess.Popen(
-        list(argv), cwd=cwd, stdin=subprocess.DEVNULL, stdout=stdout,
+        list(argv), cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=stdout,
         stderr=subprocess.STDOUT, text=True, start_new_session=True,
     )
 
@@ -330,6 +352,7 @@ class RemovalOutcome:
 
     handle: str
     branch: str | None = None
+    attempted: bool = False  # workmux was asked, so the hook may have run
     removed: bool = False
     branch_deleted: bool = False
     branch_moved: bool = False
@@ -355,15 +378,24 @@ class CleanupReport:
         return 1 if self.state is not None and not self.state.ok else 0
 
 
-IN_TREE = ("spec folder is inside the worktree, so store it from that worktree,"
-           " then run the cleanup again")
+def _in_tree(handle: str, branch: str) -> str:
+    """Why a spec folder inside the worktree keeps it, and the way past that.
+    Running the cleanup again would refuse again."""
+    return (f"spec folder is inside the worktree. To remove it by hand, run `wfctl measure"
+            f" {branch}` and `wfctl store specs --overwrite` in that worktree, then"
+            f" `workmux remove {handle}` from the main checkout")
 
 
-def _listed(repo_root: Path, path: Path) -> bool:
-    """Whether git still lists the worktree at `path`, and true when git fails,
-    so a listing that can't be read never counts as a removal."""
+def _listed(repo_root: Path, path: Path, branch: str) -> bool:
+    """Whether git still lists a worktree at `path` or one holding `branch`, and
+    true when git fails, so an unconfirmed removal never loses the branch.
+    `git update-ref -d` deletes a checked-out branch, so the path alone isn't
+    enough."""
+    fields = _worktree_fields(repo_root)
     paths = _worktree_paths(repo_root)
-    return paths is None or path.resolve() in paths
+    if fields is None or paths is None:
+        return True
+    return path.resolve() in paths or f"branch refs/heads/{branch}" in fields
 
 
 def _delete_branch(repo_root: Path, branch: str, tip: str) -> tuple[str, str]:
@@ -395,11 +427,13 @@ def remove(
     handles: Sequence[str],
     *,
     verdicts: Callable[[], Sequence[WorktreeVerdict]],
+    spec_home_of: Callable[[Path, str], Path],
     spec_dir_of: Callable[[Path, str], Path | None],
     measure: Callable[[Path, str], StepResult],
     store_specs: Callable[[Path, str, Path], StepResult],
-    workmux_remove: Callable[[str], RemoveRun],
-    store_state: Callable[[], StepResult],
+    workmux_remove: Callable[[str, str], RemoveRun],
+    store_state: Callable[[Sequence[str]], StepResult],
+    state_command: Callable[[str], str],
     say: Callable[[str], None],
 ) -> CleanupReport:
     """Save and remove each handle in the order given, and push the state once.
@@ -413,26 +447,32 @@ def remove(
        a file the hook finds differing from the main checkout's copy.
     3. Measure the branch, then store its spec folder. A failure keeps the
        worktree and names the command (FR-006).
-    4. Run `workmux remove -k`, then check git no longer lists the worktree,
+    4. Judge it once more, since saving takes long enough for work to start.
+    5. Run `workmux remove -k`, then check git no longer lists the worktree,
        since workmux exits 0 when it aborts.
-    5. Delete the branch at the commit the merge check passed.
+    6. Delete the branch at the commit the merge check passed.
 
-    The state push runs once at the end when any worktree was removed, since
-    each removal's hook wrote state and may have found the store busy.
+    Each state repository a removal's hook may have used is pushed once at the
+    end, since the hook skips a push when another process holds it. A removal
+    still running then is handed to the user, with the command to run.
     """
     outcomes: list[RemovalOutcome] = []
     for handle in dict.fromkeys(handles):
         outcome = RemovalOutcome(handle)
         outcomes.append(outcome)
-        _remove_one(repo_root, outcome, verdicts, spec_dir_of, measure, store_specs,
-                    workmux_remove, say)
+        _remove_one(repo_root, outcome, verdicts, spec_home_of, spec_dir_of, measure,
+                    store_specs, workmux_remove, state_command, say)
     report = CleanupReport(outcomes)
-    if any(o.removed for o in outcomes):
-        report.state = store_state()
+    used = [o.branch for o in outcomes if o.attempted and o.branch]
+    if used:
+        report.state = store_state(used)
         for line in report.state.lines:
             say(line)
     removed = sum(o.removed for o in outcomes)
-    say(f"Removed {removed} of {len(outcomes)} {'worktree' if len(outcomes) == 1 else 'worktrees'}.")
+    kept = sum(o.removed and not o.branch_deleted for o in outcomes)
+    also = f", and kept {kept} {'branch' if kept == 1 else 'branches'}" if kept else ""
+    say(f"Removed {removed} of {len(outcomes)}"
+        f" {'worktree' if len(outcomes) == 1 else 'worktrees'}{also}.")
     return report
 
 
@@ -440,10 +480,12 @@ def _remove_one(
     repo_root: Path,
     outcome: RemovalOutcome,
     verdicts: Callable[[], Sequence[WorktreeVerdict]],
+    spec_home_of: Callable[[Path, str], Path],
     spec_dir_of: Callable[[Path, str], Path | None],
     measure: Callable[[Path, str], StepResult],
     store_specs: Callable[[Path, str, Path], StepResult],
-    workmux_remove: Callable[[str], RemoveRun],
+    workmux_remove: Callable[[str, str], RemoveRun],
+    state_command: Callable[[str], str],
     say: Callable[[str], None],
 ) -> None:
     handle = outcome.handle
@@ -459,12 +501,12 @@ def _remove_one(
     branch, path, tip = verdict.branch, verdict.path, verdict.tip
 
     try:
-        spec_dir = spec_dir_of(path, branch)
+        home = spec_home_of(path, branch)
     except (OSError, ValueError) as exc:
         _keep(outcome, f"couldn't find the spec folder ({exc})", say)
         return
-    if spec_dir is not None and _inside(spec_dir, path):
-        _keep(outcome, IN_TREE, say)
+    if _inside(home, path):
+        _keep(outcome, _in_tree(handle, branch), say)
         return
 
     measured = measure(path, branch)
@@ -475,32 +517,43 @@ def _remove_one(
         return
     say(f"✓ {handle}: measured with `wfctl measure {branch}`")
 
+    # The measurement was just written to a spec folder, so not finding one now
+    # is a failure and never "nothing to store".
     try:
         spec_dir = spec_dir_of(path, branch)
-    except (OSError, ValueError):
-        spec_dir = None
+        why = "none found after measuring"
+    except (OSError, ValueError) as exc:
+        spec_dir, why = None, str(exc)
     if spec_dir is None:
-        say(f"ℹ {handle}: no spec folder for {branch}, nothing to store")
-    else:
-        stored = store_specs(spec_dir, branch, path)
-        if not stored.ok:
-            outcome.failed_command = "wfctl store specs"
-            say(f"✗ {handle}: kept — `wfctl store specs` didn't store the spec folder")
-            for line in stored.lines:
-                say(f"    {line}")
-            return
-        say(f"✓ {handle}: stored the spec folder")
+        _keep(outcome, f"couldn't find the spec folder ({why})", say)
+        return
+    stored = store_specs(spec_dir, branch, path)
+    if not stored.ok:
+        outcome.failed_command = "wfctl store specs"
+        say(f"✗ {handle}: kept — `wfctl store specs` didn't store the spec folder")
         for line in stored.lines:
             say(f"    {line}")
+        return
+    say(f"✓ {handle}: stored the spec folder")
+    for line in stored.lines:
+        say(f"    {line}")
+
+    again = next((v for v in verdicts() if v.handle == handle), None)
+    if again is None or again.action != "remove" or again.tip != tip:
+        _keep(outcome, again.reason if again else "no such worktree", say)
+        return
 
     command = f"`workmux remove -k {handle}`"
-    ran = workmux_remove(handle)
+    outcome.attempted = True
+    ran = workmux_remove(handle, branch)
     if ran.code is None:
         outcome.failed_command = "workmux remove"
         say(f"✗ {handle}: not removed — {command} still running after {REMOVE_TIMEOUT} s,"
             " check `workmux list`")
         say(f"    branch {branch} stays, since the cleanup deletes it only after the worktree"
             f" is gone; its output goes to {ran.log}")
+        say(f"    its hook may still be writing state, so once it ends run"
+            f" `{state_command(branch)}`")
         return
     if ran.code != 0:
         outcome.failed_command = "workmux remove"
@@ -508,7 +561,7 @@ def _remove_one(
         for line in ran.output[-20:]:
             say(f"    {line}")
         return
-    if _listed(repo_root, path):
+    if _listed(repo_root, path, branch):
         outcome.failed_command = "workmux remove"
         say(f"✗ {handle}: not removed — {command} exited 0 but the worktree is still listed")
         for line in ran.output[-20:]:

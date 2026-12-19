@@ -2468,7 +2468,9 @@ def _cleanup_remove(repo_root: Path, trunk: str, handles: list[str]) -> int:
     worktree being removed is the `repo_root` for measuring and storing, so the
     spec store reads the layout as the hook does (plan.md PR-002).
     """
-    from wfctl import _spec_store, evidence
+    import shlex
+
+    from wfctl import _spec_store, core, evidence
     from wfctl import session as _session
 
     first = _cleanup_verdicts(repo_root, trunk)
@@ -2500,24 +2502,52 @@ def _cleanup_remove(repo_root: Path, trunk: str, handles: list[str]) -> int:
             stored = _spec_store.store(spec_dir, branch, path)
         except Exception as exc:  # noqa: BLE001 — any failure keeps the worktree
             return _session.StepResult(False, (f"✗ store failed: {exc}",))
-        ok = stored.exit_code == 0 and not stored.stops_removal
+        # Stricter than the store's own exit code. A commit with no upstream
+        # stays on this machine, and an ignored measurement is left out of the
+        # push, so neither is the backup a removal needs. A plain folder has no
+        # store at all and survives the removal, so it still passes.
+        ok = (stored.exit_code == 0 and not stored.stops_removal
+              and stored.outcome != "committed_not_backed_up"
+              and not any(Path(name).name.startswith("measurement") for name in stored.ignored))
         return _session.StepResult(ok, tuple(_spec_store.report_lines(stored)))
 
-    def store_state() -> "_session.StepResult":
-        try:
-            result = _session.store_state(repo_root, None)
-        except Exception as exc:  # noqa: BLE001 — reported, never raised
-            return _session.StepResult(False, (f"⚠ couldn't store the state dir ({exc})",))
-        return _session.StepResult(result.exit_code == 0, tuple(_session.report_line(result)))
+    def store_state(branches: Sequence[str]) -> "_session.StepResult":
+        ok, lines, seen = True, [], set()
+        for branch in branches:
+            try:
+                target = _session.state_repo(repo_root, branch)
+                if target in seen:
+                    continue
+                seen.add(target)
+                result = _session.store_state(repo_root, branch)
+            except Exception as exc:  # noqa: BLE001 — reported, never raised
+                ok = False
+                lines.append(f"⚠ couldn't store the state dir ({exc})")
+                continue
+            ok = ok and result.exit_code == 0
+            lines += _session.report_line(result)
+        return _session.StepResult(ok, tuple(lines))
+
+    def state_command(branch: str) -> str:
+        # `wfctl store state` run from the main checkout reaches the shared
+        # repository, so a branch with its own needs it named.
+        target = _session.state_repo(repo_root, branch)
+        if target == _session.state_repo(repo_root, trunk):
+            return "wfctl store state"
+        return f"WFCTL_STATE_DIR={shlex.quote(target)} wfctl store state"
 
     report = _session.remove_worktrees(
         repo_root, handles,
         verdicts=verdicts,
+        spec_home_of=lambda path, branch: (
+            resolve_spec_dir(branch, path) or core.feature_dir(branch, path)),
         spec_dir_of=lambda path, branch: resolve_spec_dir(branch, path),
         measure=measure,
         store_specs=store_specs,
-        workmux_remove=lambda handle: _session.run_workmux_remove(repo_root, handle),
+        workmux_remove=lambda handle, branch: _session.run_workmux_remove(
+            repo_root, handle, branch),
         store_state=store_state,
+        state_command=state_command,
         say=lambda line: _print_plain([line]),
     )
     return report.exit_code
@@ -2535,10 +2565,11 @@ def cleanup_cmd(
     uncommitted changes and no agent working in it.
 
     With --remove, each HANDLE is judged again, measured, and its spec folder
-    stored. Only then is it removed with `workmux remove -k`, and its branch
-    deleted at the commit the check passed. The state dir is pushed once at
-    the end. A step that fails keeps that worktree and names the command, and
-    the exit is 1 unless every HANDLE was removed and the state push worked.
+    backed up, then judged once more. Only then is it removed with `workmux
+    remove -k`, and its branch deleted at the commit the check passed. Each
+    state repository a removal used is pushed once at the end. A failure before
+    the removal keeps that worktree and says why, and the exit is 1 unless
+    every HANDLE and its branch were removed and the state push worked.
     """
     from wfctl import session as _session
 
@@ -2561,6 +2592,8 @@ def cleanup_cmd(
     currency = install.installed_is_current(
         repo_root, trunk, latest_release=_latest_release, requirement=_WFCTL_REQUIREMENT,
     )
+    if currency.current:
+        currency = install.hook_runs_this_wfctl()
     if not currency.current:
         _print_plain([f"✗ {currency.line}", f"    {currency.remedy}", "nothing removed"])
         raise typer.Exit(1)
@@ -2712,7 +2745,11 @@ def worktree_remove_cmd(
             # save, and workmux would then delete the untracked files. The spec
             # dir survives the removal either way, so a store that raises warns
             # and the save still runs.
-            _measure_at_removal(repo_root, branch)
+            # `wfctl cleanup` measures and backs up the branch before it
+            # removes it. Measuring again here would leave a newer measurement
+            # that a failed push below wouldn't stop the removal for.
+            if os.environ.get(_session.MEASURED_ENV) != branch:
+                _measure_at_removal(repo_root, branch)
             try:
                 stored = _spec_store.store(spec_dir, branch, repo_root)
             except Exception as exc:  # noqa: BLE001

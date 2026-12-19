@@ -36,6 +36,7 @@ if TYPE_CHECKING:
         StepResult,
         WorktreeVerdict,
         classify as classify_worktrees,
+        MEASURED_ENV,
         fetch_trunk,
         read_listing,
         remove as remove_worktrees,
@@ -62,7 +63,7 @@ if TYPE_CHECKING:
         trunk_label,
     )
     from ._spec_copy import CopyResult, copy_out, difference_rows
-    from ._state_store import StateStoreResult, report_line, store_state
+    from ._state_store import StateStoreResult, report_line, state_repo, store_state
 
 # Each public name, and the module and attribute it comes from.
 _LAZY = {
@@ -111,6 +112,8 @@ _LAZY = {
     "StateStoreResult": ("._state_store", "StateStoreResult"),
     "report_line": ("._state_store", "report_line"),
     "store_state": ("._state_store", "store_state"),
+    "state_repo": ("._state_store", "state_repo"),
+    "MEASURED_ENV": ("._cleanup", "MEASURED_ENV"),
 }
 
 __all__ = [
@@ -159,6 +162,8 @@ __all__ = [
     "StateStoreResult",
     "report_line",
     "store_state",
+    "state_repo",
+    "MEASURED_ENV",
 ]
 
 

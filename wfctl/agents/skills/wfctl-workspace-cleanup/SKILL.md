@@ -43,14 +43,20 @@ Run the command the summary printed, as printed, with the handles it names:
 wfctl cleanup --remove <handle> ...
 ```
 
-For each handle, it checks the worktree again, measures the branch, stores the
-spec folder, removes the worktree with `workmux remove -k`, and deletes the
-branch. A worktree whose step failed stays, and its line names the failed
-command. After the last removal it pushes the state folder once.
+For each handle, it checks the worktree again, measures the branch, backs up
+the spec folder, checks the worktree once more, removes it with `workmux remove
+-k`, and deletes the branch. If measuring or backing up fails, or `workmux
+remove` does, the worktree stays and its line says why. If only deleting the
+branch fails, or the branch moved, the worktree is already gone and the branch
+stays. After the last removal it pushes each state folder a removal used.
+
+A spec folder inside the worktree keeps it, and the line gives the commands to
+remove it by hand. A removal still running at the time limit prints the state
+command to run once it ends.
 
 If it stops before removing anything because the installed wfctl isn't
-current, it prints the reinstall command. Show it to the user and don't run
-it.
+current, or isn't the one on `PATH`, it prints what to do. Show it to the user
+and don't run it.
 
 ## 5. Report
 

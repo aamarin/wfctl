@@ -8,7 +8,7 @@ governs: evidence-and-derivation, session-continuity, workmux
 
 ## Decision
 
-The removal hook (`wfctl hook worktree-remove`) runs `wfctl measure` for the branch before it stores the spec folder, so the final measurement goes out in the same spec push. If the measurement fails, the hook warns and the removal goes ahead. The hook still doesn't retry a state push another process blocked, and the `wfctl cleanup` command retries it once after its last removal.
+The removal hook (`wfctl hook worktree-remove`) runs `wfctl measure` for the branch before it stores the spec folder, so the final measurement goes out in the same spec push. If the measurement fails, the hook warns and the removal goes ahead. The hook doesn't measure a branch that `wfctl cleanup` already measured and backed up, which the cleanup says by setting `WFCTL_MEASURED` to the branch on the `workmux remove` it starts. The hook still doesn't retry a state push another process blocked, and the `wfctl cleanup` command retries it once for each state repository its removals used.
 
 ## Boundary
 
@@ -50,12 +50,15 @@ The cleanup skill runs `wfctl measure <branch>` before each `workmux remove`, an
 
 The removal hook decides what is saved when a worktree goes away, whoever started the removal. The skill shouldn't decide it, because a plain `workmux remove` never runs the skill.
 
+The `wfctl cleanup` command decides whether a branch is backed up well enough to remove, and measures and stores it itself before asking for the removal. It can't leave that to the hook, because the hook lets a removal go ahead when a push fails. If the hook then measured again, the newest measurement could stay on this machine only.
+
 The hook doesn't decide whether a failed measurement keeps the worktree. Measuring again from the `main` checkout still reads the branch's commits from `origin` and its transcripts from the folder the removed worktree used, so keeping the worktree doesn't protect the measurement. A failure that stopped the removal would strand worktrees on a bug in `wfctl measure`, which the hook's rule against stopping for anything but lost work forbids.
 
 ## Considered
 
 - Stop the removal when the measurement fails. We didn't choose this because the measurement can be repeated after the removal, and the hook stops a removal only to keep work that would be lost.
 - Retry a busy state push inside the hook. We didn't choose this because waiting for another process belongs to #993, and a retry with no wait inside one hook run fails the same way.
+- Let the hook be the only place that measures and stores, and make it stop the removal when the cleanup asks. We didn't choose this because a project whose `pre_remove` hook is missing or different would then remove worktrees with nothing backed up.
 - Measure in the skill only, as in the direct baseline. We didn't choose this because a plain `workmux remove` would still lose the final measurement.
 
 ## Consequences
@@ -68,3 +71,5 @@ Every removal takes about 5 more seconds, the time `wfctl measure` took on `1212
 - 2026-12-18  accepted    — by the agent under auto-approve, with no person asked
 - 2026-12-18  amended     — #1287 plan: the hook doesn't measure a spec folder inside the worktree, found while placing the call
 - 2026-12-18  accepted    — by the agent under auto-approve, with no person asked
+- 2026-12-19  amended     — #1287 review: the hook skips measuring a branch the cleanup already backed up, and the cleanup retries each state repository
+- 2026-12-19  accepted    — by the agent under auto-approve, with no person asked
