@@ -73,7 +73,7 @@ Installing wfctl's skills into a project installs the cleanup skill and its slas
 
 ### Edge Cases
 
-- If a worktree's spec folder is inside the worktree, the cleanup keeps it with the reason "spec folder is inside the worktree", because storing it from the main checkout could commit to the wrong branch. The user stores it from that worktree and runs the cleanup again.
+- If a worktree's spec folder is inside the worktree, the cleanup keeps it with the reason "spec folder is inside the worktree", because storing it from the main checkout could commit to the wrong branch. The user measures and stores it from that worktree and removes it with `workmux remove`.
 - The main checkout is never listed as removable, and neither is a worktree on a branch with no merge into the trunk, such as `specs-trunk`.
 - Workmux isn't on `PATH`, or its list is malformed. The command stops with a clear message and removes nothing.
 - A repository that squashes its merges keeps every worktree, since its branch tips never reach the trunk. The reason line says "not merged into main".
@@ -91,13 +91,13 @@ Installing wfctl's skills into a project installs the cleanup skill and its slas
 - **FR-005**: Listing MUST change nothing: no measurement, no store, and no removal.
 - **FR-006**: For each worktree it removes, the cleanup MUST measure the branch and store its spec folder before starting the removal. If either fails, the worktree MUST stay, the report MUST name the failed command, and the cleanup MUST go on to the next worktree (`design/1287-cleanup-saves-before-removal.md`).
 - **FR-007**: The cleanup MUST remove worktrees only with `workmux remove -k <handle>`, never with `git worktree remove` or a `--force` option. It MUST then check that the worktree is gone, since workmux exits 0 when it aborts. Only then does it delete the local branch, and only while the branch still points at the commit the merge check passed. If the branch moved, it stays and the report says so.
-- **FR-008**: After its last removal, the cleanup MUST run the state push once and report whether it pushed. It MUST NOT wait for another process to release the state repository (#993).
+- **FR-008**: After its last removal, the cleanup MUST run the state push once for each state repository a removal's hook used and report whether it pushed. For a removal still running at its time limit, it MUST print the command to run once it ends. It MUST NOT wait for another process to release the state repository (#993).
 - **FR-009**: Before removing anything, the cleanup MUST check that the installed wfctl is current. In wfctl's own repository that means the installed package matches the trunk. Elsewhere it means the installed version is the latest release. If it isn't current, the cleanup MUST stop and print the reinstall command, and MUST NOT run it.
 - **FR-010**: The removal hook MUST measure the branch before it stores the spec folder, so the spec push carries the measurement (`removal-hook-measures-branch.md`).
 - **FR-011**: A failed measurement in the removal hook MUST print a warning and MUST NOT stop the removal.
 - **FR-012**: The skill MUST run the listing, show it, ask once whether to remove the worktrees marked "remove", run the removal for those worktrees by handle, and report what it printed. When the listing marks nothing "remove", the skill MUST report that and ask nothing. It MUST hold no rule for choosing worktrees or handling failures.
 - **FR-015**: The removal MUST take the handles the user confirmed, check each one again with the FR-002 rule, and keep any that no longer qualifies, with its reason. It MUST NOT remove a worktree the user wasn't shown.
-- **FR-016**: A spec folder whose layout has nowhere to push, such as one that isn't its own Git repository, MUST count as stored when the store reports nothing to push, so the removal hook saves it the way it does today.
+- **FR-016**: A spec folder that isn't in a spec store, such as a plain folder, MUST count as stored, so the removal hook saves it the way it does today. A spec store that commits but has no upstream, or that leaves the measurement out, MUST keep the worktree, since nothing reached a remote.
 - **FR-013**: `wfctl install-skills` MUST install the skill and its slash command, and the skill MUST name no agent (`no-hardcoded-agent`).
 - **FR-014**: The cleanup MUST keep review reports out of the state push (`review-reports-stay-local`), which it does by calling the existing state push unchanged.
 

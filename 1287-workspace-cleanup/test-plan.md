@@ -122,7 +122,7 @@ None.
 ## Completion criteria
 
 - Every `planned` case passes, and every case marked `yes` was seen failing first, committed before its code.
-- The three walkthroughs ran at the final commit and their results are recorded under `Implementation`.
+- Every walkthrough case (C13, C14, C15, C22, C24, C25) ran at the final commit and their results are recorded under `Implementation`.
 - `wfctl verify` passes at the final commit.
 
 ## Assessment
