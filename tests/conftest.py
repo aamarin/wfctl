@@ -283,6 +283,21 @@ def _tool_version_is_not_under_test(
 
 
 @pytest.fixture(autouse=True)
+def _removal_hook_measures_nothing(request: pytest.FixtureRequest,
+                                   monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stop the removal hook from measuring the branch it removes.
+
+    Measuring reads the tracker and the agent's logs under `HOME`, so every
+    test that runs the hook would reach the network and this machine's real
+    logs, and its spec push would carry measurement files the test never
+    wrote. The cases that test the measurement carry `real_removal_measure`.
+    """
+    if "real_removal_measure" in request.keywords:
+        return
+    monkeypatch.setattr("wfctl.cli._measure_at_removal", lambda repo_root, branch: None)
+
+
+@pytest.fixture(autouse=True)
 def _spec_store_reaches_only_the_tests_own_remote(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
