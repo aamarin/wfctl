@@ -214,7 +214,7 @@ The gap analysis ran on 2026-12-18 at 738fa3bb, which is after the refactor pass
 
 ### Isolated walkthroughs
 
-These ran on 2026-12-19 in a throwaway repository, not the real environment, and they're kept apart from the automated tests above. The script built its own HOME, XDG folders, a private tmux server, and bare remotes for the repository, the spec store and the state repository. It created every worktree with real `workmux add` (workmux 0.1.286), and the workmux hook ran the `archive-specs` block copied from this repository's `.workmux.yaml`. This branch's build (wfctl 0.34.0 at e537c175) was first on `PATH` in an isolated venv instead of `uv tool install --force .`, since the maintainer asked that the global install stay untouched. The comparison build came from `git archive origin/main` at 3d391ed8 in a second venv. Two runs passed every check: one at 05:19Z with six claims, and one at 05:25Z with eight.
+These ran on 2026-12-19 in a throwaway repository, not the real environment, and they're kept apart from the automated tests above. The script built its own HOME, XDG folders, a private tmux server, and bare remotes for the repository, the spec store and the state repository. It created every worktree with real `workmux add` (workmux 0.1.286), and the workmux hook ran the `archive-specs` block copied from this repository's `.workmux.yaml`. This branch's build (wfctl 0.34.0 at e537c175) was first on `PATH` in an isolated venv instead of `uv tool install --force .`, since the maintainer asked that the global install stay untouched. The comparison build came from `git archive origin/main` at 3d391ed8 in a second venv. Two runs passed every check: one at 05:19Z with six claims, and one at 05:25Z with eight. A third run on 2026-12-19 at 14:08Z, against the branch's final commit 2aaaec71, passed all eight claims. Its C15 phase also checked that the hook's busy-state warning appears in `wfctl cleanup`'s own output, and it did.
 
 | Case | What ran | Result |
 | --- | --- | --- |
@@ -228,6 +228,6 @@ The walkthroughs leave three things unverified:
 
 1. They ran `wfctl cleanup` directly, not the skill through an agent. So asking once, and asking nothing when nothing can go, are checked only by reading `SKILL.md`.
 2. The `working` status came from `workmux set-window-status working` with no agent in the pane, rather than from an agent waiting on a tool.
-3. When a removal succeeds, `wfctl cleanup` doesn't print the hook's output. In C15, the hook's warning about the busy state repository appeared only in the temporary log, even though the cleanup's own push reported the result.
+3. When a removal succeeded, `wfctl cleanup` didn't print the hook's output. In C15, the hook's warning about the busy state repository appeared only in the temporary log, even though the cleanup's own push reported the result. Code review run 001 raised the same gap, and the cleanup now prints the hook's `⚠`, `✗` and `ℹ` lines under the removed line (tests/test_cleanup.py::test_a_warning_the_hook_prints_during_a_removal_that_goes_ahead_is_shown). The 14:08Z rerun confirmed the warning now appears under the removed line.
 
 The first real cleanup after merge remains the check in the real environment.
