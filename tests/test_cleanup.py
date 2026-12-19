@@ -441,6 +441,34 @@ def test_a_removed_worktree_is_measured_and_stored_first_and_its_branch_deleted(
     assert "Removed 1 of 1 worktree." in out
 
 
+@pytest.mark.parametrize("start", ["main", "worktree"])
+def test_neither_the_main_checkout_nor_the_invoking_one_is_removed_when_named(
+    ws: Workspace, start: str,
+) -> None:
+    """#1287 asks for a cleanup started from the main checkout, and starting
+    it from a worktree is allowed too. Either way, `--remove` naming the main
+    checkout or the checkout the command runs in must leave both in place,
+    while a merged worktree named beside them is still removed. The list test
+    shows both are kept, and this one shows the removal never reaches
+    workmux for either."""
+    here = ws.add("45-here", merged=True)
+    ws.add("41-done", merged=True)
+    if start == "worktree":
+        ws.monkeypatch.chdir(here)
+    named = ["main", "41-done"] + (["45-here"] if start == "worktree" else [])
+
+    code, out = ws.run("--remove", *named)
+
+    assert code == 1, out
+    assert _removes(ws) == ["41-done"]
+    assert "✗ main: no such worktree" in out
+    assert str(ws.main) in ws.listed()
+    if start == "worktree":
+        assert "45-here: kept — the cleanup runs from this checkout" in out
+        assert str(here) in ws.listed()
+    assert f"Removed 1 of {len(named)} worktrees." in out
+
+
 def test_a_failed_spec_push_keeps_that_worktree_and_the_next_one_is_still_removed(
     ws: Workspace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
