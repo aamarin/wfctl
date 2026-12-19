@@ -86,7 +86,7 @@
 | agent_time | 5,836 | measured |
 | agent_effort | 7,568 | partial |
 | uncertain_effort | 24 | measured |
-| measuring_time | 7 | measured |
+| measuring_time | 75 | measured |
 | waiting_time | 73,863 | measured |
 | prompts | 35 | measured |
 | compactions | 2 | measured |
