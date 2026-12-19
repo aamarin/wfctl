@@ -61,6 +61,12 @@ The agreed criteria are numbered by their position under `## Acceptance criteria
 | O28 | FR-008 | With no agreed scope saved, `wfctl scope check` prints no coverage line, and pre-open's `acceptance-coverage` check reports no problem | unit | planned | C27 |
 | O29 | FR-012 and FR-013 (Clarifications 2026-12-18) | A backticked or uppercase hex id after `ran at` is read as the commit, a row naming both `passes at` and `ran at` is checked, and `ran at` followed by a word that isn't a 7 - 40 character hex id reads `✗ … which isn't in this branch's history` | unit | planned | C29 |
 | O30 | plan.md (Implementation outline 1), plan contract (Implementation) | With no test plan, no `Case evidence` table, or a `Case evidence` row shorter than its header, the stale check reports nothing for it and doesn't raise, since no walkthrough has recorded a commit | unit | planned | C30 |
+| O31 | AC2, AC3, FR-003a, plan-covers-agreed-criteria | A criterion with a covering and an escalated obligation counts as covered and also prints as waiting on the maintainer, in scope check and as a `person` problem | unit | planned | C35 |
+| O32 | AC2, FR-003a | An unlisted or empty disposition, and a `planned` obligation with no case, cover nothing and are reported | unit | planned | C36 |
+| O33 | AC2, FR-001a | A heading that only mentions the criteria doesn't replace the titled list | unit | planned | C37 |
+| O34 | AC3, FR-013a, walkthrough-evidence-goes-stale | An unrun walkthrough stays listed on every run until it runs or a person closes its obligation | integration | planned | C38 |
+| O35 | AC2, FR-014, maintainer's acceptance review | The testing reviewer answers for each agreed criterion whether its cases would show the behavior | walkthrough | planned | C39 |
+| O36 | AC3, AC5, SC-004, maintainer's acceptance review | A fresh agent, unprompted, finds the omitted criterion, reruns what it can, keeps the blocked and escalated work visible on a second run, and reports a count when all is covered | walkthrough | planned | C40 |
 
 ## Cases
 
@@ -98,6 +104,12 @@ The agreed criteria are numbered by their position under `## Acceptance criteria
 | C32 | new: tests/test_coverage.py, parametrized over every coverage state in `contracts/cli.md` (covered, uncovered, waiting, unknown number, earlier scope, no plan, no criteria) with the scope matching, asserting `wfctl scope check` exits 0 in each | O10 | yes |
 | C26 | new: tests/test_coverage.py, two uncovered and one waiting criterion print the `✗` block with "2 of 6 … have", then the `⚠` block | O27 | yes |
 | C21 | walkthrough: the maintainer reads the PR body's investigation section against the replay notes in the spec folder's `evidence/` | O20 | |
+| C35 | new: tests/test_coverage.py::test_a_covered_criterion_still_reports_the_obligation_that_waits | O31 | yes |
+| C36 | new: tests/test_coverage.py, unlisted dispositions and caseless planned rows | O32 | yes |
+| C37 | new: tests/test_coverage.py::test_a_heading_that_mentions_the_criteria_does_not_hide_the_real_list | O33 | yes |
+| C38 | new: tests/test_walkthrough.py, blocked, unrun, and person-closed walkthroughs | O34 | yes |
+| C39 | walkthrough: the testing review of a plan whose case can't show its criterion | O35 | |
+| C40 | walkthrough: a fresh agent on a scratch delivery with a missing criterion, a rerunnable stale walkthrough, a blocked one, a part-escalated criterion, then a fully covered one | O36 | |
 
 ## Failure families
 
@@ -166,8 +178,10 @@ Coverage: branch, `pytest --cov --cov-branch` on the four test files below, over
 | C11 - C15, C23, C29, C30 | tests/test_walkthrough.py | failed at 527e7a5b against a stub returning one wrong problem: `('fix', 'stub') != ('fix', 'C4 walkthrough is stale')`; passes at e368df95 |
 | C16, C17 | tests/test_scope.py | reused, unchanged; passes at e368df95 |
 | C16 and six other cases asserting `scope check` output | tests/test_scope.py | reused, changed for O8: they read the output without the coverage line, since their issue has no acceptance criteria heading; passes at e368df95 |
-| C19 | walkthrough | ran at bb8fb69f: the installed plan review and analyze commands, `test-planning`, and the plan contract each carry their `acceptance-coverage` instruction, and `wfctl scope check` printed `5 of 5` and exited 0. No plan review or analyze run followed them |
-| C20 | walkthrough | ran at bb8fb69f: on a copy of this branch's saved specs with AC2 removed from the obligations and an old C19 row, `wfctl scope check` printed AC2 as uncovered and `wfctl pre-open` listed it with the stale walkthroughs. On a current copy, the check printed `5 of 5` and pre-open found nothing. No plan review run followed; the earlier run at 81db4a4e did |
+| C19 | walkthrough | not run: no agent has followed the installed plan review and analyze instructions on this code, so AC2's agent behavior is unshown. At bb8fb69f only the installed text was read. A fresh agent run costs tokens. Next: run it with C40. Decides: maintainer |
+| C20 | walkthrough | not run: plan review hasn't run over a missing criterion on this code, so AC5's demonstration is command output only. At bb8fb69f `wfctl scope check` and `wfctl pre-open` printed the expected lines on a copy of this branch's specs. A fresh agent run costs tokens. Next: run it with C40. Decides: maintainer |
+| C39 | walkthrough | not run: needs a testing review on a fresh agent, which costs tokens. Next: run it with C40. Decides: maintainer |
+| C40 | walkthrough | not run: needs a fresh agent run, which costs tokens the maintainer hasn't approved. AC3 and AC5 stay unshown as agent behavior until then. Decides: maintainer |
 | C21 | walkthrough | not run: the maintainer reads the PR body's investigation section at PR review. Decides: maintainer |
 | C34 | tests/test_coverage.py::test_a_bullet_without_a_checkbox_is_not_a_criterion, for O8 | can't fail before: added after the code was committed; passes at 81db4a4e |
 | C33 | tests/test_coverage.py::test_only_the_first_table_under_a_heading_is_read, for O17 | can't fail before: the gap analysis added it after the code was committed; passes at e368df95 |

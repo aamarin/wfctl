@@ -85,6 +85,9 @@ When every criterion has an obligation and every walkthrough is current, the age
 ### Functional Requirements
 
 - **FR-001**: wfctl MUST number the agreed criteria `AC1`, `AC2`, and so on, as the `- [ ]` and `- [x]` items under the first heading of any level in `agreed-scope.md` whose text contains "Acceptance criteria", case ignored, in the order they appear.
+- **FR-001a** (amended 2026-12-19, maintainer's acceptance review): A heading titled "Acceptance criteria" that has items MUST be read in place of one that only mentions the words.
+- **FR-003a** (amended 2026-12-19): A criterion any `escalated` obligation names MUST be reported as waiting on the maintainer, even when another obligation covers it. Only `planned`, `reused`, `exemption claimed`, and `accepted risk` cover, and `planned` or `reused` MUST list a case. Any other disposition is a problem the agent fixes.
+- **FR-013a** (amended 2026-12-19): A walkthrough case no `Case evidence` row says `ran at` MUST be reported until it runs or the obligations it shows are `accepted risk` or `withdrawn`. A row naming `Decides:` is a problem for a person, and any other is the agent's to fix.
 - **FR-002**: wfctl MUST count an obligation as naming a criterion when its `Source` cell holds that criterion's `AC<n>` token as a whole word. A cell can name several sources.
 - **FR-003**: wfctl MUST read each criterion as covered when an obligation names it with a disposition other than `withdrawn` or `escalated`, as waiting on the maintainer when only `escalated` obligations name it, and as uncovered otherwise.
 - **FR-004**: `wfctl scope check` MUST print the coverage after its scope lines, in the strings `design.md` gives for each state, and MUST keep the exit code it gives today for the scope.
