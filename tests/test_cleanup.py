@@ -39,6 +39,8 @@ if args == ["list", "--json"]:
     sys.stdout.write(open(os.environ["FAKE_WM_LIST"]).read())
     sys.exit(0)
 if len(args) == 3 and args[:2] == ["remove", "-k"]:
+    with open(os.environ["FAKE_WM_LOG"] + ".env", "a") as env:
+        env.write(os.environ.get("WFCTL_MEASURED", "") + "\\n")
     plan = json.load(open(os.environ["FAKE_WM_PLAN"]))
     step = plan.get(args[2], {{}})
     do = step.get("do", "remove")
@@ -153,8 +155,12 @@ class Workspace:
         self.monkeypatch.setattr("wfctl.evidence.collect", collect)
 
     def current(self, current: bool, line: str = "", remedy: str = "") -> None:
-        """Stand in for the installed-wfctl check, which `test_currency.py` tests."""
+        """Stand in for the installed-wfctl checks, which `test_currency.py` tests."""
         answer = types.SimpleNamespace(current=current, line=line, remedy=remedy)
+        self.monkeypatch.setattr(
+            "wfctl.install.hook_runs_this_wfctl",
+            lambda *a, **k: types.SimpleNamespace(current=True), raising=False,
+        )
         self.monkeypatch.setattr(
             "wfctl.install.installed_is_current", lambda *a, **k: answer, raising=False,
         )
@@ -628,8 +634,7 @@ def test_a_spec_folder_inside_the_worktree_keeps_it_and_nothing_is_saved(
     code, out = ws.run("--remove", "41-done")
 
     assert code == 1
-    assert ("✗ 41-done: kept — spec folder is inside the worktree, so store it from that"
-            " worktree, then run the cleanup again") in out
+    assert "✗ 41-done: kept — spec folder is inside the worktree" in out
     assert ws.measured == []
     assert _removes(ws) == []
 
@@ -908,7 +913,7 @@ def test_a_listing_that_fails_on_the_recheck_keeps_every_later_handle(
 
     def fails_on_the_second_read(repo_root: Path) -> object:
         reads.append(1)
-        if len(reads) >= 2:
+        if len(reads) >= 3:  # the list, then the first handle's last check
             raise session.ListingError("workmux went away")
         return real(repo_root)
 
@@ -982,3 +987,266 @@ def test_a_state_push_that_raises_is_reported_and_exits_1(
     assert code == 1
     assert _removes(ws) == ["41-done"]
     assert "⚠ couldn't store the state dir (state repo locked)" in out
+
+
+# --- Gaps found in review of PR #1317 ---------------------------------------
+
+
+def test_a_spec_store_with_no_upstream_keeps_the_worktree(ws: Workspace) -> None:
+    """A commit that stays on this machine isn't a backup, and the issue asks
+    for the measurement on the remote before the worktree goes."""
+    git(ws.specs, "branch", "--unset-upstream")
+    ws.add("41-done", merged=True)
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 1, out
+    assert _removes(ws) == []
+    assert "✗ 41-done: kept — `wfctl store specs` didn't store the spec folder" in out
+
+
+def test_a_measurement_the_spec_store_ignores_keeps_the_worktree(ws: Workspace) -> None:
+    """The push then succeeds without the measurement in it."""
+    exclude = ws.specs / ".git" / "info" / "exclude"
+    exclude.write_text("measurement.json\n")
+    ws.add("41-done", merged=True)
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 1, out
+    assert _removes(ws) == []
+
+
+def test_the_removal_hook_is_told_the_branch_is_already_measured(ws: Workspace) -> None:
+    """A second measurement in the hook would be newer than the one pushed, and
+    a failed push there doesn't stop the removal."""
+    ws.add("41-done", merged=True)
+
+    ws.run("--remove", "41-done")
+
+    assert (ws.log.parent / "workmux.log.env").read_text() == "41-done\n"
+
+
+@pytest.mark.parametrize("second", ["raises", "none"])
+def test_a_spec_folder_lookup_that_fails_after_measuring_keeps_the_worktree(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch, second: str,
+) -> None:
+    """The measurement was just written somewhere, so not finding its folder is
+    a failure and never "nothing to store"."""
+    from wfctl import cli
+
+    real = cli.resolve_spec_dir
+
+    def lookup(branch: str, repo_root: Path) -> Path | None:
+        if not ws.measured:
+            return real(branch, repo_root)
+        if second == "raises":
+            raise ValueError("unreadable manifest")
+        return None
+
+    ws.add("41-done", merged=True)
+    monkeypatch.setattr("wfctl.cli.resolve_spec_dir", lookup)
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 1, out
+    assert _removes(ws) == []
+    assert "✗ 41-done: kept — couldn't find the spec folder" in out
+
+
+@pytest.mark.parametrize("change", [{"has_uncommitted_changes": True},
+                                    {"agent_statuses": ["working"]}])
+def test_work_that_starts_while_the_worktree_is_saved_keeps_it(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch, change: dict,
+) -> None:
+    """Saving takes seconds, and the agent in the worktree can start in them."""
+    ws.add("41-done", merged=True)
+    stub = __import__("wfctl.evidence", fromlist=["collect"]).collect
+
+    def busy_meanwhile(repo_root: Path, branch: str, *a: object, **k: object) -> object:
+        ws.set("41-done", **change)
+        return stub(repo_root, branch)
+
+    monkeypatch.setattr("wfctl.evidence.collect", busy_meanwhile)
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 1, out
+    assert _removes(ws) == []
+
+
+def test_a_worktree_path_with_a_newline_that_stays_keeps_its_branch(ws: Workspace) -> None:
+    """Line-based git output cuts such a path in two, so it reads as gone."""
+    path = ws.add("41-done", merged=True)
+    odd = ws.tmp / "wt" / "odd\nname"
+    git(ws.main, "worktree", "move", str(path), str(odd))
+    ws.set("41-done", path=str(odd))
+    ws.on_remove("41-done", do="stay")
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 1, out
+    assert ws.has_branch("41-done")
+    assert "exited 0 but the worktree is still listed" in out
+
+
+def test_a_branch_still_checked_out_elsewhere_is_not_deleted(ws: Workspace) -> None:
+    """A listing that gives the wrong path must not lead to deleting a branch a
+    worktree still holds, which `git update-ref -d` would allow."""
+    ws.add("41-done", merged=True)
+    ws.set("41-done", path=str(ws.tmp / "wt" / "somewhere-else"))
+    ws.on_remove("41-done", do="stay")
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 1, out
+    assert ws.has_branch("41-done")
+
+
+def test_a_workmux_that_cannot_be_launched_keeps_the_worktree_and_leaves_no_log(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A launch error escaping would skip the state push for earlier removals."""
+    from wfctl.session import _cleanup
+
+    ws.add("41-done", merged=True)
+    ws.add("42-done", merged=True)
+    logs = ws.tmp / "tmp-logs"
+    logs.mkdir()
+    monkeypatch.setattr("tempfile.tempdir", str(logs))
+    real = _cleanup._spawn
+
+    def denied(argv, **kwargs):  # type: ignore[no-untyped-def]
+        if argv[-1] == "42-done":
+            raise PermissionError("denied")
+        return real(argv, **kwargs)
+
+    monkeypatch.setattr(_cleanup, "_spawn", denied)
+
+    code, out = ws.run("--remove", "41-done", "42-done")
+
+    assert code == 1, out
+    assert "✗ 42-done: not removed" in out
+    assert "state" in out
+    assert "Removed 1 of 2 worktrees." in out
+    assert list(logs.glob("wfctl-cleanup-*")) == []
+
+
+def test_a_workmux_listing_that_cannot_be_launched_is_reported(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from wfctl.session import _cleanup
+
+    real = _cleanup._run
+
+    def denied(argv, **kwargs):  # type: ignore[no-untyped-def]
+        if argv[0] == "workmux":
+            raise PermissionError("denied")
+        return real(argv, **kwargs)
+
+    monkeypatch.setattr(_cleanup, "_run", denied)
+
+    code, out = ws.run()
+
+    assert code == 1, out
+    assert "✗ couldn't run `workmux list --json`" in out
+
+
+def test_a_removed_worktree_whose_branch_stays_is_counted_apart(ws: Workspace) -> None:
+    """It is gone, so "not removed" would be wrong, and the run didn't finish."""
+    ws.add("41-done", merged=True)
+    other = ws.commit(ws.main, "later-on-main")
+    ws.on_remove("41-done", do="move", to=other)
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 1, out
+    assert "Removed 1 of 1 worktree, and kept 1 branch." in out
+
+
+def test_each_state_repository_a_removal_used_is_pushed_once(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The hook pushes the branch's own state repository when it has one, so a
+    retry of the shared one alone misses a push the hook skipped."""
+    from wfctl.core import resolve_agent_dir
+
+    monkeypatch.delenv("WFCTL_STATE_DIR")
+    monkeypatch.setenv("XDG_STATE_HOME", str(ws.tmp / "xdg"))
+    for handle in ("41-own", "42-shared", "43-shared"):
+        ws.add(handle, merged=True)
+    own = resolve_agent_dir(ws.main, "41-own", create=True)
+    shared = ws.tmp / "xdg" / "wfctl"
+    remotes = {}
+    for folder in (shared, own):
+        remote = ws.tmp / f"state-{len(remotes)}.git"
+        git(ws.tmp, "init", "-q", "--bare", "-b", "main", str(remote))
+        git(ws.tmp, "init", "-q", "-b", "main", str(folder))
+        for key, val in (("user.email", "test@test.com"), ("user.name", "Test")):
+            git(folder, "config", key, val)
+        if folder == shared:
+            (folder / ".gitignore").write_text(f"/{own.relative_to(shared)}/\n")
+        (folder / "seed").write_text("x\n")
+        git(folder, "add", "-A")
+        git(folder, "commit", "-q", "-m", "init")
+        git(folder, "remote", "add", "origin", str(remote))
+        git(folder, "push", "-q", "-u", "origin", "main")
+        (folder / "late").write_text("left by a busy push\n")
+        remotes[folder] = remote
+
+    code, out = ws.run("--remove", "41-own", "42-shared", "43-shared")
+
+    assert code == 0, out
+    for remote in remotes.values():
+        assert "late" in git(remote, "ls-tree", "-r", "--name-only", "main")
+    assert out.count("in the state dir and pushed") == 2, out
+
+
+def test_a_timed_out_removal_says_to_push_the_state_once_it_ends(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its hook can skip the state push after the cleanup has gone."""
+    from wfctl.session import _cleanup
+
+    monkeypatch.setattr(_cleanup, "REMOVE_TIMEOUT", 1)
+    ws.add("62-slow", merged=True)
+    marker = ws.tmp / "slow-finished"
+    ws.on_remove("62-slow", do="sleep", seconds=3, marker=str(marker))
+
+    code, out = ws.run("--remove", "62-slow")
+
+    assert code == 1, out
+    assert "wfctl store state" in out
+    import time
+    for _ in range(100):
+        if marker.exists():
+            break
+        time.sleep(0.1)
+
+
+def test_the_in_tree_refusal_says_how_to_remove_the_worktree(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Running the cleanup again refuses again, so the line can't suggest it."""
+    monkeypatch.delenv("WFCTL_SPEC_DIR")
+    ws.add("41-done", merged=True, spec=False)
+
+    code, out = ws.run("--remove", "41-done")
+
+    assert code == 1, out
+    assert ws.measured == []
+    assert "wfctl store specs --overwrite" in out
+    assert "workmux remove 41-done" in out
+    assert "run the cleanup again" not in out
+
+
+def test_a_squash_merged_branch_is_kept(ws: Workspace) -> None:
+    """Git can't see that its work is on the trunk, so keeping is the safe answer."""
+    ws.add("41-squashed")
+    git(ws.main, "merge", "-q", "--squash", "41-squashed")
+    git(ws.main, "commit", "-q", "-m", "squashed")
+    git(ws.main, "push", "-q", "origin", "main")
+
+    code, out = ws.run()
+
+    assert "keep    41-squashed  not merged into main" in out

@@ -1204,6 +1204,28 @@ def test_removal_measures_the_branch_and_pushes_the_measurement_with_the_spec_fo
 
 
 @pytest.mark.real_removal_measure
+@pytest.mark.parametrize("measured, again", [(BRANCH, False), ("another-branch", True), (None, True)])
+def test_the_hook_does_not_measure_a_branch_the_cleanup_already_measured(
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch,
+    measured: str | None, again: bool,
+) -> None:
+    """A second measurement is newer than the one the cleanup pushed, and if its
+    push fails the removal still goes ahead, leaving the newest one here only.
+    A manual `workmux remove` sets nothing, and measures."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md")
+    calls: list[str] = []
+    monkeypatch.setattr("wfctl.evidence.collect", lambda root, branch: calls.append(branch))
+    if measured:
+        monkeypatch.setenv("WFCTL_MEASURED", measured)
+
+    code, out = _removal(monkeypatch, env)
+
+    assert code == 0, out
+    assert bool(calls) is again
+
+
+@pytest.mark.real_removal_measure
 def test_a_measurement_that_fails_warns_and_the_removal_goes_ahead(
     tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:

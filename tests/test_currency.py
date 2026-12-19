@@ -212,3 +212,22 @@ def test_a_version_that_cannot_be_compared_stops_the_release_check(tmp_path: Pat
 
     assert not answer.current
     assert "couldn't compare wfctl 0.33.0.dev1+g1234 with the latest release 0.33.0" in answer.line
+
+
+@pytest.mark.parametrize("on_path, ok", [("same", True), ("other", False), ("missing", False)])
+def test_the_wfctl_on_path_must_be_the_one_that_was_checked(
+    tmp_path: Path, on_path: str, ok: bool,
+) -> None:
+    """The removal hook runs bare `wfctl`, so checking the running one says
+    nothing when another install comes first on PATH."""
+    from wfctl.install import hook_runs_this_wfctl
+
+    mine = tmp_path / "mine"
+    other = tmp_path / "other"
+    mine.write_text("")
+    other.write_text("")
+    found = {"same": str(mine), "other": str(other), "missing": None}[on_path]
+
+    answer = hook_runs_this_wfctl(found=found, running=[mine])
+
+    assert answer.current is ok
