@@ -69,7 +69,7 @@
 | testing 3 | 8 | 6 | 9 | 8 | none |
 
 - Verify runs: 11, of which 9 passed
-- Sign-offs: 1
+- Sign-offs: 2
 - PR: 1,311
 
 ## What it cost
@@ -102,17 +102,17 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 2,194 | measured |
-| tokens.cache_write | 5,845,999 | measured |
-| tokens.cache_read | 154,404,876 | measured |
-| tokens.output | 779,016 | measured |
-| calls | 1,062 | measured |
-| agent_time | 15,049 | measured |
-| agent_effort | 17,375 | partial |
+| tokens.input | 2,260 | measured |
+| tokens.cache_write | 5,888,714 | measured |
+| tokens.cache_read | 160,328,278 | measured |
+| tokens.output | 797,139 | measured |
+| calls | 1,094 | measured |
+| agent_time | 15,458 | measured |
+| agent_effort | 17,783 | partial |
 | uncertain_effort | 24 | measured |
 | measuring_time | 97 | measured |
-| waiting_time | 105,670 | measured |
-| prompts | 67 | measured |
+| waiting_time | 107,822 | measured |
+| prompts | 73 | measured |
 | compactions | 2 | measured |
 | review_time | 1,461 | measured |
 | restarts | 9 | measured |
@@ -122,15 +122,15 @@
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
-| unattributed | 141 | 74391 | — | — | 1786 |
+| unattributed | 167 | 89824 | — | — | 2149 |
 | planning | 213 | 139579 | 0 | 139579 | 2019 |
-| verification | 96 | 106600 | 0 | 106600 | 1131 |
+| verification | 100 | 108754 | 0 | 108754 | 1150 |
 | review | 320 | 301602 | 269997 | 31605 | 3305 |
-| correction | 261 | 141277 | 0 | 141277 | 8384 |
+| correction | 263 | 141813 | 0 | 141813 | 8395 |
 | implementation | 31 | 15567 | 0 | 15567 | 221 |
 
-- Attributed: 90% of output tokens (35% recorded, 56% inferred)
-- Unattributed: no-evidence-after-review 71,292, no-step-event 358, pass-findings-not-recorded 2,741
+- Attributed: 89% of output tokens (34% recorded, 55% inferred)
+- Unattributed: no-evidence-after-review 86,725, no-step-event 358, pass-findings-not-recorded 2,741
 - Usage collection: measured
 
 | Position | Calls | Output tokens | Seconds |
@@ -138,7 +138,7 @@
 | unknown | 2 | 358 | 4 |
 | planning | 403 | 296568 | 4199 |
 | implementation | 400 | 304759 | 10140 |
-| review | 115 | 73135 | 712 |
+| review | 147 | 91258 | 1105 |
 | complete | 142 | 104196 | 1791 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
