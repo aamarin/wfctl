@@ -760,7 +760,7 @@ def test_a_warning_the_hook_prints_during_a_removal_that_goes_ahead_is_shown(
     (("rev-list", "--count"), "couldn't count the commits after the merge"),
     (("rev-list", "--first-parent"), "couldn't read main's first-parent line"),
 ], ids=["count", "first-parent"])
-def test_a_commit_count_git_cannot_give_keeps_the_worktree(
+def test_a_merge_question_git_cannot_answer_keeps_the_worktree(
     ws: Workspace, monkeypatch: pytest.MonkeyPatch, question: tuple[str, str], reason: str,
 ) -> None:
     """Code review run 001, c1 finding 3. An empty answer from `git rev-list
