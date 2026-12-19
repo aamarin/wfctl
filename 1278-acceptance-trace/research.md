@@ -5,7 +5,7 @@
 - Decision: three calls per `ran at` row, each exiting 0 in every outcome.
   1. `git rev-list --no-walk --ignore-missing <commit>` prints the full id, or nothing when git can't resolve it.
   2. `git rev-list <full> --not HEAD` prints nothing when the commit is an ancestor of HEAD.
-  3. `git diff --name-only <full> HEAD -- . ':!tests' ':!docs' ':!changes'` lists the code files that differ. When it lists any, `git log --format='%h %s' <full>..HEAD -- . ':!tests' ':!docs' ':!changes'` lists the commits for the message.
+  3. `git diff --name-only <full> HEAD -- . ':!tests' ':!docs' ':!changes'` lists the code files that differ. When it lists any, `git log --full-history --format='%h %s' <full>..HEAD -- . ':!tests' ':!docs' ':!changes'` lists the commits for the message.
 - Rationale: pre-open's git session raises on any non-zero exit and records the whole run as an error. `git merge-base --is-ancestor` and `git rev-parse --verify` both exit 1 for an ordinary "no", so they can't be used. Checked on this branch on 2026-12-18: `deadbee` printed nothing with exit 0, `b417c07` printed its full id, and the diff from `b417c07` printed nothing because only `docs/` changed.
 - Alternatives considered: catching the error per row. We didn't choose it because a timeout or a broken repository would then read as one stale row instead of an error.
 
