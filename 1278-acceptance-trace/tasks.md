@@ -58,7 +58,7 @@
 - [x] T014 [P] [US3] [O18] Update `wfctl/agents/skills/test-planning/references/plan-contract.md` and `wfctl/agents/skills/test-planning/SKILL.md` so `Source` names `AC<n>` and both checks are described; verify with C19
 - [x] T015 [P] [US3] [O18] In `wfctl/agents/commands/plan-review.md` section 4 record `✗ acceptance-coverage` as a BLOCKER and `⚠` as a maintainer decision, and in `wfctl/agents/commands/speckit.analyze.md` record `✗` as CRITICAL; verify with C19
 - [x] T016 [P] [US3] Say what to do for each new problem, including rerunning a stale walkthrough, in `wfctl/agents/skills/pre-open/SKILL.md`; verify with C19
-- [x] T017 [US3] [O18] Run `uv run wfctl install-skills --agent claude`, then walkthrough C19, and record the commit in `test-plan.md` under `Implementation`
+- [ ] T017 [US3] [O18] Run `uv run wfctl install-skills --agent claude`, then walkthrough C19, and record the commit in `test-plan.md` under `Implementation`. Open: only the plan review half ran, so T015's analyze instruction is unverified
 - [x] T018 [US3] [O19] Run walkthrough C20 (missing criterion, stale walkthrough, fully covered delivery) in a scratch feature folder and record the commit in `test-plan.md`
 
 ## Phase 5: Polish
@@ -66,7 +66,7 @@
 **Verification**: the full definition of done
 
 - [x] T019 [O20] Write the replay notes for #1212 / PR #1276 and #1181 / PR #1257 in `evidence/`, giving the earliest gap and the step that could have caught it, marking unknowns, for the PR body (FR-015); verify with C21
-- [ ] T020 [P] Update the `git log` call in this folder's `research.md` to match `plan.md` step 3; verify by reading both
+- [ ] T020 [P] Update the `git log` call in this folder's `research.md` to match `plan.md` step 3; verify by reading both. Not applied, as `test-plan.md` explains under Gaps: `research.md` is a plan input, so the edit would send the plan back to review
 - [x] T021 Add `changes/1278.addition.md` with `uv run towncrier create`; verify with `uv run wfctl verify --light`
 - [ ] T022 Validate with `uv run wfctl verify` and `uv run wfctl doctor` (merge gate)
 

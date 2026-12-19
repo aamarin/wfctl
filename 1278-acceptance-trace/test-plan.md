@@ -178,15 +178,16 @@ Coverage: branch, `pytest --cov --cov-branch` on the four test files below, over
 | C11 - C15, C23, C29, C30 | tests/test_walkthrough.py | failed at 527e7a5b against a stub returning one wrong problem: `('fix', 'stub') != ('fix', 'C4 walkthrough is stale')`; passes at e368df95 |
 | C16, C17 | tests/test_scope.py | reused, unchanged; passes at e368df95 |
 | C16 and six other cases asserting `scope check` output | tests/test_scope.py | reused, changed for O8: they read the output without the coverage line, since their issue has no acceptance criteria heading; passes at e368df95 |
-| C19 | walkthrough | partly run on 2026-12-19: a fresh agent followed plan review on a plan missing a criterion and recorded the gap as a BLOCKER. No agent has followed analyze. Next: run analyze on a fresh agent, which needs spending beyond the approved $6. Decides: maintainer |
-| C20 | walkthrough | ran at 81405f2d: fresh agents ran plan review on a plan missing a criterion, pre-open on a stale walkthrough, and both on a fully covered delivery. Its plan review report quotes the `4 of 4` count line, and the agent's reply didn't mention it |
-| C39 | walkthrough | ran at 81405f2d: the testing reviewer marked a case that only checks `notes.main` is callable as a BLOCKER (TR-004) |
-| C40 | walkthrough | ran at 81405f2d: unprompted, fresh agents found the missing criterion, reran the stale walkthrough, and still listed the blocked walkthrough and escalated criterion on a second run. For the covered delivery, the count is in the plan review report and not in the agent's reply |
+| C19 | walkthrough | partly run on 2026-12-19: a fresh agent followed plan review on a plan missing a criterion and recorded the gap as a BLOCKER. No agent has followed analyze. Next: run analyze on a fresh agent, which needs new spending approval: $6.26 was spent of the $6 and about $2 more the maintainer approved, and the extra was for the covered-delivery plan review. Decides: maintainer |
+| C20 | walkthrough | not rerun since 8d443512 and 9d9feecc changed code, which needs new spending approval. Decides: maintainer. Last run on 81405f2d: fresh agents ran plan review on a plan missing a criterion, pre-open on a stale walkthrough, and both on a fully covered delivery. Its plan review report quotes the `4 of 4` count line, and the agent's reply didn't mention it |
+| C39 | walkthrough | not rerun since 8d443512 and 9d9feecc changed code, which needs new spending approval. Decides: maintainer. Last run on 81405f2d: the testing reviewer marked a case that only checks `notes.main` is callable as a BLOCKER (TR-004) |
+| C40 | walkthrough | not rerun since 8d443512 and 9d9feecc changed code, which needs new spending approval. Decides: maintainer. Last run on 81405f2d, unprompted, fresh agents found the missing criterion, reran the stale walkthrough, and still listed the blocked walkthrough and escalated criterion on a second run. For the covered delivery, the count is in the plan review report and not in the agent's reply |
 | C21 | walkthrough | not run: the maintainer reads the PR body's investigation section at PR review. Decides: maintainer |
 | C34 | tests/test_coverage.py::test_a_bullet_without_a_checkbox_is_not_a_criterion, for O8 | can't fail before: added after the code was committed; passes at 81db4a4e |
 | C33 | tests/test_coverage.py::test_only_the_first_table_under_a_heading_is_read, for O17 | can't fail before: the gap analysis added it after the code was committed; passes at e368df95 |
 | Review fixes: terminal escapes, the saved criterion text, the table reader | the tests added in cc7c8ef2 | failed at cc7c8ef2, before 8f4ad3a1; passes at e368df95 |
 | Review fixes: how the criteria are read, and the pre-open lines | the tests added in c4286bc1, b7b247a8, 4b551e47, and 5753e808 | failed at each of those commits, before its fix; passes at e368df95 |
+| C41 | tests/test_coverage.py::test_an_incomplete_accepted_risk_covers_nothing and tests/test_walkthrough.py::test_an_incomplete_closing_disposition_keeps_the_walkthrough_listed, for O32 and O34 | added after the acceptance review of 81405f2d; failed at 30bd6c9e, 17 cases; passes at 8d443512 |
 
 ### Gaps
 
@@ -195,6 +196,7 @@ Coverage: branch, `pytest --cov --cov-branch` on the four test files below, over
 | G1 | wfctl/evidence/_plan_tables.py, the first non-table line after a table | supplemental case C33 |
 | G2 | wfctl/evidence/_coverage.py, a list item under the criteria heading with no checkbox | supplemental case C34 |
 | G3 | wfctl/evidence/_plan_tables.py, a heading directly after a table | no case: the first-table rule it serves is covered by C33 |
+| G4 | wfctl/evidence/_coverage.py and _walkthrough.py, a pending or half-written `accepted risk` or `withdrawn` | supplemental case C41 |
 
 T020 wasn't applied. `research.md` is one of the plan's inputs, so editing it would send the plan back to review for a one-flag correction. `plan.md` step 3 and the code use `git log --full-history`.
 
