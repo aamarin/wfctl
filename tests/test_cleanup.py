@@ -773,12 +773,12 @@ def test_a_merge_question_git_cannot_answer_keeps_the_worktree(
     ws.add("41-done", merged=True)
     real = _cleanup._git
 
-    def no_count(repo_root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    def unanswered(repo_root: Path, *args: str) -> subprocess.CompletedProcess[str]:
         if args[:2] == question:
             return subprocess.CompletedProcess(list(args), 128, "", "fatal: bad revision")
         return real(repo_root, *args)
 
-    monkeypatch.setattr(_cleanup, "_git", no_count)
+    monkeypatch.setattr(_cleanup, "_git", unanswered)
 
     code, out = ws.run()
 
