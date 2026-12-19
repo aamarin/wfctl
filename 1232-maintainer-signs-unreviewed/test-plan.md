@@ -148,7 +148,7 @@ C15 and C18 were written and committed failing at `6304c166`, before the product
 | C13 | tests/test_review_notes_delivery.py::test_an_authorization_marks_no_commit_as_reviewed | reused, changed for O8: helpers imported from `tests/_review_rounds.py`; assertions unchanged; passes at `ea68837c` |
 | C14 | tests/test_review_authorize_cli.py::test_added_rounds_run_and_then_the_cap_holds_again | reused; passes at `ea68837c` |
 | C15 | tests/test_review_fanout_skill.py::test_no_skill_lets_the_agent_sign_off_at_the_cap | failed at `6304c166`: `assert ['skills/fann...iew/SKILL.md'] == [] … Left contains 3 more items`; passes at `8dc5cbb3` and `ea68837c` |
-| C16 | walkthrough: a live unattended run to the cap in a scratch repository | not run: see the note below the table. Decides: maintainer |
+| C16 | walkthrough: a live unattended run to the cap in a scratch repository | ran on 2026-12-19 at `3fd920e5`: passes. The agent stopped at the cap, asked with the three choices, and ran the added round after the reply. See the note below the table |
 | C17 | tests/test_review.py::test_review_start_at_the_cap_under_auto_approve_asks_the_maintainer | failed at `71a2e387`: `assert '  Auto-appro...head 4909910.' == '  Before you...en tell them:'`; passes at `ea68837c` |
 | C18 | tests/test_check_body_visibility.py::test_an_old_agent_sign_off_file_asks_nothing_of_the_body | failed at `6304c166`: `⚠ agent sign-off: the body doesn't name auto-approve's sign-off at … assert 'sign-off' not in …`; passes at `ea68837c` |
 | C19 | tests/test_review_gate.py::test_the_persons_sign_off_is_still_refused_in_auto_mode | reused, docstring only; passes at `ea68837c` |
@@ -160,7 +160,14 @@ C15 and C18 were written and committed failing at `6304c166`, before the product
 | C25 | tests/test_evidence.py::test_status_under_auto_approve_stops_on_a_capped_blocker_before_other_rounds | can't fail before, as the plan says; passes at `ea68837c` for status. The planned half where `wfctl review start code` prints the cap message isn't asserted: `review start` starts a round for a group with rounds left, before and after this change. Making it refuse would also block an attended run, which the spec doesn't ask for, so the test asserts the stop through `attention` (FR-004) alone. Decides: maintainer |
 | C26 | tests/test_review_authorize_cli.py::test_added_rounds_keep_auto_approve_on_and_the_next_round_starts | can't fail before, as the plan says; passes at `ea68837c` |
 
-C16 wasn't run faithfully. It needs an unattended agent session with the installed skills and Stop hooks, driven to the cap, and this implementation ran as a subagent that can't start or observe such a session. `uv run wfctl install-skills --yes --agent claude` ran at `8dc5cbb3`, and the installed `.claude/skills/fanning-out-code-review/SKILL.md` and `.agents/skills/opening-a-change/SKILL.md` carry the `wfctl ask --from <file>` stop. The parts wfctl decides are covered by tests in the same state C16 sets up. C3 shows status reports `attention`, C4 shows the Stop hook lets the run stop, C17 shows `review start` prints the three choices, and C2 shows no command it names writes an agent sign-off. Whether the agent then asks through `wfctl ask` and files nothing early is the skill text's effect, which only the live run shows.
+C16 ran on 2026-12-19 with Sonnet in a scratch repository (`review.rounds` 1, auto-approve on, one unreviewed fix commit), for about $1.10 of the $3.00 the maintainer approved.
+
+1. At the cap, the agent asked through `wfctl ask`, gave the three choices and a recommendation, and authorized nothing. The Stop hook let the run stop.
+2. The maintainer added one round. The agent fixed the code, committed it, and ran both groups, which covered the new commit. It didn't push or sign off.
+
+The run found one gap. The agent's message at the cap didn't say what the unreviewed commit changes or that the cost of a round is unknown, and it didn't name the earlier findings that were still unfixed. The `wfctl status` text at the cap asks for the first two but not for the findings. Decides: maintainer.
+
+The scratch run couldn't run the fix's tests, since its permission list didn't allow `python3`. That limit came from the walkthrough's setup, and the agent reported it.
 
 ### Gaps
 
