@@ -14,7 +14,7 @@ import pytest
 from typer.testing import CliRunner, Result
 
 from tests.conftest import BRANCH_ID
-from tests.test_review import agent_signs, commit, git, push_to_main, report, review_repo
+from tests.test_review import commit, git, push_to_main, report, review_repo
 from wfctl.cli import app
 from wfctl.core import private_dir, resolve_agent_dir, resolve_round_dir
 from wfctl.evidence import review_folders
@@ -220,33 +220,6 @@ def test_start_past_a_lowered_cap_with_a_sign_off_says_so_in_the_same_words(
         f"security has run 5 rounds since the sign-off at {head[:7]}, "
         "more than the 4 review.rounds allows; "
         f"the sign-off at {head[:7]} covers every commit left to review",
-    ]
-
-
-def test_start_at_the_cap_names_both_sign_offs_when_they_cover_the_range_together(
-    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The person's sign-off and the agent's sit on two lines a clean merge
-    joins, so neither covers every commit alone. The line names both rather
-    than saying one of them covers it all (code review c2, run 018)."""
-    base = git(repo, "rev-parse", "HEAD")
-    branch = git(repo, "branch", "--show-current")
-    person = commit(repo, "a")
-    sign_off(tmp_path, person)
-    start_rounds(4)
-    git(repo, "checkout", "-q", "-b", "side", base)
-    agent = commit(repo, "b")
-    agent_signs(monkeypatch, state_of(tmp_path), agent, person)
-    git(repo, "checkout", "-q", branch)
-    git(repo, "merge", "-q", "--no-ff", "-m", "merge side", "side")
-
-    result = run("review", "start", "security")
-
-    assert result.exit_code == 0, result.output
-    assert result.output.splitlines() == [
-        f"security has run 4 of 4 rounds since the sign-off at {person[:7]}; "
-        f"the sign-offs at {person[:7]} and {agent[:7]} together cover every commit "
-        "left to review",
     ]
 
 
@@ -1857,6 +1830,26 @@ def test_check_reviews_lists_one_unreviewed_commit_with_its_groups(repo: Path) -
         f"    {head[:7]} fix: drop the stale ref   (security, code)",
         CLOSING,
     ]
+
+
+def test_check_reviews_lists_a_commit_only_an_agent_note_covers(repo: Path) -> None:
+    """C7 (`maintainer-signs-unreviewed-commits` E3). An older wfctl's recount
+    counted this note after the cap's four rounds, so the `review` check passed a
+    commit nobody approved. Only the maintainer's sign-off covers it now."""
+    for n in range(4):
+        noted(repo, commit(repo, f"round {n}"), "reviewed by security", "reviewed by code")
+    head = commit(repo, "fix: drop the stale ref")
+    noted(repo, head, "signed off by auto-approve")
+
+    result = run("check", "reviews", "--base", "main")
+
+    assert result.exit_code == 1, result.output
+    assert result.output.splitlines() == [
+        "✗ 1 commit hasn't been reviewed:",
+        f"    {head[:7]} fix: drop the stale ref   (security, code)",
+        CLOSING,
+    ]
+    assert "auto-approve" not in result.output
 
 
 def test_check_reviews_lists_each_commit_once_oldest_first(repo: Path) -> None:
