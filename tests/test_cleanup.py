@@ -1236,7 +1236,7 @@ def test_the_in_tree_refusal_says_how_to_remove_the_worktree(
     assert code == 1, out
     assert ws.measured == []
     assert "wfctl store specs --overwrite" in out
-    assert "workmux remove 41-done" in out
+    assert "workmux remove -k 41-done" in out
     assert "run the cleanup again" not in out
 
 

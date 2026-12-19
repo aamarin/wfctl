@@ -383,7 +383,7 @@ def _in_tree(handle: str, branch: str) -> str:
     Running the cleanup again would refuse again."""
     return (f"spec folder is inside the worktree. To remove it by hand, run `wfctl measure"
             f" {branch}` and `wfctl store specs --overwrite` in that worktree, then"
-            f" `workmux remove {handle}` from the main checkout")
+            f" `workmux remove -k {handle}` from the main checkout, which keeps the branch")
 
 
 def _listed(repo_root: Path, path: Path, branch: str) -> bool:
