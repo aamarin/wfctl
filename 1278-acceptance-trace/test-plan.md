@@ -166,7 +166,7 @@ Coverage: branch, `pytest --cov --cov-branch` on the four test files below, over
 | C11 - C15, C23, C29, C30 | tests/test_walkthrough.py | failed at 527e7a5b against a stub returning one wrong problem: `('fix', 'stub') != ('fix', 'C4 walkthrough is stale')`; passes at e368df95 |
 | C16, C17 | tests/test_scope.py | reused, unchanged; passes at e368df95 |
 | C16 and six other cases asserting `scope check` output | tests/test_scope.py | reused, changed for O8: they read the output without the coverage line, since their issue has no acceptance criteria heading; passes at e368df95 |
-| C19 | walkthrough | ran at e368df95: `wfctl scope check` printed the coverage line, `doctor` reported the installed skills current, and the installed pre-open and plan contract files name the check. The instruction files are unchanged since the first run at f950808e, which found each instruction installed. No plan review or analyze run followed them |
+| C19 | walkthrough | ran at a9e446ca: `wfctl scope check` printed the coverage line. The instruction files are unchanged since the run at f950808e, which found each instruction installed. No plan review or analyze run followed them. The full `wfctl verify` passed at a9e446ca, with 13264 tests |
 | C20 | walkthrough | not run: the worktree guard refused each form of the scratch-folder commands in auto mode. The unit and pre-open cases show the same outputs. Decides: maintainer |
 | C21 | walkthrough | not run: the maintainer reads the PR body's investigation section. Decides: maintainer |
 | C33 | tests/test_coverage.py::test_only_the_first_table_under_a_heading_is_read, for O17 | can't fail before: the gap analysis added it after the code was committed; passes at e368df95 |
