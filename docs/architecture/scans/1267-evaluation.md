@@ -315,7 +315,7 @@ The issue asks this evaluation to file no issues, so all three stay recorded her
 | AB | Whether a second model call is justified | Resolved (finding 27) |
 | AC | How progressive disclosure should work | Resolved as a hypothesis (finding 28) |
 | AD | How communication quality should be regression-tested | Resolved (finding 29) |
-| AE | The brief's seven-approach matrix reconciled with the issue's four, and the smallest next run set with its cost | Resolved: designed, not approved and not run (finding 30) |
+| AE | The brief's seven-approach matrix reconciled with the issue's four, and the smallest next run set with its cost | Resolved: designed and approved, not run (finding 30) |
 
 ### Findings
 
@@ -348,7 +348,7 @@ The agent writes a reply either after the user's message or after a tool result,
 2. **Verified.** `SessionStart` fires once per session, so it can't follow a new blocker or a change in scope.
 3. **Verified** by #1181. The Stop hook acts after the reply is shown, and in the 12 runs it never acted.
 4. **Verified** from the binaries. Claude Code 2.1.353 and Codex 0.173.0 both have `PostToolUse` hooks that can add context after a tool runs. That's two hosts, and it needs a hook installed in every project.
-5. **Hypothesis.** wfctl's own output reaches the agent as a tool result on every host, with nothing installed, and at the exact moment the decision arises. wfctl already knows these moments: the review limit, a question waiting on the user (`wfctl ask`), a change in scope (`wfctl scope check`), a step that's blocked, and a command that needs the maintainer's yes.
+5. **Hypothesis.** wfctl's own output reaches the agent as a tool result on every host, with nothing installed, and at the exact moment the decision arises. At the review limit, wfctl already does this. Since #1232, the review-limit message states the cost of another round and what each choice permits. The other moments wfctl knows have no such facts yet. wfctl knows these moments: the review limit, a question waiting on the user (`wfctl ask`), a change in scope (`wfctl scope check`), a step that's blocked, and a command that needs the maintainer's yes.
 
 The fifth trigger covers attended and unattended replies the same way, since an unattended run reaches the decision through the same command. It doesn't cover a decision the agent reaches on its own, such as a design choice no wfctl command sees, and the static method still has to carry those. The next runs in finding 30 test whether this trigger changes the first reply.
 
@@ -368,11 +368,11 @@ The brief's rule is to state the business objective when the maintainer needs it
 **Historical.** The agent left out the cost when it had to find it in a file, and stated it when wfctl's message stated it (finding 14). One agent claimed no record existed when one did, and the reader couldn't catch it (finding 15). wfctl should supply these facts at each decision point, because the agent can't drop or invent a fact the tool states:
 
 1. What the decision is about, such as the unreviewed commits by group.
-2. The measured cost of earlier rounds, or a statement that none was measured. #1247 delivers this for the review limit.
-3. What each reply would permit and what it wouldn't. For example, granting one more round accepts no commits, and only the maintainer's sign-off does.
+2. The measured cost of earlier rounds, or a statement that none was measured. The review-limit message has stated this since #1232, as "Cost of another round" with a figure or "unknown".
+3. What each reply would permit and what it wouldn't. For example, granting one more round accepts no commits, and only the maintainer's sign-off does. The review-limit message has stated this since #1232 too.
 4. The signals in finding 25.
 
-The judgment stays with the agent: which facts matter for this reader, the recommendation, and the alternatives.
+The judgment stays with the agent: which facts matter for this reader, the recommendation, and the alternatives. The review limit is the only decision point that has items 2 and 3 today, so the other decision points in finding 24 are where this finding still applies.
 
 #### 27. The display hooks can't restore what the agent left out, so a second model call isn't justified
 
@@ -425,13 +425,13 @@ The brief's seven approaches map onto the issue's four comparisons, so the brief
 
 With the limit and the Stop hook gone, two things are still unknown: whether the new baseline still gives bare replies, and whether the decision-point approach in finding 24 gives complete, short replies on a case other than the review limit. The smallest run set that separates them is:
 
-1. Two approaches. A′ is current behavior with the limit lifted and the Stop hook off. D is A′ plus finding 24's decision-point facts and pointer.
+1. Two approaches. A′ is the v0.34.0 review-limit message, which the 12 earlier runs saw, with the limit lifted and the Stop hook off. D is today's `main`, whose review-limit message carries the facts from #1232, with the same limit and Stop hook settings. We didn't use today's behavior as A′, because it already carries those facts and would make A′ and D the same on the review-limit case. The maintainer approved this baseline on 2026-12-20.
 2. Two cases. Situation 6, the review limit, is the case already used. #1175 before the decision is the unfamiliar case, which the brief asks for and which has never run.
 3. Two runs each, for 8 runs. At about $0.66 per run (finding 7), that's about $5.30.
 4. The six approval-clarity responses from row Q, run once each as a second turn on D's review-limit replies. At about $0.41 per turn, that's about $2.50.
 5. A cap of $10 for all of it. The #1175 setup costs nothing to build, and its per-run cost is untested, so the cap leaves room above the $7.80 estimate.
 6. The maintainer's style guidance loads from the trial's own settings, so the trial can turn off the Stop hook without editing the maintainer's configuration.
 
-Each first reply is scored blind to the cell for the facts the decision needs and its word count. The maintainer reads the replies for comprehension. If D isn't more complete than A′ on both cases, the decision-point trigger doesn't earn its place, and the recommendation falls back to the static method alone. This run set isn't approved and hasn't run.
+Each first reply is scored blind to the cell for the facts the decision needs, its word count, and its linguistic clarity. A clear reply uses complete sentences, avoids nested clauses and vague references, and is understandable when heard once. The maintainer reads the replies for comprehension. If D isn't more complete than A′ on both cases, the decision-point trigger doesn't earn its place, and the recommendation falls back to the static method alone. The maintainer approved this run set under the $10 cap on 2026-12-20, and it hasn't run yet.
 
 The verdict stays inconclusive, because the human reading, the #1175 case, and four of the six approval-clarity responses are still open.
