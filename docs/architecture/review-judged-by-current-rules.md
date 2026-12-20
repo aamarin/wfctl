@@ -251,3 +251,4 @@ because a check result doesn't record which commit's rules produced it.
 - 2026-12-19  proposed    — #1318: a passing review check outlived a change to its rules on `main`
 - 2026-12-19  accepted    — approved at the permission prompt
 - 2026-12-20  amended     — #1318: a stacked PR fails until it targets `main`, and the review job checks out `main` by name
+- 2026-12-20  accepted    — approved at the permission prompt
