@@ -605,3 +605,48 @@ def test_a_bolded_withdrawn_gives_its_reason_without_the_word(branch: Branch) ->
     _, lines = check(branch, rows)
 
     assert "         O5 named it and is withdrawn (merged into O2)" in lines
+
+
+@pytest.mark.parametrize("word", ["planned pending", "reused pending", "exemption claimed pending"])
+def test_a_covering_word_followed_by_more_words_covers_nothing(branch: Branch, word: str) -> None:
+    """Only the start of the cell was matched, so unfinished work read as
+    covered (#1329)."""
+    _, lines = check(branch, [*covering(2, 3, 4, 5, 6), row(7, "AC1", word)])
+
+    assert lines[0] == (
+        f"✗ acceptance-coverage: O7 has the disposition '{word}', which covers nothing"
+    )
+    assert "1 of 6 agreed criteria has no obligation" in lines[1]
+
+
+@pytest.mark.parametrize("word", ["withdrawn", "withdrawn ()", "withdrawn pending"])
+def test_an_incomplete_withdrawn_is_reported_rather_than_read_as_a_withdrawal(
+    branch: Branch, word: str,
+) -> None:
+    """The word alone made a withdrawal, unlike the walkthrough check, which
+    keeps such a row open (#1327)."""
+    _, lines = check(branch, [*covering(2, 3, 4, 5, 6), row(7, "AC1", word)])
+
+    assert lines[0].startswith(
+        f"✗ acceptance-coverage: O7 has the disposition '{word}', which covers nothing"
+    )
+    assert "1 of 6 agreed criteria has no obligation" in lines[1]
+
+
+def test_a_withdrawn_reason_ending_in_a_full_stop_prints_once(branch: Branch) -> None:
+    """Stripping brackets from both ends left `(merged into O2).)` (#1327)."""
+    rows = [*covering(1, 3, 4, 5, 6), row(5, "AC2", "withdrawn (merged into O2).")]
+
+    _, lines = check(branch, rows)
+
+    assert "         O5 named it and is withdrawn (merged into O2)" in lines
+
+
+def test_an_incomplete_withdrawn_naming_a_removed_criterion_is_reported(branch: Branch) -> None:
+    """Only a withdrawal may name a criterion the scope no longer has, and a
+    bare word isn't one (#1327)."""
+    rows = [*covering(1, 2, 3, 4, 5, 6), row(9, "AC9", "withdrawn")]
+
+    _, lines = check(branch, rows)
+
+    assert lines[0] == "✗ acceptance-coverage: O9 names AC9, and the agreed scope has 6 criteria"
