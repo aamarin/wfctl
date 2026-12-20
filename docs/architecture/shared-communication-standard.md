@@ -11,8 +11,9 @@ supersedes: questions-asked-by-shared-method
 
 wfctl ships one communication standard. Every wfctl skill that handles user
 interaction by asking a question, such as the speckit.clarify wrapper and
-speckit-orchestrate, uses it and links to it instead of repeating it. The standard is opinionated by default and
-customizable by design. It splits a reply into three responsibilities:
+speckit-orchestrate, uses it and links to it instead of repeating it. The
+standard is opinionated by default and customizable by design. It splits a
+reply into three responsibilities:
 
 1. **Required information.** wfctl sets what every reply that asks for a
    decision must include. It's always included, whatever user preferences
@@ -23,16 +24,17 @@ customizable by design. It splits a reply into three responsibilities:
    2. Material risks, unknowns, and costs that affect the choice.
    3. What each approval permits, and what stays pending after it.
    4. Which approvals stay separate. One reply can ask for several decisions
-      when each one can be answered on its own. Each decision is its own question with its
-      own approval boundary, so a yes to one approves nothing else.
+      when each one can be answered on its own. Each decision is its own
+      question with its own approval boundary, so a yes to one approves
+      nothing else.
    5. When to wait for an answer. The agent shows a pending question once, and
       silence is never an answer.
-2. **Shipped defaults.** wfctl ships opinionated defaults for how a reply
-   reads, which shapes its presentation: its organization, progressive disclosure (revealing detail in stages
-   as the user asks for more), and clarity. Every agent gets these defaults
-   with no configuration. Later, user preferences may override or disable them
-   (#1338), but they override defaults only. Changing how a reply reads never
-   removes the required information.
+2. **Shipped defaults.** wfctl ships opinionated defaults for the reply's
+   presentation: its organization, progressive disclosure (revealing detail
+   in stages as the user asks for more), and clarity. Every agent gets these
+   defaults with no configuration. Later, user preferences may override or
+   disable them (#1338), but they override defaults only. Changing how a
+   reply reads never removes the required information.
 3. **Voice and tone.** The user's personal skill sets voice and tone.
 
 Whether a reply is reformatted, checked, or rewritten before the user sees it
@@ -53,9 +55,10 @@ shipped default or the planned override from #1338, which doesn't exist yet.
 The user interaction skills use the standard. The required information is
 always included in the reply to the user, the shipped defaults shape its
 presentation, and the personal skill sets voice and tone. If a finding is
-involved, the findings method tells the agent whether the user decides. User preferences will be able to
-override the shipped defaults once #1338 ships. The red edge is what neither a
-preference nor a personal skill can do: remove the required information.
+involved, the findings method tells the agent whether the user decides. User
+preferences will be able to override the shipped defaults once #1338 ships.
+The red edge is what neither a preference nor a personal skill can do: remove
+the required information.
 
 ## Context
 
@@ -93,12 +96,12 @@ would depend on a file wfctl doesn't ship.
 
 ## Owns truth
 
-wfctl sets the required information, which always applies. It decides whether the user can make an
-informed decision and knows what each approval permits, and the decisions and
-approvals come from things wfctl ships, such as accepted records, review
-rounds, and the pipeline's stops. No preference or personal skill should
-remove it, since a reply without it can lead the user to approve something
-they didn't mean to.
+wfctl sets the required information, which always applies. It decides whether
+the user can make an informed decision and knows what each approval permits,
+and the decisions and approvals come from things wfctl ships, such as accepted
+records, review rounds, and the pipeline's stops. No preference or personal
+skill should remove it, since a reply without it can lead the user to approve
+something they didn't mean to.
 
 wfctl also sets the shipped defaults, so that every user gets a reply that's
 organized and clear without configuring anything. The user will be able to
@@ -114,9 +117,9 @@ and the copies would drift apart as each one is edited.
 ## Considered
 
 - **Amend `questions-asked-by-shared-method`.** The rules about who decides and
-  how to wait carry over unchanged. We didn't choose this because the change
-  moves the reply's organization from the personal skill to wfctl, and a change
-  in who owns something is a new record.
+  when to wait for an answer carry over unchanged. We didn't choose this
+  because the change moves the reply's organization from the personal skill
+  to wfctl, and a change in who owns something is a new record.
 - **The maintainer's personal skill only.** This is the baseline above.
 - **Ship `conversation-response-shape` again.** It already reaches the
   maintainer's agents on every prompt. We didn't choose this because it would
