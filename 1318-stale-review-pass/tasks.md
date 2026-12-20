@@ -78,18 +78,18 @@ None.
 
 T018 checks every point of FR-011 and FR-012 and records the evidence. C18 alone isn't enough, since it can pass on docs that weren't updated (#1326).
 
-- [ ] T015 [US4] After PR #1309 merges, merge `origin/main` into the branch (no rebase); verify with `uv run pytest -q tests/test_review_cli.py tests/test_review_workflow.py tests/test_ruleset.py`
-- [ ] T016 [US4] Replace the close-and-reopen procedure in docs/reference.md with the update-by-merge workflow (FR-011); verify with T018
-- [ ] T017 [US4] Update the ruleset and release sections of AGENTS.md (FR-012); verify with T018
-- [ ] T018 [US4] [O13, O17] Check FR-011 and FR-012 point by point and record, in test-plan.md `## Implementation`, the file, line, and quoted text that meets each point. In docs/reference.md: (a) no close-and-reopen step is left, (b) the update-by-merge steps, (c) why an open PR isn't rebased, (d) how a conflict resolution is reviewed, (e) how an agent syncs its worktree after a GitHub-side update. In AGENTS.md: (f) the ruleset section names `strict_required_status_checks_policy`, (g) its read-back commands confirm it reads `true`, shown with their output against a repository with the rule on, (h) the release section says to amend the release commit before updating the branch. A point with no evidence leaves this task open, and #1318 isn't complete
-- [ ] T019 [US4] [O13] Walk through C18 on a worktree whose PR was updated on GitHub; verify each command and name in the new docs exists, and record the result in test-plan.md `## Implementation` (merge gate)
+- [x] T015 [US4] After PR #1309 merges, merge `origin/main` into the branch (no rebase); verify with `uv run pytest -q tests/test_review_cli.py tests/test_review_workflow.py tests/test_ruleset.py`
+- [x] T016 [US4] Replace the close-and-reopen procedure in docs/reference.md with the update-by-merge workflow (FR-011); verify with T018
+- [x] T017 [US4] Update the ruleset and release sections of AGENTS.md (FR-012); verify with T018
+- [x] T018 [US4] [O13, O17] Check FR-011 and FR-012 point by point and record, in test-plan.md `## Implementation`, the file, line, and quoted text that meets each point. In docs/reference.md: (a) no close-and-reopen step is left, (b) the update-by-merge steps, (c) why an open PR isn't rebased, (d) how a conflict resolution is reviewed, (e) how an agent syncs its worktree after a GitHub-side update. In AGENTS.md: (f) the ruleset section names `strict_required_status_checks_policy`, (g) its read-back commands confirm it reads `true`, shown with their output against a repository with the rule on, (h) the release section says to amend the release commit before updating the branch. A point with no evidence leaves this task open, and #1318 isn't complete
+- [x] T019 [US4] [O13] Walk through C18 on a worktree whose PR was updated on GitHub; verify each command and name in the new docs exists, and record the result in test-plan.md `## Implementation` (merge gate)
 
 ## Phase 7: Polish
 
 - [X] T020 [P] Add changes/1318.change.md with `uv run towncrier create 1318.change.md`; verify with `uv run python .github/scripts/check_release_note.py` (C26)
 - [X] T021 [P] Reword AC4 in issue #1318 to allow updating a branch before merging, as `design.md` §MVP Scope item 6 says, and ask the maintainer to confirm it as a change to the agreed scope; verify with `wfctl issue view 1318` and `wfctl scope check`
-- [ ] T022 The maintainer approves the .github/workflows/review.yml change with `wfctl arch approve-imports` in their own terminal; verify with `uv run python .github/scripts/check_imports.py --approvals`
-- [ ] T023 Validate the change with one full `uv run wfctl verify` and `uv run wfctl doctor` (merge gate)
+- [x] T022 The maintainer approves the .github/workflows/review.yml change with `wfctl arch approve-imports` in their own terminal; verify with `uv run python .github/scripts/check_imports.py --approvals`
+- [x] T023 Validate the change with one full `uv run wfctl verify` and `uv run wfctl doctor` (merge gate)
 
 ## The maintainer's rollout steps (not tasks)
 

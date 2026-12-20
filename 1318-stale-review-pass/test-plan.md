@@ -163,7 +163,7 @@ Coverage: branch, `uv run pytest --cov=wfctl._review --cov=wfctl.cli --cov-branc
 | C15 | sandbox | ran 2026-12-20: after `main` moved to 4c71855, the user re-ran https://github.com/aamarin/review-check-sandbox/actions/runs/50577242329 (attempt 2); it succeeded and its log reads `Judged by the review rules at main b8aa8ce`, the old commit. PR 1 reads `BEHIND` with every required check `SUCCESS`, so the merge is refused. Passes |
 | C16 | sandbox | ran 2026-12-20: PR 1 passed under `main` b8aa8ce; PR 2 (adds a `money-rules` group) merged as 602ff76; PR 1 read `BEHIND`; the user's "Update branch" started https://github.com/aamarin/review-check-sandbox/actions/runs/50582753569, which failed with the changed rule's own message, `✗ 1 commit hasn't been reviewed: 23288d0 … (money-rules)` and `Judged by the review rules at main 602ff76.`, not the freshness message. PR 1 reads `BLOCKED`, `review=FAILURE`. Passes |
 | C17 | walkthrough | not run: needs the live ruleset after the rollout. Decides: maintainer |
-| C18 | walkthrough | not run: waits for PR #1309 to merge and the docs change |
+| C18 | walkthrough | ran 2026-12-20 at 5f26b622, point by point below. Agent sync on a PR updated on GitHub: a clone of aamarin/review-check-sandbox with `1-pr-a` at 23288d0 read `[behind 6]`; `git pull --no-rebase origin 1-pr-a` brought it to 35c067b, GitHub's update merge, with no force push, and `HEAD` contains `origin/main`. Every command and name the docs give exists: `gh pr update-branch` (its help says it merges by default), `--rules-commit` and `--default-branch` (wfctl/cli.py:11507), the `✗ can't check reviews:` prefix (wfctl/cli.py:11531), the `Judged by the review rules at main` line (C16's run log), `strict_required_status_checks_policy` (.github/rulesets/main.json:20), and `.github/workflows/review.yml`. Passes |
 | C19 | sandbox | ran 2026-12-20: https://github.com/aamarin/review-check-sandbox/actions/runs/50577245625 attempt 2 `cancelled`; PR 3 `BLOCKED` with `review=CANCELLED` and the other five checks `SUCCESS`. Passes |
 | C20 | tests/test_review_cli.py::test_check_reviews_gives_no_verdict_on_a_value_it_cannot_read[empty-rules] | failed at 838f7262: `assert 0 == 1`; passes at 325577f1 |
 | C21 | tests/test_review_cli.py::test_check_reviews_ignores_the_heads_trunk_key_for_freshness | failed at 838f7262: `assert 0 == 1`; passes at 325577f1 |
@@ -174,6 +174,21 @@ Coverage: branch, `uv run pytest --cov=wfctl._review --cov=wfctl.cli --cov-branc
 | C26 | walkthrough | ran at a8259f5f: `check_release_note.py` printed `✓ release note for #1318: changes/1318.change.md` |
 | C27 | sandbox | ran 2026-12-20: PR 4 (parent) merged; GitHub retargeted PR 5 to `main` and its retarget run https://github.com/aamarin/review-check-sandbox/actions/runs/50578472674 passed; PR 5 reads `BEHIND` with every required check `SUCCESS`, so the merge is refused until the branch is updated. Passes |
 | C28 | tests/test_review_cli.py::test_check_reviews_gives_no_verdict_on_a_head_unrelated_to_main, for O4 | can't fail before: the gap analysis added it after the code was committed; passes at 325577f1 |
+
+### FR-011 and FR-012, point by point (T018)
+
+Read at 5f26b622.
+
+| Point | File and line | Text |
+| --- | --- | --- |
+| (a) no close-and-reopen step | docs/reference.md | `grep -n -i reopen docs/reference.md` prints nothing |
+| (b) update-by-merge steps | docs/reference.md:552 - 557 | "1. Merge `main` into the PR's branch (using the PR's **Update branch** button with **Update with merge commit**, or `gh pr update-branch <n>`)" … "3. Merge the PR once every required check passes." |
+| (c) why an open PR isn't rebased | docs/reference.md:559 | "Update an open PR by merge, not rebase. A rebase gives every commit a new ID, so each review group has to review the whole branch again." |
+| (d) how a conflict resolution is reviewed | docs/reference.md:564 | "If the merge resolves a conflict, the merge commit changes code nobody reviewed. `wfctl check reviews` lists that merge commit for every group" |
+| (e) agent sync after a GitHub-side update | docs/reference.md:568 - 571 | "Before the agent's next push, it pulls the update with a merge (using `git pull --no-rebase origin <branch>`). A force push would drop the merge" |
+| (f) ruleset section names the setting | AGENTS.md:606 | "(`strict_required_status_checks_policy`), so each PR's `review` run uses `main`'s current rules" |
+| (g) read-back confirms `true` | AGENTS.md:621, 627 | Against aamarin/review-check-sandbox, which has the rule on, the new read-back command printed `true`, and the parameters read `{"checks":["test (3.11)","test (3.13)","wheel","lint","release-note","review"],"strict":true}`. Against aamarin/wfctl on 2026-12-20 it printed `false`: the live setting isn't applied yet (design.md Rollout step 1, the maintainer's) |
+| (h) amend before updating a release PR | AGENTS.md:592 | "Amend the release commit before you update the branch. After the update, the branch ends in a merge commit, so `git commit --amend` would change the merge" |
 
 ### Gaps
 
