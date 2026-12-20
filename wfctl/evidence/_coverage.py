@@ -27,12 +27,15 @@ _ITEM = re.compile(r"\[[ xX]\]\s+(.*)")
 _NAMED = re.compile(r"\bAC(\d+)\b")
 # A heading whose title is the criteria, rather than one that mentions them.
 _TITLED = re.compile(r"acceptance criteria\s*($|[:(\[\u2013\u2014-])")
-# The plan contract's dispositions that cover a criterion. `escalated` and
+# The plan contract's dispositions that cover a criterion, matched against
+# the whole cell, so `planned pending` covers nothing. `escalated` and
 # `withdrawn` are read on their own, and any other word covers nothing.
-_COVERS = re.compile(r"(planned|reused|exemption claimed)\b")
+_COVERS = re.compile(r"(planned|reused|exemption claimed)\.?")
 # The two of those that need a case. The others say why no test runs.
 _TESTED = re.compile(r"(planned|reused)\b")
 _CASE = re.compile(r"\bC\d+\b")
+# A withdrawal's reason, read once `closes` has said the cell is whole.
+_REASON = re.compile(r"withdrawn\s*\((.*)\)\.?", re.IGNORECASE)
 
 # How much of a criterion a line quotes, so one long sentence stays one line.
 _QUOTED = 80
@@ -163,23 +166,27 @@ def coverage(folder: Path) -> Coverage:
         name, disposition = row.get("ID", ""), row.get("Disposition", "")
         plain = disposition.replace("*", "").strip()
         word = plain.lower()
+        # Only a whole `withdrawn (<reason>)` withdraws, as the walkthrough
+        # check reads it. Any other form falls through to be reported.
+        withdrawal = word.startswith("withdrawn") and closes(disposition)
         for number in (int(n) for n in _NAMED.findall(row.get("Source", ""))):
             if not 1 <= number <= len(texts):
                 # A withdrawn row keeps naming a criterion the maintainer
                 # removed, and nothing about it is left to fix.
-                if not word.startswith("withdrawn"):
+                if not withdrawal:
                     unknown.append((name, number))
-            elif word.startswith("withdrawn"):
-                reason = plain[len("withdrawn"):].strip().strip("()")
-                withdrawn.setdefault(number, []).append((name, reason))
+            elif withdrawal:
+                withdrawn.setdefault(number, []).append((name, _reason(plain)))
             elif word.startswith("escalated"):
                 escalated.setdefault(number, []).append(name)
             elif word.startswith("accepted risk") and closes(disposition):
                 covered.add(number)
-            elif not _COVERS.match(word):
+            elif not _COVERS.fullmatch(word):
                 why = f"has the disposition '{disposition}', which covers nothing"
                 if word.startswith("accepted risk"):
                     why += ". An accepted risk reads `accepted risk (<person>, <where>)`"
+                elif word.startswith("withdrawn"):
+                    why += ". A withdrawn obligation reads `withdrawn (<reason>)`"
                 unreadable.append((name, why))
             elif _TESTED.match(word) and not _CASE.search(row.get("Cases", "")):
                 unreadable.append((name, "names a criterion and lists no case"))
@@ -192,6 +199,11 @@ def coverage(folder: Path) -> Coverage:
         )
         for n, text in enumerate(texts, start=1)
     ), tuple(unknown), tuple(dict.fromkeys(unreadable)))
+
+
+def _reason(plain: str) -> str:
+    found = _REASON.fullmatch(plain)
+    return found[1].strip() if found else plain
 
 
 def _unknown_line(result: Coverage, obligation: str, number: int) -> str:
