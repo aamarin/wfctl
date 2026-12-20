@@ -687,3 +687,124 @@ def test_a_line_break_character_in_a_trailer_does_not_stop_collection(branch: Br
     found = _sources.commit_records(branch.repo, BRANCH, "main")
 
     assert [r["corrects"] for r in found if r["sha"] == own] == [True]
+
+
+# --- an epic's children share its spec folder (#1038) -----------------------------
+
+PLAN, TESTING = "plan-review.md", "testing-review.md"
+
+
+def _epic(branch: Branch) -> Path:
+    """The epic's folder, which `delivery.md` gives to #637 and an earlier
+    sibling, #636, once the branch has no folder of its own."""
+    branch.folder.rmdir()
+    epic = branch.folder.parent / "1-epic"
+    epic.mkdir()
+    (epic / "delivery.md").write_text(
+        "## Issue Grouping Map\n\n| Issue | Tasks |\n| --- | --- |\n| #636 | T001 |\n| #637 | T002 |\n")
+    return epic
+
+
+def _scan(folder: Path, *sections: tuple[int, str]) -> None:
+    scan = folder / "scans" / PLAN
+    scan.parent.mkdir(parents=True, exist_ok=True)
+    scan.write_text("".join(f"## Review 2026-12-10T{hour:02d}:00Z\n\n- Verdict: {verdict}\n\n"
+                            for hour, verdict in sections))
+
+
+def _round(folder: Path, review: str, number: int, hour: int, finding: str) -> None:
+    """A round file holding one open finding, recorded at `hour`."""
+    path = folder / "findings" / review.removesuffix(".md") / f"{number:03d}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({
+        "format": "findings 1", "group": review, "run": number, "recorded_at": T.format(hour),
+        "reports": {review: "0" * 64},
+        "entries": [{"id": f"{review}/{number:03d}/{finding}", "finding": finding,
+                     "severity": "major", "status": "open"}]}))
+
+
+def _plan_passes(summary: dict) -> list[str]:
+    return [r["ended"] for r in summary["reviews"] if r["type"] == "plan"]
+
+
+def test_an_epic_child_leaves_out_the_reviews_its_folder_held_before_it_started(branch: Branch) -> None:
+    """C1, for O1 and O2. An epic child reads the epic's spec folder, so PFMS
+    #1496's measurement listed 18 plan reviews and 7 rounds, every one from
+    before #1496's first event. The branch's first own record here is the call
+    at 02:00, so the 01:00 section and both 01:00 rounds belong to the epic or
+    #636, and the 03:00 section is the branch's own reviewer's."""
+    epic = _epic(branch)
+    _scan(epic, (1, "unsatisfied"), (3, "satisfied"))
+    _round(epic, PLAN, 1, 1, "PR-001")
+    _round(epic, TESTING, 1, 1, "TR-001")
+    _round(epic, PLAN, 2, 3, "PR-002")
+    b.write_subagent(branch.logs, "s1", "a1",
+                     [b.call(T.format(3), "r1", branch=BRANCH, writes=str(epic / PLAN))])
+
+    collected = _collect.collect(branch.repo, BRANCH)
+    summary = collected.summary
+
+    assert collected.folder == epic / "measurements" / BRANCH
+    assert _plan_passes(summary) == ["satisfied"]
+    assert summary["findings"]["groups"][PLAN]["raised"] == 1
+    assert TESTING not in summary["findings"]["groups"]
+    assert summary["inherited"] == {"passes": 1, "rounds": 2}
+    assert summary["uncertain"] is False
+    report = (collected.folder / "measurement.md").read_text()
+    assert ("Left out: 1 review pass and 2 rounds recorded in the shared spec folder "
+            "before this branch's first record.") in report.splitlines()
+
+
+def test_an_epic_childs_review_nothing_ties_to_it_is_kept_and_marked_uncertain(branch: Branch) -> None:
+    """C2, for O3. A section after the branch started may be a sibling's
+    working at the same time, and measurements from before wfctl kept report
+    writes tie none of a branch's own reviews to it, so leaving it out would
+    drop those too. It stays, and the summary says it may be another's."""
+    epic = _epic(branch)
+    _scan(epic, (3, "satisfied"))
+
+    collected = _collect.collect(branch.repo, BRANCH)
+
+    assert _plan_passes(collected.summary) == ["satisfied"]
+    assert collected.summary["uncertain"] is True
+    assert collected.summary["inherited"] == {"passes": 0, "rounds": 0}
+    report = (collected.folder / "measurement.md").read_text()
+    assert "Uncertain: it holds events or review runs that may belong to another branch." in report
+
+
+def test_an_epic_child_with_nothing_to_date_its_start_keeps_every_review_as_uncertain(
+        branch: Branch) -> None:
+    """C7, for O9. With no call, prompt, event, or commit of the branch's own,
+    no review can be placed before or after its start. Counting every one as
+    the branch's would read as measured, and dropping every one would hide
+    reviews the branch may have run."""
+    epic = _epic(branch)
+    _scan(epic, (1, "unsatisfied"))
+    _round(epic, PLAN, 1, 1, "PR-001")
+    for log in branch.logs.glob("*.jsonl"):
+        log.unlink()
+    git(branch.repo, "reset", "-q", "--hard", "main")
+
+    summary = _collect.collect(branch.repo, BRANCH).summary
+
+    assert not any(kind in ("call", "prompt", "event", "commit")
+                   for kind, _ in _collect._records.read_records(
+                       _collect.measurement_folder(branch.repo, BRANCH) / _collect.RECORDS_FILE).by_id)
+    assert _plan_passes(summary) == ["unsatisfied"]
+    assert summary["findings"]["groups"][PLAN]["raised"] == 1
+    assert summary["uncertain"] is True
+
+
+def test_a_branch_with_its_own_folder_counts_a_review_from_before_its_first_record(
+        branch: Branch) -> None:
+    """C3, for O4. Only a shared folder holds another branch's reviews. A
+    branch with its own folder keeps a section and a round dated before its
+    first call, as before #1038."""
+    _scan(branch.folder, (1, "unsatisfied"))
+    _round(branch.folder, PLAN, 1, 1, "PR-001")
+
+    summary = _collect.collect(branch.repo, BRANCH).summary
+
+    assert _plan_passes(summary) == ["unsatisfied"]
+    assert summary["findings"]["groups"][PLAN]["raised"] == 1
+    assert summary["uncertain"] is False

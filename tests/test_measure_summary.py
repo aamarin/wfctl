@@ -543,3 +543,39 @@ def test_the_subagent_s_own_completion_notice_shows_it_stopped() -> None:
 
     assert values["agent_effort"]["availability"] == "measured"
     assert values["uncertain_effort"]["value"] == 0
+
+
+def testing_pass(writer: str, minute: int, nth: int = 1) -> dict:
+    """A testing pass as `_sources.pass_records` names it: a writer's second
+    pass gets `/2` on its ID."""
+    identity = f"testing/s1/{writer}" + (f"/{nth}" if nth > 1 else "")
+    return {"kind": "review-pass", "id": identity, "ts": T.format(minute), "source": "agent",
+            "type": "testing", "session": "s1", "writer": writer, "recorded": True,
+            "attribution": "inferred", "verdict": None, "reason": None, "from_fixes": None,
+            "inputs": None, "severities": None, "method": {}}
+
+
+def test_a_reviewer_agent_that_wrote_three_passes_is_counted_once() -> None:
+    """C5, for O5 and O6. Every pass took all of its writer's calls, so PFMS
+    #1496's testing passes 2, 3, and 4, written by one agent within a minute,
+    each reported 19,263 tokens. The first pass holds them, the next two say
+    where they're counted, and a pass by another agent keeps its own."""
+    records = make(
+        enrollment(),
+        call("r1", 9, role="subagent", subagent="a1", output=100),
+        call("r2", 12, role="subagent", subagent="a1", output=50),
+        call("r3", 19, role="subagent", subagent="a2", output=7),
+        testing_pass("a1", 10), testing_pass("a1", 11, 2), testing_pass("a1", 12, 3),
+        testing_pass("a2", 20))
+
+    summary = _summary.summarize(records)
+    tokens = {r["name"]: r["tokens"] for r in summary["reviews"]}
+
+    assert [tokens[f"testing {n}"]["value"] for n in (1, 2, 3, 4)] == [150, None, None, 7]
+    assert tokens["testing 1"]["shared_with"] == ["testing 2", "testing 3"]
+    assert [(tokens[f"testing {n}"]["reason"], tokens[f"testing {n}"]["counted_in"]) for n in (2, 3)] == [
+        ("shared-agent", "testing 1")] * 2
+    assert "shared_with" not in tokens["testing 4"]
+    assert {name: row["output"] for name, row in summary["breakdowns"]["iteration"].items()} == {
+        "testing/s1/a1": 150, "testing/s1/a2": 7}
+    assert "| testing 2 | counted in testing 1 | unavailable |" in _render.render(summary)
