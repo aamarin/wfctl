@@ -758,11 +758,11 @@ def _pass_entries(by_kind: dict[str, list[dict]], calls: list[dict]) -> list[dic
                 zip([None, *ordered], ordered, [*ordered[1:], None]), start=1):
             who = (this.get("session"), this.get("writer"))
             own = [c for c in calls if this.get("writer") and (c["session"], c.get("subagent")) == who]
-            tokens = _linked(own)
+            tokens, name = _linked(own), f"{kind} {number}"
             if this.get("writer"):
-                holder = first.setdefault(who, f"{kind} {number}")
-                if holder != f"{kind} {number}":
-                    sharing[holder].append(f"{kind} {number}")
+                holder = first.setdefault(who, name)
+                if holder != name:
+                    sharing[holder].append(name)
                     tokens = unavailable("tokens", "agent", "shared-agent") | {"counted_in": holder}
             found.append(_entry(
                 kind, number,

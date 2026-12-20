@@ -545,7 +545,7 @@ def test_the_subagent_s_own_completion_notice_shows_it_stopped() -> None:
     assert values["uncertain_effort"]["value"] == 0
 
 
-def testing_pass(writer: str, minute: int, nth: int = 1) -> dict:
+def a_testing_pass(writer: str, minute: int, nth: int = 1) -> dict:
     """A testing pass as `_sources.pass_records` names it: a writer's second
     pass gets `/2` on its ID."""
     identity = f"testing/s1/{writer}" + (f"/{nth}" if nth > 1 else "")
@@ -565,8 +565,8 @@ def test_a_reviewer_agent_that_wrote_three_passes_is_counted_once() -> None:
         call("r1", 9, role="subagent", subagent="a1", output=100),
         call("r2", 12, role="subagent", subagent="a1", output=50),
         call("r3", 19, role="subagent", subagent="a2", output=7),
-        testing_pass("a1", 10), testing_pass("a1", 11, 2), testing_pass("a1", 12, 3),
-        testing_pass("a2", 20))
+        a_testing_pass("a1", 10), a_testing_pass("a1", 11, 2), a_testing_pass("a1", 12, 3),
+        a_testing_pass("a2", 20))
 
     summary = _summary.summarize(records)
     tokens = {r["name"]: r["tokens"] for r in summary["reviews"]}
