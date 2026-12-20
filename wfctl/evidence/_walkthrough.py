@@ -78,9 +78,10 @@ def _stale_lines(session: "GitSession", case: str, value: str, head: str) -> lis
 
 
 def _ids_in(cell: str, letter: str) -> set[str]:
-    """The ids of one kind a cell names, with `C1 - C9` read as all nine."""
+    """The ids of one kind a cell names, with `C1 - C9` read as all nine,
+    whether a hyphen, an en dash, or an em dash joins the ends."""
     found = set(re.findall(rf"\b{letter}\d+\b", cell))
-    for first, last in re.findall(rf"\b{letter}(\d+)\s*-\s*{letter}(\d+)\b", cell):
+    for first, last in re.findall(rf"\b{letter}(\d+)\s*[-\u2013\u2014]\s*{letter}(\d+)\b", cell):
         found |= {f"{letter}{n}" for n in range(int(first), int(last) + 1)}
     return found
 
@@ -112,12 +113,13 @@ def _unrun(plan: str) -> list["Problem"]:
         said = [r.get("Evidence", "") for r in evidence if case in _ids_in(r.get("Case", ""), "C")]
         if any(_RAN_AT.search(text) for text in said):
             continue
-        held = [
-            obligations[name]
-            for name in sorted(_ids_in(shows[case], "O"), key=lambda o: (len(o), o))
-            if name in obligations
-        ]
-        if held and all(closes(row.get("Disposition", "")) for row in held):
+        shown = sorted(_ids_in(shows[case], "O"), key=lambda o: (len(o), o))
+        held = [obligations[name] for name in shown if name in obligations]
+        # An obligation with no row can't show it's closed, so it keeps the
+        # case listed, the same as one that's still open.
+        if shown and len(held) == len(shown) and all(
+            closes(row.get("Disposition", "")) for row in held
+        ):
             continue
         subject = f"{_printable(case)} walkthrough not run"
         blocked = any(_BLOCKED.search(text) for text in said)
@@ -127,8 +129,12 @@ def _unrun(plan: str) -> list["Problem"]:
             f"{_printable(row.get('Expected outcome', ''))}"
             for row in held
         ]
+        lines += [
+            f"    unverified: {_printable(name)} has no row under Obligations"
+            for name in shown if name not in obligations
+        ]
         lines += [f"    {_printable(text)}" for text in said if text]
-        names = ", ".join(_printable(row.get("ID", "")) for row in held) or "its obligation"
+        names = ", ".join(_printable(name) for name in shown) or "its obligation"
         lines.append(
             "  next: run it and write `ran at <commit>`, "
             f"or the maintainer accepts the risk on {names}"
