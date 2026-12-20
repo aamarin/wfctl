@@ -2502,16 +2502,21 @@ def _cleanup_remove(repo_root: Path, trunk: str, handles: list[str]) -> int:
             stored = _spec_store.store(spec_dir, branch, path)
         except Exception as exc:  # noqa: BLE001 — any failure keeps the worktree
             return _session.StepResult(False, (f"✗ store failed: {exc}",))
-        # Stricter than the store's own exit code. A commit with no upstream
-        # stays on this machine, and an ignored measurement is left out of the
-        # push, so neither is the backup a removal needs. A plain folder has no
-        # store at all and survives the removal, so it still passes.
+        # Stricter than the store's own exit code, and an allow-list on purpose.
+        # Only these two outcomes mean a remote holds the folder. A plain
+        # folder, one inside the main checkout, and a store with no upstream all
+        # exit 0, and each fix that excluded one such outcome by name missed the
+        # next. An ignored measurement is left out of a push that succeeds.
         lines = list(_spec_store.report_lines(stored))
         missing = _spec_store.left_out(stored, "measurement")
         if missing:
             lines.append(f"⚠ not in the spec store: {', '.join(missing)}")
-        ok = (stored.exit_code == 0 and not stored.stops_removal
-              and stored.outcome != "committed_not_backed_up" and not missing)
+        backed_up = stored.outcome in ("stored", "already_stored")
+        if not backed_up:
+            lines.append("⚠ no remote holds it — put the spec folder in a spec store"
+                         " with an upstream, or remove the worktree yourself with"
+                         " `workmux remove`")
+        ok = backed_up and not stored.stops_removal and not missing
         return _session.StepResult(ok, tuple(lines))
 
     def store_state(branches: Sequence[str]) -> "_session.StepResult":
@@ -2568,7 +2573,7 @@ def cleanup_cmd(
     uncommitted changes and no agent working in it.
 
     With --remove, each HANDLE is judged again, measured, and its spec folder
-    backed up, then judged once more. Only then is it removed with `workmux
+    pushed to the spec store's remote, then judged once more. Only then is it removed with `workmux
     remove -k`, and its branch deleted at the commit the check passed. Each
     state repository a removal used is pushed once at the end. A failure before
     the removal keeps that worktree and says why, and the exit is 1 unless

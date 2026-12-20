@@ -1331,10 +1331,14 @@ def test_a_worktree_that_changes_identity_while_it_is_saved_is_kept(
     """The recheck once compared only the verdict and the commit, so a worktree
     that switched to another branch at the same commit was removed unmeasured."""
     path = ws.add("41-done", merged=True)
-    stub = __import__("wfctl.evidence", fromlist=["collect"]).collect
+    from wfctl import _spec_store
 
-    def changes_meanwhile(repo_root: Path, branch: str, *a: object, **k: object) -> object:
-        result = stub(repo_root, branch)
+    store = _spec_store.store
+
+    def changes_meanwhile(*args: object, **kwargs: object) -> object:
+        # After the store, so the recheck is what sees the change. A worktree
+        # moved any earlier is kept by the store step, which can't read it.
+        result = store(*args, **kwargs)
         if change == "branch":
             git(path, "switch", "-q", "-c", "41-other")
             ws.set("41-done", branch="41-other")
@@ -1347,7 +1351,7 @@ def test_a_worktree_that_changes_identity_while_it_is_saved_is_kept(
             ws.merge("41-done")
         return result
 
-    monkeypatch.setattr("wfctl.evidence.collect", changes_meanwhile)
+    monkeypatch.setattr("wfctl._spec_store.store", changes_meanwhile)
 
     code, out = ws.run("--remove", "41-done")
 

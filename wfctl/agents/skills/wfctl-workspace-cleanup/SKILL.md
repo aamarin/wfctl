@@ -50,6 +50,10 @@ remove` does, the worktree stays and its line says why. If only deleting the
 branch fails, or the branch moved, the worktree is already gone and the branch
 stays. After the last removal it pushes each state folder a removal used.
 
+A worktree also stays when its spec folder has no remote backup, such as a plain
+folder, a folder inside the main checkout, or a spec store with no upstream. Its
+lines say which.
+
 A spec folder inside the worktree keeps it, and the line gives the commands to
 remove it by hand. A removal still running at the time limit prints the state
 command to run once it ends.
