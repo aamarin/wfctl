@@ -127,7 +127,8 @@ def collect(repo_root: Path, branch: str, history: _enrollment.History | None = 
     _records.write_records(path, records)
     summary = summarize(
         records, records_sha=hashlib.sha256(path.read_bytes()).hexdigest(),
-        mixed=_sources.may_be_anothers(records.by_id.values(), state, old, branch))
+        mixed=_sources.may_be_anothers(records.by_id.values(), state, old, branch),
+        shared=not _owns_spec_dir(repo_root, branch))
     write_atomic(folder / SUMMARY_FILE, json.dumps(summary, indent=1, sort_keys=True) + "\n")
     write_atomic(folder / REPORT_FILE, render(summary))
     warnings = records.warnings()
@@ -155,9 +156,14 @@ def _projects() -> Path:
 def measurement_folder(repo_root: Path, branch: str) -> Path:
     """The branch's spec folder, or its own subfolder of an epic's."""
     found = feature_dir(branch, repo_root)
-    if is_own_spec_dir(found, branch, repo_root):
-        return found
-    return found / "measurements" / branch
+    return found if _owns_spec_dir(repo_root, branch) else found / "measurements" / branch
+
+
+def _owns_spec_dir(repo_root: Path, branch: str) -> bool:
+    """Whether the spec folder is the branch's alone. An epic's children share
+    the epic's, so the summary counts only their own reviews from it, and
+    each writes to its own subfolder."""
+    return is_own_spec_dir(feature_dir(branch, repo_root), branch, repo_root)
 
 
 def _worktrees(repo_root: Path) -> list[tuple[Path, str | None]]:

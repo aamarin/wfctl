@@ -1200,6 +1200,20 @@ measure` ends with this line. `measurement.md` starts with the same line, and
 Uncertain: it holds events or review runs that may belong to another branch.
 ```
 
+An epic's sub-issues share the epic's spec folder, so that folder holds plan
+and testing reviews that other branches ran. A sub-issue's measurement leaves
+out each plan review and each plan or testing round recorded there before the
+branch's first record, such as its first event, prompt, call, or commit.
+`inherited` in `measurement.json` counts what it left out, and `measurement.md`
+says so in one line. If a plan review ran after the branch started and nothing
+in the branch's own logs ties it to the branch, it stays counted and the
+measurement is marked uncertain, since it may be a sibling's. The records file
+keeps every review either way.
+
+One reviewer agent can write several testing review passes. Its tokens count
+once, on its first pass, and each later pass names that pass instead of
+repeating them.
+
 If the branch was never labelled, `--recover START END` adds a range you name,
 as two ISO 8601 times in UTC. On a branch you haven't measured before, that run
 measures only the range. A later run with no option measures the whole branch

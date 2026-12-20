@@ -32,12 +32,18 @@ _AGENT_SIGN_OFFS = {"review-agent-sign-off"}
 _EVIDENCE = ("call", "event", "review-run", "review-report", "review-pass", "commit")
 
 
-def summarize(records: Records, *, records_sha: str = "", mixed: bool = False) -> dict:
+def summarize(records: Records, *, records_sha: str = "", mixed: bool = False,
+              shared: bool = False) -> dict:
+    """`shared` says the branch reads a spec folder other branches also use,
+    which is an epic's folder for each of its children. Like `mixed`, the
+    collection works it out from the spec root, which the records don't hold.
+    """
     by_kind: dict[str, list[dict]] = defaultdict(list)
     for (kind, _), record in records.by_id.items():
         by_kind[kind].append(record)
     for found in by_kind.values():
         found.sort(key=_time_order)
+    inherited, untied = _leave_out_inherited(by_kind) if shared else ({"passes": 0, "rounds": 0}, False)
 
     extractions = by_kind["extraction"]
     latest = extractions[-1] if extractions else {}
@@ -102,8 +108,10 @@ def summarize(records: Records, *, records_sha: str = "", mixed: bool = False) -
         "records": {"file": "measurement-records.jsonl", "format": FORMAT, "sha256": records_sha},
         "identity": {**_identity(by_kind, calls, latest),
                      "installs": _installs(events, inside("install"))},
-        # Whether a record may be another branch's (`_sources.may_be_anothers`).
-        "uncertain": mixed,
+        # Whether a record may be another branch's (`_sources.may_be_anothers`),
+        # or a review in a shared spec folder that nothing ties to this branch.
+        "uncertain": mixed or untied,
+        "inherited": inherited,
         "values": values,
         "breakdowns": breakdowns,
         "attribution": _attribution(breakdowns["stage"], values["calls"]["availability"]),
@@ -116,6 +124,40 @@ def summarize(records: Records, *, records_sha: str = "", mixed: bool = False) -
     summary["digest"] = hashlib.sha256(
         json.dumps({**summary, "records": None}, sort_keys=True).encode()).hexdigest()
     return summary
+
+
+def _leave_out_inherited(by_kind: dict[str, list[dict]]) -> tuple[dict, bool]:
+    """Drop the plan and testing reviews a shared spec folder recorded before
+    the branch's first own record, and say whether a review is left that
+    nothing ties to the branch.
+
+    An epic's children read the epic's scan and round files, so without this a
+    child counts every review the epic and earlier siblings ran. A plan pass
+    tied to a write in the branch's own logs is the branch's whenever it ran.
+    One tied to nothing is placed by its time, since a measurement from before
+    wfctl kept report writes ties none of the branch's own reviews. A review
+    after the start that nothing ties may still be a sibling's working at the
+    same time, so it's kept and the summary is marked uncertain rather than
+    dropping the branch's own with it. The records keep everything, so a later
+    rule can place them differently.
+    """
+    def untied(review_pass: dict) -> bool:
+        return not review_pass.get("session")
+
+    rounds = [t for t in by_kind["finding-table"] if t["group"] in GROUPS]
+    own = [instant(r["ts"]) for kind in ("event", "prompt", "call", "commit")
+           for r in by_kind[kind] if r.get("ts")]
+    if not own:
+        # Nothing places the start, so no review can be placed before it.
+        return {"passes": 0, "rounds": 0}, bool(rounds) or any(map(untied, by_kind["review-pass"]))
+    start = min(own)
+    passes = [p for p in by_kind["review-pass"] if untied(p) and instant(p["ts"]) < start]
+    tables = [t for t in rounds if instant(t["ts"]) < start]
+    gone = {(t["group"], t["run"]) for t in tables}
+    by_kind["review-pass"] = [p for p in by_kind["review-pass"] if p not in passes]
+    by_kind["finding-table"] = [t for t in by_kind["finding-table"] if t not in tables]
+    by_kind["finding"] = [f for f in by_kind["finding"] if (f["group"], f["run"]) not in gone]
+    return {"passes": len(passes), "rounds": len(tables)}, any(map(untied, by_kind["review-pass"]))
 
 
 def _usage(amount: float, unit: str, availability: str, reason: str | None, attribution: str) -> dict:
@@ -231,7 +273,12 @@ def _row(rows: dict[str, Counter], key: str, record: dict, seconds: float = 0) -
 
 def _breakdowns(calls: list[dict], labels: dict[str, Label], shares: dict[str, float],
                 compactions: list[dict], passes: list[dict]) -> dict:
-    by_writer = {(p["session"], p["writer"]): p["id"] for p in passes if p.get("writer")}
+    # A reviewer agent that wrote several passes is credited to its first,
+    # as `_pass_entries` credits its tokens.
+    by_writer: dict[tuple, str] = {}
+    for review_pass in passes:
+        if review_pass.get("writer"):
+            by_writer.setdefault((review_pass["session"], review_pass["writer"]), review_pass["id"])
     tables: dict[str, dict[str, Counter]] = {
         name: defaultdict(Counter) for name in ("role", "stage", "position", "model", "iteration")}
     # Each stage row's split by basis, and the unattributed row's by reason.
@@ -699,21 +746,31 @@ def _pass_entries(by_kind: dict[str, list[dict]], calls: list[dict]) -> list[dic
     for review_pass in by_kind["review-pass"]:
         passes[review_pass["type"]].append(review_pass)
     found: list[dict] = []
+    # One reviewer agent can write several passes, and each pass would take all
+    # of its calls. The first pass holds them, and each later one names it.
+    first: dict[tuple, str] = {}
+    sharing: dict[str, list[str]] = defaultdict(list)
     for kind, ordered in sorted(passes.items()):
         group = f"{kind}-review.md"
         tables = [t for t in by_kind["finding-table"] if t["group"] == group]
         findings = [f for f in by_kind["finding"] if f["group"] == group]
         for number, (previous, this, following) in enumerate(
                 zip([None, *ordered], ordered, [*ordered[1:], None]), start=1):
-            own = [c for c in calls if this.get("writer")
-                   and (c["session"], c.get("subagent")) == (this["session"], this["writer"])]
+            who = (this.get("session"), this.get("writer"))
+            own = [c for c in calls if this.get("writer") and (c["session"], c.get("subagent")) == who]
+            tokens = _linked(own)
+            if this.get("writer"):
+                holder = first.setdefault(who, f"{kind} {number}")
+                if holder != f"{kind} {number}":
+                    sharing[holder].append(f"{kind} {number}")
+                    tokens = unavailable("tokens", "agent", "shared-agent") | {"counted_in": holder}
             found.append(_entry(
                 kind, number,
                 due=_pass_due(previous, this),
                 reason=this.get("reason") or "unavailable", method=this.get("method"),
                 reviewers=[{"id": this["writer"], "observed": sorted({c["model"] for c in own if c.get("model")})}]
                 if this.get("writer") else [],
-                tokens=_linked(own),
+                tokens=tokens,
                 seconds=unavailable("seconds", "review", "not-recorded"),
                 # Only a plan scan section states its counts, so a testing pass,
                 # or a plan pass with no section, has none to show.
@@ -723,6 +780,9 @@ def _pass_entries(by_kind: dict[str, list[dict]], calls: list[dict]) -> list[dic
                 dispositions=_round_dispositions(tables, findings, this, following),
                 ended=(this.get("verdict") or "finished") if this["recorded"] else "unrecorded",
             ))
+    for entry in found:
+        if entry["name"] in sharing:
+            entry["tokens"]["shared_with"] = sharing[entry["name"]]
     return found
 
 

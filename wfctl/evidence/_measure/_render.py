@@ -15,6 +15,7 @@ def render(summary: dict) -> str:
     out = [f"# Measurement: {summary['branch']}", ""]
     # First, since the report is pushed and its reader never sees the command's output.
     out += [UNCERTAIN, ""] if summary["uncertain"] else []
+    out += [_left_out(summary["inherited"]), ""] if any((summary.get("inherited") or {}).values()) else []
     out += ["## Why each verification ran", ""]
     out += _table(("Run", "Reason", "What made it due"),
                   [(r["name"], r["reason"], r["due"]) for r in reviews], "No review ran.")
@@ -38,7 +39,7 @@ def render(summary: dict) -> str:
     out += ["## What it cost", ""]
     if reviews:
         out += _table(("Run", "Output tokens", "Elapsed"),
-                      [(r["name"], _shown(r["tokens"]["value"]), _duration(r["seconds"]["value"]))
+                      [(r["name"], _tokens(r["tokens"]), _duration(r["seconds"]["value"]))
                        for r in reviews], "")
         out += [""]
     out += _table(("Figure", "Value", "How far to trust it"),
@@ -110,6 +111,19 @@ def compact(summary: dict, folder: str) -> str:
         f"  {folder}/measurement.md",
         *([UNCERTAIN] if summary["uncertain"] else []),
     ])
+
+
+def _left_out(inherited: dict) -> str:
+    passes, rounds = inherited["passes"], inherited["rounds"]
+    return (f"Left out: {passes} review {'pass' if passes == 1 else 'passes'} and {rounds} "
+            f"{'round' if rounds == 1 else 'rounds'} recorded in the shared spec folder "
+            "before this branch's first record.")
+
+
+def _tokens(tokens: dict) -> str:
+    """A pass whose reviewer agent also wrote an earlier one names that pass,
+    which holds the agent's tokens."""
+    return f"counted in {tokens['counted_in']}" if tokens.get("counted_in") else _shown(tokens["value"])
 
 
 def _basis(row: dict) -> tuple[object, object]:
