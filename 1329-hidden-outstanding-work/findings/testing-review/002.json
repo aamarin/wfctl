@@ -1,0 +1,85 @@
+{
+  "format": "findings 1",
+  "group": "testing-review.md",
+  "run": 2,
+  "recorded_at": "2026-12-20T04:48:14Z",
+  "reports": {
+    "testing-review.md": "e29edc8a68d8f5b3d49e83c32a82652196c15caf6c961232ebae3edc478980fd"
+  },
+  "entries": [
+    {
+      "id": "testing-review.md/002/TR-001",
+      "finding": "TR-001",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "testing-review.md/001/TR-001"
+    },
+    {
+      "id": "testing-review.md/002/TR-002",
+      "finding": "TR-002",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "test",
+        "ref": "tests/test_walkthrough.py::test_a_walkthrough_closes_when_every_obligation_it_shows_closes"
+      },
+      "commits": [
+        "f289f9ee6f26cbda51578528affe9cef8de17157"
+      ],
+      "same_as": "testing-review.md/001/TR-002"
+    },
+    {
+      "id": "testing-review.md/002/TR-003",
+      "finding": "TR-003",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "test",
+        "ref": "tests/test_walkthrough.py::test_a_walkthrough_showing_only_obligations_with_no_row_stays_listed"
+      },
+      "commits": [
+        "f289f9ee6f26cbda51578528affe9cef8de17157"
+      ],
+      "same_as": "testing-review.md/001/TR-003"
+    },
+    {
+      "id": "testing-review.md/002/TR-004",
+      "finding": "TR-004",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "test",
+        "ref": "tests/test_walkthrough.py::test_an_obligation_range_reads_as_every_obligation_in_it"
+      },
+      "commits": [
+        "f289f9ee6f26cbda51578528affe9cef8de17157"
+      ],
+      "same_as": "testing-review.md/001/TR-004"
+    },
+    {
+      "id": "testing-review.md/002/TR-005",
+      "finding": "TR-005",
+      "severity": "minor",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "test",
+        "ref": "tests/test_coverage.py::test_an_incomplete_withdrawn_is_reported_rather_than_read_as_a_withdrawal"
+      },
+      "commits": [
+        "f289f9ee6f26cbda51578528affe9cef8de17157"
+      ],
+      "same_as": "testing-review.md/001/TR-005"
+    },
+    {
+      "id": "testing-review.md/002/TR-006",
+      "finding": "TR-006",
+      "severity": "minor",
+      "status": "open",
+      "same_as": "testing-review.md/001/TR-006"
+    }
+  ]
+}
