@@ -1013,6 +1013,7 @@ def test_a_spec_store_with_no_upstream_keeps_the_worktree(ws: Workspace) -> None
     assert code == 1, out
     assert _removes(ws) == []
     assert "✗ 41-done: kept — `wfctl store specs` didn't store the spec folder" in out
+    assert "no remote holds it" in out
 
 
 @pytest.mark.parametrize("rule_file", [".git/info/exclude", ".gitignore"])
