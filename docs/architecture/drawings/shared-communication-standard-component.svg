@@ -35,54 +35,52 @@
   <rect x="0" y="0" width="960" height="590" rx="8" class="bg"/>
 
   <rect x="20" y="30" width="250" height="240" rx="8" class="group"/>
-  <text x="34" y="52" text-anchor="start" class="name">skills that ask</text>
+  <text x="34" y="52" text-anchor="start" class="name">user interaction</text>
   <rect x="40" y="60" width="210" height="50" rx="6" class="box"/>
   <text x="145" y="90" text-anchor="middle" class="name">speckit.clarify wrapper</text>
   <rect x="40" y="125" width="210" height="50" rx="6" class="box"/>
   <text x="145" y="155" text-anchor="middle" class="name">speckit-orchestrate</text>
   <rect x="40" y="190" width="210" height="50" rx="6" class="box"/>
-  <text x="145" y="220" text-anchor="middle" class="name">other skills that ask</text>
+  <text x="145" y="220" text-anchor="middle" class="name">other interactive skills</text>
 
   <rect x="340" y="30" width="280" height="360" rx="8" class="group"/>
   <text x="354" y="52" text-anchor="start" class="name">communication standard</text>
   <rect x="360" y="70" width="240" height="150" rx="6" class="required-box"/>
   <text x="480" y="94" text-anchor="middle" class="name">required information</text>
   <text x="480" y="112" text-anchor="middle" class="note">always applies</text>
-  <text x="480" y="138" text-anchor="middle" class="label"><tspan x="480" dy="0">who decides</tspan><tspan x="480" dy="1.3em">risks, unknowns, and costs</tspan><tspan x="480" dy="1.3em">what each approval permits</tspan><tspan x="480" dy="1.3em">separate approvals</tspan><tspan x="480" dy="1.3em">how to wait</tspan></text>
+  <text x="480" y="138" text-anchor="middle" class="label"><tspan x="480" dy="0">who decides</tspan><tspan x="480" dy="1.3em">risks, unknowns, and costs</tspan><tspan x="480" dy="1.3em">what each approval permits</tspan><tspan x="480" dy="1.3em">which approvals stay separate</tspan><tspan x="480" dy="1.3em">when to wait for an answer</tspan></text>
   <rect x="360" y="260" width="240" height="110" rx="6" class="default-box"/>
   <text x="480" y="282" text-anchor="middle" class="name">shipped defaults</text>
   <text x="480" y="299" text-anchor="middle" class="note">can be overridden later</text>
   <text x="480" y="322" text-anchor="middle" class="label"><tspan x="480" dy="0">organization</tspan><tspan x="480" dy="1.3em">progressive disclosure</tspan><tspan x="480" dy="1.3em">clarity</tspan></text>
 
-  <line x1="250" y1="85" x2="338" y2="85" class="edge" marker-end="url(#arrow)"/>
-  <text x="294" y="77" text-anchor="middle" class="label">links to</text>
-  <line x1="250" y1="150" x2="338" y2="150" class="edge" marker-end="url(#arrow)"/>
-  <text x="294" y="142" text-anchor="middle" class="label">links to</text>
-  <line x1="250" y1="215" x2="338" y2="215" class="edge" marker-end="url(#arrow)"/>
-  <text x="294" y="207" text-anchor="middle" class="label">links to</text>
+  <line x1="270" y1="150" x2="338" y2="150" class="edge" marker-end="url(#arrow)"/>
+  <text x="304" y="142" text-anchor="middle" class="label">uses</text>
 
-  <rect x="720" y="70" width="220" height="50" rx="6" class="box"/>
-  <text x="830" y="100" text-anchor="middle" class="name">findings method</text>
-  <line x1="600" y1="95" x2="718" y2="95" class="edge" marker-end="url(#arrow)"/>
-  <text x="660" y="87" text-anchor="middle" class="label">finding</text>
+  <rect x="740" y="70" width="200" height="50" rx="6" class="box"/>
+  <text x="840" y="100" text-anchor="middle" class="name">findings method</text>
+  <line x1="600" y1="95" x2="738" y2="95" class="edge" marker-end="url(#arrow)"/>
+  <text x="670" y="87" text-anchor="middle" class="label">if a finding</text>
 
-  <rect x="720" y="150" width="220" height="180" rx="6" class="box"/>
-  <text x="830" y="245" text-anchor="middle" class="name">reply to the user</text>
-  <line x1="600" y1="195" x2="718" y2="195" class="edge" marker-end="url(#arrow)"/>
-  <text x="660" y="187" text-anchor="middle" class="label">always included</text>
-  <line x1="600" y1="300" x2="718" y2="300" class="edge" marker-end="url(#arrow)"/>
-  <text x="660" y="292" text-anchor="middle" class="label">shapes the reply</text>
+  <rect x="740" y="170" width="200" height="160" rx="6" class="box"/>
+  <text x="840" y="255" text-anchor="middle" class="name">reply to the user</text>
+  <line x1="840" y1="120" x2="840" y2="168" class="edge" marker-end="url(#arrow)"/>
+  <text x="832" y="149" text-anchor="end" class="label">whether the user decides</text>
+  <line x1="600" y1="195" x2="738" y2="195" class="edge" marker-end="url(#arrow)"/>
+  <text x="670" y="187" text-anchor="middle" class="label">always included</text>
+  <line x1="600" y1="300" x2="738" y2="300" class="edge" marker-end="url(#arrow)"/>
+  <text x="670" y="292" text-anchor="middle" class="label">shapes presentation</text>
 
-  <rect x="720" y="440" width="220" height="50" rx="6" class="box"/>
-  <text x="830" y="470" text-anchor="middle" class="name">personal skill</text>
-  <line x1="830" y1="440" x2="830" y2="332" class="edge" marker-end="url(#arrow)"/>
-  <text x="822" y="390" text-anchor="end" class="label">sets voice and tone</text>
+  <rect x="740" y="440" width="200" height="50" rx="6" class="box"/>
+  <text x="840" y="470" text-anchor="middle" class="name">personal skill</text>
+  <line x1="840" y1="440" x2="840" y2="332" class="edge" marker-end="url(#arrow)"/>
+  <text x="832" y="390" text-anchor="end" class="label">sets voice and tone</text>
 
   <rect x="360" y="440" width="240" height="60" rx="6" class="default-box"/>
   <text x="480" y="465" text-anchor="middle" class="name">user preferences</text>
   <text x="480" y="484" text-anchor="middle" class="note">planned, #1338</text>
   <line x1="480" y1="440" x2="480" y2="372" class="planned-edge" marker-end="url(#arrow)"/>
-  <text x="492" y="410" text-anchor="start" class="label">overrides (planned, #1338)</text>
+  <text x="492" y="410" text-anchor="start" class="label">overrides defaults only</text>
 
   <path d="M360,470 H310 V240 H390 V222" class="refused-edge"/>
   <text x="390" y="223" text-anchor="middle" class="refused-label">✗</text>

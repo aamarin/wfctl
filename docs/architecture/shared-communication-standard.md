@@ -9,9 +9,9 @@ supersedes: questions-asked-by-shared-method
 
 ## Decision
 
-wfctl ships one communication standard, and every wfctl skill that asks the
-user a question links to it instead of repeating it, such as the speckit.clarify
-wrapper and speckit-orchestrate. The standard is opinionated by default and
+wfctl ships one communication standard. Every wfctl skill that handles user
+interaction by asking a question, such as the speckit.clarify wrapper and
+speckit-orchestrate, uses it and links to it instead of repeating it. The standard is opinionated by default and
 customizable by design. It splits a reply into three responsibilities:
 
 1. **Required information.** wfctl sets what every reply that asks for a
@@ -22,25 +22,26 @@ customizable by design. It splits a reply into three responsibilities:
       an accepted decision, or an approval the workflow reserves for them.
    2. Material risks, unknowns, and costs that affect the choice.
    3. What each approval permits, and what stays pending after it.
-   4. Separate approvals. One reply can ask for several decisions when each one
-      can be answered on its own. Each decision is its own question with its
+   4. Which approvals stay separate. One reply can ask for several decisions
+      when each one can be answered on its own. Each decision is its own question with its
       own approval boundary, so a yes to one approves nothing else.
-   5. How to wait. The agent shows a pending question once, and silence is
-      never an answer.
+   5. When to wait for an answer. The agent shows a pending question once, and
+      silence is never an answer.
 2. **Shipped defaults.** wfctl ships opinionated defaults for how a reply
-   reads: its organization, progressive disclosure (revealing detail in stages
+   reads, which shapes its presentation: its organization, progressive disclosure (revealing detail in stages
    as the user asks for more), and clarity. Every agent gets these defaults
    with no configuration. Later, user preferences may override or disable them
-   (#1338), but changing how a reply reads never removes the required
-   information.
+   (#1338), but they override defaults only. Changing how a reply reads never
+   removes the required information.
 3. **Voice and tone.** The user's personal skill sets voice and tone.
 
 Whether a reply is reformatted, checked, or rewritten before the user sees it
 is decided in #1267, not here.
 
-If the question comes from a review finding or a change in scope, the findings
-method (`resolving-engineering-findings`) decides whether the user has to
-answer it. The standard still covers how the reply is written.
+If a finding comes from a review or a change in scope, the findings method
+(`resolving-engineering-findings`) stays separate from the standard. It
+determines whether the finding needs a user decision, and the standard governs
+how the agent presents it.
 
 ## Boundary
 
@@ -49,9 +50,10 @@ answer it. The standard still covers how the reply is written.
 Key: a solid outline always applies. A dashed outline or a dashed arrow is a
 shipped default or the planned override from #1338, which doesn't exist yet.
 
-The skills that ask link to the standard. The required information is always
-included in the reply to the user, the shipped defaults shape the reply, and
-the personal skill sets voice and tone. User preferences will be able to
+The user interaction skills use the standard. The required information is
+always included in the reply to the user, the shipped defaults shape its
+presentation, and the personal skill sets voice and tone. If a finding is
+involved, the findings method tells the agent whether the user decides. User preferences will be able to
 override the shipped defaults once #1338 ships. The red edge is what neither a
 preference nor a personal skill can do: remove the required information.
 
@@ -91,7 +93,7 @@ would depend on a file wfctl doesn't ship.
 
 ## Owns truth
 
-wfctl sets the required information. It decides whether the user can make an
+wfctl sets the required information, which always applies. It decides whether the user can make an
 informed decision and knows what each approval permits, and the decisions and
 approvals come from things wfctl ships, such as accepted records, review
 rounds, and the pipeline's stops. No preference or personal skill should
