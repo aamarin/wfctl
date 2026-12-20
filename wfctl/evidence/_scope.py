@@ -70,7 +70,27 @@ _HEADER = (
 )
 _PLACEHOLDER = re.compile(r"<[^>]*>")
 _SETTLE = "settle it: resolving-engineering-findings, references/agreed-scope.md"
-_REPLACE = 'wfctl scope save --by <name> --where "<place>" --reason "<what was lost>"'
+
+
+def _decided_save(text_id: str | None, reason: str) -> str:
+    """The save the maintainer runs, tied to the text they read. With no text
+    there's no id, and the `<id>` placeholder makes `save` refuse it, so the
+    command can't save an edit nobody read (#1298)."""
+    return (
+        f"wfctl scope save --issue-text {text_id or '<id>'}"
+        f' --by <name> --where "<place>" --reason "<{reason}>"'
+    )
+
+
+def _replace(text_id: str | None) -> str:
+    """What the maintainer chooses between when the saved files are damaged."""
+    line = (
+        "the maintainer decides: restore the files from the spec store, or run "
+        + _decided_save(text_id, "what was lost")
+    )
+    if text_id is None:
+        line += ", with the id `wfctl scope check` prints once the tracker answers"
+    return line
 
 # The same for `record`.
 UNKNOWN_OUTCOME = "unknown-outcome"
@@ -269,6 +289,12 @@ def _live(repo_root: Path, issue: str) -> tuple[str | None, str]:
     return text, "ok"
 
 
+def _live_id(repo_root: Path, issue: str) -> str | None:
+    """The id of the issue's text now, or None when the tracker didn't answer."""
+    text, _ = _live(repo_root, issue)
+    return None if text is None else _text_id(text)
+
+
 def scope_state(repo_root: Path, branch: str) -> Scope:
     """Compare the issue with the branch's agreed scope. Writes nothing, and
     never raises on a damaged file or an unreachable tracker.
@@ -283,9 +309,14 @@ def scope_state(repo_root: Path, branch: str) -> Scope:
     try:
         record = _record(folder)
     except _Damaged as e:
-        return Scope("unknown", issue, detail=str(e), damaged=True, decide=(
-            f"the maintainer decides: restore the files from the spec store, or run {_REPLACE}"
-        ))
+        # Read so the save the maintainer may choose carries the id. Nothing
+        # here is compared, so the files are still reported before the issue.
+        text, code = _live(repo_root, issue)
+        text_id = None if text is None else _text_id(text)
+        return Scope(
+            "unknown", issue, text, text_id, detail=str(e), damaged=True,
+            decide=_replace(text_id), code=code,
+        )
     if record is None:
         return Scope("unrecorded", issue)
 
@@ -327,8 +358,10 @@ def checked_scope(repo_root: Path, branch: str) -> Scope:
     found = scope_state(repo_root, branch)
     if found.state != "unrecorded" or found.issue is None:
         return found
-    text, _ = _live(repo_root, found.issue)
-    return found if text is None else found._replace(text_id=_text_id(text))
+    text, code = _live(repo_root, found.issue)
+    if text is None:
+        return found._replace(code=code)
+    return found._replace(text_id=_text_id(text))
 
 
 def scope_exit_code(scope: Scope) -> int:
@@ -345,11 +378,14 @@ def scope_lines(scope: Scope) -> list[str]:
     if scope.state == "not-applicable":
         return [f"ℹ scope: {scope.detail}, so there is nothing to compare"]
     if scope.state == "unrecorded":
-        read = f" --issue-text {scope.text_id}" if scope.text_id else ""
-        return [
-            "⚠ scope: no agreed scope is recorded for this branch",
-            f"  run: wfctl scope save{read}",
-        ]
+        lines = ["⚠ scope: no agreed scope is recorded for this branch"]
+        if scope.text_id:
+            return [*lines, f"  run: wfctl scope save --issue-text {scope.text_id}"]
+        # A bare save would take whatever the issue says once the tracker
+        # recovers, with nobody having read it (#1298 item 15).
+        if scope.code:
+            lines.append(f"  couldn't read issue #{scope.issue} ({scope.code}), so there's no text to save")
+        return [*lines, "  run `wfctl scope check` again once the tracker answers, and save with the id it prints"]
 
     lines = []
     if scope.state == "unknown":
@@ -415,7 +451,9 @@ def agreed_scope(
     """
     from wfctl.evidence._pre_open import Problem
 
-    found = scope_state(session.root, branch)
+    # `checked_scope`, so a save it prints for a branch with nothing saved
+    # carries the id, like the one `wfctl scope check` prints.
+    found = checked_scope(session.root, branch)
     lines = tuple(scope_lines(found._replace(new=(), takes_in=())))
     if found.state == "changed":
         lines += ("  see what changed: wfctl scope check",)
@@ -431,8 +469,9 @@ def scope_reasons(spec_dir: Path) -> list[tuple[str, str]]:
     """(outcome, reason) for each decision the PR body has to repeat.
 
     An ordinary first save has nothing to disagree with, so an `agreed` row
-    counts only when a person decided it. A newer row for the same text replaces
-    an older one, except an amendment, which changed what the branch delivered
+    counts only when a person decided it, and then always, since it set what the
+    branch delivered (#1183 FR-018). A newer row for the same text replaces an
+    older one, except an amendment, which changed what the branch delivered
     until the next one. A record that can't be read gives none, since pre-open
     already reports it.
     """
@@ -444,8 +483,8 @@ def scope_reasons(spec_dir: Path) -> list[tuple[str, str]]:
     newest = {row.text_id: row for row in rows}
     return [
         (row.outcome, row.reason) for row in rows
-        if (row is newest[row.text_id] or row.outcome == "amended")
-        and (row.outcome != "agreed" or row.by.lower() != _AGENT)
+        if (row.by.lower() != _AGENT if row.outcome == "agreed"
+            else row is newest[row.text_id] or row.outcome == "amended")
     ]
 
 
@@ -534,15 +573,12 @@ def save_scope(
         if problem is not None:
             return problem
     elif damage:
-        return _refused(
-            RECORD_DAMAGED, damage,
-            f"the maintainer decides: restore the files from the spec store, or run {_REPLACE}",
-        )
+        return _refused(RECORD_DAMAGED, damage, _replace(_live_id(repo_root, issue)))
     inputs = _plan_inputs(folder)
     if not decided and any(name == AGREED for name, _ in inputs):
         return _refused(
             PLAN_LISTS_A_SCOPE, f"the test plan lists {AGREED}, so an earlier record was lost",
-            f"the maintainer decides: restore the files from the spec store, or run {_REPLACE}",
+            _replace(_live_id(repo_root, issue)),
         )
 
     text, code = _live(repo_root, issue)
@@ -562,7 +598,7 @@ def save_scope(
             PLAN_READ_ANOTHER_TEXT,
             f"issue #{issue} changed since the test plan was written from it",
             "the maintainer decides: take what isn't wanted out of the issue, or agree to it with",
-            'wfctl scope save --by <name> --where "<place>" --reason "<what they decided>"',
+            _decided_save(text_id, "what they decided"),
         )
 
     row = Row(

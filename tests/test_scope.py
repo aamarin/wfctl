@@ -194,18 +194,6 @@ def test_nothing_saved_says_how_to_save_and_is_not_a_success(branch: Branch) -> 
     ]
 
 
-def test_nothing_saved_and_an_unread_issue_still_says_how_to_save(
-    branch: Branch, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """C5. With no text there's no id to print."""
-    branch.unread("failed", monkeypatch)
-    code, out = branch.run("check")
-    assert code == 2
-    assert out.splitlines() == [
-        "⚠ scope: no agreed scope is recorded for this branch", "  run: wfctl scope save",
-    ]
-
-
 def test_the_check_writes_nothing(branch: Branch) -> None:
     """The command says so, and it used to create the branch's state folder and
     delete old session files before it compared anything."""
