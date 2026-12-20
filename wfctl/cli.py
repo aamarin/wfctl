@@ -2512,7 +2512,9 @@ def _cleanup_remove(repo_root: Path, trunk: str, handles: list[str]) -> int:
         if missing:
             lines.append(f"⚠ not in the spec store: {', '.join(missing)}")
         backed_up = stored.outcome in ("stored", "already_stored")
-        if not backed_up:
+        # Only these two have no remote to push to. The others failed a push,
+        # and their own lines say how to run it again.
+        if stored.outcome in ("not_applicable", "committed_not_backed_up"):
             lines.append("⚠ no remote holds it — put the spec folder in a spec store"
                          " with an upstream, or remove the worktree yourself with"
                          " `workmux remove`")

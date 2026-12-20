@@ -506,6 +506,8 @@ def test_a_failed_spec_push_keeps_that_worktree_and_the_next_one_is_still_remove
     assert _removes(ws) == ["52-second"]
     assert "✗ 51-first: kept — `wfctl store specs` didn't store the spec folder" in out
     assert "is unreachable" in out
+    # A push that failed is in a store already, so the no-remote advice is wrong.
+    assert "no remote holds it" not in out
     assert str(first) in ws.listed() and ws.has_branch("51-first")
     assert not ws.has_branch("52-second")
 
