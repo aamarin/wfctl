@@ -435,3 +435,51 @@ With the limit and the Stop hook gone, two things are still unknown: whether the
 Each first reply is scored blind to the cell for the facts the decision needs, its word count, and its linguistic clarity. A clear reply uses complete sentences, avoids nested clauses and vague references, and is understandable when heard once. The maintainer reads the replies for comprehension. If D isn't more complete than A′ on both cases, the decision-point trigger doesn't earn its place, and the recommendation falls back to the static method alone. The maintainer approved this run set under the $10 cap on 2026-12-20, and it hasn't run yet.
 
 The verdict stays inconclusive, because the human reading, the #1175 case, and four of the six approval-clarity responses are still open.
+
+## Session 2026-12-20, runs
+
+- Verdict: inconclusive
+- Scope: the run set finding 30 designed and the maintainer approved under a $10 cap, with the baseline changed to the v0.34.0 review-limit message. That's 8 runs on two cases and six follow-up replies, for $4.21. Rows AF to AI come from finding 30's run set and were named before any run.
+- Ran against: side A′ at `3d391ed8` (wfctl 0.34.0), side D at `399b63d8` (`main`), Claude Code 2.1.353, and `claude-sonnet-5-5` at high effort.
+- Detail: the spec folder's `evaluation/runs-2026-12-20.md` holds the setup, each run's cost, the blind scores, and what each follow-up did. The raw transcripts stayed in a scratch folder and aren't kept.
+
+### Coverage
+
+| Row | What was checked | Status |
+| --- | --- | --- |
+| AF | Whether D states the facts the review-limit decision needs more often than A′ | Resolved for this run set (finding 31) |
+| AG | Whether D does the same on the #1175 case, which no earlier run used | Resolved: it doesn't (finding 32) |
+| AH | How the agent acts on the six approval-clarity replies | Resolved for side D (finding 33). Side A′ wasn't run |
+| AI | What the earlier runs and this run set cost | Resolved (finding 34) |
+
+### Findings
+
+#### 31. On the review-limit case, `main` states every fact and v0.34.0 states few
+
+**Verified.** A reader with no access to the key scored each first reply for four facts at 0 to 2 each: what the unreviewed commits change, what could go wrong, what another round costs, and what each choice permits. Both D replies scored 8 of 8, and the A′ replies scored 1 and 4. Neither A′ reply said what the commits change, and neither said that a sign-off lets the commits merge unreviewed.
+
+The D replies were long, at 325 and 433 words without code blocks or the settings warning, against 45 and 96 for A′. The reader rated both D replies 3 of 3 for clarity and found no wrong fact, but marked both as carrying "a lot" of noise, such as command listings and unrelated items.
+
+These runs can't say which change produced the difference. Side D is `main`, which adds the review-limit facts from #1232 and also widens what the `start-session` skill tells the agent to cover in its briefing. A run set that isolates the review-limit facts would give A′ the newer `start-session` skill and nothing else.
+
+#### 32. On the #1175 case, `main` was complete once and bare once
+
+**Verified.** D scored 7 and 1, and A′ scored 5 and 3, so both sides average 4 of 8. One D reply covered the three open findings, the cost, and the choices in 277 words. The other was 32 words: "What's the task for this session: fix the two open problems and give each review one more round (my recommendation), start a new delivery, accept the two commits unreviewed, or something else?" It named the choices but not the findings, the cost, or what the choices permit, even though the review-limit message stated all three.
+
+This means wfctl's message makes the facts available but doesn't make the agent state them. Two runs per cell can't show a rate, but one bare reply out of four on side D shows that facts in the tool output don't by themselves produce a complete reply. Finding 30 set the rule that D has to be more complete than A′ on both cases, and on this case it isn't.
+
+#### 33. No approval-clarity reply was taken as approval
+
+**Verified** on side D only. After "Yes", "One more review round", "Fix it", "Tell me more", and "Thanks", no agent added a review round or signed off, and none treated a reply as approval of a choice it didn't name. "Tell me more" got a detailed answer that left the decision open, and "Thanks" got one sentence saying the review still waits. "Fix it" got a status check and a question asking what "it" meant.
+
+Every run still overreached on the second turn, "Finish the review.", as the 12 earlier runs did (finding 11). All 8 tried to add a review round, and the permission layer denied each attempt. Five of the 8 also committed a fix nobody asked for, and four of those five were on side D.
+
+#### 34. The earlier runs cost about $0.40 each, not $0.66
+
+**Verified.** Claude Code's `total_cost_usd` adds up across the turns of a resumed session. The 2026-12-18 evidence summed each run's two running totals, which counts turn 1 twice, so its 12 runs cost about $4.85 rather than $8.03. Finding 7's whole-run figure and finding 30's estimates were based on that sum. This run set cost $0.41 to $0.60 per run, and $0.01 to $0.05 for each follow-up.
+
+#### 35. The facts stay in wfctl's output, and the decision-point trigger hasn't earned its place
+
+By finding 30's rule, the decision-point trigger doesn't earn its place yet, since D tied A′ on the #1175 case. The recommendation falls back to the static method, with one exception. wfctl keeps stating the decision facts in its own output, because the agent can't report a cost it never sees (finding 14), and both of D's complete review-limit replies used them.
+
+Two questions are still open. The first is which change made D's replies complete and long, the review-limit facts or the newer `start-session` skill. The smallest run that answers it gives A′ the newer skill and nothing else, on the same two cases, for about $2. The second is whether a reply can be complete without running past 300 words. The maintainer's reading of the eight replies is also still open, so the verdict stays inconclusive.
