@@ -408,7 +408,9 @@ def test_a_walkthrough_closes_when_every_obligation_it_shows_closes(
     assert work.check() == []
 
 
-@pytest.mark.parametrize("shows", ["O1\u2013O3", "O1-O3"], ids=["en-dash", "hyphen"])
+@pytest.mark.parametrize(
+    "shows", ["O1\u2013O3", "O1\u2014O3", "O1-O3"], ids=["en-dash", "em-dash", "hyphen"],
+)
 def test_an_obligation_range_reads_as_every_obligation_in_it(work: Work, shows: str) -> None:
     """`O1–O3` with an en dash read as its two ends, so an open O2 was skipped
     (#1327)."""
