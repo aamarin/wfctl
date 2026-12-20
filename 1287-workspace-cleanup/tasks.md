@@ -63,7 +63,7 @@
 - [x] T012 [P] [US2] [O8, O26] Test C8: the state store returns busy after the removals and the command prints the not-pushed line once; a variant returns pushed
 - [x] T013 [P] [US2] [O9] Test C9 in tests/test_currency.py: every installed-wfctl path from plan.md PR-005 and research.md R5
 - [x] T014 [P] [US2] [O18] Test C18: a confirmed handle that gained an uncommitted edit after the listing is kept; a removable worktree not passed in is never removed
-- [x] T015 [P] [US2] [O19] Test C19: a spec folder with nowhere to push counts as stored and the fake logs `remove`
+- [x] T015 [P] [US2] [O19] Test C19: a spec folder with nowhere to push counts as stored and the fake logs `remove` (superseded 2026-12-20 by the maintainer: it now keeps the worktree, see FR-016)
 - [x] T016 [P] [US2] [O22] Test C21: a worktree with an in-tree spec folder is kept with "spec folder is inside the worktree", nothing is measured or stored, and no `remove` is logged
 - [x] T017 [P] [US2] [O14] Test C23: with the module's command runner patched, no argv starts with `git worktree remove` and none contains `--force`
 - [x] T018 [P] [US2] [O24, O26] Test C26: the fake exits 1 for one handle and sleeps past a shortened timeout for another; both reported not removed naming `workmux remove`, a third is removed, exit 1, and the timed-out process isn't killed

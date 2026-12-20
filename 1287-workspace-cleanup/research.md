@@ -16,7 +16,7 @@
 
 ## R3: Storing another branch's spec folder from the `main` checkout
 
-- Decision: `cli.py` resolves the branch's spec folder with `resolve_spec_dir(branch, repo_root)` and calls `_spec_store.store(spec_dir, branch, repo_root)`, the call the hook makes. Success is `not stored.stops_removal` and a push that didn't fail, read from the store's result. A layout with nowhere to push counts as stored (FR-016).
+- Decision: `cli.py` resolves the branch's spec folder with `resolve_spec_dir(branch, repo_root)` and calls `_spec_store.store(spec_dir, branch, repo_root)`, the call the hook makes. Success is an outcome of `stored` or `already_stored`, with `stops_removal` false and the measurement tracked. Every other outcome keeps the worktree, including a layout with nowhere to push (FR-016).
 - Rationale: verified in `worktree_remove_cmd`; no `--branch` option is added to `wfctl store specs`.
 - Alternatives considered: `--branch` on `wfctl store specs`, rejected in the design record.
 - Open for implement: the store's result type names a failed push; implement reads the exact field name from `_spec_store` and adds a test for each outcome.

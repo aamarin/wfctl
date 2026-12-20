@@ -46,7 +46,7 @@ docs/architecture/testing-policy.md applies. The change alters behavior and edit
 | O15 | FR-001, spec Edge Cases | The main checkout and a worktree with no branch merge, such as `specs-trunk`, are never marked "remove" | integration | planned | C2 |
 | O16 | FR-014 | The state push the cleanup runs still leaves review reports out | integration | reused | C16 |
 | O18 | FR-015, Clarifications 2026-12-18 | A confirmed handle whose worktree no longer qualifies is kept with its reason, and a handle not passed in is never removed | integration | planned | C18 |
-| O19 | FR-016, Clarifications 2026-12-18 | A spec folder with nowhere to push counts as stored, and the worktree is removed | integration | planned | C19 |
+| O19 | FR-016, amended 2026-12-20 | A spec folder with no remote backup, plain or inside the main checkout, keeps its worktree with the reason, and the next one is processed | integration | planned | C19 |
 | O20 | FR-012 | With nothing marked "remove", the skill reports it and asks nothing | walkthrough | planned | C22 |
 | O21 | removal-hook-measures-branch.md (amended); contracts/worktree-remove-hook.md | With the spec folder inside the worktree, the hook doesn't measure, prints the `ℹ not measured` line naming both commands, and the removal goes on | integration | planned | C20 |
 | O22 | plan.md PR-002 | With the spec folder inside the worktree, `--remove` keeps the worktree with "spec folder is inside the worktree" and never runs `workmux remove` for it | integration | planned | C21 |
@@ -81,7 +81,7 @@ docs/architecture/testing-policy.md applies. The change alters behavior and edit
 | C16 | tests/test_report_sync.py::test_a_report_wfctl_didnt_put_there_stays_out | O16 | |
 | C17 | new: no `workmux` on `PATH`, then a fake one printing malformed JSON; both exit non-zero with a message and remove nothing | O17 | yes |
 | C18 | new: `--remove` given two handles, one of which gained an uncommitted edit after the listing, plus a third removable worktree not passed in; only the first unchanged handle is removed | O18 | yes |
-| C19 | new: `--remove` on a worktree whose spec folder isn't its own Git repository; the store reports nothing to push and the fake workmux logs `remove` | O19 | yes |
+| C19 | `--remove` on two worktrees whose spec folder is a plain folder, then one inside the main checkout; both stay, each with its reason, and the fake workmux logs no `remove` | O19 | yes |
 | C20 | new: hook on a worktree with an in-tree spec folder whose main checkout copy holds an older `measurement.json`; output has the `ℹ not measured` line, exit 0, and the removal isn't stopped | O21 | yes |
 | C21 | new: `--remove` on a worktree with an in-tree spec folder; it's kept with the reason, nothing is measured or stored, and the fake workmux logs no `remove` | O22 | yes |
 | C22 | walkthrough: every worktree kept; the skill prints the summary and asks nothing | O20 | |
@@ -161,7 +161,7 @@ Each test was committed failing on its own, with a stub where the code didn't ex
 | C8 | tests/test_cleanup.py::test_the_state_push_runs_once_after_the_last_removal (busy exits 1, pushed exits 0) | failed at 11e95576: `AssertionError: remove  41-done …` (output was the list) / `assert 0 == 1`; passes at 39c7fb7a |
 | C9 | tests/test_currency.py::(10 cases) and tests/test_cleanup.py::test_a_stale_install_stops_the_removal_before_anything_changes | failed at 11e95576: `AssertionError: assert False` where `Currency(current=False, line='', remedy='').current`; `assert "don't match origin/main" in ''`; passes at 39c7fb7a |
 | C18 | tests/test_cleanup.py::test_a_handle_that_changed_since_the_list_is_kept_and_no_other_is_removed | failed at 11e95576: `assert 0 == 1`; passes at 39c7fb7a |
-| C19 | tests/test_cleanup.py::test_a_spec_folder_with_nowhere_to_push_counts_as_stored | failed at 11e95576: `AssertionError: assert [] == ['41-done']`; passes at 39c7fb7a |
+| C19 | tests/test_cleanup.py::test_a_spec_folder_with_no_remote_keeps_its_worktree[plain, main-checkout] | replaces the 2026-12-18 test. Both failed before the 2026-12-20 fix with exit 0 and both worktrees removed, and pass after it |
 | C21 | tests/test_cleanup.py::test_a_spec_folder_inside_the_worktree_keeps_it_and_nothing_is_saved | failed at 11e95576: `assert 0 == 1`; passes at 39c7fb7a |
 | C23 | tests/test_cleanup.py::test_no_command_the_cleanup_runs_removes_a_worktree_with_git_or_force | failed at 11e95576: `AssertionError: … assert False` where `any(argv[:4] == ['workmux', 'remove', '-k', '41-done'] …)`; passes at 39c7fb7a |
 | C26 | tests/test_cleanup.py::test_a_failed_or_slow_workmux_keeps_the_worktree_and_the_next_is_removed | failed at 11e95576: `assert 0 == 1`; passes at 39c7fb7a |
@@ -227,6 +227,8 @@ These ran on 2026-12-19 in a throwaway repository, not the real environment, and
 A fourth run on 2026-12-19 at 19:22Z used a build of 55b5a186, the commit with the maintainer's and CodeRabbit's fixes, and passed all eight claims. It added four phases: a spec store with no upstream keeps the worktree, the cleanup pushes a branch's own busy state repository, another wfctl first on `PATH` removes nothing, and a spec folder inside the worktree keeps it until the printed commands run.
 
 A fifth run on 2026-12-19 used a build of 4aaea2a and added an epic child phase: the worktree was removed and `40-epic/measurements/16-child/measurement.json` was on the spec remote. All claims passed, and `wfctl verify` passed at 4aaea2a (13280 passed, 1 skipped, 22 expected failures). The new regression tests in tests/test_cleanup.py cover the changes during a removal, which the walkthroughs don't stage. Six of the seven new cases failed before the fix; the unpushed case covers behavior that already worked.
+
+A sixth run on 2026-12-20 used a build of 3c7f426b and added phase 14: two worktrees with a plain spec folder and one with a spec folder inside the main checkout all stayed, each saying no remote holds it. All claims passed, and `wfctl verify` passed at 3c7f426b (13281 passed, 1 skipped, 22 expected failures).
 
 The walkthroughs leave three things unverified:
 

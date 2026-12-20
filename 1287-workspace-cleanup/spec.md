@@ -97,7 +97,7 @@ Installing wfctl's skills into a project installs the cleanup skill and its slas
 - **FR-011**: A failed measurement in the removal hook MUST print a warning and MUST NOT stop the removal.
 - **FR-012**: The skill MUST run the listing, show it, ask once whether to remove the worktrees marked "remove", run the removal for those worktrees by handle, and report what it printed. When the listing marks nothing "remove", the skill MUST report that and ask nothing. It MUST hold no rule for choosing worktrees or handling failures.
 - **FR-015**: The removal MUST take the handles the user confirmed, check each one again with the FR-002 rule, and keep any that no longer qualifies, with its reason. It MUST NOT remove a worktree the user wasn't shown.
-- **FR-016**: A spec folder that isn't in a spec store, such as a plain folder, MUST count as stored, so the removal hook saves it the way it does today. A spec store that commits but has no upstream, or that leaves the measurement out, MUST keep the worktree, since nothing reached a remote.
+- **FR-016**: The cleanup MUST remove a worktree only when the spec store reports that its remote holds the spec folder. A plain folder, a folder inside the main checkout, a spec store with no upstream, and a store that leaves the measurement out MUST keep the worktree, with the reason, and the cleanup MUST go on to the next one. A plain `workmux remove` behaves as before.
 - **FR-013**: `wfctl install-skills` MUST install the skill and its slash command, and the skill MUST name no agent (`no-hardcoded-agent`).
 - **FR-014**: The cleanup MUST keep review reports out of the state push (`review-reports-stay-local`), which it does by calling the existing state push unchanged.
 
@@ -129,6 +129,7 @@ Installing wfctl's skills into a project installs the cleanup skill and its slas
 
 - Q: Which worktrees does the removal act on once the user confirms the list? → A: Only the handles the user confirmed, each checked again before removal, so a worktree that changed since the listing stays (FR-015).
 - Q: What counts as a stored spec folder when its layout has nowhere to push? → A: The store's own "nothing to push" answer counts as stored (FR-016).
+- Superseded 2026-12-20 by the maintainer: the answer above was taken under auto-approve with nobody asked, and it didn't meet the issue's second criterion. Only a remote backup counts (FR-016).
 
 ## Assumptions
 
