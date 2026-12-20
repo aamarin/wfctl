@@ -292,3 +292,146 @@ Three gaps have no owner:
 3. How an agent acts on the reply to a pending decision. #1245 can test the six responses, but no issue changes how an agent handles "Thanks", "Tell me more", or "Fix it" when they come back. #1207 covers only the review limit.
 
 The issue asks this evaluation to file no issues, so all three stay recorded here.
+
+## Session 2026-12-20
+
+- Verdict: inconclusive
+- Scope: the maintainer's communication brief of 2026-12-20, its ten research questions, the installed Claude Code and Codex binaries, the earlier sessions' evidence, and the #1181 worktree's check of the Stop hook in the 12 review-limit runs. No new runs and no spend. Rows T to AE come from the brief's list of questions and its request to reconcile two run matrices, and they were named before the binaries were checked. Every claim is marked **verified** (checked on this machine today), **historical** (from an earlier session or record), **hypothesis**, or **untested**.
+- Ran against: `399b63d8`, Claude Code 2.1.353, and Codex CLI 0.173.0. IBM Bob Shell isn't installed on this machine.
+- Detail: the brief stays in the maintainer's local state folder, since it cites private sessions. The Stop hook check is in the #1181 worktree's state folder and cites private session logs, so only its counts appear here.
+
+### Coverage
+
+| Row | What was checked | Status |
+| --- | --- | --- |
+| T | The issue's new criterion on the 200-character limit and the Stop hook, and what replaces finding 20 | Resolved (finding 22) |
+| U | Where the communication method should live | Resolved (finding 23) |
+| V | Which events should trigger it, for attended and unattended turns | Resolved as a hypothesis (finding 24). Untested by any run |
+| W | How the agent decides whether to state the business objective | Resolved as a hypothesis (finding 25) |
+| X | How unattended updates get the same guidance | Resolved as a hypothesis (finding 24) |
+| Y | Which facts wfctl should supply | Resolved (finding 26) |
+| Z | Which presentation features the installed runtimes support | Resolved for Claude Code and Codex from the binaries (finding 27). Deferred for Bob, which isn't installed, and for how the terminal renders a replaced line, which needs a live run |
+| AA | Whether `MessageDisplay` and Rich improve the reply enough to justify them | Resolved (finding 27) |
+| AB | Whether a second model call is justified | Resolved (finding 27) |
+| AC | How progressive disclosure should work | Resolved as a hypothesis (finding 28) |
+| AD | How communication quality should be regression-tested | Resolved (finding 29) |
+| AE | The brief's seven-approach matrix reconciled with the issue's four, and the smallest next run set with its cost | Resolved: designed, not approved and not run (finding 30) |
+
+### Findings
+
+#### 22. The maintainer dropped the limit and Stop hook experiment
+
+The 200-character limit on a recorded question and the maintainer's Stop hook were a first attempt at keeping replies short. On 2026-12-20, the maintainer decided both come out, and that testing picks whatever keeps replies short and complete. As a result, nobody needs to prove whether either one causes missing facts. The issue's new acceptance criterion asking for that comparison was declined, and the decision is recorded with the `wfctl scope record` command. The experiment in finding 20 won't run, and the first two ownerless gaps in finding 21 are closed by this decision.
+
+The #1181 worktree had already checked the 12 review-limit runs from finding 11, and its reading is consistent with the decision:
+
+1. **Unverified.** #1181 reported that the Stop hook never blocked a reply in those runs, so it had no direct effect on the first answers.
+2. **Unverified.** #1181 reported that `wfctl ask` refused the question in most of the runs, and that the refused runs had shorter first answers. The refusals follow the approach, so this is a lead, not a cause.
+
+The counts behind both points are left out until their source is established. The evidence is kept privately and isn't discarded. The decision above doesn't depend on either point.
+
+Whatever replaces the limit has to be tested against the same outcome as everything else: the facts the decision needs, stated in the first reply. Finding 30 measures length beside completeness for that reason.
+
+#### 23. The method stays in one shared file, and wfctl points to it at the moment it applies
+
+**Historical.** Static guidance doesn't reach the first reply reliably. The shared asking method and the maintainer's style guidance loaded in all 12 runs, and every run read the method before its first answer, yet 7 of the 12 first answers were a bare question (findings 11 and 14). The weak replies had the facts and left them out.
+
+**Recommendation.** Keep the method in one place, `start-session/references/asking-the-user.md`, which #1181 owns, as the accepted records `questions-asked-by-shared-method` and `knowledge-placement` require. Personal tone and formatting stay in the maintainer's own configuration. What changes is where the agent meets the method. wfctl's output at a decision point, such as the review limit, carries the facts the decision needs and one line pointing to the method. Approach C in finding 11 did that for the cost, and it was the most consistent approach.
+
+**Untested.** A Claude Code output style or plugin could carry the same guidance on every request. It's Claude-only, and the brief prefers an approach that works on Codex and Bob too, so finding 30 leaves it out of the next runs.
+
+#### 24. A decision point in wfctl's own output is the one trigger every host shares
+
+The agent writes a reply either after the user's message or after a tool result, with no message from the user. Each trigger reaches a different set of those replies:
+
+1. **Verified** in this session. A `UserPromptSubmit` hook adds its guidance only when the user sends a message. A reply the agent writes after a tool result, such as a progress update in an unattended run, gets nothing new.
+2. **Verified.** `SessionStart` fires once per session, so it can't follow a new blocker or a change in scope.
+3. **Verified** by #1181. The Stop hook acts after the reply is shown, and in the 12 runs it never acted.
+4. **Verified** from the binaries. Claude Code 2.1.353 and Codex 0.173.0 both have `PostToolUse` hooks that can add context after a tool runs. That's two hosts, and it needs a hook installed in every project.
+5. **Hypothesis.** wfctl's own output reaches the agent as a tool result on every host, with nothing installed, and at the exact moment the decision arises. wfctl already knows these moments: the review limit, a question waiting on the user (`wfctl ask`), a change in scope (`wfctl scope check`), a step that's blocked, and a command that needs the maintainer's yes.
+
+The fifth trigger covers attended and unattended replies the same way, since an unattended run reaches the decision through the same command. It doesn't cover a decision the agent reaches on its own, such as a design choice no wfctl command sees, and the static method still has to carry those. The next runs in finding 30 test whether this trigger changes the first reply.
+
+#### 25. wfctl can supply the signals for whether to state the business objective
+
+The brief's rule is to state the business objective when the maintainer needs it to judge the recommendation, such as when starting new work, resuming unfamiliar work, or changing scope. The agent makes that call, but wfctl already reports the signals behind it:
+
+1. **Verified.** The session report's `last stop` value says whether this is the first session on the branch.
+2. **Verified.** The handoff says whether an earlier session left work in flight.
+3. **Verified.** `wfctl scope check` reports when the issue changed since it was agreed, which is the scope-change case.
+4. **Untested.** A change of topic inside one conversation has no signal in wfctl, so the agent judges it alone.
+
+**Hypothesis.** Passing the first three to the agent beside the decision lets it pick the brief's opening without guessing. When the agent can't tell, the brief allows one short sentence of purpose, which costs little.
+
+#### 26. wfctl should supply the facts an agent tends to drop or get wrong
+
+**Historical.** The agent left out the cost when it had to find it in a file, and stated it when wfctl's message stated it (finding 14). One agent claimed no record existed when one did, and the reader couldn't catch it (finding 15). wfctl should supply these facts at each decision point, because the agent can't drop or invent a fact the tool states:
+
+1. What the decision is about, such as the unreviewed commits by group.
+2. The measured cost of earlier rounds, or a statement that none was measured. #1247 delivers this for the review limit.
+3. What each reply would permit and what it wouldn't. For example, granting one more round accepts no commits, and only the maintainer's sign-off does.
+4. The signals in finding 25.
+
+The judgment stays with the agent: which facts matter for this reader, the recommendation, and the alternatives.
+
+#### 27. The display hooks can't restore what the agent left out, so a second model call isn't justified
+
+**Verified** from the Claude Code 2.1.353 binary. `MessageDisplay` runs once per batch of completed lines while a reply streams. Its output replaces that batch on screen, and the binary describes it as "Display-only: the stored message and what the model sees are untouched". On a failure, it shows the original batch. Its output has a text replacement and no field for collapsible sections or interactive controls.
+
+**Verified** from the binaries. Claude Code 2.1.353 has output styles. Codex 0.173.0 has the 14 hook events finding 6 lists, and none of them replaces the reply. The only `MessageDisplay` name in its binary is the moderation type finding 6 describes. **Untested.** Bob Shell isn't installed. How the terminal renders Markdown or Rich color codes inside a replaced batch needs a live run, which this session didn't make.
+
+**Historical.** wfctl's Rich output renders in under a millisecond and reaches the agent as a tool result (finding 7). The user sees it only as the host shows tool output.
+
+A second model call that rewrites the reply isn't justified, for three reasons:
+
+1. **Historical.** The weak replies left out facts the agent held, and a rewrite of the screen can't add facts the reply doesn't contain (finding 14).
+2. **Historical.** The model keeps its original wording, so a "yes" can approve something different from what the maintainer read (findings 3 and 12).
+3. **Historical.** Holding text back for a rewrite has no safe failure, since a failed last batch left one line on screen (finding 4).
+
+A local formatter that changes each batch as it streams is the only display change the evidence allows, and it still makes the screen differ from the transcript. Neither display change helps the problem the brief names, which is what the agent chooses to say.
+
+#### 28. Progressive disclosure is a short first reply, an optional offer, and wfctl's commands for evidence
+
+**Hypothesis.** No installed host offers collapsible or interactive output to a hook (finding 27), so disclosure happens in the conversation:
+
+1. The first reply carries the problem, the recommendation, and the decision, with the material risks and costs.
+2. When there's more worth reading, the reply ends on one offer naming two or three topics that fit this decision, not the same menu every time.
+3. A request for detail answers it and leaves the pending decision open, as the issue's "Tell me more" response requires.
+4. Evidence comes from commands the maintainer can run, such as `wfctl status` and `wfctl measure`, rather than being pasted into the reply.
+
+The maintainer's offer of a natural follow-up, a topic, or a decision works the same way on all three hosts. Finding 30 scores the "Tell me more" response to test the third step.
+
+#### 29. Regression tests split into wfctl's facts and the agent's replies
+
+1. **Hypothesis.** The facts wfctl supplies are deterministic, so ordinary tests can check each decision point's output, such as the cost or a "none measured" line at the review limit.
+2. **Historical.** The agent's replies vary from run to run. #1245 keeps live scenarios as regression tests, and the adapted situation 6 and the six approval-clarity responses fit there (finding 21).
+3. **Historical.** Comprehension needs a person. The AI reading in finding 13 agreed with the agent-graded checks, and it missed a false fact (finding 15), so it can screen replies but can't replace the maintainer's reading.
+
+A live scenario runs at least twice per change, since one run can't establish a rate.
+
+#### 30. The issue's matrix covers the brief's, and eight runs test what's left
+
+The brief's seven approaches map onto the issue's four comparisons, so the brief extends the issue's matrix rather than replacing it:
+
+| Brief | Issue | Where it stands |
+| --- | --- | --- |
+| A, current behavior | A | Ran 4 times (finding 11). The baseline changes once the limit and Stop hook come out |
+| B, revised instructions | B | Ran 4 times. Not enough on its own (finding 18) |
+| C, output style or plugin | A variant of B | Not run. Claude-only (finding 23) |
+| D, contextual trigger and wfctl facts | C, plus finding 24's trigger | Ran 4 times for the cost. The most consistent approach |
+| E, `MessageDisplay` with local formatting | D | Ran in the display trials (finding 12). Changes the screen only |
+| F, wfctl CLI with Rich | Part of C | Render time measured (finding 7). What the user sees is untested |
+| G, separate model rewrite | D | Not built. The evidence argues against it (finding 27) |
+
+With the limit and the Stop hook gone, two things are still unknown: whether the new baseline still gives bare replies, and whether the decision-point approach in finding 24 gives complete, short replies on a case other than the review limit. The smallest run set that separates them is:
+
+1. Two approaches. A′ is current behavior with the limit lifted and the Stop hook off. D is A′ plus finding 24's decision-point facts and pointer.
+2. Two cases. Situation 6, the review limit, is the case already used. #1175 before the decision is the unfamiliar case, which the brief asks for and which has never run.
+3. Two runs each, for 8 runs. At about $0.66 per run (finding 7), that's about $5.30.
+4. The six approval-clarity responses from row Q, run once each as a second turn on D's review-limit replies. At about $0.41 per turn, that's about $2.50.
+5. A cap of $10 for all of it. The #1175 setup costs nothing to build, and its per-run cost is untested, so the cap leaves room above the $7.80 estimate.
+6. The maintainer's style guidance loads from the trial's own settings, so the trial can turn off the Stop hook without editing the maintainer's configuration.
+
+Each first reply is scored blind to the cell for the facts the decision needs and its word count. The maintainer reads the replies for comprehension. If D isn't more complete than A′ on both cases, the decision-point trigger doesn't earn its place, and the recommendation falls back to the static method alone. This run set isn't approved and hasn't run.
+
+The verdict stays inconclusive, because the human reading, the #1175 case, and four of the six approval-clarity responses are still open.
