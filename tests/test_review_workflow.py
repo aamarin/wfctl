@@ -135,7 +135,10 @@ def test_the_base_branch_reaches_the_shell_only_through_env() -> None:
 
 INSTALL = "uv sync --frozen --no-dev"
 
-CHECK = '"$GITHUB_WORKSPACE/trusted/.venv/bin/wfctl" check reviews --base "$BASE_REF"'
+CHECK = (
+    '"$GITHUB_WORKSPACE/trusted/.venv/bin/wfctl" check reviews --base "$BASE_REF" '
+    '--rules-commit "$RULES" --default-branch "$DEFAULT"'
+)
 
 IMPORT_CHECK = """\
 git rev-parse --verify "origin/$DEFAULT^{commit}"
@@ -225,3 +228,40 @@ def test_the_lint_job_runs_the_branchs_copy_of_the_import_check() -> None:
     lint = load(CI)["jobs"]["lint"]["steps"]
 
     assert "python3 .github/scripts/check_imports.py" in [s.get("run") for s in lint]
+
+
+def test_the_check_is_told_which_rules_run_and_the_default_branch() -> None:
+    """The check compares these two against the PR's head, so both have to come
+    from `main` and GitHub's event, never from `pr/` (#1318)."""
+    found = [s for s in steps() if s.get("id") == "rules"]
+    assert len(found) == 1, "no step reads the commit whose rules are running"
+    (rules,) = found
+    (check,) = [s for s in steps() if "check reviews" in s.get("run", "")]
+
+    assert rules["run"] == 'echo "sha=$(git -C trusted rev-parse HEAD)" >> "$GITHUB_OUTPUT"'
+    assert "working-directory" not in rules
+    assert check["env"]["RULES"] == "${{ steps.rules.outputs.sha }}"
+    assert check["env"]["DEFAULT"] == "${{ github.event.repository.default_branch }}"
+    assert '--rules-commit "$RULES"' in check["run"]
+    assert '--default-branch "$DEFAULT"' in check["run"]
+
+
+def test_the_trusted_checkout_is_the_default_branch_whatever_the_prs_base() -> None:
+    """A stacked PR's run must fail on `main`'s rules, and a re-run must use the
+    rules `main` has then. Left to `GITHUB_SHA`, the checkout is the commit the
+    event recorded, which a re-run reuses, and GitHub's docs don't settle
+    whether a stacked PR's event records `main` or the parent (#1318)."""
+    assert checkout("trusted")["with"]["ref"] == "${{ github.event.repository.default_branch }}"
+
+
+def test_the_import_check_runs_when_the_review_check_fails() -> None:
+    """A stacked PR always fails the review check, and a failed step skips the
+    steps after it, so the import check would never report on a stack. It runs
+    once the review step has run, whatever that step's result (#1318)."""
+    (check,) = [s for s in steps() if "check reviews" in s.get("run", "")]
+
+    assert check["id"] == "reviews"
+    assert import_step()["if"] == (
+        "${{ !cancelled() && (steps.reviews.outcome == 'success' "
+        "|| steps.reviews.outcome == 'failure') }}"
+    )

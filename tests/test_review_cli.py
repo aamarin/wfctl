@@ -2012,6 +2012,284 @@ def test_check_reviews_names_a_broken_review_key_and_its_side(
     )
 
 
+# --- check reviews: rules freshness -----------------------------------------------
+
+
+def check_with_rules(rules: str, default: str = "main", base: str = "main") -> Result:
+    return run(
+        "check", "reviews", "--base", base,
+        "--rules-commit", rules, "--default-branch", default,
+    )
+
+
+def judged_by(sha: str) -> str:
+    return f"  Judged by the review rules at main {sha[:7]}."
+
+
+def rules_older(contains: str, rules: str) -> str:
+    return (
+        f"this PR contains main {contains[:7]}, but the review rules come from main "
+        f"{rules[:7]}, which doesn't include it. Update the branch to run the check "
+        "again under the current rules."
+    )
+
+
+def update_from_main(repo: Path) -> str:
+    """Merge `origin/main` the way GitHub's "Update branch" does, and return the head."""
+    git(repo, "merge", "-q", "--no-ff", "--no-edit", "origin/main")
+    return git(repo, "rev-parse", "HEAD")
+
+
+def reviewed(repo: Path, head: str) -> None:
+    noted(repo, head, "reviewed by security", "reviewed by code")
+
+
+def test_check_reviews_fails_when_the_rules_are_older_than_the_heads_main(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """The rules commit is an ancestor of the head, so a check that only asked
+    whether the head contains it would pass a run judged by old rules (#1318)."""
+    old = push_to_main(tmp_path, repo, "m1")
+    newest = push_to_main(tmp_path, repo, "m2")
+    commit(repo, "a")
+    reviewed(repo, update_from_main(repo))
+
+    assert cause(check_with_rules(old)) == rules_older(newest, old)
+
+
+def test_check_reviews_names_the_rules_commit_on_a_pass(
+    tmp_path: Path, repo: Path,
+) -> None:
+    newest = push_to_main(tmp_path, repo, "m1")
+    commit(repo, "a")
+    reviewed(repo, update_from_main(repo))
+
+    result = check_with_rules(newest)
+
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines() == [PASS, judged_by(newest)]
+
+
+def test_check_reviews_names_the_rules_commit_above_the_closing_advice(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """Rules newer than the head's `main` still give a verdict, since GitHub's
+    up-to-date rule is what blocks that merge."""
+    push_to_main(tmp_path, repo, "m1")
+    git(repo, "merge", "-q", "--ff-only", "origin/main")
+    head = commit(repo, "fix: drop the stale ref")
+    rules = push_to_main(tmp_path, repo, "m2")
+
+    result = check_with_rules(rules)
+
+    assert result.exit_code == 1
+    assert result.output.splitlines() == [
+        "✗ 1 commit hasn't been reviewed:",
+        f"    {head[:7]} fix: drop the stale ref   (security, code)",
+        judged_by(rules),
+        CLOSING,
+    ]
+
+
+def stacked_on_parent(tmp_path: Path, repo: Path) -> str:
+    """Stack `637-x` on a pushed `637-parent`, merge a `main` newer than the
+    parent's into it, review the head, and return the parent's tip."""
+    git(repo, "checkout", "-q", "-b", "637-parent", "main")
+    parent = commit(repo, "p")
+    git(repo, "push", "-q", "origin", "637-parent")
+    git(repo, "checkout", "-q", "637-x")
+    git(repo, "merge", "-q", "--ff-only", "637-parent")
+    commit(repo, "a")
+    push_to_main(tmp_path, repo, "m1")
+    reviewed(repo, update_from_main(repo))
+    return parent
+
+
+STACKED = [
+    "✗ This PR targets 637-parent, so its review check fails until it targets main.",
+    "  Once 637-parent merges, change this PR's base to main, which runs the check "
+    "again. GitHub changes it for you only when 637-parent's branch is deleted after "
+    "the merge. A re-run of this check fails the same way, since it keeps the old base.",
+]
+
+
+def test_check_reviews_fails_a_stacked_pr_until_it_targets_main(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """A stacked PR's run keeps its base on every re-run, so a pass while it
+    targets its parent could be re-run after a retarget by hand and stand
+    under the parent's rules. Every review is in, and the check still fails,
+    but it reports the review state so the stack can be reviewed (#1318)."""
+    parent = stacked_on_parent(tmp_path, repo)
+
+    result = check_with_rules(parent, base="637-parent")
+
+    assert result.exit_code == 1
+    assert result.output.splitlines() == [
+        *STACKED, "  So far, every commit on this PR has been reviewed.",
+    ]
+
+
+def test_check_reviews_lists_a_stacked_prs_unreviewed_commits_under_the_reason(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """The review list still works on a stack, under the reason, so the stack's
+    reviews can be finished while its parent is open."""
+    parent = stacked_on_parent(tmp_path, repo)
+    head = commit(repo, "fix: drop the stale ref")
+
+    result = check_with_rules(parent, base="637-parent")
+
+    assert result.exit_code == 1
+    assert result.output.splitlines() == [
+        *STACKED,
+        "  So far, 1 commit hasn't been reviewed:",
+        f"    {head[:7]} fix: drop the stale ref   (security, code)",
+        CLOSING,
+    ]
+
+
+def test_check_reviews_judges_the_same_head_once_its_base_is_main(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """The retarget starts a run whose base is `main`, and that run judges the
+    unchanged head under `main`'s current rules."""
+    stacked_on_parent(tmp_path, repo)
+    rules = git(repo, "rev-parse", "origin/main")
+
+    result = check_with_rules(rules)
+
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines() == [PASS, judged_by(rules)]
+
+
+def test_check_reviews_fails_a_bad_rules_value_on_a_stacked_pr(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """The values are read before the base is, so a broken workflow fails with
+    its own cause rather than the stacked PR's."""
+    stacked_on_parent(tmp_path, repo)
+
+    assert cause(check_with_rules("0" * 40, base="637-parent")) == NOT_HERE.format("0" * 40)
+
+
+def test_check_reviews_without_ci_options_still_checks_a_stacked_branch(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """Only the CI gate refuses a stacked PR. Locally the branch is checked
+    against its parent, so a stack can be developed and reviewed."""
+    stacked_on_parent(tmp_path, repo)
+
+    result = run("check", "reviews", "--base", "637-parent")
+
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines() == [PASS]
+
+
+def test_check_reviews_ignores_the_heads_trunk_key_for_freshness(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """The PR can set `trunk`, so measuring against it would let the PR pick
+    a branch its old rules are current with."""
+    old = push_to_main(tmp_path, repo, "m1")
+    git(repo, "push", "-q", "origin", f"{old}:refs/heads/release")
+    newest = push_to_main(tmp_path, repo, "m2")
+    commit(repo, "wfctl.json", json.dumps({"trunk": "release"}))
+    reviewed(repo, update_from_main(repo))
+
+    assert cause(check_with_rules(old)) == rules_older(newest, old)
+
+
+NOT_HERE = "the review rules commit {} isn't in this checkout"
+
+
+@pytest.mark.parametrize(
+    ("rules", "default", "why"),
+    [
+        ("0" * 40, "main", NOT_HERE.format("0" * 40)),
+        ("nope", "main", NOT_HERE.format("nope")),
+        ("HEAD", "develop", "origin/develop doesn't exist"),
+        ("", "main", NOT_HERE.format("")),
+        ("HEAD", "", "origin/ doesn't exist"),
+        ("", "", NOT_HERE.format("")),
+    ],
+    ids=["missing", "not-a-commit", "no-branch", "empty-rules", "empty-default", "both-empty"],
+)
+def test_check_reviews_gives_no_verdict_on_a_value_it_cannot_read(
+    repo: Path, rules: str, default: str, why: str,
+) -> None:
+    """The head is fully reviewed, so a check that skipped freshness would pass."""
+    reviewed(repo, commit(repo, "a"))
+
+    assert cause(check_with_rules(rules, default)) == why
+
+
+@pytest.mark.parametrize(
+    "option", [("--rules-commit", "HEAD"), ("--default-branch", "main")],
+)
+def test_check_reviews_refuses_one_freshness_option_alone(
+    repo: Path, option: tuple[str, str],
+) -> None:
+    reviewed(repo, commit(repo, "a"))
+
+    assert cause(run("check", "reviews", "--base", "main", *option)) == (
+        "--rules-commit and --default-branch go together"
+    )
+
+
+def test_check_reviews_needs_every_merge_base_under_the_rules_commit(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """A head carrying a branch `main` later merged has two merge bases, and a
+    check of the one plain `git merge-base` prints would miss the other."""
+    git(repo, "checkout", "-q", "-b", "side", "main")
+    side = commit(repo, "s")
+    git(repo, "push", "-q", "origin", "side")
+    git(repo, "checkout", "-q", "637-x")
+    first = push_to_main(tmp_path, repo, "m1")
+    commit(repo, "a")
+    update_from_main(repo)
+    git(repo, "merge", "-q", "--no-ff", "--no-edit", "origin/side")
+    head = git(repo, "rev-parse", "HEAD")
+    reviewed(repo, head)
+    other = tmp_path / "merger"
+    subprocess.run(["git", "clone", "-q", str(tmp_path / "origin.git"), str(other)], check=True)
+    git(other, "config", "user.email", "test@test.com")
+    git(other, "config", "user.name", "Test")
+    git(other, "merge", "-q", "--no-ff", "--no-edit", "origin/side")
+    git(other, "push", "-q", "origin", "main")
+    git(repo, "fetch", "-q", "origin")
+    printed = git(repo, "merge-base", head, "origin/main")
+    assert printed in (first, side)
+    missed = side if printed == first else first
+
+    assert cause(check_with_rules(printed)) == rules_older(missed, printed)
+
+
+def test_check_reviews_gives_no_verdict_on_a_head_unrelated_to_main(repo: Path) -> None:
+    """With no merge base there is nothing for the rules commit to contain,
+    and an empty list must not read as every commit being contained."""
+    git(repo, "checkout", "-q", "--orphan", "unrelated")
+    commit(repo, "a")
+
+    assert cause(check_with_rules("origin/main")) == (
+        "this PR shares no commit with origin/main"
+    )
+
+
+def test_check_reviews_passes_a_signed_off_branch_after_an_update(
+    tmp_path: Path, repo: Path,
+) -> None:
+    """A person's sign-off has to survive "Update branch", or every update
+    would ask the person again (#1318)."""
+    head = commit(repo, "a")
+    noted(repo, head, "signed off by a person")
+    push_to_main(tmp_path, repo, "m1")
+    update_from_main(repo)
+
+    assert run("check", "reviews", "--base", "main").output.splitlines() == [PASS]
+
+
 # --- store reviews (US4) ---------------------------------------------------------
 
 

@@ -533,26 +533,82 @@ job can fail the PR on it. wfctl's own `review` CI job does that.
 
 #### PRs that were already open
 
-A `review` check that passed before you upgraded keeps its result until
-something new happens on the PR. Re-running the job doesn't help, since GitHub
-re-runs it against the base commit it first ran on, with the old wfctl. After
-the upgrade merges into your base branch:
+A PR merges only once its branch is up to date with `main`. The ruleset
+requires it (`strict_required_status_checks_policy`), so after anything merges
+into `main`, every open PR has to be updated before it can merge. The update
+starts a new `review` run, which uses the wfctl and workflow on `main` at that
+moment, so a change to the review rules reaches every open PR.
 
-1. If your CI installs wfctl from somewhere other than the base branch, point it
-   at a release with this change.
-2. List the open PRs (using `gh pr list --state open --base <base branch> --limit 1000`).
-3. Close and reopen each one (using `gh pr close <n>` then `gh pr reopen <n>`).
-   This starts a new run against the current base.
-4. If your CI runs the base branch's wfctl, check that the new run used the
-   new rules (using `gh run view <run> --log`).
-   The first `git log -1 --format=%H` line is the base commit it ran, which has
-   to be your upgrade or a later commit.
-5. Don't re-run a `review` run from before the upgrade. It can post the old
-   passing result again.
+The `review` job checks out `main` by name, so every run, re-runs included,
+uses the wfctl on `main` when the job starts. As a fail-safe, the check also
+fails a PR whose branch holds a newer `main` commit than the rules it ran with:
 
-GitHub doesn't enforce these steps. If you need it enforced, require branches to
-be up to date before merging until every open PR has a new run, since updating a
-branch starts one.
+```
+✗ can't check reviews: this PR contains main 1a2b3c4, but the review rules come from main 9f8e7d6, which doesn't include it. …
+```
+
+To update a PR before it merges:
+
+1. Merge `main` into the PR's branch (using the PR's **Update branch** button
+   with **Update with merge commit**, or `gh pr update-branch <n>`). Locally,
+   `git merge origin/main` and a plain `git push` do the same.
+2. Wait for the new `review` run. On a pass, its log names the rules it used,
+   such as `Judged by the review rules at main 9f8e7d6.`
+3. Merge the PR once every required check passes.
+
+Update an open PR by merge, not rebase. A rebase gives every commit a new ID, so
+each review group has to review the whole branch again. A clean merge needs no
+new review round, since every review and sign-off on the branch still covers the
+commits below the merge.
+
+If the merge resolves a conflict, the merge commit changes code nobody reviewed.
+`wfctl check reviews` lists that merge commit for every group, so each group
+reviews it before the PR can merge.
+
+If the PR was updated on GitHub, an agent's worktree is now behind its branch.
+Before the agent's next push, it pulls the update with a merge (using `git pull
+--no-rebase origin <branch>`). A force push would drop the merge from the
+branch, and the PR would be out of date again.
+
+#### Stacked PRs
+
+A stacked PR is one whose base is another PR's branch instead of `main`. Its
+`review` check fails until its base is `main`, even when every commit is
+reviewed:
+
+```
+✗ This PR targets 1232-parent, so its review check fails until it targets main.
+  Once 1232-parent merges, change this PR's base to main, which runs the check again. GitHub changes it for you only when 1232-parent's branch is deleted after the merge. A re-run of this check fails the same way, since it keeps the old base.
+  So far, every commit on this PR has been reviewed.
+```
+
+GitHub stores the base with each run, and a re-run keeps it. If a stacked PR's
+check could pass, a person could retarget the PR to `main` by hand and re-run
+the old check, and the PR would merge on a pass judged against its parent. The
+failure only blocks the merge into `main`. You can still develop, test, and
+review a stack:
+
+1. Every other CI check runs as usual, and the `review` job's import check runs
+   after the failed review step.
+2. The failure lists the commits no review covers, the same as on a PR to
+   `main`, so the stack's reviews can be finished while the parent is open.
+3. `wfctl check reviews --base <parent>` without the CI options checks the
+   branch against its parent and passes once every commit is reviewed.
+
+Once the parent merges, change the PR's base to `main` (using **Edit** next to
+the PR's title, or `gh pr edit <n> --base main`). GitHub makes that change for
+you only when the parent's branch is deleted after the merge, and this
+repository doesn't delete merged branches. The base change fires the `edited`
+event, which starts a new run under `main`'s current rules. Before the PR can merge, the branch still
+has to be up to date with `main`, which is the update described above.
+
+To get the same gate in your own repository, turn on
+`strict_required_status_checks_policy` in the ruleset that requires `review`.
+Then pass `--rules-commit` and `--default-branch` to `wfctl check reviews` in CI,
+as wfctl's `.github/workflows/review.yml` does, and check out the default branch
+by name for the code that runs. With both options, the check fails a stacked PR
+until it targets the default branch. If CI passes neither option, the check
+behaves as before.
 
 Each machine also needs the new wfctl, or its worktree guard still counts the
 agent's note.

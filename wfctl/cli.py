@@ -11740,6 +11740,16 @@ def check_reviews_cmd(
         help="The branch the PR merges into. CI passes it; without it the trunk "
         "is found the way the worktree guard finds it.",
     ),
+    rules_commit: str = typer.Option(
+        None, "--rules-commit",
+        help="The commit whose review rules are running. CI passes it, with "
+        "--default-branch.",
+    ),
+    default_branch: str = typer.Option(
+        None, "--default-branch",
+        help="The repository's default branch. The check fails if the head "
+        "holds a commit of it that --rules-commit doesn't.",
+    ),
 ) -> None:
     """Fail while a review group has commits on this branch it hasn't reviewed.
 
@@ -11758,6 +11768,15 @@ def check_reviews_cmd(
         _say(f"✗ can't check reviews: {cause}")
         raise typer.Exit(1)
 
+    # Against None, since an empty value from CI has to fail rather than skip
+    # the freshness check.
+    if (rules_commit is None) != (default_branch is None):
+        fail("--rules-commit and --default-branch go together")
+    judged_by = None
+    # The CI gate alone refuses a stacked PR. Without the CI options, a stacked
+    # branch is checked against its parent, so a stack can be reviewed.
+    stacked = default_branch is not None and base is not None and base != default_branch
+
     try:
         # CI checks out the PR's head, which leaves no branch checked out, so
         # there is nothing to compare `--base` against there.
@@ -11765,6 +11784,22 @@ def check_reviews_cmd(
             repo_root, "branch", "--show-current", timeout=None,
         ).stdout.strip() or None
         head = _review.head_commit(repo_root)
+        # Before the groups are read, so obsolete rules give no verdict.
+        if rules_commit is not None and default_branch is not None:
+            newer, rules = _review.newer_than_rules(
+                repo_root, head, rules_commit, default_branch,
+            )
+            # The values are read before the base is checked, so a bad one
+            # fails with its own cause on a stacked PR too.
+            if not stacked:
+                if newer is not None:
+                    fail(
+                        f"this PR contains {default_branch} {newer[:7]}, but the review "
+                        f"rules come from {default_branch} {rules[:7]}, which doesn't "
+                        "include it. Update the branch to run the check again under "
+                        "the current rules."
+                    )
+                judged_by = f"  Judged by the review rules at {default_branch} {rules[:7]}."
         refs = _review.trunk_refs(repo_root, branch=branch, trunk=base)
         groups, problems = _review_config.required_at(repo_root, head, refs[0])
         if problems:
@@ -11786,17 +11821,40 @@ def check_reviews_cmd(
     except _review.ReviewError as e:
         fail(str(e))
 
+    # A re-run keeps its event's base, so a stacked PR's run under this wfctl
+    # never passes, and a pass recorded while it targeted its parent can't
+    # stand after a retarget. A base change fires `edited`, which starts a run
+    # on the new base.
+    if stacked:
+        _say(
+            f"✗ This PR targets {base}, so its review check fails until it targets "
+            f"{default_branch}."
+        )
+        _say(
+            f"  Once {base} merges, change this PR's base to {default_branch}, which "
+            f"runs the check again. GitHub changes it for you only when {base}'s "
+            "branch is deleted after the merge. A re-run of this check fails the "
+            "same way, since it keeps the old base."
+        )
     if not owed:
+        if stacked:
+            _say("  So far, every commit on this PR has been reviewed.")
+            raise typer.Exit(1)
         _say("✓ Every commit on this PR has been reviewed.")
+        if judged_by:
+            _say(judged_by)
         return
     position = {sha: i for i, sha in enumerate(order)}
     commits = sorted(owed, key=lambda sha: position.get(sha, len(position)))
     n = len(commits)
-    _say(f"✗ {n} commit{' hasn' if n == 1 else 's haven'}'t been reviewed:")
+    owes = f"{n} commit{' hasn' if n == 1 else 's haven'}'t been reviewed:"
+    _say(f"  So far, {owes}" if stacked else f"✗ {owes}")
     width = max(len(subjects.get(sha, "")) for sha in commits)
     for sha in commits:
         subject = subjects.get(sha, "")
         _say(f"    {sha[:7]} {subject:<{width}}   ({', '.join(owed[sha])})")
+    if judged_by:
+        _say(judged_by)
     _say("  Run the review panel. If you already did, run `wfctl store reviews`.")
     raise typer.Exit(1)
 
