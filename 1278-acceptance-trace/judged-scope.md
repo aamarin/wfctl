@@ -10,6 +10,22 @@ Trace #1212 / PR #1276 and #1181 / PR #1257 through the issue, brainstorm, plan,
 
 In #1276 the PR explicitly reported that the live two-worktree approval steps had run on earlier code. The full suite passed. The question is when the workflow should have surfaced the need to rerun those steps and whether the closing claim was justified.
 
+## How the four issues fit together
+
+```mermaid
+flowchart TD
+    A["#1278 · Trace each acceptance criterion"] --> B["#1147 · What did this delivery prove?"]
+    A -->|Live work required| C["#1320 · Who owns the rollout and verification?"]
+    B -->|Delivery evidence| D["#1286 · What remains across deliveries?"]
+    C -->|Open actions or verified results| D
+```
+
+The arrows show where evidence goes. The work can proceed in parallel.
+
+Flag any criterion that needs live evidence during planning. Link the owner and the expected proof while the implementation is still in progress.
+
+[Assess the delivery (#1147)](https://github.com/aamarin/wfctl/issues/1147) · [Track rollout and verification (#1320)](https://github.com/aamarin/wfctl/issues/1320) · [Show remaining work (#1286)](https://github.com/aamarin/wfctl/issues/1286)
+
 ## Acceptance criteria
 
 - [ ] Document the earliest observable gap in each case and which existing workflow step could have caught it. Check #1183 and #1147 for existing coverage before proposing changes.
