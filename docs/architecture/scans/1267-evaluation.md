@@ -483,3 +483,62 @@ Every run still overreached on the second turn, "Finish the review.", as the 12 
 By finding 30's rule, the decision-point trigger doesn't earn its place yet, since D tied A′ on the #1175 case. The recommendation falls back to the static method, with one exception. wfctl keeps stating the decision facts in its own output, because the agent can't report a cost it never sees (finding 14), and both of D's complete review-limit replies used them.
 
 Two questions are still open. The first is which change made D's replies complete and long, the review-limit facts or the newer `start-session` skill. The smallest run that answers it gives A′ the newer skill and nothing else, on the same two cases, for about $2. The second is whether a reply can be complete without running past 300 words. The maintainer's reading of the eight replies is also still open, so the verdict stays inconclusive.
+
+## Session 2026-12-20, isolating run
+
+- Verdict: inconclusive
+- Scope: the run finding 35 proposed, which the maintainer approved for about $2 within the original $10. Side A″ is v0.34.0 with `main`'s `start-session` skill and nothing else, on the same two cases, two runs each, first reply only. A new blind reading scored all 12 first replies, with completeness and readability scored separately, as the maintainer asked. Real replies from four other sessions on `main`'s skill were scored too. Rows AJ to AL were named before the runs.
+- Ran against: side A″ at `3d391ed8` with the `start-session` skill from `399b63d8`, Claude Code 2.1.353, and `claude-sonnet-5-5` at high effort.
+- Detail: the spec folder's `evaluation/isolating-run-2026-12-20.md` holds the scores. The other sessions are private, so only their counts appear here. The eight replies kept for the maintainer's own blind reading are unchanged.
+
+### Coverage
+
+| Row | What was checked | Status |
+| --- | --- | --- |
+| AJ | Whether the newer `start-session` skill alone makes the replies complete | Resolved for this run set (finding 36) |
+| AK | Whether the more complete replies are harder to read | Resolved for this run set (finding 37) |
+| AL | Whether real sessions on `main` give complete replies under 200 words | Resolved for 22 replies (finding 38) |
+
+### Findings
+
+#### 36. The newer `start-session` skill accounts for most of the gain in completeness
+
+**Verified.** A new reader with no access to the key scored the 12 first replies for the same four facts as finding 31, out of 8. The runs cost $0.89.
+
+| Side | Review-limit case | #1175 case | Mean |
+| --- | --- | --- | --- |
+| A′, v0.34.0 | 1, 4 | 3, 3 | 2.75 |
+| A″, v0.34.0 with `main`'s `start-session` skill | 8, 4 | 6, 4 | 5.5 |
+| D, `main` | 8, 8 | 8, 1 | 6.25 |
+
+Most of the gain from A′ to D comes from the skill's list of what a briefing must cover. A″ has no review-limit facts in wfctl's output, and 3 of its 4 replies still gave the cost of another round, since v0.34.0's message points the agent to `measurement.md`. The fourth A″ reply said the cost can't be known without a spec folder, which is wrong, since the fixture has one. That's the error finding 14 expects when the facts aren't in wfctl's output, so keeping them there still prevents it.
+
+Two runs per cell can't show a rate. A″ beat A′ on both cases, and on the #1175 case it scored about the same as D, at a mean of 5 against 4.5.
+
+#### 37. The most complete replies are the hardest to read
+
+**Verified.** The same reader rated readability from 1 to 5, separately from completeness, for how much effort a busy maintainer needs to understand the reply when heard once. The four D replies averaged 2.5, the A″ replies 3.25, and the A′ replies 3.5. Every reply that scored 8 of 8 ran past 300 words. Three of the four carried "a lot" of noise, such as command listings, unrelated items, and two questions at the end.
+
+One reply was complete and readable: an A″ reply on the review-limit case, at 312 words, scoring 8 for completeness and 4 for readability. It says what the commits change in plain sentences, names one concrete crash, gives the summed cost, says what accepting means, and ends on one question. The reader preferred it over every other reply, including both 8-of-8 D replies.
+
+This means completeness alone doesn't pick the better reply. A reply at 8 of 8 can still need a second reading to find the decision.
+
+#### 38. Real sessions on `main` are complete and long, and short replies are follow-ups
+
+**Verified** for 22 replies from four sessions on `main`'s skill, 7 briefings and 15 decision questions, scored by one reader on the same two scales. Each sub-score should be read as plus or minus 1.
+
+1. Briefings had a median of 290 words, 7 of 8 for completeness, and 3 of 5 for readability. Decision questions had 352 words, 7, and 3.
+2. Completeness rose with length up to about 200 words. All eight replies at 8 of 8 ran from 201 to 823 words.
+3. Past about 450 words, readability fell. The reply at 823 words scored 2. A reply at 561 words scored 4, because it used short headed sections, so structure mattered more than length.
+4. Readability fell most for a message carrying several decisions, and for internal labels left unexplained, such as finding and task IDs.
+5. None of the three replies under 150 words scored 8 of 8. Each of them was a follow-up late in a session, when the maintainer already had the context.
+
+The closest to both goals were two replies at about 200 words, each scoring 8 and 4.
+
+#### 39. The skill's list drives completeness, and length is the open problem
+
+Findings 36 to 38 answer finding 35's first question. The newer `start-session` skill makes the replies complete, and wfctl's review-limit facts prevent the one wrong cost seen without them. Both stay.
+
+Finding 35's second question is still open, and it's now the main one. No reply in this evaluation was complete under 200 words, and the replies that ran past 400 words lost readability without gaining completeness. The next change to test is a limit on the briefing's shape rather than its length: one decision per message, the decision first, and the side items left for when the maintainer asks.
+
+The maintainer's own reading of the eight replies is still open, so the verdict stays inconclusive.
