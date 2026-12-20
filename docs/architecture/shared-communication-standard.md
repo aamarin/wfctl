@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 diagram: component
 governs: session-continuity, design-method
 supersedes: questions-asked-by-shared-method
@@ -156,3 +156,4 @@ and the copies would drift apart as each one is edited.
 ## Log
 
 - 2026-12-20  proposed    — #1181: replies that followed the asking rules were still hard to decide from, and the organization that fixes them was left to a personal skill
+- 2026-12-20  accepted    — confirmed with --yes at a terminal · drawing drawings/shared-communication-standard-component.svg sha256:7ee052b5c5b5
