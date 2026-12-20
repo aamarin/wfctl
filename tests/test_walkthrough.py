@@ -355,3 +355,66 @@ def test_a_walkthrough_escalated_under_an_id_waits_on_a_person(work: Work) -> No
     walkthrough_plan(work, "escalated as E1")
 
     assert [p.kind for p in work.check()] == ["person"]
+
+
+def shows_plan(work: Work, shows: str, obligations: list[tuple[str, str]]) -> None:
+    """A plan whose one walkthrough case C4 shows `shows`, with no evidence row,
+    and an `Obligations` row for each (id, disposition)."""
+    (work.folder / "test-plan.md").write_text(
+        "# Test plan\n\n## Obligations\n\n"
+        "| ID | Source | Expected outcome | Level | Disposition | Cases |\n"
+        "| --- | --- | --- | --- | --- | --- |\n"
+        + "".join(f"| {o} | AC1 | outcome | walkthrough | {d} | C4 |\n" for o, d in obligations)
+        + "\n## Cases\n\n| ID | Test | Shows | Fails before |\n| --- | --- | --- | --- |\n"
+        f"| C4 | walkthrough: restore with no network | {shows} | |\n"
+    )
+
+
+ACCEPTED = "accepted risk (maintainer, issue #42)"
+
+
+@pytest.mark.parametrize("rows", [
+    [("O1", ACCEPTED)],
+    [("O1", ACCEPTED), ("0O2", "planned")],
+], ids=["no-row", "mistyped-id"])
+def test_an_obligation_with_no_row_keeps_the_walkthrough_listed(
+    work: Work, rows: list[tuple[str, str]],
+) -> None:
+    """Only the obligations found in the table had to close, so a missing O2
+    dropped a walkthrough nobody ran (#1331)."""
+    work.commit("wfctl/x.py")
+    shows_plan(work, "O1, O2", rows)
+
+    assert [p.subject for p in work.check()] == ["C4 walkthrough not run"]
+
+
+def test_a_walkthrough_showing_only_obligations_with_no_row_stays_listed(work: Work) -> None:
+    """With none of them found, every found one closing is trivially true."""
+    work.commit("wfctl/x.py")
+    shows_plan(work, "O9", [("O1", ACCEPTED)])
+
+    assert [p.subject for p in work.check()] == ["C4 walkthrough not run"]
+
+
+@pytest.mark.parametrize("withdrawn", ["withdrawn (merged into O1)", "withdrawn (merged into O1)."])
+def test_a_walkthrough_closes_when_every_obligation_it_shows_closes(
+    work: Work, withdrawn: str,
+) -> None:
+    """The way out still works for a case showing more than one obligation,
+    and reads a full stop after the reason as the coverage check does."""
+    work.commit("wfctl/x.py")
+    shows_plan(work, "O1, O2", [("O1", ACCEPTED), ("O2", withdrawn)])
+
+    assert work.check() == []
+
+
+@pytest.mark.parametrize(
+    "shows", ["O1\u2013O3", "O1\u2014O3", "O1-O3"], ids=["en-dash", "em-dash", "hyphen"],
+)
+def test_an_obligation_range_reads_as_every_obligation_in_it(work: Work, shows: str) -> None:
+    """`O1–O3` with an en dash read as its two ends, so an open O2 was skipped
+    (#1327)."""
+    work.commit("wfctl/x.py")
+    shows_plan(work, shows, [("O1", ACCEPTED), ("O2", "planned"), ("O3", ACCEPTED)])
+
+    assert [p.subject for p in work.check()] == ["C4 walkthrough not run"]

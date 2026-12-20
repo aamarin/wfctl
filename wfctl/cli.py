@@ -2315,6 +2315,31 @@ def _plain_spec_dir_backup(
     )
 
 
+def _measure_at_removal(repo_root: Path, branch: str) -> None:
+    """Measure the branch so the spec push that follows carries the final
+    measurement, and never change what the hook does
+    (`removal-hook-measures-branch.md`).
+
+    Every branch is measured, as `wfctl measure` does, with or without the
+    `measure` label. A failure warns and the removal goes ahead, since the
+    measurement can be repeated from the main checkout afterward.
+    """
+    from rich.markup import escape
+
+    try:
+        from wfctl import evidence
+
+        evidence.collect(repo_root, branch)
+    except Exception as exc:  # noqa: BLE001 — a failed measurement never stops a removal
+        console.print(
+            f"[yellow]⚠[/yellow] couldn't measure {escape(branch)} ({escape(str(exc))}) — "
+            "the stored measurement is from before this removal",
+            soft_wrap=True,
+        )
+        return
+    _print_plain([f"✓ measured {branch}"])
+
+
 def _record_span(repo_root: Path | None, branch: str | None) -> None:
     """Write the removal's `worktree-span` event, and never change what the hook does.
 
@@ -2391,6 +2416,204 @@ def _store_state_at_removal(repo_root: Path | None, branch: str | None) -> None:
         )
         return
     _print_plain(_session.report_line(result))
+
+
+def _cleanup_trunk(repo_root: Path) -> str:
+    """The trunk, read the way reviews read it, fetched from `origin`, or print
+    why not and exit 1.
+
+    The fetch comes before workmux is asked anything, so a trunk that can't be
+    read stops the command with nothing listed (FR-004).
+    """
+    from rich.markup import escape
+
+    from wfctl import _review
+    from wfctl import session as _session
+
+    try:
+        trunk = _review.review_trunk(repo_root).name.removeprefix("origin/")
+    except _review.ReviewError as exc:
+        console.print(f"[red]✗[/red] couldn't find the trunk ({escape(str(exc))})", soft_wrap=True)
+        raise typer.Exit(1)
+    failed = _session.fetch_trunk(repo_root, trunk)
+    if failed is not None:
+        _print_plain([f"✗ couldn't fetch {trunk} from origin ({failed}) — nothing listed"])
+        raise typer.Exit(1)
+    return trunk
+
+
+def _cleanup_verdicts(repo_root: Path, trunk: str) -> list["_session.WorktreeVerdict"]:
+    """Every worktree's verdict, or print why workmux couldn't be read and exit 1."""
+    from wfctl import session as _session
+
+    try:
+        listing = _session.read_listing(repo_root)
+    except _session.ListingError as exc:
+        verb = "read" if exc.ran else "run"
+        _print_plain([f"✗ couldn't {verb} `workmux list --json` ({exc}) — nothing listed"])
+        raise typer.Exit(1)
+    return _session.classify_worktrees(repo_root, trunk, listing, here=repo_root)
+
+
+def _latest_release() -> str | None:
+    """The newest release tag upstream, or None when it couldn't look."""
+    upstream = _remote_state(_WFCTL_REPO)
+    if upstream is None:
+        return None
+    tags = [(v, t) for t in upstream[2] if (v := _parse_semver(t.lstrip("v")))]
+    return max(tags)[1] if tags else None
+
+
+def _cleanup_remove(repo_root: Path, trunk: str, handles: list[str]) -> int:
+    """Wire `session.remove_worktrees` to the steps other contexts own, and run it.
+
+    The steps are the ones the removal hook takes, called the same way: the
+    worktree being removed is the `repo_root` for measuring and storing, so the
+    spec store reads the layout as the hook does (plan.md PR-002).
+    """
+    import shlex
+
+    from wfctl import _spec_store, core, evidence
+    from wfctl import session as _session
+
+    first = _cleanup_verdicts(repo_root, trunk)
+    seen = [first]
+
+    def verdicts() -> list["_session.WorktreeVerdict"]:
+        # The first handle reuses the list just read. Each later one reads it
+        # again, since the worktree's agent can start work meanwhile, and a
+        # listing that fails then keeps every worktree rather than ending the
+        # run before the state push.
+        if seen:
+            return seen.pop()
+        try:
+            listing = _session.read_listing(repo_root)
+        except _session.ListingError as exc:
+            return [replace(v, action="keep", reason=f"couldn't read `workmux list` again ({exc})")
+                    for v in first]
+        return _session.classify_worktrees(repo_root, trunk, listing, here=repo_root)
+
+    def measure(path: Path, branch: str) -> "_session.StepResult":
+        try:
+            evidence.collect(path, branch)
+        except Exception as exc:  # noqa: BLE001 — any failure keeps the worktree
+            return _session.StepResult(False, (str(exc),))
+        return _session.StepResult(True)
+
+    def store_specs(spec_dir: Path, branch: str, path: Path) -> "_session.StepResult":
+        try:
+            stored = _spec_store.store(spec_dir, branch, path)
+        except Exception as exc:  # noqa: BLE001 — any failure keeps the worktree
+            return _session.StepResult(False, (f"✗ store failed: {exc}",))
+        # Stricter than the store's own exit code, and an allow-list on purpose.
+        # Only these two outcomes mean a remote holds the folder. A plain
+        # folder, one inside the main checkout, and a store with no upstream all
+        # exit 0, and each fix that excluded one such outcome by name missed the
+        # next. An ignored measurement is left out of a push that succeeds.
+        lines = list(_spec_store.report_lines(stored))
+        missing = _spec_store.left_out(stored, "measurement")
+        if missing:
+            lines.append(f"⚠ not in the spec store: {', '.join(missing)}")
+        backed_up = stored.outcome in ("stored", "already_stored")
+        # Only these two have no remote to push to. The others failed a push,
+        # and their own lines say how to run it again.
+        if stored.outcome in ("not_applicable", "committed_not_backed_up"):
+            lines.append("⚠ no remote holds it — put the spec folder in a spec store"
+                         " with an upstream, or remove the worktree yourself with"
+                         " `workmux remove`")
+        ok = backed_up and not stored.stops_removal and not missing
+        return _session.StepResult(ok, tuple(lines))
+
+    def store_state(branches: Sequence[str]) -> "_session.StepResult":
+        ok, lines, seen = True, [], set()
+        for branch in branches:
+            try:
+                target = _session.state_repo(repo_root, branch)
+                if target in seen:
+                    continue
+                seen.add(target)
+                result = _session.store_state(repo_root, branch)
+            except Exception as exc:  # noqa: BLE001 — reported, never raised
+                ok = False
+                lines.append(f"⚠ couldn't store the state dir ({exc})")
+                continue
+            ok = ok and result.exit_code == 0
+            lines += _session.report_line(result)
+        return _session.StepResult(ok, tuple(lines))
+
+    def state_command(branch: str) -> str:
+        # `wfctl store state` run from the main checkout reaches the shared
+        # repository, so a branch with its own needs it named.
+        target = _session.state_repo(repo_root, branch)
+        if target == _session.state_repo(repo_root, trunk):
+            return "wfctl store state"
+        return f"WFCTL_STATE_DIR={shlex.quote(target)} wfctl store state"
+
+    report = _session.remove_worktrees(
+        repo_root, handles,
+        verdicts=verdicts,
+        spec_home_of=lambda path, branch: (
+            resolve_spec_dir(branch, path) or core.feature_dir(branch, path)),
+        spec_dir_of=lambda path, branch: resolve_spec_dir(branch, path),
+        measure=measure,
+        store_specs=store_specs,
+        workmux_remove=lambda handle, branch: _session.run_workmux_remove(
+            repo_root, handle, branch),
+        store_state=store_state,
+        state_command=state_command,
+        say=lambda line: _print_plain([line]),
+    )
+    return report.exit_code
+
+
+@app.command("cleanup")
+def cleanup_cmd(
+    handles: list[str] = typer.Argument(None, help="With --remove, the worktrees to remove."),
+    remove: bool = typer.Option(False, "--remove", help="Save and remove the HANDLEs given."),
+) -> None:
+    """List each worktree as "remove" or "keep" with its reason, and change nothing.
+
+    A worktree reads "remove" only when its branch merged into the trunk on
+    `origin` with nothing committed after the merge, and workmux reports no
+    uncommitted changes and no agent working in it.
+
+    With --remove, each HANDLE is judged again, measured, and its spec folder
+    pushed to the spec store's remote, then judged once more. Only then is it removed with `workmux
+    remove -k`, and its branch deleted at the commit the check passed. Each
+    state repository a removal used is pushed once at the end. A failure before
+    the removal keeps that worktree and says why, and the exit is 1 unless
+    every HANDLE and its branch were removed and the state push worked.
+
+    In wfctl's own repository, a wfctl installed from a package archive or index
+    is compared only with the latest release, not with the trunk (#1322).
+    """
+    from wfctl import session as _session
+
+    if handles and not remove:
+        _print_plain(["✗ worktree handles go with --remove, as `wfctl cleanup --remove HANDLE...`"])
+        raise typer.Exit(2)
+    if remove and not handles:
+        _print_plain(["✗ --remove needs the handles of the worktrees to remove"])
+        raise typer.Exit(2)
+    repo_root = _get_repo_root_or_exit()
+    trunk = _cleanup_trunk(repo_root)
+    if not remove:
+        verdicts = _cleanup_verdicts(repo_root, trunk)
+        _print_plain([*(_session.verdict_line(v) for v in verdicts),
+                      _session.summary_line(verdicts)])
+        return
+    # After the fetch, so a directory install is compared with the trunk as it
+    # is on `origin` now. The removal's hook is the installed one, so a stale
+    # install stops everything before workmux is asked anything (FR-009).
+    currency = install.installed_is_current(
+        repo_root, trunk, latest_release=_latest_release, requirement=_WFCTL_REQUIREMENT,
+    )
+    if currency.current:
+        currency = install.hook_runs_this_wfctl()
+    if not currency.current:
+        _print_plain([f"✗ {currency.line}", f"    {currency.remedy}", "nothing removed"])
+        raise typer.Exit(1)
+    raise typer.Exit(_cleanup_remove(repo_root, trunk, handles))
 
 
 @app.command("archive-specs", hidden=True)
@@ -2538,6 +2761,11 @@ def worktree_remove_cmd(
             # save, and workmux would then delete the untracked files. The spec
             # dir survives the removal either way, so a store that raises warns
             # and the save still runs.
+            # `wfctl cleanup` measures and backs up the branch before it
+            # removes it. Measuring again here would leave a newer measurement
+            # that a failed push below wouldn't stop the removal for.
+            if os.environ.get(_session.MEASURED_ENV) != branch:
+                _measure_at_removal(repo_root, branch)
             try:
                 stored = _spec_store.store(spec_dir, branch, repo_root)
             except Exception as exc:  # noqa: BLE001
@@ -2558,6 +2786,15 @@ def worktree_remove_cmd(
                 _print_plain(lines)
         else:
             _print_plain(copied.lines)
+            if spec_dir is not None and copied.outcome != "not_applicable":
+                # A measurement written here would differ from the main
+                # checkout's copy, which stops the removal, so this layout is
+                # left unmeasured and the line says how to keep one.
+                _print_plain([
+                    f"ℹ not measured: {spec_dir} is inside the worktree — run"
+                    f" `wfctl measure {branch}` and `wfctl store specs --overwrite` first"
+                    " to keep a final measurement"
+                ])
         if stops:
             console.print()
             _print_manual_route(repo_root, branch)

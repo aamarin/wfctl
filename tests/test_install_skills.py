@@ -5298,3 +5298,61 @@ def test_the_prune_keeps_a_users_own_skill_at_a_retired_name(
     _install_layer("claude", "--prune")
 
     assert (own / "SKILL.md").read_text() == "# mine\n"
+
+
+
+# --- The workspace cleanup skill ships for every layer (#1287) ----------------
+
+_CLEANUP = "wfctl-workspace-cleanup"
+_AGENT_NAMES = re.compile(r"claude|\.claude/|codex|copilot", re.IGNORECASE)
+
+
+def _install_real_bundle_twice(monkeypatch: pytest.MonkeyPatch) -> None:
+    from importlib.resources import files
+
+    monkeypatch.setattr("wfctl.install.BUNDLE_ROOT", Path(str(files("wfctl"))))
+    for args in (["install-skills", "--yes"], ["install-skills", "--agent", "claude", "--yes"]) * 2:
+        result = runner.invoke(app, args)
+        assert result.exit_code == 0, result.output
+
+
+def test_the_cleanup_skill_and_command_reach_every_layer(
+    agent_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C11 (O12). The user reaches the cleanup through its slash command, and a
+    project the install left without it has no way to run it. Installing twice
+    is the upgrade path, which must leave both layers whole."""
+    _install_real_bundle_twice(monkeypatch)
+
+    assert (tmp_path / ".agents" / "skills" / _CLEANUP / "SKILL.md").is_file()
+    assert (tmp_path / ".agents" / "commands" / f"{_CLEANUP}.md").is_file()
+    assert (tmp_path / ".claude" / "commands" / f"{_CLEANUP}.md").is_file()
+
+
+def test_the_cleanup_skill_names_only_commands_wfctl_has_and_no_agent(
+    agent_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C12 (O12, O13). The skill holds no rule of its own, so every step it
+    takes is a wfctl command, and a command or option that doesn't exist is a
+    step an agent can't take. It names no agent, so every layer can run it
+    (`no-hardcoded-agent`). Checked against the installed files, which are the
+    ones an agent reads."""
+    import typer
+
+    _install_real_bundle_twice(monkeypatch)
+    commands = typer.main.get_command(app).commands  # type: ignore[attr-defined]
+    takes = {o for p in commands["cleanup"].params for o in p.opts}
+    skill = tmp_path / ".agents" / "skills" / _CLEANUP / "SKILL.md"
+    command = tmp_path / ".agents" / "commands" / f"{_CLEANUP}.md"
+
+    for path in (skill, command):
+        assert path.is_file(), f"{path.name} isn't installed"
+        text = path.read_text()
+        assert not _AGENT_NAMES.search(text), path
+        for sub, rest in re.findall(r"`wfctl ([a-z][a-z-]*)([^`]*)`", text):
+            assert sub in commands, f"{path.name} names `wfctl {sub}`, which doesn't exist"
+            if sub == "cleanup":
+                assert set(re.findall(r"--[a-z-]+", rest)) <= takes, rest
+    text = skill.read_text()
+    assert "`wfctl cleanup`" in text
+    assert "wfctl cleanup --remove" in text
