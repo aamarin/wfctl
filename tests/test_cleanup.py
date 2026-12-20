@@ -601,23 +601,31 @@ def test_a_handle_that_changed_since_the_list_is_kept_and_no_other_is_removed(
     assert ws.has_branch("43-unasked")
 
 
-def test_a_spec_folder_with_nowhere_to_push_counts_as_stored(
-    ws: Workspace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("layout", ["plain", "main-checkout"])
+def test_a_spec_folder_with_no_remote_keeps_its_worktree(
+    ws: Workspace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, layout: str,
 ) -> None:
-    """C19 (O19). A plain folder outside the worktree survives the removal, and
-    the store's answer that it has nowhere to push is the answer the hook acts
-    on too (FR-016)."""
-    plain = tmp_path / "plain-specs"
-    plain.mkdir()
-    ws.specs = plain
-    monkeypatch.setenv("WFCTL_SPEC_DIR", str(plain))
+    """C19 (O19). The issue asks for the measurement on a remote before the
+    worktree goes, and neither a plain folder nor one inside the main checkout
+    has a push that would put it there. Surviving the removal on this disk
+    isn't a backup. Every named worktree is still processed and told why."""
+    folder = tmp_path / "plain-specs" if layout == "plain" else ws.main / "specs"
+    folder.mkdir()
+    ws.specs = folder
+    monkeypatch.setenv("WFCTL_SPEC_DIR", str(folder))
     ws.add("41-done", merged=True)
+    ws.add("42-done", merged=True)
 
-    code, out = ws.run("--remove", "41-done")
+    code, out = ws.run("--remove", "41-done", "42-done")
 
-    assert code == 0, out
-    assert _removes(ws) == ["41-done"]
-    assert "is not backed up anywhere" in out or "not in a spec store" in out
+    assert code == 1, out
+    assert _removes(ws) == []
+    assert ws.has_branch("41-done") and ws.has_branch("42-done")
+    for handle in ("41-done", "42-done"):
+        assert f"✗ {handle}: kept — `wfctl store specs` didn't store the spec folder" in out
+    assert "no remote holds it" in out
+    why = "is not backed up anywhere" if layout == "plain" else "is inside the code repository"
+    assert why in out
 
 
 def test_a_spec_folder_inside_the_worktree_keeps_it_and_nothing_is_saved(
