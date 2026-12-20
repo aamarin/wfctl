@@ -182,7 +182,7 @@ Coverage: branch, `pytest --cov --cov-branch` on the four test files below, over
 | C20 | walkthrough | ran at 2b285b02 on 2026-12-20: fresh agents ran plan review on a plan missing a criterion (recorded as a BLOCKER), pre-open on a walkthrough that ran before a later code commit (reported stale), and both on a fully covered delivery. The plan review reply said all 4 criteria have a test entry. The pre-open reply reported a pass with no count |
 | C39 | walkthrough | ran at 2b285b02 on 2026-12-20: the testing reviewer marked the case that only checks `notes.main` is callable as a BLOCKER (TR-003) |
 | C40 | walkthrough | ran at 2b285b02 on 2026-12-20: fresh agents found the missing criterion, reran the stale walkthrough, and still listed the blocked walkthrough and escalated criterion on a second run. For the covered delivery, the plan review reply gave the count and the pre-open reply didn't. The second-run and covered pre-open agents couldn't run the tests, which needed approval. C19, C20, C39, and C40 cost $4.28 of the $8 approved on 2026-12-20, after $6.26 spent earlier |
-| C21 | walkthrough | not run: the maintainer reads the PR body's investigation section at PR review. Decides: maintainer |
+| C21 | walkthrough | ran at 2b285b02 on 2026-12-20: the maintainer read the investigation table and accepted it, with this clarification: "The investigation establishes that #1278 addresses missing planned verification and stale verification. Missing delivery evidence and failed verification leaving acceptance criteria unmet belong to #1147." (Claude Code session on branch `1278-acceptance-trace`) |
 | C34 | tests/test_coverage.py::test_a_bullet_without_a_checkbox_is_not_a_criterion, for O8 | can't fail before: added after the code was committed; passes at 81db4a4e |
 | C33 | tests/test_coverage.py::test_only_the_first_table_under_a_heading_is_read, for O17 | can't fail before: the gap analysis added it after the code was committed; passes at e368df95 |
 | Review fixes: terminal escapes, the saved criterion text, the table reader | the tests added in cc7c8ef2 | failed at cc7c8ef2, before 8f4ad3a1; passes at e368df95 |
@@ -197,6 +197,19 @@ Coverage: branch, `pytest --cov --cov-branch` on the four test files below, over
 | G2 | wfctl/evidence/_coverage.py, a list item under the criteria heading with no checkbox | supplemental case C34 |
 | G3 | wfctl/evidence/_plan_tables.py, a heading directly after a table | no case: the first-table rule it serves is covered by C33 |
 | G4 | wfctl/evidence/_coverage.py and _walkthrough.py, a pending or half-written `accepted risk` or `withdrawn` | supplemental case C41 |
+
+### Open before #1278 closes
+
+The maintainer keeps #1278 open until each row is resolved or accepted. None is accepted yet, and filing a follow-up doesn't accept it. Checked against the code at 2b285b02 on 2026-12-20.
+
+| Item | Criterion | What happens | Recommendation |
+| --- | --- | --- | --- |
+| #1329 | AC2, AC3 | `planned pending` or `exemption claimed pending` counts as coverage, against FR-003a | outstanding requirement |
+| #1331 | AC3 | an unrun walkthrough drops off when an obligation it shows has no row, against FR-013a | outstanding requirement |
+| #1327 | AC3 | an en-dash range in `Shows` reads as its two ends, so the middle obligation can drop off the same way (reported in review, not run) | resolve with #1331 |
+| #1328 | AC2 | a real criterion is missed, only with a bold heading that has a suffix after an earlier heading that mentions the criteria | edge-case limitation |
+| #1330 | AC3 | a deliberate placeholder such as `accepted risk (x, ())` closes work | edge-case limitation |
+| pre-open reply | AC4 | a passing pre-open reply listed the 4 criteria with no count | limitation the maintainer can accept |
 
 T020 wasn't applied. `research.md` is one of the plan's inputs, so editing it would send the plan back to review for a one-flag correction. `plan.md` step 3 and the code use `git log --full-history`.
 
