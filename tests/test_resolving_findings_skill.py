@@ -864,3 +864,43 @@ def test_the_core_runs_only_the_two_remedies_wfctl_prints() -> None:
         "the trunk's `wfctl.json`",
     )
     assert "if the line under it starts `run:`" not in _prose(_CORE)
+
+
+def _granted(path: Path) -> tuple[list[str], list[str]]:
+    """(Bash grants, other tools) from a skill's `allowed-tools` line."""
+    front = path.read_text().split("---")[1]
+    line = next(ln for ln in front.splitlines() if ln.startswith("allowed-tools:"))
+    bash = re.findall(r"Bash\(([^)]*)\)", line)
+    rest = re.sub(r"Bash\([^)]*\)", "", line.removeprefix("allowed-tools:")).split()
+    return bash, rest
+
+
+def test_the_core_grants_every_command_and_file_tool_it_tells_the_agent_to_use() -> None:
+    """#1298 item 14 (CodeRabbit on PR #1297). The list granted only the issue
+    and scope verbs, while the steps send the agent to `wfctl feature-paths`,
+    `wfctl corrections`, the handoff, and the spec and README it has to read
+    before calling a finding nonmaterial. An unattended run stopped at a prompt.
+
+    Only commands the core names in code spans are read, the same way the
+    implement test reads git commands, so the next one added is caught.
+    `wfctl store specs` is named only to say what it pushes, never as a step."""
+    bash, tools = _granted(_CORE)
+    text = _CORE.read_text().split("---", 2)[2]
+    commands = set()
+    for span in re.findall(r"`([^`]*)`", text):
+        span = " ".join(span.split())
+        for tool in ("wfctl ", "git "):
+            start = span.find(tool)
+            if start < 0:
+                continue
+            for part in span[start:].split("|"):
+                part = re.split(r",|\)", part)[0].strip()
+                if part.startswith(tool) and part != "wfctl store specs":
+                    commands.add(part)
+    missing = [
+        c for c in sorted(commands)
+        if not any(c == g or (g.endswith("*") and c.startswith(g[:-1])) for g in bash)
+    ]
+    assert missing == [], f"resolving-engineering-findings doesn't grant {missing}"
+    for tool in ("Read", "Glob", "Grep", "Edit", "Write"):
+        assert tool in tools, f"allowed-tools doesn't grant {tool}"
