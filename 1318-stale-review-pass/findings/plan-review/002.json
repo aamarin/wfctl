@@ -1,0 +1,133 @@
+{
+  "format": "findings 1",
+  "group": "plan-review.md",
+  "run": 2,
+  "recorded_at": "2026-12-19T22:04:44Z",
+  "reports": {
+    "plan-review.md": "3c08c5f0b30d43b04337bdcd78fdeb6be570d4852058c797895c0310695d71d1"
+  },
+  "entries": [
+    {
+      "id": "plan-review.md/002/PR-001",
+      "finding": "PR-001",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-001"
+    },
+    {
+      "id": "plan-review.md/002/PR-002",
+      "finding": "PR-002",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-002"
+    },
+    {
+      "id": "plan-review.md/002/PR-003",
+      "finding": "PR-003",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-003"
+    },
+    {
+      "id": "plan-review.md/002/PR-004",
+      "finding": "PR-004",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-004"
+    },
+    {
+      "id": "plan-review.md/002/PR-005",
+      "finding": "PR-005",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-005"
+    },
+    {
+      "id": "plan-review.md/002/PR-006",
+      "finding": "PR-006",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-006"
+    },
+    {
+      "id": "plan-review.md/002/PR-007",
+      "finding": "PR-007",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-007"
+    },
+    {
+      "id": "plan-review.md/002/PR-008",
+      "finding": "PR-008",
+      "severity": "minor",
+      "status": "open",
+      "same_as": "plan-review.md/001/PR-008"
+    },
+    {
+      "id": "plan-review.md/002/PR-009",
+      "finding": "PR-009",
+      "severity": "minor",
+      "status": "open",
+      "same_as": "plan-review.md/001/PR-009"
+    },
+    {
+      "id": "plan-review.md/002/PR-010",
+      "finding": "PR-010",
+      "severity": "minor",
+      "status": "open",
+      "same_as": "plan-review.md/001/PR-010"
+    },
+    {
+      "id": "plan-review.md/002/PR-011",
+      "finding": "PR-011",
+      "severity": "minor",
+      "status": "open",
+      "same_as": "plan-review.md/001/PR-011"
+    },
+    {
+      "id": "plan-review.md/002/PR-012",
+      "finding": "PR-012",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md e6f93bf5adde1a7dae155c0bfc05a4bf8c8aab4f"
+      }
+    },
+    {
+      "id": "plan-review.md/002/PR-013",
+      "finding": "PR-013",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md acf5a66c5f69832a422cd37ce226f9cfc7067c5f"
+      }
+    },
+    {
+      "id": "plan-review.md/002/PR-014",
+      "finding": "PR-014",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 34fa10ca290065b4cb21b283132d4ae6ec983a20"
+      }
+    },
+    {
+      "id": "plan-review.md/002/PR-015",
+      "finding": "PR-015",
+      "severity": "minor",
+      "status": "open"
+    },
+    {
+      "id": "plan-review.md/002/PR-016",
+      "finding": "PR-016",
+      "severity": "minor",
+      "status": "open"
+    }
+  ]
+}
