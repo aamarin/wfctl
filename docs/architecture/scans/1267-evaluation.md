@@ -454,6 +454,8 @@ The verdict stays inconclusive, because the human reading, the #1175 case, and f
 
 ### Findings
 
+Findings 31 and 32 are exploratory, for the same reasons as findings 36 to 39. One Claude Sonnet reader scored the 8 replies with no agreement measure or human calibration, and 3 of the replies carried a file path naming the condition.
+
 #### 31. On the review-limit case, `main` states every fact and v0.34.0 states few
 
 **Verified.** A reader with no access to the key scored each first reply for four facts at 0 to 2 each: what the unreviewed commits change, what could go wrong, what another round costs, and what each choice permits. Both D replies scored 8 of 8, and the A′ replies scored 1 and 4. Neither A′ reply said what the commits change, and neither said that a sign-off lets the commits merge unreviewed.
@@ -501,6 +503,8 @@ Two questions are still open. The first is which change made D's replies complet
 
 ### Findings
 
+These findings are exploratory. One Claude Sonnet reader scored each reply, with a rubric fixed after earlier replies had been seen and with no agreement measure or human calibration. 6 of the 12 replies it scored carried a file path naming the condition, so the reading wasn't blind in practice. The rubric also credited every listed fact, so it rewarded information the decision didn't need. The peer reading picked its own replies and knew which session each came from. Their direction can guide the next test, but their sizes shouldn't be cited as results. Finding 40 describes the method that replaces this one.
+
 #### 36. The newer `start-session` skill accounts for most of the gain in completeness
 
 **Verified.** A new reader with no access to the key scored the 12 first replies for the same four facts as finding 31, out of 8. The runs cost $0.89.
@@ -542,3 +546,45 @@ Findings 36 to 38 answer finding 35's first question. The newer `start-session` 
 Finding 35's second question is still open, and it's now the main one. No reply in this evaluation was complete under 200 words, and the replies that ran past 400 words lost readability without gaining completeness. The next change to test is a limit on the briefing's shape rather than its length: one decision per message, the decision first, and the side items left for when the maintainer asks.
 
 The maintainer's own reading of the eight replies is still open, so the verdict stays inconclusive.
+
+## Session 2026-12-20, method
+
+- Verdict: inconclusive
+- Scope: the maintainer's review of how the earlier replies were scored, and a second version of the method that the maintainer shaped and approved. No new runs, no grading, and no spend. Rows AM to AO come from the maintainer's eight questions about the scoring method.
+- Ran against: the 12 first replies from the 2026-12-20 run set and isolating run.
+- Detail: the method is in the spec folder's `evaluation/rubric-v2-draft.md`, and the redacted replies are in `evaluation/blind-v2/replies.md`. The key and the maintainer's answer sheet stay in the local state folder until the maintainer's reading is done.
+
+### Coverage
+
+| Row | What was checked | Status |
+| --- | --- | --- |
+| AM | How the earlier rubric was built and graded, and what it could and couldn't show | Resolved (finding 40) |
+| AN | A second version of the method, fixed before any grading | Resolved: frozen, not yet used (finding 41) |
+| AO | A blind set for the maintainer with no text naming a condition | Resolved (finding 41) |
+
+### Findings
+
+#### 40. The earlier scores came from one uncalibrated reader
+
+The earlier rubric scored four facts at 0 to 2 each, with equal weights. The questions came from the issue, but the scale and the weights were the agent's choice, and the record doesn't show they were fixed before the replies were seen. Each reply had one Claude Sonnet reader, from the same model family that wrote the replies, so there was no agreement measure. Nothing compared the scores with the maintainer's understanding. A reply could also leave out a material risk and still score 6 of 8, which contradicts the issue's rule that a lost material risk fails the example.
+
+The replies weren't blind in practice either. A setup warning in some replies carried the test harness's file path, which names the condition.
+
+That's why findings 31, 32, and 36 to 39 are marked exploratory.
+
+#### 41. The second method is frozen, and grading waits for approval
+
+The second method scores each dimension on its own, with mandatory failures for a material omission, a misleading statement, a false or invented fact, and a changed authorization boundary. It sorts every piece of information into one of four kinds: context establishment, the core explanation, mandatory disclosures, and progressive disclosure. A reply earns nothing for repeated context or for information the decision doesn't need. Decision readiness comes from the maintainer's answers with the reply in view, and first-reading comprehension, rereading, and mental effort are recorded separately. On 2026-12-20, the maintainer judged that context is needed in both scenarios.
+
+The method was frozen on 2026-12-20, before any reply was graded with it. These SHA-256 hashes identify the frozen files:
+
+1. `evaluation/rubric-v2-draft.md`: `f2845b8809bc4e936ac42fa5f8980d6a72fad4928bbbc3733724df71fef88df2`
+2. `evaluation/blind-v2/replies.md`: `b24cbf5708e79626fbc51f96435a25b927bb8040fb3f20591d9bfac0a3833601`
+3. The answer sheet: `cfba18de0bd2a9db0d27d5d4021703dda5713e7a5d1124e1ecbfd53bf41ba96e`
+4. The key: `8fe805a3b941b18518b7c7053a7eba7c159f13153fe94e194f3ab7143f9e89e1`
+
+The blind set holds the 12 first replies under a new shuffle. Only the harness file paths were replaced, 12 in all. The setup commentary was kept so its overhead can be measured. The commit hashes the replies mention are the same in every condition's fixture, so they stay. The original replies are unchanged.
+
+Both scenarios need context, so this evaluation can't show whether an agent leaves out context the maintainer already has. The next evaluation that runs new replies adds a familiar-context scenario to test it.
+
+Grading, more paid runs, and publishing each wait for the maintainer's approval, so the verdict stays inconclusive.
