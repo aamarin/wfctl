@@ -27,6 +27,23 @@ if TYPE_CHECKING:
     from ._issue_check import decide as decide_issue_check
     from ._issue_check import gather as gather_issue_facts
     from ._issue_check import names_no_issue
+    from ._cleanup import (
+        CleanupReport,
+        Entry as WorktreeEntry,
+        ListingError,
+        RemovalOutcome,
+        RemoveRun,
+        StepResult,
+        WorktreeVerdict,
+        classify as classify_worktrees,
+        MEASURED_ENV,
+        fetch_trunk,
+        read_listing,
+        remove as remove_worktrees,
+        run_workmux_remove,
+        summary_line,
+        verdict_line,
+    )
     from ._auto_continue import hook_main as auto_continue_main
     from ._auto_continue import QUESTION_MAX, question_line, record_question
     from ._restart import hook_main
@@ -46,7 +63,7 @@ if TYPE_CHECKING:
         trunk_label,
     )
     from ._spec_copy import CopyResult, copy_out, difference_rows
-    from ._state_store import StateStoreResult, report_line, store_state
+    from ._state_store import StateStoreResult, report_line, state_repo, store_state
 
 # Each public name, and the module and attribute it comes from.
 _LAZY = {
@@ -59,6 +76,20 @@ _LAZY = {
     "decide_issue_check": ("._issue_check", "decide"),
     "gather_issue_facts": ("._issue_check", "gather"),
     "names_no_issue": ("._issue_check", "names_no_issue"),
+    "CleanupReport": ("._cleanup", "CleanupReport"),
+    "RemovalOutcome": ("._cleanup", "RemovalOutcome"),
+    "RemoveRun": ("._cleanup", "RemoveRun"),
+    "StepResult": ("._cleanup", "StepResult"),
+    "remove_worktrees": ("._cleanup", "remove"),
+    "run_workmux_remove": ("._cleanup", "run_workmux_remove"),
+    "WorktreeEntry": ("._cleanup", "Entry"),
+    "ListingError": ("._cleanup", "ListingError"),
+    "WorktreeVerdict": ("._cleanup", "WorktreeVerdict"),
+    "classify_worktrees": ("._cleanup", "classify"),
+    "fetch_trunk": ("._cleanup", "fetch_trunk"),
+    "read_listing": ("._cleanup", "read_listing"),
+    "summary_line": ("._cleanup", "summary_line"),
+    "verdict_line": ("._cleanup", "verdict_line"),
     "hook_main": ("._restart", "hook_main"),
     "auto_continue_main": ("._auto_continue", "hook_main"),
     "QUESTION_MAX": ("._auto_continue", "QUESTION_MAX"),
@@ -81,6 +112,8 @@ _LAZY = {
     "StateStoreResult": ("._state_store", "StateStoreResult"),
     "report_line": ("._state_store", "report_line"),
     "store_state": ("._state_store", "store_state"),
+    "state_repo": ("._state_store", "state_repo"),
+    "MEASURED_ENV": ("._cleanup", "MEASURED_ENV"),
 }
 
 __all__ = [
@@ -93,6 +126,20 @@ __all__ = [
     "decide_issue_check",
     "gather_issue_facts",
     "names_no_issue",
+    "CleanupReport",
+    "RemovalOutcome",
+    "RemoveRun",
+    "StepResult",
+    "remove_worktrees",
+    "run_workmux_remove",
+    "WorktreeEntry",
+    "ListingError",
+    "WorktreeVerdict",
+    "classify_worktrees",
+    "fetch_trunk",
+    "read_listing",
+    "summary_line",
+    "verdict_line",
     "hook_main",
     "auto_continue_main",
     "QUESTION_MAX",
@@ -115,6 +162,8 @@ __all__ = [
     "StateStoreResult",
     "report_line",
     "store_state",
+    "state_repo",
+    "MEASURED_ENV",
 ]
 
 

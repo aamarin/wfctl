@@ -1161,3 +1161,113 @@ def test_a_list_that_cant_be_written_is_reported(tmp_path: Path, state_dir: Path
     assert code == 0, out
     assert "✓ kept 1 discarded review commit in " in out
     assert f"⚠ couldn't write {in_the_way}, so nothing records what was kept" in out
+
+
+# --- The hook measures the branch before its spec push (#1287) ---------------
+
+
+def _tracker(project: Path, history: Path) -> None:
+    """A tracker whose label history is `history`, so measuring reads no network."""
+    import json
+
+    folder = project / ".agents" / "trackers"
+    folder.mkdir(parents=True)
+    (folder / "fake.json").write_text(json.dumps({"verbs": {
+        "label-events": ["sh", "-c", 'cat "$0"', str(history), "{id}", "{label}"],
+    }}))
+    (project / ".wf-skills-manifest.json").write_text(json.dumps({"tracker": "fake"}))
+
+
+@pytest.mark.real_removal_measure
+@pytest.mark.parametrize("labelled", [True, False], ids=["measure-label", "no-label"])
+def test_removal_measures_the_branch_and_pushes_the_measurement_with_the_spec_folder(
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch, labelled: bool,
+) -> None:
+    """C5 (O5). A plain `workmux remove` used to lose the final measurement,
+    since nothing measured the branch before its worktree went. The hook
+    measures every branch, as `wfctl measure` does, so a branch whose issue
+    never had the `measure` label is measured too."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md")
+    history = tmp_path / "history.tsv"
+    history.write_text("labeled\t2026-12-18T01:00:00Z\n" if labelled else "")
+    _tracker(env.project, history)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+
+    code, out = _removal(monkeypatch, env)
+
+    assert code == 0, out
+    assert f"✓ measured {BRANCH}" in out
+    assert out.index(f"✓ measured {BRANCH}") < out.index("✓ stored")
+    assert f"{BRANCH}/measurement.json" in _remote_files(env.remote)
+
+
+@pytest.mark.real_removal_measure
+@pytest.mark.parametrize("measured, again", [(BRANCH, False), ("another-branch", True), (None, True)])
+def test_the_hook_does_not_measure_a_branch_the_cleanup_already_measured(
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch,
+    measured: str | None, again: bool,
+) -> None:
+    """A second measurement is newer than the one the cleanup pushed, and if its
+    push fails the removal still goes ahead, leaving the newest one here only.
+    A manual `workmux remove` sets nothing, and measures."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md")
+    calls: list[str] = []
+    monkeypatch.setattr("wfctl.evidence.collect", lambda root, branch: calls.append(branch))
+    if measured:
+        monkeypatch.setenv("WFCTL_MEASURED", measured)
+
+    code, out = _removal(monkeypatch, env)
+
+    assert code == 0, out
+    assert bool(calls) is again
+
+
+@pytest.mark.real_removal_measure
+def test_a_measurement_that_fails_warns_and_the_removal_goes_ahead(
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C6 (O6). The measurement can be repeated from the main checkout after
+    the removal, so a bug in `wfctl measure` must not strand the worktree
+    (`removal-hook-measures-branch.md`)."""
+    env = _store_setup(tmp_path)
+    _write(env.spec_dir, "spec.md")
+
+    def fails(*args: object, **kwargs: object) -> object:
+        raise RuntimeError("no logs to read")
+
+    monkeypatch.setattr("wfctl.evidence.collect", fails)
+
+    code, out = _removal(monkeypatch, env)
+
+    assert code == 0, out
+    assert (f"⚠ couldn't measure {BRANCH} (no logs to read) — the stored measurement is from"
+            " before this removal") in out
+    assert f"{BRANCH}/spec.md" in _remote_files(env.remote)
+
+
+@pytest.mark.real_removal_measure
+def test_a_spec_folder_inside_the_worktree_is_not_measured_and_the_removal_goes_on(
+    tmp_path: Path, state_dir: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C20 (O21). The hook compares a spec folder inside the worktree with the
+    main checkout's copy, and a new measurement that differs from the copy
+    there would stop the removal. So the hook doesn't measure in that layout,
+    and says which two commands keep a final measurement."""
+    calls: list[str] = []
+    monkeypatch.setattr("wfctl.evidence.collect", lambda root, branch, *a, **k: calls.append(branch))
+    repo = make_repo(tmp_path)
+    spec_dir = _spec(repo.worktree, **{"spec.md": "s\n", "measurement.json": "{}\n"})
+    dest = repo.main / "specs" / "40-feature"
+    dest.mkdir(parents=True)
+    (dest / "measurement.json").write_text("{}\n")
+
+    code, out = _remove(repo)
+
+    assert code == 0, out
+    assert (f"ℹ not measured: {spec_dir} is inside the worktree — run `wfctl measure 40-feature`"
+            " and `wfctl store specs --overwrite` first to keep a final measurement") in out
+    assert calls == []
+    assert "removal stopped" not in out
