@@ -552,14 +552,15 @@ def _counts(own: list[dict]) -> dict:
     }
 
 
-def _round_counts(own: list[dict]) -> dict:
+def _round_counts(own: list[dict], carried: Collection[str] = ()) -> dict:
     """One round's counts, or every round's together.
 
     Only an open finding is raised, since a report carries each fixed one
     forward for good. Fixed and undecided come from the latest round that has
     the defect, under whatever ID, so one decided later doesn't stay undecided
     in the total. Two findings linked within that round each count, since each
-    needs its own decision.
+    needs its own decision. A finding in `carried` is never counted as fixed,
+    since its defect was first raised in a round the branch can't confirm.
     """
     defects = _defects(own)
     last: dict[str, int] = {}
@@ -570,7 +571,7 @@ def _round_counts(own: list[dict]) -> dict:
     return {
         **_counts([f for f in own if f["status"] == "open"]),
         "by_disposition": dict(Counter(f["disposition"] for f in own if f.get("disposition"))),
-        "fixed": sum(1 for f in latest if f["status"] == "fixed"),
+        "fixed": sum(1 for f in latest if f["status"] == "fixed" and f["id"] not in carried),
         "undecided": sum(1 for f in latest
                          if f["status"] == "open" and not f.get("disposition")),
     }
@@ -589,12 +590,25 @@ def _round_dispositions(tables: list[dict], findings: list[dict], this: dict,
                                                     t["run"])), findings)
 
 
-def _round_result(table: dict, findings: list[dict]) -> dict:
+def _carried(findings: list[dict], doubtful: Collection[tuple]) -> set[str]:
+    """The findings in a confirmed round whose defect first appears in a round
+    the branch can't confirm. A report carries a sibling's fixed finding into
+    the branch's next round, and only the sibling's round shows who fixed it."""
+    defects = _defects(findings)
+    first: dict[str, tuple] = {}
+    for finding in findings:
+        key = (finding["group"], finding["run"])
+        first[defects[finding["id"]]] = min(first.get(defects[finding["id"]], key), key)
+    return {f["id"] for f in findings if (f["group"], f["run"]) not in doubtful
+            and first[defects[f["id"]]] in doubtful}
+
+
+def _round_result(table: dict, findings: list[dict], carried: Collection[str] = ()) -> dict:
     """What was decided in one round, from its group's findings."""
     if table["availability"] != "measured":
         return {"availability": "unavailable", "reason": table.get("reason")}
     own = [f for f in findings if f["run"] == table["run"]]
-    return {"availability": "measured", "round": table["run"], **_round_counts(own),
+    return {"availability": "measured", "round": table["run"], **_round_counts(own, carried),
             "by_evidence": dict(Counter(f["evidence_kind"] for f in own if f.get("evidence_kind")))}
 
 
@@ -604,9 +618,12 @@ def _round_entries(by_kind: dict[str, list[dict]], marks: dict) -> list[dict]:
     while the confirmed figures leave it out."""
     tables = sorted((t for t in by_kind["finding-table"] if t["group"] in GROUPS),
                     key=lambda t: (t["group"], t["run"]))
+    doubtful = {key for key, mark in marks["rounds"].items() if mark != _CONFIRMED}
+    found = {group: [f for f in by_kind["finding"] if f["group"] == group] for group in GROUPS}
+    carried = {group: _carried(found[group], doubtful) for group in GROUPS}
     return [{"review": t["group"].removesuffix(".md"), "round": t["run"],
              "ownership": marks["rounds"][(t["group"], t["run"])],
-             **_round_result(t, [f for f in by_kind["finding"] if f["group"] == t["group"]])}
+             **_round_result(t, found[t["group"]], carried[t["group"]])}
             for t in tables]
 
 
@@ -762,7 +779,7 @@ def _findings(by_kind: dict[str, list[dict]], marks: dict) -> dict:
         if group not in GROUPS:
             groups[group] = _counts(own)
             continue
-        groups[group] = {**_round_counts(own),
+        groups[group] = {**_round_counts(own, _carried([f for f in readable if f["group"] == group], doubtful)),
                          "unknown": _round_counts([f for f in unknown if f["group"] == group])["distinct"]}
     return {"groups": groups, "security": _security(findings),
             "effort": _effort(findings, by_kind)}
