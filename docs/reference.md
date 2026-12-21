@@ -1272,7 +1272,9 @@ unknown review "(unknown ownership)", and a confirmed plan review whose
 results are unknown "(results unknown)". The "Review rounds" table lists every
 round in the `rounds` list and marks each unknown one the same way. The line
 `wfctl measure` prints reads "reviews 2 confirmed, 3 unknown (plan 5)" when
-any review is unknown.
+any review is unknown, and "reviews 5, 2 rounds of unknown ownership (plan 5)"
+when only rounds are unknown. The `measurement.md` line leaves out a count or
+a range that the unknown reviews and rounds don't change.
 
 Unknown ownership and unavailable tokens are two different things. A review
 with unknown ownership reads its tokens as unavailable with the reason
