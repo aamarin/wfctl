@@ -136,9 +136,8 @@ factor, and a well-organized reply can be longer than a compressed summary and s
 easier to read. Brevity isn't the same as clarity.
 
 1. Start with a concise, organized explanation under a descriptive title, with inline
-   bold labels. The problem and your recommendation always appear. The business
-   objective, the impact, the decision needed, and material risks, costs, or
-   uncertainty appear when they're relevant.
+   bold labels. The problem and your recommendation always appear. The impact and
+   the decision needed appear when they're relevant.
 2. Use inline labels when the reply covers one subject or a few closely related
    decisions. Use descriptive headings when several distinct subjects need their own
    attention, or when the user asks for a deeper explanation. Choose by the information
