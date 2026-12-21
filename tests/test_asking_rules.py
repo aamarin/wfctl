@@ -1295,6 +1295,12 @@ def test_the_readme_describes_the_shared_guidance_once_and_promises_no_control()
     # issue, and a reviewer checks that the issue is open, so the README
     # mustn't credit the test with the second.
     assert "unless an open issue owns" not in about[0]
+    # The maintainer's partial-delivery review of PR #1343: "A question says
+    # who decides" read as a claim about what agents do, and nothing has shown
+    # yet that agents follow the guide. The paragraph says what ships and
+    # leaves agent behavior as unproven.
+    assert "a question says" not in about[0].lower()
+    assert "hasn't been shown" in about[0]
 
 
 def test_the_release_note_credits_the_test_only_with_what_it_checks() -> None:
@@ -1304,6 +1310,12 @@ def test_the_release_note_credits_the_test_only_with_what_it_checks() -> None:
     note = " ".join((_REPO / "changes" / "1181.change.md").read_text().split())
     assert "names the open issue" not in note
     assert "review checks that the issue is still open" in note.lower()
+    # The maintainer's partial-delivery review of PR #1343: "Every shipped
+    # skill and command that asks you something links to the guide" overstated
+    # the delivery, since seven links are still owed and an upstream-derived
+    # skill loaded directly skips its wrapper's link.
+    assert "every shipped skill and command that asks you something links" not in note.lower()
+    assert "hasn't been shown" in note
 
 
 # Wording and timing the maintainer's review of PR #1343 found in the guide and
