@@ -167,49 +167,60 @@ Reviewed: test-plan.md (planned part) 3499c4232457699314e77b2206800d6a3c3982c2 o
 
 ## Implementation
 
-Every test below is in `tests/test_asking_rules.py`, and all of them pass at 604611de.
+Coverage: no branch coverage applies, since the branch changes no Python under `wfctl/`. The tests below are in `tests/test_asking_rules.py`, and the full suite passed at 81c167c4 (13433 passed).
 
-| Case | Test | Failed at | Failing line | Passes at |
-| --- | --- | --- | --- | --- |
-| C1, C2 | test_a_file_with_no_entry_and_an_entry_with_no_file_are_both_named | 910e86b9 | `assert _broken(failures, "skills/new-skill", "rule 1")` | 83ca813f |
-| C3 | test_a_skill_that_asks_needs_a_link_a_wrapper_or_an_exception | 910e86b9 | `assert _broken(failures, "skills/asker", "rule 2")` | 83ca813f |
-| C4 | test_a_skill_reached_through_a_wrapper_passes_only_when_the_wrapper_links | 910e86b9 | `assert _broken(failures, "skills/other", "rule 2")` | 83ca813f |
-| C5 | test_an_exception_names_one_issue (5 values) | 910e86b9 | `assert _broken(failures, "skills/asker", "rule 3")` | 83ca813f |
-| C6 | test_an_exception_must_already_be_on_main | 910e86b9 | `assert _broken(failures, "skills/new", "rule 4")` | 83ca813f |
-| C7 | test_an_unreadable_main_fails_and_names_the_fetch | 910e86b9 | the assert that a failure line names `git fetch origin +refs/heads/main:refs/remotes/origin/main` | 83ca813f |
-| C8 | test_an_exception_on_a_skill_that_links_fails | 910e86b9 | `assert _broken(failures, "skills/linked", "rule 5")` | 83ca813f |
-| C9 | test_a_skill_marked_as_not_asking_explains_any_asking_phrase (4 phrases) | 910e86b9 | `assert _broken(failures, "skills/quiet", "rule 6")` | 83ca813f |
-| C10 | test_a_link_to_the_wrong_place_is_reported | existing | | 604611de |
-| C11 | test_the_shipped_inventory_passes_every_rule | 83ca813f | `assert _INVENTORY.is_file()`. After the inventory commit, it failed on 36 rule 2 lines until the links landed | d82d96bb |
-| C12 | test_every_link_opens_the_rules_in_an_installed_project | existing | | 604611de |
-| C13 | test_the_guide_states_the_required_information_before_the_defaults | 80bd1843 | `assert _DEFAULTS in headings` | 23a3a8fd |
-| C14 | test_the_guide_says_what_each_kind_of_answer_approves (6 outcomes) | 80bd1843 | `assert outcome in _flat(...)` | 23a3a8fd |
-| C16 | test_the_rules_leave_findings_and_scope_to_their_own_skill | existing | | 604611de |
-| C17 | test_the_readme_describes_the_shared_guidance_once_and_promises_no_control | 6ece1e7f | `assert len(about) == 1` (0 == 1) | 4547bac0 |
-| C21 | test_an_entry_can_stop_asking_only_by_no_longer_asking | 910e86b9 | `assert _broken(failures, "skills/flipped", "ratchet")` | 83ca813f |
-| C22 | test_an_upstream_skill_gets_its_link_through_a_wrapper | 910e86b9 | `assert _broken(failures, "skills/vendored", "upstream")` | 83ca813f |
-| C25 | test_an_asking_entry_names_its_question_types (None, guess) | 910e86b9 | `assert _broken(failures, "skills/asker", "types") is broken` | 83ca813f |
-| C26 | test_the_coherence_section_is_the_approved_text_and_nothing_repeats_it | 80bd1843 | `assert dict(guide).get(heading) == _approved(heading)` | 23a3a8fd |
-| C30 | test_the_exceptions_table_lists_exactly_the_skills_still_owed_a_link, test_the_exceptions_table_refuses_an_inventory_it_cannot_read | 9d3be424 | `assert full.returncode == 0`, `assert str(inventory) in result.stderr` (script missing) | 09ef0777 |
-| C32 | test_the_prioritization_section_is_the_approved_text_and_comes_first | 80bd1843 | `assert dict(guide).get(heading) == _approved(heading)` | 23a3a8fd |
+### Case evidence
 
-C22's real-bundle half is covered by C11 and the `upstream` rule together: on the real bundle, an upstream-derived skill passes rule 2 only through its `reached_through` file, since the `upstream` rule fails any link in its own files.
+| Case | Test | Evidence |
+| --- | --- | --- |
+| C1 | tests/test_asking_rules.py::test_a_file_with_no_entry_and_an_entry_with_no_file_are_both_named | failed at 910e86b9: `assert _broken(failures, "skills/new-skill", "rule 1")`; passes at 81c167c4 |
+| C2 | tests/test_asking_rules.py::test_a_file_with_no_entry_and_an_entry_with_no_file_are_both_named | failed at 910e86b9: `assert _broken(failures, "skills/new-skill", "rule 1")`; passes at 81c167c4 |
+| C3 | tests/test_asking_rules.py::test_a_skill_that_asks_needs_a_link_a_wrapper_or_an_exception | failed at 910e86b9: `assert _broken(failures, "skills/asker", "rule 2")`; passes at 81c167c4 |
+| C4 | tests/test_asking_rules.py::test_a_skill_reached_through_a_wrapper_passes_only_when_the_wrapper_links | failed at 910e86b9: `assert _broken(failures, "skills/other", "rule 2")`; passes at 81c167c4 |
+| C5 | tests/test_asking_rules.py::test_an_exception_names_one_issue | failed at 910e86b9: `assert _broken(failures, "skills/asker", "rule 3")`; passes at 81c167c4 |
+| C6 | tests/test_asking_rules.py::test_an_exception_must_already_be_on_main | failed at 910e86b9: `assert _broken(failures, "skills/new", "rule 4")`; the fetch-command assert added at 0d47d16a failed there; passes at 81c167c4 |
+| C7 | tests/test_asking_rules.py::test_an_unreadable_main_fails_and_names_the_fetch | failed at 910e86b9: the assert that a failure line names `git fetch origin +refs/heads/main:refs/remotes/origin/main`; passes at 81c167c4 |
+| C8 | tests/test_asking_rules.py::test_an_exception_on_a_skill_that_links_fails | failed at 910e86b9: `assert _broken(failures, "skills/linked", "rule 5")`; passes at 81c167c4 |
+| C9 | tests/test_asking_rules.py::test_a_skill_marked_as_not_asking_explains_any_asking_phrase | failed at 910e86b9: `assert _broken(failures, "skills/quiet", "rule 6")`; widened after three code reviews each found a file that asks with a phrase outside the fixed list: new phrase cases failed at 0d47d16a, 16ccb034, and 74b63370, and rule 6 now matches every form of "ask" with the word after it (research R5); passes at 81c167c4 |
+| C10 | tests/test_asking_rules.py::test_a_link_to_the_wrong_place_is_reported | reused, unchanged; passes at 81c167c4 |
+| C11 | tests/test_asking_rules.py::test_the_shipped_inventory_passes_every_rule | failed at 83ca813f: `assert _INVENTORY.is_file()`, then on 36 rule 2 lines until the links landed in d82d96bb; passes at 81c167c4 |
+| C12 | tests/test_asking_rules.py::test_every_link_opens_the_rules_in_an_installed_project | reused, unchanged; passes at 81c167c4 |
+| C13 | tests/test_asking_rules.py::test_the_guide_states_the_required_information_before_the_defaults | failed at 80bd1843: `assert _DEFAULTS in headings`; passes at 81c167c4 |
+| C14 | tests/test_asking_rules.py::test_the_guide_says_what_each_kind_of_answer_approves | failed at 80bd1843: `assert outcome in _flat(...)`; passes at 81c167c4 |
+| C15 | walkthrough: guide examples, changed callers, approval and stop rules | ran at 81c167c4: the guide is unchanged since 3c530fb5, which removed one clause, so its examples are the ones read against #1038, #1175, and the PFMS cases at fd24a100, after fd24a100 removed the unsourced export example. Each changed caller, including the six links added after review, adds only a line pointing at the guide and copies no rule from it. No new text changes what needs approval, when an agent stops, or a security rule. Pass |
+| C16 | tests/test_asking_rules.py::test_the_rules_leave_findings_and_scope_to_their_own_skill | reused, unchanged; passes at 81c167c4 |
+| C17 | tests/test_asking_rules.py::test_the_readme_describes_the_shared_guidance_once_and_promises_no_control | failed at 6ece1e7f: `assert len(about) == 1` (0 == 1); passes at 81c167c4 |
+| C18 | walkthrough: grade the recorded replies in `evaluation/grading.md` | graded in `evaluation/grading.md` before the review fixes; not rerun at 81c167c4. Every graded transcript was recorded before this delivery, and no commit since the grading changed the guide, so a rerun grades the same text. A rerun costs a fresh-context grading agent. Unverified at 81c167c4 until rerun or accepted. Decides: maintainer |
+| C19 | the full test suite | reused, unchanged; passes at 81c167c4: 13433 passed, 1 skipped, 22 xfailed |
+| C20 | walkthrough: `shared-communication-standard.md` against the criterion | ran at 81c167c4: the record separates the required information from the shipped defaults and names clarity as a default. Pass |
+| C21 | tests/test_asking_rules.py::test_an_entry_can_stop_asking_only_by_no_longer_asking | failed at 910e86b9: `assert _broken(failures, "skills/flipped", "ratchet")`; passes at 81c167c4 |
+| C22 | tests/test_asking_rules.py::test_an_upstream_skill_gets_its_link_through_a_wrapper | failed at 910e86b9: `assert _broken(failures, "skills/vendored", "upstream")`; the real-bundle half is C11 with the `upstream` rule; passes at 81c167c4 |
+| C23 | walkthrough: each exception's owning issue | ran at 81c167c4: #1246 (opening-a-change and its command), #1041 (plan-walkthrough and its command), and #1298 (plan-review, speckit-implement, and its command) are all open. `origin/main` has no inventory, so no exception is a handover. The PR body asks the human reviewer to confirm each owning issue. Pass |
+| C24 | walkthrough: installed guide, sample question, two graded sample replies | graded at fd24a100 (guide blob a8e4d667), and the guide matched again after 3c530fb5's install; not rerun at 81c167c4. The guide and the three skills it was opened from are unchanged since. A rerun costs a fresh-context grading agent. Unverified at 81c167c4 until rerun or accepted. Decides: maintainer |
+| C25 | tests/test_asking_rules.py::test_an_asking_entry_names_its_question_types | failed at 910e86b9: `assert _broken(failures, "skills/asker", "types") is broken`; passes at 81c167c4 |
+| C26 | tests/test_asking_rules.py::test_the_coherence_section_is_the_approved_text_and_nothing_repeats_it | failed at 80bd1843: `assert dict(guide).get(heading) == _approved(heading)`; passes at 81c167c4 |
+| C27 | walkthrough: grade each recorded reply as a whole | graded in `evaluation/grading.md`; not rerun at 81c167c4, for C18's reason. Unverified at 81c167c4 until rerun or accepted. Decides: maintainer |
+| C28 | walkthrough: grade recorded replies for over-explaining | graded in `evaluation/grading.md`; not rerun at 81c167c4, for C18's reason. Unverified at 81c167c4 until rerun or accepted. Decides: maintainer |
+| C29 | walkthrough: reuse of #1267 evidence | graded in `evaluation/grading.md`; not rerun at 81c167c4, for C18's reason. Unverified at 81c167c4 until rerun or accepted. Decides: maintainer |
+| C30 | tests/test_asking_rules.py::test_the_exceptions_table_lists_exactly_the_skills_still_owed_a_link | failed at 9d3be424: `assert full.returncode == 0` and `assert str(inventory) in result.stderr` (script missing); passes at 81c167c4 |
+| C31 | walkthrough: closing keywords, open criteria, and the exceptions table in the PR body | the commit half passed at 81c167c4: none of the 25 commits carries a closing keyword for #1181. The PR body half runs once the body is drafted |
+| C32 | tests/test_asking_rules.py::test_the_prioritization_section_is_the_approved_text_and_comes_first | failed at 80bd1843: `assert dict(guide).get(heading) == _approved(heading)`; passes at 81c167c4 |
+| C33 | walkthrough: what deserves the user's attention | graded in `evaluation/grading.md`; not rerun at 81c167c4, for C18's reason. Unverified at 81c167c4 until rerun or accepted. Decides: maintainer |
+| C34 | walkthrough: nothing required left out | graded in `evaluation/grading.md`, with the seeded variant failing as expected; not rerun at 81c167c4, for C18's reason. Unverified at 81c167c4 until rerun or accepted. Decides: maintainer |
+| C35 | walkthrough: the 13 upstream-derived skill folders | ran at 81c167c4: `git diff origin/main --stat` over the 13 folders prints nothing. Pass |
+| C36 | walkthrough: organization and detail sections against the rules they took over | ran at 81c167c4: the guide is unchanged since 3c530fb5. No sentence in the organization or detail section restates coherence steps 1 or 5, the business-objective rule, or prioritization items 4 or 5. Pass |
 
-### Walkthroughs
+### Gaps
 
-- C15, at fd24a100: the failed-export example had no recorded source. It shipped in bb6a460d, from none of #1038, #1175, or a PFMS case, so fd24a100 removed it. No changed caller copies a rule from the guide, and the new text adds no approval, stop, or security rule. Pass after fd24a100.
-- C20: `shared-communication-standard.md` separates the required information from the shipped defaults and names clarity as a default. Pass.
+The analysis ran and found none. The one new production script, `.github/scripts/asking_exceptions.py`, runs only as a subprocess, so coverage can't trace it. Its three decisions each have a test: the default path and the path argument in C30's first test, and a missing or malformed file in C30's second, which checks the exit code and that the message names the file.
+
+### Walkthrough notes
+
+- C15, at fd24a100: the failed-export example had no recorded source. It shipped in bb6a460d, from none of #1038, #1175, or a PFMS case, so fd24a100 removed it.
 - C24, at fd24a100 (blob a8e4d667): the installed guide matches the source and opens from end-session, pre-open, and the `speckit.specify` command. The sample question carries all five required items. That's a self-check by the writing session, so it's recorded as an evidence limit. A fresh-context subagent graded the two replies. Reply A (a review round on unfamiliar work) fails C27 on Q3, since no line says what the fix is or that it's central to the delivery. The grader called that borderline. It passes C33, and passes C34 with one caveat: the cost is given as 15 minutes of reviewer time, with no token figure. Reply B (a simple question) passes C28. After 3c530fb5, the skills were installed again and the guide still matches. The change only removed a clause, so the samples weren't regraded.
 - C34 seeded variant: Reply A with its remaining-risk paragraph removed fails on the missing material risk, as expected.
 - C18, C27, C28, C29, C33, C34: graded in `evaluation/grading.md`, with C5 and C8 graded in the state folder.
-- C23: all three owning issues are open. #1246 owns opening-a-change, #1041 owns plan-walkthrough, and #1298 owns plan-review, speckit-implement, and its command. There's no handover, since `origin/main` has no inventory yet. The PR body asks the human reviewer to confirm each owning issue.
-- C35: `git diff origin/main --stat` over the 13 upstream-derived folders prints nothing. Pass.
-- C36, at 3c530fb5: organization item 1 said the business objective appears "when they're relevant". That restated coherence step 1 in a weaker form, so 3c530fb5 removed it. No other sentence restates coherence 1 or 5, or prioritization 4 or 5. Pass after 3c530fb5.
-- C31: no commit message on the branch carries a closing keyword for #1181. The PR body half runs when the body is drafted.
-
-### Gap analysis
-
-The branch changes no Python under `wfctl/`, so there's no branch coverage of package lines to compare. The one new production script, `.github/scripts/asking_exceptions.py`, runs only as a subprocess, so coverage can't trace it. Its three decisions each have a test. The default path and the path argument are both covered by C30's first test. A missing file and a malformed one are both covered by C30's second test, which checks the exit code and that the message names the file.
+- C36, at 3c530fb5: organization item 1 said the business objective appears "when they're relevant". That restated coherence step 1 in a weaker form, so 3c530fb5 removed it.
 
 ### Decisions in the changed code
 
