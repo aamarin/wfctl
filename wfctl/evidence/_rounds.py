@@ -14,7 +14,7 @@ import hashlib
 import json
 import re
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from wfctl import _plan_review, _review, core
@@ -83,6 +83,9 @@ class RecordedRound:
     count: int
     undecided: int
     path: Path
+    # False when the branch's event log refused the `review-round` event, so a
+    # shared folder's measurement will read the round's ownership as unknown.
+    ownership_logged: bool
 
 
 # --- the report -------------------------------------------------------------------
@@ -385,16 +388,33 @@ def undecided_majors(spec_dir: Path) -> list[str]:
 # --- recording a round --------------------------------------------------------------
 
 
-def record_round(repo_root: Path, spec_dir: Path, review: str, table: Path) -> RecordedRound:
+def record_round(repo_root: Path, spec_dir: Path, review: str, table: Path, state_dir: Path) -> RecordedRound:
     """Write one entry for each finding in `review`'s current report, with the
-    decisions `table` gives. A refusal writes no round, though it can list the
-    number of one that had none."""
+    decisions `table` gives, and log the save to the branch's event log in
+    `state_dir`. A refusal writes no round and logs nothing, though it can list
+    the number of one that had none.
+
+    The event is the only evidence a measurement has that a round in a spec
+    folder siblings share is this branch's, and only this save knows whether it
+    created the round (`measurement-evidence-kept-with-specs`).
+    """
     # On the folder, not on a file in it, since `wfctl store specs` pushes every file there.
     with locked(spec_dir):
-        return _record(repo_root, spec_dir, review, table)
+        saved, created, recorded_at = _record(repo_root, spec_dir, review, table)
+        # Inside the lock, so a sibling's save can't rewrite the file between
+        # the save and the checksum the event gives for it.
+        try:
+            core.append_event(state_dir, "review-round", review=review, round=saved.round,
+                              created=created, recorded_at=recorded_at, checksum=_checksum(saved.path))
+        except OSError:
+            # The round is saved, and failing now would invite a re-record that
+            # changes nothing. The caller warns instead.
+            return replace(saved, ownership_logged=False)
+    return saved
 
 
-def _record(repo_root: Path, spec_dir: Path, review: str, table: Path) -> RecordedRound:
+def _record(repo_root: Path, spec_dir: Path, review: str, table: Path) -> tuple[RecordedRound, bool, str]:
+    """The saved round, whether this save created it, and its `recorded_at`."""
     data, reported = load_report(spec_dir, review)
     digest = hashlib.sha256(data).hexdigest()
     listed = _list_every_round(spec_dir) if review == PLAN else {}
@@ -437,7 +457,8 @@ def _record(repo_root: Path, spec_dir: Path, review: str, table: Path) -> Record
         # Only the rounds this save wrote get a checksum. One that had none before
         # never gets one, since nothing vouches for it.
         _write_list(spec_dir, listed | {n: _checksum(p) for n, p in round_files(spec_dir, PLAN) if n in vouched})
-    return RecordedRound(review, number, len(entries), len(_undecided(entries)), path)
+    saved = RecordedRound(review, number, len(entries), len(_undecided(entries)), path, True)
+    return saved, current is None, record["recorded_at"]
 
 
 def _rows(table: list[object], reported: list[Reported]) -> dict[str, dict]:
