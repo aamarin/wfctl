@@ -242,7 +242,11 @@ same close as the hook; nothing here can tell the two apart, and it does not try
    **Ask as each step is written.** An attended session gets the question. A run
    where nobody answers takes the action rather than stopping on the question —
    there is no mode to read that says which of the two this is, and reading one
-   would be the second permission system this replaced.
+   would be the second permission system this replaced. So when you ask, say
+   what you'll do if nobody answers, so the user doesn't read the question as a
+   promise to wait.
+
+   Before you ask, read `.agents/skills/start-session/references/asking-the-user.md` (or `../start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) and follow it.
 
    **If the host refuses, report it rather than routing around it.** Reaching
    for `gh` or another client directly defeats the one gate that exists. What

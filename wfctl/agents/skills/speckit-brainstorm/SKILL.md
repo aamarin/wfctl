@@ -24,7 +24,7 @@ wfctl — as `false`; the mode is the thing that removes a human, so an
 inconclusive read has to leave one in.
 
 When the answer is `false`, read
-`.agents/skills/start-session/references/asking-the-user.md` before the first
+`.agents/skills/start-session/references/asking-the-user.md` (or `../start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) before the first
 question, and follow it for each design question and each approval you ask for.
 
 `true` moves where the approval happens, and this skill is where that override

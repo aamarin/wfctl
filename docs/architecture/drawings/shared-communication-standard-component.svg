@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 590" width="960" height="590" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
+    .required-box { fill: #f6f8fa; stroke: #1f2328; stroke-width: 2.5; }
+    .default-box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .name { fill: #1f2328; font-weight: 600; font-size: 14px; }
+    .label { fill: #1f2328; }
+    .note { fill: #59636e; font-style: italic; }
+    .caption { fill: #59636e; font-size: 13px; }
+    .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .planned-edge { stroke: #57606a; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+    .head { fill: #57606a; }
+    .refused-edge { stroke: #cf222e; stroke-width: 2; fill: none; }
+    .refused-label { fill: #cf222e; font-weight: 600; }
+    .group { fill: none; stroke: #8c959f; stroke-width: 1; stroke-dasharray: 3 3; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .box, .default-box { fill: #161b22; stroke: #8b949e; }
+      .required-box { fill: #161b22; stroke: #e6edf3; }
+      .group { stroke: #6e7681; }
+      .name, .label { fill: #e6edf3; }
+      .note, .caption { fill: #9198a1; }
+      .edge, .planned-edge { stroke: #8b949e; }
+      .head { fill: #8b949e; }
+      .refused-edge { stroke: #ff7b72; }
+      .refused-label { fill: #ff7b72; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="590" rx="8" class="bg"/>
+
+  <rect x="20" y="30" width="250" height="240" rx="8" class="group"/>
+  <text x="34" y="52" text-anchor="start" class="name">user interaction</text>
+  <rect x="40" y="60" width="210" height="50" rx="6" class="box"/>
+  <text x="145" y="90" text-anchor="middle" class="name">speckit.clarify wrapper</text>
+  <rect x="40" y="125" width="210" height="50" rx="6" class="box"/>
+  <text x="145" y="155" text-anchor="middle" class="name">speckit-orchestrate</text>
+  <rect x="40" y="190" width="210" height="50" rx="6" class="box"/>
+  <text x="145" y="220" text-anchor="middle" class="name">other interactive skills</text>
+
+  <rect x="340" y="30" width="280" height="360" rx="8" class="group"/>
+  <text x="354" y="52" text-anchor="start" class="name">communication standard</text>
+  <rect x="360" y="70" width="240" height="150" rx="6" class="required-box"/>
+  <text x="480" y="94" text-anchor="middle" class="name">required information</text>
+  <text x="480" y="112" text-anchor="middle" class="note">always applies</text>
+  <text x="480" y="138" text-anchor="middle" class="label"><tspan x="480" dy="0">who decides</tspan><tspan x="480" dy="1.3em">risks, unknowns, and costs</tspan><tspan x="480" dy="1.3em">what each approval permits</tspan><tspan x="480" dy="1.3em">which approvals stay separate</tspan><tspan x="480" dy="1.3em">when to wait for an answer</tspan></text>
+  <rect x="360" y="260" width="240" height="110" rx="6" class="default-box"/>
+  <text x="480" y="282" text-anchor="middle" class="name">shipped defaults</text>
+  <text x="480" y="299" text-anchor="middle" class="note">can be overridden later</text>
+  <text x="480" y="322" text-anchor="middle" class="label"><tspan x="480" dy="0">organization</tspan><tspan x="480" dy="1.3em">progressive disclosure</tspan><tspan x="480" dy="1.3em">clarity</tspan></text>
+
+  <line x1="270" y1="150" x2="338" y2="150" class="edge" marker-end="url(#arrow)"/>
+  <text x="304" y="142" text-anchor="middle" class="label">uses</text>
+
+  <rect x="740" y="70" width="200" height="50" rx="6" class="box"/>
+  <text x="840" y="100" text-anchor="middle" class="name">findings method</text>
+  <line x1="600" y1="95" x2="738" y2="95" class="edge" marker-end="url(#arrow)"/>
+  <text x="670" y="87" text-anchor="middle" class="label">if a finding</text>
+
+  <rect x="740" y="170" width="200" height="160" rx="6" class="box"/>
+  <text x="840" y="255" text-anchor="middle" class="name">reply to the user</text>
+  <line x1="840" y1="120" x2="840" y2="168" class="edge" marker-end="url(#arrow)"/>
+  <text x="832" y="149" text-anchor="end" class="label">whether the user decides</text>
+  <line x1="600" y1="195" x2="738" y2="195" class="edge" marker-end="url(#arrow)"/>
+  <text x="670" y="187" text-anchor="middle" class="label">always included</text>
+  <line x1="600" y1="300" x2="738" y2="300" class="edge" marker-end="url(#arrow)"/>
+  <text x="670" y="292" text-anchor="middle" class="label">shapes presentation</text>
+
+  <rect x="740" y="440" width="200" height="50" rx="6" class="box"/>
+  <text x="840" y="470" text-anchor="middle" class="name">personal skill</text>
+  <line x1="840" y1="440" x2="840" y2="332" class="edge" marker-end="url(#arrow)"/>
+  <text x="832" y="390" text-anchor="end" class="label">sets voice and tone</text>
+
+  <rect x="360" y="440" width="240" height="60" rx="6" class="default-box"/>
+  <text x="480" y="465" text-anchor="middle" class="name">user preferences</text>
+  <text x="480" y="484" text-anchor="middle" class="note">planned, #1338</text>
+  <line x1="480" y1="440" x2="480" y2="372" class="planned-edge" marker-end="url(#arrow)"/>
+  <text x="492" y="410" text-anchor="start" class="label">overrides defaults only</text>
+
+  <path d="M360,470 H310 V240 H390 V222" class="refused-edge"/>
+  <text x="390" y="223" text-anchor="middle" class="refused-label">✗</text>
+  <text x="300" y="360" text-anchor="end" class="refused-label">removes required information</text>
+
+  <text x="20" y="570" text-anchor="start" class="caption">wfctl's standard always includes the required information and ships defaults a user can later override, and a personal skill sets only voice and tone.</text>
+</svg>
