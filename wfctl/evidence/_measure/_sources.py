@@ -377,7 +377,7 @@ def pass_records(records: list[dict], sections: list[dict], *,
     seen: Counter[str] = Counter()
 
     def add(kind: str, ts: str, session: str | None, writer: str | None, recorded: bool,
-            section: dict | None = None) -> None:
+            section: dict | None = None, *, wrote: bool = True) -> None:
         identity = f"{kind}/{session}/{writer}" if writer else f"{kind}/{ts}"
         seen[identity] += 1
         if seen[identity] > 1:
@@ -386,6 +386,10 @@ def pass_records(records: list[dict], sections: list[dict], *,
         passes.append({
             "kind": "review-pass", "id": identity, "ts": ts, "source": "agent", "type": kind,
             "session": session, "writer": writer, "recorded": recorded, "attribution": "inferred",
+            # Whether the branch's own logs hold the reviewer's write. A skill
+            # read places a reviewer the branch started, not a review it wrote,
+            # so in a shared folder only a write confirms the pass.
+            "wrote": wrote and session is not None,
             "verdict": found.get("verdict"), "reason": found.get("reason"),
             "from_fixes": found.get("from_fixes"), "inputs": found.get("inputs"),
             "severities": found.get("severities"),
@@ -417,7 +421,8 @@ def pass_records(records: list[dict], sections: list[dict], *,
             continue
         write = inside[-1]
         taken.add((write["session"], write["subagent"]))
-        add("plan", write["ts"], write["session"], write["subagent"], True, section)
+        add("plan", write["ts"], write["session"], write["subagent"], True, section,
+            wrote=write["kind"] == "report-write")
     # A write by the main session that no section took is the coordinator
     # editing the review, not a reviewer that stopped partway.
     for write in {(w["session"], w["subagent"]): w for w in plan if w["subagent"]}.values():
@@ -440,7 +445,8 @@ def pass_records(records: list[dict], sections: list[dict], *,
                  if r["kind"] == "call" and r.get("slot")}
     for read in records:
         if read["kind"] == "skill-read" and (read["session"], read["subagent"]) not in reported:
-            add(read["name"].split("-")[0], read["ts"], read["session"], read["subagent"], False)
+            add(read["name"].split("-")[0], read["ts"], read["session"], read["subagent"], False,
+                wrote=False)
     return passes
 
 

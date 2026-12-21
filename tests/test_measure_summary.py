@@ -551,7 +551,7 @@ def a_testing_pass(writer: str, minute: int, nth: int = 1) -> dict:
     pass gets `/2` on its ID."""
     identity = f"testing/s1/{writer}" + (f"/{nth}" if nth > 1 else "")
     return {"kind": "review-pass", "id": identity, "ts": T.format(minute), "source": "agent",
-            "type": "testing", "session": "s1", "writer": writer, "recorded": True,
+            "type": "testing", "session": "s1", "writer": writer, "recorded": True, "wrote": True,
             "attribution": "inferred", "verdict": None, "reason": None, "from_fixes": None,
             "inputs": None, "severities": None, "method": {}}
 
@@ -669,7 +669,7 @@ def a_plan_pass(minute: int, writer: str | None = None, *, recorded: bool = True
     return {"kind": "review-pass", "id": f"plan/s1/{writer}" if writer else f"plan/{T.format(minute)}",
             "ts": T.format(minute), "source": "agent", "type": "plan",
             "session": "s1" if writer else None, "writer": writer, "recorded": recorded,
-            "attribution": "inferred", "verdict": verdict if recorded else None, "reason": "first",
+            "wrote": writer is not None, "attribution": "inferred", "verdict": verdict if recorded else None, "reason": "first",
             "from_fixes": 0, "inputs": "abc", "severities": severities or {"major": 2},
             "method": {"wfctl": "1.0"}}
 

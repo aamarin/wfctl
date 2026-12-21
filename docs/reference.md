@@ -1218,7 +1218,9 @@ branch's reviews doesn't count, since a sibling can record one at the same
 time. The marks follow these rules:
 
 1. A review group run read from the branch's own run folder is confirmed, and
-   so is a testing review built from the branch's own writes.
+   so is a testing review built from the branch's own writes. A reviewer that
+   only read the plan or testing review skill reads unknown, since the read
+   shows the branch started a reviewer but not that it wrote a review.
 2. A plan review is confirmed when the branch's logs hold its reviewer's write
    to `plan-review.md`. Its verdict and finding counts still read unknown,
    since only their times pair a scan section with a review. The round it

@@ -179,10 +179,12 @@ def _ownership(by_kind: dict[str, list[dict]], shared: bool) -> dict:
     Only the branch's own records confirm anything, and timing never does,
     since a sibling working at the same time records its rounds and sections
     between the branch's. A review group run comes from the branch's own state
-    folder and a testing pass from its own writes, so both are confirmed. A
-    plan pass is confirmed as having run when its `plan-review.md` write is in
-    the branch's logs, but only timing pairs it with a scan section, so its
-    results stay unknown. A round is confirmed by the one `review-round` event
+    folder, so it's confirmed. A plan or testing pass is confirmed only when
+    its reviewer's write is in the branch's logs. A reviewer that only read the
+    skill was started by the branch, but nothing shows it wrote the review,
+    and a plan reader is paired with a section by time alone. A plan pass's
+    results stay unknown even with its write, since only timing pairs it with
+    a scan section. A round is confirmed by the one `review-round` event
     that created it, matched on the file's `recorded_at`, which a re-record
     keeps and a sibling's round of the same number doesn't share.
     """
@@ -194,12 +196,16 @@ def _ownership(by_kind: dict[str, list[dict]], shared: bool) -> dict:
                 "passes": {p["id"]: _both_confirmed() for p in by_kind["review-pass"]},
                 "rounds": {(t["group"], t["run"]): dict(_CONFIRMED) for t in tables}}
     for review_pass in by_kind["review-pass"]:
-        if review_pass["type"] == "testing":
+        # A pass rebuilt from records an older rule stored carries no `wrote`,
+        # and that reads as no write, never as one.
+        if review_pass.get("wrote") is not True:
+            passes[review_pass["id"]] = {"review": _unknown("no-own-write"),
+                                         "results": _unknown("no-own-write")}
+        elif review_pass["type"] == "testing":
             passes[review_pass["id"]] = _both_confirmed()
-            continue
-        passes[review_pass["id"]] = {
-            "review": dict(_CONFIRMED) if review_pass.get("session") else _unknown("no-own-write"),
-            "results": _unknown("shared-plan-results")}
+        else:
+            passes[review_pass["id"]] = {"review": dict(_CONFIRMED),
+                                         "results": _unknown("shared-plan-results")}
     logged = [e for e in by_kind["event"] if e["event"] == "review-round" and e.get("created") is True]
     for table in tables:
         creating = [e for e in logged
