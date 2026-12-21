@@ -569,7 +569,10 @@ def save_scope(
 
     decided = any(value is not None for value in (by, where, reason))
     if decided:
-        problem = _decision_problem({"--by": by, "--where": where, "--reason": reason})
+        # A decision covers the text the maintainer was shown, so a save that
+        # names no text could take in an edit made after they read it.
+        problem = _decision_problem(
+            {"--issue-text": issue_text, "--by": by, "--where": where, "--reason": reason})
         if problem is not None:
             return problem
     elif damage:

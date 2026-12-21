@@ -28,6 +28,11 @@ def blob(text: str) -> str:
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
+# A decided save names the text it was read from (#1298), and these cases save
+# the issue as `ISSUE` holds it.
+READ = ["--issue-text", blob(ISSUE)]
+
+
 def flat(text: str) -> str:
     return " ".join(text.split())
 
@@ -449,7 +454,7 @@ def test_a_save_the_plan_contradicts_needs_the_maintainers_decision(
     assert "the maintainer decides" in flat(" ".join(direct.lines))
     assert branch.saved() == {}
 
-    code, _ = branch.run("save", *DECISION)
+    code, _ = branch.run("save", *DECISION, *READ)
     assert code == 0
     assert "| Andre | issue #42 | The new criterion is wanted |" in (
         branch.folder / _scope.CHANGES).read_text()
@@ -493,10 +498,10 @@ def test_a_save_with_half_a_decision_writes_nothing(
     before = branch.saved()
 
     given = dict(zip((o.removeprefix("--") for o in options[::2]), options[1::2]))
-    direct = _scope.save_scope(branch.root, "42-keep-commits", **given)
+    direct = _scope.save_scope(branch.root, "42-keep-commits", issue_text=blob(ISSUE), **given)
 
     assert (direct.exit_code, direct.refusal) == (1, name)
-    assert branch.run("save", *options)[0] == 1
+    assert branch.run("save", *options, *READ)[0] == 1
     assert branch.saved() == before
 
 
@@ -544,7 +549,7 @@ def test_a_save_over_a_damaged_record_replaces_all_three_files(branch: Branch) -
     branch.recorded(agreed="old\n")
     assert _scope.save_scope(branch.root, "42-keep-commits").refusal == "record-damaged"
 
-    assert branch.run("save", *DECISION)[0] == 0
+    assert branch.run("save", *DECISION, *READ)[0] == 0
     assert (branch.folder / _scope.AGREED).read_text() == ISSUE
     assert (branch.folder / _scope.JUDGED).read_text() == ISSUE
     assert branch.run("check")[0] == 0
@@ -557,7 +562,7 @@ def test_a_save_from_an_unread_issue_writes_nothing(
     """C55. An empty scope would make every later check report the whole issue
     as new."""
     branch.unread(how, monkeypatch)
-    for options in ([], DECISION):
+    for options in ([], [*DECISION, *READ]):
         code, out = branch.run("save", *options)
         assert code == 2
         assert f"couldn't read issue #42 ({how})" in flat(out)
@@ -961,7 +966,7 @@ def test_a_save_that_stops_partway_is_reported(
     assert code == 2
     assert "scope-changes.md is missing" in flat(out)
     assert branch.run("save")[0] == 1
-    assert branch.run("save", *DECISION)[0] == 0
+    assert branch.run("save", *DECISION, *READ)[0] == 0
     assert branch.run("check")[0] == 0
 
 
@@ -1102,7 +1107,7 @@ def test_a_first_save_is_in_the_body_only_when_the_maintainer_decided_it(branch:
     for name in FILES:
         (branch.folder / name).unlink()
     branch.plan(f"| issue #42 | {'b' * 40} |")
-    branch.run("save", *DECISION)
+    branch.run("save", *DECISION, *READ)
     found = body_findings(branch, "Nothing.\n")
     assert len(found) == 1
     assert "The new criterion is wanted" in found[0]
