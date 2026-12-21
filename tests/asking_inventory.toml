@@ -1,0 +1,480 @@
+# Every skill folder and command file wfctl ships, and whether following it can
+# lead an agent to ask the user. `tests/test_asking_rules.py` holds each entry
+# that asks to a link to `start-session/references/asking-the-user.md`, and
+# `.github/scripts/asking_exceptions.py` prints the exceptions still owed.
+#
+# Fields: `asks` and `why` always. An asking entry names its question `types`
+# from decision, recommendation, comprehension, and approval, and may quote a
+# `conflict`, an instruction that contradicts the shared standard. It passes
+# when its files link, when `reached_through` names a file that links, or when
+# `exception` names the issue whose branch owes the link. An exception has to
+# be on `main` first.
+
+# Skills
+
+["skills/_lib"]
+asks = false
+why = "Helper scripts for threat-model, with no instructions for the agent."
+
+["skills/agent-brief"]
+asks = false
+why = "Writes a brief from the issue and asks nothing."
+
+["skills/approval-settings"]
+asks = false
+why = "Explains the approval settings and asks nothing."
+
+["skills/architecture-decisions"]
+asks = true
+why = "Asks the user to accept a record or to settle who owns a value."
+types = ["decision", "approval"]
+
+["skills/architecture-design"]
+asks = true
+why = "Asks whether a known solution already fits, and asks about drivers it can't settle."
+types = ["decision", "recommendation"]
+
+["skills/brainstorming"]
+asks = true
+why = "Asks design questions one at a time, and asks the user to approve each level."
+types = ["decision", "approval"]
+reached_through = "skills/speckit-brainstorm"
+conflict = "ask questions one at a time"
+
+["skills/clean-code"]
+asks = false
+why = "Guides how code reads, and asks nothing."
+
+["skills/code-review"]
+asks = false
+why = "Reports a verdict and asks nothing."
+
+["skills/design-levels"]
+asks = true
+why = "Asks the user to approve each design level before the next one."
+types = ["approval"]
+conflict = "Each is a separate pass with its own approval. Don't skip, don't collapse."
+
+["skills/design-passes"]
+asks = true
+why = "Asks the three spec questions, and asks the maintainer when a design pass needs a decision."
+types = ["decision", "approval"]
+
+["skills/end-session"]
+asks = true
+why = "Asks whether to commit and how to update the issue."
+types = ["approval"]
+conflict = "Commit these with a message referencing the active issue?"
+
+["skills/fanning-out-code-review"]
+asks = true
+why = "Asks the user to choose more review rounds, a new delivery, or a sign-off."
+types = ["decision", "approval"]
+conflict = "Keep the file to one sentence of at most 200 characters"
+
+["skills/finishing-a-development-branch"]
+asks = true
+why = "Asks the user to choose how to finish the branch."
+types = ["decision"]
+reached_through = "commands/finishing-a-development-branch.md"
+conflict = "present exactly these 4 options"
+
+["skills/idea-refine"]
+asks = true
+why = "Asks who the idea is for and what success looks like."
+types = ["decision", "comprehension"]
+reached_through = "commands/idea-refine.md"
+conflict = "Use the `AskUserQuestion` tool"
+
+["skills/model-the-domain"]
+asks = true
+why = "Interviews the user about the domain, one example at a time."
+types = ["comprehension", "decision"]
+
+["skills/opening-a-change"]
+asks = true
+why = "Asks the maintainer to sign off when a review can't run."
+types = ["approval", "decision"]
+exception = "#1246"
+conflict = "Keep the file to one sentence of at most 200 characters"
+
+["skills/pattern-selection"]
+asks = false
+why = "Guides which mechanism to choose, and asks nothing."
+
+["skills/plan-review"]
+asks = false
+why = "The review method writes a report and asks nothing; the plan-review command decides what goes to the maintainer."
+
+["skills/plan-walkthrough"]
+asks = true
+why = "Asks the maintainer questions that check they understood the plan."
+types = ["comprehension"]
+exception = "#1041"
+conflict = "Ask exactly one primary question per turn"
+
+["skills/pre-open"]
+asks = true
+why = "Asks the user about each problem the pre-open checks leave for a person."
+types = ["decision", "approval"]
+
+["skills/python-package-layout"]
+asks = false
+why = "Guides a package's public surface, and asks nothing."
+
+["skills/reading-design-records"]
+asks = false
+why = "Reads and reports the design records, and asks nothing."
+
+["skills/resolving-engineering-findings"]
+asks = true
+why = "Asks the maintainer about a finding or a scope change only they can decide."
+types = ["decision", "approval"]
+
+["skills/reviewing-security"]
+asks = false
+why = "Reports security findings and asks nothing."
+
+["skills/scaffold-tracker"]
+asks = false
+why = "Writes a tracker config and asks nothing."
+
+["skills/security-and-hardening"]
+asks = false
+why = "Reached only through reviewing-security, which reads it as a reviewer, so its list of changes to ask about first is not a question here."
+
+["skills/software-design-decisions"]
+asks = false
+why = "Writes a design record and asks nothing."
+
+["skills/speckit-analyze"]
+asks = true
+why = "Asks whether to suggest remediation edits."
+types = ["approval"]
+reached_through = "commands/speckit.analyze.md"
+conflict = "Would you like me to suggest concrete remediation edits for the top N issues?"
+
+["skills/speckit-brainstorm"]
+asks = true
+why = "Asks design questions and level approvals when auto-approve is off."
+types = ["decision", "approval"]
+
+["skills/speckit-checklist"]
+asks = true
+why = "Asks up to three clarifying questions before writing the checklist."
+types = ["decision"]
+reached_through = "commands/speckit.checklist.md"
+conflict = "Derive up to THREE initial contextual clarifying questions"
+
+["skills/speckit-clarify"]
+asks = true
+why = "Asks clarification questions about the spec."
+types = ["decision", "recommendation"]
+reached_through = "commands/speckit.clarify.md"
+conflict = "Present EXACTLY ONE question at a time."
+
+["skills/speckit-constitution"]
+asks = false
+why = "Writes the constitution from the input and asks nothing."
+
+["skills/speckit-delivery-plan"]
+asks = true
+why = "Asks before it creates the issues the delivery plan promises."
+types = ["approval"]
+
+["skills/speckit-implement"]
+asks = true
+why = "Asks whether to go on when a checklist is incomplete."
+types = ["approval"]
+reached_through = "commands/speckit.implement.md"
+exception = "#1298"
+
+["skills/speckit-orchestrate"]
+asks = true
+why = "Asks the user to clear a hold only a person can clear."
+types = ["decision", "approval"]
+
+["skills/speckit-plan"]
+asks = false
+why = "Writes the plan and asks nothing."
+
+["skills/speckit-specify"]
+asks = true
+why = "Asks up to three clarification questions while writing the spec."
+types = ["decision"]
+reached_through = "commands/speckit.specify.md"
+conflict = "Wait for user to respond with their choices for all questions"
+
+["skills/speckit-tasks"]
+asks = false
+why = "Writes tasks.md and asks nothing."
+
+["skills/start-session"]
+asks = true
+why = "Asks what to work on, and asks about a handoff action it can't confirm."
+types = ["decision", "approval"]
+
+["skills/test-planning"]
+asks = true
+why = "Asks the maintainer about escalated test-plan questions."
+types = ["decision"]
+
+["skills/testing-review"]
+asks = false
+why = "Writes findings in a fixed format ending in `→ ask the maintainer · Decides: maintainer`, and its caller does the asking."
+
+["skills/testing-strategy"]
+asks = true
+why = "Interviews the maintainer to draft the testing policy."
+types = ["decision", "recommendation"]
+conflict = "ask with the conflict prompt below"
+
+["skills/threat-baseline"]
+asks = true
+why = "Asks the user to approve each write of the threat model."
+types = ["approval"]
+
+["skills/threat-model"]
+asks = true
+why = "Interviews the system's owner one question at a time."
+types = ["comprehension", "decision"]
+reached_through = "skills/threat-baseline"
+conflict = "Is someone who owns or built this system available to answer questions in this session?"
+
+["skills/using-wfctl"]
+asks = false
+why = "Explains wfctl's commands and asks nothing."
+
+["skills/using-wm"]
+asks = true
+why = "Asks the user to confirm before merging or removing a worktree."
+types = ["approval"]
+
+["skills/wfctl-workspace-cleanup"]
+asks = true
+why = "Asks once before removing the merged worktrees."
+types = ["approval"]
+
+["skills/worktree-handoff"]
+asks = false
+why = "Writes a handoff and asks nothing."
+
+["skills/writing-a-scan-file"]
+asks = false
+why = "Writes a scan file and asks nothing."
+
+["skills/writing-an-issue"]
+asks = true
+why = "Asks the user to check the tracker when a create prints no issue key."
+types = ["decision"]
+
+# Commands. A wrapper that sends the agent to one skill is reached through it.
+
+["commands/approval-settings.md"]
+asks = false
+why = "Wrapper for approval-settings, which asks nothing."
+
+["commands/architecture-decisions.md"]
+asks = true
+why = "Wrapper for architecture-decisions."
+types = ["decision", "approval"]
+reached_through = "skills/architecture-decisions"
+
+["commands/architecture-design.md"]
+asks = true
+why = "Wrapper for architecture-design."
+types = ["decision", "recommendation"]
+reached_through = "skills/architecture-design"
+
+["commands/clean-code.md"]
+asks = false
+why = "Wrapper for clean-code, which asks nothing."
+
+["commands/code-review.md"]
+asks = false
+why = "Wrapper for code-review, which asks nothing."
+
+["commands/design-levels.md"]
+asks = true
+why = "Wrapper for design-levels."
+types = ["approval"]
+reached_through = "skills/design-levels"
+
+["commands/end-session.md"]
+asks = true
+why = "Wrapper for end-session."
+types = ["approval"]
+reached_through = "skills/end-session"
+
+["commands/fanning-out-code-review.md"]
+asks = true
+why = "Wrapper for fanning-out-code-review."
+types = ["decision", "approval"]
+reached_through = "skills/fanning-out-code-review"
+
+["commands/finishing-a-development-branch.md"]
+asks = true
+why = "Wrapper for finishing-a-development-branch, which is upstream-derived, so the link is here."
+types = ["decision"]
+
+["commands/full-verify.md"]
+asks = false
+why = "Runs `wfctl verify` and reports the verdict."
+
+["commands/idea-refine.md"]
+asks = true
+why = "Wrapper for idea-refine, which is upstream-derived, so the link is here."
+types = ["decision", "comprehension"]
+
+["commands/model-the-domain.md"]
+asks = true
+why = "Wrapper for model-the-domain."
+types = ["comprehension", "decision"]
+reached_through = "skills/model-the-domain"
+
+["commands/opening-a-change.md"]
+asks = true
+why = "Wrapper for opening-a-change, which owes its link."
+types = ["approval", "decision"]
+exception = "#1246"
+
+["commands/pattern-selection.md"]
+asks = false
+why = "Wrapper for pattern-selection, which asks nothing."
+
+["commands/plan-review.md"]
+asks = true
+why = "Asks the maintainer about decisions only they make, and about rejected blockers."
+types = ["decision", "approval"]
+exception = "#1298"
+
+["commands/plan-walkthrough.md"]
+asks = true
+why = "Wrapper for plan-walkthrough, which owes its link."
+types = ["comprehension"]
+exception = "#1041"
+
+["commands/pre-open.md"]
+asks = true
+why = "Wrapper for pre-open."
+types = ["decision", "approval"]
+reached_through = "skills/pre-open"
+
+["commands/python-package-layout.md"]
+asks = false
+why = "Wrapper for python-package-layout, which asks nothing."
+
+["commands/scaffold-tracker.md"]
+asks = false
+why = "Wrapper for scaffold-tracker, which asks nothing."
+
+["commands/software-design-decisions.md"]
+asks = false
+why = "Wrapper for software-design-decisions, which asks nothing."
+
+["commands/speckit.analyze.md"]
+asks = true
+why = "Wrapper for speckit-analyze, which is upstream-derived, and asks about the findings it can't settle."
+types = ["approval", "decision"]
+conflict = "ask about all of them in one question"
+
+["commands/speckit.brainstorm.md"]
+asks = true
+why = "Wrapper for speckit-brainstorm."
+types = ["decision", "approval"]
+reached_through = "skills/speckit-brainstorm"
+
+["commands/speckit.brief.md"]
+asks = false
+why = "Wrapper for agent-brief, which asks nothing."
+
+["commands/speckit.checklist.md"]
+asks = true
+why = "Wrapper for speckit-checklist, which is upstream-derived, so the link is here."
+types = ["decision"]
+
+["commands/speckit.clarify.md"]
+asks = true
+why = "Wrapper for speckit-clarify, which is upstream-derived, so the link is here."
+types = ["decision", "recommendation"]
+
+["commands/speckit.constitution.md"]
+asks = false
+why = "Wrapper for speckit-constitution, which asks nothing."
+
+["commands/speckit.decompose.md"]
+asks = true
+why = "Wrapper for speckit-delivery-plan."
+types = ["approval"]
+reached_through = "skills/speckit-delivery-plan"
+
+["commands/speckit.implement.md"]
+asks = true
+why = "Asks the person to start a new session for an unreviewed plan, and wraps speckit-implement."
+types = ["approval"]
+exception = "#1298"
+
+["commands/speckit.orchestrate.md"]
+asks = true
+why = "Wrapper for speckit-orchestrate."
+types = ["decision", "approval"]
+reached_through = "skills/speckit-orchestrate"
+
+["commands/speckit.plan.md"]
+asks = false
+why = "Wrapper for speckit-plan, which asks nothing."
+
+["commands/speckit.specify.md"]
+asks = true
+why = "Wrapper for speckit-specify, which is upstream-derived, so the link is here."
+types = ["decision"]
+
+["commands/speckit.tasks.md"]
+asks = false
+why = "Wrapper for speckit-tasks, which reads the maintainer's recorded answers and asks nothing."
+
+["commands/start-session.md"]
+asks = true
+why = "Wrapper for start-session."
+types = ["decision", "approval"]
+reached_through = "skills/start-session"
+
+["commands/store-specs.md"]
+asks = false
+why = "Runs `wfctl store specs` and reports what it printed."
+
+["commands/store-state.md"]
+asks = false
+why = "Runs `wfctl store state` and reports what it printed."
+
+["commands/test-planning.md"]
+asks = true
+why = "Wrapper for test-planning."
+types = ["decision"]
+reached_through = "skills/test-planning"
+
+["commands/testing-strategy.md"]
+asks = true
+why = "Wrapper for testing-strategy."
+types = ["decision", "recommendation"]
+reached_through = "skills/testing-strategy"
+
+["commands/threat-baseline.md"]
+asks = true
+why = "Wrapper for threat-baseline."
+types = ["approval"]
+reached_through = "skills/threat-baseline"
+
+["commands/wfctl-workspace-cleanup.md"]
+asks = true
+why = "Wrapper for wfctl-workspace-cleanup."
+types = ["approval"]
+reached_through = "skills/wfctl-workspace-cleanup"
+
+["commands/wfctl.md"]
+asks = false
+why = "Wrapper for using-wfctl, which asks nothing."
+
+["commands/worktree-handoff.md"]
+asks = false
+why = "Wrapper for worktree-handoff, which asks nothing."
