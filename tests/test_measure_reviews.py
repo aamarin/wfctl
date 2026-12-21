@@ -762,13 +762,18 @@ def test_one_unknown_pass_and_no_confirmed_review_reads_in_the_singular() -> Non
     """C43, for O23 and O31. C42 added the token sentence to the line for a
     report with no confirmed review, and it read "Their" for one pass, the
     plural C38 had fixed in the line beside it. The findings range also hung
-    off "It", the review total, so the line gave a review total in findings."""
+    off "It", the review total, so the line gave a review total in findings.
+    After "It is between", "Its" also read as the review total's token use, so
+    the sentence names the pass. The whole line is pinned, since a check on
+    its ending let that through."""
     ownership = {"shared": True, "unknown": {"reviews": 1, "rounds": 0},
                  "confirmed": {"reviews": 0, "rounds": 0, "findings": 0},
                  "range": {"reviews": [0, 1], "rounds": [0, 0], "findings": [0, 2]}}
 
-    assert _render._unknown_ownership(ownership).endswith(
-        "It is between 0 and 1 reviews, and findings are between 0 and 2. Its token use is unknown.")
+    assert _render._unknown_ownership(ownership) == (
+        "Unknown ownership: none of the 1 review pass in the shared spec folder can be tied to this "
+        "branch, so the records can't establish its review total. It is between 0 and 1 reviews, and "
+        "findings are between 0 and 2. That pass's token use is unknown.")
 
 
 @pytest.mark.parametrize("unknown, line", [

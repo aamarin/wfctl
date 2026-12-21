@@ -838,19 +838,23 @@ def test_tokens_read_unavailable_for_an_unknown_review_and_zero_only_when_measur
     assert without.get("ownership", {}).get("confirmed", {}).get("tokens") == {"value": 0, "complete": True}
 
 
-def test_a_confirmed_pass_whose_agents_tokens_sit_on_an_unknown_pass_leaves_the_total_incomplete() -> None:
-    """C44, for O18 and O5. One agent's calls are held by its earliest pass,
+def test_an_agents_tokens_sit_on_its_earliest_confirmed_pass() -> None:
+    """C44, for O18 and O5. One agent's calls were held by its earliest pass,
     and since C39 that pass can be one nothing ties to the branch, such as a
     plan section paired with a reviewer that only read the skill. The later
-    confirmed pass then said its tokens were counted in the unknown one, and
-    the confirmed total read complete while it left that agent's tokens out."""
+    confirmed pass then said its tokens were counted in the unknown one, so
+    the branch's own tokens showed on no row and the confirmed total left them
+    out. The agent's earliest confirmed pass holds them, and the iteration
+    breakdown credits the same pass."""
     reader = {**a_plan_pass(10, "a1"), "wrote": False}
     summary = shared(call("r1", 9, role="subagent", subagent="a1", output=100),
                      reader, a_testing_pass("a1", 12))
-    tokens = by_name(summary)
+    tokens = {name: entry["tokens"] for name, entry in by_name(summary).items()}
 
-    assert tokens["testing 1"]["tokens"].get("counted_in") == "plan 1"
-    assert summary.get("ownership", {}).get("confirmed", {}).get("tokens") == {"value": 0, "complete": False}
+    assert (tokens["testing 1"]["value"], tokens["testing 1"].get("counted_in")) == (100, None)
+    assert tokens["plan 1"].get("reason") == "unknown-ownership"
+    assert summary.get("ownership", {}).get("confirmed", {}).get("tokens") == {"value": 100, "complete": True}
+    assert list(summary["breakdowns"]["iteration"]) == ["testing/s1/a1"]
 
 
 def test_a_testing_pass_with_no_write_gives_its_own_reason_not_the_plan_reason() -> None:
