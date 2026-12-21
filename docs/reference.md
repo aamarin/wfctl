@@ -1264,7 +1264,10 @@ Unknown ownership: 3 review passes and 2 rounds in the shared spec folder have n
 ```
 
 If no review is confirmed, the line says the records can't establish the
-branch's review total and gives the range from 0. The review tables mark each
+branch's review total and gives the range from 0. If every review is confirmed
+and only rounds are unknown, the review total is known, so the line names only
+the rounds and, when they hold findings, the findings total counting them. The
+review tables mark each
 unknown review "(unknown ownership)", and a confirmed plan review whose
 results are unknown "(results unknown)". The "Review rounds" table lists every
 round in the `rounds` list and marks each unknown one the same way. The line

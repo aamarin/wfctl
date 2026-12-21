@@ -124,6 +124,17 @@ def _unknown_ownership(ownership: dict) -> str:
     no review confirmed, a 0 would read as a branch that ran none, so the line
     gives only the range."""
     confirmed, unknown, reach = ownership["confirmed"], ownership["unknown"], ownership["range"]
+    if not unknown["reviews"]:
+        # Every review is the branch's, so its review total is known, and only
+        # the findings of the unknown rounds are in doubt.
+        one = unknown["rounds"] == 1
+        line = (f"Unknown ownership: {unknown['rounds']} {'round' if one else 'rounds'} in the shared "
+                f"spec folder {'has' if one else 'have'} no evidence tying {'it' if one else 'them'} to "
+                f"this branch, and the confirmed figures leave {'it' if one else 'them'} out.")
+        if reach["findings"][1] != confirmed["findings"]:
+            line += (f" Counting {'it' if one else 'them'}, findings would be {reach['findings'][1]} "
+                     f"instead of {confirmed['findings']}.")
+        return line
     held = (f"{unknown['reviews']} review {'pass' if unknown['reviews'] == 1 else 'passes'} and "
             f"{unknown['rounds']} {'round' if unknown['rounds'] == 1 else 'rounds'}")
     if not confirmed["reviews"]:
