@@ -16,7 +16,7 @@ The decisions below settle how the plan meets the spec. The last section lists t
 
 ## R3. What confirms a round
 
-- Decision: a round in a shared folder is confirmed when the branch's events hold exactly one `review-round` event with `created: true` for that review and round, and its `recorded_at` equals the round file's `recorded_at`. The checksum is kept on the event as evidence and isn't a condition, since a re-record of the same round rewrites the file and changes it.
+- Decision: a round in a shared folder is confirmed when the branch's events hold exactly one `review-round` event with `created: true` for that review and round, and its `recorded_at` equals the round file's `recorded_at`. The checksum must be present, since wfctl always writes it and an entry without one is incomplete, but its value is never compared with the file, since a re-record of the same round rewrites the file and changes it.
 - Rationale: `recorded_at` is written once when the round is created and kept on every re-record (`_rounds._record`), so it identifies the round across saves. A sibling's round with the same number has a different `recorded_at`.
 - Alternatives considered: matching the checksum as well. We didn't choose this because every re-record would unconfirm the round until a second event matched it, which reads a correction as lost ownership.
 

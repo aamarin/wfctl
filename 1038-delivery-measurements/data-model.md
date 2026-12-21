@@ -20,7 +20,7 @@ No other field is written, so the event never carries a summary, a path, or type
 
 ## Records (`measurement-records.jsonl`)
 
-1. An `event` record for `review-round` keeps the five fields above, with `review`, `round`, and `created` checked for type. If a line is missing one or has a wrong type, the record keeps none of them, so it confirms nothing.
+1. An `event` record for `review-round` keeps the five fields above, with `review`, `round`, `created`, and `checksum` checked for type. If a line is missing one or has a wrong type, the record keeps none of them, so it confirms nothing. The checksum is required because wfctl always writes it, so a line without one is incomplete, and the accepted record says an incomplete entry never confirms a round. It's never compared with the file, since a round's identity is its `recorded_at` (research R3) and later saves rewrite the file.
 2. A round's `finding-table` record gains `recorded_at`, the file's own value, or nothing when the file has none.
 
 Every record is kept whatever its ownership, as FR-021 requires. Only the summary's confirmed totals leave anything out.
