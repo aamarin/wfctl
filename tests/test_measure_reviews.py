@@ -724,6 +724,19 @@ def test_a_report_with_unknown_passes_names_only_the_figures_they_change(
     assert _render._unknown_ownership(ownership) == line
 
 
+def test_one_unknown_pass_alone_reads_in_the_singular() -> None:
+    """C38, for O23. Leaving out "and 0 rounds" left one pass beside "have"
+    and "them", which only read right while a round followed it."""
+    ownership = {"shared": True, "unknown": {"reviews": 1, "rounds": 0},
+                 "confirmed": {"reviews": 2, "rounds": 0, "findings": 3},
+                 "range": {"reviews": [2, 3], "rounds": [0, 0], "findings": [3, 3]}}
+
+    assert _render._unknown_ownership(ownership) == (
+        "Unknown ownership: 1 review pass in the shared spec folder has no evidence tying it to this "
+        "branch, and the confirmed figures leave it out. Counting it, reviews would be 3 instead of 2. "
+        "Its token use is unknown.")
+
+
 @pytest.mark.parametrize("unknown, line", [
     ({"reviews": 0, "rounds": 1}, "reviews 5, 1 round of unknown ownership"),
     ({"reviews": 0, "rounds": 2}, "reviews 5, 2 rounds of unknown ownership"),
