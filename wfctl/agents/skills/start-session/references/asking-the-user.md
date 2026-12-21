@@ -73,14 +73,6 @@ Leave out how the code works unless it changes the decision. If the user asks fo
 detail, give it without asking the question again. A request for detail isn't an
 answer, so the question stays open.
 
-For example:
-
-> An export that fails partway leaves a file that looks complete, so someone could send
-> a customer half their data. We could delete the partial file, or keep it and mark it
-> as incomplete. I recommend deleting it, since a marked file can still be sent by
-> mistake. The user would have to run the export again. Should a failed export delete
-> its file?
-
 ## Read each answer for what it approves
 
 Act only within what the answer approves, and a yes covers only the request it answers.
