@@ -579,3 +579,42 @@ def test_a_reviewer_agent_that_wrote_three_passes_is_counted_once() -> None:
     assert {name: row["output"] for name, row in summary["breakdowns"]["iteration"].items()} == {
         "testing/s1/a1": 150, "testing/s1/a2": 7}
     assert "| testing 2 | counted in testing 1 | unavailable |" in _render.render(summary)
+
+
+# --- whose review it is, in a spec folder siblings share (#1038) -------------------
+
+CHECKSUM = "c" * 64
+ROUND_FIELDS = ("review", "round", "created", "recorded_at", "checksum")
+
+
+def a_round_event(minute: int, review: str = "plan-review", number: int = 1, *,
+                  recorded: str | None = None, created: object = True, **more: object) -> dict:
+    """A `review-round` event as `record_round` logs it, before `event_records` reads it."""
+    found = {"ts": T.format(minute), "event": "review-round", "review": review, "round": number,
+             "created": created, "recorded_at": recorded or T.format(minute), "checksum": CHECKSUM}
+    return {**found, **more}
+
+
+@pytest.mark.parametrize("variant, kept", [
+    ({"round": "1"}, False),
+    ({"created": None}, False),
+    ({"path": "/home/someone/specs/x/findings/plan-review/001.json", "summary": "words typed"}, True),
+], ids=["round-as-text", "no-created", "extra-path-and-summary"])
+def test_a_round_event_keeps_its_fields_only_when_each_has_its_type(variant: dict, kept: bool) -> None:
+    """C29, for O33. The event log is a file anyone can edit, and a round
+    whose number is text, or an event that doesn't say whether it created
+    the round, must confirm nothing. A field wfctl never writes, such as a
+    path or a summary, must not reach the records, which are published with
+    the specs. A well-formed event beside it keeps all five fields."""
+    good = a_round_event(1, number=1)
+    odd = {key: value for key, value in {**a_round_event(2, number=2), **variant}.items()
+           if value is not None}
+
+    [first, second] = _sources.event_records([good, odd])
+
+    assert {name: first.get(name) for name in ROUND_FIELDS} == {
+        "review": "plan-review", "round": 1, "created": True, "recorded_at": T.format(1),
+        "checksum": CHECKSUM}
+    assert [name for name in ROUND_FIELDS if name in second] == (list(ROUND_FIELDS) if kept else [])
+    assert "path" not in second and "summary" not in second
+    assert "words typed" not in str(second) and "/home" not in str(second)
