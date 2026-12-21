@@ -588,3 +588,51 @@ The blind set holds the 12 first replies under a new shuffle. Only the harness f
 Both scenarios need context, so this evaluation can't show whether an agent leaves out context the maintainer already has. The next evaluation that runs new replies adds a familiar-context scenario to test it.
 
 Grading, more paid runs, and publishing each wait for the maintainer's approval, so the verdict stays inconclusive.
+
+## Session 2026-12-21, grading
+
+- Verdict: inconclusive
+- Scope: the frozen rubric v2 grading of the 12 blind replies by Claude and Codex, the maintainer's rulings on the disputed calls, and the six research deliverables that follow. No new runs and no spend.
+- Ran against: the 12 first replies in `evaluation/blind-v2/replies.md`, under the method whose hashes are in finding 41.
+- Detail: the full results are in the spec folder's `evaluation/blind-v2/results.md`. The graders' output, the agreement table, and the rulings stay in the local state folder.
+
+### Coverage
+
+| Row | What was checked | Status |
+| --- | --- | --- |
+| AP | Grading under the frozen method, with the maintainer's rulings | Resolved (finding 42) |
+| AQ | Whether the graders' incomplete evidence changed any call | Resolved (finding 43) |
+| AR | Formal compliance against the maintainer's reading | Resolved (finding 44) |
+| AS | The maintainer's preferred rewrites against the fact references | Resolved (finding 45) |
+| AT | The source of the difference between the setups | Partly resolved: instruction text only (finding 46) |
+| AU | The next experiment | Proposed, not run (finding 47) |
+
+### Findings
+
+#### 42. `main` has the fewest mandatory failures, and the method picks no winner
+
+After the maintainer's rulings, at least one mandatory check failed in 4 of 4 release replies, 3 of 4 mixed-setup replies, and 1 of 4 `main` replies. Every failing reply leaves out a material fact, and two of them, Replies 02 and 10, also mislead and state a false fact. The graders agreed reliably on overhead and on the mandatory disclosures, and not on context, the core explanation, decision quality, clarity, or organization, so those five are reported as unreliable.
+
+The method's decision rule also needs decision readiness, and none of the four replies that got the full questionnaire was decision-ready. As a result, the frozen method produces no winner.
+
+#### 43. The graders lacked one fixture file, and no agreed call changes
+
+The packet held `build.py` and `case1175.py`, and not `fixtures.py`, which defines the starting program, its tests, and Scenario A's issue. The gap explains two of the three disputed false-fact calls. The graders also passed five claims they couldn't check, and each one is true against `fixtures.py`. The next packet is built from every file `build.py` imports, carries the built repository and the session report, and gives the false-fact check a "can't check" answer, which needs a new method version.
+
+#### 44. Formal compliance and the reading experience rank the setups in opposite orders
+
+The release had the lowest effort and highest preference and the most failures. `main` had the reverse. Within this sample, the inversion is associated with length, and its cause is a hypothesis until an experiment tests it: every reply under 110 words failed a mandatory check, and four of the six over 300 words passed. No reply fell between 108 and 302 words, so the sample can't test a reply that is both complete and short.
+
+Neither length produced comprehension. None of the four replies with the full questionnaire led the maintainer to name the material risk, including one that carried 92% of the mandatory disclosure points. Two of the four left the maintainer confident enough to decide. These results are confounded by order, since all four release replies came after the switch to the short questionnaire.
+
+#### 45. The preferred rewrites read better and leave out material facts
+
+Three of the four rewrites would fail the material omission check, and the shortest adds a business objective the scenario doesn't contain. All four open on the business objective, state the problem as a consequence, and keep the recommendation beside the question. Corrected versions that add only what the fact references require come to about 150 - 160 words, which shows the facts fit, not that a reader would understand them.
+
+#### 46. The briefing step is the leading hypothesis, and the release didn't follow its own
+
+`main`'s briefing step requires eleven kinds of content and says to drop none, which may encourage exhaustive replies with several decisions. The release's step asks for three, plus every warning `doctor` prints. All four release runs saw a settings warning, and none reported it or sent a briefing first. That is observed, and whether it's why the release's replies were short isn't tested. The hypothesis rests on reading the instruction text, and a run that swaps only the briefing step would test it.
+
+#### 47. The next experiment needs unfamiliar scenarios and the full questionnaire on every reply
+
+It compares the three setups and a #1181 candidate on two new scenarios and one with established context, with two runs each, for about $6 - $7 of paid runs. It runs only after the maintainer approves the runs, the new method version, and the candidate.
