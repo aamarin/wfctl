@@ -128,7 +128,7 @@ description: 'Task list for decision communication (#1181)'
 - [X] T035 [US1] [O36] Run C33: read only the opening paragraph and the closing decisions of each recorded reply, and answer what matters, why it matters, and what needs the user, quoting the line for each. Apply the five failure conditions and quote the line for each failure. Grade Reply 02 as the named failure on the maintenance question; verify by the recorded rows.
 - [X] T036 [US1] [O37] Run C34: check each reply that passes C33 against the always-visible list in plan.md § Guide source text, presentation clarification item 5. Include the seeded variant, the first C24 sample with its remaining-risk sentence removed, which is expected to fail; verify the seeded variant fails and the result is recorded.
 - [X] T037 [US1] [O33] Run C29: for each #1267 result considered for reuse, record whether #1267 has released it and compare its tested behavior, revision, and evaluation conditions with this delivery's. Count it only when it's released and all three match, and list each criterion still lacking evidence in a separate gaps table; verify the gaps table exists and nothing in it is counted as passed.
-- [ ] T038 [US1] Validate User Story 1 by reading `evaluation/grading.md` against SC-003, SC-004, SC-006, and SC-007, and run `wfctl store specs` (with `GH_TOKEN` and `GITHUB_TOKEN` unset) to save it — merge gate.
+- [X] T038 [US1] Validate User Story 1 by reading `evaluation/grading.md` against SC-003, SC-004, SC-006, and SC-007, and run `wfctl store specs` (with `GH_TOKEN` and `GITHUB_TOKEN` unset) to save it — merge gate.
 
 **Checkpoint**: every graded case records its revision or reads unverified, and AC6 and AC12 stay unverified.
 
