@@ -357,6 +357,11 @@ Then take these steps:
    5. The round records, through `wfctl review findings`.
    6. The agreed scope's three files, through `wfctl scope`, when the findings
       skill has you save the scope or record a decision about it.
+   7. The handoff's `## In Flight` entry for a scope outcome you couldn't
+      record yet, and deleting `judged-scope.md` when private data has to come
+      out, both as
+      `.agents/skills/resolving-engineering-findings/references/agreed-scope.md`
+      says.
 
    Reading an input a finding cites, such as
    the requirement in `spec.md`, is fine. Leave the report, the plan copy, the scan

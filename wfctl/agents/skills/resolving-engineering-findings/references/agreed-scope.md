@@ -54,7 +54,7 @@ nobody has settled, and 2 for the rest.
 | The issue matches, or the change is already settled | Continue |
 | Nothing to compare, since the branch names no issue or the repository has no tracker | Continue |
 | The issue changed | Read "Before you save the issue's text" above, then settle it as the next sections say, before any work the change affects |
-| No scope is recorded | Read "Before you save the issue's text" above, then run `wfctl scope save` with the id the check printed. If it refuses because the issue changed, start this row again. If it refuses for another reason, ask the maintainer. If it can't read the issue, `/test-planning` stops and reports that, and any other step continues and tells the user |
+| No scope is recorded | Read "Before you save the issue's text" above, then run `wfctl scope save` with the id the check printed. If it refuses because the issue changed, start this row again. If it refuses for another reason, ask the maintainer. If it can't read the issue, a step that reads the acceptance criteria, `/test-planning`, `/speckit.analyze`, or `/pre-open`, stops and reports that, since it would otherwise take in criteria nobody agreed to. Any other step continues and tells the user |
 | Unknown, because the tracker didn't answer or can't print an issue's text | Continue and tell the user. The next step and `wfctl pre-open` check again |
 | Unknown, because the saved scope doesn't match its record | Ask the maintainer, since only an amendment clears it |
 | Unknown, because a saved file is missing or a row can't be read | Ask the maintainer whether to restore the files from the spec store or replace them with `wfctl scope save`. Delete nothing |
