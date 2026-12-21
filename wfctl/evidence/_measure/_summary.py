@@ -43,7 +43,13 @@ def summarize(records: Records, *, records_sha: str = "", mixed: bool = False,
         by_kind[kind].append(record)
     for found in by_kind.values():
         found.sort(key=_time_order)
-    inherited = _leave_out_inherited(by_kind) if shared else {"passes": 0, "rounds": 0}
+    if shared:
+        # A round's own event outranks its time: the recorder writes the event
+        # after the round, so the event can be the branch's first record.
+        owned = {key for key, mark in _ownership(by_kind, shared)["rounds"].items() if mark == _CONFIRMED}
+        inherited = _leave_out_inherited(by_kind, owned)
+    else:
+        inherited = {"passes": 0, "rounds": 0}
     marks = _ownership(by_kind, shared)
 
     extractions = by_kind["extraction"]
@@ -132,7 +138,7 @@ def summarize(records: Records, *, records_sha: str = "", mixed: bool = False,
     return summary
 
 
-def _leave_out_inherited(by_kind: dict[str, list[dict]]) -> dict:
+def _leave_out_inherited(by_kind: dict[str, list[dict]], owned: Collection[tuple] = ()) -> dict:
     """Drop the plan and testing reviews a shared spec folder recorded before
     the branch's first own record, and count them.
 
@@ -140,8 +146,9 @@ def _leave_out_inherited(by_kind: dict[str, list[dict]]) -> dict:
     child counts every review the epic and earlier siblings ran. A plan pass
     tied to a write in the branch's own logs is the branch's whenever it ran.
     One tied to nothing is placed by its time. With no own record to date the
-    start, nothing is left out, and `_ownership` marks what stays. The records
-    keep everything, so a later rule can place them differently.
+    start, nothing is left out, and `_ownership` marks what stays. A round in
+    `owned` is confirmed by its own event, so it stays whenever it ran. The
+    records keep everything, so a later rule can place them differently.
     """
     own = [instant(r["ts"]) for kind in ("event", "prompt", "call", "commit")
            for r in by_kind[kind] if r.get("ts")]
@@ -149,7 +156,8 @@ def _leave_out_inherited(by_kind: dict[str, list[dict]]) -> dict:
         return {"passes": 0, "rounds": 0}
     start = min(own)
     passes = [p for p in by_kind["review-pass"] if not p.get("session") and instant(p["ts"]) < start]
-    tables = [t for t in by_kind["finding-table"] if t["group"] in GROUPS and instant(t["ts"]) < start]
+    tables = [t for t in by_kind["finding-table"] if t["group"] in GROUPS and instant(t["ts"]) < start
+              and (t["group"], t["run"]) not in owned]
     gone = {(t["group"], t["run"]) for t in tables}
     by_kind["review-pass"] = [p for p in by_kind["review-pass"] if p not in passes]
     by_kind["finding-table"] = [t for t in by_kind["finding-table"] if t not in tables]

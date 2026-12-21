@@ -1207,7 +1207,10 @@ below.
 An epic's sub-issues share the epic's spec folder, so that folder holds plan
 and testing reviews that other branches ran. A sub-issue's measurement leaves
 out each plan review and each plan or testing round recorded there before the
-branch's first record, such as its first event, prompt, call, or commit.
+branch's first record, such as its first event, prompt, call, or commit. A
+round the branch's own `review-round` event confirms is kept whenever it was
+recorded, since the recorder writes that event after the round and the event
+can be the branch's first record.
 `inherited` in `measurement.json` counts what it left out, and `measurement.md`
 says so in one line.
 
