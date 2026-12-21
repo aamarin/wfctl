@@ -692,4 +692,6 @@ def test_a_branch_none_of_whose_reviews_are_its_own_reads_no_total() -> None:
     assert ("Unknown ownership: none of the 5 review passes and 4 rounds in the shared spec folder "
             "can be tied to this branch, so the records can't establish its review total. It is "
             "between 0 and 5 reviews.") in report
-    assert not any("| none |" in line for line in report)
+    # A round's own row may say it holds no decisions. No review's findings
+    # may read as none found.
+    assert not any(line.startswith("| plan ") and "| none |" in line for line in report)

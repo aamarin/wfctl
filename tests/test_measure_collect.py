@@ -901,7 +901,7 @@ def _siblings(branch: Branch, *, fix_cites_a: bool = False) -> Path:
     if fix_cites_a:
         path = epic / "findings" / "plan-review" / "004.json"
         table = json.loads(path.read_text())
-        table["entries"][0] |= {"disposition": "applied", "evidence": {"kind": "test"},
+        table["entries"][0] |= {"disposition": "applied", "evidence": {"kind": "test", "ref": "tests/test_x.py"},
                                 "commits": [git(branch.repo, "rev-parse", "HEAD")]}
         path.write_text(json.dumps(table))
     return epic
