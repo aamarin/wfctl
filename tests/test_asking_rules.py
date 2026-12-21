@@ -14,6 +14,8 @@ folder.
 from __future__ import annotations
 
 import re
+import subprocess
+import tomllib
 from importlib.resources import files
 from pathlib import Path
 from typing import Any
@@ -189,10 +191,117 @@ def _bundle(root: Path, skills: dict[str, dict[str, str]] | None = None,
     return agents
 
 
+_FETCH = "git fetch origin +refs/heads/main:refs/remotes/origin/main"
+_TYPES = {"decision", "recommendation", "comprehension", "approval"}
+_FIELDS = {"asks", "why", "reached_through", "exception", "types", "conflict"}
+_ISSUE = re.compile(r"#\d+")
+# Whole phrases only, so "the task the user named" doesn't match "ask the user"
+# (research R5).
+_PHRASES = re.compile(r"\b(wfctl ask|AskUserQuestion|ask the user|ask the maintainer)\b",
+                      re.IGNORECASE)
+# A file taken from another project ends on this line, which
+# `tests/test_skill_attribution.py` holds to `vendor-upstream-skills`.
+_DERIVED = "Derived from ["
+
+
+def _shipped(agents: Path) -> list[str]:
+    """The inventory's keys for what the bundle ships: each skill folder and
+    each command file, as paths relative to `wfctl/agents/`. The notices beside
+    the skill folders are files, not skills, so they need no entry."""
+    skills = [f"skills/{p.name}" for p in (agents / "skills").iterdir() if p.is_dir()]
+    commands = [f"commands/{p.name}" for p in (agents / "commands").iterdir() if p.is_file()]
+    return sorted(skills + commands)
+
+
+def _texts(path: Path) -> list[str]:
+    """What an agent reads for one entry: a command's one file, or every
+    Markdown file in a skill folder, since a skill can link from a reference."""
+    if path.is_file():
+        return [path.read_text()]
+    return [md.read_text() for md in sorted(path.rglob("*.md"))]
+
+
+def _links(agents: Path, key: str) -> bool:
+    """Whether an agent following this entry reaches the rules. The folder that
+    holds the rules reaches them by being there, and names them by a path
+    relative to itself. Anywhere else, one file names the installed path and
+    none names the file somewhere else."""
+    if (agents / key) == (agents / "skills" / "start-session"):
+        return True
+    texts = _texts(agents / key)
+    return (any(_INSTALLED in text for text in texts)
+            and all(_wrong_paths(text) == [] for text in texts))
+
+
+def _derived(agents: Path, key: str) -> bool:
+    skill = agents / key / "SKILL.md"
+    if not key.startswith("skills/") or not skill.is_file():
+        return False
+    lines = skill.read_text().strip().splitlines()
+    return bool(lines) and lines[-1].startswith(_DERIVED)
+
+
+def _phrases(agents: Path, key: str) -> list[str]:
+    return sorted({m.group(0).lower() for text in _texts(agents / key)
+                   for m in _PHRASES.finditer(text)})
+
+
 def _check(agents: Path, inventory: str, main: _Main = None) -> list[str]:
-    """Every rule the inventory breaks, one line each. A stand-in until the
-    check is written, so the tests below fail on their assertions."""
-    return []
+    """Every rule the inventory breaks, one line each, as `<key>: <rule>: <why>`,
+    so one run lists them all. The rules are `data-model.md`'s, plus the
+    ratchet and the types from the plan's changes after the first review."""
+    if isinstance(main, _Unreadable):
+        return [f"origin/main: unreadable: the check compares exceptions with "
+                f"`main`'s inventory, and `origin/main` can't be read. Run `{_FETCH}`."]
+    entries: dict[str, Any] = tomllib.loads(inventory)
+    shipped = _shipped(agents)
+    failures = [f"{key}: rule 1: shipped with no inventory entry"
+                for key in shipped if key not in entries]
+
+    for key, entry in sorted(entries.items()):
+        def fail(rule: str, why: str) -> None:
+            failures.append(f"{key}: {rule}: {why}")
+
+        if key not in shipped:
+            fail("rule 1", "the inventory lists it, and the bundle doesn't ship it")
+            continue
+        unknown = set(entry) - _FIELDS
+        if unknown or not isinstance(entry.get("asks"), bool) or not entry.get("why"):
+            fail("fields", f"needs `asks` and `why`, and has unknown fields {sorted(unknown)}")
+            continue
+        links = _links(agents, key)
+        exception = entry.get("exception")
+        reached = entry.get("reached_through")
+
+        if entry["asks"]:
+            reaches = reached is not None and reached in shipped and _links(agents, reached)
+            if not (links or reaches or exception is not None):
+                fail("rule 2", "asks, and neither it nor `reached_through` links to "
+                     f"`{_INSTALLED}`, and it has no exception")
+            types = entry.get("types")
+            if not types or not isinstance(types, list) or not set(types) <= _TYPES:
+                fail("types", f"an asking entry needs `types` drawn from {sorted(_TYPES)}")
+        if exception is not None:
+            if not isinstance(exception, str) or not _ISSUE.fullmatch(exception):
+                fail("rule 3", "an exception is one issue, as `#<n>`")
+            if main is not None and "exception" not in main.get(key, {}):
+                fail("rule 4", "an exception has to be on `main` first, where the "
+                     "maintainer approved it")
+            if links:
+                fail("rule 5", "it links, so its exception has to go")
+        if not entry["asks"]:
+            found = _phrases(agents, key)
+            if main is not None and main.get(key, {}).get("asks") is True and (found or links):
+                fail("ratchet", "asks on `main`, and an entry stops asking only when its "
+                     f"files no longer ask or link; they still say {found or [_INSTALLED]}")
+            missing = [p for p in found if p not in entry["why"].lower()]
+            if missing:
+                fail("rule 6", f"marked as not asking, and its files say {missing}, "
+                     "which `why` has to name and explain")
+        if _derived(agents, key) and any(_INSTALLED in text for text in _texts(agents / key)):
+            fail("upstream", "taken from another project, so its link goes in the wrapper "
+                 "`reached_through` names (`vendor-upstream-skills`)")
+    return failures
 
 
 def _broken(failures: list[str], key: str, rule: str) -> bool:
@@ -426,3 +535,36 @@ def test_an_asking_entry_names_its_question_types(
         {line}
     """)
     assert _broken(failures, "skills/asker", "types") is broken
+
+
+_REPO = Path(__file__).resolve().parent.parent
+_INVENTORY = _REPO / "tests" / "asking_inventory.toml"
+
+
+def _main_inventory() -> _Main:
+    """`main`'s inventory, read the way research R1 says. The ref is checked
+    first, so "no `main` to compare with" stays apart from "`main` has no
+    inventory yet", and only the second one passes."""
+    ref = subprocess.run(["git", "rev-parse", "--verify", "--quiet", "origin/main"],
+                         cwd=_REPO, capture_output=True, text=True)
+    if ref.returncode != 0:
+        return _UNREADABLE
+    path = _INVENTORY.relative_to(_REPO).as_posix()
+    show = subprocess.run(["git", "show", f"origin/main:{path}"],
+                          cwd=_REPO, capture_output=True, text=True)
+    if show.returncode == 0:
+        return tomllib.loads(show.stdout)
+    # git says a path is missing from a commit in one of two ways, depending
+    # on whether the file exists in the working tree.
+    if "does not exist in" in show.stderr or "exists on disk, but not in" in show.stderr:
+        return None
+    return _UNREADABLE
+
+
+def test_the_shipped_inventory_passes_every_rule() -> None:
+    """C11. The rules above, run on what wfctl ships. Each exception names an
+    issue in `#<n>` form, and the human reviewer checks in the PR review that
+    the issue is open and its branch owns the skill, since no test can."""
+    assert _INVENTORY.is_file(), f"{_INVENTORY.name} is missing"
+    failures = _check(_AGENTS, _INVENTORY.read_text(), _main_inventory())
+    assert failures == [], "\n".join(failures)
