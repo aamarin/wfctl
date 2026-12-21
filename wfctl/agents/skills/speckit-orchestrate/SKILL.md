@@ -166,8 +166,8 @@ allowed-tools: Read Write Bash(wfctl status*) Bash(wfctl ask*) Bash(wfctl resume
 
    Before you write the question, read
    `.agents/skills/start-session/references/asking-the-user.md` (or `../start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) and follow it.
-   When `attention` or a stall stops the run, show the line wfctl gives first, and
-   then ask for the decision that way. A detail that starts with `waiting for a
+   When `attention` or a stall stops the run, say what the hold means for the work
+   first, then show the line wfctl gives, and then ask for the decision that way. A detail that starts with `waiting for a
    reply` is already an open question, so don't write it again.
 
    **Every branch below displays `warnings` first, and none of them changes

@@ -1,7 +1,8 @@
 # Asking the user
 
-Read this before you ask the user a question. It sets how to explain a decision, how
-to read the answer, and how to wait for it. The accepted records and the step or skill
+Read this before your first explanation to the user in a session, whether or not it
+asks anything, and again before you ask a question. It sets how to explain a decision,
+how to read the answer, and how to wait for it. The accepted records and the step or skill
 you're following already say when to ask, stop, or go on, and this file doesn't change
 that.
 
@@ -92,7 +93,7 @@ Make it clear that the user doesn't have to decide anything. A recommendation sa
 you'll do. A progress update or a completion report says where the work stands and
 what's still open. A warning says what could go wrong, and whether the user needs to
 act. A comprehension question, such as one from `/plan-walkthrough`, checks what the
-user understands, so it carries no recommendation.
+user understands, so it carries no recommendation and doesn't supply the answer.
 
 ## Shipped defaults
 
@@ -136,8 +137,11 @@ factor, and a well-organized reply can be longer than a compressed summary and s
 easier to read. Brevity isn't the same as clarity.
 
 1. Start with a concise, organized explanation under a descriptive title, with inline
-   bold labels. The problem and your recommendation always appear. The impact and
-   the decision needed appear when they're relevant.
+   bold labels. In a decision request or advice, state the problem, and give your
+   recommendation when the evidence supports one. The impact and the decision needed
+   appear when they're relevant. A comprehension question doesn't supply the answer,
+   and a progress report or a simple answer needs no invented problem or
+   recommendation.
 2. Use inline labels when the reply covers one subject or a few closely related
    decisions. Use descriptive headings when several distinct subjects need their own
    attention, or when the user asks for a deeper explanation. Choose by the information

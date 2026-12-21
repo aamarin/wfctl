@@ -88,7 +88,9 @@ session, so leave it unopened unless you are changing this skill.
 
 6. **Check alignment.** Report the marked commits so the user decides: open an
    issue, fold them into this one, or leave them. Don't compare commits against
-   the issue yourself.
+   the issue yourself. Then read `references/asking-the-user.md` and follow it
+   from step 7 on, since the briefing is the session's first explanation, even
+   when it asks nothing.
 
 7. **Brief the user in a few plain sentences.** Send it as its own message,
    before step 8 starts any work. Always cover the issue, where it stands,

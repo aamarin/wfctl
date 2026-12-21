@@ -315,8 +315,9 @@ refused create keeps them, so a session that ends before anyone answers
 leaves the drafts on disk. Decide first whether each one is a security
 finding, as step 5 of `writing-an-issue` says, because a security finding's
 draft never goes into `### Filing`. `wfctl store specs` pushes the scan file
-to `specs-trunk`, which can be public. Then ask about all of them in one question, and
-settle each finding by its answer:
+to `specs-trunk`, which can be public. Then ask about them in one message, with a
+separate question for each finding, since each filing is its own approval. Settle
+each finding by its own answer, and don't read a yes to one as a yes to another:
 
 1. **yes**: file it, then add its line at the end of `analysis-report.md` as
    the next paragraph says, and change `Not filed: waiting on the user.` to

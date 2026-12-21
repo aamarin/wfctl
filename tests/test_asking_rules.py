@@ -1112,8 +1112,9 @@ def test_the_session_reads_the_guide_before_its_first_explanation() -> None:
     gives, and it asks nothing, so the guide never shaped it."""
     skill = _SKILLS / "start-session" / "SKILL.md"
     text = skill.read_text()
-    step_seven = text[text.index("7. **Brief the user"):text.index("8. **Answer the question")]
-    assert "references/asking-the-user.md" in step_seven
+    # Read before step 7 rather than inside it, since #434 holds steps 7 and 8
+    # to a size every session start pays for.
+    assert text.index("references/asking-the-user.md") < text.index("7. **Brief the user")
     assert "Read this before your first explanation to the user" in _oneline(_RULES)
 
 
