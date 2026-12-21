@@ -196,14 +196,13 @@ _FETCH = "git fetch origin +refs/heads/main:refs/remotes/origin/main"
 _TYPES = {"decision", "recommendation", "comprehension", "approval"}
 _FIELDS = {"asks", "why", "reached_through", "exception", "types", "conflict"}
 _ISSUE = re.compile(r"#\d+")
-# Whole phrases only, so "the task the user named" doesn't match "ask the user"
-# (research R5). The second line holds the forms the first code review found
-# in four entries marked as not asking: a third-person "asks", and an
-# imperative "Ask" followed by what it asks about rather than by "the user".
-# The second code review added "the person", and `\s+` between the words, since
-# the skills are hard-wrapped and a phrase can break across a line.
-_PHRASES = re.compile(r"\b(wfctl\s+ask|AskUserQuestion|asks?\s+the\s+(?:user|maintainer|person)"
-                      r"|ask\s+(?:for|whether|which|if|in\s+the\s+conversation))\b",
+# Every form of "ask" with the word after it, in whole words, so "the task the
+# user named" doesn't match (research R5). A fixed list of phrases missed a
+# file that asks in each of three code reviews, since each one used a phrase
+# the list didn't hold. The word after "ask" is part of the match so that a
+# `why` saying "asks nothing" doesn't explain every mention at once. `\s+`
+# allows a phrase the hard-wrapped Markdown breaks across a line.
+_PHRASES = re.compile(r"\b(wfctl\s+ask|AskUserQuestion|ask(?:s|ed|ing)?\s+\w+)\b",
                       re.IGNORECASE)
 # A file taken from another project ends on this line, which
 # `tests/test_skill_attribution.py` holds to `vendor-upstream-skills`.

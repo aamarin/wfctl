@@ -102,11 +102,11 @@ conflict = "Keep the file to one sentence of at most 200 characters"
 
 ["skills/pattern-selection"]
 asks = false
-why = "Guides which mechanism to choose, and asks nothing."
+why = "Guides which mechanism to choose, and asks nothing. \"ask why\" is what the next reader of the code does, \"ask rather\" means asking `wfctl arch-root`, and \"asks for\" and \"asks to\" describe what the skill and a core layer require."
 
 ["skills/plan-review"]
 asks = false
-why = "The review method writes a report and asks nothing; the plan-review command decides what goes to the maintainer. Its \"ask whether its trigger\" is a question the reviewer asks of a requirement."
+why = "The review method writes a report and asks nothing; the plan-review command decides what goes to the maintainer. Its \"ask whether its trigger\" is a question the reviewer asks of a requirement. \"asks it\" is a supplied finding asking the reviewer to run a command, \"asks for\" describes another project's method, and \"asking every\" is about the questions reviewers get."
 
 ["skills/plan-walkthrough"]
 asks = true
@@ -122,7 +122,7 @@ types = ["decision", "approval"]
 
 ["skills/python-package-layout"]
 asks = false
-why = "Guides a package's public surface, and asks nothing."
+why = "Guides a package's public surface, and asks nothing. \"ask why\" is what the next reader of the code does."
 
 ["skills/reading-design-records"]
 asks = false
@@ -135,7 +135,7 @@ types = ["decision", "approval"]
 
 ["skills/reviewing-security"]
 asks = false
-why = "Reports security findings and asks nothing. Its \"ask for the form to be added\" is what a finding tells the author to change."
+why = "Reports security findings and asks nothing. Its \"ask for the form to be added\" is what a finding tells the author to change, and \"ask the remote\" means running `git ls-remote`."
 
 ["skills/scaffold-tracker"]
 asks = true
@@ -144,7 +144,7 @@ types = ["decision"]
 
 ["skills/security-and-hardening"]
 asks = false
-why = "Reached only through reviewing-security, which reads it as a reviewer, so its list of changes to ask about first is not a question here."
+why = "Read as a checklist by reviewing-security and by the threat-model reference in architecture-decisions, so its \"Ask First\" list of changes is something to check against, not a question here."
 
 ["skills/software-design-decisions"]
 asks = false
@@ -249,7 +249,7 @@ conflict = "Is someone who owns or built this system available to answer questio
 
 ["skills/using-wfctl"]
 asks = false
-why = "Explains wfctl's commands and asks nothing."
+why = "Explains wfctl's commands and asks nothing. \"asked for\" refers to a person having asked for an unattended run, and \"asks first\" describes `install-skills` prompting before it overwrites a file."
 
 ["skills/using-wm"]
 asks = true
@@ -263,11 +263,11 @@ types = ["approval"]
 
 ["skills/worktree-handoff"]
 asks = false
-why = "Writes a handoff and asks nothing."
+why = "Writes a handoff and asks nothing. \"ask the three spec questions\" are questions the receiving session answers itself, and \"ask the reader\", \"asks when\", and \"asked anyway\" describe what start-session does with the handoff."
 
 ["skills/writing-a-scan-file"]
 asks = false
-why = "Writes a scan file and asks nothing. \"Ask for the folder\" and \"Ask for the root\" mean asking wfctl, and \"Ask whether the file is really there\" is a check the agent runs."
+why = "Writes a scan file and asks nothing. \"Ask for the folder\" and \"Ask for the root\" mean asking wfctl, and \"Ask whether the file is really there\" is a check the agent runs. \"asked nothing\" and \"ask about\" describe a run and a reader, not a question to the user."
 
 ["skills/writing-an-issue"]
 asks = true
@@ -437,8 +437,9 @@ why = "Wrapper for speckit-specify, which is upstream-derived, so the link is he
 types = ["decision"]
 
 ["commands/speckit.tasks.md"]
-asks = false
-why = "Wrapper for speckit-tasks, which reads the maintainer's recorded answers and asks nothing. It says the post-code testing review asks the maintainer to confirm an answer, which testing-review does."
+asks = true
+why = "Wrapper for speckit-tasks, which is upstream-derived. It names each unanswered maintainer item and stops for an answer, and it says when to ask again for one already recorded. It also says the post-code testing review asks the maintainer to confirm an answer, which testing-review does."
+types = ["decision"]
 
 ["commands/start-session.md"]
 asks = true
