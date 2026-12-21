@@ -144,8 +144,10 @@ why = "Asks the user for the tracker's name, its verbs, and the command for each
 types = ["decision"]
 
 ["skills/security-and-hardening"]
-asks = false
-why = "Read as a checklist by reviewing-security and by the threat-model reference in architecture-decisions, so its \"Ask First (Requires Human Approval)\" list, which reads as \"ask first requires\", is a list of changes to check against, not a question here. \"ask how would\" I misuse this, \"asks can an\" attacker read it, and \"asks should we\" hold it are questions a reviewer asks of the design."
+asks = true
+why = "An agent that loads it to implement authentication, sensitive data storage, or an external integration asks a person to approve each change on its \"Ask First (Requires Human Approval)\" list first. reviewing-security and the threat-model reference in architecture-decisions also read it as a checklist, and that use asks nothing."
+types = ["approval"]
+reached_through = "commands/security-and-hardening.md"
 
 ["skills/software-design-decisions"]
 asks = false
@@ -385,6 +387,11 @@ why = "Wrapper for scaffold-tracker, which asks the user for the tracker's name,
 types = ["decision"]
 reached_through = "skills/scaffold-tracker"
 
+["commands/security-and-hardening.md"]
+asks = true
+why = "Wrapper for security-and-hardening, which is upstream-derived, so the link is here. The skill asks a person to approve each change on its \"Ask First (Requires Human Approval)\" list before an agent makes it."
+types = ["approval"]
+
 ["commands/software-design-decisions.md"]
 asks = false
 why = "Wrapper for software-design-decisions, which asks nothing."
@@ -458,8 +465,10 @@ types = ["decision", "approval"]
 reached_through = "skills/start-session"
 
 ["commands/store-specs.md"]
-asks = false
-why = "Runs `wfctl store specs` and reports what it printed."
+asks = true
+why = "Runs `wfctl store specs`, leaves the `--overwrite` choice to a person when the main checkout holds different spec files, and hands back to speckit-orchestrate, which asks the user to clear a hold."
+types = ["decision", "approval"]
+reached_through = "skills/speckit-orchestrate"
 
 ["commands/store-state.md"]
 asks = true

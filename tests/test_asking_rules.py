@@ -250,6 +250,12 @@ _GAP = r"[\s:*_`'\"(\[]+"
 _PHRASES = re.compile(rf"\b(wfctl\s+ask|AskUserQuestion|ask(?:s|ed|ing)?{_GAP}\w+(?:{_GAP}\w+)?)\b",
                       re.IGNORECASE)
 _MARKUP = re.compile(r"[:*_`'\"(\[]")
+# A heading that sets out changes a person has to approve first, such as
+# "Ask First (Requires Human Approval)". The skill asks whenever an agent
+# makes one of those changes, so unlike a phrase rule 6 reads, no `why` can
+# explain it away, even for a skill reviewers also read as a checklist.
+_APPROVAL = re.compile(r"^#{1,6}\s+(.*\b(?:ask first|requires?\s+(?:human\s+)?approval)\b.*)$",
+                       re.IGNORECASE | re.MULTILINE)
 # A file taken from another project ends on this line, which
 # `tests/test_skill_attribution.py` holds to `vendor-upstream-skills`.
 _DERIVED = "Derived from ["
@@ -298,19 +304,36 @@ def _no_fallback(agents: Path, key: str) -> list[str]:
             and not any(_opens(md, path) for path in _ANY_PATH.findall(md.read_text()))]
 
 
+# The verbs that hand the agent a skill to follow. A backticked name with one
+# of these just before it, in the same sentence, is an invocation, such as
+# "Follow the `inner` skill" or "Run the `writing-an-issue` skill once". The
+# same name elsewhere, such as "unlike `inner`", is a mention, and the agent
+# never reads the skill.
+_INVOKING = r"\b(?:read|follow|run|use|load|invoke|apply)(?:s|es)?\b[^.\n`]{0,30}"
+
+
+def _invokes(text: str, name: str) -> bool:
+    """Whether `text` sends the agent to the skill `name`, by its folder's path
+    from any root or by its name after an invoking verb. `_delegates` and
+    `_loads` both read this, so the wrapper check and `reached_through` agree
+    on what delegation is."""
+    escaped = re.escape(name)
+    return bool(re.search(rf"skills/{escaped}/", text)
+                or re.search(rf"{_INVOKING}`{escaped}`", text, re.IGNORECASE))
+
+
 def _delegates(agents: Path, delegator: str, skill: str) -> bool:
-    """Whether following `delegator` loads `skill`: its files name the skill's
-    folder or name it as a skill in backticks. Mentioning some other skill that
-    links doesn't count, since the agent never reads it."""
+    """Whether following `delegator` loads `skill`. Mentioning some other skill
+    that links doesn't count, since the agent never reads it."""
     name = skill.removeprefix("skills/")
-    pattern = re.compile(rf"skills/{re.escape(name)}/|`{re.escape(name)}`")
-    return any(pattern.search(text) for text in _texts(agents / delegator))
+    return any(_invokes(text, name) for text in _texts(agents / delegator))
 
 
 def _loads(agents: Path, command: str) -> list[str]:
-    """The skills a command loads by their installed path."""
-    found = re.findall(r"\.agents/skills/([\w.-]+)/SKILL\.md", (agents / command).read_text())
-    return sorted({f"skills/{name}" for name in found})
+    """The skills a command sends the agent to, in any form `_invokes` reads."""
+    text = (agents / command).read_text()
+    return sorted(f"skills/{p.name}" for p in (agents / "skills").iterdir()
+                  if p.is_dir() and _invokes(text, p.name))
 
 
 def _derived(agents: Path, key: str) -> bool:
@@ -388,6 +411,11 @@ def _check(agents: Path, inventory: str, main: _Main = None) -> list[str]:
             if links or reaches:
                 fail("rule 5", "it links, or `reached_through` does, so its exception has to go")
         if not entry["asks"]:
+            if approvals := sorted({m.group(1) for text in _texts(agents / key)
+                                    for m in _APPROVAL.finditer(text)}):
+                fail("approval", f"marked as not asking, and its files list changes a person "
+                     f"approves first under {approvals}, so it asks whenever an agent "
+                     "makes one")
             found = _phrases(agents, key)
             if main is not None and main.get(key, {}).get("asks") is True and (found or links):
                 fail("ratchet", "asks on `main`, and an entry stops asking only when its "
@@ -1174,7 +1202,11 @@ def test_each_required_item_says_what_the_reply_states() -> None:
     required = " ".join(" ".join(body.split()) for _, body in guide[:split])
     assert "say so in the reply, and say why" in required
     assert "For each option that needs their approval" in required
-    assert "Say in the reply that you'll wait for their answer" in required
+    # The second round made item 5 say whether the agent waits, since some
+    # steps go on without an answer. A step that waits still has the reply
+    # say so.
+    assert "Say in the reply whether you'll wait for their answer" in required
+    assert "so the reply says you'll wait" in required
 
 
 def test_the_guide_states_the_required_information_before_the_defaults() -> None:
