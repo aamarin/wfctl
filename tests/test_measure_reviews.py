@@ -625,3 +625,71 @@ def test_commits_after_a_run_are_unavailable_when_no_commit_was_read(tmp_path: P
     run = {"kind": "review-run", "id": "code/1", "ts": "2026-12-10T01:00:00Z", "source": "review",
            "group": "code", "run": 1, "completed": "2026-12-10T01:05:00Z", "reviewers": []}
     assert reviews(run)["code 1"]["commits_after"] == "unavailable"
+
+
+# --- the report of a branch in a shared spec folder (#1038) ---------------------
+
+
+def _shared_summaries() -> dict[str, dict]:
+    from tests import test_measure_summary as s
+    return {**s.summaries(),
+            "mixed": s.shared(*s.some_confirmed(), mixed=True),
+            "own": _summary.summarize(rec.merge(rec.Records(), [s.enrollment(), *s.started(),
+                                                                *s.some_confirmed()]))}
+
+
+def _keys(found: object) -> list[str]:
+    if isinstance(found, dict):
+        return [*found, *(k for v in found.values() for k in _keys(v))]
+    if isinstance(found, list):
+        return [k for v in found for k in _keys(v)]
+    return []
+
+
+def test_no_figure_or_line_calls_a_finding_a_released_defect() -> None:
+    """C26, for O30. A review finding is raised and decided during the
+    delivery. Nothing records a release or a deployment, so no figure may read
+    as a count of bugs that shipped."""
+    for name, summary in _shared_summaries().items():
+        keys = " ".join(_keys(summary)).lower()
+        assert not any(word in keys for word in ("bug", "release", "deploy")), name
+        report = _render.render(summary).lower()
+        assert not any(word in report for word in ("defect", "bug", "released", "production")), name
+
+
+def test_the_report_names_what_the_branchs_records_cant_tie_to_it() -> None:
+    """C19, for O23. A person reading `measurement.md` never sees the summary,
+    so the report says which reviews and rounds may be a sibling's, what the
+    totals would be with them, and leaves a branch with its own folder as it
+    was."""
+    found = _shared_summaries()
+    report = _render.render(found["some"]).splitlines()
+
+    assert ("Unknown ownership: 3 review passes and 2 rounds in the shared spec folder have no "
+            "evidence tying them to this branch, and the confirmed figures leave them out. Counting "
+            "them, reviews would be 5 instead of 2, and findings 6 instead of 3. Their token use is "
+            "unknown.") in report
+    assert "| plan 1 (results unknown) | unknown | unknown |" in report
+    assert "| plan 3 (unknown ownership) | unavailable | unavailable |" in report
+    assert any(line.startswith("| plan-review 1 | 2 |") for line in report)
+    assert any(line.startswith("| plan-review 2 (unknown ownership) | 2 |") for line in report)
+    assert not any(line.startswith("| plan-review 1 (") for line in report)
+    assert ("Left out: 1 review pass and 0 rounds recorded in the shared spec folder before this "
+            "branch's first record.") in report
+    assert not any(line.startswith("Uncertain:") for line in report)
+    assert _render.UNCERTAIN in _render.render(found["mixed"]).splitlines()
+    own = _render.render(found["own"])
+    assert "Unknown ownership" not in own and "unknown ownership" not in own
+    assert "  reviews 6 (plan 6) · from earlier fixes: 0" in _render.compact(found["own"], "specs/x")
+
+
+def test_a_branch_none_of_whose_reviews_are_its_own_reads_no_total() -> None:
+    """C27's report half, for O31. With no review confirmed, 0 would read as a
+    branch that ran none and found nothing, so the report says the records
+    can't establish the total and gives the range."""
+    report = _render.render(_shared_summaries()["none"]).splitlines()
+
+    assert ("Unknown ownership: none of the 5 review passes and 4 rounds in the shared spec folder "
+            "can be tied to this branch, so the records can't establish its review total. It is "
+            "between 0 and 5 reviews.") in report
+    assert not any("| none |" in line for line in report)

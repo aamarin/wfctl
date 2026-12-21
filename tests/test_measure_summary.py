@@ -2,6 +2,7 @@
 figures can be reproduced after its logs and state folder are gone."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -618,3 +619,335 @@ def test_a_round_event_keeps_its_fields_only_when_each_has_its_type(variant: dic
     assert [name for name in ROUND_FIELDS if name in second] == (list(ROUND_FIELDS) if kept else [])
     assert "path" not in second and "summary" not in second
     assert "words typed" not in str(second) and "/home" not in str(second)
+
+
+PLAN, TESTING = "plan-review.md", "testing-review.md"
+UNAVAILABLE = {"availability": "unavailable", "reason": "shared-plan-results"}
+CONFIRMED = {"mark": "confirmed"}
+BOTH = {"review": CONFIRMED, "results": CONFIRMED}
+
+
+def unknown(reason: str) -> dict:
+    return {"mark": "unknown", "reason": reason}
+
+
+def started(minute: int = 5) -> list[dict]:
+    """The branch's first own record, which dates its start."""
+    return [*_sources.event_records([event(minute, "start", step="plan")])]
+
+
+def shared(*records: dict, start: int | None = 5, mixed: bool = False) -> dict:
+    """A summary of a branch reading a spec folder its siblings also use."""
+    found = started(start) if start is not None else []
+    return _summary.summarize(make(enrollment(), *found, *records), shared=True, mixed=mixed)
+
+
+def a_plan_pass(minute: int, writer: str | None = None, *, recorded: bool = True,
+                severities: dict | None = None, verdict: str = "satisfied") -> dict:
+    """A plan pass as `_sources.pass_records` builds it: one tied to a write of
+    `plan-review.md` names its session and writer, and one tied to none names
+    neither."""
+    return {"kind": "review-pass", "id": f"plan/s1/{writer}" if writer else f"plan/{T.format(minute)}",
+            "ts": T.format(minute), "source": "agent", "type": "plan",
+            "session": "s1" if writer else None, "writer": writer, "recorded": recorded,
+            "attribution": "inferred", "verdict": verdict if recorded else None, "reason": "first",
+            "from_fixes": 0, "inputs": "abc", "severities": severities or {"major": 2},
+            "method": {"wfctl": "1.0"}}
+
+
+def a_finding(name: str, **fields: object) -> tuple[str, dict]:
+    return name, fields
+
+
+def a_round_table(review: str, number: int, minute: int, *findings: tuple[str, dict],
+                  recorded: bool = True) -> list[dict]:
+    """A round's finding table and its findings, as `_sources._round_records` reads them."""
+    group = f"{review}.md"
+    table = {"kind": "finding-table", "id": f"{group}/{number}", "ts": T.format(minute), "source": "review",
+             "group": group, "run": number, "availability": "measured"}
+    if recorded:
+        table["recorded_at"] = T.format(minute)
+    return [table, *({"kind": "finding", "id": f"{group}/{number:03d}/{name}", "source": "review",
+                      "group": group, "run": number, "severity": "major", "status": "open",
+                      "ts": T.format(minute), **fields} for name, fields in findings)]
+
+
+def logged_round(review: str, number: int, minute: int, **more: object) -> list[dict]:
+    """The `review-round` event the branch's own log holds for a round it created."""
+    return _sources.event_records([a_round_event(minute, review, number, recorded=T.format(minute), **more)])
+
+
+def a_code_run(number: int, minute: int, *findings: str) -> list[dict]:
+    """A completed `code` run from the branch's own state folder, with its table."""
+    run = {"kind": "review-run", "id": f"code/{number}", "ts": T.format(minute), "source": "review",
+           "group": "code", "run": number, "started": T.format(minute), "completed": T.format(minute + 1),
+           "reviewers": [{"id": "c1", "model": "claude"}], "commits": []}
+    table = {"kind": "finding-table", "id": f"code/{number}", "ts": T.format(minute + 1), "source": "review",
+             "group": "code", "run": number, "availability": "measured", "slots": ["c1"]}
+    return [run, table, *({"kind": "finding", "id": f"code/{number:03d}/c1/{n}", "source": "review",
+                           "group": "code", "run": number, "slot": "c1", "severity": severity,
+                           "ts": T.format(minute + 1)} for n, severity in enumerate(findings, start=1))]
+
+
+def rounds_of(summary: dict) -> list[tuple]:
+    return [(r["review"], r["round"], r.get("ownership")) for r in summary.get("rounds", [])]
+
+
+def by_name(summary: dict) -> dict[str, dict]:
+    return {r["name"]: r for r in summary["reviews"]}
+
+
+def test_a_run_and_a_testing_pass_from_the_branchs_own_records_are_confirmed() -> None:
+    """C9, for O11. A review group run comes from the branch's own state folder
+    and a testing pass from the branch's own writes, so both are its own. Only
+    time placed the testing round beside the pass, so the pass no longer
+    carries the round's decisions, and the round's own entry does."""
+    summary = shared(*a_code_run(1, 8, "major"), a_testing_pass("a1", 10),
+                     *a_round_table("testing-review", 1, 11, a_finding("TR-001", disposition="applied")),
+                     *logged_round("testing-review", 1, 11))
+    found = by_name(summary)
+
+    assert found["code 1"].get("ownership") == BOTH
+    assert found["testing 1"].get("ownership") == BOTH
+    assert found["testing 1"]["dispositions"] == UNAVAILABLE
+    [entry] = summary.get("rounds") or [{}]
+    assert (entry.get("ownership"), entry.get("raised"), entry.get("by_disposition")) == (
+        CONFIRMED, 1, {"applied": 1})
+
+
+def test_a_plan_pass_tied_to_the_branchs_write_is_confirmed_and_its_results_are_unknown(
+        tmp_path: Path) -> None:
+    """C10, for O12 and O22. The branch's reviewer writes `plan-review.md` at
+    01:10 and its section at 01:13, but a sibling's section is headed 01:11, so
+    the pass tied to the branch's write takes the sibling's verdict and counts.
+    Only timing paired them, so the branch's review is confirmed as having
+    happened and its results aren't."""
+    from tests.fixtures.measure import builders as b
+    from wfctl.evidence._measure import _claude
+    b.write_subagent(tmp_path, "s1", "a1", [
+        b.call(T.format(9), "r1", tokens=(1, 2, 3, 40)),
+        b.call(T.format(10), "r2", writes="/specs/7/plan-review.md", tokens=(1, 2, 3, 2))])
+    calls, _ = _claude.read_logs([(tmp_path, False)], b.BRANCH)
+    sections = _sources.scan_sections(
+        "## Review 2026-12-10T01:11Z\n- Verdict: unsatisfied\n- Open: BLOCKER 1 · MAJOR 4\n"
+        "- Reason: first\n- From fixes: 3\n\n"
+        "## Review 2026-12-10T01:13Z\n- Verdict: satisfied\n- Open: MAJOR 0\n")
+    found_passes = _sources.pass_records(calls, sections)
+
+    summary = shared(*calls, *found_passes)
+    tied, untied = summary["reviews"]
+
+    assert tied["reviewers"][0]["id"] == "a1" and tied["tokens"]["value"] == 42
+    assert tied.get("ownership") == {"review": CONFIRMED, "results": unknown("shared-plan-results")}
+    for field in ("findings", "ended", "from_fixes", "reason", "due", "dispositions"):
+        assert tied[field] == UNAVAILABLE, field
+    assert "method" not in tied and "inputs" not in tied
+    assert untied.get("ownership", {}).get("review") == unknown("no-own-write")
+    assert summary.get("ownership", {}).get("confirmed", {}).get("findings") == 0
+
+
+def test_a_confirmed_round_counts_each_finding_once_beside_its_confirmed_pass() -> None:
+    """C11, for O13. The plan pass states two open findings, and the round it
+    pairs with records the same two. Adding the pass's counts to the round's
+    would count each finding twice."""
+    summary = shared(a_plan_pass(10, "a1", severities={"major": 2}),
+                     *a_round_table("plan-review", 1, 11, a_finding("PR-001"), a_finding("PR-002")),
+                     *logged_round("plan-review", 1, 11))
+
+    assert rounds_of(summary) == [("plan-review", 1, CONFIRMED)]
+    assert summary.get("ownership", {}).get("confirmed", {}).get("findings") == 2
+    assert summary["findings"]["groups"][PLAN]["raised"] == 2
+
+
+def _unparsable_event(tmp_path: Path) -> list[dict]:
+    from wfctl.evidence._events import read_events
+    line = json.dumps(a_round_event(11, number=1, recorded=T.format(11)))
+    (tmp_path / "events.jsonl").write_text(line[:-9] + "\n")
+    return _sources.event_records(read_events(tmp_path))
+
+
+@pytest.mark.parametrize("case, reason", [
+    ("no event", "no-round-event"),
+    ("a second off", "round-event-mismatch"),
+    ("two creating events", "conflicting-round-events"),
+    ("a line that isn't JSON", "no-round-event"),
+    ("a round with no recorded_at", "round-event-mismatch"),
+    ("an event with no recorded_at", "round-event-mismatch"),
+])
+def test_a_round_without_one_matching_creating_event_reads_unknown(
+        case: str, reason: str, tmp_path: Path) -> None:
+    """C12, for O14 and O22. Only one creating event whose `recorded_at`
+    matches the file ties a round to the branch. A missing, conflicting,
+    unreadable, or mismatched one must not read as the branch's round."""
+    events = {
+        "no event": [],
+        "a second off": _sources.event_records([
+            a_round_event(11, number=1, recorded="2026-12-10T01:11:01Z")]),
+        "two creating events": [*logged_round("plan-review", 1, 11),
+                                *_sources.event_records([a_round_event(12, number=1, recorded=T.format(11))])],
+        "a line that isn't JSON": _unparsable_event(tmp_path),
+        "a round with no recorded_at": logged_round("plan-review", 1, 11),
+        "an event with no recorded_at": _sources.event_records([
+            {key: value for key, value in a_round_event(11, number=1).items() if key != "recorded_at"}]),
+    }[case]
+    table = a_round_table("plan-review", 1, 11, a_finding("PR-001"),
+                          recorded=case != "a round with no recorded_at")
+
+    summary = shared(a_plan_pass(10, "a1"), *table, *events)
+
+    assert rounds_of(summary) == [("plan-review", 1, unknown(reason))]
+    assert summary.get("ownership", {}).get("confirmed", {}).get("findings", "missing") == 0
+    assert summary["findings"]["groups"].get(PLAN, {}).get("raised", 0) == 0
+
+
+def test_tokens_read_unavailable_for_an_unknown_review_and_zero_only_when_measured() -> None:
+    """C16, for O18. A review that may be a sibling's has no tokens of the
+    branch's to report, and 0 would read as a review that cost nothing. A
+    confirmed review with no linked calls makes the confirmed total
+    incomplete, and one whose calls cost 0 doesn't."""
+    calls = [call("z1", 21, role="subagent", subagent="a3", output=0)]
+    unknown_pass, no_calls, zero = a_plan_pass(10), a_plan_pass(20, "a2"), a_plan_pass(22, "a3")
+
+    summary = shared(*calls, unknown_pass, no_calls, zero)
+    tokens = [r["tokens"] for r in summary["reviews"]]
+    without = shared(*calls, unknown_pass, zero)
+
+    assert (tokens[0]["availability"], tokens[0].get("reason")) == ("unavailable", "unknown-ownership")
+    assert (tokens[1]["availability"], tokens[1].get("reason")) == ("unavailable", "no-linked-calls")
+    assert (tokens[2]["availability"], tokens[2]["value"]) == ("measured", 0)
+    assert summary.get("ownership", {}).get("confirmed", {}).get("tokens") == {"value": 0, "complete": False}
+    assert without.get("ownership", {}).get("confirmed", {}).get("tokens") == {"value": 0, "complete": True}
+
+
+def test_the_confirmed_tokens_are_the_branchs_calls_linked_to_its_reviews() -> None:
+    """C17, for O19. The linked calls come from the branch's own logs, so a
+    sibling's writer named on a pass brings no tokens of the sibling's with it.
+    The existing calculation already guarantees this, and it has to stay so."""
+    summary = shared(
+        call("r1", 9, role="subagent", subagent="a1", output=100),
+        call("r2", 10, role="subagent", subagent="a1", output=50),
+        call("c1", 8, role="subagent", subagent="c", output=30, group="code", run=1, slot="c1"),
+        a_plan_pass(10, "a1"), a_plan_pass(12, "b9"), *a_code_run(1, 7))
+    measured = [r["tokens"]["value"] for r in summary["reviews"]
+                if r["tokens"]["availability"] == "measured"]
+
+    assert sum(measured) == 180
+    assert by_name(summary)["plan 2"]["tokens"]["value"] is None
+
+
+def some_confirmed(*more: dict) -> list[dict]:
+    """2 confirmed plan passes and 3 that nothing ties to the branch, 2
+    confirmed rounds and 2 unknown ones, and one pass the folder held before
+    the branch started."""
+    return [
+        a_plan_pass(1),
+        a_plan_pass(10, "a1"), a_plan_pass(12, "a2"),
+        a_plan_pass(14), a_plan_pass(16), a_plan_pass(18),
+        *a_round_table("plan-review", 1, 11, a_finding("PR-001"), a_finding("PR-002")),
+        *a_round_table("testing-review", 1, 13, a_finding("TR-001")),
+        *a_round_table("plan-review", 2, 15, a_finding("PR-003"), a_finding("PR-004")),
+        *a_round_table("testing-review", 2, 17, a_finding("TR-002")),
+        *logged_round("plan-review", 1, 11), *logged_round("testing-review", 1, 13),
+        *more,
+    ]
+
+
+def none_confirmed() -> list[dict]:
+    """5 plan passes and 4 rounds with nothing of the branch's own, not even a
+    record to date its start."""
+    return [
+        *(a_plan_pass(minute) for minute in (10, 12, 14, 16, 18)),
+        *a_round_table("plan-review", 1, 11, a_finding("PR-001")),
+        *a_round_table("plan-review", 2, 13, a_finding("PR-002")),
+        *a_round_table("testing-review", 1, 15, a_finding("TR-001")),
+        *a_round_table("testing-review", 2, 17),
+    ]
+
+
+def with_runs() -> list[dict]:
+    return some_confirmed(*a_code_run(1, 30, "major"), *a_code_run(2, 40),
+                          a_plan_pass(20, "a4", recorded=False), a_plan_pass(22))
+
+
+def summaries() -> dict[str, dict]:
+    return {"some": shared(*some_confirmed()), "none": shared(*none_confirmed(), start=None),
+            "runs": shared(*with_runs())}
+
+
+@pytest.mark.parametrize("name, reviews, rounds, findings, line", [
+    ("some", [2, 5], [2, 4], [3, 6], "reviews 2 confirmed, 3 unknown (plan 5)"),
+    ("none", [0, 5], [0, 4], [0, 3], "reviews 0 confirmed, 5 unknown (plan 5)"),
+    ("runs", [5, 9], [2, 4], [4, 7], "reviews 5 confirmed, 4 unknown (code 2, plan 7)"),
+])
+def test_the_ownership_block_gives_the_confirmed_totals_and_the_possible_range(
+        name: str, reviews: list[int], rounds: list[int], findings: list[int], line: str) -> None:
+    """C18, for O20, O21, and O22. A shared folder's records can't say whose
+    each review is, so the summary gives what the branch's records confirm
+    and how far the total could reach. A `code` run's finding table isn't a
+    round, and its findings still count as confirmed."""
+    summary = summaries()[name]
+    block = summary.get("ownership", {})
+
+    assert (summary["schema"], summary["rules"]) == (2, "classify 4")
+    assert block.get("shared") is True
+    assert block.get("range") == {"reviews": reviews, "rounds": rounds, "findings": findings}
+    assert block["confirmed"]["reviews"] == reviews[0] and block["confirmed"]["rounds"] == rounds[0]
+    assert block["unknown"] == {"reviews": reviews[1] - reviews[0], "rounds": rounds[1] - rounds[0]}
+    assert all(r.get("kind") in ("run", "pass") and "ownership" in r for r in summary["reviews"])
+    assert all("ownership" in r and "raised" in r for r in summary["rounds"])
+    assert f"  {line} · " in _render.compact(summary, "specs/x")
+
+
+def test_an_unfinished_pass_with_an_own_write_is_confirmed_and_one_with_none_is_not() -> None:
+    """C18's third parameter, for O20. An unfinished pass and one that ended
+    with no round are still reviews, so each gets a mark by the same rules."""
+    reviews = by_name(summaries()["runs"])
+
+    def review(entry: dict) -> object:
+        return entry.get("ownership", {}).get("review")
+
+    assert [(r.get("kind"), review(r)) for r in reviews.values() if r["group"] == "code"] == [
+        ("run", CONFIRMED)] * 2
+    unfinished = next(r for r in reviews.values() if r["reviewers"] and r["reviewers"][0]["id"] == "a4")
+    assert review(unfinished) == CONFIRMED
+    assert review(reviews["plan 7"]) == unknown("no-own-write")
+
+
+def test_a_round_event_with_no_round_file_confirms_nothing() -> None:
+    """C23, for O27. An event names the round it logged, and only a round file
+    with that review and number can be confirmed by it. Neither event here has
+    one, so no round appears for them and testing round 2 stays unknown."""
+    summary = shared(a_testing_pass("a1", 10),
+                     *a_round_table("testing-review", 2, 12, a_finding("TR-001")),
+                     *logged_round("testing-review", 1, 11), *logged_round("plan-review", 2, 12))
+
+    assert rounds_of(summary) == [("testing-review", 2, unknown("no-round-event"))]
+    assert summary.get("ownership", {}).get("confirmed", {}).get("rounds") == 0
+
+
+def test_an_unknown_rounds_findings_stay_out_of_every_confirmed_figure() -> None:
+    """C25, for O29. A sibling's round decides the sibling's findings, so its
+    dispositions, fix commits, and security findings must not count as this
+    branch's rework or review results. The plan group's `unknown` count keeps
+    them visible."""
+    sha = ["a" * 40, "b" * 40, "c" * 40]
+    summary = shared(
+        *a_round_table("plan-review", 1, 11,
+                       a_finding("PR-001", disposition="applied", commits=sha[:1]),
+                       a_finding("PR-002", disposition="applied", security=True, vulnerability="confirmed"),
+                       a_finding("PR-003", disposition="rejected")),
+        *logged_round("plan-review", 1, 11),
+        *a_round_table("plan-review", 2, 13,
+                       a_finding("PR-004", disposition="applied", commits=sha[1:]),
+                       a_finding("PR-005", disposition="applied", security=True, vulnerability="confirmed"),
+                       a_finding("PR-006", disposition="applied")))
+    found, block = summary["findings"], summary.get("ownership", {})
+
+    assert found["security"]["raised"]["per_run"] == {f"{PLAN}/1": 1}
+    assert found["security"]["confirmed"] == 1
+    assert [(e["id"], e["commit_count"]) for e in found["effort"]] == [(f"{PLAN}/001/PR-001", 1)]
+    assert (found["groups"][PLAN]["raised"], found["groups"][PLAN].get("unknown")) == (3, 3)
+    assert found["groups"][PLAN]["by_disposition"] == {"applied": 2, "rejected": 1}
+    assert block.get("confirmed", {}).get("by_disposition") == {"applied": 2, "rejected": 1}
+    assert block["range"]["findings"] == [3, 6] and "by_disposition" not in block["range"]
+    assert not any("security" in line.lower() for line in _render.render(summary).splitlines())

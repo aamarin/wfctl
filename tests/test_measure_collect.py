@@ -745,8 +745,10 @@ def test_an_epic_child_leaves_out_the_reviews_its_folder_held_before_it_started(
     summary = collected.summary
 
     assert collected.folder == epic / "measurements" / BRANCH
-    assert _plan_passes(summary) == ["satisfied"]
-    assert summary["findings"]["groups"][PLAN]["raised"] == 1
+    assert len(_plan_passes(summary)) == 1
+    # Raised before #1038's ownership marks, and unknown after them, since no
+    # event ties the 03:00 round to the branch.
+    assert sum(summary["findings"]["groups"][PLAN].get(k, 0) for k in ("raised", "unknown")) == 1
     assert TESTING not in summary["findings"]["groups"]
     assert summary["inherited"] == {"passes": 1, "rounds": 2}
     assert summary["uncertain"] is False
@@ -755,29 +757,31 @@ def test_an_epic_child_leaves_out_the_reviews_its_folder_held_before_it_started(
             "before this branch's first record.") in report.splitlines()
 
 
-def test_an_epic_childs_review_nothing_ties_to_it_is_kept_and_marked_uncertain(branch: Branch) -> None:
-    """C2, for O3. A section after the branch started may be a sibling's
-    working at the same time, and measurements from before wfctl kept report
-    writes tie none of a branch's own reviews to it, so leaving it out would
-    drop those too. It stays, and the summary says it may be another's."""
+def test_an_epic_childs_review_nothing_ties_to_it_reads_unknown_and_isnt_uncertain(branch: Branch) -> None:
+    """C2, for O20. A section after the branch started may be a sibling's
+    working at the same time. Counting it as the branch's inflated the
+    totals, and marking the whole summary uncertain hid which review was in
+    doubt. The section stays listed with unknown ownership instead, and
+    `uncertain` is left for records that may be another branch's."""
     epic = _epic(branch)
     _scan(epic, (3, "satisfied"))
 
     collected = _collect.collect(branch.repo, BRANCH)
+    [review] = [r for r in collected.summary["reviews"] if r["type"] == "plan"]
 
-    assert _plan_passes(collected.summary) == ["satisfied"]
-    assert collected.summary["uncertain"] is True
+    assert review.get("ownership", {}).get("review") == {"mark": "unknown", "reason": "no-own-write"}
+    assert collected.summary["uncertain"] is False
     assert collected.summary["inherited"] == {"passes": 0, "rounds": 0}
     report = (collected.folder / "measurement.md").read_text()
-    assert "Uncertain: it holds events or review runs that may belong to another branch." in report
+    assert "Uncertain:" not in report
 
 
-def test_an_epic_child_with_nothing_to_date_its_start_keeps_every_review_as_uncertain(
+def test_an_epic_child_with_nothing_to_date_its_start_reads_every_review_as_unknown(
         branch: Branch) -> None:
-    """C7, for O9. With no call, prompt, event, or commit of the branch's own,
-    no review can be placed before or after its start. Counting every one as
-    the branch's would read as measured, and dropping every one would hide
-    reviews the branch may have run."""
+    """C7, for O21. With no call, prompt, event, or commit of the branch's own,
+    no review can be placed before or after its start, and nothing ties any of
+    them to the branch. Counting them would read as measured, so each reads
+    unknown and the possible review total starts at 0."""
     epic = _epic(branch)
     _scan(epic, (1, "unsatisfied"))
     _round(epic, PLAN, 1, 1, "PR-001")
@@ -790,9 +794,10 @@ def test_an_epic_child_with_nothing_to_date_its_start_keeps_every_review_as_unce
     assert not any(kind in ("call", "prompt", "event", "commit")
                    for kind, _ in _collect._records.read_records(
                        _collect.measurement_folder(branch.repo, BRANCH) / _collect.RECORDS_FILE).by_id)
-    assert _plan_passes(summary) == ["unsatisfied"]
-    assert summary["findings"]["groups"][PLAN]["raised"] == 1
-    assert summary["uncertain"] is True
+    assert [r.get("ownership", {}).get("review", {}).get("mark") for r in summary["reviews"]] == ["unknown"]
+    assert [r.get("ownership", {}).get("mark") for r in summary.get("rounds", [])] == ["unknown"]
+    assert summary.get("ownership", {}).get("range", {}).get("reviews") == [0, 1]
+    assert summary["uncertain"] is False
 
 
 def test_a_branch_with_its_own_folder_counts_a_review_from_before_its_first_record(
@@ -808,3 +813,148 @@ def test_a_branch_with_its_own_folder_counts_a_review_from_before_its_first_reco
     assert _plan_passes(summary) == ["unsatisfied"]
     assert summary["findings"]["groups"][PLAN]["raised"] == 1
     assert summary["uncertain"] is False
+
+
+def _own_folder_delivery(branch: Branch) -> None:
+    """Two plan passes, each by its own reviewer and each followed by a round
+    with a finding, and one `code` run whose reviewer's calls link to it."""
+    from wfctl.core import resolve_agent_dir
+    _scan(branch.folder, (3, "unsatisfied"), (5, "satisfied"))
+    _round(branch.folder, PLAN, 1, 3, "PR-001")
+    _round(branch.folder, PLAN, 2, 5, "PR-002")
+    b.write_subagent(branch.logs, "s1", "a1", [
+        b.call(T.format(3), "r1", branch=BRANCH, writes=str(branch.folder / PLAN), tokens=(1, 2, 3, 40))])
+    b.write_subagent(branch.logs, "s1", "a2", [
+        b.call(T.format(5), "r2", branch=BRANCH, writes=str(branch.folder / PLAN), tokens=(1, 2, 3, 60))])
+    state = resolve_agent_dir(branch.repo, BRANCH)
+    b.write_run(state, "code", 1, reviewers=[{"id": "c1", "model": "claude"}],
+                started_at=T.format(6), completed_at=T.format(7), head="f00", commits=[])
+    b.write_subagent(branch.logs, "s1", "c1", [
+        b.call(T.format(6), "r3", branch=BRANCH, tokens=(1, 2, 3, 30),
+               writes=str(state / "reviews" / "code" / "runs" / "001" / "c1.md"))])
+
+
+def test_a_branch_with_its_own_folder_reports_what_it_did_before_with_every_mark_confirmed(
+        branch: Branch) -> None:
+    """C8, for O10. Only a shared folder holds another branch's reviews, so a
+    branch with its own folder confirms every review and round without a
+    `review-round` event, and its counts, findings, and tokens are the ones it
+    reported before #1038."""
+    _own_folder_delivery(branch)
+
+    summary = _collect.collect(branch.repo, BRANCH).summary
+    reviews = {r["name"]: r for r in summary["reviews"]}
+
+    def round_of(number: int) -> dict:
+        return {"availability": "measured", "round": number, "raised": 1, "distinct": 1, "repeated": 0,
+                "duplicates": 0, "by_disposition": {}, "fixed": 0, "undecided": 1, "by_evidence": {}}
+
+    assert {name: (r["tokens"]["value"], r["ended"], r["dispositions"]) for name, r in reviews.items()} == {
+        "code 1": (30, "completed", {"availability": "unavailable", "reason": "not-recorded"}),
+        "plan 1": (40, "unsatisfied", round_of(1)), "plan 2": (60, "satisfied", round_of(2))}
+    group = summary["findings"]["groups"][PLAN]
+    assert {k: v for k, v in group.items() if k != "unknown"} == {
+        "raised": 2, "distinct": 2, "repeated": 0, "duplicates": 0, "by_disposition": {}, "fixed": 0,
+        "undecided": 2}
+    confirmed = {"review": {"mark": "confirmed"}, "results": {"mark": "confirmed"}}
+    assert [r.get("ownership") for r in summary["reviews"]] == [confirmed] * 3
+    assert [r.get("ownership") for r in summary.get("rounds", [])] == [{"mark": "confirmed"}] * 2
+    assert summary.get("ownership") == {
+        "shared": False,
+        "confirmed": {"reviews": 3, "rounds": 2, "findings": 2, "by_disposition": {},
+                      "tokens": {"value": 130, "complete": True}},
+        "unknown": {"reviews": 0, "rounds": 0},
+        "range": {"reviews": [3, 3], "rounds": [2, 2], "findings": [2, 2]}}
+
+
+SIBLING = "636-y"
+
+
+def _log_round(repo: Path, branch: str, review: str, number: int, hour: int) -> None:
+    """The `review-round` event the round recorder appends to the branch's own log."""
+    from wfctl.core import resolve_agent_dir
+    with (resolve_agent_dir(repo, branch) / "events.jsonl").open("a") as log:
+        log.write(json.dumps({"ts": T.format(hour), "event": "review-round", "review": review,
+                              "round": number, "created": True, "recorded_at": T.format(hour),
+                              "checksum": "c" * 64}) + "\n")
+
+
+def _siblings(branch: Branch, *, fix_cites_a: bool = False) -> Path:
+    """#637 and #636 share the epic's folder and take turns: #637 records plan
+    and testing round 1 and plan round 3, #636 testing round 2 and plan rounds
+    2 and 4, each with its own reviewer's section an hour apart. Each logs only
+    its own rounds. The folder also holds a section and a round from before
+    either started."""
+    epic = _epic(branch)
+    _scan(epic, (1, "unsatisfied"), (3, "unsatisfied"), (4, "unsatisfied"), (5, "unsatisfied"),
+          (6, "satisfied"))
+    _round(epic, TESTING, 9, 1, "TR-009")
+    b.write_session(branch.logs, "m9", [b.call(T.format(2), "m9", branch=SIBLING)])
+    for number, hour, owner in ((1, 3, BRANCH), (2, 4, SIBLING), (3, 5, BRANCH), (4, 6, SIBLING)):
+        _round(epic, PLAN, number, hour, f"PR-00{number}")
+        _log_round(branch.repo, owner, "plan-review", number, hour)
+        b.write_subagent(branch.logs, "s1" if owner == BRANCH else "s2", f"a{number}", [
+            b.call(T.format(hour), f"r{number}", branch=owner, writes=str(epic / PLAN))])
+    for number, hour, owner in ((1, 3, BRANCH), (2, 4, SIBLING)):
+        _round(epic, TESTING, number, hour, f"TR-00{number}")
+        _log_round(branch.repo, owner, "testing-review", number, hour)
+    if fix_cites_a:
+        path = epic / "findings" / "plan-review" / "004.json"
+        table = json.loads(path.read_text())
+        table["entries"][0] |= {"disposition": "applied", "evidence": {"kind": "test"},
+                                "commits": [git(branch.repo, "rev-parse", "HEAD")]}
+        path.write_text(json.dumps(table))
+    return epic
+
+
+def _marks(summary: dict) -> tuple[list, list]:
+    plan = [r.get("ownership", {}).get("review", {}).get("mark") for r in summary["reviews"]
+            if r["type"] == "plan"]
+    rounds = [(r["review"], r["round"], r.get("ownership", {}).get("mark"))
+              for r in summary.get("rounds", [])]
+    return plan, rounds
+
+
+@pytest.mark.parametrize("fix_cites_a", [False, True], ids=["siblings", "fix-on-branch-history"])
+def test_a_siblings_rounds_between_the_branchs_own_read_unknown(branch: Branch, fix_cites_a: bool) -> None:
+    """C13, for O15. Each sibling's round falls right after the other's pass,
+    so pairing by time hands each branch the other's rounds. Only a branch's
+    own log ties a round to it. A fix that cites a commit on the branch's
+    history doesn't either, since the sibling's round decided it."""
+    _siblings(branch, fix_cites_a=fix_cites_a)
+
+    mine = _collect.collect(branch.repo, BRANCH).summary
+    theirs = _collect.collect(branch.repo, SIBLING).summary
+
+    assert _marks(mine) == (["confirmed", "unknown", "confirmed", "unknown"], [
+        ("plan-review", 1, "confirmed"), ("plan-review", 2, "unknown"), ("plan-review", 3, "confirmed"),
+        ("plan-review", 4, "unknown"), ("testing-review", 1, "confirmed"), ("testing-review", 2, "unknown")])
+    assert _marks(theirs) == (["unknown", "confirmed", "unknown", "confirmed"], [
+        ("plan-review", 1, "unknown"), ("plan-review", 2, "confirmed"), ("plan-review", 3, "unknown"),
+        ("plan-review", 4, "confirmed"), ("testing-review", 1, "unknown"), ("testing-review", 2, "confirmed")])
+    assert mine["findings"]["effort"] == []
+    assert [e["id"] for e in theirs["findings"]["effort"]] == (
+        [f"{PLAN}/004/PR-004"] if fix_cites_a else [])
+
+
+def test_a_shared_folders_records_keep_every_review_whoever_ran_it(branch: Branch) -> None:
+    """C28, for O32. A later evaluation may place the reviews differently, so
+    the records keep every sibling pass, round, and finding, and the ones left
+    out as before the start, while the summary lists each sibling review with
+    its marks rather than dropping it."""
+    _siblings(branch)
+
+    collected = _collect.collect(branch.repo, BRANCH)
+    stored = _collect._records.read_records(collected.folder / _collect.RECORDS_FILE).by_id
+
+    tables = sorted(i for kind, i in stored if kind == "finding-table")
+    assert tables == [f"{PLAN}/{n}" for n in (1, 2, 3, 4)] + [f"{TESTING}/{n}" for n in (1, 2, 9)]
+    assert {i for kind, i in stored if kind == "finding"} >= {
+        f"{PLAN}/00{n}/PR-00{n}" for n in (1, 2, 3, 4)} | {f"{TESTING}/009/TR-009"}
+    assert len([1 for kind, _ in stored if kind == "scan-section"]) == 5
+    logged = [(r["review"], r["round"]) for (kind, _), r in stored.items()
+              if kind == "event" and r["event"] == "review-round"]
+    assert sorted(logged) == [("plan-review", 1), ("plan-review", 3), ("testing-review", 1)]
+    plan = [r for r in collected.summary["reviews"] if r["type"] == "plan"]
+    assert len(plan) == 4 and collected.summary["inherited"] == {"passes": 1, "rounds": 1}
+    assert [r.get("ownership", {}).get("review", {}).get("mark") for r in plan].count("unknown") == 2
