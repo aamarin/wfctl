@@ -220,21 +220,6 @@ def folders_of(state: Path) -> ReviewFolders:
     return ReviewFolders(state, private_root() / state.parent.name / state.name)
 
 
-FINDING_ROWS = Path(__file__).parent / "fixtures" / "finding-rows.json"
-
-
-def finding_rows(case: str | None = None) -> dict:
-    """One case's entry in the finding rows the #1298 probes ran, or the whole
-    file with no name. The tests and the probes load the same file, so a test
-    runs the row the probes checked against the code before the change."""
-    data = json.loads(FINDING_ROWS.read_text(encoding="utf-8"))
-    if case is None:
-        return data
-    if case not in data["rows"]:
-        raise KeyError(f"{case} isn't a row in {FINDING_ROWS.name}")
-    return data["rows"][case]
-
-
 def init_release_repo(path: Path, version: str) -> Path:
     """A repository on `main` at `version`, with a bare `origin` it has pushed to.
 
