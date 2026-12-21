@@ -28,21 +28,23 @@ to.
    belongs in your recommendation. It doesn't make the decision yours. If you can't
    tell, check the requirements and accepted records that apply before you ask anyone.
    If they don't settle it, treat the decision as the user's, and say what you're
-   unsure about.
+   unsure about. When the decision is the user's, say so in the reply, and say why,
+   such as the rule or the approval that reserves it for them.
 
    For a review finding or a change in scope,
    `.agents/skills/resolving-engineering-findings/SKILL.md` says who decides.
 2. **The material risks, unknowns, and costs that affect the choice.** Say what stays
    at risk, what you don't know, and what more work would cost, whenever it affects
    which option the user picks.
-3. **What each approval permits, and what stays pending after it.** Say what a yes
-   lets you do, and what still waits after it, so the user knows where their approval
-   ends.
+3. **What each approval permits, and what stays pending after it.** For each option that
+   needs their approval, say what a yes lets you do, and what still waits after it, so
+   the user knows where their approval ends.
 4. **Which approvals stay separate.** You can present independent requests in one
    message, but write each as a separate question, and don't read a yes to one as a
    yes to another. For example, permission to push a branch isn't permission to open
    the PR.
-5. **When to wait for an answer.** Show the question once in each session. If a new
+5. **When to wait for an answer.** Say in the reply that you'll wait for their answer
+   before you act. Show the question once in each session. If a new
    session starts while the question is still open, such as after a restart, show it
    once there too. If a hook tells you to continue while you're waiting, reply in one
    line without repeating the question. Silence isn't an answer, and it approves
