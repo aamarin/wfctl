@@ -12,7 +12,7 @@ import pytest
 from tests.conftest import folders_of
 from tests.test_findings import repo, sha_of, state, withheld_off
 from tests.test_findings_measure import a_run, enrolled, found, ts
-from tests.test_measure_collect import BRANCH, Branch, branch
+from tests.test_measure_collect import BRANCH, Branch, _epic, branch
 from tests.test_review import git
 from tests.test_rounds import (
     THREE, command, decided, fix, plan_report, record, refused, reviewed, spec, tr_report,
@@ -443,3 +443,27 @@ def test_a_round_whose_event_cant_be_written_is_saved_and_reads_unknown(
         enrolled(), *start, *_sources.finding_records(folders_of(state), spec)]), shared=True)
     assert [(r["review"], r["round"], r["ownership"]) for r in summary["rounds"]] == [
         ("testing-review", 1, {"mark": "unknown", "reason": "no-round-event"})]
+
+
+def test_a_round_the_cli_saves_in_a_shared_folder_reads_confirmed_once(
+    branch: Branch, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C30, for O34. The recorder writes the event and the measurement reads it,
+    so the two have to agree on the round's `recorded_at` and on what a
+    re-record means. A re-record that read as a second creation would leave the
+    round unknown, and one that counted again would double its findings."""
+    epic = _epic(branch)
+    reviewed(epic, tr_report(("TR-001", "MAJOR", "open")), "testing-review")
+
+    for _ in range(2):
+        code, said = command(branch.repo, monkeypatch, "--report", "testing-review")
+        assert code == 0, said
+        assert "⚠" not in said
+
+    assert [e["created"] for e in round_events(branch.repo)] == [True, False]
+    summary = _collect.collect(branch.repo, BRANCH).summary
+    assert summary["ownership"]["shared"] is True
+    assert [(r["review"], r["round"], r["ownership"]) for r in summary["rounds"]] == [
+        ("testing-review", 1, {"mark": "confirmed"})]
+    assert summary["ownership"]["confirmed"]["findings"] == 1
+    assert summary["findings"]["groups"]["testing-review.md"]["raised"] == 1

@@ -867,6 +867,34 @@ def test_a_branch_with_its_own_folder_reports_what_it_did_before_with_every_mark
         "range": {"reviews": [3, 3], "rounds": [2, 2], "findings": [2, 2]}}
 
 
+def test_a_schema_1_summary_is_rebuilt_with_marks_from_the_records_it_kept(branch: Branch) -> None:
+    """C22, for O26. A summary written before the ownership marks reads as
+    unmarked, so the cost estimate can't use it until the next collection
+    rebuilds it. The rebuild has to come from the stored records, since the
+    logs it was first read from may be gone by then, and it must not drop one."""
+    _own_folder_delivery(branch)
+    collected = _collect.collect(branch.repo, BRANCH)
+    before = set(_collect._records.read_records(collected.folder / _collect.RECORDS_FILE).by_id)
+    old = {k: v for k, v in collected.summary.items() if k not in ("ownership", "rounds")}
+    old |= {"schema": 1, "reviews": [{k: v for k, v in r.items() if k not in ("kind", "ownership")}
+                                     for r in collected.summary["reviews"]]}
+    (collected.folder / _collect.SUMMARY_FILE).write_text(json.dumps(old))
+    for log in branch.logs.rglob("*.jsonl"):
+        log.unlink()
+
+    _collect.collect(branch.repo, BRANCH)
+
+    summary = json.loads((collected.folder / _collect.SUMMARY_FILE).read_text())
+    after = set(_collect._records.read_records(collected.folder / _collect.RECORDS_FILE).by_id)
+    assert summary["schema"] == 2
+    assert [(r["name"], r.get("kind"), r.get("ownership", {}).get("review")) for r in summary["reviews"]] == [
+        ("code 1", "run", {"mark": "confirmed"}), ("plan 1", "pass", {"mark": "confirmed"}),
+        ("plan 2", "pass", {"mark": "confirmed"})]
+    assert [r.get("ownership") for r in summary.get("rounds", [])] == [{"mark": "confirmed"}] * 2
+    assert before <= after
+    assert any(kind == "call" for kind, _ in after)
+
+
 SIBLING = "636-y"
 
 
