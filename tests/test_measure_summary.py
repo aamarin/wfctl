@@ -305,7 +305,7 @@ def test_each_stage_row_says_how_its_calls_were_attributed() -> None:
     summary = _summary.summarize(make(*mixed()))
     stage, values = summary["breakdowns"]["stage"], summary["values"]
 
-    assert summary["rules"] == "classify 3"
+    assert summary["rules"] == "classify 4"
     assert {k: v["basis"] for k, v in stage.items() if k != "unattributed"} == {
         "implementation": {"inferred": {"calls": 1, "output": 1}},
         "review": {"recorded": {"calls": 1, "output": 4}, "inferred": {"calls": 1, "output": 2}},

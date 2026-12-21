@@ -68,9 +68,9 @@ IMPLEMENT = event("start", "09:00:00", step="implement")
 REVIEWED = (run("security", 1, "10:00:00", "10:10:00"), report("security", 1, "s1", major=1))
 
 
-def test_the_rules_version_is_classify_3() -> None:
+def test_the_rules_version_is_classify_4() -> None:
     """A summary under the old rules can't be compared row by row with one under these."""
-    assert RULES == "classify 3"
+    assert RULES == "classify 4"
 
 
 def test_a_report_slot_outranks_a_verification_command_and_a_description_alone_is_inferred() -> None:

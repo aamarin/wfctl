@@ -20,7 +20,7 @@ from pathlib import Path
 from wfctl.core import write_atomic
 
 FORMAT = "measure-records 2"
-SCHEMA = 1
+SCHEMA = 2
 
 
 class UnknownFormat(Exception):

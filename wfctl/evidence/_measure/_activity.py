@@ -16,7 +16,7 @@ from typing import NamedTuple
 
 from ._records import instant
 
-RULES = "classify 3"
+RULES = "classify 4"
 PLANNING_STEPS = {"brainstorm", "specify", "clarify", "plan", "plan-review", "tasks",
                   "test-planning", "analyze", "decompose"}
 SIGN_OFFS = {"review-sign-off", "review-first-sign-off", "review-agent-sign-off", "sign-off"}
