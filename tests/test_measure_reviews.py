@@ -737,6 +737,27 @@ def test_one_unknown_pass_alone_reads_in_the_singular() -> None:
         "Its token use is unknown.")
 
 
+@pytest.mark.parametrize("findings, tail", [
+    ([3, 7], "It is between 0 and 5 reviews and between 3 and 7 findings. Their token use is unknown."),
+    ([3, 3], "It is between 0 and 5 reviews. Their token use is unknown."),
+], ids=["findings-change", "findings-same"])
+def test_a_report_with_no_confirmed_review_gives_the_finding_range_and_unknown_tokens(
+        findings: list[int], tail: str) -> None:
+    """C42, for O23 and O31. FR-010 asks every unknown-ownership line for the
+    totals counting the unknown reviews and for their unknown token use. With
+    no review confirmed, the line gave only the review range, so a reader
+    couldn't tell the findings may be higher or that no token figure was
+    counted. A findings range that matches the confirmed figure stays out, as
+    C35 leaves it out."""
+    ownership = {"shared": True, "unknown": {"reviews": 5, "rounds": 4},
+                 "confirmed": {"reviews": 0, "rounds": 0, "findings": findings[0]},
+                 "range": {"reviews": [0, 5], "rounds": [0, 4], "findings": findings}}
+
+    assert _render._unknown_ownership(ownership) == (
+        "Unknown ownership: none of the 5 review passes and 4 rounds in the shared spec folder can be "
+        f"tied to this branch, so the records can't establish its review total. {tail}")
+
+
 @pytest.mark.parametrize("unknown, line", [
     ({"reviews": 0, "rounds": 1}, "reviews 5, 1 round of unknown ownership"),
     ({"reviews": 0, "rounds": 2}, "reviews 5, 2 rounds of unknown ownership"),
