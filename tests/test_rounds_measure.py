@@ -1,6 +1,7 @@
 """What `wfctl measure` reports about plan review and testing review rounds (#1182)."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from datetime import datetime, timezone
@@ -12,7 +13,11 @@ from tests.conftest import folders_of
 from tests.test_findings import repo, sha_of, state, withheld_off
 from tests.test_findings_measure import a_run, enrolled, found, ts
 from tests.test_measure_collect import BRANCH, Branch, branch
-from tests.test_rounds import THREE, decided, fix, plan_report, record, refused, reviewed, spec
+from tests.test_review import git
+from tests.test_rounds import (
+    THREE, command, decided, fix, plan_report, record, refused, reviewed, spec, tr_report,
+)
+from wfctl import core
 from wfctl._plan_review import identity
 from wfctl.evidence import _rounds
 from wfctl.evidence._findings import FindingsRefused
@@ -367,3 +372,74 @@ def test_a_collection_reads_the_branchs_own_rounds(branch: Branch) -> None:
     summary = _collect.collect(branch.repo, BRANCH).summary
 
     assert summary["findings"]["groups"][PLAN]["undecided"] == 1
+
+
+# --- the round recorder's own evidence (#1038) ------------------------------------
+
+ROUND_EVENT_FIELDS = {"ts", "event", "review", "round", "created", "recorded_at", "checksum"}
+
+
+def own_log(repo: Path) -> Path:
+    """The branch's own event log, where the CLI writes."""
+    return core.resolve_agent_dir(repo, git(repo, "branch", "--show-current")) / "events.jsonl"
+
+
+def round_events(repo: Path) -> list[dict]:
+    log = own_log(repo)
+    lines = log.read_text().splitlines() if log.is_file() else []
+    return [e for e in map(json.loads, lines) if e.get("event") == "review-round"]
+
+
+def test_saving_a_round_logs_who_created_it_and_a_refused_save_logs_nothing(
+    repo: Path, spec: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C15, for O17. In a spec folder siblings share, the branch's own event log
+    is the only evidence that a round is its own. A re-record must say it didn't
+    create the round, or it would read as a second creation, and the event must
+    carry no path or typed text, since the records built from it are published
+    with the specs."""
+    reviewed(spec, plan_report(*THREE))
+    saved = spec / "findings" / "plan-review" / "001.json"
+
+    code, said = command(repo, monkeypatch, "--report", "plan-review", table=[decided("PR-001")])
+    assert code == 0, said
+    first_checksum = hashlib.sha256(saved.read_bytes()).hexdigest()
+    recorded_at = json.loads(saved.read_text())["recorded_at"]
+    code, said = command(repo, monkeypatch, "--report", "plan-review", table=[decided("PR-001")])
+    assert code == 0, said
+    code, said = command(repo, monkeypatch, "--report", "plan-review", table=[decided("PR-009")])
+    assert code == 1, said
+
+    found = round_events(repo)
+    assert [(e["review"], e["round"], e["created"], e["recorded_at"]) for e in found] == [
+        ("plan-review", 1, True, recorded_at), ("plan-review", 1, False, recorded_at)]
+    assert found[0]["checksum"] == first_checksum
+    assert found[1]["checksum"] == hashlib.sha256(saved.read_bytes()).hexdigest()
+    assert all(set(e) == ROUND_EVENT_FIELDS for e in found)
+
+
+def test_a_round_whose_event_cant_be_written_is_saved_and_reads_unknown(
+    repo: Path, spec: Path, state: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C14, for O16. The round is already saved when the log refuses the event,
+    so failing the command would invite a re-record that changes nothing. The
+    agent has to hear that the round's ownership will read as unknown, since
+    nothing else on screen says so, and a shared folder's measurement must not
+    read the round as the branch's."""
+    # A directory refuses an append whoever runs the test, where a read-only
+    # file doesn't stop root.
+    own_log(repo).mkdir(parents=True)
+    reviewed(spec, tr_report(("TR-001", "MAJOR", "open")), "testing-review")
+
+    code, said = command(repo, monkeypatch, "--report", "testing-review")
+
+    assert code == 0, said
+    assert (spec / "findings" / "testing-review" / "001.json").is_file()
+    assert "✓ recorded 1 findings for testing-review round 001" in said
+    assert ("⚠ round 001 is saved, but wfctl couldn't log it to this branch, so its ownership "
+            "will read as unknown") in " ".join(said.split())
+    start = _sources.event_records([{"ts": "2000-01-01T00:00:00Z", "event": "start", "step": "plan"}])
+    summary = _summary.summarize(rec.merge(rec.Records(), [
+        enrolled(), *start, *_sources.finding_records(folders_of(state), spec)]), shared=True)
+    assert [(r["review"], r["round"], r["ownership"]) for r in summary["rounds"]] == [
+        ("testing-review", 1, {"mark": "unknown", "reason": "no-round-event"})]
