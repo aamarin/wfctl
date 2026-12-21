@@ -54,7 +54,8 @@ Take each expected value from what the requirement, the issue, or the decision
 says, never from what the code returns when you run it. A test whose expected
 value was copied from the output confirms whatever the code does, bugs
 included. When nothing states the expected value, ask the person who owns the
-requirement instead of choosing one.
+requirement instead of choosing one. Before you ask, read
+`.agents/skills/start-session/references/asking-the-user.md` and follow it.
 
 Assert on outcomes a caller can observe: a return value, output, a file
 written, a state change. Assert on an interaction, such as a call made to a

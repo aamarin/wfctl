@@ -42,8 +42,9 @@ reached_through = "skills/speckit-brainstorm"
 conflict = "ask questions one at a time"
 
 ["skills/clean-code"]
-asks = false
-why = "Guides how code reads, and asks nothing. Its \"Ask whether the caller should instead\" is a question the agent asks itself."
+asks = true
+why = "Asks the person who owns a requirement for the expected value when nothing states it (ask the person). Its \"Ask whether the caller should instead\" is a question the agent asks itself."
+types = ["decision"]
 
 ["skills/code-review"]
 asks = true
@@ -134,7 +135,7 @@ types = ["decision", "approval"]
 
 ["skills/reviewing-security"]
 asks = false
-why = "Reports security findings and asks nothing."
+why = "Reports security findings and asks nothing. Its \"ask for the form to be added\" is what a finding tells the author to change."
 
 ["skills/scaffold-tracker"]
 asks = true
@@ -176,8 +177,10 @@ reached_through = "commands/speckit.clarify.md"
 conflict = "Present EXACTLY ONE question at a time."
 
 ["skills/speckit-constitution"]
-asks = false
-why = "Writes the constitution from the input and asks nothing."
+asks = true
+why = "Asks for the ratification date when it is unknown (if unknown ask or mark TODO)."
+types = ["decision"]
+reached_through = "commands/speckit.constitution.md"
 
 ["skills/speckit-delivery-plan"]
 asks = true
@@ -402,8 +405,9 @@ why = "Wrapper for speckit-clarify, which is upstream-derived, so the link is he
 types = ["decision", "recommendation"]
 
 ["commands/speckit.constitution.md"]
-asks = false
-why = "Wrapper for speckit-constitution, which asks nothing."
+asks = true
+why = "Wrapper for speckit-constitution, which is upstream-derived, and asks for the ratification date when it is unknown."
+types = ["decision"]
 
 ["commands/speckit.decompose.md"]
 asks = true
