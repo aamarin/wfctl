@@ -149,6 +149,10 @@ def _leave_out_inherited(by_kind: dict[str, list[dict]], owned: Collection[tuple
     start, nothing is left out, and `_ownership` marks what stays. A round in
     `owned` is confirmed by its own event, so it stays whenever it ran. The
     records keep everything, so a later rule can place them differently.
+
+    A left-out round's findings move to `inherited-finding`, which counts in
+    no figure. A later round carries a sibling's fixed finding forward, and
+    only the left-out round shows the fix was the sibling's.
     """
     own = [instant(r["ts"]) for kind in ("event", "prompt", "call", "commit")
            for r in by_kind[kind] if r.get("ts")]
@@ -161,6 +165,7 @@ def _leave_out_inherited(by_kind: dict[str, list[dict]], owned: Collection[tuple
     gone = {(t["group"], t["run"]) for t in tables}
     by_kind["review-pass"] = [p for p in by_kind["review-pass"] if p not in passes]
     by_kind["finding-table"] = [t for t in by_kind["finding-table"] if t not in tables]
+    by_kind["inherited-finding"] = [f for f in by_kind["finding"] if (f["group"], f["run"]) in gone]
     by_kind["finding"] = [f for f in by_kind["finding"] if (f["group"], f["run"]) not in gone]
     return {"passes": len(passes), "rounds": len(tables)}
 
@@ -621,10 +626,14 @@ def _round_dispositions(tables: list[dict], findings: list[dict], this: dict,
                                                     t["run"])), findings)
 
 
-def _carried(findings: list[dict], doubtful: Collection[tuple]) -> set[str]:
+def _carried(by_kind: dict[str, list[dict]], group: str, doubtful: Collection[tuple]) -> set[str]:
     """The findings in a confirmed round whose defect first appears in a round
-    the branch can't confirm. A report carries a sibling's fixed finding into
-    the branch's next round, and only the sibling's round shows who fixed it."""
+    the branch can't confirm, or in one left out as inherited. A report carries
+    a sibling's fixed finding into the branch's next round, and only the
+    sibling's round shows who fixed it."""
+    inherited = [f for f in by_kind["inherited-finding"] if f["group"] == group]
+    doubtful = {*doubtful, *((f["group"], f["run"]) for f in inherited)}
+    findings = [*inherited, *(f for f in by_kind["finding"] if f["group"] == group)]
     defects = _defects(findings)
     first: dict[str, tuple] = {}
     for finding in findings:
@@ -651,7 +660,7 @@ def _round_entries(by_kind: dict[str, list[dict]], marks: dict) -> list[dict]:
                     key=lambda t: (t["group"], t["run"]))
     doubtful = {key for key, mark in marks["rounds"].items() if mark != _CONFIRMED}
     found = {group: [f for f in by_kind["finding"] if f["group"] == group] for group in GROUPS}
-    carried = {group: _carried(found[group], doubtful) for group in GROUPS}
+    carried = {group: _carried(by_kind, group, doubtful) for group in GROUPS}
     return [{"review": t["group"].removesuffix(".md"), "round": t["run"],
              "ownership": marks["rounds"][(t["group"], t["run"])],
              **_round_result(t, found[t["group"]], carried[t["group"]])}
@@ -812,7 +821,7 @@ def _findings(by_kind: dict[str, list[dict]], marks: dict) -> dict:
             continue
         # Every stored finding, readable or not, since a defect that first
         # shows in a round unreadable now is still a sibling's.
-        carried = _carried([f for f in by_kind["finding"] if f["group"] == group], doubtful)
+        carried = _carried(by_kind, group, doubtful)
         groups[group] = {**_round_counts(own, carried),
                          "unknown": _round_counts([f for f in unknown if f["group"] == group])["distinct"]}
     return {"groups": groups, "security": _security(findings),

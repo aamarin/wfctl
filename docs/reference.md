@@ -1300,11 +1300,11 @@ round, it appends a `review-round` event to the branch's own event log. The
 event holds the review, the round number, `created` (`false` when the round
 was recorded again), the round file's `recorded_at`, and the file's checksum,
 and no path or typed text. A refused save appends nothing. If wfctl can't
-write the event, the round is still saved, and the command exits 0 with this
-line:
+write the event, or create the branch's state folder for it, the round is
+still saved, and the command exits 0 with this line:
 
 ```
-⚠ round 001 is saved, but wfctl couldn't log it to this branch, so its ownership will read as unknown
+⚠ round 001 is saved, but wfctl couldn't log it to this branch, so in a shared spec folder its ownership may read as unknown
 ```
 
 The cost of another round at the round cap reads only confirmed review group

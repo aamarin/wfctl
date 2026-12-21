@@ -404,6 +404,7 @@ def record_round(repo_root: Path, spec_dir: Path, review: str, table: Path, stat
         # Inside the lock, so a sibling's save can't rewrite the file between
         # the save and the checksum the event gives for it.
         try:
+            state_dir.mkdir(parents=True, exist_ok=True)
             core.append_event(state_dir, "review-round", review=review, round=saved.round,
                               created=created, recorded_at=recorded_at, checksum=_checksum(saved.path))
         except OSError:
