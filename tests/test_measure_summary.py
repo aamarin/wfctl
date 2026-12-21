@@ -582,6 +582,21 @@ def test_a_reviewer_agent_that_wrote_three_passes_is_counted_once() -> None:
     assert "| testing 2 | counted in testing 1 | unavailable |" in _render.render(summary)
 
 
+def test_an_agent_that_wrote_a_testing_pass_then_a_plan_pass_is_credited_to_one_pass() -> None:
+    """C33, for O5 and O6. The iteration breakdown credits an agent's calls to
+    its earliest pass, while the review table took plan passes before testing
+    ones, so the two named different passes as holding the same tokens."""
+    records = make(enrollment(), call("r1", 9, role="subagent", subagent="a1", output=100),
+                   a_testing_pass("a1", 10), a_plan_pass(12, "a1"))
+
+    summary = _summary.summarize(records)
+    tokens = {r["name"]: r["tokens"] for r in summary["reviews"]}
+
+    assert (tokens["testing 1"]["value"], tokens["plan 1"].get("counted_in")) == (100, "testing 1")
+    assert {name: row["output"] for name, row in summary["breakdowns"]["iteration"].items()} == {
+        "testing/s1/a1": 100}
+
+
 # --- whose review it is, in a spec folder siblings share (#1038) -------------------
 
 CHECKSUM = "c" * 64
