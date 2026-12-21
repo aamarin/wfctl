@@ -838,6 +838,34 @@ def test_tokens_read_unavailable_for_an_unknown_review_and_zero_only_when_measur
     assert without.get("ownership", {}).get("confirmed", {}).get("tokens") == {"value": 0, "complete": True}
 
 
+def test_a_confirmed_pass_whose_agents_tokens_sit_on_an_unknown_pass_leaves_the_total_incomplete() -> None:
+    """C44, for O18 and O5. One agent's calls are held by its earliest pass,
+    and since C39 that pass can be one nothing ties to the branch, such as a
+    plan section paired with a reviewer that only read the skill. The later
+    confirmed pass then said its tokens were counted in the unknown one, and
+    the confirmed total read complete while it left that agent's tokens out."""
+    reader = {**a_plan_pass(10, "a1"), "wrote": False}
+    summary = shared(call("r1", 9, role="subagent", subagent="a1", output=100),
+                     reader, a_testing_pass("a1", 12))
+    tokens = by_name(summary)
+
+    assert tokens["testing 1"]["tokens"].get("counted_in") == "plan 1"
+    assert summary.get("ownership", {}).get("confirmed", {}).get("tokens") == {"value": 0, "complete": False}
+
+
+def test_a_testing_pass_with_no_write_gives_its_own_reason_not_the_plan_reason() -> None:
+    """C45, for O20. Since C39 a testing pass that only read the skill has
+    unknown results, and the fields its results hide took the plan reason
+    `shared-plan-results`, which says only time paired a plan pass with its
+    section. The reason is the pass's own: nothing shows it wrote a review."""
+    summary = shared({**a_testing_pass("a1", 10), "wrote": False})
+    entry = by_name(summary)["testing 1"]
+
+    assert entry["ownership"]["results"] == unknown("no-own-write")
+    for field in ("findings", "ended", "from_fixes", "reason", "due"):
+        assert entry[field] == {"availability": "unavailable", "reason": "no-own-write"}, field
+
+
 def test_the_confirmed_tokens_are_the_branchs_calls_linked_to_its_reviews() -> None:
     """C17, for O19. The linked calls come from the branch's own logs, so a
     sibling's writer named on a pass brings no tokens of the sibling's with it.

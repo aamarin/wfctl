@@ -738,7 +738,7 @@ def test_one_unknown_pass_alone_reads_in_the_singular() -> None:
 
 
 @pytest.mark.parametrize("findings, tail", [
-    ([3, 7], "It is between 0 and 5 reviews and between 3 and 7 findings. Their token use is unknown."),
+    ([3, 7], "It is between 0 and 5 reviews, and findings are between 3 and 7. Their token use is unknown."),
     ([3, 3], "It is between 0 and 5 reviews. Their token use is unknown."),
 ], ids=["findings-change", "findings-same"])
 def test_a_report_with_no_confirmed_review_gives_the_finding_range_and_unknown_tokens(
@@ -756,6 +756,19 @@ def test_a_report_with_no_confirmed_review_gives_the_finding_range_and_unknown_t
     assert _render._unknown_ownership(ownership) == (
         "Unknown ownership: none of the 5 review passes and 4 rounds in the shared spec folder can be "
         f"tied to this branch, so the records can't establish its review total. {tail}")
+
+
+def test_one_unknown_pass_and_no_confirmed_review_reads_in_the_singular() -> None:
+    """C43, for O23 and O31. C42 added the token sentence to the line for a
+    report with no confirmed review, and it read "Their" for one pass, the
+    plural C38 had fixed in the line beside it. The findings range also hung
+    off "It", the review total, so the line gave a review total in findings."""
+    ownership = {"shared": True, "unknown": {"reviews": 1, "rounds": 0},
+                 "confirmed": {"reviews": 0, "rounds": 0, "findings": 0},
+                 "range": {"reviews": [0, 1], "rounds": [0, 0], "findings": [0, 2]}}
+
+    assert _render._unknown_ownership(ownership).endswith(
+        "It is between 0 and 1 reviews, and findings are between 0 and 2. Its token use is unknown.")
 
 
 @pytest.mark.parametrize("unknown, line", [
@@ -782,7 +795,7 @@ def test_a_branch_none_of_whose_reviews_are_its_own_reads_no_total() -> None:
 
     assert ("Unknown ownership: none of the 5 review passes and 4 rounds in the shared spec folder "
             "can be tied to this branch, so the records can't establish its review total. It is "
-            "between 0 and 5 reviews and between 0 and 3 findings. Their token use is unknown.") in report
+            "between 0 and 5 reviews, and findings are between 0 and 3. Their token use is unknown.") in report
     # A round's own row may say it holds no decisions. No review's findings
     # may read as none found.
     assert not any(line.startswith("| plan ") and "| none |" in line for line in report)
