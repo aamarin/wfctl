@@ -1218,6 +1218,17 @@ def test_analyze_asks_a_separate_question_for_each_filing() -> None:
     assert "a separate question for each finding" in text
 
 
+def test_no_caller_repeats_the_guide_s_rule_on_separate_approvals() -> None:
+    """C15. The fix for the analyze wrapper's one-question filing copied the
+    guide's "don't read a yes to one as a yes to another" into the wrapper.
+    A copied rule drifts from the guide the first time either one is edited,
+    so the wrapper says what its own step asks and points at the guide."""
+    rule = "read a yes to one as a yes to another"
+    copies = [str(p.relative_to(_AGENTS)) for p in sorted(_AGENTS.rglob("*.md"))
+              if p != _RULES and rule in _oneline(p)]
+    assert copies == []
+
+
 def test_orchestrate_leads_with_what_a_hold_means_before_wfctl_s_line() -> None:
     """The orchestrate skill showed wfctl's hold line first, which puts a
     workflow constraint ahead of the work it serves, against the guide's
