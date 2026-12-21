@@ -171,3 +171,4 @@ and the copies would drift apart as each one is edited.
 - 2026-12-20  proposed    — #1181: replies that followed the asking rules were still hard to decide from, and the organization that fixes them was left to a personal skill
 - 2026-12-20  accepted    — confirmed with --yes at a terminal · drawing drawings/shared-communication-standard-component.svg sha256:7ee052b5c5b5
 - 2026-12-21  amended     — #1181: minimum decision context becomes the sixth required item, in the maintainer's wording, so turning off the coherence default can't remove it
+- 2026-12-21  accepted    — approved at the permission prompt · drawing drawings/shared-communication-standard-component.svg sha256:7ee052b5c5b5
