@@ -8,7 +8,7 @@ governs: evidence-and-derivation, consumer-repo, agent-host
 
 ## Decision
 
-wfctl derives the facts about a delivery from agent transcripts and its own engineering records, and writes them into the branch's spec folder. The measurement records are kept apart from the measurement summary, earlier versions come from the spec store's Git history, and wfctl never judges quality. Collecting a measurement writes files and publishes nothing. The files are published by what already publishes specs.
+wfctl derives the facts about a delivery from agent transcripts and its own engineering records, and writes them into the branch's spec folder. The measurement records are kept apart from the measurement summary, earlier versions come from the spec store's Git history, and wfctl never judges quality. Collecting a measurement writes files and publishes nothing. The files are published by what already publishes specs. The summary marks each review's ownership as confirmed or unknown, and it marks token availability separately from ownership. Only confirmed reviews count toward confirmed totals and policy calculations, and neither unknown ownership nor an unknown token figure ever reads as confirmed or as 0.
 
 ## Boundary
 
@@ -28,6 +28,8 @@ Keep `1062-measure.py` under the scans folder and run it by hand. It already cou
 
 wfctl owns "what happened in this delivery, and how do we know?". The evaluating agent cannot compute it: the transcripts are local and can be deleted, and a count made by a model call spends tokens and isn't reproducible. The maintainer owns "is the method improving?", which wfctl cannot compute, since that takes judgment about defects and outcomes that no record holds.
 
+wfctl decides which reviews in a shared spec folder belong to the branch, and it confirms one only from evidence in the branch's own records. The maintainer decides when the evidence supports correcting an older ownership mark.
+
 ## Considered
 
 - Committing and pushing at each collection. Not chosen, because turning measurement on would authorize publishing everything changed in the spec folder.
@@ -36,6 +38,9 @@ wfctl owns "what happened in this delivery, and how do we know?". The evaluating
 - One file holding the summary and every record. Not chosen, because the evaluating agent would load thousands of records to read a few totals.
 - Records in the state directory only. Not chosen, because it reaches Git only when the state directory is its own repository, so reproduction would depend on one machine.
 - A database or a telemetry service. Not chosen, because it needs something running or a new store, and the spec store already works offline.
+- Placing a review round in a shared spec folder by when it was recorded. We didn't choose this because a sibling branch recording a round between this branch's reviews produces the same timing, so the time alone can't say whose round it is.
+- Treating a round as the branch's when one of its fixes cites a commit on the branch. We didn't choose this because wfctl checks only that the commit is on the branch that recorded the round. A sibling branch created from this branch, or one that merged it, holds the same commits and can cite them.
+- Counting every review in the shared folder and marking the summary uncertain. We didn't choose this because the confirmed totals would then include a sibling's reviews, and a reader that skips the warning would overstate the branch's review cost.
 
 ## Consequences
 
@@ -45,8 +50,18 @@ A repository whose spec folder isn't in its own Git repository has no earlier ve
 
 The records hold the time of every model call and every prompt the user sent, and how long the agent waited for each prompt, and a collection never drops those. As a result, a public spec store publishes when the user was working on each branch, and its Git history keeps those times once they are pushed.
 
+If any review in the branch's spec folder has unknown ownership, as can happen when an epic's children share one folder, the summary reports the confirmed total and the possible range separately. This holds whether some reviews are confirmed or none are. For example, a branch with 2 confirmed reviews and 3 of unknown ownership reports 2 confirmed reviews and a possible range of 2 - 5. A branch with its own spec folder confirms all of its reviews, so its summary doesn't change.
+
+A review round is confirmed when the branch's own agent log holds the command that recorded it and that command's output names the round. Timing and shared commits never confirm a round, and a round whose ownership is ambiguous stays unknown.
+
+Ownership and token availability are separate marks. A confirmed review can still have unknown token use, for example when its reviewer's log was deleted, and a review of unknown ownership always has unknown token use for this branch. The summary reports an unknown token figure as unavailable with a reason, never as 0. If any confirmed review's tokens are unknown, the summary marks the confirmed token total as incomplete, so it never reads as the full cost.
+
+Every reader of the summary, including the cost estimate for the review round limit, uses only confirmed reviews, and it reports a cost as unknown when a figure it needs is missing. A summary written before the marks existed has none. Readers treat it as unmarked, say so, and never read it as confirmed. Running `wfctl measure` again rebuilds it from the stored records. Tests check each of these guarantees, so a change that breaks one fails the suite.
+
 ## Log
 
 - 2026-12-12  proposed    — #1143: the maintainer asked for the storage and measurement contract before implementation
 - 2026-12-12  proposed    — #1143: collection publishes nothing, on the maintainer's condition
 - 2026-12-13  accepted    — approved at the permission prompt · drawing drawings/measurement-evidence-kept-with-specs-data-flow.svg sha256:c22a07b1a8e8
+- 2026-12-21  amended     — #1038: the summary marks each review's ownership and token availability separately, and neither unknown reads as confirmed or as 0
+- 2026-12-21  accepted    — confirmed with --yes at a terminal · drawing drawings/measurement-evidence-kept-with-specs-data-flow.svg sha256:c22a07b1a8e8
