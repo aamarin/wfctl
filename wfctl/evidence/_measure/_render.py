@@ -122,7 +122,7 @@ def _doubtful(ownership: dict) -> bool:
 def _unknown_ownership(ownership: dict) -> str:
     """What the confirmed figures leave out, and the totals counting it. With
     no review confirmed, a 0 would read as a branch that ran none, so the line
-    gives only the range."""
+    gives the ranges instead of the confirmed figures."""
     confirmed, unknown, reach = ownership["confirmed"], ownership["unknown"], ownership["range"]
     if not unknown["reviews"]:
         # Every review is the branch's, so its review total is known, and only
@@ -138,21 +138,21 @@ def _unknown_ownership(ownership: dict) -> str:
     held = f"{unknown['reviews']} review {'pass' if unknown['reviews'] == 1 else 'passes'}"
     if unknown["rounds"]:
         held += f" and {unknown['rounds']} {'round' if unknown['rounds'] == 1 else 'rounds'}"
+    # One pass alone takes the singular. A round beside it makes two things.
+    one = unknown["reviews"] == 1 and not unknown["rounds"]
+    has, them, their = ("has", "it", "Its") if one else ("have", "them", "Their")
     if not confirmed["reviews"]:
         between = f"It is between {reach['reviews'][0]} and {reach['reviews'][1]} reviews"
         # A findings range the unknown reviews don't widen would read as a difference.
         if reach["findings"][1] != confirmed["findings"]:
-            between += f" and between {reach['findings'][0]} and {reach['findings'][1]} findings"
+            between += f", and findings are between {reach['findings'][0]} and {reach['findings'][1]}"
         return (f"Unknown ownership: none of the {held} in the shared spec folder can be tied to this "
-                f"branch, so the records can't establish its review total. {between}. Their token use "
+                f"branch, so the records can't establish its review total. {between}. {their} token use "
                 "is unknown.")
     counting = f"reviews would be {reach['reviews'][1]} instead of {confirmed['reviews']}"
     # A figure the unknown reviews don't change would read as a difference.
     if reach["findings"][1] != confirmed["findings"]:
         counting += f", and findings {reach['findings'][1]} instead of {confirmed['findings']}"
-    # One pass alone takes the singular. A round beside it makes two things.
-    one = unknown["reviews"] == 1 and not unknown["rounds"]
-    has, them, their = ("has", "it", "Its") if one else ("have", "them", "Their")
     return (f"Unknown ownership: {held} in the shared spec folder {has} no evidence tying {them} to "
             f"this branch, and the confirmed figures leave {them} out. Counting {them}, {counting}. "
             f"{their} token use is unknown.")

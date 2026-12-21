@@ -204,8 +204,8 @@ def _ownership(by_kind: dict[str, list[dict]], shared: bool) -> dict:
                 "passes": {p["id"]: _both_confirmed() for p in by_kind["review-pass"]},
                 "rounds": {(t["group"], t["run"]): dict(_CONFIRMED) for t in tables}}
     for review_pass in by_kind["review-pass"]:
-        # A pass rebuilt from records an older rule stored carries no `wrote`,
-        # and that reads as no write, never as one.
+        # `pass_records` always sets `wrote`, since collecting rebuilds every
+        # pass. A pass without it still reads as no write, never as one.
         if review_pass.get("wrote") is not True:
             passes[review_pass["id"]] = {"review": _unknown("no-own-write"),
                                          "results": _unknown("no-own-write")}
@@ -243,6 +243,7 @@ def _ownership_block(shared: bool, reviews: list[dict], rounds: list[dict], grou
     for group in groups.values():
         decided.update(group["by_disposition"])
     tokens = [r["tokens"] for r in confirmed]
+    names = {r["name"] for r in confirmed}
     unknown = {"reviews": len(reviews) - len(confirmed), "rounds": len(rounds) - owned_rounds}
     return {
         "shared": shared,
@@ -250,9 +251,11 @@ def _ownership_block(shared: bool, reviews: list[dict], rounds: list[dict], grou
             "reviews": len(confirmed), "rounds": owned_rounds, "findings": findings,
             "by_disposition": dict(decided),
             # A pass whose reviewer agent's tokens are counted in an earlier
-            # pass leaves nothing out of the total.
+            # pass leaves nothing out of the total, unless that pass is one
+            # nothing ties to the branch, whose tokens the total leaves out.
             "tokens": {"value": sum(t["value"] for t in tokens if t["value"] is not None),
-                       "complete": all(t["value"] is not None or t.get("counted_in") for t in tokens)},
+                       "complete": all(t["value"] is not None or t.get("counted_in") in names
+                                       for t in tokens)},
         },
         "unknown": unknown,
         "range": {"reviews": [len(confirmed), len(confirmed) + unknown["reviews"]],
@@ -945,8 +948,9 @@ def _pass_entries(by_kind: dict[str, list[dict]], calls: list[dict], marks: dict
             )
             if mark["results"] != _CONFIRMED:
                 # Only timing paired the pass with its section and its
-                # neighbours, so none of what they state is known to be its.
-                entry |= {field: _unavailable("shared-plan-results")
+                # neighbours, or nothing shows its reviewer wrote it, so none
+                # of what they state is known to be its. The mark says which.
+                entry |= {field: _unavailable(mark["results"]["reason"])
                           for field in ("findings", "ended", "from_fixes", "reason", "due")}
                 del entry["method"]
             found.append(entry)
