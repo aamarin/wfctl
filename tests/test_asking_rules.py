@@ -460,12 +460,15 @@ def test_an_exception_on_a_skill_that_links_fails(tmp_path: Path) -> None:
 # The second line holds the forms the first panel found in four skills marked
 # as not asking: a third-person "asks", and an imperative "Ask" with no "the
 # user" after it. The third holds what the second panel found: "the person" in
-# clean-code, and a phrase the hard-wrapped Markdown breaks across a line.
+# clean-code, and a phrase the hard-wrapped Markdown breaks across a line. The
+# fourth holds forms the third panel found or that no fixed list names, since
+# rule 6 now matches every form of "ask" and the word after it.
 @pytest.mark.parametrize("phrase", ["wfctl ask", "AskUserQuestion", "Ask The User",
                                     "ask the maintainer",
                                     "asks the maintainer", "Ask for", "ask whether",
                                     "Ask in the conversation", "ask which", "ask if",
-                                    "ask the person", "ask the\n   user"])
+                                    "ask the person", "ask the\n   user",
+                                    "ask again", "ask or", "asked to"])
 def test_a_skill_marked_as_not_asking_explains_any_asking_phrase(
     tmp_path: Path, phrase: str,
 ) -> None:
