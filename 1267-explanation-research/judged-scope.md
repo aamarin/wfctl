@@ -31,7 +31,7 @@ Use the current shared asking method as the baseline. The [earlier evaluation](h
 
 **Start with the current review-limit message.** The [four failed runs](https://github.com/aamarin/wfctl/issues/1207#issuecomment-7770244476) predate an important change. [Their version](https://github.com/aamarin/wfctl/blob/6716d85332480ef5b1bda1df19d9624ba3e69bb1/wfctl/_evidence.py#L2785-L2809) listed choices and commits. [v0.34.0](https://github.com/aamarin/wfctl/blob/3d391ed82d9eefe5e57b8e041b3812c5c170e5cb/wfctl/_evidence.py#L2780-L2842) also tells the agent to inspect each commit, explain the risk and use prior measurements or say the cost is unknown. It still supplies no measured values. All four agents [had already read the shared method](https://github.com/aamarin/wfctl/issues/1181#issuecomment-7770245509). The four runs cannot establish today’s failure rate.
 
-**Keep the current approval path while testing.** Reuse the [historical case table and source review](https://github.com/aamarin/wfctl/issues/1267#issuecomment-7815787966). If the agent misses measurements, test supplying them at the limit (#1247). If it sees the fact but omits it, test guidance. Compare display changes on an accurate original that still confuses a reader.
+**Keep the current approval path while testing.** Reuse the [historical case table and source review](https://github.com/aamarin/wfctl/issues/1267#issuecomment-7815787966). If the agent misses measurements, test supplying them at the limit (#1207, incorporating #1247). If it sees the fact but omits it, test guidance. Compare display changes on an accurate original that still confuses a reader.
 
 <details>
 <summary>How to run the first comparison and tell what failed</summary>
@@ -89,7 +89,7 @@ For each case, reconstruct what the agent knew at the time. Include successful e
 | --- | --- |
 | #1175 and #1261 | Why private sync drove further review, what can proceed, and what users give up by waiting. Replay both before and after the decision. |
 | [#1190 shortened reply](https://github.com/aamarin/wfctl/issues/1181#issuecomment-7758079084) | Why the latest run missed the scenario, what an older pass establishes, and what another paid run would test. |
-| #1207 and #1247 | What remains unreviewed, why it matters, and what another round costs if known. Granting more rounds accepts no commits. |
+| #1207 (includes #1247) | What remains unreviewed, why it matters, and what another round costs if known. Granting more rounds accepts no commits. |
 | #1246 | Which open questions affect this PR and which can wait. Include a variant where one answer is required now. |
 | #434 | What changed after a restart, what remains open, and whether the agent can continue. Include a routine update requiring no decision. |
 
@@ -134,6 +134,7 @@ The historical comparison can start independently. #1181 retains its pilot and b
 
 ## Acceptance criteria
 
+- [ ] Assess whether the 200-character recorded-question limit or the Stop hook contributes to missing facts in the first reply. Use the comparison designed in #1312 with each constraint on and off, holding the case, model and guidance constant. Compare omissions across all four combinations, including their interaction. Record any unrun comparisons and leave causation unresolved where evidence is insufficient. Paid runs require separate budget approval. Feed supported changes to the shared asking method into #1181. The six responses below remain the common reference for its pilot and #1245 scenario 10.
 - [ ] The maintainer can check the baseline, source, decision state, and required facts for each case in a sanitized case table.
 - [ ] A comparison by host and approach shows which first replies the reader understood, what needed clarification, and which material facts were lost or invented. Include run counts and distinguish human judgments from automated checks.
 - [ ] The #1175 comparison shows whether the reader can distinguish all three behaviors, explain the deferral, and identify what remains available. Check the pending and recorded decisions separately.
