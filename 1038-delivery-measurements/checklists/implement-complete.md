@@ -172,7 +172,7 @@ Single project: `wfctl/` and `tests/` at the repository root. The committed fix 
 - [x] T049 Update `changes/1038.fix.md` so it describes the whole change for a user of wfctl; verify with `wfctl verify --light`, which runs the release note check
 - [x] T050 Check branch coverage of the changed lines with the command in `test-plan.md` § Implementation and fill its Case evidence rows for C2 and C7 - C30
 - [x] T051 Replace every private-project detail in the spec folder with synthetic examples, including `test-plan.md`'s Assessment and the C6 row, `testing-review.md`, and `findings/`, and grep the folder for the private project's name, issue numbers, and paths before any `wfctl store specs`
-- [ ] T052 Run the full `wfctl verify` and `uv run wfctl doctor`, then a fresh `wfctl measure`, and check that its `measurement.json` carries `schema` 2 and the `ownership` block with `shared: false` (spec, Validation Strategy; quickstart step 2), then `env -u GH_TOKEN -u GITHUB_TOKEN wfctl store specs` — merge gate
+- [x] T052 Run the full `wfctl verify` and `uv run wfctl doctor`, then a fresh `wfctl measure`, and check that its `measurement.json` carries `schema` 2 and the `ownership` block with `shared: false` (spec, Validation Strategy; quickstart step 2), then `env -u GH_TOKEN -u GITHUB_TOKEN wfctl store specs` — merge gate
 
 ---
 
