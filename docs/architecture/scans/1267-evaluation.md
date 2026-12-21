@@ -519,6 +519,8 @@ Most of the gain from A′ to D comes from the skill's list of what a briefing m
 
 Two runs per cell can't show a rate. A″ beat A′ on both cases, and on the #1175 case it scored about the same as D, at a mean of 5 against 4.5.
 
+This reader also scored the #1175 replies differently from finding 32's reader. D scored 8 and 1 rather than 7 and 1, and A′ scored 3 and 3 rather than 5 and 3. Under this reading, D beats A′ on the #1175 case, so the tie that finding 35 relied on doesn't hold. A″ has no trigger and still scored about the same as D on that case, so most of D's gain comes from the `start-session` skill rather than the trigger. Finding 35's recommendation still holds, for that reason instead of the tie, and with the same exploratory limits.
+
 #### 37. The most complete replies are the hardest to read
 
 **Verified.** The same reader rated readability from 1 to 5, separately from completeness, for how much effort a busy maintainer needs to understand the reply when heard once. The four D replies averaged 2.5, the A″ replies 3.25, and the A′ replies 3.5. Every reply that scored 8 of 8 ran past 300 words. Three of the four carried "a lot" of noise, such as command listings, unrelated items, and two questions at the end.
@@ -604,8 +606,8 @@ Grading, more paid runs, and publishing each wait for the maintainer's approval,
 | AQ | Whether the graders' incomplete evidence changed any call | Resolved (finding 43) |
 | AR | Formal compliance against the maintainer's reading | Resolved (finding 44) |
 | AS | The maintainer's preferred rewrites against the fact references | Resolved (finding 45) |
-| AT | The source of the difference between the setups | Partly resolved: instruction text only (finding 46) |
-| AU | The next experiment | Proposed, not run (finding 47) |
+| AT | The source of the difference between the setups | Resolved for the instruction text only (finding 46). Deferred for a run that swaps only the briefing step |
+| AU | The next experiment | Deferred: proposed, not run (finding 47) |
 
 ### Findings
 
@@ -639,8 +641,8 @@ It compares the three setups and a #1181 candidate on two new scenarios and one 
 
 ## Session 2026-12-21, conclusion
 
-- Verdict: recommendation made, with human comprehension, approval clarity, and portability left unresolved
-- Scope: blind v3 (28 replies on four unfamiliar scenarios, $6.44), the maintainer's reading of Replies 01 - 06, an automated assessment of all 28, four validation runs of a corrected configuration ($0.98), a deterministic check of `wfctl ask` in both approval modes, the hook configuration of every run set, and a reconciliation of the acceptance criteria. The maintainer accepted the architecture and approved concluding the research phase on 2026-12-21. No further paid runs or questionnaires are authorized. Rows AV to BD were named from the maintainer's direction of 2026-12-21, after the runs.
+- Verdict: inconclusive
+- Scope: the research phase ends with a recommendation, and human comprehension, approval clarity, and portability stay unresolved. It covers blind v3 (28 replies on four unfamiliar scenarios, $6.44), the maintainer's reading of Replies 01 - 06, an automated assessment of all 28, four validation runs of a corrected configuration ($0.98), a deterministic check of `wfctl ask` in both approval modes, the hook configuration of every run set, and a reconciliation of the acceptance criteria. The maintainer accepted the architecture and approved concluding the research phase on 2026-12-21. No further paid runs or questionnaires are authorized. Rows AV to BD were named from the maintainer's direction of 2026-12-21, after the runs.
 - Ran against: blind v3 on five builds (the v0.34.0 release, `main` at the time, and three `main` variants), eval4 on #1181's branch head `efd4ff6e` plus three changes, the deterministic check at `67a79ec8`, and Claude Code with `claude-sonnet-5-5` at high effort.
 - Detail: the design is in the spec folder's `evaluation/blind-v3/design.md`. The replies, the maintainer's answers, the assessment, the validation replies, and the check are in the local state folder, since the answers and transcripts are private. Only counts and synthetic scenario text appear here.
 
