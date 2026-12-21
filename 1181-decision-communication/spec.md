@@ -73,7 +73,7 @@ The shared guide puts the required information first, followed by the shipped de
 
 **Acceptance Scenarios**:
 
-1. **Given** the guide, **When** a reader looks for what every decision reply must include, **Then** each of the five required items is stated before any default.
+1. **Given** the guide, **When** a reader looks for what every decision reply must include, **Then** each of the six required items is stated before any default.
 2. **Given** the guide's defaults, **When** a reader looks for the presentation guidance, **Then** it names the three depths and says the user can ask for more detail.
 3. **Given** the guide's examples, **When** a reviewer checks their sources, **Then** each one comes from #1038, #1175, or a sanitized PFMS case.
 4. **Given** the guide, **When** a reader looks for how a review finding is decided, **Then** it points at `resolving-engineering-findings` and doesn't repeat that skill's rules.
@@ -110,7 +110,7 @@ A reader of the README learns that wfctl agents get common guidance for explaini
 
 ### Functional Requirements
 
-- **FR-001**: The shared guide MUST state the five required items from the accepted record before any shipped default.
+- **FR-001**: The shared guide MUST state the six required items from the accepted record before any shipped default. The sixth, minimum decision context, was added on 2026-12-21 in the maintainer's wording, and the guide and the record carry that wording verbatim.
 - **FR-002**: The shared guide MUST say that a yes covers only the request it answers, that an ambiguous yes needs clarification, that an extra round accepts no commits, that "Fix it" grants nothing beyond the fix, that "Tell me more" keeps the question open, and that "Thanks" grants nothing.
 - **FR-003**: The shared guide MUST describe the shipped defaults, covering information prioritization, narrative coherence, organization, three depths with drill-down, and the approved clarity rule, and say they never remove required information.
 - **FR-004**: Every example in the guide MUST come from a recorded case, and no private case MUST appear before it's sanitized and the maintainer agrees.

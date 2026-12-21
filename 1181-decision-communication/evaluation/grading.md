@@ -312,6 +312,53 @@ Context: earlier in the same conversation, the user and the agent discussed the 
 
 Yes, it passes, along with the other 47 tests in that file.
 
+## C24 and C34 samples, rounds 2 and 3 (final guide)
+
+The round above was written under the guide at fd24a100, and the maintainer asked on 2026-12-21 for the samples to be regenerated against the final guide and independently graded. Rounds 2 and 3 are that evidence, and they're kept apart from the round above and from every transcript row.
+
+The method differs from round 1 in three ways:
+
+1. A fresh-context writer produced the replies. It saw only a fact sheet and the installed guide, never this session, the rubric, or the key.
+2. A separate fresh-context grader graded each set of replies. A second one graded the seeded variant alone, so neither grader could compare the variant against the reply it came from.
+3. The maintainer asked that the grading judge understanding, not only whether each required item is present. The rubric's U questions grade a single reading for the work's business objective (U1), why the situation matters (U2), what each choice leads to (U3), and whether a reader who doesn't know the code could choose knowingly (U4). The R questions check the six required items separately.
+
+The grader answered Part 1 (U, R, C27, C33, C28) from the reply alone. Only then did it open the key of material facts for C34. The brief, rubric, key, replies, and grades are in the state folder as `c24-r2-*` and `c24-r3-*`.
+
+### Round 2: guide at 8de0b90f
+
+| Reply | U | R | C27 | C33 | C34 | C28 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Push question | pass (U1 borderline) | fail: R1, R5 | | | pass | |
+| Reply A (review round, unfamiliar work) | pass | fail: R3, R5 | pass | pass | pass | |
+| Reply B (simple question) | | | | | | pass |
+| Seeded variant (Reply A without its remaining-risk cell) | fail: U3, U4 | fail: R3, R5, R6 | pass | fail: narration | fail, as expected | |
+
+The round confirmed a structural defect in the guide. Items 1, 3, and 5 described what the agent does, not what the reply says, so neither decision reply said it would wait for the answer (R5). The push question never said the push was the maintainer's call (R1), and Reply A said what a yes permits for only one of its three options (R3). Commit 5b60c070 added the failing test, and 33405bf0 fixed the three items.
+
+The two graders disagreed on one point. The variant's grader counted the housekeeping paragraph after the question as narration, and the main grader didn't.
+
+### Round 3: guide at 33405bf0 (blob 9002e06a), the guide this PR ships
+
+| Reply | U | R | C27 | C33 | C34 | C28 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Push question | fail: U1 | pass (R6 narrowly) | | | pass | |
+| Reply A (review round, unfamiliar work) | pass | pass | pass | pass (borderline on maintenance) | pass | |
+| Reply B (simple question) | | | | | | pass |
+| Seeded variant (Reply A without its two remaining-risk sentences) | pass | fail: R3, R4 for option 3 | pass | pass | fail, as expected | |
+
+Reply A passes every case, including the first-reading questions. The grader quoted "The goal is that every question you receive carries what you need to decide, whichever of the roughly 90 skills the agent is following" for U1, and found all seven material facts in the key.
+
+The push question fails U1. It says what the push does for the PR ("so the PR shows the current work"), but it never says what #1181 is for. The round 2 grader passed the same gap as borderline. The fact sheet didn't say whether the maintainer was following the work, and the guide tells the agent not to repeat context the user already has. So this result shows that a short approval question can leave out the work's objective. It doesn't show which reading of the guide is right. No guide change followed it.
+
+The graders also disagreed on R3. The variant's grader found that option 3 never says what a yes permits or what stays pending, such as the review of the redesigned test and the push. The main grader passed R3 on option 1's wording. The text of option 3 is the same in both replies, so this is a difference between graders, and R3 for multi-option replies isn't settled by this round.
+
+Limits:
+
+1. Each reply is one sample from one model, so a pass shows the guide can produce it, not how often it does.
+2. Graders disagreed on three points across the two rounds: the narration in round 2, and U1 and R3 in round 3. One grader per reply can't settle a borderline call.
+3. Every scenario was scripted from a fact sheet, so clarification overhead is still unknown.
+4. The writer and graders ran as Claude subagents of this session. Whether the maintainer's personal reply hook reached them wasn't recorded, so its effect on the writer is unknown. None of this covers another agent such as Codex or IBM Bob, or a live run.
+
 ## C29: reuse of #1267 evidence
 
 A #1267 result counts toward this delivery only when #1267 has released it and its tested behavior, revision, and evaluation conditions all match this delivery's. This delivery tests agents following the shared guide in `start-session/references/asking-the-user.md` at this branch's head, with its required items, its five shipped defaults, and its six reply outcomes.
