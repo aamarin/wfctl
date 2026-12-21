@@ -500,6 +500,45 @@ def test_a_save_with_half_a_decision_writes_nothing(
     assert branch.saved() == before
 
 
+@pytest.mark.parametrize("how", ["cli", "direct"])
+@pytest.mark.parametrize(("issue_text", "said"), [
+    (None, "--issue-text is missing or empty"),
+    ("", "--issue-text is missing or empty"),
+    ("   ", "--issue-text is missing or empty"),
+    ("<id>", "--issue-text is a placeholder: <id>"),
+])
+def test_a_decided_save_needs_the_issue_text_it_was_read_from(
+    branch: Branch, how: str, issue_text: str | None, said: str,
+) -> None:
+    """C13 (#1298). A decided save with no `--issue-text` saved whatever the
+    issue said at that moment, so the maintainer's decision could cover an edit
+    nobody had read. An empty or placeholder id was refused already, but as a
+    changed text, which sent the agent to read an issue that hadn't changed."""
+    branch.plan(f"| issue #42 | {'b' * 40} |")
+    if how == "cli":
+        given = [] if issue_text is None else ["--issue-text", issue_text]
+        code, out = branch.run("save", *DECISION, *given)
+        assert code == 1
+        assert said in flat(out)
+    else:
+        decided = dict(zip((o.removeprefix("--") for o in DECISION[::2]), DECISION[1::2]))
+        direct = _scope.save_scope(branch.root, "42-keep-commits", issue_text=issue_text, **decided)
+        assert direct.exit_code == 1
+        assert said in flat(" ".join(direct.lines))
+    assert branch.saved() == {}
+
+    assert branch.run("save", *DECISION, "--issue-text", blob(ISSUE))[0] == 0
+
+
+def test_a_save_with_one_decision_option_names_the_missing_issue_text(branch: Branch) -> None:
+    """C13 (#1298). The refusal lists every option the decision needs, so the
+    agent fixes the command once instead of once per option."""
+    code, out = branch.run("save", "--by", "Andre")
+    assert code == 1
+    assert "--issue-text, --where, --reason are missing or empty" in flat(out)
+    assert branch.saved() == {}
+
+
 def test_a_save_over_a_damaged_record_replaces_all_three_files(branch: Branch) -> None:
     """C50. The maintainer's way out when the spec store has no copy either."""
     branch.recorded(agreed="old\n")
