@@ -71,7 +71,7 @@ The run's `findings.json` and reports are in the private folder, outside the sta
 
 By default, a security finding's record keeps only metadata that discloses nothing. A repository that already lets wfctl publish security findings to its tracker keeps the full record instead, since its findings are public once filed. wfctl reads that setting, `file_security_findings`, from `wfctl.json` on the trunk, the same way `wfctl issue create` does, so a branch can't turn it on for itself. If the setting is off, or wfctl can't read it from the trunk, wfctl withholds.
 
-When wfctl withholds, it refuses the finding's summary, evidence ref, and rule name, checks its commits are on the branch, and stores their count instead of the SHAs, since a SHA beside "security finding" names the fix before it ships. The entry lists each field wfctl withheld, so `wfctl measure` reports it as withheld rather than missing. One function picks the withheld fields from the setting. The private folder doesn't change this rule, because `wfctl measure` copies from these records into files that are published, and plan review records are kept in the spec folder. If wfctl refuses to file the finding, the agent saves its details with `wfctl review hold`. A summary in an ordinary finding record has the same exposure as the report it came from, and `wfctl store state` never sends either one (`review-reports-stay-local.md`).
+When wfctl withholds, it refuses the finding's summary, evidence ref, rule name, `requirement`, and `decision_scope`, and checks `origin_commit` without storing it. It checks its commits are on the branch, and stores their count instead of the SHAs, since a SHA beside "security finding" names the fix before it ships. The entry lists each field wfctl withheld, so `wfctl measure` reports it as withheld rather than missing. One function picks the withheld fields from the setting. The private folder doesn't change this rule, because `wfctl measure` copies from these records into files that are published, and plan review records are kept in the spec folder. If wfctl refuses to file the finding, the agent saves its details with `wfctl review hold`. A summary in an ordinary finding record has the same exposure as the report it came from, and `wfctl store state` never sends either one (`review-reports-stay-local.md`).
 
 Plan review and testing review findings use the same finding record, at every priority. Today, a MAJOR or MINOR finding that no step fixes is carried from round to round with nothing showing it was never decided. On #434, 14 testing findings stayed open through four plan review rounds this way. The record differs from a code review's in three places:
 
@@ -80,6 +80,16 @@ Plan review and testing review findings use the same finding record, at every pr
 3. A correction to the plan or the test plan has no commit. Its evidence is the plan's new identity, under evidence kind `doc`.
 
 A finding with no recorded disposition reads as undecided, never as resolved. This holds when a re-review carries the finding unchanged, too. The record doesn't change any gate. Whether an undecided finding holds the pipeline is decided by #1039, which owns plan review progression. PR comments still get no finding record.
+
+A finding record also carries the agent's judgment of the finding. Some findings need more than a disposition: one that is deferred, rejected, unverified, or escalated, or one that is material or of unknown materiality. Each of these records three things:
+
+1. `material`, which is `yes`, `no`, or `unknown`. It says whether the finding on its own justifies delaying the delivery.
+2. `requirement`, which names the requirement, invariant, or accepted decision the finding affects, as text.
+3. `decides`, which is `agent` or `maintainer`. A maintainer row also carries `decision`, one of `waive-obligation`, `accept-risk`, `add-requirement`, `fix-outside-scope`, or `rule-on-expected-result`, and `decision_scope`, saying which requirement, risk, and commits a yes covers.
+
+A finding can also carry `origin`, which is `change`, `correction`, `base`, or `unknown`, and `origin_commit` when an earlier correction caused it. A fixed and verified finding may leave all of these off.
+
+wfctl refuses a table that leaves one of the three off a finding that needs it, gives a value outside its list, gives a maintainer row no `decision`, or names an `origin_commit` that isn't on the branch. wfctl doesn't check whether the values are right, since that takes reading the code. As a result, a complete row shows what the agent claimed, not that it investigated. The reruns in #1298 grade the investigation from the run's tool log.
 
 The same file shape serves all three review types, so `wfctl measure` reads them with one reader. Code review records ship first. Plan review and testing review records ship in a later PR built on the same shape, since they need two report parsers, a record file per round, and changes to both review skills.
 
@@ -100,18 +110,21 @@ The rule doesn't defend against the reports themselves. A security report in the
 5. (W5) A finding marked `security: true` in another group: `a code entry with "security": true and a summary`
 6. (W6) A finding the agent calls a vulnerability in another group without marking it security: `a code entry with "vulnerability": "confirmed" and a rule`
 7. (W7) A custom group that runs the security rubric: `a group named audit whose skill is reviewing-security`
-8. (W8) Measurement copying a summary or evidence ref from any finding record into the published records: `a code entry's summary in measurement-records.jsonl`
-9. (W9) A branch that turns `file_security_findings` on in its own `wfctl.json` while the trunk leaves it off: `the branch's wfctl.json sets it to true, and a security entry carries a summary`
-10. (W10) A trunk whose setting wfctl can't read, such as a clone with no default branch on `origin`: `a security entry carries a summary and the trunk read fails`
-11. (W11) A run recorded again with a table that leaves off a security mark the run's earlier record held: `code/003/c1/1 first recorded with "security": true, then again without it and with a summary`
+8. (W12) A requirement on a security finding: `"requirement": "the guard refuses a notes push (worktree-guard)"`
+9. (W13) A decision scope on a security finding: `"decision_scope": "accept the notes-push risk until 3f2a9c1"`
+10. (W14) An origin commit SHA on a security finding: `"origin_commit": "3f2a9c1"` stored as given
+11. (W8) Measurement copying a summary or evidence ref from any finding record into the published records: `a code entry's summary in measurement-records.jsonl`
+12. (W9) A branch that turns `file_security_findings` on in its own `wfctl.json` while the trunk leaves it off: `the branch's wfctl.json sets it to true, and a security entry carries a summary`
+13. (W10) A trunk whose setting wfctl can't read, such as a clone with no default branch on `origin`: `a security entry carries a summary and the trunk read fails`
+14. (W11) A run recorded again with a table that leaves off a security mark the run's earlier record held: `code/003/c1/1 first recorded with "security": true, then again without it and with a summary`
 
 ### Accepts
 
-12. (A1) A security finding's severity, slot, disposition, evidence kind, and commit count, which show that a security finding exists and how serious it was: `security/002/s1/1 high applied commit_count 1`
-13. (A2) An agent that leaves `security` and `vulnerability` off a security concern raised in another group: `a code entry describing an injection with no security marker`
-14. (A3) A filed finding's issue number, which the withheld `ref` would have held, since the issue is public once filed: `Left-open: #1234 in a commit trailer`
-15. (A4) The details in the security reports in the run folder, which #1175 decides: `s1.md naming the defect`
-16. (A5) The full record of a security finding, summary and commit SHAs included, in a repository whose trunk turns `file_security_findings` on, since that repository already publishes its security findings to the tracker: `security/002/s1/1 with its summary and commits in findings.json`
+15. (A1) A security finding's severity, slot, disposition, evidence kind, commit count, `material`, `origin`, `decides`, and `decision`, which show that a security finding exists and how serious it was: `security/002/s1/1 high applied commit_count 1`
+16. (A2) An agent that leaves `security` and `vulnerability` off a security concern raised in another group: `a code entry describing an injection with no security marker`
+17. (A3) A filed finding's issue number, which the withheld `ref` would have held, since the issue is public once filed: `Left-open: #1234 in a commit trailer`
+18. (A4) The details in the security reports in the run folder, which #1175 decides: `s1.md naming the defect`
+19. (A5) The full record of a security finding, summary and commit SHAs included, in a repository whose trunk turns `file_security_findings` on, since that repository already publishes its security findings to the tracker: `security/002/s1/1 with its summary and commits in findings.json`
 
 wfctl can't catch A2, since deciding whether a code finding is a security concern takes reading it, and that's the agent's part. The reviewing skills ask the reviewer to mark it, and the user reads the disposition table in the conversation.
 
@@ -128,3 +141,4 @@ wfctl can't catch A2, since deciding whether a code finding is a security concer
 - 2026-12-15  accepted    — approved at the permission prompt
 - 2026-12-16  amended     — #1175: finding records and reports never leave the machine through `wfctl store state`, as `review-reports-stay-local.md` decides. The withholding rule and the threat model don't change
 - 2026-12-16  accepted    — approved at the permission prompt
+- 2026-12-21  amended     — #1298: the record carries the agent's judgment of each finding, wfctl checks the values it can verify, and security findings withhold the new text fields
