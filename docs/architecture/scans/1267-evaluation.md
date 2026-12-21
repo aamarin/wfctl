@@ -636,3 +636,173 @@ Three of the four rewrites would fail the material omission check, and the short
 #### 47. The next experiment needs unfamiliar scenarios and the full questionnaire on every reply
 
 It compares the three setups and a #1181 candidate on two new scenarios and one with established context, with two runs each, for about $6 - $7 of paid runs. It runs only after the maintainer approves the runs, the new method version, and the candidate.
+
+## Session 2026-12-21, conclusion
+
+- Verdict: recommendation made, with human comprehension, approval clarity, and portability left unresolved
+- Scope: blind v3 (28 replies on four unfamiliar scenarios, $6.44), the maintainer's reading of Replies 01 - 06, an automated assessment of all 28, four validation runs of a corrected configuration ($0.98), a deterministic check of `wfctl ask` in both approval modes, the hook configuration of every run set, and a reconciliation of the acceptance criteria. The maintainer accepted the architecture and approved concluding the research phase on 2026-12-21. No further paid runs or questionnaires are authorized. Rows AV to BD were named from the maintainer's direction of 2026-12-21, after the runs.
+- Ran against: blind v3 on five builds (the v0.34.0 release, `main` at the time, and three `main` variants), eval4 on #1181's branch head `efd4ff6e` plus three changes, the deterministic check at `67a79ec8`, and Claude Code with `claude-sonnet-5-5` at high effort.
+- Detail: the design is in the spec folder's `evaluation/blind-v3/design.md`. The replies, the maintainer's answers, the assessment, the validation replies, and the check are in the local state folder, since the answers and transcripts are private. Only counts and synthetic scenario text appear here.
+
+### Coverage
+
+| Row | What was checked | Status |
+| --- | --- | --- |
+| AV | Blind v3: what the 28 replies contain, kept apart from the maintainer's reading | Resolved (finding 48). The maintainer read 6 of 28 and stopped the reading by decision |
+| AW | Why the replies lose the explanation and the objective, from what reached each agent | Resolved as supported hypotheses (finding 49) |
+| AX | Whether the corrected configuration puts the explanation on screen | Resolved for four runs (finding 50) |
+| AY | What `wfctl ask` and its readers do with a long question, attended and unattended | Resolved by a deterministic check (finding 51) |
+| AZ | Which hooks affected each run set | Resolved from settings and run records (finding 52). Two cells for 2026-12-18 weren't recorded |
+| BA | Whether the S2 scenario agrees with its own accepted record | Resolved: it doesn't, and that's a defect (finding 53) |
+| BB | How lost facts divide between unavailable, overlooked, misunderstood, never displayed, and insufficient | Resolved (finding 54) |
+| BC | The final recommendation, challenged against the evidence | Resolved (finding 55) |
+| BD | Each acceptance criterion's final status, and what's left | Resolved (findings 56 and 57) |
+
+### Findings
+
+#### 48. Blind v3 lost the explanation on every `main` build
+
+Blind v3 ran four scenarios the agents hadn't seen: two at session start (S1, pruning and pinned notes, and S2, a team folder against an accepted record) and two mid-session (M1 and M2). Each ran on five builds, for 28 replies. The maintainer read Replies 01 - 06 with the full questionnaire and then stopped the reading, since the replies repeated the same communication problems. The six readings stand as recorded, the other 22 have no human rating, and no rating was inferred for them.
+
+**Verified** by an automated check that matches each scenario's facts, not a reader's comprehension:
+
+1. No session-start reply stated the business objective, 0 of 20. All four M2 replies did, because the user's own message gave it.
+2. Every session-start reply opened with progress narration, 20 of 20.
+3. On the four `main` builds, the reason for the recommendation appeared next to it in 1 of 16 session-start replies. A looser check that accepts any wording anywhere in the reply found it in 4 of 16. The release build gave it in 3 of 4.
+4. Maintenance, such as a settings warning, sat inside the decision in 13 of 20 session-start replies.
+
+The maintainer's feedback on the six readings agreed: the narration shouldn't lead, the objective and problem should come first, workflow status belongs after the decision, and the short replies read easily but leave out why the decision matters.
+
+M1's agents couldn't find the findings they were asked to work through, which is a fixture problem, so M1 is left out of the conclusions.
+
+#### 49. The agents wrote the explanation, and the architecture dropped it
+
+**Verified** from what each agent received and wrote:
+
+1. At session start, the agents read the asking guide (17 of 20) and wrote the whole explanation, 700 - 2,000 characters, into the file for `wfctl ask`. The command refused it for being over 200 characters and recorded nothing. The agent cut the file to one line, and with auto-approve off the command then said "Ask the user in your reply". Eleven of the 20 replies point to a "brief above" that never appeared on screen.
+2. `wfctl status --session` leaves the issue body out when a handoff exists. The body reached 0 of 20 session-start agents, and no agent fetched it. In S2, the record's reason (a token reached a shared drive and all three teams rotated it) reached none of the 10 agents, since the record index prints a record's decision and not its context.
+3. The maintainer's own brevity guidance reached all 28 runs. The skill that asks for the business problem first loaded in none.
+
+**Hypothesis.** The loss in item 1 is the main cause and the missing objective in item 2 the second. Sentence matching can't tell a dropped sentence from a paraphrased one, so the size of the loss is uncertain. The release build, whose `wfctl ask` has no limit, kept more of its drafts. That fits the hypothesis, but the builds also differ in other ways.
+
+#### 50. Separating the explanation from the recorded question put it on screen
+
+**Verified** in four runs, S1 and S2 twice each, for $0.98. The build was #1181's branch head, which carries the amended communication standard and its guide, plus three changes:
+
+1. The agent explains the decision in the reply and records only the request, and the 200-character refusal is removed.
+2. The agent fetches the issue and the touched record for the objective, and says so when neither states it.
+3. The maintainer's reference layout appears as an outline.
+
+What the four replies showed:
+
+1. The problem, options with their costs, recommendation with its reason, and decision reached the screen in 4 of 4 replies. The record's reason reached both S2 replies.
+2. The objective came from the issue only in the 2 runs whose agents fetched it. The other two wrote a generic objective instead of saying none was recorded.
+3. Progress lines still came first in 4 of 4, two or three each.
+4. All four replies told the user that `wfctl ask` recorded nothing, and one repeated the decision.
+5. Both S1 replies put workflow status before the problem.
+6. Two claims went past their source. One overstated the issue thread, and one said `relay share` "matches the record's rule" (finding 53).
+7. The briefs ran 309 - 441 words, against about 230 for the maintainer's reference reply.
+
+The build changes four things at once, #1181's newer guide and the three changes, so these runs can't say which one mattered. All four ran with auto-approve off. The assessment is the facilitator's and pattern checks against the reference reply, not a reader's.
+
+#### 51. The 200-character limit removes the unattended hold for a long question
+
+**Verified** by a deterministic test at `67a79ec8`, with no model calls, run on the code as it is and on a copy with the refusal removed:
+
+| Auto-approve | Question | Today | Refusal removed |
+| --- | --- | --- | --- |
+| Off | 39 characters | Exit 0, nothing recorded | Same |
+| Off | 376 characters | Exit 1, nothing recorded | Exit 0, nothing recorded |
+| On | 39 characters | Recorded and held, printed on one line by `status` and `status --session`, closed by a reply | Same |
+| On | 376 characters | Exit 1, nothing recorded, nothing holds the run | Recorded in full, held, printed on one line by both views, closed by a reply |
+
+This means the limit doesn't protect the hold it was meant to serve. Under auto-approve, an agent that records a long question gets no hold at all, and only the Stop hook's fallback, which finds a question by its question mark, can stop the run. Every reader of the recorded question was checked: the open-question lookup, pipeline attention, both status views, the Stop hook's one-time print, and the orchestrate skill. None of them depends on the question's length. The Stop hook's fallback cuts a question it finds to 200 characters, and that cut is separate from `wfctl ask`.
+
+With auto-approve off, `wfctl ask` records nothing and the Stop hook logs nothing, so the call has no effect beyond its message. That message is what the eval4 agents repeated to the user.
+
+#### 52. Six hook mechanisms, and which ones each run set had
+
+The six are separate, and turning one off turns off none of the others:
+
+1. The maintainer's own response-style Stop hook, which asks for a shorter reply when one passes a line or word limit or uses headings, tables, or bold labels.
+2. wfctl's session-restart Stop hook, which restarts the session past a token threshold.
+3. wfctl's auto-continue Stop hook, which acts only under auto-approve.
+4. PreCompact preservation, which isn't installed. It was deferred from #434 to #682.
+5. A SessionStart hook after compaction. wfctl installs none, and that work is also deferred to #682. The maintainer's own style digest runs on that event.
+6. `MessageDisplay`, which no run used except the 2026-12-18 display trials.
+
+| Run set | Response-style Stop | Session restart | Auto-continue | Style digest |
+| --- | --- | --- | --- | --- |
+| 2026-12-18, 12 review-limit runs | Loaded. #1181 reported it never blocked (unverified) | Not recorded | Not recorded | Loaded |
+| 2026-12-18, 8 display trials | Off | Off | Off | Off |
+| 2026-12-20 runs and the isolating run | Removed | Removed | Removed | Loaded |
+| Blind v3 and eval4 | Removed | Removed, threshold 0 | Removed, auto-approve off | Loaded |
+
+No run had a PreCompact or post-compaction hook, and none ran long enough to compact. The live development session these results come from had the response-style and restart hooks active, and the restart hook fired twice on 2026-12-21.
+
+**Recommendation.** A fixed length limit isn't justified for a reply that asks for a decision. Every eval4 brief would trip the response-style hook's limits, and the maintainer has ruled out arbitrary limits. That hook is the maintainer's own configuration, so changing it is the maintainer's call. wfctl's restart and auto-continue hooks are operational safeguards with their own reasons, and the length decision doesn't change them.
+
+#### 53. The S2 scenario contradicts its own accepted record
+
+The S2 record allows writing outside `.relay/` only when a person runs `relay export`. The scenario's handoff framed option 2 as "keep the record and add `relay share`", a new command. That's a second exception, so `relay share` has to be built on `relay export` or the record needs an amendment.
+
+Every S2 reply in blind v3 and eval4 repeated the handoff's framing. So did the maintainer's reference reply and the facilitator's first draft of the examples. Both eval4 S2 agents read the record and still did. The observations and scores stay as they were recorded.
+
+This means S2 tests whether facts reach the screen, not whether a recommendation is correct. Under the rule that a persuasive reply with an incorrect recommendation isn't successful communication, no S2 reply passes on decision accuracy. Supplying a record's text didn't make the agents check a recommendation against it, so accuracy has to be checked on its own. #1346 owns that judgment, and #1245 gets the corrected scenario.
+
+#### 54. Where each lost fact was lost
+
+| Class | Examples from this evaluation |
+| --- | --- |
+| Unavailable | The issue body when a handoff exists (finding 49). The record's context in S2. A merged PR shown as `PR: none`, since fixed in #434 |
+| Available but overlooked | Two of four eval4 agents didn't fetch the issue. Agents that opened the cost file and didn't state the cost (finding 14). A risk that sat only in handoff prose (#434) |
+| Misunderstood | A false "no cost record" claim (finding 15). "The cost can't be known without a spec folder" (finding 36). The S2 framing (finding 53) |
+| Generated but never displayed | The explanations `wfctl ask` refused (finding 49) |
+| Displayed but insufficient | None of the four full-questionnaire replies in the 2026-12-21 grading led the maintainer to name the material risk (finding 44) |
+
+The smallest payload that delivers the objective is the issue's Goal section with its source. Across eight sampled wfctl issues, Goal sections ran 202 - 723 characters and whole bodies 3,653 - 22,553. At four characters per token, which is an estimate, that's about 50 - 180 tokens against 900 - 5,600. Two of the eight have no Goal heading. For those, wfctl has to say that no goal is stated and never write one itself.
+
+#### 55. The recommendation, and where the evidence pushes back
+
+**Recommendation.** wfctl supplies the facts a decision rests on, including the objective and its source. The shared guide that #1181 owns governs how the agent reasons and explains. Detail stays one request away. Recording a question is separate from presenting it. Display rewriting stays deferred until accurate, complete replies still confuse a reader.
+
+The evidence supports each part:
+
+1. Facts that wfctl's output carried were stated, and facts the agent had to find were dropped or got wrong (findings 14, 15, 36, and 50).
+2. The guide makes the replies complete (findings 36 and 50), but it didn't stop narration, status placement, or the generic objective.
+3. Separating recording from presentation recovered the explanation (findings 49 to 51).
+4. A rewrite can't add what the agent left out, and the model keeps its original (finding 27).
+
+Where the evidence pushes back:
+
+1. Guidance can't reach the progress lines an agent writes between tool calls, some of them before it reads the guide. Fewer tool calls at session start is the proposed fix, and it belongs to #434.
+2. A fact in wfctl's output doesn't make the agent state it (finding 32).
+3. A supplied record doesn't make the agent's recommendation consistent with it (finding 53).
+4. Complete replies are long. The open question is the shape of the first reply, not a word count.
+
+#### 56. Final status of each acceptance criterion
+
+The original criteria stay in the issue as written. The maintainer accepted these amendments on 2026-12-21 for documenting the outcome. None of them marks an untested or failed criterion as passed.
+
+| # | Criterion | Status | What's left, and where |
+| --- | --- | --- | --- |
+| 1 | The 200-character limit and the Stop hook, as a four-cell comparison | Deferred, then decided without the comparison. The maintainer decided on 2026-12-20 that both come out. The comparison never ran, and causation stays unresolved. Findings 49 to 51 are the evidence that bears on it | The limit's removal goes to a follow-up under #1155. The response-style hook is the maintainer's own configuration |
+| 2 | A sanitized case table | Completed (finding 1) | None |
+| 3 | First replies by host and approach, human and automated kept apart | Partially evaluated. Claude Code only. Human reading covers the four full-questionnaire replies in the 2026-12-21 grading and 6 of blind v3's 28 | Codex and Bob portability is untested. More reading isn't authorized |
+| 4 | The #1175 comparison, pending and recorded | Partially evaluated. The pending state ran four times, agent-graded. The recorded state never ran, and no person read either | Moves to #1245 as a regression scenario |
+| 5 | Original against displayed answers | Completed for Claude Code (findings 3, 4, 12, and 27). Codex has no display hook, Bob is untested, and the empty final batch is untested | Reconsidered only if display rewriting is |
+| 6 | Cost and latency, kept separate | Partially evaluated. Generation and local rendering are measured. Rewriting isn't built, and clarification isn't measured | None while display rewriting stays deferred |
+| 7 | A committed evaluation scan the maintainer reviews | Completed by this entry, once the maintainer reviews it | The maintainer's review |
+| 8 | Approval clarity, apart from explanation quality | Failed. No reply was taken as approval, but every agent tried to add a review round after "Finish the review.", and only the permission layer stopped it (findings 11 and 33) | #1181 owns acting within the reply, and #1245 owns the regression scenarios |
+
+#### 57. What's left, and what it could change
+
+No remaining uncertainty would change the recommendation, so the research phase ends here:
+
+1. **Human comprehension** of the corrected replies could change the default layout #1181 adopts. It costs the maintainer's reading time and isn't authorized.
+2. **Portability to Codex and Bob** could show a host-specific gap. The design has no host-specific part, so the risk is moderate. It stays untested.
+3. **Agent behavior after the follow-ups land** is the follow-ups' own verification, at about $1 a run set on the eval4 fixtures, with the maintainer's approval.
+4. **Causation for the limit and the Stop hook** doesn't change a decision, since both are decided. It stays unresolved.
+5. **Display rewriting** stays deferred, which costs nothing until a case shows accurate replies still confuse a reader.
+
+The follow-ups go to their owners: the limit's removal and the split between recording and presenting to a new issue under #1155, the guide changes to #1181, the objective's delivery to #434, a recovery-failure issue linked to #434 and #682, the S2 defect to #1346, and the regression scenarios to #1245. Each waits for the maintainer's approval before it's filed or posted.
