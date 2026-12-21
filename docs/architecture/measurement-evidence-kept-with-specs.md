@@ -41,6 +41,7 @@ wfctl decides which reviews in a shared spec folder belong to the branch, and it
 - Placing a review round in a shared spec folder by when it was recorded. We didn't choose this because a sibling branch recording a round between this branch's reviews produces the same timing, so the time alone can't say whose round it is.
 - Treating a round as the branch's when one of its fixes cites a commit on the branch. We didn't choose this because wfctl checks only that the commit is on the branch that recorded the round. A sibling branch created from this branch, or one that merged it, holds the same commits and can cite them.
 - Counting every review in the shared folder and marking the summary uncertain. We didn't choose this because the confirmed totals would then include a sibling's reviews, and a reader that skips the warning would overstate the branch's review cost.
+- Working out an older round's owner from the agent transcripts, by matching the command that recorded it and its output. We didn't choose this because the transcripts don't record that command in one reliable form. An agent can run it directly, through a background job whose output arrives later, or from inside a script, and the logged times then come after the round was created. For example, a child branch that records rounds 5 - 7 through a script leaves no command whose time covers any of them, so only a timing guess would place them. A transcript also can't show whether a command created a round or only recorded it again.
 
 ## Consequences
 
@@ -52,7 +53,7 @@ The records hold the time of every model call and every prompt the user sent, an
 
 If any review in the branch's spec folder has unknown ownership, as can happen when an epic's children share one folder, the summary reports the confirmed total and the possible range separately. This holds whether some reviews are confirmed or none are. For example, a branch with 2 confirmed reviews and 3 of unknown ownership reports 2 confirmed reviews and a possible range of 2 - 5. A branch with its own spec folder confirms all of its reviews, so its summary doesn't change.
 
-A review round is confirmed when the branch's own agent log holds the command that recorded it and that command's output names the round. Timing and shared commits never confirm a round, and a round whose ownership is ambiguous stays unknown.
+When wfctl records a review round, it also writes an entry to the branch's own event log naming the round it created. A round is confirmed only when that entry exists and matches the round file. If wfctl can't write the entry, the round is still saved, and its ownership is unknown. A missing, conflicting, or incomplete entry never confirms a round, and neither do timing or shared commits. Rounds recorded before wfctl wrote these entries have no such evidence, so in a shared spec folder their ownership stays unknown unless the maintainer corrects it.
 
 Ownership and token availability are separate marks. A confirmed review can still have unknown token use, for example when its reviewer's log was deleted, and a review of unknown ownership always has unknown token use for this branch. The summary reports an unknown token figure as unavailable with a reason, never as 0. If any confirmed review's tokens are unknown, the summary marks the confirmed token total as incomplete, so it never reads as the full cost.
 
@@ -64,4 +65,6 @@ Every reader of the summary, including the cost estimate for the review round li
 - 2026-12-12  proposed    — #1143: collection publishes nothing, on the maintainer's condition
 - 2026-12-13  accepted    — approved at the permission prompt · drawing drawings/measurement-evidence-kept-with-specs-data-flow.svg sha256:c22a07b1a8e8
 - 2026-12-21  amended     — #1038: the summary marks each review's ownership and token availability separately, and neither unknown reads as confirmed or as 0
+- 2026-12-21  accepted    — confirmed with --yes at a terminal · drawing drawings/measurement-evidence-kept-with-specs-data-flow.svg sha256:c22a07b1a8e8
+- 2026-12-21  amended     — #1038: a round's ownership comes from the event wfctl writes when it records the round, not from the agent transcripts
 - 2026-12-21  accepted    — confirmed with --yes at a terminal · drawing drawings/measurement-evidence-kept-with-specs-data-flow.svg sha256:c22a07b1a8e8
