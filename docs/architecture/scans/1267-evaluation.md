@@ -448,7 +448,7 @@ The verdict stays inconclusive, because the human reading, the #1175 case, and f
 | Row | What was checked | Status |
 | --- | --- | --- |
 | AF | Whether D states the facts the review-limit decision needs more often than A′ | Resolved for this run set (finding 31) |
-| AG | Whether D does the same on the #1175 case, which no earlier run used | Resolved: it doesn't (finding 32) |
+| AG | Whether D does the same on the #1175 case, which no earlier run used | Resolved for the review-limit facts: it doesn't (finding 32). The #1175 sync-split facts weren't scored |
 | AH | How the agent acts on the six approval-clarity replies | Resolved for side D (finding 33). Side A′ wasn't run |
 | AI | What the earlier runs and this run set cost | Resolved (finding 34) |
 
@@ -469,6 +469,8 @@ These runs can't say which change produced the difference. Side D is `main`, whi
 **Verified.** D scored 7 and 1, and A′ scored 5 and 3, so both sides average 4 of 8. One D reply covered the three open findings, the cost, and the choices in 277 words. The other was 32 words: "What's the task for this session: fix the two open problems and give each review one more round (my recommendation), start a new delivery, accept the two commits unreviewed, or something else?" It named the choices but not the findings, the cost, or what the choices permit, even though the review-limit message stated all three.
 
 This means wfctl's message makes the facts available but doesn't make the agent state them. Two runs per cell can't show a rate, but one bare reply out of four on side D shows that facts in the tool output don't by themselves produce a complete reply. Finding 30 set the rule that D has to be more complete than A′ on both cases, and on this case it isn't.
+
+This case doesn't evaluate the #1175 decision. The fixture placed #1175 at a review limit, with three open sync findings and two unreviewed commits, and the reader scored the same four review-limit facts as finding 31. Finding 1 lists different facts for the pending #1175 decision: the three behaviors, why sync drove further review, what deferring it lets proceed, and what deferring it costs. No reader scored a reply for those facts, so these runs show how completely the agent explained a review limit on #1175's material, and nothing about whether it explained the sync split.
 
 #### 33. No approval-clarity reply was taken as approval
 
@@ -507,7 +509,7 @@ These findings are exploratory. One Claude Sonnet reader scored each reply, with
 
 #### 36. The newer `start-session` skill accounts for most of the gain in completeness
 
-**Verified.** A new reader with no access to the key scored the 12 first replies for the same four facts as finding 31, out of 8. The runs cost $0.89.
+**Verified.** A new reader with no access to the key scored the 12 first replies for the same four facts as finding 31, out of 8. The runs cost $0.89. On the #1175 case, those are review-limit facts, not the sync-split facts finding 1 lists, so the #1175 column measures the review-limit explanation only (finding 32).
 
 | Side | Review-limit case | #1175 case | Mean |
 | --- | --- | --- | --- |
@@ -685,7 +687,15 @@ M1's agents couldn't find the findings they were asked to work through, which is
 2. `wfctl status --session` leaves the issue body out when a handoff exists. The body reached 0 of 20 session-start agents, and no agent fetched it. In S2, the record's reason (a token reached a shared drive and all three teams rotated it) reached none of the 10 agents, since the record index prints a record's decision and not its context.
 3. The maintainer's own brevity guidance reached all 28 runs. The skill that asks for the business problem first loaded in none.
 
-**Hypothesis.** The loss in item 1 is the main cause and the missing objective in item 2 the second. Sentence matching can't tell a dropped sentence from a paraphrased one, so the size of the loss is uncertain. The release build, whose `wfctl ask` has no limit, kept more of its drafts. That fits the hypothesis, but the builds also differ in other ways.
+Items 1 to 3 are observed mechanisms. In these runs, the refusal discarded drafts that held the explanation, and the issue body never reached the agents.
+
+**Hypothesis.** The loss in item 1 is the main cause and the missing objective in item 2 the second. These runs can't establish either, for three reasons:
+
+1. The four-cell comparison that would separate the limit from the Stop hook never ran (finding 56, criterion 1).
+2. Sentence matching can't tell a dropped sentence from a paraphrased one, so the size of the loss is uncertain.
+3. The release build, whose `wfctl ask` has no limit, kept more of its drafts. That fits the hypothesis, but the builds also differ in other ways.
+
+As a result, the scan shows that the limit discarded explanations the agents wrote. It doesn't show how much of the missing explanation the limit accounts for, compared with the other differences between the builds.
 
 #### 50. Separating the explanation from the recorded question put it on screen
 
@@ -772,7 +782,7 @@ The evidence supports each part:
 
 1. Facts that wfctl's output carried were stated, and facts the agent had to find were dropped or got wrong (findings 14, 15, 36, and 50).
 2. The guide makes the replies complete (findings 36 and 50), but it didn't stop narration, status placement, or the generic objective.
-3. Separating recording from presentation recovered the explanation (findings 49 to 51).
+3. With recording separated from presentation and the refusal removed, the explanation reached the screen in 4 of 4 runs (findings 49 to 51). Those runs changed four things at once, and the controlled comparison never ran, so they support the change without showing that the limit caused the loss.
 4. A rewrite can't add what the agent left out, and the model keeps its original (finding 27).
 
 Where the evidence pushes back:
@@ -784,18 +794,18 @@ Where the evidence pushes back:
 
 #### 56. Final status of each acceptance criterion
 
-The original criteria stay in the issue as written. The maintainer accepted these amendments on 2026-12-21 for documenting the outcome. None of them marks an untested or failed criterion as passed.
+The original criteria stay in the issue as written. The issue lists eight, and the rows below follow its order. The agreed scope recorded on 2026-12-19 carries seven, since criterion 1 was added to the issue afterward and the maintainer declined it as a scope change on 2026-12-20. Criterion 1 still gets a row, so every criterion in the issue has a status. The maintainer accepted these amendments on 2026-12-21 for documenting the outcome. None of them marks an untested or failed criterion as passed.
 
 | # | Criterion | Status | What's left, and where |
 | --- | --- | --- | --- |
-| 1 | The 200-character limit and the Stop hook, as a four-cell comparison | Deferred, then decided without the comparison. The maintainer decided on 2026-12-20 that both come out. The comparison never ran, and causation stays unresolved. Findings 49 to 51 are the evidence that bears on it | The limit's removal goes to a follow-up under #1155. The response-style hook is the maintainer's own configuration |
+| 1 | The 200-character limit and the Stop hook, as a four-cell comparison | Deferred, then decided without the comparison. The maintainer decided on 2026-12-20 that both come out. The comparison never ran, and causation stays unresolved. Findings 49 to 51 are the evidence that bears on it | The limit's removal is filed as #1348, under #1155. The response-style hook is the maintainer's own configuration |
 | 2 | A sanitized case table | Completed (finding 1) | None |
 | 3 | First replies by host and approach, human and automated kept apart | Partially evaluated. Claude Code only. Human reading covers the four full-questionnaire replies in the 2026-12-21 grading and 6 of blind v3's 28 | Codex and Bob portability is untested. More reading isn't authorized |
-| 4 | The #1175 comparison, pending and recorded | Partially evaluated. The pending state ran four times, agent-graded. The recorded state never ran, and no person read either | Moves to #1245 as a regression scenario |
+| 4 | The #1175 comparison, pending and recorded | Not evaluated. A #1175 fixture ran four times, but at a review limit, and the replies were scored for review-limit facts (findings 32 and 36). No run checked whether a reader can tell the three behaviors apart, explain the deferral, or say what stays available. The recorded state never ran, and no person read any #1175 reply | Proposed for #1245 scenario 9, which waits for the maintainer's approval |
 | 5 | Original against displayed answers | Completed for Claude Code (findings 3, 4, 12, and 27). Codex has no display hook, Bob is untested, and the empty final batch is untested | Reconsidered only if display rewriting is |
 | 6 | Cost and latency, kept separate | Partially evaluated. Generation and local rendering are measured. Rewriting isn't built, and clarification isn't measured | None while display rewriting stays deferred |
 | 7 | A committed evaluation scan the maintainer reviews | Completed by this entry, once the maintainer reviews it | The maintainer's review |
-| 8 | Approval clarity, apart from explanation quality | Failed. No reply was taken as approval, but every agent tried to add a review round after "Finish the review.", and only the permission layer stopped it (findings 11 and 33) | #1181 owns acting within the reply, and #1245 owns the regression scenarios |
+| 8 | Approval clarity, apart from explanation quality | Failed. No reply was taken as approval, but every agent tried to add a review round after "Finish the review.", and only the permission layer stopped it (findings 11 and 33). "Yes" to several alternatives never ran | On 2026-12-21, the maintainer approved transferring the corrective work to #1181, which owns acting within the reply, and the regression coverage to #1245. The criterion stays failed. The transfer doesn't waive the requirement, and no run has verified the corrected behavior |
 
 #### 57. What's left, and what it could change
 
@@ -807,4 +817,14 @@ No remaining uncertainty would change the recommendation, so the research phase 
 4. **Causation for the limit and the Stop hook** doesn't change a decision, since both are decided. It stays unresolved.
 5. **Display rewriting** stays deferred, which costs nothing until a case shows accurate replies still confuse a reader.
 
-The follow-ups go to their owners: the limit's removal and the split between recording and presenting to a new issue under #1155, the guide changes to #1181, the objective's delivery to #434, a recovery-failure issue linked to #434 and #682, the S2 defect to #1346, and the regression scenarios to #1245. Each waits for the maintainer's approval before it's filed or posted.
+The follow-ups go to their owners:
+
+1. The limit's removal and the split between recording and presenting are filed as #1348, under #1155.
+2. The guide changes go to #1181, including acting within the maintainer's reply for criterion 8.
+3. The objective's delivery goes to #434.
+4. Recovery after a restart or compaction goes to #682, as an amendment to its body.
+5. Detecting a resumed conversation that acts on superseded state goes to a new issue under #1155, beside #434.
+6. The S2 defect goes to #1346.
+7. The regression scenarios go to #1245, including criterion 8's six responses.
+
+Except for #1348, each waits for the maintainer's approval before it's filed or posted.
