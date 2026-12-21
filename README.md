@@ -141,7 +141,7 @@ wfctl rests on four ideas.
 3. **You keep the judgment calls.** Accepting an architecture record, signing off on unreviewed work, and approving new imports between wfctl's modules are yours. Anything skipped needs a written reason, such as `wfctl spec none --reason "…"` for a change that needs no spec.
 4. **Work that survives sessions.** A restarted session picks up from a handoff and from state that wfctl re-derives from the files. A new commit reopens its review.
 
-Every skill that asks you for a decision follows one shared guide for explaining decisions. A question says who decides, what's at risk, what a yes approves and what stays pending, and keeps separate approvals apart. Agents still phrase replies in their own words, so two replies to the same situation can read differently.
+wfctl gives every agent one shared guide for explaining a decision to you. A question says who decides and why, what's at risk and what it costs, what a yes approves and what stays pending, and that the agent waits for your answer. It keeps separate approvals apart, and gives enough context to see what the work is for and what each choice leads to. The guide also sets defaults for how a reply reads. A test fails when a skill asks you something without linking to the guide, unless an open issue owns that skill's link. The guide is instructions for the agent, and nothing checks a reply before you read it. As a result, agents phrase replies in their own words, and a reply can still leave part of the guide out.
 
 ## How the tools fit together
 
