@@ -674,6 +674,104 @@ def test_a_wrapper_for_a_skill_that_asks_is_marked_as_asking(tmp_path: Path) -> 
     assert not _broken(failures, "commands/marked.md", "wrapper")
 
 
+@pytest.mark.parametrize("invocation", [
+    "Read `.agents/skills/asker/SKILL.md` for the workflow.\n",
+    "Read `../skills/asker/SKILL.md` for the workflow.\n",
+    "Follow the `asker` skill.\n",
+    "Use the `asker` skill for the workflow.\n",
+])
+def test_a_wrapper_that_delegates_in_any_recognized_form_is_marked_as_asking(
+    tmp_path: Path, invocation: str,
+) -> None:
+    """PR #1343 review, second round: the wrapper check recognized only the
+    installed path, while `reached_through` also accepted a backticked skill
+    name, so "Follow the `asker` skill" could be marked as not asking and skip
+    the question types and the link. The two checks now read one list of
+    invocation forms."""
+    agents = _bundle(tmp_path, skills={"start-session": _GUIDE,
+                                       "asker": {"SKILL.md": _link(_SKILL_FALLBACK) + _ASKS}},
+                     commands={"wrapper.md": invocation})
+    failures = _check(agents, """
+        ["skills/start-session"]
+        asks = false
+        why = "Holds the rules."
+
+        ["skills/asker"]
+        asks = true
+        why = "Asks."
+        types = ["decision"]
+
+        ["commands/wrapper.md"]
+        asks = false
+        why = "Wrapper for asker."
+    """)
+    assert _broken(failures, "commands/wrapper.md", "wrapper")
+
+
+def test_a_skill_that_requires_approval_asks_even_when_it_is_also_a_checklist(
+    tmp_path: Path,
+) -> None:
+    """PR #1343 review, second round: security-and-hardening was marked as not
+    asking because reviewers read it as a checklist, and its `why` explained
+    the "Ask First (Requires Human Approval)" list away. An agent that loads
+    the skill to implement authentication has to get that approval, so the
+    list is a question however else the skill is used, and no `why` can
+    excuse it."""
+    approval = "### Ask First (Requires Human Approval)\n\n- Changing auth logic\n"
+    agents = _bundle(tmp_path, skills={"start-session": _GUIDE,
+                                       "checklist": {"SKILL.md": approval},
+                                       "approver": {"SKILL.md": _link(_SKILL_FALLBACK) + approval}})
+    failures = _check(agents, """
+        ["skills/start-session"]
+        asks = false
+        why = "Holds the rules."
+
+        ["skills/checklist"]
+        asks = false
+        why = "Read as a checklist by a reviewer, so its \\"ask first requires\\" list is a list of changes to check against."
+
+        ["skills/approver"]
+        asks = true
+        why = "Asks for approval before an auth change."
+        types = ["approval"]
+    """)
+    assert _broken(failures, "skills/checklist", "approval")
+    assert not _broken(failures, "skills/approver", "approval")
+
+
+def test_an_incidental_mention_of_a_skill_is_not_delegation(tmp_path: Path) -> None:
+    """A command that names another skill in passing, such as "unlike
+    `asker`", never loads it. Counting that as delegation would mark the
+    command as asking, or let `reached_through` borrow a link the agent never
+    reads."""
+    agents = _bundle(tmp_path, skills={"start-session": _GUIDE,
+                                       "asker": {"SKILL.md": _link(_SKILL_FALLBACK) + _ASKS}},
+                     commands={"mentions.md": "Unlike `asker`, this command only reports.\n",
+                               "borrows.md": "Unlike `asker`, this command only reports.\n"})
+    failures = _check(agents, """
+        ["skills/start-session"]
+        asks = false
+        why = "Holds the rules."
+
+        ["skills/asker"]
+        asks = true
+        why = "Asks."
+        types = ["decision"]
+
+        ["commands/mentions.md"]
+        asks = false
+        why = "Reports."
+
+        ["commands/borrows.md"]
+        asks = true
+        why = "Asks."
+        types = ["decision"]
+        reached_through = "skills/asker"
+    """)
+    assert not _broken(failures, "commands/mentions.md", "wrapper")
+    assert _broken(failures, "commands/borrows.md", "delegation")
+
+
 def test_reached_through_has_to_name_the_skill_the_entry_delegates_to(tmp_path: Path) -> None:
     """PR #1343 review: `reached_through` passed when it named any file that
     links, so an entry could borrow the link of a skill it never loads."""
@@ -1203,11 +1301,50 @@ def test_the_session_reads_the_guide_before_its_first_explanation() -> None:
     step 8, before a question. The briefing is the first explanation a session
     gives, and it asks nothing, so the guide never shaped it."""
     skill = _SKILLS / "start-session" / "SKILL.md"
-    text = skill.read_text()
-    # Read before step 7 rather than inside it, since #434 holds steps 7 and 8
-    # to a size every session start pays for.
-    assert text.index("references/asking-the-user.md") < text.index("7. **Brief the user")
+    text = _oneline(skill)
+    workflow = text[text.index("## Workflow"):]
+    guide = "references/asking-the-user.md"
+    # PR #1343 review, second round: the read sat after step 6's report of the
+    # marked commits, which asks the user to decide, so checking it came before
+    # step 7 passed while the first explanation went out unguided. Each
+    # instruction to tell the user something has to come after the read.
+    explains = list(re.finditer(r"\b[Rr]eport (?:what|the)\b|Brief the user|\bask it\b", workflow))
+    assert explains, "start-session no longer says to report or brief anything"
+    assert workflow.index(guide) < explains[0].start()
+    # A refused `wfctl start` stops at step 1 and never reaches step 6, so its
+    # report reads the guide on its own path.
+    refused = workflow[workflow.index("If `wfctl start` exits 1"):workflow.index("2. **Load")]
+    assert refused.index(guide) < refused.index("eport what it printed")
+    alignment = workflow[workflow.index("6. **Check alignment"):workflow.index("7. **Brief")]
+    assert alignment.index(guide) < alignment.index("eport the marked commits")
     assert "Read this before your first explanation to the user" in _oneline(_RULES)
+
+
+_NO_ANSWER_RULES = {
+    "end-session": "A run where nobody answers takes the action rather than stopping on the question",
+    "speckit-delivery-plan": "a run where nobody answers creates them rather than stopping on the question",
+}
+
+
+def test_the_reply_says_what_happens_without_an_answer_and_leaves_the_step_s_authority_alone() -> None:
+    """PR #1343 review, second round: item 5 told every reply to say the agent
+    waits, while end-session and speckit-delivery-plan go on when nobody
+    answers, under accepted records this PR doesn't change. A reply that
+    promises a wait the step won't keep misleads the user. The fix is in what
+    the reply says, so each step's rule for acting without an answer stays
+    word for word, and silence still approves nothing."""
+    required = _oneline(_RULES).split("## Explain the decision")[0]
+    item5 = required[required.index("5. **When to wait for an answer.**"):
+                     required.index("6. **Minimum decision context.**")]
+    assert "whether you'll wait" in item5
+    assert "goes on when nobody answers" in item5
+    assert "what you'll do if no answer comes" in item5
+    assert "what permits it" in item5
+    assert "Silence isn't an answer, and it approves nothing." in item5
+    for skill, rule in _NO_ANSWER_RULES.items():
+        text = _oneline(_SKILLS / skill / "SKILL.md")
+        assert rule in text, f"{skill}'s rule for acting without an answer changed"
+        assert "say what you'll do if nobody answers" in text, skill
 
 
 def test_analyze_asks_a_separate_question_for_each_filing() -> None:
