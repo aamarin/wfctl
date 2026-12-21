@@ -21,7 +21,8 @@ from wfctl import _plan_review, _review, core
 
 from ._findings import (
     DECISION_FIELDS, FORMAT, SHA, WITHHELD, FindingsRefused, GroupRules, branch_commits,
-    decision_fields, locked, read_table, resolve_commits, rule_problems, security_findings, shape_problems,
+    decision_fields, judgment_problems, locked, read_table, resolve_commits, rule_problems,
+    security_findings, shape_problems,
     withheld_fields, withhold, withhold_elsewhere,
 )
 
@@ -482,7 +483,8 @@ def _entries(
     rules = GroupRules(escalation=review == TESTING, security=False)
     security = security_findings(rules, linked, others, marked)
     opted_in = _review.trunk_security_findings(repo_root).allowed
-    on_branch = branch_commits(repo_root) if any(r.get("commits") for r in rows.values()) else set()
+    on_branch = branch_commits(repo_root) if any(
+        r.get("commits") or "origin_commit" in r for r in rows.values()) else set()
 
     entries = []
     for finding in reported:
@@ -503,7 +505,9 @@ def _entries(
                                                before.get(finding.id, {}))
             commits, bad = resolve_commits(repo_root, finding.id, row.get("commits") or [], on_branch)
             problems += bad
-            entry |= decision_fields(row, is_security, withheld, commits)
+            judged, origin_commit = judgment_problems(repo_root, finding.id, row, withheld, on_branch)
+            problems += judged
+            entry |= decision_fields(row, is_security, withheld, commits, origin_commit)
         if finding.id in links:
             entry["same_as"] = links[finding.id]
         if withheld and not entry.get("withheld"):

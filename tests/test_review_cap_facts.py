@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.finding_rows import judged
 from tests._review_rounds import at_the_review_step, fix, review_cwd, round_of, terminal  # noqa: F401, F811
 from tests.test_review_cli import run, state_of
 from tests.test_review import commit, git
@@ -33,7 +34,8 @@ def row(n: int, disposition: str, summary: str | None = None, **extra: object) -
     kind = "issue" if disposition == "deferred" else "code"
     found = {
         "slot": "c1", "n": n, "disposition": disposition,
-        "evidence": {"kind": kind, "ref": "#12" if kind == "issue" else "cart.py:1"}, **extra,
+        "evidence": {"kind": kind, "ref": "#12" if kind == "issue" else "cart.py:1"},
+        **judged(disposition, extra),
     }
     if summary:
         found["summary"] = summary
@@ -152,6 +154,7 @@ def test_a_security_finding_with_no_recorded_text_points_at_its_report(
     round_of(repo, "security", {"s1": "Severity: Low. the code comes from the caller"})
     record(tmp_path, [{
         "slot": "s1", "n": 1, "disposition": "unverified", "evidence": {"kind": "none"},
+        **judged("unverified", {}, security=True),
     }], "security")
     round_of(repo, "code")
     record(tmp_path, [])
@@ -246,6 +249,7 @@ def test_a_missing_report_points_at_its_folder(tmp_path: Path, repo: Path) -> No
     round_of(repo, "security", {"s1": "Severity: Low. the code comes from the caller"})
     record(tmp_path, [{
         "slot": "s1", "n": 1, "disposition": "unverified", "evidence": {"kind": "none"},
+        **judged("unverified", {}, security=True),
     }], "security")
     round_of(repo, "code")
     record(tmp_path, [])

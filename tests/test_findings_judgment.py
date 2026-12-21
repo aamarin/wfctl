@@ -342,7 +342,8 @@ def source_earlier_run(rows, repo, state, spec, tmp_path, target):
 
 def source_later_run_links_back(rows, repo, state, spec, tmp_path, target):
     first = run_of(repo, state)
-    frecord(repo, state, [{"slot": "c1", "n": 1, **rows.of("C37/marker")},
+    # Run 001 is an ordinary finding when it's first recorded.
+    frecord(repo, state, [{"slot": "c1", "n": 1, **rows.filler()},
                           {"slot": "c2", "n": 1, **rows.filler()}, {"slot": "c2", "n": 2, **rows.filler()}])
     commit(repo, "second")
     run_of(repo, state)
@@ -517,3 +518,23 @@ def test_records_written_after_the_change_load_in_every_reader(
     assert all(m is not None for m in measured)
     assert any(m.get("withheld") == EIGHT for m in measured if m)
     assert not any(set(NEW) & set(m) for m in measured if m)
+
+
+def _skill_rows(path: Path) -> list[dict]:
+    """The rows of the first JSON table in a skill's text."""
+    text = path.read_text()
+    block = text.split("```json\n", 1)[1].split("```", 1)[0]
+    return json.loads(block)
+
+
+def test_the_panel_skills_example_rows_pass_the_judgment_checks(tmp_path: Path) -> None:
+    """T030. An agent copies the example in Step 5. If the example's rejected
+    row leaves out a field the table needs, every table built from it is
+    refused, and the agent learns the fields from the refusal instead."""
+    skill = Path(_findings.__file__).parents[1] / "agents" / "skills" / "fanning-out-code-review" / "SKILL.md"
+    allowed = {"slot", "n", *_findings.DECISION_FIELDS}
+    for entry in _skill_rows(skill):
+        assert set(entry) <= allowed, f"the example gives {sorted(set(entry) - allowed)}"
+        name = f"{entry['slot']}/{entry['n']}"
+        problems, _ = _findings.judgment_problems(tmp_path, name, entry, (), set())
+        assert problems == [], problems

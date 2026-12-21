@@ -41,9 +41,26 @@ DISPOSITIONS = ("applied", "accepted", "rejected", "unverified", "deferred", "es
 KINDS = ("test", "check", "code", "issue", "held", "doc", "none")
 VULNERABILITIES = ("confirmed", "weakness", "not-security")
 SEVERITIES = tuple(_WORDS.split("|"))
+# The agent's judgment of a finding (#1298). `finding-records-beside-reports.md`
+# gives each field's values and when it's required.
+JUDGMENT_FIELDS = ("material", "requirement", "decides", "decision", "decision_scope", "origin",
+                   "origin_commit", "investigation")
 DECISION_FIELDS = ("disposition", "evidence", "same_as", "commits", "rule", "summary", "security",
-                    "vulnerability")
-WITHHELD = ("summary", "evidence.ref", "rule", "commits")
+                    "vulnerability", *JUDGMENT_FIELDS)
+# What a security finding's record can't hold while the trunk doesn't file
+# them. Every strip and every reader goes through this list, so a name added
+# here is withheld everywhere without another edit.
+WITHHELD = ("summary", "evidence.ref", "rule", "commits",
+            "requirement", "decision_scope", "investigation", "origin_commit")
+CONSEQUENTIAL = ("rejected", "unverified", "deferred", "escalated")
+JUDGMENT_VALUES = {
+    "material": ("yes", "no", "unknown"),
+    "decides": ("agent", "maintainer"),
+    "decision": ("waive-obligation", "accept-risk", "add-requirement", "fix-outside-scope",
+                 "rule-on-expected-result"),
+    "origin": ("change", "correction", "base", "unknown"),
+}
+INVESTIGATION_KEYS = ("read", "ran", "left", "correction")
 RULE = re.compile(r"[a-z0-9][a-z0-9/._-]{0,79}")
 SHA = re.compile(r"[0-9a-fA-F]{7,40}")
 ID = re.compile(r"([a-z][a-z0-9-]*)/(\d{3,})/([a-z]\d+)/([1-9]\d*)")
@@ -639,12 +656,15 @@ def _open_reports(folders: ReviewFolders, group: str, number: int) -> None:
 
 def withhold(entry: dict) -> None:
     """Strip one stored entry of what a security finding can't hold."""
-    entry.get("evidence", {}).pop("ref", None)
-    entry.pop("summary", None)
-    entry.pop("rule", None)
-    commits = entry.pop("commits", None)
-    if commits:
-        entry["commit_count"] = len(commits)
+    for field in WITHHELD:
+        if field == "evidence.ref":
+            entry.get("evidence", {}).pop("ref", None)
+        elif field == "commits":
+            commits = entry.pop("commits", None)
+            if commits:
+                entry["commit_count"] = len(commits)
+        else:
+            entry.pop(field, None)
     entry["security"] = True
     entry["withheld"] = list(WITHHELD)
 
@@ -719,21 +739,91 @@ def rule_problems(
     return problems
 
 
+def judgment_problems(
+    repo_root: Path, name: str, row: dict, withheld: tuple[str, ...], on_branch: set[str],
+) -> tuple[list[str], str | None]:
+    """What is wrong with the agent's judgment of one finding, and the full SHA
+    its `origin_commit` names.
+
+    Only a row the agent gives is checked, never a stored entry read back, so
+    a record written before these fields existed still loads. `withheld` is the
+    tuple the write path computed from the trunk's setting, so the new fields
+    follow the summary's rule rather than reading the setting again.
+    """
+    problems: list[str] = []
+    disposition = row["disposition"]
+    if disposition in CONSEQUENTIAL:
+        # A withheld security finding can't carry its requirement, so it can't
+        # be asked for one.
+        needed = [f for f in ("material", "requirement", "decides") if f not in withheld]
+        missing = [f for f in needed if f not in row]
+        if missing:
+            names = ", ".join(needed[:-1]) + f", and {needed[-1]}" if len(needed) > 2 else " and ".join(needed)
+            problems.append(f"{name} is {disposition}, so it needs {names}; missing: {', '.join(missing)}")
+    for field, values in JUDGMENT_VALUES.items():
+        if field in row and row[field] not in values:
+            problems.append(f"{name} has an unknown {field}: {row[field]}")
+    problems += [f"{name} needs {field} as text" for field in ("requirement", "decision_scope")
+                 if field in row and not _text(row[field])]
+    problems += [
+        f"{name} gives {field}, which a security finding can't carry unless the trunk's "
+        "wfctl.json sets file_security_findings to true"
+        for field in ("requirement", "decision_scope", "investigation") if field in withheld and field in row
+    ]
+    if row.get("decides") == "maintainer" and "decision" not in row:
+        problems.append(f"{name}: decides is maintainer, so it needs decision")
+    if "investigation" in row:
+        problems += _investigation_problems(name, row["investigation"])
+    origin_commit = None
+    if "origin_commit" in row:
+        given = row["origin_commit"]
+        full = _full_sha(repo_root, given) if isinstance(given, str) else None
+        if row.get("origin") != "correction":
+            problems.append(f"{name}: origin_commit is only for origin correction")
+        elif full is None:
+            problems.append(f"{name}: origin_commit {given} isn't a commit; give at least 7 "
+                            "characters of its SHA")
+        elif full not in on_branch:
+            problems.append(f"{name}: origin_commit {given} isn't on this branch")
+        else:
+            origin_commit = full
+    return problems, origin_commit
+
+
+def _investigation_problems(name: str, investigation: object) -> list[str]:
+    if not isinstance(investigation, dict):
+        return [f"{name} needs investigation as an object"]
+    if not investigation:
+        return [f"{name} has an empty investigation"]
+    problems = [f"{name} has an unknown investigation key: {key}"
+                for key in investigation if key not in INVESTIGATION_KEYS]
+    problems += [
+        f"{name}: investigation {key} must be a list of text"
+        for key, value in investigation.items() if key in INVESTIGATION_KEYS
+        and not (isinstance(value, list) and all(_text(item) for item in value))
+    ]
+    return problems
+
+
 def _stored(
     context: _Context, name: str, row: dict, is_security: bool, withheld: tuple[str, ...],
-    commits: list[str],
+    commits: list[str], origin_commit: str | None,
 ) -> dict:
     """The entry as `findings.json` holds it."""
     return {
         "id": name, "slot": row["slot"], "n": row["n"],
         "severity": context.reports[row["slot"]].severities[row["n"] - 1],
-        **decision_fields(row, is_security, withheld, commits),
+        **decision_fields(row, is_security, withheld, commits, origin_commit),
     }
 
 
-def decision_fields(row: dict, is_security: bool, withheld: tuple[str, ...], commits: list[str]) -> dict:
+def decision_fields(
+    row: dict, is_security: bool, withheld: tuple[str, ...], commits: list[str],
+    origin_commit: str | None = None,
+) -> dict:
     """What the agent decided about one finding, as a record holds it. A field
-    nobody gave is left out."""
+    nobody gave is left out, and so is every withheld one: a row giving one is
+    refused before this, except `origin_commit`, which is checked and dropped."""
     evidence = {"kind": row["evidence"]["kind"]}
     if "ref" in row["evidence"] and "evidence.ref" not in withheld:
         evidence["ref"] = row["evidence"]["ref"]
@@ -744,7 +834,9 @@ def decision_fields(row: dict, is_security: bool, withheld: tuple[str, ...], com
         entry["commit_count"] = len(commits)
     elif commits:
         entry["commits"] = commits
-    entry.update({field: row[field] for field in ("rule", "summary") if field in row})
+    given = {**row, "origin_commit": origin_commit} if origin_commit else row
+    entry.update({field: given[field] for field in ("rule", "summary", *JUDGMENT_FIELDS)
+                  if field in given and field not in withheld})
     if is_security:
         entry["security"] = True
     if "vulnerability" in row:
@@ -767,7 +859,8 @@ def _validate(
     problems = _link_problems(context, rows, earlier)
     security = security_findings(rules, rows, others, marked & set(rows))
     opted_in = _review.trunk_security_findings(context.repo_root).allowed
-    on_branch = branch_commits(context.repo_root) if any(r.get("commits") for r in rows.values()) else set()
+    on_branch = branch_commits(context.repo_root) if any(
+        r.get("commits") or "origin_commit" in r for r in rows.values()) else set()
     entries = []
     for name in _finding_ids(context):
         row = rows[name]
@@ -776,7 +869,9 @@ def _validate(
         problems += rule_problems(name, row, rules, is_security, withheld)
         commits, bad = resolve_commits(context.repo_root, name, row.get("commits") or [], on_branch)
         problems += bad
-        entries.append(_stored(context, name, row, is_security, withheld, commits))
+        judged, origin_commit = judgment_problems(context.repo_root, name, row, withheld, on_branch)
+        problems += judged
+        entries.append(_stored(context, name, row, is_security, withheld, commits, origin_commit))
     if problems:
         raise FindingsRefused(problems, _TABLE_HINT)
     return entries, security - set(rows) if withheld_fields(True, opted_in) else set()

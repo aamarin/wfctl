@@ -21,6 +21,7 @@ from wfctl._review_config import Group, Reviewer
 from wfctl.evidence import ReviewFolders, _findings, review_folders
 from wfctl.evidence._measure import _records as rec, _sources, _summary
 from tests.conftest import folders_of
+from tests.fixtures.finding_rows import judged, looks_security
 
 # The report texts the measure tests use, and the severity counts measure gave
 # for each before the parser moved out of `_sources.py`.
@@ -135,7 +136,8 @@ def run_of(
 def entry(slot: str, n: int, disposition: str = "rejected", kind: str = "code",
           ref: str | None = "wfctl/cli.py:1", **extra: object) -> dict:
     evidence = {"kind": kind} if ref is None else {"kind": kind, "ref": ref}
-    return {"slot": slot, "n": n, "disposition": disposition, "evidence": evidence, **extra}
+    return {"slot": slot, "n": n, "disposition": disposition, "evidence": evidence,
+            **judged(disposition, extra, security=looks_security(slot, kind, extra))}
 
 
 def three(**first: object) -> list[dict]:
@@ -186,7 +188,8 @@ def test_a_complete_table_is_written_beside_the_reports(repo: Path, state: Path)
     assert [e["severity"] for e in found["entries"]] == ["warning", "blocker", "nit"]
     assert found["entries"][1] == {
         "id": "code/001/c2/1", "slot": "c2", "n": 1, "severity": "blocker",
-        "disposition": "rejected", "evidence": {"kind": "code", "ref": "wfctl/cli.py:1"}}
+        "disposition": "rejected", "evidence": {"kind": "code", "ref": "wfctl/cli.py:1"},
+        "material": "no", "requirement": "AC1: what the finding affects", "decides": "agent"}
     assert found["reports"] == {
         slot: hashlib.sha256(run.new_file(f"{slot}.md").read_bytes()).hexdigest()
         for slot in ("c1", "c2")}
@@ -459,7 +462,8 @@ def withheld_off(tmp_path: Path, repo: Path) -> None:
     trunk_setting(tmp_path, repo, {"file_security_findings": False})
 
 
-WITHHELD = ["summary", "evidence.ref", "rule", "commits"]
+WITHHELD = ["summary", "evidence.ref", "rule", "commits",
+            "requirement", "decision_scope", "investigation", "origin_commit"]
 HIGH = {"s1": ["Severity: High"]}
 
 
@@ -950,7 +954,8 @@ def test_opting_in_keeps_every_security_disposition_rule(
 
     assert "deferred" in refused(repo, state, [unmarked], "security")
 
-    record(repo, state, [entry("s1", 1, "unverified", "held", "private, until fixed")], "security")
+    record(repo, state, [entry("s1", 1, "unverified", "held", "private, until fixed",
+                               requirement="AC1: the guard refuses a notes push")], "security")
 
     [found] = stored(run)["entries"]
     assert found["security"] is True and found["evidence"]["kind"] == "held"
@@ -970,7 +975,7 @@ def test_two_recordings_at_once_keep_a_security_mark(
     plain, marked = tmp_path / "plain.json", tmp_path / "marked.json"
     plain.write_text(json.dumps(three(summary="the token leaks")))
     marked.write_text(json.dumps(
-        [{**entry("c1", 1, "unverified", "test", None), "security": True}, *three()[1:]]))
+        [entry("c1", 1, "unverified", "test", None, security=True), *three()[1:]]))
     first_has_read, second_is_done = threading.Event(), threading.Event()
     read_table = _findings.read_table
 

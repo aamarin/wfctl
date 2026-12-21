@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from tests.fixtures.finding_rows import judged, looks_security
 from tests.test_findings import WITHHELD, repo, sha_of, trunk_setting, withheld_off
 from tests.test_review import commit, git, push_to_main
 from wfctl._plan_review import identity
@@ -88,7 +89,9 @@ def files(spec: Path) -> list[str]:
 
 
 def decided(name: str, disposition: str = "rejected", evidence: dict | None = None, **extra: object) -> dict:
-    return {"id": name, "disposition": disposition, "evidence": evidence or CODE, **extra}
+    return {"id": name, "disposition": disposition, "evidence": evidence or CODE,
+            **judged(disposition, extra, security=looks_security(
+                "", (evidence or CODE)["kind"], extra))}
 
 
 def fix(name: str, path: str, value: str, **extra: object) -> dict:
@@ -1217,7 +1220,8 @@ def test_an_identity_stored_unchecked_doesnt_show_a_fix(repo: Path, spec: Path, 
     read = review_of_plan(spec, *THREE)
     unchanged = fix("PR-001", "plan.md", read)
     first = ({**unchanged, "commits": [commit(repo, "a fix")]} if by_commit
-             else {**unchanged, "disposition": "rejected"})
+             else {**unchanged, "disposition": "rejected", "material": "no",
+                   "requirement": "AC1: what the finding affects", "decides": "agent"})
     record(repo, spec, [first])
     before = entries(spec)["PR-001"]
 
@@ -1317,7 +1321,8 @@ def test_an_opted_in_trunk_stores_the_details(tmp_path: Path, repo: Path, spec: 
     trunk_setting(tmp_path, repo, {"file_security_findings": True})
     reviewed(spec, plan_report(*THREE))
 
-    record(repo, spec, [decided("PR-001", security=True, summary="the token leaks")])
+    record(repo, spec, [decided("PR-001", security=True, summary="the token leaks",
+                                requirement="AC1: the token stays private")])
 
     found = entries(spec)["PR-001"]
     assert found["summary"] == "the token leaks" and found["security"] is True and "withheld" not in found
@@ -1332,7 +1337,7 @@ def test_a_security_mark_holds_across_tables_and_rounds(tmp_path: Path, repo: Pa
         decided("PR-003", summary="a name")]])
 
     assert "summary" in refused(repo, spec, [decided("PR-002", summary="now a detail")])
-    record(repo, spec, [decided("PR-002", "unverified", {"kind": "test"})])
+    record(repo, spec, [decided("PR-002", "unverified", {"kind": "test"}, requirement=None)])
     assert entries(spec)["PR-002"]["security"] is True
 
     reviewed(spec, plan_report(*major))
