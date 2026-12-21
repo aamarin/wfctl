@@ -890,6 +890,36 @@ def _main_inventory() -> _Main:
     return _UNREADABLE
 
 
+def test_a_conflict_quote_has_to_appear_in_the_entry_s_files(tmp_path: Path) -> None:
+    """Code review run 004 (c1): c2439fc removed the analyze wrapper's "ask
+    about all of them in one question", and its `conflict` line stayed. The
+    inventory then listed a conflict that no longer existed, and nothing
+    compared the quote with the file it names."""
+    agents = _bundle(tmp_path, skills={"pick": {"SKILL.md": _LINK + "Ask the user which one.\n"}})
+    entry = """
+        ["skills/pick"]
+        asks = true
+        why = "Asks which one to keep."
+        types = ["decision"]
+        conflict = "{quote}"
+    """
+    stale = _check(agents, entry.format(quote="ask about all of them in one question"))
+    assert _broken(stale, "skills/pick", "conflict")
+    present = _check(agents, entry.format(quote="Ask the user  which one."))
+    assert not _broken(present, "skills/pick", "conflict")
+
+
+def test_the_inventory_records_each_tracked_conflict_with_the_guide() -> None:
+    """Code review run 004 (c1): the start-session and orchestrate instructions
+    that conflict with the guide's defaults were tracked with their owners
+    (#434, #1345), and the inventory, which AC10 says names each conflicting
+    instruction, recorded neither."""
+    entries = tomllib.loads((_REPO / "tests" / "asking_inventory.toml").read_text())
+    assert entries["skills/start-session"]["conflict"] == "with no table or heading"
+    assert entries["skills/speckit-orchestrate"]["conflict"] == "displays `warnings` first"
+    assert "conflict" not in entries["commands/speckit.analyze.md"]
+
+
 def test_the_shipped_inventory_passes_every_rule() -> None:
     """C11. The rules above, run on what wfctl ships. Each exception names an
     issue in `#<n>` form, and the human reviewer checks in the PR review that
@@ -1126,6 +1156,19 @@ def test_the_readme_describes_the_shared_guidance_once_and_promises_no_control()
     assert len(about) == 1, about
     assert "customiz" not in about[0].lower()
     assert "override" not in about[0].lower()
+    # Code review run 004 (c1): the test checks that an exception names an
+    # issue, and a reviewer checks that the issue is open, so the README
+    # mustn't credit the test with the second.
+    assert "unless an open issue owns" not in about[0]
+
+
+def test_the_release_note_credits_the_test_only_with_what_it_checks() -> None:
+    """Code review run 004 (c1): the release note said the test passes a
+    skill whose link "the open issue" owes, and the test never reads whether
+    the issue is open."""
+    note = " ".join((_REPO / "changes" / "1181.change.md").read_text().split())
+    assert "names the open issue" not in note
+    assert "review checks that the issue is still open" in note
 
 
 # Wording and timing the maintainer's review of PR #1343 found in the guide and
@@ -1177,3 +1220,7 @@ def test_orchestrate_leads_with_what_a_hold_means_before_wfctl_s_line() -> None:
     text = _oneline(_SKILLS / "speckit-orchestrate" / "SKILL.md")
     assert "show the line wfctl gives first" not in text
     assert "say what the hold means for the work" in text
+    # Code review run 004 (c1): the stall and attention branches open on their
+    # `Display` line, so an agent reading one branch alone showed wfctl's line
+    # first. The preamble says it covers them.
+    assert "before the `Display` line of the stall and `attention` branches below" in text
