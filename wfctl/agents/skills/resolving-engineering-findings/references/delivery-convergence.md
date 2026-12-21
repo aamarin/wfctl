@@ -142,6 +142,10 @@ A finding, an approval, or a dependency that's unresolved holds only the work it
 affects. Name two lists:
 
 1. The work that waits, including work that depends on the affected part.
+   If the plan holds a file until another PR merges, such as "don't edit
+   `opening-a-change` until #1181 merges", every task that edits that file
+   waits, and the PR it waits on is the reason. Check the plan for these
+   holds before you judge a file unaffected.
 2. The work that can go on under the existing requirements and authorization.
 
 Go on with the second list, and don't repeat its reviews for this reason alone.
