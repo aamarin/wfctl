@@ -16,14 +16,17 @@ def render(summary: dict) -> str:
     # First, since the report is pushed and its reader never sees the command's output.
     out += [UNCERTAIN, ""] if summary["uncertain"] else []
     out += [_left_out(summary["inherited"]), ""] if any((summary.get("inherited") or {}).values()) else []
+    ownership = summary.get("ownership") or {}
+    out += [_unknown_ownership(ownership), ""] if _doubtful(ownership) else []
     out += ["## Why each verification ran", ""]
     out += _table(("Run", "Reason", "What made it due"),
-                  [(r["name"], r["reason"], r["due"]) for r in reviews], "No review ran.")
+                  [(_name(r), _shown(r["reason"]), _shown(r["due"])) for r in reviews], "No review ran.")
     out += ["", "## What it accomplished", ""]
     out += _table(("Run", "Findings", "Caused by earlier fixes", "Ended"),
-                  [(r["name"], _findings(r["findings"]), _shown(r["from_fixes"]), r["ended"])
+                  [(_name(r), _findings(r["findings"]), _shown(r["from_fixes"]), _shown(r["ended"]))
                    for r in reviews], "No review ran.")
-    out += _rounds(reviews)
+    out += (_shared_rounds(summary.get("rounds") or []) if ownership.get("shared")
+            else _rounds(reviews))
     out += ["", f"- Verify runs: {len(outcome['verify'])}, of which "
                 f"{sum(1 for v in outcome['verify'] if v['exit'] == 0)} passed",
             f"- Sign-offs: {len(outcome['sign_offs'])}",
@@ -39,7 +42,7 @@ def render(summary: dict) -> str:
     out += ["## What it cost", ""]
     if reviews:
         out += _table(("Run", "Output tokens", "Elapsed"),
-                      [(r["name"], _tokens(r["tokens"]), _duration(r["seconds"]["value"]))
+                      [(_name(r), _tokens(r["tokens"]), _duration(r["seconds"]["value"]))
                        for r in reviews], "")
         out += [""]
     out += _table(("Figure", "Value", "How far to trust it"),
@@ -85,6 +88,54 @@ def _rounds(reviews: list[dict]) -> list[str]:
             *_table(("Round", "Raised", "Repeated", "Fixed", "Undecided", "Decisions"), rows, "")]
 
 
+def _shared_rounds(rounds: list[dict]) -> list[str]:
+    """Every round in a shared spec folder, from its own entry, since only time
+    would place it beside a pass. A round nothing ties to the branch says so."""
+    if not rounds:
+        return []
+    rows = []
+    for found in rounds:
+        name = f"{found['review']} {found['round']}"
+        if found["ownership"].get("mark") != "confirmed":
+            name += " (unknown ownership)"
+        counts = [_shown(found.get(key)) for key in ("raised", "repeated", "fixed", "undecided")]
+        rows.append((name, *counts, _findings(found["by_disposition"])
+                     if found["availability"] == "measured" else found["reason"]))
+    return ["", "## Review rounds", "",
+            *_table(("Round", "Raised", "Repeated", "Fixed", "Undecided", "Decisions"), rows, "")]
+
+
+def _name(review: dict) -> str:
+    """A review's name, marked when nothing ties it or its results to the branch."""
+    ownership = review.get("ownership") or {}
+    if (ownership.get("review") or {}).get("mark", "confirmed") != "confirmed":
+        return f"{review['name']} (unknown ownership)"
+    if (ownership.get("results") or {}).get("mark", "confirmed") != "confirmed":
+        return f"{review['name']} (results unknown)"
+    return review["name"]
+
+
+def _doubtful(ownership: dict) -> bool:
+    return any((ownership.get("unknown") or {}).values())
+
+
+def _unknown_ownership(ownership: dict) -> str:
+    """What the confirmed figures leave out, and the totals counting it. With
+    no review confirmed, a 0 would read as a branch that ran none, so the line
+    gives only the range."""
+    confirmed, unknown, reach = ownership["confirmed"], ownership["unknown"], ownership["range"]
+    held = (f"{unknown['reviews']} review {'pass' if unknown['reviews'] == 1 else 'passes'} and "
+            f"{unknown['rounds']} {'round' if unknown['rounds'] == 1 else 'rounds'}")
+    if not confirmed["reviews"]:
+        return (f"Unknown ownership: none of the {held} in the shared spec folder can be tied to this "
+                "branch, so the records can't establish its review total. It is between "
+                f"{reach['reviews'][0]} and {reach['reviews'][1]} reviews.")
+    return (f"Unknown ownership: {held} in the shared spec folder have no evidence tying them to this "
+            "branch, and the confirmed figures leave them out. Counting them, reviews would be "
+            f"{reach['reviews'][1]} instead of {confirmed['reviews']}, and findings "
+            f"{reach['findings'][1]} instead of {confirmed['findings']}. Their token use is unknown.")
+
+
 def compact(summary: dict, folder: str) -> str:
     """The lines `wfctl measure` prints."""
     values = summary["values"]
@@ -97,13 +148,16 @@ def compact(summary: dict, folder: str) -> str:
     counted = ", ".join(f"{name} {n}" for name, n in sorted(groups.items()))
     fixes = [r["from_fixes"] for r in summary["reviews"] if isinstance(r["from_fixes"], int)]
     gaps = ", ".join(g["name"] for g in summary["unavailable"])
+    ownership = summary.get("ownership") or {}
+    reviews = (f"reviews {ownership['confirmed']['reviews']} confirmed, {ownership['unknown']['reviews']} unknown"
+               if _doubtful(ownership) else f"reviews {len(summary['reviews'])}")
     return "\n".join([
         f"✓ measured {summary['branch']} ({len(intervals)} {plural}{open_note})",
         f"  tokens out {_shown(values['tokens.output']['value'])} · "
         f"agent time {_duration(values['agent_time']['value'])} · "
         f"effort {_duration(values['agent_effort']['value'])} · "
         f"waiting {_duration(values['waiting_time']['value'])}",
-        f"  reviews {len(summary['reviews'])}" + (f" ({counted})" if counted else "")
+        f"  {reviews}" + (f" ({counted})" if counted else "")
         + f" · from earlier fixes: {sum(fixes) if fixes else 'unavailable'}",
         "  " + ("attribution: no calls" if not sum(summary["attribution"]["calls"].values())
                 else f"attributed {_attributed(summary['attribution'], detail=False)}"),
@@ -165,12 +219,17 @@ def _cell(text: object) -> str:
 def _shown(amount: object) -> str:
     if amount is None:
         return "unavailable"
+    # A field the branch's records can't tie to it holds why, not a value.
+    if isinstance(amount, dict) and amount.get("availability") == "unavailable":
+        return "unknown"
     return f"{amount:,}" if isinstance(amount, int) else str(amount)
 
 
 def _findings(counts: dict | str) -> str:
     if isinstance(counts, str):
         return counts
+    if counts.get("availability") == "unavailable":
+        return "unknown"
     return ", ".join(f"{n} {severity}" for severity, n in counts.items() if n) or "none"
 
 
