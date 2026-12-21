@@ -226,3 +226,47 @@ def test_step_six_covers_the_saved_issue_text() -> None:
     an issue writes one without going through that step."""
     step = _prose(_text(_CORE).split("\n## 6. ")[1].split("\n## ")[0])
     assert "`agreed-scope.md`" in step
+
+
+def test_pre_open_checks_the_scope_before_it_reads_criteria() -> None:
+    """C21, #1298 item 13. With nothing saved, `/pre-open` read the criteria
+    from the live issue. An edit made after the branch agreed to its scope then
+    counted as a criterion nobody agreed to."""
+    section = _prose(_text("skills/pre-open/SKILL.md").split("\n## Go through the agreed criteria\n")[1]
+                     .split("\n## ")[0])
+    check, read = section.find("`wfctl scope check`"), section.find("Read `agreed-scope.md`")
+    assert check >= 0, "the criteria section doesn't run `wfctl scope check`"
+    assert read < 0 or check < read, "the criteria are read before the scope is checked"
+    assert "or the issue when nothing is saved" not in section
+
+
+def test_an_unread_issue_before_the_first_save_holds_the_steps_that_read_criteria() -> None:
+    """C23, #1298 item 16. With no first save and the tracker down, every step
+    but `/test-planning` went on, so `/speckit.analyze` and `/pre-open` read the
+    criteria from wherever they could find them."""
+    row = next(line for line in _text(f"skills/resolving-engineering-findings/{_SETTLING}").splitlines() if line.startswith("| No scope is recorded"))
+    for step in ("`/test-planning`", "`/speckit.analyze`", "`/pre-open`"):
+        assert step in row, f"the no-scope row doesn't hold {step}"
+    assert "reads the acceptance criteria" in row
+
+
+def test_a_revise_run_may_write_what_settling_the_scope_asks_for() -> None:
+    """C24, #1298 items 17 and 18. The settling page asks for an `In Flight`
+    entry recording the outcome and for deleting `judged-scope.md`, and the
+    revise run's list of what it may write named neither."""
+    text = _prose(_text("commands/plan-review.md"))
+    allowed = text.split("This run may write these, and nothing else:")[1].split("Reading an input")[0]
+    assert "`judged-scope.md`" in allowed
+    assert "scope outcome" in allowed
+
+
+def test_test_planning_reads_the_saved_scope_only_when_there_is_one() -> None:
+    """C25, #1298 item 19. Step 1 says a branch with no issue saves nothing, and
+    steps 2 and 4 read and list `agreed-scope.md` anyway, so the plan named an
+    input that doesn't exist."""
+    text = _text(_TEST_PLANNING)
+    read = _prose(text.split("2. **Read the inputs.**")[1].split("3. **Choose the depth.**")[0])
+    record = _prose(text.split("4. **Record the inputs.**")[1].split("5. **Write the obligations.**")[0])
+    for step in (read, record):
+        assert "If `agreed-scope.md` is saved" in step
+        assert "no issue" in step
