@@ -1082,3 +1082,53 @@ def test_the_readme_describes_the_shared_guidance_once_and_promises_no_control()
     assert len(about) == 1, about
     assert "customiz" not in about[0].lower()
     assert "override" not in about[0].lower()
+
+
+# Wording and timing the maintainer's review of PR #1343 found in the guide and
+# the skills that use it.
+
+def _oneline(path: Path) -> str:
+    return " ".join(path.read_text().split())
+
+
+def test_a_recommendation_is_required_only_where_one_belongs() -> None:
+    """The organization defaults said the problem and a recommendation always
+    appear, which told a comprehension question to supply its own answer and a
+    progress report to invent a problem."""
+    guide = _oneline(_RULES)
+    assert "The problem and your recommendation always appear" not in guide
+    organize = guide.split("### Organize it so it's easy to navigate")[1].split(" ### ")[0]
+    assert "a decision request or advice" in organize
+    assert "when the evidence supports one" in organize
+    assert "doesn't supply the answer" in organize
+    assert "invented problem or recommendation" in organize
+    quiet = guide.split("## When you aren't asking for a decision")[1].split(" ## ")[0]
+    assert "doesn't supply the answer" in quiet
+
+
+def test_the_session_reads_the_guide_before_its_first_explanation() -> None:
+    """start-session briefed the user at step 7 and only read the guide at
+    step 8, before a question. The briefing is the first explanation a session
+    gives, and it asks nothing, so the guide never shaped it."""
+    skill = _SKILLS / "start-session" / "SKILL.md"
+    text = skill.read_text()
+    step_seven = text[text.index("7. **Brief the user"):text.index("8. **Answer the question")]
+    assert "references/asking-the-user.md" in step_seven
+    assert "Read this before your first explanation to the user" in _oneline(_RULES)
+
+
+def test_analyze_asks_a_separate_question_for_each_filing() -> None:
+    """The analyze wrapper asked about every filing in one question, while the
+    guide says each independent approval is its own question."""
+    text = _oneline(_AGENTS / "commands" / "speckit.analyze.md")
+    assert "ask about all of them in one question" not in text
+    assert "a separate question for each finding" in text
+
+
+def test_orchestrate_leads_with_what_a_hold_means_before_wfctl_s_line() -> None:
+    """The orchestrate skill showed wfctl's hold line first, which puts a
+    workflow constraint ahead of the work it serves, against the guide's
+    prioritization defaults."""
+    text = _oneline(_SKILLS / "speckit-orchestrate" / "SKILL.md")
+    assert "show the line wfctl gives first" not in text
+    assert "say what the hold means for the work" in text
