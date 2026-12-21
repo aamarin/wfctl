@@ -42,6 +42,30 @@ _OUTSIDE_ID = ("inconclusive", "dirty")
 # command, such as what a host said when it refused a push.
 _AUTHORIZATION_FIELDS = ("issue", "authorization", "delivery", "added", "approved", "reason")
 
+# What a `review-round` event says about the round it logged. Each is checked
+# for its type, since a round number written as text would otherwise confirm
+# a round wfctl never logged.
+_ROUND_CHECKS: dict[str, Callable[[object], bool]] = {
+    "review": lambda v: v in REVIEWS,
+    "round": lambda v: type(v) is int and v >= 1,
+    "created": lambda v: isinstance(v, bool),
+}
+_ROUND_EVIDENCE: dict[str, Callable[[object], bool]] = {
+    "recorded_at": is_utc,
+    "checksum": lambda v: isinstance(v, str) and bool(re.fullmatch(r"[0-9a-f]{64}", v)),
+}
+
+
+def _round_fields(event: dict) -> dict:
+    """The round a `review-round` event names, or nothing when the review, the
+    number, or whether it created the round is missing or mistyped. Without
+    all three the event confirms no round, so its other fields aren't kept
+    either."""
+    if not all(name in event and ok(event[name]) for name, ok in _ROUND_CHECKS.items()):
+        return {}
+    return {name: event[name] for name, ok in (_ROUND_CHECKS | _ROUND_EVIDENCE).items()
+            if name in event and ok(event[name])}
+
 
 def branch_events(own: list[dict], old: list[dict], branch: str) -> list[dict]:
     """The events that count toward `branch`.
@@ -91,6 +115,8 @@ def event_records(events: list[dict]) -> list[dict]:
             kept["verify_kind"] = event["kind"]
         if name == "session-restart-send":
             kept["restart"] = event.get("text") == "/clear" and event.get("exit") == 0
+        if name == "review-round":
+            kept |= _round_fields(event)
         # The ID hashes the fields kept before #1180, so a stored event and its
         # re-read stay one record. The fields below are kept outside the hash.
         named = {field: value for field, value in kept.items() if field not in _OUTSIDE_ID}
@@ -504,9 +530,15 @@ def _round_records(spec_dir: Path) -> list[dict]:
     for review, group in zip(REVIEWS, GROUPS):
         for number, path in round_files(spec_dir, review):
             table = _json_object(path)
-            ts = _utc_of(table, "recorded_at") or _modified(path)
+            recorded = _utc_of(table, "recorded_at")
+            ts = recorded or _modified(path)
             record = {"kind": "finding-table", "id": f"{group}/{number}", "ts": ts, "source": "review",
                       "group": group, "run": number}
+            # Kept apart from `ts`, which falls back to when the file was last
+            # written. Only the file's own time can match the event that logged
+            # the round.
+            if recorded:
+                record["recorded_at"] = recorded
             reason = None
             if table.get("format", FORMAT) != FORMAT:
                 reason = "unknown-format"
