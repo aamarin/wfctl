@@ -7,9 +7,19 @@
 | code 1 | first | first |
 | code 2 | correction | new commits |
 | code 3 | correction | new commits |
+| code 4 | correction | after a sign-off |
+| code 5 | correction | new commits |
+| code 6 | correction | new commits |
+| code 7 | unavailable | new commits |
+| code 8 | unavailable | new commits |
 | security 1 | first | first |
 | security 2 | correction | new commits |
 | security 3 | correction | new commits |
+| security 4 | correction | after a sign-off |
+| security 5 | changed-input | new commits |
+| security 6 | changed-input | new commits |
+| security 7 | unavailable | new commits |
+| security 8 | unavailable | new commits |
 | plan 1 | first | first |
 | plan 2 | correction | changed input |
 | plan 3 | unavailable | changed input |
@@ -28,9 +38,19 @@
 | code 1 | 1 blocker, 1 warning, 2 nit | 0 | completed |
 | code 2 | 3 warning, 1 nit | 0 | completed |
 | code 3 | 1 warning, 1 nit | unavailable | completed |
+| code 4 | 2 warning, 2 nit | 0 | completed |
+| code 5 | 1 nit | 0 | completed |
+| code 6 | none | unavailable | completed |
+| code 7 | 1 nit | unavailable | completed |
+| code 8 | none | unavailable | completed |
 | security 1 | none | 0 | completed |
 | security 2 | none | 0 | completed |
 | security 3 | none | unavailable | completed |
+| security 4 | none | unavailable | completed |
+| security 5 | none | unavailable | completed |
+| security 6 | none | unavailable | completed |
+| security 7 | 1 low | unavailable | completed |
+| security 8 | none | unavailable | completed |
 | plan 1 | 4 blocker, 5 major, 3 minor | 2 | unsatisfied |
 | plan 2 | 8 major, 13 minor | 1 | satisfied |
 | plan 3 | 3 major, 20 minor | unavailable | satisfied |
@@ -57,7 +77,7 @@
 | testing 5 | unavailable | unavailable | unavailable | unavailable | not-recorded |
 | testing 6 | 2 | 0 | 22 | 2 | none |
 
-- Verify runs: 5, of which 5 passed
+- Verify runs: 10, of which 10 passed
 - Sign-offs: 2
 - PR: 1,343
 
@@ -67,6 +87,7 @@
 | --- | --- | --- | --- | --- |
 | 2026-12-21T06:51:29Z | 1 | 1 | Independently verify that the corrected skill inventory and detection rules reliably identify skills requiring the shared communication standard. | prompt |
 | 2026-12-21T13:16:02Z | 1 | 1 | Verify the corrected skill classifications and wrapped-line detection. Assess whether the recurring classification gaps indicate a systemic weakness in the detection approach. Avoid further iterations for immaterial refinements. | prompt |
+| 2026-12-21T17:02:50Z | 1 | 1 | fix ambiguous guide pointer in analyze | prompt |
 
 ## What it cost
 
@@ -75,9 +96,19 @@
 | code 1 | 13,508 | 3m 10s |
 | code 2 | 9,741 | 3m 02s |
 | code 3 | 10,280 | 2m 16s |
+| code 4 | 12,318 | 3m 01s |
+| code 5 | 5,535 | 1m 29s |
+| code 6 | 3,326 | 1m 01s |
+| code 7 | 4,225 | 1m 34s |
+| code 8 | 3,270 | 1m 14s |
 | security 1 | 5,790 | 1m 43s |
 | security 2 | 3,219 | 1m 30s |
 | security 3 | 2,810 | 1m 01s |
+| security 4 | 4,592 | 1m 33s |
+| security 5 | 2,541 | 1m 01s |
+| security 6 | 2,289 | 0m 53s |
+| security 7 | 3,391 | 1m 27s |
+| security 8 | 2,482 | 0m 58s |
 | plan 1 | 18,307 | unavailable |
 | plan 2 | 36,457 | unavailable |
 | plan 3 | 58,705 | unavailable |
@@ -91,44 +122,44 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 3,128 | measured |
-| tokens.cache_write | 4,904,998 | measured |
-| tokens.cache_read | 229,961,162 | measured |
-| tokens.output | 1,048,163 | measured |
-| calls | 1,527 | measured |
-| agent_time | 16,450 | measured |
-| agent_effort | 20,037 | partial |
-| uncertain_effort | 103 | measured |
-| measuring_time | 0 | measured |
-| waiting_time | 64,756 | measured |
-| prompts | 90 | measured |
+| tokens.input | 4,066 | measured |
+| tokens.cache_write | 6,349,079 | measured |
+| tokens.cache_read | 301,672,171 | measured |
+| tokens.output | 1,301,089 | measured |
+| calls | 1,994 | measured |
+| agent_time | 19,721 | measured |
+| agent_effort | 24,218 | partial |
+| uncertain_effort | 138 | measured |
+| measuring_time | 10 | measured |
+| waiting_time | 69,710 | measured |
+| prompts | 108 | measured |
 | compactions | 1 | measured |
-| review_time | 762 | measured |
-| restarts | 10 | measured |
+| review_time | 1,613 | measured |
+| restarts | 12 | measured |
 | session_start | 2026-12-20T15:49:06Z | measured |
-| session_end | 2026-12-21T13:54:50Z | measured |
+| session_end | 2026-12-21T16:14:03Z | measured |
 | pr_opened | 1,343 | measured |
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
-| unattributed | 122 | 59765 | — | — | 2536 |
+| unattributed | 376 | 199725 | — | — | 4518 |
 | planning | 384 | 229794 | 0 | 229794 | 4886 |
-| review | 293 | 294782 | 285313 | 9469 | 3456 |
-| verification | 53 | 58681 | 0 | 58681 | 780 |
-| correction | 448 | 242564 | 0 | 242564 | 4529 |
+| review | 438 | 364197 | 329282 | 34915 | 4780 |
+| verification | 98 | 93224 | 0 | 93224 | 1222 |
+| correction | 471 | 251572 | 0 | 251572 | 4731 |
 | implementation | 227 | 162577 | 0 | 162577 | 3114 |
 
-- Attributed: 94% of output tokens (27% recorded, 67% inferred)
-- Unattributed: no-activity-evidence 205, no-evidence-after-review 51,357, no-step-event 183, pass-findings-not-recorded 8,020
+- Attributed: 85% of output tokens (25% recorded, 59% inferred)
+- Unattributed: no-activity-evidence 205, no-evidence-after-review 191,317, no-step-event 183, pass-findings-not-recorded 8,020
 - Usage collection: measured
 
 | Position | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
 | unknown | 2 | 183 | 8 |
 | planning | 928 | 655764 | 10576 |
-| implementation | 290 | 240477 | 3784 |
+| implementation | 681 | 440952 | 7102 |
 | review | 230 | 121745 | 3243 |
-| pre-open | 77 | 29994 | 1690 |
+| pre-open | 153 | 82445 | 2322 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 
