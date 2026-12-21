@@ -95,3 +95,9 @@
 - **PR-038, MAJOR, open.** No requirement or case grades a reply for mixing unrelated maintenance into the decision, although SC-007 names that as Reply 02's failure.
 - **PR-039, MINOR, open.** Caused by the PR-025 fix: O24 and C21 still state the new-entry rule without the restored `why` exception.
 - **PR-009, PR-011, PR-012, PR-015, PR-020 to PR-024, PR-027 to PR-035, PR-040, MINOR, open.** Recorded in the report.
+
+## Sign-off 2026-12-21T02:50Z
+
+- Signed off: plan.md c50e87a8d22cdf198f14b10c264579591326abdb
+- Reason: Round 3 found no blocker. Its three major and 20 minor findings were fixed as the reviewers suggested, and the maintainer approved the final prioritization and coherence wording as written. The fixes changed no approved section and added no policy. The one design call, handing an exception to a new owner, was accepted with each owning issue verified in PR review. A fourth round would only re-read approved text, and analyze cross-checks the plan against tasks.
+- Reviewed copy: compared
