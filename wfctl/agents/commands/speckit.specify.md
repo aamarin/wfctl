@@ -14,6 +14,8 @@ allowed-tools: Read Glob Write Edit Bash(wfctl status*) Bash(wfctl issue view*) 
 Read `.agents/skills/speckit-specify/SKILL.md` (or `../skills/speckit-specify/SKILL.md` relative to this file, if `.agents/skills` isn't present) for the complete specify workflow, and come back here: the two sections below
 are wfctl's over it, and the second is the step's only exit.
 
+The skill is upstream-derived, so its link to the shared rules is here. Before you ask the user anything while following it, read `.agents/skills/start-session/references/asking-the-user.md` and follow it for each question.
+
 ## When no description was typed
 
 The skill takes the text typed after the command as the feature description,

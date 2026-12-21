@@ -100,6 +100,8 @@ host's permission layer does, and it refuses before wfctl starts
 be asked; a run where nobody answers creates them rather than stopping on the
 question.
 
+Before you ask, read `.agents/skills/start-session/references/asking-the-user.md` and follow it.
+
 **Step 7 — Create the issues and write their keys back.** Run the
 `writing-an-issue` skill once for each issue the plan creates, as
 user-requested, since the user approved the plan that lists it. The skill

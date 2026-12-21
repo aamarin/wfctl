@@ -57,6 +57,8 @@ wm rm <handle>          # remove worktree + branch + window
 `wm merge` and `wm rm` are destructive — **confirm with the user before
 running them from agent code.**
 
+Before you ask, read `.agents/skills/start-session/references/asking-the-user.md` and follow it.
+
 ## Project conventions live in `.workmux.yaml`
 
 Do not assume defaults. A project's `.workmux.yaml` defines the real behavior —

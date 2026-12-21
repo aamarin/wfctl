@@ -35,6 +35,8 @@ user anything.
 Otherwise, ask the user one question: whether to remove the worktrees marked
 `remove`. Name them. Wait for the answer, and stop if it's no.
 
+Before you ask, read `.agents/skills/start-session/references/asking-the-user.md` and follow it.
+
 ## 4. Remove them
 
 Run the command the summary printed, as printed, with the handles it names:

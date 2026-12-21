@@ -43,6 +43,8 @@ even when it's a bug fix, and isn't sent back.
 Design descends through four levels. Each is a separate pass with its own
 approval. Don't skip, don't collapse.
 
+Before you ask for a level's approval, read `.agents/skills/start-session/references/asking-the-user.md` and follow it.
+
 | Level | Question | Form | Reversal cost |
 |---|---|---|---|
 | **1. Behavior** | What changes for the user? | Before/after wireframes, real output | Cheap |
