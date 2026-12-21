@@ -95,7 +95,7 @@ Each figure below counts findings from confirmed rounds and from review group ru
 2. `rounds` counts the entries in `rounds`. A review group run's finding table isn't a round here.
 3. `confirmed.findings` counts distinct findings once each, across confirmed rounds and review group runs. A confirmed plan pass's stated counts don't add to it.
 4. `confirmed.by_disposition` counts dispositions in confirmed rounds and runs. It has no range (spec, Clarifications).
-5. `confirmed.tokens.complete` is `false` when any confirmed review's tokens are unavailable.
+5. `confirmed.tokens.complete` is `false` when any confirmed review's tokens are unavailable. A pass whose tokens are `counted_in` an earlier pass doesn't make it `false`, since that pass's agent holds the tokens in the total.
 6. Each range runs from the confirmed count to the confirmed count plus the unknown count.
 7. A branch with its own folder has `shared: false`, no unknown, and ranges whose two ends are equal.
 

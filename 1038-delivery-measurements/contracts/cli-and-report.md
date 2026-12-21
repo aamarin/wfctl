@@ -10,6 +10,7 @@
 
 1. Some confirmed and some unknown: "Unknown ownership: 3 review passes and 2 rounds in the shared spec folder have no evidence tying them to this branch, and the confirmed figures leave them out. Counting them, reviews would be 5 instead of 2, and findings 41 instead of 30. Their token use is unknown."
 2. None confirmed: "Unknown ownership: none of the 5 review passes and 4 rounds in the shared spec folder can be tied to this branch, so the records can't establish its review total. It is between 0 and 5 reviews."
+   Only rounds unknown, with every review confirmed: "Unknown ownership: 2 rounds in the shared spec folder have no evidence tying them to this branch, and the confirmed figures leave them out. Counting them, findings would be 5 instead of 0." The last sentence is left out when the unknown rounds hold no findings.
 3. Review table names: "plan 3 (unknown ownership)", and "plan 2 (results unknown)" for a confirmed plan pass with unknown results. The "Review rounds" table reads the `rounds` list, so it lists every round in a shared folder and marks each unknown one "(unknown ownership)", such as "plan-review 2 (unknown ownership)".
 4. Compact line: "reviews 2 confirmed, 3 unknown (plan 5)". With nothing unknown it's unchanged.
 5. The "Left out" line stays. The `UNCERTAIN` line prints only when `uncertain` is true.
