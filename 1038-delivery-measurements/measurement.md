@@ -8,10 +8,16 @@
 | code 2 | correction | last run unfinished |
 | code 3 | correction | new commits |
 | code 4 | correction | new commits |
+| code 5 | correction | after a sign-off |
+| code 6 | correction | last run unfinished |
+| code 7 | unavailable | last run unfinished |
 | security 1 | first | first |
 | security 2 | changed-input | last run unfinished |
 | security 3 | correction | new commits |
 | security 4 | correction | new commits |
+| security 5 | correction | after a sign-off |
+| security 6 | correction | last run unfinished |
+| security 7 | unavailable | last run unfinished |
 | plan 1 | first | first |
 | plan 2 | correction | changed input |
 | plan 3 | unavailable | changed input |
@@ -30,10 +36,16 @@
 | code 2 | 4 warning, 1 nit | unavailable | completed |
 | code 3 | 3 nit | unavailable | completed |
 | code 4 | 3 nit | unavailable | signed off by a person |
+| code 5 | 8 nit, 1 warning | 0 | replaced by a later run |
+| code 6 | 5 nit, 1 warning | unavailable | replaced by a later run |
+| code 7 | 4 nit | unavailable | signed off by a person |
 | security 1 | none | unavailable | replaced by a later run |
 | security 2 | none | unavailable | completed |
 | security 3 | none | unavailable | completed |
 | security 4 | none | unavailable | signed off by a person |
+| security 5 | none | 0 | replaced by a later run |
+| security 6 | none | unavailable | replaced by a later run |
+| security 7 | none | unavailable | signed off by a person |
 | plan 1 | 13 major, 10 minor | 3 | satisfied |
 | plan 2 | 5 major, 13 minor | 4 | satisfied |
 | plan 3 | 1 blocker, 3 major, 13 minor | unavailable | unsatisfied |
@@ -58,8 +70,8 @@
 | testing 4 | 10 | 5 | 19 | 5 | 5 applied |
 | testing 5 | 6 | 5 | 24 | 6 | none |
 
-- Verify runs: 15, of which 14 passed
-- Sign-offs: 2
+- Verify runs: 20, of which 19 passed
+- Sign-offs: 3
 - PR: 1,350
 
 ### More review
@@ -67,6 +79,7 @@
 | Approved | Delivery | Rounds added | Reason | How |
 | --- | --- | --- | --- | --- |
 | 2026-12-21T15:53:17Z | 1 | 1 | test plan edits after round 003 need an independent check | prompt |
+| 2026-12-21T22:13:39Z | 1 | 1 | review the 6 lead fixes made after PR #1350 opened | prompt |
 
 ## What it cost
 
@@ -76,10 +89,16 @@
 | code 2 | 40,088 | 9m 51s |
 | code 3 | 22,103 | 3m 33s |
 | code 4 | 9,775 | unavailable |
+| code 5 | 23,750 | unavailable |
+| code 6 | 21,484 | unavailable |
+| code 7 | 22,532 | unavailable |
 | security 1 | 12,072 | unavailable |
 | security 2 | 10,981 | 3m 15s |
 | security 3 | 7,878 | 2m 27s |
 | security 4 | 5,447 | unavailable |
+| security 5 | 9,604 | unavailable |
+| security 6 | 8,659 | unavailable |
+| security 7 | 10,297 | unavailable |
 | plan 1 | 34,254 | unavailable |
 | plan 2 | 29,224 | unavailable |
 | plan 3 | 28,493 | unavailable |
@@ -92,42 +111,42 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 3,692 | measured |
-| tokens.cache_write | 6,132,464 | measured |
-| tokens.cache_read | 253,051,612 | measured |
-| tokens.output | 1,109,579 | measured |
-| calls | 1,812 | measured |
-| agent_time | 16,011 | measured |
-| agent_effort | 24,249 | partial |
-| uncertain_effort | 424 | measured |
-| measuring_time | 15 | measured |
-| waiting_time | 91,826 | measured |
-| prompts | 82 | measured |
+| tokens.input | 4,726 | measured |
+| tokens.cache_write | 8,010,567 | measured |
+| tokens.cache_read | 315,274,019 | measured |
+| tokens.output | 1,380,233 | measured |
+| calls | 2,325 | measured |
+| agent_time | 19,242 | measured |
+| agent_effort | 29,705 | partial |
+| uncertain_effort | 509 | measured |
+| measuring_time | 29 | measured |
+| waiting_time | 94,626 | measured |
+| prompts | 101 | measured |
 | compactions | 1 | measured |
 | review_time | 1,146 | partial |
-| restarts | 7 | measured |
+| restarts | 9 | measured |
 | session_start | 2026-12-20T15:49:09Z | measured |
-| session_end | 2026-12-21T19:10:30Z | measured |
+| session_end | 2026-12-21T22:45:06Z | measured |
 | pr_opened | 1,350 | measured |
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
-| unattributed | 243 | 122214 | — | — | 2884 |
+| unattributed | 501 | 244759 | — | — | 5801 |
 | planning | 279 | 170903 | 0 | 170903 | 2203 |
-| review | 647 | 428923 | 371270 | 57653 | 5060 |
-| verification | 102 | 64844 | 0 | 64844 | 1375 |
+| review | 873 | 553424 | 467596 | 85828 | 6981 |
+| verification | 129 | 86892 | 0 | 86892 | 1720 |
 | implementation | 412 | 240368 | 0 | 240368 | 9798 |
-| correction | 129 | 82327 | 0 | 82327 | 2053 |
+| correction | 131 | 83887 | 0 | 83887 | 2077 |
 
-- Attributed: 89% of output tokens (33% recorded, 56% inferred)
-- Unattributed: no-evidence-after-review 22,014, no-step-event 140, pass-findings-not-recorded 29,638, run-never-completed 70,422
+- Attributed: 82% of output tokens (34% recorded, 48% inferred)
+- Unattributed: no-evidence-after-review 67,103, no-step-event 140, pass-findings-not-recorded 29,638, run-never-completed 147,878
 - Usage collection: measured
 
 | Position | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
 | unknown | 2 | 140 | 6 |
 | planning | 603 | 458855 | 7027 |
-| implementation | 856 | 478389 | 13802 |
+| implementation | 1369 | 749043 | 19009 |
 | review | 351 | 172195 | 2538 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.

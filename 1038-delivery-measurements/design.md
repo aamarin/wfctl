@@ -57,7 +57,7 @@ The schema number in `measurement.json` goes from 1 to 2, and the classification
 `measurement.md` adds lines only when ownership is uncertain:
 
 1. Some confirmed: "Unknown ownership: 3 review passes and 2 rounds in the shared spec folder have no evidence tying them to this branch, and the confirmed figures leave them out. Counting them, reviews would be 5 instead of 2, and findings 41 instead of 30. Their token use is unknown." The review table marks each such review "plan 3 (unknown ownership)".
-2. None confirmed: "Unknown ownership: none of the 5 review passes and 4 rounds in the shared spec folder can be tied to this branch, so the records can't establish its review total. It is between 0 and 5 reviews."
+2. None confirmed: "Unknown ownership: none of the 5 review passes and 4 rounds in the shared spec folder can be tied to this branch, so the records can't establish its review total. It is between 0 and 5 reviews, and findings are between 30 and 41. Their token use is unknown." The findings range is left out when the unknown reviews don't widen it, and one unknown pass with no round reads "That pass's token use".
 3. A confirmed plan review with unknown results reads "plan 2 (results unknown)" in the table, with its tokens shown.
 
 The compact line reads "reviews 2 confirmed, 3 unknown (plan 5)". The existing "Left out" line for reviews recorded before the branch's first record stays. The existing `UNCERTAIN` line goes back to meaning only that a record may be another branch's, since unknown ownership now has its own line.

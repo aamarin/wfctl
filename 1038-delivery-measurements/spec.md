@@ -93,7 +93,7 @@ When a review group reaches its round limit, wfctl prints an estimate of what an
 **Ownership of each review and round**
 
 - **FR-001**: A branch with its own spec folder MUST confirm every fact about its reviews, and its figures MUST match the figures from before this change.
-- **FR-002**: In a shared spec folder, wfctl MUST confirm each fact about a review on that fact's own evidence. A review group run and a testing review are confirmed. A plan review is confirmed as having happened when the branch's reviewer wrote to the plan review file, and its tokens are confirmed when the branch's logs hold them. Its verdict and finding counts MUST read as unknown.
+- **FR-002**: In a shared spec folder, wfctl MUST confirm each fact about a review on that fact's own evidence. A review group run is confirmed, and so is a testing review built from the branch's reviewer's writes. A plan review is confirmed as having happened when the branch's reviewer wrote to the plan review file, and its tokens are confirmed when the branch's logs hold them. Its verdict and finding counts MUST read as unknown. A reviewer that only read the plan or testing review skill confirms no review.
 - **FR-003**: A plan or testing round in a shared folder MUST be confirmed only when the branch has exactly one entry saying it created that round, and that entry's recorded time matches the round file. Its findings then count, each one once.
 - **FR-004**: Timing, shared commits, and transcripts MUST never confirm a review or a round.
 - **FR-005**: Each review in the summary MUST carry its kind (a review group run or a plan or testing review), an ownership mark for whether it happened and one for its results, each `confirmed` or `unknown` with a reason for an unknown, and its existing token figure. Each round's findings MUST carry the same ownership mark.
@@ -148,7 +148,7 @@ When a review group reaches its round limit, wfctl prints an estimate of what an
 
 - **SC-001**: In a shared folder with sibling activity, a child's confirmed review, round, and finding totals equal the counts its own records support, in 100% of the test scenarios, including overlapping sibling activity.
 - **SC-002**: No review of unknown ownership adds to any confirmed total, and no unknown token figure reads as 0, in any summary or report the tests produce.
-- **SC-003**: A branch with its own spec folder reports the same figures before and after this change.
+- **SC-003**: A branch with its own spec folder reports the same figures before and after this change, with one exception. A reviewer agent that wrote several plan or testing passes has its tokens counted once, on its first pass, and each later pass reads them as counted in the first, as the issue's Deliverables require. The `iteration` breakdown credits those tokens to the first pass. The delivery's token totals in `values` don't change, since they sum the calls.
 - **SC-004**: Every round an agent saves after this change can be confirmed by a later measurement, unless writing its entry failed and the warning said so.
 - **SC-005**: The cost estimate never uses an unknown review's tokens, and it reports unknown for every summary written before this change.
 

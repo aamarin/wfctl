@@ -22,6 +22,7 @@ No other field is written, so the event never carries a summary, a path, or type
 
 1. An `event` record for `review-round` keeps the five fields above, with `review`, `round`, `created`, and `checksum` checked for type. If a line is missing one or has a wrong type, the record keeps none of them, so it confirms nothing. The checksum is required because wfctl always writes it, so a line without one is incomplete, and the accepted record says an incomplete entry never confirms a round. It's never compared with the file, since a round's identity is its `recorded_at` (research R3) and later saves rewrite the file.
 2. A round's `finding-table` record gains `recorded_at`, the file's own value, or nothing when the file has none.
+3. A `review-pass` record gains `wrote`, which is `true` when the reviewer's write of its review file is in the branch's logs and `false` when the pass comes only from a read of the skill. Collecting rebuilds every pass from the kept records, so every stored pass carries it, and the format stays `measure-records 2`. A pass without it reads as no write.
 
 Every record is kept whatever its ownership, as FR-021 requires. Only the summary's confirmed totals leave anything out.
 
@@ -29,7 +30,7 @@ Every record is kept whatever its ownership, as FR-021 requires. Only the summar
 
 A mark is `{"mark": "confirmed"}` or `{"mark": "unknown", "reason": R}`. The reason codes are:
 
-1. `no-own-write`: a plan pass whose `plan-review.md` write isn't in the branch's logs.
+1. `no-own-write`: a plan or testing pass whose review file write isn't in the branch's logs. A reviewer that only read the review skill is one, since a read shows the branch started a reviewer, not that it wrote a review.
 2. `shared-plan-results`: a field of a plan or testing pass in a shared folder that only timing could tie to the pass. That covers a plan pass's verdict and counts, and the `dispositions` of either kind of pass.
 3. `no-round-event`: a round with no creating event.
 4. `conflicting-round-events`: two or more creating events for one round.
@@ -49,11 +50,11 @@ Existing fields stay, and two are added:
 | `kind` | `run`, `pass` | `run` for a review group run from its run folder, `pass` for a plan or testing review |
 | `ownership` | `{"review": M, "results": M}` | `M` is a mark |
 
-1. A review group run, and a testing pass built from the branch's own writes, read `confirmed` for `review` and `results`.
-2. A plan pass in a shared folder reads `review` `confirmed` when its `plan-review.md` write is in the branch's logs, and `no-own-write` otherwise. Its `results` reads `unknown` with `shared-plan-results`, since only timing pairs a pass with a scan section and with its neighbours.
-3. When `results` is unknown, the entry's `findings`, `ended` verdict, `from_fixes`, `reason`, `due`, and `dispositions` hold the unavailable shape with `shared-plan-results`, and `method` and `inputs` are left out. The pass keeps its `review` mark, its reviewer, and its tokens.
+1. A review group run, and a testing pass built from the branch's own writes, read `confirmed` for `review` and `results`. A testing pass built only from a read of the skill reads `no-own-write` for both.
+2. A plan pass in a shared folder reads `review` `confirmed` when its `plan-review.md` write is in the branch's logs, and `no-own-write` for both marks otherwise. A pass with its write reads `results` `unknown` with `shared-plan-results`, since only timing pairs a pass with a scan section and with its neighbours.
+3. When `results` is unknown, the entry's `findings`, `ended` verdict, `from_fixes`, `reason`, and `due` hold the unavailable shape with the `results` mark's reason, `shared-plan-results` or `no-own-write`. Its `dispositions` hold it with `shared-plan-results`, and `method` and `inputs` are left out. The pass keeps its `review` mark, its reviewer, and its tokens.
 4. In a shared folder, a testing pass's `dispositions` holds the unavailable shape with `shared-plan-results`, while its `review` and `results` stay `confirmed`. That's because only time places a round beside a pass. The round's own entry in `rounds` carries what was decided.
-5. If a pass's `review` mark is unknown, its `tokens` read unavailable with `unknown-ownership`. A confirmed pass keeps its tokens, measured or unavailable with its own reason.
+5. If a pass's `review` mark is unknown, its `tokens` read unavailable with `unknown-ownership`. A confirmed pass keeps its tokens, measured or unavailable with its own reason. When one reviewer agent wrote several passes, its earliest confirmed pass holds its tokens, or its earliest pass when none is confirmed, and each other pass names that one. So a confirmed pass's tokens are never counted in an unknown one, and the iteration breakdown credits the same pass.
 6. An unfinished pass, and one that ended with no round recorded, still gets an entry and a mark by the same rules. An incomplete review group run writes no run state (`docs/reference.md`), so it gets no entry.
 
 ## Round entry (`measurement.json`, `rounds[]`)

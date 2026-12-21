@@ -9,7 +9,7 @@
 ## `measurement.md`
 
 1. Some confirmed and some unknown: "Unknown ownership: 3 review passes and 2 rounds in the shared spec folder have no evidence tying them to this branch, and the confirmed figures leave them out. Counting them, reviews would be 5 instead of 2, and findings 41 instead of 30. Their token use is unknown."
-2. None confirmed: "Unknown ownership: none of the 5 review passes and 4 rounds in the shared spec folder can be tied to this branch, so the records can't establish its review total. It is between 0 and 5 reviews."
+2. None confirmed: "Unknown ownership: none of the 5 review passes and 4 rounds in the shared spec folder can be tied to this branch, so the records can't establish its review total. It is between 0 and 5 reviews, and findings are between 30 and 41. Their token use is unknown." The findings range is left out when the unknown reviews don't widen it, and one unknown pass with no round reads "That pass's token use".
    Only rounds unknown, with every review confirmed: "Unknown ownership: 2 rounds in the shared spec folder have no evidence tying them to this branch, and the confirmed figures leave them out. Counting them, findings would be 5 instead of 0." The last sentence is left out when the unknown rounds hold no findings.
 3. Review table names: "plan 3 (unknown ownership)", and "plan 2 (results unknown)" for a confirmed plan pass with unknown results. The "Review rounds" table reads the `rounds` list, so it lists every round in a shared folder and marks each unknown one "(unknown ownership)", such as "plan-review 2 (unknown ownership)".
    With unknown passes and no unknown round, "and 0 rounds" is left out, and so is the findings clause when counting the unknown passes leaves the findings total the same.
