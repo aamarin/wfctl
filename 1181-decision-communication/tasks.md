@@ -161,8 +161,17 @@ description: 'Task list for decision communication (#1181)'
 - [X] T046 Write the `Implementation` section of `test-plan.md` in the spec folder: link each case to its test, name the commit where each new test failed and the line it failed with, and list each uncovered decision in the changed code with how it was handled; verify against the branch-coverage command in `AGENTS.md` § Testing conventions.
 - [X] T047 [O25] Run C35: `git diff origin/main --stat` over the 13 upstream-derived skill folders, expecting no change; verify the diff is empty.
 - [X] T048 [O29, O35] Run C36: read the organization and detail sections against coherence steps 1 and 5, the business-objective rule, and prioritization items 4 and 5, and fail on any sentence that restates one of them in other words; verify by the recorded read.
-- [ ] T049 [O32, O34] Run C31 on the drafted PR body and every commit message on the branch: search for any of GitHub's nine closing keywords before #1181, its `<owner>/<repo>#1181` form, or its URL, and find none. Check that AC3, AC6, AC8, AC12, and every gap from C29 are listed as open or unverified, that the body carries the table from `.github/scripts/asking_exceptions.py` row for row, and that it carries the plan sign-off reason; verify by the recorded search and checks.
+- [X] T049 [O32, O34] Run C31 on the drafted PR body and every commit message on the branch: search for any of GitHub's nine closing keywords before #1181, its `<owner>/<repo>#1181` form, or its URL, and find none. Check that AC3, AC6, AC8, AC12, and every gap from C29 are listed as open or unverified, that the body carries the table from `.github/scripts/asking_exceptions.py` row for row, and that it carries the plan sign-off reason; verify by the recorded search and checks.
 - [ ] T050 Run `wfctl store specs` (with `GH_TOKEN` and `GITHUB_TOKEN` unset) after the last spec-folder edit; verify it reports the files stored.
+
+### PR #1343 review, second round
+
+The maintainer asked on 2026-12-21 for four CodeRabbit findings to be fixed before the merge. Each task's failing test is in 23f4cb29.
+
+- [X] T051 [O38] Make the wrapper check and `reached_through` read one list of delegation forms, and leave a passing mention out of both (C37); verify the shipped inventory still passes, and fix any entry the stricter check exposes (`commands/store-specs.md`).
+- [X] T052 [O39] Make a heading that lists changes a person approves first mark the entry as asking, mark security-and-hardening as asking, and give it a wfctl wrapper command that carries the link (C38); verify no upstream-derived file changed (C35).
+- [X] T053 [O40] Read the guide in start-session before step 1's refusal report and step 6's alignment report (C39).
+- [X] T054 [O41] Make item 5 say whether the agent waits, and when the step goes on without an answer, what it will do and what permits it; have end-session and speckit-delivery-plan say so where they ask, with their rules for acting without an answer unchanged (C40). Coordinate with #1344, which owns end-session's step 5 policy.
 
 ---
 

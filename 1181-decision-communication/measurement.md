@@ -12,6 +12,7 @@
 | code 6 | correction | new commits |
 | code 7 | unavailable | new commits |
 | code 8 | unavailable | new commits |
+| code 9 | correction | new commits |
 | security 1 | first | first |
 | security 2 | correction | new commits |
 | security 3 | correction | new commits |
@@ -20,6 +21,7 @@
 | security 6 | changed-input | new commits |
 | security 7 | unavailable | new commits |
 | security 8 | unavailable | new commits |
+| security 9 | correction | new commits |
 | plan 1 | first | first |
 | plan 2 | correction | changed input |
 | plan 3 | unavailable | changed input |
@@ -43,6 +45,7 @@
 | code 6 | none | unavailable | completed |
 | code 7 | 1 nit | unavailable | completed |
 | code 8 | none | unavailable | completed |
+| code 9 | 2 nit | unavailable | completed |
 | security 1 | none | 0 | completed |
 | security 2 | none | 0 | completed |
 | security 3 | none | unavailable | completed |
@@ -51,6 +54,7 @@
 | security 6 | none | unavailable | completed |
 | security 7 | 1 low | unavailable | completed |
 | security 8 | none | unavailable | completed |
+| security 9 | none | unavailable | completed |
 | plan 1 | 4 blocker, 5 major, 3 minor | 2 | unsatisfied |
 | plan 2 | 8 major, 13 minor | 1 | satisfied |
 | plan 3 | 3 major, 20 minor | unavailable | satisfied |
@@ -77,7 +81,7 @@
 | testing 5 | unavailable | unavailable | unavailable | unavailable | not-recorded |
 | testing 6 | 2 | 0 | 22 | 2 | none |
 
-- Verify runs: 10, of which 10 passed
+- Verify runs: 13, of which 13 passed
 - Sign-offs: 2
 - PR: 1,343
 
@@ -88,6 +92,7 @@
 | 2026-12-21T06:51:29Z | 1 | 1 | Independently verify that the corrected skill inventory and detection rules reliably identify skills requiring the shared communication standard. | prompt |
 | 2026-12-21T13:16:02Z | 1 | 1 | Verify the corrected skill classifications and wrapped-line detection. Assess whether the recurring classification gaps indicate a systemic weakness in the detection approach. Avoid further iterations for immaterial refinements. | prompt |
 | 2026-12-21T17:02:50Z | 1 | 1 | fix ambiguous guide pointer in analyze | prompt |
+| 2026-12-21T18:57:21Z | 1 | 1 | review the four CodeRabbit fixes on PR #1343 | terminal |
 
 ## What it cost
 
@@ -101,6 +106,7 @@
 | code 6 | 3,326 | 1m 01s |
 | code 7 | 4,225 | 1m 34s |
 | code 8 | 3,270 | 1m 14s |
+| code 9 | 13,056 | 3m 34s |
 | security 1 | 5,790 | 1m 43s |
 | security 2 | 3,219 | 1m 30s |
 | security 3 | 2,810 | 1m 01s |
@@ -109,6 +115,7 @@
 | security 6 | 2,289 | 0m 53s |
 | security 7 | 3,391 | 1m 27s |
 | security 8 | 2,482 | 0m 58s |
+| security 9 | 4,907 | 1m 32s |
 | plan 1 | 18,307 | unavailable |
 | plan 2 | 36,457 | unavailable |
 | plan 3 | 58,705 | unavailable |
@@ -122,42 +129,42 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 4,066 | measured |
-| tokens.cache_write | 6,349,079 | measured |
-| tokens.cache_read | 301,672,171 | measured |
-| tokens.output | 1,301,089 | measured |
-| calls | 1,994 | measured |
-| agent_time | 19,721 | measured |
-| agent_effort | 24,218 | partial |
-| uncertain_effort | 138 | measured |
-| measuring_time | 10 | measured |
-| waiting_time | 69,710 | measured |
-| prompts | 108 | measured |
+| tokens.input | 4,428 | measured |
+| tokens.cache_write | 6,742,716 | measured |
+| tokens.cache_read | 331,630,445 | measured |
+| tokens.output | 1,398,490 | measured |
+| calls | 2,173 | measured |
+| agent_time | 21,089 | measured |
+| agent_effort | 25,817 | partial |
+| uncertain_effort | 170 | measured |
+| measuring_time | 21 | measured |
+| waiting_time | 73,271 | measured |
+| prompts | 119 | measured |
 | compactions | 1 | measured |
-| review_time | 1,613 | measured |
-| restarts | 12 | measured |
+| review_time | 1,919 | measured |
+| restarts | 13 | measured |
 | session_start | 2026-12-20T15:49:06Z | measured |
-| session_end | 2026-12-21T16:14:03Z | measured |
+| session_end | 2026-12-21T18:31:13Z | measured |
 | pr_opened | 1,343 | measured |
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
-| unattributed | 376 | 199725 | — | — | 4518 |
+| unattributed | 473 | 251245 | — | — | 5314 |
 | planning | 384 | 229794 | 0 | 229794 | 4886 |
-| review | 438 | 364197 | 329282 | 34915 | 4780 |
-| verification | 98 | 93224 | 0 | 93224 | 1222 |
-| correction | 471 | 251572 | 0 | 251572 | 4731 |
+| review | 487 | 386349 | 347245 | 39104 | 5264 |
+| verification | 118 | 112252 | 0 | 112252 | 1367 |
+| correction | 484 | 256273 | 0 | 256273 | 4819 |
 | implementation | 227 | 162577 | 0 | 162577 | 3114 |
 
-- Attributed: 85% of output tokens (25% recorded, 59% inferred)
-- Unattributed: no-activity-evidence 205, no-evidence-after-review 191,317, no-step-event 183, pass-findings-not-recorded 8,020
+- Attributed: 82% of output tokens (25% recorded, 57% inferred)
+- Unattributed: no-activity-evidence 205, no-evidence-after-review 242,837, no-step-event 183, pass-findings-not-recorded 8,020
 - Usage collection: measured
 
 | Position | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
 | unknown | 2 | 183 | 8 |
 | planning | 928 | 655764 | 10576 |
-| implementation | 681 | 440952 | 7102 |
+| implementation | 860 | 538353 | 8615 |
 | review | 230 | 121745 | 3243 |
 | pre-open | 153 | 82445 | 2322 |
 
