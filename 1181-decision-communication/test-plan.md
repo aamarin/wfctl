@@ -9,13 +9,13 @@ Depth: full
 | --- | --- |
 | design.md | 8f3a7028c954f9195fd95754d014c6fbe08f57cc |
 | spec.md | 080145f1fb1448ada66eadbbdc8fccdee561b25a |
-| plan.md | c75a1562f93a2d4364a52b8ea227ef9334af067f |
+| plan.md | c50e87a8d22cdf198f14b10c264579591326abdb |
 | research.md | 26c9ebef1d23c487887db4a165f140a49d31f8bd |
 | data-model.md | c68291b2182bd34d700e5764e4e055a5594094c8 |
 | quickstart.md | ace2cdc07f74f7fa2bab9a2fdaa23d2fb479e03b |
 | contracts/asking-inventory.md | 120545802f4b0129639241799e0cf97f7da655a6 |
 | contracts/narrative-coherence.md | 1a98a144bc7145fb9181b56d61d8d3a986b55233 |
-| contracts/information-prioritization.md | d5a8a84c046b6e9e072a131a9fe4116444bb5904 |
+| contracts/information-prioritization.md | 965ce34d9523afbcccc6be7f0d9a8f077c212fa3 |
 | agreed-scope.md | fd4312b2188b0b83603c014039abf79e68a3b1c7 |
 | docs/architecture/shared-communication-standard.md | 35cacb2d71cc4536111fe06fee2fea0bbf268320 |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
@@ -37,7 +37,7 @@ Depth: full
 | O7 | FR-011, US2 scenario 9 | An entry marked as not asking whose file mentions asking fails unless its reason explains the mention | unit | planned | C9 |
 | O8 | US2 scenario 10 | A link to the wrong path still fails | unit | reused | C10 |
 | O9 | FR-012, AC11 | The real inventory passes every rule against the real bundle, and each exception names an issue in `#<n>` form | integration | planned | C11 |
-| O26 | SC-002, spec.md Clarifications Q2 | No exception sits on a skill that no other open branch owns, checked by reading each exception's issue against the owner list before the PR opens | walkthrough | planned | C23 |
+| O26 | SC-002, spec.md Clarifications Q2, answered: PR-012 | No exception sits on a skill that no other open branch owns, checked by reading each exception's issue against the owner list before the PR opens. The human reviewer repeats the check during PR review for every exception, and for an exception whose issue changed on the branch (a handover) the check covers the new issue. The automated check confirms only the `#<n>` form | walkthrough | planned | C23 |
 | O10 | AC11 | Every link resolves in an installed project | integration | reused | C12 |
 | O11 | FR-001, FR-003, agreed scope § Shared defaults criterion 1, US3 scenarios 1 and 2 | The guide states the five required items before any default, and the defaults name three depths, drill-down, and that they never remove required information | unit | planned | C13 |
 | O12 | FR-002, AC1 | The guide states the outcome for each of the six #1267 replies | unit | planned | C14 |
@@ -92,7 +92,7 @@ Depth: full
 | C20 | walkthrough: read `shared-communication-standard.md` against the criterion | O23 | |
 | C21 | new: against a fake `main` inventory, a flip to `asks = false` with the phrase moved into `why` and the link dropped fails, a flip where the file no longer asks passes, and a new `asks = false` entry whose file says "ask the user" and whose `why` doesn't name the phrase fails (PR-039) | O24 | yes |
 | C22 | new: in a fake bundle, a link added to an upstream-derived `SKILL.md` fails, and on the real bundle every upstream-derived skill that asks passes only through its `reached_through` file | O25 | yes |
-| C23 | walkthrough: for each exception, open its issue with `wfctl issue view` and confirm it's open and its branch owns the skill, recording each result in the PR body's validation section | O26 | |
+| C23 | walkthrough: for each exception, open its issue with `wfctl issue view` and confirm it's open and its branch owns the skill, recording each result in the PR body's validation section. Mark each exception whose issue differs from `origin/main`'s inventory as a handover, naming the old and new issue. The PR body asks the human reviewer to confirm each owning issue during PR review, and the PR doesn't merge until they do (PR-012) | O26 | |
 | C24 | walkthrough: run `uv run wfctl install-skills --agent claude`, open the installed guide from three linking skills, write one sample question by following it, and check the question against the five required items. Then write two sample replies by following the installed guide, one asking about a review round on unfamiliar work and one answering a simple question in a familiar discussion, and grade the first with C27's and C33's rubrics and the second with C28's over-explaining check, recording the guide revision (PR-017). The grading runs in a fresh-context subagent that sees only the reply and the rubric, never the session that wrote it, so "from the reply alone" is tested. If no fresh context is available, the self-grade is recorded as an evidence limit in `evaluation/grading.md` and the row doesn't count as a pass (PR-035) | O27, O30, O31, O36 | |
 | C25 | new: an asking entry with no `types` fails, one with `types = ["guess"]` fails, and one with `types = ["decision"]` passes | O28 | yes |
 | C26 | new: the guide holds the approved section from `contracts/narrative-coherence.md` word for word, as the second section after the required items. The compared text runs from the `Make the explanation hold together` heading through the line before the contract's second `---`, so the preamble and the `## Failure case` aren't compared. The heading's level may change when the section nests under a defaults heading, and its words may not (PR-015). The phrase checks below catch verbatim copies only, and C36 reads for a reworded one (PR-032). The organization section doesn't contain the overview, objective-check, or business-objective text the coherence section took over. The test fails if any section other than the coherence section contains, case-insensitively, "immediate orientation", "original objective", "business objective when", or "what we are trying to accomplish", the phrases that open those three texts in plan.md § Guide source text, so a copy that keeps one of them fails (PR-014). This shows the guide says it, not that agents do it | O29 | yes |
@@ -139,7 +139,7 @@ Depth: full
 
 - Every `planned` case passes, and each `yes` case was seen failing first.
 - C18 records the revision and evidence limits for each graded case.
-- C23 records each exception's owner check in the PR body.
+- C23 records each exception's owner check in the PR body, marks each handover, and the human reviewer has confirmed each owning issue in the PR review.
 - C24 ran after the last change under `wfctl/agents/`.
 - C35 and C36 ran before the PR opened.
 - A full `wfctl verify` passes at the branch's head, covering the test suite, ruff, mypy, the import check, and the release note check, and the PR's six required checks pass: `test (3.11)`, `test (3.13)`, `wheel`, `lint`, `release-note`, and `review` (PR-021).
@@ -167,8 +167,10 @@ Reviewed: test-plan.md (planned part) 3e9c9999cc7755c477bb3046a8fb78546c6a93af o
 
 ## Open clarifications
 
-- PR-037 and PR-038 answered: maintainer: "I approve both proposed grading corrections, including "without scanning the entire response" and explicitly evaluating whether unrelated maintenance interrupts the decision explanation." (chat with the agent, 2026-12-21). PR-036, the consolidated prioritization wording, is not yet approved.
-- PR-036 partly answered: maintainer: "I approve the direction of both sections and authorize resolving the 20 minor findings in one consolidated pass, provided the corrections remain within the agreed scope and introduce no new policy or architectural decisions. Before recording final wording approval, show me the complete current versions of both the information prioritization and narrative coherence sections." (chat with the agent, 2026-12-21). The wording stays open.
+- PR-037 and PR-038 answered: maintainer: "I approve both proposed grading corrections, including "without scanning the entire response" and explicitly evaluating whether unrelated maintenance interrupts the decision explanation." (chat with the agent, 2026-12-21).
+- PR-036 answered: maintainer: "I approve the final information prioritization and narrative coherence sections as written. They capture my intent: concise communication that enables me to judge whether the proposed work is worthwhile, not merely whether the technical approach is acceptable. No additional wording is necessary." (chat with the agent, 2026-12-21)
+- PR-012 answered: maintainer: "I accept the exception ownership handover approach, provided the ownership change remains visible, traceable and associated with a valid owning issue. The existing safeguards against silently adding exceptions must remain intact." Then: "I also accept manual verification of the exception's owning issue during PR review. Make that verification an explicit review obligation." (chat with the agent, 2026-12-21). O26 and C23 carry it.
+- PR-036 earlier partial answer: maintainer: "I approve the direction of both sections and authorize resolving the 20 minor findings in one consolidated pass, provided the corrections remain within the agreed scope and introduce no new policy or architectural decisions. Before recording final wording approval, show me the complete current versions of both the information prioritization and narrative coherence sections." (chat with the agent, 2026-12-21). The wording stays open.
 - E1 answered: maintainer: "I will approve the consolidated communication method once during PR review. This decision approves the review approach, not the final method itself." (chat with the agent, 2026-12-21)
 - E2 answered: maintainer: "Keep both criteria explicitly unverified. No paid evaluation runs are authorized. Reuse applicable evidence from #1267 where the tested behavior, revision and evaluation conditions match. Identify any remaining verification gaps separately. Do not count deferred verification as passed or close #1181 while its outstanding acceptance criteria remain unresolved." (chat with the agent, 2026-12-21)
 - E3 answered: maintainer: "Approve the temporary exceptions for skills owned by other active branches. Retain the previously agreed safeguards against new exceptions, regressions and unclassified skills. Provide a consolidated inventory showing each outstanding skill, its owning issue and its adoption status. I will handle the priority update to the #1155 roadmap. The remaining integrations must stay visible and accountable until adoption is complete." (chat with the agent, 2026-12-21)

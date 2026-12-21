@@ -341,7 +341,12 @@
       "id": "plan-review.md/003/PR-036",
       "finding": "PR-036",
       "severity": "major",
-      "status": "open"
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md c50e87a8d22cdf198f14b10c264579591326abdb"
+      }
     },
     {
       "id": "plan-review.md/003/PR-037",
