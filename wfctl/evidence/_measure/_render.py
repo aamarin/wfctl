@@ -146,9 +146,12 @@ def _unknown_ownership(ownership: dict) -> str:
     # A figure the unknown reviews don't change would read as a difference.
     if reach["findings"][1] != confirmed["findings"]:
         counting += f", and findings {reach['findings'][1]} instead of {confirmed['findings']}"
-    return (f"Unknown ownership: {held} in the shared spec folder have no evidence tying them to this "
-            f"branch, and the confirmed figures leave them out. Counting them, {counting}. Their token "
-            "use is unknown.")
+    # One pass alone takes the singular. A round beside it makes two things.
+    one = unknown["reviews"] == 1 and not unknown["rounds"]
+    has, them, their = ("has", "it", "Its") if one else ("have", "them", "Their")
+    return (f"Unknown ownership: {held} in the shared spec folder {has} no evidence tying {them} to "
+            f"this branch, and the confirmed figures leave {them} out. Counting {them}, {counting}. "
+            f"{their} token use is unknown.")
 
 
 def _review_count(ownership: dict, total: int) -> str:
