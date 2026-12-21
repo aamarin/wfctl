@@ -112,21 +112,39 @@ def round_cost(spec_dir: Path | None, groups: Sequence[str]) -> str:
 
     A figure missing for any group makes the whole cost unknown, since a sum of
     the others would read as the price of the round.
+
+    Only a group's runs the branch's records confirm are read. A plan or testing
+    review pass shares a custom group's name, and in a spec folder siblings
+    share, the latest run can be a sibling's (`measurement-evidence-kept-with-specs`).
     """
-    measured: dict[str, str] = {}
+    measured: dict[str, tuple[int, str]] = {}
+    unmarked = False
     try:
         assert spec_dir is not None
-        reviews = json.loads((spec_dir / "measurement.json").read_text(encoding="utf-8"))["reviews"]
-        for review in reviews:
+        summary = json.loads((spec_dir / "measurement.json").read_text(encoding="utf-8"))
+        reviews = summary["reviews"]
+        # A summary from before the marks can hold a sibling's review, and
+        # reading it as confirmed would price the round at that review.
+        unmarked = summary.get("schema", 1) < 2 or any(
+            "kind" not in review or not isinstance(review.get("ownership"), dict)
+            or "review" not in review["ownership"] for review in reviews)
+        for review in [] if unmarked else reviews:
             tokens, seconds = review["tokens"]["value"], review["seconds"]["value"]
-            if isinstance(tokens, int):
+            if (review["kind"] != "run" or review["ownership"]["review"].get("mark") != "confirmed"
+                    or not isinstance(tokens, int) or isinstance(tokens, bool)):
+                continue
+            held = measured.get(review["group"])
+            if held is None or review["run"] >= held[0]:
                 time = f", {round(seconds / 60)} min" if isinstance(seconds, (int, float)) else ""
-                measured[review["group"]] = f"{tokens:,} output tokens{time}"
+                measured[review["group"]] = (review["run"], f"{tokens:,} output tokens{time}")
     # The file is a report anyone can edit, and no shape of it may cost the
     # maintainer the rest of the message.
     except Exception:
-        measured = {}
+        measured, unmarked = {}, False
+    if unmarked:
+        return ("  Cost of another round: unknown. measurement.json has no ownership marks, so wfctl "
+                "can't tell which of its reviews are this branch's. The next `wfctl measure` rebuilds it.")
     if not groups or any(g not in measured for g in groups):
         return "  Cost of another round: unknown."
-    each = "; ".join(f"{g}: {measured[g]}" for g in groups)
+    each = "; ".join(f"{g}: {measured[g][1]}" for g in groups)
     return f"  Cost of another round, from each group's last measured round: {each}."
