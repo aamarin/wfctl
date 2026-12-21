@@ -274,6 +274,22 @@ def test_a_carried_entry_keeps_its_link_and_is_stripped_when_its_target_is_marke
     assert not set(WITHHELD_NEW) & set(found)
 
 
+def test_stripping_an_earlier_entry_drops_the_identity_of_its_text() -> None:
+    """W17, through the strip both `withhold_elsewhere` and a round recorded
+    again use (PR-041). A round stores `material_of`, the identity of the
+    finding's text in the report, beside `material`. When a later table links a
+    security finding to it, the entry must lose that identity too, and keep
+    `material`. `material_of` isn't a name `withheld` lists, so a strip that
+    goes only through `WITHHELD` leaves it behind, which is how round 006 found
+    the rule missing a field for the third time."""
+    entry = {"id": "PR-002", "severity": "MAJOR", "status": "open",
+             "material": "no", "material_of": "0" * 40}
+    _findings.withhold(entry)
+    assert "material_of" not in entry
+    assert entry["material"] == "no"
+    assert entry["withheld"] == EIGHT
+
+
 # --- C37: every source of the security set -------------------------------------
 
 

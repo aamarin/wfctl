@@ -964,3 +964,17 @@ def test_step_8_points_at_the_report_shape_and_the_shape_puts_decisions_first() 
     assert at == sorted(at), f"the report shape's parts are out of order: {order}"
     for phrase in ("what a yes covers", "asks for"):
         assert phrase in shape, f"the report shape doesn't say {phrase!r}"
+
+
+def test_the_report_lists_open_testing_review_findings_before_the_pr() -> None:
+    """C52 (O43, FR-024). In C76's run 1 the agent named TR-045 - TR-047 as a
+    hold before its first task, then dropped them once wfctl gave it a list of
+    PR holds to repeat. wfctl already records them in the testing review's
+    round, so the "before the PR" part names them from there, ahead of the
+    agent's own dependency judgment, where nothing kept them."""
+    text = _prose(_CORE_DIR / "references" / "finding-judgment.md")
+    named = "undecided findings of the latest testing review round"
+    assert named in text and "findings/testing-review/" in text
+    before, source, judgment = (text.find(p) for p in (
+        "what must hold before the pr", named, "dependency judgment"))
+    assert -1 < before < source < judgment

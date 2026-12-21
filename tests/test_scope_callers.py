@@ -270,3 +270,16 @@ def test_test_planning_reads_the_saved_scope_only_when_there_is_one() -> None:
     for step in (read, record):
         assert "If `agreed-scope.md` is saved" in step
         assert "no issue" in step
+
+
+def test_plan_review_links_the_asking_guide_in_the_form_1343_checks() -> None:
+    """C50, first half (FR-025). PR #1343 left this link to #1298 and checks it
+    only once its inventory is on `main`, so until then nothing would catch a
+    later edit that drops it. The form is the one `speckit.clarify.md` uses on
+    #1343's branch: the installed path, then the source-tree fallback. #1343's
+    test reads any other path ending in the file name as a wrong one."""
+    text = _prose(_text("commands/plan-review.md"))
+    fallback = "../skills/start-session/references/asking-the-user.md"
+    assert f"`{_ASKING_PATH}` (or `{fallback}`" in text
+    paths = {word.strip("`(),.") for word in text.split() if word.strip("`(),.").endswith("asking-the-user.md")}
+    assert paths == {_ASKING_PATH, fallback}
