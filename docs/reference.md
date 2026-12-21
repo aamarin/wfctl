@@ -438,8 +438,8 @@ itself:
 1. Each finding still open since your last sign-off, including one a later round
    didn't repeat. A finding that was fixed or rejected isn't listed. A run with no
    recorded decisions is named, with the folder its reports are in.
-2. The cost of another round, from each group's last measured round in
-   `measurement.json`, or that it's unknown.
+2. The cost of another round, from each group's last confirmed run with
+   measured tokens in `measurement.json`, or that it's unknown.
 
 The message then names the three things you can do:
 
@@ -1200,15 +1200,105 @@ measure` ends with this line. `measurement.md` starts with the same line, and
 Uncertain: it holds events or review runs that may belong to another branch.
 ```
 
+That's the only case that sets `uncertain`. A review in a shared spec folder
+that nothing ties to the branch has unknown ownership instead, as described
+below.
+
 An epic's sub-issues share the epic's spec folder, so that folder holds plan
 and testing reviews that other branches ran. A sub-issue's measurement leaves
 out each plan review and each plan or testing round recorded there before the
 branch's first record, such as its first event, prompt, call, or commit.
 `inherited` in `measurement.json` counts what it left out, and `measurement.md`
-says so in one line. If a plan review ran after the branch started and nothing
-in the branch's own logs ties it to the branch, it stays counted and the
-measurement is marked uncertain, since it may be a sibling's. The records file
-keeps every review either way.
+says so in one line.
+
+Each review and round that's left gets an ownership mark, `confirmed` or
+`unknown` with a reason. A review or round is confirmed only when the branch's
+own records show it's the branch's. Being recorded right after one of the
+branch's reviews doesn't count, since a sibling can record one at the same
+time. The marks follow these rules:
+
+1. A review group run read from the branch's own run folder is confirmed, and
+   so is a testing review built from the branch's own writes.
+2. A plan review is confirmed when the branch's logs hold its reviewer's write
+   to `plan-review.md`. Its verdict and finding counts still read unknown,
+   since only their times pair a scan section with a review. The round it
+   recorded carries what it found.
+3. A plan or testing round is confirmed when the branch's event log holds
+   exactly one `review-round` event that created it, with the round file's
+   `recorded_at`. A round with no event, two, or one whose time differs reads
+   unknown.
+
+In a branch with its own spec folder, every review and round is confirmed,
+and every figure is the same as before the marks.
+
+Each entry in `reviews` carries `kind`, which is `run` for a review group run
+and `pass` for a plan or testing review, and `ownership`, with a mark for the
+review and one for its results. The `rounds` list has one entry for each plan
+and testing round, with its mark and its counts. An unknown round keeps its
+counts there, so the per-round evidence stays in the summary.
+
+Findings, fix effort, dispositions, and security findings count only confirmed
+rounds and review group runs. Each plan and testing group in `findings.groups`
+has an `unknown` count holding the findings in its unknown rounds. The
+`confirmed` count in `findings.security` is how many security findings were
+confirmed as vulnerabilities, and has nothing to do with ownership.
+
+The `ownership` block in `measurement.json` gives the totals:
+
+```json
+{
+  "shared": true,
+  "confirmed": {"reviews": 2, "rounds": 2, "findings": 30,
+                "by_disposition": {"applied": 20, "rejected": 10},
+                "tokens": {"value": 18000, "complete": true}},
+  "unknown": {"reviews": 3, "rounds": 2},
+  "range": {"reviews": [2, 5], "rounds": [2, 4], "findings": [30, 41]}
+}
+```
+
+Each range runs from the confirmed count to the count with every unknown one
+added. `measurement.md` prints the same numbers in one line:
+
+```
+Unknown ownership: 3 review passes and 2 rounds in the shared spec folder have no evidence tying them to this branch, and the confirmed figures leave them out. Counting them, reviews would be 5 instead of 2, and findings 41 instead of 30. Their token use is unknown.
+```
+
+If no review is confirmed, the line says the records can't establish the
+branch's review total and gives the range from 0. The review tables mark each
+unknown review "(unknown ownership)", and a confirmed plan review whose
+results are unknown "(results unknown)". The "Review rounds" table lists every
+round in the `rounds` list and marks each unknown one the same way. The line
+`wfctl measure` prints reads "reviews 2 confirmed, 3 unknown (plan 5)" when
+any review is unknown.
+
+Unknown ownership and unavailable tokens are two different things. A review
+with unknown ownership reads its tokens as unavailable with the reason
+`unknown-ownership`, since they may be a sibling's. A confirmed review whose
+calls aren't in the branch's logs reads its tokens as unavailable with its own
+reason, and sets `complete` to `false` in the block's confirmed tokens. A
+confirmed review whose calls add up to 0 reads 0.
+
+When `wfctl review findings --report plan-review` or `testing-review` saves a
+round, it appends a `review-round` event to the branch's own event log. The
+event holds the review, the round number, `created` (`false` when the round
+was recorded again), the round file's `recorded_at`, and the file's checksum,
+and no path or typed text. A refused save appends nothing. If wfctl can't
+write the event, the round is still saved, and the command exits 0 with this
+line:
+
+```
+⚠ round 001 is saved, but wfctl couldn't log it to this branch, so its ownership will read as unknown
+```
+
+The cost of another round at the round cap reads only confirmed review group
+runs. For each group, it takes the last confirmed run with measured tokens. A
+plan or testing review never sets the cost, even for a custom group named
+`plan`. If any group has no such run, the cost is unknown rather than a
+partial sum. A `measurement.json` written before the marks is schema 1, and
+the cost reads unknown until `wfctl measure` rebuilds it from the records.
+
+The records file keeps every review, round, and finding it read, whatever its
+ownership, including those left out as from before the branch started.
 
 One reviewer agent can write several testing review passes. Its tokens count
 once, on its first pass, and each later pass names that pass instead of
