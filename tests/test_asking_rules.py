@@ -421,7 +421,11 @@ def test_an_exception_must_already_be_on_main(tmp_path: Path) -> None:
     failures = _check(agents, inventory, main=main)
     assert not _broken(failures, "skills/old", "rule 4")
     assert _broken(failures, "skills/new", "rule 4")
-    assert "on `main` first" in next(line for line in failures if line.startswith("skills/new: rule 4:"))
+    line = next(line for line in failures if line.startswith("skills/new: rule 4:"))
+    assert "on `main` first" in line
+    # A local `origin/main` older than the merge that approved the exception
+    # fails here too, so the line names the fetch that brings it up to date.
+    assert _FETCH in line
 
 
 def test_an_unreadable_main_fails_and_names_the_fetch(tmp_path: Path) -> None:
@@ -447,8 +451,13 @@ def test_an_exception_on_a_skill_that_links_fails(tmp_path: Path) -> None:
     assert _broken(failures, "skills/linked", "rule 5")
 
 
+# The second line holds the forms the first panel found in four skills marked
+# as not asking: a third-person "asks", and an imperative "Ask" with no "the
+# user" after it.
 @pytest.mark.parametrize("phrase", ["wfctl ask", "AskUserQuestion", "Ask The User",
-                                    "ask the maintainer"])
+                                    "ask the maintainer",
+                                    "asks the maintainer", "Ask for", "ask whether",
+                                    "Ask in the conversation", "ask which", "ask if"])
 def test_a_skill_marked_as_not_asking_explains_any_asking_phrase(
     tmp_path: Path, phrase: str,
 ) -> None:
