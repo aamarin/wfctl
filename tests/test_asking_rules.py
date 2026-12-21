@@ -360,9 +360,14 @@ def _check(agents: Path, inventory: str, main: _Main = None) -> list[str]:
                 fail("delegation", f"`reached_through` names {reached}, and {delegator} "
                      f"doesn't load {skill}")
         reaches = reached is not None and reached in shipped and _links(agents, reached)
-        if _no_fallback(agents, key):
-            fail("fallback", f"{_no_fallback(agents, key)} name `{_INSTALLED}` and no path "
+        if missing := _no_fallback(agents, key):
+            fail("fallback", f"{missing} name `{_INSTALLED}` and no path "
                  "relative to the file, so the rules don't open from the source tree")
+        conflict = entry.get("conflict")
+        if conflict is not None and " ".join(str(conflict).split()) not in " ".join(
+                " ".join(text.split()) for text in _texts(agents / key)):
+            fail("conflict", f"quotes {conflict!r}, and its files no longer say it, so the "
+                 "conflict is resolved and the line has to go")
         if key.startswith("commands/") and not entry["asks"]:
             asking = [s for s in _loads(agents, key) if entries.get(s, {}).get("asks") is True]
             if asking:
@@ -1168,7 +1173,7 @@ def test_the_release_note_credits_the_test_only_with_what_it_checks() -> None:
     the issue is open."""
     note = " ".join((_REPO / "changes" / "1181.change.md").read_text().split())
     assert "names the open issue" not in note
-    assert "review checks that the issue is still open" in note
+    assert "review checks that the issue is still open" in note.lower()
 
 
 # Wording and timing the maintainer's review of PR #1343 found in the guide and

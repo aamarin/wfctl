@@ -5,7 +5,8 @@
 #
 # Fields: `asks` and `why` always. An asking entry names its question `types`
 # from decision, recommendation, comprehension, and approval, and may quote a
-# `conflict`, an instruction that contradicts the shared standard. It passes
+# `conflict`, an instruction that contradicts the shared standard, quoted as
+# its files say it. It passes
 # when its files link, when `reached_through` names a file that links, or when
 # `exception` names the issue whose branch owes the link. An exception has to
 # be on `main` first.
@@ -198,6 +199,7 @@ exception = "#1298"
 asks = true
 why = "Asks the user to clear a hold only a person can clear."
 types = ["decision", "approval"]
+conflict = "displays `warnings` first"
 
 ["skills/speckit-plan"]
 asks = false
@@ -218,6 +220,7 @@ why = "Writes tasks.md and asks nothing."
 asks = true
 why = "Asks what to work on, and asks about a handoff action it can't confirm."
 types = ["decision", "approval"]
+conflict = "with no table or heading"
 
 ["skills/test-planning"]
 asks = true
@@ -390,7 +393,6 @@ why = "Wrapper for software-design-decisions, which asks nothing."
 asks = true
 why = "Wrapper for speckit-analyze, which is upstream-derived, and asks about the findings it can't settle."
 types = ["approval", "decision"]
-conflict = "ask about all of them in one question"
 
 ["commands/speckit.brainstorm.md"]
 asks = true
