@@ -740,3 +740,17 @@ def test_the_prioritization_section_is_the_approved_text_and_comes_first() -> No
             continue
         for phrase in ("keep to the decision at hand", "narrate"):
             assert phrase not in body.lower(), (other, phrase)
+
+
+def test_the_readme_describes_the_shared_guidance_once_and_promises_no_control() -> None:
+    """C17. The record says the README describes the shared approach once it
+    ships, without promising identical replies, and without naming a way to
+    change the defaults, since that control (#1338) hasn't shipped."""
+    readme = (_REPO / "README.md").read_text()
+    section = readme.split("\n## What it adds\n")[1].split("\n## ")[0]
+    blocks = [_flat(block) for block in section.split("\n\n") if block.strip()]
+    about = [block for block in blocks
+             if "explain" in block.lower() and "decision" in block.lower()]
+    assert len(about) == 1, about
+    assert "customiz" not in about[0].lower()
+    assert "override" not in about[0].lower()
