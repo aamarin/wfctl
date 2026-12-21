@@ -1278,8 +1278,9 @@ Unknown ownership and unavailable tokens are two different things. A review
 with unknown ownership reads its tokens as unavailable with the reason
 `unknown-ownership`, since they may be a sibling's. A confirmed review whose
 calls aren't in the branch's logs reads its tokens as unavailable with its own
-reason, and sets `complete` to `false` in the block's confirmed tokens. A
-confirmed review whose calls add up to 0 reads 0.
+reason, and sets `complete` to `false` in the block's confirmed tokens. A pass
+whose tokens are counted in an earlier pass leaves `complete` as it is, since
+that earlier pass holds them. A confirmed review whose calls add up to 0 reads 0.
 
 When `wfctl review findings --report plan-review` or `testing-review` saves a
 round, it appends a `review-round` event to the branch's own event log. The
