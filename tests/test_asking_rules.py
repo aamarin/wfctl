@@ -1229,6 +1229,16 @@ def test_no_caller_repeats_the_guide_s_rule_on_separate_approvals() -> None:
     assert copies == []
 
 
+def test_the_analyze_filing_step_names_the_guide_rule_by_its_title() -> None:
+    """Both review groups' run 007. The filing step pointed at "the guide's
+    item 4", but the guide has several numbered lists, and in "Read each
+    answer for what it approves" item 4 is the "Fix it" reply. A title stays
+    right when the guide's lists are renumbered."""
+    text = _oneline(_AGENTS / "commands" / "speckit.analyze.md")
+    assert "the guide's item 4" not in text
+    assert "Which approvals stay separate" in text
+
+
 def test_orchestrate_leads_with_what_a_hold_means_before_wfctl_s_line() -> None:
     """The orchestrate skill showed wfctl's hold line first, which puts a
     workflow constraint ahead of the work it serves, against the guide's
