@@ -141,6 +141,8 @@ wfctl rests on four ideas.
 3. **You keep the judgment calls.** Accepting an architecture record, signing off on unreviewed work, and approving new imports between wfctl's modules are yours. Anything skipped needs a written reason, such as `wfctl spec none --reason "…"` for a change that needs no spec.
 4. **Work that survives sessions.** A restarted session picks up from a handoff and from state that wfctl re-derives from the files. A new commit reopens its review.
 
+Every skill that asks you for a decision follows one shared guide for explaining decisions. A question says who decides, what's at risk, what a yes approves and what stays pending, and keeps separate approvals apart. Agents still phrase replies in their own words, so two replies to the same situation can read differently.
+
 ## How the tools fit together
 
 | Who | What it owns |
