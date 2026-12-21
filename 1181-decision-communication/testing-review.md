@@ -4,32 +4,42 @@
 
 | Input | Identity | Role |
 | --- | --- | --- |
-| test-plan.md (planned part) | 3e9c9999cc7755c477bb3046a8fb78546c6a93af | test plan |
-| design.md | 278b1744b7509da23cba1e2bf06647ac745f6dd6 | design |
-| spec.md | 42b1c7dcfd38426982a9ca1645cb5ed0f3d387a7 | requirements |
-| plan.md | 56489c0d8b781ce7862f97d7332e4039060c4e4d | plan |
-| research.md | 97c65020b63db974c416cdad094253f95d225594 | research |
-| data-model.md | 5771f74fd09a664301d889bcf850aa04809f857c | data model |
+| test-plan.md (planned part) | 3499c4232457699314e77b2206800d6a3c3982c2 | test plan |
+| design.md | 8f3a7028c954f9195fd95754d014c6fbe08f57cc | design |
+| spec.md | 080145f1fb1448ada66eadbbdc8fccdee561b25a | requirements |
+| plan.md | c50e87a8d22cdf198f14b10c264579591326abdb | plan |
+| research.md | 26c9ebef1d23c487887db4a165f140a49d31f8bd | research |
+| data-model.md | c68291b2182bd34d700e5764e4e055a5594094c8 | data model |
 | quickstart.md | ace2cdc07f74f7fa2bab9a2fdaa23d2fb479e03b | quickstart |
-| contracts/asking-inventory.md | 495bfae0908baac2b467b55b250bec3d20585294 | contract |
-| contracts/narrative-coherence.md | e34ac5494f0dcd22a82cd31464cacf7d0519d4cb | contract (approved guide text) |
-| contracts/information-prioritization.md | 36ebbf9237b221164f83b62737003ce8324add5b | contract (approved guide text) |
+| contracts/asking-inventory.md | 120545802f4b0129639241799e0cf97f7da655a6 | contract |
+| contracts/narrative-coherence.md | 1a98a144bc7145fb9181b56d61d8d3a986b55233 | contract (approved guide text) |
+| contracts/information-prioritization.md | 965ce34d9523afbcccc6be7f0d9a8f077c212fa3 | contract (approved guide text) |
 | agreed-scope.md | fd4312b2188b0b83603c014039abf79e68a3b1c7 | agreed scope |
 | docs/architecture/shared-communication-standard.md | 35cacb2d71cc4536111fe06fee2fea0bbf268320 | accepted record |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b | testing policy |
 
-Every identity matches the plan's own `Inputs` table. `testing-policy` is the only accepted record whose name starts with `testing-policy`. The three reused tests exist in `tests/test_asking_rules.py`, as round 2 confirmed, and the reviewer read nothing else in that file. The `answered:` lines E1 - E3 under `Open clarifications` come from the maintainer, whom each escalation's `Decides` names, so they count as sources.
+Every identity matches the plan's own `Inputs` table. `testing-policy` is the only accepted record whose name starts with `testing-policy`, since `records-hold-testing-policy.md` doesn't. Earlier rounds confirmed the reused tests C10, C12, and C16, and the reviewer opened nothing else in `tests/`. The `answered:` lines under `Open clarifications` (PR-012, PR-036, PR-037, PR-038, and E1 - E3) come from the maintainer, whom each item's `Decides` names, so they count as sources and are treated as settled.
 
 ## Review scope
 
 - Mode: pre-code
 - Route: spec
 - Depth: full
-- Review type: re-review of 5a01189a1886d744cd96c7e0a9e9bbca5f85e938
+- Review type: re-review of 3e9c9999cc7755c477bb3046a8fb78546c6a93af
 - Context: fresh
 - Rubric: every part
 
-The cross-references were checked row by row. Every `Cases` cell and `Shows` cell resolves, every case the failure families and completion criteria name exists, and the first `## Assessment` line follows the whole of `Completion criteria`. One reference runs one way only (TR-018). Since round 2 the plan gained O35 - O37 and C32 - C34, renumbered O29 and C26 to "second section", and rewrote C13, C24, C26, C27, C31, and the contract's section order. Those rows got the closest read.
+The maintainer authorized this round to check that the corrections verify the accepted standard and the exception ownership requirement. The reviewer read the changed rows closest: O19, O24, O25, O26, O29, O33, O35, C15, C17, C21, C23, C24, C26, C27, C29 - C36, P1, P2, and the completion criteria. Cross-references were checked row by row, and every `Cases` and `Shows` cell now resolves both ways.
+
+The exception ownership requirement was traced from spec.md Clarifications Q2, FR-008, FR-009, FR-012, SC-002, data-model.md rule 4, plan.md item 5, and the maintainer's PR-012 answer to O4, O5, O9, O26, C5 - C7, C11, C23, and the completion criteria. Each part of the answer has a case:
+
+1. The `#<n>` form: C5 and C11.
+2. No silently added exception: C6 and C7.
+3. A valid, open owning issue: C23.
+4. A visible and traceable handover: C23, C30, and C31.
+5. The explicit human review obligation: C23 and its completion criterion.
+
+The accepted record's required items, shipped defaults, never-remove rule, README consequence, and no-new-approval consequence map to C13, C14, C17, C20, C26, C32, C36, and O19.
 
 ## Findings
 
@@ -38,157 +48,150 @@ The cross-references were checked row by row. Every `Cases` cell and `Shows` cel
 - About: O6, C3, C9 (US2 scenarios 8 and 9)
 - Evidence: test-plan.md § Cases had no case comparing an entry's `asks` with `origin/main`'s inventory.
 - Why it matters: a branch could flip a compliant skill to `asks = false` and drop its link.
-- Response: fixed by O24 and C21, which fail a flip from `true` to `false` while the file still holds a backstop phrase or a link, and a new `asks = false` entry whose file holds a backstop phrase (plan.md § Changes after the first plan review item 1).
+- Response: fixed by O24 and C21.
 
 ### TR-002 · MAJOR · fixed
 
 - About: FR-013
-- Evidence: test-plan.md § Obligations had no obligation for "No Spec Kit-derived or other upstream file MUST be edited."
-- Why it matters: a link added to a vendored `SKILL.md` would pass and be reverted by the next upstream pull.
-- Response: fixed by O25 and C22. The narrower gap left is TR-013.
+- Evidence: test-plan.md § Obligations had no obligation for FR-013.
+- Why it matters: a link added to a vendored `SKILL.md` would pass and be reverted upstream.
+- Response: fixed by O25 and C22, and the narrower gap TR-013 is fixed too.
 
 ### TR-003 · MAJOR · fixed
 
 - About: O9, C11 (FR-012, SC-002)
-- Evidence: test-plan.md § Obligations O9 stated an ownership outcome that C11 didn't show.
+- Evidence: test-plan.md § Obligations O9 stated an ownership outcome C11 didn't show.
 - Why it matters: C11 could pass with an exception on an unowned skill.
-- Response: fixed. O9 states only the `#<n>` form C11 shows, and O26 with walkthrough C23 checks each exception's issue against its owner.
+- Response: fixed. O9 states only the `#<n>` form, and O26 with C23 checks ownership.
 
 ### TR-004 · MAJOR · fixed
 
 - About: Policy, Completion criteria
 - Evidence: test-plan.md § Cases had no case exercising the changed guide after `install-skills`.
-- Why it matters: testing-policy.md requires the author to "exercise what changed" for any edit under `wfctl/agents/`.
-- Response: fixed by O27 and C24, and the completion criterion "C24 ran after the last change under `wfctl/agents/`." The narrower gap left is TR-014.
+- Why it matters: testing-policy.md requires exercising a change under `wfctl/agents/`.
+- Response: fixed by O27, C24, and its completion criterion.
 
-### TR-005 · MINOR · open
+### TR-005 · MINOR · fixed
 
 - About: C17, P1, O19
-- Evidence: test-plan.md § Cases C17 still fails on "customiz", "override", "identical", though FR-014 permits a paragraph that says it promises no identical output, and C17 doesn't check SC-005's "one paragraph". § Failure families P1 still names only C9 and C10, though C13, C14, C17, C26, C31, and C32 are text checks too. O19's case C19 is still "the full test suite ... passes unchanged". (C13 and C14 now pin what they check, so the P1 row is the part left.)
-- Why it matters: C17 can reject a correct paragraph and pass a two-paragraph one, and C19 can't show that the new guide text leaves the approval rules alone.
-- Response: let C17 count paragraphs and ban only advertising a control. Add the text checks to P1 and name what each pins. Say in O19 that FR-015 rests on the existing tests plus the C20 and C15 reads.
+- Evidence: test-plan.md § Cases C17 now checks for "exactly one paragraph" and bans only "customiz" and "override", leaving a promise of identical output to C15's read. P1 names C13, C14, C17, C26, C31, and C32. O19 cites C15 and C20 beside C19.
+- Response: fixed by the C17, P1, and O19 edits.
 
 ### TR-006 · MAJOR · fixed
 
 - About: O11, C13 (FR-003)
-- Evidence: round 2 found C13 didn't check the "never remove required information" statement or the clarity rule.
-- Why it matters: the guide could drop the clarity rule or reword it unnoticed.
-- Response: fixed. C13 now checks the statement, the organization and detail sections, and a clarity section matching plan.md § Guide source text word for word, and C26 and C32 pin the first two sections.
+- Evidence: round 2 found C13 didn't check the never-remove statement or the clarity rule.
+- Response: fixed in round 3.
 
 ### TR-007 · MAJOR · fixed
 
 - About: O29, C26 (FR-017)
 - Evidence: round 2 found C26 named no text for "the organization section doesn't repeat".
-- Why it matters: an unnamed check can't fail.
-- Response: fixed. C26 now fails when any other section contains "immediate orientation", "original objective", "business objective when", or "what we are trying to accomplish". The narrower gap left, a paraphrase, is TR-019.
+- Response: fixed in round 3.
 
-### TR-008 · MINOR · open
+### TR-008 · MINOR · fixed
 
 - About: C26, C32
-- Evidence: test-plan.md § Cases C32 gives the compared span, "from its `## Decide what deserves the user's attention` heading through its closing sentence". C26 still says only "the approved section from `contracts/narrative-coherence.md` word for word", and the contract holds a preamble, the section under `## Make the explanation hold together`, and a `## Failure case`. Neither case says whether the heading level may change when the section nests under a defaults heading.
-- Why it matters: a test comparing the wrong span could demand the Failure case, or fail a correct copy that nests the heading one level lower.
-- Response: say in C26 that the compared text runs from the `Make the explanation hold together` heading to the line before the second `---`, and in C26 and C32 whether the heading level may change.
+- Evidence: test-plan.md § Cases C26 now compares "from the `Make the explanation hold together` heading through the line before the contract's second `---`", and C26 and C32 both say "The heading's level may change ... and its words may not".
+- Response: fixed.
 
 ### TR-009 · MAJOR · fixed
 
 - About: O30, C27 (FR-018, SC-006)
-- Evidence: round 2 found C27 named no reply known to fail and gave no pass rule or revision.
-- Why it matters: with no known failure the failing branch of O30 never runs.
-- Response: fixed. C27 names Reply 02 as the known failure, expects a fail on the purpose question and the six questions, states the pass rule, records the revision per row, and grades Reply 02 only under this delivery's rubric. SC-006 now states Reply 02 as a failure case, so no source is missing.
+- Response: fixed in round 3.
 
 ### TR-010 · MAJOR · fixed
 
 - About: O27, O30, C24 (US3 scenario 6)
-- Evidence: round 2 found no case graded a reply written by following the new guide.
-- Why it matters: the plan showed the grading worked, not that the guide produced coherent replies.
-- Response: fixed. C24 now writes two sample replies by following the installed guide and grades them with C27, C33, and C28. The narrower gap left is TR-022.
+- Response: fixed in round 3.
 
 ### TR-011 · MAJOR · fixed
 
 - About: O34, C31 (FR-020)
-- Evidence: round 2 found C31 checked three closing keywords in the body only and left AC8 off its open list.
-- Why it matters: a `closes #1181` body or a `Fixes #1181` commit would close the issue on merge.
-- Response: fixed. C31 now searches the body and every commit message for all nine keywords, case-insensitively, replaces the template's seeded `Closes #` line, and lists AC8. The narrower gap left is TR-020.
+- Response: fixed in round 3, and the narrower gap TR-020 is fixed too.
 
 ### TR-012 · MAJOR · fixed
 
 - About: O32, C31 (FR-019)
-- Evidence: round 2 found nothing checked that the PR body carries the table.
-- Why it matters: the script and its test could pass while the maintainer never sees the table.
-- Response: fixed. C31 runs `.github/scripts/asking_exceptions.py` at the PR's head and checks the body carries it row for row, and O32 states the outcome.
+- Response: fixed in round 3.
 
-### TR-013 · MINOR · open
+### TR-013 · MINOR · fixed
 
 - About: O25, C22 (FR-013)
-- Evidence: test-plan.md § Cases C22 fails "a link added to an upstream-derived `SKILL.md`". FR-013 forbids any edit to an upstream file.
-- Why it matters: an edit that isn't a link passes C22 and is reverted by the next upstream pull.
-- Response: add to C15 or C23 a walkthrough reading of `git diff origin/main` over the upstream-derived skills, expecting no change.
+- Evidence: test-plan.md § Cases C35 runs `git diff origin/main --stat` over the 13 upstream-derived skill folders and expects no change, and O25 now lists C35.
+- Response: fixed.
 
-### TR-014 · MINOR · open
+### TR-014 · MINOR · fixed
 
 - About: Policy, Completion criteria
-- Evidence: test-plan.md § Policy says "The five `wfctl verify` commands and the six required checks still run". § Completion criteria names none of them.
-- Why it matters: the plan could be called done with ruff, mypy, the release note check, or the import check unrun, since C19 is the test suite alone.
-- Response: add a completion criterion for a full `wfctl verify` pass at the head and the six required checks.
+- Evidence: test-plan.md § Completion criteria now requires a full `wfctl verify` at the head and names the six required checks.
+- Response: fixed.
 
-### TR-015 · MINOR · open
+### TR-015 · MINOR · fixed
 
 - About: C30, P2
-- Evidence: test-plan.md § Failure families P2 names only C7. C30 tests the table from a real and a fake inventory, never an unreadable one.
-- Why it matters: a script that prints an empty table when the inventory is missing or fails to parse tells the maintainer that adoption is complete.
-- Response: add to C30 that a missing or malformed inventory makes the script fail, and list C30 under P2.
+- Evidence: test-plan.md § Cases C30 now requires a non-zero exit naming the file when the inventory is missing or can't be parsed, and P2 lists C30.
+- Response: fixed.
 
-### TR-016 · MINOR · open
+### TR-016 · MINOR · fixed
 
-- About: O32, C30 (FR-019)
-- Evidence: test-plan.md § Cases C30 expects "an adoption status of `pending owner`". No source names that value. data-model.md § State changes gives an exception one state while it's present.
-- Why it matters: the test pins a string no source gives.
-- Response: cite data-model.md § State changes as the source of the value in C30.
+- About: O32, C30
+- Evidence: test-plan.md § Cases C30 cites `data-model.md § State changes` as the source of `pending owner`.
+- Response: fixed.
 
-### TR-017 · MINOR · open
+### TR-017 · MINOR · fixed
 
 - About: O30, C27, C33 (FR-018, FR-022)
-- Evidence: spec.md FR-018 says "Grading MUST NOT change #1267's replies, criteria, answer keys, or observations", and FR-022 applies the same limits. test-plan.md § Cases C27 says they "stay unchanged" and C33 refers back to C27. No case checks it.
-- Why it matters: an edit to #1267's frozen material during grading would go unnoticed.
-- Response: add to C27 a diff of #1267's evaluation folder before and after grading, expecting none.
+- Evidence: test-plan.md § Cases C27 records `git -C <spec store> diff --stat` over #1267's `evaluation/` folder before and after grading, and C33 applies "the same limits on #1267's material as C27".
+- Response: fixed.
 
-### TR-018 · MINOR · open
+### TR-018 · MINOR · fixed
 
 - About: O36, C24
-- Evidence: test-plan.md § Obligations O36 lists "C33, C24" in its `Cases` cell. § Cases C24's `Shows` cell reads "O27, O30, O31" and C24 grades its first sample with C33's rubric.
-- Why it matters: the reference runs one way, so a reader following C24 doesn't learn it carries part of O36.
-- Response: add O36 to C24's `Shows` cell.
+- Evidence: test-plan.md § Cases C24's `Shows` cell now reads "O27, O30, O31, O36".
+- Response: fixed.
 
-### TR-019 · MINOR · open
+### TR-019 · MINOR · fixed
 
-- About: O29, O35, C26, C32 (FR-017, FR-021)
-- Evidence: test-plan.md § Cases C26 fails on four opening phrases, and C32 on "keep to the decision at hand" and "narrate", in sections other than their own. FR-021 forbids the organization section to carry "the rule against narrating routine activity", and FR-017 forbids it to repeat the overview, objective check, and business-objective rule.
-- Why it matters: the organization section is condensed from the maintainer's text, so a reworded copy such as "leave out updates on routine activity" passes every phrase check while repeating the rule.
-- Response: add to C15 or C20 a walkthrough read of the organization section against the three coherence parts and the narration rule, and say in C26 and C32 that the phrase checks catch verbatim copies only.
+- About: O29, O35, C26, C32
+- Evidence: test-plan.md § Cases C36 reads the organization and detail sections for a reworded restatement, and C26 and C32 say their phrase checks "catch verbatim copies only".
+- Response: fixed.
 
-### TR-020 · MINOR · open
+### TR-020 · MINOR · fixed
 
-- About: O34, C31 (FR-020)
-- Evidence: test-plan.md § Cases C31 searches for a closing keyword "followed by #1181 or the issue's URL". GitHub also links the forms `closes: #1181` and `closes <owner>/<repo>#1181`.
-- Why it matters: a commit message such as `Fixes: #1181` passes the search and closes the issue on merge, which FR-020 and the maintainer's E2 answer forbid.
-- Response: widen C31's pattern to an optional colon and the `<owner>/<repo>#1181` form.
+- About: O34, C31
+- Evidence: test-plan.md § Cases C31 now allows "an optional colon" and the `<owner>/<repo>#1181` form.
+- Response: fixed.
 
-### TR-021 · MINOR · open
+### TR-021 · MINOR · fixed
 
-- About: O37, C34 (FR-022, FR-001)
-- Evidence: test-plan.md § Cases C34 checks "each reply that passes C33" against the always-visible list and fails one that left out a risk, cost, uncertainty, or approval consequence. It names no reply, or seeded variant, expected to fail.
-- Why it matters: if every reply that passes C33 happens to keep its required items, C34 passes and the failing branch of O37 never runs, so it shows nothing about ranking dropping a required item.
-- Response: name in C34 a reply known to drop a required item, or a variant of a passing reply with one item removed, and expect the fail.
+- About: O37, C34
+- Evidence: test-plan.md § Cases C34 names a seeded variant that is expected to fail: the first C24 sample reply with its remaining-risk sentence removed.
+- Response: fixed.
 
-### TR-022 · MINOR · open
+### TR-022 · MINOR · fixed
 
-- About: O30, O31, O36, C24
-- Evidence: test-plan.md § Cases C24 has the implementing agent write both sample replies and grade them with C27, C33, and C28. C27's pass rule is that "the grader answers every question from the reply alone".
-- Why it matters: the author of a reply knows its context, so a self-grade can't test "from the reply alone", and two samples written by their own grader show little about replies in general.
-- Response: have C24's grading done in a fresh context that sees only the reply, or record the self-grade as an evidence limit in `evaluation/grading.md`.
+- About: C24
+- Evidence: test-plan.md § Cases C24 grades in "a fresh-context subagent that sees only the reply and the rubric". Without one, it records the self-grade as an evidence limit that doesn't count as a pass.
+- Response: fixed.
+
+### TR-023 · MINOR · open
+
+- About: O5, C6, O26 (FR-009, the PR-012 handover)
+- Evidence: test-plan.md § Cases C6 says "an exception absent from the `main` inventory text fails, and one present passes". data-model.md rule 4 says "The rule compares the key, not the issue, so a branch can change the issue an exception names", and plan.md item 5 makes that the handover mechanism the maintainer approved under PR-012.
+- Why it matters: C6 doesn't pin which side of that rule a handover falls on. A check that compares the key and the issue together would pass C6 and reject every approved handover. Neither direction lets an unowned exception through, since C23 still reads each issue.
+- Response: add to C6 that an exception with the same key and a changed issue passes, and one with a new key fails.
+
+### TR-024 · MINOR · open
+
+- About: P6, C6, C7 (FR-009, the spec.md edge case "If `main` has no inventory yet")
+- Evidence: test-plan.md § Failure families P6 reads "no: the check has no fallback". plan.md says "When `origin/main` is readable and holds no inventory ... the ratchet has nothing to compare", and data-model.md rule 4 applies "unless `main` has no inventory". That is a fallback that accepts every exception. C7 covers only an unreadable `origin/main`, and no case shows a readable `main` with no inventory file.
+- Why it matters: only C11 on this branch exercises the accept-all path, and only implicitly. Once this merges, `main` holds an inventory, so the risk is small, but the P6 row misstates the design.
+- Response: correct P6 to name the first-baseline path, and point it at a case showing that only an absent file at a readable `main` takes it, such as C9's fake bundle with no `main` inventory, which plan.md already describes.
 
 ## Disagreements
 
 - O20, O21, and O22 name `E1`, `E2`, and `E3` in their `Cases` cells rather than a case. The reviewer reads these as references to the escalations, which an `escalated` obligation carries.
-- spec.md's Session 2026-12-21 clarification says the accepted record "already lists" information prioritization and narrative coherence as shipped defaults. The record names "organization, progressive disclosure ... and clarity". The reviewer reads the two new defaults as parts of organization and disclosure, as the clarification does, and raises no finding. C20 reads the record against the agreed criterion only, so a reader who disagrees would decide it at the PR review.
-- On TR-016, a constant status column may carry less than the maintainer meant by "adoption status". The data model supports the constant, so the reviewer reports only the missing citation.
+- The accepted record's Consequences say the standard "is evaluated without the personal skill first, then with it, and each run records which instructions were active". No spec requirement states it, and the record leaves reply checking to #1267. The reviewer treats it as settled scope outside the test plan's sources and raises no finding. C18 and C24 record the guide revision but not which personal skill was active. A reader who wants that recorded would add it to C24 at PR review.
+- C27's `git diff --stat` shows only uncommitted changes, so a committed edit to #1267's folder wouldn't appear. The spec store is committed by `wfctl store specs`, not during grading, so the reviewer reads the check as adequate and raises no finding.
+- TR-023 and TR-024 aren't material. Neither lets the accepted standard or the exception ownership requirement ship unverified: C23 and its completion criterion verify each owning issue regardless, and C6 and C7 keep the guard against a silently added exception.

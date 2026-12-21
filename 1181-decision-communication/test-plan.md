@@ -150,20 +150,10 @@ Depth: full
 
 Verdict: gaps
 
-- TR-005 (MINOR) C17 can reject a correct paragraph and miss a second one, P1 omits the text checks C13, C14, C17, C26, C31, and C32, and C19 shows little for FR-015.
-- TR-008 (MINOR) C26 doesn't say which span of the contract is the approved section, and neither C26 nor C32 says whether the heading level may change.
-- TR-013 (MINOR) C22 catches only a link added to an upstream file, not another edit (FR-013).
-- TR-014 (MINOR) The completion criteria don't name the verify commands or the six required checks.
-- TR-015 (MINOR) C30 doesn't show the script failing on a missing or malformed inventory, and P2 doesn't list it.
-- TR-016 (MINOR) C30 pins `pending owner` without citing data-model.md as its source.
-- TR-017 (MINOR) C27 and C33 name no check that #1267's frozen material stays unchanged.
-- TR-018 (MINOR) O36 lists C24, but C24's `Shows` cell omits O36.
-- TR-019 (MINOR) C26's and C32's phrase checks pass a reworded copy of the overview or the narration rule in the organization section.
-- TR-020 (MINOR) C31's closing-keyword search misses the `closes: #1181` and `<owner>/<repo>#1181` forms.
-- TR-021 (MINOR) C34 names no reply, or seeded variant, expected to fail for dropping a required item.
-- TR-022 (MINOR) C24's author grades its own two sample replies, so "from the reply alone" isn't tested.
+- TR-023 (MINOR) C6 doesn't show that an exception keeping its key with a changed issue passes, which is how data-model.md rule 4 records an approved handover.
+- TR-024 (MINOR) P6 says the check has no fallback, but a readable `main` with no inventory accepts every exception, and no case shows that path is limited to an absent file.
 
-Reviewed: test-plan.md (planned part) 3e9c9999cc7755c477bb3046a8fb78546c6a93af on 2026-12-21T01:30Z
+Reviewed: test-plan.md (planned part) 3499c4232457699314e77b2206800d6a3c3982c2 on 2026-12-21T03:40Z
 
 ## Open clarifications
 
@@ -177,4 +167,55 @@ Reviewed: test-plan.md (planned part) 3e9c9999cc7755c477bb3046a8fb78546c6a93af o
 
 ## Implementation
 
-Pending: implementation hasn't started.
+Every test below is in `tests/test_asking_rules.py`, and all of them pass at 604611de.
+
+| Case | Test | Failed at | Failing line | Passes at |
+| --- | --- | --- | --- | --- |
+| C1, C2 | test_a_file_with_no_entry_and_an_entry_with_no_file_are_both_named | 910e86b9 | `assert _broken(failures, "skills/new-skill", "rule 1")` | 83ca813f |
+| C3 | test_a_skill_that_asks_needs_a_link_a_wrapper_or_an_exception | 910e86b9 | `assert _broken(failures, "skills/asker", "rule 2")` | 83ca813f |
+| C4 | test_a_skill_reached_through_a_wrapper_passes_only_when_the_wrapper_links | 910e86b9 | `assert _broken(failures, "skills/other", "rule 2")` | 83ca813f |
+| C5 | test_an_exception_names_one_issue (5 values) | 910e86b9 | `assert _broken(failures, "skills/asker", "rule 3")` | 83ca813f |
+| C6 | test_an_exception_must_already_be_on_main | 910e86b9 | `assert _broken(failures, "skills/new", "rule 4")` | 83ca813f |
+| C7 | test_an_unreadable_main_fails_and_names_the_fetch | 910e86b9 | the assert that a failure line names `git fetch origin +refs/heads/main:refs/remotes/origin/main` | 83ca813f |
+| C8 | test_an_exception_on_a_skill_that_links_fails | 910e86b9 | `assert _broken(failures, "skills/linked", "rule 5")` | 83ca813f |
+| C9 | test_a_skill_marked_as_not_asking_explains_any_asking_phrase (4 phrases) | 910e86b9 | `assert _broken(failures, "skills/quiet", "rule 6")` | 83ca813f |
+| C10 | test_a_link_to_the_wrong_place_is_reported | existing | | 604611de |
+| C11 | test_the_shipped_inventory_passes_every_rule | 83ca813f | `assert _INVENTORY.is_file()`. After the inventory commit, it failed on 36 rule 2 lines until the links landed | d82d96bb |
+| C12 | test_every_link_opens_the_rules_in_an_installed_project | existing | | 604611de |
+| C13 | test_the_guide_states_the_required_information_before_the_defaults | 80bd1843 | `assert _DEFAULTS in headings` | 23a3a8fd |
+| C14 | test_the_guide_says_what_each_kind_of_answer_approves (6 outcomes) | 80bd1843 | `assert outcome in _flat(...)` | 23a3a8fd |
+| C16 | test_the_rules_leave_findings_and_scope_to_their_own_skill | existing | | 604611de |
+| C17 | test_the_readme_describes_the_shared_guidance_once_and_promises_no_control | 6ece1e7f | `assert len(about) == 1` (0 == 1) | 4547bac0 |
+| C21 | test_an_entry_can_stop_asking_only_by_no_longer_asking | 910e86b9 | `assert _broken(failures, "skills/flipped", "ratchet")` | 83ca813f |
+| C22 | test_an_upstream_skill_gets_its_link_through_a_wrapper | 910e86b9 | `assert _broken(failures, "skills/vendored", "upstream")` | 83ca813f |
+| C25 | test_an_asking_entry_names_its_question_types (None, guess) | 910e86b9 | `assert _broken(failures, "skills/asker", "types") is broken` | 83ca813f |
+| C26 | test_the_coherence_section_is_the_approved_text_and_nothing_repeats_it | 80bd1843 | `assert dict(guide).get(heading) == _approved(heading)` | 23a3a8fd |
+| C30 | test_the_exceptions_table_lists_exactly_the_skills_still_owed_a_link, test_the_exceptions_table_refuses_an_inventory_it_cannot_read | 9d3be424 | `assert full.returncode == 0`, `assert str(inventory) in result.stderr` (script missing) | 09ef0777 |
+| C32 | test_the_prioritization_section_is_the_approved_text_and_comes_first | 80bd1843 | `assert dict(guide).get(heading) == _approved(heading)` | 23a3a8fd |
+
+C22's real-bundle half is covered by C11 and the `upstream` rule together: on the real bundle, an upstream-derived skill passes rule 2 only through its `reached_through` file, since the `upstream` rule fails any link in its own files.
+
+### Walkthroughs
+
+- C15, at fd24a100: the failed-export example had no recorded source. It shipped in bb6a460d, from none of #1038, #1175, or a PFMS case, so fd24a100 removed it. No changed caller copies a rule from the guide, and the new text adds no approval, stop, or security rule. Pass after fd24a100.
+- C20: `shared-communication-standard.md` separates the required information from the shipped defaults and names clarity as a default. Pass.
+- C24, at fd24a100 (blob a8e4d667): the installed guide matches the source and opens from end-session, pre-open, and the `speckit.specify` command. The sample question carries all five required items. That's a self-check by the writing session, so it's recorded as an evidence limit. A fresh-context subagent graded the two replies. Reply A (a review round on unfamiliar work) fails C27 on Q3, since no line says what the fix is or that it's central to the delivery. The grader called that borderline. It passes C33, and passes C34 with one caveat: the cost is given as 15 minutes of reviewer time, with no token figure. Reply B (a simple question) passes C28. After 3c530fb5, the skills were installed again and the guide still matches. The change only removed a clause, so the samples weren't regraded.
+- C34 seeded variant: Reply A with its remaining-risk paragraph removed fails on the missing material risk, as expected.
+- C18, C27, C28, C29, C33, C34: graded in `evaluation/grading.md`, with C5 and C8 graded in the state folder.
+- C23: all three owning issues are open. #1246 owns opening-a-change, #1041 owns plan-walkthrough, and #1298 owns plan-review, speckit-implement, and its command. There's no handover, since `origin/main` has no inventory yet. The PR body asks the human reviewer to confirm each owning issue.
+- C35: `git diff origin/main --stat` over the 13 upstream-derived folders prints nothing. Pass.
+- C36, at 3c530fb5: organization item 1 said the business objective appears "when they're relevant". That restated coherence step 1 in a weaker form, so 3c530fb5 removed it. No other sentence restates coherence 1 or 5, or prioritization 4 or 5. Pass after 3c530fb5.
+- C31: no commit message on the branch carries a closing keyword for #1181. The PR body half runs when the body is drafted.
+
+### Gap analysis
+
+The branch changes no Python under `wfctl/`, so there's no branch coverage of package lines to compare. The one new production script, `.github/scripts/asking_exceptions.py`, runs only as a subprocess, so coverage can't trace it. Its three decisions each have a test. The default path and the path argument are both covered by C30's first test. A missing file and a malformed one are both covered by C30's second test, which checks the exit code and that the message names the file.
+
+### Decisions in the changed code
+
+- The start-session folder counts as linking because it holds the guide.
+- resolving-engineering-findings links through `references/agreed-scope.md` under the folder rule, so rule 5 forbids an exception for it. Research R4 listed one, and the inventory carries none.
+- speckit-implement carries #1298 too, since its wrapper is #1298's and doesn't link. The wrapper commands of excepted skills (`opening-a-change.md`, `plan-walkthrough.md`) carry their own exceptions, since rule 2 needs the file it reaches to link.
+- The approved sections are pinned in `tests/asking_approved_sections.md`, since CI can't read the spec folder.
+- `_main_inventory` reads two forms of git's missing-path message as "no inventory on `main`" and treats every other failure as unreadable. TR-024 notes that a readable `main` with no inventory accepts every exception. That's true only until this branch merges, since this branch is the first baseline.
+- TR-023 (an exception that keeps its key but changes its issue) has no case. No handover happens on this branch, so it's left to the first branch that makes one.

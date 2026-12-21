@@ -7,40 +7,63 @@ Review type: re-review
 
 | Artifact | Content identity | Role |
 | --- | --- | --- |
-| plan.md | 56489c0d8b781ce7862f97d7332e4039060c4e4d | technical strategy |
-| spec.md | 42b1c7dcfd38426982a9ca1645cb5ed0f3d387a7 | requirements |
+| plan.md | c50e87a8d22cdf198f14b10c264579591326abdb | technical strategy |
+| spec.md | 080145f1fb1448ada66eadbbdc8fccdee561b25a | requirements |
 | .specify/memory/constitution.md | absent | constitution |
-| design.md | 278b1744b7509da23cba1e2bf06647ac745f6dd6 | design-record index |
-| research.md | 97c65020b63db974c416cdad094253f95d225594 | planning evidence |
-| data-model.md | 5771f74fd09a664301d889bcf850aa04809f857c | data model |
+| design.md | 8f3a7028c954f9195fd95754d014c6fbe08f57cc | design-record index |
+| research.md | 26c9ebef1d23c487887db4a165f140a49d31f8bd | planning evidence |
+| data-model.md | c68291b2182bd34d700e5764e4e055a5594094c8 | data model |
 | quickstart.md | ace2cdc07f74f7fa2bab9a2fdaa23d2fb479e03b | quickstart |
-| contracts/asking-inventory.md | 495bfae0908baac2b467b55b250bec3d20585294 | contract |
-| contracts/narrative-coherence.md | e34ac5494f0dcd22a82cd31464cacf7d0519d4cb | contract (maintainer's guide text) |
-| contracts/information-prioritization.md | 36ebbf9237b221164f83b62737003ce8324add5b | contract (guide text) |
-| test-plan.md (planned part) | 3e9c9999cc7755c477bb3046a8fb78546c6a93af | test plan |
-| testing-review.md | 2e6027bab3f9eaf0e4a4ab79980eff0a9b868512 | testing review |
+| contracts/asking-inventory.md | 120545802f4b0129639241799e0cf97f7da655a6 | contract |
+| contracts/narrative-coherence.md | 1a98a144bc7145fb9181b56d61d8d3a986b55233 | contract (maintainer's guide text) |
+| contracts/information-prioritization.md | 965ce34d9523afbcccc6be7f0d9a8f077c212fa3 | contract (maintainer's guide text) |
+| test-plan.md (planned part) | 3499c4232457699314e77b2206800d6a3c3982c2 | test plan |
+| testing-review.md | 175e98b940ca6f021204a51d4460f3c6473a3068 | testing review |
 | agreed-scope.md | fd4312b2188b0b83603c014039abf79e68a3b1c7 | agreed scope |
 | docs/architecture/shared-communication-standard.md | 35cacb2d71cc4536111fe06fee2fea0bbf268320 | accepted record |
 | docs/architecture/a-rule-is-expressed-as-a-check.md | 81e9a7d67301935f73a6e3b97c9b06284310879f | accepted record |
 | docs/architecture/vendor-upstream-skills.md | b2d02b2055d7b000b20c64d09668f7d1bae030d0 | accepted record |
 | docs/architecture/agent-facts-stay-per-context.md | 58d81f68e00a8bc29d8b2edabb4eb9c85a2caf7c | accepted record |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b | testing policy |
-| plan-review.plan.md | 93d1fcf6f75fcdcc370348bb29b41d7e3cfe142a | base of this re-review |
+| plan-review.plan.md | 56489c0d8b781ce7862f97d7332e4039060c4e4d | base of this re-review |
 
 ## Review scope
 
 - Re-review: the plan copy's identity equals the earlier report's `plan.md`
-  row. The diff adds `contracts/information-prioritization.md` to the tree,
-  C32 and C33 to implementation order steps 4 and 7, a rewritten § Changes
-  after the first plan review item 1 (PR-025), § Changes after the
-  maintainer's information prioritization decision, and § Guide source text
-  (PR-026). Reviewed together with § Implementation order, § Project
-  Structure, § Constitution Check, and the test plan rows those sections name.
+  row. The diff rewrites § Technical Context Storage, the Constitution Check
+  complexity line, and the Structure Decision (PR-029); adds C21, C22, C25 to
+  step 1, C29 and C34 to step 7, and a new step 9 for the pre-PR walkthroughs
+  (PR-028); drops `start-session` from step 2's exception list (PR-011);
+  corrects the coherence and prioritization paragraphs (PR-027, PR-036); and
+  adds the maintainer's answers to PR-036 and PR-012 under § Open for the
+  maintainer. Reviewed together with the test plan rows those sections name.
 - Changed since the earlier report, each re-read in full: spec.md, design.md,
-  the test plan's planned part, contracts/narrative-coherence.md, and the new
-  contracts/information-prioritization.md. research.md, data-model.md,
-  quickstart.md, contracts/asking-inventory.md, agreed-scope.md, and the five
-  records match the earlier report's identities.
+  research.md, data-model.md, contracts/asking-inventory.md, both guide
+  contracts, and the test plan's planned part. quickstart.md, agreed-scope.md,
+  and the five records match the earlier report's identities.
+- Focus, as the maintainer scoped this round: whether the test plan's
+  corrections verify the accepted communication standard and the exception
+  ownership requirement. Settled answers (E1 - E3, PR-012, PR-036, PR-037,
+  PR-038, under plan.md § Open for the maintainer and the test plan's
+  `## Open clarifications`) are treated as settled and not reopened.
+- Exception ownership, traced: the maintainer's PR-012 answer asks for a
+  visible, traceable handover tied to a valid owning issue, intact safeguards
+  against a silently added exception, and an explicit human review
+  obligation. data-model.md rule 4 and plan.md item 5 state the mechanism.
+  C5 and C11 check the `#<n>` form, C6 and C7 keep the guard against an
+  exception `main` lacks, C23 checks each issue is open and owns the skill,
+  names each handover's old and new issue, and holds the merge on the human
+  reviewer's confirmation, which the completion criteria repeat, and C30 and
+  C31 put the table in the PR body. Each part of the answer has a case. The
+  two gaps the testing review found, TR-023 and TR-024, are carried as
+  PR-041 and PR-042 at MINOR. Neither lets an unowned or silently added
+  exception through.
+- Communication standard, traced: the five required items (C13), the six
+  reply outcomes (C14), the never-remove statement (C13, C34), the five
+  shipped-default sections in order (C32 first, C26 second, C13 for
+  organization, detail, and clarity), the moved rules (C26, C32, C36), the
+  README limits (C17, C15), no change to approval or stop rules (C15, C19,
+  C20), and the reply grading (C18, C24, C27, C28, C33, C34).
 - Lenses: requirements and traceability, architecture and boundaries,
   adversarial implementation and verification, scope and simplicity.
 - Conditional lenses: security and reliability did not apply. The change adds
@@ -49,50 +72,41 @@ Review type: re-review
 - Deterministic checks: `wfctl scope check` printed `✓ scope` and one `⚠
   acceptance-coverage` line: 9 of 13 agreed criteria have an obligation, and
   AC3, AC6, AC8, and AC12 wait on the maintainer through the escalated O20,
-  O21, and O22. No `✗` line. As in round 2, the maintainer's answers to E1 -
-  E3 are recorded with who gave them and where, so the `⚠` line reflects
-  criteria that stay open in this delivery by the maintainer's decision.
-- Existing material inspected: the maintainer's verbatim prioritization text
-  at the end of the state folder's `maintainer-narrative-coherence.md`, the
-  draft `proposal-prioritization.md`, and the session summary's record of the
-  maintainer's reply, read to check the contract against its source (PR-036).
-  The state folder's `maintainer-presentation-clarification.md`, read to
-  confirm that item 9, absent from § Guide source text, is scope rather than
-  guide content.
-- Testing review: TR-006, TR-007, TR-009, TR-010, TR-011, and TR-012 are fixed
-  in `testing-review.md`, so PR-013, PR-014, PR-016, PR-017, PR-018, and
-  PR-019 are marked fixed. TR-005, TR-008, and TR-013 - TR-017 are still open,
-  so PR-009, PR-015, and PR-020 - PR-024 stay open. TR-018 - TR-022 are new
-  and open, and are carried as PR-031 - PR-035 at MINOR.
+  O21, and O22. No `✗` line. The maintainer's answers to E1 - E3 are recorded
+  with who gave them and where, so the line reflects criteria that stay open
+  in this delivery by the maintainer's decision.
+- Repeats family: PR-004, PR-029, and PR-039 form one family, and all three
+  are now fixed. plan.md has no `## Reassessment` subsection, so PR-044 is
+  filed as the method requires.
+- Testing review: every TR finding carried earlier is fixed in
+  `testing-review.md`, so PR-009, PR-015, PR-020 - PR-024, and PR-031 -
+  PR-035 are marked fixed. TR-023 and TR-024 are new and open, and are
+  carried as PR-041 and PR-042 at MINOR.
 - Reviewers: the lenses above, run in sequence by one agent in a fresh
   context.
 
 ## Summary
 
 BLOCKER: 0
-MAJOR: 3
-MINOR: 20
+MAJOR: 1
+MINOR: 3
 
-No BLOCKER findings identified in this review. Eight earlier findings are
-fixed: the guide's source texts are now in plan.md (PR-026), the `asks`
-ratchet is defined on an empty `main` inventory and keeps FR-011's reason
-(PR-025), and the six testing MAJORs from round 2 are closed (PR-013, PR-014,
-PR-016 - PR-019).
+No BLOCKER findings identified in this review. Twenty-three earlier findings
+are fixed, including the three MAJORs from round 3: the maintainer settled the
+guide wording (PR-036), and the two grading corrections are applied in FR-022,
+SC-007, US3 scenario 9, O36, and C33 (PR-037, PR-038).
 
-All three open MAJORs come from the prioritization change:
+The test plan verifies the exception ownership requirement and the accepted
+standard. No open finding leaves either unverified.
 
-1. The spec and plan say the maintainer signed off the prioritization
-   contract's text, but the maintainer saw a different draft and replied with
-   their own text. The merged wording, and the "moved unchanged" claim about
-   coherence step 5, have no recorded yes (PR-036).
-2. FR-022 and C33 grade "from the opening alone", which narrows the
-   maintainer's "without scanning the entire response" and pulls against
-   coherence step 7 and the organization instruction's §6, which both put the
-   decision at the end. A reply that follows the guide can fail its grading
-   (PR-037).
-3. The behavior that moved out of coherence, keeping unrelated maintenance out
-   of the decision, is now graded nowhere, though SC-007 names it as Reply 02's
-   failure (PR-038).
+The one open MAJOR is procedural. The stale-cross-reference family now has
+three fixed findings, and the method then asks the plan for a reassessment
+subsection, which plan.md lacks (PR-044). It names no gap in what the tests
+verify.
+
+The three MINORs are narrow: C6 doesn't show that a handover passes (PR-041),
+P6 misstates the first-baseline path (PR-042), and C33 reads the "opening
+paragraph" where FR-022 says "opening" (PR-043).
 
 ## Findings
 
@@ -102,8 +116,7 @@ All three open MAJORs come from the prioritization change:
 - Category: Missing Information
 - Status: fixed
 - Evidence:
-  - `plan.md § Open for the maintainer` item 1
-  - `test-plan.md § Open clarifications`: "E1 answered: maintainer: … (chat with the agent, 2026-12-21)"
+  - `test-plan.md § Open clarifications`: "E1 answered: maintainer: …"
 - Finding: The answer is recorded with who gave it and where.
 - Why it matters: The reserved item no longer holds the plan.
 - Suggested response: None.
@@ -115,8 +128,7 @@ All three open MAJORs come from the prioritization change:
 - Category: Missing Information
 - Status: fixed
 - Evidence:
-  - `plan.md § Open for the maintainer` item 2
-  - `test-plan.md § Open clarifications`: "E2 answered: maintainer: … (chat with the agent, 2026-12-21)"
+  - `test-plan.md § Open clarifications`: "E2 answered: maintainer: …"
 - Finding: The answer is recorded with who gave it and where.
 - Why it matters: AC6 and AC12 are settled as unverified.
 - Suggested response: None.
@@ -128,8 +140,7 @@ All three open MAJORs come from the prioritization change:
 - Category: Missing Information
 - Status: fixed
 - Evidence:
-  - `plan.md § Open for the maintainer` item 3
-  - `test-plan.md § Open clarifications`: "E3 answered: maintainer: … (chat with the agent, 2026-12-21)"
+  - `test-plan.md § Open clarifications`: "E3 answered: maintainer: …"
 - Finding: The answer is recorded with who gave it and where.
 - Why it matters: The exception list rests on a recorded decision.
 - Suggested response: None.
@@ -165,9 +176,9 @@ All three open MAJORs come from the prioritization change:
 - Category: Verification Gap
 - Status: fixed
 - Evidence:
-  - `testing-review.md` TR-002, fixed; `test-plan.md` O25, C22
-- Finding: FR-013 has an obligation and a case. PR-020 carries the narrower gap.
-- Why it matters: A link added to a vendored file fails.
+  - `testing-review.md` TR-002, fixed; `test-plan.md` O25, C22, C35
+- Finding: FR-013 has an obligation and two cases.
+- Why it matters: An edit to a vendored file fails or is caught before the PR.
 - Suggested response: None.
 - Corroborated by: testing review
 
@@ -199,14 +210,13 @@ All three open MAJORs come from the prioritization change:
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `testing-review.md` TR-005, open
-  - `test-plan.md § Cases` C17, C19; `§ Failure families` P1
-- Finding: C17 can fail a correct paragraph and pass two, P1 leaves out C13,
-  C14, C17, C26, C31, and C32, and C19 shows little for FR-015.
-- Why it matters: The checks can pass on wrong text.
-- Suggested response: As TR-005 says.
+  - `testing-review.md` TR-005, fixed; `test-plan.md` C17, P1, O19
+- Finding: C17 checks one paragraph and two control words, P1 names the text
+  checks, and O19 cites C15 and C20.
+- Why it matters: The checks no longer pass on two paragraphs.
+- Suggested response: None.
 - Corroborated by: testing review
 
 ### PR-010: The inventory drops the question type and conflicting-instruction fields AC10 asks for
@@ -215,44 +225,39 @@ All three open MAJORs come from the prioritization change:
 - Category: Requirement / Plan Mismatch
 - Status: fixed
 - Evidence:
-  - `plan.md § Changes after the first plan review` item 2; `test-plan.md` O28, C25
+  - `plan.md § Changes after the first plan review` item 2; `data-model.md`; `test-plan.md` O28, C25
 - Finding: The inventory records the question type and any conflicting
-  instruction.
+  instruction, and the data model and contract now show `types`.
 - Why it matters: AC10's fields are traced to a file and a test.
-- Suggested response: None. PR-029 covers the contract that still shows no `types`.
+- Suggested response: None.
 - Corroborated by: requirements and traceability
 
 ### PR-011: Research R4 both lists and excludes `start-session` as an exception
 
 - Priority: MINOR
 - Category: Requirement / Plan Mismatch
-- Status: open
+- Status: fixed
 - Evidence:
-  - `research.md § R4`, unchanged: the decision lists `start-session (#434 …)`, and its rationale says it "needs no exception"
-  - `design.md § Boundaries and Ownership`, revised this round and still: "Each of those skills gets an exception naming that issue", including `start-session` and `wfctl ask`
-  - `plan.md § Implementation order` step 2: "Mark exceptions for the skills research R4 lists"
-- Finding: Step 2 still points at R4's list, which includes a skill rule 5
-  would fail.
-- Why it matters: The exception list is the baseline the maintainer reviews in
-  the PR and the table FR-019 prints.
-- Suggested response: Drop `start-session` from R4's decision line, or say in
-  plan.md that it overrides R4 there, and say in design.md that `wfctl ask` and
-  the hook are code with no inventory entry.
+  - `research.md § R4`: the decision no longer lists `start-session`
+  - `design.md § Boundaries and Ownership`: `start-session` "needs none", and `wfctl ask` and the hook "have no inventory entry"
+  - `plan.md § Implementation order` step 2
+- Finding: The three artifacts agree on the exception list.
+- Why it matters: The baseline the maintainer reviews matches rule 5.
+- Suggested response: None.
 - Corroborated by: adversarial implementation
 
 ### PR-012: The ratchet compares an exception's key, not its issue
 
 - Priority: MINOR
 - Category: Assumption Challenge
-- Status: open
+- Status: fixed
 - Evidence:
-  - `data-model.md § Validation rules` 4, unchanged
-  - `spec.md` FR-019: the table lists each skill's owning issue
-- Finding: A branch can change the issue an exception names without failing
-  the ratchet, and the plan doesn't say whether that is intended.
-- Why it matters: FR-019's table reports the owning issue to the maintainer.
-- Suggested response: Say whether rule 4 compares the issue too, and how a
-  handover such as #1246 to #1147 is recorded.
+  - `data-model.md § Validation rules` 4: "The rule compares the key, not the issue … That's how a handover … is recorded"
+  - `plan.md § Open for the maintainer` item 5 and `test-plan.md § Open clarifications`: the maintainer's PR-012 answer
+- Finding: The plan says the key-only comparison is intended and how a
+  handover is recorded and reviewed. PR-041 carries the test gap that remains.
+- Why it matters: FR-019's table and C23 show a changed owner to the reviewer.
+- Suggested response: None.
 - Corroborated by: adversarial implementation
 
 ### PR-013: TR-006, no case shows the "never remove required information" sentence, the organization section, or the clarity rule
@@ -261,10 +266,9 @@ All three open MAJORs come from the prioritization change:
 - Category: Verification Gap
 - Status: fixed
 - Evidence:
-  - `testing-review.md` TR-006, fixed
-  - `test-plan.md` C13 now checks the statement, the organization and detail sections, and the clarity section word for word against `plan.md § Guide source text`
+  - `testing-review.md` TR-006, fixed; `test-plan.md` C13
 - Finding: The guide text FR-003 names is pinned.
-- Why it matters: Dropping or rewording the clarity rule now fails.
+- Why it matters: Dropping or rewording the clarity rule fails.
 - Suggested response: None.
 - Corroborated by: testing review
 
@@ -274,9 +278,9 @@ All three open MAJORs come from the prioritization change:
 - Category: Verification Gap
 - Status: fixed
 - Evidence:
-  - `testing-review.md` TR-007, fixed; `test-plan.md` C26 names four phrases
-- Finding: C26 can fail. PR-032 carries the narrower paraphrase gap.
-- Why it matters: FR-017's "MUST NOT repeat" has a check for a verbatim copy.
+  - `testing-review.md` TR-007, fixed; `test-plan.md` C26
+- Finding: C26 names four phrases.
+- Why it matters: FR-017's "MUST NOT repeat" has a check.
 - Suggested response: None.
 - Corroborated by: testing review
 
@@ -284,14 +288,13 @@ All three open MAJORs come from the prioritization change:
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `testing-review.md` TR-008, open
-  - `test-plan.md` C26, C32
-- Finding: C26 doesn't say which part of the coherence contract is copied, and
-  neither C26 nor C32 says whether the heading level may change.
-- Why it matters: The test could demand the failure case or fail a correct copy.
-- Suggested response: As TR-008 says.
+  - `testing-review.md` TR-008, fixed; `test-plan.md` C26, C32
+- Finding: Both cases name the compared span and let only the heading level
+  change.
+- Why it matters: A correct copy no longer fails on its heading level.
+- Suggested response: None.
 - Corroborated by: testing review
 
 ### PR-016: TR-009, C27 names no failing reply, no pass rule, and leaves Reply 02 unscored
@@ -300,9 +303,8 @@ All three open MAJORs come from the prioritization change:
 - Category: Verification Gap
 - Status: fixed
 - Evidence:
-  - `testing-review.md` TR-009, fixed; `test-plan.md` C27; `spec.md` SC-006
-- Finding: C27 names Reply 02 as the known failure, states a pass rule, and
-  grades it under this delivery's rubric only.
+  - `testing-review.md` TR-009, fixed; `test-plan.md` C27
+- Finding: C27 names Reply 02 as the known failure and states a pass rule.
 - Why it matters: O30's failing branch is exercised.
 - Suggested response: None.
 - Corroborated by: testing review
@@ -314,8 +316,7 @@ All three open MAJORs come from the prioritization change:
 - Status: fixed
 - Evidence:
   - `testing-review.md` TR-010, fixed; `test-plan.md` C24
-- Finding: C24 writes and grades two replies from the installed guide. PR-035
-  carries the narrower self-grading gap.
+- Finding: C24 writes and grades two replies from the installed guide.
 - Why it matters: US3 scenario 6 has a case.
 - Suggested response: None.
 - Corroborated by: testing review
@@ -327,8 +328,7 @@ All three open MAJORs come from the prioritization change:
 - Status: fixed
 - Evidence:
   - `testing-review.md` TR-011, fixed; `test-plan.md` C31
-- Finding: C31 searches the body and every commit for the nine keywords and
-  lists AC8. PR-033 carries the narrower gap.
+- Finding: C31 searches the body and every commit for the nine keywords.
 - Why it matters: The E2 answer's no-close condition is checked.
 - Suggested response: None.
 - Corroborated by: testing review
@@ -349,62 +349,61 @@ All three open MAJORs come from the prioritization change:
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `testing-review.md` TR-013, open; `test-plan.md` C22; `spec.md` FR-013
-- Finding: A non-link edit to an upstream file passes.
-- Why it matters: The next upstream pull reverts it.
-- Suggested response: As TR-013 says.
+  - `testing-review.md` TR-013, fixed; `test-plan.md` C35, O25
+- Finding: C35 diffs the 13 upstream-derived folders against `origin/main`.
+- Why it matters: A non-link edit is caught before the PR.
+- Suggested response: None.
 - Corroborated by: testing review
 
 ### PR-021: TR-014, the completion criteria don't name the verify commands or required checks
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `testing-review.md` TR-014, open; `test-plan.md § Policy`, `§ Completion criteria`
-- Finding: The plan could be called done with ruff, mypy, or the release note
-  check unrun.
-- Why it matters: The repository's definition of done needs all of them.
-- Suggested response: As TR-014 says.
+  - `testing-review.md` TR-014, fixed; `test-plan.md § Completion criteria`
+- Finding: The criteria name a full `wfctl verify` and the six checks.
+- Why it matters: The definition of done is covered.
+- Suggested response: None.
 - Corroborated by: testing review
 
 ### PR-022: TR-015, C30 doesn't show the script failing on a missing or malformed inventory
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `testing-review.md` TR-015, open; `test-plan.md` C30, P2
-- Finding: An empty table from an unreadable inventory would read as adoption
-  complete.
-- Why it matters: Silence reads as success.
-- Suggested response: As TR-015 says.
+  - `testing-review.md` TR-015, fixed; `test-plan.md` C30, P2
+- Finding: C30 requires a non-zero exit naming the file.
+- Why it matters: An empty table can't read as adoption complete.
+- Suggested response: None.
 - Corroborated by: testing review
 
 ### PR-023: TR-016, C30 pins `pending owner` with no cited source
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `testing-review.md` TR-016, open; `test-plan.md` C30
-- Finding: The test pins a status string no source gives.
-- Why it matters: A reader can't tell whether it is what the maintainer meant.
-- Suggested response: As TR-016 says.
+  - `testing-review.md` TR-016, fixed; `test-plan.md` C30
+- Finding: C30 cites `data-model.md § State changes`.
+- Why it matters: The status string has a source.
+- Suggested response: None.
 - Corroborated by: testing review
 
 ### PR-024: TR-017, nothing checks that #1267's frozen material stays unchanged
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `testing-review.md` TR-017, open; `test-plan.md` C27, C33; `spec.md` FR-018, FR-022
-- Finding: The invariant has no case that tries to break it.
-- Why it matters: An edit to #1267's evaluation during grading would go unnoticed.
-- Suggested response: As TR-017 says.
+  - `testing-review.md` TR-017, fixed; `test-plan.md` C27, C33
+- Finding: C27 records a diff of #1267's folder before and after grading, and
+  C33 applies the same limits.
+- Why it matters: An edit during grading fails the case.
+- Suggested response: None.
 - Corroborated by: testing review
 
 ### PR-025: The new `asks` rule is undefined on the first baseline and drops the reason FR-011 allows
@@ -413,11 +412,11 @@ All three open MAJORs come from the prioritization change:
 - Category: Requirement / Plan Mismatch
 - Status: fixed
 - Evidence:
-  - `plan.md § Changes after the first plan review` item 1: a new or already-`false` entry "follows FR-011 unchanged", and when `origin/main` holds no inventory "the ratchet has nothing to compare, the same as rule 4"
-- Finding: The rule on an empty `main` inventory is stated, and FR-011's reason
-  is kept for new entries. PR-039 covers an obligation the fix left stale.
-- Why it matters: The first inventory can mark a skill that only mentions
-  asking as not asking, as the spec's edge case allows.
+  - `plan.md § Changes after the first plan review` item 1
+- Finding: The rule on an empty `main` inventory is stated, and FR-011's
+  reason is kept for new entries.
+- Why it matters: The first inventory can mark a mention-only skill as not
+  asking.
 - Suggested response: None.
 - Corroborated by: adversarial implementation
 
@@ -427,7 +426,7 @@ All three open MAJORs come from the prioritization change:
 - Category: Missing Information
 - Status: fixed
 - Evidence:
-  - `plan.md § Guide source text`: the organization instruction, the presentation clarification items the guide uses, and the clarity rule revision 2, quoted, with a map from each of the five sections to its source
+  - `plan.md § Guide source text`
 - Finding: The source texts are in the spec folder, and step 4 names them.
 - Why it matters: The guide can be written and checked from durable artifacts.
 - Suggested response: None.
@@ -437,53 +436,39 @@ All three open MAJORs come from the prioritization change:
 
 - Priority: MINOR
 - Category: Assumption Challenge
-- Status: open
+- Status: fixed
 - Evidence:
-  - `plan.md § Changes after the maintainer's narrative coherence decision`, unchanged: "The accepted record already names these defaults"
-  - `spec.md § Clarifications` 2026-12-21, first question, unchanged
-  - `shared-communication-standard.md § Decision` item 2 names organization, progressive disclosure, and clarity
-  - `testing-review.md § Disagreements` item 2 raises the same reading
-- Finding: The prioritization paragraph now gives the accurate reason, that
-  the new default sits under organization and progressive disclosure. The
-  coherence paragraph and its clarification still say the record names it.
-- Why it matters: #1338's overrides will key on the defaults the record lists.
-- Suggested response: Give the coherence paragraph and its clarification the
-  same reason the prioritization paragraph gives.
-- Corroborated by: architecture and boundaries, testing review
+  - `plan.md § Changes after the maintainer's narrative coherence decision`: "The accepted record names organization as a shipped default, and coherence sets how a reply is organized as a whole"
+  - `spec.md § Clarifications` 2026-12-21, first question: "falls under organization, a shipped default the record already lists"
+- Finding: Both give the accurate reason.
+- Why it matters: #1338's overrides key on the defaults the record lists.
+- Suggested response: None.
+- Corroborated by: architecture and boundaries
 
 ### PR-028: The implementation order leaves out several failing-first cases and the pre-PR walkthroughs
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `plan.md § Implementation order` steps 1 - 8 name C1 - C9, C11 - C14, C17, C26, C27, C28, C30, C32, and C33
-  - `test-plan.md § Cases`: C21, C22, and C25 fail first; C23, C29, C31, and C34 are walkthroughs the completion criteria or the spec need
-- Finding: An implementer following the order writes C21, C22, and C25 after
-  the inventory they test, and has no step for C23, C29, C31, or C34.
-- Why it matters: The completion criteria would catch it late.
-- Suggested response: Add C21, C22, and C25 to step 1, C29 and C34 to step 7,
-  and C23 and C31 to a step before the PR.
+  - `plan.md § Implementation order` steps 1, 7, and 9
+- Finding: C21, C22, and C25 are in step 1, C29 and C34 in step 7, and C23,
+  C31, C35, and C36 in step 9.
+- Why it matters: Each case has a step.
+- Suggested response: None.
 - Corroborated by: adversarial implementation
 
 ### PR-029: Planning text still describes the plan before this round's additions
 
 - Priority: MINOR
 - Category: Requirement / Plan Mismatch
-- Status: open
+- Status: fixed
 - Evidence:
-  - `plan.md § Project Structure` Structure Decision: "everything new lives in `tests/`", beside `.github/scripts/asking_exceptions.py` in the tree above it
-  - `plan.md § Technical Context` Storage, and `§ Constitution Check` "one TOML file and one test module's growth"
-  - `design.md § Key Assumptions` 1: "The existing install test (C13)", which is C12
-  - `contracts/asking-inventory.md`, unchanged: asking entries with no `types`
-  - `plan.md § Changes after the maintainer's narrative coherence decision`: "The guide's defaults become four sections, with coherence first", which the next section changes to five with coherence second
-- Finding: Five statements describe the plan as it stood before FR-019,
-  PR-010, or the prioritization change, or name the wrong case. design.md was
-  revised this round and kept the wrong case number.
-- Why it matters: A reader of the contract would write an inventory the test
-  fails.
-- Suggested response: Update the four places, and add the script to the
-  complexity statement with FR-019 as its reason.
+  - `plan.md § Technical Context` Storage, `§ Constitution Check`, `§ Project Structure` Structure Decision, the coherence paragraph
+  - `design.md § Key Assumptions` 1 names C12; `contracts/asking-inventory.md` shows `types`
+- Finding: All five statements now describe the current plan.
+- Why it matters: The contract matches what the test checks.
+- Suggested response: None.
 - Corroborated by: adversarial implementation, scope and simplicity
 - Repeats: PR-004 (a cross-reference names an ID or shape the target doesn't have)
 
@@ -491,169 +476,126 @@ All three open MAJORs come from the prioritization change:
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `spec.md` FR-018: grading must not "use any result #1267 hasn't released"
-  - `test-plan.md` C29, unchanged
-- Finding: A #1267 result that matches on behavior, revision, and conditions
-  but hasn't been released passes C29.
-- Why it matters: Reusing an unreleased result breaks FR-018.
-- Suggested response: Add release status to what C29 records, and count only
-  released results.
+  - `test-plan.md` C29, O33: "Count it only when it's released and all three match"
+- Finding: C29 records release status and counts only released results.
+- Why it matters: An unreleased result can't be reused.
+- Suggested response: None.
 - Corroborated by: requirements and traceability
 
 ### PR-031: TR-018, C24's `Shows` cell omits O36
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `testing-review.md` TR-018, open; `test-plan.md` O36, C24
-- Finding: O36 lists C24, and C24 doesn't list O36.
-- Why it matters: A reader following C24 doesn't learn it carries part of O36.
-- Suggested response: As TR-018 says.
+  - `testing-review.md` TR-018, fixed; `test-plan.md` C24
+- Finding: C24 lists O36.
+- Why it matters: The cross-reference resolves both ways.
+- Suggested response: None.
 - Corroborated by: testing review
 
 ### PR-032: TR-019, C26's and C32's phrase checks pass a reworded copy
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `testing-review.md` TR-019, open; `test-plan.md` C26, C32; `spec.md` FR-017, FR-021
-- Finding: A paraphrase of the overview or the narration rule in the
-  organization section passes every phrase check.
-- Why it matters: The organization section is condensed from the maintainer's
-  text, so a paraphrase is the likely form of a repeat.
-- Suggested response: As TR-019 says.
+  - `testing-review.md` TR-019, fixed; `test-plan.md` C36
+- Finding: C36 reads for a reworded restatement.
+- Why it matters: A paraphrase is caught before the PR.
+- Suggested response: None.
 - Corroborated by: testing review
 
 ### PR-033: TR-020, C31's closing-keyword search misses two GitHub forms
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `testing-review.md` TR-020, open; `test-plan.md` C31; `spec.md` FR-020
-- Finding: `Fixes: #1181` and `closes <owner>/<repo>#1181` pass the search.
-- Why it matters: Either closes #1181 on merge, which the E2 answer forbids.
-- Suggested response: As TR-020 says.
+  - `testing-review.md` TR-020, fixed; `test-plan.md` C31
+- Finding: C31 allows the colon and the `<owner>/<repo>` form.
+- Why it matters: Neither form can close #1181 unnoticed.
+- Suggested response: None.
 - Corroborated by: testing review
 
 ### PR-034: TR-021, C34 names no reply expected to fail
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `testing-review.md` TR-021, open; `test-plan.md` O37, C34
-- Finding: C34 has no known failure, so its failing branch may never run.
-- Why it matters: O37 then shows nothing about ranking dropping a required item.
-- Suggested response: As TR-021 says.
+  - `testing-review.md` TR-021, fixed; `test-plan.md` C34
+- Finding: C34 names a seeded variant expected to fail.
+- Why it matters: O37's failing branch runs.
+- Suggested response: None.
 - Corroborated by: testing review
 
 ### PR-035: TR-022, C24's author grades its own sample replies
 
 - Priority: MINOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `testing-review.md` TR-022, open; `test-plan.md` C24, C27
-- Finding: A self-grade can't test "from the reply alone".
-- Why it matters: The author knows the context the reply leaves out.
-- Suggested response: As TR-022 says.
+  - `testing-review.md` TR-022, fixed; `test-plan.md` C24
+- Finding: C24 grades in a fresh-context subagent, and a self-grade doesn't
+  count as a pass.
+- Why it matters: "From the reply alone" is tested.
+- Suggested response: None.
 - Corroborated by: testing review
 
 ### PR-036: The prioritization text is described as the maintainer's, but its final wording has no recorded yes
 
 - Priority: MAJOR
 - Category: Assumption Challenge
-- Status: open
+- Status: fixed
 - Evidence:
-  - `spec.md § Clarifications` 2026-12-21, third question, and FR-021; `design.md § Recommended Direction` 1; `plan.md § Changes after the maintainer's information prioritization decision`: each describes the contract's text as signed off by the maintainer
-  - `contracts/information-prioritization.md` preamble: "The maintainer asked for this section on 2026-12-21. Their text is saved word for word … Where the earlier draft differed, the maintainer's wording governs." It records a request, not an approval, and says "A later change to the wording goes back to the maintainer"
-  - the state folder's session summary: the maintainer replied by restating their own text, which was "taken as a yes", and the contract was then merged from that text and the draft. The merged text wasn't shown again
-  - the maintainer's text has no counterpart for the contract's two examples, "Put what matters most first", item 6, or the `## Evaluation` paragraph
-  - `contracts/narrative-coherence.md` preamble: step 5 "moved there unchanged as its item 4 … No other wording changed"; `plan.md`: "moves unchanged as its item 4". The contract's item 4 adds "and separate unrelated maintenance from the primary discussion" to the step 5 the maintainer signed off
-- Finding: Every planning artifact treats the contract as text the maintainer
-  signed off, and FR-021 and C32 pin it word for word. The record shows the
-  maintainer agreed to incorporating their own text, and no record shows them
-  agreeing to the merged wording or the change to coherence step 5. The
-  coherence contract's "unchanged" claim is inaccurate.
-- Why it matters: C32 will hold the guide to this wording, and the contract
-  itself says wording changes go back to the maintainer. If the maintainer
-  reads the merged text differently at PR review, the guide, C32, and the
-  grading move together late. The maintainer signed off the coherence step 5
-  text, and its change is described as no change.
-- Suggested response: Say in the contract preamble what the 2026-12-21 reply
-  agreed to and which sentences the agent added, and correct the "unchanged"
-  claims in both contracts and plan.md. Whether the merged wording needs the
-  maintainer's yes before implementation, or can be confirmed at the PR review
-  E1 already sets, is the maintainer's call.
+  - `plan.md § Open for the maintainer` item 4 and `test-plan.md § Open clarifications`: the maintainer's PR-036 answer, quoted, on 2026-12-21
+  - `contracts/narrative-coherence.md` preamble and `plan.md`: step 5 is now described as "joined with the maintainer's 'separate unrelated maintenance' sentence", not as unchanged
+- Finding: The final wording of both sections has the maintainer's recorded
+  yes, and the "unchanged" claims are corrected.
+- Why it matters: C26 and C32 pin text the maintainer has seen and accepted.
+- Suggested response: None.
 - Corroborated by: requirements and traceability
 
 ### PR-037: "From the opening alone" narrows the maintainer's test and pulls against the decision-at-the-end rules
 
 - Priority: MAJOR
 - Category: Requirement / Plan Mismatch
-- Status: open
+- Status: fixed
 - Evidence:
-  - the maintainer's text: "The reader should be able to identify what matters, why it matters, and what requires their attention without scanning the entire response"
-  - `spec.md` FR-022, SC-007, US3 scenario 9: "from its opening alone"; `test-plan.md` C33: "from its opening paragraph alone", and the grader quotes "the opening line that answers each"
-  - `contracts/narrative-coherence.md` step 1 starts with the objective, and step 7: "End on what needs the user's judgment"
-  - `plan.md § Guide source text`, organization instruction §6: multiple decisions are presented "together at the end". §1, which put "whether anything requires my attention" in the opening overview, went to coherence, whose step 1 doesn't carry that clause
-  - `contracts/information-prioritization.md` item 1: "Put what matters most first", which the maintainer's text doesn't say
-- Finding: The spec and C33 turn "without scanning the entire response" into
-  "from the opening paragraph alone". The guide's coherence and organization
-  sections tell the agent to open on the objective and end on the decision,
-  and no section says the opening must also flag what needs the user. A reply
-  that follows the coherence section exactly can fail C33 on "what needs the
-  user". The spec says "opening" and C33 says "opening paragraph", which grade
-  differently.
-- Why it matters: Graders and the agents following the guide have to pick
-  between two readings. Under one, C24's sample replies and every recorded
-  reply that ends on its decision fail prioritization. Under the other, C33
-  isn't the case the spec describes.
-- Suggested response: Decide what the opening must carry, for example that it
-  names whether a decision is needed while the full decision stays at the end,
-  and state it in FR-022 and C33 in the same words. If the guide text has to
-  say it, that is a wording change that goes back to the maintainer, like
-  PR-036.
+  - `spec.md` FR-022, SC-007, US3 scenario 9; `test-plan.md` O36, C33: each now grades "without scanning the entire response", reading the opening and the closing decisions
+  - `test-plan.md § Open clarifications`: the maintainer's answer on both grading corrections
+- Finding: The grading uses the maintainer's words and reads the closing
+  decisions, so a reply that ends on its decision, as coherence step 7 asks,
+  can pass. PR-043 carries a one-word residue in C33.
+- Why it matters: A reply that follows the guide no longer fails by design.
+- Suggested response: None.
 - Corroborated by: adversarial implementation, requirements and traceability
 
 ### PR-038: Keeping unrelated maintenance out of the decision is graded nowhere after the move
 
 - Priority: MAJOR
 - Category: Verification Gap
-- Status: open
+- Status: fixed
 - Evidence:
-  - `spec.md` SC-007: Reply 02 "is scored as a failure for mixing an ignore-file change, missing Claude hooks, and a session note into the review decision"
-  - `spec.md` FR-022 and `test-plan.md` C33 fail a reply for listing without ranking, narration, quoting workflow instructions, or a dropped required item. None of them names mixing unrelated maintenance into the decision
-  - `contracts/information-prioritization.md` item 4; `contracts/narrative-coherence.md § Failure case` table row "prioritization item 4"
-  - `test-plan.md` C27 grades the coherence steps, which no longer include step 5
-- Finding: The step moved from coherence to prioritization, and neither
-  rubric grades it now. C33 names it as the reason Reply 02 fails, but its
-  pass rule gives no ground to fail a reply for it.
-- Why it matters: SC-007's named outcome can't be observed by its case, and a
-  reply that mixes housekeeping into a decision passes if its opening is
-  clear. That is the failure Reply 02 showed.
-- Suggested response: Add mixing unrelated maintenance into the decision to
-  FR-022's and C33's failure list, and have the grader quote the line.
+  - `spec.md` FR-022; `test-plan.md` O36, C33: a reply fails "when unrelated maintenance such as housekeeping or an environment warning interrupts the decision explanation", and Reply 02 is the named known failure on it
+- Finding: SC-007's named outcome has a failing condition and a known failure.
+- Why it matters: Reply 02's failure is observable.
+- Suggested response: None.
 - Corroborated by: adversarial implementation
 
 ### PR-039: O24 and C21 still state the new-entry rule the PR-025 fix removed
 
 - Priority: MINOR
 - Category: Requirement / Plan Mismatch
-- Status: open
+- Status: fixed
 - Evidence:
-  - `plan.md § Changes after the first plan review` item 1: a new `asks = false` entry with a backstop phrase fails "unless its `why` contains the matched phrase and says why"
-  - `test-plan.md` O24: "a new entry with `asks = false` fails when its file holds a backstop phrase"; C21: "a new `asks = false` entry whose file says 'ask the user' fails"
-- Finding: O24 states the rule without the `why` exception, and C21 doesn't
-  say its new entry's `why` lacks the phrase.
-- Why it matters: An implementer reading O24 writes a test that contradicts C9.
-- Suggested response: Add "unless its `why` explains the mention" to O24, and
-  say in C21 that the new entry's `why` doesn't name the phrase.
+  - `test-plan.md` O24: "unless its `why` contains the matched phrase and explains the mention"; C21: "whose `why` doesn't name the phrase fails"
+- Finding: O24 and C21 match plan.md and C9.
+- Why it matters: The two cases no longer contradict.
+- Suggested response: None.
 - Corroborated by: requirements and traceability
 - Repeats: PR-004 (a cross-reference names an ID or shape the target doesn't have)
 
@@ -661,76 +603,143 @@ All three open MAJORs come from the prioritization change:
 
 - Priority: MINOR
 - Category: Verification Gap
+- Status: fixed
+- Evidence:
+  - `contracts/information-prioritization.md` item 6: "so does everything on the always-visible list"
+  - `test-plan.md` O37, C34: "or any item on that list"
+- Finding: Item 6 points at the whole list, and C34 checks it.
+- Why it matters: A reply that ranks away a scope change fails.
+- Suggested response: None.
+- Corroborated by: requirements and traceability
+
+### PR-041: TR-023, C6 doesn't show that an exception keeping its key with a changed issue passes
+
+- Priority: MINOR
+- Category: Verification Gap
 - Status: open
 - Evidence:
-  - `contracts/information-prioritization.md` preamble: item 6 "restates the always-visible list"; item 6 names material risks, costs, uncertainty, and what each approval permits
-  - `plan.md § Guide source text`, presentation clarification item 5: eight items, adding external processing, changes to agreed scope, exceptions to requirements, and independent authorization
-  - `test-plan.md` O37, C34: fail a reply that left out "a material risk, a cost, uncertainty, or what an approval permits"
-- Finding: Item 6 names half the list it says it restates, and O37 and C34
-  check only that half, though C34 points at the whole list.
-- Why it matters: A reply that ranks away a change to agreed scope or an
-  external transmission passes C34. The full list stays in the detail
-  section, so the guide still states it.
-- Suggested response: Have C34 check all eight items. Whether item 6 should
-  name the whole list is a wording change for the maintainer.
+  - `testing-review.md` TR-023, open
+  - `test-plan.md` C6: "an exception absent from the `main` inventory text fails, and one present passes"
+  - `data-model.md § Validation rules` 4: "The rule compares the key, not the issue"; `plan.md § Open for the maintainer` item 5
+- Finding: No case pins the key-only comparison the maintainer's handover
+  answer relies on. A check comparing key and issue together passes C6 and
+  refuses every handover.
+- Why it matters: The failure is too strict, never too loose. C23 still reads
+  every owning issue, so no unowned exception gets through.
+- Suggested response: As TR-023 says: add to C6 that the same key with a
+  changed issue passes and a new key fails.
+- Corroborated by: testing review
+
+### PR-042: TR-024, P6 says the check has no fallback, though a readable `main` with no inventory accepts every exception
+
+- Priority: MINOR
+- Category: Verification Gap
+- Status: open
+- Evidence:
+  - `testing-review.md` TR-024, open
+  - `test-plan.md § Failure families` P6: "no: the check has no fallback"
+  - `plan.md § Changes after the first plan review` item 1; `data-model.md` rule 4: "unless `main` has no inventory"; `research.md § R1`
+- Finding: The first-baseline path is a fallback, and no case shows it taken
+  only for an absent file at a readable `main`. C7 covers only an unreadable
+  `origin/main`.
+- Why it matters: Only this branch takes the path, and C23 reads every
+  exception on it, so the risk is small. The P6 row misstates the design.
+- Suggested response: As TR-024 says: correct P6 and point it at a case with
+  a fake bundle and no `main` inventory.
+- Corroborated by: testing review
+
+### PR-043: C33 reads the "opening paragraph", where FR-022 and O36 say "the opening"
+
+- Priority: MINOR
+- Category: Requirement / Plan Mismatch
+- Status: open
+- Evidence:
+  - `spec.md` FR-022: "reading its opening and its closing decisions"; US3 scenario 9 and O36: "reading the opening and the closing decisions"
+  - `test-plan.md` C33: "the grader reads the opening paragraph and the closing decisions only"
+  - `contracts/information-prioritization.md` item 1: what matters most comes "After the objective and the context the user needs"
+- Finding: C33 narrows "opening" to one paragraph. A reply that follows item 1
+  and coherence step 1 can spend its first paragraph on the objective and put
+  what matters most in the second, and then fail C33 while passing FR-022.
+- Why it matters: Graders reading the spec and the case can score the same
+  reply differently. The closing decisions still carry what needs the user,
+  so the effect is limited to the "what matters" and "why" answers.
+- Suggested response: Use FR-022's words in C33, "the opening and the closing
+  decisions".
+- Corroborated by: adversarial implementation
+
+### PR-044: The cross-reference family has three fixed findings and plan.md has no reassessment
+
+- Priority: MAJOR
+- Category: Assumption Challenge
+- Status: open
+- Evidence:
+  - PR-004, PR-029, and PR-039, linked by `Repeats: PR-004`, are all `fixed`
+  - `plan.md`: no `## Reassessment` section and no `### PR-004` subsection
+- Finding: The method requires a reassessment once a `Repeats` family reaches
+  three fixed findings, and the plan carries none.
+- Why it matters: Three rounds each found a cross-reference that named an ID
+  or shape the target didn't have. The reassessment asks whether one more
+  fix per round is the right response or whether the cross-referencing
+  itself should change. It doesn't point at an unverified requirement: each
+  instance is fixed, and this round found no new one.
+- Suggested response: Add `## Reassessment` with `### PR-004` to plan.md,
+  giving the five answers and a choice of continue, redesign, or escalate.
 - Corroborated by: requirements and traceability
 
 ## Requirement-to-plan trace
 
 | Requirement / criterion | Plan location | Review note |
 | --- | --- | --- |
-| FR-001, FR-002 | plan.md § Summary 1, § Implementation order 4 | covered; PR-009 |
-| FR-003 | plan.md § Implementation order 4, § Guide source text | covered by C13 |
+| FR-001, FR-002 | plan.md § Summary 1, § Implementation order 4 | covered by C13, C14 |
+| FR-003 | plan.md § Implementation order 4, § Guide source text | covered by C13, C26, C32 |
 | FR-004 | plan.md § Summary 1 | covered by walkthrough C15 |
-| FR-005 | plan.md § Summary 2, § Changes after the first plan review 2 | covered; PR-029 on the contract |
+| FR-005 | plan.md § Summary 2, § Changes after the first plan review 2 | covered by C1, C2, C25 |
 | FR-006, FR-007, FR-010 | data-model.md rules 1, 2, 5 | covered |
-| FR-008 | data-model.md rule 3 | covered; PR-012 |
-| FR-009 | data-model.md rule 4, research R1 | covered |
-| FR-011 | plan.md § Changes after the first plan review 1 | covered by C9; PR-039 |
-| FR-012, SC-002 | plan.md § Implementation order 3, research R4 | covered by C11, C23; PR-011 |
-| FR-013 | plan.md § Constraints, research R3 | covered by C22; PR-020 |
-| FR-014, SC-005 | plan.md § Summary 4 | covered; PR-009 |
-| FR-015 | plan.md § Constraints | PR-009 |
-| FR-016, SC-003, SC-004 | plan.md § Implementation order 7 | covered |
-| FR-017 | plan.md § Implementation order 4, § Guide source text 2 | covered by C26; PR-015, PR-027, PR-032 |
-| FR-018, SC-006 | plan.md § Implementation order 7 | covered by C27, C28; PR-024, PR-030, PR-035 |
-| FR-019 | plan.md § Open for the maintainer 3 | covered by C30, C31; PR-022, PR-023 |
-| FR-020 | plan.md § Open for the maintainer 2 | covered by C29, C31; PR-030, PR-033 |
-| FR-021 | plan.md § Implementation order 4, § Changes after the prioritization decision | covered by C32; PR-032, PR-036 |
-| FR-022, SC-007 | plan.md § Implementation order 7 | C33, C34; PR-034, PR-037, PR-038, PR-040 |
+| FR-008 | data-model.md rule 3 | covered by C5, C11 |
+| FR-009 | data-model.md rule 4, research R1 | covered by C6, C7; PR-041, PR-042 |
+| FR-011 | plan.md § Changes after the first plan review 1 | covered by C9, C21 |
+| FR-012, SC-002 | plan.md § Implementation order 3, 9, § Open for the maintainer 5 | covered by C11, C23 |
+| FR-013 | plan.md § Constraints, research R3 | covered by C22, C35 |
+| FR-014, SC-005 | plan.md § Summary 4 | covered by C17, C15 |
+| FR-015 | plan.md § Constraints | covered by C15, C19, C20 |
+| FR-016, SC-003, SC-004 | plan.md § Implementation order 7 | covered by C18 |
+| FR-017 | plan.md § Implementation order 4, § Guide source text 2 | covered by C26, C36 |
+| FR-018, SC-006 | plan.md § Implementation order 7 | covered by C24, C27, C28 |
+| FR-019 | plan.md § Open for the maintainer 3 | covered by C30, C31 |
+| FR-020 | plan.md § Open for the maintainer 2 | covered by C29, C31 |
+| FR-021 | plan.md § Implementation order 4 | covered by C32, C36 |
+| FR-022, SC-007 | plan.md § Implementation order 7 | covered by C24, C33, C34; PR-043 |
 | SC-001 | data-model.md rule 1 | covered |
-| US2 scenario 8 | plan.md § Changes after the first plan review 1 | covered by C21; PR-039 |
-| US3 scenarios 8, 9 | plan.md § Changes after the prioritization decision | C32, C33; PR-037 |
+| US2 scenario 8 | plan.md § Changes after the first plan review 1 | covered by C21 |
+| US3 scenarios 8, 9 | plan.md § Changes after the prioritization decision | covered by C32, C33 |
+| PR-012 answer (exception handover and review obligation) | plan.md § Open for the maintainer 5, data-model.md rule 4 | covered by C5, C6, C11, C23, C30, C31; PR-041 |
 | AC3, AC6, AC8, AC12 | plan.md § Open for the maintainer | answers recorded; criteria stay open by the maintainer's decision |
 | AC10 | plan.md § Changes after the first plan review 2 | covered by C25 |
 | Shared defaults criteria 1 and 2 | plan.md § Summary 1 and 4 | covered by O11, O15, O23 |
 
 ## Assumptions challenged
 
-- The maintainer's restated text is a yes to the merged contract. Implicit in
-  every artifact that describes the text as signed off. PR-036.
-- A reply's opening can carry what matters, why, and what needs the user while
-  the coherence section opens on the objective and ends on the decision.
-  Unstated. PR-037.
-- Presentation clarification item 9 is left out of § Guide source text. Not a
-  finding: it assigns scope between #1181 and #1267 and holds no guide rule.
+- A handover keeps its key and changes its issue. Explicit in data-model.md
+  rule 4 and the maintainer's PR-012 answer. Untested, PR-041.
+- A readable `main` with no inventory is the only path that accepts every
+  exception. Explicit in research R1. Untested, PR-042.
 - `origin/main` is readable wherever the suite runs. Explicit in research R1.
 
 ## Reviewer disagreement
 
-- None identified. The testing review's disagreement on whether the record
-  names the two new defaults is PR-027's question, raised there as MINOR.
+- None identified. This review agrees with the testing review that TR-023 and
+  TR-024 aren't material, since C23 and its completion criterion verify every
+  owning issue whatever the automated check does.
 
 ## Strengths worth preserving
 
-- § Guide source text maps each of the five sections to its source and says
-  which parts are word for word and which are condensed, so C13, C26, and C32
-  have fixed text to pin.
-- The prioritization contract's item 6 states that ranking never removes a
-  required item, which keeps the new section from competing with the
-  required-information part of the record.
-- The PR-025 fix states the empty-`main` case in the same terms as rule 4, so
-  the two ratchets behave the same on the first baseline.
+- C23 turns the maintainer's PR-012 conditions into one walkthrough with a
+  merge hold, and the completion criteria repeat the hold, so the human
+  review obligation can't be skipped quietly.
+- Every grading case names a known failure, so each failing branch runs at
+  least once.
+- C26 and C32 pin the two sections word for word with only the heading level
+  free, and C36 covers the paraphrase a phrase check can't.
 
 ## Source freshness
 

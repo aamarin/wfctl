@@ -101,3 +101,32 @@
 - Signed off: plan.md c50e87a8d22cdf198f14b10c264579591326abdb
 - Reason: Round 3 found no blocker. Its three major and 20 minor findings were fixed as the reviewers suggested, and the maintainer approved the final prioritization and coherence wording as written. The fixes changed no approved section and added no policy. The one design call, handing an exception to a new owner, was accepted with each owning issue verified in PR review. A fourth round would only re-read approved text, and analyze cross-checks the plan against tasks.
 - Reviewed copy: compared
+
+## Review 2026-12-21T03:47Z
+
+- Verdict: satisfied
+- Reviewed: plan.md c50e87a8d22cdf198f14b10c264579591326abdb, spec.md 080145f1fb1448ada66eadbbdc8fccdee561b25a, .specify/memory/constitution.md absent, design.md 8f3a7028c954f9195fd95754d014c6fbe08f57cc, research.md 26c9ebef1d23c487887db4a165f140a49d31f8bd, data-model.md c68291b2182bd34d700e5764e4e055a5594094c8, quickstart.md ace2cdc07f74f7fa2bab9a2fdaa23d2fb479e03b, contracts/asking-inventory.md 120545802f4b0129639241799e0cf97f7da655a6, contracts/narrative-coherence.md 1a98a144bc7145fb9181b56d61d8d3a986b55233, contracts/information-prioritization.md 965ce34d9523afbcccc6be7f0d9a8f077c212fa3, test-plan.md (planned part) 3499c4232457699314e77b2206800d6a3c3982c2, testing-review.md 175e98b940ca6f021204a51d4460f3c6473a3068, agreed-scope.md fd4312b2188b0b83603c014039abf79e68a3b1c7, docs/architecture/shared-communication-standard.md 35cacb2d71cc4536111fe06fee2fea0bbf268320, docs/architecture/a-rule-is-expressed-as-a-check.md 81e9a7d67301935f73a6e3b97c9b06284310879f, docs/architecture/vendor-upstream-skills.md b2d02b2055d7b000b20c64d09668f7d1bae030d0, docs/architecture/agent-facts-stay-per-context.md 58d81f68e00a8bc29d8b2edabb4eb9c85a2caf7c, docs/architecture/testing-policy.md bca40e56c003a79802cd74d70cfe1add7656ed4b, plan-review.plan.md 56489c0d8b781ce7862f97d7332e4039060c4e4d (base)
+- Review type: re-review
+- Open: BLOCKER 0 · MAJOR 1 · MINOR 3 · Fixed since the earlier review: 23
+- Detail: /home/pfms/wfctl-specs/1181-decision-communication/plan-review.md
+- Reason: asked
+
+### Coverage
+
+| Check | Status |
+| --- | --- |
+| Deterministic checks | Clear |
+| Requirements and traceability | Outstanding (PR-044) |
+| Architecture and boundaries | Resolved (PR-012, PR-027 fixed) |
+| Adversarial implementation and verification | Outstanding (PR-043) |
+| Testing adequacy | Outstanding (PR-041, PR-042) |
+| Security and reliability | Deferred (the change edits agent guidance and a test; no trust boundary moves) |
+
+### Findings
+
+- **PR-036, PR-037, PR-038, MAJOR, fixed.** The maintainer approved the final prioritization and coherence wording, FR-022, SC-007, and C33 grade "without scanning the entire response", and the failure lists grade unrelated maintenance interrupting the decision.
+- **PR-009, PR-011, PR-012, PR-015, PR-020 to PR-024, PR-027 to PR-035, PR-039, PR-040, MINOR, fixed.** Fixed by the consolidated MINOR pass the maintainer authorized.
+- **PR-044, MAJOR, open.** The `Repeats: PR-004` family (PR-004, PR-029, PR-039) has three fixed findings and plan.md has no reassessment. Stands because the method asks for one at that count. It names no verification gap, and this round found no new stale cross-reference.
+- **PR-041, MINOR, open.** Carries TR-023: C6 doesn't show that an exception keeping its key with a changed issue passes.
+- **PR-042, MINOR, open.** Carries TR-024: P6 says the check has no fallback, though a readable `main` with no inventory accepts every exception.
+- **PR-043, MINOR, open.** C33 reads the "opening paragraph", where FR-022 and O36 say "the opening".

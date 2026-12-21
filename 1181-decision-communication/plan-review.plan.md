@@ -18,7 +18,7 @@ Links go into every asking skill that no other open branch owns. Skills owned el
 
 **Language/Version**: Python 3.11+, the repository's floor.
 **Primary Dependencies**: `tomllib` from the standard library to read the inventory. The change adds no runtime dependency.
-**Storage**: one TOML file under `tests/`. It adds nothing under `wfctl/` and no state.
+**Storage**: one TOML file under `tests/`, read by the test and by `.github/scripts/asking_exceptions.py`. It adds nothing under `wfctl/` and no state.
 **Testing**: `uv run pytest -q`, `uv run ruff check wfctl/ tests/`, `uv run mypy`, and `uv run wfctl install-skills --agent claude` followed by the existing install test.
 **Target Platform**: wherever the test suite runs, including CI on 3.11 and 3.13.
 **Project Type**: CLI with shipped agent skills.
@@ -42,7 +42,7 @@ The accepted records in force that bind this plan:
 The repository has no `.specify/memory/constitution.md`. The gates below come from `AGENTS.md` and `docs/architecture/testing-policy.md`, as recorded under Complexity Tracking.
 
 - [x] Validation plan exists: the five `wfctl verify` commands, the new inventory tests committed failing first, `install-skills` plus the install test, and the transcript grading.
-- [x] Complexity is justified: one TOML file and one test module's growth. Research R2 records why the simpler options fall short.
+- [x] Complexity is justified: one TOML file, one test module's growth, and one script that prints the outstanding-integrations table FR-019 asks for. Research R2 records why the simpler options fall short.
 - [x] Ownership is stated: the inventory file holds the classification, which only a person or agent reading each skill can make. The test computes the verdict from the inventory, the skill files, and `origin/main`'s inventory. No skill computes or stores either.
 - [x] Tests fail first, per `testing-policy.md`.
 - [x] Changes under `wfctl/agents/` get `uv run wfctl install-skills` and an exercise of the changed guide.
@@ -85,18 +85,19 @@ README.md                                                          # one paragra
 changes/1181.change.md                                             # release note
 ```
 
-**Structure Decision**: everything new lives in `tests/` beside the existing link tests, and the guide stays where PR #1257 put it. That way no installed path changes.
+**Structure Decision**: the inventory and its tests live in `tests/` beside the existing link tests, the table script lives in `.github/scripts/` beside the other CI scripts, and the guide stays where PR #1257 put it. That way no installed path changes.
 
 ## Implementation order
 
-1. Write the failing tests for C1 - C9 against a fake bundle and a fake `main` inventory, then commit them.
-2. Write `tests/asking_inventory.toml` from the state folder's inventory. Mark exceptions for the skills research R4 lists.
+1. Write the failing tests for C1 - C9, C21, C22, and C25 against a fake bundle and a fake `main` inventory, then commit them (PR-028).
+2. Write `tests/asking_inventory.toml` from the state folder's inventory. Mark exceptions for the skills research R4 lists, which no longer include `start-session`, since it already links in step 8 (PR-011).
 3. Add the link line to each asking skill or wrapper that no other branch owns, so C11 passes. Write C30 failing, then add `.github/scripts/asking_exceptions.py`.
 4. Write the guide tests C13, C14, C26, and C32 failing, then rewrite `asking-the-user.md`. Copy `contracts/information-prioritization.md` in word for word as the first shipped-default section and `contracts/narrative-coherence.md` as the second, and build the other three from § Guide source text.
 5. Write C17 failing, then add the README paragraph.
 6. Run `install-skills`, exercise the guide, and run C12.
-7. Grade the transcripts into `evaluation/grading.md`, with C5 and C8 graded in the state folder. The grading includes narrative coherence (C27, C28) and information prioritization (C33).
+7. Grade the transcripts into `evaluation/grading.md`, with C5 and C8 graded in the state folder. The grading includes narrative coherence (C27, C28), information prioritization (C33, C34), and the reuse check on #1267 evidence (C29) (PR-028).
 8. Add the release note and run the full verify.
+9. Before the PR opens, run the walkthroughs C23, C31, C35, and C36, and record their results in the PR body's validation section (PR-028).
 
 ## Changes after the first plan review
 
@@ -109,11 +110,11 @@ These override `data-model.md` and `research.md` where they differ.
 
 ## Changes after the maintainer's narrative coherence decision (2026-12-21)
 
-The maintainer added narrative coherence as a shipped default and approved its text, now in `contracts/narrative-coherence.md`. The guide's defaults become four sections, with coherence first. The coherence section takes over the organization instruction's overview and objective check and the business-objective rule, so the organization section drops them. The accepted record already names these defaults, so it stays as it is. FR-017 and FR-018, O29 - O31, and C26 - C28 cover it.
+The maintainer added narrative coherence as a shipped default and approved its text, now in `contracts/narrative-coherence.md`. At that point the guide's defaults became four sections, with coherence first. The prioritization decision below makes them five, with coherence second. The coherence section takes over the organization instruction's overview and objective check and the business-objective rule, so the organization section drops them. The accepted record names organization as a shipped default, and coherence sets how a reply is organized as a whole, so the record stays as it is (PR-027). FR-017 and FR-018, O29 - O31, and C26 - C28 cover it.
 
 ## Changes after the maintainer's information prioritization decision (2026-12-21)
 
-The maintainer added information prioritization as a shipped default, and its approved text is in `contracts/information-prioritization.md`. The guide's defaults become five sections, with prioritization first and coherence second. Prioritization takes over coherence step 5, which moves unchanged as its item 4, and the presentation clarification's item 6, so the organization section drops the rule against narration. The accepted record already names organization and progressive disclosure as defaults, so it stays as it is. FR-021, FR-022, SC-007, O35 - O37, and C32 - C34 cover it.
+The maintainer added information prioritization as a shipped default, and its approved text is in `contracts/information-prioritization.md`. The guide's defaults become five sections, with prioritization first and coherence second. Prioritization takes over coherence step 5, which becomes its item 4 joined with the maintainer's "separate unrelated maintenance" sentence, and the presentation clarification's item 6, so the organization section drops the rule against narration. The accepted record already names organization and progressive disclosure as defaults, so it stays as it is. FR-021, FR-022, SC-007, O35 - O37, and C32 - C34 cover it.
 
 ## Guide source text (PR-026)
 
@@ -183,6 +184,16 @@ The maintainer answered all three in a chat with the agent on 2026-12-21. The te
 1. E1 (AC3). The maintainer approves the consolidated method once, during PR review. That answer settles the review approach, not the method, so AC3 stays open until the PR review.
 2. E2 (AC6, AC12). Both criteria stay explicitly unverified, and no paid run is approved. Grading reuses #1267 evidence only where the tested behavior, the revision, and the evaluation conditions match, and lists every remaining gap separately. Deferred verification never counts as passed. #1181 stays open while any of its acceptance criteria is unresolved, so the PR body names #1181 without a closing keyword.
 3. E3 (AC8). The temporary exceptions for skills owned by other active branches are approved, and the safeguards against new exceptions, regressions, and unclassified skills stay. The maintainer updates the #1155 roadmap. The delivery adds `.github/scripts/asking_exceptions.py`, which prints one table of each outstanding skill, its owning issue, and its adoption status from `tests/asking_inventory.toml`. The PR body carries its output, and the table shrinks as each owner adopts the link, so the remaining integrations stay visible until adoption is complete.
+
+4. PR-036 (plan review round 3). The maintainer decides whether the final wording in `contracts/information-prioritization.md` stands as written. It merges their 2026-12-21 text with the agent's earlier draft, which added the two examples, "Put what matters most first", item 6, the clause joining coherence step 5 to their "separate unrelated maintenance" sentence in item 4, and the evaluation paragraph. PR-037 and PR-038 change the same grading text, so they wait on this answer too.
+
+   Answered by the maintainer in chat on 2026-12-21: they approve the final information prioritization and narrative coherence sections as written, with no further wording. The test plan's `Open clarifications` quotes the answer. PR-036 is applied, and both contracts are the text implementation copies. The history below records how the answer was reached.
+
+   Earlier the same day the maintainer partly answered. They support the additions in principle and asked to see the consolidated wording before approving it, so the wording stays open. They set two conditions: ranking keeps the business objective and needed context ahead of workflow constraints and approval requests, and only material, decision-relevant risks, costs, and uncertainty stay in the first reply, with minor concerns left to progressive disclosure unless a mandatory disclosure applies. Items 1 and 6 were revised for both. They approved both grading corrections for PR-037 and PR-038, which are applied. This answer isn't approval of the final wording, a fourth review round, or a plan sign-off.
+
+   On 2026-12-21 the maintainer approved the direction of both sections and authorized fixing the round 3 MINOR findings in one pass, within the agreed scope and with no new policy or architectural decision. Before recording final approval of the wording, they asked to see the complete current text of both sections, with confirmation that prioritization stays a separate responsibility from coherence. The wording stays open, and so do a fourth round and a plan sign-off.
+
+5. PR-012 (plan review round 3). Answered by the maintainer in chat on 2026-12-21. A branch can hand an exception to a new owner by editing the issue it names, as `data-model.md` rule 4 allows, provided the change stays visible, traceable, and tied to a valid owning issue, and the safeguards against silently adding exceptions stay intact. Rule 4 still rejects any exception `main` doesn't have, and the edit shows in the inventory diff and in the FR-019 table. The automated check confirms only the `#<n>` form, so the human reviewer verifies each owning issue during PR review, as O26 and C23 in the test plan require. That covers every exception, and for a handover it covers the new issue.
 
 ## Complexity Tracking
 
