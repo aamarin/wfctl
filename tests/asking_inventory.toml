@@ -98,7 +98,6 @@ types = ["comprehension", "decision"]
 asks = true
 why = "Asks the maintainer to sign off when a review can't run."
 types = ["approval", "decision"]
-exception = "#1246"
 conflict = "Keep the file to one sentence of at most 200 characters"
 
 ["skills/pattern-selection"]
@@ -113,7 +112,6 @@ why = "The review method writes a report and asks nothing; the plan-review comma
 asks = true
 why = "Asks the maintainer questions that check they understood the plan."
 types = ["comprehension"]
-exception = "#1041"
 conflict = "Ask exactly one primary question per turn"
 
 ["skills/pre-open"]
@@ -195,7 +193,6 @@ asks = true
 why = "Asks whether to go on when a checklist is incomplete."
 types = ["approval"]
 reached_through = "commands/speckit.implement.md"
-exception = "#1298"
 
 ["skills/speckit-orchestrate"]
 asks = true
@@ -351,9 +348,9 @@ reached_through = "skills/model-the-domain"
 
 ["commands/opening-a-change.md"]
 asks = true
-why = "Wrapper for opening-a-change, which owes its link."
+why = "Wrapper for opening-a-change."
 types = ["approval", "decision"]
-exception = "#1246"
+reached_through = "skills/opening-a-change"
 
 ["commands/pattern-selection.md"]
 asks = false
@@ -367,9 +364,9 @@ exception = "#1298"
 
 ["commands/plan-walkthrough.md"]
 asks = true
-why = "Wrapper for plan-walkthrough, which owes its link."
+why = "Wrapper for plan-walkthrough."
 types = ["comprehension"]
-exception = "#1041"
+reached_through = "skills/plan-walkthrough"
 
 ["commands/pre-open.md"]
 asks = true
@@ -436,7 +433,6 @@ reached_through = "skills/speckit-delivery-plan"
 asks = true
 why = "Asks the person to start a new session for an unreviewed plan, and wraps speckit-implement."
 types = ["approval"]
-exception = "#1298"
 
 ["commands/speckit.orchestrate.md"]
 asks = true
