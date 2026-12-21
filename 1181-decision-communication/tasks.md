@@ -46,7 +46,7 @@ description: 'Task list for decision communication (#1181)'
 
 ### Verification
 
-- `uv run pytest -q tests/test_asking_rules.py tests/test_asking_exceptions.py`
+- `uv run pytest -q tests/test_asking_rules.py`
 - `uv run ruff check wfctl/ tests/` and `uv run mypy`, which covers `.github/scripts/`
 - Each new test is seen failing before the checker exists, and the commit and failing line are recorded for the test plan's `Implementation` section (T046).
 
@@ -70,9 +70,9 @@ description: 'Task list for decision communication (#1181)'
 - [ ] T016 [US2] [O9] Write C11 in `tests/test_asking_rules.py`: the real inventory passes every rule against the real bundle, and each exception names an issue in `#<n>` form. Commit it failing, since `tests/asking_inventory.toml` doesn't exist yet; verify the test fails.
 - [ ] T017 [US2] Write `tests/asking_inventory.toml` from `inventory.md` in the state folder, with one entry for every skill folder and command file from T002. Give each asking entry its `types`, any `conflict`, and `reached_through` for each upstream-derived skill (research R3). Add exceptions only for the skills research R4 lists: `skills/resolving-engineering-findings`, `commands/plan-review.md`, and `commands/speckit.implement.md` (#1298), `skills/opening-a-change` (#1246), and `skills/plan-walkthrough` (#1041). Leave `start-session` without an exception, since it already links; verify with C11 failing only on the asking skills that still need their link.
 - [ ] T018 [US2] Add the link line naming `.agents/skills/start-session/references/asking-the-user.md` to each asking skill or wrapper under `wfctl/agents/` that no other open branch owns, and edit no upstream-derived file (FR-013); verify with C11 passing and the existing install test, C12 (`tests/test_asking_rules.py::test_every_link_opens_the_rules_in_an_installed_project`).
-- [ ] T019 [US2] [O32] Write C30 in `tests/test_asking_exceptions.py`: the table built from the inventory lists exactly the entries carrying an exception, each with its issue and the status `pending owner` (`data-model.md` § State changes), a fake inventory with one exception removed drops that row, and a missing or malformed inventory makes the script exit non-zero with a message naming the file. Commit it failing; verify the test fails.
+- [ ] T019 [US2] [O32] Write C30 in `tests/test_asking_rules.py`, beside the other inventory tests, as plan.md § Project Structure places them: the table built from the inventory lists exactly the entries carrying an exception, each with its issue and the status `pending owner` (`data-model.md` § State changes), a fake inventory with one exception removed drops that row, and a missing or malformed inventory makes the script exit non-zero with a message naming the file. Commit it failing; verify the test fails.
 - [ ] T020 [US2] Implement `.github/scripts/asking_exceptions.py`, which prints the outstanding-integrations table of each outstanding skill, its owning issue, and its adoption status from `tests/asking_inventory.toml` (FR-019); verify with C30 passing and `uv run mypy`.
-- [ ] T021 [US2] Validate User Story 2 with `uv run pytest -q tests/test_asking_rules.py tests/test_asking_exceptions.py`, `uv run ruff check wfctl/ tests/`, and `uv run mypy` — merge gate.
+- [ ] T021 [US2] Validate User Story 2 with `uv run pytest -q tests/test_asking_rules.py`, `uv run ruff check wfctl/ tests/`, and `uv run mypy` — merge gate.
 
 **Checkpoint**: every shipped skill and command has an entry, every asking skill links or carries an exception from R4's list, and the table script prints those exceptions.
 
@@ -179,7 +179,7 @@ description: 'Task list for decision communication (#1181)'
 
 Most tasks edit `tests/test_asking_rules.py`, so they run in order. These can run beside other work:
 
-- T019 and T020 (`tests/test_asking_exceptions.py` and `.github/scripts/asking_exceptions.py`) can run beside T022 - T026 once T017 exists.
+- T020 (`.github/scripts/asking_exceptions.py`) can run beside T022 - T026 once T019 is committed, since it edits no test file.
 - T039 and T040 (US4) can run beside Phase 5, since Phase 5 edits only the spec folder and the state folder.
 - T028 and T029 are reads and can run beside each other.
 
