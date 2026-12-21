@@ -779,7 +779,10 @@ def _findings(by_kind: dict[str, list[dict]], marks: dict) -> dict:
         if group not in GROUPS:
             groups[group] = _counts(own)
             continue
-        groups[group] = {**_round_counts(own, _carried([f for f in readable if f["group"] == group], doubtful)),
+        # Every stored finding, readable or not, since a defect that first
+        # shows in a round unreadable now is still a sibling's.
+        carried = _carried([f for f in by_kind["finding"] if f["group"] == group], doubtful)
+        groups[group] = {**_round_counts(own, carried),
                          "unknown": _round_counts([f for f in unknown if f["group"] == group])["distinct"]}
     return {"groups": groups, "security": _security(findings),
             "effort": _effort(findings, by_kind)}
