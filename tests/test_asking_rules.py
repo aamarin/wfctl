@@ -2,7 +2,7 @@
 
 wfctl ships one copy of the rules, in
 `start-session/references/asking-the-user.md`, and every skill that asks links
-to it (`questions-asked-by-shared-method`,
+to it (`shared-communication-standard`,
 `1181-asking-rules-reference-file`). An agent that follows a link to nothing
 asks without the rules and reports no error, so a link can break without anyone
 noticing (#1181).
