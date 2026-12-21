@@ -1312,7 +1312,7 @@ def test_the_release_note_credits_the_test_only_with_what_it_checks() -> None:
     assert "review checks that the issue is still open" in note.lower()
     # The maintainer's partial-delivery review of PR #1343: "Every shipped
     # skill and command that asks you something links to the guide" overstated
-    # the delivery, since seven links are still owed and an upstream-derived
+    # the delivery, since a link is still owed and an upstream-derived
     # skill loaded directly skips its wrapper's link.
     assert "every shipped skill and command that asks you something links" not in note.lower()
     assert "hasn't been shown" in note
