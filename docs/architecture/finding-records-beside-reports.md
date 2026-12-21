@@ -81,7 +81,7 @@ Plan review and testing review findings use the same finding record, at every pr
 
 A finding with no recorded disposition reads as undecided, never as resolved. This holds when a re-review carries the finding unchanged, too. The record doesn't change any gate. Whether an undecided finding holds the pipeline is decided by #1039, which owns plan review progression. PR comments still get no finding record.
 
-A finding record also carries the agent's judgment of the finding. Some findings need more than a disposition: one that is deferred, rejected, unverified, or escalated, or one that is material or of unknown materiality. Each of these records three things:
+A finding record also carries the agent's judgment of the finding. Some findings need more than a disposition: one that is deferred, rejected, unverified, or escalated, or one with no disposition yet. A fixed finding, `applied` or `accepted`, doesn't, whatever its materiality. Each of these records three things:
 
 1. `material`, which is `yes`, `no`, or `unknown`. It says whether the finding on its own justifies delaying the delivery.
 2. `requirement`, which names the requirement, invariant, or accepted decision the finding affects, as text.
