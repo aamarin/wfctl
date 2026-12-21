@@ -337,7 +337,7 @@ The round confirmed a structural defect in the guide. Items 1, 3, and 5 describe
 
 The two graders disagreed on one point. The variant's grader counted the housekeeping paragraph after the question as narration, and the main grader didn't.
 
-### Round 3: guide at 33405bf0 (blob 9002e06a), the guide this PR ships
+### Round 3: guide at 33405bf0 (blob 9002e06a), before d23f1814 changed item 5 (the PR ships blob 94bbed66)
 
 | Reply | U | R | C27 | C33 | C34 | C28 |
 | --- | --- | --- | --- | --- | --- | --- |
