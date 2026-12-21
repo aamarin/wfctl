@@ -317,7 +317,7 @@ finding, as step 5 of `writing-an-issue` says, because a security finding's
 draft never goes into `### Filing`. `wfctl store specs` pushes the scan file
 to `specs-trunk`, which can be public. Then ask about them in one message, with a
 separate question for each finding, since each filing is its own approval, as
-the guide's item 4 says. Settle each finding by its own answer:
+"Which approvals stay separate" in the shared rules says. Settle each finding by its own answer:
 
 1. **yes**: file it, then add its line at the end of `analysis-report.md` as
    the next paragraph says, and change `Not filed: waiting on the user.` to
