@@ -675,7 +675,7 @@ Blind v3 ran four scenarios the agents hadn't seen: two at session start (S1, pr
 3. On the four `main` builds, the reason for the recommendation appeared next to it in 1 of 16 session-start replies. A looser check that accepts any wording anywhere in the reply found it in 4 of 16. The release build gave it in 3 of 4.
 4. Maintenance, such as a settings warning, sat inside the decision in 13 of 20 session-start replies.
 
-The maintainer's feedback on the six readings agreed: the narration shouldn't lead, the objective and problem should come first, workflow status belongs after the decision, and the short replies read easily but leave out why the decision matters.
+The maintainer's feedback on the six readings agreed with items 1 to 4. The answers themselves stay private.
 
 M1's agents couldn't find the findings they were asked to work through, which is a fixture problem, so M1 is left out of the conclusions.
 
