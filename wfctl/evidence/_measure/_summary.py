@@ -882,8 +882,14 @@ def _pass_entries(by_kind: dict[str, list[dict]], calls: list[dict], marks: dict
         passes[review_pass["type"]].append(review_pass)
     found: list[dict] = []
     # One reviewer agent can write several passes, and each pass would take all
-    # of its calls. The first pass holds them, and each later one names it.
+    # of its calls. Its earliest pass of any type holds them, as `_breakdowns`
+    # credits them, and each later one names it.
+    names = {p["id"]: f"{kind} {n}" for kind, ordered in passes.items()
+             for n, p in enumerate(ordered, start=1)}
     first: dict[tuple, str] = {}
+    for review_pass in by_kind["review-pass"]:
+        if review_pass.get("writer"):
+            first.setdefault((review_pass.get("session"), review_pass["writer"]), names[review_pass["id"]])
     sharing: dict[str, list[str]] = defaultdict(list)
     for kind, ordered in sorted(passes.items()):
         group = f"{kind}-review.md"
@@ -895,7 +901,7 @@ def _pass_entries(by_kind: dict[str, list[dict]], calls: list[dict], marks: dict
             own = [c for c in calls if this.get("writer") and (c["session"], c.get("subagent")) == who]
             tokens, name = _linked(own), f"{kind} {number}"
             if this.get("writer"):
-                holder = first.setdefault(who, name)
+                holder = first[who]
                 if holder != name:
                     sharing[holder].append(name)
                     tokens = unavailable("tokens", "agent", "shared-agent") | {"counted_in": holder}
