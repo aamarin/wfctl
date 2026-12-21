@@ -703,6 +703,43 @@ def test_a_report_with_only_unknown_rounds_gives_no_review_range(
     assert _render._unknown_ownership(ownership) == line
 
 
+@pytest.mark.parametrize("rounds, findings, line", [
+    (0, [3, 3], "Unknown ownership: 3 review passes in the shared spec folder have no evidence tying "
+                "them to this branch, and the confirmed figures leave them out. Counting them, reviews "
+                "would be 5 instead of 2. Their token use is unknown."),
+    (1, [3, 6], "Unknown ownership: 3 review passes and 1 round in the shared spec folder have no "
+                "evidence tying them to this branch, and the confirmed figures leave them out. Counting "
+                "them, reviews would be 5 instead of 2, and findings 6 instead of 3. Their token use is "
+                "unknown."),
+])
+def test_a_report_with_unknown_passes_names_only_the_figures_they_change(
+        rounds: int, findings: list[int], line: str) -> None:
+    """C35, for O23. C32 dropped the figures that don't change only when every
+    review is the branch's. Unknown passes with no unknown round printed "and 0
+    rounds" and "findings 3 instead of 3", which reads as a difference."""
+    ownership = {"shared": True, "unknown": {"reviews": 3, "rounds": rounds},
+                 "confirmed": {"reviews": 2, "rounds": 0, "findings": findings[0]},
+                 "range": {"reviews": [2, 5], "rounds": [0, rounds], "findings": findings}}
+
+    assert _render._unknown_ownership(ownership) == line
+
+
+@pytest.mark.parametrize("unknown, line", [
+    ({"reviews": 0, "rounds": 1}, "reviews 5, 1 round of unknown ownership"),
+    ({"reviews": 0, "rounds": 2}, "reviews 5, 2 rounds of unknown ownership"),
+    ({"reviews": 3, "rounds": 2}, "reviews 5 confirmed, 3 unknown"),
+    ({"reviews": 0, "rounds": 0}, "reviews 5"),
+])
+def test_the_printed_review_count_says_when_only_rounds_are_unknown(unknown: dict, line: str) -> None:
+    """C36, for O23. `wfctl measure` prints a review count before anyone opens
+    the report. With only rounds unknown it printed "5 confirmed, 0 unknown",
+    which reads as nothing in doubt while the confirmed findings leave rounds
+    out."""
+    ownership = {"shared": True, "unknown": unknown, "confirmed": {"reviews": 5}}
+
+    assert _render._review_count(ownership, 5) == line
+
+
 def test_a_branch_none_of_whose_reviews_are_its_own_reads_no_total() -> None:
     """C27's report half, for O31. With no review confirmed, 0 would read as a
     branch that ran none and found nothing, so the report says the records
