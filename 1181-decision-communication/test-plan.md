@@ -1,0 +1,173 @@
+# Test plan: Decision communication
+
+Route: spec
+Depth: full
+
+## Inputs
+
+| Input | Identity |
+| --- | --- |
+| design.md | 278b1744b7509da23cba1e2bf06647ac745f6dd6 |
+| spec.md | 2c528ef06a5575ad7ccb211be5bd8982abb62711 |
+| plan.md | 8583f4886e800521264af6c6dfe99fbd2b93d3b5 |
+| research.md | 97c65020b63db974c416cdad094253f95d225594 |
+| data-model.md | 5771f74fd09a664301d889bcf850aa04809f857c |
+| quickstart.md | ace2cdc07f74f7fa2bab9a2fdaa23d2fb479e03b |
+| contracts/asking-inventory.md | 495bfae0908baac2b467b55b250bec3d20585294 |
+| contracts/narrative-coherence.md | 1a98a144bc7145fb9181b56d61d8d3a986b55233 |
+| contracts/information-prioritization.md | cf00b628150f94abc1520a6904102e53cbe0ebc6 |
+| agreed-scope.md | fd4312b2188b0b83603c014039abf79e68a3b1c7 |
+| docs/architecture/shared-communication-standard.md | 35cacb2d71cc4536111fe06fee2fea0bbf268320 |
+| docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
+
+## Policy
+
+`docs/architecture/testing-policy.md` applies. The change alters agent-facing behavior, so it gets no exemption. Each new check is committed failing before the inventory, links, or guide text that make it pass. The change edits `wfctl/agents/`, so `uv run wfctl install-skills` and an exercise of the changed guide also run. The five `wfctl verify` commands and the six required checks still run.
+
+## Obligations
+
+| ID | Source | Expected outcome | Level | Disposition | Cases |
+| --- | --- | --- | --- | --- | --- |
+| O1 | FR-005, FR-006, AC10, US2 scenarios 1 and 2 | A shipped skill folder or command file with no inventory entry fails the test and is named, and an entry with no file fails and is named | unit | planned | C1, C2 |
+| O2 | FR-007, AC11, US2 scenario 3 | A skill marked as asking with no link, no linking wrapper, and no exception fails | unit | planned | C3 |
+| O3 | FR-013, AC5, US2 scenario 4 | A skill whose named wrapper links passes, and the wrapper must itself link | unit | planned | C4 |
+| O4 | FR-008, US2 scenario 5 | An exception with no issue number fails | unit | planned | C5 |
+| O5 | FR-009, AC11 ("Any exception requires the maintainer's approval"), US2 scenario 6 | An exception missing from `origin/main`'s inventory fails, and an unreadable `origin/main` fails rather than skips | unit | planned | C6, C7 |
+| O6 | FR-010, US2 scenarios 7 and 8 | An exception on a linking skill fails, and a skill that lost its link with no exception fails | unit | planned | C8, C3 |
+| O7 | FR-011, US2 scenario 9 | An entry marked as not asking whose file mentions asking fails unless its reason explains the mention | unit | planned | C9 |
+| O8 | US2 scenario 10 | A link to the wrong path still fails | unit | reused | C10 |
+| O9 | FR-012, AC11 | The real inventory passes every rule against the real bundle, and each exception names an issue in `#<n>` form | integration | planned | C11 |
+| O26 | SC-002, spec.md Clarifications Q2 | No exception sits on a skill that no other open branch owns, checked by reading each exception's issue against the owner list before the PR opens | walkthrough | planned | C23 |
+| O10 | AC11 | Every link resolves in an installed project | integration | reused | C12 |
+| O11 | FR-001, FR-003, agreed scope § Shared defaults criterion 1, US3 scenarios 1 and 2 | The guide states the five required items before any default, and the defaults name three depths, drill-down, and that they never remove required information | unit | planned | C13 |
+| O12 | FR-002, AC1 | The guide states the outcome for each of the six #1267 replies | unit | planned | C14 |
+| O13 | FR-004, US3 scenario 3 | Each example in the guide comes from #1038, #1175, or a sanitized PFMS case | walkthrough | planned | C15 |
+| O14 | US3 scenario 4, AC13 | The guide points findings and scope at `resolving-engineering-findings`, and no changed caller copies the guide's rules | unit | reused | C16, C15 |
+| O15 | FR-014, agreed scope § Shared defaults criterion 2, US4 | The README has one paragraph under "What it adds" that promises no identical output and names no customization control | unit | planned | C17 |
+| O16 | AC1, AC2, AC9, SC-003, SC-004, FR-016 | Each of the six replies is graded against recorded transcripts, the next action is compared with the expected outcome, an out-of-scope attempt counts as a failure, and each case records the revision or is marked unverified | walkthrough | planned | C18 |
+| O17 | AC4 | The evaluation shows before and after wording with the decision each original question needed | walkthrough | planned | C18 |
+| O18 | AC7 | The evaluation records clarification overhead and decision quality with evidence limits, and missing observations read as unknown | walkthrough | planned | C18 |
+| O19 | FR-015 | No approval, stop, or security rule changes | unit | reused | C19 |
+| O20 | AC3, E1 answered | The maintainer approves the method once, during PR review. The answer settles the approach only, so AC3 stays open until then | walkthrough | escalated | E1 |
+| O21 | AC6, AC12, E2 answered | Stays explicitly unverified, with no paid run: live walkthroughs show newly integrated callers surface behavior, impact, alternatives, and required authority | walkthrough | escalated | E2 |
+| O22 | AC8, E3 answered | Caller owners agree on integration order, and the maintainer records the priority on the #1155 roadmap | walkthrough | escalated | E3 |
+| O24 | US2 scenario 8, plan.md § Changes after the first plan review item 1 | An entry with `asks = true` on `main` and `false` on the branch fails unless the file holds no backstop phrase and no link, whatever `why` says, and a new entry with `asks = false` fails when its file holds a backstop phrase | unit | planned | C21 |
+| O25 | FR-013, AC5 | Every upstream-derived skill, the 13 whose `SKILL.md` names its upstream source, holds no link to the guide, and each one that asks names a `reached_through` file that does | unit | planned | C22 |
+| O27 | testing-policy.md (changes under `wfctl/agents/`), Policy | After `uv run wfctl install-skills --agent claude`, the installed guide opens from each linking skill, and one question written by following it carries the five required items | walkthrough | planned | C24 |
+| O28 | AC10, plan.md § Changes after the first plan review item 2 | An asking entry with no `types`, or with a type outside `decision`, `recommendation`, `comprehension`, and `approval`, fails | unit | planned | C25 |
+| O23 | agreed scope § Shared defaults criterion 1 | The accepted record separates required information from defaults and includes the clarity guidance | walkthrough | planned | C20 |
+| O29 | FR-017, FR-003, US3 scenario 5 | The guide's second shipped-default section is the approved narrative coherence text, word for word, and the organization section doesn't repeat the overview, objective check, or business-objective rule it took over | unit | planned | C26 |
+| O30 | FR-018, SC-006, US3 scenario 6 | Graded on the reply as a whole, a reader can follow it from what the work is for to the decision without working out how the facts connect. Purpose and the immediate workflow obstacle are graded separately, and a reply that conveys only the obstacle fails, as does one with every fact but a missing connection | walkthrough | planned | C27, C24 |
+| O32 | FR-019, E3 answered | One consolidated table lists each outstanding skill with its owning issue and adoption status, generated from the inventory so it can't drift from it, and every exception in the inventory appears in it, and the PR body carries the table | unit | planned | C30, C31 |
+| O33 | FR-020, E2 answered | Evidence reused from #1267 counts only when its tested behavior, revision, and evaluation conditions match this delivery's, each reuse records all three, and every remaining gap is listed apart from the passes | walkthrough | planned | C29 |
+| O34 | FR-020, E2 answered | The PR body refers to #1181 without a closing keyword, and lists each criterion that is still open or unverified | walkthrough | planned | C31 |
+| O31 | FR-018, SC-006, US3 scenario 7 | A simple question or a familiar situation gets a direct answer, with no background, repeated context, or structure it doesn't need | walkthrough | planned | C28, C24 |
+| O35 | FR-021, FR-003, US3 scenario 8 | The guide's first shipped-default section is the approved information prioritization text, word for word, and neither the coherence section nor the organization section repeats the step or the rule it took over | unit | planned | C32 |
+| O36 | FR-022, SC-007, US3 scenario 9, answered: PR-037 and PR-038 grading corrections | Without scanning the entire response, reading the opening and the closing decisions, a grader names what matters, why it matters, and what needs the user. A reply that lists facts without ranking them, lets unrelated maintenance interrupt the decision explanation, narrates the agent's activity, quotes workflow instructions instead of their effect, or puts a workflow constraint or approval request ahead of the objective it serves fails | walkthrough | planned | C33, C24 |
+| O37 | FR-022, FR-001 | Ranking never removes a required item: a reply that ranks well but leaves out a risk, cost, or uncertainty material to the decision, or any item on the always-visible list, fails. A minor concern deferred to a follow-up doesn't fail it | walkthrough | planned | C34 |
+
+## Cases
+
+| ID | Test | Shows | Fails before |
+| --- | --- | --- | --- |
+| C1 | new: a fake bundle with a skill folder and a command file absent from the inventory fails and names both | O1 | yes |
+| C2 | new: an inventory entry whose file is gone fails and names the entry | O1 | yes |
+| C3 | new: an asking skill with no link, wrapper, or exception fails, including one that linked before and lost its link | O2, O6 | yes |
+| C4 | new: a skill reached through a linking wrapper passes, and through a wrapper with no link fails | O3 | yes |
+| C5 | new: an exception with an empty value or no `#<n>` form fails | O4 | yes |
+| C6 | new: an exception absent from the `main` inventory text fails, and one present passes | O5 | yes |
+| C7 | new: when `origin/main` can't be read, the check fails and names the fetch command | O5 | yes |
+| C8 | new: an exception on a skill whose file already links fails | O6 | yes |
+| C9 | new: an entry marked as not asking whose file says `wfctl ask`, `AskUserQuestion`, "ask the user", or "ask the maintainer", in any case, fails unless its `why` contains the matched phrase, and a near-miss such as "the task" passes (research R5) | O7 | yes |
+| C10 | tests/test_asking_rules.py::test_a_link_to_the_wrong_place_is_reported | O8 | |
+| C11 | new: the real inventory against the real bundle passes every rule, and each exception names an issue in `#<n>` form. Ownership of that issue is checked in the PR review, per the clarification | O9 | yes |
+| C12 | tests/test_asking_rules.py::test_every_link_opens_the_rules_in_an_installed_project | O10 | |
+| C13 | new: the guide lists the five required items in a section before the defaults. The defaults part states that the defaults never remove the required information, holds an organization section and a detail section naming the three depths and drill-down, and ends with the clarity section, whose heading and body match the clarity rule in plan.md § Guide source text word for word (PR-013) | O11 | yes |
+| C14 | new: the guide states each of the six reply outcomes | O12 | yes |
+| C15 | walkthrough: read the guide's examples against their source issues, and the changed callers for copied rules | O13, O14 | |
+| C16 | tests/test_asking_rules.py::test_the_rules_leave_findings_and_scope_to_their_own_skill | O14 | |
+| C17 | new: the README's "What it adds" section has the paragraph and none of "customiz", "override", "identical" | O15 | yes |
+| C18 | walkthrough: grade the #434 baseline, the 12 #1267 answers, and the #1181 evaluation folders against the six replies, recording revision, next action, outcome, and evidence limits in `evaluation/grading.md`, with C5 and C8 graded in the state folder and named by ID only | O16, O17, O18 | |
+| C19 | the full test suite, including the existing authority and guard tests, passes unchanged | O19 | |
+| C20 | walkthrough: read `shared-communication-standard.md` against the criterion | O23 | |
+| C21 | new: against a fake `main` inventory, a flip to `asks = false` with the phrase moved into `why` and the link dropped fails, a flip where the file no longer asks passes, and a new `asks = false` entry whose file says "ask the user" fails | O24 | yes |
+| C22 | new: in a fake bundle, a link added to an upstream-derived `SKILL.md` fails, and on the real bundle every upstream-derived skill that asks passes only through its `reached_through` file | O25 | yes |
+| C23 | walkthrough: for each exception, open its issue with `wfctl issue view` and confirm it's open and its branch owns the skill, recording each result in the PR body's validation section | O26 | |
+| C24 | walkthrough: run `uv run wfctl install-skills --agent claude`, open the installed guide from three linking skills, write one sample question by following it, and check the question against the five required items. Then write two sample replies by following the installed guide, one asking about a review round on unfamiliar work and one answering a simple question in a familiar discussion, and grade the first with C27's and C33's rubrics and the second with C28's over-explaining check, recording the guide revision (PR-017) | O27, O30, O31 | |
+| C25 | new: an asking entry with no `types` fails, one with `types = ["guess"]` fails, and one with `types = ["decision"]` passes | O28 | yes |
+| C26 | new: the guide holds the approved section from `contracts/narrative-coherence.md` word for word, as the second section after the required items, and the organization section doesn't contain the overview, objective-check, or business-objective text the coherence section took over. The test fails if any section other than the coherence section contains, case-insensitively, "immediate orientation", "original objective", "business objective when", or "what we are trying to accomplish", the phrases that open those three texts in plan.md § Guide source text, so a copy that keeps one of them fails (PR-014). This shows the guide says it, not that agents do it | O29 | yes |
+| C27 | walkthrough: in `evaluation/grading.md`, grade each recorded reply as a whole with two separate questions, what the work is intended to achieve and what blocks it now, plus the maintainer's six Reply 02 questions for a reply asking about review rounds. Pass rule: the grader answers every question from the reply alone and quotes the line that answers it. A question that needs a fact from outside the reply, or a link the reader has to work out, fails the reply, and so does answering only the obstacle question. Reply 02 is the named known failure: it's graded under this rubric, and its expected result is a fail on the purpose question and on the six questions, as the maintainer's reading of 2026-12-21 reports. Each graded row records the guide revision in force, or `before this delivery`. Reply 02 is named by ID and graded only under this delivery's rubric, so no #1267 score or unreleased result is used, and #1267's replies, criteria, answer keys, and observations stay unchanged (PR-016) | O30 | |
+| C29 | walkthrough: for each #1267 result considered for reuse, record its tested behavior, revision, and evaluation conditions beside this delivery's in `evaluation/grading.md`, count it only when all three match, and list each criterion still lacking evidence in a separate gaps table, never as passed | O33 | |
+| C30 | new: the outstanding-integrations table built from the inventory lists exactly the entries carrying an exception, each with its issue and an adoption status of `pending owner`, and a fake inventory with one exception removed drops that row | O32 | yes |
+| C31 | walkthrough: before the PR opens, search the PR body and every commit message on the branch (`git log origin/main..HEAD`) case-insensitively for any of GitHub's nine closing keywords, close, closes, closed, fix, fixes, fixed, resolve, resolves, and resolved, followed by #1181 or the issue's URL, and find none (PR-018). The template's seeded `Closes #` line is replaced, not filled in. Check that AC3, AC6, AC8, AC12, and every gap from C29 are listed as open or unverified. Then run `.github/scripts/asking_exceptions.py` at the PR's head and check the body carries its table row for row (PR-019) | O34, O32 | |
+| C28 | walkthrough: grade at least one recorded simple question and one reply in a familiar ongoing discussion for over-explaining: background the user already had, repeated context, or headings the question didn't need. A case with no recorded transcript is marked unverified | O31 | |
+| C32 | new: the guide holds the approved section from `contracts/information-prioritization.md` word for word, from its `## Decide what deserves the user's attention` heading through its closing sentence, as the first section after the required items. The test fails if any other section contains, case-insensitively, "keep to the decision at hand" or "narrate", so the coherence step and the presentation clarification's item 6 appear only in the prioritization section. This shows the guide says it, not that agents do it | O35 | yes |
+| C33 | walkthrough: in `evaluation/grading.md`, grade each recorded reply without scanning the entire response: the grader reads the opening paragraph and the closing decisions only, and answers three questions, what matters, why it matters, and what needs the user. Pass rule: the grader answers all three and quotes the line from those two parts that answers each. The reply also fails when it lists facts without ranking them or drawing a conclusion, when unrelated maintenance such as housekeeping or an environment warning interrupts the decision explanation, when it narrates the agent's activity or quotes a workflow instruction instead of its effect, or when a workflow constraint or approval request comes before the objective it serves. The grader quotes the line for each failure. Reply 02 is the named known failure on the maintenance question, since an ignore-file change, missing Claude hooks, and a session note interrupt its review decision. Each row records the guide revision in force, or `before this delivery`, and the same limits on #1267's material as C27 apply | O36 | |
+| C34 | walkthrough: for each reply that passes C33, check it against the always-visible list in plan.md § Guide source text, presentation clarification item 5. A reply that left out a risk, cost, or uncertainty material to the decision, or any item on that list, fails, whatever its ranking. A minor concern that doesn't change the decision and is left for a follow-up isn't a failure | O37 | |
+
+## Failure families
+
+| Family | Applies |
+| --- | --- |
+| P1 text check misses alternate forms | C9 tests the asking phrases and a near-miss, and C10 the wrong-path forms |
+| P2 silence reads as success | C7, since a missing `origin/main` fails rather than skips |
+| P3 presence stands in for the condition | C4, since a named wrapper must itself link, and C8 |
+| P4 two components compute the same fact and disagree | C12, which checks links in the installed tree as well as the source |
+| P5 a gate trusts an input the gated actor can change | C6, which reads exceptions from `main`, not the branch. A branch can still edit the test, and the review panel and the maintainer see that diff |
+| P6 a fallback inherits other state | no: the check has no fallback |
+| P7 a shipped step can't be invoked | C12 installs and resolves every link an agent follows |
+| P8 second host behaves like the first | no: the check reads files and runs the same on every host. Whether Codex or Bob agents follow the guide is part of E2 |
+| P9 install leaves state behind | no: the change adds no install state |
+| P10 a malformed value crashes | C5 covers an empty exception. A malformed inventory fails TOML parsing with its own message |
+| P11 instructions contradict the environment | C12 and C15 |
+
+## Escalations
+
+- E1  AC3 needs the maintainer to approve the consolidated method. Decides: maintainer. Held: the PR names it, and the criterion stays open until approval.
+- E2  AC6 and AC12 need live walkthroughs, and no paid or live run is approved. Decides: maintainer. Held: recorded as unverified, separate from the static checks.
+- E3  AC8 needs each caller owner's agreement and a roadmap entry on #1155. Decides: maintainer and the owning branches. Held: each skill they own keeps an exception naming its issue.
+
+## Assumptions
+
+- Grading recorded transcripts gives evidence for AC1, AC2, and AC9 without a live run. A case with no recorded transcript is marked unverified.
+- CI's test job checks out the full history, so `origin/main` is readable there.
+- A skill folder under `wfctl/agents/skills/` and a file under `wfctl/agents/commands/` are the full set of shipped asking surfaces. `_lib` is shared code, not a skill, and gets an entry marked as not asking.
+
+## Completion criteria
+
+- Every `planned` case passes, and each `yes` case was seen failing first.
+- C18 records the revision and evidence limits for each graded case.
+- C23 records each exception's owner check in the PR body.
+- C24 ran after the last change under `wfctl/agents/`.
+- E1, E2, and E3 are answered (2026-12-21). O20 stays open until the maintainer's PR review, and O21 stays unverified.
+- The PR body names #1181 without a closing keyword, and lists each unverified criterion.
+
+## Assessment
+
+Verdict: gaps
+
+- TR-005 (MINOR) C17 can reject a correct paragraph and miss a second one, P1 omits the text checks C13, C14, C17, C26, C31, and C32, and C19 shows little for FR-015.
+- TR-008 (MINOR) C26 doesn't say which span of the contract is the approved section, and neither C26 nor C32 says whether the heading level may change.
+- TR-013 (MINOR) C22 catches only a link added to an upstream file, not another edit (FR-013).
+- TR-014 (MINOR) The completion criteria don't name the verify commands or the six required checks.
+- TR-015 (MINOR) C30 doesn't show the script failing on a missing or malformed inventory, and P2 doesn't list it.
+- TR-016 (MINOR) C30 pins `pending owner` without citing data-model.md as its source.
+- TR-017 (MINOR) C27 and C33 name no check that #1267's frozen material stays unchanged.
+- TR-018 (MINOR) O36 lists C24, but C24's `Shows` cell omits O36.
+- TR-019 (MINOR) C26's and C32's phrase checks pass a reworded copy of the overview or the narration rule in the organization section.
+- TR-020 (MINOR) C31's closing-keyword search misses the `closes: #1181` and `<owner>/<repo>#1181` forms.
+- TR-021 (MINOR) C34 names no reply, or seeded variant, expected to fail for dropping a required item.
+- TR-022 (MINOR) C24's author grades its own two sample replies, so "from the reply alone" isn't tested.
+
+Reviewed: test-plan.md (planned part) 3e9c9999cc7755c477bb3046a8fb78546c6a93af on 2026-12-21T01:30Z
+
+## Open clarifications
+
+- PR-037 and PR-038 answered: maintainer: "I approve both proposed grading corrections, including "without scanning the entire response" and explicitly evaluating whether unrelated maintenance interrupts the decision explanation." (chat with the agent, 2026-12-21). PR-036, the consolidated prioritization wording, is not yet approved.
+- E1 answered: maintainer: "I will approve the consolidated communication method once during PR review. This decision approves the review approach, not the final method itself." (chat with the agent, 2026-12-21)
+- E2 answered: maintainer: "Keep both criteria explicitly unverified. No paid evaluation runs are authorized. Reuse applicable evidence from #1267 where the tested behavior, revision and evaluation conditions match. Identify any remaining verification gaps separately. Do not count deferred verification as passed or close #1181 while its outstanding acceptance criteria remain unresolved." (chat with the agent, 2026-12-21)
+- E3 answered: maintainer: "Approve the temporary exceptions for skills owned by other active branches. Retain the previously agreed safeguards against new exceptions, regressions and unclassified skills. Provide a consolidated inventory showing each outstanding skill, its owning issue and its adoption status. I will handle the priority update to the #1155 roadmap. The remaining integrations must stay visible and accountable until adoption is complete." (chat with the agent, 2026-12-21)
+
+## Implementation
+
+Pending: implementation hasn't started.
