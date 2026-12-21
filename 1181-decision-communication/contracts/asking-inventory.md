@@ -4,11 +4,13 @@
 ["skills/opening-a-change"]
 asks = true
 why = "Asks the maintainer to sign off when a review can't run."
+types = ["approval"]
 exception = "#1246"
 
 ["skills/speckit-clarify"]
 asks = true
 why = "Spec Kit's clarify asks one question at a time."
+types = ["decision", "recommendation"]
 reached_through = "commands/speckit.clarify.md"
 
 ["skills/code-review"]

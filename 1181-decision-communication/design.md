@@ -17,7 +17,7 @@ The accepted record `shared-communication-standard.md` sets the direction. This 
 3. **Add the link check.** A test reads the inventory and fails when a skill that asks doesn't reach the standard.
 4. **Add the README paragraph.** Under "What it adds", the README says agents get common guidance for explaining decisions and may phrase replies differently. It doesn't promise identical output, and it doesn't mention customization, since #1338 hasn't shipped.
 
-Grading the existing transcripts against the six replies from #1267 is free and runs before any live run. The grading also judges narrative coherence on each reply as a whole, with Reply 02 from #1267's evaluation as the failure case. It asks separately whether the reader understands what the work is for and what blocks it now, since knowing that a review limit was reached isn't knowing what the work should accomplish. It also checks that a simple or familiar case isn't over-explained. Each reply is also graded for prioritization: from its opening alone, a reader can name what matters, why it matters, and what needs them.
+Grading the existing transcripts against the six replies from #1267 is free and runs before any live run. The grading also judges narrative coherence on each reply as a whole, with Reply 02 from #1267's evaluation as the failure case. It asks separately whether the reader understands what the work is for and what blocks it now, since knowing that a review limit was reached isn't knowing what the work should accomplish. It also checks that a simple or familiar case isn't over-explained. Each reply is also graded for prioritization: without scanning the entire response, reading the opening and the closing decisions, a reader can name what matters, why it matters, and what needs them.
 
 ### How the inventory works
 
@@ -41,13 +41,13 @@ There's also a backstop for a wrong `asks = false`. An entry marked `false` whos
 
 This branch owns `asking-the-user.md`, `tests/test_asking_rules.py`, `tests/asking_inventory.toml`, and the README paragraph.
 
-Other branches own several of the asking skills, so their links wait for those owners to agree. `opening-a-change` belongs to #1246 and then #1147. `resolving-engineering-findings` belongs to #1298. `start-session` steps 7 - 8 belong to #434. `wfctl ask` and the auto-continue hook belong to #1239 and then #1310. Each of those skills gets an exception naming that issue. Link lines go in last, after each owner agrees, since an unannounced edit on another branch becomes a conflict nobody reviews.
+Other branches own several of the asking skills, so their links wait for those owners to agree. `opening-a-change` belongs to #1246 and then #1147. `resolving-engineering-findings` belongs to #1298. `start-session` steps 7 - 8 belong to #434. `wfctl ask` and the auto-continue hook belong to #1239 and then #1310. Each skill owned elsewhere that doesn't link yet gets an exception naming that issue. `start-session` already links in step 8, so it needs none. `wfctl ask` and the hook are code, not skills, so they have no inventory entry and need none either (PR-011). Link lines go in last, after each owner agrees, since an unannounced edit on another branch becomes a conflict nobody reviews.
 
 The findings method (`resolving-engineering-findings`) still decides whether a finding needs the maintainer. The standard only governs how the agent presents it.
 
 ## Key Assumptions to Validate
 
-1. The installed path `.agents/skills/start-session/references/asking-the-user.md` is the one link form agents follow. The existing install test (C13) checks that it resolves.
+1. The installed path `.agents/skills/start-session/references/asking-the-user.md` is the one link form agents follow. The existing install test (C12) checks that it resolves.
 2. Grading the #434 baseline, the 12 #1267 answers, and the #1181 evaluation folders is enough to show whether the guide changes how agents ask. Live runs need the maintainer's approval, at least 2 runs per revision, scoring blind to the cell, and a person's reading for comprehension.
 3. The word backstop catches most wrong `asks = false` entries. It can't catch a skill that asks in words the test doesn't list, so the first inventory is reviewed by a person in this PR.
 

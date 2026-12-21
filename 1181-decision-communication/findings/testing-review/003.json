@@ -40,6 +40,11 @@
       "finding": "TR-005",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 9a72a03a39e9d0fcfc9969ad3a90b59546975ceb"
+      },
       "same_as": "testing-review.md/002/TR-005"
     },
     {
@@ -61,6 +66,11 @@
       "finding": "TR-008",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 9a72a03a39e9d0fcfc9969ad3a90b59546975ceb"
+      },
       "same_as": "testing-review.md/002/TR-008"
     },
     {
@@ -96,6 +106,11 @@
       "finding": "TR-013",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 9a72a03a39e9d0fcfc9969ad3a90b59546975ceb"
+      },
       "same_as": "testing-review.md/002/TR-013"
     },
     {
@@ -103,6 +118,11 @@
       "finding": "TR-014",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 9a72a03a39e9d0fcfc9969ad3a90b59546975ceb"
+      },
       "same_as": "testing-review.md/002/TR-014"
     },
     {
@@ -110,6 +130,11 @@
       "finding": "TR-015",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 9a72a03a39e9d0fcfc9969ad3a90b59546975ceb"
+      },
       "same_as": "testing-review.md/002/TR-015"
     },
     {
@@ -117,6 +142,11 @@
       "finding": "TR-016",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 9a72a03a39e9d0fcfc9969ad3a90b59546975ceb"
+      },
       "same_as": "testing-review.md/002/TR-016"
     },
     {
@@ -124,37 +154,67 @@
       "finding": "TR-017",
       "severity": "minor",
       "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 9a72a03a39e9d0fcfc9969ad3a90b59546975ceb"
+      },
       "same_as": "testing-review.md/002/TR-017"
     },
     {
       "id": "testing-review.md/003/TR-018",
       "finding": "TR-018",
       "severity": "minor",
-      "status": "open"
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 9a72a03a39e9d0fcfc9969ad3a90b59546975ceb"
+      }
     },
     {
       "id": "testing-review.md/003/TR-019",
       "finding": "TR-019",
       "severity": "minor",
-      "status": "open"
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 9a72a03a39e9d0fcfc9969ad3a90b59546975ceb"
+      }
     },
     {
       "id": "testing-review.md/003/TR-020",
       "finding": "TR-020",
       "severity": "minor",
-      "status": "open"
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 9a72a03a39e9d0fcfc9969ad3a90b59546975ceb"
+      }
     },
     {
       "id": "testing-review.md/003/TR-021",
       "finding": "TR-021",
       "severity": "minor",
-      "status": "open"
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 9a72a03a39e9d0fcfc9969ad3a90b59546975ceb"
+      }
     },
     {
       "id": "testing-review.md/003/TR-022",
       "finding": "TR-022",
       "severity": "minor",
-      "status": "open"
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 9a72a03a39e9d0fcfc9969ad3a90b59546975ceb"
+      }
     }
   ]
 }

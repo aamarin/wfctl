@@ -20,8 +20,8 @@
 
 ## R4. Which skills get an exception
 
-- Decision: an exception only for skills owned by another open branch. Those are `start-session` (#434, since its steps 7 - 8 are #434's), `resolving-engineering-findings`, `commands/plan-review.md`, and `commands/speckit.implement.md` (#1298), `opening-a-change` (#1246), and `plan-walkthrough` (#1041). The final list comes from the inventory during implement. Every other asking skill gets its link on this branch.
-- Rationale: the handoff assigns each of those files to another branch, and an unannounced edit there becomes a conflict nobody reviews. `start-session` already links in step 8, so it needs no exception.
+- Decision: an exception only for skills owned by another open branch. Those are `resolving-engineering-findings`, `commands/plan-review.md`, and `commands/speckit.implement.md` (#1298), `opening-a-change` (#1246), and `plan-walkthrough` (#1041). The final list comes from the inventory during implement. Every other asking skill gets its link on this branch.
+- Rationale: the handoff assigns each of those files to another branch, and an unannounced edit there becomes a conflict nobody reviews. `start-session`'s steps 7 - 8 are #434's, but the skill already links in step 8, so it needs no exception and this branch doesn't edit it (PR-011).
 
 ## R5. The backstop phrases
 
