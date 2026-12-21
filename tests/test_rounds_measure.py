@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -418,6 +419,29 @@ def test_saving_a_round_logs_who_created_it_and_a_refused_save_logs_nothing(
     assert all(set(e) == ROUND_EVENT_FIELDS for e in found)
 
 
+def test_a_round_is_saved_with_the_warning_when_the_branchs_state_folder_cant_be_made(
+    repo: Path, spec: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Saving a round needed no state folder before the round event, so a
+    state folder wfctl can't create must cost the event and not the round.
+    The command made the folder before saving, and the error ended it with
+    no round and no warning (CodeRabbit on #1350)."""
+    folder = core.resolve_agent_dir(repo, git(repo, "branch", "--show-current"), create=False)
+    if folder.is_dir():
+        shutil.rmtree(folder)
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    # A file where the folder goes refuses it whoever runs the test, where a
+    # read-only parent doesn't stop root.
+    folder.write_text("")
+    reviewed(spec, tr_report(("TR-001", "MAJOR", "open")), "testing-review")
+
+    code, said = command(repo, monkeypatch, "--report", "testing-review")
+
+    assert code == 0, said
+    assert (spec / "findings" / "testing-review" / "001.json").is_file()
+    assert "⚠ round 001 is saved" in said
+
+
 def test_a_round_whose_event_cant_be_written_is_saved_and_reads_unknown(
     repo: Path, spec: Path, state: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -436,8 +460,8 @@ def test_a_round_whose_event_cant_be_written_is_saved_and_reads_unknown(
     assert code == 0, said
     assert (spec / "findings" / "testing-review" / "001.json").is_file()
     assert "✓ recorded 1 findings for testing-review round 001" in said
-    assert ("⚠ round 001 is saved, but wfctl couldn't log it to this branch, so its ownership "
-            "will read as unknown") in " ".join(said.split())
+    assert ("⚠ round 001 is saved, but wfctl couldn't log it to this branch, so in a shared spec "
+            "folder its ownership may read as unknown") in " ".join(said.split())
     start = _sources.event_records([{"ts": "2000-01-01T00:00:00Z", "event": "start", "step": "plan"}])
     summary = _summary.summarize(rec.merge(rec.Records(), [
         enrolled(), *start, *_sources.finding_records(folders_of(state), spec)]), shared=True)
