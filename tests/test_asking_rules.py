@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+import sys
 import tomllib
 from importlib.resources import files
 from pathlib import Path
@@ -568,3 +569,61 @@ def test_the_shipped_inventory_passes_every_rule() -> None:
     assert _INVENTORY.is_file(), f"{_INVENTORY.name} is missing"
     failures = _check(_AGENTS, _INVENTORY.read_text(), _main_inventory())
     assert failures == [], "\n".join(failures)
+
+
+_TABLE_SCRIPT = _REPO / ".github" / "scripts" / "asking_exceptions.py"
+
+
+def _table(inventory: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run([sys.executable, str(_TABLE_SCRIPT), str(inventory)],
+                          capture_output=True, text=True)
+
+
+def test_the_exceptions_table_lists_exactly_the_skills_still_owed_a_link(tmp_path: Path) -> None:
+    """C30. The PR body carries this table so the remaining integrations stay
+    visible until each owner adopts the link (FR-019). A row for a skill that
+    already links, or a missing row, would misstate what is still owed."""
+    inventory = tmp_path / "inventory.toml"
+    entries = """
+        ["skills/owed"]
+        asks = true
+        why = "Asks."
+        types = ["decision"]
+        exception = "#7"
+
+        ["commands/owed.md"]
+        asks = true
+        why = "Asks."
+        types = ["decision"]
+        exception = "#8"
+
+        ["skills/linked"]
+        asks = true
+        why = "Asks."
+        types = ["decision"]
+    """
+    inventory.write_text(entries)
+    full = _table(inventory)
+    assert full.returncode == 0, full.stderr
+    rows = [line for line in full.stdout.splitlines() if line.startswith("| `")]
+    assert rows == ["| `commands/owed.md` | #8 | pending owner |",
+                    "| `skills/owed` | #7 | pending owner |"]
+
+    inventory.write_text(entries.replace('exception = "#8"', ""))
+    fewer = _table(inventory)
+    assert [line for line in fewer.stdout.splitlines() if line.startswith("| `")] == [
+        "| `skills/owed` | #7 | pending owner |"]
+
+
+@pytest.mark.parametrize("text", [None, "not = [toml"])
+def test_the_exceptions_table_refuses_an_inventory_it_cannot_read(
+    tmp_path: Path, text: str | None,
+) -> None:
+    """C30, P2. An empty table would read as every owner having adopted the
+    link, so a missing or broken inventory fails and names the file."""
+    inventory = tmp_path / "inventory.toml"
+    if text is not None:
+        inventory.write_text(text)
+    result = _table(inventory)
+    assert result.returncode != 0
+    assert str(inventory) in result.stderr
