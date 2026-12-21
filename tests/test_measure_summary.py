@@ -557,9 +557,9 @@ def a_testing_pass(writer: str, minute: int, nth: int = 1) -> dict:
 
 
 def test_a_reviewer_agent_that_wrote_three_passes_is_counted_once() -> None:
-    """C5, for O5 and O6. Every pass took all of its writer's calls, so PFMS
-    #1496's testing passes 2, 3, and 4, written by one agent within a minute,
-    each reported 19,263 tokens. The first pass holds them, the next two say
+    """C5, for O5 and O6. Every pass took all of its writer's calls, so three
+    testing passes written by one agent within a minute each reported that
+    agent's whole token count. The first pass holds them, the next two say
     where they're counted, and a pass by another agent keeps its own."""
     records = make(
         enrollment(),

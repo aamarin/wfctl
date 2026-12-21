@@ -728,11 +728,12 @@ def _plan_passes(summary: dict) -> list[str]:
 
 
 def test_an_epic_child_leaves_out_the_reviews_its_folder_held_before_it_started(branch: Branch) -> None:
-    """C1, for O1 and O2. An epic child reads the epic's spec folder, so PFMS
-    #1496's measurement listed 18 plan reviews and 7 rounds, every one from
-    before #1496's first event. The branch's first own record here is the call
-    at 02:00, so the 01:00 section and both 01:00 rounds belong to the epic or
-    #636, and the 03:00 section is the branch's own reviewer's."""
+    """C1, for O1 and O2. An epic child reads the epic's spec folder, so its
+    measurement listed every plan review and round the folder held, including
+    those from before the child's first event. The branch's first own record
+    here is the call at 02:00, so the 01:00 section and both 01:00 rounds
+    belong to the epic or #636, and the 03:00 section is the branch's own
+    reviewer's."""
     epic = _epic(branch)
     _scan(epic, (1, "unsatisfied"), (3, "satisfied"))
     _round(epic, PLAN, 1, 1, "PR-001")
