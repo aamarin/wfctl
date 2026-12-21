@@ -432,9 +432,9 @@ def _record(repo_root: Path, spec_dir: Path, review: str, table: Path) -> tuple[
     prefix = f"{review}.md/{number:03d}"
     rows = _rows(read_table(table), reported)
     entries, elsewhere = _entries(repo_root, spec_dir, review, prefix, reported, rows, before, rounds)
+    recorded_at: str = current[2]["recorded_at"] if current else _review.utc_now()
     record = {
-        "format": FORMAT, "group": f"{review}.md", "run": number,
-        "recorded_at": current[2]["recorded_at"] if current else _review.utc_now(),
+        "format": FORMAT, "group": f"{review}.md", "run": number, "recorded_at": recorded_at,
         "reports": {f"{review}.md": digest}, "entries": entries,
     }
     missing = missing_entries(reported, record)
@@ -458,7 +458,7 @@ def _record(repo_root: Path, spec_dir: Path, review: str, table: Path) -> tuple[
         # never gets one, since nothing vouches for it.
         _write_list(spec_dir, listed | {n: _checksum(p) for n, p in round_files(spec_dir, PLAN) if n in vouched})
     saved = RecordedRound(review, number, len(entries), len(_undecided(entries)), path, True)
-    return saved, current is None, record["recorded_at"]
+    return saved, current is None, recorded_at
 
 
 def _rows(table: list[object], reported: list[Reported]) -> dict[str, dict]:
