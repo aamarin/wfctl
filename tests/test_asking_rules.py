@@ -1002,6 +1002,33 @@ def _approved(heading: str) -> str:
     return dict(_sections(_APPROVED.read_text()))[heading]
 
 
+# The maintainer's own wording for the sixth required item, given on
+# 2026-12-21. It is pinned word for word in the guide and the record, since a
+# paraphrase could narrow what "enough context" covers.
+_MINIMUM_CONTEXT = (
+    "When requesting a consequential decision, provide enough context for the "
+    "user to understand the intended outcome, why the situation matters, and how "
+    "the available choices affect that outcome. Use the context already "
+    "established in the conversation."
+)
+
+
+def _record_decision() -> str:
+    text = (_REPO / "docs" / "architecture" / "shared-communication-standard.md").read_text()
+    return " ".join(text.split("## Decision", 1)[1].split("## Boundary", 1)[0].split())
+
+
+def test_the_record_and_the_guide_carry_the_same_six_required_items() -> None:
+    """The coherence default also asks for the business context, but #1338
+    lets a user turn a default off. Minimum decision context is required so
+    that turning the default off can't remove it, and the guide and the record
+    have to agree on the wording."""
+    decision = _record_decision()
+    assert _MINIMUM_CONTEXT in decision
+    assert "6. Minimum decision context." in decision
+    assert "These six are always included" in _RULES.read_text()
+
+
 def test_the_guide_states_the_required_information_before_the_defaults() -> None:
     """C13. A default can be overridden later (#1338) and the required
     information can't, so a reader has to be able to tell the two apart. The
@@ -1013,8 +1040,10 @@ def test_the_guide_states_the_required_information_before_the_defaults() -> None
     required = " ".join(body for _, body in guide[:split]).lower()
     for item in ("who decides", "material risks, unknowns, and costs",
                  "what each approval permits, and what stays pending",
-                 "which approvals stay separate", "when to wait for an answer"):
+                 "which approvals stay separate", "when to wait for an answer",
+                 "minimum decision context"):
         assert item in required, item
+    assert _MINIMUM_CONTEXT in " ".join(body for _, body in guide[:split])
 
     defaults = dict(guide[split:])
     assert "never remove the required information" in defaults[_DEFAULTS]
