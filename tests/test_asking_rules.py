@@ -1029,6 +1029,21 @@ def test_the_record_and_the_guide_carry_the_same_six_required_items() -> None:
     assert "These six are always included" in _RULES.read_text()
 
 
+def test_each_required_item_says_what_the_reply_states() -> None:
+    """C24 round 2: a fresh-context writer followed the guide, and a separate
+    grader failed both decision replies. Neither said it would wait for the
+    answer, the push question never said the push was the maintainer's call,
+    and the review reply said what a yes permits for only one of three
+    options. Items 1, 3, and 5 described what the agent does, not what the
+    reply says, so the writer had nothing telling it to state them."""
+    guide = _guide()
+    split = [heading for heading, _ in guide].index(_DEFAULTS)
+    required = " ".join(" ".join(body.split()) for _, body in guide[:split])
+    assert "say so in the reply, and say why" in required
+    assert "For each option that needs their approval" in required
+    assert "Say in the reply that you'll wait for their answer" in required
+
+
 def test_the_guide_states_the_required_information_before_the_defaults() -> None:
     """C13. A default can be overridden later (#1338) and the required
     information can't, so a reader has to be able to tell the two apart. The
