@@ -141,13 +141,15 @@ def _unknown_ownership(ownership: dict) -> str:
     # One pass alone takes the singular. A round beside it makes two things.
     one = unknown["reviews"] == 1 and not unknown["rounds"]
     has, them, their = ("has", "it", "Its") if one else ("have", "them", "Their")
+    # After "It is between", "Its" would read as the review total's.
+    theirs = "That pass's" if one else "Their"
     if not confirmed["reviews"]:
         between = f"It is between {reach['reviews'][0]} and {reach['reviews'][1]} reviews"
         # A findings range the unknown reviews don't widen would read as a difference.
         if reach["findings"][1] != confirmed["findings"]:
             between += f", and findings are between {reach['findings'][0]} and {reach['findings'][1]}"
         return (f"Unknown ownership: none of the {held} in the shared spec folder can be tied to this "
-                f"branch, so the records can't establish its review total. {between}. {their} token use "
+                f"branch, so the records can't establish its review total. {between}. {theirs} token use "
                 "is unknown.")
     counting = f"reviews would be {reach['reviews'][1]} instead of {confirmed['reviews']}"
     # A figure the unknown reviews don't change would read as a difference.

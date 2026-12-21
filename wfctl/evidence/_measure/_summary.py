@@ -103,7 +103,7 @@ def summarize(records: Records, *, records_sha: str = "", mixed: bool = False,
     evidence = {kind: (calls if kind == "call" else all_events if kind == "event" else by_kind[kind])
                 for kind in _EVIDENCE}
     breakdowns = _breakdowns(calls, attribute(evidence), call_seconds, compactions,
-                             by_kind["review-pass"])
+                             _token_holders(by_kind["review-pass"], marks))
 
     reviews, rounds, findings = (_reviews(by_kind, calls, marks), _round_entries(by_kind, marks),
                                  _findings(by_kind, marks))
@@ -375,14 +375,28 @@ def _row(rows: dict[str, Counter], key: str, record: dict, seconds: float = 0) -
         rows[key][name] += record.get(name) or 0
 
 
-def _breakdowns(calls: list[dict], labels: dict[str, Label], shares: dict[str, float],
-                compactions: list[dict], passes: list[dict]) -> dict:
-    # A reviewer agent that wrote several passes is credited to its first,
-    # as `_pass_entries` credits its tokens.
-    by_writer: dict[tuple, str] = {}
+def _token_holders(passes: list[dict], marks: dict) -> dict[tuple, str]:
+    """The pass ID holding each reviewer agent's calls, by session and writer.
+    An agent can write several passes, and each would take all of its calls,
+    so one holds them: its earliest confirmed pass, or its earliest pass when
+    none is confirmed. An unknown pass reports no tokens, so an agent whose
+    first pass is unknown would otherwise show the branch's own calls on no
+    row. `_pass_entries` and `_breakdowns` both read this, so the review table
+    and the iteration breakdown credit the same pass."""
+    holders: dict[tuple, str] = {}
     for review_pass in passes:
         if review_pass.get("writer"):
-            by_writer.setdefault((review_pass["session"], review_pass["writer"]), review_pass["id"])
+            holders.setdefault((review_pass["session"], review_pass["writer"]), review_pass["id"])
+    for review_pass in reversed(passes):
+        if review_pass.get("writer") and marks["passes"][review_pass["id"]]["review"] == _CONFIRMED:
+            holders[(review_pass["session"], review_pass["writer"])] = review_pass["id"]
+    return holders
+
+
+def _breakdowns(calls: list[dict], labels: dict[str, Label], shares: dict[str, float],
+                compactions: list[dict], by_writer: dict[tuple, str]) -> dict:
+    # A reviewer agent that wrote several passes is credited to the pass
+    # `_token_holders` names, as `_pass_entries` credits its tokens.
     tables: dict[str, dict[str, Counter]] = {
         name: defaultdict(Counter) for name in ("role", "stage", "position", "model", "iteration")}
     # Each stage row's split by basis, and the unattributed row's by reason.
@@ -901,15 +915,11 @@ def _pass_entries(by_kind: dict[str, list[dict]], calls: list[dict], marks: dict
     for review_pass in by_kind["review-pass"]:
         passes[review_pass["type"]].append(review_pass)
     found: list[dict] = []
-    # One reviewer agent can write several passes, and each pass would take all
-    # of its calls. Its earliest pass of any type holds them, as `_breakdowns`
-    # credits them, and each later one names it.
+    # One reviewer agent can write several passes. The pass `_token_holders`
+    # names holds its calls, and each other one names that pass.
     names = {p["id"]: f"{kind} {n}" for kind, ordered in passes.items()
              for n, p in enumerate(ordered, start=1)}
-    first: dict[tuple, str] = {}
-    for review_pass in by_kind["review-pass"]:
-        if review_pass.get("writer"):
-            first.setdefault((review_pass.get("session"), review_pass["writer"]), names[review_pass["id"]])
+    first = {who: names[pass_id] for who, pass_id in _token_holders(by_kind["review-pass"], marks).items()}
     sharing: dict[str, list[str]] = defaultdict(list)
     for kind, ordered in sorted(passes.items()):
         group = f"{kind}-review.md"
