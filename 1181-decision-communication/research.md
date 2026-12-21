@@ -25,7 +25,8 @@
 
 ## R5. The backstop phrases
 
-- Decision: `wfctl ask`, `AskUserQuestion`, `ask the user`, and `ask the maintainer`, matched without regard to case. An `asks = false` entry passes only when its `why` contains the matched phrase, which shows the author saw the mention.
+- Decision: `wfctl ask`, `AskUserQuestion`, `ask the user`, `ask the maintainer`, and `ask the person`, each also as "asks", plus an imperative `ask for`, `ask whether`, `ask which`, `ask if`, and `ask in the conversation`. The match ignores case and allows a line break between words, since the skills are hard-wrapped. An `asks = false` entry passes only when its `why` contains the matched phrase as it reads on one line, which shows the author saw the mention.
+- Update: the first four phrases were the original decision. The two code reviews on the implementation found asking skills the original four missed, and added the rest.
 - Rationale: these are the phrases the inventory found in every asking skill it read. A near-miss such as "the task" doesn't match because the match needs the whole phrase.
 
 ## R6. Grading the transcripts
