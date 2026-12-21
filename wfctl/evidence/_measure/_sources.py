@@ -45,22 +45,29 @@ _AUTHORIZATION_FIELDS = ("issue", "authorization", "delivery", "added", "approve
 # What a `review-round` event says about the round it logged. Each is checked
 # for its type, since a round number written as text would otherwise confirm
 # a round wfctl never logged.
+#
+# The checksum is required but never compared. A round's identity is its
+# `recorded_at`, set once when the round is created. Later saves rewrite the
+# file, so a checksum that no longer matches can't tell a correction from
+# another branch's write. It's required because wfctl always writes it, so
+# an entry without one is incomplete, and an incomplete entry never confirms
+# a round (`measurement-evidence-kept-with-specs`).
 _ROUND_CHECKS: dict[str, Callable[[object], bool]] = {
     "review": lambda v: v in REVIEWS,
     "round": lambda v: type(v) is int and v >= 1,
     "created": lambda v: isinstance(v, bool),
+    "checksum": lambda v: isinstance(v, str) and bool(re.fullmatch(r"[0-9a-f]{64}", v)),
 }
 _ROUND_EVIDENCE: dict[str, Callable[[object], bool]] = {
     "recorded_at": is_utc,
-    "checksum": lambda v: isinstance(v, str) and bool(re.fullmatch(r"[0-9a-f]{64}", v)),
 }
 
 
 def _round_fields(event: dict) -> dict:
     """The round a `review-round` event names, or nothing when the review, the
-    number, or whether it created the round is missing or mistyped. Without
-    all three the event confirms no round, so its other fields aren't kept
-    either."""
+    number, whether it created the round, or its checksum is missing or
+    mistyped. Without all four the event confirms no round, so its other
+    fields aren't kept either."""
     if not all(name in event and ok(event[name]) for name, ok in _ROUND_CHECKS.items()):
         return {}
     return {name: event[name] for name, ok in (_ROUND_CHECKS | _ROUND_EVIDENCE).items()
