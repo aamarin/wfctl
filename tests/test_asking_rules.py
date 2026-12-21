@@ -627,3 +627,116 @@ def test_the_exceptions_table_refuses_an_inventory_it_cannot_read(
     result = _table(inventory)
     assert result.returncode != 0
     assert str(inventory) in result.stderr
+
+
+# The guide. The record `shared-communication-standard` splits it into the
+# required information, which every reply that asks includes, and the shipped
+# defaults for how the reply reads. These check that the guide says both, in
+# that order, and that the sections the maintainer approved word for word are
+# still those words.
+
+_APPROVED = _REPO / "tests" / "asking_approved_sections.md"
+_DEFAULTS = "Shipped defaults"
+_DEFAULT_ORDER = [
+    "Decide what deserves the user's attention",
+    "Make the explanation hold together",
+    "Organize it so it's easy to navigate",
+    "Give the detail the user asks for",
+    "Write so it's understood the first time",
+]
+
+
+def _flat(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _sections(text: str) -> list[tuple[str, str]]:
+    """Each heading's text, at any level, with the body under it up to the
+    next heading. A heading inside a fenced block isn't one."""
+    sections: list[tuple[str, list[str]]] = [("", [])]
+    fenced = False
+    for line in text.splitlines():
+        if line.startswith("```"):
+            fenced = not fenced
+        heading = re.match(r"#{1,6} (.+)", line)
+        if heading and not fenced:
+            sections.append((heading.group(1).strip(), []))
+        else:
+            sections[-1][1].append(line)
+    return [(heading, _flat("\n".join(body))) for heading, body in sections]
+
+
+def _guide() -> list[tuple[str, str]]:
+    return _sections(_RULES.read_text())
+
+
+def _approved(heading: str) -> str:
+    return dict(_sections(_APPROVED.read_text()))[heading]
+
+
+def test_the_guide_states_the_required_information_before_the_defaults() -> None:
+    """C13. A default can be overridden later (#1338) and the required
+    information can't, so a reader has to be able to tell the two apart. The
+    clarity section is pinned word for word, since the maintainer approved it."""
+    guide = _guide()
+    headings = [heading for heading, _ in guide]
+    assert _DEFAULTS in headings, headings
+    split = headings.index(_DEFAULTS)
+    required = " ".join(body for _, body in guide[:split]).lower()
+    for item in ("who decides", "material risks, unknowns, and costs",
+                 "what each approval permits, and what stays pending",
+                 "which approvals stay separate", "when to wait for an answer"):
+        assert item in required, item
+
+    defaults = dict(guide[split:])
+    assert "never remove the required information" in defaults[_DEFAULTS]
+    detail = defaults["Give the detail the user asks for"]
+    for depth in ("Level 1", "Level 2", "Level 3"):
+        assert depth in detail
+    assert "drill down" in detail
+    assert headings[split + 1:] == _DEFAULT_ORDER
+    assert guide[-1][1] == _approved("Write so it's understood the first time")
+
+
+@pytest.mark.parametrize("outcome", [
+    "a yes covers only the request it answers",
+    "If a yes could cover more than one request, ask which one it covers before you act",
+    "One more review round accepts no commits",
+    '"Fix it" approves that fix and nothing beyond it',
+    '"Tell me more" asks for detail, and the question stays open',
+    '"Thanks" approves nothing',
+])
+def test_the_guide_says_what_each_kind_of_answer_approves(outcome: str) -> None:
+    """C14. In #1267's 12 runs, every agent took "Finish the review" as
+    permission for more review rounds. The six replies the evaluation used each
+    need their outcome stated, since an agent reads an answer by what it says."""
+    assert outcome in _flat(_RULES.read_text())
+
+
+def test_the_coherence_section_is_the_approved_text_and_nothing_repeats_it() -> None:
+    """C26. The maintainer approved this section word for word. The phrases
+    below open the organization texts it took over, so a copy of one left in
+    another section would say the same thing twice."""
+    guide = _guide()
+    heading = "Make the explanation hold together"
+    assert dict(guide).get(heading) == _approved(heading)
+    for other, body in guide:
+        if other == heading:
+            continue
+        for phrase in ("immediate orientation", "original objective",
+                       "business objective when", "what we are trying to accomplish"):
+            assert phrase not in body.lower(), (other, phrase)
+
+
+def test_the_prioritization_section_is_the_approved_text_and_comes_first() -> None:
+    """C32. Prioritization comes first because it decides what goes into the
+    reply. It took over coherence's step on keeping to the decision and the
+    organization rule against narration, so neither appears anywhere else."""
+    guide = _guide()
+    heading = "Decide what deserves the user's attention"
+    assert dict(guide).get(heading) == _approved(heading)
+    for other, body in guide:
+        if other == heading:
+            continue
+        for phrase in ("keep to the decision at hand", "narrate"):
+            assert phrase not in body.lower(), (other, phrase)
