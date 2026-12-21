@@ -43,11 +43,12 @@ conflict = "ask questions one at a time"
 
 ["skills/clean-code"]
 asks = false
-why = "Guides how code reads, and asks nothing."
+why = "Guides how code reads, and asks nothing. Its \"Ask whether the caller should instead\" is a question the agent asks itself."
 
 ["skills/code-review"]
-asks = false
-why = "Reports a verdict and asks nothing."
+asks = true
+why = "Asks the user which diff to review when the target they named is ambiguous (ask if ambiguous)."
+types = ["decision"]
 
 ["skills/design-levels"]
 asks = true
@@ -104,7 +105,7 @@ why = "Guides which mechanism to choose, and asks nothing."
 
 ["skills/plan-review"]
 asks = false
-why = "The review method writes a report and asks nothing; the plan-review command decides what goes to the maintainer."
+why = "The review method writes a report and asks nothing; the plan-review command decides what goes to the maintainer. Its \"ask whether its trigger\" is a question the reviewer asks of a requirement."
 
 ["skills/plan-walkthrough"]
 asks = true
@@ -136,8 +137,9 @@ asks = false
 why = "Reports security findings and asks nothing."
 
 ["skills/scaffold-tracker"]
-asks = false
-why = "Writes a tracker config and asks nothing."
+asks = true
+why = "Asks the user for the tracker's name, its verbs, and the command for each verb before it writes the config."
+types = ["decision"]
 
 ["skills/security-and-hardening"]
 asks = false
@@ -145,7 +147,7 @@ why = "Reached only through reviewing-security, which reads it as a reviewer, so
 
 ["skills/software-design-decisions"]
 asks = false
-why = "Writes a design record and asks nothing."
+why = "Writes a design record and asks nothing. \"Ask for the root\" means asking `wfctl arch-root`, and \"Ask whether the record is really there\" is a check the agent runs."
 
 ["skills/speckit-analyze"]
 asks = true
@@ -220,8 +222,9 @@ why = "Asks the maintainer about escalated test-plan questions."
 types = ["decision"]
 
 ["skills/testing-review"]
-asks = false
-why = "Writes findings in a fixed format ending in `→ ask the maintainer · Decides: maintainer`, and its caller does the asking."
+asks = true
+why = "Asks in the conversation before an in-place review, and asks the maintainer to confirm an answer given only in a conversation. Its findings end in `→ ask the maintainer · Decides: maintainer` for the caller to ask."
+types = ["approval", "decision"]
 
 ["skills/testing-strategy"]
 asks = true
@@ -261,7 +264,7 @@ why = "Writes a handoff and asks nothing."
 
 ["skills/writing-a-scan-file"]
 asks = false
-why = "Writes a scan file and asks nothing."
+why = "Writes a scan file and asks nothing. \"Ask for the folder\" and \"Ask for the root\" mean asking wfctl, and \"Ask whether the file is really there\" is a check the agent runs."
 
 ["skills/writing-an-issue"]
 asks = true
@@ -431,7 +434,7 @@ types = ["decision"]
 
 ["commands/speckit.tasks.md"]
 asks = false
-why = "Wrapper for speckit-tasks, which reads the maintainer's recorded answers and asks nothing."
+why = "Wrapper for speckit-tasks, which reads the maintainer's recorded answers and asks nothing. It says the post-code testing review asks the maintainer to confirm an answer, which testing-review does."
 
 ["commands/start-session.md"]
 asks = true
@@ -444,8 +447,9 @@ asks = false
 why = "Runs `wfctl store specs` and reports what it printed."
 
 ["commands/store-state.md"]
-asks = false
-why = "Runs `wfctl store state` and reports what it printed."
+asks = true
+why = "When the user asked to store only part of the state, it asks whether to store all of it, and waits for a yes."
+types = ["approval"]
 
 ["commands/test-planning.md"]
 asks = true

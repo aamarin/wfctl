@@ -24,7 +24,7 @@ it. But don't rubber-stamp — a soft review is a failed review.
 ## Step 1 — Pick the review target
 
 A review is always the diff between two points. Resolve the target the user named
-(ask if ambiguous):
+(ask if ambiguous). Before you ask, read `.agents/skills/start-session/references/asking-the-user.md` and follow it.
 
 | Target | Diff to review |
 |--------|----------------|

@@ -251,6 +251,8 @@ numeric tracker; an invalid or missing value falls back to `\d+`.
 
 ## Steps
 
+Before you ask the user each question below, read `.agents/skills/start-session/references/asking-the-user.md` and follow it.
+
 1. **Ask for the tracker name** (lowercase, e.g. `jira`, `linear`). The file will
    be `.agents/trackers/<name>.json`. Don't use `github`: that name always runs
    the backend built into wfctl, so a `github.json` here is never read.

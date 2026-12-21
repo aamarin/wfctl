@@ -197,8 +197,11 @@ _TYPES = {"decision", "recommendation", "comprehension", "approval"}
 _FIELDS = {"asks", "why", "reached_through", "exception", "types", "conflict"}
 _ISSUE = re.compile(r"#\d+")
 # Whole phrases only, so "the task the user named" doesn't match "ask the user"
-# (research R5).
-_PHRASES = re.compile(r"\b(wfctl ask|AskUserQuestion|ask the user|ask the maintainer)\b",
+# (research R5). The second line holds the forms the first code review found
+# in four entries marked as not asking: a third-person "asks", and an
+# imperative "Ask" followed by what it asks about rather than by "the user".
+_PHRASES = re.compile(r"\b(wfctl ask|AskUserQuestion|asks? the (?:user|maintainer)"
+                      r"|ask (?:for|whether|which|if|in the conversation))\b",
                       re.IGNORECASE)
 # A file taken from another project ends on this line, which
 # `tests/test_skill_attribution.py` holds to `vendor-upstream-skills`.
@@ -287,7 +290,7 @@ def _check(agents: Path, inventory: str, main: _Main = None) -> list[str]:
                 fail("rule 3", "an exception is one issue, as `#<n>`")
             if main is not None and "exception" not in main.get(key, {}):
                 fail("rule 4", "an exception has to be on `main` first, where the "
-                     "maintainer approved it")
+                     f"maintainer approved it. If it merged there, run `{_FETCH}`")
             if links:
                 fail("rule 5", "it links, so its exception has to go")
         if not entry["asks"]:

@@ -18,7 +18,7 @@ pushes the session state of every worktree on this machine, not only this one. I
 covers only that folder. If you don't know whether either one applies, say it can
 push every worktree's state.
 
-Read what the user asked for before you run it:
+Read what the user asked for before you run it. Before you ask them anything, read `.agents/skills/start-session/references/asking-the-user.md` and follow it.
 
 1. They asked for a backup and set no limit on it. Tell them what the store
    covers, then run it without waiting for a reply.
