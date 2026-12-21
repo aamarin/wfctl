@@ -540,6 +540,228 @@ def test_an_upstream_skill_gets_its_link_through_a_wrapper(tmp_path: Path) -> No
     assert _broken(failures, "skills/vendored", "upstream")
 
 
+_GUIDE = {"references/asking-the-user.md": "The rules.\n"}
+_SKILL_FALLBACK = "../start-session/references/asking-the-user.md"
+_COMMAND_FALLBACK = "../skills/start-session/references/asking-the-user.md"
+
+
+def _link(fallback: str) -> str:
+    return f"Read `{_INSTALLED}` (or `{fallback}` relative to this file) before you ask.\n"
+
+
+def test_a_wrapper_for_a_skill_that_asks_is_marked_as_asking(tmp_path: Path) -> None:
+    """PR #1343 review: the clean-code, code-review, and scaffold-tracker
+    wrappers were marked as not asking while the skills they load ask. An
+    agent that runs the wrapper asks all the same, and the entry escapes every
+    asking rule."""
+    agents = _bundle(tmp_path, skills={"start-session": _GUIDE,
+                                       "asker": {"SKILL.md": _link(_SKILL_FALLBACK) + _ASKS}},
+                     commands={"asker.md": "Read `.agents/skills/asker/SKILL.md` for the workflow.\n",
+                               "marked.md": "Read `.agents/skills/asker/SKILL.md` for the workflow.\n"})
+    failures = _check(agents, """
+        ["skills/start-session"]
+        asks = false
+        why = "Holds the rules."
+
+        ["skills/asker"]
+        asks = true
+        why = "Asks."
+        types = ["decision"]
+
+        ["commands/asker.md"]
+        asks = false
+        why = "Wrapper for asker."
+
+        ["commands/marked.md"]
+        asks = true
+        why = "Wrapper for asker."
+        types = ["decision"]
+        reached_through = "skills/asker"
+    """)
+    assert _broken(failures, "commands/asker.md", "wrapper")
+    assert not _broken(failures, "commands/marked.md", "wrapper")
+
+
+def test_reached_through_has_to_name_the_skill_the_entry_delegates_to(tmp_path: Path) -> None:
+    """PR #1343 review: `reached_through` passed when it named any file that
+    links, so an entry could borrow the link of a skill it never loads."""
+    agents = _bundle(tmp_path, skills={"start-session": _GUIDE,
+                                       "loaded": {"SKILL.md": _link(_SKILL_FALLBACK) + _ASKS},
+                                       "unrelated": {"SKILL.md": _link(_SKILL_FALLBACK) + _ASKS},
+                                       "inner": {"SKILL.md": _ASKS},
+                                       "stranger": {"SKILL.md": _ASKS}},
+                     commands={"loads.md": "Read `.agents/skills/loaded/SKILL.md` and follow it.\n",
+                               "borrows.md": "Read `.agents/skills/loaded/SKILL.md` and follow it.\n",
+                               "inner.md": "Follow the `inner` skill. " + _link(_COMMAND_FALLBACK)})
+    failures = _check(agents, """
+        ["skills/start-session"]
+        asks = false
+        why = "Holds the rules."
+
+        ["skills/loaded"]
+        asks = true
+        why = "Asks."
+        types = ["decision"]
+
+        ["skills/unrelated"]
+        asks = true
+        why = "Asks."
+        types = ["decision"]
+
+        ["skills/inner"]
+        asks = true
+        why = "Asks."
+        types = ["decision"]
+        reached_through = "commands/inner.md"
+
+        ["skills/stranger"]
+        asks = true
+        why = "Asks."
+        types = ["decision"]
+        reached_through = "commands/inner.md"
+
+        ["commands/loads.md"]
+        asks = true
+        why = "Wrapper for loaded."
+        types = ["decision"]
+        reached_through = "skills/loaded"
+
+        ["commands/borrows.md"]
+        asks = true
+        why = "Wrapper for loaded."
+        types = ["decision"]
+        reached_through = "skills/unrelated"
+
+        ["commands/inner.md"]
+        asks = false
+        why = "Links for inner."
+    """)
+    assert not _broken(failures, "commands/loads.md", "delegation")
+    assert _broken(failures, "commands/borrows.md", "delegation")
+    assert not _broken(failures, "skills/inner", "delegation")
+    assert _broken(failures, "skills/stranger", "delegation")
+
+
+def test_an_exception_goes_once_the_wrapper_links(tmp_path: Path) -> None:
+    """PR #1343 review: rule 5 read only the entry's own files, so a skill
+    whose wrapper gained the link kept its exception and stayed in the table
+    as work still owed."""
+    agents = _bundle(tmp_path, skills={"start-session": _GUIDE,
+                                       "owed": {"SKILL.md": _ASKS},
+                                       "adopted": {"SKILL.md": _ASKS}},
+                     commands={"owed.md": "Follow the `owed` skill.\n",
+                               "adopted.md": "Follow the `adopted` skill. " + _link(_COMMAND_FALLBACK)})
+    exception = {"asks": True, "why": "Asks.", "exception": "#1"}
+    failures = _check(agents, """
+        ["skills/start-session"]
+        asks = false
+        why = "Holds the rules."
+
+        ["skills/owed"]
+        asks = true
+        why = "Asks."
+        types = ["decision"]
+        reached_through = "commands/owed.md"
+        exception = "#1"
+
+        ["skills/adopted"]
+        asks = true
+        why = "Asks."
+        types = ["decision"]
+        reached_through = "commands/adopted.md"
+        exception = "#1"
+
+        ["commands/owed.md"]
+        asks = false
+        why = "Runs owed."
+
+        ["commands/adopted.md"]
+        asks = false
+        why = "Links for adopted."
+    """, main={"skills/owed": exception, "skills/adopted": exception})
+    assert not _broken(failures, "skills/owed", "rule 5")
+    assert _broken(failures, "skills/adopted", "rule 5")
+
+
+@pytest.mark.parametrize("key, text, broken", [
+    ("commands/c.md", _LINK, True),
+    ("commands/c.md", _link(_COMMAND_FALLBACK), False),
+    ("commands/c.md", _link(_SKILL_FALLBACK), True),
+    ("skills/s", _link(_SKILL_FALLBACK), False),
+    ("skills/s", _link(_COMMAND_FALLBACK), True),
+    ("skills/s/references/r.md", _link("../../start-session/references/asking-the-user.md"), False),
+])
+def test_a_link_also_opens_the_guide_from_the_source_tree(
+    tmp_path: Path, key: str, text: str, broken: bool,
+) -> None:
+    """PR #1343 review: the commands say to read their skill from
+    `../skills/` when `.agents/skills` isn't present, and the guide link named
+    only the installed path, so an agent running from the source tree couldn't
+    open the guide. A relative path that doesn't land on the guide is broken
+    too."""
+    skill = {"SKILL.md": text + _ASKS}
+    if key.startswith("skills/s/references"):
+        skill = {"SKILL.md": _ASKS, "references/r.md": text}
+    commands = {"c.md": text + _ASKS} if key.startswith("commands/") else {}
+    agents = _bundle(tmp_path, skills={"start-session": _GUIDE, "s": skill}, commands=commands)
+    entry = "commands/c.md" if key.startswith("commands/") else "skills/s"
+    other = "" if entry == "skills/s" else '["skills/s"]\nasks = false\nwhy = "Holds nothing."\n'
+    failures = _check(agents, f"""
+        ["skills/start-session"]
+        asks = false
+        why = "Holds the rules."
+
+        ["{entry}"]
+        asks = true
+        why = "Asks."
+        types = ["decision"]
+
+        {other}
+    """)
+    assert _broken(failures, entry, "fallback") is broken
+
+
+@pytest.mark.parametrize("text, phrase", [
+    ("Ask: which one stays?\n", "ask which one"),
+    ("Ask **the user** which one stays.\n", "ask the user"),
+    ("Ask `the maintainer` first.\n", "ask the maintainer"),
+])
+def test_punctuation_and_markdown_around_ask_are_still_found(
+    tmp_path: Path, text: str, phrase: str,
+) -> None:
+    """The maintainer's review of PR #1343 found that a colon or bold text
+    after "Ask" hid the phrase from rule 6."""
+    agents = _bundle(tmp_path, skills={"quiet": {"SKILL.md": text},
+                                       "explained": {"SKILL.md": text}})
+    failures = _check(agents, f"""
+        ["skills/quiet"]
+        asks = false
+        why = "Reports only."
+
+        ["skills/explained"]
+        asks = false
+        why = "Says {phrase}, but only to describe a caller."
+    """)
+    assert _broken(failures, "skills/quiet", "rule 6")
+    assert not _broken(failures, "skills/explained", "rule 6")
+
+
+def test_two_phrases_with_the_same_start_are_explained_separately(tmp_path: Path) -> None:
+    """The maintainer's review of PR #1343 found that "ask the user" and "ask
+    the maintainer" both matched as "ask the", so a `why` that explained one
+    explained the other."""
+    text = "Callers ask the user later. This step asks the maintainer to approve it.\n"
+    agents = _bundle(tmp_path, skills={"quiet": {"SKILL.md": text}})
+    failures = _check(agents, """
+        ["skills/quiet"]
+        asks = false
+        why = "Only says that callers ask the user later."
+    """)
+    line = next(line for line in failures if line.startswith("skills/quiet: rule 6:"))
+    assert "asks the maintainer" in line
+    assert "ask the user" not in line
+
+
 @pytest.mark.parametrize("types, broken", [(None, True), ('["guess"]', True), ('["decision"]', False)])
 def test_an_asking_entry_names_its_question_types(
     tmp_path: Path, types: str | None, broken: bool,
