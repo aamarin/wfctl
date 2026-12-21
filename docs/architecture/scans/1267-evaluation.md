@@ -693,7 +693,7 @@ Items 1 to 3 are observed mechanisms. In these runs, the refusal discarded draft
 
 1. The four-cell comparison that would separate the limit from the Stop hook never ran (finding 56, criterion 1).
 2. Sentence matching can't tell a dropped sentence from a paraphrased one, so the size of the loss is uncertain.
-3. The release build, whose `wfctl ask` has no limit, kept more of its drafts. That fits the hypothesis, but the builds also differ in other ways.
+3. The release build kept more of its drafts, but its `wfctl ask` refuses a question over 200 characters too. So the limit can't explain that difference, and the builds differ in other ways that may bear on the loss.
 
 As a result, the scan shows that the limit discarded explanations the agents wrote. It doesn't show how much of the missing explanation the limit accounts for, compared with the other differences between the builds.
 
@@ -801,7 +801,7 @@ The original criteria stay in the issue as written. The issue lists eight, and t
 | 1 | The 200-character limit and the Stop hook, as a four-cell comparison | Deferred, then decided without the comparison. The maintainer decided on 2026-12-20 that both come out. The comparison never ran, and causation stays unresolved. Findings 49 to 51 are the evidence that bears on it | The limit's removal is filed as #1348, under #1155. The response-style hook is the maintainer's own configuration |
 | 2 | A sanitized case table | Completed (finding 1) | None |
 | 3 | First replies by host and approach, human and automated kept apart | Partially evaluated. Claude Code only. Human reading covers the four full-questionnaire replies in the 2026-12-21 grading and 6 of blind v3's 28 | Codex and Bob portability is untested. More reading isn't authorized |
-| 4 | The #1175 comparison, pending and recorded | Not evaluated. A #1175 fixture ran four times, but at a review limit, and the replies were scored for review-limit facts (findings 32 and 36). No run checked whether a reader can tell the three behaviors apart, explain the deferral, or say what stays available. The recorded state never ran, and no person read any #1175 reply | Proposed for #1245 scenario 9, which waits for the maintainer's approval |
+| 4 | The #1175 comparison, pending and recorded | Not evaluated. A #1175 fixture ran four times, but at a review limit, and the replies were scored for review-limit facts (findings 32 and 36). No run checked whether a reader can tell the three behaviors apart, explain the deferral, or say what stays available. The recorded state never ran, and no person read any #1175 reply | Proposed as a new #1245 scenario, which waits for the maintainer's approval |
 | 5 | Original against displayed answers | Completed for Claude Code (findings 3, 4, 12, and 27). Codex has no display hook, Bob is untested, and the empty final batch is untested | Reconsidered only if display rewriting is |
 | 6 | Cost and latency, kept separate | Partially evaluated. Generation and local rendering are measured. Rewriting isn't built, and clarification isn't measured | None while display rewriting stays deferred |
 | 7 | A committed evaluation scan the maintainer reviews | Completed by this entry, once the maintainer reviews it | The maintainer's review |
@@ -827,4 +827,4 @@ The follow-ups go to their owners:
 6. The S2 defect goes to #1346.
 7. The regression scenarios go to #1245, including criterion 8's six responses.
 
-Except for #1348, each waits for the maintainer's approval before it's filed or posted.
+The maintainer approved moving criterion 8's work to #1181 and #1245 on 2026-12-21. #1348 is filed, and each comment, amendment, or new issue that carries a follow-up still waits for the maintainer's approval before it's filed or posted.
