@@ -904,3 +904,63 @@ def test_the_core_grants_every_command_and_file_tool_it_tells_the_agent_to_use()
     assert missing == [], f"resolving-engineering-findings doesn't grant {missing}"
     for tool in ("Read", "Glob", "Grep", "Edit", "Write"):
         assert tool in tools, f"allowed-tools doesn't grant {tool}"
+
+
+# --- what a consequential finding records (#1298) ---------------------------------
+
+_JUDGMENT = _CORE_DIR / "references" / "finding-judgment.md"
+
+
+def _part(path: Path, heading: str) -> str:
+    """The text under one `## ` heading, up to the next one."""
+    text = path.read_text()
+    assert f"\n## {heading}\n" in text, f"{path.name} has no section {heading!r}"
+    return text.split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]
+
+
+def test_the_finding_guidance_separates_what_every_finding_records_from_what_some_do() -> None:
+    """C14. In #1183's walkthroughs the agent deferred a finding without opening
+    the README it broke, and judged caller skills unaffected before editing
+    them. When questions carry no condition, the agent treats them as a form
+    and fills in every field or none.
+
+    Each conditional question names when it applies and the gap that showed it
+    was needed. The field names the guidance gives are the ones the findings
+    table accepts, so the text can't drift from the code."""
+    from wfctl.evidence import _findings
+
+    text = _JUDGMENT.read_text()
+    every = _part(_JUDGMENT, "What every consequential finding records")
+    for field in ("material", "requirement", "decides", "decision"):
+        assert f"`{field}`" in every, f"the every-finding section doesn't name `{field}`"
+    named = set(re.findall(r"`([a-z_]+)`", text))
+    assert named >= set(_findings.JUDGMENT_FIELDS), \
+        f"the guidance doesn't name {sorted(set(_findings.JUDGMENT_FIELDS) - named)}"
+    for key in _findings.INVESTIGATION_KEYS:
+        assert f"`{key}`" in text, f"the guidance doesn't name investigation `{key}`"
+
+    rows = [line for line in _part(_JUDGMENT, "What some findings record").splitlines()
+            if line.startswith("| ") and not line.startswith("| Question") and "---" not in line]
+    assert len(rows) == 5
+    for line in rows:
+        question, condition, gap = (cell.strip() for cell in line.strip("|").split("|"))
+        assert question and condition and gap, f"a conditional question is missing a cell: {line}"
+        assert condition.startswith(("You ", "The finding", "It ")), \
+            f"{question!r} doesn't say when it applies"
+
+
+def test_step_8_points_at_the_report_shape_and_the_shape_puts_decisions_first() -> None:
+    """C15. The walkthrough reports opened on the investigation, and the
+    decision the maintainer owed came after it. Step 8 sends the agent to the
+    reference. The reference orders the report as what needs the maintainer,
+    the settled table, and the checks line, with the investigation given only
+    on request."""
+    step = _CORE.read_text().split("\n## 8. Report\n", 1)[1].split("\n## ", 1)[0]
+    assert "references/finding-judgment.md" in step
+    shape = " ".join(_part(_JUDGMENT, "What the maintainer reads").split()).lower()
+    order = ["need the maintainer", "a table", "one line", "investigation"]
+    at = [shape.find(phrase) for phrase in order]
+    assert -1 not in at, f"the report shape is missing {[p for p, i in zip(order, at) if i < 0]}"
+    assert at == sorted(at), f"the report shape's parts are out of order: {order}"
+    for phrase in ("what a yes covers", "asks for"):
+        assert phrase in shape, f"the report shape doesn't say {phrase!r}"
