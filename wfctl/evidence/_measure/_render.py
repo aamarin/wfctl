@@ -135,16 +135,34 @@ def _unknown_ownership(ownership: dict) -> str:
             line += (f" Counting {'it' if one else 'them'}, findings would be {reach['findings'][1]} "
                      f"instead of {confirmed['findings']}.")
         return line
-    held = (f"{unknown['reviews']} review {'pass' if unknown['reviews'] == 1 else 'passes'} and "
-            f"{unknown['rounds']} {'round' if unknown['rounds'] == 1 else 'rounds'}")
+    held = f"{unknown['reviews']} review {'pass' if unknown['reviews'] == 1 else 'passes'}"
+    if unknown["rounds"]:
+        held += f" and {unknown['rounds']} {'round' if unknown['rounds'] == 1 else 'rounds'}"
     if not confirmed["reviews"]:
         return (f"Unknown ownership: none of the {held} in the shared spec folder can be tied to this "
                 "branch, so the records can't establish its review total. It is between "
                 f"{reach['reviews'][0]} and {reach['reviews'][1]} reviews.")
+    counting = f"reviews would be {reach['reviews'][1]} instead of {confirmed['reviews']}"
+    # A figure the unknown reviews don't change would read as a difference.
+    if reach["findings"][1] != confirmed["findings"]:
+        counting += f", and findings {reach['findings'][1]} instead of {confirmed['findings']}"
     return (f"Unknown ownership: {held} in the shared spec folder have no evidence tying them to this "
-            "branch, and the confirmed figures leave them out. Counting them, reviews would be "
-            f"{reach['reviews'][1]} instead of {confirmed['reviews']}, and findings "
-            f"{reach['findings'][1]} instead of {confirmed['findings']}. Their token use is unknown.")
+            f"branch, and the confirmed figures leave them out. Counting them, {counting}. Their token "
+            "use is unknown.")
+
+
+def _review_count(ownership: dict, total: int) -> str:
+    """The review count `wfctl measure` prints. With every review the branch's
+    and only rounds in doubt, "0 unknown" would read as nothing in doubt, so
+    the line names the rounds instead."""
+    if not _doubtful(ownership):
+        return f"reviews {total}"
+    unknown = ownership["unknown"]
+    if not unknown["reviews"]:
+        one = unknown["rounds"] == 1
+        return (f"reviews {ownership['confirmed']['reviews']}, {unknown['rounds']} "
+                f"{'round' if one else 'rounds'} of unknown ownership")
+    return f"reviews {ownership['confirmed']['reviews']} confirmed, {unknown['reviews']} unknown"
 
 
 def compact(summary: dict, folder: str) -> str:
@@ -160,8 +178,7 @@ def compact(summary: dict, folder: str) -> str:
     fixes = [r["from_fixes"] for r in summary["reviews"] if isinstance(r["from_fixes"], int)]
     gaps = ", ".join(g["name"] for g in summary["unavailable"])
     ownership = summary.get("ownership") or {}
-    reviews = (f"reviews {ownership['confirmed']['reviews']} confirmed, {ownership['unknown']['reviews']} unknown"
-               if _doubtful(ownership) else f"reviews {len(summary['reviews'])}")
+    reviews = _review_count(ownership, len(summary["reviews"]))
     return "\n".join([
         f"✓ measured {summary['branch']} ({len(intervals)} {plural}{open_note})",
         f"  tokens out {_shown(values['tokens.output']['value'])} · "
