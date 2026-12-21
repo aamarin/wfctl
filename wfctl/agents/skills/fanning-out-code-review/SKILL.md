@@ -95,7 +95,7 @@ group alone. If they say to, run `wfctl review sign-off --group <name> --head
 <sha>` with the branch's head commit. Never ask for an ordinary sign-off
 instead, since that one also skips security and code.
 
-Before you ask the user anything, read `.agents/skills/start-session/references/asking-the-user.md` and follow it.
+Before you ask the user anything, read `.agents/skills/start-session/references/asking-the-user.md` (or `../start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) and follow it.
 
 Before starting a group whose skill is `testing-review`, read that skill's
 `### Reconciling post-code findings`, since its paragraph on running

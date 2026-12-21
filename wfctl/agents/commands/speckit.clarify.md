@@ -19,7 +19,7 @@ Read `.agents/skills/speckit-clarify/SKILL.md` (or `../skills/speckit-clarify/SK
 
 ## How to ask
 
-Read `.agents/skills/start-session/references/asking-the-user.md` before the
+Read `.agents/skills/start-session/references/asking-the-user.md` (or `../skills/start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) before the
 first question, and follow it for each one. Say what happens now and what it
 affects first. Then give the `**Recommended:**` line and the options table that
 step 4 requires. A question the repository can't settle still carries no

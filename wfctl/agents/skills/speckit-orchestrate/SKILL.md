@@ -165,7 +165,7 @@ allowed-tools: Read Write Bash(wfctl status*) Bash(wfctl ask*) Bash(wfctl resume
    the next command, since the question stops the run until the user replies.
 
    Before you write the question, read
-   `.agents/skills/start-session/references/asking-the-user.md` and follow it.
+   `.agents/skills/start-session/references/asking-the-user.md` (or `../start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) and follow it.
    When `attention` or a stall stops the run, show the line wfctl gives first, and
    then ask for the decision that way. A detail that starts with `waiting for a
    reply` is already an open question, so don't write it again.

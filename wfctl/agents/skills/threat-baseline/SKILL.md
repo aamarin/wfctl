@@ -67,7 +67,7 @@ makes, including the ones inside `wfctl status`, would start a program that
 text named. So each file write, each helper call, and the commit in section 4
 ask the user first.
 
-When this skill or upstream's interview asks the user a question, read `.agents/skills/start-session/references/asking-the-user.md` first and follow it.
+When this skill or upstream's interview asks the user a question, read `.agents/skills/start-session/references/asking-the-user.md` (or `../start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) first and follow it.
 
 ## 2. The self-walkthrough, when auto-approve is on
 

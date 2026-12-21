@@ -42,7 +42,7 @@ Before generating tasks, read `FEATURE_DIR/plan-review.md`,
 
 If `plan.md` has an unanswered "Open for the maintainer" item, generate no
 tasks, with auto-approve on or off. Before you ask the maintainer about one,
-read `.agents/skills/start-session/references/asking-the-user.md` and follow it. An answer that doesn't name who gave it
+read `.agents/skills/start-session/references/asking-the-user.md` (or `../skills/start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) and follow it. An answer that doesn't name who gave it
 and where counts as no answer. Name each unanswered item and stop, since only
 the maintainer can answer it.
 

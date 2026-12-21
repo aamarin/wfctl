@@ -244,7 +244,7 @@ same close as the hook; nothing here can tell the two apart, and it does not try
    there is no mode to read that says which of the two this is, and reading one
    would be the second permission system this replaced.
 
-   Before you ask, read `.agents/skills/start-session/references/asking-the-user.md` and follow it.
+   Before you ask, read `.agents/skills/start-session/references/asking-the-user.md` (or `../start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) and follow it.
 
    **If the host refuses, report it rather than routing around it.** Reaching
    for `gh` or another client directly defeats the one gate that exists. What

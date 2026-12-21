@@ -251,7 +251,7 @@ numeric tracker; an invalid or missing value falls back to `\d+`.
 
 ## Steps
 
-Before you ask the user each question below, read `.agents/skills/start-session/references/asking-the-user.md` and follow it.
+Before you ask the user each question below, read `.agents/skills/start-session/references/asking-the-user.md` (or `../start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) and follow it.
 
 1. **Ask for the tracker name** (lowercase, e.g. `jira`, `linear`). The file will
    be `.agents/trackers/<name>.json`. Don't use `github`: that name always runs

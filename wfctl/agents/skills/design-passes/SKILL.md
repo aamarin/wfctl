@@ -47,7 +47,7 @@ below. The change needs a spec when the answer to any one of them is yes, and
 it needs none only when you asked all three and every answer is no. They are
 questions about the change, not code tests to run.
 
-Whenever this skill has you ask the user or the maintainer, read `.agents/skills/start-session/references/asking-the-user.md` first and follow it.
+Whenever this skill has you ask the user or the maintainer, read `.agents/skills/start-session/references/asking-the-user.md` (or `../start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) first and follow it.
 
 **Behavior: does the change alter behavior?** A user sees something new or
 different, or the change adds state that persists between runs. Examples are a

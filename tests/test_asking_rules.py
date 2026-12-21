@@ -49,9 +49,26 @@ _LINKING = [
 _ANY_PATH = re.compile(r"[\w./-]*asking-the-user\.md")
 
 
-def _wrong_paths(text: str) -> list[str]:
-    """The paths in `text` that name the rules file but not where it installs."""
-    return [path for path in _ANY_PATH.findall(text) if path != _INSTALLED]
+def _wrong_paths(text: str, source: Path | None = None) -> list[str]:
+    """The paths in `text` that name the rules file but not where it installs.
+    With the file the text came from, a relative path that lands on the rules
+    from that file's folder is right too, since that's how an agent running
+    from the source tree opens them."""
+    return [path for path in _ANY_PATH.findall(text)
+            if path != _INSTALLED and not (source and _opens(source, path))]
+
+
+def _opens(source: Path, path: str) -> bool:
+    """Whether `path`, read from `source`'s folder, is the rules in the same
+    tree. The `.agents/` path is the installed one, so it never counts here."""
+    if path.startswith(".agents/") or not path.startswith("../"):
+        return False
+    target = (source.parent / path).resolve()
+    tree = next((p for p in source.parents if p.name == "skills" or p.name == "commands"), None)
+    if tree is None:
+        return False
+    rules = tree.parent / "skills" / "start-session" / _RELATIVE
+    return target == rules.resolve() and target.is_file()
 
 
 def test_step_eight_sends_the_agent_to_rules_that_ship() -> None:
@@ -67,7 +84,7 @@ def test_each_skill_that_asks_names_the_installed_path(source: Path) -> None:
     either leaves the agent asking without the rules."""
     text = source.read_text()
     assert _INSTALLED in text
-    assert _wrong_paths(text) == []
+    assert _wrong_paths(text, source) == []
 
 
 @pytest.mark.parametrize("path", [
@@ -126,6 +143,38 @@ def test_unattended_clarify_records_open_questions_before_it_stops() -> None:
     assert "record every one it leaves open as `Outstanding` in the scan file" in how
 
 
+def _installed_links(root: Path) -> tuple[list[tuple[str, str]], set[str]]:
+    """Each link to the rules in an installed project that opens nothing, and
+    the files that link. A path under `.agents/` is read from the project
+    root, and a relative one from the file's own folder, which is how the
+    source-tree path reads in an installed `.agents/` or `.claude/` tree."""
+    broken = []
+    linking = set()
+    for md in sorted([*(root / ".agents").rglob("*.md"), *(root / ".claude").rglob("*.md")]):
+        for path in _ANY_PATH.findall(md.read_text()):
+            linking.add(md.relative_to(root).as_posix())
+            base = root if path.startswith(".agents/") else md.parent
+            if not (base / path).is_file():
+                broken.append((md.relative_to(root).as_posix(), path))
+    return broken, linking
+
+
+def test_a_broken_relative_link_is_reported_in_an_installed_project(tmp_path: Path) -> None:
+    """PR #1343 review: the source-tree path is checked in the installed
+    layout as well, so a relative path that opens the rules in `wfctl/agents/`
+    and nothing in an installed tree is still found."""
+    guide = tmp_path / ".claude" / "skills" / "start-session" / _RELATIVE
+    guide.parent.mkdir(parents=True)
+    guide.write_text("The rules.\n")
+    commands = tmp_path / ".claude" / "commands"
+    commands.mkdir()
+    (commands / "good.md").write_text(_link(_COMMAND_FALLBACK))
+    (commands / "bad.md").write_text(_link(_SKILL_FALLBACK))
+    broken, _ = _installed_links(tmp_path)
+    assert (".claude/commands/bad.md", _SKILL_FALLBACK) in broken
+    assert (".claude/commands/good.md", _COMMAND_FALLBACK) not in broken
+
+
 def test_every_link_opens_the_rules_in_an_installed_project(
     agent_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -135,18 +184,7 @@ def test_every_link_opens_the_rules_in_an_installed_project(
     result = CliRunner().invoke(app, ["install-skills", "--agent", "claude", "--yes"])
     assert result.exit_code == 0, result.output
 
-    root = tmp_path
-    broken = []
-    linking = set()
-    for md in sorted([*(root / ".agents").rglob("*.md"), *(root / ".claude").rglob("*.md")]):
-        for path in _ANY_PATH.findall(md.read_text()):
-            linking.add(md.relative_to(root).as_posix())
-            # A skill names its own files from its own folder, and any other
-            # skill's from the root of the project.
-            base = root if path.startswith(".agents/") else md.parent
-            if not (base / path).is_file():
-                broken.append((md.relative_to(root).as_posix(), path))
-
+    broken, linking = _installed_links(tmp_path)
     assert broken == []
     assert {
         ".agents/skills/start-session/SKILL.md",
@@ -202,8 +240,16 @@ _ISSUE = re.compile(r"#\d+")
 # the list didn't hold. The word after "ask" is part of the match so that a
 # `why` saying "asks nothing" doesn't explain every mention at once. `\s+`
 # allows a phrase the hard-wrapped Markdown breaks across a line.
-_PHRASES = re.compile(r"\b(wfctl\s+ask|AskUserQuestion|ask(?:s|ed|ing)?\s+\w+)\b",
+#
+# Two words follow "ask" when the sentence has them, so "ask the user" and
+# "ask the maintainer" are two phrases, not one "ask the". Markdown and
+# punctuation between the words are skipped, so "Ask:" and "Ask **the user**"
+# match too. A phrase repeated word for word in several places is still
+# explained once, and a question with no form of "ask" isn't found at all.
+_GAP = r"[\s:*_`'\"(\[]+"
+_PHRASES = re.compile(rf"\b(wfctl\s+ask|AskUserQuestion|ask(?:s|ed|ing)?{_GAP}\w+(?:{_GAP}\w+)?)\b",
                       re.IGNORECASE)
+_MARKUP = re.compile(r"[:*_`'\"(\[]")
 # A file taken from another project ends on this line, which
 # `tests/test_skill_attribution.py` holds to `vendor-upstream-skills`.
 _DERIVED = "Derived from ["
@@ -218,12 +264,16 @@ def _shipped(agents: Path) -> list[str]:
     return sorted(skills + commands)
 
 
-def _texts(path: Path) -> list[str]:
+def _files(path: Path) -> list[Path]:
     """What an agent reads for one entry: a command's one file, or every
     Markdown file in a skill folder, since a skill can link from a reference."""
     if path.is_file():
-        return [path.read_text()]
-    return [md.read_text() for md in sorted(path.rglob("*.md"))]
+        return [path]
+    return sorted(path.rglob("*.md"))
+
+
+def _texts(path: Path) -> list[str]:
+    return [md.read_text() for md in _files(path)]
 
 
 def _links(agents: Path, key: str) -> bool:
@@ -233,9 +283,34 @@ def _links(agents: Path, key: str) -> bool:
     none names the file somewhere else."""
     if (agents / key) == (agents / "skills" / "start-session"):
         return True
-    texts = _texts(agents / key)
-    return (any(_INSTALLED in text for text in texts)
-            and all(_wrong_paths(text) == [] for text in texts))
+    files_in = _files(agents / key)
+    return (any(_INSTALLED in md.read_text() for md in files_in)
+            and all(_wrong_paths(md.read_text(), md) == [] for md in files_in))
+
+
+def _no_fallback(agents: Path, key: str) -> list[str]:
+    """The files that name the installed rules and no path that opens them
+    from the source tree. The commands say to read their skill from `../skills/`
+    when `.agents/skills` isn't present, and an agent doing that can't open
+    the installed path."""
+    return [md.relative_to(agents).as_posix() for md in _files(agents / key)
+            if _INSTALLED in md.read_text()
+            and not any(_opens(md, path) for path in _ANY_PATH.findall(md.read_text()))]
+
+
+def _delegates(agents: Path, delegator: str, skill: str) -> bool:
+    """Whether following `delegator` loads `skill`: its files name the skill's
+    folder or name it as a skill in backticks. Mentioning some other skill that
+    links doesn't count, since the agent never reads it."""
+    name = skill.removeprefix("skills/")
+    pattern = re.compile(rf"skills/{re.escape(name)}/|`{re.escape(name)}`")
+    return any(pattern.search(text) for text in _texts(agents / delegator))
+
+
+def _loads(agents: Path, command: str) -> list[str]:
+    """The skills a command loads by their installed path."""
+    found = re.findall(r"\.agents/skills/([\w.-]+)/SKILL\.md", (agents / command).read_text())
+    return sorted({f"skills/{name}" for name in found})
 
 
 def _derived(agents: Path, key: str) -> bool:
@@ -248,8 +323,8 @@ def _derived(agents: Path, key: str) -> bool:
 
 def _phrases(agents: Path, key: str) -> list[str]:
     # A wrapped phrase is compared with `why` as it reads on one line.
-    return sorted({" ".join(m.group(0).lower().split()) for text in _texts(agents / key)
-                   for m in _PHRASES.finditer(text)})
+    return sorted({" ".join(_MARKUP.sub(" ", m.group(0)).lower().split())
+                   for text in _texts(agents / key) for m in _PHRASES.finditer(text)})
 
 
 def _check(agents: Path, inventory: str, main: _Main = None) -> list[str]:
@@ -279,8 +354,20 @@ def _check(agents: Path, inventory: str, main: _Main = None) -> list[str]:
         exception = entry.get("exception")
         reached = entry.get("reached_through")
 
+        if reached is not None and reached in shipped:
+            delegator, skill = (key, reached) if key.startswith("commands/") else (reached, key)
+            if not skill.startswith("skills/") or not _delegates(agents, delegator, skill):
+                fail("delegation", f"`reached_through` names {reached}, and {delegator} "
+                     f"doesn't load {skill}")
+        reaches = reached is not None and reached in shipped and _links(agents, reached)
+        if _no_fallback(agents, key):
+            fail("fallback", f"{_no_fallback(agents, key)} name `{_INSTALLED}` and no path "
+                 "relative to the file, so the rules don't open from the source tree")
+        if key.startswith("commands/") and not entry["asks"]:
+            asking = [s for s in _loads(agents, key) if entries.get(s, {}).get("asks") is True]
+            if asking:
+                fail("wrapper", f"marked as not asking, and it loads {asking}, which ask")
         if entry["asks"]:
-            reaches = reached is not None and reached in shipped and _links(agents, reached)
             if not (links or reaches or exception is not None):
                 fail("rule 2", "asks, and neither it nor `reached_through` links to "
                      f"`{_INSTALLED}`, and it has no exception")
@@ -293,8 +380,8 @@ def _check(agents: Path, inventory: str, main: _Main = None) -> list[str]:
             if main is not None and "exception" not in main.get(key, {}):
                 fail("rule 4", "an exception has to be on `main` first, where the "
                      f"maintainer approved it. If it merged there, run `{_FETCH}`")
-            if links:
-                fail("rule 5", "it links, so its exception has to go")
+            if links or reaches:
+                fail("rule 5", "it links, or `reached_through` does, so its exception has to go")
         if not entry["asks"]:
             found = _phrases(agents, key)
             if main is not None and main.get(key, {}).get("asks") is True and (found or links):
@@ -484,7 +571,7 @@ def test_a_skill_marked_as_not_asking_explains_any_asking_phrase(
 
         ["skills/explained"]
         asks = false
-        why = "Only says that its callers {" ".join(phrase.lower().split())}."
+        why = "Only says that its callers {" ".join(phrase.lower().split())} later."
 
         ["skills/near"]
         asks = false
