@@ -1289,8 +1289,11 @@ with unknown ownership reads its tokens as unavailable with the reason
 calls aren't in the branch's logs reads its tokens as unavailable with its own
 reason, and sets `complete` to `false` in the block's confirmed tokens. When one
 reviewer agent wrote several passes, its earliest confirmed pass holds its
-tokens, or its earliest pass when none is confirmed. Each other pass names that
-one and leaves `complete` as it is, since that pass holds them. A confirmed review whose calls add up to 0 reads 0.
+tokens, or its earliest pass when none is confirmed. Each other confirmed pass
+names the holder and leaves `complete` as it is, since the holder counts those
+tokens. A pass with unknown ownership names no holder, because its tokens read
+as `unknown-ownership`, but the holder still lists it under `shared_with`. A
+confirmed review whose calls add up to 0 reads 0.
 
 When `wfctl review findings --report plan-review` or `testing-review` saves a
 round, it appends a `review-round` event to the branch's own event log. The
