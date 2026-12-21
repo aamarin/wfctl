@@ -467,3 +467,29 @@ def test_a_round_the_cli_saves_in_a_shared_folder_reads_confirmed_once(
         ("testing-review", 1, {"mark": "confirmed"})]
     assert summary["ownership"]["confirmed"]["findings"] == 1
     assert summary["findings"]["groups"]["testing-review.md"]["raised"] == 1
+
+
+def test_a_round_its_own_event_confirms_isnt_left_out_when_that_event_is_the_first_record(
+    branch: Branch, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C41, for O1 and O34. The recorder reads the round's `recorded_at` before
+    it writes the event, and both are kept to the second, so the event can fall
+    a second later. With the transcripts gone and no commit yet, that event was
+    the branch's first record, the round fell before it, and the round was left
+    out as inherited although its own event confirms it."""
+    epic = _epic(branch)
+    reviewed(epic, tr_report(("TR-001", "MAJOR", "open")), "testing-review")
+    for log in branch.logs.glob("*.jsonl"):
+        log.unlink()
+    git(branch.repo, "reset", "-q", "--hard", "main")
+    earlier = datetime.fromtimestamp(datetime.now(timezone.utc).timestamp() - 1, timezone.utc)
+    monkeypatch.setattr("wfctl._review.utc_now", lambda: earlier.strftime("%Y-%m-%dT%H:%M:%SZ"))
+
+    code, said = command(branch.repo, monkeypatch, "--report", "testing-review")
+    assert code == 0, said
+
+    summary = _collect.collect(branch.repo, BRANCH).summary
+    assert summary["inherited"]["rounds"] == 0
+    assert [(r["review"], r["round"], r["ownership"]) for r in summary["rounds"]] == [
+        ("testing-review", 1, {"mark": "confirmed"})]
+    assert summary["ownership"]["confirmed"]["findings"] == 1
