@@ -18,7 +18,8 @@ session, so leave it unopened unless you are changing this skill.
    ```bash
    wfctl start && wfctl doctor --session
    ```
-   **If `wfctl start` exits 1, stop there.** Report what it printed verbatim,
+   **If `wfctl start` exits 1, stop there.** Read `references/asking-the-user.md`,
+   since this report is the session's first explanation. Report what it printed verbatim,
    the refusal line and the command under it, and run nothing after it: not
    `doctor`, and none of the steps below. Its remedy is the user's to run.
 
@@ -86,11 +87,11 @@ session, so leave it unopened unless you are changing this skill.
    the backend doesn't declare that verb. On GitHub, upgrading wfctl fixes it.
    On a custom backend, adding the verb to its config is the user's to do.
 
-6. **Check alignment.** Report the marked commits so the user decides: open an
-   issue, fold them into this one, or leave them. Don't compare commits against
-   the issue yourself. Then read `references/asking-the-user.md` and follow it
-   from step 7 on, since the briefing is the session's first explanation, even
-   when it asks nothing.
+6. **Check alignment.** Read `references/asking-the-user.md` first, and follow
+   it from here on, since this report and the briefing are the session's first
+   explanation, even when they ask nothing. Report the marked commits so the
+   user decides: open an issue, fold them into this one, or leave them. Don't
+   compare commits against the issue yourself.
 
 7. **Brief the user in a few plain sentences.** Send it as its own message,
    before step 8 starts any work. Always cover the issue, where it stands,
