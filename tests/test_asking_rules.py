@@ -1228,4 +1228,4 @@ def test_orchestrate_leads_with_what_a_hold_means_before_wfctl_s_line() -> None:
     # Code review run 004 (c1): the stall and attention branches open on their
     # `Display` line, so an agent reading one branch alone showed wfctl's line
     # first. The preamble says it covers them.
-    assert "before the `Display` line of the stall and `attention` branches below" in text
+    assert "Say what the hold means before the `Display` line of the stall and `attention` branches below" in text
