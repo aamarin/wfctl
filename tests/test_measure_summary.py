@@ -956,6 +956,24 @@ def test_a_fix_carried_into_a_confirmed_round_from_an_unknown_one_isnt_the_branc
     assert round_two["fixed"] == 0
 
 
+def test_a_fix_carried_from_an_unknown_round_that_cant_be_read_now_isnt_the_branchs() -> None:
+    """C34, for O29. A round whose file can't be read now still keeps the
+    findings an earlier collection stored. Leaving those out before looking
+    for carried fixes would credit the branch with a sibling's fix in the
+    group's total while its round entry leaves the fix out."""
+    unread, *stored = a_round_table("plan-review", 1, 11, a_finding("PR-001"))
+    unread |= {"availability": "unavailable", "reason": "unknown-format"}
+    summary = shared(
+        unread, *stored,
+        *a_round_table("plan-review", 2, 13, a_finding("PR-001", status="fixed"), a_finding("PR-002")),
+        *logged_round("plan-review", 2, 13))
+    round_two = next(r for r in summary["rounds"] if r["round"] == 2)
+
+    assert rounds_of(summary)[1] == ("plan-review", 2, CONFIRMED)
+    assert round_two["fixed"] == 0
+    assert summary["findings"]["groups"][PLAN]["fixed"] == 0
+
+
 def test_an_unknown_rounds_findings_stay_out_of_every_confirmed_figure() -> None:
     """C25, for O29. A sibling's round decides the sibling's findings, so its
     dispositions, fix commits, and security findings must not count as this
