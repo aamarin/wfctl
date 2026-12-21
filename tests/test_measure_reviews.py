@@ -683,6 +683,26 @@ def test_the_report_names_what_the_branchs_records_cant_tie_to_it() -> None:
     assert "  reviews 6 (plan 6) · from earlier fixes: 0" in _render.compact(found["own"], "specs/x")
 
 
+@pytest.mark.parametrize("confirmed, rounds, findings, line", [
+    (0, 2, [0, 5], "Unknown ownership: 2 rounds in the shared spec folder have no evidence tying them "
+                   "to this branch, and the confirmed figures leave them out. Counting them, findings "
+                   "would be 5 instead of 0."),
+    (3, 1, [4, 4], "Unknown ownership: 1 round in the shared spec folder has no evidence tying it to "
+                   "this branch, and the confirmed figures leave it out."),
+])
+def test_a_report_with_only_unknown_rounds_gives_no_review_range(
+        confirmed: int, rounds: int, findings: list[int], line: str) -> None:
+    """C32, for O23. A sibling's round recorded after the branch started is
+    unknown while every review stays the branch's, so the review total is
+    known. Giving a review range there printed "between 0 and 0 reviews"
+    beside "can't establish", and "5 instead of 5"."""
+    ownership = {"shared": True, "unknown": {"reviews": 0, "rounds": rounds},
+                 "confirmed": {"reviews": confirmed, "rounds": 0, "findings": findings[0]},
+                 "range": {"reviews": [confirmed, confirmed], "rounds": [0, rounds], "findings": findings}}
+
+    assert _render._unknown_ownership(ownership) == line
+
+
 def test_a_branch_none_of_whose_reviews_are_its_own_reads_no_total() -> None:
     """C27's report half, for O31. With no review confirmed, 0 would read as a
     branch that ran none and found nothing, so the report says the records
