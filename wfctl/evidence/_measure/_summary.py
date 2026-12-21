@@ -164,6 +164,11 @@ def _unknown(reason: str) -> dict:
     return {"mark": "unknown", "reason": reason}
 
 
+def _both_confirmed() -> dict:
+    """The marks of a review whose run and results are both the branch's."""
+    return {"review": dict(_CONFIRMED), "results": dict(_CONFIRMED)}
+
+
 def _unavailable(reason: str) -> dict:
     return {"availability": "unavailable", "reason": reason}
 
@@ -186,12 +191,11 @@ def _ownership(by_kind: dict[str, list[dict]], shared: bool) -> dict:
     tables = [t for t in by_kind["finding-table"] if t["group"] in GROUPS]
     if not shared:
         return {"shared": False,
-                "passes": {p["id"]: {"review": dict(_CONFIRMED), "results": dict(_CONFIRMED)}
-                           for p in by_kind["review-pass"]},
+                "passes": {p["id"]: _both_confirmed() for p in by_kind["review-pass"]},
                 "rounds": {(t["group"], t["run"]): dict(_CONFIRMED) for t in tables}}
     for review_pass in by_kind["review-pass"]:
         if review_pass["type"] == "testing":
-            passes[review_pass["id"]] = {"review": dict(_CONFIRMED), "results": dict(_CONFIRMED)}
+            passes[review_pass["id"]] = _both_confirmed()
             continue
         passes[review_pass["id"]] = {
             "review": dict(_CONFIRMED) if review_pass.get("session") else _unknown("no-own-write"),
@@ -845,7 +849,7 @@ def _run_entries(by_kind: dict[str, list[dict]], calls: list[dict]) -> list[dict
                 sum(1 for c in commits if c["ts"] > run["completed"]
                     and (until is None or c["ts"] <= until)),
                 ended=_ended(run, following, covering),
-                kind="run", ownership={"review": dict(_CONFIRMED), "results": dict(_CONFIRMED)},
+                kind="run", ownership=_both_confirmed(),
             ))
     return found
 
