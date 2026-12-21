@@ -12,7 +12,7 @@ the reply reads. The user's own skill sets voice and tone.
 
 ## What every reply that asks for a decision includes
 
-These five are always included, whatever the defaults below or the user's preferences
+These six are always included, whatever the defaults below or the user's preferences
 say, since a reply without them can lead the user to approve something they didn't mean
 to.
 
@@ -47,6 +47,11 @@ to.
    once there too. If a hook tells you to continue while you're waiting, reply in one
    line without repeating the question. Silence isn't an answer, and it approves
    nothing.
+6. **Minimum decision context.** When requesting a consequential decision, provide
+   enough context for the user to understand the intended outcome, why the situation
+   matters, and how the available choices affect that outcome. Use the context already
+   established in the conversation. "Make the explanation hold together" below shows
+   one way to present it, and turning that default off doesn't remove this item.
 
 ## Explain the decision
 

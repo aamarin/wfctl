@@ -29,6 +29,12 @@ reply into three responsibilities:
       nothing else.
    5. When to wait for an answer. The agent shows a pending question once, and
       silence is never an answer.
+   6. Minimum decision context. When requesting a consequential decision,
+      provide enough context for the user to understand the intended outcome,
+      why the situation matters, and how the available choices affect that
+      outcome. Use the context already established in the conversation. This
+      protects informed judgment and leaves presentation, organization,
+      formatting, voice, tone, and explanatory depth flexible.
 2. **Shipped defaults.** wfctl ships opinionated defaults for the reply's
    presentation: its organization, progressive disclosure (revealing detail
    in stages as the user asks for more), and clarity. Every agent gets these
@@ -83,6 +89,13 @@ guarantee that an agent gave the user enough to make an informed decision.
 Moving every rule into wfctl would fix that, but it would take away a choice
 users should have. How a reply is organized is partly a preference, while what
 it must disclose is not. That's why the standard separates the two.
+
+The first version of this record left the business context to the narrative
+coherence default, which tells the agent to start from what the work is for.
+Because #1338 lets a user turn a default off, that would also remove the
+context the user needs to judge a consequential decision. That's why minimum
+decision context is the sixth required item. It sets what the user has to
+understand, and the coherence default still sets how the reply presents it.
 
 ## Direct baseline
 
@@ -157,3 +170,4 @@ and the copies would drift apart as each one is edited.
 
 - 2026-12-20  proposed    — #1181: replies that followed the asking rules were still hard to decide from, and the organization that fixes them was left to a personal skill
 - 2026-12-20  accepted    — confirmed with --yes at a terminal · drawing drawings/shared-communication-standard-component.svg sha256:7ee052b5c5b5
+- 2026-12-21  amended     — #1181: minimum decision context becomes the sixth required item, in the maintainer's wording, so turning off the coherence default can't remove it
