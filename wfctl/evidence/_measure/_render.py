@@ -139,9 +139,13 @@ def _unknown_ownership(ownership: dict) -> str:
     if unknown["rounds"]:
         held += f" and {unknown['rounds']} {'round' if unknown['rounds'] == 1 else 'rounds'}"
     if not confirmed["reviews"]:
+        between = f"It is between {reach['reviews'][0]} and {reach['reviews'][1]} reviews"
+        # A findings range the unknown reviews don't widen would read as a difference.
+        if reach["findings"][1] != confirmed["findings"]:
+            between += f" and between {reach['findings'][0]} and {reach['findings'][1]} findings"
         return (f"Unknown ownership: none of the {held} in the shared spec folder can be tied to this "
-                "branch, so the records can't establish its review total. It is between "
-                f"{reach['reviews'][0]} and {reach['reviews'][1]} reviews.")
+                f"branch, so the records can't establish its review total. {between}. Their token use "
+                "is unknown.")
     counting = f"reviews would be {reach['reviews'][1]} instead of {confirmed['reviews']}"
     # A figure the unknown reviews don't change would read as a difference.
     if reach["findings"][1] != confirmed["findings"]:
