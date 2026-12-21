@@ -801,6 +801,45 @@ def test_an_epic_child_with_nothing_to_date_its_start_reads_every_review_as_unkn
     assert summary["uncertain"] is False
 
 
+@pytest.mark.parametrize("skill, sections", [("plan-review", ((3, "satisfied"),)), ("testing-review", ())],
+                         ids=["plan", "testing"])
+def test_a_reviewer_that_only_read_the_review_skill_confirms_no_review_in_a_shared_folder(
+        branch: Branch, skill: str, sections: tuple) -> None:
+    """C39, for O20 and O14. A branch's reviewer that read the skill and wrote
+    nothing was paired by time with a sibling's section in the same window,
+    or listed as an interrupted pass, and both read confirmed. A read shows
+    the branch started a reviewer, not that it wrote a review, so the pass
+    stays in the range and out of the confirmed total."""
+    epic = _epic(branch)
+    _scan(epic, *sections)
+    b.write_subagent(branch.logs, "s1", "a9", [
+        b.call(T.format(3), "r9", branch=BRANCH, reads=f".agents/skills/{skill}/SKILL.md")])
+
+    summary = _collect.collect(branch.repo, BRANCH).summary
+
+    kind = skill.removesuffix("-review")
+    assert [r["ownership"]["review"]["mark"] for r in summary["reviews"] if r["type"] == kind] == ["unknown"]
+    assert summary["ownership"]["confirmed"]["reviews"] == 0
+    assert summary["ownership"]["range"]["reviews"] == [0, 1]
+
+
+@pytest.mark.parametrize("wrote", [PLAN, TESTING], ids=["plan", "testing"])
+def test_an_interrupted_reviewer_that_wrote_its_review_file_stays_confirmed_in_a_shared_folder(
+        branch: Branch, wrote: str) -> None:
+    """C40, for O14. A reviewer that wrote the review file and stopped before
+    finishing left a write in the branch's own logs, which is the evidence a
+    shared folder needs, so the fix for C39 keeps it confirmed."""
+    epic = _epic(branch)
+    b.write_subagent(branch.logs, "s1", "a9", [
+        b.call(T.format(3), "r9", branch=BRANCH, writes=str(epic / wrote))])
+
+    summary = _collect.collect(branch.repo, BRANCH).summary
+
+    [review] = [r for r in summary["reviews"] if r["type"] == wrote.removesuffix("-review.md")]
+    assert review["ownership"]["review"]["mark"] == "confirmed"
+    assert summary["ownership"]["confirmed"]["reviews"] == 1
+
+
 def test_a_branch_with_its_own_folder_counts_a_review_from_before_its_first_record(
         branch: Branch) -> None:
     """C3, for O4. Only a shared folder holds another branch's reviews. A
