@@ -614,12 +614,16 @@ def a_round_event(minute: int, review: str = "plan-review", number: int = 1, *,
 @pytest.mark.parametrize("variant, kept", [
     ({"round": "1"}, False),
     ({"created": None}, False),
+    ({"checksum": None}, False),
+    ({"checksum": "not-a-sha"}, False),
     ({"path": "/home/someone/specs/x/findings/plan-review/001.json", "summary": "words typed"}, True),
-], ids=["round-as-text", "no-created", "extra-path-and-summary"])
+], ids=["round-as-text", "no-created", "no-checksum", "bad-checksum", "extra-path-and-summary"])
 def test_a_round_event_keeps_its_fields_only_when_each_has_its_type(variant: dict, kept: bool) -> None:
     """C29, for O33. The event log is a file anyone can edit, and a round
     whose number is text, or an event that doesn't say whether it created
-    the round, must confirm nothing. A field wfctl never writes, such as a
+    the round, must confirm nothing. So must one without the checksum wfctl
+    always writes, since the accepted record says an incomplete entry never
+    confirms a round (C37, from code run 002's c3). A field wfctl never writes, such as a
     path or a summary, must not reach the records, which are published with
     the specs. A well-formed event beside it keeps all five fields."""
     good = a_round_event(1, number=1)
