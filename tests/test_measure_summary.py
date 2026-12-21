@@ -925,6 +925,22 @@ def test_a_round_event_with_no_round_file_confirms_nothing() -> None:
     assert summary.get("ownership", {}).get("confirmed", {}).get("rounds") == 0
 
 
+def test_a_fix_carried_into_a_confirmed_round_from_an_unknown_one_isnt_the_branchs() -> None:
+    """C31, for O29. A plan report carries each fixed finding forward, so a
+    branch's round can hold a finding a sibling raised and fixed before it.
+    Counting that entry as fixed would credit the branch with the sibling's
+    rework."""
+    summary = shared(
+        *a_round_table("plan-review", 1, 11, a_finding("PR-001")),
+        *a_round_table("plan-review", 2, 13, a_finding("PR-001", status="fixed"), a_finding("PR-002")),
+        *logged_round("plan-review", 2, 13))
+    round_two = next(r for r in summary["rounds"] if r["round"] == 2)
+
+    assert rounds_of(summary)[1] == ("plan-review", 2, CONFIRMED)
+    assert summary["findings"]["groups"][PLAN]["fixed"] == 0
+    assert round_two["fixed"] == 0
+
+
 def test_an_unknown_rounds_findings_stay_out_of_every_confirmed_figure() -> None:
     """C25, for O29. A sibling's round decides the sibling's findings, so its
     dispositions, fix commits, and security findings must not count as this
