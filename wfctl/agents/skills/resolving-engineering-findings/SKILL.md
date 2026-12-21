@@ -340,6 +340,10 @@ Leave none out, since a missing row looks like a finding nobody raised.
 Each row names the requirement or consequence the finding affects, the evidence,
 and who decides.
 
+[`references/finding-judgment.md`](references/finding-judgment.md) says what each
+consequential finding records and the order the report follows, with the
+maintainer's decisions first.
+
 If a reassessment escalates and no fix commit follows, tell the person with the
 table, and append it at once under `## In Flight` in
 `$(wfctl state-dir)/session-summary.md`, adding the heading or the file if it

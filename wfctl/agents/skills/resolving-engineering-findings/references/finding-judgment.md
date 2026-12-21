@@ -1,0 +1,89 @@
+# Recording and reporting a finding
+
+This page says what you record about each finding you don't fix, and how you
+report the findings to the maintainer. Step 8 of the core sends you here.
+
+A consequential finding is one you defer, reject, leave unverified, or
+escalate, or one that has no disposition yet. A fixed finding, `applied` or
+`accepted`, keeps the short row it has today.
+
+## What every consequential finding records
+
+Every consequential finding records five things. `wfctl review findings`
+refuses a consequential row missing the first three fields.
+
+1. What the finding affects. Name the requirement, invariant, or accepted
+   decision in `requirement`, quoted from the file you read, and say what
+   happens if the finding stays.
+2. Whether it blocks the work. `material` is `yes`, `no`, or `unknown`.
+3. Who decides. `decides` is `agent` or `maintainer`. If it's the maintainer,
+   `decision` names the decision, one of `waive-obligation`, `accept-risk`,
+   `add-requirement`, `fix-outside-scope`, or `rule-on-expected-result`, and
+   `decision_scope` says what a yes covers.
+4. The verification the rules require for it. Say which checks you ran and
+   which ones you left alone.
+5. The smallest correction that is enough, or the reason no correction is
+   needed.
+
+Every answer that claims something names the file, command, or test behind
+it. If you can't name one, the answer is `unknown`, not a guess.
+
+The `investigation` field keeps that evidence beside the finding, as an object
+with up to four keys, each a list of text:
+
+1. `read`: the files and sections you opened.
+2. `ran`: the commands and tests you ran.
+3. `left`: the checks you left alone, each with the reason.
+4. `correction`: the smallest correction, or why none is needed.
+
+Fill in `investigation` whenever you defer, reject, or escalate a finding on
+the strength of something you read or ran. Leave it out when the row says
+everything a reader needs.
+
+For example, a rejected finding records this:
+
+```json
+{"slot": "c2", "n": 1, "disposition": "rejected",
+ "evidence": {"kind": "code", "ref": "wfctl/evidence/_scope.py:212"},
+ "material": "no", "requirement": "AC3: a decided save names the issue text",
+ "decides": "agent",
+ "investigation": {"read": ["spec.md AC3", "wfctl/evidence/_scope.py:212"],
+                   "ran": ["uv run pytest -q tests/test_scope.py"]}}
+```
+
+A security finding in a repository that doesn't file them records `material`
+and `decides` only. wfctl refuses its `requirement`, `decision_scope`, and
+`investigation`, and drops its `origin_commit`, because those fields can
+describe the weakness. Keep those details with the held finding instead.
+
+## What some findings record
+
+Each question below applies only when its condition holds. Answer the ones the
+finding needs, and leave the rest out. Each question is something to find out,
+not a field to fill.
+
+| Question | When it applies | Gap it answers |
+| --- | --- | --- |
+| What realistic situation triggers it, and does that happen in a supported setup? | You reject or defer it as unreachable or theoretical | A finding was deferred without opening the README it breaks (#1183, C26) |
+| How likely is it, how severe, how recoverable, and what does a fix cost, each as a value or `unknown`? | You defer it, reject it, or ask the maintainer to accept the risk | A minor finding was dismissed without weighing it (#1183, C75) |
+| Where did it come from: this change, an earlier correction, or the base? Record it in `origin` as `change`, `correction`, `base`, or `unknown`, and give the correcting commit in `origin_commit` when it's `correction` | The finding sits on code this branch already corrected, or `wfctl corrections` counts its rule | Repeated corrections on one rule, which `reassessment.md` covers |
+| Which safeguard should have found it, and which assumption was wrong? | It came from an earlier correction, or an existing check should have caught it | The same repeated corrections |
+| Which work does it hold, and which work can go on? | It stays open while other work continues | Caller skills were judged unaffected and then edited anyway (#1183, C76) |
+
+## What the maintainer reads
+
+The report stays short. The maintainer reads it to decide, so the decisions
+come before the detail:
+
+1. The findings that need the maintainer come first. Each one says what the
+   problem is, what it causes, what you recommend, what a yes covers, and the
+   question. Material risk, uncertainty, cost, and trade-offs stay in this
+   part, never only in the detail.
+2. A table summarizes the settled findings, with what each one affected, what
+   was done, and who decided.
+3. One line says which checks ran and which were left alone.
+4. The investigation stays out of the report until the maintainer asks for a
+   finding's detail.
+
+To word a decision, follow `## Explain the decision` in
+`.agents/skills/start-session/references/asking-the-user.md`.
