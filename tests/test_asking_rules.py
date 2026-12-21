@@ -200,8 +200,10 @@ _ISSUE = re.compile(r"#\d+")
 # (research R5). The second line holds the forms the first code review found
 # in four entries marked as not asking: a third-person "asks", and an
 # imperative "Ask" followed by what it asks about rather than by "the user".
-_PHRASES = re.compile(r"\b(wfctl ask|AskUserQuestion|asks? the (?:user|maintainer)"
-                      r"|ask (?:for|whether|which|if|in the conversation))\b",
+# The second code review added "the person", and `\s+` between the words, since
+# the skills are hard-wrapped and a phrase can break across a line.
+_PHRASES = re.compile(r"\b(wfctl\s+ask|AskUserQuestion|asks?\s+the\s+(?:user|maintainer|person)"
+                      r"|ask\s+(?:for|whether|which|if|in\s+the\s+conversation))\b",
                       re.IGNORECASE)
 # A file taken from another project ends on this line, which
 # `tests/test_skill_attribution.py` holds to `vendor-upstream-skills`.
@@ -246,7 +248,8 @@ def _derived(agents: Path, key: str) -> bool:
 
 
 def _phrases(agents: Path, key: str) -> list[str]:
-    return sorted({m.group(0).lower() for text in _texts(agents / key)
+    # A wrapped phrase is compared with `why` as it reads on one line.
+    return sorted({" ".join(m.group(0).lower().split()) for text in _texts(agents / key)
                    for m in _PHRASES.finditer(text)})
 
 
@@ -456,11 +459,13 @@ def test_an_exception_on_a_skill_that_links_fails(tmp_path: Path) -> None:
 
 # The second line holds the forms the first panel found in four skills marked
 # as not asking: a third-person "asks", and an imperative "Ask" with no "the
-# user" after it.
+# user" after it. The third holds what the second panel found: "the person" in
+# clean-code, and a phrase the hard-wrapped Markdown breaks across a line.
 @pytest.mark.parametrize("phrase", ["wfctl ask", "AskUserQuestion", "Ask The User",
                                     "ask the maintainer",
                                     "asks the maintainer", "Ask for", "ask whether",
-                                    "Ask in the conversation", "ask which", "ask if"])
+                                    "Ask in the conversation", "ask which", "ask if",
+                                    "ask the person", "ask the\n   user"])
 def test_a_skill_marked_as_not_asking_explains_any_asking_phrase(
     tmp_path: Path, phrase: str,
 ) -> None:
@@ -477,7 +482,7 @@ def test_a_skill_marked_as_not_asking_explains_any_asking_phrase(
 
         ["skills/explained"]
         asks = false
-        why = "Only says that its callers {phrase.lower()}."
+        why = "Only says that its callers {" ".join(phrase.lower().split())}."
 
         ["skills/near"]
         asks = false
