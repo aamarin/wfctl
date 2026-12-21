@@ -43,8 +43,12 @@ to.
    message, but write each as a separate question, and don't read a yes to one as a
    yes to another. For example, permission to push a branch isn't permission to open
    the PR.
-5. **When to wait for an answer.** Say in the reply that you'll wait for their answer
-   before you act. Show the question once in each session. If a new
+5. **When to wait for an answer.** Say in the reply whether you'll wait for their
+   answer before you act. Most steps wait, so the reply says you'll wait. If the step
+   you're following goes on when nobody answers, such as end-session in an unattended
+   run, say what you'll do if no answer comes and what permits it, such as the approved
+   plan or the step's own rule, so the user can see the action doesn't rest on their
+   silence. Show the question once in each session. If a new
    session starts while the question is still open, such as after a restart, show it
    once there too. If a hook tells you to continue while you're waiting, reply in one
    line without repeating the question. Silence isn't an answer, and it approves

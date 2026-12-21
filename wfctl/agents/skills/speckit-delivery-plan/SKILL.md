@@ -98,7 +98,8 @@ does not un-tell them. wfctl does not decide whether this run may do that: the
 host's permission layer does, and it refuses before wfctl starts
 (`wfctl-records-outward-actions-and-never-gates-them`). So ask as a person would
 be asked; a run where nobody answers creates them rather than stopping on the
-question.
+question. So when you ask, say what you'll do if nobody answers, and that the
+approved plan permits it.
 
 Before you ask, read `.agents/skills/start-session/references/asking-the-user.md` (or `../start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) and follow it.
 
