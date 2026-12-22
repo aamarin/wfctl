@@ -354,6 +354,13 @@ def _scan_without_verdict(work: Work) -> tuple[str, dict[str, Any]]:
     return "scan analyze", {"state": "needs-run", "basis": ANY_BASIS, "reason": reason, "commit": None}
 
 
+def _scan_missing(work: Work) -> tuple[str, dict[str, Any]]:
+    spec_scan(work.spec, "analyze").unlink()
+    return "scan analyze", {
+        "state": "needs-run", "basis": "no-history", "reason": _evidence.SCAN_MISSING, "commit": None,
+    }
+
+
 def _group_reviewed(work: Work) -> tuple[str, dict[str, Any]]:
     work.reviewed("security", work.head())
     return "review security", {
@@ -383,6 +390,7 @@ def _group_unreviewed(work: Work) -> tuple[str, dict[str, Any]]:
     pytest.param(_testing_review_earlier, id="testing-review-earlier-part"),
     pytest.param(_scan_with_verdict, id="scan-with-verdict"),
     pytest.param(_scan_without_verdict, id="scan-without-verdict"),
+    pytest.param(_scan_missing, id="scan-missing"),
     pytest.param(_group_reviewed, id="review-group-nothing-left"),
     pytest.param(_group_unreviewed, id="review-group-unreviewed-commits"),
 ])
@@ -520,14 +528,18 @@ def test_a_plan_review_skipped_with_no_event_reads_needs_run(work: Work) -> None
 def test_a_review_group_signed_off_reads_waived(work: Work) -> None:
     """C40. `unreviewed` leaves out a commit a sign-off covers, so a list that
     read it with the sign-offs would show the group `current`, and the
-    maintainer's acceptance of unreviewed commits would never show."""
+    maintainer's acceptance of unreviewed commits would never show. The reason
+    is matched in full, because a sign-off records no reason of its own, and a
+    reason wfctl adds beyond the commit and the count would be one nobody
+    gave."""
     signed = work.commit("app.py", "1\n")
     work.signed_off(signed)
 
     for group in ("security", "code"):
         entry = work.entry(f"review {group}")
         assert entry["state"] == "waived", entry
-        assert entry["reason"].startswith("sign-off"), entry
+        assert re.fullmatch(rf"sign-off: a person signed off through {signed[:7]}; covers \d+ commits?",
+                            entry["reason"]), entry
         matches(entry, check=f"review {group}", state="waived", basis="this-change",
                 reason=entry["reason"], commit=signed)
 
