@@ -232,3 +232,22 @@ Two placements differ from the plan:
 | Readiness mutations | 17 targeted mutations of `checks()` each flipped one classification, basis, or reason. The tests at 7ff5e544 catch all 17. Before 7ff5e544, two got through: a missing scan reading as having history, and a sign-off reason with words wfctl never recorded |
 | T058, T074 | Full verify passed at 9d495692 before the merge. `main` merged at 245e51a5 with 64 commits, including #1343's asking guide. The five files both sides changed only gained a link to the guide from `main`. One failure came from the merge: #1343's check requires a source-tree path on every guide link, and `finding-judgment.md` had none, fixed at 50bd2980. T074 dropped plan-review's exception at 0644cee9. `tests/test_measure*.py`, `tests/test_rounds.py`, and `tests/test_asking_rules.py` pass, and the full verify passed again at 0644cee9 (13717 passed) |
 | Gap analysis | Branch coverage over the 18 changed test files (1285 passed) against the diff from the merge base, on 2026-12-22. The lookup that names who decides a case escalated by id had no test, so a5366e31 added three cases, and removing the `Decides` column lookup fails one. These changed decisions still don't run, and each one returns a fixed reason without changing stored data: in `checks()`, an unreadable verify config, a repo with no verify commands, a case id that isn't `C<n>`, a trunk git can't find, git failing to read a walkthrough's run, and an unreadable review config or a `ReviewError`; in `_findings.py`, an `origin_commit` that names no commit or a commit off the branch; in `_scope.py`, an unrecorded scope whose tracker read failed with a code |
+
+### Case evidence
+
+The walkthrough cases, which wfctl reads. The table above keeps the earlier results.
+
+| Case | Test | Evidence |
+| --- | --- | --- |
+| C12 | walkthrough | Ran at cf19e010: `tests/test_scope_callers.py` passes (37 tests), and no commit after T040's contract edits changed `wfctl scope`, `wfctl pre-open`, or `wfctl check-body` |
+| C27 | walkthrough | Ran at cf19e010: `rerun-rubric.md` still hashes to `a00ce4b5f9249f65a278241e8f93041a8bbea2ba`, and it gives C26, C41, C65, C75, and C76 each a section, the cited-source rule, the report order, and what each grader receives |
+| C49 | walkthrough | Ran at cf19e010: the PR body names each unmet criterion (C65, C76, C26 with the four walkthroughs and C31, C41, C75, C7, and the communication grade), its failed walkthrough evidence where a run failed, and the issue that carries the rest (#1298, #1351, #1038, #1062) |
+| C1 | walkthrough | Not run. The maintainer froze #1298's scope for a partial delivery on 2026-12-22 and authorized no paid reruns, so O1 and O15 stay unverified and this PR doesn't close #1298. Next action: rerun once the maintainer approves the spend. Decides: maintainer |
+| C2 | walkthrough | Not run on the final code. Run 1 on 2026-12-21 failed. O2 and O15 stay unverified for the same reason as C1, and this PR doesn't close #1298. Next action: rerun once the maintainer approves the spend. Decides: maintainer |
+| C3 | walkthrough | Not run, with the four required walkthroughs. O3 and O15 stay unverified for the same reason as C1, and this PR doesn't close #1298. Next action: rerun once the maintainer approves the spend. Decides: maintainer |
+| C4 | walkthrough | Not run on the final code. Run 1 on 2026-12-21 failed both live checks. O4 and O15 stay unverified, and #1351 carries the rerun once wfctl prints the report's facts. Decides: maintainer |
+| C5 | walkthrough | Not run on the final code. Run 1 on 2026-12-21 failed. O5 and O15 stay unverified, and #1351 carries the rerun. Decides: maintainer |
+| C31 | walkthrough | Not run, since it follows a C3 run. O30 stays unverified for the same reason as C1. Next action: run after C3. Decides: maintainer |
+| C7 | walkthrough | Not run: #1038 and #1062 are open with no results. O8 stays unverified, and the PR body names it. Next action: run once both report. Decides: maintainer |
+| C6 | walkthrough | Ran before the last code changes, reading #1207's transcripts, and its result is in the table above. Its input doesn't depend on wfctl's code, so nothing the code changed stays unverified. Next action: none unless the maintainer asks. Decides: maintainer |
+| C20 | walkthrough | Ran before the last code changes: a grader read C26's 2026-12-18 run, and its result is in the table above. Its input doesn't depend on wfctl's code, and a rerun needs another grader run the maintainer didn't authorize. Decides: maintainer |
