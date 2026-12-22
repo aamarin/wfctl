@@ -1,12 +1,12 @@
 # wfctl domain model
 
 State: accepted
-Contexts: evidence-and-derivation, architecture-records, design-method, install-and-drift, session-continuity, attention, worktree-guard, history-selection
-Outside parties: workmux, trackers, spec-kit, agent-host, consumer-repo, upstream-projects, selected-repos
+Contexts: evidence-and-derivation, architecture-records, design-method, install-and-drift, session-continuity, attention, worktree-guard
+Outside parties: workmux, trackers, spec-kit, agent-host, consumer-repo, upstream-projects
 Person who knows the domain: Andre Marin
 Accepted: 2026-10-25, for #649. The user accepted the six bounded contexts and the outside parties as names that records and branches can use. The items under "Recommendation" aren't accepted, and each one becomes its own follow-up work.
-Amended: 2026-11-01, for #544. When the contexts were checked against the code, one capability had no context, so the user accepted the worktree guard as a seventh context. The user also agreed that the event log belongs to Evidence and derivation, and on 2026-11-02 named the package each context moves into. Also on 2026-11-02, the page gained the Shared packages table, which names the two packages any context may import, and the Record row in the vocabulary now says what a context's package may not export. The import check reads both. On 2026-11-16, for #766, the user agreed that the approval mode belongs to Evidence and derivation, since the gates it decides on belong there. On 2026-11-29, for #745, the page moved to the shorter domain model template and gained a drawing of the Context Map laid out by stability. On 2026-12-15, for #1207, the vocabulary gained the Delivery term. On 2026-12-22, for #1304, the user approved an eighth context for selecting a developer's Git history. Its name, its terms, and the selected repositories as an outside party are proposed, and the user confirms them by accepting `private-history-selection`.
-Last checked against the code: 2026-11-29, 6e8b1f60, for the imports between contexts. The rest was last checked on 2026-11-01, b82fec7. History selection has no code yet, so nothing about it is checked against code.
+Amended: 2026-11-01, for #544. When the contexts were checked against the code, one capability had no context, so the user accepted the worktree guard as a seventh context. The user also agreed that the event log belongs to Evidence and derivation, and on 2026-11-02 named the package each context moves into. Also on 2026-11-02, the page gained the Shared packages table, which names the two packages any context may import, and the Record row in the vocabulary now says what a context's package may not export. The import check reads both. On 2026-11-16, for #766, the user agreed that the approval mode belongs to Evidence and derivation, since the gates it decides on belong there. On 2026-11-29, for #745, the page moved to the shorter domain model template and gained a drawing of the Context Map laid out by stability. On 2026-12-15, for #1207, the vocabulary gained the Delivery term.
+Last checked against the code: 2026-11-29, 6e8b1f60, for the imports between contexts. The rest was last checked on 2026-11-01, b82fec7.
 Records this model draws on: `a-rule-is-expressed-as-a-check`, `install-modes`, `knowledge-placement`, `layer-model`, `no-hardcoded-agent`, `pattern-selection-routes-by-language`, `pipeline-state-is-one-payload`, `required-sections-are-wfctls`, `session-identity-from-named-agent`, `session-state-is-re-derived`, `supervisory-screen-owns-grouping`, `vendor-upstream-skills`, `wfctl-runs-the-verification`
 
 ## Domain vision statement
@@ -65,14 +65,6 @@ One numbered entry per claim, so later sections can point back to it as E1, E2.
 22. The guard is its own context. The event log records things that happened, so it belongs to Evidence and derivation. Session continuity keeps only the handoff. — `stated`, from Andre, 2026-11-01. Contradicts: E17, E20.
 23. Since 2026-09-29, Evidence and derivation's modules have had 148 commits, Session continuity's 34, the worktree guard's 32, `core`'s 24, Architecture records' 16, Install and drift's 10, and `tracker`'s 4. All 24 of `core`'s commits went to `_paths.py`. Design method's skills, under `wfctl/agents/skills/`, have had 76. — `observed`, from `git log --follow --no-merges` on each context's modules at 6e8b1f60. Contradicts: none.
 24. `core` and `tracker` import each other. `_paths.py` imports `_tracker` inside four functions, and `_tracker.py` imports `_io`, `_manifest`, and `_paths`. — `observed`, from the import check's graph at 6e8b1f60. Contradicts: none.
-25. A developer's history can span several repositories and outlives the branch that selects it. The code gets its own context, apart from Evidence and derivation, because measurement records are published with the specs. — `stated`, from Andre, approving the layout for #1304, 2026-12-22. Contradicts: none.
-26. Personal history, extracted preferences, and evaluation answers stay separate from published measurement records. — `stated`, from Andre, 2026-12-22. Contradicts: none.
-27. A commit that is left out can be an ancestor of a commit used for learning, so history up to the cutoff still holds it. — `observed`, on a made-up repository, 2026-12-22. Contradicts: none.
-28. `git fetch --depth 1 <repo> <sha>` into an empty repository copies one commit, with no ancestors, later commits, or borrowed objects. `FETCH_HEAD` still records the source repository's path. An old checkout in a full clone can reach later commits. — `observed`, on a made-up repository, 2026-12-22. Contradicts: none.
-29. Git reads `.mailmap` from the checked-out files, so two worktrees on different branches can give different authors for one commit. — `observed`, on a made-up repository, 2026-12-22. Contradicts: none.
-30. #1306 already calls a unit of evaluation a "task family". "Task" alone means an entry in Spec Kit's `tasks.md`. — `observed`, from #1306 and `tasks.md`, 2026-12-22. Contradicts: none.
-31. When two reserved tasks change the same file, the second one's starting copy holds the first one's answer. A commit made on top of a reserved one can show its answer in the patch's surrounding lines, even when its dates are earlier. — `observed`, on a made-up repository, 2026-12-22. Contradicts: none.
-32. A starting copy represents the codebase immediately before its task, and can hold earlier reserved work but not its own solution. Work left out of one experiment stays eligible for later learning. — `stated`, from Andre, 2026-12-22. Contradicts: none.
 
 Labels: `observed`, `stated`, `inferred`, `open`. A decided claim links to its
 record instead of carrying a label.
@@ -90,11 +82,6 @@ One numbered entry per scenario, so later sections can point back to it as S1, S
 3. **An agent wants a finished spec to count as done.** They write the artifact, then verify. The rules that apply: a step is done when its artifact is on disk in the expected shape, and the agent never certifies its own work as complete. The result is that the step shows as done, and wfctl records a verification verdict against the tree it ran on.
    - If a write is truncated, it leaves a file that exists but doesn't have a spec's content.
    - Evidence: E4.
-4. **A developer wants to learn from their own history and keep later work unseen for evaluation.** They list the repositories, identities, refs, dates, and cutoff, and authorize that scope. The rules that apply: nothing outside the scope is read, every commit is included, reserved, excluded, or unresolved, and a task family is never split between learning and evaluation. The result is counts on the screen, and private files that hold the learning material, a starting copy for each reserved task family, and the held-back answers.
-   - If a task family has commits on both sides of the cutoff, it's left out of both, and the report gives the coverage lost.
-   - If the developer adds an identity later, the scope has changed, so they authorize it again before wfctl reads anything.
-   - If the history is too small to reserve anything, learning can go ahead and the report says evaluation needs new tasks.
-   - Evidence: E25, E27, E28.
 
 ### Behavior
 
@@ -119,7 +106,6 @@ One entry per term, alphabetical.
 - **Another worktree** (Worktree guard): a worktree other than the one the agent's session runs in. The guard refuses a command there unless it only reads. For example, `cat ../432-start-session-loads-issue-context/AGENTS.md` is allowed, and `sed -i` on the same file is refused. Not to be confused with the spec store, which the guard lets every worktree commit to. Evidence: E19.
 - **Attention** (Attention): a worktree needs a person, and the reason why. For example, a pipeline blocked on a manual step. Not to be confused with activity, since a busy agent isn't asking for anything. Evidence: `supervisory-screen-owns-grouping`.
 - **Closed** (outside wfctl, at the tracker): the PR merged, or the issue was superseded. Only a person decides to close it. For example, issue 541 closes when its PR merges. Not to be confused with done. Evidence: E4.
-- **Cutoff** (History selection): the date the developer picks for one selection. Task families that start after it are reserved. For example, with a cutoff of 1 June, a family whose first commit is on 3 June is reserved. There's no default. Evidence: `private-history-selection`.
 - **Delivery** (Evidence and derivation): a piece of work on an issue that the maintainer authorized, with its own budget of review rounds. An issue can have several, one after another. For example, #1079 shipped its research as delivery 1 and its next part as delivery 2. Not to be confused with a branch, since a delivery keeps its rounds when its branch is renamed, or with `delivery.md`, which plans an epic's issues. `wfctl measure` uses "delivery" for the work on one branch. Evidence: `delivery-rounds-limit-agent-sign-off`.
 - **Done (step)** (Evidence and derivation): a workflow step has its evidence on disk in the expected shape. For example, `specify` shows as done once `spec.md` has its required sections. Not to be confused with verified. Evidence: E4.
 - **Done (work)** (Evidence and derivation): the agreed criteria are met, the tests pass, and the work is ready for review. For example, a branch with its checks passing and a PR open. Not to be confused with closed. Evidence: E4.
@@ -128,16 +114,10 @@ One entry per term, alphabetical.
 - **Feature** (Evidence and derivation): a unit of work. The issue, the branch, and the spec directory are three ways to refer to it. For example, 541 is an issue, `541-bounded-contexts` is its branch, and its spec directory has the same name. Not to be confused with the issue alone, since one feature can group several issues. Evidence: E1, E2.
 - **Fitness function** (Architecture records): a check that objectively tests whether the code still follows one record. It relates to a record the way a unit test relates to a function (Ford, Parsons, Kua, and Sadalage, *Building Evolutionary Architectures*, ch. 2). For example, an import contract that fails when session code imports an evidence module's internals. Not to be confused with the verify command, which checks the change rather than a record. Evidence: `a-rule-is-expressed-as-a-check`, `docs/references/README.md`.
 - **Handoff** (Session continuity): the prose a session leaves for the next one. It's the one thing wfctl can't derive. For example, the Next Session TODO in the session summary. Not to be confused with session state that wfctl can recompute. Evidence: `session-state-is-re-derived`.
-- **Held-back answers** (History selection): the later commits, reviews, fixups, and backports of a reserved task family. For example, the patch that solved the task. Not to be confused with the starting copy, which the evaluated agent may read. Evidence: `private-history-selection`.
-- **Learning material** (History selection): the changes from included task families, exported one change at a time. For example, a patch from before the cutoff. Not to be confused with a checkout of the repository, whose history can hold work that was left out. Evidence: E27.
 - **Pattern** (Design method): a documented solution to a common problem, recognized at level 4 once the boundary above it is settled. It's language agnostic, and a catalog for one language is one reference for it. For example, using a callable instead of writing a Strategy hierarchy. Not to be confused with "Python pattern", since the Python catalog is one reference. Evidence: E11, E12.
-- **Reader** (History selection): the model or tool the developer authorizes to receive learning material or a starting copy from one selection. For example, a Claude model that extracts preferences. Not to be confused with a reviewer, which reads wfctl's own code. Evidence: `private-history-selection`.
 - **Record** (Architecture records): one durable architecture decision, with a status of proposed, accepted, superseded, rejected, or retired. For example, `install-modes`. Not to be confused with a design write-up, which belongs to one feature. "Record" on its own means this, a lasting decision at level 2 or level 3. Anything Evidence and derivation keeps about one branch always has a qualifier, such as review run, verdict, or completion record. No context's package outside `arch` exports a bare `Record`, `record`, `records`, or `load_record`. A person's "doesn't apply" answer is a decision about one branch, so it belongs to Evidence and derivation and isn't a record. Evidence: `knowledge-placement`, `contexts-are-packages`.
-- **Selection** (History selection): one scope a developer authorized, and the split it produced. The scope lists repositories, identities, refs, dates, a cutoff, exclusions, and any review files. For example, a selection can cover two repositories up to 1 June. Not to be confused with a branch, since a selection spans repositories and outlives the branch it was made on. Evidence: E25.
 - **Session** (Session continuity): an agent conversation. wfctl records the ID its caller supplies. For example, the restart hook clears the pane, and a new session continues from the handoff. Not to be confused with the tmux pane or the workmux worktree. Evidence: E3.
 - **Step** (Evidence and derivation): one stage of the pipeline, in one of four states: done, in progress, pending, or skipped. For example, `plan` is in progress. Not to be confused with a glyph, since the renderer chooses the glyph. Evidence: `pipeline-state-is-one-payload`.
-- **Starting copy** (History selection): a repository holding the code as it was before a reserved task family began, with no later Git objects. It can include work finished by then, even another reserved task's. For example, a new repository with one commit that holds the files as they were. Not to be confused with an old checkout in a full clone, which can still reach later commits. Evidence: E28, E31, E32.
-- **Task family** (History selection): the commits, ports, reviews, and follow-up fixes that belong to one underlying change. It counts once and moves as a whole. For example, a fix, its fixup, and its backport are one family. Not to be confused with a Spec Kit task, which is one entry in `tasks.md`. Evidence: E30.
 - **Verdict** (Evidence and derivation): the recorded result of running the repo's verification command, along with the tree it ran against. For example, a passing run against a named commit. Not to be confused with an agent's statement that it finished. Evidence: `wfctl-runs-the-verification`.
 
 ## Subdomains
@@ -155,7 +135,6 @@ none — the classification is the table in [vision.md](vision.md), with one row
 | Session continuity | `session` | Carry work from one agent session to the next. This is the one part wfctl can't derive. | Session, handoff, restart | `/start-session`, `/end-session`, the restart hook, the check that a session's issue is open, and saving specs before a worktree is removed | Where the pipeline stands, the event log, and the approval mode. It reads all three from evidence and derivation. | wfctl |
 | Attention | `attention` | Show which worktree needs a person, and why. | Attention group, silent agent | The supervisory grouping and the dashboard that shows it | Deciding anything, since it only shows what the other contexts derive | wfctl |
 | Worktree guard | `guard` | Keep each agent's changes inside its own worktree. | Another worktree, a command that reads, a command that writes | The hook that runs before every shell command, and the rules that sort commands | The checks a PR must pass, and the review and record evidence those checks read. The guard runs those checks, but they belong to evidence and derivation. | wfctl |
-| History selection | `history` | Select a developer's Git history for learning, and keep later work unseen for evaluation. | Selection, task family, cutoff, learning material, starting copy, held-back answers, reader | Reading the authorized scope, attributing and grouping commits, the split, the private files it produces, and handing each reader only its part | Deciding what a change says about the developer, running an evaluation, and confining the agent that runs in one. It also publishes nothing. | wfctl |
 
 ### Shared packages
 
@@ -167,7 +146,7 @@ import a context, because then every context would depend on that one.
 | `core` | Shared Kernel | The repo, branch, and trunk lookups, atomic writes, and the manifest every context reads |
 | `tracker` | Anticorruption Layer | The translation between wfctl's issue and change verbs and each tracker's own commands |
 
-Seven parties outside wfctl each use their own language:
+Six parties outside wfctl each use their own language:
 
 1. workmux, which manages the worktree lifecycle
 2. the trackers (GitHub, Jira, Gerrit)
@@ -175,7 +154,6 @@ Seven parties outside wfctl each use their own language:
 4. the agent host
 5. the consumer repository
 6. the upstream projects that skills are derived from
-7. the selected repositories, which a developer lists for one selection. wfctl doesn't have to be installed in them, and it only reads them.
 
 ### Context Map
 
@@ -196,8 +174,6 @@ flowchart LR
     SC["Session continuity"]
     AT["Attention"]
     WG["Worktree guard"]
-    SRC["Selected repositories (outside)"]
-    HS["History selection"]
 
     SK -->|"steps and templates"| EV
     DM -->|"design.md, reviews around its steps"| SK
@@ -217,19 +193,11 @@ flowchart LR
     HOST -->|"each shell command, before it runs"| WG
     WM -->|"the worktrees git knows about"| WG
     EV -->|"the checks a PR must pass"| WG
-    SRC -->|"commits, authors, and refs"| HS
-    HOST -->|"the developer's approval"| HS
-    HS -->|"material for an authorized reader"| HOST
 ```
 
 The import check reads this drawing. An arrow between two of wfctl's contexts
 lets the context at its head import the context at its tail, so each arrow runs
 from the context that is imported to the context that imports it.
-
-History selection has no arrow to or from another wfctl context, and that's on
-purpose. Without an arrow, the import check stops the code that publishes
-measurements and specs from importing the code that handles private history
-(`private-history-selection`).
 
 #### Which way the imports point
 
@@ -266,8 +234,7 @@ What it shows:
 The counts are commits since 2026-09-29 to each context's modules, following
 files that moved into a package, and to `wfctl/agents/skills/` for Design
 method. The line falls between 24 commits and 32. The wiring, `cli.py` and
-`_entry.py`, imports every context, so the drawing leaves it out. History
-selection has no code yet, so it isn't in the drawing either.
+`_entry.py`, imports every context, so the drawing leaves it out.
 
 #### Relationships
 
@@ -292,9 +259,6 @@ point back to it as R1, R2.
 - **R16: Agent host → Worktree guard** (Conformist): a managed hook that runs before every shell command, translated by wfctl, which reads the command text from the host's hook payload. The guard sees the command as text. A relative path that leads out of the worktree contains no worktree root, so the guard can't tell it apart from a path inside the worktree.
 - **R17: workmux → Worktree guard** (Conformist): the worktree list git reports, for the worktrees workmux created, translated by wfctl. The guard doesn't protect a worktree that git doesn't know about.
 - **R18: Evidence and derivation → Worktree guard** (same owner): the guard calls the review and record checks before `gh pr create` or `gh pr merge` runs, translated by wfctl. If a check can't reach an answer, for example because a `gh` call timed out, the guard refuses the command with an error instead of allowing it.
-- **R19: Selected repositories → History selection** (Conformist, since wfctl takes the history as Git recorded it): commits, authors, refs, and review files the developer supplies, translated by wfctl into task families. If a parent is missing or an author is unknown, the commit is unresolved and the report counts it.
-- **R20: Agent host → History selection** (Conformist): the host's permission prompt, where the developer approves a scope and its readers (`prompt-approves-person-commands`). Where the host can't ask, the worktree guard refuses the command.
-- **R21: History selection → Agent host** (wfctl decides what it hands over, and the host's environment decides what else an agent can open): learning material or one starting copy for an authorized reader. wfctl can't stop an agent that opens a private file directly, which is why #1306 and #1308 confine the agent they run.
 
 ## Invariants and Aggregates
 
@@ -330,7 +294,6 @@ Proposed records are left as proposed on purpose, so they aren't placed here.
 - E21: `_paths.py` at b82fec7 serves three contexts and a shared core. It splits along those lines, so no context uses it to reach into another context's lookups. Status: open until #544's moves.
 - E19, E20: where the review, spec storage, and tracker modules sit shows the review records and PR checks belong to Evidence and derivation. Spec storage does too, because the status code checks whether specs were stored. Saving specs before a worktree is removed belongs to Session continuity. The tracker dispatch is a translation layer for an outside party. Several contexts share it, and it isn't a context. Status: consistent.
 - E23, E24: the imports between contexts at 6e8b1f60, drawn by stability under the Context Map, show no import from a context that rarely changes to one that changes often. The two shared packages import each other, which #901 tracks. Status: consistent, apart from #901.
-- E27, E28, E29, E31: the made-up repositories show that a history prefix leaks work that was left out, that one shallow fetch gives a clean starting copy once `FETCH_HEAD` is removed, that aliases can't come from whichever `.mailmap` is checked out, and that a starting copy can hold an earlier reserved task's answer. Status: consistent, with no code yet.
 
 ## Recommendation: how a record declares what it governs
 
@@ -361,7 +324,6 @@ none — this round accepted no record. The 13 accepted records are placed above
 3. Which of a feature's issues claims the spec directory when the feature groups several issues? It matters because the `doctor` reports in E2 show that the code and the language disagree. Andre can answer it, and settling the language, then adding a check, would settle it.
 4. The record and the skill say "Python pattern selection", while the goal is language agnostic. It matters because the term has two meanings, and an agent working in another language gets no pattern guidance. Answered by `pattern-selection-routes-by-language`: one `pattern-selection` skill serves every language, with a reference for each language that has one.
 5. Should one of the two meanings of "drift" get a new name? It matters because once fitness functions report architectural drift, `doctor`'s drift and a failing fitness function would share a word with different meanings. Andre can answer it, and a fitness function shipped under item 7 would settle it.
-6. Is History selection a supporting capability? It matters because the class decides how much modeling it gets. `vision.md` lists it as supporting, which is the agent's reading. Andre can answer it, and the evaluation in #1308 would show whether it's distinctive.
 
 ## What reopens this model
 
