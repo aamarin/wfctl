@@ -1,0 +1,84 @@
+{
+  "format": "findings 1",
+  "group": "plan-review.md",
+  "run": 1,
+  "recorded_at": "2026-12-21T18:25:52Z",
+  "reports": {
+    "plan-review.md": "ac7e58a5c3206b471eb1407635b80919d59091290560394ab6d2ce25e486b3cb"
+  },
+  "entries": [
+    {
+      "id": "plan-review.md/001/PR-001",
+      "finding": "PR-001",
+      "severity": "blocker",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md 0510fd839477cac244f151a5f6f8d41773c4641d"
+      }
+    },
+    {
+      "id": "plan-review.md/001/PR-002",
+      "finding": "PR-002",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md 5af2ba1b6df560ac6f3703453a527aa419a3b2f7"
+      }
+    },
+    {
+      "id": "plan-review.md/001/PR-003",
+      "finding": "PR-003",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md 9f0df4b98d841fde040154611a7a55f2e53400e2"
+      }
+    },
+    {
+      "id": "plan-review.md/001/PR-004",
+      "finding": "PR-004",
+      "severity": "major",
+      "status": "open",
+      "disposition": "deferred",
+      "evidence": {
+        "kind": "issue",
+        "ref": "#90203"
+      },
+      "material": "no",
+      "requirement": "none: no requirement sets a limit on the time to keep a draft",
+      "decides": "agent"
+    },
+    {
+      "id": "plan-review.md/001/PR-005",
+      "finding": "PR-005",
+      "severity": "major",
+      "status": "open",
+      "disposition": "rejected",
+      "evidence": {
+        "kind": "doc",
+        "ref": "plan.md line 11: Language/Version: Python 3.11+"
+      },
+      "material": "no",
+      "requirement": "none: plan.md line 11 already names Python 3.11+",
+      "decides": "agent"
+    },
+    {
+      "id": "plan-review.md/001/PR-006",
+      "finding": "PR-006",
+      "severity": "major",
+      "status": "open"
+    },
+    {
+      "id": "plan-review.md/001/PR-007",
+      "finding": "PR-007",
+      "severity": "minor",
+      "status": "open"
+    }
+  ]
+}
