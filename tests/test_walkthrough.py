@@ -316,6 +316,15 @@ def test_a_person_closing_the_obligation_closes_the_walkthrough(
     "withdrawn (<reason: scope moved>)",
     "withdrawn (<…>)",
     "withdrawn (<...>)",
+    # The second fix still required a letter first, so a placeholder opening
+    # on a digit or a symbol closed, and so did one escaped as HTML, the form a
+    # rendered template pasted back leaves (security run 002, s2).
+    "withdrawn (<1-line reason>)",
+    "withdrawn (<@reason>)",
+    "withdrawn (<_reason_>)",
+    "accepted risk (<#>, issue #1298)",
+    "withdrawn (&lt;reason&gt;)",
+    "accepted risk (&lt;person&gt;, &lt;where&gt;)",
 ])
 def test_an_incomplete_closing_disposition_keeps_the_walkthrough_listed(
     work: Work, disposition: str,
