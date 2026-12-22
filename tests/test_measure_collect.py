@@ -740,7 +740,8 @@ def test_an_epic_child_leaves_out_the_reviews_its_folder_held_before_it_started(
     _round(epic, TESTING, 1, 1, "TR-001")
     _round(epic, PLAN, 2, 3, "PR-002")
     b.write_subagent(branch.logs, "s1", "a1",
-                     [b.call(T.format(3), "r1", branch=BRANCH, writes=str(epic / PLAN))])
+                     [b.call(T.format(3), "r1", branch=BRANCH, writes=str(epic / PLAN), write_id="w1"),
+                      b.tool_result(T.format(3), "w1", branch=BRANCH)])
 
     collected = _collect.collect(branch.repo, BRANCH)
     summary = collected.summary
@@ -832,7 +833,7 @@ def test_an_interrupted_reviewer_that_wrote_its_review_file_stays_confirmed_in_a
     epic = _epic(branch)
     b.write_subagent(branch.logs, "s1", "a9", [
         b.call(T.format(3), "r9", branch=BRANCH, writes=str(epic / wrote), write_id="w1"),
-        b.tool_result(T.format(3), "w1")])
+        b.tool_result(T.format(3), "w1", branch=BRANCH)])
 
     summary = _collect.collect(branch.repo, BRANCH).summary
 
@@ -856,7 +857,7 @@ def test_a_reviewers_write_confirms_its_review_only_when_the_write_succeeded(
     epic = _epic(branch)
     entries = [b.call(T.format(3), "r9", branch=BRANCH, writes=str(epic / wrote), write_id="w1")]
     if outcome != "missing":
-        entries.append(b.tool_result(T.format(3), "w1", outcome=outcome))
+        entries.append(b.tool_result(T.format(3), "w1", branch=BRANCH, outcome=outcome))
     b.write_subagent(branch.logs, "s1", "a9", entries)
 
     summary = _collect.collect(branch.repo, BRANCH).summary
@@ -881,11 +882,11 @@ def test_a_testing_pass_finishes_only_on_a_test_plan_write_that_didnt_fail(
     measurement whose transcripts are gone keeps its passes. C71's shared
     folder case shows such a write confirms nothing there."""
     entries = [b.call(T.format(3), "r9", branch=BRANCH, writes=str(branch.folder / TESTING), write_id="w1"),
-               b.tool_result(T.format(3), "w1"),
+               b.tool_result(T.format(3), "w1", branch=BRANCH),
                b.call(T.format(4), "r10", branch=BRANCH, writes=str(branch.folder / "test-plan.md"),
                       write_id="w2")]
     if outcome != "missing":
-        entries.append(b.tool_result(T.format(4), "w2", outcome=outcome))
+        entries.append(b.tool_result(T.format(4), "w2", branch=BRANCH, outcome=outcome))
     b.write_subagent(branch.logs, "s1", "a9", entries)
 
     summary = _collect.collect(branch.repo, BRANCH).summary
@@ -1041,7 +1042,8 @@ def _siblings(branch: Branch, *, fix_cites_a: bool = False) -> Path:
         _round(epic, PLAN, number, hour, f"PR-00{number}")
         _log_round(branch.repo, owner, "plan-review", number, hour, epic)
         b.write_subagent(branch.logs, "s1" if owner == BRANCH else "s2", f"a{number}", [
-            b.call(T.format(hour), f"r{number}", branch=owner, writes=str(epic / PLAN))])
+            b.call(T.format(hour), f"r{number}", branch=owner, writes=str(epic / PLAN), write_id=f"w{number}"),
+            b.tool_result(T.format(hour), f"w{number}", branch=owner)])
     for number, hour, owner in ((1, 3, BRANCH), (2, 4, SIBLING)):
         _round(epic, TESTING, number, hour, f"TR-00{number}")
         _log_round(branch.repo, owner, "testing-review", number, hour, epic)

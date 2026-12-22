@@ -107,6 +107,9 @@ class _Reader:
         self.files: dict[str, Path] = {}
         self.other: list[dict] = []
         self.slots: dict[tuple[str, str], set[tuple[str, int, str]]] = {}
+        # Each review file write still waiting for its tool's result, by the
+        # session and the tool call's ID.
+        self.writes: dict[tuple[str, str], dict] = {}
         self.hosts: Counter[str] = Counter()
         self.skipped: Counter[str] = Counter()
 
@@ -199,6 +202,8 @@ class _Reader:
                     if entry.get("version"):
                         self.hosts[entry["version"]] += 1
                     self._notices(line, session, ts)
+                    if entry.get("type") == "user":
+                        self._results(entry, session)
                     if entry.get("type") == "assistant":
                         message = entry.get("message") or {}
                         if not message.get("usage"):
@@ -252,7 +257,7 @@ class _Reader:
                 given = block.get("input") or {}
                 if block.get("name") == "Bash":
                     commands.append(str(given.get("command", "")))
-                self._reviewing(str(block.get("name")), given, entry, session, subagent)
+                self._reviewing(str(block.get("name")), given, entry, session, subagent, block.get("id"))
         usage = message.get("usage") or {}
         call = {
             "kind": "call", "id": key, "ts": entry["timestamp"], "source": "agent", "session": session,
@@ -282,7 +287,7 @@ class _Reader:
                 self.calls[key], self.files[key] = call, path
 
     def _reviewing(self, tool: str, given: dict, entry: dict, session: str,
-                   subagent: str | None) -> None:
+                   subagent: str | None, call_id: object = None) -> None:
         """What a tool call shows about a review: the slot a report was written
         for, a plan or testing review's write, or a review skill that was read.
 
@@ -308,9 +313,28 @@ class _Reader:
             else:
                 wrote = tool == "Bash" and re.search(rf">\s*\S*/{re.escape(name)}\b", text) is not None
             if wrote:
-                self.other.append({"kind": "report-write", "id": f"{entry.get('uuid') or who}/{name}/{ts}", "ts": ts,
-                                   "source": "agent", "session": session, "subagent": subagent,
-                                   "name": name})
+                # `result` stays None until the tool's result is read, and a
+                # write whose result never arrives keeps None.
+                write = {"kind": "report-write", "id": f"{entry.get('uuid') or who}/{name}/{ts}", "ts": ts,
+                         "source": "agent", "session": session, "subagent": subagent,
+                         "name": name, "result": None}
+                self.other.append(write)
+                if isinstance(call_id, str):
+                    self.writes[(session, call_id)] = write
+
+    def _results(self, entry: dict, session: str) -> None:
+        """Mark each review file write this record answers as succeeded or
+        failed. The tool call names the file, but only its result shows the
+        file was written: a failed write, a hook's refusal, and an
+        interruption all come back with `is_error`, and a success comes back
+        with `is_error` false or absent."""
+        content = (entry.get("message") or {}).get("content")
+        for block in content if isinstance(content, list) else ():
+            if not (isinstance(block, dict) and block.get("type") == "tool_result"):
+                continue
+            write = self.writes.pop((session, str(block.get("tool_use_id"))), None)
+            if write is not None:
+                write["result"] = "failed" if block.get("is_error") is True else "succeeded"
 
     def _compactions(self, record: Path, session: str, branches: list[tuple[str, str]]) -> None:
         with record.open(encoding="utf-8", errors="replace") as lines:

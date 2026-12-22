@@ -756,7 +756,8 @@ def test_a_plan_pass_tied_to_the_branchs_write_is_confirmed_and_its_results_are_
     from wfctl.evidence._measure import _claude
     b.write_subagent(tmp_path, "s1", "a1", [
         b.call(T.format(9), "r1", tokens=(1, 2, 3, 40)),
-        b.call(T.format(10), "r2", writes="/specs/7/plan-review.md", tokens=(1, 2, 3, 2))])
+        b.call(T.format(10), "r2", writes="/specs/7/plan-review.md", tokens=(1, 2, 3, 2), write_id="w1"),
+        b.tool_result(T.format(10), "w1")])
     calls, _ = _claude.read_logs([(tmp_path, False)], b.BRANCH)
     sections = _sources.scan_sections(
         "## Review 2026-12-10T01:11Z\n- Verdict: unsatisfied\n- Open: BLOCKER 1 · MAJOR 4\n"

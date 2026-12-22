@@ -406,6 +406,9 @@ def pass_records(records: list[dict], sections: list[dict], *,
         })
 
     plan = [w for w in writes if w["name"] == "plan-review.md"]
+    # A writer whose write of the review file came back successful. A write
+    # with no result, as every write an older wfctl stored has, shows nothing.
+    succeeded = {(w["session"], w["subagent"], w["name"]) for w in writes if w.get("result") == "succeeded"}
     # A reviewer that wrote through a script logs no write, only its read of
     # the skill, so a section with no write in its window takes that reader.
     readers = sorted((r for r in records if r["kind"] == "skill-read" and r.get("name") == "plan-review"
@@ -431,23 +434,27 @@ def pass_records(records: list[dict], sections: list[dict], *,
         write = inside[-1]
         taken.add((write["session"], write["subagent"]))
         add("plan", write["ts"], write["session"], write["subagent"], True, section,
-            wrote=write["kind"] == "report-write")
+            wrote=write["kind"] == "report-write" and write.get("result") == "succeeded")
     # A write by the main session that no section took is the coordinator
     # editing the review, not a reviewer that stopped partway.
     for write in {(w["session"], w["subagent"]): w for w in plan if w["subagent"]}.values():
         if (write["session"], write["subagent"]) not in taken:
-            add("plan", write["ts"], write["session"], write["subagent"], False)
+            add("plan", write["ts"], write["session"], write["subagent"], False,
+                wrote=(write["session"], write["subagent"], "plan-review.md") in succeeded)
 
+    # A failed write of `test-plan.md` doesn't finish the pass. One with no
+    # result does, as before results were read, and confirms nothing.
     open_pass: dict[tuple, dict] = {}
     for write in writes:
         who = (write["session"], write["subagent"])
         if write["name"] == "testing-review.md":
             open_pass.setdefault(who, write)
-        elif write["name"] == "test-plan.md" and who in open_pass:
+        elif write["name"] == "test-plan.md" and who in open_pass and write.get("result") != "failed":
             first = open_pass.pop(who)
-            add("testing", first["ts"], *who, True)
+            add("testing", first["ts"], *who, True,
+                wrote=(*who, "testing-review.md") in succeeded and write.get("result") == "succeeded")
     for who, first in open_pass.items():
-        add("testing", first["ts"], *who, False)
+        add("testing", first["ts"], *who, False, wrote=(*who, "testing-review.md") in succeeded)
 
     reported = taken | {(w["session"], w["subagent"]) for w in writes if w["name"] != "test-plan.md"}
     reported |= {(r["session"], r["subagent"]) for r in records
