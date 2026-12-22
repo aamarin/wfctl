@@ -77,7 +77,7 @@ amended, declined, or agreed to it.
 
 ## Ask about anything else
 
-Read `.agents/skills/start-session/references/asking-the-user.md` first, and
+Read `.agents/skills/start-session/references/asking-the-user.md` (or `../../start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) first, and
 follow it when you ask.
 
 Show the maintainer what was added and removed, say which work it affects, and

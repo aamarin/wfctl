@@ -279,6 +279,8 @@ Under auto-approve, report it as held and file it nowhere else.
 without printing an issue key or link, say so and ask the user to check the
 tracker, since a second create could make a duplicate.
 
+Before you ask, read `.agents/skills/start-session/references/asking-the-user.md` (or `../start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) and follow it.
+
 ## Commenting on an existing issue
 
 Use this section for any comment you post on an issue, whether a search found

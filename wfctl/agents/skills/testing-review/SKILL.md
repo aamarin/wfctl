@@ -180,7 +180,8 @@ That's one of two places:
    own, since nobody is at its prompt and it begins from the plan author's
    handoff, so it waits for a person like the session before it. The hook
    types the same `/start-session` a person does, so `/start-session` and a handoff's first action aren't a person asking. Ask in the conversation
-   and wait for the person's reply before running the review. A person
+   and wait for the person's reply before running the review. Before you ask,
+   read `.agents/skills/start-session/references/asking-the-user.md` (or `../start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) and follow it. A person
    asking for `/plan-review` or the design passes asks for its testing review
    too, so the session doesn't ask again.
 

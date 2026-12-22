@@ -38,6 +38,8 @@ checks with `/pre-open`, and only then the body (Steps 2 - 5). The pre-open
 checks read the branch after the review groups commit their fixes, and what
 they find can change the body.
 
+Before you ask the user or the maintainer, read `.agents/skills/start-session/references/asking-the-user.md` (or `../start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) and follow it. That covers each sign-off, round, and template question below.
+
 ## Step 1: Run the review panel
 
 A repository has one or more review groups, and every change runs all of them

@@ -74,6 +74,8 @@ is yours. Add the obligation it asks for to `test-plan.md` with `/test-planning`
 or fix the number it names. If the criterion itself shouldn't be delivered, ask
 the maintainer to amend the issue, since only they can remove it.
 
+Before you ask the user or the maintainer, read `.agents/skills/start-session/references/asking-the-user.md` (or `../start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) and follow it.
+
 A `✗ stale-walkthrough` line means a walkthrough ran on older code or hasn't
 run. Run every one you have the means and authority to run, and write the
 commit in its `Case evidence` row. Write `ran at` only when the whole case ran.
