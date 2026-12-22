@@ -1261,7 +1261,10 @@ counts there, so the per-round evidence stays in the summary.
 
 Findings, the fix effort list, dispositions, and security findings count only
 confirmed rounds and review group runs. A round whose table record is missing
-is never confirmed. Each plan and testing group in `findings.groups` has an
+is never confirmed. If a damaged records file leaves a round's findings
+without their table record, the round still gets an entry in `rounds`, marked
+unknown with the reason `no-round-record`, so the report shows it and counts
+it in the unknown-ownership line. Each plan and testing group in `findings.groups` has an
 `unknown` count holding the findings in its unknown rounds.
 
 In a shared folder, every fixed finding counts in `unknown_fixed`, on its

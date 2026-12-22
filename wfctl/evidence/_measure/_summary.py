@@ -720,10 +720,20 @@ def _round_entries(by_kind: dict[str, list[dict]], marks: dict) -> list[dict]:
                     key=lambda t: (t["group"], t["run"]))
     found = {group: [f for f in by_kind["finding"] if f["group"] == group] for group in GROUPS}
     claims = _claims(by_kind, marks)
-    return [{"review": t["group"].removesuffix(".md"), "round": t["run"],
-             "ownership": marks["rounds"][(t["group"], t["run"])],
-             **_round_result(t, found[t["group"]], claims)}
-            for t in tables]
+    rounds = [(t["group"], t, marks["rounds"][(t["group"], t["run"])]) for t in tables]
+    if marks["shared"]:
+        # A round whose findings outlived its table record, which only a
+        # damaged records file leaves. `_trusted` keeps those findings out of
+        # the confirmed figures, and without an entry here the report would
+        # show neither the round nor the doubt (FR-010). A folder only one
+        # branch uses counts them as its own, as before.
+        tabled = {(t["group"], t["run"]) for t in by_kind["finding-table"]}
+        untabled = {(f["group"], f["run"]) for f in by_kind["finding"] if f["group"] in GROUPS} - tabled
+        rounds += [(group, {"run": run, "availability": "measured"}, _unknown("no-round-record"))
+                   for group, run in untabled]
+    return [{"review": group.removesuffix(".md"), "round": table["run"], "ownership": mark,
+             **_round_result(table, found[group], claims)}
+            for group, table, mark in sorted(rounds, key=lambda r: (r[0], r[1]["run"]))]
 
 
 def _dispositions(table: dict | None, own: list[dict], reviewers: list[dict]) -> dict:
