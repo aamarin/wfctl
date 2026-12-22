@@ -1939,18 +1939,15 @@ def _walkthrough_checks(
     shows = _walkthrough.walkthrough_shows(plan)
     obligations = {row.get("ID", ""): row for row in plan_table(plan, "Obligations")}
     unrun = {p.subject.split()[0]: p.subject for p in _walkthrough.unrun(plan)}
+    # `stale_walkthroughs` reads every `ran at` row, walkthrough or not.
+    run_cases = {
+        case for row in evidence if _walkthrough.ran_at(row.get("Evidence", "")) is not None
+        for case in _walkthrough.ids_in(row.get("Case", ""), "C")
+    }
     said = {
         case: [r.get("Evidence", "") for r in evidence if case in _walkthrough.ids_in(r.get("Case", ""), "C")]
-        for case in shows
+        for case in shows.keys() | run_cases
     }
-    # `stale_walkthroughs` reads every `ran at` row, walkthrough or not.
-    for row in evidence:
-        if _walkthrough.ran_at(row.get("Evidence", "")) is not None:
-            for case in _walkthrough.ids_in(row.get("Case", ""), "C") - said.keys():
-                said[case] = [
-                    r.get("Evidence", "") for r in evidence
-                    if case in _walkthrough.ids_in(r.get("Case", ""), "C")
-                ]
     reader = _RunReader(session, repo_root, branch)
     found = []
     for case in sorted(said, key=lambda name: (len(name), name)):
