@@ -40,7 +40,8 @@ def task_notice(ts: str, *, branch: str | None = BRANCH) -> dict:
 
 def call(ts: str, message_id: str, *, branch: str | None = BRANCH, model: str = MODEL,
          tokens: tuple[int, int, int, int] = (1, 2, 3, 4), commands: tuple[str, ...] = (),
-         tool: str | None = None, writes: str | None = None, reads: str | None = None) -> dict:
+         tool: str | None = None, writes: str | None = None, reads: str | None = None,
+         write_id: str | None = None) -> dict:
     """One assistant record. `tokens` is input, cache write, cache read, output."""
     content: list[dict] = [
         {"type": "tool_use", "name": "Bash", "input": {"command": c}} for c in commands
@@ -50,11 +51,28 @@ def call(ts: str, message_id: str, *, branch: str | None = BRANCH, model: str = 
     if reads:
         content.append({"type": "tool_use", "name": "Read", "input": {"file_path": reads}})
     if writes:
-        content.append({"type": "tool_use", "name": "Write", "input": {"file_path": writes}})
+        block: dict = {"type": "tool_use", "name": "Write", "input": {"file_path": writes}}
+        if write_id:
+            block["id"] = write_id
+        content.append(block)
     usage = dict(zip(("input_tokens", "cache_creation_input_tokens",
                       "cache_read_input_tokens", "output_tokens"), tokens))
     return _entry("assistant", ts, branch, uuid=f"u-{message_id}",
                   message={"id": message_id, "model": model, "usage": usage, "content": content})
+
+
+def tool_result(ts: str, tool_use_id: str, *, branch: str | None = BRANCH, outcome: str = "succeeded") -> dict:
+    """The user record Claude Code writes with a tool's result. A success may
+    carry `is_error: false` or no `is_error` at all, and a failure, a hook's
+    refusal, or an interruption carries `is_error: true`."""
+    block: dict = {"type": "tool_result", "tool_use_id": tool_use_id,
+                   "content": "File created successfully"}
+    if outcome == "failed":
+        block.update(is_error=True, content="EACCES: permission denied")
+    elif outcome == "interrupted":
+        block.update(is_error=True, content="[Request interrupted by user for tool use]")
+    return _entry("user", ts, branch, uuid=f"r-{tool_use_id}",
+                  message={"role": "user", "content": [block]})
 
 
 def compact_summary(ts: str, *, branch: str | None = BRANCH) -> dict:

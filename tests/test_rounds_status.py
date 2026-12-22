@@ -35,7 +35,8 @@ def review(spec_dir: Path, *findings: tuple[str, str, str]) -> None:
 def decide(storyctl_dir: types.SimpleNamespace, *table: dict) -> None:
     path = storyctl_dir.repo_root.parent / "status-table.json"
     path.write_text(json.dumps(table))
-    _rounds.record_round(storyctl_dir.repo_root, storyctl_dir.spec_dir, "plan-review", path)
+    _rounds.record_round(storyctl_dir.repo_root, storyctl_dir.spec_dir, "plan-review", path,
+                         storyctl_dir.agent_dir)
 
 
 def plan_step(found: dict) -> dict:

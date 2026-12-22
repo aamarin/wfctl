@@ -15,6 +15,7 @@ from typer.testing import CliRunner
 
 from tests.test_findings import WITHHELD, repo, sha_of, trunk_setting, withheld_off
 from tests.test_review import commit, git, push_to_main
+from wfctl import core
 from wfctl._plan_review import identity
 from wfctl.cli import app
 from wfctl.evidence import _rounds
@@ -65,7 +66,12 @@ def reviewed(spec: Path, text: str, review: str = "plan-review") -> None:
 def record(repo: Path, spec: Path, table: object, review: str = "plan-review") -> _rounds.RecordedRound:
     path = repo.parent / "round-table.json"
     path.write_text(json.dumps(table))
-    return _rounds.record_round(repo, spec, review, path)
+    return _rounds.record_round(repo, spec, review, path, own_state(repo))
+
+
+def own_state(repo: Path) -> Path:
+    """The branch's state folder, where the CLI logs each round it saves."""
+    return core.resolve_agent_dir(repo, git(repo, "branch", "--show-current"))
 
 
 def refused(repo: Path, spec: Path, table: object, review: str = "plan-review") -> str:
@@ -788,12 +794,12 @@ def test_two_recordings_at_once_keep_both_decisions(
 
     monkeypatch.setattr(_rounds, "read_table", paused)
     first = threading.Thread(
-        target=_rounds.record_round, args=(repo, spec, "plan-review", tables["PR-001"]))
+        target=_rounds.record_round, args=(repo, spec, "plan-review", tables["PR-001"], own_state(repo)))
     first.start()
     assert first_has_read.wait(10)
 
     def second() -> None:
-        _rounds.record_round(repo, spec, "plan-review", tables["PR-002"])
+        _rounds.record_round(repo, spec, "plan-review", tables["PR-002"], own_state(repo))
         second_is_done.set()
 
     other = threading.Thread(target=second)

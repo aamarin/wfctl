@@ -438,8 +438,8 @@ itself:
 1. Each finding still open since your last sign-off, including one a later round
    didn't repeat. A finding that was fixed or rejected isn't listed. A run with no
    recorded decisions is named, with the folder its reports are in.
-2. The cost of another round, from each group's last measured round in
-   `measurement.json`, or that it's unknown.
+2. The cost of another round, from each group's last confirmed run with
+   measured tokens in `measurement.json`, or that it's unknown.
 
 The message then names the three things you can do:
 
@@ -1199,6 +1199,166 @@ measure` ends with this line. `measurement.md` starts with the same line, and
 ```
 Uncertain: it holds events or review runs that may belong to another branch.
 ```
+
+That's the only case that sets `uncertain`. A review in a shared spec folder
+that nothing ties to the branch has unknown ownership instead, as described
+below.
+
+An epic's sub-issues share the epic's spec folder, so that folder holds plan
+and testing reviews that other branches ran. A sub-issue's measurement leaves
+out each plan review and each plan or testing round recorded there before the
+branch's first record, such as its first event, prompt, call, or commit. A
+round the branch's own `review-round` event confirms is kept whenever it was
+recorded, since the recorder writes that event after the round and the event
+can be the branch's first record.
+`inherited` in `measurement.json` counts what it left out, and `measurement.md`
+says so in one line.
+
+Each review and round that's left gets an ownership mark, `confirmed` or
+`unknown` with a reason. A review or round is confirmed only when the branch's
+own records show it's the branch's. Being recorded right after one of the
+branch's reviews doesn't count, since a sibling can record one at the same
+time. The marks follow these rules:
+
+1. A review group run read from the branch's own run folder is confirmed, and
+   so is a testing review built from the branch's own writes. A reviewer that
+   only read the plan or testing review skill reads unknown, since the read
+   shows the branch started a reviewer but not that it wrote a review. A write
+   counts only when its tool result came back successful. A write that failed,
+   that a hook refused, or that was interrupted confirms nothing, and neither
+   does one with no result, such as every write an older wfctl stored. A failed
+   write of `test-plan.md` doesn't finish a testing review.
+2. A plan review is confirmed when the branch's logs hold its reviewer's
+   successful write to `plan-review.md`. Its verdict and finding counts still read unknown,
+   since only their times pair a scan section with a review. The round it
+   recorded carries what it found.
+3. A plan or testing round is confirmed when the branch's event log holds
+   exactly one `review-round` event that created it, with the round file's
+   `recorded_at`. A round with no event, two, or one whose time differs reads
+   unknown.
+4. A confirmed round shows the branch raised its findings, not who decided
+   them. If a sibling saves the same round again, wfctl keeps its
+   `recorded_at`, so the round still reads as the branch's. Each save's
+   `review-round` event lists a digest of every entry it wrote, and of every
+   entry it rewrote without deciding, before and after. A decision counts as
+   the branch's only when one of its own saves wrote it as it now reads. One
+   that no save of the branch's wrote counts in `unknown_decisions`, and stays
+   out of `by_disposition` and `undecided`.
+
+An epic's own spec folder is shared once its `delivery.md` gives an issue to
+another branch, since the epic's children save their rounds there. The same
+goes for a `delivery.md` whose issue map names no issue wfctl can read, and
+for a folder when another branch with the same issue number has a state
+folder on this machine and resolves to the same spec folder, such as a second
+delivery of one issue. Two branches on one issue that each have their own
+spec folder don't share either one. The
+rules above then apply to the epic as well, including to rounds recorded
+before wfctl logged `review-round` events. In a branch whose spec folder no
+other branch uses, every review and round is confirmed, and every figure is
+the same as before the marks.
+
+Each entry in `reviews` carries `kind`, which is `run` for a review group run
+and `pass` for a plan or testing review, and `ownership`, with a mark for the
+review and one for its results. The `rounds` list has one entry for each plan
+and testing round, with its mark and its counts. An unknown round keeps its
+counts there, so the per-round evidence stays in the summary.
+
+Findings, the fix effort list, dispositions, and security findings count only
+confirmed rounds and review group runs. A round whose table record is missing
+is never confirmed. If a damaged records file leaves a round's findings
+without their table record, the round still gets an entry in `rounds`, marked
+unknown with the reason `no-round-record`, so the report shows it and counts
+it in the unknown-ownership line. Each plan and testing group in `findings.groups` has an
+`unknown` count holding the findings in its unknown rounds.
+
+In a shared folder, every fixed finding counts in `unknown_fixed`, on its
+group and on its round's entry, whether its round is confirmed or unknown, and the "Review rounds" table shows it as
+"0 (+1 unknown)". That holds even when the branch's own rounds raised the
+finding and decided its fix. Showing that the branch made a fix means tracing
+the finding back through every round before it, in a file other branches also
+write, and a missing round can hide a sibling's fix. Fix effort follows the
+fix: every fix commit in a shared folder leaves the effort list and counts in
+its group's `unknown_effort`. If a round's file is damaged or uses a format
+this wfctl doesn't read, its entry reads unavailable with the reason, and the
+fixes an earlier measurement stored from it still count in the group's
+`unknown_fixed` and `unknown_effort`, once each. Every figure reads these rules from one place, so
+a finding is never the branch's fix in one figure and unknown in another.
+Recording who made a fix when its round is saved is tracked in #1363. The
+`confirmed` count in `findings.security` is how many security findings were
+confirmed as vulnerabilities, and has nothing to do with ownership.
+
+The `ownership` block in `measurement.json` gives the totals:
+
+```json
+{
+  "shared": true,
+  "confirmed": {"reviews": 2, "rounds": 2, "findings": 30,
+                "by_disposition": {"applied": 20, "rejected": 10},
+                "tokens": {"value": 18000, "complete": true}},
+  "unknown": {"reviews": 3, "rounds": 2},
+  "range": {"reviews": [2, 5], "rounds": [2, 4], "findings": [30, 41]}
+}
+```
+
+Each range runs from the confirmed count to the count with every unknown one
+added. `measurement.md` prints the same numbers in one line:
+
+```
+Unknown ownership: 3 review passes and 2 rounds in the shared spec folder have no evidence tying them to this branch, and the confirmed figures leave them out. Counting them, reviews would be 5 instead of 2, and findings 41 instead of 30. Their token use is unknown.
+```
+
+If no review is confirmed, the line says the records can't establish the
+branch's review total and gives the range from 0. It also gives the findings
+range when the unknown reviews widen it, and says their token use is unknown.
+If every review is confirmed
+and only rounds are unknown, the review total is known, so the line names only
+the rounds and, when they hold findings, the findings total counting them. The
+review tables mark each
+unknown review "(unknown ownership)", and a confirmed plan review whose
+results are unknown "(results unknown)". The "Review rounds" table lists every
+round in the `rounds` list and marks each unknown one the same way. The line
+`wfctl measure` prints reads "reviews 2 confirmed, 3 unknown (plan 5)" when
+any review is unknown, and "reviews 5, 2 rounds of unknown ownership (plan 5)"
+when only rounds are unknown. The `measurement.md` line leaves out a count or
+a range that the unknown reviews and rounds don't change.
+
+Unknown ownership and unavailable tokens are two different things. A review
+with unknown ownership reads its tokens as unavailable with the reason
+`unknown-ownership`, since they may be a sibling's. A confirmed review whose
+calls aren't in the branch's logs reads its tokens as unavailable with its own
+reason, and sets `complete` to `false` in the block's confirmed tokens. When one
+reviewer agent wrote several passes, its earliest confirmed pass holds its
+tokens, or its earliest pass when none is confirmed. Each other confirmed pass
+names the holder and leaves `complete` as it is, since the holder counts those
+tokens. A pass with unknown ownership names no holder, because its tokens read
+as `unknown-ownership`, but the holder still lists it under `shared_with`. A
+confirmed review whose calls add up to 0 reads 0.
+
+When `wfctl review findings --report plan-review` or `testing-review` saves a
+round, it appends a `review-round` event to the branch's own event log. The
+event holds the review, the round number, `created` (`false` when the round
+was recorded again), the round file's `recorded_at`, and the file's checksum,
+and no path or typed text. A refused save appends nothing. If wfctl can't
+write the event, or create the branch's state folder for it, the round is
+still saved, and the command exits 0 with this line:
+
+```
+⚠ round 001 is saved, but wfctl couldn't log it to this branch, so in a shared spec folder its ownership may read as unknown
+```
+
+The cost of another round at the round cap reads only confirmed review group
+runs. For each group, it takes the last confirmed run with measured tokens. A
+plan or testing review never sets the cost, even for a custom group named
+`plan`. If any group has no such run, the cost is unknown rather than a
+partial sum. A `measurement.json` written before the marks is schema 1, and
+the cost reads unknown until `wfctl measure` rebuilds it from the records.
+
+The records file keeps every review, round, and finding it read, whatever its
+ownership, including those left out as from before the branch started.
+
+One reviewer agent can write several testing review passes. Its tokens count
+once, on its first pass, and each later pass names that pass instead of
+repeating them.
 
 If the branch was never labelled, `--recover START END` adds a range you name,
 as two ISO 8601 times in UTC. On a branch you haven't measured before, that run
