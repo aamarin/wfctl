@@ -158,3 +158,4 @@ wfctl can't catch A2, since deciding whether a code finding is a security concer
 - 2026-12-22  accepted    — approved at the permission prompt
 - 2026-12-22  amended     — #1298: security run 003 found that `decides: maintainer` on an open security finding nearly names the withheld `accept-risk`, and the maintainer had kept `decides` public only if it revealed nothing more, so a plan or testing review round withholds `decides` too (W18, A1)
 - 2026-12-22  amended     — #1298: the maintainer accepted publishing `material` on an open security finding as a bounded risk, limited to whether the finding matters, so A1 records that acceptance and its limits and points the wider publication controls to #1268 and #1368
+- 2026-12-22  accepted    — approved at the permission prompt
