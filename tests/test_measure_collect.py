@@ -1083,6 +1083,39 @@ def test_a_folder_another_branch_of_the_same_issue_uses_is_shared(
     assert summary["ownership"]["shared"] is shared
 
 
+@pytest.mark.parametrize("others, shared", [
+    pytest.param((), False, id="only-branch-on-the-issue"),
+    pytest.param(("640-next/other",), True, id="sibling-in-the-same-namespace"),
+    pytest.param(("640-y",), True, id="top-level-branch-on-the-issue"),
+    pytest.param(("640-deep/a/b",), True, id="branch-two-levels-down"),
+])
+def test_a_branch_name_with_a_slash_shares_its_folder_only_with_another_branch(
+        branch: Branch, others: tuple[str, ...], shared: bool) -> None:
+    """C69, for O42. CodeRabbit r5018424135. A branch named `640-next/phase`
+    keeps its state in `640-next/phase/`, and the check listed one level, so
+    it read the bare `640-next/` folder above it as a second branch on the
+    issue. The branch's only folder then read as shared, its rounds went
+    unknown, and its measurement moved to a subfolder. A folder that holds
+    nothing but other folders names no branch, and a branch below it is
+    still found by its whole name."""
+    from wfctl.core import resolve_agent_dir
+    measured = "640-next/phase"
+    folder = branch.folder.parent / "640-z"
+    folder.mkdir()
+    git(branch.repo, "checkout", "-q", "-b", measured)
+    resolve_agent_dir(branch.repo, measured)
+    b.write_session(branch.logs, "m2", [b.call(T.format(2), "m2", branch=measured, tokens=(1, 2, 3, 4))])
+    for other in others:
+        resolve_agent_dir(branch.repo, other)
+    _round(folder, PLAN, 1, 3, "PR-001")
+
+    summary = _collect.collect(branch.repo, measured).summary
+
+    assert summary["ownership"]["shared"] is shared
+    assert [r["ownership"]["mark"] for r in summary["rounds"]] == ["unknown" if shared else "confirmed"]
+    assert (folder / "measurement.json").exists() is not shared
+
+
 def test_a_branch_on_the_same_issue_with_its_own_spec_folder_shares_nothing(branch: Branch) -> None:
     """C64, for O42. Security run 010 s1 F2. Sharing was read from the issue
     number alone, so two branches on one issue that each have their own spec
