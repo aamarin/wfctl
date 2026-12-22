@@ -10039,7 +10039,10 @@ def review_findings_cmd(
     branch = resolve_branch(repo_root)
     try:
         if report is not None:
-            recorded = record_round(repo_root, core.feature_dir(branch, repo_root), report, file)
+            # The save needs no state folder, so the recorder makes it only
+            # for the event, where a failure costs the event and not the round.
+            recorded = record_round(repo_root, core.feature_dir(branch, repo_root), report, file,
+                                    resolve_agent_dir(repo_root, branch, create=False))
             _say(f"✓ recorded {recorded.count} findings for {report} round {recorded.round:03d}, "
                  f"{recorded.undecided} undecided")
             # The agent's reply copies each one's materiality from here, so a
@@ -10047,6 +10050,9 @@ def review_findings_cmd(
             for finding, severity, material in recorded.waiting:
                 _say(f"  {finding} {severity.upper()}" + (f" material: {material}" if material else ""))
             _say(f"  {recorded.path}")
+            if not recorded.ownership_logged:
+                _say(f"⚠ round {recorded.round:03d} is saved, but wfctl couldn't log it to this branch, "
+                     "so in a shared spec folder its ownership may read as unknown")
             return
         folders = review_folders(repo_root, branch, resolve_agent_dir(repo_root, branch))
         done = record_findings(folders, repo_root, group, file, run)

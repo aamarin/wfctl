@@ -175,16 +175,10 @@ def test_an_unknown_cost_is_said_to_be_unknown(tmp_path: Path, repo: Path) -> No
 def test_a_known_cost_comes_from_each_groups_last_measured_round(
     tmp_path: Path, repo: Path,
 ) -> None:
-    def measured(group: str, tokens: int, seconds: int) -> dict:
-        return {
-            "group": group, "name": f"{group} 4",
-            "tokens": {"value": tokens}, "seconds": {"value": seconds},
-        }
-
     spec = tmp_path / "specs" / git(repo, "branch", "--show-current")
     spec.mkdir(parents=True, exist_ok=True)
-    (spec / "measurement.json").write_text(json.dumps({"reviews": [
-        measured("security", 12000, 300), measured("code", 30000, 600),
+    (spec / "measurement.json").write_text(json.dumps({"schema": 2, "reviews": [
+        entry("security", 4, 12000, seconds=300), entry("code", 4, 30000, seconds=600),
     ]}))
 
     said = capped(tmp_path, repo)
@@ -277,9 +271,8 @@ def test_an_epics_sub_issue_reads_the_cost_measure_wrote_for_it(
     own = epic / "measurements" / branch
     own.mkdir(parents=True)
     for folder, tokens in ((epic, 111), (own, 222)):
-        (folder / "measurement.json").write_text(json.dumps({"reviews": [
-            {"group": g, "tokens": {"value": tokens}, "seconds": {"value": 60}}
-            for g in ("security", "code")
+        (folder / "measurement.json").write_text(json.dumps({"schema": 2, "reviews": [
+            entry(g, 1, tokens, seconds=60) for g in ("security", "code")
         ]}))
 
     said = capped(tmp_path, repo)
@@ -306,3 +299,83 @@ def test_contradicting_decisions_in_one_run_leave_the_finding_listed(
     fix(repo)
 
     assert "checkout still slow" in told(repo)
+
+
+# --- only the branch's confirmed runs set the cost (#1038) -------------------------
+
+CONFIRMED = {"review": {"mark": "confirmed"}, "results": {"mark": "confirmed"}}
+UNKNOWN = {"review": {"mark": "unknown", "reason": "no-own-write"},
+           "results": {"mark": "unknown", "reason": "no-own-write"}}
+NO_MARKS = "has no ownership marks"
+
+
+def entry(group: str, number: int, tokens: int | None, *, kind: str = "run",
+          ownership: dict | None = CONFIRMED, seconds: int = 240) -> dict:
+    """A review in a schema 2 summary, as `_summary` writes it."""
+    found = {"group": group, "run": number, "name": f"{group} {number}", "kind": kind,
+             "tokens": {"value": tokens, "availability": "measured" if tokens is not None else "unavailable"},
+             "seconds": {"value": seconds, "availability": "measured"}}
+    return found | ({"ownership": ownership} if ownership is not None else {})
+
+
+def cost_of(tmp_path: Path, summary: dict, *groups: str) -> str:
+    (tmp_path / "measurement.json").write_text(json.dumps(summary))
+    return evidence.round_cost(tmp_path, groups)
+
+
+@pytest.mark.parametrize("reviews, group, said", [
+    ([entry("plan", 1, 900), entry("plan", 1, 400, kind="pass")], "plan", "plan: 900 output tokens, 4 min"),
+    ([entry("code", 1, 700), entry("code", 2, None)], "code", "code: 700 output tokens, 4 min"),
+    ([entry("code", 1, None)], "code", None),
+], ids=["a group named plan beside a plan pass", "the last run unmeasured", "no run measured"])
+def test_the_cost_is_each_groups_last_confirmed_run_with_measured_tokens(
+    reviews: list[dict], group: str, said: str | None, tmp_path: Path,
+) -> None:
+    """C20, for O24. A repository can name a review group `plan`, and matching
+    by group name priced its round at the plan review pass that came after it.
+    A run whose tokens nobody measured isn't a price, so the run before it
+    stands in, and with none the whole cost is unknown rather than 0."""
+    line = cost_of(tmp_path, {"schema": 2, "reviews": reviews}, group)
+
+    if said is None:
+        assert line == "  Cost of another round: unknown."
+    else:
+        assert line == f"  Cost of another round, from each group's last measured round: {said}."
+
+
+@pytest.mark.parametrize("summary", [
+    {"schema": 1, "reviews": [{"group": group, "name": f"{group} 1", "run": 1,
+                               "tokens": {"value": 700}, "seconds": {"value": 240}}
+                              for group in ("security", "code")]},
+    {"schema": 2, "reviews": [entry("code", 1, 700), entry("security", 1, 300, ownership=None)]},
+], ids=["schema 1", "a review with no mark"])
+def test_a_summary_without_ownership_marks_reads_as_an_unknown_cost(summary: dict, tmp_path: Path) -> None:
+    """C21, for O25. A summary written before the marks, or one edited to
+    drop them, can hold a sibling's review, so reading it as confirmed would
+    price the round at another branch's figures. The line says why the cost
+    is unknown, since the next measurement fixes it."""
+    line = cost_of(tmp_path, summary, "security", "code")
+
+    assert line.startswith("  Cost of another round: unknown.")
+    assert NO_MARKS in line and "output tokens" not in line
+
+
+def test_a_later_review_nothing_ties_to_the_branch_doesnt_set_the_cost(tmp_path: Path) -> None:
+    """C24, for O28. In a shared spec folder the latest `code` review can be a
+    sibling's, and taking the last entry by group priced the branch's next
+    round at it."""
+    reviews = [entry("code", 1, 700), entry("code", 2, 5000, ownership=UNKNOWN)]
+
+    line = cost_of(tmp_path, {"schema": 2, "reviews": reviews}, "code")
+
+    assert line == "  Cost of another round, from each group's last measured round: code: 700 output tokens, 4 min."
+
+
+def test_no_confirmed_review_reads_as_an_unknown_cost_not_zero(tmp_path: Path) -> None:
+    """C27, the cost half, for O31. With none of the branch's reviews confirmed,
+    the records can't price a round, and a 0 would read as a free one."""
+    from tests.test_measure_summary import none_confirmed, shared
+
+    line = cost_of(tmp_path, shared(*none_confirmed(), start=None), "plan")
+
+    assert line == "  Cost of another round: unknown."

@@ -625,3 +625,182 @@ def test_commits_after_a_run_are_unavailable_when_no_commit_was_read(tmp_path: P
     run = {"kind": "review-run", "id": "code/1", "ts": "2026-12-10T01:00:00Z", "source": "review",
            "group": "code", "run": 1, "completed": "2026-12-10T01:05:00Z", "reviewers": []}
     assert reviews(run)["code 1"]["commits_after"] == "unavailable"
+
+
+# --- the report of a branch in a shared spec folder (#1038) ---------------------
+
+
+def _shared_summaries() -> dict[str, dict]:
+    from tests import test_measure_summary as s
+    return {**s.summaries(),
+            "mixed": s.shared(*s.some_confirmed(), mixed=True),
+            "own": _summary.summarize(rec.merge(rec.Records(), [s.enrollment(), *s.started(),
+                                                                *s.some_confirmed()]))}
+
+
+def _keys(found: object) -> list[str]:
+    if isinstance(found, dict):
+        return [*found, *(k for v in found.values() for k in _keys(v))]
+    if isinstance(found, list):
+        return [k for v in found for k in _keys(v)]
+    return []
+
+
+def test_no_figure_or_line_calls_a_finding_a_released_defect() -> None:
+    """C26, for O30. A review finding is raised and decided during the
+    delivery. Nothing records a release or a deployment, so no figure may read
+    as a count of bugs that shipped."""
+    for name, summary in _shared_summaries().items():
+        keys = " ".join(_keys(summary)).lower()
+        assert not any(word in keys for word in ("bug", "release", "deploy")), name
+        report = _render.render(summary).lower()
+        assert not any(word in report for word in ("defect", "bug", "released", "production")), name
+
+
+def test_the_report_names_what_the_branchs_records_cant_tie_to_it() -> None:
+    """C19, for O23. A person reading `measurement.md` never sees the summary,
+    so the report says which reviews and rounds may be a sibling's, what the
+    totals would be with them, and leaves a branch with its own folder as it
+    was."""
+    found = _shared_summaries()
+    report = _render.render(found["some"]).splitlines()
+
+    assert ("Unknown ownership: 3 review passes and 2 rounds in the shared spec folder have no "
+            "evidence tying them to this branch, and the confirmed figures leave them out. Counting "
+            "them, reviews would be 5 instead of 2, and findings 6 instead of 3. Their token use is "
+            "unknown.") in report
+    assert "| plan 1 (results unknown) | unknown | unknown |" in report
+    assert "| plan 3 (unknown ownership) | unavailable | unavailable |" in report
+    assert any(line.startswith("| plan-review 1 | 2 |") for line in report)
+    assert any(line.startswith("| plan-review 2 (unknown ownership) | 2 |") for line in report)
+    assert not any(line.startswith("| plan-review 1 (") for line in report)
+    assert ("Left out: 1 review pass and 0 rounds recorded in the shared spec folder before this "
+            "branch's first record.") in report
+    assert not any(line.startswith("Uncertain:") for line in report)
+    assert _render.UNCERTAIN in _render.render(found["mixed"]).splitlines()
+    own = _render.render(found["own"])
+    assert "Unknown ownership" not in own and "unknown ownership" not in own
+    assert "  reviews 6 (plan 6) · from earlier fixes: 0" in _render.compact(found["own"], "specs/x")
+
+
+@pytest.mark.parametrize("confirmed, rounds, findings, line", [
+    (0, 2, [0, 5], "Unknown ownership: 2 rounds in the shared spec folder have no evidence tying them "
+                   "to this branch, and the confirmed figures leave them out. Counting them, findings "
+                   "would be 5 instead of 0."),
+    (3, 1, [4, 4], "Unknown ownership: 1 round in the shared spec folder has no evidence tying it to "
+                   "this branch, and the confirmed figures leave it out."),
+])
+def test_a_report_with_only_unknown_rounds_gives_no_review_range(
+        confirmed: int, rounds: int, findings: list[int], line: str) -> None:
+    """C32, for O23. A sibling's round recorded after the branch started is
+    unknown while every review stays the branch's, so the review total is
+    known. Giving a review range there printed "between 0 and 0 reviews"
+    beside "can't establish", and "5 instead of 5"."""
+    ownership = {"shared": True, "unknown": {"reviews": 0, "rounds": rounds},
+                 "confirmed": {"reviews": confirmed, "rounds": 0, "findings": findings[0]},
+                 "range": {"reviews": [confirmed, confirmed], "rounds": [0, rounds], "findings": findings}}
+
+    assert _render._unknown_ownership(ownership) == line
+
+
+@pytest.mark.parametrize("rounds, findings, line", [
+    (0, [3, 3], "Unknown ownership: 3 review passes in the shared spec folder have no evidence tying "
+                "them to this branch, and the confirmed figures leave them out. Counting them, reviews "
+                "would be 5 instead of 2. Their token use is unknown."),
+    (1, [3, 6], "Unknown ownership: 3 review passes and 1 round in the shared spec folder have no "
+                "evidence tying them to this branch, and the confirmed figures leave them out. Counting "
+                "them, reviews would be 5 instead of 2, and findings 6 instead of 3. Their token use is "
+                "unknown."),
+])
+def test_a_report_with_unknown_passes_names_only_the_figures_they_change(
+        rounds: int, findings: list[int], line: str) -> None:
+    """C35, for O23. C32 dropped the figures that don't change only when every
+    review is the branch's. Unknown passes with no unknown round printed "and 0
+    rounds" and "findings 3 instead of 3", which reads as a difference."""
+    ownership = {"shared": True, "unknown": {"reviews": 3, "rounds": rounds},
+                 "confirmed": {"reviews": 2, "rounds": 0, "findings": findings[0]},
+                 "range": {"reviews": [2, 5], "rounds": [0, rounds], "findings": findings}}
+
+    assert _render._unknown_ownership(ownership) == line
+
+
+def test_one_unknown_pass_alone_reads_in_the_singular() -> None:
+    """C38, for O23. Leaving out "and 0 rounds" left one pass beside "have"
+    and "them", which only read right while a round followed it."""
+    ownership = {"shared": True, "unknown": {"reviews": 1, "rounds": 0},
+                 "confirmed": {"reviews": 2, "rounds": 0, "findings": 3},
+                 "range": {"reviews": [2, 3], "rounds": [0, 0], "findings": [3, 3]}}
+
+    assert _render._unknown_ownership(ownership) == (
+        "Unknown ownership: 1 review pass in the shared spec folder has no evidence tying it to this "
+        "branch, and the confirmed figures leave it out. Counting it, reviews would be 3 instead of 2. "
+        "Its token use is unknown.")
+
+
+@pytest.mark.parametrize("findings, tail", [
+    ([3, 7], "It is between 0 and 5 reviews, and findings are between 3 and 7. Their token use is unknown."),
+    ([3, 3], "It is between 0 and 5 reviews. Their token use is unknown."),
+], ids=["findings-change", "findings-same"])
+def test_a_report_with_no_confirmed_review_gives_the_finding_range_and_unknown_tokens(
+        findings: list[int], tail: str) -> None:
+    """C42, for O23 and O31. FR-010 asks every unknown-ownership line for the
+    totals counting the unknown reviews and for their unknown token use. With
+    no review confirmed, the line gave only the review range, so a reader
+    couldn't tell the findings may be higher or that no token figure was
+    counted. A findings range that matches the confirmed figure stays out, as
+    C35 leaves it out."""
+    ownership = {"shared": True, "unknown": {"reviews": 5, "rounds": 4},
+                 "confirmed": {"reviews": 0, "rounds": 0, "findings": findings[0]},
+                 "range": {"reviews": [0, 5], "rounds": [0, 4], "findings": findings}}
+
+    assert _render._unknown_ownership(ownership) == (
+        "Unknown ownership: none of the 5 review passes and 4 rounds in the shared spec folder can be "
+        f"tied to this branch, so the records can't establish its review total. {tail}")
+
+
+def test_one_unknown_pass_and_no_confirmed_review_reads_in_the_singular() -> None:
+    """C43, for O23 and O31. C42 added the token sentence to the line for a
+    report with no confirmed review, and it read "Their" for one pass, the
+    plural C38 had fixed in the line beside it. The findings range also hung
+    off "It", the review total, so the line gave a review total in findings.
+    After "It is between", "Its" also read as the review total's token use, so
+    the sentence names the pass. The whole line is pinned, since a check on
+    its ending let that through."""
+    ownership = {"shared": True, "unknown": {"reviews": 1, "rounds": 0},
+                 "confirmed": {"reviews": 0, "rounds": 0, "findings": 0},
+                 "range": {"reviews": [0, 1], "rounds": [0, 0], "findings": [0, 2]}}
+
+    assert _render._unknown_ownership(ownership) == (
+        "Unknown ownership: none of the 1 review pass in the shared spec folder can be tied to this "
+        "branch, so the records can't establish its review total. It is between 0 and 1 reviews, and "
+        "findings are between 0 and 2. That pass's token use is unknown.")
+
+
+@pytest.mark.parametrize("unknown, line", [
+    ({"reviews": 0, "rounds": 1}, "reviews 5, 1 round of unknown ownership"),
+    ({"reviews": 0, "rounds": 2}, "reviews 5, 2 rounds of unknown ownership"),
+    ({"reviews": 3, "rounds": 2}, "reviews 5 confirmed, 3 unknown"),
+    ({"reviews": 0, "rounds": 0}, "reviews 5"),
+])
+def test_the_printed_review_count_says_when_only_rounds_are_unknown(unknown: dict, line: str) -> None:
+    """C36, for O23. `wfctl measure` prints a review count before anyone opens
+    the report. With only rounds unknown it printed "5 confirmed, 0 unknown",
+    which reads as nothing in doubt while the confirmed findings leave rounds
+    out."""
+    ownership = {"shared": True, "unknown": unknown, "confirmed": {"reviews": 5}}
+
+    assert _render._review_count(ownership, 5) == line
+
+
+def test_a_branch_none_of_whose_reviews_are_its_own_reads_no_total() -> None:
+    """C27's report half, for O31. With no review confirmed, 0 would read as a
+    branch that ran none and found nothing, so the report says the records
+    can't establish the total and gives the range."""
+    report = _render.render(_shared_summaries()["none"]).splitlines()
+
+    assert ("Unknown ownership: none of the 5 review passes and 4 rounds in the shared spec folder "
+            "can be tied to this branch, so the records can't establish its review total. It is "
+            "between 0 and 5 reviews, and findings are between 0 and 3. Their token use is unknown.") in report
+    # A round's own row may say it holds no decisions. No review's findings
+    # may read as none found.
+    assert not any(line.startswith("| plan ") and "| none |" in line for line in report)

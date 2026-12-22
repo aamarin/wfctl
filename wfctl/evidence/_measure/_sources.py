@@ -27,7 +27,7 @@ from .._folders import FINDINGS_FILE, ReviewFolders, report_name
 from .._findings import (
     DISPOSITIONS, FORMAT, ID, KINDS, RULE, SEVERITIES, SHA, VULNERABILITIES, PUBLISHED_WITHHELD, finding_lines,
 )
-from .._rounds import GROUPS, REVIEWS, ROUND_ID, round_files, round_problem
+from .._rounds import GROUPS, REVIEWS, ROUND_ID, entry_digest, round_files, round_problem
 from ._records import finite, instant, is_utc, step_name
 
 _EVENT_FIELDS = ("step", "group", "run", "head", "sha", "exit", "duration", "auto_approve", "continued",
@@ -41,6 +41,44 @@ _OUTSIDE_ID = ("inconclusive", "dirty")
 # Kept for `review-authorize` only. Another event's reason can hold a path or a
 # command, such as what a host said when it refused a push.
 _AUTHORIZATION_FIELDS = ("issue", "authorization", "delivery", "added", "approved", "reason")
+
+# What a `review-round` event says about the round it logged. Each is checked
+# for its type, since a round number written as text would otherwise confirm
+# a round wfctl never logged.
+#
+# The checksum is required but not compared. A round's identity is its
+# `recorded_at`, set once when the round is created, and whose each decision
+# is comes from the entry digests in `decisions` and `rewrote`, since several
+# branches' saves build up one file. It's required because wfctl always
+# writes it, so an entry without one is incomplete, and an incomplete entry
+# never confirms a round (`measurement-evidence-kept-with-specs`).
+_ROUND_CHECKS: dict[str, Callable[[object], bool]] = {
+    "review": lambda v: v in REVIEWS,
+    "round": lambda v: type(v) is int and v >= 1,
+    "created": lambda v: isinstance(v, bool),
+    "checksum": lambda v: _is_digest(v),
+}
+_ROUND_EVIDENCE: dict[str, Callable[[object], bool]] = {
+    "recorded_at": is_utc,
+    "decisions": lambda v: isinstance(v, list) and all(_is_digest(d) for d in v),
+    "rewrote": lambda v: isinstance(v, list) and all(
+        isinstance(p, list) and len(p) == 2 and all(_is_digest(d) for d in p) for p in v),
+}
+
+
+def _is_digest(value: object) -> bool:
+    return isinstance(value, str) and bool(re.fullmatch(r"[0-9a-f]{64}", value))
+
+
+def _round_fields(event: dict) -> dict:
+    """The round a `review-round` event names, or nothing when the review, the
+    number, whether it created the round, or its checksum is missing or
+    mistyped. Without all four the event confirms no round, so its other
+    fields aren't kept either."""
+    if not all(name in event and ok(event[name]) for name, ok in _ROUND_CHECKS.items()):
+        return {}
+    return {name: event[name] for name, ok in (_ROUND_CHECKS | _ROUND_EVIDENCE).items()
+            if name in event and ok(event[name])}
 
 
 def branch_events(own: list[dict], old: list[dict], branch: str) -> list[dict]:
@@ -80,7 +118,7 @@ def may_be_anothers(records: Iterable[dict], own: Path, old: Path | None, branch
 
 def event_records(events: list[dict]) -> list[dict]:
     records = []
-    for event in events:
+    for seq, event in enumerate(events):
         ts, name = event.get("ts"), event.get("event")
         if not is_utc(ts) or not isinstance(name, str):
             continue
@@ -91,6 +129,8 @@ def event_records(events: list[dict]) -> list[dict]:
             kept["verify_kind"] = event["kind"]
         if name == "session-restart-send":
             kept["restart"] = event.get("text") == "/clear" and event.get("exit") == 0
+        if name == "review-round":
+            kept |= _round_fields(event)
         # The ID hashes the fields kept before #1180, so a stored event and its
         # re-read stay one record. The fields below are kept outside the hash.
         named = {field: value for field, value in kept.items() if field not in _OUTSIDE_ID}
@@ -104,8 +144,10 @@ def event_records(events: list[dict]) -> list[dict]:
         for count in ("tasks_total", "tasks_incomplete"):
             if type(event.get(count)) is int and event[count] >= 0:
                 kept[count] = event[count]
+        # `seq` is the event's place in the log, which orders events in one
+        # second, and stays out of the ID since a log read alone renumbers it.
         records.append({"kind": "event", "id": f"{ts}/{name}/{digest}", "ts": ts, "source": "wfctl",
-                        "event": name, **kept})
+                        "event": name, "seq": seq, **kept})
     return records
 
 
@@ -344,7 +386,7 @@ def pass_records(records: list[dict], sections: list[dict], *,
     seen: Counter[str] = Counter()
 
     def add(kind: str, ts: str, session: str | None, writer: str | None, recorded: bool,
-            section: dict | None = None) -> None:
+            section: dict | None = None, *, wrote: bool = True) -> None:
         identity = f"{kind}/{session}/{writer}" if writer else f"{kind}/{ts}"
         seen[identity] += 1
         if seen[identity] > 1:
@@ -353,6 +395,10 @@ def pass_records(records: list[dict], sections: list[dict], *,
         passes.append({
             "kind": "review-pass", "id": identity, "ts": ts, "source": "agent", "type": kind,
             "session": session, "writer": writer, "recorded": recorded, "attribution": "inferred",
+            # Whether the branch's own logs hold the reviewer's write. A skill
+            # read places a reviewer the branch started, not a review it wrote,
+            # so in a shared folder only a write confirms the pass.
+            "wrote": wrote and session is not None,
             "verdict": found.get("verdict"), "reason": found.get("reason"),
             "from_fixes": found.get("from_fixes"), "inputs": found.get("inputs"),
             "severities": found.get("severities"),
@@ -360,6 +406,9 @@ def pass_records(records: list[dict], sections: list[dict], *,
         })
 
     plan = [w for w in writes if w["name"] == "plan-review.md"]
+    # A writer whose write of the review file came back successful. A write
+    # with no result, as every write an older wfctl stored has, shows nothing.
+    succeeded = {(w["session"], w["subagent"], w["name"]) for w in writes if w.get("result") == "succeeded"}
     # A reviewer that wrote through a script logs no write, only its read of
     # the skill, so a section with no write in its window takes that reader.
     readers = sorted((r for r in records if r["kind"] == "skill-read" and r.get("name") == "plan-review"
@@ -384,30 +433,36 @@ def pass_records(records: list[dict], sections: list[dict], *,
             continue
         write = inside[-1]
         taken.add((write["session"], write["subagent"]))
-        add("plan", write["ts"], write["session"], write["subagent"], True, section)
+        add("plan", write["ts"], write["session"], write["subagent"], True, section,
+            wrote=write["kind"] == "report-write" and write.get("result") == "succeeded")
     # A write by the main session that no section took is the coordinator
     # editing the review, not a reviewer that stopped partway.
     for write in {(w["session"], w["subagent"]): w for w in plan if w["subagent"]}.values():
         if (write["session"], write["subagent"]) not in taken:
-            add("plan", write["ts"], write["session"], write["subagent"], False)
+            add("plan", write["ts"], write["session"], write["subagent"], False,
+                wrote=(write["session"], write["subagent"], "plan-review.md") in succeeded)
 
+    # A failed write of `test-plan.md` doesn't finish the pass. One with no
+    # result does, as before results were read, and confirms nothing.
     open_pass: dict[tuple, dict] = {}
     for write in writes:
         who = (write["session"], write["subagent"])
         if write["name"] == "testing-review.md":
             open_pass.setdefault(who, write)
-        elif write["name"] == "test-plan.md" and who in open_pass:
+        elif write["name"] == "test-plan.md" and who in open_pass and write.get("result") != "failed":
             first = open_pass.pop(who)
-            add("testing", first["ts"], *who, True)
+            add("testing", first["ts"], *who, True,
+                wrote=(*who, "testing-review.md") in succeeded and write.get("result") == "succeeded")
     for who, first in open_pass.items():
-        add("testing", first["ts"], *who, False)
+        add("testing", first["ts"], *who, False, wrote=(*who, "testing-review.md") in succeeded)
 
     reported = taken | {(w["session"], w["subagent"]) for w in writes if w["name"] != "test-plan.md"}
     reported |= {(r["session"], r["subagent"]) for r in records
                  if r["kind"] == "call" and r.get("slot")}
     for read in records:
         if read["kind"] == "skill-read" and (read["session"], read["subagent"]) not in reported:
-            add(read["name"].split("-")[0], read["ts"], read["session"], read["subagent"], False)
+            add(read["name"].split("-")[0], read["ts"], read["session"], read["subagent"], False,
+                wrote=False)
     return passes
 
 
@@ -504,9 +559,15 @@ def _round_records(spec_dir: Path) -> list[dict]:
     for review, group in zip(REVIEWS, GROUPS):
         for number, path in round_files(spec_dir, review):
             table = _json_object(path)
-            ts = _utc_of(table, "recorded_at") or _modified(path)
+            recorded = _utc_of(table, "recorded_at")
+            ts = recorded or _modified(path)
             record = {"kind": "finding-table", "id": f"{group}/{number}", "ts": ts, "source": "review",
                       "group": group, "run": number}
+            # Kept apart from `ts`, which falls back to when the file was last
+            # written. Only the file's own time can match the event that logged
+            # the round.
+            if recorded:
+                record["recorded_at"] = recorded
             reason = None
             if table.get("format", FORMAT) != FORMAT:
                 reason = "unknown-format"
@@ -520,7 +581,10 @@ def _round_records(spec_dir: Path) -> list[dict]:
                 records.append({**record, "availability": "unavailable", "reason": reason})
                 continue
             records.append({**record, "availability": "measured"})
-            records += [{**finding, "status": entry["status"], "ts": ts} for entry in table["entries"]
+            # The digest of the entry as it is now, which a save of the
+            # branch's own logged only if that save wrote this decision.
+            records += [{**finding, "status": entry["status"], "ts": ts, "digest": entry_digest(entry)}
+                        for entry in table["entries"]
                         if (finding := _finding(entry, group, number, ROUND_ID)) is not None]
     return records
 

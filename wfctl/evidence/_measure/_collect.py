@@ -11,9 +11,12 @@ from importlib.metadata import version
 from pathlib import Path
 
 from wfctl.core import (
+    delivery_issue_keys,
+    extract_issue_key,
     feature_dir,
     is_own_spec_dir,
     resolve_agent_dir,
+    state_root,
     trunk_branch,
     unattributed_state_dir,
     write_atomic,
@@ -127,7 +130,8 @@ def collect(repo_root: Path, branch: str, history: _enrollment.History | None = 
     _records.write_records(path, records)
     summary = summarize(
         records, records_sha=hashlib.sha256(path.read_bytes()).hexdigest(),
-        mixed=_sources.may_be_anothers(records.by_id.values(), state, old, branch))
+        mixed=_sources.may_be_anothers(records.by_id.values(), state, old, branch),
+        shared=not _owns_spec_dir(repo_root, branch))
     write_atomic(folder / SUMMARY_FILE, json.dumps(summary, indent=1, sort_keys=True) + "\n")
     write_atomic(folder / REPORT_FILE, render(summary))
     warnings = records.warnings()
@@ -155,9 +159,85 @@ def _projects() -> Path:
 def measurement_folder(repo_root: Path, branch: str) -> Path:
     """The branch's spec folder, or its own subfolder of an epic's."""
     found = feature_dir(branch, repo_root)
-    if is_own_spec_dir(found, branch, repo_root):
-        return found
-    return found / "measurements" / branch
+    return found if _owns_spec_dir(repo_root, branch) else found / "measurements" / branch
+
+
+def _owns_spec_dir(repo_root: Path, branch: str) -> bool:
+    """Whether the spec folder is the branch's alone. An epic's children share
+    the epic's, so the summary counts only their own reviews from it, and
+    each writes to its own subfolder.
+
+    The epic reads that folder as its own, and its children's rounds are in
+    it, so a folder whose delivery plan gives an issue to another branch is
+    shared for the epic too. So is one whose plan names no issue it can read,
+    since nothing then shows the folder is the branch's alone. Two branches
+    on one issue, such as a second delivery, can find the same folder by its
+    key, so a state folder beside the branch's whose branch resolves to this
+    folder makes it shared.
+    """
+    folder = feature_dir(branch, repo_root)
+    if not is_own_spec_dir(folder, branch, repo_root):
+        return False
+    # Local, like `is_own_spec_dir`'s, so loading this module doesn't load `tracker`.
+    from wfctl import tracker
+
+    pattern = tracker.load_key_pattern(repo_root)
+    key = _issue(extract_issue_key(branch, pattern))
+    if _same_issue_elsewhere(repo_root, branch, key, pattern, folder):
+        return False
+    claimed = delivery_issue_keys(folder, pattern)
+    return claimed is None or (bool(claimed) and {_issue(k) for k in claimed} <= {key})
+
+
+def _issue(key: str) -> str:
+    """A key as a number when it is one, so `005` and `5` name one issue."""
+    return str(int(key)) if key.isdigit() else key
+
+
+def _same_issue_elsewhere(repo_root: Path, branch: str, key: str, pattern: str, folder: Path) -> bool:
+    """Whether another branch with the same issue key has a state folder here
+    and resolves to `folder`. Two branches on one issue can each have their
+    own spec folder, and then neither writes to the other's. A state folder
+    kept after its branch is gone counts too, since the rounds it wrote stay
+    in the spec folder."""
+    if key == "unknown":
+        return False
+    try:
+        names = _state_branches(state_root(repo_root), branch)
+    except FileNotFoundError:
+        return False
+    except OSError:
+        # Nothing shows no other branch writes there, so the folder is shared.
+        return True
+    return any(name != branch and _issue(extract_issue_key(name, pattern)) == key
+               and feature_dir(name, repo_root) == folder for name in names)
+
+
+def _state_branches(root: Path, branch: str) -> list[str]:
+    """The branch names the state folders under `root` stand for, slashes
+    included.
+
+    A branch named `a/b` keeps its state in `a/b/`, and creating it leaves an
+    `a/` that holds only folders. That `a/` names no branch, so the walk goes
+    into it instead of listing it. Any other folder is a branch's, and the walk
+    stops there, since the folders inside it are that branch's own, such as
+    `reviews/`, and their names read as the same issue's. git can't hold `a`
+    and `a/b` at once, so a branch below another's folder is one created after
+    `a` was deleted, and `a`'s folder stands in for it. The measured branch's
+    own folder is never walked into, whatever it holds. `.issues` holds review
+    tallies and no branch, and git refuses a branch name that starts with a dot.
+    """
+    found: list[str] = []
+    pending = [d for d in root.iterdir() if d.is_dir() and not d.name.startswith(".")]
+    while pending:
+        folder = pending.pop()
+        name = folder.relative_to(root).as_posix()
+        entries = list(folder.iterdir())
+        if name != branch and entries and all(e.is_dir() for e in entries):
+            pending += entries
+        else:
+            found.append(name)
+    return found
 
 
 def _worktrees(repo_root: Path) -> list[tuple[Path, str | None]]:
