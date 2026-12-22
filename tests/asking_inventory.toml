@@ -360,7 +360,6 @@ why = "Wrapper for pattern-selection, which asks nothing."
 asks = true
 why = "Asks the maintainer about decisions only they make, and about rejected blockers."
 types = ["decision", "approval"]
-exception = "#1298"
 
 ["commands/plan-walkthrough.md"]
 asks = true
