@@ -335,7 +335,7 @@ MANUAL_PASS_WHY = "a person performs this pass"
 # that file, which `test_packaging.py` catches before release, cannot break a
 # caller that only ever asked the running command. The shipped file records
 # the same value; `test_status_contract.py` is what proves the two agree.
-STATUS_PAYLOAD_VERSION = "1.6"
+STATUS_PAYLOAD_VERSION = "1.7"
 
 # The annotation every spec row carries on a branch that recorded "no spec".
 # The reason itself is carried once, in the payload's `no_spec` key, rather

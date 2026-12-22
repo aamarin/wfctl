@@ -1010,6 +1010,7 @@ def status_cmd(
         build_report,
         warnings_payload,
     )
+    from wfctl._evidence import checks as status_checks
     from wfctl.core import resolve_spec_dir
     from wfctl.evidence import WAITING, revoked as read_revoked
 
@@ -1058,6 +1059,10 @@ def status_cmd(
             # short list learns nothing; one reading no `facts` key at all learns
             # that this wfctl predates the question.
             "facts": [f._asdict() for f in report.facts],
+            # Always present, as `facts` is, and never filtered by state: the
+            # agent reads this instead of recalling which checks a fix left
+            # stale (contracts/status-checks.md in #1298's spec folder).
+            "checks": [c._asdict() for c in status_checks(spec_dir, repo_root)],
             # Present and null while the run is progressing, never omitted: a
             # consumer reading a missing key as "not stalled" cannot tell that
             # from a wfctl too old to count.

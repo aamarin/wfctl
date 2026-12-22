@@ -270,13 +270,15 @@ def test_the_command_emits_the_same_version_with_the_shape_file_absent() -> None
 
 # --- #1009: each step's progress number --------------------------------------
 
-def test_the_payload_version_is_1_6_for_the_approvals_that_dont_count() -> None:
+def test_the_payload_version_is_at_least_1_6_for_the_approvals_that_dont_count() -> None:
     """C15 (#1009). The supervisory screen reads `attention.kind` from outside
     wfctl, and the contract file lists types, not values, so the minor bump is
-    the only signal that a fourth kind can appear (FR-016, FR-018)."""
+    the only signal that a fourth kind can appear (FR-016, FR-018). A later
+    minor bump, such as 1.7 for `checks` (#1298), keeps that signal."""
     text = resources.files("wfctl").joinpath("contracts/status-payload.json").read_text()
-    assert STATUS_PAYLOAD_VERSION == "1.6"
-    assert json.loads(text)["version"] == "1.6"
+    version = tuple(int(part) for part in STATUS_PAYLOAD_VERSION.split("."))
+    assert version[0] == 1 and version >= (1, 6)
+    assert json.loads(text)["version"] == STATUS_PAYLOAD_VERSION
     assert _recorded_paths()["steps[].progress"] == "number | null"
 
 

@@ -1,5 +1,5 @@
 {
-  "version": "1.6",
+  "version": "1.7",
   "paths": {
     "attention": "object | null",
     "attention.detail": "string",
@@ -8,6 +8,13 @@
     "auto": "boolean | null",
     "auto_approve": "boolean",
     "branch": "string",
+    "checks": "array",
+    "checks[]": "object",
+    "checks[].basis": "string | null",
+    "checks[].check": "string",
+    "checks[].commit": "string | null",
+    "checks[].reason": "string",
+    "checks[].state": "string | null",
     "current": "string | null",
     "facts": "array",
     "facts[]": "object",

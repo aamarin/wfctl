@@ -487,6 +487,11 @@ def fixture_states() -> dict[str, FixtureRepo]:
         record_blocked(
             blocked.agent_dir, blocked.branch, "issue-comment", "org policy", "decompose",
         )
+        # A recorded verify run, so `checks[].commit` is seen as a string as
+        # well as null. No other fixture runs the definition of done.
+        from wfctl import _verify
+        (blocked.repo_root / "wfctl.json").write_text(json.dumps({"verify": [["true"]]}))
+        _verify.perform(blocked.agent_dir, blocked.repo_root, blocked.branch)
 
         manual = build_fixture_repo("manual")
         states["manual"] = manual

@@ -867,7 +867,8 @@ def storyctl_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> types.Simpl
 
 
 def payload_of(
-    report: "PipelineReport", issue: str, branch: str, spec_dir: Path | None
+    report: "PipelineReport", issue: str, branch: str, spec_dir: Path | None,
+    repo_root: Path | None = None, agent_dir: Path | None = None,
 ) -> dict:
     """The exact dict `status_cmd` serialises, from a `PipelineReport` built
     with no CLI in the call — the half of FR-013a/FR-013b's union a fixture
@@ -879,6 +880,7 @@ def payload_of(
     fixture emits, and only the live half of the union catches it
     (423-the-promised-shape-is-a-shipped-data-file.md § Decision).
     """
+    from wfctl._evidence import checks as _status_checks
     from wfctl._pipeline import STATUS_PAYLOAD_VERSION, warnings_payload
 
     return {
@@ -896,6 +898,11 @@ def payload_of(
         "steps": report.steps,
         "warnings": warnings_payload(report.warnings),
         "facts": [f._asdict() for f in report.facts],
+        # `checks` reads the repository, not the report, so a caller with no
+        # repository gets the empty list a payload never carries.
+        "checks": [] if repo_root is None else [
+            c._asdict() for c in _status_checks(spec_dir, repo_root, agent_dir)
+        ],
         "stall": (
             None if report.stall is None
             else {
@@ -946,7 +953,9 @@ def _build_contract_fixtures() -> tuple[dict[str, "PipelineReport"], dict[str, d
     for name, env in fixture_states().items():
         report = build_report(env.spec_dir, env.repo_root, env.agent_dir)
         reports[name] = report
-        payloads[name] = payload_of(report, "423", env.branch, env.spec_dir)
+        payloads[name] = payload_of(
+            report, "423", env.branch, env.spec_dir, env.repo_root, env.agent_dir,
+        )
 
     return reports, payloads
 
