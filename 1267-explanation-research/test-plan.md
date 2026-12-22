@@ -21,17 +21,19 @@ These checks still run:
 
 ## Obligations
 
-Each acceptance criterion is a research result, not a behavior a test can observe. The evaluation scan is where each one is delivered, and finding 56 gives each criterion's final status. The scan numbers the criteria differently, since it also counts the 200-character limit comparison that the agreed scope doesn't carry.
+Each acceptance criterion is a research result, not a behavior a test can observe. The evaluation scan is where each one is delivered, and finding 56 gives each criterion's final status.
+
+The issue lists eight criteria, and the agreed scope carries seven. The extra one is the issue's first criterion, the four-cell comparison of the 200-character limit and the Stop hook. It was added to the issue after the scope was agreed, and the maintainer declined it as a scope change on 2026-12-20, so it has no obligation below. Finding 56 still reports it, in row 1, as decided without the comparison, with causation unresolved. The obligations below follow the agreed scope's numbering, so AC1 to AC7 here are rows 2 to 8 of finding 56.
 
 | ID | Source | Expected outcome | Level | Disposition | Cases |
 | --- | --- | --- | --- | --- | --- |
 | O1 | AC1 | The scan holds a sanitized case table (finding 1; finding 56, row 2) | none | exemption claimed | |
 | O2 | AC2 | The scan compares first replies by host and approach and keeps human and automated judgments apart (finding 56, row 3, partially evaluated) | none | exemption claimed | |
-| O3 | AC3 | The scan reports the #1175 comparison for the pending and recorded states (finding 56, row 4, partially evaluated) | none | exemption claimed | |
+| O3 | AC3 | The scan reports the #1175 comparison for the pending and recorded states (finding 56, row 4, not evaluated, since the #1175 runs were scored for review-limit facts only) | none | exemption claimed | |
 | O4 | AC4 | The scan compares original and displayed answers and names unavailable capabilities (finding 56, row 5) | none | exemption claimed | |
 | O5 | AC5 | The scan keeps cost and latency apart by phase, with the limits of the measurements (finding 56, row 6, partially evaluated) | none | exemption claimed | |
 | O6 | AC6 | The scan is committed at `docs/architecture/scans/1267-evaluation.md` with a verdict, coverage rows, alternatives, and a recommendation (finding 56, row 7) | none | exemption claimed | |
-| O7 | AC7 | The scan evaluates approval clarity apart from explanation quality (finding 56, row 8, failed) | none | exemption claimed | |
+| O7 | AC7 | The scan evaluates approval clarity apart from explanation quality (finding 56, row 8, failed. On 2026-12-21 the corrective work moved to #1181 and the regression coverage to #1245, and the criterion stays failed) | none | exemption claimed | |
 
 ## Cases
 
@@ -60,7 +62,7 @@ None.
 ## Assumptions
 
 - The diff changes only the scan and the release note. A file outside those two voids the claim.
-- An exemption covers whether a test is needed, not whether a criterion is met. Criteria AC2, AC3, and AC5 are partially evaluated and AC7 failed, as finding 56 says, and the PR body names each one.
+- An exemption covers whether a test is needed, not whether a criterion is met. Criteria AC2 and AC5 are partially evaluated, AC3 isn't evaluated, and AC7 failed, as finding 56 says, and the PR body names each one.
 
 ## Completion criteria
 
