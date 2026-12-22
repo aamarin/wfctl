@@ -293,9 +293,15 @@ Then take these steps:
    disposition (#1184).
 
    Assess every open finding for materiality, whatever its priority, by step 2
-   of the findings skill, and say the result in your reply. Group the nonmaterial
-   ones in one line when they share a reason. Name each material MINOR on its
-   own, with what it breaks, so the user can decide about it.
+   of the findings skill, and record the result, as *Record each round's
+   findings* says. Each open MINOR, and each MAJOR this run leaves undecided,
+   gets a row with only its ID and `material`. wfctl refuses a round that
+   leaves an open MAJOR or MINOR with no materiality, and the row leaves the
+   finding undecided. Then say the result in your reply, copying each
+   finding's materiality from the lines wfctl prints when it records the
+   round. Group the nonmaterial ones in one line when they share a reason.
+   Name each material MINOR on its own, with what it breaks, so the user can
+   decide about it.
 2. Check each such finding before editing, by
    `.agents/skills/resolving-engineering-findings/SKILL.md`. Its checking,
    materiality, and disposition steps apply to BLOCKERs and MAJORs alike, and
@@ -789,7 +795,8 @@ answer and record the fix.
 Check each finding before fixing it, since a changed input or an earlier run may
 have fixed it already. If one did, record that and don't fix it again. A finding
 that needs a fix and cites `test-plan.md` goes to `/test-planning`, as section
-4's item 6 says. MINOR findings get no disposition here (#1184).
+4's item 6 says. MINOR findings get no disposition here (#1184), only the
+materiality row section 3's step 1 describes.
 
 ### The two reviewers
 
@@ -967,8 +974,9 @@ what happens to a finding.
 Record at three points:
 
 1. **Once the review finishes** and its scan file section is written, record
-   both reports. The table is `[]` when nothing is decided yet. Skip a report
-   whose review didn't run.
+   both reports. When nothing is decided yet, the table holds only a
+   materiality row for each open MAJOR and MINOR, and it's `[]` when there are
+   none. Skip a report whose review didn't run.
 2. **Before a reviewer overwrites a report**, record what was decided about
    its findings. That covers a revise run or continuation, whether it edited
    the plan or only deferred or rejected findings. It also covers a
@@ -1001,16 +1009,24 @@ Each entry names the finding by its ID in that report:
 
 ```json
 [
-  {"id": "PR-001", "disposition": "applied",
+  {"id": "PR-001", "disposition": "applied", "material": "yes",
    "evidence": {"kind": "doc", "ref": "plan.md 9f2c1e0d4b6a8c2e1f3a5b7d9e0c2a4f6b8d0e1c"}},
-  {"id": "PR-002", "disposition": "deferred", "evidence": {"kind": "issue", "ref": "#1234"}}
+  {"id": "PR-002", "material": "no"}
 ]
 ```
 
 The dispositions are the ones
 `.agents/skills/resolving-engineering-findings/SKILL.md` defines. Give one only
-to a finding you checked. A finding nobody looked at stays out of the table, so
-its record shows that nobody decided it.
+to a finding you checked. A finding nobody decided gets no disposition, so its
+record shows that nobody decided it.
+
+Every open MAJOR and MINOR needs `material`, either beside its disposition or
+alone, as `PR-002` gives it above. A disposition doesn't count as materiality.
+An open BLOCKER is material by definition, so it needs none, and a row with
+only `material` is refused for one. When the round is recorded again with the
+finding's text unchanged, wfctl keeps the earlier answer, so the row can be
+left out. If the reviewer changed the finding's text, give its materiality
+again. A security finding never keeps its answer, so give it each round.
 
 A finding fixed by editing a planning file has no commit, so it cites the file
 and its identity after the edit, from `cat plan.md | git hash-object --stdin`.
