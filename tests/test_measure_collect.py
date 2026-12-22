@@ -831,13 +831,87 @@ def test_an_interrupted_reviewer_that_wrote_its_review_file_stays_confirmed_in_a
     shared folder needs, so the fix for C39 keeps it confirmed."""
     epic = _epic(branch)
     b.write_subagent(branch.logs, "s1", "a9", [
-        b.call(T.format(3), "r9", branch=BRANCH, writes=str(epic / wrote))])
+        b.call(T.format(3), "r9", branch=BRANCH, writes=str(epic / wrote), write_id="w1"),
+        b.tool_result(T.format(3), "w1")])
 
     summary = _collect.collect(branch.repo, BRANCH).summary
 
     [review] = [r for r in summary["reviews"] if r["type"] == wrote.removesuffix("-review.md")]
     assert review["ownership"]["review"]["mark"] == "confirmed"
     assert summary["ownership"]["confirmed"]["reviews"] == 1
+
+
+@pytest.mark.parametrize("outcome", ["succeeded", "failed", "interrupted", "missing"])
+@pytest.mark.parametrize("wrote", [PLAN, TESTING], ids=["plan", "testing"])
+def test_a_reviewers_write_confirms_its_review_only_when_the_write_succeeded(
+        branch: Branch, wrote: str, outcome: str) -> None:
+    """C71, for O14, FR-002, SC-001, and SC-002. CodeRabbit r5018424141. A
+    write was read from the reviewer's tool call, before its result, so a
+    write that failed, was refused, or was interrupted confirmed the review
+    in a shared folder, and its tokens joined the confirmed totals. Only a
+    result that reports success confirms it. A failed or interrupted write
+    shows the review wasn't written, and a write with no result shows
+    nothing, so both leave the review in the range and out of the confirmed
+    total."""
+    epic = _epic(branch)
+    entries = [b.call(T.format(3), "r9", branch=BRANCH, writes=str(epic / wrote), write_id="w1")]
+    if outcome != "missing":
+        entries.append(b.tool_result(T.format(3), "w1", outcome=outcome))
+    b.write_subagent(branch.logs, "s1", "a9", entries)
+
+    summary = _collect.collect(branch.repo, BRANCH).summary
+
+    [review] = [r for r in summary["reviews"] if r["type"] == wrote.removesuffix("-review.md")]
+    confirmed = outcome == "succeeded"
+    assert review["ownership"]["review"]["mark"] == ("confirmed" if confirmed else "unknown")
+    assert summary["ownership"]["confirmed"]["reviews"] == int(confirmed)
+    assert summary["ownership"]["range"]["reviews"] == [int(confirmed), 1]
+    if wrote == TESTING:
+        assert review["ownership"]["results"]["mark"] == ("confirmed" if confirmed else "unknown")
+
+
+@pytest.mark.parametrize("outcome, finished", [
+    ("succeeded", True), ("failed", False), ("interrupted", False), ("missing", True)])
+def test_a_testing_pass_finishes_only_on_a_test_plan_write_that_didnt_fail(
+        branch: Branch, outcome: str, finished: bool) -> None:
+    """C71, for O14 and FR-002. A testing pass finishes when its reviewer
+    writes `test-plan.md` after `testing-review.md`, and a failed or
+    interrupted write of `test-plan.md` counted as that finish. A write with
+    no result finishes the pass as it did before results were read, so a
+    measurement whose transcripts are gone keeps its passes. C71's shared
+    folder case shows such a write confirms nothing there."""
+    entries = [b.call(T.format(3), "r9", branch=BRANCH, writes=str(branch.folder / TESTING), write_id="w1"),
+               b.tool_result(T.format(3), "w1"),
+               b.call(T.format(4), "r10", branch=BRANCH, writes=str(branch.folder / "test-plan.md"),
+                      write_id="w2")]
+    if outcome != "missing":
+        entries.append(b.tool_result(T.format(4), "w2", outcome=outcome))
+    b.write_subagent(branch.logs, "s1", "a9", entries)
+
+    summary = _collect.collect(branch.repo, BRANCH).summary
+
+    assert [r["ended"] for r in summary["reviews"] if r["type"] == "testing"] == [
+        "finished" if finished else "unrecorded"]
+
+
+def test_a_stored_write_with_no_result_stays_unknown_once_its_transcript_is_gone(branch: Branch) -> None:
+    """C71, for O14 and FR-002. A records file written before results were
+    read keeps writes with no result. With the transcript gone, nothing
+    shows the write succeeded, so the review stays unknown rather than
+    taking the credit an older wfctl gave it."""
+    epic = _epic(branch)
+    b.write_subagent(branch.logs, "s1", "a9", [
+        b.call(T.format(3), "r9", branch=BRANCH, writes=str(epic / PLAN), write_id="w1")])
+    folder = _collect.collect(branch.repo, BRANCH).folder
+    shutil.rmtree(branch.logs / "s1")
+
+    summary = _collect.collect(branch.repo, BRANCH).summary
+
+    records = [json.loads(line) for line in (folder / "measurement-records.jsonl").read_text().splitlines()[1:]]
+    assert [r.get("result") for r in records if r["kind"] == "report-write"] == [None]
+    [review] = [r for r in summary["reviews"] if r["type"] == "plan"]
+    assert review["ownership"]["review"]["mark"] == "unknown"
+    assert summary["ownership"]["confirmed"]["reviews"] == 0
 
 
 def test_a_branch_with_its_own_folder_counts_a_review_from_before_its_first_record(
