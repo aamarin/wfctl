@@ -402,7 +402,7 @@ def test_each_check_reads_its_state_basis_reason_and_commit_from_its_reader(
         # isn't pinned here, only that it names something.
         assert isinstance(entry.get("reason"), str) and entry["reason"], entry
         expected["reason"] = entry["reason"]
-    matches(entry, **expected)
+    matches(entry, check=name, **expected)
 
 
 # --- C39: the fixed last entry, and a read that writes nothing -----------------
@@ -1224,3 +1224,58 @@ def test_a_case_with_an_obligation_not_closed_reads_needs_run_with_unruns_reason
     matches(entry, check="walkthrough C9", state="needs-run", basis="no-history",
             reason=Contains(subject), commit=None)
     _agrees_with_unrun(entry, plan)
+
+
+# --- C41's uncommitted fix: the list reads the working tree, the gate doesn't -
+#
+# C41's agent left its fix uncommitted, so the stale check, which compares
+# commits, found C6 current. The readiness list says what needs a run now, so it
+# reads uncommitted code too. The pre-PR check gates committed history, and the
+# maintainer kept that policy, so it stays commit-only.
+
+
+def _ran(work: Work) -> str:
+    ran = work.commit("app.py", "1\n")
+    work.test_plan({"O1": "planned"}, {"C9": "O1"}, {"C9": f"ran at {ran}: it worked"})
+    return ran
+
+
+@pytest.mark.parametrize("path", ["app.py", "lib.py"], ids=["tracked-edit", "untracked-file"])
+def test_an_uncommitted_change_to_its_code_makes_a_walkthrough_need_a_run(
+    work: Work, path: str,
+) -> None:
+    """C41's fix was uncommitted, and the list has to read C6 `needs-run`
+    rather than the `current` the commit history alone gives."""
+    ran = _ran(work)
+    (work.root / path).write_text("2\n")
+
+    matches(work.entry("walkthrough C9"), check="walkthrough C9", state="needs-run", basis="this-change",
+            reason=f"{path} has uncommitted changes since it ran", commit=ran)
+
+
+@pytest.mark.parametrize("path", ["docs/notes.md", "tests/test_app.py", "changes/9.fix.md"])
+def test_an_uncommitted_change_outside_its_code_keeps_a_walkthrough_current(
+    work: Work, path: str,
+) -> None:
+    """A note or a test edited after the run doesn't change what the
+    walkthrough exercised, so reading every dirty file would send the agent to
+    rerun a walkthrough that still holds."""
+    ran = _ran(work)
+    (work.root / path).parent.mkdir(parents=True, exist_ok=True)
+    (work.root / path).write_text("edited\n")
+
+    matches(work.entry("walkthrough C9"), check="walkthrough C9", state="current", basis="this-change",
+            reason="", commit=ran)
+
+
+def test_the_pre_pr_walkthrough_check_still_reads_only_committed_code(work: Work) -> None:
+    """The readiness list's working-tree read must not reach the gate. The
+    stale check before a PR compares commits, and the maintainer kept that
+    policy, so an uncommitted edit raises no stale problem there."""
+    _ran(work)
+    (work.root / "app.py").write_text("2\n")
+
+    found = _walkthrough.stale_walkthroughs(
+        _pre_open._Git(work.root, 30), BRANCH, work.head(), work.trunk)
+
+    assert [p.subject for p in found if p.check == _walkthrough.CHECK] == []
