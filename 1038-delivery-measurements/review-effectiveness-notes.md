@@ -56,6 +56,28 @@ FR-022 changed the fix rule for every shared-folder fix, but the code, the test 
 
 Existing issue: #986, "Test planning misses unchanged code a change can still affect", which asks the planner to list the readers of what a change modifies and cover each one. Here the unchanged reader was the unknown-round path, and the change was a requirement rather than code.
 
+## Three defects CodeRabbit found after the sign-off at d9fb203a
+
+CodeRabbit reviewed d9fb203a after the maintainer signed it off and raised four findings. Three broke an acceptance requirement and were fixed in this PR, with a failing test first. The fourth, records left behind when the measurement moves to another folder, was already tracked as #1364, and its scope now covers both directions.
+
+| Defect | Requirement it broke | Test | Fix | Where it came from |
+| --- | --- | --- | --- | --- |
+| A branch named `a/b` read the bare `a/` state folder as a second branch on its issue, so its own spec folder read as shared | FR-001, SC-003 | C69, 9ffca402 | a470b92c | Introduced by this PR's correction 821045f9, which added the same-issue check for security run 009 s2 F3 and listed the state folder one level deep |
+| Withholding a carried decision in the same round also stripped the stored entry, so the logged rewrite started from the stripped copy and the branch's decision read unknown | FR-003 | C70, d58b11bd | 5490676b | The shallow copy is inherited from #1182 (4e8d9556, on `main`), where nothing read the stored entry afterward. This PR's 821045f9 started computing each carried entry's original digest from it after the copy was withheld, which turned the latent mutation into a defect |
+| A reviewer's write confirmed its review from the tool call alone, so a failed, refused, or interrupted write still confirmed it, and a failed `test-plan.md` write finished a testing pass | FR-002, SC-001, SC-002 | C71, ac76a259 | a62f2f68 | The `report-write` record is inherited from #1143 (a228a254, on `main`), where it only paired a pass with its reviewer. This PR's f340e719 (C39) made it the evidence that confirms a pass, without checking what the record showed |
+
+We can't establish whether any earlier review of this branch saw these paths and judged them out of scope, since the incomplete runs' findings were never recorded (failure 1 above). The table records only where the code came from.
+
+### Why the read-versus-write correction missed failed writes
+
+f340e719 fixed C39: a reviewer that only read the review skill confirmed a review. The fix asked whether the branch's logs hold a write, and it answered with the existing `report-write` record. That record was built from the assistant's tool call, before the tool's result, so it shows an attempted write. Its name reads as a completed one, and neither the fix nor its reviews opened `_claude._reviewing` to check what the record is built from.
+
+The test helpers made the gap invisible too. `builders.call(writes=...)` wrote a tool call and no result, and the fixtures had no tool result record at all. As a result, no test could build a failed write, and C40 asserted that a bare write confirms a review, which is the defect stated as a requirement.
+
+This is failure 3 again in another form. The correction changed what an existing record means, and the readers and the producer of that record weren't checked against the new meaning. #986 asks the test planner to list the readers of what a change modifies, and here the unchanged producer was the part that needed checking. That gap is part of the same issue, so no new one is filed.
+
+We checked the other places where the measurement reads a tool call for the same assumption. A write of a review group's report (`slots`) and the `writes`, `commit`, and `verify` flags only label which activity a call's tokens belong to, and they confirm no ownership. A group run is confirmed from its run folder, where `wfctl review check` counts only the report files that exist. A round is confirmed from the `review-round` event, which wfctl logs after the round file is written. None of these needed a change.
+
 ## What remains
 
 An unreadable round's stored fix reached no figure, which FR-022 doesn't allow. The finding was first recorded as a pre-existing limitation, which is failure 2 above again. When it was checked against FR-022 before sign-off, the maintainer had it fixed in this PR (dbe71fd8 test C68, d9fb203a fix), covering both a damaged file and an unsupported round format.
