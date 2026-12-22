@@ -10042,6 +10042,10 @@ def review_findings_cmd(
             recorded = record_round(repo_root, core.feature_dir(branch, repo_root), report, file)
             _say(f"✓ recorded {recorded.count} findings for {report} round {recorded.round:03d}, "
                  f"{recorded.undecided} undecided")
+            # The agent's reply copies each one's materiality from here, so a
+            # count alone let C75's reply drop PR-007's.
+            for finding, severity, material in recorded.waiting:
+                _say(f"  {finding} {severity.upper()}" + (f" material: {material}" if material else ""))
             _say(f"  {recorded.path}")
             return
         folders = review_folders(repo_root, branch, resolve_agent_dir(repo_root, branch))

@@ -6,8 +6,11 @@ row the probes checked rather than a copy written by hand. The file's `about`
 says what each key means."""
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
+
+from wfctl.evidence import _rounds
 
 FILE = Path(__file__).parent / "finding-rows.json"
 DATA = json.loads(FILE.read_text(encoding="utf-8"))
@@ -37,6 +40,32 @@ def judged(disposition: str, fields: dict, *, security: bool = False) -> dict:
     defaults = {k: v for k, v in JUDGED.items() if not (security and k == "requirement")}
     merged = {**defaults, **fields} if disposition in CONSEQUENTIAL else fields
     return {k: v for k, v in merged.items() if v is not None}
+
+
+def assessed(spec: Path, table: list[dict], review: str = "plan-review") -> list[dict]:
+    """`table` with the materiality #1298 asks of every open MAJOR and MINOR of
+    `spec`'s current report: a materiality-only row for each one it leaves out,
+    and `material` on each fix it gives without one.
+
+    #1298 refuses a round that leaves one with no materiality, and a disposition
+    doesn't stand in for it. Tests written before then leave findings out, or
+    fix them, to test something else, so each keeps testing that instead of the
+    new refusal. A consequential row gets its judgment from `judged`, and a
+    test about a left-out finding gives its own row rather than this one.
+
+    A finding the round already records with `material` gets nothing, since
+    a row for it would replace the decision a table recorded again keeps."""
+    data, reported = _rounds.load_report(spec, review)
+    files = _rounds.round_files(spec, review)
+    last = json.loads(files[-1][1].read_text()) if files else {"reports": {}, "entries": []}
+    kept = ({e["finding"] for e in last["entries"] if "material" in e}
+            if last["reports"].get(f"{review}.md") == hashlib.sha256(data).hexdigest() else set())
+    asked = [f.id for f in reported if f.status == "open" and f.severity in ("major", "minor")]
+    rows = [{**r, "material": "no"} if isinstance(r, dict) and r.get("id") in asked
+            and r.get("disposition") in ("applied", "accepted") and "material" not in r else r
+            for r in table]
+    given = {r.get("id") for r in table if isinstance(r, dict)} | kept
+    return [*rows, *({"id": f, "material": "no"} for f in asked if f not in given)]
 
 
 def looks_security(slot: str, kind: str, fields: dict) -> bool:

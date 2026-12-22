@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from tests.fixtures.finding_rows import judged, looks_security
+from tests.fixtures.finding_rows import assessed, judged, looks_security
 from tests.test_findings import WITHHELD, repo, sha_of, trunk_setting, withheld_off
 from tests.test_review import commit, git, push_to_main
 from wfctl._plan_review import identity
@@ -109,7 +109,8 @@ def test_every_finding_has_an_entry_when_only_one_was_decided(repo: Path, spec: 
     decided them."""
     reviewed(spec, plan_report(*THREE))
 
-    done = record(repo, spec, [decided("PR-001", "deferred", ISSUE)])
+    done = record(repo, spec, [decided("PR-001", "deferred", ISSUE),
+                               {"id": "PR-002", "material": "no"}, {"id": "PR-003", "material": "no"}])
 
     found = entries(spec)
     assert [(n, e["severity"], e["status"]) for n, e in found.items()] == [
@@ -125,7 +126,7 @@ def test_every_finding_has_an_entry_when_only_one_was_decided(repo: Path, spec: 
 def test_reconciling_names_the_finding_whose_entry_is_gone(repo: Path, spec: Path) -> None:
     """C2. #1182's first criterion."""
     reviewed(spec, plan_report(*THREE))
-    record(repo, spec, [])
+    record(repo, spec, assessed(spec, []))
     reported = _rounds.read_findings("plan-review", (spec / "plan-review.md").read_text())
     whole = stored(spec)
     assert _rounds.missing_entries(reported, whole) == []
@@ -139,7 +140,7 @@ def test_a_testing_report_is_read_from_its_headings(repo: Path, spec: Path) -> N
     """C3."""
     reviewed(spec, tr_report(("TR-001", "MAJOR", "open"), ("TR-002", "MINOR", "fixed")), "testing-review")
 
-    record(repo, spec, [], "testing-review")
+    record(repo, spec, assessed(spec, [], "testing-review"), "testing-review")
 
     assert [(n, e["severity"], e["status"]) for n, e in entries(spec, 1, "testing-review").items()] == [
         ("TR-001", "major", "open"), ("TR-002", "minor", "fixed")]
@@ -160,7 +161,8 @@ def test_an_empty_table_gives_no_finding_a_disposition(repo: Path, spec: Path) -
     """C5."""
     reviewed(spec, plan_report(*THREE))
 
-    assert record(repo, spec, []).undecided == 3
+    assert record(repo, spec, [{"id": "PR-002", "material": "no"},
+                               {"id": "PR-003", "material": "no"}]).undecided == 3
     assert not any("disposition" in e or "evidence" in e for e in entries(spec).values())
 
 
@@ -390,7 +392,7 @@ def test_a_fenced_heading_is_an_example_and_status_is_its_first_word() -> None:
 def test_the_report_decides_the_round(repo: Path, spec: Path) -> None:
     """C12."""
     reviewed(spec, plan_report(*THREE))
-    record(repo, spec, [])
+    record(repo, spec, assessed(spec, []))
     first = stored(spec)["recorded_at"]
     record(repo, spec, [decided("PR-001")])
     assert files(spec) == ["001.json"] and stored(spec)["recorded_at"] == first
@@ -405,7 +407,7 @@ def test_the_report_decides_the_round(repo: Path, spec: Path) -> None:
 def test_a_second_table_keeps_what_it_doesnt_mention(repo: Path, spec: Path) -> None:
     """C13."""
     reviewed(spec, plan_report(*THREE))
-    record(repo, spec, [decided("PR-001"), decided("PR-002", summary="an old reason")])
+    record(repo, spec, assessed(spec, [decided("PR-001"), decided("PR-002", summary="an old reason")]))
 
     record(repo, spec, [decided("PR-002", "deferred", ISSUE)])
 
@@ -424,7 +426,7 @@ def test_a_second_table_keeps_what_it_doesnt_mention(repo: Path, spec: Path) -> 
 def test_a_damaged_round_file_is_refused_and_left_alone(text: str, repo: Path, spec: Path) -> None:
     """C37. Its decisions and its security marks can't be known."""
     reviewed(spec, plan_report(*THREE))
-    record(repo, spec, [])
+    record(repo, spec, assessed(spec, []))
     path = spec / "findings" / "plan-review" / "001.json"
     path.write_text(text)
 
@@ -447,13 +449,13 @@ def saved(spec: Path) -> dict[str, str]:
 def test_each_save_lists_the_rounds_checksum(repo: Path, spec: Path) -> None:
     """C74. Saving a decision rewrites the file, so its checksum has to follow."""
     reviewed(spec, plan_report(*THREE))
-    record(repo, spec, [])
+    record(repo, spec, assessed(spec, []))
     first = checksums(spec)
     record(repo, spec, [decided("PR-001")])
     assert checksums(spec) == saved(spec) != first
 
     reviewed(spec, plan_report(*THREE, ("PR-004", "MINOR", "open")))
-    record(repo, spec, [])
+    record(repo, spec, assessed(spec, []))
     assert checksums(spec) == saved(spec) and sorted(checksums(spec)) == ["001", "002"]
     assert json.loads((spec / "plan-review.rounds.json").read_text())["format"] == "rounds 1"
 
@@ -465,12 +467,12 @@ def test_a_lost_rounds_number_is_never_reused(next_report: tuple, repo: Path, sp
     reviewed(spec, plan_report(("PR-001", "BLOCKER", "open")))
     record(repo, spec, [])
     reviewed(spec, plan_report(*THREE))
-    record(repo, spec, [decided("PR-001")])
+    record(repo, spec, assessed(spec, [decided("PR-001")]))
     (spec / "findings" / "plan-review" / "002.json").unlink()
 
     reviewed(spec, plan_report(*next_report))
 
-    assert record(repo, spec, []).round == 3
+    assert record(repo, spec, assessed(spec, [])).round == 3
     assert files(spec) == ["001.json", "003.json"] and sorted(checksums(spec)) == ["001", "002", "003"]
 
 
@@ -478,7 +480,7 @@ def test_nothing_is_saved_while_a_round_is_changed(repo: Path, spec: Path) -> No
     """C71. Recording wrote a lost entry again as undecided, which hid the loss.
     Saving goes on once the file is restored, or moved out."""
     reviewed(spec, plan_report(*THREE))
-    record(repo, spec, [])
+    record(repo, spec, assessed(spec, []))
     path = spec / "findings" / "plan-review" / "001.json"
     older = path.read_text()
     record(repo, spec, [decided("PR-001")])
@@ -491,7 +493,7 @@ def test_nothing_is_saved_while_a_round_is_changed(repo: Path, spec: Path) -> No
         assert (path.read_text(), files(spec), checksums(spec)) == (damage, ["001.json"], listed)
 
     path.unlink()
-    assert record(repo, spec, []).round == 2
+    assert record(repo, spec, assessed(spec, [])).round == 2
 
     path.write_text(whole)
     assert record(repo, spec, []).round == 2
@@ -502,7 +504,7 @@ def test_a_round_from_before_the_list_never_gets_a_checksum(repo: Path, spec: Pa
     would vouch for entries nobody checked. Its number is listed, so losing the
     file later still shows."""
     reviewed(spec, plan_report(*THREE))
-    record(repo, spec, [])
+    record(repo, spec, assessed(spec, []))
     (spec / "plan-review.rounds.json").unlink()
 
     record(repo, spec, [decided("PR-001")])
@@ -523,14 +525,14 @@ def test_a_refused_round_from_before_the_list_keeps_its_number(
     the loss."""
     for size in range(earlier):
         reviewed(spec, plan_report(*THREE[:size + 1]))
-        record(repo, spec, [])
+        record(repo, spec, assessed(spec, []))
     (spec / "plan-review.rounds.json").unlink()
     path = spec / "findings" / "plan-review" / f"{earlier:03d}.json"
     path.write_text(path.read_text()[:40] if damage == "cut short" else path.read_text().replace('"run": ', '"run": 9'))
 
     assert path.name in refused(repo, spec, [])
     path.unlink()
-    record(repo, spec, [])
+    record(repo, spec, assessed(spec, []))
 
     assert _rounds.damaged_rounds(spec)[earlier] == "is lost: its file is missing"
 
@@ -538,7 +540,7 @@ def test_a_refused_round_from_before_the_list_keeps_its_number(
 def test_a_list_that_cant_be_read_stops_the_save(repo: Path, spec: Path) -> None:
     """C77. Writing a new one over it would drop the only sign of a lost round."""
     reviewed(spec, plan_report(*THREE))
-    record(repo, spec, [])
+    record(repo, spec, assessed(spec, []))
     path = spec / "plan-review.rounds.json"
     path.write_text("{")
 
@@ -550,11 +552,11 @@ def test_withholding_an_earlier_rounds_details_keeps_it_listed(tmp_path: Path, r
     """C80. wfctl's own edit of an earlier round isn't damage."""
     withheld_off(tmp_path, repo)
     reviewed(spec, plan_report(*THREE))
-    record(repo, spec, [decided("PR-001")])
+    record(repo, spec, assessed(spec, [decided("PR-001")]))
     before = checksums(spec)["001"]
     reviewed(spec, plan_report(*THREE, ("PR-004", "MINOR", "open")))
 
-    record(repo, spec, [decided("PR-001", "unverified", {"kind": "test"}, security=True)])
+    record(repo, spec, assessed(spec, [decided("PR-001", "unverified", {"kind": "test"}, security=True)]))
 
     assert entries(spec, 1)["PR-001"]["withheld"]
     assert checksums(spec) == saved(spec) and checksums(spec)["001"] != before
@@ -570,7 +572,7 @@ def test_a_save_that_stops_partway_leaves_the_round_with_no_checksum(
     which can hold details it had just withheld."""
     withheld_off(tmp_path, repo)
     reviewed(spec, plan_report(*THREE))
-    record(repo, spec, [decided("PR-001")])
+    record(repo, spec, assessed(spec, [decided("PR-001")]))
     table = [decided("PR-002", evidence={"kind": "code", "ref": "a.py:1"})]
     if rewritten == "an earlier round":
         reviewed(spec, plan_report(*THREE, ("PR-004", "MINOR", "open")))
@@ -588,11 +590,11 @@ def test_a_save_that_stops_partway_leaves_the_round_with_no_checksum(
     with monkeypatch.context() as patched:
         patched.setattr(_rounds.core, "write_atomic", stop)
         with pytest.raises(OSError, match="stopped"):
-            record(repo, spec, table)
+            record(repo, spec, assessed(spec, table))
 
     no_checksum = "has no checksum, so nothing shows it's whole"
     assert _rounds.damaged_rounds(spec)[1] == no_checksum
-    record(repo, spec, table)
+    record(repo, spec, assessed(spec, table))
     assert _rounds.damaged_rounds(spec)[1] == no_checksum
 
 
@@ -602,7 +604,7 @@ def test_a_half_saved_round_keeps_its_number(
     """The interrupted save took the number off the list. When the round's file
     was then lost, the next save reused the number, and nothing showed the loss."""
     reviewed(spec, plan_report(*THREE))
-    record(repo, spec, [decided("PR-001")])
+    record(repo, spec, assessed(spec, [decided("PR-001")]))
     write = _rounds.core.write_atomic
 
     def stop(path: Path, text: str) -> None:
@@ -616,7 +618,7 @@ def test_a_half_saved_round_keeps_its_number(
             record(repo, spec, [decided("PR-002")])
     (spec / "findings" / "plan-review" / "001.json").unlink()
 
-    record(repo, spec, [])
+    record(repo, spec, assessed(spec, []))
 
     assert files(spec) == ["002.json"]
     assert _rounds.damaged_rounds(spec) == {1: "is lost: its file is missing"}
@@ -649,7 +651,7 @@ def test_a_save_that_stops_anywhere_leaves_every_round_listed(
 
     for number in range(earlier):
         report(number)
-        record(repo, spec, [decided("PR-001")])
+        record(repo, spec, assessed(spec, [decided("PR-001")]))
     if no_list:
         (spec / "plan-review.rounds.json").unlink()
     if new:
@@ -678,7 +680,7 @@ def test_a_save_that_stops_anywhere_leaves_every_round_listed(
         with monkeypatch.context() as patched:
             patched.setattr(_rounds.core, "write_atomic", stop)
             try:
-                record(repo, spec, table)
+                record(repo, spec, assessed(spec, table))
             except OSError:
                 return True
         return False
@@ -700,9 +702,9 @@ def test_a_save_that_stops_anywhere_leaves_every_round_listed(
                 for lost in saved(stopped):
                     back_to(stopped)
                     if again:
-                        record(repo, spec, table)
+                        record(repo, spec, assessed(spec, table))
                     (spec / "findings" / "plan-review" / f"{lost}.json").unlink()
-                    record(repo, spec, [])
+                    record(repo, spec, assessed(spec, []))
                     assert int(lost) in _rounds.damaged_rounds(spec), (step, after, again)
                     seen += 1
         step += 1
@@ -718,7 +720,7 @@ def test_a_save_vouches_only_for_the_rounds_it_wrote(
     that for a round with a security finding whose details were already gone."""
     withheld_off(tmp_path, repo)
     reviewed(spec, plan_report(*THREE))
-    record(repo, spec, [decided("PR-001", "unverified", {"kind": "test"}, security=True)] if security else [])
+    record(repo, spec, assessed(spec, [decided("PR-001", "unverified", {"kind": "test"}, security=True)] if security else []))
     reviewed(spec, plan_report(*THREE, ("PR-004", "MINOR", "open")))
     first, write = spec / "findings" / "plan-review" / "001.json", _rounds.core.write_atomic
 
@@ -729,7 +731,7 @@ def test_a_save_vouches_only_for_the_rounds_it_wrote(
 
     with monkeypatch.context() as patched:
         patched.setattr(_rounds.core, "write_atomic", change_the_first)
-        record(repo, spec, [])
+        record(repo, spec, assessed(spec, []))
 
     assert _rounds.damaged_rounds(spec) == {1: _rounds.CHANGED}
 
@@ -737,7 +739,7 @@ def test_a_save_vouches_only_for_the_rounds_it_wrote(
 def test_a_testing_review_keeps_no_list(repo: Path, spec: Path) -> None:
     """Nothing counts its rounds."""
     reviewed(spec, tr_report(("TR-001", "MAJOR", "open")), "testing-review")
-    record(repo, spec, [], "testing-review")
+    record(repo, spec, assessed(spec, [], "testing-review"), "testing-review")
 
     assert [p.name for p in spec.glob("*rounds*")] == []
 
@@ -751,7 +753,7 @@ def test_a_stored_decision_wfctl_cant_trust_is_refused(
     """C66. Status counted a rejection with no evidence as decided, and recording
     the round again kept it."""
     reviewed(spec, plan_report(*THREE))
-    record(repo, spec, [decided("PR-002")])
+    record(repo, spec, assessed(spec, [decided("PR-002")]))
     assert _rounds.undecided_majors(spec) == []
     path, table = spec / "findings" / "plan-review" / "001.json", stored(spec)
     if change == "doubled":
@@ -775,7 +777,7 @@ def test_two_recordings_at_once_keep_both_decisions(
     """C67. Both read the round before either wrote it, and the second write
     dropped the first one's decision with no error."""
     reviewed(spec, plan_report(*THREE))
-    record(repo, spec, [])
+    record(repo, spec, assessed(spec, []))
     tables = {name: repo.parent / f"{name}.json" for name in ("PR-001", "PR-002")}
     for name, path in tables.items():
         path.write_text(json.dumps([decided(name)]))
@@ -817,14 +819,14 @@ def rounds(repo: Path, spec: Path, *reports: tuple, tables: list[list[dict]] | N
     for n, findings in enumerate(reports):
         # The input row makes each report differ when its findings don't.
         reviewed(spec, plan_report(*findings, inputs={"spec.md": f"{n:040d}"}))
-        record(repo, spec, tables[n] if tables else [])
+        record(repo, spec, assessed(spec, tables[n] if tables else []))
 
 
 def test_a_finding_repeated_with_no_decision_links_back_every_time(repo: Path, spec: Path) -> None:
     """C14. #1182's second criterion, from #434."""
     major = (("PR-002", "MAJOR", "open"),)
 
-    rounds(repo, spec, major, major, major)
+    rounds(repo, spec, major, major, major, tables=[[{"id": "PR-002", "material": "no"}], [], []])
 
     assert "same_as" not in entries(spec, 1)["PR-002"]
     assert entries(spec, 2)["PR-002"]["same_as"] == "plan-review.md/001/PR-002"
@@ -867,7 +869,7 @@ def test_same_as_links_to_an_earlier_round_first_and_then_this_one(repo: Path, s
 def test_a_link_that_cant_hold_is_refused(table: list[dict], said: str, repo: Path, spec: Path) -> None:
     """C16."""
     reviewed(spec, tr_report(("TR-001", "MAJOR", "open")), "testing-review")
-    record(repo, spec, [], "testing-review")
+    record(repo, spec, assessed(spec, [], "testing-review"), "testing-review")
     rounds(repo, spec, THREE[:1])
     reviewed(spec, plan_report(THREE[0], ("PR-008", "MAJOR", "open"), ("PR-009", "MAJOR", "open")))
 
@@ -878,7 +880,7 @@ def test_a_link_that_cant_hold_is_refused(table: list[dict], said: str, repo: Pa
 def test_a_loop_through_a_kept_decision_is_refused(repo: Path, spec: Path) -> None:
     """C16. The first link is stored by an earlier recording of the same round."""
     reviewed(spec, plan_report(*THREE))
-    record(repo, spec, [decided("PR-001", same_as="PR-002")])
+    record(repo, spec, assessed(spec, [decided("PR-001", same_as="PR-002")]))
 
     assert "loop" in refused(repo, spec, [decided("PR-002", same_as="PR-001")])
 
@@ -919,7 +921,7 @@ def test_a_plan_fix_cites_the_plans_new_identity(repo: Path, spec: Path) -> None
     (spec / "plan.md").write_text("# Plan\n\nThe second version.\n")
     now = identity(spec / "plan.md")
 
-    record(repo, spec, [fix("PR-001", "plan.md", now)])
+    record(repo, spec, assessed(spec, [fix("PR-001", "plan.md", now)]))
 
     found = entries(spec)["PR-001"]
     assert found["evidence"] == {"kind": "doc", "ref": f"plan.md {now}"}
@@ -959,11 +961,11 @@ def test_an_identity_already_stored_survives_a_later_plan_edit(repo: Path, spec:
     review_of_plan(spec)
     (spec / "plan.md").write_text("second\n")
     second = identity(spec / "plan.md")
-    record(repo, spec, [fix("PR-001", "plan.md", second)])
+    record(repo, spec, assessed(spec, [fix("PR-001", "plan.md", second)]))
     (spec / "plan.md").write_text("third\n")
     third = identity(spec / "plan.md")
 
-    record(repo, spec, [fix("PR-001", "plan.md", second), fix("PR-002", "plan.md", third)])
+    record(repo, spec, assessed(spec, [fix("PR-001", "plan.md", second), fix("PR-002", "plan.md", third)]))
 
     found = entries(spec)
     assert found["PR-001"]["evidence"]["ref"] == f"plan.md {second}"
@@ -1010,7 +1012,7 @@ def test_a_test_plan_fix_is_identified_by_its_planned_part(repo: Path, spec: Pat
         repo, spec, [fix("TR-001", "test-plan.md", identity(path))], "testing-review")
 
     path.write_text(TEST_PLAN.format(cases="C1 and C2", assessment="gaps"))
-    record(repo, spec, [fix("TR-001", "test-plan.md", planned_part(spec))], "testing-review")
+    record(repo, spec, assessed(spec, [fix("TR-001", "test-plan.md", planned_part(spec))], "testing-review"), "testing-review")
     assert entries(spec, 1, "testing-review")["TR-001"]["evidence"]["ref"].endswith(planned_part(spec))
 
 
@@ -1021,7 +1023,7 @@ def test_a_test_plan_with_no_later_section_is_all_planned(repo: Path, spec: Path
     reviewed(spec, tr_report(("TR-001", "MAJOR", "open"),
                              inputs={"test-plan.md (planned part)": "a" * 40}), "testing-review")
 
-    record(repo, spec, [fix("TR-001", "test-plan.md", identity(path))], "testing-review")
+    record(repo, spec, assessed(spec, [fix("TR-001", "test-plan.md", identity(path))], "testing-review"), "testing-review")
 
     assert planned_part(spec) == identity(path)
 
@@ -1035,7 +1037,7 @@ def test_a_plan_review_fix_cant_cite_an_unchanged_test_plan(repo: Path, spec: Pa
     assert "the review read" in refused(repo, spec, [fix("PR-001", "test-plan.md", planned_part(spec))])
 
     path.write_text(TEST_PLAN.format(cases="C1 and C2", assessment="gaps"))
-    record(repo, spec, [fix("PR-001", "test-plan.md", planned_part(spec))])
+    record(repo, spec, assessed(spec, [fix("PR-001", "test-plan.md", planned_part(spec))]))
     assert entries(spec)["PR-001"]["disposition"] == "applied"
 
 
@@ -1059,7 +1061,7 @@ def test_a_test_plan_fix_needs_the_planned_part_its_own_review_read(
     assert "no row in plan-review.md" in said
     assert "can't tell whether test-plan.md changed" in said and "leave PR-001 out" in said
     assert files(spec) == []
-    record(repo, spec, [])
+    record(repo, spec, assessed(spec, []))
     assert "disposition" not in entries(spec)["PR-001"]
 
 
@@ -1077,7 +1079,7 @@ def test_a_test_plan_the_review_found_absent_can_be_the_fix(repo: Path, spec: Pa
     reviewed(spec, plan_report(*THREE, inputs={"test-plan.md (planned part)": "absent"}))
     (spec / "test-plan.md").write_text(TEST_PLAN.format(cases="C1", assessment="gaps"))
 
-    record(repo, spec, [fix("PR-001", "test-plan.md", planned_part(spec))])
+    record(repo, spec, assessed(spec, [fix("PR-001", "test-plan.md", planned_part(spec))]))
 
     assert entries(spec)["PR-001"]["disposition"] == "applied"
 
@@ -1099,7 +1101,7 @@ def test_an_earlier_testing_report_and_a_later_assessment_dont_show_a_fix(repo: 
     assert "the review read" in said and "plan-review.md" in said
     assert files(spec) == []
     path.write_text(TEST_PLAN.format(cases="C1 to C3", assessment="edited by hand"))
-    record(repo, spec, [fix("PR-001", "test-plan.md", planned_part(spec))])
+    record(repo, spec, assessed(spec, [fix("PR-001", "test-plan.md", planned_part(spec))]))
     assert entries(spec)["PR-001"]["disposition"] == "applied"
 
 
@@ -1115,7 +1117,7 @@ def test_a_linked_plan_needs_a_change_to_be_the_fix(cited: str, repo: Path, spec
     assert files(spec) == []
 
     path.write_text("# Plan\n\nThe second version.\n")
-    record(repo, spec, [fix("PR-001", cited, identity(path))])
+    record(repo, spec, assessed(spec, [fix("PR-001", cited, identity(path))]))
     assert entries(spec)["PR-001"]["disposition"] == "applied"
 
 
@@ -1138,7 +1140,7 @@ def test_a_linked_test_plan_needs_a_changed_planned_part_to_be_the_fix(
     assert files(spec) == []
 
     path.write_text(TEST_PLAN.format(cases="C1 and C2", assessment="none"))
-    record(repo, spec, [fix(name, cited, planned_part(spec))], review)
+    record(repo, spec, assessed(spec, [fix(name, cited, planned_part(spec))], review), review)
     assert entries(spec, 1, review)[name]["disposition"] == "applied"
 
 
@@ -1167,7 +1169,7 @@ def test_a_linked_plan_leaves_the_check_on_other_files_alone(repo: Path, spec: P
 
     assert "the review read" in refused(repo, spec, [fix("PR-001", "research.md", research)])
 
-    record(repo, spec, [fix("PR-001", "added.md", added)])
+    record(repo, spec, assessed(spec, [fix("PR-001", "added.md", added)]))
     assert entries(spec)["PR-001"]["disposition"] == "applied"
 
 
@@ -1203,10 +1205,10 @@ def test_a_stored_test_plan_fix_survives_the_next_testing_review(repo: Path, spe
     reviewed(spec, plan_report(*THREE, inputs={"test-plan.md (planned part)": planned_part(spec)}))
     path.write_text(TEST_PLAN.format(cases="C1 and C2", assessment="gaps"))
     fixed = fix("PR-001", "test-plan.md", planned_part(spec))
-    record(repo, spec, [fixed])
+    record(repo, spec, assessed(spec, [fixed]))
     reviewed(spec, tr_report(inputs={"test-plan.md (planned part)": planned_part(spec)}), "testing-review")
 
-    record(repo, spec, [fixed, {**fixed, "id": "PR-003"}])
+    record(repo, spec, assessed(spec, [fixed, {**fixed, "id": "PR-003"}]))
 
     found = entries(spec)
     assert found["PR-001"]["evidence"] == found["PR-003"]["evidence"] == fixed["evidence"]
@@ -1222,7 +1224,7 @@ def test_an_identity_stored_unchecked_doesnt_show_a_fix(repo: Path, spec: Path, 
     first = ({**unchanged, "commits": [commit(repo, "a fix")]} if by_commit
              else {**unchanged, "disposition": "rejected", "material": "no",
                    "requirement": "AC1: what the finding affects", "decides": "agent"})
-    record(repo, spec, [first])
+    record(repo, spec, assessed(spec, [first]))
     before = entries(spec)["PR-001"]
 
     assert "the review read" in refused(repo, spec, [unchanged])
@@ -1241,9 +1243,9 @@ def test_a_withheld_fix_recorded_again_says_to_leave_it_out(
     reviewed(spec, plan_report(*THREE, inputs={"test-plan.md (planned part)": planned_part(spec)}))
     path.write_text(TEST_PLAN.format(cases="C1 and C2", assessment="gaps"))
     fixed = fix("PR-001", "test-plan.md", planned_part(spec), security=True)
-    record(repo, spec, [fixed])
+    record(repo, spec, assessed(spec, [fixed]))
     before = entries(spec)["PR-001"]
-    record(repo, spec, [fixed])
+    record(repo, spec, assessed(spec, [fixed]))
     assert entries(spec)["PR-001"] == before
     path.write_text(TEST_PLAN.format(cases="C1 to C3", assessment="gaps"))
     way_out = "leave PR-001 out of the table"
@@ -1251,7 +1253,7 @@ def test_a_withheld_fix_recorded_again_says_to_leave_it_out(
     assert way_out in refused(repo, spec, [fixed, decided("PR-002")])
     assert "out of the table" not in refused(repo, spec, [{**fixed, "id": "PR-003"}])
 
-    record(repo, spec, [decided("PR-002")])
+    record(repo, spec, assessed(spec, [decided("PR-002")]))
     assert entries(spec)["PR-001"] == before
     assert entries(spec)["PR-002"]["disposition"] == "rejected"
 
@@ -1264,7 +1266,7 @@ def test_a_fix_to_a_file_no_row_names_needs_only_its_current_identity(repo: Path
     added.write_text("# CLI\n")
 
     assert "current" in refused(repo, spec, [fix("PR-001", "contracts/cli.md", "b" * 40)])
-    record(repo, spec, [fix("PR-001", "contracts/cli.md", identity(added))])
+    record(repo, spec, assessed(spec, [fix("PR-001", "contracts/cli.md", identity(added))]))
 
     assert entries(spec)["PR-001"]["evidence"]["ref"] == f"contracts/cli.md {identity(added)}"
 
@@ -1286,7 +1288,7 @@ def test_a_fix_can_name_a_commit(repo: Path, spec: Path) -> None:
     """C34."""
     reviewed(spec, plan_report(*THREE))
 
-    record(repo, spec, [decided("PR-001", "applied", commits=[sha_of(repo)[:10]])])
+    record(repo, spec, assessed(spec, [decided("PR-001", "applied", commits=[sha_of(repo)[:10]])]))
 
     assert entries(spec)["PR-001"]["commits"] == [sha_of(repo)]
 
@@ -1311,7 +1313,7 @@ def test_a_security_findings_details_are_refused_until_the_trunk_opts_in(
     said = refused(repo, spec, [leaky])
 
     assert all(name in said for name in ("summary", "evidence.ref", "rule"))
-    record(repo, spec, [decided("PR-001", "applied", {"kind": "test"}, security=True, commits=[sha_of(repo)])])
+    record(repo, spec, assessed(spec, [decided("PR-001", "applied", {"kind": "test"}, security=True, commits=[sha_of(repo)])]))
     found = entries(spec)["PR-001"]
     assert found["withheld"] == WITHHELD and found["commit_count"] == 1 and "commits" not in found
 
@@ -1321,8 +1323,8 @@ def test_an_opted_in_trunk_stores_the_details(tmp_path: Path, repo: Path, spec: 
     trunk_setting(tmp_path, repo, {"file_security_findings": True})
     reviewed(spec, plan_report(*THREE))
 
-    record(repo, spec, [decided("PR-001", security=True, summary="the token leaks",
-                                requirement="AC1: the token stays private")])
+    record(repo, spec, assessed(spec, [decided("PR-001", security=True, summary="the token leaks",
+                                requirement="AC1: the token stays private")]))
 
     found = entries(spec)["PR-001"]
     assert found["summary"] == "the token leaks" and found["security"] is True and "withheld" not in found
@@ -1342,7 +1344,7 @@ def test_a_security_mark_holds_across_tables_and_rounds(tmp_path: Path, repo: Pa
 
     reviewed(spec, plan_report(*major))
     assert "summary" in refused(repo, spec, [decided("PR-002", summary="now a detail")])
-    record(repo, spec, [decided("PR-003", "unverified", {"kind": "test"}, vulnerability="confirmed")])
+    record(repo, spec, assessed(spec, [decided("PR-003", "unverified", {"kind": "test"}, vulnerability="confirmed")]))
 
     assert entries(spec, 2)["PR-002"]["withheld"] == WITHHELD
     assert "summary" not in entries(spec, 1)["PR-003"] and "ref" not in entries(spec, 1)["PR-003"]["evidence"]
@@ -1352,7 +1354,7 @@ def test_a_mark_reaches_a_decision_this_round_already_stored(tmp_path: Path, rep
     """C21. The linked finding's details were stored before the mark."""
     withheld_off(tmp_path, repo)
     reviewed(spec, plan_report(*THREE))
-    record(repo, spec, [decided("PR-001", summary="a detail", same_as="PR-002")])
+    record(repo, spec, assessed(spec, [decided("PR-001", summary="a detail", same_as="PR-002")]))
 
     record(repo, spec, [decided("PR-002", "unverified", {"kind": "test"}, security=True)])
 
@@ -1371,7 +1373,7 @@ def test_a_plan_fix_to_a_security_finding_stores_only_its_kind(
 
     assert "the review read" in refused(repo, spec, [fix("PR-001", "plan.md", before, security=True)])
     assert "current" in refused(repo, spec, [fix("PR-001", "plan.md", "c" * 40, security=True)])
-    record(repo, spec, [fix("PR-001", "plan.md", identity(spec / "plan.md"), security=True)])
+    record(repo, spec, assessed(spec, [fix("PR-001", "plan.md", identity(spec / "plan.md"), security=True)]))
 
     found = entries(spec)["PR-001"]
     assert found["disposition"] == "applied" and found["evidence"] == {"kind": "doc"}
@@ -1398,7 +1400,7 @@ def test_the_command_records_a_round_and_says_what_is_undecided(
     """C6."""
     reviewed(spec, plan_report(*THREE))
 
-    code, said = command(repo, monkeypatch, "--report", "plan-review", table=[decided("PR-001")])
+    code, said = command(repo, monkeypatch, "--report", "plan-review", table=assessed(spec, [decided("PR-001")]))
 
     assert code == 0, said
     assert "✓ recorded 3 findings for plan-review round 001, 2 undecided" in said

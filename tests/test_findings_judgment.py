@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from tests.conftest import folders_of
-from tests.fixtures.finding_rows import FILLERS, ROWS, row
+from tests.fixtures.finding_rows import FILLERS, ROWS, assessed, row
 from tests.test_findings import (
     AUDIT, AUDIT_GROUP, HIGH, SECURITY, by_id, record as frecord, refused as frefused,
     repo, run_of, sha_of, state, stored as fstored, trunk_setting, withheld_off,
@@ -113,7 +113,7 @@ class Path_:
         if self.name.startswith("code"):
             frecord(self.repo, self.state, table, "security" if self.name == "code-security" else "code")
         else:
-            rrecord(self.repo, self.spec, table, REVIEW[self.name])
+            rrecord(self.repo, self.spec, assessed(self.spec, table, REVIEW[self.name]), REVIEW[self.name])
 
     def refused(self, table: list[dict]) -> str:
         if self.name.startswith("code"):
@@ -183,15 +183,19 @@ def test_each_row_is_refused_or_stored_as_the_plan_says(
 
 
 def test_a_finding_the_table_leaves_out_is_recorded_undecided(repo: Path, spec: Path) -> None:
-    """C16. wfctl writes an entry with no disposition for every finding a round's
-    table leaves out, and checks the judgment fields only on a row the agent
-    gives, so a left-out MAJOR stays undecided rather than refusing the table."""
+    """C16. A BLOCKER the table leaves out is recorded undecided with no judgment
+    fields. A MAJOR or MINOR with a materiality-only row is recorded undecided
+    with `material` and nothing else, so answering materiality doesn't count as
+    deciding the finding."""
     reviewed(spec, plan_report(*THREE))
-    rrecord(repo, spec, [{"id": "PR-001", **ROWS["C26/deferred-every-field"]["row"],
-                          "origin_commit": sha_of(repo)}])
-    found = rentries(spec)["PR-002"]
-    assert "disposition" not in found
-    assert not set(NEW) & set(found)
+    rrecord(repo, spec, [{"id": "PR-002", "material": "yes"}, {"id": "PR-003", "material": "no"}])
+    entries = rentries(spec)
+    assert "disposition" not in entries["PR-001"]
+    assert not set(NEW) & set(entries["PR-001"])
+    for finding, material in (("PR-002", "yes"), ("PR-003", "no")):
+        assert "disposition" not in entries[finding]
+        assert set(NEW) & set(entries[finding]) == {"material"}
+        assert entries[finding]["material"] == material
 
 
 # --- C34, C36: an earlier entry a later table makes a security finding ----------
@@ -227,7 +231,7 @@ def test_a_later_round_that_marks_a_finding_security_strips_the_earlier_round(
     withheld_off(tmp_path, repo)
     rows = Rows(repo, tmp_path)
     reviewed(spec, plan_report(*THREE))
-    rrecord(repo, spec, [{"id": "PR-002", **rows.of("C34-C36/earlier-every-field")}])
+    rrecord(repo, spec, assessed(spec, [{"id": "PR-002", **rows.of("C34-C36/earlier-every-field")}]))
     reviewed(spec, plan_report(("PR-004", "MAJOR", "open")))
     rrecord(repo, spec, [{"id": "PR-004", **rows.of("C34-C36/later-marks-it"),
                           "security": True, "same_as": "PR-002"}])
@@ -246,7 +250,7 @@ def test_a_round_recorded_again_strips_the_entry_it_carries_forward(
     withheld_off(tmp_path, repo)
     rows = Rows(repo, tmp_path)
     reviewed(spec, plan_report(*THREE))
-    rrecord(repo, spec, [{"id": "PR-002", **rows.of("C34-C36/earlier-every-field")}])
+    rrecord(repo, spec, assessed(spec, [{"id": "PR-002", **rows.of("C34-C36/earlier-every-field")}]))
     rrecord(repo, spec, [{"id": "PR-001", **rows.of("C34-C36/later-marks-it"),
                           "security": True, "same_as": "PR-002"}])
 
@@ -265,7 +269,7 @@ def test_a_carried_entry_keeps_its_link_and_is_stripped_when_its_target_is_marke
     rows = Rows(repo, tmp_path)
     reviewed(spec, plan_report(*THREE))
     earlier = rows.of("C34-C36/earlier-every-field")
-    rrecord(repo, spec, [{"id": "PR-001", **earlier}, {"id": "PR-002", **earlier, "same_as": "PR-001"}])
+    rrecord(repo, spec, assessed(spec, [{"id": "PR-001", **earlier}, {"id": "PR-002", **earlier, "same_as": "PR-001"}]))
     rrecord(repo, spec, [{"id": "PR-001", **rows.of("C34-C36/later-marks-it"), "security": True}])
 
     found = rentries(spec, 1)["PR-002"]
@@ -420,22 +424,22 @@ def source_later_run_links_back(rows, repo, state, spec, tmp_path, target):
 
 def source_round_vulnerability(rows, repo, state, spec, tmp_path, target):
     reviewed(spec, plan_report(*THREE))
-    table = [{"id": "PR-001", **target, "vulnerability": "confirmed"}]
+    table = assessed(spec, [{"id": "PR-001", **target, "vulnerability": "confirmed"}])
     return (lambda: rrecord(repo, spec, table), lambda: rrefused(repo, spec, table),
             lambda: rentries(spec)["PR-001"])
 
 
 def source_round_same_round(rows, repo, state, spec, tmp_path, target):
     reviewed(spec, plan_report(*THREE))
-    table = [{"id": "PR-001", **rows.of("C37/marker"), "security": True},
-             {"id": "PR-002", **target, "same_as": "PR-001"}]
+    table = assessed(spec, [{"id": "PR-001", **rows.of("C37/marker"), "security": True},
+                            {"id": "PR-002", **target, "same_as": "PR-001"}])
     return (lambda: rrecord(repo, spec, table), lambda: rrefused(repo, spec, table),
             lambda: rentries(spec)["PR-002"])
 
 
 def source_round_earlier_round(rows, repo, state, spec, tmp_path, target):
     reviewed(spec, plan_report(*THREE))
-    rrecord(repo, spec, [{"id": "PR-001", **rows.of("C37/marker"), "security": True}])
+    rrecord(repo, spec, assessed(spec, [{"id": "PR-001", **rows.of("C37/marker"), "security": True}]))
     reviewed(spec, plan_report(("PR-004", "MAJOR", "open")))
     table = [{"id": "PR-004", **target, "same_as": "PR-001"}]
     return (lambda: rrecord(repo, spec, table), lambda: rrefused(repo, spec, table),
@@ -444,7 +448,7 @@ def source_round_earlier_round(rows, repo, state, spec, tmp_path, target):
 
 def source_round_same_id(rows, repo, state, spec, tmp_path, target):
     reviewed(spec, plan_report(*THREE))
-    rrecord(repo, spec, [{"id": "PR-001", **rows.of("C37/marker"), "security": True}])
+    rrecord(repo, spec, assessed(spec, [{"id": "PR-001", **rows.of("C37/marker"), "security": True}]))
     reviewed(spec, plan_report(("PR-001", "BLOCKER", "open")))
     table = [{"id": "PR-001", **target}]
     return (lambda: rrecord(repo, spec, table), lambda: rrefused(repo, spec, table),
@@ -518,7 +522,7 @@ def test_records_written_before_the_change_still_load(tmp_path: Path, repo: Path
     delivery's own earlier rounds."""
     rows = Rows(repo, tmp_path)
     reviewed(spec, plan_report(*THREE))
-    rrecord(repo, spec, [{"id": "PR-002", **rows.of("C26/deferred-every-field")}])
+    rrecord(repo, spec, assessed(spec, [{"id": "PR-002", **rows.of("C26/deferred-every-field")}]))
     path = spec / "findings" / "plan-review" / "001.json"
     _strip_new(path)
     _relist(spec, 1)
@@ -552,7 +556,7 @@ def test_records_written_after_the_change_load_in_every_reader(
     withheld = rows.of("C37/accepted")
 
     reviewed(spec, plan_report(*THREE))
-    rrecord(repo, spec, [{"id": "PR-002", **every}, {"id": "PR-001", **withheld, "security": True}])
+    rrecord(repo, spec, assessed(spec, [{"id": "PR-002", **every}, {"id": "PR-001", **withheld, "security": True}]))
     path = spec / "findings" / "plan-review" / "001.json"
     record = json.loads(path.read_text())
     assert {e["finding"]: e.get("withheld") for e in record["entries"]}["PR-001"] == EIGHT

@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from tests.conftest import folders_of
+from tests.fixtures.finding_rows import assessed
 from tests.test_findings import repo, sha_of, state, withheld_off
 from tests.test_findings_measure import a_run, enrolled, found, ts
 from tests.test_measure_collect import BRANCH, Branch, branch
@@ -160,7 +161,7 @@ def test_a_round_wfctl_cant_have_written_is_refused_by_every_reader(
     """C70. Recording, status, and measurement each had their own list of checks,
     so one counted a decision with no evidence while another refused the file."""
     reviewed(spec, plan_report(*THREE))
-    record(repo, spec, [decided("PR-002")])
+    record(repo, spec, assessed(spec, [decided("PR-002")]))
     path = spec / "findings" / "plan-review" / "001.json"
     table = json.loads(path.read_text()) | change
     table["entries"][1] |= entry
@@ -183,16 +184,16 @@ def test_every_decision_wfctl_stores_can_be_read_back(
     inputs = {"plan.md": identity(spec / "plan.md")}
     reviewed(spec, plan_report(*((name, "MAJOR", "open") for name in names), inputs=inputs))
     (spec / "plan.md").write_text("second\n")
-    record(repo, spec, [
+    record(repo, spec, assessed(spec, [
         decided("PR-001", "applied", {"kind": "test"}, security=True, commits=[sha_of(repo)]),
         fix("PR-002", "plan.md", identity(spec / "plan.md"), security=True),
         decided("PR-003", "deferred", {"kind": "issue", "ref": "#12"}, summary="a detail"),
         decided("PR-004", "unverified", {"kind": "held"}, security=True),
         decided("PR-005", "unverified", {"kind": "none"}),
         decided("PR-006", "applied", {"kind": "test", "ref": "tests/test_x.py"}, commits=[sha_of(repo)]),
-    ])
+    ]))
     reviewed(spec, plan_report(("PR-003", "MAJOR", "open"), inputs=inputs))
-    record(repo, spec, [decided("PR-003", "unverified", {"kind": "test"}, security=True)])
+    record(repo, spec, assessed(spec, [decided("PR-003", "unverified", {"kind": "test"}, security=True)]))
 
     record(repo, spec, [])
 
@@ -209,8 +210,8 @@ def test_a_summary_and_a_ref_never_reach_the_records(
 ) -> None:
     """C25. The records are published with the specs."""
     reviewed(spec, plan_report(*THREE))
-    record(repo, spec, [decided("PR-001", "rejected", {"kind": "code", "ref": "a/private/path.py:1"},
-                                summary="words someone typed")])
+    record(repo, spec, assessed(spec, [decided("PR-001", "rejected", {"kind": "code", "ref": "a/private/path.py:1"},
+                                summary="words someone typed")]))
 
     path = tmp_path / "records.jsonl"
     rec.write_records(path, records(state, spec))

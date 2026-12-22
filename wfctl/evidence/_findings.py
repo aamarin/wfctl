@@ -52,6 +52,11 @@ DECISION_FIELDS = ("disposition", "evidence", "same_as", "commits", "rule", "sum
 # here is withheld everywhere without another edit.
 WITHHELD = ("summary", "evidence.ref", "rule", "commits",
             "requirement", "decision_scope", "investigation", "origin_commit")
+# What wfctl derives from a finding's text and stores beside the agent's
+# fields. A security finding's entry can't hold one either, but these aren't
+# fields the agent gave, so the stored `withheld` never lists them: it lists
+# only `WITHHELD`, which the read side checks it against.
+TEXT_IDENTITIES = ("material_of",)
 CONSEQUENTIAL = ("rejected", "unverified", "deferred", "escalated")
 JUDGMENT_VALUES = {
     "material": ("yes", "no", "unknown"),
@@ -472,6 +477,16 @@ def _text(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
+def materiality_only(row: object, named_by: tuple[str, ...] = ("slot", "n")) -> bool:
+    """Whether `row` gives only `material` for the finding it names.
+
+    Exactly those keys, so a row with no disposition and anything else is still
+    refused by `shape_problems` for its missing disposition, rather than stored
+    as an undecided entry carrying a field nobody decided against."""
+    return (isinstance(row, dict) and set(row) == {*named_by, "material"}
+            and all(isinstance(row[key], str) for key in named_by if key != "n"))
+
+
 def _numbered(context: _Context, rows: list[object]) -> dict[str, dict]:
     """The entries by finding ID, refusing any shape or coverage problem."""
     problems: list[str] = []
@@ -480,7 +495,10 @@ def _numbered(context: _Context, rows: list[object]) -> dict[str, dict]:
         name = f"entry {position}"
         if isinstance(row, dict) and isinstance(row.get("slot"), str) and isinstance(row.get("n"), int):
             name = context.finding_id(row["slot"], row["n"])
-        shape = shape_problems(row)
+        # Named for what it is, since "needs disposition" alone wouldn't say
+        # the row is a round's and every code review finding gets a decision.
+        shape = (["gives material with no disposition, which only a plan or testing review round takes"]
+                 if materiality_only(row) else shape_problems(row))
         problems += [f"{name} {problem}" for problem in shape]
         if shape or not isinstance(row, dict):
             continue
@@ -656,6 +674,8 @@ def _open_reports(folders: ReviewFolders, group: str, number: int) -> None:
 
 def withhold(entry: dict) -> None:
     """Strip one stored entry of what a security finding can't hold."""
+    for field in TEXT_IDENTITIES:
+        entry.pop(field, None)
     for field in WITHHELD:
         if field == "evidence.ref":
             entry.get("evidence", {}).pop("ref", None)
@@ -751,7 +771,8 @@ def judgment_problems(
     follow the summary's rule rather than reading the setting again.
     """
     problems: list[str] = []
-    disposition = row["disposition"]
+    # None on a row giving only `material`, whose value is still checked here.
+    disposition = row.get("disposition")
     if disposition in CONSEQUENTIAL:
         # A withheld security finding can't carry its requirement, so it can't
         # be asked for one.
