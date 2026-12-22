@@ -274,6 +274,10 @@ def test_an_unrun_walkthrough_with_nobody_named_is_the_agents_to_fix(
 
 @pytest.mark.parametrize("disposition", [
     "accepted risk (maintainer, issue #42)", "withdrawn (merged into O1)",
+    # A placeholder is refused only as a whole word in angle brackets, so an
+    # autolink and a reason using them as comparison signs still close (C53).
+    "accepted risk (maintainer, <https://github.com/aamarin/wfctl/issues/1298>)",
+    "withdrawn (keeps a < b and c > d)",
 ])
 def test_a_person_closing_the_obligation_closes_the_walkthrough(
     work: Work, disposition: str,
@@ -296,6 +300,12 @@ def test_a_person_closing_the_obligation_closes_the_walkthrough(
     "withdrawn pending approval",
     "withdrawn (awaiting the maintainer)",
     "withdrawn (merged into O2) was reverted (O5 is open again)",
+    # The plan contract's own placeholders closed the case when they weren't
+    # `<person>` or `<where>`, so a template left unfilled read as accepted (C53).
+    "accepted risk (<who>, issue #1298)",
+    "accepted risk (<name>, issue #1298)",
+    "accepted risk (maintainer, <link>)",
+    "withdrawn (<reason>)",
 ])
 def test_an_incomplete_closing_disposition_keeps_the_walkthrough_listed(
     work: Work, disposition: str,
