@@ -36,6 +36,7 @@ A mark is `{"mark": "confirmed"}` or `{"mark": "unknown", "reason": R}`. The rea
 4. `conflicting-round-events`: two or more creating events for one round.
 5. `round-event-mismatch`: the event's `recorded_at` differs from the file's, or the file has none.
 6. `unknown-ownership`: on `tokens`, for a review whose `review` mark is unknown.
+7. `no-round-record`: in a shared folder, a round whose findings are in the records but whose table record isn't, which only a damaged records file leaves (C67).
 
 A field whose value isn't known holds `{"availability": "unavailable", "reason": R}`. A pass's `dispositions` already uses this shape when no round is recorded, so no new shape is added.
 
