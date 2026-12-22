@@ -10,6 +10,7 @@ so are the rules, which `_findings.py` holds.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import re
@@ -453,6 +454,9 @@ def _record(repo_root: Path, spec_dir: Path, review: str,
 
     prefix = f"{review}.md/{number:03d}"
     rows = _rows(read_table(table), reported)
+    # Before `_entries`, since withholding a carried entry can strip the stored
+    # one it was copied from, and the rewrite has to start from what was saved.
+    saved_digests = {finding: entry_digest(e) for finding, e in before.items()}
     entries, elsewhere = _entries(repo_root, spec_dir, review, prefix, reported, rows, before, rounds)
     recorded_at: str = current[2]["recorded_at"] if current else _review.utc_now()
     record = {
@@ -473,7 +477,7 @@ def _record(repo_root: Path, spec_dir: Path, review: str,
         listed |= dict.fromkeys(rewritten, _NO_CHECKSUM)
         _write_list(spec_dir, listed)
     decided = [entry_digest(e) for e in entries if e["finding"] in rows or e["finding"] not in before]
-    carried = [(entry_digest(before[e["finding"]]), entry_digest(e)) for e in entries
+    carried = [(saved_digests[e["finding"]], entry_digest(e)) for e in entries
                if e["finding"] not in rows and e["finding"] in before]
     stripped = [e for _, _, other in rounds for e in other["entries"]
                 if e["id"] in elsewhere and not e.get("withheld")]
@@ -543,7 +547,8 @@ def _entries(
         withheld = withheld_fields(is_security, opted_in)
         row = rows.get(finding.id)
         if row is None:
-            entry = {**before.get(finding.id, {}), **entry}
+            # A deep copy, so withholding the carried entry leaves the stored one as saved.
+            entry = {**copy.deepcopy(before.get(finding.id, {})), **entry}
         else:
             document_fix = _is_document_fix(row)
             problems += rule_problems(finding.id, row, rules, is_security, withheld,
