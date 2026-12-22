@@ -1,14 +1,14 @@
 # Evaluation scan for #1304
 
-This is an `evaluation`, the kind of scan file written when a branch's result is research. It proposes a reusable method for collecting evidence of how a developer thinks about and solves engineering problems, from every project they authorize. The coverage rows come from the issue's scope and acceptance criteria, and they were written down before any check ran. Nothing here changes wfctl, designs shared infrastructure, or approves reading anyone's history.
+This is an `evaluation`, the kind of scan file written when a branch's result is research. It proposes a reusable method for collecting evidence of how a developer thinks about and solves engineering problems, from every project they authorize. Coverage rows A to L come from the issue's scope and acceptance criteria, and they were written down before any check ran. Rows M to P come from the independent review's requests, and they were added with the revision. Nothing here changes wfctl, designs shared infrastructure, or approves reading anyone's history.
 
 ## Session 2026-12-22
 
 - Verdict: inconclusive
-- Scope: a throwaway script run on made-up repositories and transcripts, the research already gathered for #1302, and three public sources read for this scan.
-- Detail: the script made its own temporary folder, read nothing outside it, and isn't kept, as the issue requires.
+- Scope: two throwaway scripts run on made-up repositories and transcripts, an independent review, the research already gathered for #1302, and three public sources read for this scan.
+- Detail: each script made its own temporary folder and read no source outside it. Neither is kept, as the issue requires. The second script checked the revised rules.
 
-The method works on the synthetic examples. The verdict stays inconclusive because two checks need a person: an independent review of the origin examples (row E) and the maintainer's review of the permissions and the professional boundary (rows B and G).
+The method works on the synthetic examples, and this version includes one revision after an independent review. The verdict stays inconclusive for two reasons. The maintainer hasn't accepted the revised method yet (rows B, E, and G), and only #1305 can show whether it finds enough usable evidence in a real history.
 
 We recommend not building a collector yet. #1305 can use this method with throwaway scripts, and what it finds will show whether a permanent one is worth the cost.
 
@@ -17,17 +17,21 @@ We recommend not building a collector yet. #1305 can use this method with throwa
 | Row | What was checked | Status |
 | --- | --- | --- |
 | A | A source list with two local repositories, one remote, and one transcript folder gives the same scope from two working folders | Resolved (finding 1) |
-| B | Each of the four permissions can be granted or refused alone, and the method stops where one is missing | Resolved on the synthetic sources (finding 2). The maintainer's review is outstanding |
-| C | An agent's commit through the developer's account is unknown until the developer confirms it | Resolved, with a limit (finding 3) |
-| D | Every item in scope lands in exactly one class, and unreadable or expired items are reported as gaps | Resolved, with a fourth group added (finding 4) |
-| E | Each origin in the issue's table has a rule or an honest "unknown", with a synthetic example reviewed by someone who didn't write the rule | Outstanding: the rules and examples are in finding 5, and nobody else has reviewed them |
+| B | Each of the four permissions can be granted or refused alone, and the method stops where one is missing | Outstanding: resolved on the synthetic sources (finding 2), and waiting on the maintainer's acceptance |
+| C | An agent's commit through the developer's account is unknown until the developer confirms it | Resolved. Only a decision-level confirmation counts (finding 3) |
+| D | Every item in scope lands in exactly one class, and unreadable or expired items are reported as gaps | Resolved, with a group added for confirmed third parties (finding 4) |
+| E | Each origin in the issue's table has a rule or an honest "unknown", with a synthetic example reviewed by someone who didn't write the rule | Outstanding: an independent reviewer read the first rules and examples, and nobody else has reviewed the revised ones (finding 5) |
 | F | A preference traces to its evidence and back, and withdrawing the evidence has a defined effect | Resolved (finding 6) |
-| G | Professional and personal evidence stay apart, and the questions for an employer are named | Outstanding: finding 7 has the proposal, which waits on the maintainer's review |
-| H | Copies of one decision: cherry-picks, backports, fixups, squashes, and reverts | Resolved (finding 8). The squash result comes from an earlier check, not this script |
+| G | Professional and personal evidence stay apart, and the questions for an employer are named | Outstanding: finding 7 has the proposal, which waits on the maintainer's acceptance |
+| H | Copies of one decision: cherry-picks, backports, fixups, squashes, and reverts | Resolved (finding 8). The squash result comes from an earlier check, not from either script |
 | I | What each source can show about domain modeling, decomposition, and responsibilities, against a cosmetic convention | Resolved from published research (finding 9). It wasn't tested |
 | J | How much of a history would stay unknown | Deferred: the share can't be estimated without reading a real history (finding 10) |
 | K | No real history was read | Resolved (finding 11) |
 | L | Whether a collector is worth building, and which architecture decisions it would need | Resolved (finding 12) |
+| M | Constraints are recorded apart from preferences, with counterexamples for overlapping constraints, one project, and a convention the developer started | Resolved on synthetic examples (finding 5) |
+| N | A temporary copy is removed after an interruption | Resolved, with a limit: a forced kill leaves the copy until the next run (finding 2) |
+| O | Withdrawing a permission has a defined effect on retained and derived evidence | Resolved (findings 2 and 6). Only the recount was tested |
+| P | Mental-model evidence goes beyond disagreements, and the selection bias is described | Resolved by reasoning (finding 9). It wasn't tested |
 
 ### Findings
 
@@ -54,85 +58,148 @@ The first version failed on the remote source. Reading a remote repository needs
 
 The alternative was to require storage for every remote source, which would push the developer to grant more than they meant to.
 
+**An interrupted read can leave its temporary copy behind.** In the second script, the copy was deleted after a normal finish, Ctrl-C, and a termination signal. It stayed after a forced kill, and a crash or power loss would do the same. The method handles this in three steps:
+
+1. Every temporary copy goes in one private folder that isn't synced or backed up.
+2. Each run deletes anything left in that folder before it reads a source. In the script, the next run removed the leftover copy.
+3. The report tells the developer that a copy outlived its read. If no run follows, the developer deletes the folder.
+
 **If an agent reads a source directly, its content has already gone to a model.** A source with access but no model analysis can only be read by a script that shows the agent counts and hides the content. The developer reads the details themselves. The method can't stop an agent from opening the file another way, so that protection has to come from the environment the agent runs in.
 
-#### 3. A missing AI marker proves nothing, and a confirmation can be wrong
+**Transcripts expose content in two ways:**
 
-An agent's commit made through the developer's account, with no marker, was classed as unknown. After the developer confirmed all of 2023 for one repository, the unmarked agent commit from 2024 stayed unknown.
+1. **As a source**, a transcript can hold credentials, other people's words, and output from a different repository. A session in a personal project may contain an employer's code. Each transcript needs the permissions of everything it contains, and one that can't be separated isn't read.
+2. **As a side effect**, an agent that reads a source writes that content into its own session transcript, which stays on disk. Direct reading by an agent therefore needs storage as well as access and model analysis, unless the session saves no transcript.
 
-Two cases show the limits of confirming a whole period:
+**Withdrawing a permission can't undo what already happened.** It takes effect like this:
 
-1. **A marked commit inside the confirmed period** stays AI-assisted, and the report names the conflict. The marker wins, because the developer confirmed the period and not that commit.
-2. **An unmarked agent commit inside the confirmed period** was classed as human-authored, which is wrong. Nothing in Git can show this. #1305 should confirm the individual commits behind each candidate, not rely on the period alone.
+| Withdrawn | What stops | What's deleted | What can't be undone |
+| --- | --- | --- | --- |
+| Access | Any new read | Temporary copies. Excerpts stay only while storage is still granted | Earlier reads |
+| Model analysis | Sending more content, including saved excerpts | Nothing, unless storage is withdrawn too | Content the provider already received, which follows the provider's retention rules |
+| Storage | Keeping content | Excerpts, session transcripts holding the content, and notes that quote or paraphrase it | Copies in a backup the developer doesn't control |
+| Publication | Sharing anything more | Published text the developer can still remove | Copies other people made |
+
+Notes, counts, and candidates made from a source are derived evidence. Each one lists the sources it came from, so the method can find and recount it when one of them is withdrawn (finding 6).
+
+#### 3. Only a decision-level confirmation makes a commit count
+
+An agent's commit made through the developer's account, with no marker, was classed as unknown. In the first version, confirming all of 2023 for one repository reclassified every unmarked commit from that year as human-authored. That included an unmarked agent commit, and nothing in Git can show the mistake.
+
+The method now uses two levels of confirmation:
+
+1. **Confirming a period** helps find candidates. Its commits stay unknown, and they're the first ones to ask about.
+2. **Confirming a decision** means the developer recognizes that specific change and says they wrote it without an agent. Only these count as human-authored evidence of a coding practice.
+
+In the second script, the unmarked agent commit in the confirmed period stayed unknown, and no agent commit was counted as human-authored. A developer can still remember wrongly, so this lowers the risk without removing it. A change they can't remember stays unknown.
+
+A marked commit stays AI-assisted even if the developer confirms it. The report names the conflict and asks.
+
+This is stricter than #1304's own table, which accepts a repository and date range as confirmation. It also costs more. Fifteen candidates with three decisions each means at least 45 confirmations, within the hour #1305 allows for listing sources and confirming authorship.
+
+The order matters too. Showing the developer a commit reveals the evidence, and #1305 asks them to choose between alternatives before they see it. We recommend that #1305 ask its first question about a candidate before confirming who wrote the decisions behind it.
 
 Markers are often absent in practice. In [one adoption study](https://arxiv.org/pdf/2601.18345), more than 40% of projects with signs of coding agents had none on their commits. Some agents let the developer turn the marker off.
 
-#### 4. Three classes aren't enough to account for every item
+#### 4. An unrecognized identity isn't a third party
 
-The issue has three classes: human-authored, AI-assisted, and unknown. The synthetic scope also had commits by a colleague and a bot, which fit none of them. We added a fourth group, "not the developer's", which holds those commits. It supports no claim about the developer, but the choices colleagues made are needed to recognize a project convention.
+The issue has three classes: human-authored, AI-assisted, and unknown. Commits by a colleague or a bot fit none of them, so the first version added a fourth group for everyone whose address wasn't on the developer's list. That was too broad, since an unlisted address can be the developer's own.
 
-An unlisted address could also be one of the developer's own. The private report lists every unlisted address, so the developer can add any they missed.
+The method now separates the two:
 
-All 18 items landed in one group each, and a separate count gave the same total:
+1. **An unrecognized identity** is an address nobody has identified. Its commits stay unknown, and the private report lists the address for the developer.
+2. **A confirmed third party** is a person or bot the developer has identified as someone else. Its commits support no claim about the developer, but they can show that a practice was shared.
 
-| Group | Before confirming | After confirming 2023 for one repository |
-| --- | ---: | ---: |
-| Human-authored | 0 | 3 |
-| AI-assisted | 8 | 8 |
-| Unknown | 6 | 3 |
-| Not the developer's | 4 | 4 |
+The second script had 11 commits, and one came from an old address of the developer's that wasn't listed. Each commit landed in one group:
 
-The report listed three kinds of gap: an expired transcript, an unreadable one, and a shallow clone whose earlier commits were missing. Claude Code [deletes local transcripts after 30 days by default](https://code.claude.com/docs/en/data-usage), so expired sessions will be common.
+| Group | Nothing confirmed | Third parties confirmed | 2023 also confirmed | Each decision also confirmed |
+| --- | ---: | ---: | ---: | ---: |
+| Human-authored | 0 | 0 | 0 | 3 |
+| AI-assisted | 2 | 2 | 2 | 2 |
+| Confirmed third party | 0 | 3 | 3 | 3 |
+| Unknown, unrecognized identity | 4 | 1 | 1 | 1 |
+| Unknown, in a confirmed period | 0 | 0 | 3 | 1 |
+| Unknown, other | 5 | 5 | 2 | 1 |
+| **Total** | **11** | **11** | **11** | **11** |
 
-#### 5. When signs disagree, the answer is unknown
+The old address stayed unknown throughout, where the first version would have treated it as someone else's.
 
-The rule needs one clear sign and nothing against it. It names a candidate preference only when no sign applies, a real alternative existed, and the choice repeats in at least two other projects. The number two is our assumption.
+The first script also reported three kinds of gap: an expired transcript, an unreadable one, and a shallow clone whose earlier commits were missing. Claude Code [deletes local transcripts after 30 days by default](https://code.claude.com/docs/en/data-usage), so expired sessions will be common.
 
-| Synthetic example | Result |
-| --- | --- |
-| A written team guide requires it | Employer standard |
-| Colleagues made the same choice in that period | Project convention |
-| The framework's scaffolding calls for it, with no alternative | Framework requirement |
-| The pattern was already there, with no alternative | Historical constraint |
-| It followed a review comment | Reviewer request |
-| No sign applies, and it repeats in two other projects | Candidate preference, to confirm |
-| No sign applies, and it appears in one project | Unknown |
-| A team guide requires it, and the developer also does it at home | Unknown, ask |
-| A reviewer asked for it, and the developer had already used it elsewhere | Unknown, ask |
-| An employer's unwritten standard, with no written trace | Unknown |
-| A habit learned at work and carried into personal projects | Candidate preference, to confirm |
+#### 5. A constraint and a preference are recorded separately
 
-The last row matters most. The choice may now be the developer's own, or it may be habit. Only the developer can say, so the method proposes candidates and never decides.
+A team guide can require something the developer would choose anyway. The first version gave each choice one origin, so it couldn't record both. The method now keeps two records.
 
-This table shows that the rule is consistent. It doesn't show that the signs can be found reliably in a real project, which #1305 has to report.
+**The constraint record belongs to a decision.** It lists everything that limited the choice, and one decision can have several entries. Each entry gives the kind (employer requirement, project convention, framework requirement, historical constraint, or reviewer request), the evidence for it, and whether a genuine alternative was left. It names who started a practice only when a source shows that:
 
-#### 6. Withdrawing evidence can deactivate a preference
+1. A colleague making the same choice shows that the practice was shared. It doesn't show who started it.
+2. A change that follows a review comment shows that the reviewer asked for it. It doesn't show where the developer's own preference came from.
+3. The earliest commit we find shows only the earliest use in the history we read.
 
-Each preference lists its evidence, and each piece of evidence names its source, commit or message, class, and permissions. The synthetic preference traced correctly in both directions.
+**The preference record belongs to the developer.** It says whether they prefer the approach when nothing requires it, and it links to the decisions that support or contradict it. A constraint is never evidence against a preference. It means that decision can't show one.
 
-When a source is withdrawn, the method deletes its excerpts and counts what's left:
+**The proposed threshold matches #1305: three independent decisions, each with a genuine alternative.** A decision counts when no recorded constraint already explains it. Two decisions are independent when the developer faced a separate problem each time, and neither one copies or simply follows the other.
 
-1. **Three or more independent cases remain:** the preference stays, with the new count.
-2. **Fewer than three remain:** the preference becomes inactive, and the developer is asked.
+| Level | What it needs | How it's used |
+| --- | --- | --- |
+| Observation | Anything below the threshold, including decisions a constraint explains | Kept with what's missing, as a question or a lead. Never counted as a preference |
+| Candidate | Three independent decisions with genuine alternatives | Goes to the developer to confirm |
+| Confirmed preference | The developer confirms it, as #1305 describes | Counted |
+
+All three decisions can come from one project. Repetition across projects raises confidence, because a hidden project rule is less likely to explain it, but it isn't required. Three is a proposal, since we found no validated number. #1305 already plans to report how a looser threshold changes the result.
+
+We checked the counting rule on these made-up examples:
+
+| Synthetic example | Constraints recorded | Decisions counted | Result |
+| --- | --- | ---: | --- |
+| A guide required it once, and the developer chose it freely three times elsewhere | Employer requirement, on one decision | 3 | Candidate. The requirement and the preference can both be true |
+| A guide, a convention, and a review comment all called for one change | All three | 0 | Observation. The developer may still prefer it, so ask |
+| A reviewer asked for it, after the developer had chosen it freely three times | Reviewer request, on the last decision | 3 | Candidate, from the earlier decisions |
+| Three separate problems in one project, with no rule behind them | None | 3 | Candidate, with lower confidence than one seen across projects |
+| One choice in a project, then two copies of it | None | 1 | Observation. The copies aren't independent |
+| The developer confirms they started a convention, then follows it twice | Project convention, on the two later uses | 1 | Observation. Only the first choice was free |
+| The developer's commit is the earliest use found, and nobody has confirmed who started it | Project convention, with an unknown origin | 0 | Observation. Ask who started it |
+| The framework allowed nothing else, three times | Framework requirement | 0 | Observation |
+| Two separate problems, with no rule behind them | None | 2 | Observation, one decision short |
+
+Two cases can still produce a false candidate, because no source shows the constraint:
+
+1. **An employer's unwritten standard** looks like a free choice.
+2. **A habit learned at work** and carried into personal projects may be the developer's own by now, or may only be habit.
+
+That's why the developer is asked about constraints as well as the preference, and why the method proposes candidates and never decides.
+
+The script received the constraints and the independence of each decision as inputs. It shows that the counting is consistent, not that anyone can find the constraints reliably in a real project. #1305 has to report that.
+
+#### 6. Withdrawing evidence can lower a preference's level
+
+Each preference lists its evidence, and each piece of evidence names its source, commit or message, class, constraints, and permissions. The synthetic preference traced correctly in both directions.
+
+When storage for a source is withdrawn, the method deletes its excerpts and derived notes, then counts what's left:
+
+1. **Three or more independent decisions remain:** the preference keeps its level, with the new count. In the second script, four decisions dropped to three and the candidate stayed.
+2. **Fewer than three remain:** it goes back to an observation and stops being used, even if the developer had confirmed it. In the script, four decisions dropped to two.
 3. **The developer restates it without seeing the withdrawn evidence:** it becomes a stated preference with a new date, and no longer depends on history.
+
+The third case doesn't settle who owns a preference learned from an employer's work, which is a question for the employer (finding 7).
 
 A commit ID isn't a permanent link. After a commit was reworded, a new clone no longer had the original. If storage is granted, the method keeps an excerpt beside the ID. If it isn't, the report says the evidence can't be checked again.
 
 #### 7. Professional evidence stays on its own side by default
 
-Professional and personal sources have separate folders, reports, and candidate lists. Cases from the two sides aren't added together to reach three, since the total alone would reveal something about the professional side. In the synthetic example, three pooled cases were only two on the larger side.
+Professional and personal sources have separate folders, reports, and candidate lists. Decisions from the two sides aren't added together to reach three, since the total alone would reveal something about the professional side. In the synthetic example, three pooled decisions were only two on the larger side.
 
 A preference found in professional work applies elsewhere only if the developer confirms two things: it's their own, and using it elsewhere breaks no company policy. The method then keeps the developer's own wording and no professional excerpt.
 
-This conflicts with the best sign in finding 5, which is a choice repeated across projects with different rules. Comparing the two sides needs the developer to allow it for that candidate. Without that, the answer stays unknown.
+Keeping the sides apart no longer blocks a candidate, because one side can reach three decisions alone. It does lower confidence, since the two sides usually have different rules and a comparison would help rule out a hidden one. That comparison needs the developer to allow it for that candidate, and company policy to permit it.
 
-The developer can't answer these for an employer:
+The developer's permission never replaces the employer's. The developer can't answer these for an employer:
 
 1. Does company policy allow a personal tool to read the code?
 2. Does it allow a model to receive the code, and which one?
-3. Can excerpts be kept on this machine, and for how long?
+3. Can excerpts and session transcripts be kept on this machine, and for how long?
 4. Who owns a preference learned from the work, and can it be used elsewhere?
-5. What has to happen when the developer leaves?
+5. What has to happen when the developer leaves or the employer withdraws permission, including to derived notes?
 
 If any answer is missing, the source isn't read.
 
@@ -148,17 +215,37 @@ If any answer is missing, the source isn't read.
 
 A patch ID counts as certain only inside one repository, with whitespace included. We didn't use a similarity score to join commits, because no threshold separated real matches from coincidences in the earlier check.
 
-#### 9. The best evidence of a mental model is a moment of disagreement
+#### 9. Mental-model evidence needs successes as well as disagreements
 
 We found no validated way to recover a mental model from past work. History can support a hypothesis about one, which the developer confirms or rejects.
 
+The first version called corrections the strongest source. We withdrew that ranking, since nothing we read or tested supports it. These sources belong beside each other:
+
 | Source | What it can support | What it can't show |
 | --- | --- | --- |
-| Corrections and rejections in transcripts | Why a decomposition, boundary, or name was wrong to the developer. This is the strongest source | Whether the correction fixed an error or stated a preference |
-| Reviews the developer wrote | Which responsibilities and names they object to | Whether they were enforcing a team rule. An agent can also post through their account |
-| Reasons written in commits, pull requests, and design records | The goal and the constraint they had in mind | Rejected alternatives. In [one small study](https://arxiv.org/pdf/2604.10345), about 15% of commits had one |
-| Confirmed human-authored code | Repeated choices about names, structure, and failure handling | The reason for them |
-| Accepted agent output | Nothing | Whether they preferred it |
+| Decisions the developer started, such as the design they gave an agent before it wrote anything | How they framed the problem and where they drew boundaries, before anyone else's answer influenced them | Whether a rule they didn't mention required it |
+| Alternatives they proposed, including ones the team turned down | What they saw as workable, and what they would have chosen | Whether they still think so |
+| Trade-offs they accepted in words | What they gave up, and what mattered more | Whether they'd accept it under other conditions |
+| Explanations written at the time, in commits, pull requests, and design records | The goal and constraint they had in mind | Rejected alternatives, usually. In [one small study](https://arxiv.org/pdf/2604.10345), about 15% of commits had one. An explanation can also be written to justify a choice afterward |
+| Corrections, disagreements, and rejections | Why a decomposition, boundary, or name was wrong to them | Whether the correction fixed an error or stated a preference |
+| Reviews they wrote | Which responsibilities and names they object to | Whether they were enforcing a team rule. An agent can also post through their account |
+| Code confirmed as human-authored, decision by decision | Repeated choices about names, structure, and failure handling | The reason for them |
+| Agent output accepted without comment | Nothing | Whether they preferred it |
+
+**Disagreements are easy to find, and studying mostly those would bias the result.** A correction leaves text to search for, while a good decision often leaves none. This causes four problems:
+
+1. Preferences that agents and colleagues already follow never appear, because nobody had to object.
+2. Areas where agents perform badly look more important to the developer than they are.
+3. The developer appears to think in objections, since the approaches that worked are missing.
+4. Transcripts cover recent, agent-assisted work, so older habits are underrepresented.
+
+We recommend that #1305 do three things about it:
+
+1. Pick decisions by occasion, such as each new module or schema change in scope, before checking whether anyone disagreed.
+2. Count the uneventful decisions too, as opportunities where the preference was or wasn't followed.
+3. Report how many of each candidate's decisions came from disagreements, and mark a candidate that has no other kind.
+
+This reduces the bias without removing it. A successful decision with no written reason still can't explain itself, so the developer has to be asked.
 
 Naming, vocabulary, and structure can show either a mental model or a cosmetic habit. We propose one test, which is our own and isn't validated: ask what would go wrong if the choice were reversed.
 
@@ -167,33 +254,62 @@ Naming, vocabulary, and structure can show either a mental model or a cosmetic h
 
 #### 10. The unknown share is the main risk to #1305
 
-Before confirmation, six of the eight commits under the synthetic developer's address were unknown. That figure comes from how we built the example, and it predicts nothing about a real history.
+Before confirmation, six of the eight commits under the synthetic developer's address were unknown in the first script. That figure comes from how we built the example, and it predicts nothing about a real history.
 
-The share depends on how much the developer can confirm. We recommend that #1305 measure it first, with counts only and before any content goes to a model. If too little is confirmed to give three independent cases, #1305 should stop and report an inconclusive result.
+The share depends on how much the developer can confirm, and confirming each decision leaves more unknown than confirming a period would. We recommend that #1305 measure it first, with counts only and before any content goes to a model. If too little can be confirmed to give three independent decisions, #1305 should stop and report an inconclusive result.
 
 #### 11. No real history was read
 
 The inputs were:
 
-1. Four made-up sources: two local repositories, one remote served from a local folder, and one transcript folder. The other checks used four more made-up repositories: a shallow clone, a rewritten repository and its clone, and one for copied commits.
-2. The #1302 research notes and the earlier prior-art checks, which also used made-up repositories.
-3. Three public sources: the adoption study in finding 3, Claude Code's data usage page, and GitHub's REST API documentation.
+1. The first script's made-up sources: two local repositories, one remote served from a local folder, and one transcript folder. Its other checks used four more made-up repositories: a shallow clone, a rewritten repository and its clone, and one for copied commits.
+2. The second script's made-up repository of 11 empty commits, and made-up decisions for the counting and withdrawal rules.
+3. The #1302 research notes and the earlier prior-art checks, which also used made-up repositories.
+4. Three public sources: the adoption study in finding 3, Claude Code's data usage page, and GitHub's REST API documentation.
+5. The published text of #1304 and #1305, and the independent review below.
 
-Every path the script read was inside its temporary folder, and the made-up sources were unchanged afterward.
+Every source the scripts read was inside their temporary folders. The first script's sources were unchanged afterward, and the second script deleted its own.
 
 #### 12. Wait before building a collector
 
-The method is small enough to run with throwaway scripts, and three questions that decide a collector's value are still open: how much history stays unknown, whether the origin signs can be found, and whether #1305 finds anything new. We recommend deciding after #1305 reports. Building one now would fix a design before we know what it has to collect.
+The method is small enough to run with throwaway scripts, and three questions that decide a collector's value are still open: how much history stays unknown, whether constraints can be found reliably, and whether #1305 finds anything new. We recommend deciding after #1305 reports. Building one now would fix a design before we know what it has to collect.
 
 A collector would need these decisions, which are listed here and not designed:
 
 1. Where the developer's private source list lives, since it spans repositories.
 2. Who grants, records, and withdraws each permission.
 3. How an agent is kept from content it can't send to a model.
-4. Where excerpts are kept, how long they last, and how they're deleted.
+4. Where excerpts and temporary copies are kept, how long they last, and how they're deleted, including after an interruption.
 5. How professional and personal evidence are kept apart.
 6. How a confirmation of authorship is recorded and corrected.
 7. How a preference keeps its link to evidence that can disappear.
 8. Whether any of this belongs in wfctl or in a separate tool.
 
 `private-history-selection` was written for a design that reserved evaluation tasks, which this issue no longer does. Its amendment isn't approved, and this scan doesn't rely on it.
+
+### Independent review
+
+An independent AI reviewer read this report and the published issues, and the maintainer reviewed the report with it on 2026-12-22. They found the direction sound, kept the verdict inconclusive, and asked for one revision. The findings above include it.
+
+| What the review asked for | Where it's answered |
+| --- | --- |
+| Record constraints separately from preferences | Finding 5 |
+| Use #1305's threshold, and keep weaker observations without counting them | Finding 5 |
+| Confirm authorship for each decision, and separate unrecognized identities from third parties | Findings 3 and 4 |
+| Cover interrupted cleanup, transcript exposure, and withdrawn permissions | Findings 2 and 6 |
+| Keep professional and personal sources apart, with employer authorization | Finding 7 |
+| Use more than disagreements as evidence, and discuss the bias | Finding 9 |
+| Add counterexamples | Finding 5 |
+
+The review has three limits:
+
+1. The reviewer didn't run the first script, which had already been discarded. Its results rest on our account of them.
+2. The reviewer is an AI. It can check the reasoning, but it can't answer for the maintainer or an employer.
+3. It read the version before this revision. Nobody else has reviewed the new rules, examples, or second script yet.
+
+### Decisions left for acceptance
+
+1. Accept or change the method as revised, including the permissions (finding 2) and the professional boundary (finding 7).
+2. Accept that only a decision-level confirmation counts as human-authored. It replaces the period-wide confirmation in #1304's table, and may leave #1305 with less evidence.
+
+The threshold of three stays a proposal here, and is settled when the maintainer approves #1305's analysis.
