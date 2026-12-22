@@ -130,7 +130,7 @@ The rule doesn't defend against the reports themselves. A security report in the
 
 ### Accepts
 
-19. (A1) A security finding's severity, slot, disposition, evidence kind, commit count, and `material`, which show that a security finding exists, how serious it was, and whether it matters. A code review's record in the private folder also keeps `decides`, `origin`, and `decision`: `security/002/s1/1 high applied commit_count 1`
+19. (A1) A security finding's severity, slot, disposition, evidence kind, commit count, and `material`, which show that a security finding exists, how serious it was, and whether it matters. A code review's record in the private folder also keeps `decides`, `origin`, and `decision`: `security/002/s1/1 high applied commit_count 1`. The maintainer accepted publishing `material` on an open security finding as a bounded risk for #1298. It shows only whether the finding matters, and it never carries the vulnerability's details, the affected component, how to exploit it, or the private decision. If a published entry carries any of those, the acceptance doesn't cover it. Wider publication controls, such as disclosure that adds up across documents and a private-by-default policy, are tracked in #1268, and private retention of the withheld fields in #1368.
 20. (A2) An agent that leaves `security` and `vulnerability` off a security concern raised in another group: `a code entry describing an injection with no security marker`
 21. (A3) A filed finding's issue number, which the withheld `ref` would have held, since the issue is public once filed: `Left-open: #1234 in a commit trailer`
 22. (A4) The details in the security reports in the run folder, which #1175 decides: `s1.md naming the defect`
@@ -157,3 +157,4 @@ wfctl can't catch A2, since deciding whether a code finding is a security concer
 - 2026-12-22  amended     — #1298: the maintainer asked that `origin` and `decision` not be published for a withheld security finding, so a plan or testing review round withholds both (W18), and a code review record in the private folder keeps them (A1)
 - 2026-12-22  accepted    — approved at the permission prompt
 - 2026-12-22  amended     — #1298: security run 003 found that `decides: maintainer` on an open security finding nearly names the withheld `accept-risk`, and the maintainer had kept `decides` public only if it revealed nothing more, so a plan or testing review round withholds `decides` too (W18, A1)
+- 2026-12-22  amended     — #1298: the maintainer accepted publishing `material` on an open security finding as a bounded risk, limited to whether the finding matters, so A1 records that acceptance and its limits and points the wider publication controls to #1268 and #1368
