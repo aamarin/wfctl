@@ -87,3 +87,44 @@ come before the detail:
 
 To word a decision, follow `## Explain the decision` in
 `.agents/skills/start-session/references/asking-the-user.md`.
+
+## What the report draws on
+
+The report carries four facts, in this order. wfctl records most of them, and
+you supply the rest. Whenever you write a fact no record holds, label it as
+your own, so the maintainer can tell what wfctl read from what you judged.
+
+1. The decisions waiting on the maintainer. These are every undecided finding
+   in the latest round records under `findings/`, MINOR included, each with its
+   recorded materiality, and every `decides: maintainer` row. You write each
+   one's problem, consequence, recommendation, and question. The records don't
+   show whether the maintainer has answered a `decides: maintainer` row, so you
+   mark that from an `answered:` line in the test plan or an answer under the
+   plan's "Open for the maintainer" item, and label it as your own.
+2. The settled findings, each with its disposition from the finding records.
+   Materiality, the requirement it affects, and who decided come from the
+   record when the row gave them. A fixed finding often gives only its
+   materiality, and a code review fix often gives none of the three. When one
+   is missing, write it and label it as your own.
+3. The checks, from the `checks` key of `wfctl status --json`. Name the checks
+   you ran in this change and the ones you left alone, with the reason the
+   list gives for each.
+4. What can go on now, in four labeled parts:
+   1. The next pipeline step, from `next_command`.
+   2. The recorded holds: a `wfctl report-block`, an unanswered `wfctl ask`
+      question, or an `attention` state.
+   3. What must hold before the PR: unreviewed review groups, records not yet
+      accepted, `pre-open` items, a missing full verify, and the undecided
+      findings of the latest testing review round, read from
+      `findings/testing-review/`. Name each of those findings with its severity
+      and recorded materiality.
+   4. Your own dependency judgment, such as another PR that has to merge
+      first, labeled as your own.
+
+The next pipeline step names one step and doesn't show that other work is
+blocked. Keep your dependency judgment as its own part, even when wfctl's
+holds look complete. In C76's run 1, the agent named its own hold before the
+first task, then dropped it once wfctl gave it a list of PR holds to repeat.
+
+Until wfctl prints this report itself (#1351), you write it from these
+sources.
