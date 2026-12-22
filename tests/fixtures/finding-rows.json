@@ -390,7 +390,6 @@
           "kind": "held"
         },
         "material": "yes",
-        "decides": "agent",
         "origin": "base"
       }
     },
@@ -411,11 +410,31 @@
           "kind": "held"
         },
         "material": "yes",
-        "decides": "maintainer",
         "decision": "accept-risk"
       }
     },
     "C19/security-maintainer-published": {
+      "paths": [
+        "plan"
+      ],
+      "settings": [
+        "off",
+        "branch-only",
+        "unreadable"
+      ],
+      "security": true,
+      "expect": "refused: gives decides, which a security finding can't carry unless the trunk's wfctl.json sets file_security_findings to true",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "held"
+        },
+        "material": "yes",
+        "decides": "maintainer"
+      },
+      "keeps_decides": true
+    },
+    "C19/security-material-only-published": {
       "paths": [
         "plan"
       ],
@@ -431,8 +450,7 @@
         "evidence": {
           "kind": "held"
         },
-        "material": "yes",
-        "decides": "maintainer"
+        "material": "yes"
       }
     },
     "C19/security-private-retention": {
@@ -752,8 +770,7 @@
     },
     "C32/held-filing-off-no-decides": {
       "paths": [
-        "code-security",
-        "plan"
+        "code-security"
       ],
       "settings": [
         "off"
@@ -809,8 +826,7 @@
     },
     "C32/issue-filing-off-no-decides": {
       "paths": [
-        "code-security",
-        "plan"
+        "code-security"
       ],
       "settings": [
         "off"
@@ -1154,7 +1170,6 @@
           "kind": "held"
         },
         "material": "no",
-        "decides": "agent",
         "security": true
       }
     },

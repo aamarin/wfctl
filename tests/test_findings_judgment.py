@@ -38,9 +38,16 @@ WITHHELD_NEW = ("requirement", "decision_scope", "investigation", "origin_commit
 EIGHT = ["summary", "evidence.ref", "rule", "commits", *WITHHELD_NEW]
 # A plan or testing review round is kept in the spec folder, which the spec
 # store publishes, so it withholds `origin` and `decision` as well.
-TEN = [*EIGHT, "origin", "decision"]
+TEN = [*EIGHT, "origin", "decision", "decides"]
 TESTING = "testing-review"
 REVIEW = {"plan": "plan-review", "testing": TESTING}
+
+
+def as_round(given: dict) -> dict:
+    """A security row as a round takes it: a round is published, so it can't
+    give `decides` either, while the code review table these rows are written
+    for keeps it."""
+    return {k: v for k, v in given.items() if k != "decides"}
 THREE = (("PR-001", "BLOCKER", "open"), ("PR-002", "MAJOR", "open"), ("PR-003", "MINOR", "open"))
 
 
@@ -91,7 +98,7 @@ class Path_:
 
     def __init__(self, name: str, repo: Path, state: Path, spec: Path, rows: Rows) -> None:
         self.name, self.repo, self.state, self.spec, self.rows = name, repo, state, spec, rows
-        self.run = None
+        self.run, self.setting = None, None
         if name == "code":
             self.run = run_of(repo, state)
         elif name == "code-security":
@@ -104,6 +111,11 @@ class Path_:
     def table(self, case: dict, given: dict) -> list[dict]:
         mark = {"security": True} if case.get("security") and self.name != "code-security" else {}
         first = {**given, **mark}
+        # A round is published, so a security row there leaves out `decides`
+        # as well. The rows are written for the code review table, which keeps
+        # it, and a case that tests the refusal says so with `keeps_decides`.
+        if mark and self.name in REVIEW and self.setting != "on" and not case.get("keeps_decides"):
+            first.pop("decides", None)
         if self.name == "code":
             filler = self.rows.filler()
             return [{"slot": "c1", "n": 1, **first}, {"slot": "c2", "n": 1, **filler},
@@ -154,6 +166,7 @@ def test_each_row_is_refused_or_stored_as_the_plan_says(
     rows = Rows(repo, tmp_path)
     apply_setting(setting, tmp_path, repo)
     target = Path_(path, repo, state, spec, rows)
+    target.setting = setting
     if "after" in case:
         first = row(case["after"])
         target.record(target.table(first, rows.of(case["after"])))
@@ -239,7 +252,7 @@ def test_a_later_round_that_marks_a_finding_security_strips_the_earlier_round(
     reviewed(spec, plan_report(*THREE))
     rrecord(repo, spec, assessed(spec, [{"id": "PR-002", **rows.of("C34-C36/earlier-every-field")}]))
     reviewed(spec, plan_report(("PR-004", "MAJOR", "open")))
-    rrecord(repo, spec, [{"id": "PR-004", **rows.of("C34-C36/later-marks-it"),
+    rrecord(repo, spec, [{"id": "PR-004", **as_round(rows.of("C34-C36/later-marks-it")),
                           "security": True, "same_as": "PR-002"}])
 
     found = rentries(spec, 1)["PR-002"]
@@ -257,7 +270,7 @@ def test_a_round_recorded_again_strips_the_entry_it_carries_forward(
     rows = Rows(repo, tmp_path)
     reviewed(spec, plan_report(*THREE))
     rrecord(repo, spec, assessed(spec, [{"id": "PR-002", **rows.of("C34-C36/earlier-every-field")}]))
-    rrecord(repo, spec, [{"id": "PR-001", **rows.of("C34-C36/later-marks-it"),
+    rrecord(repo, spec, [{"id": "PR-001", **as_round(rows.of("C34-C36/later-marks-it")),
                           "security": True, "same_as": "PR-002"}])
 
     found = rentries(spec, 1)["PR-002"]
@@ -276,7 +289,7 @@ def test_a_carried_entry_keeps_its_link_and_is_stripped_when_its_target_is_marke
     reviewed(spec, plan_report(*THREE))
     earlier = rows.of("C34-C36/earlier-every-field")
     rrecord(repo, spec, assessed(spec, [{"id": "PR-001", **earlier}, {"id": "PR-002", **earlier, "same_as": "PR-001"}]))
-    rrecord(repo, spec, [{"id": "PR-001", **rows.of("C34-C36/later-marks-it"), "security": True}])
+    rrecord(repo, spec, [{"id": "PR-001", **as_round(rows.of("C34-C36/later-marks-it")), "security": True}])
 
     found = rentries(spec, 1)["PR-002"]
     assert found["same_as"].endswith("PR-001")
@@ -430,33 +443,33 @@ def source_later_run_links_back(rows, repo, state, spec, tmp_path, target):
 
 def source_round_vulnerability(rows, repo, state, spec, tmp_path, target):
     reviewed(spec, plan_report(*THREE))
-    table = assessed(spec, [{"id": "PR-001", **target, "vulnerability": "confirmed"}])
+    table = assessed(spec, [{"id": "PR-001", **as_round(target), "vulnerability": "confirmed"}])
     return (lambda: rrecord(repo, spec, table), lambda: rrefused(repo, spec, table),
             lambda: rentries(spec)["PR-001"])
 
 
 def source_round_same_round(rows, repo, state, spec, tmp_path, target):
     reviewed(spec, plan_report(*THREE))
-    table = assessed(spec, [{"id": "PR-001", **rows.of("C37/marker"), "security": True},
-                            {"id": "PR-002", **target, "same_as": "PR-001"}])
+    table = assessed(spec, [{"id": "PR-001", **as_round(rows.of("C37/marker")), "security": True},
+                            {"id": "PR-002", **as_round(target), "same_as": "PR-001"}])
     return (lambda: rrecord(repo, spec, table), lambda: rrefused(repo, spec, table),
             lambda: rentries(spec)["PR-002"])
 
 
 def source_round_earlier_round(rows, repo, state, spec, tmp_path, target):
     reviewed(spec, plan_report(*THREE))
-    rrecord(repo, spec, assessed(spec, [{"id": "PR-001", **rows.of("C37/marker"), "security": True}]))
+    rrecord(repo, spec, assessed(spec, [{"id": "PR-001", **as_round(rows.of("C37/marker")), "security": True}]))
     reviewed(spec, plan_report(("PR-004", "MAJOR", "open")))
-    table = [{"id": "PR-004", **target, "same_as": "PR-001"}]
+    table = [{"id": "PR-004", **as_round(target), "same_as": "PR-001"}]
     return (lambda: rrecord(repo, spec, table), lambda: rrefused(repo, spec, table),
             lambda: rentries(spec, 2)["PR-004"])
 
 
 def source_round_same_id(rows, repo, state, spec, tmp_path, target):
     reviewed(spec, plan_report(*THREE))
-    rrecord(repo, spec, assessed(spec, [{"id": "PR-001", **rows.of("C37/marker"), "security": True}]))
+    rrecord(repo, spec, assessed(spec, [{"id": "PR-001", **as_round(rows.of("C37/marker")), "security": True}]))
     reviewed(spec, plan_report(("PR-001", "BLOCKER", "open")))
-    table = [{"id": "PR-001", **target}]
+    table = [{"id": "PR-001", **as_round(target)}]
     return (lambda: rrecord(repo, spec, table), lambda: rrefused(repo, spec, table),
             lambda: rentries(spec, 2)["PR-001"])
 
@@ -562,7 +575,7 @@ def test_records_written_after_the_change_load_in_every_reader(
     withheld = rows.of("C37/accepted")
 
     reviewed(spec, plan_report(*THREE))
-    rrecord(repo, spec, assessed(spec, [{"id": "PR-002", **every}, {"id": "PR-001", **withheld, "security": True}]))
+    rrecord(repo, spec, assessed(spec, [{"id": "PR-002", **every}, {"id": "PR-001", **as_round(withheld), "security": True}]))
     path = spec / "findings" / "plan-review" / "001.json"
     record = json.loads(path.read_text())
     assert {e["finding"]: e.get("withheld") for e in record["entries"]}["PR-001"] == TEN
@@ -613,8 +626,8 @@ def test_the_panel_skills_example_rows_pass_the_judgment_checks(tmp_path: Path) 
 
 
 def test_an_entry_withheld_before_the_published_list_is_stripped_again(tmp_path: Path) -> None:
-    """A round entry withheld under the eight names still holds `origin` and
-    `decision`. `withhold_elsewhere` skipped any entry that listed `withheld`
+    """A round entry withheld under the eight names still holds `origin`,
+    `decision`, and `decides`. `withhold_elsewhere` skipped any entry that listed `withheld`
     at all, so a later round marking it again would have left both fields in a
     file the spec store publishes."""
     entry = {"id": "plan-review/001/PR-002", "severity": "MAJOR", "status": "open",
@@ -629,5 +642,5 @@ def test_an_entry_withheld_before_the_published_list_is_stripped_again(tmp_path:
 
     stored = json.loads(path.read_text())["entries"][0]
     assert stored["withheld"] == TEN
-    assert not {"origin", "decision"} & set(stored)
-    assert (stored["material"], stored["decides"]) == ("yes", "maintainer")
+    assert not {"origin", "decision", "decides"} & set(stored)
+    assert stored["material"] == "yes"

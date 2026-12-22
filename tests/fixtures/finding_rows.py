@@ -33,11 +33,14 @@ CONSEQUENTIAL = ("rejected", "unverified", "deferred", "escalated")
 JUDGED = {"material": "no", "requirement": "AC1: what the finding affects", "decides": "agent"}
 
 
-def judged(disposition: str, fields: dict, *, security: bool = False) -> dict:
+def judged(disposition: str, fields: dict, *, security: bool = False, published: bool = False) -> dict:
     """`fields` with the judgment a consequential row needs, unless it gives its
     own. A security row leaves out its requirement, since a repository that
-    doesn't file them refuses one, and a field given as None is left out too."""
-    defaults = {k: v for k, v in JUDGED.items() if not (security and k == "requirement")}
+    doesn't file them refuses one, and a field given as None is left out too.
+    A security row for a plan or testing round, which is `published`, leaves
+    out `decides` as well."""
+    dropped = {"requirement", "decides"} if security and published else {"requirement"} if security else set()
+    defaults = {k: v for k, v in JUDGED.items() if k not in dropped}
     merged = {**defaults, **fields} if disposition in CONSEQUENTIAL else fields
     return {k: v for k, v in merged.items() if v is not None}
 

@@ -322,9 +322,10 @@ planning file cites that file and `cat <file> | git hash-object --stdin`. Mark
 a security finding with `"security": true`, and leave out its `summary`, its
 `rule`, and any other `ref` unless the trunk lets wfctl file security findings.
 Without that setting, also leave out its `requirement`, `decision_scope`,
-`investigation`, `origin`, and `decision`, since the round is published with the
-spec folder, and tell the user where the finding came from and what they need
-to decide in the conversation instead.
+`investigation`, `origin`, `decision`, and `decides`, since the round is
+published with the spec folder, so the row gives `material` alone. Tell the
+user where the finding came from, who decides, and what they need to decide in
+the conversation instead.
 
 ### What it doesn't do
 

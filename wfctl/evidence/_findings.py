@@ -55,9 +55,11 @@ WITHHELD = ("summary", "evidence.ref", "rule", "commits",
 # What a security finding's record also can't hold when it's kept in the spec
 # folder, which `wfctl store specs` pushes to the spec store. `origin` beside an
 # open disposition says whether shipped code holds the weakness, and `decision`
-# says whether a security risk was accepted. A code review's `findings.json`
-# stays in the private folder (`review-reports-stay-local`), so it keeps both.
-PUBLISHED_WITHHELD = (*WITHHELD, "origin", "decision")
+# says whether a security risk was accepted. `decides` goes too, since
+# `maintainer` beside an open disposition leaves `accept-risk` as nearly the
+# only decision it can be. A code review's `findings.json` stays in the private
+# folder (`review-reports-stay-local`), so it keeps all three.
+PUBLISHED_WITHHELD = (*WITHHELD, "origin", "decision", "decides")
 # What wfctl derives from a finding's text and stores beside the agent's
 # fields. A security finding's entry can't hold one either, but these aren't
 # fields the agent gave, so the stored `withheld` never lists them: it lists
@@ -799,7 +801,7 @@ def judgment_problems(
     problems += [
         f"{name} gives {field}, which a security finding can't carry unless the trunk's "
         "wfctl.json sets file_security_findings to true"
-        for field in ("requirement", "decision_scope", "investigation", "origin", "decision")
+        for field in ("requirement", "decides", "decision_scope", "investigation", "origin", "decision")
         if field in withheld and field in row
     ]
     if row.get("decides") == "maintainer" and "decision" not in row and "decision" not in withheld:

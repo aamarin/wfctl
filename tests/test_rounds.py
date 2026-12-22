@@ -91,7 +91,7 @@ def files(spec: Path) -> list[str]:
 def decided(name: str, disposition: str = "rejected", evidence: dict | None = None, **extra: object) -> dict:
     return {"id": name, "disposition": disposition, "evidence": evidence or CODE,
             **judged(disposition, extra, security=looks_security(
-                "", (evidence or CODE)["kind"], extra))}
+                "", (evidence or CODE)["kind"], extra), published=True)}
 
 
 def fix(name: str, path: str, value: str, **extra: object) -> dict:
@@ -101,7 +101,7 @@ def fix(name: str, path: str, value: str, **extra: object) -> dict:
 THREE = (("PR-001", "BLOCKER", "open"), ("PR-002", "MAJOR", "open"), ("PR-003", "MINOR", "open"))
 # A round is kept in the spec folder, which the spec store publishes, so a
 # security finding there also withholds `origin` and `decision`.
-PUBLISHED = [*WITHHELD, "origin", "decision"]
+PUBLISHED = [*WITHHELD, "origin", "decision", "decides"]
 
 
 # --- one entry for each finding ----------------------------------------------------
@@ -1327,7 +1327,7 @@ def test_an_opted_in_trunk_stores_the_details(tmp_path: Path, repo: Path, spec: 
     reviewed(spec, plan_report(*THREE))
 
     record(repo, spec, assessed(spec, [decided("PR-001", security=True, summary="the token leaks",
-                                requirement="AC1: the token stays private")]))
+                                requirement="AC1: the token stays private", decides="agent")]))
 
     found = entries(spec)["PR-001"]
     assert found["summary"] == "the token leaks" and found["security"] is True and "withheld" not in found
@@ -1342,7 +1342,7 @@ def test_a_security_mark_holds_across_tables_and_rounds(tmp_path: Path, repo: Pa
         decided("PR-003", summary="a name")]])
 
     assert "summary" in refused(repo, spec, [decided("PR-002", summary="now a detail")])
-    record(repo, spec, [decided("PR-002", "unverified", {"kind": "test"}, requirement=None)])
+    record(repo, spec, [decided("PR-002", "unverified", {"kind": "test"}, requirement=None, decides=None)])
     assert entries(spec)["PR-002"]["security"] is True
 
     reviewed(spec, plan_report(*major))

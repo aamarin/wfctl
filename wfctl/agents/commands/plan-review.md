@@ -1045,9 +1045,10 @@ Mark a security finding with `"security": true`. Unless the trunk lets wfctl
 file security findings, its entry can't carry a `summary`, a `rule`, or any
 `ref` except the identity of the file that fixed it, which wfctl checks and
 doesn't store. It also can't carry `requirement`, `decision_scope`,
-`investigation`, `origin`, or `decision`, since the round is published with the
-spec folder, so tell the user where the finding came from and what they need
-to decide in the conversation instead.
+`investigation`, `origin`, `decision`, or `decides`, since the round is
+published with the spec folder, so give it `material` alone and tell the user
+where the finding came from, who decides, and what they need to decide in the
+conversation instead.
 
 Recording the same report again updates its round and keeps the decisions the
 new table leaves out. A finding that comes back in a later round starts
