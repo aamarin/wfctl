@@ -518,6 +518,11 @@ handoff line too.
 
 ### A decision only the maintainer makes
 
+Before you put the first question to the maintainer, read
+`.agents/skills/start-session/references/asking-the-user.md` (or
+`../skills/start-session/references/asking-the-user.md` relative to this file,
+if `.agents/skills` isn't present), and follow it for each question.
+
 wfctl holds the pass only on an open BLOCKER, so this step turns each decision
 only the maintainer can make into one, whatever the approval mode:
 

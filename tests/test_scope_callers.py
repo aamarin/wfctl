@@ -281,5 +281,8 @@ def test_plan_review_links_the_asking_guide_in_the_form_1343_checks() -> None:
     text = _prose(_text("commands/plan-review.md"))
     fallback = "../skills/start-session/references/asking-the-user.md"
     assert f"`{_ASKING_PATH}` (or `{fallback}`" in text
-    paths = {word.strip("`(),.") for word in text.split() if word.strip("`(),.").endswith("asking-the-user.md")}
+    # A path starts with a dot, so only an opening quote or bracket comes off
+    # its front, and a sentence's full stop comes off its end.
+    words = (word.lstrip("`(").rstrip("`),.") for word in text.split())
+    paths = {word for word in words if word.endswith("asking-the-user.md")}
     assert paths == {_ASKING_PATH, fallback}
