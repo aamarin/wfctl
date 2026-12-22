@@ -25,7 +25,7 @@ from wfctl.tracker import read_text
 from .._events import read_events
 from .._folders import FINDINGS_FILE, ReviewFolders, report_name
 from .._findings import (
-    DISPOSITIONS, FORMAT, ID, KINDS, RULE, SEVERITIES, SHA, VULNERABILITIES, WITHHELD, finding_lines,
+    DISPOSITIONS, FORMAT, ID, KINDS, RULE, SEVERITIES, SHA, VULNERABILITIES, PUBLISHED_WITHHELD, finding_lines,
 )
 from .._rounds import GROUPS, REVIEWS, ROUND_ID, entry_digest, round_files, round_problem
 from ._records import finite, instant, is_utc, step_name
@@ -638,7 +638,7 @@ def _finding(entry: object, group: str, number: int, named: re.Pattern[str] = ID
         "commits": lambda v: isinstance(v, list) and all(
             isinstance(c, str) and SHA.fullmatch(c) for c in v),
         "commit_count": lambda v: isinstance(v, int) and v >= 0,
-        "withheld": lambda v: isinstance(v, list) and all(w in WITHHELD for w in v),
+        "withheld": lambda v: isinstance(v, list) and all(w in PUBLISHED_WITHHELD for w in v),
     }
     kept = {name: entry[name] for name, ok in allowed.items() if name in entry and ok(entry[name])}
     if isinstance(evidence, dict) and evidence.get("kind") in KINDS:

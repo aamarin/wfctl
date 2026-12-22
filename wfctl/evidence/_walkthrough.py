@@ -27,9 +27,10 @@ _RAN_AT = re.compile(r"\bran at\s+(\S+)", re.IGNORECASE)
 _COMMIT = re.compile(r"[0-9a-fA-F]{7,40}")
 # How many commits a line lists before it counts the rest.
 _LISTED = 2
-_CASE = re.compile(r"\bC\d+\b")
+CASE = re.compile(r"\bC\d+\b")
 # A row escalated under an id has its `Decides` under `Escalations`.
 _BLOCKED = re.compile(r"\bDecides:\s*\S|\bescalated as E\d+\b", re.IGNORECASE)
+_DECIDES = re.compile(r"\bDecides:\s*([^.;|\n]*[^.;|\n\s])", re.IGNORECASE)
 _RERUN = (
     "  rerun the walkthrough and update its row, or say in the row, without `ran at`, "
     "why it can't be and `Decides: <who>`. It stays listed until it runs"
@@ -47,7 +48,7 @@ def _stale(case: str, value: str, what: str) -> str:
     return f"✗ {CHECK}: {_printable(case)} ran at {_printable(value)}, {what}"
 
 
-def _resolve(session: "GitSession", value: str) -> str:
+def resolve(session: "GitSession", value: str) -> str:
     """The full id of the commit `value` names, or "" when it names none.
 
     `rev-list --ignore-missing` rather than `rev-parse --verify`, since the
@@ -58,9 +59,9 @@ def _resolve(session: "GitSession", value: str) -> str:
     return session.run("git", "rev-list", "--no-walk", "--ignore-missing", value).strip()
 
 
-def _stale_lines(session: "GitSession", case: str, value: str, head: str) -> list[str]:
+def stale_lines(session: "GitSession", case: str, value: str, head: str) -> list[str]:
     """What to report for one row, or nothing when it's still current."""
-    full = _resolve(session, value)
+    full = resolve(session, value)
     if not full or session.run("git", "rev-list", full, "--not", head).strip():
         return [_stale(case, value, "which isn't in this branch's history")]
     if not session.run("git", "diff", "--name-only", _SUBMODULES, full, head, "--", *_NOT_CODE).strip():
@@ -77,7 +78,7 @@ def _stale_lines(session: "GitSession", case: str, value: str, head: str) -> lis
     return lines
 
 
-def _ids_in(cell: str, letter: str) -> set[str]:
+def ids_in(cell: str, letter: str) -> set[str]:
     """The ids of one kind a cell names, with `C1 - C9` read as all nine,
     whether a hyphen, an en dash, or an em dash joins the ends."""
     found = set(re.findall(rf"\b{letter}\d+\b", cell))
@@ -86,7 +87,92 @@ def _ids_in(cell: str, letter: str) -> set[str]:
     return found
 
 
-def _unrun(plan: str) -> list["Problem"]:
+def shown_in_order(cell: str) -> list[str]:
+    """The obligations a `Shows` cell names, in the order it names them, with
+    a range read as every id in it. `ids_in` returns a set, and a reason
+    quoting one disposition per obligation reads in the order the plan wrote."""
+    found: list[str] = []
+    for first, last in re.findall(r"\bO(\d+)(?:\s*[-\u2013\u2014]\s*O(\d+))?\b", cell):
+        # Both ends even when reversed, since `ids_in` keeps both too.
+        span = range(int(first), int(last) + 1) if last else ()
+        for name in (f"O{first}", *(f"O{n}" for n in span), *([f"O{last}"] if last else [])):
+            if name not in found:
+                found.append(name)
+    return found
+
+
+def closed_by(
+    shows: str, obligations: dict[str, dict[str, str]],
+) -> list[tuple[str, str]] | None:
+    """Each obligation the `Shows` cell names with the `Disposition` cell that
+    closes it, in the cell's order, or None when any isn't closed.
+
+    An obligation with no row can't show it's closed, so it keeps the case
+    open, the same as one that's still open. One rule for `unrun` and the
+    status list, so the two can't disagree on whether a case is outstanding.
+    """
+    shown = shown_in_order(shows)
+    if not shown or any(
+        name not in obligations or not closes(obligations[name].get("Disposition", ""))
+        for name in shown
+    ):
+        return None
+    return [(name, obligations[name].get("Disposition", "")) for name in shown]
+
+
+def walkthrough_shows(plan: str) -> dict[str, str]:
+    """Each walkthrough case the plan names, with the cell that says which
+    obligations it shows."""
+    shows = {
+        row.get("ID", ""): row.get("Shows", "")
+        for row in plan_table(plan, "Cases")
+        if row.get("Test", "").lower().startswith("walkthrough")
+    }
+    # A supplemental case has its row only here, with its obligations in `Test`.
+    for row in plan_table(plan, "Case evidence"):
+        if row.get("Test", "").lower().startswith("walkthrough"):
+            for case in ids_in(row.get("Case", ""), "C"):
+                shows.setdefault(case, row.get("Test", "").rpartition(", for ")[2])
+    return shows
+
+
+def ran_at(evidence: str) -> str | None:
+    """The commit a `Case evidence` cell says the case ran at, as written."""
+    ran = _RAN_AT.search(evidence)
+    return None if ran is None else ran[1].rstrip(".,;:)")
+
+
+def decider(said: list[str], plan: str) -> str | None:
+    """Who a held case waits on: its own `Decides:` line, or the one under
+    `Escalations` for the id it was escalated as. None when it isn't held."""
+    if not any(_BLOCKED.search(text) for text in said):
+        return None
+    for text in said:
+        if named := _DECIDES.search(text):
+            return named[1].strip()
+    for text in said:
+        for escalation in re.findall(r"\bescalated as (E\d+)\b", text, re.IGNORECASE):
+            for row in plan_table(plan, "Escalations"):
+                if escalation.upper() not in (cell.strip().upper() for cell in row.values()):
+                    continue
+                if row.get("Decides"):
+                    return row["Decides"]
+                for cell in row.values():
+                    if named := _DECIDES.search(cell):
+                        return named[1].strip()
+            return f"the person {escalation.upper()} names"
+    return None
+
+
+def uncommitted_code(session: "GitSession") -> list[str]:
+    """The files `stale_lines` compares that differ from HEAD in the working
+    tree, tracked first and then untracked."""
+    changed = session.run("git", "diff", "--name-only", _SUBMODULES, "HEAD", "--", *_NOT_CODE)
+    new = session.run("git", "ls-files", "--others", "--exclude-standard", "--", *_NOT_CODE)
+    return [*changed.splitlines(), *new.splitlines()]
+
+
+def unrun(plan: str) -> list["Problem"]:
     """One problem for each walkthrough case that no row says has run.
 
     The cases come from the plan's reviewed part rather than from the evidence,
@@ -95,31 +181,18 @@ def _unrun(plan: str) -> list["Problem"]:
     from wfctl.evidence._pre_open import Problem
 
     evidence = plan_table(plan, "Case evidence")
-    shows = {
-        row.get("ID", ""): row.get("Shows", "")
-        for row in plan_table(plan, "Cases")
-        if row.get("Test", "").lower().startswith("walkthrough")
-    }
-    # A supplemental case has its row only here, with its obligations in `Test`.
-    for row in evidence:
-        if row.get("Test", "").lower().startswith("walkthrough"):
-            for case in _ids_in(row.get("Case", ""), "C"):
-                shows.setdefault(case, row.get("Test", "").rpartition(", for ")[2])
+    shows = walkthrough_shows(plan)
     obligations = {row.get("ID", ""): row for row in plan_table(plan, "Obligations")}
     found = []
     for case in sorted(shows, key=lambda name: (len(name), name)):
-        if not _CASE.fullmatch(case):
+        if not CASE.fullmatch(case):
             continue
-        said = [r.get("Evidence", "") for r in evidence if case in _ids_in(r.get("Case", ""), "C")]
+        said = [r.get("Evidence", "") for r in evidence if case in ids_in(r.get("Case", ""), "C")]
         if any(_RAN_AT.search(text) for text in said):
             continue
-        shown = sorted(_ids_in(shows[case], "O"), key=lambda o: (len(o), o))
+        shown = sorted(ids_in(shows[case], "O"), key=lambda o: (len(o), o))
         held = [obligations[name] for name in shown if name in obligations]
-        # An obligation with no row can't show it's closed, so it keeps the
-        # case listed, the same as one that's still open.
-        if shown and len(held) == len(shown) and all(
-            closes(row.get("Disposition", "")) for row in held
-        ):
+        if closed_by(shows[case], obligations) is not None:
             continue
         subject = f"{_printable(case)} walkthrough not run"
         blocked = any(_BLOCKED.search(text) for text in said)
@@ -161,12 +234,12 @@ def stale_walkthroughs(
         return []
     found = []
     for row in plan_table(plan, "Case evidence"):
-        case, ran = row.get("Case", ""), _RAN_AT.search(row.get("Evidence", ""))
+        case, ran = row.get("Case", ""), ran_at(row.get("Evidence", ""))
         if ran is None:
             continue
-        lines = _stale_lines(session, case, ran[1].rstrip(".,;:)"), head)
+        lines = stale_lines(session, case, ran, head)
         if lines:
             found.append(Problem(
                 CHECK, "fix", f"{_printable(case)} walkthrough is stale", (*lines, _RERUN),
             ))
-    return [*found, *_unrun(plan)]
+    return [*found, *unrun(plan)]

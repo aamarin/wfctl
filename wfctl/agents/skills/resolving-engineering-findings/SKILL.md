@@ -1,7 +1,7 @@
 ---
 name: resolving-engineering-findings
 description: 'How to act on a finding about a change: check it against the code, decide whether it''s material, give it a disposition with its evidence, fix it so it doesn''t come back, and reassess when one rule keeps needing fixes. Use for review feedback from a panel or a person, a PR comment, a failing check during implementation, and a plan-review finding. Not for finding defects, which the review rubrics do.'
-allowed-tools: Bash(wfctl issue view*) Bash(wfctl issue content*) Bash(wfctl scope check*) Bash(wfctl scope save*) Bash(wfctl scope record*) Bash(wfctl ask*)
+allowed-tools: Read Glob Grep Edit Write Bash(wfctl issue view*) Bash(wfctl issue content*) Bash(wfctl scope check*) Bash(wfctl scope save*) Bash(wfctl scope record*) Bash(wfctl ask*) Bash(wfctl feature-paths*) Bash(wfctl state-dir*) Bash(wfctl corrections*) Bash(wfctl review hold*) Bash(git branch --show-current) Bash(git log*) Bash(git interpret-trailers --parse) Bash(git fetch --unshallow) Bash(git remote set-head origin --auto)
 # No `disable-model-invocation`: a failing check or a comment arrives with
 # nobody typing a command, so the model has to reach this on its own.
 ---
@@ -339,6 +339,10 @@ Report every finding with its disposition, to the person, in the conversation.
 Leave none out, since a missing row looks like a finding nobody raised.
 Each row names the requirement or consequence the finding affects, the evidence,
 and who decides.
+
+[`references/finding-judgment.md`](references/finding-judgment.md) says what each
+consequential finding records and the order the report follows, with the
+maintainer's decisions first.
 
 If a reassessment escalates and no fix commit follows, tell the person with the
 table, and append it at once under `## In Flight` in

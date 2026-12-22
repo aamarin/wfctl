@@ -15,14 +15,15 @@ import hashlib
 import json
 import re
 from collections import Counter
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field as _field, replace
 from pathlib import Path
 
 from wfctl import _plan_review, _review, core
 
 from ._findings import (
-    DECISION_FIELDS, FORMAT, SHA, WITHHELD, FindingsRefused, GroupRules, branch_commits,
-    decision_fields, locked, read_table, resolve_commits, rule_problems, security_findings, shape_problems,
+    CONSEQUENTIAL, DECISION_FIELDS, FORMAT, PUBLISHED_WITHHELD, SHA, TEXT_IDENTITIES, FindingsRefused,
+    GroupRules, branch_commits, decision_fields, judgment_problems, locked, materiality_only,
+    read_table, resolve_commits, rule_problems, security_findings, shape_problems,
     withheld_fields, withhold, withhold_elsewhere,
 )
 
@@ -92,6 +93,11 @@ class Reported:
     id: str
     severity: str
     status: str
+    # The blob identity of the finding's lines in the report, which a stored
+    # `material` is carried by. Left out of equality, since it describes the
+    # text and not which finding it is, and defaulted, since the read side
+    # builds no `Reported` that needs one.
+    identity: str = _field(default="", compare=False)
 
 
 @dataclass(frozen=True)
@@ -104,6 +110,9 @@ class RecordedRound:
     # False when the branch's event log refused the `review-round` event, so a
     # shared folder's measurement will read the round's ownership as unknown.
     ownership_logged: bool
+    # Each undecided finding's ID, severity, and materiality, for the lines the
+    # agent's reply copies from. A BLOCKER has no materiality to give.
+    waiting: tuple[tuple[str, str, str | None], ...] = ()
 
 
 # --- the report -------------------------------------------------------------------
@@ -146,10 +155,11 @@ def read_findings(review: str, text: str) -> list[Reported]:
     if unclosed is not None:
         problems.append(f"{name} line {unclosed + 1} opens a code block that never closes: "
                         f"{lines[unclosed].strip()}")
-    section = []
+    section, end = [], len(lines)
     for i in (i for i in free if i > start):
         # A finding one heading level too high would end the section early.
         if re.match(r"##?\s", lines[i]) and not named.match(lines[i]):
+            end = i
             break
         section.append(i)
     problems += [f"{name} line {i + 1} is a finding outside `## Findings`: {lines[i].strip()}"
@@ -186,8 +196,12 @@ def read_findings(review: str, text: str) -> list[Reported]:
                                 f"{', '.join(allowed)}: {lines[i].strip()}")
         if match.group(1) in (f.id for f in found):
             problems.append(f"{where}: {match.group(1)} appears twice")
+        # Up to the next finding or the section's end, so text after `## Findings`
+        # changing doesn't read as the last finding changing.
+        block = "\n".join(lines[i:min(until, end)]).rstrip()
         found.append(Reported(match.group(1), given.get("Priority", "").lower(),
-                              given.get("Status", "").lower()))
+                              given.get("Status", "").lower(),
+                              _plan_review.blob_id(block.encode("utf-8"))))
     if not problems and review == PLAN:
         problems = _count_problems(name, [lines[i] for i in free], found)
     if problems:
@@ -350,7 +364,7 @@ def _check_stored(entry: dict, review: str, round_id: str) -> None:
         and ("disposition" in entry) == ("evidence" in entry)
         and ("same_as" not in entry or ROUND_ID.fullmatch(entry["same_as"]))
         and entry.get("security", True) is True
-        and all(field in WITHHELD for field in entry.get("withheld", []))
+        and all(field in PUBLISHED_WITHHELD for field in entry.get("withheld", []))
     ):
         raise ValueError(f"the entry for {entry['id']} isn't one wfctl writes")
     if problems := _stored_decision_problems(entry, review) if "disposition" in entry else []:
@@ -452,12 +466,11 @@ def _record(repo_root: Path, spec_dir: Path, review: str,
     path = current[1] if current else spec_dir / "findings" / review / f"{number:03d}.json"
     before = {e["finding"]: e for e in current[2]["entries"]} if current else {}
 
-    prefix = f"{review}.md/{number:03d}"
     rows = _rows(read_table(table), reported)
     # Before `_entries`, since withholding a carried entry can strip the stored
     # one it was copied from, and the rewrite has to start from what was saved.
     saved_digests = {finding: entry_digest(e) for finding, e in before.items()}
-    entries, elsewhere = _entries(repo_root, spec_dir, review, prefix, reported, rows, before, rounds)
+    entries, elsewhere = _entries(repo_root, spec_dir, review, number, reported, rows, before, rounds)
     recorded_at: str = current[2]["recorded_at"] if current else _review.utc_now()
     record = {
         "format": FORMAT, "group": f"{review}.md", "run": number, "recorded_at": recorded_at,
@@ -468,7 +481,8 @@ def _record(repo_root: Path, spec_dir: Path, review: str,
         raise FindingsRefused([f"{name} has no entry" for name in missing])
     path.parent.mkdir(parents=True, exist_ok=True)
     rewritten = {number} | {n for n, _, other in rounds if any(
-        e["id"] in elsewhere and not e.get("withheld") for e in other["entries"])}
+        e["id"] in elsewhere and not set(PUBLISHED_WITHHELD) <= set(e.get("withheld", []))
+        for e in other["entries"])}
     vouched = {n for n in rewritten if listed.get(n)} | ({number} if current is None else set())
     if review == PLAN:
         # A new round's number goes on the list before its file is written, and a
@@ -480,17 +494,18 @@ def _record(repo_root: Path, spec_dir: Path, review: str,
     carried = [(saved_digests[e["finding"]], entry_digest(e)) for e in entries
                if e["finding"] not in rows and e["finding"] in before]
     stripped = [e for _, _, other in rounds for e in other["entries"]
-                if e["id"] in elsewhere and not e.get("withheld")]
+                if e["id"] in elsewhere and not set(PUBLISHED_WITHHELD) <= set(e.get("withheld", []))]
     was = [entry_digest(e) for e in stripped]
     # Before this round's record, so a failure between the two leaves less stored.
-    withhold_elsewhere(rounds, elsewhere)
+    withhold_elsewhere(rounds, elsewhere, fields=PUBLISHED_WITHHELD)
     rewrote = [(old, new) for old, new in [*carried, *zip(was, map(entry_digest, stripped))] if old != new]
     core.write_atomic(path, json.dumps(record, indent=2) + "\n")
     if review == PLAN:
         # Only the rounds this save wrote get a checksum. One that had none before
         # never gets one, since nothing vouches for it.
         _write_list(spec_dir, listed | {n: _checksum(p) for n, p in round_files(spec_dir, PLAN) if n in vouched})
-    saved = RecordedRound(review, number, len(entries), len(_undecided(entries)), path, True)
+    waiting = tuple((e["finding"], e["severity"], e.get("material")) for e in _undecided(entries))
+    saved = RecordedRound(review, number, len(entries), len(waiting), path, True, waiting)
     return saved, current is None, recorded_at, Written(tuple(decided), tuple(rewrote))
 
 
@@ -502,7 +517,10 @@ def _rows(table: list[object], reported: list[Reported]) -> dict[str, dict]:
     for position, row in enumerate(table, 1):
         given = row.get("id") if isinstance(row, dict) else None
         name = given if isinstance(given, str) else f"entry {position}"
-        shape = shape_problems(row, ("id",))
+        # Recognized before the shape check, which asks every row for a
+        # disposition. `_entries` checks it instead, so `shape_problems` and the
+        # read side that shares it stay as they are.
+        shape = [] if materiality_only(row, ("id",)) else shape_problems(row, ("id",))
         problems += [f"{name} {problem}" for problem in shape]
         if shape or not isinstance(row, dict):
             continue
@@ -516,11 +534,15 @@ def _rows(table: list[object], reported: list[Reported]) -> dict[str, dict]:
 
 
 def _entries(
-    repo_root: Path, spec_dir: Path, review: str, prefix: str, reported: list[Reported],
+    repo_root: Path, spec_dir: Path, review: str, number: int, reported: list[Reported],
     rows: dict[str, dict], before: dict[str, dict], rounds: list[tuple[int, Path, dict]],
 ) -> tuple[list[dict], set[str]]:
     """The round's entries, and the other rounds' findings to strip of details."""
+    prefix = f"{review}.md/{number:03d}"
     earlier = {e["finding"]: e["id"] for _, _, record in rounds for e in record["entries"]}
+    # The latest earlier entry for each finding, which is the only one its
+    # materiality can carry from.
+    latest = {e["finding"]: e for _, _, record in rounds for e in record["entries"]}
     links, problems = _links(prefix, reported, rows, before, earlier)
     others = {e["id"]: e for _, _, record in rounds for e in record["entries"]}
     linked = {}
@@ -536,7 +558,8 @@ def _entries(
     rules = GroupRules(escalation=review == TESTING, security=False)
     security = security_findings(rules, linked, others, marked)
     opted_in = _review.trunk_security_findings(repo_root).allowed
-    on_branch = branch_commits(repo_root) if any(r.get("commits") for r in rows.values()) else set()
+    on_branch = branch_commits(repo_root) if any(
+        r.get("commits") or "origin_commit" in r for r in rows.values()) else set()
 
     entries = []
     for finding in reported:
@@ -544,11 +567,15 @@ def _entries(
         entry: dict = {"id": name, "finding": finding.id, "severity": finding.severity,
                        "status": finding.status}
         is_security = name in security
-        withheld = withheld_fields(is_security, opted_in)
+        withheld = withheld_fields(is_security, opted_in, published=True)
         row = rows.get(finding.id)
         if row is None:
             # A deep copy, so withholding the carried entry leaves the stored one as saved.
             entry = {**copy.deepcopy(before.get(finding.id, {})), **entry}
+        elif materiality_only(row, ("id",)):
+            problems += _materiality_only_problems(finding)
+            problems += judgment_problems(repo_root, finding.id, row, withheld, on_branch)[0]
+            entry["material"] = row["material"]
         else:
             document_fix = _is_document_fix(row)
             problems += rule_problems(finding.id, row, rules, is_security, withheld,
@@ -558,17 +585,63 @@ def _entries(
                                                before.get(finding.id, {}))
             commits, bad = resolve_commits(repo_root, finding.id, row.get("commits") or [], on_branch)
             problems += bad
-            entry |= decision_fields(row, is_security, withheld, commits)
+            judged, origin_commit = judgment_problems(repo_root, finding.id, row, withheld, on_branch)
+            problems += judged
+            entry |= decision_fields(row, is_security, withheld, commits, origin_commit)
         if finding.id in links:
             entry["same_as"] = links[finding.id]
-        if withheld and not entry.get("withheld"):
-            withhold(entry)
+        _materiality(entry, finding, row, latest.get(finding.id, {}), is_security)
+        if withheld and not set(withheld) <= set(entry.get("withheld", [])):
+            withhold(entry, withheld)
         elif is_security:
             entry["security"] = True
         entries.append(entry)
+    # A disposition doesn't stand in for materiality, and a BLOCKER is material
+    # by definition. Checked on the entries, not the rows, so a finding the
+    # table leaves out is asked too, which is how C75's PR-007 went unassessed.
+    lacking = [e["finding"] for e in entries if e["status"] == "open"
+               and e["severity"] in ("major", "minor") and "material" not in e]
+    if lacking:
+        problems.append(f"{review} round {number:03d} leaves {', '.join(lacking)} with no "
+                        "materiality; give each one material, alone or beside its disposition")
     if problems:
         raise FindingsRefused(problems, _TABLE_HINT)
     return entries, security - set(linked) if withheld_fields(True, opted_in) else set()
+
+
+def _materiality_only_problems(finding: Reported) -> list[str]:
+    """Why a finding can't take a row giving only `material`: materiality is
+    asked only of an open finding, and never of a BLOCKER."""
+    if finding.status != "open":
+        return [f"{finding.id} is {finding.status}, and only an open finding takes material "
+                "with no disposition"]
+    if finding.severity == "blocker":
+        return [f"{finding.id} is a BLOCKER, which is material by definition; give it a "
+                "disposition or leave it out"]
+    return []
+
+
+def _materiality(entry: dict, finding: Reported, row: dict | None, latest: dict, is_security: bool) -> None:
+    """Carry `material` from the finding's latest earlier entry, and store the
+    identity of the text it was judged on beside it.
+
+    An answer carries only while the finding's lines in the report are the ones
+    it was given for, so an edited finding is asked again rather than handed a
+    judgment nobody made about it. A consequential row has to give its own, and
+    `judgment_problems` refuses one that doesn't.
+
+    A security finding's identity is a hash of text wfctl withholds, so it
+    stores none and carries nothing, whatever the trunk's setting: the agent
+    states its materiality each round."""
+    if is_security:
+        for field in TEXT_IDENTITIES:
+            entry.pop(field, None)
+        return
+    if "material" not in entry and (row is None or row.get("disposition") not in CONSEQUENTIAL):
+        if "material" in latest and latest.get("material_of") == finding.identity:
+            entry["material"] = latest["material"]
+    if "material" in entry:
+        entry["material_of"] = finding.identity
 
 
 def _links(

@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.finding_rows import judged, looks_security
 from tests.test_review import commit, push_to_main, report
 from tests.test_review_cli import private_runs, repo, run, runs  # noqa: F401  (`repo` is a fixture)
 
@@ -58,7 +59,8 @@ def record(tmp_path: Path, group: str, table: list[dict]) -> None:
 def entry(slot: str, n: int = 1, disposition: str = "rejected", kind: str = "code",
           ref: str | None = "wfctl/cli.py:1", **extra: object) -> dict:
     evidence = {"kind": kind} if ref is None else {"kind": kind, "ref": ref}
-    return {"slot": slot, "n": n, "disposition": disposition, "evidence": evidence, **extra}
+    return {"slot": slot, "n": n, "disposition": disposition, "evidence": evidence,
+            **judged(disposition, extra, security=looks_security(slot, kind, extra))}
 
 
 def brief(tmp_path: Path, group: str = "code", number: int = 2) -> list[str]:
@@ -157,6 +159,7 @@ def test_an_opted_in_security_findings_text_stays_out_of_the_brief(tmp_path: Pat
     complete(tmp_path, "security", head, {"s1": ["Severity: HIGH x"]})
     record(tmp_path, "security", [entry(
         "s1", ref="secret-ref", summary="secret-summary", rule="secret/rule",
+        requirement="AC1: the secret stays out",
     )])
 
     commit(repo, "b")
@@ -239,7 +242,7 @@ def test_a_finding_linked_to_a_security_finding_is_withheld_too(tmp_path: Path, 
     complete(tmp_path, "code", head, {"c1": ["NIT one"], "c2": ["NIT two"]})
     record(tmp_path, "code", [
         entry("c1", summary="secret-summary", ref="secret-ref"),
-        entry("c2", same_as="code/001/c1/1", security=True),
+        entry("c2", same_as="code/001/c1/1", security=True, requirement="AC1: one defect"),
     ])
 
     commit(repo, "b")

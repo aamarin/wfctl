@@ -573,6 +573,11 @@ def test_a_heading_that_mentions_the_criteria_does_not_hide_the_real_list(
     "accepted risk (maintainer, issue #42) pending approval",
     "accepted risk (maintainer) declined, see the thread (#43)",
     "accepted risk (maintainer, issue #42) was declined (#43)",
+    # Only `<person>` and `<where>` were refused, so any other placeholder
+    # covered the criterion (C53).
+    "accepted risk (<who>, issue #1298)",
+    "accepted risk (<name>, issue #1298)",
+    "accepted risk (maintainer, <link>)",
 ])
 def test_an_incomplete_accepted_risk_covers_nothing(branch: Branch, disposition: str) -> None:
     """The word alone covered the criterion, so a risk nobody had accepted read
@@ -590,6 +595,7 @@ def test_an_incomplete_accepted_risk_covers_nothing(branch: Branch, disposition:
     "accepted risk (maintainer, https://github.com/acme/todo-api/issues/4)",
     "accepted risk (maintainer, the todo-api tracker, issue 4)",
     "accepted risk (maintainer, PR #12 (second thread))",
+    "accepted risk (maintainer, <https://github.com/acme/todo-api/issues/4>)",
 ])
 def test_a_complete_accepted_risk_covers_its_criterion(branch: Branch, disposition: str) -> None:
     """A repository named for a word such as "todo" read as a pending approval."""
@@ -619,7 +625,7 @@ def test_a_covering_word_followed_by_more_words_covers_nothing(branch: Branch, w
     assert "1 of 6 agreed criteria has no obligation" in lines[1]
 
 
-@pytest.mark.parametrize("word", ["withdrawn", "withdrawn ()", "withdrawn pending"])
+@pytest.mark.parametrize("word", ["withdrawn", "withdrawn ()", "withdrawn pending", "withdrawn (<reason>)"])
 def test_an_incomplete_withdrawn_is_reported_rather_than_read_as_a_withdrawal(
     branch: Branch, word: str,
 ) -> None:

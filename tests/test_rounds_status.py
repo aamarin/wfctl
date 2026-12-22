@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from tests.fixtures.finding_rows import assessed
 from tests.test_rounds import decided, plan_report
 from wfctl._plan_review import identity
 from wfctl.cli import app
@@ -52,7 +53,7 @@ def planned(storyctl_dir: types.SimpleNamespace) -> types.SimpleNamespace:
 
 def test_an_undecided_major_is_named_while_the_pass_reads_done(planned: types.SimpleNamespace) -> None:
     """C26. #1182's fifth criterion. A fixed finding needs no decision."""
-    decide(planned)
+    decide(planned, {"id": "PR-002", "material": "yes"}, {"id": "PR-003", "material": "no"})
 
     found = payload()
 
@@ -66,7 +67,7 @@ def test_the_line_follows_the_report_and_its_round(planned: types.SimpleNamespac
     undecided = ("unmet", "1 open MAJOR finding has no disposition: PR-002")
     assert fact() == undecided
 
-    decide(planned, decided("PR-002"))
+    decide(planned, *assessed(planned.spec_dir, [decided("PR-002")]))
     assert fact() == ("met", "every open MAJOR finding has a disposition")
 
     review(planned.spec_dir, *OPEN, ("PR-004", "MINOR", "open"))

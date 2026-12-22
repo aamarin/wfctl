@@ -101,7 +101,10 @@ plan, and the review runs as for any other `in_progress` reading. A feature
 planned before this pass existed reads the same way. For one of those, a person
 can decide the review is not wanted and run `wfctl step none plan.plan-review
 --reason "…"` instead; that is their call to make, so say the option and do not
-take it.
+take it. When you say it, also say that the exception skips the plan review
+only. The testing review is still required, and `wfctl status --json` keeps
+its entry at `needs-run` until a testing review is recorded. Running this
+command is still the way to record one, since it runs the testing review first.
 
 A BLOCKER *waits on a person* when its finding in the report has a `- Waits on:`
 line, whichever file it cites. A BLOCKER without the line waits on nobody. Once
@@ -293,9 +296,15 @@ Then take these steps:
    disposition (#1184).
 
    Assess every open finding for materiality, whatever its priority, by step 2
-   of the findings skill, and say the result in your reply. Group the nonmaterial
-   ones in one line when they share a reason. Name each material MINOR on its
-   own, with what it breaks, so the user can decide about it.
+   of the findings skill, and record the result, as *Record each round's
+   findings* says. Each open MINOR, and each MAJOR this run leaves undecided,
+   gets a row with only its ID and `material`. wfctl refuses a round that
+   leaves an open MAJOR or MINOR with no materiality, and the row leaves the
+   finding undecided. Then say the result in your reply, copying each
+   finding's materiality from the lines wfctl prints when it records the
+   round. Group the nonmaterial ones in one line when they share a reason.
+   Name each material MINOR on its own, with what it breaks, so the user can
+   decide about it.
 2. Check each such finding before editing, by
    `.agents/skills/resolving-engineering-findings/SKILL.md`. Its checking,
    materiality, and disposition steps apply to BLOCKERs and MAJORs alike, and
@@ -357,6 +366,11 @@ Then take these steps:
    5. The round records, through `wfctl review findings`.
    6. The agreed scope's three files, through `wfctl scope`, when the findings
       skill has you save the scope or record a decision about it.
+   7. The handoff's `## In Flight` entry for a scope outcome you couldn't
+      record yet, and deleting `judged-scope.md` when private data has to come
+      out, both as
+      `.agents/skills/resolving-engineering-findings/references/agreed-scope.md`
+      says.
 
    Reading an input a finding cites, such as
    the requirement in `spec.md`, is fine. Leave the report, the plan copy, the scan
@@ -512,6 +526,11 @@ record unless the trunk lets it store them. Until then, keep them out of the
 handoff line too.
 
 ### A decision only the maintainer makes
+
+Before you put the first question to the maintainer, read
+`.agents/skills/start-session/references/asking-the-user.md` (or
+`../skills/start-session/references/asking-the-user.md` relative to this file,
+if `.agents/skills` isn't present), and follow it for each question.
 
 wfctl holds the pass only on an open BLOCKER, so this step turns each decision
 only the maintainer can make into one, whatever the approval mode:
@@ -779,7 +798,8 @@ answer and record the fix.
 Check each finding before fixing it, since a changed input or an earlier run may
 have fixed it already. If one did, record that and don't fix it again. A finding
 that needs a fix and cites `test-plan.md` goes to `/test-planning`, as section
-4's item 6 says. MINOR findings get no disposition here (#1184).
+4's item 6 says. MINOR findings get no disposition here (#1184), only the
+materiality row section 3's step 1 describes.
 
 ### The two reviewers
 
@@ -957,8 +977,9 @@ what happens to a finding.
 Record at three points:
 
 1. **Once the review finishes** and its scan file section is written, record
-   both reports. The table is `[]` when nothing is decided yet. Skip a report
-   whose review didn't run.
+   both reports. When nothing is decided yet, the table holds only a
+   materiality row for each open MAJOR and MINOR, and it's `[]` when there are
+   none. Skip a report whose review didn't run.
 2. **Before a reviewer overwrites a report**, record what was decided about
    its findings. That covers a revise run or continuation, whether it edited
    the plan or only deferred or rejected findings. It also covers a
@@ -991,16 +1012,24 @@ Each entry names the finding by its ID in that report:
 
 ```json
 [
-  {"id": "PR-001", "disposition": "applied",
+  {"id": "PR-001", "disposition": "applied", "material": "yes",
    "evidence": {"kind": "doc", "ref": "plan.md 9f2c1e0d4b6a8c2e1f3a5b7d9e0c2a4f6b8d0e1c"}},
-  {"id": "PR-002", "disposition": "deferred", "evidence": {"kind": "issue", "ref": "#1234"}}
+  {"id": "PR-002", "material": "no"}
 ]
 ```
 
 The dispositions are the ones
 `.agents/skills/resolving-engineering-findings/SKILL.md` defines. Give one only
-to a finding you checked. A finding nobody looked at stays out of the table, so
-its record shows that nobody decided it.
+to a finding you checked. A finding nobody decided gets no disposition, so its
+record shows that nobody decided it.
+
+Every open MAJOR and MINOR needs `material`, either beside its disposition or
+alone, as `PR-002` gives it above. A disposition doesn't count as materiality.
+An open BLOCKER is material by definition, so it needs none, and a row with
+only `material` is refused for one. When the round is recorded again with the
+finding's text unchanged, wfctl keeps the earlier answer, so the row can be
+left out. If the reviewer changed the finding's text, give its materiality
+again. A security finding never keeps its answer, so give it each round.
 
 A finding fixed by editing a planning file has no commit, so it cites the file
 and its identity after the edit, from `cat plan.md | git hash-object --stdin`.
@@ -1015,7 +1044,12 @@ folder.
 Mark a security finding with `"security": true`. Unless the trunk lets wfctl
 file security findings, its entry can't carry a `summary`, a `rule`, or any
 `ref` except the identity of the file that fixed it, which wfctl checks and
-doesn't store.
+doesn't store. It also can't carry `requirement`, `decision_scope`,
+`investigation`, `origin`, `decision`, or `decides`, since the round is
+published with the spec folder. Give its disposition and evidence, with
+`material` as its only judgment field, and tell the user
+where the finding came from, who decides, and what they need to decide in the
+conversation instead.
 
 Recording the same report again updates its round and keeps the decisions the
 new table leaves out. A finding that comes back in a later round starts

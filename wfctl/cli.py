@@ -1010,6 +1010,7 @@ def status_cmd(
         build_report,
         warnings_payload,
     )
+    from wfctl._evidence import checks as status_checks
     from wfctl.core import resolve_spec_dir
     from wfctl.evidence import WAITING, revoked as read_revoked
 
@@ -1058,6 +1059,10 @@ def status_cmd(
             # short list learns nothing; one reading no `facts` key at all learns
             # that this wfctl predates the question.
             "facts": [f._asdict() for f in report.facts],
+            # Always present, as `facts` is, and never filtered by state: the
+            # agent reads this instead of recalling which checks a fix left
+            # stale (contracts/status-checks.md in #1298's spec folder).
+            "checks": [c._asdict() for c in status_checks(spec_dir, repo_root, agent_dir, pr_open=report.open_pr)],
             # Present and null while the run is progressing, never omitted: a
             # consumer reading a missing key as "not stalled" cannot tell that
             # from a wfctl too old to count.
@@ -10040,6 +10045,10 @@ def review_findings_cmd(
                                     resolve_agent_dir(repo_root, branch, create=False))
             _say(f"✓ recorded {recorded.count} findings for {report} round {recorded.round:03d}, "
                  f"{recorded.undecided} undecided")
+            # The agent's reply copies each one's materiality from here, so a
+            # count alone let C75's reply drop PR-007's.
+            for finding, severity, material in recorded.waiting:
+                _say(f"  {finding} {severity.upper()}" + (f" material: {material}" if material else ""))
             _say(f"  {recorded.path}")
             if not recorded.ownership_logged:
                 _say(f"⚠ round {recorded.round:03d} is saved, but wfctl couldn't log it to this branch, "

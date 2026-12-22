@@ -18,6 +18,7 @@ from typer.testing import CliRunner, Result
 
 import wfctl
 from tests.conftest import BRANCH_ID, give_id
+from tests.fixtures.finding_rows import judged
 from tests.test_review import SECURITY, commit, git, review_repo
 from wfctl import _review, evidence
 from wfctl.cli import app
@@ -158,7 +159,7 @@ def table(tmp_path: Path, *entries: dict) -> str:
 
 def finding(**extra: object) -> dict:
     return {"slot": "s1", "n": 1, "disposition": "rejected",
-            "evidence": {"kind": "code"}, **extra}
+            "evidence": {"kind": "code"}, **judged("rejected", extra, security=True)}
 
 
 def names(folder: Path) -> set[str]:
@@ -328,7 +329,8 @@ def test_an_older_record_is_rewritten_in_the_private_folder_only(
         body, verdict = ("WARNING a", "Request changes") if rid == "c1" else ("No findings.", "Approve")
         (folder / f"{rid}.md").write_text(f"Reviewed: {head[:7]}\n\n{body}\n\nVerdict: {verdict}\n")
     ok("review", "check", "code")
-    first = finding(slot="c1", summary="the token is in the log", evidence={"kind": "code", "ref": "a.py:1"})
+    first = finding(slot="c1", summary="the token is in the log", evidence={"kind": "code", "ref": "a.py:1"},
+                    requirement="AC1: what the finding affects")
     ok("review", "findings", "code", "--file", table(tmp_path, first))
     written = run_folder(private(repo), group="code") / "findings.json"
     older = folder / "findings.json"
@@ -348,7 +350,8 @@ def test_an_older_record_is_rewritten_in_the_private_folder_only(
 
     ok("review", "findings", "code", "--file", table(
         tmp_path, {"slot": "c1", "n": 1, "disposition": "rejected", "evidence": {"kind": "code"},
-                   "same_as": "code/001/c1/1", "vulnerability": "confirmed"}))
+                   **judged("rejected", {"same_as": "code/001/c1/1", "vulnerability": "confirmed"},
+                             security=True)}))
 
     assert older.read_bytes() == before
     assert "the token is in the log" not in written.read_text()

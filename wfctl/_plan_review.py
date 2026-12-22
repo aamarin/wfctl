@@ -259,6 +259,19 @@ def sign_off_reasons(agent_dir: Path, branch: str) -> list[str]:
     ]
 
 
+def sign_off_reason(agent_dir: Path, branch: str, plan: str) -> str | None:
+    """The reason the latest sign-off of the plan identity `plan` gave, or
+    None when no sign-off accepted it.
+
+    Matched by identity rather than read off the newest event, since a sign-off
+    of an older plan waives nothing, as `sign_offs`' reader treats it."""
+    found = None
+    for data in _events(agent_dir, branch):
+        if data.get("event") == "sign-off" and data.get("plan") == plan:
+            found = data.get("reason") if isinstance(data.get("reason"), str) else ""
+    return found
+
+
 def review_count(agent_dir: Path, branch: str, pending: str | None = None) -> int:
     """How many plan reviews and sign-offs this branch made since auto-approve
     was last granted, following data-model.md § Approval mode and the cap.

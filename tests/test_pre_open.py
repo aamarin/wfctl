@@ -22,7 +22,7 @@ from tests.test_review_gate import Guard, Repos, git
 from tests.conftest import BRANCH_ID
 from wfctl.cli import app
 from wfctl.core import resolve_agent_dir
-from wfctl.evidence._pre_open import _Git
+from wfctl.evidence._pre_open import Git
 from wfctl.evidence import CHECKS, Problem, assess, grant_auto_approve, load_result, write_result
 
 
@@ -957,10 +957,10 @@ def _rule_problems(repos: Repos) -> list[Problem]:
     """The rule check on the branch at HEAD, called directly, since a dirty tree
     makes `wfctl pre-open` print its stale line over what the check found."""
     from wfctl.evidence import _import_check
-    from wfctl.evidence._pre_open import _Git
+    from wfctl.evidence._pre_open import Git
 
     return _import_check.import_rules(
-        _Git(repos.feature, 30), "604-x", _head(repos), "origin/main",
+        Git(repos.feature, 30), "604-x", _head(repos), "origin/main",
     )
 
 
@@ -1289,7 +1289,7 @@ def test_a_covered_plan_with_a_current_walkthrough_reports_neither_problem(
         )
     checks = dict(CHECKS)
     assert "stale-walkthrough" in checks
-    session = _Git(scoped.root, 30)
+    session = Git(scoped.root, 30)
 
     for name in ("acceptance-coverage", "stale-walkthrough"):
         assert checks[name](session, "42-keep-commits", head, "main") == []

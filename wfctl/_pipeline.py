@@ -335,7 +335,7 @@ MANUAL_PASS_WHY = "a person performs this pass"
 # that file, which `test_packaging.py` catches before release, cannot break a
 # caller that only ever asked the running command. The shipped file records
 # the same value; `test_status_contract.py` is what proves the two agree.
-STATUS_PAYLOAD_VERSION = "1.6"
+STATUS_PAYLOAD_VERSION = "1.7"
 
 # The annotation every spec row carries on a branch that recorded "no spec".
 # The reason itself is carried once, in the payload's `no_spec` key, rather
@@ -1233,6 +1233,11 @@ class PipelineReport:
     # `None` where no feature directory resolved: there is no evidence to digest,
     # and a pass that recorded none is one `find_stall` will not compare.
     evidence_digest: str | None = None
+    # The tracker's answer `build_evidence` already gave, for the readiness
+    # list to reuse. It asks only once review is done
+    # (`open-pr-ends-local-full-verify`), and a second ask would cost every
+    # status call during review a tracker call and could disagree with this one.
+    open_pr: bool = False
     # The branch's recorded "no spec", carried once here rather than copied onto
     # the seven rows it skips. The review panel reads the reason from it. `None`
     # when no "no" is in effect, including one a spec artifact outranks.
@@ -1410,6 +1415,7 @@ def build_report(
         # constants, two of which `status` may be reporting as missing.
         stall=stall,
         evidence_digest=digest_now,
+        open_pr=ev.open_pr if ev is not None else False,
         no_spec=_no_spec(ev, spec_dir),
         uncounted_approvals=tuple(
             UncountedApproval(approval, reason)

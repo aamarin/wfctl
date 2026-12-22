@@ -6,6 +6,7 @@ parse, so they share this rather than disagree about what a row is.
 """
 from __future__ import annotations
 
+import html
 import re
 
 
@@ -18,9 +19,22 @@ _ACCEPTED = re.compile(
     rf"accepted risk\s*\(\s*[^,()]*[^,()\s]\s*,\s*(?:[^()\s]|\([^()]*\)){_PART}*\)\.?"
 )
 _WITHDRAWN = re.compile(rf"withdrawn\s*\((?={_PART}*?\w){_PART}*\)\.?")
-_UNSETTLED = re.compile(r"\b(pending|awaiting|tbd|todo(?!-)|unapproved|not yet)\b|<person>|<where>")
-# A link names a place, and its path can hold any of the words above.
-_LINK = re.compile(r"https?://[^\s()]+")
+# Anything in angle brackets that doesn't open on a space is a template
+# placeholder left unfilled, not only the contract's own `<person>` and
+# `<where>`, whatever it opens on and whatever punctuation it holds, such as
+# `<1-line reason>`, `<maintainer's name>`, or an empty `<>`. `closes` reads
+# the cell with HTML entities decoded first, so an escaped bracket, which a
+# rendered template pasted back leaves, counts as the bracket it stands for. A
+# reason that uses `<` and `>` as comparison signs, with a space after `<`,
+# still closes, so a placeholder written `< reason >` closes as well.
+_UNSETTLED = re.compile(
+    r"\b(pending|awaiting|tbd|todo(?!-)|unapproved|not yet)\b|<(?!\s)[^<>]*>"
+)
+# A link names a place, and its path can hold any of the words above. Links
+# come out first, an autolink with its brackets, so its closing bracket can't
+# end a placeholder. A bare URL stops at a bracket, so a placeholder written
+# onto one, such as `https://host/issues/<number>`, stays behind to be found.
+_LINK = re.compile(r"<https?://[^\s<>]*>|https?://[^\s()<>]+")
 
 
 def closes(disposition: str) -> bool:
@@ -31,7 +45,7 @@ def closes(disposition: str) -> bool:
     A word such as "pending" leaves the row open even in a reason that only
     mentions it, since listing settled work costs less than dropping open work.
     """
-    word = disposition.replace("*", "").strip().lower()
+    word = html.unescape(disposition.replace("*", "")).strip().lower()
     if _UNSETTLED.search(_LINK.sub("", word)):
         return False
     return bool(_ACCEPTED.fullmatch(word) or _WITHDRAWN.fullmatch(word))

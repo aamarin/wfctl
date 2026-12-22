@@ -572,6 +572,13 @@ group's last round, so a finding left in an earlier round isn't caught by
 anything but you. If the fix doesn't belong on this branch, stop and ask the
 user, as Step 1 says. A material finding is the same: apply it or ask.
 
+Start every group that still owes commits without asking. `wfctl status` names
+`/fanning-out-code-review` while one does, and the worktree guard lists those
+groups when it refuses `gh pr create`. Ask the user only about a round that no
+rule requires, and ask about it on its own. If you put a required group and an
+optional round in one question, the required review waits on an answer it
+doesn't need.
+
 **A reviewer that found nothing gets a row, not a tick.** Its `#` cell holds
 `—`, not a number or an empty cell, since there is nothing to number and a
 blank cell in a pipe table looks like an omission. Its Finding cell holds what
@@ -606,7 +613,10 @@ reports:
    "summary": "the guard reads the hook's own directory"},
   {"slot": "c1", "n": 1, "disposition": "rejected",
    "evidence": {"kind": "code", "ref": "wfctl/guard.py:40"},
-   "same_as": "code/001/c2/1"}
+   "same_as": "code/001/c2/1", "material": "no",
+   "requirement": "AC2: the guard refuses a notes push", "decides": "agent",
+   "investigation": {"read": ["wfctl/guard.py:40"],
+                     "ran": ["uv run pytest -q tests/test_guard.py"]}}
 ]
 ```
 
@@ -624,6 +634,14 @@ reports:
    `rule`, unless the trunk's `wfctl.json` sets `file_security_findings`. Mark
    one found outside the security group with `"security": true`, and say with
    `vulnerability` whether it's `confirmed`, a `weakness`, or `not-security`.
+6. A `rejected`, `unverified`, `deferred`, or `escalated` finding needs
+   `material`, `requirement`, and `decides`. If `decides` is `maintainer`, it
+   also needs `decision`. A security finding whose details are withheld needs
+   `material` and `decides` only, and wfctl refuses its `requirement`,
+   `decision_scope`, and `investigation`.
+   [`finding-judgment.md`](../resolving-engineering-findings/references/finding-judgment.md)
+   gives each field's values and when to fill in `origin`, `origin_commit`, and
+   `investigation`.
 
 Then run:
 

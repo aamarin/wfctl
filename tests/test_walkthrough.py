@@ -56,7 +56,7 @@ class Work:
         )
 
     def check(self) -> list[_pre_open.Problem]:
-        session = _pre_open._Git(self.root, 30)
+        session = _pre_open.Git(self.root, 30)
         return _walkthrough.stale_walkthroughs(session, BRANCH, self.head(), "main")
 
 
@@ -274,6 +274,14 @@ def test_an_unrun_walkthrough_with_nobody_named_is_the_agents_to_fix(
 
 @pytest.mark.parametrize("disposition", [
     "accepted risk (maintainer, issue #42)", "withdrawn (merged into O1)",
+    # A placeholder is refused only as a whole word in angle brackets, so an
+    # autolink and a reason using them as comparison signs still close (C53).
+    "accepted risk (maintainer, <https://github.com/aamarin/wfctl/issues/1298>)",
+    "withdrawn (keeps a < b and c > d)",
+    # A bare URL still comes out whole, so a word in its path doesn't hold
+    # the row open now that the URL stops at a bracket.
+    "accepted risk (maintainer, https://github.com/o/r/issues/1298#pending)",
+    "accepted risk (maintainer, &lt;https://github.com/o/r/issues/1298&gt;)",
 ])
 def test_a_person_closing_the_obligation_closes_the_walkthrough(
     work: Work, disposition: str,
@@ -296,6 +304,44 @@ def test_a_person_closing_the_obligation_closes_the_walkthrough(
     "withdrawn pending approval",
     "withdrawn (awaiting the maintainer)",
     "withdrawn (merged into O2) was reverted (O5 is open again)",
+    # The plan contract's own placeholders closed the case when they weren't
+    # `<person>` or `<where>`, so a template left unfilled read as accepted (C53).
+    "accepted risk (<who>, issue #1298)",
+    "accepted risk (<name>, issue #1298)",
+    "accepted risk (maintainer, <link>)",
+    "withdrawn (<reason>)",
+    # Placeholders with punctuation inside still closed, since the first fix
+    # only refused letters, digits, spaces, `_`, and `-` (security run 001).
+    "accepted risk (<maintainer's name>, issue #1298)",
+    "accepted risk (<name.of.person>, issue #1298)",
+    "accepted risk (<name/handle>, issue #1298)",
+    "accepted risk (maintainer, <issue #>)",
+    "withdrawn (<reason?>)",
+    "withdrawn (<reason: scope moved>)",
+    "withdrawn (<…>)",
+    "withdrawn (<...>)",
+    # The second fix still required a letter first, so a placeholder opening
+    # on a digit or a symbol closed, and so did one escaped as HTML, the form a
+    # rendered template pasted back leaves (security run 002, s2).
+    "withdrawn (<1-line reason>)",
+    "withdrawn (<@reason>)",
+    "withdrawn (<_reason_>)",
+    "accepted risk (<#>, issue #1298)",
+    "withdrawn (&lt;reason&gt;)",
+    "accepted risk (&lt;person&gt;, &lt;where&gt;)",
+    # Empty brackets, half-escaped ones, and numeric entities still closed
+    # after that fix (code run 002, c1, c2, and c4).
+    "accepted risk (maintainer, <>)",
+    "accepted risk (<>, issue #1298)",
+    "withdrawn (&lt;reason>)",
+    "withdrawn (<reason&gt;)",
+    "withdrawn (&#60;reason&#62;)",
+    "withdrawn (&#x3c;reason&#x3e;)",
+    # A placeholder written onto a URL was deleted with it, so these closed
+    # (security run 003, s1, s2, and s3).
+    "accepted risk (maintainer, https://github.com/o/r/issues/<number>)",
+    "accepted risk (maintainer, https://host/<where>)",
+    "withdrawn (see https://host/x&lt;reason&gt;)",
 ])
 def test_an_incomplete_closing_disposition_keeps_the_walkthrough_listed(
     work: Work, disposition: str,

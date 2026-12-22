@@ -864,3 +864,146 @@ def test_the_core_runs_only_the_two_remedies_wfctl_prints() -> None:
         "the trunk's `wfctl.json`",
     )
     assert "if the line under it starts `run:`" not in _prose(_CORE)
+
+
+def _granted(path: Path) -> tuple[list[str], list[str]]:
+    """(Bash grants, other tools) from a skill's `allowed-tools` line."""
+    front = path.read_text().split("---")[1]
+    line = next(ln for ln in front.splitlines() if ln.startswith("allowed-tools:"))
+    bash = re.findall(r"Bash\(([^)]*)\)", line)
+    rest = re.sub(r"Bash\([^)]*\)", "", line.removeprefix("allowed-tools:")).split()
+    return bash, rest
+
+
+def test_the_core_grants_every_command_and_file_tool_it_tells_the_agent_to_use() -> None:
+    """#1298 item 14 (CodeRabbit on PR #1297). The list granted only the issue
+    and scope verbs, while the steps send the agent to `wfctl feature-paths`,
+    `wfctl corrections`, the handoff, and the spec and README it has to read
+    before calling a finding nonmaterial. An unattended run stopped at a prompt.
+
+    Only commands the core names in code spans are read, the same way the
+    implement test reads git commands, so the next one added is caught.
+    `wfctl store specs` is named only to say what it pushes, never as a step."""
+    bash, tools = _granted(_CORE)
+    text = _CORE.read_text().split("---", 2)[2]
+    commands = set()
+    for span in re.findall(r"`([^`]*)`", text):
+        span = " ".join(span.split())
+        for tool in ("wfctl ", "git "):
+            start = span.find(tool)
+            if start < 0:
+                continue
+            for part in span[start:].split("|"):
+                part = re.split(r",|\)", part)[0].strip()
+                if part.startswith(tool) and part != "wfctl store specs":
+                    commands.add(part)
+    missing = [
+        c for c in sorted(commands)
+        if not any(c == g or (g.endswith("*") and c.startswith(g[:-1])) for g in bash)
+    ]
+    assert missing == [], f"resolving-engineering-findings doesn't grant {missing}"
+    for tool in ("Read", "Glob", "Grep", "Edit", "Write"):
+        assert tool in tools, f"allowed-tools doesn't grant {tool}"
+
+
+# --- what a consequential finding records (#1298) ---------------------------------
+
+_JUDGMENT = _CORE_DIR / "references" / "finding-judgment.md"
+
+
+def _part(path: Path, heading: str) -> str:
+    """The text under one `## ` heading, up to the next one."""
+    text = path.read_text()
+    assert f"\n## {heading}\n" in text, f"{path.name} has no section {heading!r}"
+    return text.split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]
+
+
+def test_the_finding_guidance_separates_what_every_finding_records_from_what_some_do() -> None:
+    """C14. In #1183's walkthroughs the agent deferred a finding without opening
+    the README it broke, and judged caller skills unaffected before editing
+    them. When questions carry no condition, the agent treats them as a form
+    and fills in every field or none.
+
+    Each conditional question names when it applies and the gap that showed it
+    was needed. The field names the guidance gives are the ones the findings
+    table accepts, so the text can't drift from the code."""
+    from wfctl.evidence import _findings
+
+    text = _JUDGMENT.read_text()
+    every = _part(_JUDGMENT, "What every consequential finding records")
+    for field in ("material", "requirement", "decides", "decision"):
+        assert f"`{field}`" in every, f"the every-finding section doesn't name `{field}`"
+    named = set(re.findall(r"`([a-z_]+)`", text))
+    assert named >= set(_findings.JUDGMENT_FIELDS), \
+        f"the guidance doesn't name {sorted(set(_findings.JUDGMENT_FIELDS) - named)}"
+    for key in _findings.INVESTIGATION_KEYS:
+        assert f"`{key}`" in text, f"the guidance doesn't name investigation `{key}`"
+
+    rows = [line for line in _part(_JUDGMENT, "What some findings record").splitlines()
+            if line.startswith("| ") and not line.startswith("| Question") and "---" not in line]
+    assert len(rows) == 5
+    for line in rows:
+        question, condition, gap = (cell.strip() for cell in line.strip("|").split("|"))
+        assert question and condition and gap, f"a conditional question is missing a cell: {line}"
+        assert condition.startswith(("You ", "The finding", "It ")), \
+            f"{question!r} doesn't say when it applies"
+
+
+def test_step_8_points_at_the_report_shape_and_the_shape_puts_decisions_first() -> None:
+    """C15. The walkthrough reports opened on the investigation, and the
+    decision the maintainer owed came after it. Step 8 sends the agent to the
+    reference. The reference orders the report as what needs the maintainer,
+    the settled table, and the checks line, with the investigation given only
+    on request."""
+    step = _CORE.read_text().split("\n## 8. Report\n", 1)[1].split("\n## ", 1)[0]
+    assert "references/finding-judgment.md" in step
+    shape = " ".join(_part(_JUDGMENT, "What the maintainer reads").split()).lower()
+    order = ["need the maintainer", "a table", "one line", "investigation"]
+    at = [shape.find(phrase) for phrase in order]
+    assert -1 not in at, f"the report shape is missing {[p for p, i in zip(order, at) if i < 0]}"
+    assert at == sorted(at), f"the report shape's parts are out of order: {order}"
+    for phrase in ("what a yes covers", "asks for"):
+        assert phrase in shape, f"the report shape doesn't say {phrase!r}"
+
+
+def test_the_report_lists_open_testing_review_findings_before_the_pr() -> None:
+    """C52 (O43, FR-024). In C76's run 1 the agent named TR-045 - TR-047 as a
+    hold before its first task, then dropped them once wfctl gave it a list of
+    PR holds to repeat. wfctl already records them in the testing review's
+    round, so the "before the PR" part names them from there, ahead of the
+    agent's own dependency judgment, where nothing kept them."""
+    text = _prose(_CORE_DIR / "references" / "finding-judgment.md")
+    named = "undecided findings of the latest testing review round"
+    assert named in text and "findings/testing-review/" in text
+    before, source, judgment = (text.find(p) for p in (
+        "what must hold before the pr", named, "dependency judgment"))
+    assert -1 < before < source < judgment
+
+
+def test_the_report_names_each_fact_its_source_and_what_can_go_on() -> None:
+    """C48 (O40, FR-023). C41's agent named none of its stale checks, and C76's
+    dropped a hold only its own judgment kept once wfctl gave it a list to
+    repeat. The reference lists the facts the report carries in order, says
+    where each comes from, and splits what can go on into four labeled parts,
+    so a list wfctl prints doesn't stand in for the agent's own judgment.
+
+    Two facts are the agent's, since no record holds them (TR-036): whether the
+    maintainer answered a `decides: maintainer` row, and a settled finding's
+    missing materiality, requirement, or decider. The reference has to say the
+    agent labels each one as its own."""
+    part = " ".join(_part(_JUDGMENT, "What the report draws on").split()).lower()
+    facts = ["the decisions waiting on the maintainer", "the settled findings", "the checks",
+             "what can go on now"]
+    at = [part.find(fact) for fact in facts]
+    assert -1 not in at, f"the section doesn't name {[f for f, i in zip(facts, at) if i < 0]}"
+    assert at == sorted(at), f"the facts are out of order: {facts}"
+    for source in ("`findings/", "`wfctl status --json`", "`checks`", "`next_command`"):
+        assert source in part, f"the section doesn't name the source {source}"
+    labels = ["the next pipeline step", "the recorded holds", "what must hold before the pr",
+              "your own dependency judgment"]
+    at = [part.find(label) for label in labels]
+    assert -1 not in at, f"what can go on lacks {[p for p, i in zip(labels, at) if i < 0]}"
+    assert at == sorted(at), f"what can go on is out of order: {labels}"
+    assert "names one step and doesn't show that other work is blocked" in part
+    assert "whether the maintainer has answered" in part
+    assert part.count("as your own") >= 3, "each fact the agent supplies isn't labeled as its own"

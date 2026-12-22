@@ -20,8 +20,15 @@ result recorded before an edit to the test plan or the agreed scope.
 
 ## Go through the agreed criteria
 
-Read `agreed-scope.md` in the folder `wfctl feature-paths` prints, or the issue
-when nothing is saved. For each acceptance criterion in it, say whether it's
+Run `wfctl scope check` first. If it says no scope is recorded, or that the
+issue changed, settle that as
+`.agents/skills/resolving-engineering-findings/references/agreed-scope.md`
+says before you read any criterion. Otherwise an edit made to the issue after
+the branch agreed to its scope counts as a criterion nobody agreed to.
+
+Then read `agreed-scope.md` in the folder `wfctl feature-paths` prints. On a
+branch with no issue, or in a repository with no tracker, nothing is saved, so
+read the criteria from `spec.md`. For each acceptance criterion in it, say whether it's
 met and by what evidence, such as a test, a command's output, or a walkthrough.
 A criterion with no evidence is open, even when every check passes. If the
 agreed outcome needs it, go back and finish it. Otherwise leave it open and

@@ -204,7 +204,9 @@ row per finding, naming each reviewer by its id and model, such as `s3 codex`.
 They can overrule a disposition, and they do that in the conversation. A
 finding you applied is a commit on this branch, which the diff already shows. A
 finding you did not apply was a decision made with that person, and it is
-theirs to carry further.
+theirs to carry further. What to record about each finding you didn't fix, and
+how to report the findings with the maintainer's decisions first, is in
+[`finding-judgment.md`](../resolving-engineering-findings/references/finding-judgment.md).
 
 On MarinVentures/pfms#680 a description that carried the panel gained a row
 with every review round until it held 15, 12 of them findings already applied,

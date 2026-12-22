@@ -21,6 +21,7 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from typer.testing import CliRunner
 
+from tests.fixtures.finding_rows import assessed
 from tests.test_findings import repo
 from tests.test_rounds import plan_report, spec
 from wfctl._plan_review import identity
@@ -1065,7 +1066,7 @@ def test_each_recorded_fix_raises_the_count(repo: Path, spec: Path, monkeypatch:
     table = repo.parent / "table.json"
 
     def record(*rows: dict) -> None:
-        table.write_text(json.dumps(rows))
+        table.write_text(json.dumps(assessed(spec, list(rows))))
         monkeypatch.chdir(repo)
         done = runner.invoke(app, ["review", "findings", "--report", "plan-review", "--file", str(table)])
         assert done.exit_code == 0, done.output

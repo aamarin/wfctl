@@ -35,6 +35,7 @@ from wfctl.core import arch_root, resolve_branch, spec_scan
 
 if TYPE_CHECKING:
     from wfctl import arch as _arch
+    from wfctl._record_gate import GitSession
     from wfctl.arch import Record
 
 # What reading one evidence source concluded. Three values rather than a bool
@@ -1820,6 +1821,403 @@ def facts(
     )
 
 
+# What `checks()` lists: one entry per check wfctl keeps a record of, read now.
+# `state` is readiness, whether the check needs anything before the branch goes
+# on, and `basis` is what ran, so an excused check and a passed one stay apart
+# (`contracts/status-checks.md` in #1298's spec folder).
+CheckState = Literal["current", "needs-run", "waived"]
+CheckBasis = Literal["this-change", "carried", "no-history"]
+
+UNTRACKED_REASON = (
+    "checks wfctl doesn't record aren't listed, such as a command the host "
+    "refused or a run outside wfctl verify"
+)
+# The testing review has no reader with a reason of its own, so these two are
+# the list's (plan.md § Verification readiness, rule 3).
+TESTING_STALE = "the test plan changed since its testing review"
+TESTING_UNREVIEWED = "no testing review recorded"
+TESTING_UNCOVERED = (
+    "no testing review recorded, and waiving the plan review doesn't cover it; "
+    "run `/plan-review`, which runs the testing review first"
+)
+# The scans the pipeline holds a step on (`_scan_hold`), in pipeline order.
+_CHECKED_SCANS = ("clarify", "plan-review", "analyze")
+_PLANNED_REVIEW = re.compile(
+    r"^Reviewed:\s*test-plan\.md\s+\(planned part\)\s+([0-9a-f]{40})\b", re.MULTILINE,
+)
+
+
+class Check(NamedTuple):
+    """One entry of `checks()`. `state` and `basis` are None only on the
+    closing `untracked` entry, which describes the list rather than a check."""
+
+    check: str
+    state: CheckState | None
+    basis: CheckBasis | None
+    reason: str
+    commit: str | None
+
+
+def checks(
+    spec_dir: Path | None, repo_root: Path, agent_dir: Path | None = None,
+    *, pr_open: bool = False,
+) -> list[Check]:
+    """Each check wfctl tracks for the branch, then the fixed `untracked` entry.
+
+    Built from the readers that already gate the branch and never beside them,
+    so a reworded reader moves the list with it. It writes nothing: `status` runs
+    constantly, and a list that wrote while it read would change its evidence.
+
+    A spec folder's checks are listed only when the folder exists. A branch on
+    the no-spec route has no plan, test plan, or scans to review, and listing
+    each as `needs-run` would send the agent to run steps nothing asks for.
+    """
+    from wfctl._review_gate import TIMEOUT
+    from wfctl.evidence._pre_open import Git
+
+    branch = resolve_branch(repo_root)
+    # Passed in by a caller that already holds the branch's state dir, as
+    # `build_evidence` takes it, so a fixture never reads the user's own.
+    agent_dir = agent_dir or _branch_agent_dir(repo_root)
+    session = Git(repo_root, TIMEOUT)
+    found = [_verify_check(repo_root, agent_dir, pr_open)]
+    if spec_dir is not None and spec_dir.is_dir():
+        found += _walkthrough_checks(spec_dir, repo_root, branch, session)
+        plan = _plan_review_check(spec_dir, agent_dir, branch)
+        found += [plan, _testing_review_check(spec_dir, plan.state == "waived")]
+        found += [_scan_check(spec_dir, step) for step in _CHECKED_SCANS]
+    found += _review_checks(repo_root, branch, agent_dir, TIMEOUT)
+    found.append(Check("untracked", None, None, UNTRACKED_REASON, None))
+    return found
+
+
+def _verify_check(repo_root: Path, agent_dir: Path, pr_open: bool = False) -> Check:
+    """Whether the definition of done holds at HEAD, with the commit of the
+    record it read.
+
+    `verification_block` answers for `implement`, where a light pass is enough,
+    so it is the answer only while no light list is declared. With one, the
+    entry reads as `full_verify` does: `current` on a full pass at HEAD, or on a
+    light pass once a PR is open. Otherwise a light pass reads `needs-run`
+    naming the full pass, and a full run that failed at HEAD reads that failure
+    whatever the light record or the PR says.
+
+    The definition of done has no waiver. A record with no verdict, an
+    inconclusive one, is no evidence of any commit (rule 2), and neither is a
+    malformed definition, so both read `no-history`.
+    """
+    from wfctl import _verify
+
+    reason = verification_block(repo_root)
+    commands, errs = _verify.load_config(repo_root)
+    if errs:
+        return Check("verify", "needs-run", "no-history", reason or "", None)
+    if not commands:
+        # Nothing is declared, so nothing is owed and nothing ran.
+        return Check("verify", "current", "no-history", "", None)
+    declared = light_list(repo_root)
+    light = _verify.load_light_record(agent_dir) if declared is not None else None
+    full = _verify.load_record(agent_dir)
+    sha, dirty = _verify.code_identity(repo_root)
+    if declared is not None:
+        full = full if full is not None and full["command"] == commands else None
+        light = light if light is not None and light["command"] == declared else None
+        if full is not None and full["sha"] == sha and not full["dirty"]:
+            block = _record_block(full, commands, sha, dirty)
+            if block is None:
+                return Check("verify", "current", "this-change", "", sha)
+            if _inconclusive(full):
+                return Check("verify", "needs-run", "no-history", f"full run {block}", None)
+            return Check("verify", "needs-run", "this-change", f"full run {block}", sha)
+        if light is not None and _record_block(light, declared, sha, dirty) is None:
+            # The answer `build_evidence` gave, never a second ask, so a status
+            # call during review makes no tracker call. CI runs the full suite on
+            # an open PR's head (`open-pr-ends-local-full-verify`).
+            if pr_open:
+                return Check("verify", "current", "this-change", "", sha)
+            return Check("verify", "needs-run", "this-change", needs_full_pass_text(sha[:7]), sha)
+    records = [r for r in (full, light) if r]
+    if reason is None:
+        passed = [r for r in records if _record_block(r, r["command"], sha, dirty) is None]
+        record = next(iter(passed or records), None)
+        return Check("verify", "current", "this-change", "", record["sha"] if record else None)
+    # The record at HEAD first, since that is the one the reason describes.
+    record = next((r for r in records if r["sha"] == sha), next(iter(records), None))
+    if record is None or _inconclusive(record):
+        return Check("verify", "needs-run", "no-history", reason, None)
+    return Check("verify", "needs-run", "this-change", reason, record["sha"])
+
+
+def _walkthrough_checks(
+    spec_dir: Path, repo_root: Path, branch: str, session: "GitSession",
+) -> list[Check]:
+    """One entry per walkthrough case, read in § The walkthrough waiver's order:
+    `closes` first, then the `ran at` row, then `unrun`.
+
+    Waived first because `closes` accepting every obligation is the answer
+    whatever else the row says, and an accepted risk read by its run would show
+    `current` and hide the risk (FR-018).
+    """
+    from wfctl.evidence import _walkthrough
+    from wfctl.evidence._plan_tables import plan_table
+
+    path = spec_dir / "test-plan.md"
+    if not _file_exists(path):
+        return []
+    plan = path.read_text(encoding="utf-8", errors="replace")
+    evidence = plan_table(plan, "Case evidence")
+    shows = _walkthrough.walkthrough_shows(plan)
+    obligations = {row.get("ID", ""): row for row in plan_table(plan, "Obligations")}
+    unrun = {p.subject.split()[0]: p.subject for p in _walkthrough.unrun(plan)}
+    # `stale_walkthroughs` reads every `ran at` row, walkthrough or not.
+    run_cases = {
+        case for row in evidence if _walkthrough.ran_at(row.get("Evidence", "")) is not None
+        for case in _walkthrough.ids_in(row.get("Case", ""), "C")
+    }
+    said = {
+        case: [r.get("Evidence", "") for r in evidence if case in _walkthrough.ids_in(r.get("Case", ""), "C")]
+        for case in shows.keys() | run_cases
+    }
+    reader = _RunReader(session, repo_root, branch)
+    found = []
+    for case in sorted(said, key=lambda name: (len(name), name)):
+        if not _walkthrough.CASE.fullmatch(case):
+            continue
+        name = f"walkthrough {case}"
+        runs = [value for text in said[case] if (value := _walkthrough.ran_at(text)) is not None]
+        closed = _walkthrough.closed_by(shows.get(case, ""), obligations)
+        if closed is not None:
+            # Basis and commit still come from a run, when there is one.
+            reason = "; ".join(f"{cell} for {obligation}" for obligation, cell in closed)
+            ran = reader.read(case, runs) if runs else _Run("no-history", None, "")
+            found.append(Check(name, "waived", ran.basis, reason, ran.commit))
+        elif runs:
+            ran = reader.read(case, runs)
+            state: CheckState = "needs-run" if ran.reason else "current"
+            found.append(Check(name, state, ran.basis, ran.reason, ran.commit))
+        else:
+            subject = unrun.get(case, f"{case} walkthrough not run")
+            who = _walkthrough.decider(said[case], plan)
+            reason = f"{subject} (decides: {who})" if who else subject
+            found.append(Check(name, "needs-run", "no-history", reason, None))
+    return found
+
+
+def _git_gave_up(error: Exception) -> str:
+    if isinstance(error, subprocess.TimeoutExpired):
+        return f"git timed out after {error.timeout:g}s"
+    return f"git couldn't run: {error}"
+
+
+class _Run(NamedTuple):
+    basis: CheckBasis
+    commit: str | None
+    reason: str
+
+
+class _RunReader:
+    """What a case's `ran at` rows say, through `stale_lines`.
+
+    It also reads the working tree, which `stale_lines` never does. That check
+    gates committed history, and the list describes readiness now, so a fix
+    left uncommitted still makes the run need repeating (#1183's C41).
+    """
+
+    def __init__(self, session: "GitSession", repo_root: Path, branch: str) -> None:
+        self.session = session
+        self.repo_root = repo_root
+        self.branch = branch
+        self._head: str | None = None
+        self._own: frozenset[str] | None = None
+        self._dirty: list[str] | None = None
+
+    def head(self) -> str:
+        if self._head is None:
+            self._head = self.session.run("git", "rev-parse", "HEAD").strip()
+        return self._head
+
+    def own(self) -> frozenset[str] | None:
+        """The branch's own commits, or None when the trunk can't be found."""
+        if self._own is None:
+            try:
+                refs = _review.trunk_refs(self.repo_root, branch=self.branch)
+                self._own = frozenset(_review.branch_commits(self.repo_root, self.head(), refs))
+            except (_review.ReviewError, subprocess.TimeoutExpired, OSError):
+                return None
+        return self._own
+
+    def dirty(self) -> list[str]:
+        if self._dirty is None:
+            from wfctl.evidence import _walkthrough
+
+            self._dirty = _walkthrough.uncommitted_code(self.session)
+        return self._dirty
+
+    def read(self, case: str, runs: list[str]) -> _Run:
+        """The first row whose run needs repeating, or the last row's run."""
+        from wfctl.evidence import _walkthrough
+
+        try:
+            head = self.head()
+            readings = []
+            for value in runs:
+                full = _walkthrough.resolve(self.session, value)
+                lines = _walkthrough.stale_lines(self.session, case, value, head)
+                readings.append((full, lines))
+            dirty = self.dirty()
+        except RuntimeError as e:
+            return _Run("no-history", None, f"git can't read {case}'s run: {e}")
+        except (subprocess.TimeoutExpired, OSError) as e:
+            # `status` is read by every hook and agent, so a slow or missing
+            # git is a reading, never a traceback.
+            return _Run("no-history", None, f"git can't read {case}'s run: {_git_gave_up(e)}")
+        own = self.own()
+        for full, lines in readings:
+            if lines:
+                text = lines[0].split(f"{_walkthrough.CHECK}: ", 1)[-1]
+                in_history = bool(full) and "isn't in this branch's history" not in lines[0]
+                return _Run(self._basis(full, own) if in_history else "no-history", full or None, text)
+        full = readings[-1][0]
+        if dirty:
+            return _Run(self._basis(full, own), full, f"{dirty[0]} has uncommitted changes since it ran")
+        return _Run(self._basis(full, own), full, "")
+
+    @staticmethod
+    def _basis(full: str, own: frozenset[str] | None) -> CheckBasis:
+        # A trunk that can't be found leaves the run unplaced. It is still a
+        # run of this branch's history, which is all `stale_lines` asked.
+        if own is None or full in own:
+            return "this-change"
+        return "carried"
+
+
+def _plan_review_check(spec_dir: Path, agent_dir: Path, branch: str) -> Check:
+    """The plan review: its waivers first, then the report's own rows.
+
+    `plan_review` reads a sign-off as `done`, so read first it would show the
+    sign-off as `current` with no reason (rule 6). The scan is its own entry,
+    so this one reads the report alone.
+    """
+    name = "plan review"
+    declared = _design_exceptions.passes(spec_dir).get("plan.plan-review")
+    if declared is not None:
+        return Check(name, "waived", "this-change", f"step none: {declared}", None)
+    signed = _plan_review.sign_off_reason(
+        agent_dir, branch, _plan_review.identity(spec_dir / "plan.md"),
+    ) if _file_exists(spec_dir / "plan.md") else None
+    if signed is not None:
+        return Check(name, "waived", "this-change", f"sign-off: {signed}", None)
+    if not (spec_dir / _plan_review.REPORT_NAME).is_file():
+        return Check(name, "needs-run", "no-history", PLAN_UNREVIEWED, None)
+    held = _plan_review_report(spec_dir)
+    if held is None:
+        return Check(name, "current", "this-change", "", None)
+    return Check(name, "needs-run", "this-change", held.renders() or "", None)
+
+
+def _testing_review_check(spec_dir: Path, plan_waived: bool) -> Check:
+    """The test plan's latest `Reviewed` line against its planned part now.
+
+    No waiver, and none borrowed. The testing review isn't a pass, so nothing
+    records an exception for it (rule 5), and an exception or a sign-off for the
+    plan review excuses that review alone, since the two share a run but not a
+    requirement. `plan_waived` is the `plan review` entry reading `waived`, which
+    still changes the reason, because an agent reading it beside this entry
+    would otherwise take it as the way past.
+    """
+    name = "testing review"
+    path = spec_dir / "test-plan.md"
+    reviewed = (
+        _PLANNED_REVIEW.findall(path.read_text(encoding="utf-8", errors="replace"))
+        if _file_exists(path) else []
+    )
+    if not reviewed:
+        reason = TESTING_UNCOVERED if plan_waived else TESTING_UNREVIEWED
+        return Check(name, "needs-run", "no-history", reason, None)
+    if reviewed[-1] != _plan_review.planned_part_identity(path):
+        return Check(name, "needs-run", "this-change", TESTING_STALE, None)
+    return Check(name, "current", "this-change", "", None)
+
+
+def _scan_check(spec_dir: Path, step: str) -> Check:
+    """`scan_reason`, which holds the step until its scan shows it ran.
+
+    A plan review declared inapplicable writes no scan, so its scan carries the
+    pass's waiver rather than asking for a review nothing owes. Once the
+    pipeline is past the step, `_scan_hold` only warns about a missing scan,
+    and this entry still reads `needs-run`, since the scan is still missing and
+    the list gates nothing.
+    """
+    if step == "plan-review":
+        declared = _design_exceptions.passes(spec_dir).get("plan.plan-review")
+        if declared is not None:
+            return Check(f"scan {step}", "waived", "this-change", f"step none: {declared}", None)
+    reason = scan_reason(spec_dir, step)
+    if reason is None:
+        return Check(f"scan {step}", "current", "this-change", "", None)
+    basis: CheckBasis = "no-history" if reason == SCAN_MISSING else "this-change"
+    return Check(f"scan {step}", "needs-run", basis, reason, None)
+
+
+def _review_checks(repo_root: Path, branch: str, agent_dir: Path, timeout: float) -> list[Check]:
+    """One entry per required review group, from `unreviewed` read twice.
+
+    With the sign-offs it says what is still owed. Without them it says what a
+    sign-off covers, since `unreviewed` leaves a signed-off commit out and a
+    group read only the first way would show a person's acceptance of
+    unreviewed commits as `current` (rule 6). An unreviewed commit outranks a
+    sign-off, so a group owing one reads `needs-run` whatever else covers it.
+    """
+    from wfctl import _review_config
+
+    try:
+        head = _review.head_commit(repo_root, timeout)
+        trunk_ref = _review.trunk_refs(repo_root, timeout, branch=branch)[0]
+        groups, problems = _review_config.required_at(repo_root, head, trunk_ref, timeout)
+        if problems:
+            return [Check("review", "needs-run", "no-history",
+                          f"can't read the review config: {problems[0]}", None)]
+        reviewed, signed, first_signed = _review.coverage_from_state(agent_dir, groups)
+        owed = _review.unreviewed(
+            repo_root, groups, head, reviewed, signed, first_signed, timeout, branch=branch,
+        )
+        unsigned = _review.unreviewed(repo_root, groups, head, reviewed, (), (), timeout, branch=branch)
+    except (_review.ReviewError, subprocess.TimeoutExpired, OSError) as e:
+        # No group list to name, so one entry stands for all of them rather
+        # than none, which would read as nothing owed.
+        reason = str(e) if isinstance(e, _review.ReviewError) else _git_gave_up(e)
+        return [Check("review", "needs-run", "no-history", reason, None)]
+    found = []
+    for group in groups:
+        name = f"review {group.name}"
+        last = reviewed.get(group.name)
+        if group.name in owed:
+            commits = owed[group.name]
+            basis: CheckBasis = "this-change" if last else "no-history"
+            found.append(Check(name, "needs-run", basis, _not_reviewed(commits), None))
+        elif group.name in unsigned:
+            by = signed[0] if signed else (first_signed[0] if group.first and first_signed else None)
+            covers = _commits(len(unsigned[group.name]))
+            said = f"a person signed off through {by[:7]}" if by else "a person signed off"
+            found.append(Check(name, "waived", "this-change", f"sign-off: {said}; covers {covers}", by))
+        else:
+            found.append(Check(name, "current", "this-change" if last else "no-history", "", last))
+    return found
+
+
+def _commits(count: int) -> str:
+    return "1 commit" if count == 1 else f"{count} commits"
+
+
+def _not_reviewed(commits: tuple[str, ...]) -> str:
+    """How many commits a group owes, naming the oldest few, so the reason
+    says which commits a rerun has to cover."""
+    named = ", ".join(c[:7] for c in commits[:3])
+    more = f", and {len(commits) - 3} more" if len(commits) > 3 else ""
+    return f"{_commits(len(commits))} not reviewed: {named}{more}"
+
+
+
 def build_evidence(
     spec_dir: Path, repo_root: Path, agent_dir: Path | None = None
 ) -> Evidence:
@@ -2536,13 +2934,23 @@ def plan_review(ev: Evidence) -> Assessment:
         accepted = _plan_review.sign_offs(ev.agent_dir, resolve_branch(ev.repo_root))
         if accepted and _plan_review.identity(ev.spec_dir / "plan.md") in accepted:
             return _plan_review_scan(ev) or Assessment("done")
+    return _plan_review_report(ev.spec_dir) or _plan_review_scan(ev) or Assessment("done")
+
+
+def _plan_review_report(spec_dir: Path) -> Assessment | None:
+    """The rows of `plan_review` that read the report, or None when they pass.
+
+    Apart from the sign-off and the scan, which `checks()` reads as their own
+    entries: it needs the report's own answer under a sign-off as well.
+    """
+    report = spec_dir / _plan_review.REPORT_NAME
     recorded = _plan_review.read_report(report)
     if recorded.plan_identity is None:
         return Assessment("in_progress", None, "the review records no plan.md identity")
     # The raw bytes, never `ev.plan_text`, which has fenced blocks and comments
     # blanked and would miss an edit to either. The reviewer hashes the file
     # with `cat <path> | git hash-object --stdin`, which sees every byte.
-    if _plan_review.identity(ev.spec_dir / "plan.md") != recorded.plan_identity:
+    if _plan_review.identity(spec_dir / "plan.md") != recorded.plan_identity:
         return Assessment("in_progress", None, "stale; plan.md changed since the review")
     if recorded.open_blockers is None:
         return Assessment("in_progress", None, "the review records no BLOCKER count")
@@ -2551,7 +2959,7 @@ def plan_review(ev: Evidence) -> Assessment:
             "in_progress", None, f"{recorded.open_blockers} BLOCKER findings open",
             on_finish="review_required",
         )
-    return _plan_review_scan(ev) or Assessment("done")
+    return None
 
 
 def _plan_review_scan(ev: Evidence) -> Assessment | None:

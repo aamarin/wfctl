@@ -28,6 +28,11 @@ def blob(text: str) -> str:
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
+# A decided save names the text it was read from (#1298), and these cases save
+# the issue as `ISSUE` holds it.
+READ = ["--issue-text", blob(ISSUE)]
+
+
 def flat(text: str) -> str:
     return " ".join(text.split())
 
@@ -191,18 +196,6 @@ def test_nothing_saved_says_how_to_save_and_is_not_a_success(branch: Branch) -> 
     assert out.splitlines() == [
         "⚠ scope: no agreed scope is recorded for this branch",
         f"  run: wfctl scope save --issue-text {blob(ISSUE)}",
-    ]
-
-
-def test_nothing_saved_and_an_unread_issue_still_says_how_to_save(
-    branch: Branch, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """C5. With no text there's no id to print."""
-    branch.unread("failed", monkeypatch)
-    code, out = branch.run("check")
-    assert code == 2
-    assert out.splitlines() == [
-        "⚠ scope: no agreed scope is recorded for this branch", "  run: wfctl scope save",
     ]
 
 
@@ -461,7 +454,7 @@ def test_a_save_the_plan_contradicts_needs_the_maintainers_decision(
     assert "the maintainer decides" in flat(" ".join(direct.lines))
     assert branch.saved() == {}
 
-    code, _ = branch.run("save", *DECISION)
+    code, _ = branch.run("save", *DECISION, *READ)
     assert code == 0
     assert "| Andre | issue #42 | The new criterion is wanted |" in (
         branch.folder / _scope.CHANGES).read_text()
@@ -505,11 +498,50 @@ def test_a_save_with_half_a_decision_writes_nothing(
     before = branch.saved()
 
     given = dict(zip((o.removeprefix("--") for o in options[::2]), options[1::2]))
-    direct = _scope.save_scope(branch.root, "42-keep-commits", **given)
+    direct = _scope.save_scope(branch.root, "42-keep-commits", issue_text=blob(ISSUE), **given)
 
     assert (direct.exit_code, direct.refusal) == (1, name)
-    assert branch.run("save", *options)[0] == 1
+    assert branch.run("save", *options, *READ)[0] == 1
     assert branch.saved() == before
+
+
+@pytest.mark.parametrize("how", ["cli", "direct"])
+@pytest.mark.parametrize(("issue_text", "said"), [
+    (None, "--issue-text is missing or empty"),
+    ("", "--issue-text is missing or empty"),
+    ("   ", "--issue-text is missing or empty"),
+    ("<id>", "--issue-text is a placeholder: <id>"),
+])
+def test_a_decided_save_needs_the_issue_text_it_was_read_from(
+    branch: Branch, how: str, issue_text: str | None, said: str,
+) -> None:
+    """C13 (#1298). A decided save with no `--issue-text` saved whatever the
+    issue said at that moment, so the maintainer's decision could cover an edit
+    nobody had read. An empty or placeholder id was refused already, but as a
+    changed text, which sent the agent to read an issue that hadn't changed."""
+    branch.plan(f"| issue #42 | {'b' * 40} |")
+    if how == "cli":
+        given = [] if issue_text is None else ["--issue-text", issue_text]
+        code, out = branch.run("save", *DECISION, *given)
+        assert code == 1
+        assert said in flat(out)
+    else:
+        decided = dict(zip((o.removeprefix("--") for o in DECISION[::2]), DECISION[1::2]))
+        direct = _scope.save_scope(branch.root, "42-keep-commits", issue_text=issue_text, **decided)
+        assert direct.exit_code == 1
+        assert said in flat(" ".join(direct.lines))
+    assert branch.saved() == {}
+
+    assert branch.run("save", *DECISION, "--issue-text", blob(ISSUE))[0] == 0
+
+
+def test_a_save_with_one_decision_option_names_the_missing_issue_text(branch: Branch) -> None:
+    """C13 (#1298). The refusal lists every option the decision needs, so the
+    agent fixes the command once instead of once per option."""
+    code, out = branch.run("save", "--by", "Andre")
+    assert code == 1
+    assert "--issue-text, --where, --reason are missing or empty" in flat(out)
+    assert branch.saved() == {}
 
 
 def test_a_save_over_a_damaged_record_replaces_all_three_files(branch: Branch) -> None:
@@ -517,7 +549,7 @@ def test_a_save_over_a_damaged_record_replaces_all_three_files(branch: Branch) -
     branch.recorded(agreed="old\n")
     assert _scope.save_scope(branch.root, "42-keep-commits").refusal == "record-damaged"
 
-    assert branch.run("save", *DECISION)[0] == 0
+    assert branch.run("save", *DECISION, *READ)[0] == 0
     assert (branch.folder / _scope.AGREED).read_text() == ISSUE
     assert (branch.folder / _scope.JUDGED).read_text() == ISSUE
     assert branch.run("check")[0] == 0
@@ -530,7 +562,7 @@ def test_a_save_from_an_unread_issue_writes_nothing(
     """C55. An empty scope would make every later check report the whole issue
     as new."""
     branch.unread(how, monkeypatch)
-    for options in ([], DECISION):
+    for options in ([], [*DECISION, *READ]):
         code, out = branch.run("save", *options)
         assert code == 2
         assert f"couldn't read issue #42 ({how})" in flat(out)
@@ -934,7 +966,7 @@ def test_a_save_that_stops_partway_is_reported(
     assert code == 2
     assert "scope-changes.md is missing" in flat(out)
     assert branch.run("save")[0] == 1
-    assert branch.run("save", *DECISION)[0] == 0
+    assert branch.run("save", *DECISION, *READ)[0] == 0
     assert branch.run("check")[0] == 0
 
 
@@ -1075,7 +1107,7 @@ def test_a_first_save_is_in_the_body_only_when_the_maintainer_decided_it(branch:
     for name in FILES:
         (branch.folder / name).unlink()
     branch.plan(f"| issue #42 | {'b' * 40} |")
-    branch.run("save", *DECISION)
+    branch.run("save", *DECISION, *READ)
     found = body_findings(branch, "Nothing.\n")
     assert len(found) == 1
     assert "The new criterion is wanted" in found[0]
@@ -1119,3 +1151,78 @@ def test_an_inputs_row_after_a_blank_line_still_counts(branch: Branch) -> None:
 
     assert code == 1
     assert "changed since the test plan was written" in flat(out)
+
+
+# --- #1298: every save wfctl prints for a decision carries the id ---
+
+
+def _saves(lines: list[str] | str) -> list[str]:
+    text = lines if isinstance(lines, str) else "\n".join(lines)
+    return [line.strip() for line in text.splitlines() if "wfctl scope save" in line]
+
+
+@pytest.mark.parametrize("stage", ["damaged", "plan-lists-a-scope", "plan-read-another-text"])
+def test_a_save_printed_for_the_maintainers_decision_carries_the_issue_texts_id(
+    branch: Branch, stage: str,
+) -> None:
+    """#1298 item 10. The printed save left out `--issue-text`, so an edit made
+    while the maintainer decided was saved as their decision, and a damaged
+    record printed no id at all."""
+    if stage == "damaged":
+        branch.recorded(agreed="old\n")
+    elif stage == "plan-lists-a-scope":
+        branch.plan(f"| agreed-scope.md | {blob(ISSUE)} |")
+    else:
+        branch.plan(f"| issue #42 | {'b' * 40} |")
+
+    printed = _saves(_scope.save_scope(branch.root, "42-keep-commits").lines)
+    if stage == "damaged":
+        printed += _saves(branch.check()[1])
+    assert printed, "a refusal that needs the maintainer names the save that settles it"
+    for line in printed:
+        assert f"--issue-text {blob(ISSUE)}" in line, line
+
+    before = branch.saved()
+    branch.issue(LIVE)
+    code, out = branch.run("save", "--issue-text", blob(ISSUE), *DECISION)
+    assert code == 1 and "no longer has the text you read" in flat(out)
+    assert branch.saved() == before
+
+
+def test_a_damaged_record_with_an_unread_issue_prints_no_save_to_run(
+    branch: Branch, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#1298 item 10. With no text there is no id, so the line says to check
+    again rather than offering a save nobody can tie to a text."""
+    branch.recorded(agreed="old\n")
+    branch.unread("failed", monkeypatch)
+    out = branch.check()[1] + "\n".join(_scope.save_scope(branch.root, "42-keep-commits").lines)
+    assert all("--issue-text <id>" in line for line in _saves(out)), out
+
+
+def test_nothing_saved_and_an_unread_issue_prints_no_save_to_run(
+    branch: Branch, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#1298 item 15. The bare `wfctl scope save` it printed saved whatever the
+    issue said once the tracker recovered, with nobody having read it."""
+    branch.unread("failed", monkeypatch)
+    code, out = branch.check()
+    assert code == 2
+    assert _saves(out) == []
+    assert "couldn't read issue #42 (failed)" in flat(out)
+    assert "run `wfctl scope check` again" in flat(out)
+
+
+def test_the_body_keeps_a_decided_first_save_that_a_later_row_covers(branch: Branch) -> None:
+    """#1298 item 11, FR-018 of #1183. A later decision on the same text replaced
+    the maintainer's first save in the list, so the body stopped asking for it."""
+    branch.plan(f"| issue #42 | {'b' * 40} |")
+    assert branch.run("save", "--issue-text", blob(ISSUE), *DECISION)[0] == 0
+    branch.issue(LIVE)
+    assert record(branch, "amended", reason="encryption is wanted").exit_code == 0
+    branch.issue(ISSUE)
+    assert record(branch, "declined", ISSUE, reason="encryption waits after all").exit_code == 0
+
+    found = "\n".join(body_findings(branch, "Nothing.\n"))
+    for reason in ("The new criterion is wanted", "encryption is wanted", "encryption waits"):
+        assert reason in found

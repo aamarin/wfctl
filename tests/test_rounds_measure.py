@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from tests.conftest import folders_of
+from tests.fixtures.finding_rows import assessed
 from tests.test_findings import repo, sha_of, state, withheld_off
 from tests.test_findings_measure import a_run, enrolled, found, ts
 from tests.test_measure_collect import BRANCH, Branch, _epic, branch
@@ -166,7 +167,7 @@ def test_a_round_wfctl_cant_have_written_is_refused_by_every_reader(
     """C70. Recording, status, and measurement each had their own list of checks,
     so one counted a decision with no evidence while another refused the file."""
     reviewed(spec, plan_report(*THREE))
-    record(repo, spec, [decided("PR-002")])
+    record(repo, spec, assessed(spec, [decided("PR-002")]))
     path = spec / "findings" / "plan-review" / "001.json"
     table = json.loads(path.read_text()) | change
     table["entries"][1] |= entry
@@ -189,16 +190,16 @@ def test_every_decision_wfctl_stores_can_be_read_back(
     inputs = {"plan.md": identity(spec / "plan.md")}
     reviewed(spec, plan_report(*((name, "MAJOR", "open") for name in names), inputs=inputs))
     (spec / "plan.md").write_text("second\n")
-    record(repo, spec, [
+    record(repo, spec, assessed(spec, [
         decided("PR-001", "applied", {"kind": "test"}, security=True, commits=[sha_of(repo)]),
         fix("PR-002", "plan.md", identity(spec / "plan.md"), security=True),
         decided("PR-003", "deferred", {"kind": "issue", "ref": "#12"}, summary="a detail"),
         decided("PR-004", "unverified", {"kind": "held"}, security=True),
         decided("PR-005", "unverified", {"kind": "none"}),
         decided("PR-006", "applied", {"kind": "test", "ref": "tests/test_x.py"}, commits=[sha_of(repo)]),
-    ])
+    ]))
     reviewed(spec, plan_report(("PR-003", "MAJOR", "open"), inputs=inputs))
-    record(repo, spec, [decided("PR-003", "unverified", {"kind": "test"}, security=True)])
+    record(repo, spec, assessed(spec, [decided("PR-003", "unverified", {"kind": "test"}, security=True)]))
 
     record(repo, spec, [])
 
@@ -215,8 +216,8 @@ def test_a_summary_and_a_ref_never_reach_the_records(
 ) -> None:
     """C25. The records are published with the specs."""
     reviewed(spec, plan_report(*THREE))
-    record(repo, spec, [decided("PR-001", "rejected", {"kind": "code", "ref": "a/private/path.py:1"},
-                                summary="words someone typed")])
+    record(repo, spec, assessed(spec, [decided("PR-001", "rejected", {"kind": "code", "ref": "a/private/path.py:1"},
+                                summary="words someone typed")]))
 
     path = tmp_path / "records.jsonl"
     rec.write_records(path, records(state, spec))
@@ -403,7 +404,7 @@ def test_saving_a_round_logs_who_created_it_and_a_refused_save_logs_nothing(
     reviewed(spec, plan_report(*THREE))
     saved = spec / "findings" / "plan-review" / "001.json"
 
-    code, said = command(repo, monkeypatch, "--report", "plan-review", table=[decided("PR-001")])
+    code, said = command(repo, monkeypatch, "--report", "plan-review", table=assessed(spec, [decided("PR-001")]))
     assert code == 0, said
     first_checksum = hashlib.sha256(saved.read_bytes()).hexdigest()
     recorded_at = json.loads(saved.read_text())["recorded_at"]
@@ -441,7 +442,7 @@ def test_a_round_is_saved_with_the_warning_when_the_branchs_state_folder_cant_be
     folder.write_text("")
     reviewed(spec, tr_report(("TR-001", "MAJOR", "open")), "testing-review")
 
-    code, said = command(repo, monkeypatch, "--report", "testing-review")
+    code, said = command(repo, monkeypatch, "--report", "testing-review", table=assessed(spec, [], "testing-review"))
 
     assert code == 0, said
     assert (spec / "findings" / "testing-review" / "001.json").is_file()
@@ -461,7 +462,7 @@ def test_a_round_whose_event_cant_be_written_is_saved_and_reads_unknown(
     own_log(repo).mkdir(parents=True)
     reviewed(spec, tr_report(("TR-001", "MAJOR", "open")), "testing-review")
 
-    code, said = command(repo, monkeypatch, "--report", "testing-review")
+    code, said = command(repo, monkeypatch, "--report", "testing-review", table=assessed(spec, [], "testing-review"))
 
     assert code == 0, said
     assert (spec / "findings" / "testing-review" / "001.json").is_file()
@@ -486,7 +487,7 @@ def test_a_round_the_cli_saves_in_a_shared_folder_reads_confirmed_once(
     reviewed(epic, tr_report(("TR-001", "MAJOR", "open")), "testing-review")
 
     for _ in range(2):
-        code, said = command(branch.repo, monkeypatch, "--report", "testing-review")
+        code, said = command(branch.repo, monkeypatch, "--report", "testing-review", table=assessed(epic, [], "testing-review"))
         assert code == 0, said
         assert "⚠" not in said
 
@@ -515,7 +516,7 @@ def test_a_round_its_own_event_confirms_isnt_left_out_when_that_event_is_the_fir
     earlier = datetime.fromtimestamp(datetime.now(timezone.utc).timestamp() - 1, timezone.utc)
     monkeypatch.setattr("wfctl._review.utc_now", lambda: earlier.strftime("%Y-%m-%dT%H:%M:%SZ"))
 
-    code, said = command(branch.repo, monkeypatch, "--report", "testing-review")
+    code, said = command(branch.repo, monkeypatch, "--report", "testing-review", table=assessed(epic, [], "testing-review"))
     assert code == 0, said
 
     summary = _collect.collect(branch.repo, BRANCH).summary
@@ -532,7 +533,7 @@ def save_as(repo: Path, folder: Path, who: str, table: list[dict]) -> None:
     """A save by `who`, which logs to that branch's own state folder, as a
     sibling's `wfctl review findings` would."""
     path = repo.parent / f"{who}-table.json"
-    path.write_text(json.dumps(table))
+    path.write_text(json.dumps(assessed(folder, table)))
     _rounds.record_round(repo, folder, "plan-review", path, core.resolve_agent_dir(repo, who))
 
 
