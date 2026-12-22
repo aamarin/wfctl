@@ -603,3 +603,60 @@ def test_wfctls_own_withholding_keeps_the_branchs_earlier_decision_its_own(
     assert first["ownership"] == {"mark": "confirmed"}
     assert first["by_disposition"] == {"rejected": 1}
     assert first.get("unknown_decisions", 0) == 0
+
+
+def test_a_round_whose_stored_record_is_damaged_stays_in_the_saved_report_as_unknown(
+    branch: Branch, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C67, for FR-010. Code run 008 c1/2, c2/1, and c3/1. A round whose table
+    line in the records file is damaged, with its round file gone, kept its
+    findings out of the confirmed figures (C65). But the ownership block
+    counted unknown rounds from tables only, so `measurement.md` printed no
+    unknown-ownership line and no row for the round, and the only sign of it
+    was a warning in the terminal that ran the measurement. Someone reading
+    the saved report took the measurement as complete."""
+    epic = _epic(branch)
+    monkeypatch.chdir(branch.repo)
+    reviewed(epic, plan_report(*THREE))
+    save_as(branch.repo, epic, BRANCH, [decided("PR-001")])
+    (epic / "plan.md").write_text("# Plan\n")
+    reviewed(epic, plan_report(("PR-001", "BLOCKER", "open"), ("PR-002", "MAJOR", "fixed"),
+                               ("PR-003", "MINOR", "open"), ("PR-004", "MINOR", "open"),
+                               inputs={"plan.md": identity(epic / "plan.md")}))
+    (epic / "plan.md").write_text("# Plan\n\nPR-002 fixed.\n")
+    save_as(branch.repo, epic, BRANCH,
+            [decided("PR-001"), fix("PR-002", "plan.md", identity(epic / "plan.md"))])
+    folder = _collect.collect(branch.repo, BRANCH).folder
+
+    (epic / "findings" / "plan-review" / "002.json").unlink()
+    records = folder / "measurement-records.jsonl"
+    lines = records.read_text().splitlines()
+    second = [i for i, line in enumerate(lines)
+              if '"kind": "finding-table"' in line and '"run": 2,' in line]
+    assert len(second) == 1
+    lines[second[0]] = lines[second[0]][:-1]
+    records.write_text("\n".join(lines) + "\n")
+    collected = _collect.collect(branch.repo, BRANCH)
+    summary, report = collected.summary, (folder / "measurement.md").read_text()
+    ownership, group = summary["ownership"], plan_group(summary)
+
+    assert any("couldn't be read" in warning for warning in collected.warnings)
+    # The confirmed figures are round 1's alone, as they were before the report showed round 2.
+    assert ownership["confirmed"]["rounds"] == 1
+    assert ownership["confirmed"]["findings"] == 3
+    assert ownership["confirmed"]["by_disposition"] == {"rejected": 1}
+    assert (group["fixed"], group["unknown_fixed"], group["unknown"]) == (0, 1, 1)
+    # Round 2 is counted once, as unknown, and its new finding and its fix once each.
+    assert ownership["unknown"] == {"reviews": 0, "rounds": 1}
+    assert ownership["range"]["rounds"] == [1, 2]
+    assert ownership["range"]["findings"] == [3, 4]
+    assert [(r["review"], r["round"], r["ownership"]) for r in summary["rounds"]] == [
+        ("plan-review", 1, {"mark": "confirmed"}),
+        ("plan-review", 2, {"mark": "unknown", "reason": "no-round-record"})]
+    assert sum(r.get("unknown_fixed") or 0 for r in summary["rounds"]) == group["unknown_fixed"]
+    # The saved report, which outlives the terminal, says so.
+    assert ("Unknown ownership: 1 round in the shared spec folder has no evidence tying it to this "
+            "branch, and the confirmed figures leave it out. Counting it, findings would be 4 "
+            "instead of 3.") in report
+    assert any(line.startswith("| plan-review 2 (unknown ownership) |") and "(+1 unknown)" in line
+               for line in report.splitlines())
