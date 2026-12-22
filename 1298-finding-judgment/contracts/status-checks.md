@@ -42,4 +42,12 @@ A `waived` entry's `reason` starts with its authority: `sign-off`, `step none`, 
 
 `waived` means the check was excused, not that it passed. wfctl checks only the disposition's form: an accepted risk naming an agent reads `waived` too, with its text as the reason. The testing review is where the person is checked, and writing the cell changes the test plan's planned part, so the testing review entry reads `needs-run` until it reads the new cell. Nothing else reads as a waiver.
 
+The `verify` entry reads `current` only when the definition of done holds at HEAD. If the repository declares a light list, a light pass finishes `implement` but not the definition of done. In that case the entry reads as the `full-verify` pass does. It is `current` on a full pass at HEAD, or on a light pass once the branch has an open PR, since CI runs the full suite there (`open-pr-ends-local-full-verify`). Without an open PR, a light pass alone reads `needs-run` with `full-verify`'s reason, `light pass at <sha>; the PR needs a full pass — run wfctl verify`. A full run that failed at HEAD reads that failure, even if a later light pass succeeded there or a PR is open.
+
+The `testing review` entry has no waiver of its own. The testing review runs only inside `/plan-review`, though. So if `wfctl step none plan.plan-review` declares that pass inapplicable and the test plan has no `Reviewed` line, the entry reads `waived` with the pass's reason, as `implement` reads it. A `Reviewed` line that has gone stale still reads `needs-run`. This narrows plan.md's "never" for the testing review, and plan.md is left as signed off.
+
+If git fails or times out while an entry is read, the entry reads `needs-run` with `no-history` and says why, and `wfctl status --json` still succeeds.
+
+A `scan <step>` entry follows the step's scan, with two exceptions. If `wfctl step none plan.plan-review` declares the plan review inapplicable, no scan is written, so `scan plan-review` reads `waived` with the same reason as the `plan review` entry. If the pipeline has moved past a step whose scan is missing, it only warns, but the entry still reads `needs-run`, since the scan is still missing and the list gates nothing.
+
 The key is always present, as `facts` is. An entry is never dropped because its state is `current`.
