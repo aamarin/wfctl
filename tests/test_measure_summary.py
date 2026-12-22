@@ -685,7 +685,7 @@ def a_round_table(review: str, number: int, minute: int, *findings: tuple[str, d
     table = {"kind": "finding-table", "id": f"{group}/{number}", "ts": T.format(minute), "source": "review",
              "group": group, "run": number, "availability": "measured"}
     if recorded:
-        table["recorded_at"] = T.format(minute)
+        table |= {"recorded_at": T.format(minute), "checksum": CHECKSUM}
     return [table, *({"kind": "finding", "id": f"{group}/{number:03d}/{name}", "source": "review",
                       "group": group, "run": number, "severity": "major", "status": "open",
                       "ts": T.format(minute), **fields} for name, fields in findings)]
@@ -1043,7 +1043,8 @@ def test_an_unknown_rounds_findings_stay_out_of_every_confirmed_figure() -> None
         *a_round_table("plan-review", 2, 13,
                        a_finding("PR-004", disposition="applied", commits=sha[1:]),
                        a_finding("PR-005", disposition="applied", security=True, vulnerability="confirmed"),
-                       a_finding("PR-006", disposition="applied")))
+                       a_finding("PR-006", disposition="applied")),
+        own_commit(sha[0]))
     found, block = summary["findings"], summary.get("ownership", {})
 
     assert found["security"]["raised"]["per_run"] == {f"{PLAN}/1": 1}
@@ -1054,3 +1055,151 @@ def test_an_unknown_rounds_findings_stay_out_of_every_confirmed_figure() -> None
     assert block.get("confirmed", {}).get("by_disposition") == {"applied": 2, "rejected": 1}
     assert block["range"]["findings"] == [3, 6] and "by_disposition" not in block["range"]
     assert not any("security" in line.lower() for line in _render.render(summary).splitlines())
+
+
+# --- a fix counts as the branch's only on positive evidence (#1038) ------------------
+
+OWN = "d" * 40
+
+
+def own_commit(sha: str = OWN, minute: int = 12) -> dict:
+    """One of the branch's own commits, as `_sources.commit_records` reads it."""
+    return {"kind": "commit", "id": sha, "ts": T.format(minute), "source": "git", "sha": sha}
+
+
+def decided(**fields: object) -> dict:
+    """PR-001 open with the branch's fix decision, which commit `OWN` carries."""
+    return {"disposition": "applied", "commits": [OWN], **fields}
+
+
+def own_round(number: int, minute: int, *findings: tuple[str, dict]) -> list[dict]:
+    return [*a_round_table("plan-review", number, minute, *findings),
+            *logged_round("plan-review", number, minute)]
+
+
+def fixed_in(number: int, minute: int = 13) -> list[dict]:
+    """The branch's own round showing PR-001 fixed, beside a new PR-002."""
+    return own_round(number, minute, a_finding("PR-001", status="fixed"), a_finding("PR-002"))
+
+
+def fixes(summary: dict) -> tuple:
+    """The group's fixed and unknown-fixed counts, and each round's, in order."""
+    group = summary["findings"]["groups"][PLAN]
+    return ((group["fixed"], group.get("unknown_fixed")),
+            [(r["round"], r.get("fixed"), r.get("unknown_fixed")) for r in summary["rounds"]])
+
+
+def round_one(minute: int, **change: object) -> list[dict]:
+    """The round where PR-001 was raised and the fix decided, as `change` leaves it."""
+    table, finding = a_round_table("plan-review", 1, minute, a_finding("PR-001", **decided()))
+    return [{k: v for k, v in (table | change).items() if v is not None}, finding]
+
+
+@pytest.mark.parametrize("first", [
+    pytest.param(lambda: [], id="missing"),
+    pytest.param(lambda: [round_one(8, availability="unavailable", reason="unknown-format")[0],
+                          *logged_round("plan-review", 1, 8)], id="unreadable"),
+    pytest.param(lambda: round_one(2), id="inherited"),
+    pytest.param(lambda: [round_one(2, availability="unavailable", reason="unknown-format")[0]],
+                 id="unreadable-and-inherited"),
+    pytest.param(lambda: [*round_one(8), *logged_round("plan-review", 1, 7)], id="replaced"),
+    pytest.param(lambda: [*round_one(8, recorded_at=None), *logged_round("plan-review", 1, 8)],
+                 id="incomplete-table"),
+    pytest.param(lambda: [*round_one(8), *_sources.event_records([
+        {k: v for k, v in a_round_event(8).items() if k != "checksum"}])], id="incomplete-event"),
+    pytest.param(lambda: [*round_one(8), *logged_round("plan-review", 1, 8, checksum="e" * 64)],
+                 id="changed-since-own-save"),
+])
+def test_a_fix_whose_raising_round_the_branch_cant_show_is_its_own_is_unknown(first) -> None:
+    """A fixed entry in the branch's round counted as its rework unless one
+    more source of doubt was named, so each round s1 - s3 found in run 008
+    with no record of its own (missing, unreadable, inherited) credited the
+    branch with a sibling's fix. A fix counts only when the branch's own
+    rounds show that it raised the finding and decided its fix, and anything
+    less is unknown rather than dropped."""
+    summary = shared(*first(), *fixed_in(2), own_commit())
+
+    assert fixes(summary)[0] == (0, 1)
+    assert (2, 0, 1) in fixes(summary)[1]
+    assert any("| 0 (+1 unknown) |" in line for line in _render.render(summary).splitlines())
+
+
+def test_a_fix_the_branch_raised_and_decided_with_its_own_commit_is_its_own() -> None:
+    """The control for the cases above, so a rule that credits nothing passes none of them."""
+    summary = shared(*own_round(1, 8, a_finding("PR-001", **decided())), *fixed_in(2), own_commit())
+
+    assert fixes(summary) == ((1, 0), [(1, 0, 0), (2, 1, 0)])
+
+
+@pytest.mark.parametrize("decision, credited", [
+    pytest.param({}, False, id="no-decision"),
+    pytest.param({"disposition": "rejected"}, False, id="rejected"),
+    pytest.param(decided(commits=["e" * 40]), False, id="commit-not-on-branch"),
+    pytest.param({"disposition": "applied", "commit_count": 1, "withheld": ["commits"]}, False,
+                 id="commits-withheld"),
+    pytest.param({"disposition": "applied", "evidence_kind": "doc"}, True, id="document-fix"),
+    pytest.param(decided(), True, id="own-commit"),
+])
+def test_an_earlier_open_finding_alone_doesnt_show_the_branch_fixed_it(decision: dict, credited: bool) -> None:
+    """The maintainer's rule: the branch has to have raised the finding and
+    performed the fix. A finding open in the branch's round and fixed in its
+    next one could have been fixed by a sibling's commit, so the fix counts
+    only when the branch's round records a fix decision whose commits are the
+    branch's own, or a document fix wfctl checked when the branch saved it."""
+    summary = shared(*own_round(1, 8, a_finding("PR-001", **decision)), *fixed_in(2), own_commit())
+
+    assert fixes(summary)[0] == ((1, 0) if credited else (0, 1))
+
+
+def test_a_fix_decided_in_a_siblings_round_between_the_branchs_is_unknown() -> None:
+    """The branch raised PR-001 in round 1, a sibling's round 2 decided the
+    fix, and the branch's round 3 shows it fixed. Only the decision shows who
+    performed the fix, and the sibling's round holds it."""
+    summary = shared(*own_round(1, 8, a_finding("PR-001")),
+                     *a_round_table("plan-review", 2, 10, a_finding("PR-001", **decided())),
+                     *fixed_in(3), own_commit())
+
+    assert fixes(summary)[0] == (0, 1)
+
+
+def test_a_round_another_branch_saved_over_is_unknown() -> None:
+    """Gap 1. A sibling that saves the latest round again keeps its
+    `recorded_at`, so the round matched the branch's creating event while it
+    held the sibling's decisions. A round counts as the branch's only while
+    the file matches the checksum of the branch's last save of it."""
+    summary = shared(*a_round_table("plan-review", 1, 8, a_finding("PR-001", **decided())),
+                     *logged_round("plan-review", 1, 8, checksum="e" * 64), own_commit())
+
+    assert rounds_of(summary) == [("plan-review", 1, unknown("round-changed"))]
+    assert summary["findings"]["groups"][PLAN]["by_disposition"] == {}
+
+
+def test_a_round_the_branch_saved_again_stays_its_own() -> None:
+    """Gap 1's control. The branch's own re-record logs the new checksum, so
+    its latest save matches the file."""
+    summary = shared(*a_round_table("plan-review", 1, 8, a_finding("PR-001", **decided())),
+                     *logged_round("plan-review", 1, 8, checksum="e" * 64),
+                     *_sources.event_records([a_round_event(9, number=1, recorded=T.format(8),
+                                                            created=False)]))
+
+    assert rounds_of(summary) == [("plan-review", 1, CONFIRMED)]
+
+
+def test_a_branch_with_its_own_folder_counts_a_carried_fix_as_before() -> None:
+    """Exclusive folders keep their behavior: only the branch writes there, so
+    a fixed entry needs no event or earlier round to count."""
+    summary = _summary.summarize(make(enrollment(), *started(),
+                                      *a_round_table("plan-review", 2, 13, a_finding("PR-001", status="fixed"))))
+
+    assert fixes(summary)[0] == (1, 0)
+
+
+def test_a_fix_commit_that_isnt_the_branchs_leaves_the_effort_list() -> None:
+    """Effort is rework, so the same rule holds: a decision in the branch's
+    round whose commits the branch doesn't hold can't show the branch did the
+    work. It counts as unknown effort, not as the branch's."""
+    summary = shared(*own_round(1, 8, a_finding("PR-001", **decided()),
+                                a_finding("PR-002", **decided(commits=["e" * 40]))), own_commit())
+
+    assert [e["id"] for e in summary["findings"]["effort"]] == [f"{PLAN}/001/PR-001"]
+    assert summary["findings"]["groups"][PLAN].get("unknown_effort") == 1

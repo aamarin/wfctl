@@ -84,7 +84,7 @@ def test_each_rounds_findings_are_counted_by_what_became_of_them(state: Path, tm
 
     assert passes(summary)["plan 1"] == {
         "availability": "measured", "round": 1, "raised": 3, "distinct": 3, "repeated": 0,
-        "duplicates": 0, "fixed": 0, "undecided": 1,
+        "duplicates": 0, "fixed": 0, "unknown_fixed": 0, "undecided": 1,
         "by_disposition": {"applied": 1, "deferred": 1}, "by_evidence": {"doc": 1, "issue": 1}}
     second = passes(summary)["plan 2"]
     assert (second["round"], second["raised"], second["repeated"], second["distinct"]) == (2, 2, 1, 1)
