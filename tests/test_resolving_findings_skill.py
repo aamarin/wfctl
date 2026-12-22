@@ -978,3 +978,32 @@ def test_the_report_lists_open_testing_review_findings_before_the_pr() -> None:
     before, source, judgment = (text.find(p) for p in (
         "what must hold before the pr", named, "dependency judgment"))
     assert -1 < before < source < judgment
+
+
+def test_the_report_names_each_fact_its_source_and_what_can_go_on() -> None:
+    """C48 (O40, FR-023). C41's agent named none of its stale checks, and C76's
+    dropped a hold only its own judgment kept once wfctl gave it a list to
+    repeat. The reference lists the facts the report carries in order, says
+    where each comes from, and splits what can go on into four labeled parts,
+    so a list wfctl prints doesn't stand in for the agent's own judgment.
+
+    Two facts are the agent's, since no record holds them (TR-036): whether the
+    maintainer answered a `decides: maintainer` row, and a settled finding's
+    missing materiality, requirement, or decider. The reference has to say the
+    agent labels each one as its own."""
+    part = " ".join(_part(_JUDGMENT, "What the report draws on").split()).lower()
+    facts = ["the decisions waiting on the maintainer", "the settled findings", "the checks",
+             "what can go on now"]
+    at = [part.find(fact) for fact in facts]
+    assert -1 not in at, f"the section doesn't name {[f for f, i in zip(facts, at) if i < 0]}"
+    assert at == sorted(at), f"the facts are out of order: {facts}"
+    for source in ("`findings/", "`wfctl status --json`", "`checks`", "`next_command`"):
+        assert source in part, f"the section doesn't name the source {source}"
+    labels = ["the next pipeline step", "the recorded holds", "what must hold before the pr",
+              "your own dependency judgment"]
+    at = [part.find(label) for label in labels]
+    assert -1 not in at, f"what can go on lacks {[p for p, i in zip(labels, at) if i < 0]}"
+    assert at == sorted(at), f"what can go on is out of order: {labels}"
+    assert "names one step and doesn't show that other work is blocked" in part
+    assert "whether the maintainer has answered" in part
+    assert part.count("as your own") >= 3, "each fact the agent supplies isn't labeled as its own"
