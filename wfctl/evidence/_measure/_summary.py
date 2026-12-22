@@ -173,6 +173,8 @@ def _leave_out_inherited(by_kind: dict[str, list[dict]], owned: Collection[tuple
 
 
 _CONFIRMED = {"mark": "confirmed"}
+# What `_claims` gives a branch's own folder, where nothing is unproven.
+_NO_CLAIMS: dict[str, set[str]] = {"decision": set(), "fix": set(), "effort": set()}
 
 
 def _unknown(reason: str) -> dict:
@@ -201,16 +203,20 @@ def _ownership(by_kind: dict[str, list[dict]], shared: bool) -> dict:
     results stay unknown even with its write, since only timing pairs it with
     a scan section. A round is confirmed by the one `review-round` event
     that created it, matched on the file's `recorded_at`, which a re-record
-    keeps and a sibling's round of the same number doesn't share. It stays
-    the branch's only while the file matches the checksum the branch's
-    latest save of it logged, since a sibling that saves the same round
-    again keeps its `recorded_at` and writes its own decisions.
+    keeps and a sibling's round of the same number doesn't share.
+
+    A sibling that saves the same round again keeps its `recorded_at` and
+    writes its own decisions, so the round's mark says who raised its
+    findings and nothing about who decided them. `vouched` holds the digest
+    of every entry a save of the branch's own wrote, and of every entry one
+    of its saves rewrote from one already vouched for, which `_claims` reads
+    for each decision.
     """
     passes: dict[str, dict] = {}
     rounds: dict[tuple, dict] = {}
     tables = [t for t in by_kind["finding-table"] if t["group"] in GROUPS]
     if not shared:
-        return {"shared": False,
+        return {"shared": False, "vouched": set(),
                 "passes": {p["id"]: _both_confirmed() for p in by_kind["review-pass"]},
                 "rounds": {(t["group"], t["run"]): dict(_CONFIRMED) for t in tables}}
     for review_pass in by_kind["review-pass"]:
@@ -235,13 +241,26 @@ def _ownership(by_kind: dict[str, list[dict]], shared: bool) -> dict:
         elif not (table.get("recorded_at") and creating[0].get("recorded_at")) or (
                 instant(table["recorded_at"]) != instant(creating[0]["recorded_at"])):
             mark = _unknown("round-event-mismatch")
-        elif not table.get("checksum") or table["checksum"] != [
-                e for e in saves if instant(e["recorded_at"]) == instant(table["recorded_at"])][-1]["checksum"]:
-            mark = _unknown("round-changed")
         else:
             mark = dict(_CONFIRMED)
         rounds[(table["group"], table["run"])] = mark
-    return {"shared": True, "passes": passes, "rounds": rounds}
+    return {"shared": True, "passes": passes, "rounds": rounds, "vouched": _vouched(logged)}
+
+
+def _vouched(saves: list[dict]) -> set[str]:
+    """Every entry digest the branch's own saves wrote, and every one they
+    rewrote from a digest already vouched for. A rewrite of a sibling's entry,
+    such as stripping its details, vouches for nothing."""
+    found = {d for e in saves for d in e.get("decisions") or ()}
+    pairs = [tuple(p) for e in saves for p in e.get("rewrote") or ()]
+    grown = True
+    while grown:
+        grown = False
+        for old, new in pairs:
+            if old in found and new not in found:
+                found.add(new)
+                grown = True
+    return found
 
 
 def _ownership_block(shared: bool, reviews: list[dict], rounds: list[dict], groups: dict) -> dict:
@@ -284,10 +303,12 @@ def _usage(amount: float, unit: str, availability: str, reason: str | None, attr
     return value(amount, unit, "agent", availability=availability, attribution=attribution, reason=reason)
 
 
-def _time_order(record: dict) -> tuple[bool, datetime, str]:
-    """By instant, since `.900Z` sorts before `Z` as text. Untimed records first."""
+def _time_order(record: dict) -> tuple[bool, datetime, int, str]:
+    """By instant, since `.900Z` sorts before `Z` as text. Untimed records
+    first. Events in one second keep their order in the log."""
     ts = record.get("ts")
-    return (bool(ts), instant(ts) if ts else datetime.min, record["id"])
+    seq = record.get("seq")
+    return (bool(ts), instant(ts) if ts else datetime.min, seq if type(seq) is int else -1, record["id"])
 
 
 def _seconds(start: str, end: str) -> float:
@@ -596,16 +617,18 @@ def _counts(own: list[dict]) -> dict:
     }
 
 
-def _round_counts(own: list[dict], unproven: Collection[str] = ()) -> dict:
+def _round_counts(own: list[dict], claims: dict[str, set[str]] = _NO_CLAIMS) -> dict:
     """One round's counts, or every round's together.
 
     Only an open finding is raised, since a report carries each fixed one
     forward for good. Fixed and undecided come from the latest round that has
     the defect, under whatever ID, so one decided later doesn't stay undecided
     in the total. Two findings linked within that round each count, since each
-    needs its own decision. A finding in `unproven` counts as an unknown fix,
-    never as the branch's (`_unproven_fixes`).
+    needs its own decision. A decision or a fix `claims` can't show is the
+    branch's counts as unknown, never as the branch's (`_claims`).
     """
+    unproven = claims["fix"]
+    decided = [f for f in own if f["id"] not in claims["decision"]]
     defects = _defects(own)
     last: dict[str, int] = {}
     for finding in own:
@@ -614,11 +637,12 @@ def _round_counts(own: list[dict], unproven: Collection[str] = ()) -> dict:
     latest = [f for f in own if f["run"] == last[defects[f["id"]]]]
     return {
         **_counts([f for f in own if f["status"] == "open"]),
-        "by_disposition": dict(Counter(f["disposition"] for f in own if f.get("disposition"))),
+        "by_disposition": dict(Counter(f["disposition"] for f in decided if f.get("disposition"))),
         "fixed": sum(1 for f in latest if f["status"] == "fixed" and f["id"] not in unproven),
         "unknown_fixed": sum(1 for f in latest if f["status"] == "fixed" and f["id"] in unproven),
-        "undecided": sum(1 for f in latest
-                         if f["status"] == "open" and not f.get("disposition")),
+        "undecided": sum(1 for f in latest if f["status"] == "open" and not f.get("disposition")
+                         and f["id"] not in claims["decision"]),
+        "unknown_decisions": sum(1 for f in own if f["id"] in claims["decision"]),
     }
 
 
@@ -644,64 +668,93 @@ def _own_commits(decision: dict, commits: Collection[str]) -> bool:
     return bool(named) and "commits" not in decision.get("withheld", []) and set(named or ()) <= set(commits)
 
 
-def _unproven_fixes(by_kind: dict[str, list[dict]], group: str, marks: dict) -> set[str]:
-    """The fixed findings in the branch's confirmed rounds that its own rounds
-    don't show it raised and fixed, which count as unknown fixes.
+def _claims(by_kind: dict[str, list[dict]], marks: dict) -> dict[str, set[str]]:
+    """The findings in the branch's confirmed rounds whose decision, fix, or
+    fix effort its own records don't show is its own, by finding ID. Every
+    figure reads these three sets, so none applies a weaker version of the
+    rule than another (`measurement-evidence-kept-with-specs`).
 
-    In a shared folder a report carries every finding forward, so a fixed
-    entry in the branch's round can be a sibling's work. A fix is the
-    branch's only when three things hold. Every round before the one that
-    first raised the defect can be read, so nothing earlier raised it. That
-    round is the branch's own. And the round just before the defect first
-    reads fixed is the branch's own, holding it open with an applied or
-    accepted decision whose fix commits are all the branch's, or a document
-    fix wfctl checked when the branch saved it. A missing, unreadable,
-    inherited, replaced, or changed round confirms none of these, so the
-    fix it would support is unknown. In a branch's own folder every fix is
-    its own, as before.
+    In a shared folder several branches' saves build up one round file, and
+    a report carries every finding forward. So a round the branch created
+    can hold a sibling's decision, and a fixed entry in it a sibling's work.
+
+    1. A decision is the branch's when its round is and a save of the
+       branch's own wrote the entry as it now reads (`_vouched`).
+    2. A fix is the branch's when every round before the defect was first
+       raised can be read, so nothing earlier raised it, that first round is
+       the branch's, and the latest round before the fix that still holds
+       the defect open is the branch's and holds its applied or accepted
+       decision. That decision's fix commits are all the branch's, or it's a
+       document fix wfctl checked when the branch saved it.
+    3. Fix effort is the branch's when its decision is, its commits are all
+       the branch's, and the branch raised the defect, as in item 2.
+
+    A missing, unreadable, inherited, replaced, or sibling-written record
+    confirms none of these, so what it would support is unknown. In a
+    branch's own folder every decision, fix, and effort is its own, as before.
     """
+    unproven: dict[str, set[str]] = {"decision": set(), "fix": set(), "effort": set()}
     if not marks["shared"]:
-        return set()
+        return unproven
     commits = {c["sha"] for c in by_kind["commit"]}
-    tables = {t["run"]: t for kind in ("inherited-table", "finding-table") for t in by_kind[kind]
-              if t["group"] == group}
-    findings = [f for kind in ("inherited-finding", "finding") for f in by_kind[kind] if f["group"] == group]
-    defects = _defects(findings)
-    runs: dict[str, dict[int, list[dict]]] = defaultdict(lambda: defaultdict(list))
-    for finding in findings:
-        runs[defects[finding["id"]]][finding["run"]].append(finding)
+    for group in GROUPS:
+        tables = {t["run"]: t for kind in ("inherited-table", "finding-table") for t in by_kind[kind]
+                  if t["group"] == group}
+        findings = [f for kind in ("inherited-finding", "finding") for f in by_kind[kind] if f["group"] == group]
+        defects = _defects(findings)
+        runs: dict[str, dict[int, list[dict]]] = defaultdict(lambda: defaultdict(list))
+        for finding in findings:
+            runs[defects[finding["id"]]][finding["run"]].append(finding)
 
-    def own(run: int) -> bool:
-        table = tables.get(run)
-        return (table is not None and table["availability"] == "measured"
-                and marks["rounds"].get((group, run)) == _CONFIRMED)
+        def own(run: int) -> bool:
+            table = tables.get(run)
+            return (table is not None and table["availability"] == "measured"
+                    and marks["rounds"].get((group, run)) == _CONFIRMED)
 
-    def fixed_by_branch(decision: dict) -> bool:
-        if decision["status"] != "open" or decision.get("disposition") not in _FIX_DISPOSITIONS:
-            return False
-        if decision.get("commits") or decision.get("commit_count"):
-            return _own_commits(decision, commits)
-        return decision.get("evidence_kind") == "doc"
+        def decided(finding: dict) -> bool:
+            return own(finding["run"]) and finding.get("digest") in marks["vouched"]
 
-    def proven(defect: str) -> bool:
-        held = runs[defect]
-        first = min(held)
-        fixed = min(run for run, found in held.items() if any(f["status"] == "fixed" for f in found))
-        return (all(tables.get(run, {}).get("availability") == "measured" for run in range(1, first))
-                and own(first) and own(fixed - 1)
-                and any(fixed_by_branch(f) for f in held.get(fixed - 1, [])))
+        def raised(defect: str) -> bool:
+            first = min(runs[defect])
+            return (all(tables.get(run, {}).get("availability") == "measured" for run in range(1, first))
+                    and own(first))
 
-    return {f["id"] for f in findings if f["status"] == "fixed" and own(f["run"])
-            and not proven(defects[f["id"]])}
+        def fixed_by_branch(decision: dict) -> bool:
+            if (decision["status"] != "open" or decision.get("disposition") not in _FIX_DISPOSITIONS
+                    or not decided(decision)):
+                return False
+            if decision.get("commits") or decision.get("commit_count"):
+                return _own_commits(decision, commits)
+            return decision.get("evidence_kind") == "doc"
+
+        def fixed(finding: dict) -> bool:
+            held = runs[defects[finding["id"]]]
+            still_open = [run for run, found in held.items() if run < finding["run"]
+                          and any(f["status"] == "open" for f in found)]
+            return (bool(still_open) and raised(defects[finding["id"]]) and own(max(still_open))
+                    and any(fixed_by_branch(f) for f in held[max(still_open)]))
+
+        for finding in findings:
+            if not own(finding["run"]):
+                continue
+            if not decided(finding):
+                unproven["decision"].add(finding["id"])
+            if finding["status"] == "fixed" and not fixed(finding):
+                unproven["fix"].add(finding["id"])
+            if (finding.get("commits") or finding.get("commit_count")) and not (
+                    decided(finding) and _own_commits(finding, commits) and raised(defects[finding["id"]])):
+                unproven["effort"].add(finding["id"])
+    return unproven
 
 
-def _round_result(table: dict, findings: list[dict], unproven: Collection[str] = ()) -> dict:
+def _round_result(table: dict, findings: list[dict], claims: dict[str, set[str]] = _NO_CLAIMS) -> dict:
     """What was decided in one round, from its group's findings."""
     if table["availability"] != "measured":
         return {"availability": "unavailable", "reason": table.get("reason")}
     own = [f for f in findings if f["run"] == table["run"]]
-    return {"availability": "measured", "round": table["run"], **_round_counts(own, unproven),
-            "by_evidence": dict(Counter(f["evidence_kind"] for f in own if f.get("evidence_kind")))}
+    return {"availability": "measured", "round": table["run"], **_round_counts(own, claims),
+            "by_evidence": dict(Counter(f["evidence_kind"] for f in own if f.get("evidence_kind")
+                                        and f["id"] not in claims["decision"]))}
 
 
 def _round_entries(by_kind: dict[str, list[dict]], marks: dict) -> list[dict]:
@@ -711,10 +764,10 @@ def _round_entries(by_kind: dict[str, list[dict]], marks: dict) -> list[dict]:
     tables = sorted((t for t in by_kind["finding-table"] if t["group"] in GROUPS),
                     key=lambda t: (t["group"], t["run"]))
     found = {group: [f for f in by_kind["finding"] if f["group"] == group] for group in GROUPS}
-    unproven = {group: _unproven_fixes(by_kind, group, marks) for group in GROUPS}
+    claims = _claims(by_kind, marks)
     return [{"review": t["group"].removesuffix(".md"), "round": t["run"],
              "ownership": marks["rounds"][(t["group"], t["run"])],
-             **_round_result(t, found[t["group"]], unproven[t["group"]])}
+             **_round_result(t, found[t["group"]], claims)}
             for t in tables]
 
 
@@ -829,14 +882,16 @@ def _effort(findings: dict[str, dict], by_kind: dict[str, list[dict]],
     return found
 
 
-def _security(findings: dict[str, dict]) -> dict:
-    """Security findings, counted from fields that disclose nothing."""
+def _security(findings: dict[str, dict], claims: dict[str, set[str]] = _NO_CLAIMS) -> dict:
+    """Security findings, counted from fields that disclose nothing. Only a
+    decision `claims` shows is the branch's counts among its decisions."""
     own = [f for f in findings.values() if f.get("security")]
+    decided = [f for f in own if f["id"] not in claims["decision"]]
     defects = _defects(findings.values())
     # A round's report carries each fixed finding forward, which raises nothing.
     raised = [f for f in own if f.get("status") != "fixed"]
     by_evidence: dict[str, Counter[str]] = defaultdict(Counter)
-    for finding in own:
+    for finding in decided:
         if finding.get("disposition") and finding.get("evidence_kind"):
             by_evidence[finding["disposition"]][finding["evidence_kind"]] += 1
     return {
@@ -850,7 +905,7 @@ def _security(findings: dict[str, dict]) -> dict:
         "confirmed": len({defects[f["id"]] for f in own
                           if f.get("vulnerability") == "confirmed"}),
         "unknown_classification": sum(1 for f in raised if not f.get("vulnerability")),
-        "by_disposition": dict(Counter(f["disposition"] for f in own if f.get("disposition"))),
+        "by_disposition": dict(Counter(f["disposition"] for f in decided if f.get("disposition"))),
         "by_evidence": {k: dict(v) for k, v in by_evidence.items()},
     }
 
@@ -867,22 +922,18 @@ def _findings(by_kind: dict[str, list[dict]], marks: dict) -> dict:
     readable = [f for f in by_kind["finding"] if (f["group"], f["run"]) not in unread]
     findings = {f["id"]: f for f in readable if (f["group"], f["run"]) not in doubtful}
     unknown = [f for f in readable if (f["group"], f["run"]) in doubtful]
-    # Effort is rework, so a round's fix commits count only when they're the
-    # branch's own, by the rule `_unproven_fixes` holds a fix to.
-    commits = {c["sha"] for c in by_kind["commit"]}
-    unproven_effort = {name for name, f in findings.items() if marks["shared"] and f["group"] in GROUPS
-                       and (f.get("commits") or f.get("commit_count")) and not _own_commits(f, commits)}
+    claims = _claims(by_kind, marks)
     groups: dict[str, dict] = {}
     for group in sorted({f["group"] for f in readable}):
         own = [f for f in findings.values() if f["group"] == group]
         if group not in GROUPS:
             groups[group] = _counts(own)
             continue
-        groups[group] = {**_round_counts(own, _unproven_fixes(by_kind, group, marks)),
+        groups[group] = {**_round_counts(own, claims),
                          "unknown": _round_counts([f for f in unknown if f["group"] == group])["distinct"],
-                         "unknown_effort": sum(1 for f in own if f["id"] in unproven_effort)}
-    return {"groups": groups, "security": _security(findings),
-            "effort": _effort(findings, by_kind, unproven_effort)}
+                         "unknown_effort": sum(1 for f in own if f["id"] in claims["effort"])}
+    return {"groups": groups, "security": _security(findings, claims),
+            "effort": _effort(findings, by_kind, claims["effort"])}
 
 
 def _reviews(by_kind: dict[str, list[dict]], calls: list[dict], marks: dict) -> list[dict]:

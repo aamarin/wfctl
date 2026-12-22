@@ -27,7 +27,7 @@ from .._folders import FINDINGS_FILE, ReviewFolders, report_name
 from .._findings import (
     DISPOSITIONS, FORMAT, ID, KINDS, RULE, SEVERITIES, SHA, VULNERABILITIES, WITHHELD, finding_lines,
 )
-from .._rounds import GROUPS, REVIEWS, ROUND_ID, round_files, round_problem
+from .._rounds import GROUPS, REVIEWS, ROUND_ID, entry_digest, round_files, round_problem
 from ._records import finite, instant, is_utc, step_name
 
 _EVENT_FIELDS = ("step", "group", "run", "head", "sha", "exit", "duration", "auto_approve", "continued",
@@ -46,21 +46,28 @@ _AUTHORIZATION_FIELDS = ("issue", "authorization", "delivery", "added", "approve
 # for its type, since a round number written as text would otherwise confirm
 # a round wfctl never logged.
 #
-# The checksum is required but never compared. A round's identity is its
-# `recorded_at`, set once when the round is created. Later saves rewrite the
-# file, so a checksum that no longer matches can't tell a correction from
-# another branch's write. It's required because wfctl always writes it, so
-# an entry without one is incomplete, and an incomplete entry never confirms
-# a round (`measurement-evidence-kept-with-specs`).
+# The checksum is required but not compared. A round's identity is its
+# `recorded_at`, set once when the round is created, and whose each decision
+# is comes from the entry digests in `decisions` and `rewrote`, since several
+# branches' saves build up one file. It's required because wfctl always
+# writes it, so an entry without one is incomplete, and an incomplete entry
+# never confirms a round (`measurement-evidence-kept-with-specs`).
 _ROUND_CHECKS: dict[str, Callable[[object], bool]] = {
     "review": lambda v: v in REVIEWS,
     "round": lambda v: type(v) is int and v >= 1,
     "created": lambda v: isinstance(v, bool),
-    "checksum": lambda v: isinstance(v, str) and bool(re.fullmatch(r"[0-9a-f]{64}", v)),
+    "checksum": lambda v: _is_digest(v),
 }
 _ROUND_EVIDENCE: dict[str, Callable[[object], bool]] = {
     "recorded_at": is_utc,
+    "decisions": lambda v: isinstance(v, list) and all(_is_digest(d) for d in v),
+    "rewrote": lambda v: isinstance(v, list) and all(
+        isinstance(p, list) and len(p) == 2 and all(_is_digest(d) for d in p) for p in v),
 }
+
+
+def _is_digest(value: object) -> bool:
+    return isinstance(value, str) and bool(re.fullmatch(r"[0-9a-f]{64}", value))
 
 
 def _round_fields(event: dict) -> dict:
@@ -111,7 +118,7 @@ def may_be_anothers(records: Iterable[dict], own: Path, old: Path | None, branch
 
 def event_records(events: list[dict]) -> list[dict]:
     records = []
-    for event in events:
+    for seq, event in enumerate(events):
         ts, name = event.get("ts"), event.get("event")
         if not is_utc(ts) or not isinstance(name, str):
             continue
@@ -137,8 +144,10 @@ def event_records(events: list[dict]) -> list[dict]:
         for count in ("tasks_total", "tasks_incomplete"):
             if type(event.get(count)) is int and event[count] >= 0:
                 kept[count] = event[count]
+        # `seq` is the event's place in the log, which orders events in one
+        # second, and stays out of the ID since a log read alone renumbers it.
         records.append({"kind": "event", "id": f"{ts}/{name}/{digest}", "ts": ts, "source": "wfctl",
-                        "event": name, **kept})
+                        "event": name, "seq": seq, **kept})
     return records
 
 
@@ -552,11 +561,6 @@ def _round_records(spec_dir: Path) -> list[dict]:
             # the round.
             if recorded:
                 record["recorded_at"] = recorded
-            # The file as it is now, which a round's ownership compares with
-            # the checksum the branch's latest save of it logged.
-            checksum = _file_checksum(path)
-            if checksum:
-                record["checksum"] = checksum
             reason = None
             if table.get("format", FORMAT) != FORMAT:
                 reason = "unknown-format"
@@ -570,16 +574,12 @@ def _round_records(spec_dir: Path) -> list[dict]:
                 records.append({**record, "availability": "unavailable", "reason": reason})
                 continue
             records.append({**record, "availability": "measured"})
-            records += [{**finding, "status": entry["status"], "ts": ts} for entry in table["entries"]
+            # The digest of the entry as it is now, which a save of the
+            # branch's own logged only if that save wrote this decision.
+            records += [{**finding, "status": entry["status"], "ts": ts, "digest": entry_digest(entry)}
+                        for entry in table["entries"]
                         if (finding := _finding(entry, group, number, ROUND_ID)) is not None]
     return records
-
-
-def _file_checksum(path: Path) -> str | None:
-    try:
-        return hashlib.sha256(path.read_bytes()).hexdigest()
-    except OSError:
-        return None
 
 
 def _modified(path: Path) -> str:

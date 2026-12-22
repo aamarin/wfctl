@@ -102,8 +102,12 @@ def _shared_rounds(rounds: list[dict]) -> list[str]:
         if found.get("unknown_fixed"):
             # A fix the branch's rounds can't show it made, which a bare count would claim.
             counts[2] += f" (+{found['unknown_fixed']} unknown)"
-        rows.append((name, *counts, _findings(found["by_disposition"])
-                     if found["availability"] == "measured" else found["reason"]))
+        decisions = (_findings(found["by_disposition"]) if found["availability"] == "measured"
+                     else found["reason"])
+        if found.get("unknown_decisions"):
+            # A decision no save of the branch's wrote, which a bare list would claim.
+            decisions += f" (+{found['unknown_decisions']} unknown)"
+        rows.append((name, *counts, decisions))
     return ["", "## Review rounds", "",
             *_table(("Round", "Raised", "Repeated", "Fixed", "Undecided", "Decisions"), rows, "")]
 

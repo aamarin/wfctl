@@ -67,6 +67,23 @@ _TABLE_HINT = "Fix the table, then run again with the same --file. Nothing was w
 _ROUND_HINT = "Restore the file, then record again. Nothing was written."
 
 
+def entry_digest(entry: dict) -> str:
+    """The digest of one round entry as written, which the save that wrote it
+    logs and a measurement reads off the file to tell whose decision it is."""
+    return hashlib.sha256(json.dumps(entry, sort_keys=True).encode()).hexdigest()
+
+
+@dataclass(frozen=True)
+class Written:
+    """What one save wrote, for the branch's event log. `decisions` holds the
+    entries it decided or added, and `rewrote` each entry it changed without
+    deciding, before and after, so a decision it only carried or stripped
+    stays whoever's it was."""
+
+    decisions: tuple[str, ...]
+    rewrote: tuple[tuple[str, str], ...]
+
+
 @dataclass(frozen=True)
 class Reported:
     """One finding as the reviewer's report gives it."""
@@ -400,13 +417,15 @@ def record_round(repo_root: Path, spec_dir: Path, review: str, table: Path, stat
     """
     # On the folder, not on a file in it, since `wfctl store specs` pushes every file there.
     with locked(spec_dir):
-        saved, created, recorded_at = _record(repo_root, spec_dir, review, table)
+        saved, created, recorded_at, written = _record(repo_root, spec_dir, review, table)
         # Inside the lock, so a sibling's save can't rewrite the file between
         # the save and the checksum the event gives for it.
         try:
             state_dir.mkdir(parents=True, exist_ok=True)
             core.append_event(state_dir, "review-round", review=review, round=saved.round,
-                              created=created, recorded_at=recorded_at, checksum=_checksum(saved.path))
+                              created=created, recorded_at=recorded_at, checksum=_checksum(saved.path),
+                              decisions=list(written.decisions),
+                              rewrote=[list(pair) for pair in written.rewrote])
         except OSError:
             # The round is saved, and failing now would invite a re-record that
             # changes nothing. The caller warns instead.
@@ -414,8 +433,10 @@ def record_round(repo_root: Path, spec_dir: Path, review: str, table: Path, stat
     return saved
 
 
-def _record(repo_root: Path, spec_dir: Path, review: str, table: Path) -> tuple[RecordedRound, bool, str]:
-    """The saved round, whether this save created it, and its `recorded_at`."""
+def _record(repo_root: Path, spec_dir: Path, review: str,
+            table: Path) -> tuple[RecordedRound, bool, str, Written]:
+    """The saved round, whether this save created it, its `recorded_at`, and
+    which entries the save wrote."""
     data, reported = load_report(spec_dir, review)
     digest = hashlib.sha256(data).hexdigest()
     listed = _list_every_round(spec_dir) if review == PLAN else {}
@@ -451,15 +472,22 @@ def _record(repo_root: Path, spec_dir: Path, review: str, table: Path) -> tuple[
         # stops anywhere after this leaves a number that shows a later loss.
         listed |= dict.fromkeys(rewritten, _NO_CHECKSUM)
         _write_list(spec_dir, listed)
+    decided = [entry_digest(e) for e in entries if e["finding"] in rows or e["finding"] not in before]
+    carried = [(entry_digest(before[e["finding"]]), entry_digest(e)) for e in entries
+               if e["finding"] not in rows and e["finding"] in before]
+    stripped = [e for _, _, other in rounds for e in other["entries"]
+                if e["id"] in elsewhere and not e.get("withheld")]
+    was = [entry_digest(e) for e in stripped]
     # Before this round's record, so a failure between the two leaves less stored.
     withhold_elsewhere(rounds, elsewhere)
+    rewrote = [(old, new) for old, new in [*carried, *zip(was, map(entry_digest, stripped))] if old != new]
     core.write_atomic(path, json.dumps(record, indent=2) + "\n")
     if review == PLAN:
         # Only the rounds this save wrote get a checksum. One that had none before
         # never gets one, since nothing vouches for it.
         _write_list(spec_dir, listed | {n: _checksum(p) for n, p in round_files(spec_dir, PLAN) if n in vouched})
     saved = RecordedRound(review, number, len(entries), len(_undecided(entries)), path, True)
-    return saved, current is None, recorded_at
+    return saved, current is None, recorded_at, Written(tuple(decided), tuple(rewrote))
 
 
 def _rows(table: list[object], reported: list[Reported]) -> dict[str, dict]:
