@@ -1,6 +1,6 @@
 # Evaluation scan for #1304
 
-This is an `evaluation`, the kind of scan file written when a branch's result is research. It proposes a reusable method for collecting evidence of how a developer thinks about and solves engineering problems, from every project they authorize. Coverage rows A to L come from the issue's scope and acceptance criteria, and they were written down before any check ran. Rows M to P come from the independent review's requests, rows Q and R from the maintainer's acceptance, and rows S to U from the principles the maintainer set after the first code review. They were added with those changes. Nothing here changes wfctl, designs shared infrastructure, or approves reading anyone's history.
+This is an `evaluation`, the kind of scan file written when a branch's result is research. It proposes a reusable method for collecting evidence of how a developer thinks about and solves engineering problems, from every project they authorize. Coverage rows A to L come from the issue's scope and acceptance criteria, and they were written down before any check ran. Rows M to P come from the independent review's requests, rows Q and R from the maintainer's acceptance, rows S to U from the principles the maintainer set after the first code review, and row V from the maintainer's later clarification about the two periods. They were added with those changes. Nothing here changes wfctl, designs shared infrastructure, or approves reading anyone's history.
 
 ## Session 2026-12-22
 
@@ -40,6 +40,7 @@ We recommend not building a collector yet. #1305 can use this method with throwa
 | S | Who wrote the code is recorded apart from whose choice it was, so AI-generated code can still show the developer's confirmed judgment | Resolved on synthetic decisions (findings 3 and 5) |
 | T | A wrong AI marker can be corrected with its history kept, and unresolved conflicts stay unknown | Resolved on synthetic decisions (finding 3) |
 | U | The rules are the same for every kind of source, including a repository someone else owns | Resolved on synthetic sources of each kind (finding 1) |
+| V | Development from before the developer used AI is analyzed first, and apart from AI-assisted development | Resolved by reasoning (finding 14). It wasn't tested |
 
 ### Findings
 
@@ -461,6 +462,36 @@ They would have four limits:
 
 #1043 is separate research with its own goal, which is improving the questions agents ask. This is an observation for whoever works on either issue. It adds no requirement to #1043, and neither issue waits on the other.
 
+#### 14. History from before AI is analyzed first, and on its own
+
+A developer's history can cover two periods. In the first, they worked without AI. In the second, an agent may have proposed the design, written the code, or both. The maintainer asked on 2026-12-22 for the two to be analyzed separately, starting with the first.
+
+**The developer says when they started using AI, for each project.** The date goes in the private source list (finding 1), and it only decides which analysis a decision belongs to:
+
+1. A decision made before the date belongs to the pre-AI period.
+2. A decision made on or after it belongs to the AI-assisted period. So does every decision in a project with no date, since we can't rule out an agent there.
+3. If a decision from before the date has a sign of an agent, the report lists it and asks the developer whether the date or the sign is wrong. It counts in neither period until they answer.
+
+**A date doesn't prove who wrote something.** A commit from the pre-AI period can still be a colleague's work, copied code, or a bot's change, and Git lets anyone set a commit's date. Every decision still needs the developer's own answers (finding 3), and it's grouped and counted by the same rules (findings 4 and 5). The four permissions don't change either (finding 2).
+
+**The pre-AI period comes first.** We look there for engineering decisions, recurring practices, approaches to solving problems, and the reasoning behind them. No agent influenced those choices, so there's one less explanation to rule out. A team rule, a framework, or a colleague can still explain them. There are no agent transcripts from this period, so the reasoning has to come from commit messages, pull requests, reviews, and design records. When none of them gives a reason, it stays unknown unless the developer supplies it.
+
+**In the AI-assisted period, each decision also records who contributed what:**
+
+| Contribution | What it covers | What it can support |
+| --- | --- | --- |
+| The developer's original reasoning | A goal, constraint, design, or reason they gave before the agent proposed anything on that point | A claim about their judgment |
+| The developer's evaluation of a recommendation | A recommendation they rejected, corrected, or accepted, with any reason they gave | A claim about their judgment if they rejected or corrected it. Accepting it isn't making the choice (finding 3), so it's kept as an observation |
+| The agent's contribution | The code, alternatives, and reasons the agent supplied | Nothing about the developer |
+
+One decision can have all three. For example, the developer asks for stored data to survive a failed write, the agent proposes two ways to do it, and the developer rejects one because it locks the table. The order of messages in a transcript suggests which is which, and the developer confirms it. Without a transcript or an answer, the contribution stays unknown. This record describes a decision and never replaces a counting condition, so the developer still has to confirm that the choice was theirs.
+
+**The two periods are counted separately.** A candidate needs its three decisions within one period, and the report gives each period its own counts and unknown share. If the same pattern reaches the threshold in both, the report says so. If it appears only in the AI-assisted period, the agent's influence is listed as a competing explanation.
+
+We recommend that #1305 finish the pre-AI period before it starts on the AI-assisted one, within its existing effort limit. If the time runs out, the AI-assisted period is reported as deferred. If too little of the pre-AI history can be confirmed, that period's result is inconclusive.
+
+No script tested these rules.
+
 ### #1304's acceptance criteria
 
 | Criterion | Status | Evidence |
@@ -516,6 +547,8 @@ The maintainer then approved another revision on 2026-12-22, after the first cod
 2. The developer can correct a wrong AI marker, the record keeps the correction and where it came from, and unresolved conflicts stay unknown (finding 3).
 3. Withdrawing either reading or storage takes the source out of active evidence (finding 6).
 4. The rules apply the same way to every source, including external repositories (finding 1).
+
+The maintainer added a clarification later that day. Development from before they used AI is analyzed first, and AI-assisted development is evaluated separately. The authorship and permission requirements stay the same, and a date alone doesn't prove authorship (finding 14).
 
 The acceptance covers the research method only. The pilot, interviews, history analysis, paid runs, and the design and implementation of a collector each need their own approval. The amendment to `private-history-selection` was never approved, and the record isn't part of this change.
 
