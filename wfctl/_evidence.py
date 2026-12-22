@@ -1892,9 +1892,10 @@ def _verify_check(repo_root: Path, agent_dir: Path) -> Check:
 
     `verification_block` answers for `implement`, where a light pass is enough,
     so it is the answer only while no light list is declared. With one, the
-    entry is `current` only on a full pass at HEAD, as `full_verify` reads it: a
-    light pass reads `needs-run` naming the full pass, and a full run that failed
-    at HEAD reads that failure whatever the light record says.
+    entry reads as `full_verify` does: `current` on a full pass at HEAD, or on a
+    light pass once a PR is open. Otherwise a light pass reads `needs-run`
+    naming the full pass, and a full run that failed at HEAD reads that failure
+    whatever the light record or the PR says.
 
     The definition of done has no waiver. A record with no verdict, an
     inconclusive one, is no evidence of any commit (rule 2), and neither is a
@@ -1924,6 +1925,11 @@ def _verify_check(repo_root: Path, agent_dir: Path) -> Check:
                 return Check("verify", "needs-run", "no-history", f"full run {block}", None)
             return Check("verify", "needs-run", "this-change", f"full run {block}", sha)
         if light is not None and _record_block(light, declared, sha, dirty) is None:
+            # Asked only here, as `build_evidence` asks it, so no other reading
+            # waits on the tracker. CI runs the full suite on an open PR's head
+            # (`open-pr-ends-local-full-verify`).
+            if open_pr(repo_root):
+                return Check("verify", "current", "this-change", "", sha)
             return Check("verify", "needs-run", "this-change", needs_full_pass_text(sha[:7]), sha)
     records = [r for r in (full, light) if r]
     if reason is None:
@@ -1992,6 +1998,12 @@ def _walkthrough_checks(
     return found
 
 
+def _git_gave_up(error: Exception) -> str:
+    if isinstance(error, subprocess.TimeoutExpired):
+        return f"git timed out after {error.timeout:g}s"
+    return f"git couldn't run: {error}"
+
+
 class _Run(NamedTuple):
     basis: CheckBasis
     commit: str | None
@@ -2025,7 +2037,7 @@ class _RunReader:
             try:
                 refs = _review.trunk_refs(self.repo_root, branch=self.branch)
                 self._own = frozenset(_review.branch_commits(self.repo_root, self.head(), refs))
-            except _review.ReviewError:
+            except (_review.ReviewError, subprocess.TimeoutExpired, OSError):
                 return None
         return self._own
 
@@ -2050,6 +2062,10 @@ class _RunReader:
             dirty = self.dirty()
         except RuntimeError as e:
             return _Run("no-history", None, f"git can't read {case}'s run: {e}")
+        except (subprocess.TimeoutExpired, OSError) as e:
+            # `status` is read by every hook and agent, so a slow or missing
+            # git is a reading, never a traceback.
+            return _Run("no-history", None, f"git can't read {case}'s run: {_git_gave_up(e)}")
         own = self.own()
         for full, lines in readings:
             if lines:
@@ -2097,15 +2113,22 @@ def _plan_review_check(spec_dir: Path, agent_dir: Path, branch: str) -> Check:
 def _testing_review_check(spec_dir: Path) -> Check:
     """The test plan's latest `Reviewed` line against its planned part now.
 
-    No waiver: the testing review isn't a pass, so nothing can record an
-    exception for it (rule 5).
+    The testing review isn't a pass, so nothing records an exception for it
+    alone (rule 5). It runs only inside `/plan-review`, though, so when that
+    pass is declared inapplicable and no review ever ran, the entry carries the
+    pass's waiver, as `implement` reads it. A review that ran and went stale
+    still reads `needs-run`, since it shows the plan moved after it.
     """
     name = "testing review"
     path = spec_dir / "test-plan.md"
-    if not _file_exists(path):
-        return Check(name, "needs-run", "no-history", TESTING_UNREVIEWED, None)
-    reviewed = _PLANNED_REVIEW.findall(path.read_text(encoding="utf-8", errors="replace"))
+    reviewed = (
+        _PLANNED_REVIEW.findall(path.read_text(encoding="utf-8", errors="replace"))
+        if _file_exists(path) else []
+    )
     if not reviewed:
+        declared = _design_exceptions.passes(spec_dir).get("plan.plan-review")
+        if declared is not None:
+            return Check(name, "waived", "this-change", f"step none: {declared}", None)
         return Check(name, "needs-run", "no-history", TESTING_UNREVIEWED, None)
     if reviewed[-1] != _plan_review.planned_part_identity(path):
         return Check(name, "needs-run", "this-change", TESTING_STALE, None)
@@ -2155,10 +2178,11 @@ def _review_checks(repo_root: Path, branch: str, agent_dir: Path, timeout: float
             repo_root, groups, head, reviewed, signed, first_signed, timeout, branch=branch,
         )
         unsigned = _review.unreviewed(repo_root, groups, head, reviewed, (), (), timeout, branch=branch)
-    except _review.ReviewError as e:
+    except (_review.ReviewError, subprocess.TimeoutExpired, OSError) as e:
         # No group list to name, so one entry stands for all of them rather
         # than none, which would read as nothing owed.
-        return [Check("review", "needs-run", "no-history", str(e), None)]
+        reason = str(e) if isinstance(e, _review.ReviewError) else _git_gave_up(e)
+        return [Check("review", "needs-run", "no-history", reason, None)]
     found = []
     for group in groups:
         name = f"review {group.name}"

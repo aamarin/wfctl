@@ -97,6 +97,9 @@ class Work:
         monkeypatch.setenv("WFCTL_SPEC_DIR", str(self.root / "specs"))
         monkeypatch.setenv("WFCTL_REPO_ROOT", str(self.root))
         monkeypatch.chdir(self.root)
+        # No case reaches the tracker. `pr` is what the open-PR lookup answers.
+        self.pr: tuple[str | None, str] = (None, "none")
+        monkeypatch.setattr(_evidence, "_branch_change", lambda root, branch: self.pr)
         self.state = use_state_folder(monkeypatch, self.root / ".agent-runs", self.root, BRANCH)
         self.spec = self.root / "specs" / BRANCH
         self.spec.mkdir(parents=True)
@@ -646,6 +649,76 @@ def test_a_walkthrough_escalated_by_id_names_who_its_escalation_says_decides(
     assert entry["reason"].endswith(f"({who})")
 
 
+@pytest.mark.parametrize("plan", ["no review line", "no test plan"])
+def test_the_testing_review_is_waived_when_the_plan_review_is_declared_inapplicable(
+    work: Work, plan: str,
+) -> None:
+    """The testing review runs only inside `/plan-review`, so once that pass is
+    declared inapplicable nothing can ever clear the entry, and `implement`
+    already reads the exception as "the plan has no testing review" (code run
+    001, c1)."""
+    if plan == "no test plan":
+        (work.spec / "test-plan.md").unlink()
+    else:
+        work.test_plan(reviewed=None)
+    result = runner.invoke(
+        app, ["step", "none", "plan.plan-review", "--reason", "a one-line plan"],
+    )
+    assert result.exit_code == 0, result.output
+
+    assert work.entry("testing review") == {
+        **work.entry("plan review"), "check": "testing review",
+    }
+
+
+def test_a_stale_testing_review_still_needs_a_run_under_a_plan_review_exception(
+    work: Work,
+) -> None:
+    """A review that ran and then went stale is evidence the plan moved, so the
+    exception doesn't excuse it."""
+    work.test_plan(reviewed="earlier")
+    result = runner.invoke(
+        app, ["step", "none", "plan.plan-review", "--reason", "a one-line plan"],
+    )
+    assert result.exit_code == 0, result.output
+
+    entry = work.entry("testing review")
+
+    assert (entry["state"], entry["reason"]) == ("needs-run", TESTING_STALE)
+
+
+def _times_out(*args: Any, **kwargs: Any) -> Any:
+    raise subprocess.TimeoutExpired(["git"], 5)
+
+
+def test_a_walkthrough_whose_git_read_times_out_reads_needs_run(
+    work: Work, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`checks()` reads git with a 5s timeout, and the timeout escaped the
+    `RuntimeError` it caught, so a slow git ended `wfctl status --json` with a
+    traceback every hook and agent reads (code run 001, c1)."""
+    work.test_plan({"O1": "planned"}, {"C9": "O1"}, {"C9": f"ran at {work.head()}"})
+    monkeypatch.setattr(_walkthrough, "stale_lines", _times_out)
+
+    entry = work.entry("walkthrough C9")
+
+    assert (entry["state"], entry["basis"], entry["commit"]) == ("needs-run", "no-history", None)
+    assert "timed out" in entry["reason"]
+
+
+def test_a_review_read_that_times_out_reads_needs_run(
+    work: Work, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The same escape on the review coverage read, which `status` made with no
+    timeout before the list existed."""
+    monkeypatch.setattr(_review, "head_commit", _times_out)
+
+    entry = work.entry("review")
+
+    assert (entry["state"], entry["basis"], entry["commit"]) == ("needs-run", "no-history", None)
+    assert "timed out" in entry["reason"]
+
+
 def test_a_testing_review_of_an_older_planned_part_reads_needs_run(work: Work) -> None:
     """C40. The testing review has no waiver, so an old `Reviewed` line reads
     `needs-run` with the text the plan gives it."""
@@ -687,6 +760,31 @@ def test_a_light_pass_beside_a_failed_full_run_reads_the_failure(work: Work) -> 
 
     assert (entry["state"], entry["basis"], entry["commit"]) == ("needs-run", "this-change", head)
     assert "full run" in entry["reason"] and "fail" in entry["reason"]
+
+
+def test_a_light_pass_with_an_open_pr_reads_current(work: Work) -> None:
+    """Once a PR is open, CI runs the full suite on every push, so a light pass
+    at HEAD is enough (`open-pr-ends-local-full-verify`), as `full_verify`
+    reads it. Asking for a full local run there held every post-PR review fix
+    on a run the record waived (code run 001, c1)."""
+    work.pr = ("#77 open", "ok")
+    head = _declare_light(work, [["false"]])
+    _verify.perform(work.state, work.root, BRANCH, light=True)
+
+    matches(work.entry("verify"), check="verify", state="current", basis="this-change",
+            reason="", commit=head)
+
+
+def test_a_failed_full_run_at_head_outranks_an_open_pr(work: Work) -> None:
+    """CI would fail on the same commit, so the open PR doesn't excuse it."""
+    work.pr = ("#77 open", "ok")
+    head = _declare_light(work, [["false"]])
+    _verify.perform(work.state, work.root, BRANCH)
+    _verify.perform(work.state, work.root, BRANCH, light=True)
+
+    entry = work.entry("verify")
+
+    assert (entry["state"], entry["commit"]) == ("needs-run", head)
 
 
 def test_a_full_pass_with_a_light_list_declared_reads_current(work: Work) -> None:
