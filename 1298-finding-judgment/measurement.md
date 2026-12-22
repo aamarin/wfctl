@@ -81,8 +81,8 @@
 | testing 9 | 10 | 1 | 28 | 4 | 6 applied |
 | testing 10 | unavailable | unavailable | unavailable | unavailable | not-recorded |
 
-- Verify runs: 10, of which 10 passed
-- Sign-offs: 3
+- Verify runs: 11, of which 11 passed
+- Sign-offs: 4
 - PR: 1,375
 
 ## What it cost
@@ -105,10 +105,10 @@
 | plan 8 | 23,548 | unavailable |
 | testing 1 | 21,691 | unavailable |
 | testing 2 | 15,340 | unavailable |
-| testing 3 | 15,340 | unavailable |
+| testing 3 | counted in testing 2 | unavailable |
 | testing 4 | 17,404 | unavailable |
 | testing 5 | 27,266 | unavailable |
-| testing 6 | 27,266 | unavailable |
+| testing 6 | counted in testing 5 | unavailable |
 | testing 7 | 35,445 | unavailable |
 | testing 8 | 35,256 | unavailable |
 | testing 9 | 33,781 | unavailable |
@@ -116,42 +116,44 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 8,570 | measured |
-| tokens.cache_write | 12,648,048 | measured |
-| tokens.cache_read | 650,955,499 | measured |
-| tokens.output | 2,458,503 | measured |
-| calls | 4,220 | measured |
-| agent_time | 35,119 | measured |
-| agent_effort | 52,509 | partial |
+| tokens.input | 8,788 | measured |
+| tokens.cache_write | 13,092,526 | measured |
+| tokens.cache_read | 666,125,953 | measured |
+| tokens.output | 2,512,154 | measured |
+| calls | 4,328 | measured |
+| agent_time | 36,135 | measured |
+| agent_effort | 53,525 | partial |
 | uncertain_effort | 1,785 | measured |
-| measuring_time | 6 | measured |
-| waiting_time | 129,974 | measured |
-| prompts | 166 | measured |
+| measuring_time | 31 | measured |
+| waiting_time | 136,768 | measured |
+| prompts | 179 | measured |
 | compactions | 2 | measured |
 | review_time | 2,147 | partial |
-| restarts | 20 | measured |
+| restarts | 22 | measured |
 | session_start | 2026-12-20T15:48:56Z | measured |
-| session_end | 2026-12-22T15:27:30Z | measured |
+| session_end | 2026-12-22T19:19:01Z | measured |
 | pr_opened | 1,375 | measured |
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
-| unattributed | 483 | 243819 | — | — | 7192 |
+| unattributed | 577 | 281150 | — | — | 7807 |
 | planning | 439 | 224978 | 0 | 224978 | 3376 |
-| verification | 308 | 186489 | 0 | 186489 | 6667 |
+| verification | 322 | 202809 | 0 | 202809 | 7015 |
 | correction | 771 | 403970 | 0 | 403970 | 7657 |
 | review | 1122 | 806400 | 760119 | 46281 | 13474 |
 | implementation | 1097 | 592847 | 0 | 592847 | 12069 |
 
-- Attributed: 90% of output tokens (31% recorded, 59% inferred)
-- Unattributed: no-evidence-after-review 91,079, no-step-event 171, pass-findings-not-recorded 125,479, run-never-completed 27,090
+- Attributed: 89% of output tokens (30% recorded, 59% inferred)
+- Unattributed: no-evidence-after-review 128,410, no-step-event 171, pass-findings-not-recorded 125,479, run-never-completed 27,090
 - Usage collection: measured
 
 | Position | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
 | unknown | 2 | 171 | 7 |
 | planning | 1489 | 1027534 | 16789 |
-| implementation | 2729 | 1430798 | 33639 |
+| implementation | 2750 | 1437504 | 33714 |
+| complete | 76 | 42216 | 833 |
+| pre-open | 11 | 4729 | 55 |
 
 A recorded stage comes from a record that names the call, such as a review report. An inferred one comes from a rule reading flags and timing. Position is the pipeline step, and stage is what the call was doing. Waiting time includes reading, so it's an upper bound on the person's effort.
 

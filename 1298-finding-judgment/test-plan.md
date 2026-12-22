@@ -239,9 +239,9 @@ The walkthrough cases, which wfctl reads. The table above keeps the earlier resu
 
 | Case | Test | Evidence |
 | --- | --- | --- |
-| C12 | walkthrough | Ran at cf19e010: `tests/test_scope_callers.py` passes (37 tests), and no commit after T040's contract edits changed `wfctl scope`, `wfctl pre-open`, or `wfctl check-body` |
-| C27 | walkthrough | Ran at cf19e010: `rerun-rubric.md` still hashes to `a00ce4b5f9249f65a278241e8f93041a8bbea2ba`, and it gives C26, C41, C65, C75, and C76 each a section, the cited-source rule, the report order, and what each grader receives |
-| C49 | walkthrough | Ran at cf19e010: the PR body names each unmet criterion (C65, C76, C26 with the four walkthroughs and C31, C41, C75, C7, and the communication grade), its failed walkthrough evidence where a run failed, and the issue that carries the rest (#1298, #1351, #1038, #1062) |
+| C12 | walkthrough | Ran at 7f2b8a53: `tests/test_scope_callers.py` passes (37 tests), and no commit after T040's contract edits, including the merge of `main`, changed `wfctl scope`, `wfctl pre-open`, or `wfctl check-body` |
+| C27 | walkthrough | Ran at 7f2b8a53: `rerun-rubric.md` still hashes to `a00ce4b5f9249f65a278241e8f93041a8bbea2ba`, and it gives C26, C41, C65, C75, and C76 each a section, the cited-source rule, the report order, and what each grader receives |
+| C49 | walkthrough | Ran at 7f2b8a53: the PR body names each unmet criterion (C65, C76, C26 with the four walkthroughs and C31, C41, C75, C7, and the communication grade), its failed walkthrough evidence where a run failed, and the issue that carries the rest (#1298, #1351, #1038, #1062) |
 | C1 | walkthrough | Not run. The maintainer froze #1298's scope for a partial delivery on 2026-12-22 and authorized no paid reruns, so O1 and O15 stay unverified and this PR doesn't close #1298. Next action: rerun once the maintainer approves the spend. Decides: maintainer |
 | C2 | walkthrough | Not run on the final code. Run 1 on 2026-12-21 failed. O2 and O15 stay unverified for the same reason as C1, and this PR doesn't close #1298. Next action: rerun once the maintainer approves the spend. Decides: maintainer |
 | C3 | walkthrough | Not run, with the four required walkthroughs. O3 and O15 stay unverified for the same reason as C1, and this PR doesn't close #1298. Next action: rerun once the maintainer approves the spend. Decides: maintainer |
