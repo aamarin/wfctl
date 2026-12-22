@@ -20,8 +20,8 @@ No other field is written, so the event never carries a summary, a path, or type
 
 ## Records (`measurement-records.jsonl`)
 
-1. An `event` record for `review-round` keeps the five fields above, with `review`, `round`, `created`, and `checksum` checked for type. If a line is missing one or has a wrong type, the record keeps none of them, so it confirms nothing. The checksum is required because wfctl always writes it, so a line without one is incomplete, and the accepted record says an incomplete entry never confirms a round. It's never compared with the file, since a round's identity is its `recorded_at` (research R3) and later saves rewrite the file.
-2. A round's `finding-table` record gains `recorded_at`, the file's own value, or nothing when the file has none.
+1. An `event` record for `review-round` keeps the five fields above, with `review`, `round`, `created`, and `checksum` checked for type. If a line is missing one or has a wrong type, the record keeps none of them, so it confirms nothing. The checksum is required because wfctl always writes it, so a line without one is incomplete, and the accepted record says an incomplete entry never confirms a round. A round's identity is its `recorded_at` (research R3). The checksum in the branch's latest event for the round is compared with the file, so a round someone else saved since then confirms nothing.
+2. A round's `finding-table` record gains `recorded_at`, the file's own value, or nothing when the file has none, and `checksum`, the SHA-256 of the file as collected, or nothing when the file can't be read. A table stored without a checksum confirms no round in a shared folder.
 3. A `review-pass` record gains `wrote`, which is `true` when the reviewer's write of its review file is in the branch's logs and `false` when the pass comes only from a read of the skill. Collecting rebuilds every pass from the kept records, so every stored pass carries it, and the format stays `measure-records 2`. A pass without it reads as no write.
 
 Every record is kept whatever its ownership, as FR-021 requires. Only the summary's confirmed totals leave anything out.
@@ -35,11 +35,12 @@ A mark is `{"mark": "confirmed"}` or `{"mark": "unknown", "reason": R}`. The rea
 3. `no-round-event`: a round with no creating event.
 4. `conflicting-round-events`: two or more creating events for one round.
 5. `round-event-mismatch`: the event's `recorded_at` differs from the file's, or the file has none.
-6. `unknown-ownership`: on `tokens`, for a review whose `review` mark is unknown.
+6. `round-changed`: the file has no checksum, or its checksum differs from the branch's latest `review-round` event for the round, so someone else saved it after the branch did.
+7. `unknown-ownership`: on `tokens`, for a review whose `review` mark is unknown.
 
 A field whose value isn't known holds `{"availability": "unavailable", "reason": R}`. A pass's `dispositions` already uses this shape when no round is recorded, so no new shape is added.
 
-In a branch with its own folder every mark is `confirmed`, and every field keeps the value it has today.
+A folder is shared when the branch reads another feature's folder, as an epic's child does. An epic's own folder is shared too once its `delivery.md` gives an issue to another branch, or names no issue wfctl can read, since its children save their rounds there. The rules then apply to every round in the folder, including rounds recorded before wfctl logged `review-round` events, and those read `unknown`. In a branch whose folder no other branch uses, every mark is `confirmed`, and every field keeps the value it has today.
 
 ## Review entry (`measurement.json`, `reviews[]`)
 
@@ -68,16 +69,17 @@ The summary has a `rounds` list beside `reviews`, with one entry for each plan a
 | `ownership` | A mark, with a reason when unknown |
 | counts, `by_evidence` | What `_round_dispositions` computes today |
 
-A round is confirmed when the branch's events hold exactly one creating `review-round` event for that review and round, and its `recorded_at` equals the file's (research R3). In a branch with its own folder every round is confirmed. An unknown round keeps its counts in its entry, so the per-round evidence stays in the summary.
+A round is confirmed when the branch's events hold exactly one creating `review-round` event for that review and round, its `recorded_at` equals the file's, and the file's checksum equals the one in the branch's latest event for the round (research R3). In a branch whose folder no other branch uses, every round is confirmed. An unknown round keeps its counts in its entry, so the per-round evidence stays in the summary.
 
 ## Existing figures that count only confirmed records
 
-Each figure below counts findings from confirmed rounds and from review group runs, and nothing else. In a branch with its own folder that is every finding, so the figures don't change.
+Each figure below counts findings from confirmed rounds and from review group runs, and nothing else. In a branch whose folder no other branch uses, that is every finding, so the figures don't change.
 
 1. `findings.groups`: each plan and testing group gains an `unknown` count, holding the findings in its unknown rounds. They stay visible without raising the confirmed figures.
-2. `findings.effort`: lists fixed findings from confirmed rounds and runs only, so an unknown round's fix commits never count as this branch's rework.
+2. `findings.effort`: lists fixed findings from confirmed rounds and runs only, so an unknown round's fix commits never count as this branch's rework. In a shared folder, a confirmed round's fix decision is listed only when every commit it names is one of the branch's own and none is withheld. Any other one counts in its group's `unknown_effort`.
 3. `findings.security`: follows the same rule in both directions. A confirmed round's security finding still counts as raised, and counts as `confirmed` when its `vulnerability` is `confirmed`. That `confirmed` is the vulnerability classification and has nothing to do with ownership. `measurement.md` prints no security line today, and this change adds none. `docs/reference.md` says what `confirmed` means there.
 4. In a shared folder, a confirmed round's dispositions aren't attached to a pass. They count once, in the ownership block and in `findings.groups`.
+5. `fixed`, on each plan and testing group and on each round entry: in a shared folder, a fixed finding in a confirmed round counts only when the branch's own rounds show it raised the finding and made the fix. Every round before the one that first raised the finding can be read, the raising round is confirmed, and the round just before the finding first reads fixed is confirmed and holds it open with an `applied` or `accepted` decision. That decision names fix commits that are all the branch's own, with none withheld, or is a document fix with no commits. An earlier open finding alone doesn't show the branch made the fix. Any other fixed finding counts in `unknown_fixed` beside `fixed`, and the "Review rounds" table shows it as "(+N unknown)" (security run 008; maintainer, chat 2026-12-22).
 
 ## Ownership block (`measurement.json`, `ownership`)
 
