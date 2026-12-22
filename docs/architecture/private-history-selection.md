@@ -28,7 +28,17 @@ The folder belongs to a selection rather than a branch, since a selection can sp
 1. Each part is its own folder, so an execution environment can expose one part and nothing else.
 2. A starting copy works after it's copied elsewhere. It holds no later Git objects, borrows none from another repository, and names no source repository.
 3. A task's name is an opaque ID, so the name gives no hint about the answer.
-4. Nothing in `learning/` or `start/` gives the path or contents of anything in `held-back/`.
+4. Nothing in `learning/` gives the path or contents of anything in `held-back/`, and a starting copy never holds a known solution to its own task.
+
+**What a starting copy holds.** A starting copy is the codebase as it was immediately before its task began. It can include work that was finished by then, even when that work is another reserved task. For example, if two reserved tasks change the same file, the second one's starting copy holds the first one's answer. wfctl handles this in three ways:
+
+1. It lists which earlier reserved tasks each starting copy includes, by their opaque IDs. The evaluation report discloses that list.
+2. If a commit in the starting copy's history belongs to the same task family, the task can't be replayed, and wfctl writes no starting copy for it.
+3. If a commit in the starting copy's history has only a doubtful link to the task, the task is left out of evaluation until the developer says whether the two are related.
+
+Each evaluation task needs its own fresh environment and agent session. Otherwise, an agent could read one task's answer in a later task's starting copy. #1306 and #1308 provide both.
+
+**Left out of one selection, or never evidence.** The inventory keeps these two apart, so holding work back for one experiment doesn't remove it from later learning. A reserved family, a family that crosses the cutoff, and a change kept out because of a reserved one are left out of this selection only. A later selection with another cutoff can learn from them. Generated files and changes written by an agent aren't evidence of the developer's preferences in any selection. If a new selection would learn from a family that another selection still reserves, wfctl reports how many, since an agent that learns from them can't be tested on those tasks.
 
 **Who enforces what.** wfctl enforces what it reads, writes, and hands over. The execution environment enforces what else an agent can open:
 
@@ -41,8 +51,9 @@ The folder belongs to a selection rather than a branch, since a selection can sp
 | The authorize command waits for the developer's yes | the agent host's prompt, with the worktree guard refusing forms the prompt can't see |
 | The model asking is the one it says it is | the execution environment |
 | An agent can't open the held-back folder, the original repository, or its remote | the execution environment |
+| Each evaluation task runs in a fresh environment and agent session, with no access to earlier outputs or conversations | the execution environment |
 
-An evaluation can call a task unseen only if its execution environment enforced the last two rows. wfctl's part alone doesn't establish that.
+An evaluation can call a task unseen only if its execution environment enforced the last three rows. wfctl's part alone doesn't establish that.
 
 ## Boundary
 
@@ -124,6 +135,8 @@ The execution environment owns "what could the agent open while it ran?" wfctl c
 - **Use the branch's private folder, as review reports do.** We didn't choose this because a selection spans repositories, and #1305 to #1308 read it from other branches.
 - **Keep the held-back answers out of wfctl and only list their commits.** The answers would then stay only in the original repository, with fewer copies to protect. We didn't choose this because #1306 needs a fixed set of answers to check its tasks against, and the original repository can change. An agent on this machine can open either place, so this wouldn't remove the need for a confined environment.
 - **Encrypt the held-back answers.** We didn't choose this because wfctl would need the key, and the agent runs as the same user, so it could read the key too. `THREAT_MODEL.md` rejects signed state files for the same reason.
+- **Reserve only tasks that don't build on each other.** No starting copy would then hold another task's answer, and the tasks could share an environment. We didn't choose this because work in one repository usually builds on earlier work, so it could leave very few tasks to test on.
+- **Remove earlier reserved work from a starting copy.** We didn't choose this because the result would be code that never existed, and it might not build. The test would no longer show how the agent handles the real codebase.
 - **Build the confined environment now.** We didn't choose this because #1304 runs no evaluation, and the environment depends on which agent and tools #1306 picks.
 
 ## Consequences
@@ -134,9 +147,12 @@ The execution environment owns "what could the agent open while it ran?" wfctl c
 4. The private files exist only on this machine. Deleting a codespace deletes them, and the developer runs the selection again.
 5. The held-back answers are now in two places, the original repository and the private folder, and an evaluation has to block both.
 6. A reader has to be named even for learning material, so the first run always waits for the developer.
-7. #1306 and #1308 each carry the isolation requirement, and neither can claim a task was unseen without it.
+7. #1306 and #1308 each carry the isolation requirement, and neither can claim a task was unseen without it. That includes a fresh environment and agent session for each task, which costs more setup than running several tasks in one.
+8. wfctl finds a copied solution only through the links it knows, such as a matching patch or a cherry-pick note. If someone wrote the same fix twice with nothing connecting the two, the second task's starting copy can hold the first fix, and wfctl reports nothing.
+9. Doubtful links make fewer tasks available for evaluation until the developer settles them. Settling one changes the scope, so the developer authorizes it again.
 
 ## Log
 
 - 2026-12-22  proposed    — #1304 level 2: the user approved the layout and its limit, with five conditions on reuse, separation, and enforcement
 - 2026-12-22  accepted    — confirmed with --yes at a terminal · drawing drawings/private-history-selection-data-flow.svg sha256:6110d7140fcc
+- 2026-12-22  amended     — #1304 level 3: a starting copy can hold earlier reserved work, which a test on a made-up repository showed, so wfctl lists it and each evaluation task needs a fresh environment and session
