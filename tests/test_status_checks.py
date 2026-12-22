@@ -597,6 +597,39 @@ def test_a_walkthrough_waiting_on_the_maintainer_reads_needs_run_and_names_them(
     assert "maintainer" in entry["reason"]
 
 
+@pytest.mark.parametrize(
+    ("escalations", "who"),
+    [
+        ("| E1 | needs a second login | maintainer |\n", "decides: maintainer"),
+        ("| E1 | needs a second login. Decides: the security lead | |\n", "decides: the security lead"),
+        ("| E2 | another question | maintainer |\n", "decides: the person E1 names"),
+    ],
+    ids=["decides-column", "decides-line-in-a-cell", "no-matching-row"],
+)
+def test_a_walkthrough_escalated_by_id_names_who_its_escalation_says_decides(
+    work: Work, escalations: str, who: str,
+) -> None:
+    """C40, rule 1. A row that says only `escalated as E1` names nobody, so the
+    reason has to come from the `Escalations` row. Without the lookup the entry
+    would hold with no one named to clear it, and a missing row still names E1
+    rather than nobody."""
+    text = work.test_plan(
+        {"O1": "planned"}, {"C9": "O1"},
+        {"C9": "can't run here, escalated as E1"},
+        reviewed=None,
+    )
+    (work.spec / "test-plan.md").write_text(text.replace(
+        "## Implementation",
+        "## Escalations\n\n| ID | Question | Decides |\n| --- | --- | --- |\n"
+        + escalations + "\n## Implementation",
+    ))
+
+    entry = work.entry("walkthrough C9")
+
+    assert (entry["state"], entry["basis"], entry["commit"]) == ("needs-run", "no-history", None)
+    assert entry["reason"].endswith(f"({who})")
+
+
 def test_a_testing_review_of_an_older_planned_part_reads_needs_run(work: Work) -> None:
     """C40. The testing review has no waiver, so an old `Reviewed` line reads
     `needs-run` with the text the plan gives it."""
