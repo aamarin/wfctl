@@ -2113,7 +2113,18 @@ def _testing_review_check(spec_dir: Path) -> Check:
 
 
 def _scan_check(spec_dir: Path, step: str) -> Check:
-    """`scan_reason`, which holds the step until its scan shows it ran."""
+    """`scan_reason`, which holds the step until its scan shows it ran.
+
+    A plan review declared inapplicable writes no scan, so its scan carries the
+    pass's waiver rather than asking for a review nothing owes. Once the
+    pipeline is past the step, `_scan_hold` only warns about a missing scan,
+    and this entry still reads `needs-run`, since the scan is still missing and
+    the list gates nothing.
+    """
+    if step == "plan-review":
+        declared = _design_exceptions.passes(spec_dir).get("plan.plan-review")
+        if declared is not None:
+            return Check(f"scan {step}", "waived", "this-change", f"step none: {declared}", None)
     reason = scan_reason(spec_dir, step)
     if reason is None:
         return Check(f"scan {step}", "current", "this-change", "", None)

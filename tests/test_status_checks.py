@@ -516,6 +516,22 @@ def test_plan_review_declared_inapplicable_reads_waived_with_the_step_none_reaso
     assert entry["basis"] in BASES
 
 
+def test_the_plan_review_scan_is_waived_with_the_pass_it_belongs_to(work: Work) -> None:
+    """A pass declared inapplicable writes no scan, so its scan entry read
+    `needs-run` with "scan missing" beside the `waived` plan review entry, and
+    sent the agent to run a review nothing asks for (security run 001, s2)."""
+    (work.spec / "plan-review.md").unlink()
+    spec_scan(work.spec, "plan-review").unlink()
+    result = runner.invoke(
+        app, ["step", "none", "plan.plan-review", "--reason", "a one-line plan"],
+    )
+    assert result.exit_code == 0, result.output
+
+    assert work.entry("scan plan-review") == {
+        **work.entry("plan review"), "check": "scan plan-review",
+    }
+
+
 def test_a_plan_review_skipped_with_no_event_reads_needs_run(work: Work) -> None:
     """C40, rule 4. A skip with no recorded authority isn't a waiver. Reading it
     as one would let an agent skip a review by deleting its report."""
