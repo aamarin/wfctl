@@ -488,10 +488,14 @@ def fixture_states() -> dict[str, FixtureRepo]:
             blocked.agent_dir, blocked.branch, "issue-comment", "org policy", "decompose",
         )
         # A recorded verify run, so `checks[].commit` is seen as a string as
-        # well as null. No other fixture runs the definition of done.
+        # well as null. No other fixture runs the definition of done. Its
+        # output is captured because only the record is needed, and the
+        # `→` it prints fails on a stdout that can only encode ASCII, which is
+        # where a caller that builds these fixtures in a subprocess runs.
         from wfctl import _verify
         (blocked.repo_root / "wfctl.json").write_text(json.dumps({"verify": [["true"]]}))
-        _verify.perform(blocked.agent_dir, blocked.repo_root, blocked.branch)
+        with _verify.console.capture():
+            _verify.perform(blocked.agent_dir, blocked.repo_root, blocked.branch)
 
         manual = build_fixture_repo("manual")
         states["manual"] = manual
