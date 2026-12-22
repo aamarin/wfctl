@@ -203,7 +203,7 @@ def _same_issue_elsewhere(repo_root: Path, branch: str, key: str, pattern: str, 
     if key == "unknown":
         return False
     try:
-        names = [d.name for d in state_root(repo_root).iterdir() if d.is_dir()]
+        names = _state_branches(state_root(repo_root), branch)
     except FileNotFoundError:
         return False
     except OSError:
@@ -211,6 +211,33 @@ def _same_issue_elsewhere(repo_root: Path, branch: str, key: str, pattern: str, 
         return True
     return any(name != branch and _issue(extract_issue_key(name, pattern)) == key
                and feature_dir(name, repo_root) == folder for name in names)
+
+
+def _state_branches(root: Path, branch: str) -> list[str]:
+    """The branch names the state folders under `root` stand for, slashes
+    included.
+
+    A branch named `a/b` keeps its state in `a/b/`, and creating it leaves an
+    `a/` that holds only folders. That `a/` names no branch, so the walk goes
+    into it instead of listing it. Any other folder is a branch's, and the walk
+    stops there, since the folders inside it are that branch's own, such as
+    `reviews/`, and their names read as the same issue's. git can't hold `a`
+    and `a/b` at once, so a branch below another's folder is one created after
+    `a` was deleted, and `a`'s folder stands in for it. The measured branch's
+    own folder is never walked into, whatever it holds. `.issues` holds review
+    tallies and no branch, and git refuses a branch name that starts with a dot.
+    """
+    found: list[str] = []
+    pending = [d for d in root.iterdir() if d.is_dir() and not d.name.startswith(".")]
+    while pending:
+        folder = pending.pop()
+        name = folder.relative_to(root).as_posix()
+        entries = list(folder.iterdir())
+        if name != branch and entries and all(e.is_dir() for e in entries):
+            pending += entries
+        else:
+            found.append(name)
+    return found
 
 
 def _worktrees(repo_root: Path) -> list[tuple[Path, str | None]]:
