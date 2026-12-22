@@ -86,7 +86,9 @@ come before the detail:
    finding's detail.
 
 To word a decision, follow `## Explain the decision` in
-`.agents/skills/start-session/references/asking-the-user.md`.
+`.agents/skills/start-session/references/asking-the-user.md` (or
+`../../start-session/references/asking-the-user.md` relative to this file, if
+`.agents/skills` isn't present).
 
 ## What the report draws on
 
