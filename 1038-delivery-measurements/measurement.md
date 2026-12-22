@@ -126,17 +126,17 @@
 
 | Figure | Value | How far to trust it |
 | --- | --- | --- |
-| tokens.input | 7,634 | measured |
-| tokens.cache_write | 11,763,962 | measured |
-| tokens.cache_read | 528,861,606 | measured |
-| tokens.output | 2,230,086 | measured |
-| calls | 3,765 | measured |
-| agent_time | 31,329 | measured |
-| agent_effort | 46,082 | partial |
+| tokens.input | 7,720 | measured |
+| tokens.cache_write | 11,925,772 | measured |
+| tokens.cache_read | 534,879,289 | measured |
+| tokens.output | 2,243,510 | measured |
+| calls | 3,807 | measured |
+| agent_time | 31,540 | measured |
+| agent_effort | 46,293 | partial |
 | uncertain_effort | 893 | measured |
 | measuring_time | 68 | measured |
-| waiting_time | 136,756 | measured |
-| prompts | 177 | measured |
+| waiting_time | 138,447 | measured |
+| prompts | 186 | measured |
 | compactions | 1 | measured |
 | review_time | 2,153 | partial |
 | restarts | 17 | measured |
@@ -146,22 +146,22 @@
 
 | Stage | Calls | Output tokens | Recorded | Inferred | Seconds |
 | --- | --- | --- | --- | --- | --- |
-| unattributed | 1231 | 634229 | — | — | 13202 |
+| unattributed | 1273 | 647653 | — | — | 13392 |
 | planning | 279 | 170903 | 0 | 170903 | 2203 |
 | review | 1289 | 842657 | 716109 | 126548 | 11556 |
 | verification | 250 | 176753 | 0 | 176753 | 3758 |
 | implementation | 412 | 240368 | 0 | 240368 | 9798 |
 | correction | 304 | 165176 | 0 | 165176 | 3740 |
 
-- Attributed: 72% of output tokens (32% recorded, 39% inferred)
-- Unattributed: no-evidence-after-review 319,687, no-step-event 140, pass-findings-not-recorded 29,638, run-never-completed 284,764
+- Attributed: 71% of output tokens (32% recorded, 39% inferred)
+- Unattributed: no-evidence-after-review 333,111, no-step-event 140, pass-findings-not-recorded 29,638, run-never-completed 284,764
 - Usage collection: measured
 
 | Position | Calls | Output tokens | Seconds |
 | --- | --- | --- | --- |
 | unknown | 2 | 140 | 6 |
 | planning | 603 | 458855 | 7027 |
-| implementation | 2581 | 1456275 | 31903 |
+| implementation | 2623 | 1469699 | 32093 |
 | review | 461 | 248852 | 3856 |
 | complete | 118 | 65964 | 1465 |
 
