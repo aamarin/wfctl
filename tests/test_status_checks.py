@@ -640,6 +640,49 @@ def test_a_testing_review_of_an_older_planned_part_reads_needs_run(work: Work) -
     assert (entry["state"], entry["reason"], entry["commit"]) == ("needs-run", TESTING_STALE, None)
 
 
+def _declare_light(work: Work, full: list[list[str]]) -> str:
+    """Declare `full` as the definition of done beside a passing light list."""
+    return work.commit(
+        "wfctl.json", json.dumps({"verify": full, "verify_light": [["true"]]}) + "\n",
+        "chore: a light list",
+    )
+
+
+def test_a_light_pass_alone_reads_needs_run_naming_the_full_pass(work: Work) -> None:
+    """A light pass finishes `implement`, and the PR still needs a full one. Read
+    through `implement`'s answer, the entry said `current` while the full list
+    had never run, so a report built from it called the definition of done met
+    (security run 001, s1 and s2)."""
+    head = _declare_light(work, [["false"]])
+    _verify.perform(work.state, work.root, BRANCH, light=True)
+
+    matches(work.entry("verify"), check="verify", state="needs-run", basis="this-change",
+            reason=_evidence.needs_full_pass_text(head[:7]), commit=head)
+
+
+def test_a_light_pass_beside_a_failed_full_run_reads_the_failure(work: Work) -> None:
+    """A full run that failed at HEAD is a known failure CI would repeat, so a
+    later light pass at the same commit doesn't make the entry current."""
+    head = _declare_light(work, [["false"]])
+    _verify.perform(work.state, work.root, BRANCH)
+    _verify.perform(work.state, work.root, BRANCH, light=True)
+
+    entry = work.entry("verify")
+
+    assert (entry["state"], entry["basis"], entry["commit"]) == ("needs-run", "this-change", head)
+    assert "full run" in entry["reason"] and "fail" in entry["reason"]
+
+
+def test_a_full_pass_with_a_light_list_declared_reads_current(work: Work) -> None:
+    """The guard for the two cases above: a full pass at HEAD is the definition
+    of done whether or not a light list is declared."""
+    head = _declare_light(work, [["true"]])
+    _verify.perform(work.state, work.root, BRANCH)
+
+    matches(work.entry("verify"), check="verify", state="current", basis="this-change",
+            reason="", commit=head)
+
+
 def test_an_inconclusive_verify_reads_needs_run_with_no_history(work: Work) -> None:
     """C40, rule 2. A run whose tree moved under it produced no verdict, so its
     commit is no evidence of anything. Read as stale, it would claim a run the

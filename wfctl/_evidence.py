@@ -1887,7 +1887,14 @@ def checks(
 
 
 def _verify_check(repo_root: Path, agent_dir: Path) -> Check:
-    """`verification_block`'s answer, with the commit of the record it read.
+    """Whether the definition of done holds at HEAD, with the commit of the
+    record it read.
+
+    `verification_block` answers for `implement`, where a light pass is enough,
+    so it is the answer only while no light list is declared. With one, the
+    entry is `current` only on a full pass at HEAD, as `full_verify` reads it: a
+    light pass reads `needs-run` naming the full pass, and a full run that failed
+    at HEAD reads that failure whatever the light record says.
 
     The definition of done has no waiver. A record with no verdict, an
     inconclusive one, is no evidence of any commit (rule 2), and neither is a
@@ -1902,11 +1909,23 @@ def _verify_check(repo_root: Path, agent_dir: Path) -> Check:
     if not commands:
         # Nothing is declared, so nothing is owed and nothing ran.
         return Check("verify", "current", "no-history", "", None)
-    # The light record counts only while a light list is in use, as it does
-    # for `verification_block`.
-    light = _verify.load_light_record(agent_dir) if light_list(repo_root) is not None else None
-    records = [r for r in (_verify.load_record(agent_dir), light) if r]
+    declared = light_list(repo_root)
+    light = _verify.load_light_record(agent_dir) if declared is not None else None
+    full = _verify.load_record(agent_dir)
     sha, dirty = _verify.code_identity(repo_root)
+    if declared is not None:
+        full = full if full is not None and full["command"] == commands else None
+        light = light if light is not None and light["command"] == declared else None
+        if full is not None and full["sha"] == sha and not full["dirty"]:
+            block = _record_block(full, commands, sha, dirty)
+            if block is None:
+                return Check("verify", "current", "this-change", "", sha)
+            if _inconclusive(full):
+                return Check("verify", "needs-run", "no-history", f"full run {block}", None)
+            return Check("verify", "needs-run", "this-change", f"full run {block}", sha)
+        if light is not None and _record_block(light, declared, sha, dirty) is None:
+            return Check("verify", "needs-run", "this-change", needs_full_pass_text(sha[:7]), sha)
+    records = [r for r in (full, light) if r]
     if reason is None:
         passed = [r for r in records if _record_block(r, r["command"], sha, dirty) is None]
         record = next(iter(passed or records), None)
