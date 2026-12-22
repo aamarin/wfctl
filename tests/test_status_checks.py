@@ -57,6 +57,7 @@ UNTRACKED = {
     "commit": None,
 }
 TESTING_STALE = "the test plan changed since its testing review"
+TESTING_UNREVIEWED = "no testing review recorded"
 PLAN_STALE = "stale; plan.md changed since the review"
 SIGN_OFF_REASON = "typo in the reader section"
 # What a test plan's planned part hashed to before a later edit.
@@ -649,42 +650,144 @@ def test_a_walkthrough_escalated_by_id_names_who_its_escalation_says_decides(
     assert entry["reason"].endswith(f"({who})")
 
 
-@pytest.mark.parametrize("plan", ["no review line", "no test plan"])
-def test_the_testing_review_is_waived_when_the_plan_review_is_declared_inapplicable(
-    work: Work, plan: str,
-) -> None:
-    """The testing review runs only inside `/plan-review`, so once that pass is
-    declared inapplicable nothing can ever clear the entry, and `implement`
-    already reads the exception as "the plan has no testing review" (code run
-    001, c1)."""
-    if plan == "no test plan":
-        (work.spec / "test-plan.md").unlink()
-    else:
-        work.test_plan(reviewed=None)
-    result = runner.invoke(
-        app, ["step", "none", "plan.plan-review", "--reason", "a one-line plan"],
-    )
-    assert result.exit_code == 0, result.output
-
-    assert work.entry("testing review") == {
-        **work.entry("plan review"), "check": "testing review",
-    }
+def _testing_none(work: Work) -> None:
+    (work.spec / "test-plan.md").unlink()
 
 
-def test_a_stale_testing_review_still_needs_a_run_under_a_plan_review_exception(
-    work: Work,
-) -> None:
-    """A review that ran and then went stale is evidence the plan moved, so the
-    exception doesn't excuse it."""
+def _testing_unreviewed(work: Work) -> None:
+    work.test_plan(reviewed=None)
+
+
+def _testing_current(work: Work) -> None:
+    work.test_plan()
+
+
+def _testing_stale(work: Work) -> None:
     work.test_plan(reviewed="earlier")
+
+
+def _plan_reviewed(work: Work) -> None:
+    pass
+
+
+def _plan_unreviewed(work: Work) -> None:
+    (work.spec / "plan-review.md").unlink()
+
+
+def _plan_stale(work: Work) -> None:
+    _edit_plan(work, "A later edit.")
+
+
+def _plan_skipped(work: Work) -> None:
     result = runner.invoke(
         app, ["step", "none", "plan.plan-review", "--reason", "a one-line plan"],
     )
     assert result.exit_code == 0, result.output
+
+
+def _plan_signed_off(work: Work) -> None:
+    _sign_off_plan()
+
+
+_TESTING_STATES = {
+    "no test plan": (_testing_none, "needs-run", TESTING_UNREVIEWED),
+    "no review line": (_testing_unreviewed, "needs-run", TESTING_UNREVIEWED),
+    "current": (_testing_current, "current", ""),
+    "stale": (_testing_stale, "needs-run", TESTING_STALE),
+}
+_PLAN_STATES = {
+    "reviewed": _plan_reviewed,
+    "unreviewed": _plan_unreviewed,
+    "stale": _plan_stale,
+    "skipped": _plan_skipped,
+    "signed off": _plan_signed_off,
+}
+
+
+@pytest.mark.parametrize("plan", list(_PLAN_STATES))
+@pytest.mark.parametrize("testing", list(_TESTING_STATES))
+def test_the_testing_review_entry_reads_its_own_evidence_whatever_the_plan_review_reads(
+    work: Work, testing: str, plan: str,
+) -> None:
+    """The two reviews share a `/plan-review` run but not a requirement. Code
+    run 001 let a plan review exception waive a testing review that never ran,
+    and the maintainer rejected it on 2026-12-22, so every plan review state is
+    crossed with every testing review state here, not only the pair the
+    rejected change touched."""
+    write, state, reason = _TESTING_STATES[testing]
+    write(work)
+    _PLAN_STATES[plan](work)
 
     entry = work.entry("testing review")
 
-    assert (entry["state"], entry["reason"]) == ("needs-run", TESTING_STALE)
+    if plan == "skipped" and reason == TESTING_UNREVIEWED:
+        reason = _evidence.TESTING_UNCOVERED
+    assert (entry["state"], entry["reason"], entry["commit"]) == (state, reason, None)
+
+
+def test_a_skipped_plan_review_names_the_command_that_runs_the_testing_review(
+    work: Work,
+) -> None:
+    """With the plan review skipped, the pipeline never sends the agent to
+    `/plan-review`, which is the only command that runs the testing review on
+    the spec route. A bare "no testing review recorded" beside a waived plan
+    review left the agent no next action it could find."""
+    _testing_unreviewed(work)
+    _plan_skipped(work)
+
+    reason = work.entry("testing review")["reason"]
+
+    assert "`/plan-review`" in reason
+    assert "doesn't cover" in reason
+
+
+def test_skipping_the_plan_review_keeps_the_testing_findings_on_disk(work: Work) -> None:
+    """The waiver this replaces hid open testing findings behind a `waived`
+    entry. The exception is a file of its own, so the report and the round
+    records it sits beside have to come through it byte for byte."""
+    _testing_unreviewed(work)
+    report = work.spec / "testing-review.md"
+    report.write_text("### TR-001 · BLOCKER · open\n\nThe plan names no failure case.\n")
+    rounds = work.spec / "findings" / "testing-review"
+    rounds.mkdir(parents=True)
+    (rounds / "001.json").write_text('{"entries": [{"finding": "TR-001"}]}\n')
+    before = _tree(work.spec / "findings")
+
+    _plan_skipped(work)
+
+    assert report.read_text().startswith("### TR-001 · BLOCKER · open")
+    assert _tree(work.spec / "findings") == before
+    assert work.entry("testing review")["state"] == "needs-run"
+
+
+@pytest.mark.parametrize("variant, state", [
+    ("uppercase id", "needs-run"),
+    ("indented line", "needs-run"),
+    ("whole file id", "needs-run"),
+    ("current after an older line", "current"),
+    ("older after a current line", "needs-run"),
+])
+def test_a_reviewed_line_counts_only_in_the_form_the_testing_review_writes(
+    work: Work, variant: str, state: str,
+) -> None:
+    """Cases written from the parser rather than the documents, whose examples
+    all carry one well-formed line. Each wrong form has to read as no review or
+    a stale one, never `current`, and only the last line decides."""
+    text = work.test_plan()
+    path = work.spec / "test-plan.md"
+    part = planned_part_identity(path)
+    line = f"Reviewed: test-plan.md (planned part) {part} on 2026-12-21T23:57Z\n"
+    older = f"Reviewed: test-plan.md (planned part) {EARLIER_PART} on 2026-12-20T10:00Z\n"
+    changed = {
+        "uppercase id": line.replace(part, part.upper()),
+        "indented line": "  " + line,
+        "whole file id": line.replace(part, blob_id(text.encode())),
+        "current after an older line": older + "\n" + line,
+        "older after a current line": line + "\n" + older,
+    }[variant]
+    path.write_text(text.replace(line, changed))
+
+    assert work.entry("testing review")["state"] == state
 
 
 def _times_out(*args: Any, **kwargs: Any) -> Any:

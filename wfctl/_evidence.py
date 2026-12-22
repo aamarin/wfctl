@@ -1836,6 +1836,10 @@ UNTRACKED_REASON = (
 # the list's (plan.md § Verification readiness, rule 3).
 TESTING_STALE = "the test plan changed since its testing review"
 TESTING_UNREVIEWED = "no testing review recorded"
+TESTING_UNCOVERED = (
+    "no testing review recorded, and the plan review's exception doesn't cover "
+    "it; run `/plan-review`, which runs the testing review first"
+)
 # The scans the pipeline holds a step on (`_scan_hold`), in pipeline order.
 _CHECKED_SCANS = ("clarify", "plan-review", "analyze")
 _PLANNED_REVIEW = re.compile(
@@ -2113,11 +2117,11 @@ def _plan_review_check(spec_dir: Path, agent_dir: Path, branch: str) -> Check:
 def _testing_review_check(spec_dir: Path) -> Check:
     """The test plan's latest `Reviewed` line against its planned part now.
 
-    The testing review isn't a pass, so nothing records an exception for it
-    alone (rule 5). It runs only inside `/plan-review`, though, so when that
-    pass is declared inapplicable and no review ever ran, the entry carries the
-    pass's waiver, as `implement` reads it. A review that ran and went stale
-    still reads `needs-run`, since it shows the plan moved after it.
+    No waiver, and none borrowed. The testing review isn't a pass, so nothing
+    records an exception for it (rule 5), and an exception for the plan review
+    excuses that review alone, since the two share a run but not a requirement.
+    The exception still changes the reason, because an agent reading the waived
+    plan review beside it would otherwise take that as the way past.
     """
     name = "testing review"
     path = spec_dir / "test-plan.md"
@@ -2126,10 +2130,9 @@ def _testing_review_check(spec_dir: Path) -> Check:
         if _file_exists(path) else []
     )
     if not reviewed:
-        declared = _design_exceptions.passes(spec_dir).get("plan.plan-review")
-        if declared is not None:
-            return Check(name, "waived", "this-change", f"step none: {declared}", None)
-        return Check(name, "needs-run", "no-history", TESTING_UNREVIEWED, None)
+        declared = _design_exceptions.passes(spec_dir).get("plan.plan-review") is not None
+        reason = TESTING_UNCOVERED if declared else TESTING_UNREVIEWED
+        return Check(name, "needs-run", "no-history", reason, None)
     if reviewed[-1] != _plan_review.planned_part_identity(path):
         return Check(name, "needs-run", "this-change", TESTING_STALE, None)
     return Check(name, "current", "this-change", "", None)

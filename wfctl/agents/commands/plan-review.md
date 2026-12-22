@@ -101,7 +101,10 @@ plan, and the review runs as for any other `in_progress` reading. A feature
 planned before this pass existed reads the same way. For one of those, a person
 can decide the review is not wanted and run `wfctl step none plan.plan-review
 --reason "…"` instead; that is their call to make, so say the option and do not
-take it.
+take it. When you say it, also say that the exception skips the plan review
+only. The testing review is still required, and `wfctl status --json` keeps
+its entry at `needs-run` until a testing review is recorded. Running this
+command is still the way to record one, since it runs the testing review first.
 
 A BLOCKER *waits on a person* when its finding in the report has a `- Waits on:`
 line, whichever file it cites. A BLOCKER without the line waits on nobody. Once
