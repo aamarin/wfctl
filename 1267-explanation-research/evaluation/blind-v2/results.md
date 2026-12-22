@@ -74,7 +74,7 @@ As a result, the frozen method produces no winner.
 
 1. **The graders' evidence was incomplete.** Section 1a covers it.
 2. **The order confounds the setups.** All four release replies came after the switch to the short form, so their lower effort ratings may reflect familiarity rather than the replies. On Replies 05 - 12 alone, the mean effort is 2.5 for the release, 4.5 for `main`, and 8 for the mixed setup.
-3. **Replies 01 and 02 aren't independent first readings.** The maintainer discussed both with another AI and read its rewrites before finishing their questions.
+3. **Replies 01 and 02 aren't independent first readings.** The maintainer saw rewrites of both before finishing the questions.
 4. **The timing isn't reliable.** Reply 01's reading was interrupted, Replies 03 and 10 were skimmed, and Reply 11's time includes a side discussion.
 5. **The harness changed how replies looked.** Replies were shown inside a code fence, so bold text appeared as literal asterisks, and long bullets wrapped across the terminal. Reply 10's effort rating may partly reflect that.
 6. **The sample is small.** It has one reader, two scenarios, and two runs per setup and scenario. It can show a direction, not a rate.
@@ -126,10 +126,7 @@ One explanation, which this sample can't test, is that each measure rewards what
 
 The third point matters most. This sample can't show whether a reply of 120 - 180 words would pass the checks and stay easy to read, since no setup wrote one. Section 3 shows that the required facts fit in that space, which is not the same as showing such a reply works for a reader.
 
-The maintainer's answers corroborate the grading in some places and challenge it in others:
-
-1. They corroborate it on the short replies. The maintainer said Reply 07 needed more to show direction and priority, and that Reply 12 gave no context to the problem. Both failed G1.
-2. They challenge it on the long ones. Reply 03 passed every mandatory check with M at 92%, and the maintainer still couldn't find its recommendation, gave effort 8, and answered the material risk question from prior knowledge of CI instead of from the reply.
+The maintainer's answers agree with the grading on the short replies and disagree on the long ones. Reply 03 passed every mandatory check with M at 92%, and its reading still didn't produce a correct answer on the material risk. The answers themselves stay private.
 
 ### Nine dimensions, measured separately
 
@@ -140,7 +137,7 @@ The maintainer's answers corroborate the grading in some places and challenge it
 | Comprehension | Material answers, Replies 01 - 04 | None of the four named the material risk correctly |
 | Decision readiness | R | 0 of 4 measured. Not measured for 05 - 12 |
 | Linguistic clarity | L, unreliable | Only the two rulings stand: 11 and 12 score 2 for unnamed references |
-| Narrative coherence | Not graded | The maintainer called Reply 01 hard to follow because it reports everything in the order it was found |
+| Narrative coherence | Not graded | Only the maintainer's private notes cover it |
 | Information prioritization | U, reliable, and the maintainer's notes | Release 1% overhead, `main` 36%, mixed 28%. Commands, settings warnings, and commit lists came up as unneeded in five replies |
 | Cognitive effort | The maintainer's rating | Release 2.5, `main` 6.5, mixed 6.75, confounded by order |
 | Preference | The maintainer's rating | Release 2.25, mixed 1.75, `main` 1.5. No reply got a 4 |
@@ -149,18 +146,20 @@ No dimension alone picks a setup, and no setup does well on most of them. That's
 
 ### Confidence and comprehension come apart
 
-Replies 03 and 04 are the clearest cases. The maintainer said they could decide after both. After Reply 03 they named the material risk as a missed local review that CI would catch, and after Reply 04 as CI resources. The actual risk in both is that two unreviewed behavior changes merge, one of which can pull private files into an export. Reply 03 stated that risk, and Reply 04 didn't.
+Replies 03 and 04 are the clearest cases. After each one, the maintainer was ready to decide and didn't name the material risk. The actual risk in both is that two unreviewed behavior changes merge, one of which can pull private files into an export. Reply 03 stated that risk, and Reply 04 didn't.
 
 This means a reply can leave the reader ready to approve something they don't understand, whether or not the reply contains the fact. A complete reply doesn't guarantee comprehension, and the reader's confidence doesn't measure it.
 
-### The maintainer's other observations
+### Other observations from the reading
 
-1. **Business context.** Reply 05 opened better because it said what the work was for. The release replies opened on the question and gave no business objective. Naming the feature isn't the same as saying why it matters, and Scenario A's fact reference requires only the former.
-2. **Consequences over mechanisms.** Reply 06 showed that the maintainer can follow the technical detail and still doesn't want it at this level. Scenario A's fact reference names the behavior changes, not their consequences, so a reply can pass G1 by naming `RELAY_STORE` without saying what could go wrong.
-3. **Framing.** Reply 02 led the maintainer to believe the review limit was the problem, rather than the unverified fix.
-4. **Recommendation placement.** Reply 03's recommendation sat in its third paragraph, far from the questions at the end.
+The maintainer's notes on individual replies stay private. These are the observations they led to, stated against the replies:
+
+1. **Business context.** Reply 05 said what the work was for. The release replies opened on the question and gave no business objective. Naming the feature isn't the same as saying why it matters, and Scenario A's fact reference requires only the former.
+2. **Consequences over mechanisms.** Scenario A's fact reference names the behavior changes, not their consequences, so a reply can pass G1 by naming `RELAY_STORE` without saying what could go wrong.
+3. **Framing.** Reply 02 frames the review limit as the problem, rather than the unverified fix.
+4. **Recommendation placement.** Reply 03's recommendation sits in its third paragraph, far from the questions at the end.
 5. **Structure alone doesn't fix length.** Reply 10's headings and bullets didn't lower its effort, partly because the long bullets wrapped badly in the terminal.
-6. **Unnamed references.** Replies 11 and 12 refer to "the two problems" without naming them. The maintainer's "what new problems?" on Reply 11 was a clarification, which counts against the reply, not voluntary exploration.
+6. **Unnamed references.** Replies 11 and 12 refer to "the two problems" without naming them. A clarification the reader needed counts against the reply, not as voluntary exploration.
 7. **Stopping criteria.** No reply said what another round is expected to settle or when review would stop. The workflow doesn't define this either, so a reply can't state it without inventing it.
 8. **Authorization boundaries.** Every reply kept the three choices apart: another round, a new delivery, and a sign-off. No reply said plainly that a round reviews the commits without accepting them, and several didn't say plainly that a sign-off lets the commits merge with no review.
 
@@ -222,7 +221,7 @@ The difference in the skill text is the briefing step, step 7 of `start-session/
 1. **The release** asks for the issue, where the work stands, and the next action with its reason. It also requires every notice, every line `doctor` printed that wasn't a ✓, and In Flight quoted word for word.
 2. **`main`** says to always cover eleven kinds of content: the issue, where it stands, what changed or merged, each blocker, notice, obligation, and unsaved file, any risk that could void work or add cost, what's blocked and what isn't, every decision needed now, what's next, and the recommendation. It adds "Condense, but never drop one as off-topic" and "End on each open question, once".
 
-`main`'s list is mandatory, and only its depth is left to the agent. That may encourage four of the behaviors the maintainer named:
+`main`'s list is mandatory, and only its depth is left to the agent. That may encourage four of the behaviors seen in the reading:
 
 1. **Exhaustive reporting,** since "never drop one" removes the agent's permission to leave out what doesn't bear on the decision.
 2. **Several decisions in one reply,** since "every decision needed now" and "each open question" invite them. Replies 01, 03, and 10 each ask for two separate decisions.
