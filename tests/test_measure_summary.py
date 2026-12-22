@@ -1135,6 +1135,24 @@ def test_a_fix_whose_raising_round_the_branch_cant_show_is_its_own_is_unknown(fi
     assert any("| 0 (+1 unknown) |" in line for line in _render.render(summary).splitlines())
 
 
+@pytest.mark.parametrize("fixed_round", [
+    pytest.param(2, id="next-round"),
+    pytest.param(3, id="round-between-missing"),
+])
+def test_a_shared_folders_fix_and_effort_are_unknown_even_on_the_branchs_own_rounds(fixed_round: int) -> None:
+    """C63, for O43. Security run 010 s1 F1 and s2 F1. Tracing a fix back
+    through the rounds before it skipped a round that was missing, so a
+    sibling's fix in that round read as the branch's. The maintainer
+    narrowed FR-022 rather than add a fourth check: in a shared folder every
+    fix and its effort is unknown, and the decision stays the branch's."""
+    summary = shared(*own_round(1, 8, a_finding("PR-001", **decided())), *fixed_in(fixed_round), own_commit())
+    group = summary["findings"]["groups"][PLAN]
+
+    assert (group["fixed"], group["unknown_fixed"]) == (0, 1)
+    assert (summary["findings"]["effort"], group["unknown_effort"]) == ([], 1)
+    assert group["by_disposition"] == {"applied": 1}
+
+
 def test_a_fix_the_branch_raised_and_decided_with_its_own_commit_is_its_own() -> None:
     """The control for the cases above, so a rule that credits nothing passes none of them."""
     summary = shared(*own_round(1, 8, a_finding("PR-001", **decided())), *fixed_in(2), own_commit())

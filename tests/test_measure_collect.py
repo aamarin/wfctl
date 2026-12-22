@@ -1083,6 +1083,26 @@ def test_a_folder_another_branch_of_the_same_issue_uses_is_shared(
     assert summary["ownership"]["shared"] is shared
 
 
+def test_a_branch_on_the_same_issue_with_its_own_spec_folder_shares_nothing(branch: Branch) -> None:
+    """C64, for O42. Security run 010 s1 F2. Sharing was read from the issue
+    number alone, so two branches on one issue that each have their own spec
+    folder, as #1181's and #1065's do, read each other's folder as shared.
+    Their exclusive figures went unknown, and each measurement moved to a
+    subfolder. The second branch shares the folder only when it resolves to
+    the same one, which C60's second delivery does."""
+    from wfctl.core import resolve_agent_dir
+    second = "637-second-delivery"
+    (branch.folder.parent / second).mkdir()
+    resolve_agent_dir(branch.repo, second)
+    _round(branch.folder, PLAN, 1, 3, "PR-001")
+
+    summary = _collect.collect(branch.repo, BRANCH).summary
+
+    assert summary["ownership"]["shared"] is False
+    assert [r["ownership"]["mark"] for r in summary["rounds"]] == ["confirmed"]
+    assert (branch.folder / "measurement.json").exists()
+
+
 def test_an_issue_key_written_with_leading_zeros_is_the_same_issue(branch: Branch) -> None:
     """C61, for O42. Security run 009 s1 F3. The keys were compared as text, so
     a folder whose delivery map names `#637` read as another issue's for a
