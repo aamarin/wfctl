@@ -325,6 +325,14 @@ def test_a_person_closing_the_obligation_closes_the_walkthrough(
     "accepted risk (<#>, issue #1298)",
     "withdrawn (&lt;reason&gt;)",
     "accepted risk (&lt;person&gt;, &lt;where&gt;)",
+    # Empty brackets, half-escaped ones, and numeric entities still closed
+    # after that fix (code run 002, c1, c2, and c4).
+    "accepted risk (maintainer, <>)",
+    "accepted risk (<>, issue #1298)",
+    "withdrawn (&lt;reason>)",
+    "withdrawn (<reason&gt;)",
+    "withdrawn (&#60;reason&#62;)",
+    "withdrawn (&#x3c;reason&#x3e;)",
 ])
 def test_an_incomplete_closing_disposition_keeps_the_walkthrough_listed(
     work: Work, disposition: str,
