@@ -1059,8 +1059,9 @@ def test_an_unknown_rounds_findings_stay_out_of_every_confirmed_figure() -> None
 
     assert found["security"]["raised"]["per_run"] == {f"{PLAN}/1": 1}
     assert found["security"]["confirmed"] == 1
-    # A shared folder's effort is unknown even in the branch's own round (C63).
-    assert (found["effort"], found["groups"][PLAN]["unknown_effort"]) == ([], 1)
+    # A shared folder's effort is unknown even in the branch's own round (C63),
+    # and the sibling round's commits count as unknown effort too (C66).
+    assert (found["effort"], found["groups"][PLAN]["unknown_effort"]) == ([], 2)
     assert (found["groups"][PLAN]["raised"], found["groups"][PLAN].get("unknown")) == (3, 3)
     assert found["groups"][PLAN]["by_disposition"] == {"applied": 2, "rejected": 1}
     assert block.get("confirmed", {}).get("by_disposition") == {"applied": 2, "rejected": 1}
@@ -1151,6 +1152,41 @@ def test_a_shared_folders_fix_and_effort_are_unknown_even_on_the_branchs_own_rou
     assert (group["fixed"], group["unknown_fixed"]) == (0, 1)
     assert (summary["findings"]["effort"], group["unknown_effort"]) == ([], 1)
     assert group["by_disposition"] == {"applied": 1}
+
+
+def test_a_finding_whose_round_has_no_table_record_confirms_nothing() -> None:
+    """C65. Security run 011 s2 F1. The confirmed figures left out the rounds
+    the marks called doubtful, so a round with no table record, which the
+    marks never saw, counted as confirmed and credited its fix to the branch.
+    Only a round marked confirmed counts now."""
+    damaged = [r for r in fixed_in(2) if not (r["kind"] == "finding-table" and r["run"] == 2)]
+    summary = shared(*own_round(1, 8, a_finding("PR-001", **decided())), *damaged, own_commit())
+    group = summary["findings"]["groups"][PLAN]
+
+    assert (group["fixed"], group["unknown_fixed"]) == (0, 1)
+    assert summary["ownership"]["confirmed"]["findings"] == 1
+    assert group["unknown"] == 1
+    assert group["by_disposition"] == {"applied": 1}
+
+
+def test_a_fix_in_an_unknown_round_counts_as_an_unknown_fix_in_the_group() -> None:
+    """C66. Security run 011 s4 F1. A fix and its commits in a round with
+    unknown ownership were left out of the group's unknown counts, and its
+    row showed a bare fixed count. Every shared-folder fix and its effort is
+    unknown whoever's round holds it, and the branch's own decision in round
+    1 still counts."""
+    summary = shared(*own_round(1, 8, a_finding("PR-001", disposition="rejected")),
+                     *a_round_table("plan-review", 2, 13,
+                                    a_finding("PR-001", status="fixed", disposition="applied", commits=[OWN]),
+                                    a_finding("PR-002")),
+                     own_commit())
+    group = summary["findings"]["groups"][PLAN]
+
+    assert (group["fixed"], group["unknown_fixed"]) == (0, 1)
+    assert (summary["findings"]["effort"], group["unknown_effort"]) == ([], 1)
+    assert fixes(summary)[1] == [(1, 0, 0), (2, 0, 1)]
+    assert group["by_disposition"] == {"rejected": 1}
+    assert group["unknown"] == 1
 
 
 def test_a_fix_decided_in_a_siblings_round_between_the_branchs_is_unknown() -> None:
