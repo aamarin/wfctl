@@ -169,6 +169,8 @@ invented beside an existing one is the more expensive kind of wrong. Record the
 answer either way, including a pattern considered and rejected. That is a fit
 check at the moment of choice, and it is not the catalog refused below.
 
+Before you ask, read `.agents/skills/start-session/references/asking-the-user.md` (or `../start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) and follow it.
+
 Go through every material driver and every business invariant the change
 touches, not only the top-ranked driver. Each need below adds an approach to
 compare with the direct design:

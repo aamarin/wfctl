@@ -76,6 +76,8 @@ the pipeline records it:
    others. … Write this statement early and revise it as you gain new insight."
    (*Distillation*, "Domain Vision Statement").
 
+Before you ask the user any of these, read `.agents/skills/start-session/references/asking-the-user.md` (or `../start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) and follow it.
+
 Evans' own example draws the line: a passenger model that reflects the
 relationship an airline builds with repeat customers is in the statement; a
 five-second confirmation and a cached animated logo are "important" and are

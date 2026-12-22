@@ -224,7 +224,7 @@ Write `proposed` while a human still has to agree.
 
 ### Asking the user to accept a record
 
-Read `.agents/skills/start-session/references/asking-the-user.md` before you
+Read `.agents/skills/start-session/references/asking-the-user.md` (or `../start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) before you
 ask. Say what the record decides and what changes for the user before any detail
 of how it works, and then ask whether they accept it.
 

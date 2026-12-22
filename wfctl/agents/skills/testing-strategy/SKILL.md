@@ -45,6 +45,8 @@ permission prompt.
 
 ## 1. Read before asking
 
+Before you ask the maintainer anything, read `.agents/skills/start-session/references/asking-the-user.md` (or `../start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) and follow it.
+
 1. Run `wfctl status --json` and read the top-level `auto_approve` key. If it's
    `true`, nobody is here to answer, and section 9 governs the whole run. If
    the key is missing, or the command fails, treat it as `false`, so a person

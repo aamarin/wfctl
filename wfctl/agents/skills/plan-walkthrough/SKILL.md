@@ -20,6 +20,7 @@ different check, the plan review. Do not turn this interview into that one.
 
 - Read `references/interrogation-lenses.md` to choose what to ask.
 - Read `references/question-quality.md` before the first question.
+- Read `.agents/skills/start-session/references/asking-the-user.md` (or `../start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) before the first question. Its section on comprehension questions applies, so a question carries no recommendation and doesn't supply the answer.
 - Read `references/artifact-contract.md` before writing anything.
 - Read `references/examples.md` when a concrete pattern would help.
 - Read `references/source-map.md` only when provenance matters.
