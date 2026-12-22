@@ -99,6 +99,9 @@ def _shared_rounds(rounds: list[dict]) -> list[str]:
         if found["ownership"].get("mark") != "confirmed":
             name += " (unknown ownership)"
         counts = [_shown(found.get(key)) for key in ("raised", "repeated", "fixed", "undecided")]
+        if found.get("unknown_fixed"):
+            # A fix the branch's rounds can't show it made, which a bare count would claim.
+            counts[2] += f" (+{found['unknown_fixed']} unknown)"
         rows.append((name, *counts, _findings(found["by_disposition"])
                      if found["availability"] == "measured" else found["reason"]))
     return ["", "## Review rounds", "",

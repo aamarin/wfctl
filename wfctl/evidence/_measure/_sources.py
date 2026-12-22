@@ -552,6 +552,11 @@ def _round_records(spec_dir: Path) -> list[dict]:
             # the round.
             if recorded:
                 record["recorded_at"] = recorded
+            # The file as it is now, which a round's ownership compares with
+            # the checksum the branch's latest save of it logged.
+            checksum = _file_checksum(path)
+            if checksum:
+                record["checksum"] = checksum
             reason = None
             if table.get("format", FORMAT) != FORMAT:
                 reason = "unknown-format"
@@ -568,6 +573,13 @@ def _round_records(spec_dir: Path) -> list[dict]:
             records += [{**finding, "status": entry["status"], "ts": ts} for entry in table["entries"]
                         if (finding := _finding(entry, group, number, ROUND_ID)) is not None]
     return records
+
+
+def _file_checksum(path: Path) -> str | None:
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return None
 
 
 def _modified(path: Path) -> str:

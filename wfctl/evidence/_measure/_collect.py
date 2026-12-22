@@ -11,6 +11,8 @@ from importlib.metadata import version
 from pathlib import Path
 
 from wfctl.core import (
+    delivery_issue_keys,
+    extract_issue_key,
     feature_dir,
     is_own_spec_dir,
     resolve_agent_dir,
@@ -162,8 +164,22 @@ def measurement_folder(repo_root: Path, branch: str) -> Path:
 def _owns_spec_dir(repo_root: Path, branch: str) -> bool:
     """Whether the spec folder is the branch's alone. An epic's children share
     the epic's, so the summary counts only their own reviews from it, and
-    each writes to its own subfolder."""
-    return is_own_spec_dir(feature_dir(branch, repo_root), branch, repo_root)
+    each writes to its own subfolder.
+
+    The epic reads that folder as its own, and its children's rounds are in
+    it, so a folder whose delivery plan gives an issue to another branch is
+    shared for the epic too. So is one whose plan names no issue it can read,
+    since nothing then shows the folder is the branch's alone.
+    """
+    folder = feature_dir(branch, repo_root)
+    if not is_own_spec_dir(folder, branch, repo_root):
+        return False
+    # Local, like `is_own_spec_dir`'s, so loading this module doesn't load `tracker`.
+    from wfctl import tracker
+
+    pattern = tracker.load_key_pattern(repo_root)
+    claimed = delivery_issue_keys(folder, pattern)
+    return claimed is None or (bool(claimed) and claimed <= {extract_issue_key(branch, pattern)})
 
 
 def _worktrees(repo_root: Path) -> list[tuple[Path, str | None]]:
