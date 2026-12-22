@@ -108,9 +108,9 @@ your own, so the maintainer can tell what wfctl read from what you judged.
 1. The decisions waiting on the maintainer. These are every undecided finding
    in the latest round records under `findings/`, MINOR included, each with its
    recorded materiality, and every `decides: maintainer` row. A security
-   finding in a plan or testing round holds no `decides`, so list each one
-   that's still open from what you told the user about it, and label who
-   decides as your own. You write each
+   finding in a plan or testing round holds no `decides`, so also list every
+   open entry marked `security` in those round records, and label who decides
+   as your own. You write each
    one's problem, consequence, recommendation, and question. The records don't
    show whether the maintainer has answered a `decides: maintainer` row, so you
    mark that from an `answered:` line in the test plan or an answer under the
