@@ -56,7 +56,7 @@ class Work:
         )
 
     def check(self) -> list[_pre_open.Problem]:
-        session = _pre_open._Git(self.root, 30)
+        session = _pre_open.Git(self.root, 30)
         return _walkthrough.stale_walkthroughs(session, BRANCH, self.head(), "main")
 
 

@@ -1868,13 +1868,13 @@ def checks(
     each as `needs-run` would send the agent to run steps nothing asks for.
     """
     from wfctl._review_gate import TIMEOUT
-    from wfctl.evidence._pre_open import _Git
+    from wfctl.evidence._pre_open import Git
 
     branch = resolve_branch(repo_root)
     # Passed in by a caller that already holds the branch's state dir, as
     # `build_evidence` takes it, so a fixture never reads the user's own.
     agent_dir = agent_dir or _branch_agent_dir(repo_root)
-    session = _Git(repo_root, TIMEOUT)
+    session = Git(repo_root, TIMEOUT)
     found = [_verify_check(repo_root, agent_dir)]
     if spec_dir is not None and spec_dir.is_dir():
         found += _walkthrough_checks(spec_dir, repo_root, branch, session)
@@ -1922,7 +1922,7 @@ def _walkthrough_checks(
     spec_dir: Path, repo_root: Path, branch: str, session: "GitSession",
 ) -> list[Check]:
     """One entry per walkthrough case, read in § The walkthrough waiver's order:
-    `closes` first, then the `ran at` row, then `_unrun`.
+    `closes` first, then the `ran at` row, then `unrun`.
 
     Waived first because `closes` accepting every obligation is the answer
     whatever else the row says, and an accepted risk read by its run would show
@@ -1938,23 +1938,23 @@ def _walkthrough_checks(
     evidence = plan_table(plan, "Case evidence")
     shows = _walkthrough.walkthrough_shows(plan)
     obligations = {row.get("ID", ""): row for row in plan_table(plan, "Obligations")}
-    unrun = {p.subject.split()[0]: p.subject for p in _walkthrough._unrun(plan)}
+    unrun = {p.subject.split()[0]: p.subject for p in _walkthrough.unrun(plan)}
     said = {
-        case: [r.get("Evidence", "") for r in evidence if case in _walkthrough._ids_in(r.get("Case", ""), "C")]
+        case: [r.get("Evidence", "") for r in evidence if case in _walkthrough.ids_in(r.get("Case", ""), "C")]
         for case in shows
     }
     # `stale_walkthroughs` reads every `ran at` row, walkthrough or not.
     for row in evidence:
         if _walkthrough.ran_at(row.get("Evidence", "")) is not None:
-            for case in _walkthrough._ids_in(row.get("Case", ""), "C") - said.keys():
+            for case in _walkthrough.ids_in(row.get("Case", ""), "C") - said.keys():
                 said[case] = [
                     r.get("Evidence", "") for r in evidence
-                    if case in _walkthrough._ids_in(r.get("Case", ""), "C")
+                    if case in _walkthrough.ids_in(r.get("Case", ""), "C")
                 ]
     reader = _RunReader(session, repo_root, branch)
     found = []
     for case in sorted(said, key=lambda name: (len(name), name)):
-        if not _walkthrough._CASE.fullmatch(case):
+        if not _walkthrough.CASE.fullmatch(case):
             continue
         name = f"walkthrough {case}"
         runs = [value for text in said[case] if (value := _walkthrough.ran_at(text)) is not None]
@@ -1983,9 +1983,9 @@ class _Run(NamedTuple):
 
 
 class _RunReader:
-    """What a case's `ran at` rows say, through `_stale_lines`.
+    """What a case's `ran at` rows say, through `stale_lines`.
 
-    It also reads the working tree, which `_stale_lines` never does. That check
+    It also reads the working tree, which `stale_lines` never does. That check
     gates committed history, and the list describes readiness now, so a fix
     left uncommitted still makes the run need repeating (#1183's C41).
     """
@@ -2028,8 +2028,8 @@ class _RunReader:
             head = self.head()
             readings = []
             for value in runs:
-                full = _walkthrough._resolve(self.session, value)
-                lines = _walkthrough._stale_lines(self.session, case, value, head)
+                full = _walkthrough.resolve(self.session, value)
+                lines = _walkthrough.stale_lines(self.session, case, value, head)
                 readings.append((full, lines))
             dirty = self.dirty()
         except RuntimeError as e:
@@ -2048,7 +2048,7 @@ class _RunReader:
     @staticmethod
     def _basis(full: str, own: frozenset[str] | None) -> CheckBasis:
         # A trunk that can't be found leaves the run unplaced. It is still a
-        # run of this branch's history, which is all `_stale_lines` asked.
+        # run of this branch's history, which is all `stale_lines` asked.
         if own is None or full in own:
             return "this-change"
         return "carried"

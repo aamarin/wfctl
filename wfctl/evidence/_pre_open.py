@@ -228,7 +228,7 @@ def assess(
     return "done", None, None
 
 
-class _Git:
+class Git:
     """The session the record checks read the branch through, the shape the
     guard's own session has. Any git failure raises, so a check that can't
     read the branch records an error rather than finding nothing."""
@@ -268,7 +268,7 @@ def run_checks(repo_root: Path, branch: str) -> dict:
         "checks": [],
         "problems": [],
     }
-    session = _Git(repo_root, TIMEOUT)
+    session = Git(repo_root, TIMEOUT)
     try:
         trunk = _review.trunk_refs(repo_root, TIMEOUT, branch=branch)[0]
         found = [(name, check(session, branch, sha, trunk)) for name, check in CHECKS]

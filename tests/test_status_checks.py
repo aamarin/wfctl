@@ -239,15 +239,15 @@ def matches(entry: dict[str, Any], **expected: Any) -> None:
 
 
 def stale_text(work: Work, case: str, ran: str) -> str:
-    """`_stale_lines`'s first line for `case`, without its check's prefix."""
-    lines = _walkthrough._stale_lines(_pre_open._Git(work.root, 30), case, ran, work.head())
+    """`stale_lines`'s first line for `case`, without its check's prefix."""
+    lines = _walkthrough.stale_lines(_pre_open.Git(work.root, 30), case, ran, work.head())
     assert lines, f"{case} isn't stale"
     return lines[0].split(f"{_walkthrough.CHECK}: ", 1)[1]
 
 
 def unrun_subject(plan: str, case: str) -> str | None:
-    """The subject `_unrun` gives `case`, or None when it doesn't list it."""
-    found = [p.subject for p in _walkthrough._unrun(plan) if p.subject.split()[0] == case]
+    """The subject `unrun` gives `case`, or None when it doesn't list it."""
+    found = [p.subject for p in _walkthrough.unrun(plan) if p.subject.split()[0] == case]
     return found[0] if found else None
 
 
@@ -1158,7 +1158,7 @@ def _write_case(work: Work, spec: dict[str, Any], evidence: str | None = None) -
 
 
 def _agrees_with_unrun(entry: dict[str, Any], plan: str) -> None:
-    """`checks()` and `_unrun` give one answer on whether the case is
+    """`checks()` and `unrun` give one answer on whether the case is
     outstanding, which is the evidence that both read `closes`."""
     outstanding = entry["state"] == "needs-run"
     assert outstanding == (unrun_subject(plan, "C9") is not None), entry
@@ -1232,7 +1232,7 @@ def test_a_case_with_an_obligation_not_closed_reads_needs_run_with_unruns_reason
     entry = work.entry("walkthrough C9")
 
     subject = unrun_subject(plan, "C9")
-    assert subject is not None, "_unrun doesn't list C9"
+    assert subject is not None, "unrun doesn't list C9"
     matches(entry, check="walkthrough C9", state="needs-run", basis="no-history",
             reason=Contains(subject), commit=None)
     _agrees_with_unrun(entry, plan)
@@ -1288,6 +1288,6 @@ def test_the_pre_pr_walkthrough_check_still_reads_only_committed_code(work: Work
     (work.root / "app.py").write_text("2\n")
 
     found = _walkthrough.stale_walkthroughs(
-        _pre_open._Git(work.root, 30), BRANCH, work.head(), work.trunk)
+        _pre_open.Git(work.root, 30), BRANCH, work.head(), work.trunk)
 
     assert [p.subject for p in found if p.check == _walkthrough.CHECK] == []
