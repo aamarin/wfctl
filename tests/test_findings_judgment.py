@@ -290,6 +290,52 @@ def test_stripping_an_earlier_entry_drops_the_identity_of_its_text() -> None:
     assert entry["withheld"] == EIGHT
 
 
+# Every key a withheld security finding's entry may still hold. A key either
+# write path stores is on this list or is stripped. A new key fails C51 by
+# name until someone decides which side it belongs on.
+SECURITY_KEEPS = frozenset({
+    "id", "finding", "severity", "status", "disposition", "evidence", "same_as", "security",
+    "vulnerability", "material", "decides", "decision", "origin", "withheld", "commit_count",
+})
+
+
+def _unclassified(keys: set[str]) -> set[str]:
+    stripped = {name.split(".")[0] for name in _findings.WITHHELD if "." not in name}
+    stripped |= set(getattr(_findings, "TEXT_IDENTITIES", ()))
+    return keys - SECURITY_KEEPS - stripped
+
+
+def test_every_key_a_round_stores_is_kept_or_stripped_on_a_security_finding() -> None:
+    """C51, `withhold` half. Round 006 found `material_of` stored on an entry
+    and named on neither side, the third field the withholding rule missed
+    (PR-041). This case lists every key a stored entry can hold, so the next
+    key added fails here by name rather than in a later review."""
+    entry = json.loads(json.dumps(row("C51/every-stored-key")["row"]))
+    assert _unclassified(set(entry)) == set()
+
+    _findings.withhold(entry)
+
+    assert set(entry) - SECURITY_KEEPS == set()
+    assert entry["material"] == "no"
+    assert entry["withheld"] == EIGHT
+
+
+def test_every_field_a_row_gives_is_kept_or_withheld_on_a_security_finding() -> None:
+    """C51, `decision_fields` half. A row giving every field, recorded as a
+    security finding with the eight names withheld, has to come out holding
+    only what a security finding keeps, and `withheld` has to list exactly the
+    eight names (TR-035), since older readers check it against `WITHHELD`."""
+    given = row("C51/every-row-field")["row"]
+    assert _unclassified(set(given)) == set()
+
+    stored = _findings.decision_fields(
+        given, True, _findings.WITHHELD, given["commits"], given["origin_commit"])
+
+    assert set(stored) - SECURITY_KEEPS == set()
+    assert "ref" not in stored["evidence"]
+    assert stored["withheld"] == EIGHT
+
+
 # --- C37: every source of the security set -------------------------------------
 
 
