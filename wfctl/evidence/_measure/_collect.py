@@ -171,8 +171,9 @@ def _owns_spec_dir(repo_root: Path, branch: str) -> bool:
     it, so a folder whose delivery plan gives an issue to another branch is
     shared for the epic too. So is one whose plan names no issue it can read,
     since nothing then shows the folder is the branch's alone. Two branches
-    on one issue, such as a second delivery, find the same folder by its
-    key, so a state folder beside the branch's with that key makes it shared.
+    on one issue, such as a second delivery, can find the same folder by its
+    key, so a state folder beside the branch's whose branch resolves to this
+    folder makes it shared.
     """
     folder = feature_dir(branch, repo_root)
     if not is_own_spec_dir(folder, branch, repo_root):
@@ -182,7 +183,7 @@ def _owns_spec_dir(repo_root: Path, branch: str) -> bool:
 
     pattern = tracker.load_key_pattern(repo_root)
     key = _issue(extract_issue_key(branch, pattern))
-    if _same_issue_elsewhere(repo_root, branch, key, pattern):
+    if _same_issue_elsewhere(repo_root, branch, key, pattern, folder):
         return False
     claimed = delivery_issue_keys(folder, pattern)
     return claimed is None or (bool(claimed) and {_issue(k) for k in claimed} <= {key})
@@ -193,10 +194,12 @@ def _issue(key: str) -> str:
     return str(int(key)) if key.isdigit() else key
 
 
-def _same_issue_elsewhere(repo_root: Path, branch: str, key: str, pattern: str) -> bool:
-    """Whether another branch with the same issue key has a state folder here.
-    A state folder kept after its branch is gone counts too, since the rounds
-    it wrote stay in the spec folder."""
+def _same_issue_elsewhere(repo_root: Path, branch: str, key: str, pattern: str, folder: Path) -> bool:
+    """Whether another branch with the same issue key has a state folder here
+    and resolves to `folder`. Two branches on one issue can each have their
+    own spec folder, and then neither writes to the other's. A state folder
+    kept after its branch is gone counts too, since the rounds it wrote stay
+    in the spec folder."""
     if key == "unknown":
         return False
     try:
@@ -206,7 +209,8 @@ def _same_issue_elsewhere(repo_root: Path, branch: str, key: str, pattern: str) 
     except OSError:
         # Nothing shows no other branch writes there, so the folder is shared.
         return True
-    return any(name != branch and _issue(extract_issue_key(name, pattern)) == key for name in names)
+    return any(name != branch and _issue(extract_issue_key(name, pattern)) == key
+               and feature_dir(name, repo_root) == folder for name in names)
 
 
 def _worktrees(repo_root: Path) -> list[tuple[Path, str | None]]:

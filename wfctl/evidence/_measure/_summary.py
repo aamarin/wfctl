@@ -149,11 +149,6 @@ def _leave_out_inherited(by_kind: dict[str, list[dict]], owned: Collection[tuple
     start, nothing is left out, and `_ownership` marks what stays. A round in
     `owned` is confirmed by its own event, so it stays whenever it ran. The
     records keep everything, so a later rule can place them differently.
-
-    A left-out round's table and findings move to `inherited-table` and
-    `inherited-finding`, which count in no figure. A later round carries a
-    sibling's fixed finding forward, and only the left-out round shows the
-    finding was raised before the branch's own rounds.
     """
     own = [instant(r["ts"]) for kind in ("event", "prompt", "call", "commit")
            for r in by_kind[kind] if r.get("ts")]
@@ -166,8 +161,6 @@ def _leave_out_inherited(by_kind: dict[str, list[dict]], owned: Collection[tuple
     gone = {(t["group"], t["run"]) for t in tables}
     by_kind["review-pass"] = [p for p in by_kind["review-pass"] if p not in passes]
     by_kind["finding-table"] = [t for t in by_kind["finding-table"] if t not in tables]
-    by_kind["inherited-table"] = tables
-    by_kind["inherited-finding"] = [f for f in by_kind["finding"] if (f["group"], f["run"]) in gone]
     by_kind["finding"] = [f for f in by_kind["finding"] if (f["group"], f["run"]) not in gone]
     return {"passes": len(passes), "rounds": len(tables)}
 
@@ -659,91 +652,38 @@ def _round_dispositions(tables: list[dict], findings: list[dict], this: dict,
                                                     t["run"])), findings)
 
 
-_FIX_DISPOSITIONS = ("applied", "accepted")
-
-
-def _own_commits(decision: dict, commits: Collection[str]) -> bool:
-    """Whether a decision names fix commits, none withheld, all of them the branch's."""
-    named = decision.get("commits")
-    return bool(named) and "commits" not in decision.get("withheld", []) and set(named or ()) <= set(commits)
-
-
 def _claims(by_kind: dict[str, list[dict]], marks: dict) -> dict[str, set[str]]:
     """The findings in the branch's confirmed rounds whose decision, fix, or
     fix effort its own records don't show is its own, by finding ID. Every
     figure reads these three sets, so none applies a weaker version of the
     rule than another (`measurement-evidence-kept-with-specs`).
 
-    In a shared folder several branches' saves build up one round file, and
-    a report carries every finding forward. So a round the branch created
-    can hold a sibling's decision, and a fixed entry in it a sibling's work.
+    In a branch's own folder every decision, fix, and effort is its own, as
+    before. In a shared folder several branches' saves build up one round
+    file, and a report carries every finding forward, so a round the branch
+    created can hold a sibling's decision, and a fixed entry in it a
+    sibling's work.
 
     1. A decision is the branch's when its round is and a save of the
        branch's own wrote the entry as it now reads (`_vouched`).
-    2. A fix is the branch's when every round before the defect was first
-       raised can be read, so nothing earlier raised it, that first round is
-       the branch's, and the latest round before the fix that still holds
-       the defect open is the branch's and holds its applied or accepted
-       decision. That decision's fix commits are all the branch's, or it's a
-       document fix wfctl checked when the branch saved it.
-    3. Fix effort is the branch's when its decision is, its commits are all
-       the branch's, and the branch raised the defect, as in item 2.
-
-    A missing, unreadable, inherited, replaced, or sibling-written record
-    confirms none of these, so what it would support is unknown. In a
-    branch's own folder every decision, fix, and effort is its own, as before.
+    2. Every fix and every fix's effort is unknown. Showing the branch made a
+       fix means tracing the finding back through every round before it, and
+       each of the three versions of that trace missed a round that wasn't
+       there. Recording the fix's owner when it's saved is tracked in #1363.
     """
     unproven: dict[str, set[str]] = {"decision": set(), "fix": set(), "effort": set()}
     if not marks["shared"]:
         return unproven
-    commits = {c["sha"] for c in by_kind["commit"]}
-    for group in GROUPS:
-        tables = {t["run"]: t for kind in ("inherited-table", "finding-table") for t in by_kind[kind]
-                  if t["group"] == group}
-        findings = [f for kind in ("inherited-finding", "finding") for f in by_kind[kind] if f["group"] == group]
-        defects = _defects(findings)
-        runs: dict[str, dict[int, list[dict]]] = defaultdict(lambda: defaultdict(list))
-        for finding in findings:
-            runs[defects[finding["id"]]][finding["run"]].append(finding)
-
-        def own(run: int) -> bool:
-            table = tables.get(run)
-            return (table is not None and table["availability"] == "measured"
-                    and marks["rounds"].get((group, run)) == _CONFIRMED)
-
-        def decided(finding: dict) -> bool:
-            return own(finding["run"]) and finding.get("digest") in marks["vouched"]
-
-        def raised(defect: str) -> bool:
-            first = min(runs[defect])
-            return (all(tables.get(run, {}).get("availability") == "measured" for run in range(1, first))
-                    and own(first))
-
-        def fixed_by_branch(decision: dict) -> bool:
-            if (decision["status"] != "open" or decision.get("disposition") not in _FIX_DISPOSITIONS
-                    or not decided(decision)):
-                return False
-            if decision.get("commits") or decision.get("commit_count"):
-                return _own_commits(decision, commits)
-            return decision.get("evidence_kind") == "doc"
-
-        def fixed(finding: dict) -> bool:
-            held = runs[defects[finding["id"]]]
-            still_open = [run for run, found in held.items() if run < finding["run"]
-                          and any(f["status"] == "open" for f in found)]
-            return (bool(still_open) and raised(defects[finding["id"]]) and own(max(still_open))
-                    and any(fixed_by_branch(f) for f in held[max(still_open)]))
-
-        for finding in findings:
-            if not own(finding["run"]):
-                continue
-            if not decided(finding):
-                unproven["decision"].add(finding["id"])
-            if finding["status"] == "fixed" and not fixed(finding):
-                unproven["fix"].add(finding["id"])
-            if (finding.get("commits") or finding.get("commit_count")) and not (
-                    decided(finding) and _own_commits(finding, commits) and raised(defects[finding["id"]])):
-                unproven["effort"].add(finding["id"])
+    for finding in by_kind["finding"]:
+        if (finding["group"] not in GROUPS
+                or marks["rounds"].get((finding["group"], finding["run"])) != _CONFIRMED):
+            continue
+        if finding.get("digest") not in marks["vouched"]:
+            unproven["decision"].add(finding["id"])
+        if finding["status"] == "fixed":
+            unproven["fix"].add(finding["id"])
+        if finding.get("commits") or finding.get("commit_count"):
+            unproven["effort"].add(finding["id"])
     return unproven
 
 

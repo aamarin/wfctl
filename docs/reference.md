@@ -1245,7 +1245,9 @@ An epic's own spec folder is shared once its `delivery.md` gives an issue to
 another branch, since the epic's children save their rounds there. The same
 goes for a `delivery.md` whose issue map names no issue wfctl can read, and
 for a folder when another branch with the same issue number has a state
-folder on this machine, such as a second delivery of one issue. The
+folder on this machine and resolves to the same spec folder, such as a second
+delivery of one issue. Two branches on one issue that each have their own
+spec folder don't share either one. The
 rules above then apply to the epic as well, including to rounds recorded
 before wfctl logged `review-round` events. In a branch whose spec folder no
 other branch uses, every review and round is confirmed, and every figure is
@@ -1261,27 +1263,16 @@ Findings, fix effort, dispositions, and security findings count only confirmed
 rounds and review group runs. Each plan and testing group in `findings.groups`
 has an `unknown` count holding the findings in its unknown rounds.
 
-In a shared folder, a fixed finding counts as the branch's fix only when the
-branch's own rounds show that it raised the finding and made the fix:
-
-1. Every round before the one that first raised the finding can be read, so
-   no earlier round raised it.
-2. The round that raised it is confirmed.
-3. The latest round before the fix that still holds the finding open is
-   confirmed. It holds the branch's own `applied` or `accepted` decision, and
-   either every fix commit it names is one of the branch's own commits, or
-   it's a document fix with no commits. An earlier fix of the same finding
-   says nothing about a later one.
-
-Any other fixed finding counts in `unknown_fixed`, on its group and on its
-round's entry, and the "Review rounds" table shows it as "0 (+1 unknown)". For
-example, if the branch's round 2 shows PR-001 fixed but round 1 is a sibling's
-or can't be read, the fix is unknown. Fix effort follows the same rule. A fix
-decision that isn't the branch's own, whose commits aren't all the branch's
-own or are withheld, or whose finding a sibling raised, leaves the effort list
-and counts in its group's `unknown_effort`. Every figure reads these rules
-from one place, so a finding is never the branch's fix in one figure and
-unknown in another. The
+In a shared folder, every fixed finding counts in `unknown_fixed`, on its
+group and on its round's entry, and the "Review rounds" table shows it as
+"0 (+1 unknown)". That holds even when the branch's own rounds raised the
+finding and decided its fix. Showing that the branch made a fix means tracing
+the finding back through every round before it, in a file other branches also
+write, and a missing round can hide a sibling's fix. Fix effort follows the
+fix: every fix commit in a shared folder leaves the effort list and counts in
+its group's `unknown_effort`. Every figure reads these rules from one place, so
+a finding is never the branch's fix in one figure and unknown in another.
+Recording who made a fix when its round is saved is tracked in #1363. The
 `confirmed` count in `findings.security` is how many security findings were
 confirmed as vulnerabilities, and has nothing to do with ownership.
 

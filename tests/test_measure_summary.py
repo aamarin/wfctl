@@ -1059,7 +1059,8 @@ def test_an_unknown_rounds_findings_stay_out_of_every_confirmed_figure() -> None
 
     assert found["security"]["raised"]["per_run"] == {f"{PLAN}/1": 1}
     assert found["security"]["confirmed"] == 1
-    assert [(e["id"], e["commit_count"]) for e in found["effort"]] == [(f"{PLAN}/001/PR-001", 1)]
+    # A shared folder's effort is unknown even in the branch's own round (C63).
+    assert (found["effort"], found["groups"][PLAN]["unknown_effort"]) == ([], 1)
     assert (found["groups"][PLAN]["raised"], found["groups"][PLAN].get("unknown")) == (3, 3)
     assert found["groups"][PLAN]["by_disposition"] == {"applied": 2, "rejected": 1}
     assert block.get("confirmed", {}).get("by_disposition") == {"applied": 2, "rejected": 1}
@@ -1125,9 +1126,8 @@ def test_a_fix_whose_raising_round_the_branch_cant_show_is_its_own_is_unknown(fi
     """A fixed entry in the branch's round counted as its rework unless one
     more source of doubt was named, so each round s1 - s3 found in run 008
     with no record of its own (missing, unreadable, inherited) credited the
-    branch with a sibling's fix. A fix counts only when the branch's own
-    rounds show that it raised the finding and decided its fix, and anything
-    less is unknown rather than dropped."""
+    branch with a sibling's fix. In a shared folder every fix is now unknown
+    (C63), and these shapes stay unknown rather than dropped."""
     summary = shared(*first(), *fixed_in(2), own_commit())
 
     assert fixes(summary)[0] == (0, 1)
@@ -1140,7 +1140,7 @@ def test_a_fix_whose_raising_round_the_branch_cant_show_is_its_own_is_unknown(fi
     pytest.param(3, id="round-between-missing"),
 ])
 def test_a_shared_folders_fix_and_effort_are_unknown_even_on_the_branchs_own_rounds(fixed_round: int) -> None:
-    """C63, for O43. Security run 010 s1 F1 and s2 F1. Tracing a fix back
+    """C63, for O44. Security run 010 s1 F1 and s2 F1. Tracing a fix back
     through the rounds before it skipped a round that was missing, so a
     sibling's fix in that round read as the branch's. The maintainer
     narrowed FR-022 rather than add a fourth check: in a shared folder every
@@ -1151,33 +1151,6 @@ def test_a_shared_folders_fix_and_effort_are_unknown_even_on_the_branchs_own_rou
     assert (group["fixed"], group["unknown_fixed"]) == (0, 1)
     assert (summary["findings"]["effort"], group["unknown_effort"]) == ([], 1)
     assert group["by_disposition"] == {"applied": 1}
-
-
-def test_a_fix_the_branch_raised_and_decided_with_its_own_commit_is_its_own() -> None:
-    """The control for the cases above, so a rule that credits nothing passes none of them."""
-    summary = shared(*own_round(1, 8, a_finding("PR-001", **decided())), *fixed_in(2), own_commit())
-
-    assert fixes(summary) == ((1, 0), [(1, 0, 0), (2, 1, 0)])
-
-
-@pytest.mark.parametrize("decision, credited", [
-    pytest.param({}, False, id="no-decision"),
-    pytest.param({"disposition": "rejected"}, False, id="rejected"),
-    pytest.param(decided(commits=["e" * 40]), False, id="commit-not-on-branch"),
-    pytest.param({"disposition": "applied", "commit_count": 1, "withheld": ["commits"]}, False,
-                 id="commits-withheld"),
-    pytest.param({"disposition": "applied", "evidence_kind": "doc"}, True, id="document-fix"),
-    pytest.param(decided(), True, id="own-commit"),
-])
-def test_an_earlier_open_finding_alone_doesnt_show_the_branch_fixed_it(decision: dict, credited: bool) -> None:
-    """The maintainer's rule: the branch has to have raised the finding and
-    performed the fix. A finding open in the branch's round and fixed in its
-    next one could have been fixed by a sibling's commit, so the fix counts
-    only when the branch's round records a fix decision whose commits are the
-    branch's own, or a document fix wfctl checked when the branch saved it."""
-    summary = shared(*own_round(1, 8, a_finding("PR-001", **decision)), *fixed_in(2), own_commit())
-
-    assert fixes(summary)[0] == ((1, 0) if credited else (0, 1))
 
 
 def test_a_fix_decided_in_a_siblings_round_between_the_branchs_is_unknown() -> None:
@@ -1228,15 +1201,15 @@ def test_a_branch_with_its_own_folder_counts_a_carried_fix_as_before() -> None:
     assert fixes(summary)[0] == (1, 0)
 
 
-def test_a_fix_commit_that_isnt_the_branchs_leaves_the_effort_list() -> None:
-    """Effort is rework, so the same rule holds: a decision in the branch's
-    round whose commits the branch doesn't hold can't show the branch did the
-    work. It counts as unknown effort, not as the branch's."""
+def test_a_shared_folders_fix_effort_is_unknown_whoever_holds_the_commit() -> None:
+    """Effort is rework, so it follows the fix: in a shared folder neither a
+    fix commit the branch holds nor one it doesn't shows the branch did the
+    work. Both count as unknown effort, never as the branch's."""
     summary = shared(*own_round(1, 8, a_finding("PR-001", **decided()),
                                 a_finding("PR-002", **decided(commits=["e" * 40]))), own_commit())
 
-    assert [e["id"] for e in summary["findings"]["effort"]] == [f"{PLAN}/001/PR-001"]
-    assert summary["findings"]["groups"][PLAN].get("unknown_effort") == 1
+    assert summary["findings"]["effort"] == []
+    assert summary["findings"]["groups"][PLAN].get("unknown_effort") == 2
 
 
 # --- one attribution rule behind every figure (#1038, security run 009) ------------
@@ -1265,8 +1238,8 @@ DECIDED_ELSEWHERE = {"fixed": (0, 1), "rounds-fixed": (0, 1), "effort": (0, 1),
                      "decisions": ({}, 1), "security": {}}
 INHERITED = {"fixed": (0, 1), "rounds-fixed": (0, 1), "effort": (0, 0),
              "decisions": ({}, 0), "security": {}}
-OWN_SIDES = {"fixed": (1, 0), "rounds-fixed": (1, 0), "effort": (1, 0),
-       "decisions": ({"applied": 1}, 0), "security": {"applied": 1}}
+OWN_SIDES = {"fixed": (0, 1), "rounds-fixed": (0, 1), "effort": (0, 1),
+             "decisions": ({"applied": 1}, 0), "security": {"applied": 1}}
 
 
 @pytest.mark.parametrize("rounds, expected", [
@@ -1293,10 +1266,11 @@ def test_every_figure_puts_a_finding_on_the_same_side(rounds, expected: dict) ->
     assert sides(summary) == expected
 
 
-def test_a_later_fix_is_the_branchs_only_when_the_round_before_it_is() -> None:
+def test_a_fix_of_a_defect_that_came_back_is_unknown_too() -> None:
     """C59, for O41. Security run 009 s2 F4. The rule checked only the
     defect's first fix, so after the branch fixed PR-001, a sibling's fix of
-    the same defect once it came back counted as the branch's too."""
+    the same defect once it came back counted as the branch's too. Under the
+    narrowed FR-022 both fixes are unknown (C63)."""
     summary = shared(*own_round(1, 8, a_finding("PR-001", **decided())),
                      *own_round(2, 9, a_finding("PR-001", status="fixed")),
                      *own_round(3, 10, a_finding("PR-001")),
@@ -1304,7 +1278,7 @@ def test_a_later_fix_is_the_branchs_only_when_the_round_before_it_is() -> None:
                      *own_round(5, 12, a_finding("PR-001", status="fixed")), own_commit(minute=7))
 
     assert [(r["round"], r.get("fixed"), r.get("unknown_fixed")) for r in summary["rounds"]
-            if r["round"] in (2, 5)] == [(2, 1, 0), (5, 0, 1)]
+            if r["round"] in (2, 5)] == [(2, 0, 1), (5, 0, 1)]
 
 
 @pytest.mark.parametrize("creating", "abcdef")
