@@ -1232,9 +1232,20 @@ time. The marks follow these rules:
    exactly one `review-round` event that created it, with the round file's
    `recorded_at`. A round with no event, two, or one whose time differs reads
    unknown.
+4. A confirmed round stays confirmed only while the round file matches the
+   checksum from the branch's latest save of it. If a sibling saves the same
+   round again, wfctl keeps its `recorded_at`, so without this check the round
+   would still read as the branch's while holding the sibling's decisions.
+   A round that changed since the branch's last save reads unknown with the
+   reason `round-changed`.
 
-In a branch with its own spec folder, every review and round is confirmed,
-and every figure is the same as before the marks.
+An epic's own spec folder is shared once its `delivery.md` gives an issue to
+another branch, since the epic's children save their rounds there. The same
+goes for a `delivery.md` whose issue map names no issue wfctl can read. The
+rules above then apply to the epic as well, including to rounds recorded
+before wfctl logged `review-round` events. In a branch whose spec folder no
+other branch uses, every review and round is confirmed, and every figure is
+the same as before the marks.
 
 Each entry in `reviews` carries `kind`, which is `run` for a review group run
 and `pass` for a plan or testing review, and `ownership`, with a mark for the
@@ -1244,7 +1255,25 @@ counts there, so the per-round evidence stays in the summary.
 
 Findings, fix effort, dispositions, and security findings count only confirmed
 rounds and review group runs. Each plan and testing group in `findings.groups`
-has an `unknown` count holding the findings in its unknown rounds. The
+has an `unknown` count holding the findings in its unknown rounds.
+
+In a shared folder, a fixed finding counts as the branch's fix only when the
+branch's own rounds show that it raised the finding and made the fix:
+
+1. Every round before the one that first raised the finding can be read, so
+   no earlier round raised it.
+2. The round that raised it is confirmed.
+3. The round just before the finding first reads fixed is confirmed. It holds
+   the finding open with an `applied` or `accepted` decision, and either every
+   fix commit it names is one of the branch's own commits, or it's a document
+   fix with no commits.
+
+Any other fixed finding counts in `unknown_fixed`, on its group and on its
+round's entry, and the "Review rounds" table shows it as "0 (+1 unknown)". For
+example, if the branch's round 2 shows PR-001 fixed but round 1 is a sibling's
+or can't be read, the fix is unknown. Fix effort follows the same rule. A
+round's fix decision whose commits aren't all the branch's own, or are
+withheld, leaves the effort list and counts in its group's `unknown_effort`. The
 `confirmed` count in `findings.security` is how many security findings were
 confirmed as vulnerabilities, and has nothing to do with ownership.
 
