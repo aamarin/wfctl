@@ -352,7 +352,7 @@ They would have four limits:
 | Four permissions, each granted or refused alone | Met | Finding 2: all 16 combinations, including access without model analysis |
 | An agent's commit in a confirmed period stays unknown until that decision is confirmed | Met | Finding 3: the second and third scripts |
 | Every item lands in one class, and gaps are reported | Met | Finding 4: both totals reconcile, and three kinds of gap were reported |
-| A rule or an honest "unknown" for each origin, with an example someone else reviewed | Met, with a limit | Finding 5: the independent reviewer read the first examples, and the maintainer accepted the revised ones. The signs table and the historical example were left out of that revision by mistake, and they're restored here from the version the reviewer read |
+| A rule or an honest "unknown" for each origin, with an example someone else reviewed | Met, with a limit | Finding 5: the independent reviewer read the first examples, and the maintainer accepted the revised ones. That revision dropped the signs and the historical example by mistake. The signs are restored from #1304, and the example from the version the reviewer read |
 | A preference traces to its evidence and back, with a rule for withdrawal | Met | Finding 6 |
 | Professional and personal evidence stay apart, and the employer's questions are named | Met | Finding 7, accepted by the maintainer |
 | No real history was read | Met | Finding 11 |
