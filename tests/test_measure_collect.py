@@ -887,7 +887,7 @@ def test_a_branch_with_its_own_folder_reports_what_it_did_before_with_every_mark
 
     def round_of(number: int) -> dict:
         return {"availability": "measured", "round": number, "raised": 1, "distinct": 1, "repeated": 0,
-                "duplicates": 0, "by_disposition": {}, "fixed": 0, "unknown_fixed": 0, "undecided": 1,
+                "duplicates": 0, "by_disposition": {}, "fixed": 0, "unknown_fixed": 0, "undecided": 1, "unknown_decisions": 0,
                 "by_evidence": {}}
 
     assert {name: (r["tokens"]["value"], r["ended"], r["dispositions"]) for name, r in reviews.items()} == {
@@ -896,7 +896,7 @@ def test_a_branch_with_its_own_folder_reports_what_it_did_before_with_every_mark
     group = summary["findings"]["groups"][PLAN]
     assert {k: v for k, v in group.items() if k != "unknown"} == {
         "raised": 2, "distinct": 2, "repeated": 0, "duplicates": 0, "by_disposition": {}, "fixed": 0,
-        "unknown_fixed": 0, "undecided": 2, "unknown_effort": 0}
+        "unknown_fixed": 0, "undecided": 2, "unknown_decisions": 0, "unknown_effort": 0}
     confirmed = {"review": {"mark": "confirmed"}, "results": {"mark": "confirmed"}}
     assert [r.get("ownership") for r in summary["reviews"]] == [confirmed] * 3
     assert [r.get("ownership") for r in summary.get("rounds", [])] == [{"mark": "confirmed"}] * 2
@@ -1060,3 +1060,38 @@ def test_an_epic_reading_its_own_folder_confirms_only_the_rounds_its_log_ties_to
 
     assert summary["ownership"]["shared"] is shared
     assert [r["ownership"]["mark"] for r in summary["rounds"]] == ["unknown" if shared else "confirmed"]
+
+
+@pytest.mark.parametrize("second, shared", [
+    pytest.param(None, False, id="only-branch-on-the-issue"),
+    pytest.param("637-second-delivery", True, id="second-branch-on-the-issue"),
+    pytest.param("638-other-issue", False, id="branch-on-another-issue"),
+])
+def test_a_folder_another_branch_of_the_same_issue_uses_is_shared(
+        branch: Branch, second: str | None, shared: bool) -> None:
+    """C60, for O42. Security run 009 s2 F3. Two branches on one issue, such as
+    a second delivery, find the same spec folder by its key, and each read the
+    other's rounds as its own. A state folder beside the branch's with the
+    same key shows another branch writes there."""
+    from wfctl.core import resolve_agent_dir
+    if second is not None:
+        resolve_agent_dir(branch.repo, second)
+    _round(branch.folder, PLAN, 1, 3, "PR-001")
+
+    summary = _collect.collect(branch.repo, BRANCH).summary
+
+    assert summary["ownership"]["shared"] is shared
+
+
+def test_an_issue_key_written_with_leading_zeros_is_the_same_issue(branch: Branch) -> None:
+    """C61, for O42. Security run 009 s1 F3. The keys were compared as text, so
+    a folder whose delivery map names `#637` read as another issue's for a
+    branch whose key is written `0637`, and the branch's own rounds read
+    unknown."""
+    (branch.folder / "delivery.md").write_text(
+        "## Issue Grouping Map\n\n| Issue | Tasks |\n| --- | --- |\n| #0637 | T001 |\n")
+    _round(branch.folder, PLAN, 1, 3, "PR-001")
+
+    summary = _collect.collect(branch.repo, BRANCH).summary
+
+    assert summary["ownership"]["shared"] is False

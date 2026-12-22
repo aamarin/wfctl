@@ -84,7 +84,7 @@ def test_each_rounds_findings_are_counted_by_what_became_of_them(state: Path, tm
 
     assert passes(summary)["plan 1"] == {
         "availability": "measured", "round": 1, "raised": 3, "distinct": 3, "repeated": 0,
-        "duplicates": 0, "fixed": 0, "unknown_fixed": 0, "undecided": 1,
+        "duplicates": 0, "fixed": 0, "unknown_fixed": 0, "undecided": 1, "unknown_decisions": 0,
         "by_disposition": {"applied": 1, "deferred": 1}, "by_evidence": {"doc": 1, "issue": 1}}
     second = passes(summary)["plan 2"]
     assert (second["round"], second["raised"], second["repeated"], second["distinct"]) == (2, 2, 1, 1)
@@ -377,7 +377,8 @@ def test_a_collection_reads_the_branchs_own_rounds(branch: Branch) -> None:
 
 # --- the round recorder's own evidence (#1038) ------------------------------------
 
-ROUND_EVENT_FIELDS = {"ts", "event", "review", "round", "created", "recorded_at", "checksum"}
+ROUND_EVENT_FIELDS = {"ts", "event", "review", "round", "created", "recorded_at", "checksum", "decisions",
+                      "rewrote"}
 
 
 def own_log(repo: Path) -> Path:
@@ -417,6 +418,11 @@ def test_saving_a_round_logs_who_created_it_and_a_refused_save_logs_nothing(
     assert found[0]["checksum"] == first_checksum
     assert found[1]["checksum"] == hashlib.sha256(saved.read_bytes()).hexdigest()
     assert all(set(e) == ROUND_EVENT_FIELDS for e in found)
+    # The first save wrote all three entries, and the re-record decided only
+    # PR-001 again and carried the other two unchanged.
+    entries = {e["finding"]: _rounds.entry_digest(e) for e in json.loads(saved.read_text())["entries"]}
+    assert sorted(found[0]["decisions"]) == sorted(entries.values())
+    assert (found[1]["decisions"], found[1]["rewrote"]) == ([entries["PR-001"]], [])
 
 
 def test_a_round_is_saved_with_the_warning_when_the_branchs_state_folder_cant_be_made(
@@ -517,3 +523,83 @@ def test_a_round_its_own_event_confirms_isnt_left_out_when_that_event_is_the_fir
     assert [(r["review"], r["round"], r["ownership"]) for r in summary["rounds"]] == [
         ("testing-review", 1, {"mark": "confirmed"})]
     assert summary["ownership"]["confirmed"]["findings"] == 1
+
+
+# --- each decision is the branch's only on its own saves' evidence (#1038) ---------
+
+
+def save_as(repo: Path, folder: Path, who: str, table: list[dict]) -> None:
+    """A save by `who`, which logs to that branch's own state folder, as a
+    sibling's `wfctl review findings` would."""
+    path = repo.parent / f"{who}-table.json"
+    path.write_text(json.dumps(table))
+    _rounds.record_round(repo, folder, "plan-review", path, core.resolve_agent_dir(repo, who))
+
+
+def plan_group(summary: dict) -> dict:
+    return summary["findings"]["groups"][PLAN]
+
+
+def test_a_siblings_decision_carried_by_the_branchs_later_save_stays_unknown(
+    branch: Branch, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C54, for O38. Security run 009 s2 F1. The branch created round 1, a
+    sibling saved it again with its own decision, and the branch saved it a
+    third time without restating that decision. The file then matched the
+    branch's latest save, so the round read as the branch's and the
+    sibling's decision counted with it. Each decision now needs a save of
+    the branch's own to have written it."""
+    from tests.test_measure_collect import SIBLING
+    epic = _epic(branch)
+    reviewed(epic, plan_report(*THREE))
+    monkeypatch.chdir(branch.repo)
+
+    save_as(branch.repo, epic, BRANCH, [decided("PR-001")])
+    save_as(branch.repo, epic, SIBLING, [decided("PR-002", "deferred", {"kind": "issue", "ref": "#12"})])
+    save_as(branch.repo, epic, BRANCH, [])
+
+    group = plan_group(_collect.collect(branch.repo, BRANCH).summary)
+    assert group["by_disposition"] == {"rejected": 1}
+    assert group["undecided"] == 1
+    assert group.get("unknown_decisions") == 1
+
+
+def test_the_branchs_own_decision_survives_a_siblings_save_that_left_it_alone(
+    branch: Branch, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C55, for O38. Ownership is kept when a decision is carried forward
+    unchanged, whoever's save carried it."""
+    from tests.test_measure_collect import SIBLING
+    epic = _epic(branch)
+    reviewed(epic, plan_report(*THREE))
+    monkeypatch.chdir(branch.repo)
+
+    save_as(branch.repo, epic, BRANCH, [decided("PR-001")])
+    save_as(branch.repo, epic, SIBLING, [decided("PR-002", "deferred", {"kind": "issue", "ref": "#12"})])
+
+    group = plan_group(_collect.collect(branch.repo, BRANCH).summary)
+    assert group["by_disposition"] == {"rejected": 1}
+    assert group.get("unknown_decisions") == 1
+
+
+def test_wfctls_own_withholding_keeps_the_branchs_earlier_decision_its_own(
+    tmp_path: Path, branch: Branch, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C58, for O38. Security run 009 s1 F2. A later save that marks a finding
+    security strips the earlier round, and no event logged that rewrite, so
+    the branch's own earlier round read as changed by someone else. The save
+    now logs each entry it rewrites, before and after."""
+    epic = _epic(branch)
+    withheld_off(tmp_path, branch.repo)
+    reviewed(epic, plan_report(*THREE))
+    monkeypatch.chdir(branch.repo)
+    save_as(branch.repo, epic, BRANCH, [decided("PR-001")])
+    reviewed(epic, plan_report(*THREE, ("PR-004", "MINOR", "open")))
+
+    save_as(branch.repo, epic, BRANCH, [decided("PR-001", "unverified", {"kind": "test"}, security=True)])
+
+    summary = _collect.collect(branch.repo, BRANCH).summary
+    [first] = [r for r in summary["rounds"] if r["round"] == 1]
+    assert first["ownership"] == {"mark": "confirmed"}
+    assert first["by_disposition"] == {"rejected": 1}
+    assert first.get("unknown_decisions", 0) == 0

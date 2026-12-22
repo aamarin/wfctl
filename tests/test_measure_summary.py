@@ -2,6 +2,7 @@
 figures can be reproduced after its logs and state folder are gone."""
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -688,12 +689,23 @@ def a_round_table(review: str, number: int, minute: int, *findings: tuple[str, d
         table |= {"recorded_at": T.format(minute), "checksum": CHECKSUM}
     return [table, *({"kind": "finding", "id": f"{group}/{number:03d}/{name}", "source": "review",
                       "group": group, "run": number, "severity": "major", "status": "open",
-                      "ts": T.format(minute), **fields} for name, fields in findings)]
+                      "ts": T.format(minute), "digest": digest_of(f"{group}/{number:03d}/{name}"), **fields}
+                     for name, fields in findings)]
+
+
+def digest_of(name: str, version: str = "") -> str:
+    """A stand-in for the digest `_sources` reads off an entry, one per version of it."""
+    return hashlib.sha256(f"{name}{version}".encode()).hexdigest()
 
 
 def logged_round(review: str, number: int, minute: int, **more: object) -> list[dict]:
     """The `review-round` event the branch's own log holds for a round it created."""
     return _sources.event_records([a_round_event(minute, review, number, recorded=T.format(minute), **more)])
+
+
+def vouched(findings: list[dict]) -> list[str]:
+    """The digests a save of the branch's own logs for the entries it wrote."""
+    return [f["digest"] for f in findings if f["kind"] == "finding"]
 
 
 def a_code_run(number: int, minute: int, *findings: str) -> list[dict]:
@@ -722,8 +734,7 @@ def test_a_run_and_a_testing_pass_from_the_branchs_own_records_are_confirmed() -
     time placed the testing round beside the pass, so the pass no longer
     carries the round's decisions, and the round's own entry does."""
     summary = shared(*a_code_run(1, 8, "major"), a_testing_pass("a1", 10),
-                     *a_round_table("testing-review", 1, 11, a_finding("TR-001", disposition="applied")),
-                     *logged_round("testing-review", 1, 11))
+                     *own_round(1, 11, a_finding("TR-001", disposition="applied"), review="testing-review"))
     found = by_name(summary)
 
     assert found["code 1"].get("ownership") == BOTH
@@ -1035,11 +1046,10 @@ def test_an_unknown_rounds_findings_stay_out_of_every_confirmed_figure() -> None
     them visible."""
     sha = ["a" * 40, "b" * 40, "c" * 40]
     summary = shared(
-        *a_round_table("plan-review", 1, 11,
-                       a_finding("PR-001", disposition="applied", commits=sha[:1]),
-                       a_finding("PR-002", disposition="applied", security=True, vulnerability="confirmed"),
-                       a_finding("PR-003", disposition="rejected")),
-        *logged_round("plan-review", 1, 11),
+        *own_round(1, 11,
+                   a_finding("PR-001", disposition="applied", commits=sha[:1]),
+                   a_finding("PR-002", disposition="applied", security=True, vulnerability="confirmed"),
+                   a_finding("PR-003", disposition="rejected")),
         *a_round_table("plan-review", 2, 13,
                        a_finding("PR-004", disposition="applied", commits=sha[1:]),
                        a_finding("PR-005", disposition="applied", security=True, vulnerability="confirmed"),
@@ -1072,9 +1082,10 @@ def decided(**fields: object) -> dict:
     return {"disposition": "applied", "commits": [OWN], **fields}
 
 
-def own_round(number: int, minute: int, *findings: tuple[str, dict]) -> list[dict]:
-    return [*a_round_table("plan-review", number, minute, *findings),
-            *logged_round("plan-review", number, minute)]
+def own_round(number: int, minute: int, *findings: tuple[str, dict], review: str = "plan-review") -> list[dict]:
+    """A round the branch created, whose save wrote every entry it holds."""
+    table = a_round_table(review, number, minute, *findings)
+    return [*table, *logged_round(review, number, minute, decisions=vouched(table))]
 
 
 def fixed_in(number: int, minute: int = 13) -> list[dict]:
@@ -1162,27 +1173,32 @@ def test_a_fix_decided_in_a_siblings_round_between_the_branchs_is_unknown() -> N
     assert fixes(summary)[0] == (0, 1)
 
 
-def test_a_round_another_branch_saved_over_is_unknown() -> None:
+def test_a_decision_another_branch_saved_over_the_branchs_round_is_unknown() -> None:
     """Gap 1. A sibling that saves the latest round again keeps its
     `recorded_at`, so the round matched the branch's creating event while it
-    held the sibling's decisions. A round counts as the branch's only while
-    the file matches the checksum of the branch's last save of it."""
+    held the sibling's decisions. The round stays the branch's, since its
+    creating event shows the branch raised its findings, and the decision
+    no save of the branch's wrote is unknown."""
     summary = shared(*a_round_table("plan-review", 1, 8, a_finding("PR-001", **decided())),
-                     *logged_round("plan-review", 1, 8, checksum="e" * 64), own_commit())
-
-    assert rounds_of(summary) == [("plan-review", 1, unknown("round-changed"))]
-    assert summary["findings"]["groups"][PLAN]["by_disposition"] == {}
-
-
-def test_a_round_the_branch_saved_again_stays_its_own() -> None:
-    """Gap 1's control. The branch's own re-record logs the new checksum, so
-    its latest save matches the file."""
-    summary = shared(*a_round_table("plan-review", 1, 8, a_finding("PR-001", **decided())),
-                     *logged_round("plan-review", 1, 8, checksum="e" * 64),
-                     *_sources.event_records([a_round_event(9, number=1, recorded=T.format(8),
-                                                            created=False)]))
+                     *logged_round("plan-review", 1, 8, decisions=[digest_of("an earlier version")]),
+                     own_commit())
 
     assert rounds_of(summary) == [("plan-review", 1, CONFIRMED)]
+    assert summary["findings"]["groups"][PLAN]["by_disposition"] == {}
+    assert summary["findings"]["groups"][PLAN]["unknown_decisions"] == 1
+
+
+def test_a_decision_the_branchs_own_re_record_wrote_stays_its_own() -> None:
+    """Gap 1's control. The branch's own re-record logs the entry it decided,
+    so the decision counts although the creating save wrote it differently."""
+    table = a_round_table("plan-review", 1, 8, a_finding("PR-001", **decided()))
+    summary = shared(*table, *logged_round("plan-review", 1, 8, decisions=[digest_of("an earlier version")]),
+                     *_sources.event_records([a_round_event(9, number=1, recorded=T.format(8),
+                                                            created=False, decisions=vouched(table))]),
+                     own_commit())
+
+    assert rounds_of(summary) == [("plan-review", 1, CONFIRMED)]
+    assert summary["findings"]["groups"][PLAN]["by_disposition"] == {"applied": 1}
 
 
 def test_a_branch_with_its_own_folder_counts_a_carried_fix_as_before() -> None:
@@ -1203,3 +1219,121 @@ def test_a_fix_commit_that_isnt_the_branchs_leaves_the_effort_list() -> None:
 
     assert [e["id"] for e in summary["findings"]["effort"]] == [f"{PLAN}/001/PR-001"]
     assert summary["findings"]["groups"][PLAN].get("unknown_effort") == 1
+
+
+# --- one attribution rule behind every figure (#1038, security run 009) ------------
+
+def sibling_round(number: int, minute: int, *findings: tuple[str, dict]) -> list[dict]:
+    """A round a sibling created, with no event in the branch's log."""
+    return a_round_table("plan-review", number, minute, *findings)
+
+
+def sides(summary: dict) -> dict:
+    """Which side each figure puts PR-001's fix and decision on."""
+    group = summary["findings"]["groups"][PLAN]
+    return {
+        "fixed": (group["fixed"], group.get("unknown_fixed")),
+        "rounds-fixed": (sum(r.get("fixed") or 0 for r in summary["rounds"]),
+                         sum(r.get("unknown_fixed") or 0 for r in summary["rounds"])),
+        "effort": (len(summary["findings"]["effort"]), group.get("unknown_effort")),
+        "decisions": (group["by_disposition"], group.get("unknown_decisions", 0)),
+        "security": summary["findings"]["security"]["by_disposition"],
+    }
+
+
+RAISED_ELSEWHERE = {"fixed": (0, 1), "rounds-fixed": (0, 1), "effort": (0, 1),
+                    "decisions": ({"applied": 1}, 0), "security": {"applied": 1}}
+DECIDED_ELSEWHERE = {"fixed": (0, 1), "rounds-fixed": (0, 1), "effort": (0, 1),
+                     "decisions": ({}, 1), "security": {}}
+INHERITED = {"fixed": (0, 1), "rounds-fixed": (0, 1), "effort": (0, 0),
+             "decisions": ({}, 0), "security": {}}
+OWN_SIDES = {"fixed": (1, 0), "rounds-fixed": (1, 0), "effort": (1, 0),
+       "decisions": ({"applied": 1}, 0), "security": {"applied": 1}}
+
+
+@pytest.mark.parametrize("rounds, expected", [
+    pytest.param(lambda: [*sibling_round(1, 8, a_finding("PR-001", security=True)),
+                          *own_round(2, 10, a_finding("PR-001", security=True, **decided()))],
+                 RAISED_ELSEWHERE, id="sibling-raised"),
+    pytest.param(lambda: [*a_round_table("plan-review", 1, 8, a_finding(
+                              "PR-001", security=True, digest=digest_of("sibling"), **decided())),
+                          *logged_round("plan-review", 1, 8, decisions=[digest_of(f"{PLAN}/001/PR-001")])],
+                 DECIDED_ELSEWHERE, id="sibling-decided"),
+    pytest.param(lambda: sibling_round(1, 2, a_finding("PR-001", security=True, **decided())),
+                 INHERITED, id="inherited"),
+    pytest.param(lambda: own_round(1, 8, a_finding("PR-001", security=True, **decided())),
+                 OWN_SIDES, id="own"),
+])
+def test_every_figure_puts_a_finding_on_the_same_side(rounds, expected: dict) -> None:
+    """C56, for O39. Security run 009's four reviewers each found effort
+    crediting a fix that `fixed` called unknown, because each figure applied
+    its own version of the rule. Fix figures now agree with each other, and
+    decision figures with each other, for every shape the rounds take."""
+    summary = shared(*rounds(), *own_round(3, 13, a_finding("PR-001", status="fixed", security=True)),
+                     own_commit())
+
+    assert sides(summary) == expected
+
+
+def test_a_later_fix_is_the_branchs_only_when_the_round_before_it_is() -> None:
+    """C59, for O41. Security run 009 s2 F4. The rule checked only the
+    defect's first fix, so after the branch fixed PR-001, a sibling's fix of
+    the same defect once it came back counted as the branch's too."""
+    summary = shared(*own_round(1, 8, a_finding("PR-001", **decided())),
+                     *own_round(2, 9, a_finding("PR-001", status="fixed")),
+                     *own_round(3, 10, a_finding("PR-001")),
+                     *sibling_round(4, 11, a_finding("PR-001", **decided())),
+                     *own_round(5, 12, a_finding("PR-001", status="fixed")), own_commit(minute=7))
+
+    assert [(r["round"], r.get("fixed"), r.get("unknown_fixed")) for r in summary["rounds"]
+            if r["round"] in (2, 5)] == [(2, 1, 0), (5, 0, 1)]
+
+
+@pytest.mark.parametrize("creating", "abcdef")
+def test_two_saves_in_one_second_leave_the_branchs_round_its_own(creating: str) -> None:
+    """C57, for O40. Security run 009 s1 F1, and the flaky C13. Events are kept
+    to the second and sorted by an ID that hashes their content, so the
+    branch's latest save of a round was whichever of two same-second saves
+    sorted last. Six checksums give the creating event IDs on both sides of
+    the re-record's."""
+    table = a_round_table("plan-review", 1, 8, a_finding("PR-001", **decided()))
+    summary = shared(*table, *logged_round("plan-review", 1, 8, checksum=creating * 64,
+                                           decisions=vouched(table)),
+                     *_sources.event_records([a_round_event(8, number=1, recorded=T.format(8),
+                                                            created=False)]))
+
+    assert rounds_of(summary) == [("plan-review", 1, CONFIRMED)]
+    assert summary["findings"]["groups"][PLAN]["by_disposition"] == {"applied": 1}
+
+
+def test_events_in_one_second_keep_the_order_of_the_log() -> None:
+    """C57, for O40. Where the log sets the order, the summary reads it in that
+    order, not by an ID that hashes the event's content."""
+    first, second = _sources.event_records([event(8, "start", step="plan"), event(8, "start", step="tasks")])
+
+    ordered = sorted([second, first], key=_summary._time_order)
+
+    assert [r["step"] for r in ordered] == ["plan", "tasks"]
+
+
+def test_a_re_record_with_no_recorded_at_leaves_the_measurement_whole() -> None:
+    """C62, for O43. Security run 009 s3 F2. The reader kept an event without
+    `recorded_at` among the round's saves and then indexed it, so one damaged
+    line in the branch's log stopped the measurement."""
+    table = a_round_table("plan-review", 1, 8, a_finding("PR-001", **decided()))
+    damaged = {k: v for k, v in a_round_event(9, number=1, created=False).items() if k != "recorded_at"}
+
+    summary = shared(*table, *logged_round("plan-review", 1, 8, decisions=vouched(table)),
+                     *_sources.event_records([damaged]))
+
+    assert rounds_of(summary) == [("plan-review", 1, CONFIRMED)]
+
+
+def test_the_rounds_table_shows_a_decision_it_cant_tie_to_the_branch() -> None:
+    """C54's report side, for O38. A decision left out of `by_disposition`
+    would read as never made, so the table says how many it couldn't tie."""
+    summary = shared(*a_round_table("plan-review", 1, 8, a_finding("PR-001", disposition="rejected")),
+                     *logged_round("plan-review", 1, 8, decisions=[digest_of("an earlier version")]))
+
+    assert any("(+1 unknown) |" in line and line.startswith("| plan-review 1")
+               for line in _render.render(summary).splitlines())
