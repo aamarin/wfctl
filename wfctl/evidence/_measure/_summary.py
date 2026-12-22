@@ -653,8 +653,8 @@ def _round_dispositions(tables: list[dict], findings: list[dict], this: dict,
 
 
 def _claims(by_kind: dict[str, list[dict]], marks: dict) -> dict[str, set[str]]:
-    """The findings in the branch's confirmed rounds whose decision, fix, or
-    fix effort its own records don't show is its own, by finding ID. Every
+    """The findings whose decision, fix, or fix effort the branch's own
+    records don't show is its own, by finding ID. Every
     figure reads these three sets, so none applies a weaker version of the
     rule than another (`measurement-evidence-kept-with-specs`).
 
@@ -670,21 +670,36 @@ def _claims(by_kind: dict[str, list[dict]], marks: dict) -> dict[str, set[str]]:
        fix means tracing the finding back through every round before it, and
        each of the three versions of that trace missed a round that wasn't
        there. Recording the fix's owner when it's saved is tracked in #1363.
+       That holds whoever's round the fix is in, so an unknown round's fix
+       counts as an unknown fix rather than dropping out of the group.
+
+    A finding outside the confirmed rounds never reaches a confirmed figure
+    (`_trusted`), so its decision isn't listed here.
     """
     unproven: dict[str, set[str]] = {"decision": set(), "fix": set(), "effort": set()}
     if not marks["shared"]:
         return unproven
     for finding in by_kind["finding"]:
-        if (finding["group"] not in GROUPS
-                or marks["rounds"].get((finding["group"], finding["run"])) != _CONFIRMED):
+        if finding["group"] not in GROUPS:
             continue
-        if finding.get("digest") not in marks["vouched"]:
+        if _trusted(finding, marks) and finding.get("digest") not in marks["vouched"]:
             unproven["decision"].add(finding["id"])
         if finding["status"] == "fixed":
             unproven["fix"].add(finding["id"])
         if finding.get("commits") or finding.get("commit_count"):
             unproven["effort"].add(finding["id"])
     return unproven
+
+
+def _trusted(finding: dict, marks: dict) -> bool:
+    """Whether a finding may count in the confirmed figures. A review group
+    run comes from the branch's own state folder, and a folder no other
+    branch uses is the branch's. In a shared folder a plan or testing
+    finding counts only when its round is marked confirmed, so a round the
+    marks never saw, such as one whose table record is missing, confirms
+    nothing."""
+    return (not marks["shared"] or finding["group"] not in GROUPS
+            or marks["rounds"].get((finding["group"], finding["run"])) == _CONFIRMED)
 
 
 def _round_result(table: dict, findings: list[dict], claims: dict[str, set[str]] = _NO_CLAIMS) -> dict:
@@ -858,10 +873,9 @@ def _findings(by_kind: dict[str, list[dict]], marks: dict) -> dict:
     # collection stored, and counting those would read as measured.
     unread = {(t["group"], t["run"]) for t in by_kind["finding-table"]
               if t["group"] in GROUPS and t["availability"] != "measured"}
-    doubtful = {key for key, mark in marks["rounds"].items() if mark != _CONFIRMED}
     readable = [f for f in by_kind["finding"] if (f["group"], f["run"]) not in unread]
-    findings = {f["id"]: f for f in readable if (f["group"], f["run"]) not in doubtful}
-    unknown = [f for f in readable if (f["group"], f["run"]) in doubtful]
+    findings = {f["id"]: f for f in readable if _trusted(f, marks)}
+    unknown = [f for f in readable if not _trusted(f, marks)]
     claims = _claims(by_kind, marks)
     groups: dict[str, dict] = {}
     for group in sorted({f["group"] for f in readable}):
@@ -869,9 +883,13 @@ def _findings(by_kind: dict[str, list[dict]], marks: dict) -> dict:
         if group not in GROUPS:
             groups[group] = _counts(own)
             continue
+        doubtful = [f for f in unknown if f["group"] == group]
         groups[group] = {**_round_counts(own, claims),
-                         "unknown": _round_counts([f for f in unknown if f["group"] == group])["distinct"],
-                         "unknown_effort": sum(1 for f in own if f["id"] in claims["effort"])}
+                         "unknown": _round_counts(doubtful)["distinct"],
+                         # Counted over every round together, so a fix carried
+                         # from a confirmed round into an unknown one counts once.
+                         "unknown_fixed": _round_counts(own + doubtful, claims)["unknown_fixed"],
+                         "unknown_effort": sum(1 for f in own + doubtful if f["id"] in claims["effort"])}
     return {"groups": groups, "security": _security(findings, claims),
             "effort": _effort(findings, by_kind, claims["effort"])}
 
