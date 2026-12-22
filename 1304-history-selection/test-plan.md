@@ -7,7 +7,7 @@ Depth: exemption claim
 
 | Input | Identity |
 | --- | --- |
-| agreed-scope.md | 60fd31e1e0f26f1eb5d539485ea08b0bbd18ccf5 |
+| agreed-scope.md | 42b5e6815dfd065c712407f36cfdafd68180949b |
 | docs/architecture/testing-policy.md | bca40e56c003a79802cd74d70cfe1add7656ed4b |
 
 ## Policy
@@ -57,6 +57,7 @@ None.
 
 - The report was checked with eight throwaway scripts on made-up data. #1304 asks for them to be thrown away, so they aren't cases here.
 - The scope amendment on 2026-12-22 moved the unknown-share estimate to #1305 and changed no acceptance criterion, so the obligations stay the same.
+- A second amendment on 2026-12-22 says that the procedure is a draft and that #1371 blocks #1305. It changed no acceptance criterion either.
 - The maintainer accepted on 2026-12-22 that a research report needs no new automated tests. Every existing check still runs.
 
 ## Completion criteria

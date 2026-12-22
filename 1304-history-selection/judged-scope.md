@@ -48,7 +48,7 @@ It covers:
 
 It doesn't cover designing or building a collector or any other shared infrastructure, inferring preferences (#1305), or writing evaluation tasks (#1306).
 
-Depends on nothing, and can run in parallel with #1306 and #1307, since it reads no history. #1305 waits on the approved method.
+Depends on nothing, and can run in parallel with #1306 and #1307, since it reads no history. #1305 waits on this method and on #1371, which corrects the procedure before any real history is read.
 
 ## Relationship with #1043
 
@@ -88,6 +88,7 @@ When the signs disagree or are missing, the answer is unknown, and #1305 can ask
 - **Verified** with the maintainer on 2026-12-22. A historical decision counts as human-authored only when the developer confirms that decision. Confirming a period, such as "I used no AI tools here before March 2024", shows which decisions to ask about first and proves nothing about who wrote them.
 - **Verified** with the maintainer on 2026-12-22. Related decisions can be confirmed as a group. The answer covers only the decisions on a list the developer was shown, where each one is individually identifiable and can be confirmed, rejected, or left unknown on its own. A decision without an answer stays unknown, and one with conflicting answers doesn't count until the developer resolves the conflict.
 - **Verified** with the maintainer on 2026-12-22. #1305's effort limit doesn't change. If confirmation is too expensive, the report says so, and the attribution rule stays as it is.
+- **Verified** with the maintainer on 2026-12-22. Accepting the research doesn't approve the procedure for use. The report's step-by-step procedure is a draft with four open material problems, which #1371 resolves. #1305 reads no real history until then.
 - **Assumed** that a developer can recognize their own past decisions well enough to confirm them one by one. If they can't, those decisions stay unknown, and #1305 may have too little evidence.
 - Every example uses synthetic repositories and transcripts.
 - **Effort limit:** one report, checked with synthetic examples, and about 30 minutes of the developer's time to review the permissions. Any test script is thrown away afterward.
@@ -119,3 +120,5 @@ When the signs disagree or are missing, the answer is unknown, and #1305 can ask
 2026-12-22: the maintainer accepted the method. Confirming a repository and date range no longer counts as proof of human authorship, so each decision needs its own confirmation, alone or in a group. The assumption about confirming whole periods was replaced, the acceptance criterion for unknown commits was tightened, and the relationship with #1043 was added ([what changed and why](https://github.com/aamarin/wfctl/issues/1304#issuecomment-7936882906)).
 
 2026-12-22: the estimate of how much history stays unknown moved to #1305, which already has a criterion for it, since this issue reads no real history. The rules for confirming a group of decisions were made explicit. No acceptance criterion changed ([what changed and why](https://github.com/aamarin/wfctl/issues/1304#issuecomment-7938582215)).
+
+2026-12-22: the maintainer accepted this issue's research and left its procedure as a draft that isn't approved for use. #1371 corrects the four open problems and blocks #1305. No acceptance criterion changed (#1371).
