@@ -1837,8 +1837,8 @@ UNTRACKED_REASON = (
 TESTING_STALE = "the test plan changed since its testing review"
 TESTING_UNREVIEWED = "no testing review recorded"
 TESTING_UNCOVERED = (
-    "no testing review recorded, and the plan review's exception doesn't cover "
-    "it; run `/plan-review`, which runs the testing review first"
+    "no testing review recorded, and waiving the plan review doesn't cover it; "
+    "run `/plan-review`, which runs the testing review first"
 )
 # The scans the pipeline holds a step on (`_scan_hold`), in pipeline order.
 _CHECKED_SCANS = ("clarify", "plan-review", "analyze")
@@ -1860,6 +1860,7 @@ class Check(NamedTuple):
 
 def checks(
     spec_dir: Path | None, repo_root: Path, agent_dir: Path | None = None,
+    *, open_pr: bool = False,
 ) -> list[Check]:
     """Each check wfctl tracks for the branch, then the fixed `untracked` entry.
 
@@ -1879,18 +1880,18 @@ def checks(
     # `build_evidence` takes it, so a fixture never reads the user's own.
     agent_dir = agent_dir or _branch_agent_dir(repo_root)
     session = Git(repo_root, TIMEOUT)
-    found = [_verify_check(repo_root, agent_dir)]
+    found = [_verify_check(repo_root, agent_dir, open_pr)]
     if spec_dir is not None and spec_dir.is_dir():
         found += _walkthrough_checks(spec_dir, repo_root, branch, session)
-        found.append(_plan_review_check(spec_dir, agent_dir, branch))
-        found.append(_testing_review_check(spec_dir))
+        plan = _plan_review_check(spec_dir, agent_dir, branch)
+        found += [plan, _testing_review_check(spec_dir, plan.state == "waived")]
         found += [_scan_check(spec_dir, step) for step in _CHECKED_SCANS]
     found += _review_checks(repo_root, branch, agent_dir, TIMEOUT)
     found.append(Check("untracked", None, None, UNTRACKED_REASON, None))
     return found
 
 
-def _verify_check(repo_root: Path, agent_dir: Path) -> Check:
+def _verify_check(repo_root: Path, agent_dir: Path, pr_open: bool = False) -> Check:
     """Whether the definition of done holds at HEAD, with the commit of the
     record it read.
 
@@ -1929,10 +1930,10 @@ def _verify_check(repo_root: Path, agent_dir: Path) -> Check:
                 return Check("verify", "needs-run", "no-history", f"full run {block}", None)
             return Check("verify", "needs-run", "this-change", f"full run {block}", sha)
         if light is not None and _record_block(light, declared, sha, dirty) is None:
-            # Asked only here, as `build_evidence` asks it, so no other reading
-            # waits on the tracker. CI runs the full suite on an open PR's head
-            # (`open-pr-ends-local-full-verify`).
-            if open_pr(repo_root):
+            # The answer `build_evidence` gave, never a second ask, so a status
+            # call during review makes no tracker call. CI runs the full suite on
+            # an open PR's head (`open-pr-ends-local-full-verify`).
+            if pr_open:
                 return Check("verify", "current", "this-change", "", sha)
             return Check("verify", "needs-run", "this-change", needs_full_pass_text(sha[:7]), sha)
     records = [r for r in (full, light) if r]
@@ -2114,14 +2115,15 @@ def _plan_review_check(spec_dir: Path, agent_dir: Path, branch: str) -> Check:
     return Check(name, "needs-run", "this-change", held.renders() or "", None)
 
 
-def _testing_review_check(spec_dir: Path) -> Check:
+def _testing_review_check(spec_dir: Path, plan_waived: bool) -> Check:
     """The test plan's latest `Reviewed` line against its planned part now.
 
     No waiver, and none borrowed. The testing review isn't a pass, so nothing
-    records an exception for it (rule 5), and an exception for the plan review
-    excuses that review alone, since the two share a run but not a requirement.
-    The exception still changes the reason, because an agent reading the waived
-    plan review beside it would otherwise take that as the way past.
+    records an exception for it (rule 5), and an exception or a sign-off for the
+    plan review excuses that review alone, since the two share a run but not a
+    requirement. `plan_waived` is the `plan review` entry reading `waived`, which
+    still changes the reason, because an agent reading it beside this entry
+    would otherwise take it as the way past.
     """
     name = "testing review"
     path = spec_dir / "test-plan.md"
@@ -2130,8 +2132,7 @@ def _testing_review_check(spec_dir: Path) -> Check:
         if _file_exists(path) else []
     )
     if not reviewed:
-        declared = _design_exceptions.passes(spec_dir).get("plan.plan-review") is not None
-        reason = TESTING_UNCOVERED if declared else TESTING_UNREVIEWED
+        reason = TESTING_UNCOVERED if plan_waived else TESTING_UNREVIEWED
         return Check(name, "needs-run", "no-history", reason, None)
     if reviewed[-1] != _plan_review.planned_part_identity(path):
         return Check(name, "needs-run", "this-change", TESTING_STALE, None)

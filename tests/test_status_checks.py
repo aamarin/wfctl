@@ -720,7 +720,7 @@ def test_the_testing_review_entry_reads_its_own_evidence_whatever_the_plan_revie
 
     entry = work.entry("testing review")
 
-    if plan == "skipped" and reason == TESTING_UNREVIEWED:
+    if plan in ("skipped", "signed off") and reason == TESTING_UNREVIEWED:
         reason = _evidence.TESTING_UNCOVERED
     assert (entry["state"], entry["reason"], entry["commit"]) == (state, reason, None)
 
@@ -865,7 +865,7 @@ def test_a_light_pass_beside_a_failed_full_run_reads_the_failure(work: Work) -> 
     assert "full run" in entry["reason"] and "fail" in entry["reason"]
 
 
-def test_a_light_pass_with_an_open_pr_reads_current(work: Work) -> None:
+def test_a_light_pass_with_an_open_pr_reads_current_once_review_is_done(work: Work) -> None:
     """Once a PR is open, CI runs the full suite on every push, so a light pass
     at HEAD is enough (`open-pr-ends-local-full-verify`), as `full_verify`
     reads it. Asking for a full local run there held every post-PR review fix
@@ -873,9 +873,32 @@ def test_a_light_pass_with_an_open_pr_reads_current(work: Work) -> None:
     work.pr = ("#77 open", "ok")
     head = _declare_light(work, [["false"]])
     _verify.perform(work.state, work.root, BRANCH, light=True)
+    for group in ("security", "code"):
+        work.reviewed(group, head)
 
     matches(work.entry("verify"), check="verify", state="current", basis="this-change",
             reason="", commit=head)
+
+
+def test_the_readiness_list_asks_the_tracker_nothing_while_review_is_owed(
+    work: Work, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The record says `wfctl status` asks the tracker only once review is
+    done. The list asked on its own whenever a light pass was at HEAD, so every
+    stop the hooks read during review waited on a tracker call of up to 15s,
+    and a PR opening between two asks gave one payload two answers (code run
+    002, c1 and c2)."""
+    asked: list[str] = []
+    work.pr = ("#77 open", "ok")
+    monkeypatch.setattr(_evidence, "_branch_change",
+                        lambda root, branch: asked.append(branch) or work.pr)
+    head = _declare_light(work, [["false"]])
+    _verify.perform(work.state, work.root, BRANCH, light=True)
+
+    entry = work.entry("verify")
+
+    assert asked == []
+    assert (entry["state"], entry["reason"]) == ("needs-run", _evidence.needs_full_pass_text(head[:7]))
 
 
 def test_a_failed_full_run_at_head_outranks_an_open_pr(work: Work) -> None:

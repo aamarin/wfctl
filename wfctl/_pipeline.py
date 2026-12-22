@@ -1233,6 +1233,11 @@ class PipelineReport:
     # `None` where no feature directory resolved: there is no evidence to digest,
     # and a pass that recorded none is one `find_stall` will not compare.
     evidence_digest: str | None = None
+    # The tracker's answer `build_evidence` already gave, for the readiness
+    # list to reuse. It asks only once review is done
+    # (`open-pr-ends-local-full-verify`), and a second ask would cost every
+    # status call during review a tracker call and could disagree with this one.
+    open_pr: bool = False
     # The branch's recorded "no spec", carried once here rather than copied onto
     # the seven rows it skips. The review panel reads the reason from it. `None`
     # when no "no" is in effect, including one a spec artifact outranks.
@@ -1410,6 +1415,7 @@ def build_report(
         # constants, two of which `status` may be reporting as missing.
         stall=stall,
         evidence_digest=digest_now,
+        open_pr=ev.open_pr if ev is not None else False,
         no_spec=_no_spec(ev, spec_dir),
         uncounted_approvals=tuple(
             UncountedApproval(approval, reason)
