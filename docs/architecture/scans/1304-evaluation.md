@@ -1,6 +1,6 @@
 # Evaluation scan for #1304
 
-This is an `evaluation`, the kind of scan file written when a branch's result is research. It proposes a reusable method for collecting evidence of how a developer thinks about and solves engineering problems, from every project they authorize. Coverage rows A to L come from the issue's scope and acceptance criteria, and they were written down before any check ran. Rows M to P come from the independent review's requests, and they were added with the revision. Nothing here changes wfctl, designs shared infrastructure, or approves reading anyone's history.
+This is an `evaluation`, the kind of scan file written when a branch's result is research. It proposes a reusable method for collecting evidence of how a developer thinks about and solves engineering problems, from every project they authorize. Coverage rows A to L come from the issue's scope and acceptance criteria, and they were written down before any check ran. Rows M to P come from the independent review's requests, and rows Q and R from the maintainer's acceptance. They were added with those changes. Nothing here changes wfctl, designs shared infrastructure, or approves reading anyone's history.
 
 ## Session 2026-12-22
 
@@ -8,7 +8,7 @@ This is an `evaluation`, the kind of scan file written when a branch's result is
 - Scope: two throwaway scripts run on made-up repositories and transcripts, an independent review, the research already gathered for #1302, and three public sources read for this scan.
 - Detail: each script made its own temporary folder and read no source outside it. Neither is kept, as the issue requires. The second script checked the revised rules.
 
-The method works on the synthetic examples, and this version includes one revision after an independent review. The verdict stays inconclusive for two reasons. The maintainer hasn't accepted the revised method yet (rows B, E, and G), and only #1305 can show whether it finds enough usable evidence in a real history.
+The method works on the synthetic examples, and this version includes one revision after an independent review. The maintainer accepted the revised method on 2026-12-22. The verdict stays inconclusive because nobody has tried it on a real history, and only #1305 can show whether it finds enough usable evidence there.
 
 We recommend not building a collector yet. #1305 can use this method with throwaway scripts, and what it finds will show whether a permanent one is worth the cost.
 
@@ -17,12 +17,12 @@ We recommend not building a collector yet. #1305 can use this method with throwa
 | Row | What was checked | Status |
 | --- | --- | --- |
 | A | A source list with two local repositories, one remote, and one transcript folder gives the same scope from two working folders | Resolved (finding 1) |
-| B | Each of the four permissions can be granted or refused alone, and the method stops where one is missing | Outstanding: resolved on the synthetic sources (finding 2), and waiting on the maintainer's acceptance |
+| B | Each of the four permissions can be granted or refused alone, and the method stops where one is missing | Resolved on the synthetic sources, and accepted by the maintainer (finding 2) |
 | C | An agent's commit through the developer's account is unknown until the developer confirms it | Resolved. Only a decision-level confirmation counts (finding 3) |
 | D | Every item in scope lands in exactly one class, and unreadable or expired items are reported as gaps | Resolved, with a group added for confirmed third parties (finding 4) |
-| E | Each origin in the issue's table has a rule or an honest "unknown", with a synthetic example reviewed by someone who didn't write the rule | Outstanding: an independent reviewer read the first rules and examples, and nobody else has reviewed the revised ones (finding 5) |
+| E | Each origin in the issue's table has a rule or an honest "unknown", with a synthetic example reviewed by someone who didn't write the rule | Resolved: an independent reviewer read the first rules and examples, and the maintainer accepted the revised ones (finding 5) |
 | F | A preference traces to its evidence and back, and withdrawing the evidence has a defined effect | Resolved (finding 6) |
-| G | Professional and personal evidence stay apart, and the questions for an employer are named | Outstanding: finding 7 has the proposal, which waits on the maintainer's acceptance |
+| G | Professional and personal evidence stay apart, and the questions for an employer are named | Resolved: the maintainer accepted the boundary (finding 7). The questions for an employer stay open for each employer |
 | H | Copies of one decision: cherry-picks, backports, fixups, squashes, and reverts | Resolved (finding 8). The squash result comes from an earlier check, not from either script |
 | I | What each source can show about domain modeling, decomposition, and responsibilities, against a cosmetic convention | Resolved from published research (finding 9). It wasn't tested |
 | J | How much of a history would stay unknown | Deferred: the share can't be estimated without reading a real history (finding 10) |
@@ -32,6 +32,8 @@ We recommend not building a collector yet. #1305 can use this method with throwa
 | N | A temporary copy is removed after an interruption | Resolved, with a limit: a forced kill leaves the copy until the next run (finding 2) |
 | O | Withdrawing a permission has a defined effect on retained and derived evidence | Resolved (findings 2 and 6). Only the recount was tested |
 | P | Mental-model evidence goes beyond disagreements, and the selection bias is described | Resolved by reasoning (finding 9). It wasn't tested |
+| Q | Related decisions can be confirmed as a group without losing each one's own answer | Resolved by reasoning (finding 3). It wasn't tested |
+| R | How this research relates to the private session reflections in #1043 | Resolved by reading #1043 (finding 13). Nothing was built or tested |
 
 ### Findings
 
@@ -95,7 +97,16 @@ In the second script, the unmarked agent commit in the confirmed period stayed u
 
 A marked commit stays AI-assisted even if the developer confirms it. The report names the conflict and asks.
 
-This is stricter than #1304's own table, which accepts a repository and date range as confirmation. It also costs more. Fifteen candidates with three decisions each means at least 45 confirmations, within the hour #1305 allows for listing sources and confirming authorship.
+**Related decisions can be confirmed as a group.** For example, the developer can review the five decisions behind one feature together. Each decision still gets its own answer:
+
+1. The group lists every decision separately, with its commit and a short description.
+2. The developer can confirm, reject, or leave unknown each one, such as "all of these except the third".
+3. A decision they don't answer for stays unknown, and one that wasn't listed isn't covered.
+4. Each answer is saved with its own decision and notes that it came from a group, so one can change later without affecting the rest.
+
+A quick yes to a long list is weaker than a considered answer, so groups should be small enough to read.
+
+Confirming each decision still costs more than confirming a period. Fifteen candidates with three decisions each means at least 45 answers, within the hour #1305 allows for listing sources and confirming authorship. That limit doesn't change. If the time runs out, the remaining decisions stay unknown, and #1305 reports the limitation instead of accepting weaker proof of authorship.
 
 The order matters too. Showing the developer a commit reveals the evidence, and #1305 asks them to choose between alternatives before they see it. We recommend that #1305 ask its first question about a candidate before confirming who wrote the decisions behind it.
 
@@ -287,6 +298,19 @@ A collector would need these decisions, which are listed here and not designed:
 
 `private-history-selection` was written for a design that reserved evaluation tasks, which this issue no longer does. Its amendment isn't approved, and this scan doesn't rely on it.
 
+#### 13. Reflections written at the time could reduce the guesswork
+
+This method reconstructs decisions after the fact, so many reasons and rejected alternatives are already lost. #1043 is researching private session reflections, which are short records of a developer's questions, corrections, and decisions. If those reflections also captured reasons and rejected alternatives while the developer still had them in mind, a later analysis would have less to reconstruct.
+
+They would have four limits:
+
+1. **They only help from the day they start.** They can't fill gaps in older history, so #1305 can't rely on them.
+2. **An agent's reflection is the agent's account.** #1043 doesn't assume that reflections are correct. A reflection could support a claim about the developer only where it quotes them or they confirm it.
+3. **They could repeat the bias in finding 9.** #1043 starts from questions, corrections, and interventions. Uneventful decisions would need to be captured too.
+4. **They need the same permissions as a transcript** (finding 2), and professional ones stay apart from personal ones (finding 7).
+
+#1043 is separate research with its own goal, which is improving the questions agents ask. This is an observation for whoever works on either issue. It adds no requirement to #1043, and neither issue waits on the other.
+
 ### Independent review
 
 An independent AI reviewer read this report and the published issues, and the maintainer reviewed the report with it on 2026-12-22. They found the direction sound, kept the verdict inconclusive, and asked for one revision. The findings above include it.
@@ -305,11 +329,15 @@ The review has three limits:
 
 1. The reviewer didn't run the first script, which had already been discarded. Its results rest on our account of them.
 2. The reviewer is an AI. It can check the reasoning, but it can't answer for the maintainer or an employer.
-3. It read the version before this revision. Nobody else has reviewed the new rules, examples, or second script yet.
+3. It read the version before this revision. The maintainer accepted the revised version on 2026-12-22, and the second script had been deleted by then.
 
-### Decisions left for acceptance
+### What the maintainer accepted
 
-1. Accept or change the method as revised, including the permissions (finding 2) and the professional boundary (finding 7).
-2. Accept that only a decision-level confirmation counts as human-authored. It replaces the period-wide confirmation in #1304's table, and may leave #1305 with less evidence.
+On 2026-12-22, the maintainer accepted two things:
 
-The threshold of three stays a proposal here, and is settled when the maintainer approves #1305's analysis.
+1. The revised method, including the permissions (finding 2) and the separation of professional and personal evidence (finding 7).
+2. Decision-level confirmation as the only proof of human authorship, with grouped confirmation and #1305's effort limit unchanged (finding 3). It replaces the period-wide confirmation in #1304.
+
+The acceptance covers the research method only. The pilot, interviews, history analysis, paid runs, and the design and implementation of a collector each need their own approval. The amendment to `private-history-selection` still isn't approved.
+
+The threshold of three stays a proposal, and is settled when the maintainer approves #1305's analysis.
