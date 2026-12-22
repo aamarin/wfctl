@@ -37,8 +37,8 @@ NEW = ("material", "requirement", "decides", "decision", "decision_scope", "orig
 WITHHELD_NEW = ("requirement", "decision_scope", "investigation", "origin_commit")
 EIGHT = ["summary", "evidence.ref", "rule", "commits", *WITHHELD_NEW]
 # A plan or testing review round is kept in the spec folder, which the spec
-# store publishes, so it withholds `origin` and `decision` as well.
-TEN = [*EIGHT, "origin", "decision", "decides"]
+# store publishes, so it withholds `origin`, `decision`, and `decides` as well.
+ELEVEN = [*EIGHT, "origin", "decision", "decides"]
 TESTING = "testing-review"
 REVIEW = {"plan": "plan-review", "testing": TESTING}
 
@@ -181,8 +181,8 @@ def test_each_row_is_refused_or_stored_as_the_plan_says(
     given = rows.of(name)
     if "withheld lists eight names" in expect:
         published = path in REVIEW
-        assert found["withheld"] == (TEN if published else EIGHT)
-        assert not set(TEN[4:] if published else WITHHELD_NEW) & set(found)
+        assert found["withheld"] == (ELEVEN if published else EIGHT)
+        assert not set(ELEVEN[4:] if published else WITHHELD_NEW) & set(found)
     if "stores origin and decision" in expect:
         assert (found["origin"], found["decision"]) == (given["origin"], given["decision"])
     if "stored without origin_commit" in expect:
@@ -256,8 +256,8 @@ def test_a_later_round_that_marks_a_finding_security_strips_the_earlier_round(
                           "security": True, "same_as": "PR-002"}])
 
     found = rentries(spec, 1)["PR-002"]
-    assert found["withheld"] == TEN
-    assert not set(TEN[4:]) & set(found)
+    assert found["withheld"] == ELEVEN
+    assert not set(ELEVEN[4:]) & set(found)
 
 
 def test_a_round_recorded_again_strips_the_entry_it_carries_forward(
@@ -274,8 +274,8 @@ def test_a_round_recorded_again_strips_the_entry_it_carries_forward(
                           "security": True, "same_as": "PR-002"}])
 
     found = rentries(spec, 1)["PR-002"]
-    assert found["withheld"] == TEN
-    assert not set(TEN[4:]) & set(found)
+    assert found["withheld"] == ELEVEN
+    assert not set(ELEVEN[4:]) & set(found)
 
 
 def test_a_carried_entry_keeps_its_link_and_is_stripped_when_its_target_is_marked(
@@ -293,8 +293,8 @@ def test_a_carried_entry_keeps_its_link_and_is_stripped_when_its_target_is_marke
 
     found = rentries(spec, 1)["PR-002"]
     assert found["same_as"].endswith("PR-001")
-    assert found["withheld"] == TEN
-    assert not set(TEN[4:]) & set(found)
+    assert found["withheld"] == ELEVEN
+    assert not set(ELEVEN[4:]) & set(found)
 
 
 def test_stripping_an_earlier_entry_drops_the_identity_of_its_text() -> None:
@@ -515,7 +515,7 @@ def test_every_source_of_a_security_finding_lists_its_withheld_names(
     rows = Rows(repo, tmp_path)
     write, _, found = SOURCES[source](rows, repo, state, spec, tmp_path, rows.of("C37/accepted"))
     write()
-    assert found()["withheld"] == (TEN if source.startswith("round") else EIGHT)
+    assert found()["withheld"] == (ELEVEN if source.startswith("round") else EIGHT)
 
 
 # --- C28, C35: records before and after the change read back -------------------
@@ -578,14 +578,14 @@ def test_records_written_after_the_change_load_in_every_reader(
     rrecord(repo, spec, assessed(spec, [{"id": "PR-002", **every}, {"id": "PR-001", **as_round(withheld), "security": True}]))
     path = spec / "findings" / "plan-review" / "001.json"
     record = json.loads(path.read_text())
-    assert {e["finding"]: e.get("withheld") for e in record["entries"]}["PR-001"] == TEN
+    assert {e["finding"]: e.get("withheld") for e in record["entries"]}["PR-001"] == ELEVEN
     assert _rounds.round_problem("plan-review", 1, record) is None
     assert _rounds.undecided_majors(spec) == []
     count_plan_corrections(spec, "PR-002")
     reviewed(spec, plan_report(("PR-004", "MAJOR", "open")))
     rrecord(repo, spec, [{"id": "PR-004", **every}])
     published = [f for f in _sources._round_records(spec) if f.get("kind") == "finding"]
-    assert any(f.get("withheld") == TEN for f in published)
+    assert any(f.get("withheld") == ELEVEN for f in published)
     assert not any(set(NEW) & set(f) for f in published)
 
     run = run_of(repo, state)
@@ -641,6 +641,6 @@ def test_an_entry_withheld_before_the_published_list_is_stripped_again(tmp_path:
                                  fields=_findings.PUBLISHED_WITHHELD)
 
     stored = json.loads(path.read_text())["entries"][0]
-    assert stored["withheld"] == TEN
+    assert stored["withheld"] == ELEVEN
     assert not {"origin", "decision", "decides"} & set(stored)
     assert stored["material"] == "yes"

@@ -1046,7 +1046,8 @@ file security findings, its entry can't carry a `summary`, a `rule`, or any
 `ref` except the identity of the file that fixed it, which wfctl checks and
 doesn't store. It also can't carry `requirement`, `decision_scope`,
 `investigation`, `origin`, `decision`, or `decides`, since the round is
-published with the spec folder, so give it `material` alone and tell the user
+published with the spec folder. Give its disposition and evidence, with
+`material` as its only judgment field, and tell the user
 where the finding came from, who decides, and what they need to decide in the
 conversation instead.
 

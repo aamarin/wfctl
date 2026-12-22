@@ -323,7 +323,8 @@ a security finding with `"security": true`, and leave out its `summary`, its
 `rule`, and any other `ref` unless the trunk lets wfctl file security findings.
 Without that setting, also leave out its `requirement`, `decision_scope`,
 `investigation`, `origin`, `decision`, and `decides`, since the round is
-published with the spec folder, so the row gives `material` alone. Tell the
+published with the spec folder. The row gives its disposition and evidence,
+with `material` as its only judgment field. Tell the
 user where the finding came from, who decides, and what they need to decide in
 the conversation instead.
 

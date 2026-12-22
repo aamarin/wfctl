@@ -51,14 +51,15 @@ For example, a rejected finding records this:
                    "ran": ["uv run pytest -q tests/test_scope.py"]}}
 ```
 
-A security finding in a repository that doesn't file them records `material`
-and `decides` only. wfctl refuses its `requirement`, `decision_scope`, and
-`investigation`, and drops its `origin_commit`, because those fields can
-describe the weakness. Keep those details with the held finding instead.
+A security finding in a repository that doesn't file them records only four
+judgment fields: `material`, `decides`, `origin`, and `decision`. wfctl refuses
+its `requirement`, `decision_scope`, and `investigation`, and drops its
+`origin_commit`, because those fields can describe the weakness. Keep those
+details with the held finding instead.
 
 In a plan or testing review round, which the spec store publishes, wfctl also
-refuses that finding's `origin`, `decision`, and `decides`, so the row gives
-`material` alone. `decides: maintainer` beside an open disposition would leave
+refuses that finding's `origin`, `decision`, and `decides`. The row still gives
+its disposition and evidence, and `material` is its only judgment field. `decides: maintainer` beside an open disposition would leave
 accepting the risk as nearly the only decision it can be. Leave all three out
 of the row, and give them to the user in the conversation, where they decide.
 A code review group's record is kept in the private folder, so there you give
@@ -106,7 +107,10 @@ your own, so the maintainer can tell what wfctl read from what you judged.
 
 1. The decisions waiting on the maintainer. These are every undecided finding
    in the latest round records under `findings/`, MINOR included, each with its
-   recorded materiality, and every `decides: maintainer` row. You write each
+   recorded materiality, and every `decides: maintainer` row. A security
+   finding in a plan or testing round holds no `decides`, so list each one
+   that's still open from what you told the user about it, and label who
+   decides as your own. You write each
    one's problem, consequence, recommendation, and question. The records don't
    show whether the maintainer has answered a `decides: maintainer` row, so you
    mark that from an `answered:` line in the test plan or an answer under the

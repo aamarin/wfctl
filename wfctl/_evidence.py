@@ -1860,7 +1860,7 @@ class Check(NamedTuple):
 
 def checks(
     spec_dir: Path | None, repo_root: Path, agent_dir: Path | None = None,
-    *, open_pr: bool = False,
+    *, pr_open: bool = False,
 ) -> list[Check]:
     """Each check wfctl tracks for the branch, then the fixed `untracked` entry.
 
@@ -1880,7 +1880,7 @@ def checks(
     # `build_evidence` takes it, so a fixture never reads the user's own.
     agent_dir = agent_dir or _branch_agent_dir(repo_root)
     session = Git(repo_root, TIMEOUT)
-    found = [_verify_check(repo_root, agent_dir, open_pr)]
+    found = [_verify_check(repo_root, agent_dir, pr_open)]
     if spec_dir is not None and spec_dir.is_dir():
         found += _walkthrough_checks(spec_dir, repo_root, branch, session)
         plan = _plan_review_check(spec_dir, agent_dir, branch)
