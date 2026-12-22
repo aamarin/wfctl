@@ -1259,12 +1259,13 @@ review and one for its results. The `rounds` list has one entry for each plan
 and testing round, with its mark and its counts. An unknown round keeps its
 counts there, so the per-round evidence stays in the summary.
 
-Findings, fix effort, dispositions, and security findings count only confirmed
-rounds and review group runs. Each plan and testing group in `findings.groups`
-has an `unknown` count holding the findings in its unknown rounds.
+Findings, the fix effort list, dispositions, and security findings count only
+confirmed rounds and review group runs. A round whose table record is missing
+is never confirmed. Each plan and testing group in `findings.groups` has an
+`unknown` count holding the findings in its unknown rounds.
 
 In a shared folder, every fixed finding counts in `unknown_fixed`, on its
-group and on its round's entry, and the "Review rounds" table shows it as
+group and on its round's entry, whether its round is confirmed or unknown, and the "Review rounds" table shows it as
 "0 (+1 unknown)". That holds even when the branch's own rounds raised the
 finding and decided its fix. Showing that the branch made a fix means tracing
 the finding back through every round before it, in a file other branches also

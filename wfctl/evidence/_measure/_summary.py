@@ -867,8 +867,10 @@ def _security(findings: dict[str, dict], claims: dict[str, set[str]] = _NO_CLAIM
 
 def _findings(by_kind: dict[str, list[dict]], marks: dict) -> dict:
     """Findings from confirmed rounds and review group runs. An unknown round's
-    findings count only in its group's `unknown`, so a sibling's decisions and
-    fixes never read as this branch's review results or rework."""
+    findings stay out of every confirmed figure and count in its group's
+    `unknown`, and its fixes and fix commits in `unknown_fixed` and
+    `unknown_effort`, so a sibling's decisions and fixes never read as this
+    branch's review results or rework."""
     # A round whose file can't be read now keeps the findings an earlier
     # collection stored, and counting those would read as measured.
     unread = {(t["group"], t["run"]) for t in by_kind["finding-table"]
