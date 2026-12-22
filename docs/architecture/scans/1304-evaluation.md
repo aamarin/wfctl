@@ -28,7 +28,7 @@ We recommend not building a collector yet. #1305 can use this method with throwa
 | G | Professional and personal evidence stay apart, and the questions for an employer are named | Resolved: the maintainer accepted the boundary (finding 7). The questions for an employer stay open for each employer |
 | H | Copies of one decision: cherry-picks, backports, fixups, squashes, and reverts | Resolved (finding 8). The squash result comes from an earlier check, not from either script |
 | I | What each source can show about domain modeling, decomposition, and responsibilities, against a cosmetic convention | Resolved from published research (finding 9). It wasn't tested |
-| J | How much of a history would stay unknown | Deferred: the share can't be estimated without reading a real history (finding 10) |
+| J | How much of a history would stay unknown | Deferred to #1305, which owns this estimate since 2026-12-22. It can't be made without reading a real history (finding 10) |
 | K | No real history was read | Resolved (finding 11) |
 | L | Whether a collector is worth building, and which architecture decisions it would need | Resolved (finding 12) |
 | M | Constraints are recorded apart from preferences, with counterexamples for overlapping constraints, one project, and a convention the developer started | Resolved on synthetic examples (finding 5) |
@@ -102,9 +102,9 @@ A marked commit stays AI-assisted even if the developer confirms it. The report 
 
 **Related decisions can be confirmed as a group.** For example, the developer can review the five decisions behind one feature together. Each decision still gets its own answer:
 
-1. The group lists every decision separately, with its commit and a short description. One commit can hold several decisions, and confirming one says nothing about the others.
-2. The developer can confirm, reject, or leave unknown each one, such as "all of these except the third". A yes to the whole list is saved as one yes for each decision on it, and an answer about a single decision overrides it.
-3. A decision they don't answer for stays unknown, and one that wasn't listed isn't covered.
+1. The developer is shown a list with every decision on its own line, with its commit and a short description. A group answer covers only the decisions on that list. One commit can hold several decisions, and confirming one says nothing about the others.
+2. The developer can confirm, reject, or leave unknown each one, such as "all of these except the third". A yes to the whole list is saved as one yes for each decision on it, and an answer about a single decision in the same reply overrides it.
+3. A decision they don't answer for stays unknown, and so does one that wasn't listed.
 4. If two answers about one decision disagree, or a yes contradicts an agent marker, the decision doesn't count until the developer has seen both and settled it.
 5. Each answer is saved with its own decision and notes that it came from a group, so one can change later without affecting the rest.
 
@@ -359,9 +359,9 @@ They would have four limits:
 
 Five gaps remain:
 
-1. **The unknown share isn't estimated.** #1304's scope asks for an estimate, and it needs a real history. #1305 measures it first (finding 10).
+1. **The unknown share isn't estimated.** It needs a real history, so the maintainer moved the estimate from #1304's scope to #1305, which already has a criterion for it (finding 10).
 2. **Nobody knows whether the constraint signs can be found in real projects.** The scripts were given the constraints (finding 5).
-3. **The rules for conflicting answers and one yes for a whole list are new.** The maintainer asked for these cases to be checked, and hasn't reviewed the rules yet.
+3. **The independent reviewer hasn't read the revised attribution rules.** That review covered the version before them. When this report was written, the revised rules rested on the scripts and the maintainer's acceptance.
 4. **The scripts can't be run again.** #1304 asks for them to be thrown away, so the results rest on this report.
 5. **The employer's questions have no answers.** Each employer has to give its own, so no professional source can be read yet.
 
@@ -387,10 +387,11 @@ The review has three limits:
 
 ### What the maintainer accepted
 
-On 2026-12-22, the maintainer accepted two things:
+On 2026-12-22, the maintainer accepted three things:
 
 1. The revised method, including the permissions (finding 2) and the separation of professional and personal evidence (finding 7).
 2. Decision-level confirmation as the only proof of human authorship, with grouped confirmation and #1305's effort limit unchanged (finding 3). It replaces the period-wide confirmation in #1304.
+3. The rules for a group answer (finding 3). It covers only the decisions on a list the developer was shown, a decision without an answer stays unknown, and conflicting answers have to be resolved before the decision counts.
 
 The acceptance covers the research method only. The pilot, interviews, history analysis, paid runs, and the design and implementation of a collector each need their own approval. The amendment to `private-history-selection` was never approved, and the record isn't part of this change.
 
