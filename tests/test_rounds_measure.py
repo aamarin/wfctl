@@ -660,3 +660,55 @@ def test_a_round_whose_stored_record_is_damaged_stays_in_the_saved_report_as_unk
             "instead of 3.") in report
     assert any(line.startswith("| plan-review 2 (unknown ownership) |") and "(+1 unknown)" in line
                for line in report.splitlines())
+
+
+@pytest.mark.parametrize("how, reason", [("truncated", "unparsable"), ("format", "unknown-format")],
+                         ids=["a damaged file", "an unsupported format"])
+@pytest.mark.parametrize("carried", [False, True], ids=["fixed once", "carried into a later round"])
+def test_a_fix_stored_from_a_round_that_cant_be_read_now_counts_as_unknown(
+    how: str, reason: str, carried: bool, branch: Branch, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C68, for FR-022. A round file that can't be read now, because it's
+    damaged or was written in a format this wfctl doesn't read, kept its
+    stored findings out of every figure, so in a shared folder the fix
+    recorded in it was dropped instead of counting as unknown. The fix now
+    counts as an unknown fix, once even when a later round carries it
+    forward, and the round's row keeps saying why it can't be read."""
+    from tests.test_review import commit
+    epic = _epic(branch)
+    monkeypatch.chdir(branch.repo)
+    reviewed(epic, plan_report(*THREE))
+    save_as(branch.repo, epic, BRANCH, [decided("PR-001")])
+    (epic / "plan.md").write_text("# Plan\n")
+    def later() -> str:
+        return plan_report(("PR-001", "BLOCKER", "open"), ("PR-002", "MAJOR", "fixed"),
+                           ("PR-003", "MINOR", "open"), inputs={"plan.md": identity(epic / "plan.md")})
+    reviewed(epic, later())
+    (epic / "plan.md").write_text("# Plan\n\nPR-002 fixed.\n")
+    sha = commit(branch.repo, "plan-fix.txt")
+    save_as(branch.repo, epic, BRANCH,
+            [decided("PR-001"), fix("PR-002", "plan.md", identity(epic / "plan.md"), commits=[sha])])
+    if carried:
+        reviewed(epic, later())
+        save_as(branch.repo, epic, BRANCH, [decided("PR-001")])
+        assert [r["round"] for r in _collect.collect(branch.repo, BRANCH).summary["rounds"]] == [1, 2, 3]
+    readable = _collect.collect(branch.repo, BRANCH).summary
+
+    path = epic / "findings" / "plan-review" / "002.json"
+    if how == "truncated":
+        path.write_text(path.read_text()[:60])
+    else:
+        path.write_text(json.dumps({**json.loads(path.read_text()), "format": "findings 9"}))
+    summary = _collect.collect(branch.repo, BRANCH).summary
+    group, ownership = plan_group(summary), summary["ownership"]
+
+    assert (group["fixed"], group["unknown_fixed"]) == (0, 1)
+    assert group["unknown_effort"] == readable["findings"]["groups"][PLAN]["unknown_effort"] == 1
+    assert {(r["round"], r.get("reason")) for r in summary["rounds"]
+            if r["availability"] == "unavailable"} == {(2, reason)}
+    # Raised findings and the confirmed figures keep their own rules: the
+    # unreadable round's findings reach neither. A damaged file loses the
+    # time that ties the round to its event, so the round reads unknown.
+    assert group["unknown"] == 0
+    assert ownership["confirmed"]["findings"] == 3
+    assert ownership["unknown"] == {"reviews": 0, "rounds": 1 if how == "truncated" else 0}
