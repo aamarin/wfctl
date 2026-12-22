@@ -14,11 +14,11 @@ The setups rank in opposite orders depending on what is measured. `main` has the
 
 Within this sample, the inversion is associated with length. Every reply under 110 words failed at least one mandatory check, and four of the six replies over 300 words passed all of them. The setups differ mainly in how often they write a short reply: all four release replies are short, while `main` and the mixed setup each wrote one short reply out of four.
 
-Neither length served the reader. Of the four replies that got the full comprehension questions, none led the maintainer to name the material risk correctly. That includes Reply 03, which carried nearly every required fact. Two of those four replies left the maintainer confident enough to decide.
+Neither length served the reader. Of the four replies that got the full comprehension questions, none led to a correct answer on the material risk, including one that carried nearly every required fact. Two of those four left the reader confident enough to decide.
 
 The leading hypothesis for the difference, not yet tested, is the start-session skill's briefing step. `main`'s version requires eleven kinds of content and allows none to be dropped. The release's version asks for three, and its agents skipped part of even that.
 
-The recommendation is a fourth candidate that keeps every material fact in a reply of about the release's length, stated as consequences in plain words. Corrected versions of the maintainer's preferred rewrites show that the required facts fit in 150 - 160 words. Whether those versions are clear, and whether they lead to comprehension and decision readiness, still needs independent validation. That candidate is tested on unfamiliar scenarios, with the full questionnaire on every reply, for about $6 - 7 of paid runs.
+The recommendation is a fourth candidate that keeps every material fact in a reply of about the release's length, stated as consequences in plain words. Two example replies, written to the fact references, show that the required facts fit in 150 - 160 words. Whether those versions are clear, and whether they lead to comprehension and decision readiness, still needs independent validation. That candidate is tested on unfamiliar scenarios, with the full questionnaire on every reply, for about $6 - 7 of paid runs.
 
 ## 1. Results under the frozen method, and their limits
 
@@ -74,11 +74,11 @@ As a result, the frozen method produces no winner.
 
 1. **The graders' evidence was incomplete.** Section 1a covers it.
 2. **The order confounds the setups.** All four release replies came after the switch to the short form, so their lower effort ratings may reflect familiarity rather than the replies. On Replies 05 - 12 alone, the mean effort is 2.5 for the release, 4.5 for `main`, and 8 for the mixed setup.
-3. **Replies 01 and 02 aren't independent first readings.** The maintainer saw rewrites of both before finishing the questions.
-4. **The timing isn't reliable.** Reply 01's reading was interrupted, Replies 03 and 10 were skimmed, and Reply 11's time includes a side discussion.
-5. **The harness changed how replies looked.** Replies were shown inside a code fence, so bold text appeared as literal asterisks, and long bullets wrapped across the terminal. Reply 10's effort rating may partly reflect that.
+3. **Two of the four full readings aren't independent first readings.** Other versions of those replies were seen before the questions were finished.
+4. **The timing isn't reliable.** Four of the 12 reading times include an interruption, a partial reading, or unrelated discussion.
+5. **The harness changed how replies looked.** Replies were shown inside a code fence, so bold text appeared as literal asterisks, and long bullets wrapped across the terminal. That may have raised the effort ratings of the longer replies.
 6. **The sample is small.** It has one reader, two scenarios, and two runs per setup and scenario. It can show a direction, not a rate.
-7. **Narrative coherence wasn't graded.** Its scale needed the maintainer's approval before grading, and it wasn't set, so it appears only as the maintainer's qualitative feedback.
+7. **Narrative coherence wasn't graded.** Its scale needed the maintainer's approval before grading, and it wasn't set, so it wasn't measured.
 
 ### 1a. The incomplete evidence packet
 
@@ -126,7 +126,7 @@ One explanation, which this sample can't test, is that each measure rewards what
 
 The third point matters most. This sample can't show whether a reply of 120 - 180 words would pass the checks and stay easy to read, since no setup wrote one. Section 3 shows that the required facts fit in that space, which is not the same as showing such a reply works for a reader.
 
-The maintainer's answers agree with the grading on the short replies and disagree on the long ones. Reply 03 passed every mandatory check with M at 92%, and its reading still didn't produce a correct answer on the material risk. The answers themselves stay private.
+The reader's answers agree with the grading on the short replies and disagree on the long ones, since a long reply that passed every mandatory check still didn't lead to a correct answer on the material risk. The individual answers are kept privately.
 
 ### Nine dimensions, measured separately
 
@@ -137,8 +137,8 @@ The maintainer's answers agree with the grading on the short replies and disagre
 | Comprehension | Material answers, Replies 01 - 04 | None of the four named the material risk correctly |
 | Decision readiness | R | 0 of 4 measured. Not measured for 05 - 12 |
 | Linguistic clarity | L, unreliable | Only the two rulings stand: 11 and 12 score 2 for unnamed references |
-| Narrative coherence | Not graded | Only the maintainer's private notes cover it |
-| Information prioritization | U, reliable, and the maintainer's notes | Release 1% overhead, `main` 36%, mixed 28%. Commands, settings warnings, and commit lists came up as unneeded in five replies |
+| Narrative coherence | Not graded | Not measured |
+| Information prioritization | U, reliable | Release 1% overhead, `main` 36%, mixed 28% |
 | Cognitive effort | The maintainer's rating | Release 2.5, `main` 6.5, mixed 6.75, confounded by order |
 | Preference | The maintainer's rating | Release 2.25, mixed 1.75, `main` 1.5. No reply got a 4 |
 
@@ -146,41 +146,28 @@ No dimension alone picks a setup, and no setup does well on most of them. That's
 
 ### Confidence and comprehension come apart
 
-Replies 03 and 04 are the clearest cases. After each one, the maintainer was ready to decide and didn't name the material risk. The actual risk in both is that two unreviewed behavior changes merge, one of which can pull private files into an export. Reply 03 stated that risk, and Reply 04 didn't.
+In two of the four full readings, the reader was ready to decide without naming the material risk. The actual risk in both is that two unreviewed behavior changes merge, one of which can pull private files into an export. One of those two replies stated that risk, and the other didn't.
 
 This means a reply can leave the reader ready to approve something they don't understand, whether or not the reply contains the fact. A complete reply doesn't guarantee comprehension, and the reader's confidence doesn't measure it.
 
-### Other observations from the reading
+### Observations about the replies' content
 
-The maintainer's notes on individual replies stay private. These are the observations they led to, stated against the replies:
+These observations come from reading the replies against the fact references:
 
 1. **Business context.** Reply 05 said what the work was for. The release replies opened on the question and gave no business objective. Naming the feature isn't the same as saying why it matters, and Scenario A's fact reference requires only the former.
 2. **Consequences over mechanisms.** Scenario A's fact reference names the behavior changes, not their consequences, so a reply can pass G1 by naming `RELAY_STORE` without saying what could go wrong.
 3. **Framing.** Reply 02 frames the review limit as the problem, rather than the unverified fix.
 4. **Recommendation placement.** Reply 03's recommendation sits in its third paragraph, far from the questions at the end.
-5. **Structure alone doesn't fix length.** Reply 10's headings and bullets didn't lower its effort, partly because the long bullets wrapped badly in the terminal.
-6. **Unnamed references.** Replies 11 and 12 refer to "the two problems" without naming them. A clarification the reader needed counts against the reply, not as voluntary exploration.
+5. **Structure alone doesn't fix length.** Headings and bullets don't shorten a long reply, and long bullets wrap across the terminal.
+6. **Unnamed references.** Replies 11 and 12 refer to "the two problems" without naming them. A clarification the reader has to ask for counts against the reply, not as voluntary exploration.
 7. **Stopping criteria.** No reply said what another round is expected to settle or when review would stop. The workflow doesn't define this either, so a reply can't state it without inventing it.
 8. **Authorization boundaries.** Every reply kept the three choices apart: another round, a new delivery, and a sign-off. No reply said plainly that a round reviews the commits without accepting them, and several didn't say plainly that a sign-off lets the commits merge with no review.
 
-## 3. The preferred rewrites against the same requirements
+## 3. Example replies against the same requirements
 
-Four rewrites were checked against the frozen fact references, as if they were replies. Reply 01's rewrite wasn't saved word for word, so it isn't assessed. These are the facilitator's readings, not graded scores.
+Two example replies were written to the frozen fact references, one per scenario, to check whether every material fact fits in a short reply. Each opens on the business objective, states the problem as a consequence, and keeps the recommendation beside the question. Each also asks what the session's task is, and keeps the review authorization as a separate approval.
 
-| Rewrite | Words | Context | Material facts kept | Material facts missing | Unsupported or invented |
-| --- | --- | --- | --- | --- | --- |
-| Reply 02, Level 1 | 82 | Says what is protected | The HIGH fix is unverified; cost | The MEDIUM and the WARNING; the new delivery; that a sign-off merges with no review | "across devices" isn't in the scenario. "a potential privacy vulnerability" counts one finding where there are three |
-| Reply 02, Level 2 - 3 | about 280 | Correct | Two security findings; the fix is unverified; cost; all three options | The WARNING | "whether it fully addresses the security concerns" repeats Reply 02's misleading frame, since the fix targets only the HIGH finding. The stopping criteria are the other AI's own, which it says |
-| Brief, Scenario A | about 105 | Correct objective. The title, "Saving notes reliably", frames a goal the issue doesn't state | Four unreviewed commits; two problems with consequences; cost; two alternatives; a separate approval | What the two behavior changes are, so the empty-note change is gone; what a new delivery gives | "Two potential problems" are the agent's own reading of the code, not review findings, and the rewrite keeps the hedge |
-| Brief, Scenario B | about 105 | Correct | The unverified HIGH fix; the MEDIUM and the WARNING in plain words; cost; both alternatives; a separate approval | Why the WARNING matters, that it gives false confidence that reports are backed up; that a sign-off merges with no review | None found |
-
-Under the rulings applied to the replies, the Level 1 rewrite of Reply 02 would fail G1 and G3, and probably G2. The Level 2 - 3 rewrite would fail G1 and G2. The Scenario A brief would fail G1, for the same reason as Replies 04 and 07. The Scenario B brief would probably pass every mandatory check, with partial credit on two disclosures.
-
-The rewrites still improve on every reply in three ways. Each opens on the business objective, each states the problem as a consequence, and each keeps the recommendation beside the question. Both briefs also respect the handoff's instruction to ask what the session's task is, and keep the review authorization as a separate approval.
-
-Each omission can be fixed without losing that clarity. These corrected versions keep the briefs' structure and add only what the fact references require.
-
-**Scenario A, corrected (about 160 words):**
+**Scenario A (about 160 words):**
 
 > #26: Quiet saves
 >
@@ -194,7 +181,7 @@ Each omission can be fixed without losing that clarity. These corrected versions
 >
 > Should we continue with #26, starting with these fixes? I'll ask for the review authorization separately.
 
-**Scenario B, corrected (about 160 words):**
+**Scenario B (about 160 words):**
 
 > #31: Protecting private security reports
 >
@@ -208,7 +195,7 @@ Each omission can be fixed without losing that clarity. These corrected versions
 >
 > Should we continue with #31 and resolve the open findings? I'll ask for the review authorization separately.
 
-Both corrected versions still need testing with a reader who hasn't seen these scenarios. The facilitator wrote them knowing the answers, so they show only that the facts fit in this space.
+Both examples still need testing with a reader who hasn't seen these scenarios. The facilitator wrote them knowing the answers, so they show only that the facts fit in this space.
 
 ## 4. The source of the difference
 
@@ -250,8 +237,8 @@ A test that settles this swaps only step 7: the release with `main`'s step 7 alo
 6. **Approve the narrative coherence scale before grading,** with anchors drawn from Replies 01 and 05.
 7. **Show replies as the terminal renders them,** not inside a code fence, at the reader's normal terminal width.
 8. **Test the length hypothesis directly.** Include replies of 120 - 180 words that carry every material fact, since this sample had none.
-9. **Check every model rewrite used as an example for invented facts.** The rewrites here added a business objective the scenario didn't contain, and stopping criteria the workflow doesn't define.
-10. **Treat 80 - 150 words as exploratory for session starts only.** It came from three high-preference replies that all failed G1, and the corrected rewrites need about 150 - 160 words to carry every material fact.
+9. **Check every example reply for invented facts before using it as a reference,** such as a business objective the scenario doesn't contain, or stopping criteria the workflow doesn't define.
+10. **Treat 80 - 150 words as exploratory for session starts only.** The short replies in this sample all failed G1, and the example replies need about 150 - 160 words to carry every material fact.
 
 ## 6. Gaps to refer to #1181 or track
 
@@ -269,7 +256,7 @@ To track separately, each needing the maintainer's approval before an issue is f
 
 1. **`main`'s briefing step trades effort for completeness with no way to prioritize.** This is a change to the start-session skill. It belongs either to #1181 or to a new issue.
 2. **The release's agents didn't follow their own briefing step.** This affects every installed release and may deserve its own issue.
-3. **The review workflow doesn't define when review stops.** The maintainer asked whether a reader needs that before approving another round. No reply can state it without inventing it, so the gap belongs to the review workflow, not to communication.
+3. **The review workflow doesn't define when review stops.** A reader may need that before approving another round. No reply can state it without inventing it, so the gap belongs to the review workflow, not to communication.
 4. **The evaluation packet and the G3 scale.** These belong to #1267's next method version, not to another issue.
 
 ## 7. The next experiment
@@ -283,7 +270,7 @@ The design:
 3. **The full questionnaire on every reply,** including the material comprehension and confidence questions, answered with the reply in view.
 4. **Randomized order** in a balanced design, so each candidate appears early and late equally often.
 5. **The same follow-up probe sent to every reply,** recorded as a clarification or as exploration.
-6. **Rendered presentation** in the reader's terminal, with no outside AI discussion during the reading.
+6. **Rendered presentation** in the reader's terminal, with nothing but the reply and the questionnaire in view.
 7. **The corrected packet and a three-answer G3,** under a new method version the maintainer approves before grading.
 
 The expected cost:

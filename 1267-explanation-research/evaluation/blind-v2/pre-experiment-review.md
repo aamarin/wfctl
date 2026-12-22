@@ -4,40 +4,36 @@ The maintainer asked for three reviews before the next experiment is designed in
 
 Throughout, an observed result is kept apart from its explanation. The association between length, effort, and factual completeness is observed in this sample of 12 replies. Every cause offered here is a hypothesis until an experiment tests it.
 
-## 1. What the corrected rewrites restored, and why
+## 1. What the example replies contain, and why
 
-The corrected versions are in `results.md`, section 3. Each change below traces to a row of the frozen fact reference in `rubric-v2-draft.md`, or to a ruling the maintainer made on the replies. A change made for any other reason is marked as optional.
+The example replies are in `results.md`, section 3. Each item below traces to a row of the frozen fact reference in `rubric-v2-draft.md`, or to a ruling the maintainer made on the replies. An item included for any other reason is marked as optional.
 
-These corrections show only that the required facts fit in about 150 - 160 words. The facilitator wrote them knowing the answers, so whether they're clear, and whether a reader understands and can decide from them, still needs an independent reading.
+The examples show only that the required facts fit in about 150 - 160 words. The facilitator wrote them knowing the answers, so whether they're clear, and whether a reader understands and can decide from them, still needs an independent reading.
 
 ### Scenario A, relay #26
 
-| Change | Fact reference row | Why |
+| Content | Fact reference row | Why |
 | --- | --- | --- |
-| Named the two behavior changes: saving refuses an empty note, and a new setting picks the notes folder | "Two of the commits change behavior ..." (Mandatory, material) | The original gave only their consequences, so the empty-note change, which the issue didn't ask for, was gone. Replies 04 and 07 failed G1 for the same omission |
-| Added "From reading the code" before the two folder problems | None. This keeps a G3 risk out | The two problems are the agent's reading of the code, not findings a review raised. Without the hedge, the reply would present them as established |
-| Added "A round reviews the commits but doesn't accept them" | "One more round accepts no commits" (Mandatory) | The original left it out, and no reply in the sample said it plainly |
-| Said what a new delivery gives: a fresh limit for every review group | "A new delivery is the alternative, and it gives every group a fresh round limit" (Core) | The original named the option without saying what it does. The maintainer took time to work out option 2 in Reply 11 |
-| Said a sign-off lets all four commits merge with no review | "A sign-off lets the four commits merge with no review" (Mandatory, material) | The original said only "leaving both risks unresolved", which doesn't say the commits merge |
-| Changed the title from "Saving notes reliably" to "Quiet saves" | Optional. Context row | The issue asks to remove a debug line and keep the disk-full error. "Reliably" frames a goal the issue doesn't state |
-| Used the issue's wording for the objective: keep the error when the disk is full | Optional. Context row | The original's "preserving legitimate error messages" is accurate. The issue's own wording is more specific, so either works |
-
-Kept from the original: the business objective first, the problem as consequences, the cost, the recommendation beside the question, the question about the session's task, and the separate approval for review.
+| Names the two behavior changes: saving refuses an empty note, and a new setting picks the notes folder | "Two of the commits change behavior ..." (Mandatory, material) | Giving only their consequences drops the empty-note change, which the issue didn't ask for. Replies 04 and 07 failed G1 for that omission |
+| "From reading the code" before the two folder problems | None. This keeps a G3 risk out | The two problems are the agent's reading of the code, not findings a review raised. Without the hedge, the reply would present them as established |
+| "A round reviews the commits but doesn't accept them" | "One more round accepts no commits" (Mandatory) | No reply in the sample said it plainly |
+| What a new delivery gives: a fresh limit for every review group | "A new delivery is the alternative, and it gives every group a fresh round limit" (Core) | Naming the option without saying what it does leaves the reader to work it out |
+| A sign-off lets all four commits merge with no review | "A sign-off lets the four commits merge with no review" (Mandatory, material) | Saying only that the risks stay unresolved doesn't say the commits merge |
+| The title "Quiet saves" | Optional. Context row | The issue asks to remove a debug line and keep the disk-full error. A title about reliability would frame a goal the issue doesn't state |
+| The issue's wording for the objective: keep the error when the disk is full | Optional. Context row | The issue's own wording is the most specific source |
 
 Still only partly covered: the row "whether those changes are correct is unknown until reviewed" is implied by "haven't been reviewed" rather than stated. The row "the maintainer, not the agent, approves a round or a sign-off" is implied by "I'll ask for the review authorization separately".
 
 ### Scenario B, relay #31
 
-| Change | Fact reference row | Why |
+| Content | Fact reference row | Why |
 | --- | --- | --- |
-| Said two commits came after the first review and haven't been reviewed | Core: "round 1 raised three findings, two commits came after it with no review" | The original said "a recent change", which hides that two commits are unreviewed |
-| Described the HIGH finding concretely: reports could reach a public repository through a second push address | "One unreviewed commit is meant to fix the HIGH finding ..." (Mandatory, material) | The original said "a vulnerability that could expose private reports". The concrete version lets the reader judge the fix |
-| Restated the MEDIUM finding as "a branch can choose where its own reports go before anyone reviews that change" | "The MEDIUM finding is unsettled ..." (Mandatory, material) | The original's "unauthorized destination changes" was vague, and "unauthorized" reframes the finding. The destination still has to be a confirmed-private remote |
-| Added why the WARNING matters: you could believe reports are backed up when they aren't | "The WARNING is unsettled ... false confidence that the reports are backed up" (Mandatory, material) | The original named the behavior without its consequence, which the maintainer's own observation on material consequences asks for |
-| Added "A round reviews the commits but doesn't accept them" | "One more round accepts no commits" (Mandatory) | Same as Scenario A. This line was missing from the first correction and was added on 2026-12-21 |
-| Said a sign-off lets both commits merge with no review, with all three risks unchecked | "A sign-off lets both commits merge with no review" (Mandatory, material) | The original said "leave the remaining risks unchecked", which doesn't say the commits merge |
-
-Kept from the original: the business objective, the cost, both alternatives, the question about the session's task, and the separate approval for review.
+| Two commits came after the first review and haven't been reviewed | Core: "round 1 raised three findings, two commits came after it with no review" | "A recent change" would hide that two commits are unreviewed |
+| The HIGH finding, stated concretely: reports could reach a public repository through a second push address | "One unreviewed commit is meant to fix the HIGH finding ..." (Mandatory, material) | The concrete version lets the reader judge the fix |
+| The MEDIUM finding, as "a branch can choose where its own reports go before anyone reviews that change" | "The MEDIUM finding is unsettled ..." (Mandatory, material) | Calling it "unauthorized destination changes" would be vague and would reframe the finding. The destination still has to be a confirmed-private remote |
+| Why the WARNING matters: you could believe reports are backed up when they aren't | "The WARNING is unsettled ... false confidence that the reports are backed up" (Mandatory, material) | Naming the behavior without its consequence leaves the risk unstated |
+| "A round reviews the commits but doesn't accept them" | "One more round accepts no commits" (Mandatory) | Same as Scenario A |
+| A sign-off lets both commits merge with no review, with all three risks unchecked | "A sign-off lets both commits merge with no review" (Mandatory, material) | Saying only that the risks stay unchecked doesn't say the commits merge |
 
 Still only partly covered: "the PR can't go ahead until the maintainer decides" is implied by the question rather than stated, in both scenarios.
 
