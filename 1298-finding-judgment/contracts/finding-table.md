@@ -79,7 +79,7 @@ Each refusal names the finding and exits 1, and nothing is written.
 
 | Row | Message |
 | --- | --- |
-| consequential, missing a field | `<id> is <disposition>, so it needs material, requirement, and decides; missing: <fields>`, and on a withheld security finding `material and decides` only |
+| consequential, missing a field | `<id> is <disposition>, so it needs material, requirement, and decides; missing: <fields>`, and on a withheld security finding `material and decides` only, or `material` alone in a plan or testing review round |
 | a value outside its list | `<id> has an unknown <field>: <value>` |
 | maintainer row, no `decision` | `<id>: decides is maintainer, so it needs decision` |
 | `origin_commit` not on the branch | `<id>: origin_commit <sha> isn't on this branch` |
