@@ -889,19 +889,27 @@ def _findings(by_kind: dict[str, list[dict]], marks: dict) -> dict:
     findings = {f["id"]: f for f in readable if _trusted(f, marks)}
     unknown = [f for f in readable if not _trusted(f, marks)]
     claims = _claims(by_kind, marks)
+    # In a shared folder every fix is unknown whatever the round's state
+    # (FR-022), so a fix an earlier collection stored from a round that
+    # can't be read now still counts there, and only there: it reads as
+    # nobody's, so it can't pass for measured. Only fixed entries, since an
+    # open one could hide a fix a readable round shows.
+    stale = [f for f in by_kind["finding"] if marks["shared"] and f["group"] in GROUPS
+             and (f["group"], f["run"]) in unread and f["status"] == "fixed"]
     groups: dict[str, dict] = {}
-    for group in sorted({f["group"] for f in readable}):
+    for group in sorted({f["group"] for f in readable + stale}):
         own = [f for f in findings.values() if f["group"] == group]
         if group not in GROUPS:
             groups[group] = _counts(own)
             continue
         doubtful = [f for f in unknown if f["group"] == group]
+        every = own + doubtful + [f for f in stale if f["group"] == group]
         groups[group] = {**_round_counts(own, claims),
                          "unknown": _round_counts(doubtful)["distinct"],
                          # Counted over every round together, so a fix carried
                          # from a confirmed round into an unknown one counts once.
-                         "unknown_fixed": _round_counts(own + doubtful, claims)["unknown_fixed"],
-                         "unknown_effort": sum(1 for f in own + doubtful if f["id"] in claims["effort"])}
+                         "unknown_fixed": _round_counts(every, claims)["unknown_fixed"],
+                         "unknown_effort": sum(1 for f in every if f["id"] in claims["effort"])}
     return {"groups": groups, "security": _security(findings, claims),
             "effort": _effort(findings, by_kind, claims["effort"])}
 

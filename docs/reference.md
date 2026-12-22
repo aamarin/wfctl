@@ -1274,7 +1274,10 @@ finding and decided its fix. Showing that the branch made a fix means tracing
 the finding back through every round before it, in a file other branches also
 write, and a missing round can hide a sibling's fix. Fix effort follows the
 fix: every fix commit in a shared folder leaves the effort list and counts in
-its group's `unknown_effort`. Every figure reads these rules from one place, so
+its group's `unknown_effort`. If a round's file is damaged or uses a format
+this wfctl doesn't read, its entry reads unavailable with the reason, and the
+fixes an earlier measurement stored from it still count in the group's
+`unknown_fixed` and `unknown_effort`, once each. Every figure reads these rules from one place, so
 a finding is never the branch's fix in one figure and unknown in another.
 Recording who made a fix when its round is saved is tracked in #1363. The
 `confirmed` count in `findings.security` is how many security findings were
