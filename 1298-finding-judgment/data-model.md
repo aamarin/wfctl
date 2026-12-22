@@ -7,9 +7,9 @@ Each row of the table the agent gives `wfctl review findings` describes one find
 | `material` | `yes`, `no`, `unknown` | the disposition is `rejected`, `unverified`, `deferred`, or `escalated`; and in a plan or testing review round, for every open MAJOR or MINOR finding, from its row or carried (rules 12 - 14) | yes |
 | `requirement` | text naming the requirement, invariant, or accepted decision affected | same as `material`, except on a withheld security finding | no, refused |
 | `decides` | `agent`, `maintainer` | same as `material` | yes |
-| `decision` | `waive-obligation`, `accept-risk`, `add-requirement`, `fix-outside-scope`, `rule-on-expected-result` | `decides` is `maintainer` | yes |
+| `decision` | `waive-obligation`, `accept-risk`, `add-requirement`, `fix-outside-scope`, `rule-on-expected-result` | `decides` is `maintainer` | yes in a code review's private record; no, refused, in a plan or testing review round |
 | `decision_scope` | text saying which requirement, risk, and commits a yes covers | never; recommended with `decision` | no, refused |
-| `origin` | `change`, `correction`, `base`, `unknown` | never | yes |
+| `origin` | `change`, `correction`, `base`, `unknown` | never | yes in a code review's private record; no, refused, in a plan or testing review round |
 | `origin_commit` | a SHA of at least 7 characters, on the branch | never; only when `origin` is `correction` | checked, then left out, and counted in `withheld` |
 | `investigation` | an object with any of `read`, `ran`, `left`, and `correction`, each a list of short strings | never; `references/finding-judgment.md` asks for it on a consequential finding | no, refused |
 
@@ -28,9 +28,9 @@ The `investigation` keys hold:
 2. A value outside its list is refused, naming the field and the value.
 3. A row with `decides` `maintainer` and no `decision` is refused.
 4. An `origin_commit` that isn't a commit on the branch is refused. One on a row whose `origin` isn't `correction` is refused. The check reads the branch's commits even when no row gives `commits`.
-5. On a security finding in a repository whose trunk doesn't set `file_security_findings`, a row giving `requirement`, `decision_scope`, or `investigation` is refused, as a summary is today. `origin_commit` is checked and not stored, since `decision_fields` leaves out every withheld name. The entry's `withheld` list names all four alongside the four it names today. A setting turned on only in the branch's `wfctl.json`, or one wfctl can't read from the trunk, counts as off.
+5. On a security finding in a repository whose trunk doesn't set `file_security_findings`, a row giving `requirement`, `decision_scope`, or `investigation` is refused, as a summary is today. `origin_commit` is checked and not stored, since `decision_fields` leaves out every withheld name. The entry's `withheld` list names all four alongside the four it names today. A setting turned on only in the branch's `wfctl.json`, or one wfctl can't read from the trunk, counts as off. A plan or testing review round is kept in the spec folder, which the spec store publishes, so there a security finding's row giving `origin` or `decision` is refused too, the entry's `withheld` list names ten fields, and a maintainer row isn't asked for a `decision` (maintainer, 2026-12-22).
 6. An `investigation` that is empty, has a key other than the four, or holds anything other than a list of strings under a key is refused. A row with no `investigation` is accepted.
-7. When a later table makes an earlier run's or round's finding a security finding, `withhold` strips the earlier entry of every name in `WITHHELD`, the four new ones included. The same happens to an entry a round recorded again carries forward from its earlier record.
+7. When a later table makes an earlier run's or round's finding a security finding, `withhold` strips the earlier entry of every name in `WITHHELD`, the four new ones included. An earlier round's entry also loses `origin` and `decision`, even one withheld under the eight names. The same happens to an entry a round recorded again carries forward from its earlier record.
 8. An unknown field is still refused.
 9. A record written before this change has none of the fields and stays valid.
 10. Each row still passes the disposition rules it passes today, which `contracts/finding-table.md` § Rules every row still passes lists. A security finding can't be `deferred`, and `escalated` is accepted only on a testing review finding.
