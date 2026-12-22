@@ -18,11 +18,13 @@ _ACCEPTED = re.compile(
     rf"accepted risk\s*\(\s*[^,()]*[^,()\s]\s*,\s*(?:[^()\s]|\([^()]*\)){_PART}*\)\.?"
 )
 _WITHDRAWN = re.compile(rf"withdrawn\s*\((?={_PART}*?\w){_PART}*\)\.?")
-# Any word in angle brackets is a template placeholder left unfilled, not only
-# the contract's own `<person>` and `<where>`. It has to start with a letter,
-# so a reason that uses `<` and `>` as comparison signs still closes.
+# Anything in angle brackets that starts with a letter is a template
+# placeholder left unfilled, not only the contract's own `<person>` and
+# `<where>`, and whatever punctuation it holds, such as `<maintainer's name>`.
+# Only the opening letter is required, so a reason that uses `<` and `>` as
+# comparison signs, with a space after `<`, still closes.
 _UNSETTLED = re.compile(
-    r"\b(pending|awaiting|tbd|todo(?!-)|unapproved|not yet)\b|<[a-z][a-z0-9 _-]*>"
+    r"\b(pending|awaiting|tbd|todo(?!-)|unapproved|not yet)\b|<[a-z][^<>]*>"
 )
 # A link names a place, and its path can hold any of the words above. Links
 # come out first, so an autolink's closing bracket can't end a placeholder.

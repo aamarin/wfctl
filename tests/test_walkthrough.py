@@ -306,6 +306,16 @@ def test_a_person_closing_the_obligation_closes_the_walkthrough(
     "accepted risk (<name>, issue #1298)",
     "accepted risk (maintainer, <link>)",
     "withdrawn (<reason>)",
+    # Placeholders with punctuation inside still closed, since the first fix
+    # only refused letters, digits, spaces, `_`, and `-` (security run 001).
+    "accepted risk (<maintainer's name>, issue #1298)",
+    "accepted risk (<name.of.person>, issue #1298)",
+    "accepted risk (<name/handle>, issue #1298)",
+    "accepted risk (maintainer, <issue #>)",
+    "withdrawn (<reason?>)",
+    "withdrawn (<reason: scope moved>)",
+    "withdrawn (<…>)",
+    "withdrawn (<...>)",
 ])
 def test_an_incomplete_closing_disposition_keeps_the_walkthrough_listed(
     work: Work, disposition: str,
