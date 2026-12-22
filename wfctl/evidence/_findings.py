@@ -52,6 +52,12 @@ DECISION_FIELDS = ("disposition", "evidence", "same_as", "commits", "rule", "sum
 # here is withheld everywhere without another edit.
 WITHHELD = ("summary", "evidence.ref", "rule", "commits",
             "requirement", "decision_scope", "investigation", "origin_commit")
+# What a security finding's record also can't hold when it's kept in the spec
+# folder, which `wfctl store specs` pushes to the spec store. `origin` beside an
+# open disposition says whether shipped code holds the weakness, and `decision`
+# says whether a security risk was accepted. A code review's `findings.json`
+# stays in the private folder (`review-reports-stay-local`), so it keeps both.
+PUBLISHED_WITHHELD = (*WITHHELD, "origin", "decision")
 # What wfctl derives from a finding's text and stores beside the agent's
 # fields. A security finding's entry can't hold one either, but these aren't
 # fields the agent gave, so the stored `withheld` never lists them: it lists
@@ -146,10 +152,13 @@ def finding_lines(text: str) -> list[str]:
     return [(m.group(1) or m.group(2)).lower() for m in matches if m]
 
 
-def withheld_fields(security: bool, opted_in: bool) -> tuple[str, ...]:
-    """What a record must not hold. #1175 replaces this body with the project's
-    storage policy, and the record format stays."""
-    return WITHHELD if security and not opted_in else ()
+def withheld_fields(security: bool, opted_in: bool, published: bool = False) -> tuple[str, ...]:
+    """What a record must not hold. `published` is a record kept in the spec
+    folder. #1175 replaces this body with the project's storage policy, and the
+    record format stays."""
+    if not security or opted_in:
+        return ()
+    return PUBLISHED_WITHHELD if published else WITHHELD
 
 
 @contextmanager
@@ -643,7 +652,7 @@ def security_findings(
 
 def withhold_elsewhere(
     records: list[tuple[int, Path, dict]], security: set[str],
-    open_folder: Callable[[int], None] | None = None,
+    open_folder: Callable[[int], None] | None = None, fields: tuple[str, ...] = WITHHELD,
 ) -> None:
     """Strip another run's record of what a security finding can't hold. A later
     table can make an earlier finding one after its details were stored.
@@ -653,9 +662,9 @@ def withhold_elsewhere(
     for number, path, record in records:
         changed = False
         for entry in record["entries"]:
-            if entry["id"] not in security or entry.get("withheld"):
+            if entry["id"] not in security or set(fields) <= set(entry.get("withheld", [])):
                 continue
-            withhold(entry)
+            withhold(entry, fields)
             changed = True
         if changed:
             if open_folder is not None:
@@ -672,11 +681,11 @@ def _open_reports(folders: ReviewFolders, group: str, number: int) -> None:
         raise FindingsRefused([f"can't write to the private folder for review reports: {e}"]) from e
 
 
-def withhold(entry: dict) -> None:
-    """Strip one stored entry of what a security finding can't hold."""
+def withhold(entry: dict, fields: tuple[str, ...] = WITHHELD) -> None:
+    """Strip one stored entry of `fields`, what a security finding can't hold."""
     for field in TEXT_IDENTITIES:
         entry.pop(field, None)
-    for field in WITHHELD:
+    for field in fields:
         if field == "evidence.ref":
             entry.get("evidence", {}).pop("ref", None)
         elif field == "commits":
@@ -686,7 +695,7 @@ def withhold(entry: dict) -> None:
         else:
             entry.pop(field, None)
     entry["security"] = True
-    entry["withheld"] = list(WITHHELD)
+    entry["withheld"] = list(fields)
 
 
 def branch_commits(repo_root: Path) -> set[str]:
@@ -789,9 +798,10 @@ def judgment_problems(
     problems += [
         f"{name} gives {field}, which a security finding can't carry unless the trunk's "
         "wfctl.json sets file_security_findings to true"
-        for field in ("requirement", "decision_scope", "investigation") if field in withheld and field in row
+        for field in ("requirement", "decision_scope", "investigation", "origin", "decision")
+        if field in withheld and field in row
     ]
-    if row.get("decides") == "maintainer" and "decision" not in row:
+    if row.get("decides") == "maintainer" and "decision" not in row and "decision" not in withheld:
         problems.append(f"{name}: decides is maintainer, so it needs decision")
     if "investigation" in row:
         problems += _investigation_problems(name, row["investigation"])

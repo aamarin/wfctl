@@ -20,7 +20,7 @@ from pathlib import Path
 from wfctl import _plan_review, _review, core
 
 from ._findings import (
-    CONSEQUENTIAL, DECISION_FIELDS, FORMAT, SHA, TEXT_IDENTITIES, WITHHELD, FindingsRefused,
+    CONSEQUENTIAL, DECISION_FIELDS, FORMAT, PUBLISHED_WITHHELD, SHA, TEXT_IDENTITIES, FindingsRefused,
     GroupRules, branch_commits, decision_fields, judgment_problems, locked, materiality_only,
     read_table, resolve_commits, rule_problems, security_findings, shape_problems,
     withheld_fields, withhold, withhold_elsewhere,
@@ -343,7 +343,7 @@ def _check_stored(entry: dict, review: str, round_id: str) -> None:
         and ("disposition" in entry) == ("evidence" in entry)
         and ("same_as" not in entry or ROUND_ID.fullmatch(entry["same_as"]))
         and entry.get("security", True) is True
-        and all(field in WITHHELD for field in entry.get("withheld", []))
+        and all(field in PUBLISHED_WITHHELD for field in entry.get("withheld", []))
     ):
         raise ValueError(f"the entry for {entry['id']} isn't one wfctl writes")
     if problems := _stored_decision_problems(entry, review) if "disposition" in entry else []:
@@ -435,7 +435,8 @@ def _record(repo_root: Path, spec_dir: Path, review: str, table: Path) -> Record
         raise FindingsRefused([f"{name} has no entry" for name in missing])
     path.parent.mkdir(parents=True, exist_ok=True)
     rewritten = {number} | {n for n, _, other in rounds if any(
-        e["id"] in elsewhere and not e.get("withheld") for e in other["entries"])}
+        e["id"] in elsewhere and not set(PUBLISHED_WITHHELD) <= set(e.get("withheld", []))
+        for e in other["entries"])}
     vouched = {n for n in rewritten if listed.get(n)} | ({number} if current is None else set())
     if review == PLAN:
         # A new round's number goes on the list before its file is written, and a
@@ -444,7 +445,7 @@ def _record(repo_root: Path, spec_dir: Path, review: str, table: Path) -> Record
         listed |= dict.fromkeys(rewritten, _NO_CHECKSUM)
         _write_list(spec_dir, listed)
     # Before this round's record, so a failure between the two leaves less stored.
-    withhold_elsewhere(rounds, elsewhere)
+    withhold_elsewhere(rounds, elsewhere, fields=PUBLISHED_WITHHELD)
     core.write_atomic(path, json.dumps(record, indent=2) + "\n")
     if review == PLAN:
         # Only the rounds this save wrote get a checksum. One that had none before
@@ -512,7 +513,7 @@ def _entries(
         entry: dict = {"id": name, "finding": finding.id, "severity": finding.severity,
                        "status": finding.status}
         is_security = name in security
-        withheld = withheld_fields(is_security, opted_in)
+        withheld = withheld_fields(is_security, opted_in, published=True)
         row = rows.get(finding.id)
         if row is None:
             entry = {**before.get(finding.id, {}), **entry}
@@ -535,8 +536,8 @@ def _entries(
         if finding.id in links:
             entry["same_as"] = links[finding.id]
         _materiality(entry, finding, row, latest.get(finding.id, {}), is_security)
-        if withheld and not entry.get("withheld"):
-            withhold(entry)
+        if withheld and not set(withheld) <= set(entry.get("withheld", [])):
+            withhold(entry, withheld)
         elif is_security:
             entry["security"] = True
         entries.append(entry)

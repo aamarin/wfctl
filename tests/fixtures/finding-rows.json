@@ -353,8 +353,7 @@
     },
     "C19/security-origin-commit": {
       "paths": [
-        "code-security",
-        "plan"
+        "code-security"
       ],
       "settings": [
         "off",
@@ -372,6 +371,90 @@
         "decides": "agent",
         "origin": "correction",
         "origin_commit": "@HEAD"
+      }
+    },
+    "C19/security-origin-published": {
+      "paths": [
+        "plan"
+      ],
+      "settings": [
+        "off",
+        "branch-only",
+        "unreadable"
+      ],
+      "security": true,
+      "expect": "refused: gives origin, which a security finding can't carry unless the trunk's wfctl.json sets file_security_findings to true",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "held"
+        },
+        "material": "yes",
+        "decides": "agent",
+        "origin": "base"
+      }
+    },
+    "C19/security-decision-published": {
+      "paths": [
+        "plan"
+      ],
+      "settings": [
+        "off",
+        "branch-only",
+        "unreadable"
+      ],
+      "security": true,
+      "expect": "refused: gives decision, which a security finding can't carry unless the trunk's wfctl.json sets file_security_findings to true",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "held"
+        },
+        "material": "yes",
+        "decides": "maintainer",
+        "decision": "accept-risk"
+      }
+    },
+    "C19/security-maintainer-published": {
+      "paths": [
+        "plan"
+      ],
+      "settings": [
+        "off",
+        "branch-only",
+        "unreadable"
+      ],
+      "security": true,
+      "expect": "accepted, withheld lists eight names",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "held"
+        },
+        "material": "yes",
+        "decides": "maintainer"
+      }
+    },
+    "C19/security-private-retention": {
+      "paths": [
+        "code-security"
+      ],
+      "settings": [
+        "off",
+        "branch-only",
+        "unreadable"
+      ],
+      "security": true,
+      "expect": "accepted, stores origin and decision, withheld lists eight names",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "held"
+        },
+        "material": "yes",
+        "decides": "maintainer",
+        "decision": "accept-risk",
+        "origin": "base"
       }
     },
     "C19/security-none-of-four": {
@@ -447,7 +530,7 @@
         "origin_commit": "@HEAD7",
         "investigation": {
           "read": [
-            "README.md \u00a7 Scope"
+            "README.md § Scope"
           ],
           "ran": [
             "uv run pytest tests/test_scope.py: passed"
@@ -562,8 +645,7 @@
     },
     "C29/unmarked-origin-commit": {
       "paths": [
-        "code",
-        "plan"
+        "code"
       ],
       "settings": [
         "off"
@@ -578,6 +660,25 @@
         "decides": "agent",
         "origin": "correction",
         "origin_commit": "@HEAD"
+      },
+      "after": "C29/marked"
+    },
+    "C29/unmarked-origin-published": {
+      "paths": [
+        "plan"
+      ],
+      "settings": [
+        "off"
+      ],
+      "expect": "refused: gives origin, which a security finding can't carry unless the trunk's wfctl.json sets file_security_findings to true",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "test"
+        },
+        "material": "no",
+        "decides": "agent",
+        "origin": "base"
       },
       "after": "C29/marked"
     },

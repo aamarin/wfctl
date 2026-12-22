@@ -99,6 +99,9 @@ def fix(name: str, path: str, value: str, **extra: object) -> dict:
 
 
 THREE = (("PR-001", "BLOCKER", "open"), ("PR-002", "MAJOR", "open"), ("PR-003", "MINOR", "open"))
+# A round is kept in the spec folder, which the spec store publishes, so a
+# security finding there also withholds `origin` and `decision`.
+PUBLISHED = [*WITHHELD, "origin", "decision"]
 
 
 # --- one entry for each finding ----------------------------------------------------
@@ -1315,7 +1318,7 @@ def test_a_security_findings_details_are_refused_until_the_trunk_opts_in(
     assert all(name in said for name in ("summary", "evidence.ref", "rule"))
     record(repo, spec, assessed(spec, [decided("PR-001", "applied", {"kind": "test"}, security=True, commits=[sha_of(repo)])]))
     found = entries(spec)["PR-001"]
-    assert found["withheld"] == WITHHELD and found["commit_count"] == 1 and "commits" not in found
+    assert found["withheld"] == PUBLISHED and found["commit_count"] == 1 and "commits" not in found
 
 
 def test_an_opted_in_trunk_stores_the_details(tmp_path: Path, repo: Path, spec: Path) -> None:
@@ -1346,7 +1349,7 @@ def test_a_security_mark_holds_across_tables_and_rounds(tmp_path: Path, repo: Pa
     assert "summary" in refused(repo, spec, [decided("PR-002", summary="now a detail")])
     record(repo, spec, assessed(spec, [decided("PR-003", "unverified", {"kind": "test"}, vulnerability="confirmed")]))
 
-    assert entries(spec, 2)["PR-002"]["withheld"] == WITHHELD
+    assert entries(spec, 2)["PR-002"]["withheld"] == PUBLISHED
     assert "summary" not in entries(spec, 1)["PR-003"] and "ref" not in entries(spec, 1)["PR-003"]["evidence"]
 
 
@@ -1359,7 +1362,7 @@ def test_a_mark_reaches_a_decision_this_round_already_stored(tmp_path: Path, rep
     record(repo, spec, [decided("PR-002", "unverified", {"kind": "test"}, security=True)])
 
     found = entries(spec)["PR-001"]
-    assert "summary" not in found and "ref" not in found["evidence"] and found["withheld"] == WITHHELD
+    assert "summary" not in found and "ref" not in found["evidence"] and found["withheld"] == PUBLISHED
 
 
 def test_a_plan_fix_to_a_security_finding_stores_only_its_kind(
@@ -1377,7 +1380,7 @@ def test_a_plan_fix_to_a_security_finding_stores_only_its_kind(
 
     found = entries(spec)["PR-001"]
     assert found["disposition"] == "applied" and found["evidence"] == {"kind": "doc"}
-    assert found["withheld"] == WITHHELD
+    assert found["withheld"] == PUBLISHED
     (spec / "plan.md").write_text("third\n")
     record(repo, spec, [decided("PR-002")])
     assert entries(spec)["PR-001"] == found
