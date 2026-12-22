@@ -13,6 +13,8 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 Read `.agents/skills/speckit-analyze/SKILL.md` (or `../skills/speckit-analyze/SKILL.md` relative to this file, if `.agents/skills` isn't present) for the complete analysis workflow.
 
+The skill is upstream-derived, so its link to the shared rules is here. Before you ask the user anything while following it, read `.agents/skills/start-session/references/asking-the-user.md` (or `../skills/start-session/references/asking-the-user.md` relative to this file, if `.agents/skills` isn't present) and follow it for each question.
+
 ## Check the agreed scope first
 
 Run `wfctl scope check` before anything else here. It compares the issue with
@@ -313,8 +315,9 @@ refused create keeps them, so a session that ends before anyone answers
 leaves the drafts on disk. Decide first whether each one is a security
 finding, as step 5 of `writing-an-issue` says, because a security finding's
 draft never goes into `### Filing`. `wfctl store specs` pushes the scan file
-to `specs-trunk`, which can be public. Then ask about all of them in one question, and
-settle each finding by its answer:
+to `specs-trunk`, which can be public. Then ask about them in one message, with a
+separate question for each finding, since each filing is its own approval, as
+"Which approvals stay separate" in the shared rules says. Settle each finding by its own answer:
 
 1. **yes**: file it, then add its line at the end of `analysis-report.md` as
    the next paragraph says, and change `Not filed: waiting on the user.` to
