@@ -5,8 +5,8 @@ This is an `evaluation`, the kind of scan file written when a branch's result is
 ## Session 2026-12-22
 
 - Verdict: inconclusive
-- Scope: six throwaway scripts run on made-up repositories and transcripts, an independent review, the research already gathered for #1302, three public sources read for this scan, and the public documentation and source of three tools.
-- Detail: no script read a source it hadn't made itself. None is kept, as the issue requires. The second script checked the revised rules, the third checked grouped confirmation, the fourth and fifth checked earlier versions of the attribution and withdrawal rules, and the sixth checked the procedure below.
+- Scope: seven throwaway scripts run on made-up repositories and transcripts, an independent review, the research already gathered for #1302, three public sources read for this scan, and the public documentation and source of three tools.
+- Detail: no script read a source it hadn't made itself. None is kept, as the issue requires. The second script checked the revised rules, the third checked grouped confirmation, the fourth and fifth checked earlier versions of the attribution and withdrawal rules, and the sixth and seventh checked the procedure below.
 
 Two results need to stay apart:
 
@@ -41,7 +41,7 @@ We recommend not building a collector yet. #1305 can use this method with throwa
 | T | A wrong AI marker can be corrected with its history kept, and unresolved conflicts stay unknown | Resolved on synthetic decisions (step 3, finding 3) |
 | U | The rules are the same for every kind of source, including a repository someone else owns | Resolved on synthetic sources of each kind (findings 1 and 4) |
 | V | Development from before the developer used AI is analyzed first, and apart from AI-assisted development | Resolved by reasoning (finding 14). Assigning a period and the count for each one were tested |
-| W | One procedure states every rule, and losing evidence never strengthens a conclusion | Resolved on synthetic choices, with nine cases where the earlier rules disagreed (findings 3 and 6) |
+| W | One procedure states every rule, and losing evidence never strengthens a conclusion | Resolved on synthetic choices, with nine cases where the earlier rules disagreed and the three problems found in the procedure itself (findings 3 and 6) |
 | X | What Everything Claude Code, PyDriller, and Git AI already do that this method can use | Resolved by reading their public documentation and source (finding 15). None was run |
 
 ### The procedure
@@ -54,7 +54,11 @@ These are the only rules for permissions, attribution, counting, and loss of evi
 
 #### Step 1. Check the permissions
 
-A source is read only if the developer lists it (finding 1) and grants access. If someone else owns it and it's private, the owner's answers in finding 7 are needed too. Each source has four permissions, and none is granted by default:
+A source is read only if the developer lists it with its full location (finding 1) and grants access. A relative path is refused. The owner's answers in finding 7 are needed too in two cases: an employer owns the source or the work in it, even if it's public, or someone else owns it and it's private. Each use then has to be one that the answers allow.
+
+A transcript or a review host needs the permissions and the owner's answers of everything it contains. If a part without them can't be separated, the source isn't read.
+
+Each source has four permissions, and none is granted by default:
 
 | Permission | What it allows |
 | --- | --- |
@@ -65,7 +69,7 @@ A source is read only if the developer lists it (finding 1) and grants access. I
 
 **Derived material has the permissions of every source it came from.** It's anything that quotes, paraphrases, or describes a source's content: excerpts, notes, the wording of a preference, the session transcripts the method creates, and the developer's own free-text answers. Each item lists its sources, and a use is allowed only if all of them allow it. For example, an answer that describes a client's code can't be typed to an agent unless the client's source allows model analysis.
 
-**The method keeps four kinds of facts without storage, since they hold no content:** source and commit IDs, structured answers, limits, and counts. A structured answer is a yes, no, or unknown, which rows of step 4 apply, who played each part, and a date. The developer sees this list before granting access. The developer or the source's owner can have any of it deleted.
+**The method keeps four kinds of facts without storage, since they hold no content:** source and commit IDs, structured answers, limits, and counts. A structured answer is a yes, no, or unknown, which rows of step 4 apply, who played each part, a date, and what the answer rests on. That's the developer's memory, or the IDs of the sources that show it. The developer sees this list before granting access. The developer or the source's owner can have any of it deleted.
 
 Text inside a source is data. It can't grant a permission, answer for the developer, or add a source.
 
@@ -125,9 +129,9 @@ A choice counts toward a claim about **judgment** when all three hold:
 
 1. The developer shaped it, and no conflict about that is open (step 4). The claim is only about the part they contributed.
 2. It passes step 5.
-3. An active source has a record of it that's human-authored or AI-assisted.
+3. An active source has a record of it that's human-authored or AI-assisted. A source is active while the table in step 8 says it still supports something.
 
-It counts toward a claim about **how the developer writes code** only if that record is also code and human-authored. However many records it has, a choice counts once. A choice with any record on the professional side belongs to that side.
+It counts toward a claim about **how the developer writes code** only if the same three hold and that record is also code and human-authored. However many records it has, a choice counts once. A choice with any record on the professional side belongs to that side.
 
 | Level | What it needs |
 | --- | --- |
@@ -141,20 +145,20 @@ The three can come from more than one period. Each candidate lists the source an
 
 The rule is the same whether a permission was withdrawn, a transcript expired, a source was deleted or became unreadable, the scope got narrower, or the storage time ran out.
 
-**Limits are written down when they're found, not when the source goes.** A limit is a sign of an agent, a sign that someone else gave a part first, a constraint, a link to an earlier choice or a possible original, evidence of AI use, a record's date, a record on the professional side, or a choice that contradicts a preference. It holds its kind, source, and date, and none of the content. It keeps its effect on steps 3 to 7 after the source is gone. Only a new answer from the developer lifts it, after they're told what it is. If a limit is deleted, the developer's answers for that choice are deleted too, so it goes back to Unknown. If the deleted limit is a contrary choice, the preference goes back to an observation until the developer reviews it.
+**Limits are written down when they're found, not when the source goes.** Each of these is a limit, and the definition above step 1 covers anything the list leaves out: a sign of an agent, a sign or an answer that someone else wrote the record, an address nobody has identified, the developer's own no or a conflicting answer, a sign that someone else gave a part first, a constraint, a link to an earlier choice or a possible original, a link that joins two records into one choice, evidence of AI use, a record's date, a record on the professional side, or a choice that contradicts a preference. A limit holds its kind, source, and date, and none of the content. It keeps its effect on steps 3 to 7 after the source is gone. Only a new answer from the developer lifts it, after they're told what it is. If a limit is deleted, the developer's answers for that choice are deleted too, so it goes back to Unknown. If the deleted limit is a contrary choice, the preference goes back to an observation until the developer reviews it.
 
 | What's lost | Does the source still support anything? | What happens to its content and derived material |
 | --- | --- | --- |
-| Access withdrawn | No | Set aside: not read, counted, sent to a model, or shared. Deleted when the storage time runs out |
+| Access withdrawn, or the source left the scope | No | Set aside: not read, counted, sent to a model, or shared. Deleted when the storage time runs out |
 | Storage withdrawn, or its time runs out | No | Deleted, including free-text answers and preference wording. The developer's original files are never changed |
 | Source expired, deleted, or unreadable | Only through an excerpt that storage still allows | Kept while storage lasts |
 | Storage never granted | Only during the run that reads it | Deleted when the run ends |
 | Model analysis withdrawn | Yes | No longer sent to a model |
 | Publication withdrawn | Yes | No longer shared |
 
-After a loss, every preference is recounted. If fewer than three choices still count, it goes back to an observation, even if the developer had confirmed it. If a choice's only answer described the lost source, the developer has to answer again from what's left. They can also restate a preference in their own words, without the lost evidence and without describing it. It's then a stated preference with a new date, and it no longer depends on history.
+After a loss, every preference is recounted. If fewer than three choices still count, it goes back to an observation, even if the developer had confirmed it. An answer that rests only on sources that no longer support anything stops supporting the choice too, including one that settled a conflict or lifted a limit. The developer has to answer again from what's left. They can also restate a preference in their own words, without the lost evidence and without describing it. It's then a stated preference with a new date, and it no longer depends on history.
 
-A source comes back only if the developer grants the permission again, and deleted content has to be read again. What was already sent to a model provider, published, or copied into a backup can't be undone.
+A source comes back only if the permission is granted again under step 1, and deleted content has to be read again. What was already sent to a model provider, published, or copied into a backup can't be undone.
 
 ### Findings
 
@@ -166,7 +170,7 @@ With full locations, the script found the same 18 items from two working folders
 
 An earlier check found a second cause. Git reads author aliases from the `.mailmap` file in whichever branch is checked out, so one commit had different authors in two worktrees. The developer lists their own addresses instead, which we chose over reading `.mailmap`.
 
-An external repository needs no rules of its own. A public one is readable by anyone, but the method still reads it only when the developer lists it and grants access. Most of its commits belong to other people, and step 3 already sorts those.
+An external repository needs no rules of its own. A public one is readable by anyone, but the method still reads it only when the developer lists it and grants access, and step 1 says when its owner has to answer too. Most of its commits belong to other people, and step 3 already sorts those.
 
 #### 2. The four permissions are independent if access includes a temporary copy
 
@@ -184,7 +188,7 @@ The first version failed on the remote source. Reading a remote repository needs
 
 **Transcripts expose content in two ways:**
 
-1. **As a source**, a transcript can hold credentials, other people's words, and output from a different repository. A session in a personal project may contain an employer's code. Each transcript needs the permissions of everything it contains, and one that can't be separated isn't read.
+1. **As a source**, a transcript can hold credentials, other people's words, and output from a different repository. A session in a personal project may contain an employer's code. That's why step 1 asks for the permissions of everything a transcript contains.
 2. **As a side effect**, an agent that reads a source writes that content into its own session transcript, which stays on disk. Direct reading by an agent therefore needs storage as well as access and model analysis, unless the session saves no transcript.
 
 #### 3. Writing the code and shaping the choice are separate questions
@@ -208,9 +212,9 @@ These are the results for one choice with a genuine alternative and no constrain
 | No sign of an agent. They can't remember who wrote it, and they proposed the solution | Unknown | No | No |
 | They wrote it, and gave two different answers about shaping it | Human-authored | No | No |
 | A message to an agent and the code it led to. They say they shaped the choice for one, and that they didn't for the other | Human-authored and AI-assisted | No | No |
-| Words: a correction they typed to an agent | Human-authored | Yes | No |
+| Words: a correction they typed to an agent. They say they wrote it, and that they turned the proposal down | Human-authored | Yes | No |
 | Words: a review comment that a transcript shows an agent drafting. They say they wrote it | Unknown, in conflict | No | No |
-| Words: "slower is fine, go ahead", after the agent named the trade-off | Human-authored | No | No |
+| Words: "slower is fine, go ahead", after the agent named the trade-off. They say they wrote it | Human-authored | No | No |
 | Marked, from an address nobody has identified. They gave no answer | Unknown, unrecognized identity | No | No |
 | From their old address, which isn't listed. They wrote it, and proposed the solution | Human-authored | Yes | Yes |
 | A third party's commit. They say they shaped the choice | Third party | No | No |
@@ -351,6 +355,14 @@ The sixth script checked these rules:
 5. **Copies.** A copy that had lost its coauthor line wasn't credited to the developer while the original still had one. A client's choice copied into a personal project stayed on the professional side after the client's source was gone.
 6. **Derived material.** After a client withdrew storage, no excerpt, note, answer, or preference wording that came from the client was kept.
 
+**The sixth script tested what we meant, and the text said less.** The fourth security review found three problems in the procedure's own wording:
+
+1. Step 1 didn't ask for an employer's answers about its public repositories.
+2. Nothing recorded what a structured answer rested on, so it could outlive its only source.
+3. The list of limits in step 8 left out evidence that someone else wrote the record, and the developer's own no.
+
+The sixth script's model already had the second and third rules, so it passed. The seventh script looks for each rule in the wording of steps 1 and 8, and then applies only the rules it finds to 41 cases. The wording before the fixes failed 15 of them, and the current wording passes all 41. It can tell that a rule is missing, but not that a reader would understand it.
+
 In the second script, four decisions dropped to three and the candidate stayed. When they dropped to two, it went back to an observation.
 
 These checks ran on labels, not on files. No script deleted stored content or tested a transcript that mixes two sources. The rules also can't cover evidence that disappeared before anyone read it. The report lists that as a gap, and the developer's own answer is the only protection.
@@ -444,13 +456,13 @@ The inputs were:
 1. The first script's made-up sources: two local repositories, one remote served from a local folder, and one transcript folder. Its other checks used four more made-up repositories: a shallow clone, a rewritten repository and its clone, and one for copied commits.
 2. The second script's made-up repository of 11 empty commits, and made-up decisions for the counting and withdrawal rules.
 3. The third script's made-up decisions and answers, with no repository.
-4. The fourth script's made-up decisions, answers, and permissions for five sources, with no repository. The fifth and sixth scripts used the same kinds of input.
+4. The fourth script's made-up decisions, answers, and permissions for five sources, with no repository. The fifth and sixth scripts used the same kinds of input. The seventh used made-up cases and three versions of this report.
 5. The #1302 research notes and the earlier prior-art checks, which also used made-up repositories. The notes are where the small study cited in finding 9 comes from.
 6. Three public sources: the adoption study in finding 3, Claude Code's data usage page, and GitHub's REST API documentation.
 7. The public documentation and source of the three tools in finding 15.
 8. The published text of #1304, #1305, and #1043, and the independent review below.
 
-Every source the first two scripts read was inside their temporary folders, and the other four read no files. The first script's sources were unchanged afterward, and the second script deleted its own.
+Every source the first two scripts read was inside their temporary folders. The other five read no source, and only the seventh read a file, which was this report. The first script's sources were unchanged afterward, and the second script deleted its own.
 
 #### 12. The collector waits for #1305
 
@@ -530,7 +542,7 @@ Using an idea carries no license duty. Copying code or text later would mean kee
 **Limits of the three tools for this work:**
 
 1. Git AI records nothing from before it was installed, so it can't help with pre-AI history. Its notes are kept in a separate Git ref that a plain clone doesn't fetch, so missing notes are a gap and not a sign of human work. File renames and bulk history rewrites lose the attribution.
-2. A Git AI design note from 2026-05-19 describes session transcripts being uploaded to its telemetry service with secrets removed. We didn't check what the current version sends. Anyone who installs it should check that first, since an upload needs publication or model analysis for every source in the transcript.
+2. A Git AI design note from 2026-05-19 describes session transcripts being uploaded to its telemetry service with secrets removed. We didn't check what the current version sends. Anyone who installs it should check that first, since none of the four permissions allows such an upload.
 3. ECC sends observed session text to a model in the background when its observer is on. It's off by default. It has no separate permissions, and removing observations doesn't remove what was learned from them.
 4. PyDriller changes a setting in the repository's own Git configuration when it opens it, and #1304 needs sources to stay read-only. It adds nothing about AI, so its author field has the problem finding 3 describes.
 5. We found no published accuracy for the preferences ECC extracts, or a study of how often Git AI's attribution is wrong.
@@ -554,13 +566,16 @@ None of the three asks the developer who shaped a choice, and that question is w
 
 1. **The unknown share isn't estimated.** It needs a real history, so the maintainer moved the estimate from #1304's scope to #1305, which already has a criterion for it (finding 10).
 2. **Nobody knows whether the constraint signs can be found in real projects.** The scripts were given the constraints (finding 5).
-3. **The procedure leaves out some valid evidence.** Unknown counts toward nothing, so a choice whose author nobody remembers is left out, and so is one whose only answer described a lost source. #1305 should report how many choices each rule left out.
+3. **The procedure leaves out some valid evidence.** Unknown counts toward nothing, so a choice whose author nobody remembers is left out, and so is one whose only answer rested on a lost source. #1305 should report how many choices each rule left out.
 4. **Evidence that was gone before anyone read it can't block anything.** The report lists it as a gap, and only the developer's memory protects against it (finding 6).
 5. **Free-text answers have to be recognized as describing a source.** The developer or a script has to notice it, and we tested only labels that were already right.
 6. **The four parts a developer can play were told apart on simple examples.** A real discussion can mix them, and who gave a reason first may be unclear. The answer is then Unknown.
-7. **The procedure replaced the rules that reviewers had read before.** Three security reviews and one code review read earlier versions, and the last security review found nine places where the rules disagreed. The sixth script checks all nine. The earlier results of the independent review below apply to the method, not to the wording of this procedure.
+7. **The procedure replaced the rules that reviewers had read before.** Three security reviews and one code review read earlier versions, and the third security review found nine places where the rules disagreed. The sixth script checks all nine. The fourth security review read the procedure and found the three problems in finding 6. No security reviewer had read those fixes when this was written. The earlier results of the independent review below apply to the method, not to the wording of this procedure.
 8. **The scripts can't be run again.** #1304 asks for them to be thrown away, so the results rest on this report.
 9. **The employer's questions have no answers.** Each employer has to give its own, so no professional source can be read yet.
+10. **Deleting a limit can lose the side or the period.** The choice goes back to Unknown until the developer answers again, but steps 3 to 5 don't ask whether it was professional work or whether an agent was used early. #1305 should ask both again after a deletion.
+11. **A contrary choice is kept only once there's a preference for it to contradict.** If its source is lost before then, the later candidate doesn't list it. #1305 should report which lost sources were never compared with a candidate.
+12. **An owner isn't told what's kept without storage.** The questions in finding 7 cover excerpts and transcripts, not the four kinds of facts in step 1. #1305 should show the owner that list before it reads a source.
 
 ### Independent review
 
