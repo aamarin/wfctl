@@ -1,4 +1,4 @@
-{"format": "measure-records 2", "skipped": {"repeated records of one message": 1943}}
+{"format": "measure-records 2", "skipped": {"copies in another session file": 57, "repeated records of one message": 1963}}
 {"cache_read": 19609, "cache_write": 39979, "commit": false, "folder": "recorded", "id": "msg_011CiFhMAPrJnWS15asF66U9", "input": 2, "kind": "call", "measurement": false, "model": "claude-opus-5-6", "output": 99, "requested": null, "review": false, "role": "coordinator", "session": "f9a1192e-f2b0-4626-ae6a-72bbbcaf40f2", "source": "agent", "subagent": null, "ts": "2026-12-21T22:56:14.577Z", "turn": 1, "verify": false, "writes": false}
 {"cache_read": 59588, "cache_write": 6617, "commit": false, "folder": "recorded", "id": "msg_011CiFhMJ6T4fd2Twa3RGLZW", "input": 2, "kind": "call", "measurement": false, "model": "claude-opus-5-6", "output": 93, "requested": null, "review": false, "role": "coordinator", "session": "f9a1192e-f2b0-4626-ae6a-72bbbcaf40f2", "source": "agent", "subagent": null, "ts": "2026-12-21T22:56:16.504Z", "turn": 1, "verify": false, "writes": false}
 {"cache_read": 66205, "cache_write": 250, "commit": false, "folder": "recorded", "id": "msg_011CiFhMZXe3AZfqXpsY4QMB", "input": 2, "kind": "call", "measurement": false, "model": "claude-opus-5-6", "output": 121, "requested": null, "review": false, "role": "coordinator", "session": "f9a1192e-f2b0-4626-ae6a-72bbbcaf40f2", "source": "agent", "subagent": null, "ts": "2026-12-21T22:56:19.999Z", "turn": 1, "verify": false, "writes": false}
@@ -914,6 +914,21 @@
 {"cache_read": 122453, "cache_write": 399, "commit": false, "folder": "recorded", "id": "msg_011CiH2Bkj2XvfauKt5QVBt6", "input": 2, "kind": "call", "measurement": false, "model": "claude-opus-5-6", "output": 51, "requested": null, "review": false, "role": "coordinator", "session": "27c9b8f3-8d8b-4c2d-85bf-cb21820d84a0", "source": "agent", "subagent": null, "ts": "2026-12-22T15:43:52.098Z", "turn": 3, "verify": false, "writes": false}
 {"cache_read": 122852, "cache_write": 11545, "commit": false, "folder": "recorded", "id": "msg_011CiH2BpYxorngYPVprAC9V", "input": 4, "kind": "call", "measurement": false, "model": "claude-opus-5-6", "output": 238, "requested": null, "review": false, "role": "coordinator", "session": "27c9b8f3-8d8b-4c2d-85bf-cb21820d84a0", "source": "agent", "subagent": null, "ts": "2026-12-22T15:43:53.827Z", "turn": 3, "verify": false, "writes": false}
 {"cache_read": 134397, "cache_write": 540, "commit": false, "folder": "recorded", "id": "msg_011CiH2Cf9wXML6Aa2kkyT5J", "input": 2, "kind": "call", "measurement": true, "model": "claude-opus-5-6", "output": 384, "requested": null, "review": false, "role": "coordinator", "session": "27c9b8f3-8d8b-4c2d-85bf-cb21820d84a0", "source": "agent", "subagent": null, "ts": "2026-12-22T15:44:05.013Z", "turn": 3, "verify": false, "writes": false}
+{"cache_read": 134937, "cache_write": 1692, "commit": false, "folder": "recorded", "id": "msg_011CiH2DKivZaVgJ1Ndb8p7b", "input": 2, "kind": "call", "measurement": false, "model": "claude-opus-5-6", "output": 382, "requested": null, "review": false, "role": "coordinator", "session": "27c9b8f3-8d8b-4c2d-85bf-cb21820d84a0", "source": "agent", "subagent": null, "ts": "2026-12-22T15:44:13.997Z", "turn": 3, "verify": false, "writes": false}
+{"cache_read": 136629, "cache_write": 1425, "commit": false, "folder": "recorded", "id": "msg_011CiH2EP3NxKbezXkWRYPAr", "input": 2, "kind": "call", "measurement": false, "model": "claude-opus-5-6", "output": 456, "requested": null, "review": false, "role": "coordinator", "session": "27c9b8f3-8d8b-4c2d-85bf-cb21820d84a0", "source": "agent", "subagent": null, "ts": "2026-12-22T15:44:28.842Z", "turn": 3, "verify": false, "writes": false}
+{"cache_read": 138054, "cache_write": 4079, "commit": false, "folder": "recorded", "id": "msg_011CiH2ErpUFUPea78GKQr6b", "input": 2, "kind": "call", "measurement": false, "model": "claude-opus-5-6", "output": 1080, "requested": null, "review": false, "role": "coordinator", "session": "27c9b8f3-8d8b-4c2d-85bf-cb21820d84a0", "source": "agent", "subagent": null, "ts": "2026-12-22T15:44:34.617Z", "turn": 3, "verify": false, "writes": true}
+{"cache_read": 142133, "cache_write": 2431, "commit": false, "folder": "recorded", "id": "msg_011CiH2FWX7sybLj7rktwuJ9", "input": 2, "kind": "call", "measurement": false, "model": "claude-opus-5-6", "output": 133, "requested": null, "review": false, "role": "coordinator", "session": "27c9b8f3-8d8b-4c2d-85bf-cb21820d84a0", "source": "agent", "subagent": null, "ts": "2026-12-22T15:44:43.881Z", "turn": 3, "verify": false, "writes": false}
+{"cache_read": 19609, "cache_write": 126236, "commit": false, "folder": "recorded", "id": "msg_011CiH3Ysu5RKNqt1yoRLaiB", "input": 2, "kind": "call", "measurement": false, "model": "claude-opus-5-6", "output": 259, "requested": null, "review": false, "role": "coordinator", "session": "9224ef31-1abb-4fdb-8d7d-9b1df06c524f", "source": "agent", "subagent": null, "ts": "2026-12-22T16:01:45.663Z", "turn": 4, "verify": false, "writes": false}
+{"cache_read": 145845, "cache_write": 9449, "commit": false, "folder": "recorded", "id": "msg_011CiH3ZHkY1QQPkVWS8A8eX", "input": 2, "kind": "call", "measurement": false, "model": "claude-opus-5-6", "output": 564, "requested": null, "review": false, "role": "coordinator", "session": "9224ef31-1abb-4fdb-8d7d-9b1df06c524f", "source": "agent", "subagent": null, "ts": "2026-12-22T16:01:55.710Z", "turn": 4, "verify": false, "writes": false}
+{"cache_read": 155858, "cache_write": 696, "commit": false, "folder": "recorded", "id": "msg_011CiH4AS1r5PRZJtR4qwCfL", "input": 2, "kind": "call", "measurement": false, "model": "claude-opus-5-6", "output": 120, "requested": null, "review": false, "role": "coordinator", "session": "9224ef31-1abb-4fdb-8d7d-9b1df06c524f", "source": "agent", "subagent": null, "ts": "2026-12-22T16:09:47.851Z", "turn": 5, "verify": false, "writes": false}
+{"cache_read": 156554, "cache_write": 1247, "commit": false, "folder": "recorded", "id": "msg_011CiH4AfMXZ36KHKYhewWJj", "input": 4, "kind": "call", "measurement": false, "model": "claude-opus-5-6", "output": 138, "requested": null, "review": false, "role": "coordinator", "session": "9224ef31-1abb-4fdb-8d7d-9b1df06c524f", "source": "agent", "subagent": null, "ts": "2026-12-22T16:09:51.577Z", "turn": 5, "verify": false, "writes": false}
+{"cache_read": 157941, "cache_write": 669, "commit": false, "folder": "recorded", "id": "msg_011CiH4PuwUp9DXowdhu3GaB", "input": 2, "kind": "call", "measurement": false, "model": "claude-opus-5-6", "output": 502, "requested": null, "review": false, "role": "coordinator", "session": "9224ef31-1abb-4fdb-8d7d-9b1df06c524f", "source": "agent", "subagent": null, "ts": "2026-12-22T16:12:51.176Z", "turn": 6, "verify": false, "writes": false}
+{"cache_read": 158610, "cache_write": 1205, "commit": false, "folder": "recorded", "id": "msg_011CiH4QJxps9cGdbckQJgJ9", "input": 2, "kind": "call", "measurement": false, "model": "claude-opus-5-6", "output": 136, "requested": null, "review": false, "role": "coordinator", "session": "9224ef31-1abb-4fdb-8d7d-9b1df06c524f", "source": "agent", "subagent": null, "ts": "2026-12-22T16:12:56.051Z", "turn": 6, "verify": false, "writes": false}
+{"cache_read": 159815, "cache_write": 311, "commit": false, "folder": "recorded", "id": "msg_011CiH4QR3whob1nRu2uWJhy", "input": 2, "kind": "call", "measurement": false, "model": "claude-opus-5-6", "output": 80, "requested": null, "review": false, "role": "coordinator", "session": "9224ef31-1abb-4fdb-8d7d-9b1df06c524f", "source": "agent", "subagent": null, "ts": "2026-12-22T16:12:57.809Z", "turn": 6, "verify": false, "writes": false}
+{"cache_read": 160206, "cache_write": 1009, "commit": false, "folder": "recorded", "id": "msg_011CiH5JEeZo2rV2a2oq3M7e", "input": 2, "kind": "call", "measurement": false, "model": "claude-opus-5-6", "output": 152, "requested": null, "review": false, "role": "coordinator", "session": "9224ef31-1abb-4fdb-8d7d-9b1df06c524f", "source": "agent", "subagent": null, "ts": "2026-12-22T16:24:40.398Z", "turn": 7, "verify": false, "writes": false}
+{"cache_read": 161215, "cache_write": 555, "commit": false, "folder": "recorded", "id": "msg_011CiH5JUbxGsdnSLu5jz9xM", "input": 2, "kind": "call", "measurement": false, "model": "claude-opus-5-6", "output": 143, "requested": null, "review": false, "role": "coordinator", "session": "9224ef31-1abb-4fdb-8d7d-9b1df06c524f", "source": "agent", "subagent": null, "ts": "2026-12-22T16:24:43.827Z", "turn": 7, "verify": false, "writes": false}
+{"cache_read": 161770, "cache_write": 1148, "commit": false, "folder": "recorded", "id": "msg_011CiH5L2PRwhsvA2cQ1Evrq", "input": 2, "kind": "call", "measurement": false, "model": "claude-opus-5-6", "output": 473, "requested": null, "review": false, "role": "coordinator", "session": "9224ef31-1abb-4fdb-8d7d-9b1df06c524f", "source": "agent", "subagent": null, "ts": "2026-12-22T16:25:05.329Z", "turn": 7, "verify": false, "writes": false}
+{"cache_read": 162918, "cache_write": 840, "commit": false, "folder": "recorded", "id": "msg_011CiH5LK33WGxQhbkkfpGfT", "input": 2, "kind": "call", "measurement": false, "model": "claude-opus-5-6", "output": 129, "requested": null, "review": false, "role": "coordinator", "session": "9224ef31-1abb-4fdb-8d7d-9b1df06c524f", "source": "agent", "subagent": null, "ts": "2026-12-22T16:25:09.254Z", "turn": 7, "verify": false, "writes": false}
 {"corrects": false, "id": "b2a36e32fae3193e5ce6d18b23163782a693997c", "kind": "commit", "parent": "399b63d86f0a9eacaba4008359c5c8d66a210fa3", "sha": "b2a36e32fae3193e5ce6d18b23163782a693997c", "source": "git", "ts": "2026-12-22T01:10:17Z"}
 {"corrects": false, "id": "983e999c197dd1ac644c07a3dd733c4c0a206562", "kind": "commit", "parent": "b2a36e32fae3193e5ce6d18b23163782a693997c", "sha": "983e999c197dd1ac644c07a3dd733c4c0a206562", "source": "git", "ts": "2026-12-22T01:22:57Z"}
 {"corrects": false, "id": "bb328ad7b06d7244fba0dbc95ece4c14859d3f76", "kind": "commit", "parent": "983e999c197dd1ac644c07a3dd733c4c0a206562", "sha": "bb328ad7b06d7244fba0dbc95ece4c14859d3f76", "source": "git", "ts": "2026-12-22T01:22:57Z"}
@@ -937,512 +952,519 @@
 {"cache_read": null, "cache_write": null, "id": "4aada834-774e-4aa3-9de0-f28da7c5b08e", "input": null, "kind": "compaction", "model": null, "output": null, "recorded": false, "session": "595cc294-d7a6-4835-8c1c-82b991581358", "source": "agent", "ts": "2026-12-22T01:52:48.318Z"}
 {"cache_read": 316633, "cache_write": 0, "id": "2afc4ce2-0cc9-48cd-b093-1ecf5863ccda/2026-12-22T13:32:58.352Z", "input": 7447, "kind": "compaction", "model": null, "output": 3, "recorded": true, "session": "2afc4ce2-0cc9-48cd-b093-1ecf5863ccda", "source": "agent", "ts": "2026-12-22T13:32:58.352Z"}
 {"end": null, "id": "recovery/None", "kind": "enrollment", "source": "recovery", "start": null, "ts": null}
-{"content_hash": "f29be78226c3af1997e03a46bfa19783d4f6ec9c7b798f3a7528f1784f94b6b0", "event": "install", "id": "2026-12-21T22:56:08Z/install/8792437e", "kind": "event", "layer": "base", "source": "wfctl", "source_commit": "399b63d86f0a9eacaba4008359c5c8d66a210fa3", "source_kind": "directory", "ts": "2026-12-21T22:56:08Z", "wfctl_version": "0.34.0"}
-{"content_hash": "f29be78226c3af1997e03a46bfa19783d4f6ec9c7b798f3a7528f1784f94b6b0", "event": "install", "id": "2026-12-21T22:56:08Z/install/f79cab8b", "kind": "event", "layer": "claude", "source": "wfctl", "source_commit": "399b63d86f0a9eacaba4008359c5c8d66a210fa3", "source_kind": "directory", "ts": "2026-12-21T22:56:08Z", "wfctl_version": "0.34.0"}
-{"event": "issue", "id": "2026-12-21T22:56:10Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-21T22:56:10Z"}
-{"event": "prompt", "id": "2026-12-21T22:56:13Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-21T22:56:13Z"}
-{"event": "start", "id": "2026-12-21T22:56:17Z/start/46a84863", "kind": "event", "source": "wfctl", "step": "brainstorm", "ts": "2026-12-21T22:56:17Z"}
-{"event": "issue", "id": "2026-12-21T22:56:35Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-21T22:56:35Z"}
-{"event": "issue", "id": "2026-12-21T22:56:46Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-21T22:56:46Z"}
-{"event": "issue", "id": "2026-12-21T22:56:47Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-21T22:56:47Z"}
-{"event": "issue", "id": "2026-12-21T22:56:48Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-21T22:56:48Z"}
-{"event": "issue", "id": "2026-12-21T22:56:49Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-21T22:56:49Z"}
-{"event": "issue", "id": "2026-12-21T22:56:50Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-21T22:56:50Z"}
-{"event": "issue", "id": "2026-12-21T22:56:51Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-21T22:56:51Z"}
-{"event": "issue", "id": "2026-12-21T22:56:52Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-21T22:56:52Z"}
-{"event": "issue", "id": "2026-12-21T22:56:53Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-21T22:56:53Z"}
-{"event": "prompt", "id": "2026-12-21T23:23:40Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-21T23:23:40Z"}
-{"event": "prompt", "id": "2026-12-21T23:55:06Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-21T23:55:06Z"}
-{"event": "session-restart", "id": "2026-12-21T23:55:14Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-21T23:55:14Z"}
-{"event": "prompt", "id": "2026-12-21T23:55:16Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-21T23:55:16Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-21T23:55:16Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-21T23:55:16Z"}
-{"continued": true, "event": "end", "id": "2026-12-21T23:55:28Z/end/33ad6f0d", "kind": "event", "source": "wfctl", "step": "brainstorm", "ts": "2026-12-21T23:55:28Z"}
-{"event": "session-restart", "id": "2026-12-21T23:56:13Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-21T23:56:13Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-21T23:56:15Z/session-restart-send/996a5384", "kind": "event", "restart": true, "source": "wfctl", "ts": "2026-12-21T23:56:15Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-21T23:56:20Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-21T23:56:20Z"}
-{"event": "prompt", "id": "2026-12-21T23:56:21Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-21T23:56:21Z"}
-{"event": "start", "id": "2026-12-21T23:56:23Z/start/46a84863", "kind": "event", "source": "wfctl", "step": "brainstorm", "ts": "2026-12-21T23:56:23Z"}
-{"event": "issue", "id": "2026-12-21T23:56:43Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-21T23:56:43Z"}
-{"event": "prompt", "id": "2026-12-22T00:02:54Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:02:54Z"}
-{"event": "prompt", "id": "2026-12-22T00:03:15Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:03:15Z"}
-{"event": "prompt", "id": "2026-12-22T00:06:41Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:06:41Z"}
-{"event": "prompt", "id": "2026-12-22T00:07:13Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:07:13Z"}
-{"event": "prompt", "id": "2026-12-22T00:08:03Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:08:03Z"}
-{"event": "prompt", "id": "2026-12-22T00:19:39Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:19:39Z"}
-{"event": "prompt", "id": "2026-12-22T00:22:09Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:22:09Z"}
-{"event": "prompt", "id": "2026-12-22T00:22:22Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:22:22Z"}
-{"event": "prompt", "id": "2026-12-22T00:30:38Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:30:38Z"}
-{"event": "issue", "id": "2026-12-22T00:30:47Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:30:47Z"}
-{"event": "issue", "id": "2026-12-22T00:31:01Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:31:01Z"}
-{"event": "issue", "id": "2026-12-22T00:31:02Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:31:02Z"}
-{"event": "notify-action", "id": "2026-12-22T00:31:02Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:31:02Z"}
-{"event": "issue", "id": "2026-12-22T00:31:03Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:31:03Z"}
-{"event": "issue", "id": "2026-12-22T00:31:44Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:31:44Z"}
-{"event": "session-restart", "id": "2026-12-22T00:32:40Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:32:40Z"}
-{"event": "prompt", "id": "2026-12-22T00:32:42Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:32:42Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T00:32:42Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T00:32:42Z"}
-{"continued": true, "event": "end", "id": "2026-12-22T00:32:50Z/end/33ad6f0d", "kind": "event", "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T00:32:50Z"}
-{"event": "session-restart", "id": "2026-12-22T00:33:20Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:33:20Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T00:33:22Z/session-restart-send/996a5384", "kind": "event", "restart": true, "source": "wfctl", "ts": "2026-12-22T00:33:22Z"}
-{"event": "prompt", "id": "2026-12-22T00:33:27Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:33:27Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T00:33:27Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T00:33:27Z"}
-{"event": "start", "id": "2026-12-22T00:33:30Z/start/46a84863", "kind": "event", "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T00:33:30Z"}
-{"content_hash": "f29be78226c3af1997e03a46bfa19783d4f6ec9c7b798f3a7528f1784f94b6b0", "event": "install", "id": "2026-12-22T00:33:46Z/install/8792437e", "kind": "event", "layer": "base", "source": "wfctl", "source_commit": "399b63d86f0a9eacaba4008359c5c8d66a210fa3", "source_kind": "directory", "ts": "2026-12-22T00:33:46Z", "wfctl_version": "0.34.0"}
-{"content_hash": "f29be78226c3af1997e03a46bfa19783d4f6ec9c7b798f3a7528f1784f94b6b0", "event": "install", "id": "2026-12-22T00:33:46Z/install/f79cab8b", "kind": "event", "layer": "claude", "source": "wfctl", "source_commit": "399b63d86f0a9eacaba4008359c5c8d66a210fa3", "source_kind": "directory", "ts": "2026-12-22T00:33:46Z", "wfctl_version": "0.34.0"}
-{"event": "prompt", "id": "2026-12-22T00:37:18Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:37:18Z"}
-{"event": "issue", "id": "2026-12-22T00:37:32Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:37:32Z"}
-{"event": "issue", "id": "2026-12-22T00:37:33Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:37:33Z"}
-{"event": "issue", "id": "2026-12-22T00:37:34Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:37:34Z"}
-{"event": "issue", "id": "2026-12-22T00:37:42Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:37:42Z"}
-{"event": "issue", "id": "2026-12-22T00:37:43Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:37:43Z"}
-{"event": "issue", "id": "2026-12-22T00:38:52Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:38:52Z"}
-{"event": "issue", "id": "2026-12-22T00:38:53Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:38:53Z"}
-{"event": "issue", "id": "2026-12-22T00:38:54Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:38:54Z"}
-{"event": "issue", "id": "2026-12-22T00:41:12Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:41:12Z"}
-{"event": "issue", "id": "2026-12-22T00:41:32Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:41:32Z"}
-{"event": "notify-action", "id": "2026-12-22T00:41:32Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:41:32Z"}
-{"event": "issue", "id": "2026-12-22T00:41:33Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:41:33Z"}
-{"event": "notify-action", "id": "2026-12-22T00:41:33Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:41:33Z"}
-{"event": "issue", "id": "2026-12-22T00:41:34Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:41:34Z"}
-{"event": "session-restart", "id": "2026-12-22T00:41:44Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:41:44Z"}
-{"event": "prompt", "id": "2026-12-22T00:41:46Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:41:46Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T00:41:46Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T00:41:46Z"}
-{"continued": true, "event": "end", "id": "2026-12-22T00:41:55Z/end/33ad6f0d", "kind": "event", "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T00:41:55Z"}
-{"event": "session-restart", "id": "2026-12-22T00:42:20Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:42:20Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T00:42:22Z/session-restart-send/996a5384", "kind": "event", "restart": true, "source": "wfctl", "ts": "2026-12-22T00:42:22Z"}
-{"event": "prompt", "id": "2026-12-22T00:42:27Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T00:42:27Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T00:42:27Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T00:42:27Z"}
-{"event": "start", "id": "2026-12-22T00:42:29Z/start/46a84863", "kind": "event", "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T00:42:29Z"}
-{"event": "prompt", "id": "2026-12-22T01:10:00Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:10:00Z"}
-{"event": "issue", "id": "2026-12-22T01:10:21Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:10:21Z"}
-{"event": "prompt", "id": "2026-12-22T01:20:19Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:20:19Z"}
-{"event": "issue", "id": "2026-12-22T01:20:28Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:20:28Z"}
-{"event": "issue", "id": "2026-12-22T01:20:29Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:20:29Z"}
-{"event": "issue", "id": "2026-12-22T01:22:20Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:22:20Z"}
-{"event": "issue", "id": "2026-12-22T01:22:21Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:22:21Z"}
-{"event": "prompt", "id": "2026-12-22T01:22:52Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:22:52Z"}
-{"event": "issue", "id": "2026-12-22T01:22:54Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:22:54Z"}
-{"event": "notify-action", "id": "2026-12-22T01:22:54Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:22:54Z"}
-{"event": "issue", "id": "2026-12-22T01:22:56Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:22:56Z"}
-{"event": "notify-action", "id": "2026-12-22T01:22:56Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:22:56Z"}
-{"event": "issue", "id": "2026-12-22T01:22:57Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:22:57Z"}
-{"event": "issue", "id": "2026-12-22T01:23:55Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:23:55Z"}
-{"event": "issue", "id": "2026-12-22T01:23:56Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:23:56Z"}
-{"event": "issue", "id": "2026-12-22T01:23:57Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:23:57Z"}
-{"event": "issue", "id": "2026-12-22T01:23:58Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:23:58Z"}
-{"event": "issue", "id": "2026-12-22T01:24:12Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:24:12Z"}
-{"event": "issue", "id": "2026-12-22T01:24:13Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:24:13Z"}
-{"event": "issue", "id": "2026-12-22T01:24:14Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:24:14Z"}
-{"event": "issue", "id": "2026-12-22T01:24:15Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:24:15Z"}
-{"event": "issue", "id": "2026-12-22T01:24:16Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:24:16Z"}
-{"event": "issue", "id": "2026-12-22T01:24:17Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:24:17Z"}
-{"event": "session-restart", "id": "2026-12-22T01:24:24Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:24:24Z"}
-{"event": "prompt", "id": "2026-12-22T01:27:29Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:27:29Z"}
-{"event": "prompt", "id": "2026-12-22T01:27:56Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:27:56Z"}
-{"event": "prompt", "id": "2026-12-22T01:29:07Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:29:07Z"}
-{"event": "session-restart", "id": "2026-12-22T01:30:38Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:30:38Z"}
-{"event": "prompt", "id": "2026-12-22T01:30:40Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:30:40Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T01:30:40Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T01:30:40Z"}
-{"continued": true, "event": "end", "id": "2026-12-22T01:31:05Z/end/33ad6f0d", "kind": "event", "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T01:31:05Z"}
-{"event": "session-restart", "id": "2026-12-22T01:31:20Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:31:20Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T01:31:22Z/session-restart-send/996a5384", "kind": "event", "restart": true, "source": "wfctl", "ts": "2026-12-22T01:31:22Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T01:31:27Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T01:31:27Z"}
-{"event": "prompt", "id": "2026-12-22T01:31:28Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:31:28Z"}
-{"event": "start", "id": "2026-12-22T01:31:30Z/start/46a84863", "kind": "event", "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T01:31:30Z"}
-{"event": "prompt", "id": "2026-12-22T01:40:15Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:40:15Z"}
-{"event": "issue", "id": "2026-12-22T01:40:41Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:40:41Z"}
-{"event": "issue", "id": "2026-12-22T01:40:42Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:40:42Z"}
-{"event": "issue", "id": "2026-12-22T01:40:43Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:40:43Z"}
-{"event": "issue", "id": "2026-12-22T01:40:44Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:40:44Z"}
-{"event": "issue", "id": "2026-12-22T01:40:45Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:40:45Z"}
-{"content_hash": "f29be78226c3af1997e03a46bfa19783d4f6ec9c7b798f3a7528f1784f94b6b0", "event": "install", "id": "2026-12-22T01:40:55Z/install/61281cc5", "kind": "event", "layer": "base", "source": "wfctl", "source_commit": "bb328ad7b06d7244fba0dbc95ece4c14859d3f76", "source_kind": "directory", "ts": "2026-12-22T01:40:55Z", "wfctl_version": "0.34.0"}
-{"content_hash": "f29be78226c3af1997e03a46bfa19783d4f6ec9c7b798f3a7528f1784f94b6b0", "event": "install", "id": "2026-12-22T01:40:55Z/install/99239966", "kind": "event", "layer": "claude", "source": "wfctl", "source_commit": "bb328ad7b06d7244fba0dbc95ece4c14859d3f76", "source_kind": "directory", "ts": "2026-12-22T01:40:55Z", "wfctl_version": "0.34.0"}
-{"event": "issue", "id": "2026-12-22T01:41:01Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:41:01Z"}
-{"event": "issue", "id": "2026-12-22T01:41:02Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:41:02Z"}
-{"event": "issue", "id": "2026-12-22T01:41:03Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:41:03Z"}
-{"event": "prompt", "id": "2026-12-22T01:41:51Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:41:51Z"}
-{"event": "issue", "id": "2026-12-22T01:42:47Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:42:47Z"}
-{"event": "issue", "id": "2026-12-22T01:43:18Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:43:18Z"}
-{"event": "issue", "id": "2026-12-22T01:43:19Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:43:19Z"}
-{"event": "issue", "id": "2026-12-22T01:45:45Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:45:45Z"}
-{"event": "notify-action", "id": "2026-12-22T01:45:45Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:45:45Z"}
-{"event": "session-restart", "id": "2026-12-22T01:45:56Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:45:56Z"}
-{"event": "prompt", "id": "2026-12-22T01:49:13Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:49:13Z"}
-{"event": "prompt", "id": "2026-12-22T01:49:28Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:49:28Z"}
-{"event": "prompt", "id": "2026-12-22T01:49:43Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:49:43Z"}
-{"event": "prompt", "id": "2026-12-22T01:51:10Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:51:10Z"}
-{"event": "session-restart", "id": "2026-12-22T01:54:42Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:54:42Z"}
-{"event": "prompt", "id": "2026-12-22T01:54:44Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T01:54:44Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T01:54:44Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T01:54:44Z"}
-{"continued": true, "event": "end", "id": "2026-12-22T01:55:06Z/end/33ad6f0d", "kind": "event", "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T01:55:06Z"}
-{"event": "prompt", "id": "2026-12-22T02:03:15Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T02:03:15Z"}
-{"event": "start", "id": "2026-12-22T02:03:17Z/start/46a84863", "kind": "event", "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T02:03:17Z"}
-{"event": "prompt", "id": "2026-12-22T02:32:14Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T02:32:14Z"}
-{"event": "prompt", "id": "2026-12-22T02:32:54Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T02:32:54Z"}
-{"event": "prompt", "id": "2026-12-22T02:52:13Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T02:52:13Z"}
-{"event": "prompt", "id": "2026-12-22T02:59:38Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T02:59:38Z"}
-{"event": "prompt", "id": "2026-12-22T03:02:39Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:02:39Z"}
-{"event": "session-restart", "id": "2026-12-22T03:04:50Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:04:50Z"}
-{"event": "prompt", "id": "2026-12-22T03:04:53Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:04:53Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T03:04:53Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T03:04:53Z"}
-{"continued": true, "event": "end", "id": "2026-12-22T03:05:10Z/end/33ad6f0d", "kind": "event", "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T03:05:10Z"}
-{"event": "session-restart", "id": "2026-12-22T03:05:20Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:05:20Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T03:05:22Z/session-restart-send/996a5384", "kind": "event", "restart": true, "source": "wfctl", "ts": "2026-12-22T03:05:22Z"}
-{"event": "prompt", "id": "2026-12-22T03:05:28Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:05:28Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T03:05:28Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T03:05:28Z"}
-{"event": "start", "id": "2026-12-22T03:05:31Z/start/46a84863", "kind": "event", "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T03:05:31Z"}
-{"event": "issue", "id": "2026-12-22T03:05:49Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:05:49Z"}
-{"event": "prompt", "id": "2026-12-22T03:30:44Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:30:44Z"}
-{"event": "issue", "id": "2026-12-22T03:35:06Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:35:06Z"}
-{"event": "issue", "id": "2026-12-22T03:35:07Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:35:07Z"}
-{"event": "issue", "id": "2026-12-22T03:35:08Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:35:08Z"}
-{"event": "issue", "id": "2026-12-22T03:35:09Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:35:09Z"}
-{"event": "issue", "id": "2026-12-22T03:35:10Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:35:10Z"}
-{"event": "session-restart", "id": "2026-12-22T03:38:13Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:38:13Z"}
-{"event": "prompt", "id": "2026-12-22T03:38:15Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:38:15Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T03:38:15Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T03:38:15Z"}
-{"continued": true, "event": "end", "id": "2026-12-22T03:38:20Z/end/33ad6f0d", "kind": "event", "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T03:38:20Z"}
-{"event": "session-restart", "id": "2026-12-22T03:38:37Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:38:37Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T03:38:39Z/session-restart-send/996a5384", "kind": "event", "restart": true, "source": "wfctl", "ts": "2026-12-22T03:38:39Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T03:38:44Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T03:38:44Z"}
-{"event": "prompt", "id": "2026-12-22T03:38:45Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:38:45Z"}
-{"event": "start", "id": "2026-12-22T03:38:47Z/start/46a84863", "kind": "event", "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T03:38:47Z"}
-{"event": "prompt", "id": "2026-12-22T03:43:31Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:43:31Z"}
-{"event": "issue", "id": "2026-12-22T03:43:38Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:43:38Z"}
-{"event": "issue", "id": "2026-12-22T03:43:39Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:43:39Z"}
-{"event": "issue", "id": "2026-12-22T03:43:40Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:43:40Z"}
-{"event": "issue", "id": "2026-12-22T03:43:41Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:43:41Z"}
-{"event": "issue", "id": "2026-12-22T03:43:42Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:43:42Z"}
-{"event": "issue", "id": "2026-12-22T03:43:43Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:43:43Z"}
-{"event": "prompt", "id": "2026-12-22T03:48:59Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:48:59Z"}
-{"event": "issue", "id": "2026-12-22T03:49:36Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:36Z"}
-{"event": "notify-action", "id": "2026-12-22T03:49:36Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:36Z"}
-{"event": "issue", "id": "2026-12-22T03:49:37Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:37Z"}
-{"event": "notify-action", "id": "2026-12-22T03:49:37Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:37Z"}
-{"event": "issue", "id": "2026-12-22T03:49:40Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:40Z"}
-{"event": "notify-action", "id": "2026-12-22T03:49:40Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:40Z"}
-{"event": "issue", "id": "2026-12-22T03:49:41Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:41Z"}
-{"event": "notify-action", "id": "2026-12-22T03:49:41Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:41Z"}
-{"event": "issue", "id": "2026-12-22T03:49:42Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:42Z"}
-{"event": "notify-action", "id": "2026-12-22T03:49:42Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:42Z"}
-{"event": "issue", "id": "2026-12-22T03:49:43Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:43Z"}
-{"event": "notify-action", "id": "2026-12-22T03:49:43Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:43Z"}
-{"event": "issue", "id": "2026-12-22T03:49:44Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:44Z"}
-{"event": "notify-action", "id": "2026-12-22T03:49:44Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:44Z"}
-{"event": "issue", "id": "2026-12-22T03:49:46Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:46Z"}
-{"event": "notify-action", "id": "2026-12-22T03:49:46Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:46Z"}
-{"event": "issue", "id": "2026-12-22T03:49:47Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:47Z"}
-{"event": "notify-action", "id": "2026-12-22T03:49:47Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:47Z"}
-{"event": "issue", "id": "2026-12-22T03:49:48Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:48Z"}
-{"event": "notify-action", "id": "2026-12-22T03:49:48Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:48Z"}
-{"event": "issue", "id": "2026-12-22T03:49:49Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:49Z"}
-{"event": "notify-action", "id": "2026-12-22T03:49:49Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:49Z"}
-{"event": "issue", "id": "2026-12-22T03:49:51Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:51Z"}
-{"event": "notify-action", "id": "2026-12-22T03:49:51Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:51Z"}
-{"event": "issue", "id": "2026-12-22T03:49:52Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:52Z"}
-{"event": "notify-action", "id": "2026-12-22T03:49:52Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:52Z"}
-{"event": "issue", "id": "2026-12-22T03:49:53Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:53Z"}
-{"event": "notify-action", "id": "2026-12-22T03:49:53Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:53Z"}
-{"event": "issue", "id": "2026-12-22T03:49:54Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:54Z"}
-{"event": "notify-action", "id": "2026-12-22T03:49:54Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:54Z"}
-{"event": "issue", "id": "2026-12-22T03:49:56Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:56Z"}
-{"event": "notify-action", "id": "2026-12-22T03:49:56Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:56Z"}
-{"event": "issue", "id": "2026-12-22T03:49:57Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:57Z"}
-{"event": "notify-action", "id": "2026-12-22T03:49:57Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:57Z"}
-{"event": "issue", "id": "2026-12-22T03:49:58Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:58Z"}
-{"event": "notify-action", "id": "2026-12-22T03:49:58Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:49:58Z"}
-{"event": "session-restart", "id": "2026-12-22T03:52:57Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:52:57Z"}
-{"event": "prompt", "id": "2026-12-22T03:52:59Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:52:59Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T03:52:59Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T03:52:59Z"}
-{"continued": true, "event": "end", "id": "2026-12-22T03:53:06Z/end/33ad6f0d", "kind": "event", "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T03:53:06Z"}
-{"event": "session-restart", "id": "2026-12-22T03:53:29Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:53:29Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T03:53:31Z/session-restart-send/996a5384", "kind": "event", "restart": true, "source": "wfctl", "ts": "2026-12-22T03:53:31Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T03:53:36Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T03:53:36Z"}
-{"event": "prompt", "id": "2026-12-22T03:53:37Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:53:37Z"}
-{"event": "start", "id": "2026-12-22T03:53:39Z/start/46a84863", "kind": "event", "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T03:53:39Z"}
-{"event": "issue", "id": "2026-12-22T03:53:51Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T03:53:51Z"}
-{"event": "prompt", "id": "2026-12-22T04:05:35Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T04:05:35Z"}
-{"event": "prompt", "id": "2026-12-22T04:08:27Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T04:08:27Z"}
-{"event": "issue", "id": "2026-12-22T04:08:30Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T04:08:30Z"}
-{"event": "prompt", "id": "2026-12-22T04:19:30Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T04:19:30Z"}
-{"event": "issue", "id": "2026-12-22T04:19:36Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T04:19:36Z"}
-{"event": "issue", "id": "2026-12-22T04:20:07Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T04:20:07Z"}
-{"event": "issue", "id": "2026-12-22T04:20:16Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T04:20:16Z"}
-{"event": "notify-action", "id": "2026-12-22T04:20:16Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T04:20:16Z"}
-{"event": "issue", "id": "2026-12-22T04:20:29Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T04:20:29Z"}
-{"event": "issue", "id": "2026-12-22T04:20:30Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T04:20:30Z"}
-{"event": "notify-action", "id": "2026-12-22T04:20:30Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T04:20:30Z"}
-{"event": "issue", "id": "2026-12-22T04:20:35Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T04:20:35Z"}
-{"event": "issue", "id": "2026-12-22T04:20:36Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T04:20:36Z"}
-{"event": "issue", "id": "2026-12-22T04:20:37Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T04:20:37Z"}
-{"event": "prompt", "id": "2026-12-22T05:22:02Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T05:22:02Z"}
-{"dirty": false, "event": "verify", "exit": 0, "id": "2026-12-22T05:23:45Z/verify/648d2ed4", "inconclusive": false, "kind": "event", "seconds": 8.7, "sha": "de83b8ee6dfacce32d42336456546ac5e84a626d", "source": "wfctl", "ts": "2026-12-22T05:23:45Z", "verify_kind": "light"}
-{"event": "session-restart", "id": "2026-12-22T05:25:17Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T05:25:17Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T05:25:19Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T05:25:19Z"}
-{"event": "prompt", "id": "2026-12-22T05:25:20Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T05:25:20Z"}
-{"continued": true, "event": "end", "id": "2026-12-22T05:25:25Z/end/75b86a04", "kind": "event", "source": "wfctl", "step": "implement", "ts": "2026-12-22T05:25:25Z"}
-{"event": "session-restart", "id": "2026-12-22T05:25:50Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T05:25:50Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T05:25:52Z/session-restart-send/996a5384", "kind": "event", "restart": true, "source": "wfctl", "ts": "2026-12-22T05:25:52Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T05:25:57Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T05:25:57Z"}
-{"event": "prompt", "id": "2026-12-22T05:25:58Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T05:25:58Z"}
-{"event": "start", "id": "2026-12-22T05:26:00Z/start/160914f1", "kind": "event", "source": "wfctl", "step": "implement", "ts": "2026-12-22T05:26:00Z"}
-{"event": "prompt", "id": "2026-12-22T05:36:08Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T05:36:08Z"}
-{"event": "issue", "id": "2026-12-22T05:36:13Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T05:36:13Z"}
-{"content_hash": "a32f6914bb42c633dd0b8589cdf37c5df98ff9a934e577a7c4cc0ed667482bbb", "event": "install", "id": "2026-12-22T05:37:06Z/install/0e22a2fa", "kind": "event", "layer": "base", "source": "wfctl", "source_commit": "1bfd5761bd7c4e1f3c325f7b99b4582762f3843b", "source_kind": "directory", "ts": "2026-12-22T05:37:06Z", "wfctl_version": "0.34.0"}
-{"content_hash": "a32f6914bb42c633dd0b8589cdf37c5df98ff9a934e577a7c4cc0ed667482bbb", "event": "install", "id": "2026-12-22T05:37:06Z/install/4bb998ea", "kind": "event", "layer": "claude", "source": "wfctl", "source_commit": "1bfd5761bd7c4e1f3c325f7b99b4582762f3843b", "source_kind": "directory", "ts": "2026-12-22T05:37:06Z", "wfctl_version": "0.34.0"}
-{"event": "issue", "id": "2026-12-22T05:37:08Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T05:37:08Z"}
-{"event": "issue", "id": "2026-12-22T05:37:14Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T05:37:14Z"}
-{"event": "notify-action", "id": "2026-12-22T05:37:14Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T05:37:14Z"}
-{"event": "issue", "id": "2026-12-22T05:37:21Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T05:37:21Z"}
-{"event": "notify-action", "id": "2026-12-22T05:37:21Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T05:37:21Z"}
-{"event": "review-start", "group": "security", "head": "bdb9cf395ea4ff531a5009a4e0b571a56b0c1b9e", "id": "2026-12-22T05:37:37Z/review-start/53caeeab", "kind": "event", "run": 1, "source": "wfctl", "ts": "2026-12-22T05:37:37Z"}
-{"event": "prompt", "id": "2026-12-22T05:40:02Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T05:40:02Z"}
-{"event": "prompt", "id": "2026-12-22T05:40:07Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T05:40:07Z"}
-{"event": "prompt", "id": "2026-12-22T05:40:45Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T05:40:45Z"}
-{"event": "review-relay", "group": "security", "id": "2026-12-22T05:41:19Z/review-relay/c9f72e32", "kind": "event", "run": 1, "source": "wfctl", "ts": "2026-12-22T05:41:19Z"}
-{"event": "review-complete", "group": "security", "head": "bdb9cf395ea4ff531a5009a4e0b571a56b0c1b9e", "id": "2026-12-22T05:41:20Z/review-complete/53caeeab", "kind": "event", "run": 1, "source": "wfctl", "ts": "2026-12-22T05:41:20Z"}
-{"event": "review-relay", "group": "security", "id": "2026-12-22T05:41:20Z/review-relay/c9f72e32", "kind": "event", "run": 1, "source": "wfctl", "ts": "2026-12-22T05:41:20Z"}
-{"event": "review-start", "group": "code", "head": "cf95a2d1b43024758f70cdbb363c2bc6737cd665", "id": "2026-12-22T05:42:08Z/review-start/ab635204", "kind": "event", "run": 1, "source": "wfctl", "ts": "2026-12-22T05:42:08Z"}
-{"event": "session-restart", "id": "2026-12-22T05:42:26Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T05:42:26Z"}
-{"event": "prompt", "id": "2026-12-22T05:43:59Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T05:43:59Z"}
-{"event": "review-complete", "group": "code", "head": "cf95a2d1b43024758f70cdbb363c2bc6737cd665", "id": "2026-12-22T05:44:10Z/review-complete/ab635204", "kind": "event", "run": 1, "source": "wfctl", "ts": "2026-12-22T05:44:10Z"}
-{"event": "session-restart", "id": "2026-12-22T05:44:37Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T05:44:37Z"}
-{"event": "prompt", "id": "2026-12-22T05:44:39Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T05:44:39Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T05:44:39Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T05:44:39Z"}
-{"continued": true, "event": "end", "id": "2026-12-22T05:44:47Z/end/ce0fc1a7", "kind": "event", "source": "wfctl", "step": "implement", "ts": "2026-12-22T05:44:47Z"}
-{"event": "session-restart", "id": "2026-12-22T05:45:22Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T05:45:22Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T05:45:24Z/session-restart-send/996a5384", "kind": "event", "restart": true, "source": "wfctl", "ts": "2026-12-22T05:45:24Z"}
-{"event": "prompt", "id": "2026-12-22T05:45:29Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T05:45:29Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T05:45:29Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T05:45:29Z"}
-{"event": "start", "id": "2026-12-22T05:45:31Z/start/160914f1", "kind": "event", "source": "wfctl", "step": "implement", "ts": "2026-12-22T05:45:31Z"}
-{"dirty": false, "event": "verify", "exit": 0, "id": "2026-12-22T06:09:59Z/verify/83a8f9c4", "inconclusive": false, "kind": "event", "seconds": 1667.3, "sha": "cf95a2d1b43024758f70cdbb363c2bc6737cd665", "source": "wfctl", "ts": "2026-12-22T06:09:59Z", "verify_kind": "full"}
-{"event": "prompt", "id": "2026-12-22T06:10:00Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T06:10:00Z"}
-{"event": "prompt", "id": "2026-12-22T12:35:37Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T12:35:37Z"}
-{"event": "prompt", "id": "2026-12-22T12:38:27Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T12:38:27Z"}
-{"event": "issue", "id": "2026-12-22T12:38:32Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T12:38:32Z"}
-{"event": "issue", "id": "2026-12-22T12:38:33Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T12:38:33Z"}
-{"dirty": false, "event": "verify", "exit": 0, "id": "2026-12-22T12:42:27Z/verify/f347f4cf", "inconclusive": false, "kind": "event", "seconds": 1.4, "sha": "421235e2805d05ec4057332fec614e6d596b5b8f", "source": "wfctl", "ts": "2026-12-22T12:42:27Z", "verify_kind": "light"}
-{"event": "review-start", "group": "security", "head": "421235e2805d05ec4057332fec614e6d596b5b8f", "id": "2026-12-22T12:42:36Z/review-start/04852ce5", "kind": "event", "run": 2, "source": "wfctl", "ts": "2026-12-22T12:42:36Z"}
-{"event": "session-restart", "id": "2026-12-22T12:43:04Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T12:43:04Z"}
-{"event": "prompt", "id": "2026-12-22T12:44:41Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T12:44:41Z"}
-{"event": "review-relay", "group": "security", "id": "2026-12-22T12:44:43Z/review-relay/44448c49", "kind": "event", "run": 2, "source": "wfctl", "ts": "2026-12-22T12:44:43Z"}
-{"event": "prompt", "id": "2026-12-22T12:44:45Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T12:44:45Z"}
-{"event": "prompt", "id": "2026-12-22T12:44:55Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T12:44:55Z"}
-{"event": "session-restart", "id": "2026-12-22T12:45:00Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T12:45:00Z"}
-{"event": "prompt", "id": "2026-12-22T12:45:02Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T12:45:02Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T12:45:02Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T12:45:02Z"}
-{"continued": true, "event": "end", "id": "2026-12-22T12:45:15Z/end/7fcf8ef6", "kind": "event", "source": "wfctl", "step": "implement", "ts": "2026-12-22T12:45:15Z"}
-{"event": "prompt", "id": "2026-12-22T12:45:16Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T12:45:16Z"}
-{"event": "review-complete", "group": "security", "head": "421235e2805d05ec4057332fec614e6d596b5b8f", "id": "2026-12-22T12:45:19Z/review-complete/04852ce5", "kind": "event", "run": 2, "source": "wfctl", "ts": "2026-12-22T12:45:19Z"}
-{"event": "review-relay", "group": "security", "id": "2026-12-22T12:45:19Z/review-relay/44448c49", "kind": "event", "run": 2, "source": "wfctl", "ts": "2026-12-22T12:45:19Z"}
-{"event": "session-restart", "id": "2026-12-22T12:46:01Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T12:46:01Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T12:46:03Z/session-restart-send/996a5384", "kind": "event", "restart": true, "source": "wfctl", "ts": "2026-12-22T12:46:03Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T12:46:08Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T12:46:08Z"}
-{"event": "prompt", "id": "2026-12-22T12:46:09Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T12:46:09Z"}
-{"event": "start", "id": "2026-12-22T12:46:11Z/start/160914f1", "kind": "event", "source": "wfctl", "step": "implement", "ts": "2026-12-22T12:46:11Z"}
-{"event": "prompt", "id": "2026-12-22T13:04:06Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:04:06Z"}
-{"event": "issue", "id": "2026-12-22T13:04:16Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:04:16Z"}
-{"event": "issue", "id": "2026-12-22T13:04:51Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:04:51Z"}
-{"event": "issue", "id": "2026-12-22T13:05:03Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:05:03Z"}
-{"event": "notify-action", "id": "2026-12-22T13:05:03Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:05:03Z"}
-{"event": "issue", "id": "2026-12-22T13:05:04Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:05:04Z"}
-{"event": "prompt", "id": "2026-12-22T13:09:52Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:09:52Z"}
-{"dirty": false, "event": "verify", "exit": 0, "id": "2026-12-22T13:12:27Z/verify/dc97270f", "inconclusive": true, "kind": "event", "seconds": 1791.1, "sha": "421235e2805d05ec4057332fec614e6d596b5b8f", "source": "wfctl", "ts": "2026-12-22T13:12:27Z", "verify_kind": "full"}
-{"event": "prompt", "id": "2026-12-22T13:13:18Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:13:18Z"}
-{"event": "issue", "id": "2026-12-22T13:14:13Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:14:13Z"}
-{"event": "issue", "id": "2026-12-22T13:14:35Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:14:35Z"}
-{"event": "notify-action", "id": "2026-12-22T13:14:35Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:14:35Z"}
-{"dirty": false, "event": "verify", "exit": 0, "id": "2026-12-22T13:14:37Z/verify/748d3b20", "inconclusive": false, "kind": "event", "seconds": 1.5, "sha": "0c4a043005dcd8b712a96f37dd6fd0575226be7a", "source": "wfctl", "ts": "2026-12-22T13:14:37Z", "verify_kind": "light"}
-{"event": "review-start", "group": "security", "head": "0c4a043005dcd8b712a96f37dd6fd0575226be7a", "id": "2026-12-22T13:14:39Z/review-start/967e4c7b", "kind": "event", "run": 3, "source": "wfctl", "ts": "2026-12-22T13:14:39Z"}
-{"event": "session-restart", "id": "2026-12-22T13:15:02Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:15:02Z"}
-{"event": "prompt", "id": "2026-12-22T13:16:39Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:16:39Z"}
-{"event": "review-relay", "group": "security", "id": "2026-12-22T13:16:41Z/review-relay/e995fc70", "kind": "event", "run": 3, "source": "wfctl", "ts": "2026-12-22T13:16:41Z"}
-{"event": "prompt", "id": "2026-12-22T13:16:48Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:16:48Z"}
-{"event": "review-relay", "group": "security", "id": "2026-12-22T13:16:50Z/review-relay/e995fc70", "kind": "event", "run": 3, "source": "wfctl", "ts": "2026-12-22T13:16:50Z"}
-{"event": "prompt", "id": "2026-12-22T13:17:04Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:17:04Z"}
-{"event": "review-complete", "group": "security", "head": "0c4a043005dcd8b712a96f37dd6fd0575226be7a", "id": "2026-12-22T13:17:06Z/review-complete/967e4c7b", "kind": "event", "run": 3, "source": "wfctl", "ts": "2026-12-22T13:17:06Z"}
-{"event": "prompt", "id": "2026-12-22T13:17:07Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:17:07Z"}
-{"event": "session-restart", "id": "2026-12-22T13:17:31Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:17:31Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T13:17:33Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T13:17:33Z"}
-{"event": "prompt", "id": "2026-12-22T13:17:34Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:17:34Z"}
-{"continued": true, "event": "end", "id": "2026-12-22T13:17:41Z/end/7fcf8ef6", "kind": "event", "source": "wfctl", "step": "implement", "ts": "2026-12-22T13:17:41Z"}
-{"event": "session-restart", "id": "2026-12-22T13:18:20Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:18:20Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T13:18:23Z/session-restart-send/996a5384", "kind": "event", "restart": true, "source": "wfctl", "ts": "2026-12-22T13:18:23Z"}
-{"event": "prompt", "id": "2026-12-22T13:18:28Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:18:28Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T13:18:28Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T13:18:28Z"}
-{"event": "start", "id": "2026-12-22T13:18:32Z/start/160914f1", "kind": "event", "source": "wfctl", "step": "implement", "ts": "2026-12-22T13:18:32Z"}
-{"event": "prompt", "id": "2026-12-22T13:19:41Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:19:41Z"}
-{"event": "issue", "id": "2026-12-22T13:19:54Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:19:54Z"}
-{"event": "issue", "id": "2026-12-22T13:19:55Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:19:55Z"}
-{"event": "prompt", "id": "2026-12-22T13:24:55Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:24:55Z"}
-{"event": "issue", "id": "2026-12-22T13:26:09Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:26:09Z"}
-{"event": "issue", "id": "2026-12-22T13:26:10Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:26:10Z"}
-{"event": "prompt", "id": "2026-12-22T13:26:32Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:26:32Z"}
-{"dirty": false, "event": "verify", "exit": 0, "id": "2026-12-22T13:27:24Z/verify/f5ddd353", "inconclusive": false, "kind": "event", "seconds": 1.5, "sha": "e6b3f2845a1cea4cc0045e6fa83b069112e2d40b", "source": "wfctl", "ts": "2026-12-22T13:27:24Z", "verify_kind": "light"}
-{"event": "review-start", "group": "security", "head": "e6b3f2845a1cea4cc0045e6fa83b069112e2d40b", "id": "2026-12-22T13:27:34Z/review-start/015a6f5d", "kind": "event", "run": 4, "source": "wfctl", "ts": "2026-12-22T13:27:34Z"}
-{"event": "session-restart", "id": "2026-12-22T13:28:35Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:28:35Z"}
-{"event": "prompt", "id": "2026-12-22T13:30:44Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:30:44Z"}
-{"event": "review-relay", "group": "security", "id": "2026-12-22T13:30:48Z/review-relay/8959d2bb", "kind": "event", "run": 4, "source": "wfctl", "ts": "2026-12-22T13:30:48Z"}
-{"event": "review-relay", "group": "security", "id": "2026-12-22T13:30:49Z/review-relay/8959d2bb", "kind": "event", "run": 4, "source": "wfctl", "ts": "2026-12-22T13:30:49Z"}
-{"event": "prompt", "id": "2026-12-22T13:31:14Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:31:14Z"}
-{"event": "prompt", "id": "2026-12-22T13:31:32Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:31:32Z"}
-{"event": "review-complete", "group": "security", "head": "e6b3f2845a1cea4cc0045e6fa83b069112e2d40b", "id": "2026-12-22T13:31:34Z/review-complete/015a6f5d", "kind": "event", "run": 4, "source": "wfctl", "ts": "2026-12-22T13:31:34Z"}
-{"event": "session-restart", "id": "2026-12-22T13:32:20Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:32:20Z"}
-{"event": "prompt", "id": "2026-12-22T13:32:22Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:32:22Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T13:32:22Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T13:32:22Z"}
-{"continued": true, "event": "end", "id": "2026-12-22T13:32:26Z/end/7fcf8ef6", "kind": "event", "source": "wfctl", "step": "implement", "ts": "2026-12-22T13:32:26Z"}
-{"event": "session-restart", "id": "2026-12-22T13:32:55Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:32:55Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T13:32:57Z/session-restart-send/996a5384", "kind": "event", "restart": true, "source": "wfctl", "ts": "2026-12-22T13:32:57Z"}
-{"event": "prompt", "id": "2026-12-22T13:33:02Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:33:02Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T13:33:02Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T13:33:02Z"}
-{"event": "start", "id": "2026-12-22T13:33:04Z/start/160914f1", "kind": "event", "source": "wfctl", "step": "implement", "ts": "2026-12-22T13:33:04Z"}
-{"event": "prompt", "id": "2026-12-22T13:34:32Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:34:32Z"}
-{"dirty": true, "event": "verify", "exit": 0, "id": "2026-12-22T13:39:38Z/verify/f5ddd353", "inconclusive": false, "kind": "event", "seconds": 1.6, "sha": "e6b3f2845a1cea4cc0045e6fa83b069112e2d40b", "source": "wfctl", "ts": "2026-12-22T13:39:38Z", "verify_kind": "light"}
-{"event": "review-start", "group": "code", "head": "728b67e02907f46f661f128b2f5f7c6983c4cf3c", "id": "2026-12-22T13:40:00Z/review-start/730e2d7c", "kind": "event", "run": 2, "source": "wfctl", "ts": "2026-12-22T13:40:00Z"}
-{"event": "session-restart", "id": "2026-12-22T13:40:39Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:40:39Z"}
-{"event": "prompt", "id": "2026-12-22T13:42:43Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:42:43Z"}
-{"event": "review-relay", "group": "code", "id": "2026-12-22T13:42:46Z/review-relay/06b60743", "kind": "event", "run": 2, "source": "wfctl", "ts": "2026-12-22T13:42:46Z"}
-{"event": "prompt", "id": "2026-12-22T13:43:05Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:43:05Z"}
-{"event": "review-relay", "group": "code", "id": "2026-12-22T13:43:07Z/review-relay/06b60743", "kind": "event", "run": 2, "source": "wfctl", "ts": "2026-12-22T13:43:07Z"}
-{"event": "prompt", "id": "2026-12-22T13:43:23Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:43:23Z"}
-{"event": "prompt", "id": "2026-12-22T13:43:47Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:43:47Z"}
-{"event": "review-complete", "group": "code", "head": "728b67e02907f46f661f128b2f5f7c6983c4cf3c", "id": "2026-12-22T13:43:50Z/review-complete/730e2d7c", "kind": "event", "run": 2, "source": "wfctl", "ts": "2026-12-22T13:43:50Z"}
-{"event": "session-restart", "id": "2026-12-22T13:44:29Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:44:29Z"}
-{"event": "prompt", "id": "2026-12-22T13:44:31Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:44:31Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T13:44:31Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T13:44:31Z"}
-{"continued": true, "event": "end", "id": "2026-12-22T13:44:37Z/end/117b27a0", "kind": "event", "source": "wfctl", "step": "implement", "ts": "2026-12-22T13:44:37Z"}
-{"event": "session-restart", "id": "2026-12-22T13:45:24Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:45:24Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T13:45:26Z/session-restart-send/996a5384", "kind": "event", "restart": true, "source": "wfctl", "ts": "2026-12-22T13:45:26Z"}
-{"event": "prompt", "id": "2026-12-22T13:45:31Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:45:31Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T13:45:31Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T13:45:31Z"}
-{"event": "start", "id": "2026-12-22T13:45:34Z/start/160914f1", "kind": "event", "source": "wfctl", "step": "implement", "ts": "2026-12-22T13:45:34Z"}
-{"event": "issue", "id": "2026-12-22T13:45:45Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T13:45:45Z"}
-{"event": "prompt", "id": "2026-12-22T14:14:01Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:14:01Z"}
-{"dirty": false, "event": "verify", "exit": 0, "id": "2026-12-22T14:14:01Z/verify/c16fe81b", "inconclusive": false, "kind": "event", "seconds": 2041.1, "sha": "728b67e02907f46f661f128b2f5f7c6983c4cf3c", "source": "wfctl", "ts": "2026-12-22T14:14:01Z", "verify_kind": "full"}
-{"event": "prompt", "id": "2026-12-22T14:15:24Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:15:24Z"}
-{"event": "issue", "id": "2026-12-22T14:17:06Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:17:06Z"}
-{"event": "issue", "id": "2026-12-22T14:17:07Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:17:07Z"}
-{"event": "issue", "id": "2026-12-22T14:17:08Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:17:08Z"}
-{"event": "session-restart", "id": "2026-12-22T14:19:27Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:19:27Z"}
-{"event": "prompt", "id": "2026-12-22T14:19:29Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:19:29Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T14:19:29Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T14:19:29Z"}
-{"continued": true, "event": "end", "id": "2026-12-22T14:20:02Z/end/27f21ff1", "kind": "event", "source": "wfctl", "step": "implement", "ts": "2026-12-22T14:20:02Z"}
-{"event": "session-restart", "id": "2026-12-22T14:20:07Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:20:07Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T14:20:09Z/session-restart-send/996a5384", "kind": "event", "restart": true, "source": "wfctl", "ts": "2026-12-22T14:20:09Z"}
-{"event": "prompt", "id": "2026-12-22T14:20:14Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:20:14Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T14:20:14Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T14:20:14Z"}
-{"event": "start", "id": "2026-12-22T14:20:16Z/start/160914f1", "kind": "event", "source": "wfctl", "step": "implement", "ts": "2026-12-22T14:20:16Z"}
-{"event": "prompt", "id": "2026-12-22T14:21:17Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:21:17Z"}
-{"added": 1, "approved": "prompt", "authorization": 1, "delivery": 1, "event": "review-authorize", "id": "2026-12-22T14:21:20Z/review-authorize/a2ea887c", "issue": "1304", "kind": "event", "reason": "one more security round on the final corrections", "source": "wfctl", "ts": "2026-12-22T14:21:20Z"}
-{"event": "review-start", "group": "security", "head": "149cfc0a1c2f6d8e40a125f30be41f6ab2ec1046", "id": "2026-12-22T14:21:22Z/review-start/147f3f55", "kind": "event", "run": 5, "source": "wfctl", "ts": "2026-12-22T14:21:22Z"}
-{"event": "prompt", "id": "2026-12-22T14:24:26Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:24:26Z"}
-{"event": "review-relay", "group": "security", "id": "2026-12-22T14:24:28Z/review-relay/6578804f", "kind": "event", "run": 5, "source": "wfctl", "ts": "2026-12-22T14:24:28Z"}
-{"event": "prompt", "id": "2026-12-22T14:24:42Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:24:42Z"}
-{"event": "prompt", "id": "2026-12-22T14:25:02Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:25:02Z"}
-{"event": "review-relay", "group": "security", "id": "2026-12-22T14:25:04Z/review-relay/6578804f", "kind": "event", "run": 5, "source": "wfctl", "ts": "2026-12-22T14:25:04Z"}
-{"event": "prompt", "id": "2026-12-22T14:25:11Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:25:11Z"}
-{"event": "review-complete", "group": "security", "head": "149cfc0a1c2f6d8e40a125f30be41f6ab2ec1046", "id": "2026-12-22T14:25:13Z/review-complete/147f3f55", "kind": "event", "run": 5, "source": "wfctl", "ts": "2026-12-22T14:25:13Z"}
-{"event": "review-start", "group": "code", "head": "149cfc0a1c2f6d8e40a125f30be41f6ab2ec1046", "id": "2026-12-22T14:25:27Z/review-start/741a31e4", "kind": "event", "run": 3, "source": "wfctl", "ts": "2026-12-22T14:25:27Z"}
-{"event": "prompt", "id": "2026-12-22T14:27:54Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:27:54Z"}
-{"event": "review-relay", "group": "code", "id": "2026-12-22T14:27:57Z/review-relay/de572a53", "kind": "event", "run": 3, "source": "wfctl", "ts": "2026-12-22T14:27:57Z"}
-{"event": "prompt", "id": "2026-12-22T14:28:10Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:28:10Z"}
-{"event": "prompt", "id": "2026-12-22T14:28:19Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:28:19Z"}
-{"event": "review-relay", "group": "code", "id": "2026-12-22T14:28:21Z/review-relay/de572a53", "kind": "event", "run": 3, "source": "wfctl", "ts": "2026-12-22T14:28:21Z"}
-{"event": "session-restart", "id": "2026-12-22T14:28:27Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:28:27Z"}
-{"event": "prompt", "id": "2026-12-22T14:28:33Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:28:33Z"}
-{"event": "review-complete", "group": "code", "head": "149cfc0a1c2f6d8e40a125f30be41f6ab2ec1046", "id": "2026-12-22T14:28:35Z/review-complete/741a31e4", "kind": "event", "run": 3, "source": "wfctl", "ts": "2026-12-22T14:28:35Z"}
-{"event": "issue", "id": "2026-12-22T14:28:56Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:28:56Z"}
-{"event": "issue", "id": "2026-12-22T14:28:57Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:28:57Z"}
-{"event": "session-restart", "id": "2026-12-22T14:31:03Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:31:03Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T14:31:05Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T14:31:05Z"}
-{"event": "prompt", "id": "2026-12-22T14:31:06Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:31:06Z"}
-{"continued": true, "event": "end", "id": "2026-12-22T14:31:13Z/end/27f21ff1", "kind": "event", "source": "wfctl", "step": "implement", "ts": "2026-12-22T14:31:13Z"}
-{"event": "session-restart", "id": "2026-12-22T14:32:08Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:32:08Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T14:32:11Z/session-restart-send/996a5384", "kind": "event", "restart": true, "source": "wfctl", "ts": "2026-12-22T14:32:11Z"}
-{"event": "prompt", "id": "2026-12-22T14:32:16Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:32:16Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T14:32:16Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T14:32:16Z"}
-{"event": "start", "id": "2026-12-22T14:32:19Z/start/160914f1", "kind": "event", "source": "wfctl", "step": "implement", "ts": "2026-12-22T14:32:19Z"}
-{"event": "prompt", "id": "2026-12-22T14:36:32Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:36:32Z"}
-{"event": "issue", "id": "2026-12-22T14:36:47Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:36:47Z"}
-{"event": "issue", "id": "2026-12-22T14:37:00Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:37:00Z"}
-{"event": "issue", "id": "2026-12-22T14:37:01Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:37:01Z"}
-{"event": "issue", "id": "2026-12-22T14:37:02Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:37:02Z"}
-{"event": "issue", "id": "2026-12-22T14:37:03Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:37:03Z"}
-{"event": "prompt", "id": "2026-12-22T14:56:51Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:56:51Z"}
-{"dirty": false, "event": "verify", "exit": 0, "id": "2026-12-22T14:56:51Z/verify/a3edf905", "inconclusive": false, "kind": "event", "seconds": 2263.5, "sha": "149cfc0a1c2f6d8e40a125f30be41f6ab2ec1046", "source": "wfctl", "ts": "2026-12-22T14:56:51Z", "verify_kind": "full"}
-{"event": "prompt", "id": "2026-12-22T14:56:54Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:56:54Z"}
-{"event": "prompt", "id": "2026-12-22T14:56:59Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:56:59Z"}
-{"event": "prompt", "id": "2026-12-22T14:59:16Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:59:16Z"}
-{"event": "issue", "id": "2026-12-22T14:59:34Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:59:34Z"}
-{"event": "issue", "id": "2026-12-22T14:59:35Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:59:35Z"}
-{"event": "issue", "id": "2026-12-22T14:59:36Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:59:36Z"}
-{"event": "issue", "id": "2026-12-22T14:59:42Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:59:42Z"}
-{"event": "issue", "id": "2026-12-22T14:59:43Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:59:43Z"}
-{"event": "issue", "id": "2026-12-22T14:59:51Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:59:51Z"}
-{"event": "issue", "id": "2026-12-22T14:59:52Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:59:52Z"}
-{"event": "issue", "id": "2026-12-22T14:59:53Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:59:53Z"}
-{"event": "issue", "id": "2026-12-22T14:59:54Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T14:59:54Z"}
-{"event": "issue", "id": "2026-12-22T15:00:02Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:00:02Z"}
-{"event": "issue", "id": "2026-12-22T15:00:13Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:00:13Z"}
-{"event": "issue", "id": "2026-12-22T15:00:14Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:00:14Z"}
-{"event": "issue", "id": "2026-12-22T15:00:16Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:00:16Z"}
-{"event": "issue", "id": "2026-12-22T15:00:17Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:00:17Z"}
-{"event": "issue", "id": "2026-12-22T15:00:18Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:00:18Z"}
-{"event": "issue", "id": "2026-12-22T15:00:19Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:00:19Z"}
-{"event": "session-restart", "id": "2026-12-22T15:03:07Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:03:07Z"}
-{"event": "prompt", "id": "2026-12-22T15:03:09Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:03:09Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T15:03:09Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T15:03:09Z"}
-{"continued": true, "event": "end", "id": "2026-12-22T15:03:24Z/end/7c6f6a29", "kind": "event", "source": "wfctl", "step": "implement", "ts": "2026-12-22T15:03:24Z"}
-{"event": "session-restart", "id": "2026-12-22T15:03:53Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:03:53Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T15:03:55Z/session-restart-send/996a5384", "kind": "event", "restart": true, "source": "wfctl", "ts": "2026-12-22T15:03:55Z"}
-{"event": "prompt", "id": "2026-12-22T15:04:00Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:04:00Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T15:04:00Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T15:04:00Z"}
-{"event": "start", "id": "2026-12-22T15:04:04Z/start/160914f1", "kind": "event", "source": "wfctl", "step": "implement", "ts": "2026-12-22T15:04:04Z"}
-{"event": "prompt", "id": "2026-12-22T15:24:31Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:24:31Z"}
-{"event": "prompt", "id": "2026-12-22T15:24:38Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:24:38Z"}
-{"event": "prompt", "id": "2026-12-22T15:27:22Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:27:22Z"}
-{"event": "prompt", "id": "2026-12-22T15:29:21Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:29:21Z"}
-{"event": "issue", "id": "2026-12-22T15:29:33Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:29:33Z"}
-{"event": "issue", "id": "2026-12-22T15:29:34Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:29:34Z"}
-{"event": "issue", "id": "2026-12-22T15:29:35Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:29:35Z"}
-{"event": "issue", "id": "2026-12-22T15:29:56Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:29:56Z"}
-{"event": "issue", "id": "2026-12-22T15:29:57Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:29:57Z"}
-{"event": "issue", "id": "2026-12-22T15:29:58Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:29:58Z"}
-{"event": "issue", "id": "2026-12-22T15:30:09Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:30:09Z"}
-{"event": "issue", "id": "2026-12-22T15:30:47Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:30:47Z"}
-{"event": "notify-action", "id": "2026-12-22T15:30:47Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:30:47Z"}
-{"event": "issue", "id": "2026-12-22T15:30:49Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:30:49Z"}
-{"event": "notify-action", "id": "2026-12-22T15:30:49Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:30:49Z"}
-{"event": "issue", "id": "2026-12-22T15:30:51Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:30:51Z"}
-{"event": "notify-action", "id": "2026-12-22T15:30:51Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:30:51Z"}
-{"event": "issue", "id": "2026-12-22T15:30:57Z/issue/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:30:57Z"}
-{"event": "notify-action", "id": "2026-12-22T15:30:57Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:30:57Z"}
-{"event": "notify-action", "id": "2026-12-22T15:31:35Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:31:35Z"}
-{"event": "notify-action", "id": "2026-12-22T15:31:50Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:31:50Z"}
-{"dirty": false, "event": "verify", "exit": 0, "id": "2026-12-22T15:39:31Z/verify/a8017dab", "inconclusive": false, "kind": "event", "seconds": 2550.4, "sha": "cbd6332da8730a30a0b442cf89cb8816a194a32a", "source": "wfctl", "ts": "2026-12-22T15:39:31Z", "verify_kind": "full"}
-{"event": "prompt", "id": "2026-12-22T15:39:32Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:39:32Z"}
-{"event": "prompt", "id": "2026-12-22T15:39:39Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:39:39Z"}
-{"event": "notify-action", "id": "2026-12-22T15:40:02Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:40:02Z"}
-{"event": "session-restart", "id": "2026-12-22T15:40:13Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:40:13Z"}
-{"event": "prompt", "id": "2026-12-22T15:40:15Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:40:15Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T15:40:15Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T15:40:15Z"}
-{"continued": true, "event": "end", "id": "2026-12-22T15:40:22Z/end/b99c2ad5", "kind": "event", "source": "wfctl", "step": "review", "ts": "2026-12-22T15:40:22Z"}
-{"event": "session-restart", "id": "2026-12-22T15:40:48Z/session-restart/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:40:48Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T15:40:50Z/session-restart-send/996a5384", "kind": "event", "restart": true, "source": "wfctl", "ts": "2026-12-22T15:40:50Z"}
-{"event": "prompt", "id": "2026-12-22T15:40:56Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:40:56Z"}
-{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T15:40:56Z/session-restart-send/dede129c", "kind": "event", "restart": false, "source": "wfctl", "ts": "2026-12-22T15:40:56Z"}
-{"event": "start", "id": "2026-12-22T15:40:59Z/start/31f190ce", "kind": "event", "source": "wfctl", "step": "review", "ts": "2026-12-22T15:40:59Z"}
-{"event": "prompt", "id": "2026-12-22T15:43:00Z/prompt/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:43:00Z"}
-{"event": "review-sign-off", "id": "2026-12-22T15:43:09Z/review-sign-off/83a258b9", "kind": "event", "sha": "cbd6332da8730a30a0b442cf89cb8816a194a32a", "source": "wfctl", "ts": "2026-12-22T15:43:09Z"}
-{"event": "notify-action", "id": "2026-12-22T15:43:16Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:43:16Z"}
-{"event": "notify-action", "id": "2026-12-22T15:43:42Z/notify-action/44136fa3", "kind": "event", "source": "wfctl", "ts": "2026-12-22T15:43:42Z"}
+{"content_hash": "f29be78226c3af1997e03a46bfa19783d4f6ec9c7b798f3a7528f1784f94b6b0", "event": "install", "id": "2026-12-21T22:56:08Z/install/8792437e", "kind": "event", "layer": "base", "seq": 0, "source": "wfctl", "source_commit": "399b63d86f0a9eacaba4008359c5c8d66a210fa3", "source_kind": "directory", "ts": "2026-12-21T22:56:08Z", "wfctl_version": "0.34.0"}
+{"content_hash": "f29be78226c3af1997e03a46bfa19783d4f6ec9c7b798f3a7528f1784f94b6b0", "event": "install", "id": "2026-12-21T22:56:08Z/install/f79cab8b", "kind": "event", "layer": "claude", "seq": 1, "source": "wfctl", "source_commit": "399b63d86f0a9eacaba4008359c5c8d66a210fa3", "source_kind": "directory", "ts": "2026-12-21T22:56:08Z", "wfctl_version": "0.34.0"}
+{"event": "issue", "id": "2026-12-21T22:56:10Z/issue/44136fa3", "kind": "event", "seq": 2, "source": "wfctl", "ts": "2026-12-21T22:56:10Z"}
+{"event": "prompt", "id": "2026-12-21T22:56:13Z/prompt/44136fa3", "kind": "event", "seq": 3, "source": "wfctl", "ts": "2026-12-21T22:56:13Z"}
+{"event": "start", "id": "2026-12-21T22:56:17Z/start/46a84863", "kind": "event", "seq": 4, "source": "wfctl", "step": "brainstorm", "ts": "2026-12-21T22:56:17Z"}
+{"event": "issue", "id": "2026-12-21T22:56:35Z/issue/44136fa3", "kind": "event", "seq": 5, "source": "wfctl", "ts": "2026-12-21T22:56:35Z"}
+{"event": "issue", "id": "2026-12-21T22:56:46Z/issue/44136fa3", "kind": "event", "seq": 6, "source": "wfctl", "ts": "2026-12-21T22:56:46Z"}
+{"event": "issue", "id": "2026-12-21T22:56:47Z/issue/44136fa3", "kind": "event", "seq": 7, "source": "wfctl", "ts": "2026-12-21T22:56:47Z"}
+{"event": "issue", "id": "2026-12-21T22:56:48Z/issue/44136fa3", "kind": "event", "seq": 8, "source": "wfctl", "ts": "2026-12-21T22:56:48Z"}
+{"event": "issue", "id": "2026-12-21T22:56:49Z/issue/44136fa3", "kind": "event", "seq": 9, "source": "wfctl", "ts": "2026-12-21T22:56:49Z"}
+{"event": "issue", "id": "2026-12-21T22:56:50Z/issue/44136fa3", "kind": "event", "seq": 10, "source": "wfctl", "ts": "2026-12-21T22:56:50Z"}
+{"event": "issue", "id": "2026-12-21T22:56:51Z/issue/44136fa3", "kind": "event", "seq": 11, "source": "wfctl", "ts": "2026-12-21T22:56:51Z"}
+{"event": "issue", "id": "2026-12-21T22:56:52Z/issue/44136fa3", "kind": "event", "seq": 12, "source": "wfctl", "ts": "2026-12-21T22:56:52Z"}
+{"event": "issue", "id": "2026-12-21T22:56:53Z/issue/44136fa3", "kind": "event", "seq": 13, "source": "wfctl", "ts": "2026-12-21T22:56:53Z"}
+{"event": "prompt", "id": "2026-12-21T23:23:40Z/prompt/44136fa3", "kind": "event", "seq": 14, "source": "wfctl", "ts": "2026-12-21T23:23:40Z"}
+{"event": "prompt", "id": "2026-12-21T23:55:06Z/prompt/44136fa3", "kind": "event", "seq": 15, "source": "wfctl", "ts": "2026-12-21T23:55:06Z"}
+{"event": "session-restart", "id": "2026-12-21T23:55:14Z/session-restart/44136fa3", "kind": "event", "seq": 16, "source": "wfctl", "ts": "2026-12-21T23:55:14Z"}
+{"event": "prompt", "id": "2026-12-21T23:55:16Z/prompt/44136fa3", "kind": "event", "seq": 18, "source": "wfctl", "ts": "2026-12-21T23:55:16Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-21T23:55:16Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 17, "source": "wfctl", "ts": "2026-12-21T23:55:16Z"}
+{"continued": true, "event": "end", "id": "2026-12-21T23:55:28Z/end/33ad6f0d", "kind": "event", "seq": 19, "source": "wfctl", "step": "brainstorm", "ts": "2026-12-21T23:55:28Z"}
+{"event": "session-restart", "id": "2026-12-21T23:56:13Z/session-restart/44136fa3", "kind": "event", "seq": 20, "source": "wfctl", "ts": "2026-12-21T23:56:13Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-21T23:56:15Z/session-restart-send/996a5384", "kind": "event", "restart": true, "seq": 21, "source": "wfctl", "ts": "2026-12-21T23:56:15Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-21T23:56:20Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 22, "source": "wfctl", "ts": "2026-12-21T23:56:20Z"}
+{"event": "prompt", "id": "2026-12-21T23:56:21Z/prompt/44136fa3", "kind": "event", "seq": 23, "source": "wfctl", "ts": "2026-12-21T23:56:21Z"}
+{"event": "start", "id": "2026-12-21T23:56:23Z/start/46a84863", "kind": "event", "seq": 24, "source": "wfctl", "step": "brainstorm", "ts": "2026-12-21T23:56:23Z"}
+{"event": "issue", "id": "2026-12-21T23:56:43Z/issue/44136fa3", "kind": "event", "seq": 25, "source": "wfctl", "ts": "2026-12-21T23:56:43Z"}
+{"event": "prompt", "id": "2026-12-22T00:02:54Z/prompt/44136fa3", "kind": "event", "seq": 26, "source": "wfctl", "ts": "2026-12-22T00:02:54Z"}
+{"event": "prompt", "id": "2026-12-22T00:03:15Z/prompt/44136fa3", "kind": "event", "seq": 27, "source": "wfctl", "ts": "2026-12-22T00:03:15Z"}
+{"event": "prompt", "id": "2026-12-22T00:06:41Z/prompt/44136fa3", "kind": "event", "seq": 28, "source": "wfctl", "ts": "2026-12-22T00:06:41Z"}
+{"event": "prompt", "id": "2026-12-22T00:07:13Z/prompt/44136fa3", "kind": "event", "seq": 29, "source": "wfctl", "ts": "2026-12-22T00:07:13Z"}
+{"event": "prompt", "id": "2026-12-22T00:08:03Z/prompt/44136fa3", "kind": "event", "seq": 30, "source": "wfctl", "ts": "2026-12-22T00:08:03Z"}
+{"event": "prompt", "id": "2026-12-22T00:19:39Z/prompt/44136fa3", "kind": "event", "seq": 31, "source": "wfctl", "ts": "2026-12-22T00:19:39Z"}
+{"event": "prompt", "id": "2026-12-22T00:22:09Z/prompt/44136fa3", "kind": "event", "seq": 32, "source": "wfctl", "ts": "2026-12-22T00:22:09Z"}
+{"event": "prompt", "id": "2026-12-22T00:22:22Z/prompt/44136fa3", "kind": "event", "seq": 33, "source": "wfctl", "ts": "2026-12-22T00:22:22Z"}
+{"event": "prompt", "id": "2026-12-22T00:30:38Z/prompt/44136fa3", "kind": "event", "seq": 34, "source": "wfctl", "ts": "2026-12-22T00:30:38Z"}
+{"event": "issue", "id": "2026-12-22T00:30:47Z/issue/44136fa3", "kind": "event", "seq": 35, "source": "wfctl", "ts": "2026-12-22T00:30:47Z"}
+{"event": "issue", "id": "2026-12-22T00:31:01Z/issue/44136fa3", "kind": "event", "seq": 36, "source": "wfctl", "ts": "2026-12-22T00:31:01Z"}
+{"event": "issue", "id": "2026-12-22T00:31:02Z/issue/44136fa3", "kind": "event", "seq": 37, "source": "wfctl", "ts": "2026-12-22T00:31:02Z"}
+{"event": "notify-action", "id": "2026-12-22T00:31:02Z/notify-action/44136fa3", "kind": "event", "seq": 38, "source": "wfctl", "ts": "2026-12-22T00:31:02Z"}
+{"event": "issue", "id": "2026-12-22T00:31:03Z/issue/44136fa3", "kind": "event", "seq": 39, "source": "wfctl", "ts": "2026-12-22T00:31:03Z"}
+{"event": "issue", "id": "2026-12-22T00:31:44Z/issue/44136fa3", "kind": "event", "seq": 40, "source": "wfctl", "ts": "2026-12-22T00:31:44Z"}
+{"event": "session-restart", "id": "2026-12-22T00:32:40Z/session-restart/44136fa3", "kind": "event", "seq": 41, "source": "wfctl", "ts": "2026-12-22T00:32:40Z"}
+{"event": "prompt", "id": "2026-12-22T00:32:42Z/prompt/44136fa3", "kind": "event", "seq": 43, "source": "wfctl", "ts": "2026-12-22T00:32:42Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T00:32:42Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 42, "source": "wfctl", "ts": "2026-12-22T00:32:42Z"}
+{"continued": true, "event": "end", "id": "2026-12-22T00:32:50Z/end/33ad6f0d", "kind": "event", "seq": 44, "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T00:32:50Z"}
+{"event": "session-restart", "id": "2026-12-22T00:33:20Z/session-restart/44136fa3", "kind": "event", "seq": 45, "source": "wfctl", "ts": "2026-12-22T00:33:20Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T00:33:22Z/session-restart-send/996a5384", "kind": "event", "restart": true, "seq": 46, "source": "wfctl", "ts": "2026-12-22T00:33:22Z"}
+{"event": "prompt", "id": "2026-12-22T00:33:27Z/prompt/44136fa3", "kind": "event", "seq": 48, "source": "wfctl", "ts": "2026-12-22T00:33:27Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T00:33:27Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 47, "source": "wfctl", "ts": "2026-12-22T00:33:27Z"}
+{"event": "start", "id": "2026-12-22T00:33:30Z/start/46a84863", "kind": "event", "seq": 49, "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T00:33:30Z"}
+{"content_hash": "f29be78226c3af1997e03a46bfa19783d4f6ec9c7b798f3a7528f1784f94b6b0", "event": "install", "id": "2026-12-22T00:33:46Z/install/8792437e", "kind": "event", "layer": "base", "seq": 50, "source": "wfctl", "source_commit": "399b63d86f0a9eacaba4008359c5c8d66a210fa3", "source_kind": "directory", "ts": "2026-12-22T00:33:46Z", "wfctl_version": "0.34.0"}
+{"content_hash": "f29be78226c3af1997e03a46bfa19783d4f6ec9c7b798f3a7528f1784f94b6b0", "event": "install", "id": "2026-12-22T00:33:46Z/install/f79cab8b", "kind": "event", "layer": "claude", "seq": 51, "source": "wfctl", "source_commit": "399b63d86f0a9eacaba4008359c5c8d66a210fa3", "source_kind": "directory", "ts": "2026-12-22T00:33:46Z", "wfctl_version": "0.34.0"}
+{"event": "prompt", "id": "2026-12-22T00:37:18Z/prompt/44136fa3", "kind": "event", "seq": 52, "source": "wfctl", "ts": "2026-12-22T00:37:18Z"}
+{"event": "issue", "id": "2026-12-22T00:37:32Z/issue/44136fa3", "kind": "event", "seq": 53, "source": "wfctl", "ts": "2026-12-22T00:37:32Z"}
+{"event": "issue", "id": "2026-12-22T00:37:33Z/issue/44136fa3", "kind": "event", "seq": 54, "source": "wfctl", "ts": "2026-12-22T00:37:33Z"}
+{"event": "issue", "id": "2026-12-22T00:37:34Z/issue/44136fa3", "kind": "event", "seq": 55, "source": "wfctl", "ts": "2026-12-22T00:37:34Z"}
+{"event": "issue", "id": "2026-12-22T00:37:42Z/issue/44136fa3", "kind": "event", "seq": 57, "source": "wfctl", "ts": "2026-12-22T00:37:42Z"}
+{"event": "issue", "id": "2026-12-22T00:37:43Z/issue/44136fa3", "kind": "event", "seq": 58, "source": "wfctl", "ts": "2026-12-22T00:37:43Z"}
+{"event": "issue", "id": "2026-12-22T00:38:52Z/issue/44136fa3", "kind": "event", "seq": 59, "source": "wfctl", "ts": "2026-12-22T00:38:52Z"}
+{"event": "issue", "id": "2026-12-22T00:38:53Z/issue/44136fa3", "kind": "event", "seq": 60, "source": "wfctl", "ts": "2026-12-22T00:38:53Z"}
+{"event": "issue", "id": "2026-12-22T00:38:54Z/issue/44136fa3", "kind": "event", "seq": 61, "source": "wfctl", "ts": "2026-12-22T00:38:54Z"}
+{"event": "issue", "id": "2026-12-22T00:41:12Z/issue/44136fa3", "kind": "event", "seq": 63, "source": "wfctl", "ts": "2026-12-22T00:41:12Z"}
+{"event": "issue", "id": "2026-12-22T00:41:32Z/issue/44136fa3", "kind": "event", "seq": 64, "source": "wfctl", "ts": "2026-12-22T00:41:32Z"}
+{"event": "notify-action", "id": "2026-12-22T00:41:32Z/notify-action/44136fa3", "kind": "event", "seq": 65, "source": "wfctl", "ts": "2026-12-22T00:41:32Z"}
+{"event": "issue", "id": "2026-12-22T00:41:33Z/issue/44136fa3", "kind": "event", "seq": 66, "source": "wfctl", "ts": "2026-12-22T00:41:33Z"}
+{"event": "notify-action", "id": "2026-12-22T00:41:33Z/notify-action/44136fa3", "kind": "event", "seq": 67, "source": "wfctl", "ts": "2026-12-22T00:41:33Z"}
+{"event": "issue", "id": "2026-12-22T00:41:34Z/issue/44136fa3", "kind": "event", "seq": 69, "source": "wfctl", "ts": "2026-12-22T00:41:34Z"}
+{"event": "session-restart", "id": "2026-12-22T00:41:44Z/session-restart/44136fa3", "kind": "event", "seq": 70, "source": "wfctl", "ts": "2026-12-22T00:41:44Z"}
+{"event": "prompt", "id": "2026-12-22T00:41:46Z/prompt/44136fa3", "kind": "event", "seq": 72, "source": "wfctl", "ts": "2026-12-22T00:41:46Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T00:41:46Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 71, "source": "wfctl", "ts": "2026-12-22T00:41:46Z"}
+{"continued": true, "event": "end", "id": "2026-12-22T00:41:55Z/end/33ad6f0d", "kind": "event", "seq": 73, "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T00:41:55Z"}
+{"event": "session-restart", "id": "2026-12-22T00:42:20Z/session-restart/44136fa3", "kind": "event", "seq": 74, "source": "wfctl", "ts": "2026-12-22T00:42:20Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T00:42:22Z/session-restart-send/996a5384", "kind": "event", "restart": true, "seq": 75, "source": "wfctl", "ts": "2026-12-22T00:42:22Z"}
+{"event": "prompt", "id": "2026-12-22T00:42:27Z/prompt/44136fa3", "kind": "event", "seq": 77, "source": "wfctl", "ts": "2026-12-22T00:42:27Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T00:42:27Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 76, "source": "wfctl", "ts": "2026-12-22T00:42:27Z"}
+{"event": "start", "id": "2026-12-22T00:42:29Z/start/46a84863", "kind": "event", "seq": 78, "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T00:42:29Z"}
+{"event": "prompt", "id": "2026-12-22T01:10:00Z/prompt/44136fa3", "kind": "event", "seq": 79, "source": "wfctl", "ts": "2026-12-22T01:10:00Z"}
+{"event": "issue", "id": "2026-12-22T01:10:21Z/issue/44136fa3", "kind": "event", "seq": 80, "source": "wfctl", "ts": "2026-12-22T01:10:21Z"}
+{"event": "prompt", "id": "2026-12-22T01:20:19Z/prompt/44136fa3", "kind": "event", "seq": 81, "source": "wfctl", "ts": "2026-12-22T01:20:19Z"}
+{"event": "issue", "id": "2026-12-22T01:20:28Z/issue/44136fa3", "kind": "event", "seq": 82, "source": "wfctl", "ts": "2026-12-22T01:20:28Z"}
+{"event": "issue", "id": "2026-12-22T01:20:29Z/issue/44136fa3", "kind": "event", "seq": 83, "source": "wfctl", "ts": "2026-12-22T01:20:29Z"}
+{"event": "issue", "id": "2026-12-22T01:22:20Z/issue/44136fa3", "kind": "event", "seq": 84, "source": "wfctl", "ts": "2026-12-22T01:22:20Z"}
+{"event": "issue", "id": "2026-12-22T01:22:21Z/issue/44136fa3", "kind": "event", "seq": 85, "source": "wfctl", "ts": "2026-12-22T01:22:21Z"}
+{"event": "prompt", "id": "2026-12-22T01:22:52Z/prompt/44136fa3", "kind": "event", "seq": 86, "source": "wfctl", "ts": "2026-12-22T01:22:52Z"}
+{"event": "issue", "id": "2026-12-22T01:22:54Z/issue/44136fa3", "kind": "event", "seq": 87, "source": "wfctl", "ts": "2026-12-22T01:22:54Z"}
+{"event": "notify-action", "id": "2026-12-22T01:22:54Z/notify-action/44136fa3", "kind": "event", "seq": 88, "source": "wfctl", "ts": "2026-12-22T01:22:54Z"}
+{"event": "issue", "id": "2026-12-22T01:22:56Z/issue/44136fa3", "kind": "event", "seq": 91, "source": "wfctl", "ts": "2026-12-22T01:22:56Z"}
+{"event": "notify-action", "id": "2026-12-22T01:22:56Z/notify-action/44136fa3", "kind": "event", "seq": 90, "source": "wfctl", "ts": "2026-12-22T01:22:56Z"}
+{"event": "issue", "id": "2026-12-22T01:22:57Z/issue/44136fa3", "kind": "event", "seq": 92, "source": "wfctl", "ts": "2026-12-22T01:22:57Z"}
+{"event": "issue", "id": "2026-12-22T01:23:55Z/issue/44136fa3", "kind": "event", "seq": 93, "source": "wfctl", "ts": "2026-12-22T01:23:55Z"}
+{"event": "issue", "id": "2026-12-22T01:23:56Z/issue/44136fa3", "kind": "event", "seq": 94, "source": "wfctl", "ts": "2026-12-22T01:23:56Z"}
+{"event": "issue", "id": "2026-12-22T01:23:57Z/issue/44136fa3", "kind": "event", "seq": 95, "source": "wfctl", "ts": "2026-12-22T01:23:57Z"}
+{"event": "issue", "id": "2026-12-22T01:23:58Z/issue/44136fa3", "kind": "event", "seq": 97, "source": "wfctl", "ts": "2026-12-22T01:23:58Z"}
+{"event": "issue", "id": "2026-12-22T01:24:12Z/issue/44136fa3", "kind": "event", "seq": 98, "source": "wfctl", "ts": "2026-12-22T01:24:12Z"}
+{"event": "issue", "id": "2026-12-22T01:24:13Z/issue/44136fa3", "kind": "event", "seq": 99, "source": "wfctl", "ts": "2026-12-22T01:24:13Z"}
+{"event": "issue", "id": "2026-12-22T01:24:14Z/issue/44136fa3", "kind": "event", "seq": 100, "source": "wfctl", "ts": "2026-12-22T01:24:14Z"}
+{"event": "issue", "id": "2026-12-22T01:24:15Z/issue/44136fa3", "kind": "event", "seq": 101, "source": "wfctl", "ts": "2026-12-22T01:24:15Z"}
+{"event": "issue", "id": "2026-12-22T01:24:16Z/issue/44136fa3", "kind": "event", "seq": 102, "source": "wfctl", "ts": "2026-12-22T01:24:16Z"}
+{"event": "issue", "id": "2026-12-22T01:24:17Z/issue/44136fa3", "kind": "event", "seq": 103, "source": "wfctl", "ts": "2026-12-22T01:24:17Z"}
+{"event": "session-restart", "id": "2026-12-22T01:24:24Z/session-restart/44136fa3", "kind": "event", "seq": 104, "source": "wfctl", "ts": "2026-12-22T01:24:24Z"}
+{"event": "prompt", "id": "2026-12-22T01:27:29Z/prompt/44136fa3", "kind": "event", "seq": 105, "source": "wfctl", "ts": "2026-12-22T01:27:29Z"}
+{"event": "prompt", "id": "2026-12-22T01:27:56Z/prompt/44136fa3", "kind": "event", "seq": 106, "source": "wfctl", "ts": "2026-12-22T01:27:56Z"}
+{"event": "prompt", "id": "2026-12-22T01:29:07Z/prompt/44136fa3", "kind": "event", "seq": 107, "source": "wfctl", "ts": "2026-12-22T01:29:07Z"}
+{"event": "session-restart", "id": "2026-12-22T01:30:38Z/session-restart/44136fa3", "kind": "event", "seq": 108, "source": "wfctl", "ts": "2026-12-22T01:30:38Z"}
+{"event": "prompt", "id": "2026-12-22T01:30:40Z/prompt/44136fa3", "kind": "event", "seq": 110, "source": "wfctl", "ts": "2026-12-22T01:30:40Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T01:30:40Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 109, "source": "wfctl", "ts": "2026-12-22T01:30:40Z"}
+{"continued": true, "event": "end", "id": "2026-12-22T01:31:05Z/end/33ad6f0d", "kind": "event", "seq": 111, "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T01:31:05Z"}
+{"event": "session-restart", "id": "2026-12-22T01:31:20Z/session-restart/44136fa3", "kind": "event", "seq": 112, "source": "wfctl", "ts": "2026-12-22T01:31:20Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T01:31:22Z/session-restart-send/996a5384", "kind": "event", "restart": true, "seq": 113, "source": "wfctl", "ts": "2026-12-22T01:31:22Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T01:31:27Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 114, "source": "wfctl", "ts": "2026-12-22T01:31:27Z"}
+{"event": "prompt", "id": "2026-12-22T01:31:28Z/prompt/44136fa3", "kind": "event", "seq": 115, "source": "wfctl", "ts": "2026-12-22T01:31:28Z"}
+{"event": "start", "id": "2026-12-22T01:31:30Z/start/46a84863", "kind": "event", "seq": 116, "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T01:31:30Z"}
+{"event": "prompt", "id": "2026-12-22T01:40:15Z/prompt/44136fa3", "kind": "event", "seq": 117, "source": "wfctl", "ts": "2026-12-22T01:40:15Z"}
+{"event": "issue", "id": "2026-12-22T01:40:41Z/issue/44136fa3", "kind": "event", "seq": 118, "source": "wfctl", "ts": "2026-12-22T01:40:41Z"}
+{"event": "issue", "id": "2026-12-22T01:40:42Z/issue/44136fa3", "kind": "event", "seq": 119, "source": "wfctl", "ts": "2026-12-22T01:40:42Z"}
+{"event": "issue", "id": "2026-12-22T01:40:43Z/issue/44136fa3", "kind": "event", "seq": 120, "source": "wfctl", "ts": "2026-12-22T01:40:43Z"}
+{"event": "issue", "id": "2026-12-22T01:40:44Z/issue/44136fa3", "kind": "event", "seq": 121, "source": "wfctl", "ts": "2026-12-22T01:40:44Z"}
+{"event": "issue", "id": "2026-12-22T01:40:45Z/issue/44136fa3", "kind": "event", "seq": 122, "source": "wfctl", "ts": "2026-12-22T01:40:45Z"}
+{"content_hash": "f29be78226c3af1997e03a46bfa19783d4f6ec9c7b798f3a7528f1784f94b6b0", "event": "install", "id": "2026-12-22T01:40:55Z/install/61281cc5", "kind": "event", "layer": "base", "seq": 123, "source": "wfctl", "source_commit": "bb328ad7b06d7244fba0dbc95ece4c14859d3f76", "source_kind": "directory", "ts": "2026-12-22T01:40:55Z", "wfctl_version": "0.34.0"}
+{"content_hash": "f29be78226c3af1997e03a46bfa19783d4f6ec9c7b798f3a7528f1784f94b6b0", "event": "install", "id": "2026-12-22T01:40:55Z/install/99239966", "kind": "event", "layer": "claude", "seq": 124, "source": "wfctl", "source_commit": "bb328ad7b06d7244fba0dbc95ece4c14859d3f76", "source_kind": "directory", "ts": "2026-12-22T01:40:55Z", "wfctl_version": "0.34.0"}
+{"event": "issue", "id": "2026-12-22T01:41:01Z/issue/44136fa3", "kind": "event", "seq": 125, "source": "wfctl", "ts": "2026-12-22T01:41:01Z"}
+{"event": "issue", "id": "2026-12-22T01:41:02Z/issue/44136fa3", "kind": "event", "seq": 127, "source": "wfctl", "ts": "2026-12-22T01:41:02Z"}
+{"event": "issue", "id": "2026-12-22T01:41:03Z/issue/44136fa3", "kind": "event", "seq": 128, "source": "wfctl", "ts": "2026-12-22T01:41:03Z"}
+{"event": "prompt", "id": "2026-12-22T01:41:51Z/prompt/44136fa3", "kind": "event", "seq": 129, "source": "wfctl", "ts": "2026-12-22T01:41:51Z"}
+{"event": "issue", "id": "2026-12-22T01:42:47Z/issue/44136fa3", "kind": "event", "seq": 131, "source": "wfctl", "ts": "2026-12-22T01:42:47Z"}
+{"event": "issue", "id": "2026-12-22T01:43:18Z/issue/44136fa3", "kind": "event", "seq": 132, "source": "wfctl", "ts": "2026-12-22T01:43:18Z"}
+{"event": "issue", "id": "2026-12-22T01:43:19Z/issue/44136fa3", "kind": "event", "seq": 133, "source": "wfctl", "ts": "2026-12-22T01:43:19Z"}
+{"event": "issue", "id": "2026-12-22T01:45:45Z/issue/44136fa3", "kind": "event", "seq": 136, "source": "wfctl", "ts": "2026-12-22T01:45:45Z"}
+{"event": "notify-action", "id": "2026-12-22T01:45:45Z/notify-action/44136fa3", "kind": "event", "seq": 135, "source": "wfctl", "ts": "2026-12-22T01:45:45Z"}
+{"event": "session-restart", "id": "2026-12-22T01:45:56Z/session-restart/44136fa3", "kind": "event", "seq": 137, "source": "wfctl", "ts": "2026-12-22T01:45:56Z"}
+{"event": "prompt", "id": "2026-12-22T01:49:13Z/prompt/44136fa3", "kind": "event", "seq": 138, "source": "wfctl", "ts": "2026-12-22T01:49:13Z"}
+{"event": "prompt", "id": "2026-12-22T01:49:28Z/prompt/44136fa3", "kind": "event", "seq": 139, "source": "wfctl", "ts": "2026-12-22T01:49:28Z"}
+{"event": "prompt", "id": "2026-12-22T01:49:43Z/prompt/44136fa3", "kind": "event", "seq": 140, "source": "wfctl", "ts": "2026-12-22T01:49:43Z"}
+{"event": "prompt", "id": "2026-12-22T01:51:10Z/prompt/44136fa3", "kind": "event", "seq": 141, "source": "wfctl", "ts": "2026-12-22T01:51:10Z"}
+{"event": "session-restart", "id": "2026-12-22T01:54:42Z/session-restart/44136fa3", "kind": "event", "seq": 142, "source": "wfctl", "ts": "2026-12-22T01:54:42Z"}
+{"event": "prompt", "id": "2026-12-22T01:54:44Z/prompt/44136fa3", "kind": "event", "seq": 144, "source": "wfctl", "ts": "2026-12-22T01:54:44Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T01:54:44Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 143, "source": "wfctl", "ts": "2026-12-22T01:54:44Z"}
+{"continued": true, "event": "end", "id": "2026-12-22T01:55:06Z/end/33ad6f0d", "kind": "event", "seq": 145, "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T01:55:06Z"}
+{"event": "prompt", "id": "2026-12-22T02:03:15Z/prompt/44136fa3", "kind": "event", "seq": 146, "source": "wfctl", "ts": "2026-12-22T02:03:15Z"}
+{"event": "start", "id": "2026-12-22T02:03:17Z/start/46a84863", "kind": "event", "seq": 147, "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T02:03:17Z"}
+{"event": "prompt", "id": "2026-12-22T02:32:14Z/prompt/44136fa3", "kind": "event", "seq": 148, "source": "wfctl", "ts": "2026-12-22T02:32:14Z"}
+{"event": "prompt", "id": "2026-12-22T02:32:54Z/prompt/44136fa3", "kind": "event", "seq": 149, "source": "wfctl", "ts": "2026-12-22T02:32:54Z"}
+{"event": "prompt", "id": "2026-12-22T02:52:13Z/prompt/44136fa3", "kind": "event", "seq": 150, "source": "wfctl", "ts": "2026-12-22T02:52:13Z"}
+{"event": "prompt", "id": "2026-12-22T02:59:38Z/prompt/44136fa3", "kind": "event", "seq": 151, "source": "wfctl", "ts": "2026-12-22T02:59:38Z"}
+{"event": "prompt", "id": "2026-12-22T03:02:39Z/prompt/44136fa3", "kind": "event", "seq": 152, "source": "wfctl", "ts": "2026-12-22T03:02:39Z"}
+{"event": "session-restart", "id": "2026-12-22T03:04:50Z/session-restart/44136fa3", "kind": "event", "seq": 153, "source": "wfctl", "ts": "2026-12-22T03:04:50Z"}
+{"event": "prompt", "id": "2026-12-22T03:04:53Z/prompt/44136fa3", "kind": "event", "seq": 154, "source": "wfctl", "ts": "2026-12-22T03:04:53Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T03:04:53Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 155, "source": "wfctl", "ts": "2026-12-22T03:04:53Z"}
+{"continued": true, "event": "end", "id": "2026-12-22T03:05:10Z/end/33ad6f0d", "kind": "event", "seq": 156, "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T03:05:10Z"}
+{"event": "session-restart", "id": "2026-12-22T03:05:20Z/session-restart/44136fa3", "kind": "event", "seq": 157, "source": "wfctl", "ts": "2026-12-22T03:05:20Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T03:05:22Z/session-restart-send/996a5384", "kind": "event", "restart": true, "seq": 158, "source": "wfctl", "ts": "2026-12-22T03:05:22Z"}
+{"event": "prompt", "id": "2026-12-22T03:05:28Z/prompt/44136fa3", "kind": "event", "seq": 160, "source": "wfctl", "ts": "2026-12-22T03:05:28Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T03:05:28Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 159, "source": "wfctl", "ts": "2026-12-22T03:05:28Z"}
+{"event": "start", "id": "2026-12-22T03:05:31Z/start/46a84863", "kind": "event", "seq": 161, "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T03:05:31Z"}
+{"event": "issue", "id": "2026-12-22T03:05:49Z/issue/44136fa3", "kind": "event", "seq": 162, "source": "wfctl", "ts": "2026-12-22T03:05:49Z"}
+{"event": "prompt", "id": "2026-12-22T03:30:44Z/prompt/44136fa3", "kind": "event", "seq": 163, "source": "wfctl", "ts": "2026-12-22T03:30:44Z"}
+{"event": "issue", "id": "2026-12-22T03:35:06Z/issue/44136fa3", "kind": "event", "seq": 164, "source": "wfctl", "ts": "2026-12-22T03:35:06Z"}
+{"event": "issue", "id": "2026-12-22T03:35:07Z/issue/44136fa3", "kind": "event", "seq": 165, "source": "wfctl", "ts": "2026-12-22T03:35:07Z"}
+{"event": "issue", "id": "2026-12-22T03:35:08Z/issue/44136fa3", "kind": "event", "seq": 166, "source": "wfctl", "ts": "2026-12-22T03:35:08Z"}
+{"event": "issue", "id": "2026-12-22T03:35:09Z/issue/44136fa3", "kind": "event", "seq": 167, "source": "wfctl", "ts": "2026-12-22T03:35:09Z"}
+{"event": "issue", "id": "2026-12-22T03:35:10Z/issue/44136fa3", "kind": "event", "seq": 168, "source": "wfctl", "ts": "2026-12-22T03:35:10Z"}
+{"event": "session-restart", "id": "2026-12-22T03:38:13Z/session-restart/44136fa3", "kind": "event", "seq": 169, "source": "wfctl", "ts": "2026-12-22T03:38:13Z"}
+{"event": "prompt", "id": "2026-12-22T03:38:15Z/prompt/44136fa3", "kind": "event", "seq": 171, "source": "wfctl", "ts": "2026-12-22T03:38:15Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T03:38:15Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 170, "source": "wfctl", "ts": "2026-12-22T03:38:15Z"}
+{"continued": true, "event": "end", "id": "2026-12-22T03:38:20Z/end/33ad6f0d", "kind": "event", "seq": 172, "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T03:38:20Z"}
+{"event": "session-restart", "id": "2026-12-22T03:38:37Z/session-restart/44136fa3", "kind": "event", "seq": 173, "source": "wfctl", "ts": "2026-12-22T03:38:37Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T03:38:39Z/session-restart-send/996a5384", "kind": "event", "restart": true, "seq": 174, "source": "wfctl", "ts": "2026-12-22T03:38:39Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T03:38:44Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 175, "source": "wfctl", "ts": "2026-12-22T03:38:44Z"}
+{"event": "prompt", "id": "2026-12-22T03:38:45Z/prompt/44136fa3", "kind": "event", "seq": 176, "source": "wfctl", "ts": "2026-12-22T03:38:45Z"}
+{"event": "start", "id": "2026-12-22T03:38:47Z/start/46a84863", "kind": "event", "seq": 177, "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T03:38:47Z"}
+{"event": "prompt", "id": "2026-12-22T03:43:31Z/prompt/44136fa3", "kind": "event", "seq": 178, "source": "wfctl", "ts": "2026-12-22T03:43:31Z"}
+{"event": "issue", "id": "2026-12-22T03:43:38Z/issue/44136fa3", "kind": "event", "seq": 179, "source": "wfctl", "ts": "2026-12-22T03:43:38Z"}
+{"event": "issue", "id": "2026-12-22T03:43:39Z/issue/44136fa3", "kind": "event", "seq": 180, "source": "wfctl", "ts": "2026-12-22T03:43:39Z"}
+{"event": "issue", "id": "2026-12-22T03:43:40Z/issue/44136fa3", "kind": "event", "seq": 181, "source": "wfctl", "ts": "2026-12-22T03:43:40Z"}
+{"event": "issue", "id": "2026-12-22T03:43:41Z/issue/44136fa3", "kind": "event", "seq": 182, "source": "wfctl", "ts": "2026-12-22T03:43:41Z"}
+{"event": "issue", "id": "2026-12-22T03:43:42Z/issue/44136fa3", "kind": "event", "seq": 183, "source": "wfctl", "ts": "2026-12-22T03:43:42Z"}
+{"event": "issue", "id": "2026-12-22T03:43:43Z/issue/44136fa3", "kind": "event", "seq": 184, "source": "wfctl", "ts": "2026-12-22T03:43:43Z"}
+{"event": "prompt", "id": "2026-12-22T03:48:59Z/prompt/44136fa3", "kind": "event", "seq": 185, "source": "wfctl", "ts": "2026-12-22T03:48:59Z"}
+{"event": "issue", "id": "2026-12-22T03:49:36Z/issue/44136fa3", "kind": "event", "seq": 186, "source": "wfctl", "ts": "2026-12-22T03:49:36Z"}
+{"event": "notify-action", "id": "2026-12-22T03:49:36Z/notify-action/44136fa3", "kind": "event", "seq": 187, "source": "wfctl", "ts": "2026-12-22T03:49:36Z"}
+{"event": "issue", "id": "2026-12-22T03:49:37Z/issue/44136fa3", "kind": "event", "seq": 188, "source": "wfctl", "ts": "2026-12-22T03:49:37Z"}
+{"event": "notify-action", "id": "2026-12-22T03:49:37Z/notify-action/44136fa3", "kind": "event", "seq": 189, "source": "wfctl", "ts": "2026-12-22T03:49:37Z"}
+{"event": "issue", "id": "2026-12-22T03:49:40Z/issue/44136fa3", "kind": "event", "seq": 190, "source": "wfctl", "ts": "2026-12-22T03:49:40Z"}
+{"event": "notify-action", "id": "2026-12-22T03:49:40Z/notify-action/44136fa3", "kind": "event", "seq": 191, "source": "wfctl", "ts": "2026-12-22T03:49:40Z"}
+{"event": "issue", "id": "2026-12-22T03:49:41Z/issue/44136fa3", "kind": "event", "seq": 192, "source": "wfctl", "ts": "2026-12-22T03:49:41Z"}
+{"event": "notify-action", "id": "2026-12-22T03:49:41Z/notify-action/44136fa3", "kind": "event", "seq": 193, "source": "wfctl", "ts": "2026-12-22T03:49:41Z"}
+{"event": "issue", "id": "2026-12-22T03:49:42Z/issue/44136fa3", "kind": "event", "seq": 194, "source": "wfctl", "ts": "2026-12-22T03:49:42Z"}
+{"event": "notify-action", "id": "2026-12-22T03:49:42Z/notify-action/44136fa3", "kind": "event", "seq": 195, "source": "wfctl", "ts": "2026-12-22T03:49:42Z"}
+{"event": "issue", "id": "2026-12-22T03:49:43Z/issue/44136fa3", "kind": "event", "seq": 196, "source": "wfctl", "ts": "2026-12-22T03:49:43Z"}
+{"event": "notify-action", "id": "2026-12-22T03:49:43Z/notify-action/44136fa3", "kind": "event", "seq": 197, "source": "wfctl", "ts": "2026-12-22T03:49:43Z"}
+{"event": "issue", "id": "2026-12-22T03:49:44Z/issue/44136fa3", "kind": "event", "seq": 198, "source": "wfctl", "ts": "2026-12-22T03:49:44Z"}
+{"event": "notify-action", "id": "2026-12-22T03:49:44Z/notify-action/44136fa3", "kind": "event", "seq": 199, "source": "wfctl", "ts": "2026-12-22T03:49:44Z"}
+{"event": "issue", "id": "2026-12-22T03:49:46Z/issue/44136fa3", "kind": "event", "seq": 200, "source": "wfctl", "ts": "2026-12-22T03:49:46Z"}
+{"event": "notify-action", "id": "2026-12-22T03:49:46Z/notify-action/44136fa3", "kind": "event", "seq": 201, "source": "wfctl", "ts": "2026-12-22T03:49:46Z"}
+{"event": "issue", "id": "2026-12-22T03:49:47Z/issue/44136fa3", "kind": "event", "seq": 202, "source": "wfctl", "ts": "2026-12-22T03:49:47Z"}
+{"event": "notify-action", "id": "2026-12-22T03:49:47Z/notify-action/44136fa3", "kind": "event", "seq": 203, "source": "wfctl", "ts": "2026-12-22T03:49:47Z"}
+{"event": "issue", "id": "2026-12-22T03:49:48Z/issue/44136fa3", "kind": "event", "seq": 204, "source": "wfctl", "ts": "2026-12-22T03:49:48Z"}
+{"event": "notify-action", "id": "2026-12-22T03:49:48Z/notify-action/44136fa3", "kind": "event", "seq": 205, "source": "wfctl", "ts": "2026-12-22T03:49:48Z"}
+{"event": "issue", "id": "2026-12-22T03:49:49Z/issue/44136fa3", "kind": "event", "seq": 206, "source": "wfctl", "ts": "2026-12-22T03:49:49Z"}
+{"event": "notify-action", "id": "2026-12-22T03:49:49Z/notify-action/44136fa3", "kind": "event", "seq": 207, "source": "wfctl", "ts": "2026-12-22T03:49:49Z"}
+{"event": "issue", "id": "2026-12-22T03:49:51Z/issue/44136fa3", "kind": "event", "seq": 208, "source": "wfctl", "ts": "2026-12-22T03:49:51Z"}
+{"event": "notify-action", "id": "2026-12-22T03:49:51Z/notify-action/44136fa3", "kind": "event", "seq": 209, "source": "wfctl", "ts": "2026-12-22T03:49:51Z"}
+{"event": "issue", "id": "2026-12-22T03:49:52Z/issue/44136fa3", "kind": "event", "seq": 210, "source": "wfctl", "ts": "2026-12-22T03:49:52Z"}
+{"event": "notify-action", "id": "2026-12-22T03:49:52Z/notify-action/44136fa3", "kind": "event", "seq": 211, "source": "wfctl", "ts": "2026-12-22T03:49:52Z"}
+{"event": "issue", "id": "2026-12-22T03:49:53Z/issue/44136fa3", "kind": "event", "seq": 212, "source": "wfctl", "ts": "2026-12-22T03:49:53Z"}
+{"event": "notify-action", "id": "2026-12-22T03:49:53Z/notify-action/44136fa3", "kind": "event", "seq": 213, "source": "wfctl", "ts": "2026-12-22T03:49:53Z"}
+{"event": "issue", "id": "2026-12-22T03:49:54Z/issue/44136fa3", "kind": "event", "seq": 214, "source": "wfctl", "ts": "2026-12-22T03:49:54Z"}
+{"event": "notify-action", "id": "2026-12-22T03:49:54Z/notify-action/44136fa3", "kind": "event", "seq": 215, "source": "wfctl", "ts": "2026-12-22T03:49:54Z"}
+{"event": "issue", "id": "2026-12-22T03:49:56Z/issue/44136fa3", "kind": "event", "seq": 216, "source": "wfctl", "ts": "2026-12-22T03:49:56Z"}
+{"event": "notify-action", "id": "2026-12-22T03:49:56Z/notify-action/44136fa3", "kind": "event", "seq": 217, "source": "wfctl", "ts": "2026-12-22T03:49:56Z"}
+{"event": "issue", "id": "2026-12-22T03:49:57Z/issue/44136fa3", "kind": "event", "seq": 218, "source": "wfctl", "ts": "2026-12-22T03:49:57Z"}
+{"event": "notify-action", "id": "2026-12-22T03:49:57Z/notify-action/44136fa3", "kind": "event", "seq": 219, "source": "wfctl", "ts": "2026-12-22T03:49:57Z"}
+{"event": "issue", "id": "2026-12-22T03:49:58Z/issue/44136fa3", "kind": "event", "seq": 220, "source": "wfctl", "ts": "2026-12-22T03:49:58Z"}
+{"event": "notify-action", "id": "2026-12-22T03:49:58Z/notify-action/44136fa3", "kind": "event", "seq": 221, "source": "wfctl", "ts": "2026-12-22T03:49:58Z"}
+{"event": "session-restart", "id": "2026-12-22T03:52:57Z/session-restart/44136fa3", "kind": "event", "seq": 222, "source": "wfctl", "ts": "2026-12-22T03:52:57Z"}
+{"event": "prompt", "id": "2026-12-22T03:52:59Z/prompt/44136fa3", "kind": "event", "seq": 224, "source": "wfctl", "ts": "2026-12-22T03:52:59Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T03:52:59Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 223, "source": "wfctl", "ts": "2026-12-22T03:52:59Z"}
+{"continued": true, "event": "end", "id": "2026-12-22T03:53:06Z/end/33ad6f0d", "kind": "event", "seq": 225, "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T03:53:06Z"}
+{"event": "session-restart", "id": "2026-12-22T03:53:29Z/session-restart/44136fa3", "kind": "event", "seq": 226, "source": "wfctl", "ts": "2026-12-22T03:53:29Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T03:53:31Z/session-restart-send/996a5384", "kind": "event", "restart": true, "seq": 227, "source": "wfctl", "ts": "2026-12-22T03:53:31Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T03:53:36Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 228, "source": "wfctl", "ts": "2026-12-22T03:53:36Z"}
+{"event": "prompt", "id": "2026-12-22T03:53:37Z/prompt/44136fa3", "kind": "event", "seq": 229, "source": "wfctl", "ts": "2026-12-22T03:53:37Z"}
+{"event": "start", "id": "2026-12-22T03:53:39Z/start/46a84863", "kind": "event", "seq": 230, "source": "wfctl", "step": "brainstorm", "ts": "2026-12-22T03:53:39Z"}
+{"event": "issue", "id": "2026-12-22T03:53:51Z/issue/44136fa3", "kind": "event", "seq": 231, "source": "wfctl", "ts": "2026-12-22T03:53:51Z"}
+{"event": "prompt", "id": "2026-12-22T04:05:35Z/prompt/44136fa3", "kind": "event", "seq": 232, "source": "wfctl", "ts": "2026-12-22T04:05:35Z"}
+{"event": "prompt", "id": "2026-12-22T04:08:27Z/prompt/44136fa3", "kind": "event", "seq": 233, "source": "wfctl", "ts": "2026-12-22T04:08:27Z"}
+{"event": "issue", "id": "2026-12-22T04:08:30Z/issue/44136fa3", "kind": "event", "seq": 234, "source": "wfctl", "ts": "2026-12-22T04:08:30Z"}
+{"event": "prompt", "id": "2026-12-22T04:19:30Z/prompt/44136fa3", "kind": "event", "seq": 235, "source": "wfctl", "ts": "2026-12-22T04:19:30Z"}
+{"event": "issue", "id": "2026-12-22T04:19:36Z/issue/44136fa3", "kind": "event", "seq": 236, "source": "wfctl", "ts": "2026-12-22T04:19:36Z"}
+{"event": "issue", "id": "2026-12-22T04:20:07Z/issue/44136fa3", "kind": "event", "seq": 237, "source": "wfctl", "ts": "2026-12-22T04:20:07Z"}
+{"event": "issue", "id": "2026-12-22T04:20:16Z/issue/44136fa3", "kind": "event", "seq": 238, "source": "wfctl", "ts": "2026-12-22T04:20:16Z"}
+{"event": "notify-action", "id": "2026-12-22T04:20:16Z/notify-action/44136fa3", "kind": "event", "seq": 239, "source": "wfctl", "ts": "2026-12-22T04:20:16Z"}
+{"event": "issue", "id": "2026-12-22T04:20:29Z/issue/44136fa3", "kind": "event", "seq": 240, "source": "wfctl", "ts": "2026-12-22T04:20:29Z"}
+{"event": "issue", "id": "2026-12-22T04:20:30Z/issue/44136fa3", "kind": "event", "seq": 243, "source": "wfctl", "ts": "2026-12-22T04:20:30Z"}
+{"event": "notify-action", "id": "2026-12-22T04:20:30Z/notify-action/44136fa3", "kind": "event", "seq": 242, "source": "wfctl", "ts": "2026-12-22T04:20:30Z"}
+{"event": "issue", "id": "2026-12-22T04:20:35Z/issue/44136fa3", "kind": "event", "seq": 244, "source": "wfctl", "ts": "2026-12-22T04:20:35Z"}
+{"event": "issue", "id": "2026-12-22T04:20:36Z/issue/44136fa3", "kind": "event", "seq": 246, "source": "wfctl", "ts": "2026-12-22T04:20:36Z"}
+{"event": "issue", "id": "2026-12-22T04:20:37Z/issue/44136fa3", "kind": "event", "seq": 247, "source": "wfctl", "ts": "2026-12-22T04:20:37Z"}
+{"event": "prompt", "id": "2026-12-22T05:22:02Z/prompt/44136fa3", "kind": "event", "seq": 248, "source": "wfctl", "ts": "2026-12-22T05:22:02Z"}
+{"dirty": false, "event": "verify", "exit": 0, "id": "2026-12-22T05:23:45Z/verify/648d2ed4", "inconclusive": false, "kind": "event", "seconds": 8.7, "seq": 249, "sha": "de83b8ee6dfacce32d42336456546ac5e84a626d", "source": "wfctl", "ts": "2026-12-22T05:23:45Z", "verify_kind": "light"}
+{"event": "session-restart", "id": "2026-12-22T05:25:17Z/session-restart/44136fa3", "kind": "event", "seq": 250, "source": "wfctl", "ts": "2026-12-22T05:25:17Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T05:25:19Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 251, "source": "wfctl", "ts": "2026-12-22T05:25:19Z"}
+{"event": "prompt", "id": "2026-12-22T05:25:20Z/prompt/44136fa3", "kind": "event", "seq": 252, "source": "wfctl", "ts": "2026-12-22T05:25:20Z"}
+{"continued": true, "event": "end", "id": "2026-12-22T05:25:25Z/end/75b86a04", "kind": "event", "seq": 253, "source": "wfctl", "step": "implement", "ts": "2026-12-22T05:25:25Z"}
+{"event": "session-restart", "id": "2026-12-22T05:25:50Z/session-restart/44136fa3", "kind": "event", "seq": 254, "source": "wfctl", "ts": "2026-12-22T05:25:50Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T05:25:52Z/session-restart-send/996a5384", "kind": "event", "restart": true, "seq": 255, "source": "wfctl", "ts": "2026-12-22T05:25:52Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T05:25:57Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 256, "source": "wfctl", "ts": "2026-12-22T05:25:57Z"}
+{"event": "prompt", "id": "2026-12-22T05:25:58Z/prompt/44136fa3", "kind": "event", "seq": 257, "source": "wfctl", "ts": "2026-12-22T05:25:58Z"}
+{"event": "start", "id": "2026-12-22T05:26:00Z/start/160914f1", "kind": "event", "seq": 258, "source": "wfctl", "step": "implement", "ts": "2026-12-22T05:26:00Z"}
+{"event": "prompt", "id": "2026-12-22T05:36:08Z/prompt/44136fa3", "kind": "event", "seq": 259, "source": "wfctl", "ts": "2026-12-22T05:36:08Z"}
+{"event": "issue", "id": "2026-12-22T05:36:13Z/issue/44136fa3", "kind": "event", "seq": 261, "source": "wfctl", "ts": "2026-12-22T05:36:13Z"}
+{"content_hash": "a32f6914bb42c633dd0b8589cdf37c5df98ff9a934e577a7c4cc0ed667482bbb", "event": "install", "id": "2026-12-22T05:37:06Z/install/0e22a2fa", "kind": "event", "layer": "base", "seq": 262, "source": "wfctl", "source_commit": "1bfd5761bd7c4e1f3c325f7b99b4582762f3843b", "source_kind": "directory", "ts": "2026-12-22T05:37:06Z", "wfctl_version": "0.34.0"}
+{"content_hash": "a32f6914bb42c633dd0b8589cdf37c5df98ff9a934e577a7c4cc0ed667482bbb", "event": "install", "id": "2026-12-22T05:37:06Z/install/4bb998ea", "kind": "event", "layer": "claude", "seq": 263, "source": "wfctl", "source_commit": "1bfd5761bd7c4e1f3c325f7b99b4582762f3843b", "source_kind": "directory", "ts": "2026-12-22T05:37:06Z", "wfctl_version": "0.34.0"}
+{"event": "issue", "id": "2026-12-22T05:37:08Z/issue/44136fa3", "kind": "event", "seq": 264, "source": "wfctl", "ts": "2026-12-22T05:37:08Z"}
+{"event": "issue", "id": "2026-12-22T05:37:14Z/issue/44136fa3", "kind": "event", "seq": 265, "source": "wfctl", "ts": "2026-12-22T05:37:14Z"}
+{"event": "notify-action", "id": "2026-12-22T05:37:14Z/notify-action/44136fa3", "kind": "event", "seq": 266, "source": "wfctl", "ts": "2026-12-22T05:37:14Z"}
+{"event": "issue", "id": "2026-12-22T05:37:21Z/issue/44136fa3", "kind": "event", "seq": 269, "source": "wfctl", "ts": "2026-12-22T05:37:21Z"}
+{"event": "notify-action", "id": "2026-12-22T05:37:21Z/notify-action/44136fa3", "kind": "event", "seq": 268, "source": "wfctl", "ts": "2026-12-22T05:37:21Z"}
+{"event": "review-start", "group": "security", "head": "bdb9cf395ea4ff531a5009a4e0b571a56b0c1b9e", "id": "2026-12-22T05:37:37Z/review-start/53caeeab", "kind": "event", "run": 1, "seq": 270, "source": "wfctl", "ts": "2026-12-22T05:37:37Z"}
+{"event": "prompt", "id": "2026-12-22T05:40:02Z/prompt/44136fa3", "kind": "event", "seq": 271, "source": "wfctl", "ts": "2026-12-22T05:40:02Z"}
+{"event": "prompt", "id": "2026-12-22T05:40:07Z/prompt/44136fa3", "kind": "event", "seq": 272, "source": "wfctl", "ts": "2026-12-22T05:40:07Z"}
+{"event": "prompt", "id": "2026-12-22T05:40:45Z/prompt/44136fa3", "kind": "event", "seq": 273, "source": "wfctl", "ts": "2026-12-22T05:40:45Z"}
+{"event": "review-relay", "group": "security", "id": "2026-12-22T05:41:19Z/review-relay/c9f72e32", "kind": "event", "run": 1, "seq": 274, "source": "wfctl", "ts": "2026-12-22T05:41:19Z"}
+{"event": "review-complete", "group": "security", "head": "bdb9cf395ea4ff531a5009a4e0b571a56b0c1b9e", "id": "2026-12-22T05:41:20Z/review-complete/53caeeab", "kind": "event", "run": 1, "seq": 276, "source": "wfctl", "ts": "2026-12-22T05:41:20Z"}
+{"event": "review-relay", "group": "security", "id": "2026-12-22T05:41:20Z/review-relay/c9f72e32", "kind": "event", "run": 1, "seq": 275, "source": "wfctl", "ts": "2026-12-22T05:41:20Z"}
+{"event": "review-start", "group": "code", "head": "cf95a2d1b43024758f70cdbb363c2bc6737cd665", "id": "2026-12-22T05:42:08Z/review-start/ab635204", "kind": "event", "run": 1, "seq": 277, "source": "wfctl", "ts": "2026-12-22T05:42:08Z"}
+{"event": "session-restart", "id": "2026-12-22T05:42:26Z/session-restart/44136fa3", "kind": "event", "seq": 278, "source": "wfctl", "ts": "2026-12-22T05:42:26Z"}
+{"event": "prompt", "id": "2026-12-22T05:43:59Z/prompt/44136fa3", "kind": "event", "seq": 279, "source": "wfctl", "ts": "2026-12-22T05:43:59Z"}
+{"event": "review-complete", "group": "code", "head": "cf95a2d1b43024758f70cdbb363c2bc6737cd665", "id": "2026-12-22T05:44:10Z/review-complete/ab635204", "kind": "event", "run": 1, "seq": 280, "source": "wfctl", "ts": "2026-12-22T05:44:10Z"}
+{"event": "session-restart", "id": "2026-12-22T05:44:37Z/session-restart/44136fa3", "kind": "event", "seq": 281, "source": "wfctl", "ts": "2026-12-22T05:44:37Z"}
+{"event": "prompt", "id": "2026-12-22T05:44:39Z/prompt/44136fa3", "kind": "event", "seq": 283, "source": "wfctl", "ts": "2026-12-22T05:44:39Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T05:44:39Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 282, "source": "wfctl", "ts": "2026-12-22T05:44:39Z"}
+{"continued": true, "event": "end", "id": "2026-12-22T05:44:47Z/end/ce0fc1a7", "kind": "event", "seq": 284, "source": "wfctl", "step": "implement", "ts": "2026-12-22T05:44:47Z"}
+{"event": "session-restart", "id": "2026-12-22T05:45:22Z/session-restart/44136fa3", "kind": "event", "seq": 285, "source": "wfctl", "ts": "2026-12-22T05:45:22Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T05:45:24Z/session-restart-send/996a5384", "kind": "event", "restart": true, "seq": 286, "source": "wfctl", "ts": "2026-12-22T05:45:24Z"}
+{"event": "prompt", "id": "2026-12-22T05:45:29Z/prompt/44136fa3", "kind": "event", "seq": 288, "source": "wfctl", "ts": "2026-12-22T05:45:29Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T05:45:29Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 287, "source": "wfctl", "ts": "2026-12-22T05:45:29Z"}
+{"event": "start", "id": "2026-12-22T05:45:31Z/start/160914f1", "kind": "event", "seq": 289, "source": "wfctl", "step": "implement", "ts": "2026-12-22T05:45:31Z"}
+{"dirty": false, "event": "verify", "exit": 0, "id": "2026-12-22T06:09:59Z/verify/83a8f9c4", "inconclusive": false, "kind": "event", "seconds": 1667.3, "seq": 290, "sha": "cf95a2d1b43024758f70cdbb363c2bc6737cd665", "source": "wfctl", "ts": "2026-12-22T06:09:59Z", "verify_kind": "full"}
+{"event": "prompt", "id": "2026-12-22T06:10:00Z/prompt/44136fa3", "kind": "event", "seq": 291, "source": "wfctl", "ts": "2026-12-22T06:10:00Z"}
+{"event": "prompt", "id": "2026-12-22T12:35:37Z/prompt/44136fa3", "kind": "event", "seq": 292, "source": "wfctl", "ts": "2026-12-22T12:35:37Z"}
+{"event": "prompt", "id": "2026-12-22T12:38:27Z/prompt/44136fa3", "kind": "event", "seq": 293, "source": "wfctl", "ts": "2026-12-22T12:38:27Z"}
+{"event": "issue", "id": "2026-12-22T12:38:32Z/issue/44136fa3", "kind": "event", "seq": 294, "source": "wfctl", "ts": "2026-12-22T12:38:32Z"}
+{"event": "issue", "id": "2026-12-22T12:38:33Z/issue/44136fa3", "kind": "event", "seq": 295, "source": "wfctl", "ts": "2026-12-22T12:38:33Z"}
+{"dirty": false, "event": "verify", "exit": 0, "id": "2026-12-22T12:42:27Z/verify/f347f4cf", "inconclusive": false, "kind": "event", "seconds": 1.4, "seq": 296, "sha": "421235e2805d05ec4057332fec614e6d596b5b8f", "source": "wfctl", "ts": "2026-12-22T12:42:27Z", "verify_kind": "light"}
+{"event": "review-start", "group": "security", "head": "421235e2805d05ec4057332fec614e6d596b5b8f", "id": "2026-12-22T12:42:36Z/review-start/04852ce5", "kind": "event", "run": 2, "seq": 297, "source": "wfctl", "ts": "2026-12-22T12:42:36Z"}
+{"event": "session-restart", "id": "2026-12-22T12:43:04Z/session-restart/44136fa3", "kind": "event", "seq": 298, "source": "wfctl", "ts": "2026-12-22T12:43:04Z"}
+{"event": "prompt", "id": "2026-12-22T12:44:41Z/prompt/44136fa3", "kind": "event", "seq": 299, "source": "wfctl", "ts": "2026-12-22T12:44:41Z"}
+{"event": "review-relay", "group": "security", "id": "2026-12-22T12:44:43Z/review-relay/44448c49", "kind": "event", "run": 2, "seq": 300, "source": "wfctl", "ts": "2026-12-22T12:44:43Z"}
+{"event": "prompt", "id": "2026-12-22T12:44:45Z/prompt/44136fa3", "kind": "event", "seq": 301, "source": "wfctl", "ts": "2026-12-22T12:44:45Z"}
+{"event": "prompt", "id": "2026-12-22T12:44:55Z/prompt/44136fa3", "kind": "event", "seq": 302, "source": "wfctl", "ts": "2026-12-22T12:44:55Z"}
+{"event": "session-restart", "id": "2026-12-22T12:45:00Z/session-restart/44136fa3", "kind": "event", "seq": 303, "source": "wfctl", "ts": "2026-12-22T12:45:00Z"}
+{"event": "prompt", "id": "2026-12-22T12:45:02Z/prompt/44136fa3", "kind": "event", "seq": 305, "source": "wfctl", "ts": "2026-12-22T12:45:02Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T12:45:02Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 304, "source": "wfctl", "ts": "2026-12-22T12:45:02Z"}
+{"continued": true, "event": "end", "id": "2026-12-22T12:45:15Z/end/7fcf8ef6", "kind": "event", "seq": 306, "source": "wfctl", "step": "implement", "ts": "2026-12-22T12:45:15Z"}
+{"event": "prompt", "id": "2026-12-22T12:45:16Z/prompt/44136fa3", "kind": "event", "seq": 307, "source": "wfctl", "ts": "2026-12-22T12:45:16Z"}
+{"event": "review-complete", "group": "security", "head": "421235e2805d05ec4057332fec614e6d596b5b8f", "id": "2026-12-22T12:45:19Z/review-complete/04852ce5", "kind": "event", "run": 2, "seq": 309, "source": "wfctl", "ts": "2026-12-22T12:45:19Z"}
+{"event": "review-relay", "group": "security", "id": "2026-12-22T12:45:19Z/review-relay/44448c49", "kind": "event", "run": 2, "seq": 308, "source": "wfctl", "ts": "2026-12-22T12:45:19Z"}
+{"event": "session-restart", "id": "2026-12-22T12:46:01Z/session-restart/44136fa3", "kind": "event", "seq": 310, "source": "wfctl", "ts": "2026-12-22T12:46:01Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T12:46:03Z/session-restart-send/996a5384", "kind": "event", "restart": true, "seq": 311, "source": "wfctl", "ts": "2026-12-22T12:46:03Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T12:46:08Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 312, "source": "wfctl", "ts": "2026-12-22T12:46:08Z"}
+{"event": "prompt", "id": "2026-12-22T12:46:09Z/prompt/44136fa3", "kind": "event", "seq": 313, "source": "wfctl", "ts": "2026-12-22T12:46:09Z"}
+{"event": "start", "id": "2026-12-22T12:46:11Z/start/160914f1", "kind": "event", "seq": 314, "source": "wfctl", "step": "implement", "ts": "2026-12-22T12:46:11Z"}
+{"event": "prompt", "id": "2026-12-22T13:04:06Z/prompt/44136fa3", "kind": "event", "seq": 315, "source": "wfctl", "ts": "2026-12-22T13:04:06Z"}
+{"event": "issue", "id": "2026-12-22T13:04:16Z/issue/44136fa3", "kind": "event", "seq": 316, "source": "wfctl", "ts": "2026-12-22T13:04:16Z"}
+{"event": "issue", "id": "2026-12-22T13:04:51Z/issue/44136fa3", "kind": "event", "seq": 317, "source": "wfctl", "ts": "2026-12-22T13:04:51Z"}
+{"event": "issue", "id": "2026-12-22T13:05:03Z/issue/44136fa3", "kind": "event", "seq": 318, "source": "wfctl", "ts": "2026-12-22T13:05:03Z"}
+{"event": "notify-action", "id": "2026-12-22T13:05:03Z/notify-action/44136fa3", "kind": "event", "seq": 319, "source": "wfctl", "ts": "2026-12-22T13:05:03Z"}
+{"event": "issue", "id": "2026-12-22T13:05:04Z/issue/44136fa3", "kind": "event", "seq": 320, "source": "wfctl", "ts": "2026-12-22T13:05:04Z"}
+{"event": "prompt", "id": "2026-12-22T13:09:52Z/prompt/44136fa3", "kind": "event", "seq": 321, "source": "wfctl", "ts": "2026-12-22T13:09:52Z"}
+{"dirty": false, "event": "verify", "exit": 0, "id": "2026-12-22T13:12:27Z/verify/dc97270f", "inconclusive": true, "kind": "event", "seconds": 1791.1, "seq": 322, "sha": "421235e2805d05ec4057332fec614e6d596b5b8f", "source": "wfctl", "ts": "2026-12-22T13:12:27Z", "verify_kind": "full"}
+{"event": "prompt", "id": "2026-12-22T13:13:18Z/prompt/44136fa3", "kind": "event", "seq": 323, "source": "wfctl", "ts": "2026-12-22T13:13:18Z"}
+{"event": "issue", "id": "2026-12-22T13:14:13Z/issue/44136fa3", "kind": "event", "seq": 324, "source": "wfctl", "ts": "2026-12-22T13:14:13Z"}
+{"event": "issue", "id": "2026-12-22T13:14:35Z/issue/44136fa3", "kind": "event", "seq": 325, "source": "wfctl", "ts": "2026-12-22T13:14:35Z"}
+{"event": "notify-action", "id": "2026-12-22T13:14:35Z/notify-action/44136fa3", "kind": "event", "seq": 326, "source": "wfctl", "ts": "2026-12-22T13:14:35Z"}
+{"dirty": false, "event": "verify", "exit": 0, "id": "2026-12-22T13:14:37Z/verify/748d3b20", "inconclusive": false, "kind": "event", "seconds": 1.5, "seq": 327, "sha": "0c4a043005dcd8b712a96f37dd6fd0575226be7a", "source": "wfctl", "ts": "2026-12-22T13:14:37Z", "verify_kind": "light"}
+{"event": "review-start", "group": "security", "head": "0c4a043005dcd8b712a96f37dd6fd0575226be7a", "id": "2026-12-22T13:14:39Z/review-start/967e4c7b", "kind": "event", "run": 3, "seq": 328, "source": "wfctl", "ts": "2026-12-22T13:14:39Z"}
+{"event": "session-restart", "id": "2026-12-22T13:15:02Z/session-restart/44136fa3", "kind": "event", "seq": 329, "source": "wfctl", "ts": "2026-12-22T13:15:02Z"}
+{"event": "prompt", "id": "2026-12-22T13:16:39Z/prompt/44136fa3", "kind": "event", "seq": 330, "source": "wfctl", "ts": "2026-12-22T13:16:39Z"}
+{"event": "review-relay", "group": "security", "id": "2026-12-22T13:16:41Z/review-relay/e995fc70", "kind": "event", "run": 3, "seq": 331, "source": "wfctl", "ts": "2026-12-22T13:16:41Z"}
+{"event": "prompt", "id": "2026-12-22T13:16:48Z/prompt/44136fa3", "kind": "event", "seq": 332, "source": "wfctl", "ts": "2026-12-22T13:16:48Z"}
+{"event": "review-relay", "group": "security", "id": "2026-12-22T13:16:50Z/review-relay/e995fc70", "kind": "event", "run": 3, "seq": 333, "source": "wfctl", "ts": "2026-12-22T13:16:50Z"}
+{"event": "prompt", "id": "2026-12-22T13:17:04Z/prompt/44136fa3", "kind": "event", "seq": 334, "source": "wfctl", "ts": "2026-12-22T13:17:04Z"}
+{"event": "review-complete", "group": "security", "head": "0c4a043005dcd8b712a96f37dd6fd0575226be7a", "id": "2026-12-22T13:17:06Z/review-complete/967e4c7b", "kind": "event", "run": 3, "seq": 335, "source": "wfctl", "ts": "2026-12-22T13:17:06Z"}
+{"event": "prompt", "id": "2026-12-22T13:17:07Z/prompt/44136fa3", "kind": "event", "seq": 336, "source": "wfctl", "ts": "2026-12-22T13:17:07Z"}
+{"event": "session-restart", "id": "2026-12-22T13:17:31Z/session-restart/44136fa3", "kind": "event", "seq": 337, "source": "wfctl", "ts": "2026-12-22T13:17:31Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T13:17:33Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 338, "source": "wfctl", "ts": "2026-12-22T13:17:33Z"}
+{"event": "prompt", "id": "2026-12-22T13:17:34Z/prompt/44136fa3", "kind": "event", "seq": 339, "source": "wfctl", "ts": "2026-12-22T13:17:34Z"}
+{"continued": true, "event": "end", "id": "2026-12-22T13:17:41Z/end/7fcf8ef6", "kind": "event", "seq": 340, "source": "wfctl", "step": "implement", "ts": "2026-12-22T13:17:41Z"}
+{"event": "session-restart", "id": "2026-12-22T13:18:20Z/session-restart/44136fa3", "kind": "event", "seq": 341, "source": "wfctl", "ts": "2026-12-22T13:18:20Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T13:18:23Z/session-restart-send/996a5384", "kind": "event", "restart": true, "seq": 342, "source": "wfctl", "ts": "2026-12-22T13:18:23Z"}
+{"event": "prompt", "id": "2026-12-22T13:18:28Z/prompt/44136fa3", "kind": "event", "seq": 344, "source": "wfctl", "ts": "2026-12-22T13:18:28Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T13:18:28Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 343, "source": "wfctl", "ts": "2026-12-22T13:18:28Z"}
+{"event": "start", "id": "2026-12-22T13:18:32Z/start/160914f1", "kind": "event", "seq": 345, "source": "wfctl", "step": "implement", "ts": "2026-12-22T13:18:32Z"}
+{"event": "prompt", "id": "2026-12-22T13:19:41Z/prompt/44136fa3", "kind": "event", "seq": 346, "source": "wfctl", "ts": "2026-12-22T13:19:41Z"}
+{"event": "issue", "id": "2026-12-22T13:19:54Z/issue/44136fa3", "kind": "event", "seq": 347, "source": "wfctl", "ts": "2026-12-22T13:19:54Z"}
+{"event": "issue", "id": "2026-12-22T13:19:55Z/issue/44136fa3", "kind": "event", "seq": 348, "source": "wfctl", "ts": "2026-12-22T13:19:55Z"}
+{"event": "prompt", "id": "2026-12-22T13:24:55Z/prompt/44136fa3", "kind": "event", "seq": 349, "source": "wfctl", "ts": "2026-12-22T13:24:55Z"}
+{"event": "issue", "id": "2026-12-22T13:26:09Z/issue/44136fa3", "kind": "event", "seq": 350, "source": "wfctl", "ts": "2026-12-22T13:26:09Z"}
+{"event": "issue", "id": "2026-12-22T13:26:10Z/issue/44136fa3", "kind": "event", "seq": 351, "source": "wfctl", "ts": "2026-12-22T13:26:10Z"}
+{"event": "prompt", "id": "2026-12-22T13:26:32Z/prompt/44136fa3", "kind": "event", "seq": 352, "source": "wfctl", "ts": "2026-12-22T13:26:32Z"}
+{"dirty": false, "event": "verify", "exit": 0, "id": "2026-12-22T13:27:24Z/verify/f5ddd353", "inconclusive": false, "kind": "event", "seconds": 1.5, "seq": 353, "sha": "e6b3f2845a1cea4cc0045e6fa83b069112e2d40b", "source": "wfctl", "ts": "2026-12-22T13:27:24Z", "verify_kind": "light"}
+{"event": "review-start", "group": "security", "head": "e6b3f2845a1cea4cc0045e6fa83b069112e2d40b", "id": "2026-12-22T13:27:34Z/review-start/015a6f5d", "kind": "event", "run": 4, "seq": 354, "source": "wfctl", "ts": "2026-12-22T13:27:34Z"}
+{"event": "session-restart", "id": "2026-12-22T13:28:35Z/session-restart/44136fa3", "kind": "event", "seq": 355, "source": "wfctl", "ts": "2026-12-22T13:28:35Z"}
+{"event": "prompt", "id": "2026-12-22T13:30:44Z/prompt/44136fa3", "kind": "event", "seq": 356, "source": "wfctl", "ts": "2026-12-22T13:30:44Z"}
+{"event": "review-relay", "group": "security", "id": "2026-12-22T13:30:48Z/review-relay/8959d2bb", "kind": "event", "run": 4, "seq": 357, "source": "wfctl", "ts": "2026-12-22T13:30:48Z"}
+{"event": "review-relay", "group": "security", "id": "2026-12-22T13:30:49Z/review-relay/8959d2bb", "kind": "event", "run": 4, "seq": 358, "source": "wfctl", "ts": "2026-12-22T13:30:49Z"}
+{"event": "prompt", "id": "2026-12-22T13:31:14Z/prompt/44136fa3", "kind": "event", "seq": 359, "source": "wfctl", "ts": "2026-12-22T13:31:14Z"}
+{"event": "prompt", "id": "2026-12-22T13:31:32Z/prompt/44136fa3", "kind": "event", "seq": 360, "source": "wfctl", "ts": "2026-12-22T13:31:32Z"}
+{"event": "review-complete", "group": "security", "head": "e6b3f2845a1cea4cc0045e6fa83b069112e2d40b", "id": "2026-12-22T13:31:34Z/review-complete/015a6f5d", "kind": "event", "run": 4, "seq": 361, "source": "wfctl", "ts": "2026-12-22T13:31:34Z"}
+{"event": "session-restart", "id": "2026-12-22T13:32:20Z/session-restart/44136fa3", "kind": "event", "seq": 362, "source": "wfctl", "ts": "2026-12-22T13:32:20Z"}
+{"event": "prompt", "id": "2026-12-22T13:32:22Z/prompt/44136fa3", "kind": "event", "seq": 364, "source": "wfctl", "ts": "2026-12-22T13:32:22Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T13:32:22Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 363, "source": "wfctl", "ts": "2026-12-22T13:32:22Z"}
+{"continued": true, "event": "end", "id": "2026-12-22T13:32:26Z/end/7fcf8ef6", "kind": "event", "seq": 365, "source": "wfctl", "step": "implement", "ts": "2026-12-22T13:32:26Z"}
+{"event": "session-restart", "id": "2026-12-22T13:32:55Z/session-restart/44136fa3", "kind": "event", "seq": 366, "source": "wfctl", "ts": "2026-12-22T13:32:55Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T13:32:57Z/session-restart-send/996a5384", "kind": "event", "restart": true, "seq": 367, "source": "wfctl", "ts": "2026-12-22T13:32:57Z"}
+{"event": "prompt", "id": "2026-12-22T13:33:02Z/prompt/44136fa3", "kind": "event", "seq": 369, "source": "wfctl", "ts": "2026-12-22T13:33:02Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T13:33:02Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 368, "source": "wfctl", "ts": "2026-12-22T13:33:02Z"}
+{"event": "start", "id": "2026-12-22T13:33:04Z/start/160914f1", "kind": "event", "seq": 370, "source": "wfctl", "step": "implement", "ts": "2026-12-22T13:33:04Z"}
+{"event": "prompt", "id": "2026-12-22T13:34:32Z/prompt/44136fa3", "kind": "event", "seq": 371, "source": "wfctl", "ts": "2026-12-22T13:34:32Z"}
+{"dirty": true, "event": "verify", "exit": 0, "id": "2026-12-22T13:39:38Z/verify/f5ddd353", "inconclusive": false, "kind": "event", "seconds": 1.6, "seq": 372, "sha": "e6b3f2845a1cea4cc0045e6fa83b069112e2d40b", "source": "wfctl", "ts": "2026-12-22T13:39:38Z", "verify_kind": "light"}
+{"event": "review-start", "group": "code", "head": "728b67e02907f46f661f128b2f5f7c6983c4cf3c", "id": "2026-12-22T13:40:00Z/review-start/730e2d7c", "kind": "event", "run": 2, "seq": 373, "source": "wfctl", "ts": "2026-12-22T13:40:00Z"}
+{"event": "session-restart", "id": "2026-12-22T13:40:39Z/session-restart/44136fa3", "kind": "event", "seq": 374, "source": "wfctl", "ts": "2026-12-22T13:40:39Z"}
+{"event": "prompt", "id": "2026-12-22T13:42:43Z/prompt/44136fa3", "kind": "event", "seq": 375, "source": "wfctl", "ts": "2026-12-22T13:42:43Z"}
+{"event": "review-relay", "group": "code", "id": "2026-12-22T13:42:46Z/review-relay/06b60743", "kind": "event", "run": 2, "seq": 376, "source": "wfctl", "ts": "2026-12-22T13:42:46Z"}
+{"event": "prompt", "id": "2026-12-22T13:43:05Z/prompt/44136fa3", "kind": "event", "seq": 377, "source": "wfctl", "ts": "2026-12-22T13:43:05Z"}
+{"event": "review-relay", "group": "code", "id": "2026-12-22T13:43:07Z/review-relay/06b60743", "kind": "event", "run": 2, "seq": 378, "source": "wfctl", "ts": "2026-12-22T13:43:07Z"}
+{"event": "prompt", "id": "2026-12-22T13:43:23Z/prompt/44136fa3", "kind": "event", "seq": 379, "source": "wfctl", "ts": "2026-12-22T13:43:23Z"}
+{"event": "prompt", "id": "2026-12-22T13:43:47Z/prompt/44136fa3", "kind": "event", "seq": 380, "source": "wfctl", "ts": "2026-12-22T13:43:47Z"}
+{"event": "review-complete", "group": "code", "head": "728b67e02907f46f661f128b2f5f7c6983c4cf3c", "id": "2026-12-22T13:43:50Z/review-complete/730e2d7c", "kind": "event", "run": 2, "seq": 381, "source": "wfctl", "ts": "2026-12-22T13:43:50Z"}
+{"event": "session-restart", "id": "2026-12-22T13:44:29Z/session-restart/44136fa3", "kind": "event", "seq": 382, "source": "wfctl", "ts": "2026-12-22T13:44:29Z"}
+{"event": "prompt", "id": "2026-12-22T13:44:31Z/prompt/44136fa3", "kind": "event", "seq": 384, "source": "wfctl", "ts": "2026-12-22T13:44:31Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T13:44:31Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 383, "source": "wfctl", "ts": "2026-12-22T13:44:31Z"}
+{"continued": true, "event": "end", "id": "2026-12-22T13:44:37Z/end/117b27a0", "kind": "event", "seq": 385, "source": "wfctl", "step": "implement", "ts": "2026-12-22T13:44:37Z"}
+{"event": "session-restart", "id": "2026-12-22T13:45:24Z/session-restart/44136fa3", "kind": "event", "seq": 386, "source": "wfctl", "ts": "2026-12-22T13:45:24Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T13:45:26Z/session-restart-send/996a5384", "kind": "event", "restart": true, "seq": 387, "source": "wfctl", "ts": "2026-12-22T13:45:26Z"}
+{"event": "prompt", "id": "2026-12-22T13:45:31Z/prompt/44136fa3", "kind": "event", "seq": 389, "source": "wfctl", "ts": "2026-12-22T13:45:31Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T13:45:31Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 388, "source": "wfctl", "ts": "2026-12-22T13:45:31Z"}
+{"event": "start", "id": "2026-12-22T13:45:34Z/start/160914f1", "kind": "event", "seq": 390, "source": "wfctl", "step": "implement", "ts": "2026-12-22T13:45:34Z"}
+{"event": "issue", "id": "2026-12-22T13:45:45Z/issue/44136fa3", "kind": "event", "seq": 391, "source": "wfctl", "ts": "2026-12-22T13:45:45Z"}
+{"event": "prompt", "id": "2026-12-22T14:14:01Z/prompt/44136fa3", "kind": "event", "seq": 393, "source": "wfctl", "ts": "2026-12-22T14:14:01Z"}
+{"dirty": false, "event": "verify", "exit": 0, "id": "2026-12-22T14:14:01Z/verify/c16fe81b", "inconclusive": false, "kind": "event", "seconds": 2041.1, "seq": 392, "sha": "728b67e02907f46f661f128b2f5f7c6983c4cf3c", "source": "wfctl", "ts": "2026-12-22T14:14:01Z", "verify_kind": "full"}
+{"event": "prompt", "id": "2026-12-22T14:15:24Z/prompt/44136fa3", "kind": "event", "seq": 394, "source": "wfctl", "ts": "2026-12-22T14:15:24Z"}
+{"event": "issue", "id": "2026-12-22T14:17:06Z/issue/44136fa3", "kind": "event", "seq": 395, "source": "wfctl", "ts": "2026-12-22T14:17:06Z"}
+{"event": "issue", "id": "2026-12-22T14:17:07Z/issue/44136fa3", "kind": "event", "seq": 396, "source": "wfctl", "ts": "2026-12-22T14:17:07Z"}
+{"event": "issue", "id": "2026-12-22T14:17:08Z/issue/44136fa3", "kind": "event", "seq": 397, "source": "wfctl", "ts": "2026-12-22T14:17:08Z"}
+{"event": "session-restart", "id": "2026-12-22T14:19:27Z/session-restart/44136fa3", "kind": "event", "seq": 398, "source": "wfctl", "ts": "2026-12-22T14:19:27Z"}
+{"event": "prompt", "id": "2026-12-22T14:19:29Z/prompt/44136fa3", "kind": "event", "seq": 400, "source": "wfctl", "ts": "2026-12-22T14:19:29Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T14:19:29Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 399, "source": "wfctl", "ts": "2026-12-22T14:19:29Z"}
+{"continued": true, "event": "end", "id": "2026-12-22T14:20:02Z/end/27f21ff1", "kind": "event", "seq": 401, "source": "wfctl", "step": "implement", "ts": "2026-12-22T14:20:02Z"}
+{"event": "session-restart", "id": "2026-12-22T14:20:07Z/session-restart/44136fa3", "kind": "event", "seq": 402, "source": "wfctl", "ts": "2026-12-22T14:20:07Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T14:20:09Z/session-restart-send/996a5384", "kind": "event", "restart": true, "seq": 403, "source": "wfctl", "ts": "2026-12-22T14:20:09Z"}
+{"event": "prompt", "id": "2026-12-22T14:20:14Z/prompt/44136fa3", "kind": "event", "seq": 405, "source": "wfctl", "ts": "2026-12-22T14:20:14Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T14:20:14Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 404, "source": "wfctl", "ts": "2026-12-22T14:20:14Z"}
+{"event": "start", "id": "2026-12-22T14:20:16Z/start/160914f1", "kind": "event", "seq": 406, "source": "wfctl", "step": "implement", "ts": "2026-12-22T14:20:16Z"}
+{"event": "prompt", "id": "2026-12-22T14:21:17Z/prompt/44136fa3", "kind": "event", "seq": 407, "source": "wfctl", "ts": "2026-12-22T14:21:17Z"}
+{"added": 1, "approved": "prompt", "authorization": 1, "delivery": 1, "event": "review-authorize", "id": "2026-12-22T14:21:20Z/review-authorize/a2ea887c", "issue": "1304", "kind": "event", "reason": "one more security round on the final corrections", "seq": 408, "source": "wfctl", "ts": "2026-12-22T14:21:20Z"}
+{"event": "review-start", "group": "security", "head": "149cfc0a1c2f6d8e40a125f30be41f6ab2ec1046", "id": "2026-12-22T14:21:22Z/review-start/147f3f55", "kind": "event", "run": 5, "seq": 409, "source": "wfctl", "ts": "2026-12-22T14:21:22Z"}
+{"event": "prompt", "id": "2026-12-22T14:24:26Z/prompt/44136fa3", "kind": "event", "seq": 410, "source": "wfctl", "ts": "2026-12-22T14:24:26Z"}
+{"event": "review-relay", "group": "security", "id": "2026-12-22T14:24:28Z/review-relay/6578804f", "kind": "event", "run": 5, "seq": 411, "source": "wfctl", "ts": "2026-12-22T14:24:28Z"}
+{"event": "prompt", "id": "2026-12-22T14:24:42Z/prompt/44136fa3", "kind": "event", "seq": 412, "source": "wfctl", "ts": "2026-12-22T14:24:42Z"}
+{"event": "prompt", "id": "2026-12-22T14:25:02Z/prompt/44136fa3", "kind": "event", "seq": 413, "source": "wfctl", "ts": "2026-12-22T14:25:02Z"}
+{"event": "review-relay", "group": "security", "id": "2026-12-22T14:25:04Z/review-relay/6578804f", "kind": "event", "run": 5, "seq": 414, "source": "wfctl", "ts": "2026-12-22T14:25:04Z"}
+{"event": "prompt", "id": "2026-12-22T14:25:11Z/prompt/44136fa3", "kind": "event", "seq": 415, "source": "wfctl", "ts": "2026-12-22T14:25:11Z"}
+{"event": "review-complete", "group": "security", "head": "149cfc0a1c2f6d8e40a125f30be41f6ab2ec1046", "id": "2026-12-22T14:25:13Z/review-complete/147f3f55", "kind": "event", "run": 5, "seq": 416, "source": "wfctl", "ts": "2026-12-22T14:25:13Z"}
+{"event": "review-start", "group": "code", "head": "149cfc0a1c2f6d8e40a125f30be41f6ab2ec1046", "id": "2026-12-22T14:25:27Z/review-start/741a31e4", "kind": "event", "run": 3, "seq": 417, "source": "wfctl", "ts": "2026-12-22T14:25:27Z"}
+{"event": "prompt", "id": "2026-12-22T14:27:54Z/prompt/44136fa3", "kind": "event", "seq": 418, "source": "wfctl", "ts": "2026-12-22T14:27:54Z"}
+{"event": "review-relay", "group": "code", "id": "2026-12-22T14:27:57Z/review-relay/de572a53", "kind": "event", "run": 3, "seq": 419, "source": "wfctl", "ts": "2026-12-22T14:27:57Z"}
+{"event": "prompt", "id": "2026-12-22T14:28:10Z/prompt/44136fa3", "kind": "event", "seq": 420, "source": "wfctl", "ts": "2026-12-22T14:28:10Z"}
+{"event": "prompt", "id": "2026-12-22T14:28:19Z/prompt/44136fa3", "kind": "event", "seq": 421, "source": "wfctl", "ts": "2026-12-22T14:28:19Z"}
+{"event": "review-relay", "group": "code", "id": "2026-12-22T14:28:21Z/review-relay/de572a53", "kind": "event", "run": 3, "seq": 422, "source": "wfctl", "ts": "2026-12-22T14:28:21Z"}
+{"event": "session-restart", "id": "2026-12-22T14:28:27Z/session-restart/44136fa3", "kind": "event", "seq": 423, "source": "wfctl", "ts": "2026-12-22T14:28:27Z"}
+{"event": "prompt", "id": "2026-12-22T14:28:33Z/prompt/44136fa3", "kind": "event", "seq": 424, "source": "wfctl", "ts": "2026-12-22T14:28:33Z"}
+{"event": "review-complete", "group": "code", "head": "149cfc0a1c2f6d8e40a125f30be41f6ab2ec1046", "id": "2026-12-22T14:28:35Z/review-complete/741a31e4", "kind": "event", "run": 3, "seq": 425, "source": "wfctl", "ts": "2026-12-22T14:28:35Z"}
+{"event": "issue", "id": "2026-12-22T14:28:56Z/issue/44136fa3", "kind": "event", "seq": 426, "source": "wfctl", "ts": "2026-12-22T14:28:56Z"}
+{"event": "issue", "id": "2026-12-22T14:28:57Z/issue/44136fa3", "kind": "event", "seq": 428, "source": "wfctl", "ts": "2026-12-22T14:28:57Z"}
+{"event": "session-restart", "id": "2026-12-22T14:31:03Z/session-restart/44136fa3", "kind": "event", "seq": 429, "source": "wfctl", "ts": "2026-12-22T14:31:03Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T14:31:05Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 430, "source": "wfctl", "ts": "2026-12-22T14:31:05Z"}
+{"event": "prompt", "id": "2026-12-22T14:31:06Z/prompt/44136fa3", "kind": "event", "seq": 431, "source": "wfctl", "ts": "2026-12-22T14:31:06Z"}
+{"continued": true, "event": "end", "id": "2026-12-22T14:31:13Z/end/27f21ff1", "kind": "event", "seq": 432, "source": "wfctl", "step": "implement", "ts": "2026-12-22T14:31:13Z"}
+{"event": "session-restart", "id": "2026-12-22T14:32:08Z/session-restart/44136fa3", "kind": "event", "seq": 433, "source": "wfctl", "ts": "2026-12-22T14:32:08Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T14:32:11Z/session-restart-send/996a5384", "kind": "event", "restart": true, "seq": 434, "source": "wfctl", "ts": "2026-12-22T14:32:11Z"}
+{"event": "prompt", "id": "2026-12-22T14:32:16Z/prompt/44136fa3", "kind": "event", "seq": 436, "source": "wfctl", "ts": "2026-12-22T14:32:16Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T14:32:16Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 435, "source": "wfctl", "ts": "2026-12-22T14:32:16Z"}
+{"event": "start", "id": "2026-12-22T14:32:19Z/start/160914f1", "kind": "event", "seq": 437, "source": "wfctl", "step": "implement", "ts": "2026-12-22T14:32:19Z"}
+{"event": "prompt", "id": "2026-12-22T14:36:32Z/prompt/44136fa3", "kind": "event", "seq": 438, "source": "wfctl", "ts": "2026-12-22T14:36:32Z"}
+{"event": "issue", "id": "2026-12-22T14:36:47Z/issue/44136fa3", "kind": "event", "seq": 439, "source": "wfctl", "ts": "2026-12-22T14:36:47Z"}
+{"event": "issue", "id": "2026-12-22T14:37:00Z/issue/44136fa3", "kind": "event", "seq": 440, "source": "wfctl", "ts": "2026-12-22T14:37:00Z"}
+{"event": "issue", "id": "2026-12-22T14:37:01Z/issue/44136fa3", "kind": "event", "seq": 441, "source": "wfctl", "ts": "2026-12-22T14:37:01Z"}
+{"event": "issue", "id": "2026-12-22T14:37:02Z/issue/44136fa3", "kind": "event", "seq": 442, "source": "wfctl", "ts": "2026-12-22T14:37:02Z"}
+{"event": "issue", "id": "2026-12-22T14:37:03Z/issue/44136fa3", "kind": "event", "seq": 443, "source": "wfctl", "ts": "2026-12-22T14:37:03Z"}
+{"event": "prompt", "id": "2026-12-22T14:56:51Z/prompt/44136fa3", "kind": "event", "seq": 445, "source": "wfctl", "ts": "2026-12-22T14:56:51Z"}
+{"dirty": false, "event": "verify", "exit": 0, "id": "2026-12-22T14:56:51Z/verify/a3edf905", "inconclusive": false, "kind": "event", "seconds": 2263.5, "seq": 444, "sha": "149cfc0a1c2f6d8e40a125f30be41f6ab2ec1046", "source": "wfctl", "ts": "2026-12-22T14:56:51Z", "verify_kind": "full"}
+{"event": "prompt", "id": "2026-12-22T14:56:54Z/prompt/44136fa3", "kind": "event", "seq": 446, "source": "wfctl", "ts": "2026-12-22T14:56:54Z"}
+{"event": "prompt", "id": "2026-12-22T14:56:59Z/prompt/44136fa3", "kind": "event", "seq": 447, "source": "wfctl", "ts": "2026-12-22T14:56:59Z"}
+{"event": "prompt", "id": "2026-12-22T14:59:16Z/prompt/44136fa3", "kind": "event", "seq": 448, "source": "wfctl", "ts": "2026-12-22T14:59:16Z"}
+{"event": "issue", "id": "2026-12-22T14:59:34Z/issue/44136fa3", "kind": "event", "seq": 450, "source": "wfctl", "ts": "2026-12-22T14:59:34Z"}
+{"event": "issue", "id": "2026-12-22T14:59:35Z/issue/44136fa3", "kind": "event", "seq": 451, "source": "wfctl", "ts": "2026-12-22T14:59:35Z"}
+{"event": "issue", "id": "2026-12-22T14:59:36Z/issue/44136fa3", "kind": "event", "seq": 452, "source": "wfctl", "ts": "2026-12-22T14:59:36Z"}
+{"event": "issue", "id": "2026-12-22T14:59:42Z/issue/44136fa3", "kind": "event", "seq": 453, "source": "wfctl", "ts": "2026-12-22T14:59:42Z"}
+{"event": "issue", "id": "2026-12-22T14:59:43Z/issue/44136fa3", "kind": "event", "seq": 454, "source": "wfctl", "ts": "2026-12-22T14:59:43Z"}
+{"event": "issue", "id": "2026-12-22T14:59:51Z/issue/44136fa3", "kind": "event", "seq": 455, "source": "wfctl", "ts": "2026-12-22T14:59:51Z"}
+{"event": "issue", "id": "2026-12-22T14:59:52Z/issue/44136fa3", "kind": "event", "seq": 456, "source": "wfctl", "ts": "2026-12-22T14:59:52Z"}
+{"event": "issue", "id": "2026-12-22T14:59:53Z/issue/44136fa3", "kind": "event", "seq": 457, "source": "wfctl", "ts": "2026-12-22T14:59:53Z"}
+{"event": "issue", "id": "2026-12-22T14:59:54Z/issue/44136fa3", "kind": "event", "seq": 458, "source": "wfctl", "ts": "2026-12-22T14:59:54Z"}
+{"event": "issue", "id": "2026-12-22T15:00:02Z/issue/44136fa3", "kind": "event", "seq": 459, "source": "wfctl", "ts": "2026-12-22T15:00:02Z"}
+{"event": "issue", "id": "2026-12-22T15:00:13Z/issue/44136fa3", "kind": "event", "seq": 460, "source": "wfctl", "ts": "2026-12-22T15:00:13Z"}
+{"event": "issue", "id": "2026-12-22T15:00:14Z/issue/44136fa3", "kind": "event", "seq": 461, "source": "wfctl", "ts": "2026-12-22T15:00:14Z"}
+{"event": "issue", "id": "2026-12-22T15:00:16Z/issue/44136fa3", "kind": "event", "seq": 462, "source": "wfctl", "ts": "2026-12-22T15:00:16Z"}
+{"event": "issue", "id": "2026-12-22T15:00:17Z/issue/44136fa3", "kind": "event", "seq": 463, "source": "wfctl", "ts": "2026-12-22T15:00:17Z"}
+{"event": "issue", "id": "2026-12-22T15:00:18Z/issue/44136fa3", "kind": "event", "seq": 464, "source": "wfctl", "ts": "2026-12-22T15:00:18Z"}
+{"event": "issue", "id": "2026-12-22T15:00:19Z/issue/44136fa3", "kind": "event", "seq": 465, "source": "wfctl", "ts": "2026-12-22T15:00:19Z"}
+{"event": "session-restart", "id": "2026-12-22T15:03:07Z/session-restart/44136fa3", "kind": "event", "seq": 466, "source": "wfctl", "ts": "2026-12-22T15:03:07Z"}
+{"event": "prompt", "id": "2026-12-22T15:03:09Z/prompt/44136fa3", "kind": "event", "seq": 468, "source": "wfctl", "ts": "2026-12-22T15:03:09Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T15:03:09Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 467, "source": "wfctl", "ts": "2026-12-22T15:03:09Z"}
+{"continued": true, "event": "end", "id": "2026-12-22T15:03:24Z/end/7c6f6a29", "kind": "event", "seq": 469, "source": "wfctl", "step": "implement", "ts": "2026-12-22T15:03:24Z"}
+{"event": "session-restart", "id": "2026-12-22T15:03:53Z/session-restart/44136fa3", "kind": "event", "seq": 470, "source": "wfctl", "ts": "2026-12-22T15:03:53Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T15:03:55Z/session-restart-send/996a5384", "kind": "event", "restart": true, "seq": 471, "source": "wfctl", "ts": "2026-12-22T15:03:55Z"}
+{"event": "prompt", "id": "2026-12-22T15:04:00Z/prompt/44136fa3", "kind": "event", "seq": 473, "source": "wfctl", "ts": "2026-12-22T15:04:00Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T15:04:00Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 472, "source": "wfctl", "ts": "2026-12-22T15:04:00Z"}
+{"event": "start", "id": "2026-12-22T15:04:04Z/start/160914f1", "kind": "event", "seq": 474, "source": "wfctl", "step": "implement", "ts": "2026-12-22T15:04:04Z"}
+{"event": "prompt", "id": "2026-12-22T15:24:31Z/prompt/44136fa3", "kind": "event", "seq": 475, "source": "wfctl", "ts": "2026-12-22T15:24:31Z"}
+{"event": "prompt", "id": "2026-12-22T15:24:38Z/prompt/44136fa3", "kind": "event", "seq": 476, "source": "wfctl", "ts": "2026-12-22T15:24:38Z"}
+{"event": "prompt", "id": "2026-12-22T15:27:22Z/prompt/44136fa3", "kind": "event", "seq": 477, "source": "wfctl", "ts": "2026-12-22T15:27:22Z"}
+{"event": "prompt", "id": "2026-12-22T15:29:21Z/prompt/44136fa3", "kind": "event", "seq": 478, "source": "wfctl", "ts": "2026-12-22T15:29:21Z"}
+{"event": "issue", "id": "2026-12-22T15:29:33Z/issue/44136fa3", "kind": "event", "seq": 479, "source": "wfctl", "ts": "2026-12-22T15:29:33Z"}
+{"event": "issue", "id": "2026-12-22T15:29:34Z/issue/44136fa3", "kind": "event", "seq": 480, "source": "wfctl", "ts": "2026-12-22T15:29:34Z"}
+{"event": "issue", "id": "2026-12-22T15:29:35Z/issue/44136fa3", "kind": "event", "seq": 481, "source": "wfctl", "ts": "2026-12-22T15:29:35Z"}
+{"event": "issue", "id": "2026-12-22T15:29:56Z/issue/44136fa3", "kind": "event", "seq": 482, "source": "wfctl", "ts": "2026-12-22T15:29:56Z"}
+{"event": "issue", "id": "2026-12-22T15:29:57Z/issue/44136fa3", "kind": "event", "seq": 483, "source": "wfctl", "ts": "2026-12-22T15:29:57Z"}
+{"event": "issue", "id": "2026-12-22T15:29:58Z/issue/44136fa3", "kind": "event", "seq": 484, "source": "wfctl", "ts": "2026-12-22T15:29:58Z"}
+{"event": "issue", "id": "2026-12-22T15:30:09Z/issue/44136fa3", "kind": "event", "seq": 485, "source": "wfctl", "ts": "2026-12-22T15:30:09Z"}
+{"event": "issue", "id": "2026-12-22T15:30:47Z/issue/44136fa3", "kind": "event", "seq": 486, "source": "wfctl", "ts": "2026-12-22T15:30:47Z"}
+{"event": "notify-action", "id": "2026-12-22T15:30:47Z/notify-action/44136fa3", "kind": "event", "seq": 487, "source": "wfctl", "ts": "2026-12-22T15:30:47Z"}
+{"event": "issue", "id": "2026-12-22T15:30:49Z/issue/44136fa3", "kind": "event", "seq": 488, "source": "wfctl", "ts": "2026-12-22T15:30:49Z"}
+{"event": "notify-action", "id": "2026-12-22T15:30:49Z/notify-action/44136fa3", "kind": "event", "seq": 489, "source": "wfctl", "ts": "2026-12-22T15:30:49Z"}
+{"event": "issue", "id": "2026-12-22T15:30:51Z/issue/44136fa3", "kind": "event", "seq": 490, "source": "wfctl", "ts": "2026-12-22T15:30:51Z"}
+{"event": "notify-action", "id": "2026-12-22T15:30:51Z/notify-action/44136fa3", "kind": "event", "seq": 491, "source": "wfctl", "ts": "2026-12-22T15:30:51Z"}
+{"event": "issue", "id": "2026-12-22T15:30:57Z/issue/44136fa3", "kind": "event", "seq": 492, "source": "wfctl", "ts": "2026-12-22T15:30:57Z"}
+{"event": "notify-action", "id": "2026-12-22T15:30:57Z/notify-action/44136fa3", "kind": "event", "seq": 493, "source": "wfctl", "ts": "2026-12-22T15:30:57Z"}
+{"event": "notify-action", "id": "2026-12-22T15:31:35Z/notify-action/44136fa3", "kind": "event", "seq": 494, "source": "wfctl", "ts": "2026-12-22T15:31:35Z"}
+{"event": "notify-action", "id": "2026-12-22T15:31:50Z/notify-action/44136fa3", "kind": "event", "seq": 495, "source": "wfctl", "ts": "2026-12-22T15:31:50Z"}
+{"dirty": false, "event": "verify", "exit": 0, "id": "2026-12-22T15:39:31Z/verify/a8017dab", "inconclusive": false, "kind": "event", "seconds": 2550.4, "seq": 496, "sha": "cbd6332da8730a30a0b442cf89cb8816a194a32a", "source": "wfctl", "ts": "2026-12-22T15:39:31Z", "verify_kind": "full"}
+{"event": "prompt", "id": "2026-12-22T15:39:32Z/prompt/44136fa3", "kind": "event", "seq": 497, "source": "wfctl", "ts": "2026-12-22T15:39:32Z"}
+{"event": "prompt", "id": "2026-12-22T15:39:39Z/prompt/44136fa3", "kind": "event", "seq": 498, "source": "wfctl", "ts": "2026-12-22T15:39:39Z"}
+{"event": "notify-action", "id": "2026-12-22T15:40:02Z/notify-action/44136fa3", "kind": "event", "seq": 499, "source": "wfctl", "ts": "2026-12-22T15:40:02Z"}
+{"event": "session-restart", "id": "2026-12-22T15:40:13Z/session-restart/44136fa3", "kind": "event", "seq": 500, "source": "wfctl", "ts": "2026-12-22T15:40:13Z"}
+{"event": "prompt", "id": "2026-12-22T15:40:15Z/prompt/44136fa3", "kind": "event", "seq": 502, "source": "wfctl", "ts": "2026-12-22T15:40:15Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T15:40:15Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 501, "source": "wfctl", "ts": "2026-12-22T15:40:15Z"}
+{"continued": true, "event": "end", "id": "2026-12-22T15:40:22Z/end/b99c2ad5", "kind": "event", "seq": 503, "source": "wfctl", "step": "review", "ts": "2026-12-22T15:40:22Z"}
+{"event": "session-restart", "id": "2026-12-22T15:40:48Z/session-restart/44136fa3", "kind": "event", "seq": 504, "source": "wfctl", "ts": "2026-12-22T15:40:48Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T15:40:50Z/session-restart-send/996a5384", "kind": "event", "restart": true, "seq": 505, "source": "wfctl", "ts": "2026-12-22T15:40:50Z"}
+{"event": "prompt", "id": "2026-12-22T15:40:56Z/prompt/44136fa3", "kind": "event", "seq": 507, "source": "wfctl", "ts": "2026-12-22T15:40:56Z"}
+{"event": "session-restart-send", "exit": 0, "id": "2026-12-22T15:40:56Z/session-restart-send/dede129c", "kind": "event", "restart": false, "seq": 506, "source": "wfctl", "ts": "2026-12-22T15:40:56Z"}
+{"event": "start", "id": "2026-12-22T15:40:59Z/start/31f190ce", "kind": "event", "seq": 508, "source": "wfctl", "step": "review", "ts": "2026-12-22T15:40:59Z"}
+{"event": "prompt", "id": "2026-12-22T15:43:00Z/prompt/44136fa3", "kind": "event", "seq": 509, "source": "wfctl", "ts": "2026-12-22T15:43:00Z"}
+{"event": "review-sign-off", "id": "2026-12-22T15:43:09Z/review-sign-off/83a258b9", "kind": "event", "seq": 510, "sha": "cbd6332da8730a30a0b442cf89cb8816a194a32a", "source": "wfctl", "ts": "2026-12-22T15:43:09Z"}
+{"event": "notify-action", "id": "2026-12-22T15:43:16Z/notify-action/44136fa3", "kind": "event", "seq": 511, "source": "wfctl", "ts": "2026-12-22T15:43:16Z"}
+{"event": "notify-action", "id": "2026-12-22T15:43:42Z/notify-action/44136fa3", "kind": "event", "seq": 512, "source": "wfctl", "ts": "2026-12-22T15:43:42Z"}
 {"event": "pr-open", "id": "pr/1372", "kind": "event", "number": 1372, "source": "tracker", "ts": "2026-12-22T15:44:09Z"}
+{"event": "notify-action", "id": "2026-12-22T15:44:22Z/notify-action/44136fa3", "kind": "event", "seq": 513, "source": "wfctl", "ts": "2026-12-22T15:44:22Z"}
+{"event": "prompt", "id": "2026-12-22T16:01:44Z/prompt/44136fa3", "kind": "event", "seq": 514, "source": "wfctl", "ts": "2026-12-22T16:01:44Z"}
+{"event": "prompt", "id": "2026-12-22T16:09:46Z/prompt/44136fa3", "kind": "event", "seq": 515, "source": "wfctl", "ts": "2026-12-22T16:09:46Z"}
+{"event": "prompt", "id": "2026-12-22T16:12:49Z/prompt/44136fa3", "kind": "event", "seq": 516, "source": "wfctl", "ts": "2026-12-22T16:12:49Z"}
+{"event": "prompt", "id": "2026-12-22T16:24:39Z/prompt/44136fa3", "kind": "event", "seq": 517, "source": "wfctl", "ts": "2026-12-22T16:24:39Z"}
+{"event": "prompt", "id": "2026-12-22T16:25:03Z/prompt/44136fa3", "kind": "event", "seq": 518, "source": "wfctl", "ts": "2026-12-22T16:25:03Z"}
 {"branch": "1304-history-selection", "cutoff": "2026-12-22T05:44:13Z", "extractor": "wfctl 0.34.0", "head": "cf95a2d1b43024758f70cdbb363c2bc6737cd665", "id": "2026-12-22T05:44:13Z", "kind": "extraction", "layers": {"base": {"content_hash": "a32f6914bb42c633dd0b8589cdf37c5df98ff9a934e577a7c4cc0ed667482bbb", "installed_at": "2026-12-22T05:37:06.815108+00:00", "wfctl_version": "0.34.0"}, "claude": {"content_hash": "a32f6914bb42c633dd0b8589cdf37c5df98ff9a934e577a7c4cc0ed667482bbb", "installed_at": "2026-12-22T05:37:06.815108+00:00", "wfctl_version": "0.34.0"}}, "source": "wfctl", "trunk_config": "47c31662a48c32975004f716c5b8b31d0b94acc7", "ts": "2026-12-22T05:44:13Z"}
 {"branch": "1304-history-selection", "cutoff": "2026-12-22T13:27:20Z", "extractor": "wfctl 0.34.0", "head": "0c4a043005dcd8b712a96f37dd6fd0575226be7a", "id": "2026-12-22T13:27:20Z", "kind": "extraction", "layers": {"base": {"content_hash": "a32f6914bb42c633dd0b8589cdf37c5df98ff9a934e577a7c4cc0ed667482bbb", "installed_at": "2026-12-22T05:37:06.815108+00:00", "wfctl_version": "0.34.0"}, "claude": {"content_hash": "a32f6914bb42c633dd0b8589cdf37c5df98ff9a934e577a7c4cc0ed667482bbb", "installed_at": "2026-12-22T05:37:06.815108+00:00", "wfctl_version": "0.34.0"}}, "source": "wfctl", "trunk_config": "47c31662a48c32975004f716c5b8b31d0b94acc7", "ts": "2026-12-22T13:27:20Z"}
 {"branch": "1304-history-selection", "cutoff": "2026-12-22T13:32:00Z", "extractor": "wfctl 0.34.0", "head": "e6b3f2845a1cea4cc0045e6fa83b069112e2d40b", "id": "2026-12-22T13:32:00Z", "kind": "extraction", "layers": {"base": {"content_hash": "a32f6914bb42c633dd0b8589cdf37c5df98ff9a934e577a7c4cc0ed667482bbb", "installed_at": "2026-12-22T05:37:06.815108+00:00", "wfctl_version": "0.34.0"}, "claude": {"content_hash": "a32f6914bb42c633dd0b8589cdf37c5df98ff9a934e577a7c4cc0ed667482bbb", "installed_at": "2026-12-22T05:37:06.815108+00:00", "wfctl_version": "0.34.0"}}, "source": "wfctl", "trunk_config": "47c31662a48c32975004f716c5b8b31d0b94acc7", "ts": "2026-12-22T13:32:00Z"}
 {"branch": "1304-history-selection", "cutoff": "2026-12-22T13:44:14Z", "extractor": "wfctl 0.34.0", "head": "728b67e02907f46f661f128b2f5f7c6983c4cf3c", "id": "2026-12-22T13:44:14Z", "kind": "extraction", "layers": {"base": {"content_hash": "a32f6914bb42c633dd0b8589cdf37c5df98ff9a934e577a7c4cc0ed667482bbb", "installed_at": "2026-12-22T05:37:06.815108+00:00", "wfctl_version": "0.34.0"}, "claude": {"content_hash": "a32f6914bb42c633dd0b8589cdf37c5df98ff9a934e577a7c4cc0ed667482bbb", "installed_at": "2026-12-22T05:37:06.815108+00:00", "wfctl_version": "0.34.0"}}, "source": "wfctl", "trunk_config": "47c31662a48c32975004f716c5b8b31d0b94acc7", "ts": "2026-12-22T13:44:14Z"}
 {"branch": "1304-history-selection", "cutoff": "2026-12-22T14:28:37Z", "extractor": "wfctl 0.34.0", "head": "149cfc0a1c2f6d8e40a125f30be41f6ab2ec1046", "id": "2026-12-22T14:28:37Z", "kind": "extraction", "layers": {"base": {"content_hash": "a32f6914bb42c633dd0b8589cdf37c5df98ff9a934e577a7c4cc0ed667482bbb", "installed_at": "2026-12-22T05:37:06.815108+00:00", "wfctl_version": "0.34.0"}, "claude": {"content_hash": "a32f6914bb42c633dd0b8589cdf37c5df98ff9a934e577a7c4cc0ed667482bbb", "installed_at": "2026-12-22T05:37:06.815108+00:00", "wfctl_version": "0.34.0"}}, "source": "wfctl", "trunk_config": "47c31662a48c32975004f716c5b8b31d0b94acc7", "ts": "2026-12-22T14:28:37Z"}
 {"branch": "1304-history-selection", "cutoff": "2026-12-22T15:44:09Z", "extractor": "wfctl 0.34.0", "head": "cbd6332da8730a30a0b442cf89cb8816a194a32a", "id": "2026-12-22T15:44:09Z", "kind": "extraction", "layers": {"base": {"content_hash": "a32f6914bb42c633dd0b8589cdf37c5df98ff9a934e577a7c4cc0ed667482bbb", "installed_at": "2026-12-22T05:37:06.815108+00:00", "wfctl_version": "0.34.0"}, "claude": {"content_hash": "a32f6914bb42c633dd0b8589cdf37c5df98ff9a934e577a7c4cc0ed667482bbb", "installed_at": "2026-12-22T05:37:06.815108+00:00", "wfctl_version": "0.34.0"}}, "source": "wfctl", "trunk_config": "47c31662a48c32975004f716c5b8b31d0b94acc7", "ts": "2026-12-22T15:44:09Z"}
+{"branch": "1304-history-selection", "cutoff": "2026-12-22T20:06:28Z", "extractor": "wfctl 0.34.0", "head": "cbd6332da8730a30a0b442cf89cb8816a194a32a", "id": "2026-12-22T20:06:28Z", "kind": "extraction", "layers": {"base": {"content_hash": "a32f6914bb42c633dd0b8589cdf37c5df98ff9a934e577a7c4cc0ed667482bbb", "installed_at": "2026-12-22T05:37:06.815108+00:00", "wfctl_version": "0.34.0"}, "claude": {"content_hash": "a32f6914bb42c633dd0b8589cdf37c5df98ff9a934e577a7c4cc0ed667482bbb", "installed_at": "2026-12-22T05:37:06.815108+00:00", "wfctl_version": "0.34.0"}}, "source": "wfctl", "trunk_config": "47c31662a48c32975004f716c5b8b31d0b94acc7", "ts": "2026-12-22T20:06:28Z"}
 {"id": "ae792931030d52b2e", "kind": "final-context", "session": "cc30d9fb-ad9a-4d65-ab9e-72ac85788456", "source": "agent", "subagent": "ae792931030d52b2e", "tokens": 172939, "ts": "2026-12-22T01:27:28.965Z"}
 {"id": "a8c7d42b34b14f72d", "kind": "final-context", "session": "cc30d9fb-ad9a-4d65-ab9e-72ac85788456", "source": "agent", "subagent": "a8c7d42b34b14f72d", "tokens": 153005, "ts": "2026-12-22T01:27:56.541Z"}
 {"id": "ac4883ec9b4a89d50", "kind": "final-context", "session": "cc30d9fb-ad9a-4d65-ab9e-72ac85788456", "source": "agent", "subagent": "ac4883ec9b4a89d50", "tokens": 204197, "ts": "2026-12-22T01:29:06.836Z"}
@@ -1571,7 +1593,7 @@
 {"availability": "measured", "group": "code", "id": "code/2", "kind": "finding-table", "run": 2, "slots": ["c1", "c2", "c3", "c4"], "source": "review", "ts": "2026-12-22T14:19:09Z"}
 {"availability": "measured", "group": "security", "id": "security/5", "kind": "finding-table", "run": 5, "slots": ["s1", "s2", "s3", "s4"], "source": "review", "ts": "2026-12-22T14:25:26Z"}
 {"availability": "measured", "group": "code", "id": "code/3", "kind": "finding-table", "run": 3, "slots": ["c1", "c2", "c3", "c4"], "source": "review", "ts": "2026-12-22T14:29:12Z"}
-{"id": "2.1.354", "kind": "host", "records": 6573, "source": "agent", "ts": null, "version": "2.1.354"}
+{"id": "2.1.354", "kind": "host", "records": 6806, "source": "agent", "ts": null, "version": "2.1.354"}
 {"id": "c5d7f028-9a75-4052-8a57-db8363de9360/2026-12-22T00:33:48/0.34.0", "kind": "install", "origin": "working copy", "session": "c5d7f028-9a75-4052-8a57-db8363de9360", "source": "agent", "ts": "2026-12-22T00:33:48.482Z", "version": "0.34.0"}
 {"id": "d67c2f29-4aaf-4bd3-86b6-742d787b100b/2026-12-22T05:37:08/0.34.0", "kind": "install", "origin": "working copy", "session": "d67c2f29-4aaf-4bd3-86b6-742d787b100b", "source": "agent", "ts": "2026-12-22T05:37:08.915Z", "version": "0.34.0"}
 {"id": "01c11c74-ee45-468f-a43e-f2da5a9bf58c", "kind": "prompt", "origin": "recorded", "sender": "person", "session": "f9a1192e-f2b0-4626-ae6a-72bbbcaf40f2", "source": "agent", "ts": "2026-12-21T22:56:12.507Z", "turn": 1, "wait_s": null}
@@ -1689,14 +1711,18 @@
 {"id": "1724971d-d13e-4376-b533-7b6559ec5378", "kind": "prompt", "origin": "inferred", "sender": "person", "session": "27c9b8f3-8d8b-4c2d-85bf-cb21820d84a0", "source": "agent", "ts": "2026-12-22T15:40:50.978Z", "turn": 1, "wait_s": null}
 {"id": "2465b4ac-7ba1-4a53-9af8-836e9000e661", "kind": "prompt", "origin": "recorded", "sender": "person", "session": "27c9b8f3-8d8b-4c2d-85bf-cb21820d84a0", "source": "agent", "ts": "2026-12-22T15:40:56.409Z", "turn": 2, "wait_s": null}
 {"id": "44e5a4bc-5238-8c6c-b2d7-5d5ca5f785a9", "kind": "prompt", "origin": "recorded", "sender": "person", "session": "27c9b8f3-8d8b-4c2d-85bf-cb21820d84a0", "source": "agent", "ts": "2026-12-22T15:43:00.267Z", "turn": 3, "wait_s": 93.999}
-{"id": "f59e9989-b3f6-4241-9157-647cb4ed89b4/test-plan.md/2026-12-22T05:24:45.528Z", "kind": "report-write", "name": "test-plan.md", "session": "102c8acf-435a-4576-8aa1-cf0a5862d917", "source": "agent", "subagent": null, "ts": "2026-12-22T05:24:45.528Z"}
-{"id": "d45456ba-956d-41aa-b6fb-11c3842209be/test-plan.md/2026-12-22T05:37:53.972Z", "kind": "report-write", "name": "test-plan.md", "session": "d67c2f29-4aaf-4bd3-86b6-742d787b100b", "source": "agent", "subagent": null, "ts": "2026-12-22T05:37:53.972Z"}
-{"id": "156db076-76a4-4105-b52e-61cd42089b98/test-plan.md/2026-12-22T05:37:55.521Z", "kind": "report-write", "name": "test-plan.md", "session": "d67c2f29-4aaf-4bd3-86b6-742d787b100b", "source": "agent", "subagent": null, "ts": "2026-12-22T05:37:55.521Z"}
-{"id": "a8b55190-880b-49fa-bbd3-36dffdca9ad0/test-plan.md/2026-12-22T05:37:56.431Z", "kind": "report-write", "name": "test-plan.md", "session": "d67c2f29-4aaf-4bd3-86b6-742d787b100b", "source": "agent", "subagent": null, "ts": "2026-12-22T05:37:56.431Z"}
-{"id": "37a05cd5-90d5-46c5-9b38-edc8967de281/test-plan.md/2026-12-22T12:42:22.567Z", "kind": "report-write", "name": "test-plan.md", "session": "55a3ec56-5965-4729-926f-b0f0322018c3", "source": "agent", "subagent": null, "ts": "2026-12-22T12:42:22.567Z"}
-{"id": "ccf715e8-1c4d-48da-a3fa-dfa01e5d8fc8/test-plan.md/2026-12-22T13:14:05.821Z", "kind": "report-write", "name": "test-plan.md", "session": "22b92222-6a04-467f-bebc-11223385d027", "source": "agent", "subagent": null, "ts": "2026-12-22T13:14:05.821Z"}
-{"id": "d2fe458b-d749-4059-a855-45c418f93ca4/test-plan.md/2026-12-22T15:39:49.618Z", "kind": "report-write", "name": "test-plan.md", "session": "37800a63-2071-4260-b328-6674446f3a58", "source": "agent", "subagent": null, "ts": "2026-12-22T15:39:49.618Z"}
-{"id": "be918a4b-644e-42ac-839a-0c5856247e2e/test-plan.md/2026-12-22T15:39:50.796Z", "kind": "report-write", "name": "test-plan.md", "session": "37800a63-2071-4260-b328-6674446f3a58", "source": "agent", "subagent": null, "ts": "2026-12-22T15:39:50.796Z"}
+{"id": "b3f5da9f-fb1d-4200-af40-48875353ba30", "kind": "prompt", "origin": "recorded", "sender": "person", "session": "9224ef31-1abb-4fdb-8d7d-9b1df06c524f", "source": "agent", "ts": "2026-12-22T16:01:43.960Z", "turn": 4, "wait_s": 1020.079}
+{"id": "ded02cf5-f391-4569-978d-adaab7cd37c3", "kind": "prompt", "origin": "recorded", "sender": "person", "session": "9224ef31-1abb-4fdb-8d7d-9b1df06c524f", "source": "agent", "ts": "2026-12-22T16:09:46.515Z", "turn": 5, "wait_s": 470.803}
+{"id": "15e48c5b-35a0-473a-9711-b95d8f2d3a6f", "kind": "prompt", "origin": "recorded", "sender": "person", "session": "9224ef31-1abb-4fdb-8d7d-9b1df06c524f", "source": "agent", "ts": "2026-12-22T16:12:49.557Z", "turn": 6, "wait_s": 177.98}
+{"id": "cfa8c14a-b310-4ba9-9bd3-dfdc88f28df7", "kind": "prompt", "origin": "recorded", "sender": "task", "session": "9224ef31-1abb-4fdb-8d7d-9b1df06c524f", "source": "agent", "ts": "2026-12-22T16:24:39.209Z", "turn": 7, "wait_s": 701.4}
+{"id": "f59e9989-b3f6-4241-9157-647cb4ed89b4/test-plan.md/2026-12-22T05:24:45.528Z", "kind": "report-write", "name": "test-plan.md", "result": "succeeded", "session": "102c8acf-435a-4576-8aa1-cf0a5862d917", "source": "agent", "subagent": null, "ts": "2026-12-22T05:24:45.528Z"}
+{"id": "d45456ba-956d-41aa-b6fb-11c3842209be/test-plan.md/2026-12-22T05:37:53.972Z", "kind": "report-write", "name": "test-plan.md", "result": "succeeded", "session": "d67c2f29-4aaf-4bd3-86b6-742d787b100b", "source": "agent", "subagent": null, "ts": "2026-12-22T05:37:53.972Z"}
+{"id": "156db076-76a4-4105-b52e-61cd42089b98/test-plan.md/2026-12-22T05:37:55.521Z", "kind": "report-write", "name": "test-plan.md", "result": "succeeded", "session": "d67c2f29-4aaf-4bd3-86b6-742d787b100b", "source": "agent", "subagent": null, "ts": "2026-12-22T05:37:55.521Z"}
+{"id": "a8b55190-880b-49fa-bbd3-36dffdca9ad0/test-plan.md/2026-12-22T05:37:56.431Z", "kind": "report-write", "name": "test-plan.md", "result": "succeeded", "session": "d67c2f29-4aaf-4bd3-86b6-742d787b100b", "source": "agent", "subagent": null, "ts": "2026-12-22T05:37:56.431Z"}
+{"id": "37a05cd5-90d5-46c5-9b38-edc8967de281/test-plan.md/2026-12-22T12:42:22.567Z", "kind": "report-write", "name": "test-plan.md", "result": "succeeded", "session": "55a3ec56-5965-4729-926f-b0f0322018c3", "source": "agent", "subagent": null, "ts": "2026-12-22T12:42:22.567Z"}
+{"id": "ccf715e8-1c4d-48da-a3fa-dfa01e5d8fc8/test-plan.md/2026-12-22T13:14:05.821Z", "kind": "report-write", "name": "test-plan.md", "result": "succeeded", "session": "22b92222-6a04-467f-bebc-11223385d027", "source": "agent", "subagent": null, "ts": "2026-12-22T13:14:05.821Z"}
+{"id": "d2fe458b-d749-4059-a855-45c418f93ca4/test-plan.md/2026-12-22T15:39:49.618Z", "kind": "report-write", "name": "test-plan.md", "result": "succeeded", "session": "37800a63-2071-4260-b328-6674446f3a58", "source": "agent", "subagent": null, "ts": "2026-12-22T15:39:49.618Z"}
+{"id": "be918a4b-644e-42ac-839a-0c5856247e2e/test-plan.md/2026-12-22T15:39:50.796Z", "kind": "report-write", "name": "test-plan.md", "result": "succeeded", "session": "37800a63-2071-4260-b328-6674446f3a58", "source": "agent", "subagent": null, "ts": "2026-12-22T15:39:50.796Z"}
 {"group": "security", "id": "security/1/s1", "kind": "review-report", "relayed": false, "run": 1, "severities": {"low": 2, "medium": 3}, "slot": "s1", "source": "review", "ts": "2026-12-22T05:37:37Z", "verdict": "request changes"}
 {"group": "security", "id": "security/1/s2", "kind": "review-report", "relayed": false, "run": 1, "severities": {"low": 4, "medium": 2}, "slot": "s2", "source": "review", "ts": "2026-12-22T05:37:37Z", "verdict": "request changes"}
 {"group": "security", "id": "security/1/s3", "kind": "review-report", "relayed": true, "run": 1, "severities": {}, "slot": "s3", "source": "review", "ts": "2026-12-22T05:37:37Z", "verdict": "approve"}
