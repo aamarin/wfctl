@@ -163,19 +163,26 @@ Implementation, after T008 - T021 are committed failing:
 
 **Verification**: each case below committed failing first, then green, then `uv run wfctl verify --light`.
 
-- [ ] T060 [P] [US3] [O33] Write C38 and C39 in `tests/test_status_checks.py`, failing, per contracts/status-checks.md
-- [ ] T061 [P] [US3] [O34] Write C40 in `tests/test_status_checks.py`, failing
-- [ ] T062 [P] [US3] [O35] Write C41 in `tests/test_status_checks.py`, building #1183's C41 box records from its `seed.py` with the fix left uncommitted, failing
-- [ ] T063 [US3] [O33 - O35] Add `checks()` to `wfctl/_evidence.py` over the existing readers, per plan.md § Verification readiness, and the `checks` key to `wfctl status --json` in `wfctl/cli.py`; C38 - C41 pass
-- [ ] T064 [P] [US3] [O36] Write C42 and C43 in `tests/test_rounds_materiality.py`, failing
-- [ ] T065 [P] [US3] [O37] Write C44 and C45 in `tests/test_rounds_materiality.py`, failing
-- [ ] T066 [P] [US3] [O38] Write C46 in `tests/test_rounds_materiality.py`, with the C75 run's starting `plan-review.md` and its recorded table copied into `tests/fixtures/`, failing
-- [ ] T067 [P] [US3] [O39] Write C47 in `tests/test_rounds_materiality.py`, failing
+- [x] T075 [US3] Copy `/home/pfms/wfctl-specs/1298-finding-judgment/probes/rows_1298.json` to `tests/fixtures/finding-rows.json` again with plain `cp`, since rounds 006 and 007 added rows for C42 - C47, C51, and C43's boundaries after T001; verify with `cmp` against the probe copy and `uv run pytest -q tests/test_findings_judgment.py tests/test_findings.py tests/test_rounds.py` still loading every earlier case's rows
+- [x] T060 [P] [US3] [O33] Write C38 and C39 in `tests/test_status_checks.py`, failing, per contracts/status-checks.md
+- [x] T061 [P] [US3] [O34] Write C40 in `tests/test_status_checks.py`, failing, including round 007's parameters: a sign-off at an older `plan.md` identity, and a group with one commit only a sign-off note covers and one commit nothing covers
+- [x] T076 [P] [US3] [O34] Write C53 in `tests/test_status_checks.py`, failing, with every parameter the case lists, and add its `<who>`, `<name>`, `<link>`, and `<reason>` parameters to `tests/test_walkthrough.py` and `tests/test_coverage.py`, where they fail today because `closes` accepts them (`probes/round007-results.md`)
+- [x] T077 [US3] [O34] In `wfctl/evidence/_plan_tables.py`, add `<[a-z][a-z0-9 _-]*>` to `_UNSETTLED`, matched after `_LINK` removes links, so `closes` refuses any placeholder (plan.md § The walkthrough waiver); verify with T076's `tests/test_walkthrough.py` and `tests/test_coverage.py` parameters passing, the autolink and comparison-sign guards still closing, and `uv run pytest -q tests/test_walkthrough.py tests/test_coverage.py`
+- [x] T062 [P] [US3] [O35] Write C41 in `tests/test_status_checks.py`, building #1183's C41 box records from its `seed.py` with the fix left uncommitted, failing
+- [x] T063 [US3] [O33 - O35] Add `checks()` to `wfctl/_evidence.py` over the existing readers, per plan.md § Verification readiness and § The walkthrough waiver, and the `checks` key to `wfctl status --json` in `wfctl/cli.py`; C38 - C41 and C53 pass
+- [x] T064 [P] [US3] [O36] Write C42 and C43 in `tests/test_rounds_materiality.py`, failing, with C43's four boundary rows from round 007 (`C43/extra-key` passes before the change, as a guard)
+- [x] T065 [P] [US3] [O37] Write C44 and C45 in `tests/test_rounds_materiality.py`, failing
+- [x] T066 [P] [US3] [O38] Write C46 in `tests/test_rounds_materiality.py`, with the C75 run's starting `plan-review.md` and its recorded table copied into `tests/fixtures/`, failing
+- [x] T067 [P] [US3] [O39] Write C47 in `tests/test_rounds_materiality.py`, failing
 - [ ] T068 [US3] [O36 - O39] In `wfctl/evidence/_rounds.py`'s write side and `_findings.py`'s row shape, add the materiality refusal, the materiality-only row, `material_of` and the carry rule, and the security exception, per plan.md § Materiality across rounds; print each undecided finding in `wfctl review findings --report`; C42 - C47 pass, and `uv run pytest -q tests/test_rounds.py tests/test_findings.py tests/test_measure*.py` stays green
-- [ ] T069 [US2] [O40] Write C48 failing, then add the information contract and the four-part line to `wfctl/agents/skills/resolving-engineering-findings/references/finding-judgment.md`; C48 passes
-- [ ] T070 [US1] Update `wfctl/agents/commands/plan-review.md` so revise mode gives each open MINOR and undecided MAJOR a materiality-only row, and `contracts/finding-table.md`'s example in `fanning-out-code-review` Step 5 stays a code review row; verify with `uv run pytest -q tests/test_resolving_findings_skill.py` and the installed-tree read
-- [ ] T071 Commit `finding-records-beside-reports.md`'s amendment, check it with `uv run wfctl arch check-accept finding-records-beside-reports`, and leave the accept to the maintainer
-- [ ] T073 [US5] [O42] Add the link to `start-session/references/asking-the-user.md` in `wfctl/agents/commands/plan-review.md` (FR-025); verify with the installed-tree read. Needs nothing from #1343
+- [ ] T080 [US3] [O36] With T068, add one helper beside `judged()` in the test helpers that gives a recorded table a materiality-only row for every open MAJOR and MINOR it leaves out, and use it in the about 100 recordings plan.md § Risks names, in `tests/test_rounds.py`, `tests/test_findings_judgment.py`, `tests/test_rounds_measure.py`, `tests/test_plan_corrections.py`, `tests/test_completion_record.py`, `tests/test_verify.py`, and the round halves of C16, C19, C28, C29, C30, C36, and C37. A test whose subject is a left-out finding states its row itself. Verify with `uv run pytest -q` on those files, and list each changed test in test-plan.md `Implementation`
+- [x] T078 [P] [US3] [O17] Complete C51 in `tests/test_findings_judgment.py`: add the `decision_fields` half and the classify-every-key assertion beside the `withhold` half committed failing at fce83378, failing
+- [ ] T079 [US3] [O17] After T068, change `withhold` and `decision_fields` in `wfctl/evidence/_findings.py` so a security entry keeps only the names on its kept list, with `material_of` in the `TEXT_IDENTITIES` tuple (plan.md § Where each new field goes, PR-041); verify with T078 and `tests/test_findings_judgment.py::test_stripping_an_earlier_entry_drops_the_identity_of_its_text` passing
+- [x] T069 [US2] [O40] Write C48 failing, then add the information contract and the four-part line to `wfctl/agents/skills/resolving-engineering-findings/references/finding-judgment.md`; C48 passes
+- [x] T081 [US2] [O43] In the same reference, name the latest testing review round's undecided findings, read from `findings/testing-review/`, inside the "before the PR" part of the information contract, adding no gate (FR-024); verify with C52, committed failing at fce83378 in `tests/test_resolving_findings_skill.py`, passing, and the installed-tree read
+- [x] T070 [US1] Update `wfctl/agents/commands/plan-review.md` so revise mode gives each open MINOR and undecided MAJOR a materiality-only row, and `contracts/finding-table.md`'s example in `fanning-out-code-review` Step 5 stays a code review row; verify with `uv run pytest -q tests/test_resolving_findings_skill.py` and the installed-tree read
+- [x] T071 Commit `finding-records-beside-reports.md`'s amendment, check it with `uv run wfctl arch check-accept finding-records-beside-reports`, and leave the accept to the maintainer
+- [x] T073 [US5] [O42] Add the link to `start-session/references/asking-the-user.md` in `wfctl/agents/commands/plan-review.md` (FR-025); verify with the installed-tree read. Needs nothing from #1343
 - [ ] T074 [US5] [O42] Once #1343 is on `main`, merge `main`, delete only `commands/plan-review.md`'s `exception = "#1298"` line from `tests/asking_inventory.toml`, and check that `uv run pytest -q tests/test_asking_rules.py` passes and `uv run python .github/scripts/asking_exceptions.py` prints no row for the file. If #1343 hasn't merged by T059, skip this and note in the PR body that #1343 drops the line
 - [ ] T072 [O41] List each criterion still unmet for the PR body, with its failed walkthrough evidence and the issue that carries the rest of its delivery (#1351 for the report's rendering)
 
@@ -183,12 +190,13 @@ Implementation, after T008 - T021 are committed failing:
 
 ## Phase 9: Polish and cross-cutting
 
-- [ ] T053 Update `changes/1298.fix.md` with the user-visible changes, including that a downgrade after recording a withheld security finding makes that record unreadable (plan.md § Risks); verify with `uv run wfctl verify --light`'s release note check
+- [x] T053 Update `changes/1298.fix.md` with the user-visible changes, including that a downgrade after recording a withheld security finding makes that record unreadable (plan.md § Risks); verify with `uv run wfctl verify --light`'s release note check
 - [x] T054 Add step 8's link to `## Explain the decision` in `start-session/references/asking-the-user.md` (FR-003), last among the step 8 edits, as agreed with the #1181 worktree; the section exists at HEAD, and the link moves to `## How much detail to give` only once #1181 merges it; verify with `uv run pytest -q tests/test_resolving_findings_skill.py` and the installed-tree read
-- [ ] T055 Add the one link line to `wfctl/agents/skills/opening-a-change/SKILL.md`, last; verify with the installed-tree read
-- [ ] T056 Run `uv run wfctl install-skills` and `uv run wfctl install-skills --agent claude`, read every changed skill on the installed tree, then `uv run wfctl doctor`; record the read in test-plan.md `Implementation`
-- [ ] T057 Complete test-plan.md `Implementation`: each case's test, the commit where it failed and its failing line, the uncovered decisions from T025, and the walkthrough results; check `tests/fixtures/finding-rows.json` still matches `probes/rows_1298.json` apart from review changes
+- [x] T055 Add the one link line to `wfctl/agents/skills/opening-a-change/SKILL.md`, last; verify with the installed-tree read
+- [x] T056 Run `uv run wfctl install-skills` and `uv run wfctl install-skills --agent claude`, read every changed skill on the installed tree, then `uv run wfctl doctor`; record the read in test-plan.md `Implementation`
+- [x] T057 Complete test-plan.md `Implementation`: each case's test, the commit where it failed and its failing line, the uncovered decisions from T025, and the walkthrough results; check `tests/fixtures/finding-rows.json` still matches `probes/rows_1298.json` apart from review changes
 - [ ] T058 Merge `main` and rerun `uv run pytest -q tests/test_measure*.py tests/test_rounds.py` (plan.md § Risks, the #1038 overlap)
+- [x] T082 Validate that fce83378's four failing-first tests pass: C51's `withhold` half, C42's first-round MINOR with no `material`, C50's first half, and C52, with `uv run pytest -q tests/test_findings_judgment.py tests/test_rounds_materiality.py tests/test_scope_callers.py tests/test_resolving_findings_skill.py`. The maintainer requires all four green before the PR, with no verification requirement waived — merge gate
 - [ ] T059 Validate the change with one full `uv run wfctl verify`, then `wfctl store specs` with `GH_TOKEN` unset — merge gate
 
 ---
@@ -202,8 +210,8 @@ Implementation, after T008 - T021 are committed failing:
 5. Phase 6 T030 waits for T022, so its table example matches the checks. T031 and T032 need nothing.
 6. Phase 7 T033 comes before T034 - T039.
 7. Phase 8 needs Phases 4, 5, and 6 done and installed, since the reruns run on installed skills. T042 and T043 come before T044 - T048, and T046 before T049.
-8. Phase 8b's tests come before T063, T068, and T069. T063 and T068 touch different files and can run together. T070 waits for T068, so the command matches the refusal.
-9. Phase 9 comes last. T059 also waits on the maintainer's accept of `finding-records-beside-reports` before any PR.
+8. Phase 8b's tests come before T063, T068, and T069. T075 comes before T064 - T067 and T078, since they load the new rows. T063 and T068 touch different files and can run together. T077 comes before T063, since `checks()` reads `closes`. T080 lands with T068, since the refusal fails the recordings it fixes. T079 waits for T068, which adds `material_of`. T070 waits for T068, so the command matches the refusal. T081 follows T069 in the same file.
+9. Phase 9 comes last. T082 comes before T059. T059 also waits on the maintainer's accept of `finding-records-beside-reports` before any PR.
 
 ## Parallel opportunities
 

@@ -152,3 +152,9 @@ The reviewer's session couldn't write the plan copy, because the worktree guard 
 - **PR-013, PR-048 - PR-052, PR-057, MAJOR, open.** PR-048 - PR-052 carry TR-030 - TR-034. PR-048 and PR-056: `closes` accepts a `<who>` placeholder and an agent named as the person. PR-050 and PR-057: an accepted-risk case that ran, or one with a pending `Decides` line, can read `current` or `waived`. PR-051 and PR-052 are missing boundary cases for rules already written. Three of them (PR-048, PR-050, PR-057) are edges of the waiver rule round 006 changed, so `From fixes` counts them.
 - **PR-035, PR-044, PR-046, PR-053 - PR-056, PR-058, PR-059, MINOR, open.** Detail in the report.
 - **PR-028 - PR-034, PR-036 - PR-043, PR-045, PR-047, fixed.** Fixed by round 006's plan and test plan edits, the ninth session's FR-018 waiver change, and the C42 - C47 and C51 probes.
+
+## Sign-off 2026-12-22T00:47Z
+
+- Signed off: plan.md 7c93303fee572f13316fde4ee2dd75fdd582c535
+- Reason: Round 007's six MAJORs (PR-048 - PR-052, PR-057) are applied in plan.md 7c93303f and recorded in plan-review round 005 and testing-review round 007. The waiver rule's input classes and order were probed at fce83378: 21 fail at the planned assertion and 22 pass as guards. No BLOCKER is open, and the maintainer declined round 008.
+- Reviewed copy: compared
