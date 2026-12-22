@@ -61,7 +61,8 @@ PUBLISHED_WITHHELD = (*WITHHELD, "origin", "decision")
 # What wfctl derives from a finding's text and stores beside the agent's
 # fields. A security finding's entry can't hold one either, but these aren't
 # fields the agent gave, so the stored `withheld` never lists them: it lists
-# only `WITHHELD`, which the read side checks it against.
+# only `WITHHELD`, or `PUBLISHED_WITHHELD` on a round, which the read side
+# checks it against.
 TEXT_IDENTITIES = ("material_of",)
 CONSEQUENTIAL = ("rejected", "unverified", "deferred", "escalated")
 JUDGMENT_VALUES = {

@@ -299,9 +299,19 @@ undecided:
 [
   {"id": "TR-001", "disposition": "applied",
    "evidence": {"kind": "doc", "ref": "test-plan.md 4d8e0b2a6c1f3e5d7b9a0c2e4f6a8b1d3c5e7f90"}},
-  {"id": "TR-004", "disposition": "escalated", "evidence": {"kind": "doc", "ref": "test-plan.md Escalations E1"}}
+  {"id": "TR-004", "disposition": "escalated", "evidence": {"kind": "doc", "ref": "test-plan.md Escalations E1"},
+   "material": "yes", "requirement": "AC3: a restore works offline", "decides": "maintainer",
+   "decision": "rule-on-expected-result"},
+  {"id": "TR-006", "material": "no"}
 ]
 ```
+
+A `rejected`, `unverified`, `deferred`, or `escalated` row also needs
+`material`, `requirement`, and `decides`, and a row the maintainer decides needs
+`decision`, as `resolving-engineering-findings/references/finding-judgment.md`
+says. Every open MAJOR and MINOR finding needs `material`, either beside its
+disposition or alone in a row like TR-006's, which leaves the finding
+undecided.
 
 A finding fixed in the test plan cites `test-plan.md` and the identity of its
 planned part after the edit, from the command `### Inputs and their identities`
@@ -311,6 +321,10 @@ fixed it, or leave the finding out of the table. A finding fixed in another
 planning file cites that file and `cat <file> | git hash-object --stdin`. Mark
 a security finding with `"security": true`, and leave out its `summary`, its
 `rule`, and any other `ref` unless the trunk lets wfctl file security findings.
+Without that setting, also leave out its `requirement`, `decision_scope`,
+`investigation`, `origin`, and `decision`, since the round is published with the
+spec folder, and tell the user where the finding came from and what they need
+to decide in the conversation instead.
 
 ### What it doesn't do
 
