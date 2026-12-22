@@ -605,6 +605,44 @@ def test_wfctls_own_withholding_keeps_the_branchs_earlier_decision_its_own(
     assert first.get("unknown_decisions", 0) == 0
 
 
+@pytest.mark.parametrize("first, owned", [
+    pytest.param(BRANCH, True, id="branch-decided-it"),
+    pytest.param("sibling", False, id="sibling-decided-it"),
+])
+def test_withholding_a_carried_decision_in_the_same_round_keeps_its_owner(
+    tmp_path: Path, branch: Branch, monkeypatch: pytest.MonkeyPatch, first: str, owned: bool,
+) -> None:
+    """C70, for O38 and FR-003. CodeRabbit r5018424150. A later save of the
+    same round linked a new security finding to one it left out, so wfctl
+    withheld the carried entry. The carried entry was a shallow copy of the
+    stored one, and withholding it stripped the stored entry's `evidence.ref`
+    too. The save then logged the rewrite from an already stripped entry, so
+    nothing tied the earlier decision to the withheld one, and the branch's
+    own decision read as unknown. A sibling's decision stays unknown, and the
+    withheld ref is kept out of every file the measurement writes."""
+    from tests.test_measure_collect import SIBLING
+    who = SIBLING if first == "sibling" else BRANCH
+    epic = _epic(branch)
+    withheld_off(tmp_path, branch.repo)
+    reviewed(epic, plan_report(*THREE))
+    monkeypatch.chdir(branch.repo)
+    save_as(branch.repo, epic, BRANCH, [])
+    save_as(branch.repo, epic, who, [decided("PR-001", "deferred", {"kind": "issue", "ref": "#9912"})])
+
+    save_as(branch.repo, epic, BRANCH, [decided(
+        "PR-002", "unverified", {"kind": "test"}, security=True, same_as="PR-001")])
+
+    stored = json.loads((epic / "findings" / "plan-review" / "001.json").read_text())
+    [carried] = [e for e in stored["entries"] if e["finding"] == "PR-001"]
+    assert "ref" not in carried.get("evidence", {})
+    collected = _collect.collect(branch.repo, BRANCH)
+    group = plan_group(collected.summary)
+    assert group.get("unknown_decisions", 0) == (0 if owned else 1)
+    assert ("deferred" in group["by_disposition"]) is owned
+    for written in collected.folder.glob("measurement*"):
+        assert "#9912" not in written.read_text()
+
+
 def test_a_round_whose_stored_record_is_damaged_stays_in_the_saved_report_as_unknown(
     branch: Branch, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
