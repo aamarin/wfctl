@@ -56,6 +56,12 @@ and `decides` only. wfctl refuses its `requirement`, `decision_scope`, and
 `investigation`, and drops its `origin_commit`, because those fields can
 describe the weakness. Keep those details with the held finding instead.
 
+In a plan or testing review round, which the spec store publishes, wfctl also
+refuses that finding's `origin` and `decision`, and doesn't ask a maintainer
+row for a `decision`. Leave both out of the row, and give them to the user in
+the conversation, where they decide. A code review group's record is kept in
+the private folder, so there you give both as usual.
+
 ## What some findings record
 
 Each question below applies only when its condition holds. Answer the ones the
