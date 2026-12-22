@@ -31,8 +31,10 @@ _UNSETTLED = re.compile(
     r"\b(pending|awaiting|tbd|todo(?!-)|unapproved|not yet)\b|<(?!\s)[^<>]*>"
 )
 # A link names a place, and its path can hold any of the words above. Links
-# come out first, so an autolink's closing bracket can't end a placeholder.
-_LINK = re.compile(r"https?://[^\s()]+")
+# come out first, an autolink with its brackets, so its closing bracket can't
+# end a placeholder. A bare URL stops at a bracket, so a placeholder written
+# onto one, such as `https://host/issues/<number>`, stays behind to be found.
+_LINK = re.compile(r"<https?://[^\s<>]*>|https?://[^\s()<>]+")
 
 
 def closes(disposition: str) -> bool:

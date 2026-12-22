@@ -278,6 +278,10 @@ def test_an_unrun_walkthrough_with_nobody_named_is_the_agents_to_fix(
     # autolink and a reason using them as comparison signs still close (C53).
     "accepted risk (maintainer, <https://github.com/aamarin/wfctl/issues/1298>)",
     "withdrawn (keeps a < b and c > d)",
+    # A bare URL still comes out whole, so a word in its path doesn't hold
+    # the row open now that the URL stops at a bracket.
+    "accepted risk (maintainer, https://github.com/o/r/issues/1298#pending)",
+    "accepted risk (maintainer, &lt;https://github.com/o/r/issues/1298&gt;)",
 ])
 def test_a_person_closing_the_obligation_closes_the_walkthrough(
     work: Work, disposition: str,
@@ -333,6 +337,11 @@ def test_a_person_closing_the_obligation_closes_the_walkthrough(
     "withdrawn (<reason&gt;)",
     "withdrawn (&#60;reason&#62;)",
     "withdrawn (&#x3c;reason&#x3e;)",
+    # A placeholder written onto a URL was deleted with it, so these closed
+    # (security run 003, s1, s2, and s3).
+    "accepted risk (maintainer, https://github.com/o/r/issues/<number>)",
+    "accepted risk (maintainer, https://host/<where>)",
+    "withdrawn (see https://host/x&lt;reason&gt;)",
 ])
 def test_an_incomplete_closing_disposition_keeps_the_walkthrough_listed(
     work: Work, disposition: str,
