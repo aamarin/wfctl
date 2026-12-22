@@ -5,10 +5,13 @@ This is an `evaluation`, the kind of scan file written when a branch's result is
 ## Session 2026-12-22
 
 - Verdict: inconclusive
-- Scope: two throwaway scripts run on made-up repositories and transcripts, an independent review, the research already gathered for #1302, and three public sources read for this scan.
-- Detail: each script made its own temporary folder and read no source outside it. Neither is kept, as the issue requires. The second script checked the revised rules.
+- Scope: three throwaway scripts run on made-up repositories and transcripts, an independent review, the research already gathered for #1302, and three public sources read for this scan.
+- Detail: each script made its own temporary folder and read no source outside it. None is kept, as the issue requires. The second script checked the revised rules, and the third checked grouped confirmation.
 
-The method works on the synthetic examples, and this version includes one revision after an independent review. The maintainer accepted the revised method on 2026-12-22. The verdict stays inconclusive because nobody has tried it on a real history, and only #1305 can show whether it finds enough usable evidence there.
+Two results need to stay apart:
+
+1. **The research method is accepted.** It works on the synthetic examples, it was revised after an independent review, and the maintainer accepted it on 2026-12-22.
+2. **How well it works in practice is inconclusive.** Nobody has tried it on a real history, and only #1305 can show whether it finds enough usable evidence there. The verdict above is about this one.
 
 We recommend not building a collector yet. #1305 can use this method with throwaway scripts, and what it finds will show whether a permanent one is worth the cost.
 
@@ -32,7 +35,7 @@ We recommend not building a collector yet. #1305 can use this method with throwa
 | N | A temporary copy is removed after an interruption | Resolved, with a limit: a forced kill leaves the copy until the next run (finding 2) |
 | O | Withdrawing a permission has a defined effect on retained and derived evidence | Resolved (findings 2 and 6). Only the recount was tested |
 | P | Mental-model evidence goes beyond disagreements, and the selection bias is described | Resolved by reasoning (finding 9). It wasn't tested |
-| Q | Related decisions can be confirmed as a group without losing each one's own answer | Resolved by reasoning (finding 3). It wasn't tested |
+| Q | Related decisions can be confirmed as a group without losing each one's own answer | Resolved on synthetic answers: complete, partial, rejected, unanswered, and conflicting (finding 3) |
 | R | How this research relates to the private session reflections in #1043 | Resolved by reading #1043 (finding 13). Nothing was built or tested |
 
 ### Findings
@@ -99,10 +102,26 @@ A marked commit stays AI-assisted even if the developer confirms it. The report 
 
 **Related decisions can be confirmed as a group.** For example, the developer can review the five decisions behind one feature together. Each decision still gets its own answer:
 
-1. The group lists every decision separately, with its commit and a short description.
-2. The developer can confirm, reject, or leave unknown each one, such as "all of these except the third".
+1. The group lists every decision separately, with its commit and a short description. One commit can hold several decisions, and confirming one says nothing about the others.
+2. The developer can confirm, reject, or leave unknown each one, such as "all of these except the third". A yes to the whole list is saved as one yes for each decision on it, and an answer about a single decision overrides it.
 3. A decision they don't answer for stays unknown, and one that wasn't listed isn't covered.
-4. Each answer is saved with its own decision and notes that it came from a group, so one can change later without affecting the rest.
+4. If two answers about one decision disagree, or a yes contradicts an agent marker, the decision doesn't count until the developer has seen both and settled it.
+5. Each answer is saved with its own decision and notes that it came from a group, so one can change later without affecting the rest.
+
+The third script checked these rules on a list of four decisions, each with a genuine alternative and no constraint:
+
+| Answers | Result for each decision | Counted toward the threshold |
+| --- | --- | ---: |
+| Complete: yes to all four | Four confirmed | 4 |
+| Partial: yes to two, nothing about the others | Two confirmed, two unknown | 2 |
+| Yes to all except the third | Three confirmed, one rejected | 3 |
+| Yes to all, but unsure about the third | Three confirmed, one unknown | 3 |
+| Rejected: no to all four | Four rejected | 0 |
+| Unanswered | Four unknown | 0 |
+| Conflicting: yes to all, then no to the third in another group | Three confirmed, one in conflict | 3 |
+| Yes to one of two decisions in the same commit | One confirmed, three unknown | 1 |
+
+**Only a decision with its own yes counts toward the threshold.** In a confirmed period with no decisions confirmed, the count was zero. When we broke the rule on purpose and let the period count, the script counted five, so the check catches that mistake. A yes is needed but isn't enough. A confirmed decision that a constraint explains counted zero, and two confirmed copies of one choice counted once.
 
 A quick yes to a long list is weaker than a considered answer, so groups should be small enough to read.
 
@@ -147,6 +166,16 @@ A team guide can require something the developer would choose anyway. The first 
 2. A change that follows a review comment shows that the reviewer asked for it. It doesn't show where the developer's own preference came from.
 3. The earliest commit we find shows only the earliest use in the history we read.
 
+These are the signs to look for. If none is found, the constraint is unknown, and that isn't proof that the choice was free:
+
+| Kind | Sign to look for |
+| --- | --- |
+| Employer requirement | A written guide or linter rule, or the same choice across teams |
+| Project convention | Others in the project made the same choice in the same period |
+| Framework requirement | The framework's documentation or scaffolding calls for it |
+| Historical constraint | The pattern was already there, or the language version or dependency at the time ruled out the alternative |
+| Reviewer request | The change followed a review comment asking for it |
+
 **The preference record belongs to the developer.** It says whether they prefer the approach when nothing requires it, and it links to the decisions that support or contradict it. A constraint is never evidence against a preference. It means that decision can't show one.
 
 **The proposed threshold matches #1305: three independent decisions, each with a genuine alternative.** A decision counts when no recorded constraint already explains it. Two decisions are independent when the developer faced a separate problem each time, and neither one copies or simply follows the other.
@@ -171,6 +200,7 @@ We checked the counting rule on these made-up examples:
 | The developer confirms they started a convention, then follows it twice | Project convention, on the two later uses | 1 | Observation. Only the first choice was free |
 | The developer's commit is the earliest use found, and nobody has confirmed who started it | Project convention, with an unknown origin | 0 | Observation. Ask who started it |
 | The framework allowed nothing else, three times | Framework requirement | 0 | Observation |
+| The pattern was already in the code when the developer extended it | Historical constraint | 0 | Observation |
 | Two separate problems, with no rule behind them | None | 2 | Observation, one decision short |
 
 Two cases can still produce a false candidate, because no source shows the constraint:
@@ -180,7 +210,7 @@ Two cases can still produce a false candidate, because no source shows the const
 
 That's why the developer is asked about constraints as well as the preference, and why the method proposes candidates and never decides.
 
-The script received the constraints and the independence of each decision as inputs. It shows that the counting is consistent, not that anyone can find the constraints reliably in a real project. #1305 has to report that.
+The scripts received the constraints and the independence of each decision as inputs. They show that the counting is consistent, not that anyone can find the constraints reliably in a real project. #1305 has to report that.
 
 #### 6. Withdrawing evidence can lower a preference's level
 
@@ -275,13 +305,14 @@ The inputs were:
 
 1. The first script's made-up sources: two local repositories, one remote served from a local folder, and one transcript folder. Its other checks used four more made-up repositories: a shallow clone, a rewritten repository and its clone, and one for copied commits.
 2. The second script's made-up repository of 11 empty commits, and made-up decisions for the counting and withdrawal rules.
-3. The #1302 research notes and the earlier prior-art checks, which also used made-up repositories.
-4. Three public sources: the adoption study in finding 3, Claude Code's data usage page, and GitHub's REST API documentation.
-5. The published text of #1304 and #1305, and the independent review below.
+3. The third script's made-up decisions and answers, with no repository.
+4. The #1302 research notes and the earlier prior-art checks, which also used made-up repositories.
+5. Three public sources: the adoption study in finding 3, Claude Code's data usage page, and GitHub's REST API documentation.
+6. The published text of #1304, #1305, and #1043, and the independent review below.
 
-Every source the scripts read was inside their temporary folders. The first script's sources were unchanged afterward, and the second script deleted its own.
+Every source the first two scripts read was inside their temporary folders, and the third read no files. The first script's sources were unchanged afterward, and the second script deleted its own.
 
-#### 12. Wait before building a collector
+#### 12. The collector waits for #1305
 
 The method is small enough to run with throwaway scripts, and three questions that decide a collector's value are still open: how much history stays unknown, whether constraints can be found reliably, and whether #1305 finds anything new. We recommend deciding after #1305 reports. Building one now would fix a design before we know what it has to collect.
 
@@ -296,7 +327,9 @@ A collector would need these decisions, which are listed here and not designed:
 7. How a preference keeps its link to evidence that can disappear.
 8. Whether any of this belongs in wfctl or in a separate tool.
 
-`private-history-selection` was written for a design that reserved evaluation tasks, which this issue no longer does. Its amendment isn't approved, and this scan doesn't rely on it.
+#1305 collects its evidence with throwaway scripts that follow this method. If it finds the method useful, a collector gets its own issue, its own design, and its own approval.
+
+An earlier version of #1304 did design a collector. That design was removed from this branch, because the issue no longer asks for one and most of it no longer fits. Commit `bb328ad7` is the last one that holds it: the `private-history-selection` record, four design records, and the domain page changes. It's there to read if a later issue finds it useful. It isn't an accepted design, even though the record's status line there says `accepted`, since the maintainer never accepted its amendment.
 
 #### 13. Reflections written at the time could reduce the guesswork
 
@@ -310,6 +343,27 @@ They would have four limits:
 4. **They need the same permissions as a transcript** (finding 2), and professional ones stay apart from personal ones (finding 7).
 
 #1043 is separate research with its own goal, which is improving the questions agents ask. This is an observation for whoever works on either issue. It adds no requirement to #1043, and neither issue waits on the other.
+
+### #1304's acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| A source list that works from any repository | Met | Finding 1: the same 18 items from two working folders |
+| Four permissions, each granted or refused alone | Met | Finding 2: all 16 combinations, including access without model analysis |
+| An agent's commit in a confirmed period stays unknown until that decision is confirmed | Met | Finding 3: the second and third scripts |
+| Every item lands in one class, and gaps are reported | Met | Finding 4: both totals reconcile, and three kinds of gap were reported |
+| A rule or an honest "unknown" for each origin, with an example someone else reviewed | Met, with a limit | Finding 5: the independent reviewer read the first examples, and the maintainer accepted the revised ones. The signs table and the historical example were left out of that revision by mistake, and they're restored here from the version the reviewer read |
+| A preference traces to its evidence and back, with a rule for withdrawal | Met | Finding 6 |
+| Professional and personal evidence stay apart, and the employer's questions are named | Met | Finding 7, accepted by the maintainer |
+| No real history was read | Met | Finding 11 |
+
+Five gaps remain:
+
+1. **The unknown share isn't estimated.** #1304's scope asks for an estimate, and it needs a real history. #1305 measures it first (finding 10).
+2. **Nobody knows whether the constraint signs can be found in real projects.** The scripts were given the constraints (finding 5).
+3. **The rules for conflicting answers and one yes for a whole list are new.** The maintainer asked for these cases to be checked, and hasn't reviewed the rules yet.
+4. **The scripts can't be run again.** #1304 asks for them to be thrown away, so the results rest on this report.
+5. **The employer's questions have no answers.** Each employer has to give its own, so no professional source can be read yet.
 
 ### Independent review
 
@@ -338,6 +392,6 @@ On 2026-12-22, the maintainer accepted two things:
 1. The revised method, including the permissions (finding 2) and the separation of professional and personal evidence (finding 7).
 2. Decision-level confirmation as the only proof of human authorship, with grouped confirmation and #1305's effort limit unchanged (finding 3). It replaces the period-wide confirmation in #1304.
 
-The acceptance covers the research method only. The pilot, interviews, history analysis, paid runs, and the design and implementation of a collector each need their own approval. The amendment to `private-history-selection` still isn't approved.
+The acceptance covers the research method only. The pilot, interviews, history analysis, paid runs, and the design and implementation of a collector each need their own approval. The amendment to `private-history-selection` was never approved, and the record isn't part of this change.
 
 The threshold of three stays a proposal, and is settled when the maintainer approves #1305's analysis.
