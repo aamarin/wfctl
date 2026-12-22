@@ -1,0 +1,95 @@
+{
+  "format": "findings 1",
+  "group": "testing-review.md",
+  "run": 1,
+  "recorded_at": "2026-12-21T01:51:44Z",
+  "reports": {
+    "testing-review.md": "be92c236c0d7b871e4d42e443f6a31b63caab52915b58674ddd8bf5204216f71"
+  },
+  "entries": [
+    {
+      "id": "testing-review.md/001/TR-001",
+      "finding": "TR-001",
+      "severity": "blocker",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 6c78554eca988e845f629829a95acda46e747ae1"
+      }
+    },
+    {
+      "id": "testing-review.md/001/TR-002",
+      "finding": "TR-002",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 867db634bbc55c06f387b710ea30a5d63b89f58e"
+      }
+    },
+    {
+      "id": "testing-review.md/001/TR-003",
+      "finding": "TR-003",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 867db634bbc55c06f387b710ea30a5d63b89f58e"
+      }
+    },
+    {
+      "id": "testing-review.md/001/TR-004",
+      "finding": "TR-004",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 867db634bbc55c06f387b710ea30a5d63b89f58e"
+      }
+    },
+    {
+      "id": "testing-review.md/001/TR-005",
+      "finding": "TR-005",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 867db634bbc55c06f387b710ea30a5d63b89f58e"
+      }
+    },
+    {
+      "id": "testing-review.md/001/TR-006",
+      "finding": "TR-006",
+      "severity": "major",
+      "status": "open",
+      "disposition": "rejected",
+      "evidence": {
+        "kind": "doc",
+        "ref": ".agents/skills/test-planning/references/plan-contract.md:86 gives a file the change edits no Inputs row, and this branch edits finding-records-beside-reports.md"
+      }
+    },
+    {
+      "id": "testing-review.md/001/TR-007",
+      "finding": "TR-007",
+      "severity": "minor",
+      "status": "open"
+    },
+    {
+      "id": "testing-review.md/001/TR-008",
+      "finding": "TR-008",
+      "severity": "minor",
+      "status": "open"
+    },
+    {
+      "id": "testing-review.md/001/TR-009",
+      "finding": "TR-009",
+      "severity": "minor",
+      "status": "open"
+    }
+  ]
+}

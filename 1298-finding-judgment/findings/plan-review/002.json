@@ -1,0 +1,193 @@
+{
+  "format": "findings 1",
+  "group": "plan-review.md",
+  "run": 2,
+  "recorded_at": "2026-12-21T04:37:13Z",
+  "reports": {
+    "plan-review.md": "7c8a326c7e14932a5afbdf9380a3de7938cecf78c4fcaaf35a5ce7bd07940c0a"
+  },
+  "entries": [
+    {
+      "id": "plan-review.md/002/PR-001",
+      "finding": "PR-001",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-001"
+    },
+    {
+      "id": "plan-review.md/002/PR-002",
+      "finding": "PR-002",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-002"
+    },
+    {
+      "id": "plan-review.md/002/PR-003",
+      "finding": "PR-003",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-003"
+    },
+    {
+      "id": "plan-review.md/002/PR-004",
+      "finding": "PR-004",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-004"
+    },
+    {
+      "id": "plan-review.md/002/PR-005",
+      "finding": "PR-005",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-005"
+    },
+    {
+      "id": "plan-review.md/002/PR-006",
+      "finding": "PR-006",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-006"
+    },
+    {
+      "id": "plan-review.md/002/PR-007",
+      "finding": "PR-007",
+      "severity": "minor",
+      "status": "open",
+      "same_as": "plan-review.md/001/PR-007"
+    },
+    {
+      "id": "plan-review.md/002/PR-008",
+      "finding": "PR-008",
+      "severity": "minor",
+      "status": "open",
+      "same_as": "plan-review.md/001/PR-008"
+    },
+    {
+      "id": "plan-review.md/002/PR-009",
+      "finding": "PR-009",
+      "severity": "minor",
+      "status": "open",
+      "same_as": "plan-review.md/001/PR-009"
+    },
+    {
+      "id": "plan-review.md/002/PR-010",
+      "finding": "PR-010",
+      "severity": "blocker",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-010"
+    },
+    {
+      "id": "plan-review.md/002/PR-011",
+      "finding": "PR-011",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-011"
+    },
+    {
+      "id": "plan-review.md/002/PR-012",
+      "finding": "PR-012",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-012"
+    },
+    {
+      "id": "plan-review.md/002/PR-013",
+      "finding": "PR-013",
+      "severity": "major",
+      "status": "open",
+      "disposition": "rejected",
+      "evidence": {
+        "kind": "doc",
+        "ref": "wfctl status shows 'architecture accepted: finding-records-beside-reports (amended, not accepted since)', and the worktree guard refuses gh pr create until the maintainer accepts it (AGENTS.md Safety); the maintainer turned the finding down again on 2026-12-21"
+      },
+      "same_as": "plan-review.md/001/PR-013"
+    },
+    {
+      "id": "plan-review.md/002/PR-014",
+      "finding": "PR-014",
+      "severity": "minor",
+      "status": "open",
+      "same_as": "plan-review.md/001/PR-014"
+    },
+    {
+      "id": "plan-review.md/002/PR-015",
+      "finding": "PR-015",
+      "severity": "minor",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-015"
+    },
+    {
+      "id": "plan-review.md/002/PR-016",
+      "finding": "PR-016",
+      "severity": "major",
+      "status": "fixed",
+      "same_as": "plan-review.md/001/PR-016"
+    },
+    {
+      "id": "plan-review.md/002/PR-017",
+      "finding": "PR-017",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 049b4600ca3fee8752e26920bef1556361180f3c"
+      }
+    },
+    {
+      "id": "plan-review.md/002/PR-018",
+      "finding": "PR-018",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 049b4600ca3fee8752e26920bef1556361180f3c"
+      }
+    },
+    {
+      "id": "plan-review.md/002/PR-019",
+      "finding": "PR-019",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "test-plan.md 049b4600ca3fee8752e26920bef1556361180f3c"
+      }
+    },
+    {
+      "id": "plan-review.md/002/PR-020",
+      "finding": "PR-020",
+      "severity": "minor",
+      "status": "open"
+    },
+    {
+      "id": "plan-review.md/002/PR-021",
+      "finding": "PR-021",
+      "severity": "minor",
+      "status": "open"
+    },
+    {
+      "id": "plan-review.md/002/PR-022",
+      "finding": "PR-022",
+      "severity": "major",
+      "status": "open",
+      "disposition": "applied",
+      "evidence": {
+        "kind": "doc",
+        "ref": "docs/architecture/finding-records-beside-reports.md"
+      },
+      "commits": [
+        "4c1fe79fbbda859eb86366afe86a35543d74c2e5"
+      ]
+    },
+    {
+      "id": "plan-review.md/002/PR-023",
+      "finding": "PR-023",
+      "severity": "minor",
+      "status": "open"
+    }
+  ]
+}

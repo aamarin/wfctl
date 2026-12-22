@@ -1,0 +1,1180 @@
+{
+  "format": "1298 rows 1",
+  "about": "Every row the unit cases in test-plan.md use, as data. The probes and the tests load this file, so a case's row is the row that runs. A row is a table object without its identity: a code review row adds slot and n, and a round row adds id. A value starting with @ is resolved when the row runs: @HEAD is the branch's head commit, @HEAD7 its first seven characters, and @OFF_BRANCH a commit on the trunk that isn't on the branch. Each row names the write paths and filing settings it runs under, and what the planned code does with it. Paths: code (the code group, finding c1/1, with fillers for c2/1 and c2/2), code-security (the security group, finding s1/1, its only finding), plan (a plan review round, finding PR-001), and testing (a testing review round, finding TR-001). Settings: off (the trunk sets file_security_findings to false), branch-only (off on the trunk, true in the branch's wfctl.json), unreadable (the trunk's setting can't be read), and on (the trunk sets it to true). A row with no settings runs with none given. A row with after runs once that row's table has been recorded for the same run or round. A row with needs_source is a security finding only through one of C37's sources, so it runs only in C37's own probes.",
+  "fillers": {
+    "code": {
+      "disposition": "rejected",
+      "evidence": {
+        "kind": "code",
+        "ref": "wfctl/cli.py:1"
+      },
+      "material": "no",
+      "requirement": "AC4: name the checks left alone",
+      "decides": "agent"
+    },
+    "code-withheld": {
+      "disposition": "unverified",
+      "evidence": {
+        "kind": "test"
+      },
+      "material": "no",
+      "decides": "agent"
+    }
+  },
+  "rows": {
+    "C16/deferred-no-material": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "expect": "refused: needs material, requirement, and decides; missing: material",
+      "row": {
+        "disposition": "deferred",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#1340"
+        },
+        "requirement": "AC4: name the checks left alone",
+        "decides": "agent"
+      }
+    },
+    "C16/rejected-no-requirement": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "expect": "refused: needs material, requirement, and decides; missing: requirement",
+      "row": {
+        "disposition": "rejected",
+        "evidence": {
+          "kind": "code",
+          "ref": "wfctl/cli.py:1"
+        },
+        "material": "no",
+        "decides": "agent"
+      }
+    },
+    "C16/unverified-no-decides": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "expect": "refused: needs material, requirement, and decides; missing: decides",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "none"
+        },
+        "material": "unknown",
+        "requirement": "AC4: name the checks left alone"
+      }
+    },
+    "C16/minor-no-material": {
+      "paths": [
+        "plan"
+      ],
+      "finding": "PR-003",
+      "expect": "refused: needs material, requirement, and decides; missing: material",
+      "row": {
+        "disposition": "rejected",
+        "evidence": {
+          "kind": "code",
+          "ref": "wfctl/cli.py:1"
+        },
+        "requirement": "AC4: name the checks left alone",
+        "decides": "agent"
+      }
+    },
+    "C16/escalated-no-material": {
+      "paths": [
+        "testing"
+      ],
+      "expect": "refused: needs material, requirement, and decides; missing: material",
+      "row": {
+        "disposition": "escalated",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#1340"
+        },
+        "requirement": "AC4: name the checks left alone",
+        "decides": "maintainer",
+        "decision": "rule-on-expected-result",
+        "decision_scope": "TR-001's expected result"
+      }
+    },
+    "C16/applied-material-yes": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "expect": "accepted",
+      "row": {
+        "disposition": "applied",
+        "evidence": {
+          "kind": "test",
+          "ref": "tests/test_scope.py::test_x"
+        },
+        "commits": [
+          "@HEAD"
+        ],
+        "material": "yes"
+      }
+    },
+    "C16/accepted-no-fields": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "expect": "accepted",
+      "row": {
+        "disposition": "accepted",
+        "evidence": {
+          "kind": "test",
+          "ref": "tests/test_scope.py::test_x"
+        },
+        "commits": [
+          "@HEAD"
+        ]
+      }
+    },
+    "C17/material-outside-list": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "expect": "refused: has an unknown material: maybe",
+      "row": {
+        "disposition": "deferred",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#1340"
+        },
+        "material": "maybe",
+        "requirement": "AC4: name the checks left alone",
+        "decides": "agent"
+      }
+    },
+    "C17/decides-outside-list": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "expect": "refused: has an unknown decides: reviewer",
+      "row": {
+        "disposition": "deferred",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#1340"
+        },
+        "material": "no",
+        "requirement": "AC4: name the checks left alone",
+        "decides": "reviewer"
+      }
+    },
+    "C17/decision-outside-list": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "expect": "refused: has an unknown decision: waive",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "none"
+        },
+        "material": "unknown",
+        "requirement": "AC8: an edit made during the wait is refused",
+        "decides": "maintainer",
+        "decision": "waive",
+        "decision_scope": "this branch only"
+      }
+    },
+    "C17/origin-outside-list": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "expect": "refused: has an unknown origin: upstream",
+      "row": {
+        "disposition": "deferred",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#1340"
+        },
+        "material": "no",
+        "requirement": "AC4: name the checks left alone",
+        "decides": "agent",
+        "origin": "upstream"
+      }
+    },
+    "C17/maintainer-no-decision": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "expect": "refused: decides is maintainer, so it needs decision",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "none"
+        },
+        "material": "unknown",
+        "requirement": "AC8: an edit made during the wait is refused",
+        "decides": "maintainer"
+      }
+    },
+    "C18/origin-commit-off-branch": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "expect": "refused: origin_commit @OFF_BRANCH isn't on this branch",
+      "row": {
+        "disposition": "deferred",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#1340"
+        },
+        "material": "no",
+        "requirement": "AC4: name the checks left alone",
+        "decides": "agent",
+        "origin": "correction",
+        "origin_commit": "@OFF_BRANCH"
+      }
+    },
+    "C18/origin-commit-short": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "expect": "accepted, origin_commit stored as @HEAD",
+      "row": {
+        "disposition": "deferred",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#1340"
+        },
+        "material": "no",
+        "requirement": "AC4: name the checks left alone",
+        "decides": "agent",
+        "origin": "correction",
+        "origin_commit": "@HEAD7"
+      }
+    },
+    "C18/origin-commit-not-correction": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "expect": "refused: origin_commit is only for origin correction",
+      "row": {
+        "disposition": "deferred",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#1340"
+        },
+        "material": "no",
+        "requirement": "AC4: name the checks left alone",
+        "decides": "agent",
+        "origin": "change",
+        "origin_commit": "@HEAD7"
+      }
+    },
+    "C19/security-requirement": {
+      "paths": [
+        "code-security",
+        "plan"
+      ],
+      "settings": [
+        "off",
+        "branch-only",
+        "unreadable"
+      ],
+      "security": true,
+      "expect": "refused: gives requirement, which a security finding can't carry unless the trunk's wfctl.json sets file_security_findings to true",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "held"
+        },
+        "material": "no",
+        "decides": "agent",
+        "requirement": "AC14: withhold the new fields"
+      }
+    },
+    "C19/security-decision-scope": {
+      "paths": [
+        "code-security",
+        "plan"
+      ],
+      "settings": [
+        "off",
+        "branch-only",
+        "unreadable"
+      ],
+      "security": true,
+      "expect": "refused: gives decision_scope, which a security finding can't carry unless the trunk's wfctl.json sets file_security_findings to true",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "held"
+        },
+        "material": "unknown",
+        "decides": "maintainer",
+        "decision": "accept-risk",
+        "decision_scope": "the guard's notes check, until #1340"
+      }
+    },
+    "C19/security-investigation": {
+      "paths": [
+        "code-security",
+        "plan"
+      ],
+      "settings": [
+        "off",
+        "branch-only",
+        "unreadable"
+      ],
+      "security": true,
+      "expect": "refused: gives investigation, which a security finding can't carry unless the trunk's wfctl.json sets file_security_findings to true",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "held"
+        },
+        "material": "no",
+        "decides": "agent",
+        "investigation": {
+          "read": [
+            "wfctl/guard/_hook.py"
+          ]
+        }
+      }
+    },
+    "C19/security-origin-commit": {
+      "paths": [
+        "code-security",
+        "plan"
+      ],
+      "settings": [
+        "off",
+        "branch-only",
+        "unreadable"
+      ],
+      "security": true,
+      "expect": "accepted, stored without origin_commit, withheld lists eight names",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "held"
+        },
+        "material": "no",
+        "decides": "agent",
+        "origin": "correction",
+        "origin_commit": "@HEAD"
+      }
+    },
+    "C19/security-none-of-four": {
+      "paths": [
+        "code-security",
+        "plan"
+      ],
+      "settings": [
+        "off",
+        "branch-only",
+        "unreadable"
+      ],
+      "security": true,
+      "expect": "accepted, withheld lists eight names",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "held"
+        },
+        "material": "no",
+        "decides": "agent"
+      }
+    },
+    "C19/security-filing-on": {
+      "paths": [
+        "code-security",
+        "plan"
+      ],
+      "settings": [
+        "on"
+      ],
+      "security": true,
+      "expect": "accepted, stores requirement, decision_scope, investigation, and origin_commit, and no withheld",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#3"
+        },
+        "material": "yes",
+        "requirement": "AC14: withhold the new fields",
+        "decides": "maintainer",
+        "decision": "accept-risk",
+        "decision_scope": "the guard's notes check, until #3",
+        "investigation": {
+          "read": [
+            "wfctl/guard/_hook.py"
+          ],
+          "ran": [
+            "uv run pytest tests/test_guard.py: passed"
+          ]
+        },
+        "origin": "correction",
+        "origin_commit": "@HEAD"
+      }
+    },
+    "C26/deferred-every-field": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "expect": "accepted, each field stored as given, origin_commit stored as @HEAD",
+      "row": {
+        "disposition": "deferred",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#1340"
+        },
+        "material": "no",
+        "requirement": "AC4: name the checks left alone",
+        "decides": "agent",
+        "origin": "correction",
+        "origin_commit": "@HEAD7",
+        "investigation": {
+          "read": [
+            "README.md \u00a7 Scope"
+          ],
+          "ran": [
+            "uv run pytest tests/test_scope.py: passed"
+          ],
+          "correction": [
+            "name the skipped checks in the report"
+          ]
+        }
+      }
+    },
+    "C26/maintainer-unverified": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "expect": "accepted, each field stored as given",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "none"
+        },
+        "material": "unknown",
+        "requirement": "AC8: an edit made during the wait is refused",
+        "decides": "maintainer",
+        "decision": "fix-outside-scope",
+        "decision_scope": "refuse a decided save with no --issue-text, on this branch only"
+      }
+    },
+    "C29/marked": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "settings": [
+        "off"
+      ],
+      "security": true,
+      "expect": "accepted, withheld lists eight names; the first of the two tables",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "test"
+        },
+        "material": "no",
+        "decides": "agent"
+      }
+    },
+    "C29/unmarked-requirement": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "settings": [
+        "off"
+      ],
+      "expect": "refused: gives requirement, which a security finding can't carry unless the trunk's wfctl.json sets file_security_findings to true",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "test"
+        },
+        "material": "no",
+        "decides": "agent",
+        "requirement": "AC14: withhold the new fields"
+      },
+      "after": "C29/marked"
+    },
+    "C29/unmarked-decision-scope": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "settings": [
+        "off"
+      ],
+      "expect": "refused: gives decision_scope, which a security finding can't carry unless the trunk's wfctl.json sets file_security_findings to true",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "test"
+        },
+        "material": "unknown",
+        "decides": "maintainer",
+        "decision": "accept-risk",
+        "decision_scope": "this branch only"
+      },
+      "after": "C29/marked"
+    },
+    "C29/unmarked-investigation": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "settings": [
+        "off"
+      ],
+      "expect": "refused: gives investigation, which a security finding can't carry unless the trunk's wfctl.json sets file_security_findings to true",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "test"
+        },
+        "material": "no",
+        "decides": "agent",
+        "investigation": {
+          "read": [
+            "wfctl/guard/_hook.py"
+          ]
+        }
+      },
+      "after": "C29/marked"
+    },
+    "C29/unmarked-origin-commit": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "settings": [
+        "off"
+      ],
+      "expect": "accepted, stored without origin_commit, withheld lists eight names",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "test"
+        },
+        "material": "no",
+        "decides": "agent",
+        "origin": "correction",
+        "origin_commit": "@HEAD"
+      },
+      "after": "C29/marked"
+    },
+    "C30/deferred-no-material": {
+      "paths": [
+        "testing"
+      ],
+      "expect": "refused: needs material, requirement, and decides; missing: material",
+      "row": {
+        "disposition": "deferred",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#1340"
+        },
+        "requirement": "AC4: name the checks left alone",
+        "decides": "agent"
+      }
+    },
+    "C30/deferred-every-field": {
+      "paths": [
+        "testing"
+      ],
+      "expect": "accepted, each field stored as given",
+      "row": {
+        "disposition": "deferred",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#1340"
+        },
+        "material": "no",
+        "requirement": "AC4: name the checks left alone",
+        "decides": "agent"
+      }
+    },
+    "C30/escalated-maintainer": {
+      "paths": [
+        "testing"
+      ],
+      "expect": "accepted, each field stored as given",
+      "row": {
+        "disposition": "escalated",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#1340"
+        },
+        "material": "yes",
+        "requirement": "AC4: name the checks left alone",
+        "decides": "maintainer",
+        "decision": "rule-on-expected-result",
+        "decision_scope": "TR-001's expected result"
+      }
+    },
+    "C32/held-filing-off": {
+      "paths": [
+        "code-security",
+        "plan"
+      ],
+      "settings": [
+        "off"
+      ],
+      "security": true,
+      "expect": "accepted",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "held"
+        },
+        "material": "no",
+        "decides": "agent"
+      }
+    },
+    "C32/held-filing-off-no-decides": {
+      "paths": [
+        "code-security",
+        "plan"
+      ],
+      "settings": [
+        "off"
+      ],
+      "security": true,
+      "expect": "refused: needs material and decides; missing: decides",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "held"
+        },
+        "material": "no"
+      }
+    },
+    "C32/held-filing-on-no-requirement": {
+      "paths": [
+        "code-security",
+        "plan"
+      ],
+      "settings": [
+        "on"
+      ],
+      "security": true,
+      "expect": "refused: needs material, requirement, and decides; missing: requirement",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "held",
+          "ref": "private, until fixed"
+        },
+        "material": "no",
+        "decides": "agent"
+      }
+    },
+    "C32/issue-filing-off": {
+      "paths": [
+        "code-security",
+        "plan"
+      ],
+      "settings": [
+        "off"
+      ],
+      "security": true,
+      "expect": "accepted",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "issue"
+        },
+        "material": "no",
+        "decides": "agent"
+      }
+    },
+    "C32/issue-filing-off-no-decides": {
+      "paths": [
+        "code-security",
+        "plan"
+      ],
+      "settings": [
+        "off"
+      ],
+      "security": true,
+      "expect": "refused: needs material and decides; missing: decides",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "issue"
+        },
+        "material": "no"
+      }
+    },
+    "C32/issue-filing-on-no-requirement": {
+      "paths": [
+        "code-security",
+        "plan"
+      ],
+      "settings": [
+        "on"
+      ],
+      "security": true,
+      "expect": "refused: needs material, requirement, and decides; missing: requirement",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#3"
+        },
+        "material": "no",
+        "decides": "agent"
+      }
+    },
+    "C33/investigation-empty": {
+      "paths": [
+        "code"
+      ],
+      "expect": "refused: has an empty investigation",
+      "row": {
+        "disposition": "deferred",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#1340"
+        },
+        "material": "no",
+        "requirement": "AC4: name the checks left alone",
+        "decides": "agent",
+        "investigation": {}
+      }
+    },
+    "C33/investigation-unknown-key": {
+      "paths": [
+        "code"
+      ],
+      "expect": "refused: has an unknown investigation key: seen",
+      "row": {
+        "disposition": "deferred",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#1340"
+        },
+        "material": "no",
+        "requirement": "AC4: name the checks left alone",
+        "decides": "agent",
+        "investigation": {
+          "seen": [
+            "README.md"
+          ]
+        }
+      }
+    },
+    "C33/investigation-string": {
+      "paths": [
+        "code"
+      ],
+      "expect": "refused: investigation read must be a list of text",
+      "row": {
+        "disposition": "deferred",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#1340"
+        },
+        "material": "no",
+        "requirement": "AC4: name the checks left alone",
+        "decides": "agent",
+        "investigation": {
+          "read": "README.md"
+        }
+      }
+    },
+    "C33/investigation-object": {
+      "paths": [
+        "code"
+      ],
+      "expect": "refused: investigation read must be a list of text",
+      "row": {
+        "disposition": "deferred",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#1340"
+        },
+        "material": "no",
+        "requirement": "AC4: name the checks left alone",
+        "decides": "agent",
+        "investigation": {
+          "read": {
+            "README.md": 1
+          }
+        }
+      }
+    },
+    "C33/investigation-mixed-list": {
+      "paths": [
+        "code"
+      ],
+      "expect": "refused: investigation read must be a list of text",
+      "row": {
+        "disposition": "deferred",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#1340"
+        },
+        "material": "no",
+        "requirement": "AC4: name the checks left alone",
+        "decides": "agent",
+        "investigation": {
+          "read": [
+            "a",
+            1
+          ]
+        }
+      }
+    },
+    "C33/investigation-left-out": {
+      "paths": [
+        "code"
+      ],
+      "expect": "accepted",
+      "row": {
+        "disposition": "deferred",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#1340"
+        },
+        "material": "no",
+        "requirement": "AC4: name the checks left alone",
+        "decides": "agent"
+      }
+    },
+    "C33/investigation-read-only": {
+      "paths": [
+        "code"
+      ],
+      "expect": "accepted, investigation stored as given",
+      "row": {
+        "disposition": "deferred",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#1340"
+        },
+        "material": "no",
+        "requirement": "AC4: name the checks left alone",
+        "decides": "agent",
+        "investigation": {
+          "read": [
+            "README.md"
+          ]
+        }
+      }
+    },
+    "C34-C36/earlier-every-field": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "settings": [
+        "off"
+      ],
+      "expect": "accepted, each field stored as given; the earlier entry a later table marks",
+      "row": {
+        "disposition": "deferred",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#12"
+        },
+        "material": "no",
+        "requirement": "AC4: name the checks left alone",
+        "decides": "maintainer",
+        "decision": "fix-outside-scope",
+        "decision_scope": "this branch only",
+        "origin": "correction",
+        "origin_commit": "@HEAD",
+        "investigation": {
+          "read": [
+            "README.md"
+          ]
+        }
+      }
+    },
+    "C34-C36/later-marks-it": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "settings": [
+        "off"
+      ],
+      "security": true,
+      "expect": "accepted; the later row, given same_as the earlier entry by the probe",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "test"
+        },
+        "material": "no",
+        "decides": "agent"
+      }
+    },
+    "C37/refused": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "settings": [
+        "off"
+      ],
+      "expect": "refused: gives requirement, which a security finding can't carry unless the trunk's wfctl.json sets file_security_findings to true",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "test"
+        },
+        "material": "no",
+        "decides": "agent",
+        "requirement": "AC14: withhold the new fields"
+      },
+      "needs_source": true
+    },
+    "C37/accepted": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "settings": [
+        "off"
+      ],
+      "expect": "accepted, withheld lists eight names",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "test"
+        },
+        "material": "no",
+        "decides": "agent"
+      },
+      "needs_source": true
+    },
+    "C37/marker": {
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "settings": [
+        "off"
+      ],
+      "security": true,
+      "expect": "accepted; the marked finding another row links to",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "test"
+        },
+        "material": "no",
+        "decides": "agent"
+      }
+    },
+    "C42/assessed": {
+      "needs_source": true,
+      "paths": [
+        "plan"
+      ],
+      "expect": "accepted today and planned; a rejected row with material, so only the finding under test lacks materiality",
+      "row": {
+        "disposition": "rejected",
+        "evidence": {
+          "kind": "code",
+          "ref": "wfctl/cli.py:1"
+        },
+        "material": "no",
+        "requirement": "AC4: name the checks left alone",
+        "decides": "agent"
+      }
+    },
+    "C43/materiality-only": {
+      "needs_source": true,
+      "paths": [
+        "plan",
+        "testing",
+        "code"
+      ],
+      "expect": "plan and testing: accepted, material stored, no disposition, undecided; code: refused: gives material with no disposition, which only a plan or testing review round takes",
+      "row": {
+        "material": "no"
+      }
+    },
+    "C43/extra-key": {
+      "needs_source": true,
+      "paths": [
+        "plan"
+      ],
+      "expect": "refused as today for its missing disposition, and nothing stored; passes today as a guard that the recognizer takes exactly id and material",
+      "row": {
+        "material": "no",
+        "requirement": "FR-019"
+      }
+    },
+    "C43/unknown-material": {
+      "needs_source": true,
+      "paths": [
+        "plan"
+      ],
+      "expect": "refused: has an unknown material: maybe",
+      "row": {
+        "material": "maybe"
+      }
+    },
+    "C45/security": {
+      "needs_source": true,
+      "paths": [
+        "plan"
+      ],
+      "settings": [
+        "off"
+      ],
+      "security": true,
+      "expect": "round 001 accepted with no material_of; round 002 with no row refused: leaves PR-001 with no materiality",
+      "row": {
+        "disposition": "unverified",
+        "evidence": {
+          "kind": "held"
+        },
+        "material": "no",
+        "decides": "agent",
+        "security": true
+      }
+    },
+    "C45/gives-material-of": {
+      "needs_source": true,
+      "paths": [
+        "plan"
+      ],
+      "expect": "refused: has an unknown field: material_of",
+      "row": {
+        "material": "no",
+        "material_of": "0000000000000000000000000000000000000000"
+      }
+    },
+    "C46/applied-material": {
+      "needs_source": true,
+      "paths": [
+        "plan"
+      ],
+      "expect": "the material each of C75's three applied rows is given in the fixture",
+      "row": {
+        "material": "yes"
+      }
+    },
+    "C46/materiality-only": {
+      "needs_source": true,
+      "paths": [
+        "plan"
+      ],
+      "expect": "accepted for PR-006 and PR-007 once C75's table is refused naming both",
+      "row": {
+        "material": "no"
+      }
+    },
+    "C51/every-stored-key": {
+      "needs_source": true,
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "expect": "after withhold: every key is on the kept list; material stays, material_of is gone",
+      "row": {
+        "id": "plan-review.md/001/PR-002",
+        "finding": "PR-002",
+        "severity": "major",
+        "status": "open",
+        "disposition": "deferred",
+        "same_as": "PR-001",
+        "commits": [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "rule": "guard/notes-write",
+        "summary": "a summary",
+        "material": "no",
+        "material_of": "0000000000000000000000000000000000000000",
+        "requirement": "AC4: name the checks left alone",
+        "decides": "maintainer",
+        "decision": "accept-risk",
+        "decision_scope": "this branch",
+        "origin": "correction",
+        "origin_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "investigation": {
+          "read": [
+            "README.md"
+          ]
+        },
+        "vulnerability": "notes-write"
+      }
+    },
+    "C51/every-row-field": {
+      "needs_source": true,
+      "paths": [
+        "code",
+        "plan"
+      ],
+      "expect": "after decision_fields with the eight names withheld: every key is on the kept list",
+      "row": {
+        "disposition": "deferred",
+        "evidence": {
+          "kind": "issue",
+          "ref": "#3"
+        },
+        "same_as": "PR-001",
+        "commits": [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "rule": "guard/notes-write",
+        "summary": "a summary",
+        "security": true,
+        "vulnerability": "notes-write",
+        "material": "no",
+        "requirement": "AC4: name the checks left alone",
+        "decides": "maintainer",
+        "decision": "accept-risk",
+        "decision_scope": "this branch",
+        "origin": "correction",
+        "origin_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "investigation": {
+          "read": [
+            "README.md"
+          ]
+        }
+      }
+    },
+    "C44/first-round": {
+      "needs_source": true,
+      "paths": [
+        "plan"
+      ],
+      "expect": "round 001 accepted today and planned; round 002 with PR-002's block unchanged and no row carries material no",
+      "row": {
+        "id": "PR-002",
+        "disposition": "rejected",
+        "evidence": {
+          "kind": "code",
+          "ref": "wfctl/cli.py:1"
+        },
+        "material": "no",
+        "requirement": "AC4: name the checks left alone",
+        "decides": "agent"
+      }
+    }
+  }
+}
