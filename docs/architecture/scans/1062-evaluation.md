@@ -413,7 +413,7 @@ The verdict is `inconclusive` because we can measure what a delivery cost, but w
 | A | What is measured today | Resolved (finding 1) |
 | B | What evidence is being lost | Resolved (findings 2 - 5) |
 | C | Whether #1370 can serve as the prospective case | Resolved, with a limit (finding 6) |
-| D | The smallest changes that close the gaps | Outstanding: proposed below, and the maintainer decides |
+| D | The smallest changes that close the gaps | Resolved: the maintainer approved them on 2026-12-23, as recorded under "Decision and method" |
 | E | Which methodology changes speed up delivery | Outstanding: needs comparable deliveries |
 
 ### Findings
@@ -480,3 +480,51 @@ The proposed pilot has four parts:
 4. One active feature delivery in a private repository, because feature delivery is the business priority. Its evidence stays private.
 
 The 43 unmeasured deliveries don't need to be measured now. With the transcripts kept, one can be measured when a comparison needs it. A change to how wfctl counts prompts or reads Codex logs waits until the pilot shows that the manual reading is worth automating.
+
+### Decision and method, 2026-12-23
+
+The maintainer approved the three proposals on 2026-12-23. The transcripts stay on this machine, and the private delivery's evidence and findings stay private. The four deliveries validate the measurement method. They can't show that the methodology caused a speedup.
+
+**Settings.** Transcript retention is set to 90 days, and no project setting overrides it. The intended reply settings were restored at 16:25Z from the log of the original edit, and the result matches that log exactly. Finding 5's cause is now known: the machine's boot script reruns a personal installer that copies older versions over them. It will happen again at the next boot unless the installer's copy changes.
+
+**Reading the maintainer's messages.** Each message gets one primary class. When two apply, the note names the second.
+
+| Class | What it covers |
+| --- | --- |
+| Decision | A business or engineering choice that belongs to the maintainer, including a required approval |
+| Judgment correction | The agent had the evidence and recommended the wrong thing, or left out a consequence it should have weighed |
+| Communication clarification | The agent had worked it out, and its reply didn't say so |
+| Administrative | Work caused by the workflow or tooling, such as a lost session, a relayed message, or a refused command |
+| Automatic | A hook, a notification, or a restart command |
+
+A message whose class the evidence doesn't settle is marked unknown. Counts are never read as active time. A waiting period is reported only as an upper bound.
+
+**Judging each recommendation.** Every pilot case compares the recommendation with the evidence the agent had, the consequence of not acting, and the effort. The outcome is recorded separately, so a good result doesn't change how the original recommendation is judged.
+
+**#1370.** Finding 6 doesn't show that recommending all 11 fixes was wrong. At the time, the agent's records marked 10 of the 11 as material. Whether the fixes were worth their effort is settled once the code and tests exist. The evidence from before the maintainer's direction is now frozen in local storage, including the first version of the plan. The first version of the test plan couldn't be recovered whole.
+
+**#1371 against #1304.** Compare the number of correction cycles and the new material defects each one introduced. #1371 starts with four known defects, a decision table, and a stopping rule, while #1304 started from an open research question. A lower count alone doesn't show that the method is better.
+
+**Protocols reused.** Defect origins follow the procedure and rubric in [`1088-evaluation.md`](1088-evaluation.md), including its blinded challenger. #1181 owns the communication window, #1346 the guidance on the next action, and #1043 what is learned from interventions. This pilot gives each of them evidence and doesn't write another protocol.
+
+#### A small historical baseline is enough
+
+Observed. Five of the 43 unmeasured deliveries were measured into local storage, without changing their spec folders. They merged before the shared correction method (#1167) and range from a small change to a large one:
+
+| Branch | Lines added | Output tokens | Review group runs | Agent time |
+| --- | ---: | ---: | ---: | ---: |
+| 878-pre-code-testing-review | 3,988 | 4,121,128 | 56 | 498 min |
+| 880-isolated-mutation-design | 6,549 | 2,582,361 | 24 | 470 min |
+| 988-late-test-plan-case-escalation | 203 | 214,536 | 6 | 25 min |
+| 1009-stop-hook-next-step | 2,639 | 769,868 | 1 | 149 min |
+| 266-tracker-file-refresh | 2,000 | 688,411 | 4 | 181 min |
+
+Agent judgment. They're usable baselines for tokens, agent time, and review runs. They can't serve as a baseline for regressions caused by corrections, since wfctl reports that figure as unavailable for all five. #1088 already attributed a sample of findings for three of them. Measuring the other 38 would add more cost figures and wouldn't close that gap, so we don't recommend it.
+
+These are all wfctl changes. They say nothing about whether product delivery got faster.
+
+#### What is still open in #1062
+
+1. The first retrospective cycle is still in progress. Its extraction reproduces the committed digest, but the maintainer's decision on the rubric questions is outstanding. The next cycle is due on 2027-01-09.
+2. The second retrospective, with its independent challenge, waits for the pilot deliveries to finish.
+3. The decision to adopt, revise, or drop each field of the convention follows the second retrospective.
