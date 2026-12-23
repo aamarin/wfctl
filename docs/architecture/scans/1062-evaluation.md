@@ -582,7 +582,7 @@ Agent judgment. Large changes don't show fewer review runs after the enhancement
 | Enhancement | Problem | Improvement we should see | Baseline and its reliability | Still needed | Protect | Keep, revise, or remove |
 | --- | --- | --- | --- | --- | --- | --- |
 | Shared correction method and finding judgment (#1167, #1298) | Fixes cause new defects, and one rule gets patched repeatedly | Fewer material defects caused by corrections in each delivery | Weak. #1088's 17 attributed findings, plus self-reported counts on a third of reviews. #1298 merged yesterday | The `origin` field filled in on normal deliveries | Material defects found after merge | Keep if attributed regressions fall on comparable changes. Revise if agents leave `origin` empty or repeat a failed reassessment. Remove steps that no agent's decision depended on |
-| Acceptance-driven scope (#1183) | Agents fix findings the agreed work doesn't need | More findings deferred or rejected with a sound reason, and fewer runs | Fair for code and security reviews, as the challenge below shows. The 337 plan and testing decisions are 325 "applied", 9 "rejected", and 3 "deferred" | A rating of a sample of applied findings: needed or not | Missed acceptance criteria | Leans toward revise, since fewer code findings were deferred after it merged. Rate a sample of applied findings before changing it |
+| Acceptance-driven scope (#1183) | Agents fix findings the agreed work doesn't need | More findings deferred or rejected with a sound reason, and fewer runs | Fair for code and security reviews, as the challenge below shows. The 337 plan and testing decisions are 325 "applied", 9 "rejected", and 3 "deferred" | A rating of a sample of applied findings: needed or not | Missed acceptance criteria | Keep, with one revision to consider. A rated sample found no improvement and no harm, as "Were the applied fixes needed?" shows below |
 | Plan review convergence and targeted re-review (#1039, #696) | Reviews repeat without settling | Fewer plan and code runs for each size of change | Good for run counts, weak for what each run contributed | Nothing for code and security, since the finding records already show it | Material defects first found in a late run | Keep if later runs still find new material defects. Shorten if they mostly repeat |
 | Decision communication (#1181, #1267) | The maintainer has to ask what a request means | Fewer clarifying replies for each decision request | Fair. #1181's windows A and B, broken by the settings reversal | Window C, rated as #1181 describes | Risks and unreviewed work still stated | #1181 owns this decision |
 | Rounds counted per delivery, and maintainer sign-off (#1207, #1232) | Limits reset, and agents could accept unreviewed commits | No unreviewed commit accepted without a person | Good. The event log and review notes record each one | Nothing | Authority itself | Keep. This is a safety rule, so speed doesn't decide it. Revise only if rounds are spent without finding anything |
@@ -617,13 +617,41 @@ Not recommended: more telemetry, a new score, required fields, or measuring the 
 
 A separate agent challenged this assessment on 2026-12-23. It started with no context from this work, read only, and recomputed the numbers from the raw records. The main conclusion held: the evidence can't show that an enhancement made delivery faster, and no new telemetry is needed. The rows above now carry its corrections. We recomputed the first two findings below ourselves.
 
-1. **Fewer findings were deferred after #1183, not more.** The first version of this section counted only plan and testing decisions. In code reviews, deferred findings went from 79 of 348 (23%) to 14 of 174 (8%), and rejected ones from 6% to 10%. #1183 aimed for more of both. The split is by date rather than by installed version, and nobody has rated whether the applied fixes were needed.
+1. **Fewer findings were deferred after #1183, not more.** The first version of this section counted only plan and testing decisions. In code reviews, deferred findings went from 79 of 348 (23%) to 14 of 174 (8%), and rejected ones from 6% to 10%. #1183 aimed for more of both. The split is by date rather than by installed version. The sample below rates whether the applied fixes were needed.
 2. **Late security reviews rarely find anything.** Since 2026-12-14, 3 of 58 security runs from the fifth onward led to a material fix, against 11 of 46 code runs. 12 of those security runs have no finding record, so the true figure could be higher.
 3. **A run count often shows where someone stopped.** In 96 of 142 PRs, a sign-off came after the last code run. A lower count can mean faster convergence or an earlier sign-off.
 4. **The model changed too.** Nearly every measured December delivery ran on Opus 5.5, while #1304 and #1370 ran on Opus 5.6. A pilot delivery on 5.6 can't be compared with those baselines without naming that.
 5. **#1371 against #1304 is two cases, not a comparison.** #1371 starts from the defects #1304 found, so it should do better whatever the method.
 
 What stays in disagreement: the challenger holds that the pilot fails as a comparison of effect and works only as a test of the reading method. We agree, and the pilot's results will be reported that way.
+
+#### Were the applied fixes needed? 2026-12-23
+
+Most of the fixes agents applied weren't needed for the change to do its job, and #1183 didn't visibly alter that. Two agents each rated the same 36 applied code-review findings, 18 from before #1183 merged and 18 from after. The branch, date, and severity were hidden from them. We wrote the sampling and reading rules before opening any finding.
+
+A finding is "required" if the change would miss its purpose, misbehave in a realistic case, or mislead someone without the fix. "Unneeded" means theoretical, cosmetic, or outside the change's purpose.
+
+| | Before #1183 | After #1183 |
+| --- | --- | --- |
+| Both raters said required | 3 of 18 | 2 of 18 |
+| Both raters said not required | 11 of 18 | 13 of 18 |
+| The raters disagreed on required | 4 of 18 | 3 of 18 |
+| Both raters said unneeded | 2 of 18 | 4 of 18 |
+
+All 6 findings that both raters called unneeded were nits. We also checked which reviewed commits contained #1183. One finding from the later group didn't, and moving it to the earlier group leaves the result the same: 2 of 17 required with #1183, and 3 of 19 without.
+
+The drop in deferred findings has a second explanation. Before #1183, 39 of the 74 deferrals in the branches we could sample came from three branches, so a few deliveries account for much of the earlier rate.
+
+Applying a minor fix has a cost, because the new commit needs another review. Since #1183 merged, 7 of 48 repeat code runs and 11 of 54 repeat security runs covered only commits recorded as fixes for minor findings. We can't compare that with earlier runs, since only 4 of 54 code runs and 4 of 61 security runs from before could be traced to recorded fixes.
+
+The sample has four limits:
+
+1. It's small. Only a large difference would show, so this doesn't prove that #1183 had no effect.
+2. Both raters are the same model, and they saw shortened diffs and commit messages that argue for the fix.
+3. The hiding was incomplete, since some file names and commit messages gave hints.
+4. It covers only applied findings, so it can't show whether a deferred or rejected finding was needed.
+
+We recommend keeping #1183 and considering one revision. The current rule lets an agent fix a nonmaterial finding "when it's trivial", without weighing the review that the fix triggers. The revision would allow that fix only when another review of the same group is already owed, and defer it otherwise. The maintainer decides whether to make it. #1298 changed how agents record these decisions on 2026-12-22, so the first deliveries that use it should be read before the rule changes.
 
 #### What the pilot can and can't decide
 
