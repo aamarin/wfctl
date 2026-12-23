@@ -528,3 +528,89 @@ These are all wfctl changes. They say nothing about whether product delivery got
 1. The first retrospective cycle is still in progress. Its extraction reproduces the committed digest, but the maintainer's decision on the rubric questions is outstanding. The next cycle is due on 2027-01-09.
 2. The second retrospective, with its independent challenge, waits for the pilot deliveries to finish.
 3. The decision to adopt, revise, or drop each field of the convention follows the second retrospective.
+
+### Can the evidence judge #1155's enhancements? 2026-12-23
+
+The maintainer asked for this before the pilot continues. The pilot is paused until they answer.
+
+**Answer.** The evidence is enough to spot an enhancement that isn't working, and to choose what to look at next. It isn't enough to say that any one enhancement made delivery faster. Three things prevent that, and more telemetry fixes none of them:
+
+1. The enhancements reached the branches together. Eight of them merged between 2026-12-14 and 2026-12-22, often several a day.
+2. Almost every measured delivery is from after that point, so the "before" side is nearly empty.
+3. Almost all of the evidence is about wfctl's own changes, and the goal is product delivery.
+
+#### What each kind of evidence can show
+
+| Question | Collected now | Recoverable from kept records | Not available |
+| --- | --- | --- | --- |
+| Human intervention | Who sent each prompt: a person, a hook, or a background task | Why the person stepped in, by reading the transcript | Active minutes |
+| Independent judgment | The questions the agent asked (545 on 17 branches since 2026-12-16) | What it recommended before any direction, rated by someone other than its author | Whether an unasked question was considered |
+| Unnecessary iterations | Review runs for nearly every merged PR | Whether a run changed the outcome, by reading its findings | What would have happened without the run |
+| Defects caused by corrections | A count on 179 of 567 review entries, and no finding yet with an origin | Attribution of a sample, using #1088's procedure | Attribution where the round's findings were never recorded |
+| Delivery effort | Tokens, agent time, waiting time, and restarts for 35 of 84 deliveries | The same for 43 more while their transcripts last | The maintainer's effort |
+| Engineering quality | Findings by severity and disposition | Defects found after merge, using #871's catalog method | Defects nobody has found yet |
+
+#### Sender attribution already separates people from automation
+
+Observed. Every stored prompt already carries its sender. Across the 38 measured branches, 2,498 of 3,493 prompts are marked as a person's, 321 as a hook's, and 674 as a background task's. `wfctl measure` reports only the total.
+
+The person group still includes the commands wfctl types into the pane when it restarts a session. Across 82 branches' transcripts, 1,408 of 4,500 person prompts (31%) fall within two minutes of a logged restart, nearly all of them `/end-session restart`, `/clear`, or `/start-session`, and typically within a second. The event log keeps the exact text it sent, so these can be removed without new instrumentation. The waiting time figure already removes them.
+
+What remains is still an upper bound. A message relayed from another session is typed into the same pane, so it reads as a person's, and only 99 name their source. Separating those, and sorting messages into decisions, corrections, and clarifications, takes reading.
+
+#### Missing measurements do introduce bias
+
+Observed, for the 84 non-release PRs merged since 2026-12-04:
+
+1. **The gap follows the date.** Since 2026-12-15, 30 of 34 deliveries are measured. Before that, 5 of 50 are. The enhancements arrived at the same time as the measurement, so a before-and-after comparison of the measured set compares almost nothing with everything.
+2. **The measured deliveries are larger,** with a median of 1,962 added lines against 677. An uncorrected comparison would make recent work look more expensive.
+3. **Review runs don't have this gap.** The state folders keep them for 142 of the 156 PRs merged since 2026-10-24, including 46 of the 49 unmeasured ones since 2026-12-04. This is the one long baseline we have.
+
+| Merged | PRs with code runs | Median code runs | Same, for PRs over 2,000 lines |
+| --- | ---: | ---: | ---: |
+| Oct 24 - Nov 30 | 56 | 3 | 3 (14 PRs) |
+| Dec 1 - 13 | 48 | 5 | 8 (18 PRs) |
+| Dec 14 - 18 | 25 | 4 | 5 (11 PRs) |
+| Dec 19 - 23 | 13 | 4 | 10 (6 PRs) |
+
+Agent judgment. Large changes don't show fewer review runs after the enhancements. The last row is six PRs, and the round limits and reviewer rules changed in the same period, so this isn't evidence of harm either.
+
+#### Each enhancement
+
+"Protect" names what must not get worse. In every row that includes required reviews, sign-off authority, and security findings. Unless a row says otherwise, the baseline is the review-run history above.
+
+| Enhancement | Problem | Improvement we should see | Baseline and its reliability | Still needed | Protect | Keep, revise, or remove |
+| --- | --- | --- | --- | --- | --- | --- |
+| Shared correction method and finding judgment (#1167, #1298) | Fixes cause new defects, and one rule gets patched repeatedly | Fewer material defects caused by corrections in each delivery | Weak. #1088's 17 attributed findings, plus self-reported counts on a third of reviews. #1298 merged yesterday | The `origin` field filled in on normal deliveries | Material defects found after merge | Keep if attributed regressions fall on comparable changes. Revise if agents leave `origin` empty or repeat a failed reassessment. Remove steps that no agent's decision depended on |
+| Acceptance-driven scope (#1183) | Agents fix findings the agreed work doesn't need | More findings deferred or rejected with a sound reason, and fewer runs | Weak. Of 337 recorded decisions, 325 were "applied", 9 "rejected", and 3 "deferred" | A rating of a sample of applied findings: needed or not | Missed acceptance criteria | Keep if rated samples show less unneeded work. Revise if nearly everything is still applied, which is what we see today |
+| Plan review convergence and targeted re-review (#1039, #696) | Reviews repeat without settling | Fewer plan and code runs for each size of change | Good for run counts, weak for what each run contributed | Findings first raised in each later run, from kept reports | Material defects first found in a late run | Keep if later runs still find new material defects. Shorten if they mostly repeat |
+| Decision communication (#1181, #1267) | The maintainer has to ask what a request means | Fewer clarifying replies for each decision request | Fair. #1181's windows A and B, broken by the settings reversal | Window C, rated as #1181 describes | Risks and unreviewed work still stated | #1181 owns this decision |
+| Rounds counted per delivery, and maintainer sign-off (#1207, #1232) | Limits reset, and agents could accept unreviewed commits | No unreviewed commit accepted without a person | Good. The event log and review notes record each one | Nothing | Authority itself | Keep. This is a safety rule, so speed doesn't decide it. Revise only if rounds are spent without finding anything |
+| Session briefing, restarts, and selective context (#434, #1104, #1078) | Restarts lose context and cost the maintainer time | Fewer messages that restore context after a restart | Fair. Restarts are logged, and 31% of person prompts are the restart itself | A sample of first messages after a restart | Unfinished work and open questions carried over | Keep if few of those messages repeat known facts. Revise the ones that do |
+| Judging the next iteration (#1346) | Agents recommend another round after repeated failures | The agent proposes stopping or a new approach before the maintainer asks | Frozen today, described below | #1346's own cases, and normal deliveries after it merges | Stopping too early with a material defect open | #1346 owns this decision |
+| Measurement and finding records (#1143, #1159, #1038) | Decisions rested on recollection | Decisions that cite the records | Good. This assessment used them | Nothing more | Privacy, and no added work for agents | Keep, and add no fields until a decision needs one |
+
+#### The baseline for #1346
+
+Frozen at 2026-12-23T16:32Z, before that branch had any commit or change to guidance. The copies are in private local storage and nothing was written to its folders:
+
+1. The findings, review, and plan-review guidance at `b57892d5`, with installed bundle `3bdf56e7e6ef`.
+2. That branch's cases as they stood.
+3. Transcripts of nine earlier deliveries with repeated corrections or reviews, which would otherwise expire. #1346 already keeps #1304's.
+4. The review-run counts for every merged PR.
+
+This baseline preserves the evidence and doesn't rate it. A rater who doesn't know which side of the change a case comes from should do that, using #1088's challenger step. An installed copy newer than that bundle ends the baseline for a worktree.
+
+#### Smallest changes
+
+Recommended:
+
+1. **Use what's already stored.** For the pilot, derive the person, automatic, and restart counts from the kept records. If wfctl should print them, that belongs in #1340 or #1168, not a new issue.
+2. **Watch `origin` before changing anything.** #1298 added it, #1340 plans to report it, and no finding carries it yet, since the only delivery measured after the merge is still in planning. If the next two finished deliveries leave it empty, that's a guidance problem for #1298.
+3. **Judge the December enhancements as one release,** except where a row above has its own evidence. Splitting their effects would need paid controlled runs, which aren't approved.
+4. **Compare product deliveries.** This matters more than any wfctl figure, and it needs the maintainer's permission to read past deliveries in a private project.
+5. **Check post-merge defects in late January,** once the December changes have had at least 30 days, by extending #871's catalog.
+
+Not recommended: more telemetry, a new score, required fields, or measuring the other 38 historical deliveries.
+
+This assessment was made by one agent. Nobody has challenged it independently yet.
